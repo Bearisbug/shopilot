@@ -1,0 +1,8 @@
+== PERM-002 00:37:19
+200
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/reception/modes","requestId":"req_01a21e1542027348a151a063182520ff","code":"reception.manage"}
+HTTP 403
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/members","requestId":"req_01a21e154227771b8fbb4a7cb7b58a21","code":"team.manage"}
+HTTP 403
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/dashboard","requestId":"req_01a21e1542af73f0a15588a17f145052","code":"dashboard.view"}
+HTTP 403

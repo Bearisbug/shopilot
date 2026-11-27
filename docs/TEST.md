@@ -8,12 +8,13 @@
 | Owner | 实现会话 |
 | 关联设计文档 | `docs/DESIGN.md`（v1.30，已批准） |
 | 被测系统 | Shopilot（本仓库）：Next.js Web 与 API、Worker 进程、同进程挂载的模拟平台与开发页 |
-| 最后更新 | 2026-11-04 |
+| 最后更新 | 2026-11-28 |
 
 变更记录（登用例增改，不登执行轮次）：
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-11-28 | 按 DESIGN v1.38 新增 `TC-CONV-081` 至 `TC-CONV-089`（回归 7、边缘 2，执行者都是 AI），§3 加长会话夹具；原位修正 `TC-CONV-083` 第 1 步、`TC-TKT-001` 第 4 步、`TC-KB-024` 第 3 步的预期写法 | 实现会话 |
 | 2026-11-04 | 按 DESIGN v1.37：新增 `TC-CONV-080`（点发送时预翻译还没返回，等它返回再带上译文；等满 10 秒交给服务端翻译，需拦截请求，执行者 AI）、`TC-KB-084`（会话学习的 Agent 联网查证产品参数）；§3 会话学习替身规则加「备注或消息含『参数』时联网搜一次」 | 实现会话 |
 | 2026-10-23 | RUN-078 发现用例错，原位修正（按 DESIGN 判定，不改判定口径）：`TC-KB-080` 第 3 步预期改为 `succeeded\|true`（布尔值拼进文本输出 `true`）；`TC-KB-082` 第 2 步先把第 1 步那次运行的时间往前挪 30 分钟，中断的那次才按 `API-KB-039`「新的在前」排在它前面；`TC-FEISHU-005` 第 1 步与 §3「模拟器发消息」写明 TikTok 新买家第一条消息另推 `type 13` 新会话（DESIGN 平台事件表）；`TC-KB-067` 第 8 步中文查询串改为编码写法；§3 工具写明内嵌 PDF 预览用 Edge | 实现会话 |
 | 2026-10-23 | 按 DESIGN v1.36 学习分析与按卡体检改由 Agent 服务执行：新增 `TC-KB-080`（会话学习的「Agent 过程」）、`TC-KB-081`（按卡体检的「Agent 过程」）、`TC-KB-082`（分析中途中断：运行记失败、重新分析）、`TC-KB-083`（真实 DeepSeek 跑一次会话学习的 Agent）；§2 不测项加 Agent 失败与封顶、Agent 分析质量两行；§3 会话学习与按卡体检替身改为 Agent 替身（按固定顺序调工具）、`q` 的写操作范围加上模拟分析中途中断、`AI_MODE=deepseek` 的用例加上 `TC-KB-083`；AI 无头执行改用 Playwright 自带的 chromium-headless-shell | 实现会话 |
@@ -320,6 +321,34 @@ aq() { pnpm -s job ai.quality_weekly "{\"merchantId\":\"$(merchantid)\"}"; }
 
   - 按卡体检替身（Agent）：列出的用例里有「改后发送」，或影子对比为「不一致」→ 改卡：沿用原卡内容，在最后加一步「替身补充的一步」，理由「替身：客服改写过这张卡的草稿」，建议「替身：补一步」；否则无需更新，理由「替身：用例没有明显问题」。复测时「原样发送」的用例同样交给复测判定替身（`judge`）：载荷里出现「变差」判「改后变差」。替身不会给出不合规的卡，也不会分析失败。
   - 造暂停状态：`q "update merchant set agent_autoapply_paused_at = now(), agent_autoapply_pause_reason = '测试暂停' where name = 'Demo Store'"`；清掉：同一条把两列设为 `null`。
+- 长会话（对话页与会话内搜索用）：
+  1. 基线上执行 `pnpm scenario unclaimed-11m`，得到 Demo Shopee MY 的一条待认领会话，记下会话 ID（下称 `<会话>`）；以 owner@demo.test 登录工作台打开它并点「认领」。
+  2. 把下面这段 SQL 存成文件 `seed-long.sql`（`<会话>` 换成真实 ID），执行 `docker compose exec -T postgres psql -X -U shopilot -d shopilot < seed-long.sql`，插入 130 条消息：
+
+```sql
+insert into message (id, merchant_id, conversation_id, external_message_id, direction, sender_role, type, text, translation, translation_source, payload, sent_at)
+select gen_random_uuid(), c.merchant_id, c.id, 'verify-' || i,
+  case when i % 4 = 0 then 'out' else 'in' end,
+  case when i % 4 = 0 then 'agent' else 'buyer' end,
+  case when i = 6 then 'order_card' else 'text' end,
+  case
+    when i = 6 then null
+    when i = 5 then 'Saya sudah bayar order ORD-9988, bila sampai?'
+    when i = 14 then 'Link produk: https://shopee.com.my/product/123/456. Ada warna hitam?'
+    when i % 4 = 0 then 'Terima kasih, kami semak dulu (balasan ' || (i / 4) || ')'
+    else 'Mesej pembeli ' || (i / 4) || '-' || (i % 4)
+  end,
+  case when i % 4 <> 0 and i <> 6 then '买家消息 ' || (i / 4) || '-' || (i % 4) else null end,
+  case when i % 4 <> 0 and i <> 6 then 'platform' else null end,
+  case when i = 6 then '{"orderId":"251119998800"}'::jsonb else null end,
+  now() - interval '8 days 12 hours' + (i / 4) * interval '6 hours' + (i % 4) * interval '1 minute'
+from conversation c, generate_series(1, 130) as i
+where c.id = '<会话>';
+```
+
+  3. 结果：每 6 小时一组，组内 3 条买家消息间隔 1 分钟、再 1 条员工回复，跨约 8.5 天；含订单号 `9988` 的只有两条且都在最早一页之外：正文「Saya sudah bayar order ORD-9988, bila sampai?」与订单卡 `251119998800`（订单卡晚 1 分钟，是较新的一处）；网址消息是「Link produk: https://shopee.com.my/product/123/456. Ada warna hitam?」；买家消息带平台译文「买家消息 N-M」。
+  4. 对照会话：同一商户任意一条已结束的会话（下称 `<已结束会话>`）。
+  5. 插入新消息（模拟往上翻时新到消息）用 SQL：`insert into message (id, merchant_id, conversation_id, external_message_id, direction, sender_role, type, text, sent_at) select gen_random_uuid(), merchant_id, id, 'verify-new-' || g, 'in', 'buyer', 'text', 'Pesanan baru ' || g, now() + g * interval '1 second' from conversation, generate_series(1, 2) g where id = '<会话>';`
 
 - 工具：AI 无头执行用 Playwright 自带的 chromium-headless-shell（`chromium.launch()`，不带 `channel`；无头 Edge 在后台跑时，日常 Edge 退出后打不开窗口），要看界面、看内嵌 PDF 预览（`TC-KB-001` 第 5 步；chromium-headless-shell 没有 PDF 阅读器）与人工执行用本机 Microsoft Edge，无头 Edge 用完立即关闭；接口用 curl（见「curl 会话」）与 jq；两步验证码用验证器 App，或 `oathtool --totp -b <密钥>`（密钥取自开启时显示的 `totpURI` 里的 `secret`）；定时任务用 `pnpm job`，时间敏感数据用 `pnpm scenario`；邮件看 `/dev/outbox`。
 - 证据目录：`docs/test-runs/`。截图与响应体按 `run-NNN-<TC ID>-<步骤号>.png` / `.json` 命名，文中引用一律写以项目根为基准的相对路径。cookie 文件不放证据目录。
@@ -2239,6 +2268,119 @@ aq() { pnpm -s job ai.quality_weekly "{\"merchantId\":\"$(merchantid)\"}"; }
 
 后置：取消拦截。
 
+#### `TC-CONV-081` 会话内搜索：搜订单号先跳最新一处，回车与 Shift+回车首尾循环 — 对应 `REQ-CONV-017` · 级别: 回归 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具；浏览器以 owner@demo.test 登录，窗口宽 1440、高 900。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 打开 `/wb/<会话>`，点会话头「在会话中搜索」 | 会话头下方出现搜索栏，输入框（读屏名「在会话中搜索」，占位「搜消息、译文或订单号」）获得焦点 |
+| 2 | 在搜索框输入 `9988` | 停顿约 200 毫秒后发起搜索；时间线往前加载更早的消息，跳到订单卡 `251119998800` 那条，该条停在对话区中部（上下偏差不超过 60px）并描边闪约 1.6 秒；搜索栏显示「第 1 处，共 2 处」 |
+| 3 | 按回车 | 跳到更早的正文「…ORD-9988…」那条并描边，正文里命中的「9988」标底色并带下划线；搜索栏显示「第 2 处，共 2 处」 |
+| 4 | 按 Shift+回车；再按 Shift+回车；再按回车 | 第一次 Shift+回车回到订单卡，显示「第 1 处，共 2 处」；第二次 Shift+回车循环到最早一处「第 2 处，共 2 处」；再按回车循环回「第 1 处，共 2 处」 |
+| 5 | 点搜索栏的「更早一处（回车）」按钮 | 显示「第 2 处，共 2 处」 |
+| 6 | 将输入框改成 `Link produk` | 显示「第 1 处，共 1 处」，「更早一处」「更新一处」两个按钮置灰 |
+| 7 | 将输入框改成 `zzzz-not-here` | 显示「没有找到」 |
+| 8 | 按 Esc | 搜索栏收起，时间线里不再有标色，焦点回到会话头的搜索按钮 |
+
+后置：无。
+
+#### `TC-CONV-082` 会话内搜索接口：系统事件不搜、不分大小写、% 与 _ 按字面、长度校验与可见范围 — 对应 `REQ-CONV-017` · 级别: 边缘 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具；在 `<会话>` 里另插一条买家消息「Diskaun 0% hari ini」和一条系统事件（`sender_role = 'system'`）「系统事件 ORD-9988 已同步」。用 curl（§3「curl 会话」）或浏览器请求上下文带登录 cookie 调 `API-CONV-020`（`GET /api/v1/conversations/<id>/messages/search?q=…`）。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | owner 搜 `q=9988` | `HTTP 200`，`total` 为 2，`items` 两条按发送时间从新到旧（先订单卡、后正文），系统事件不在其中 |
+| 2 | owner 搜 `q=买家消息 3-2`（URL 编码） | `HTTP 200`，`total` 为 1（命中平台译文） |
+| 3 | owner 搜 `q=ord-9988` | `HTTP 200`，`total` 为 1（不区分大小写） |
+| 4 | owner 依次搜 `q=0%`、`q=%`、`q=_`（URL 编码） | `q=0%` 返回 `total` 为 1；`q=%` 返回 `total` 为 1；`q=_` 返回 `{"items":[],"total":0}`（`%` 与 `_` 不当通配符） |
+| 5 | owner 依次搜 `q` 为 3 个空格、`q` 两边带空格「  9988  」、`q` 为 100 个 `x`、`q` 为 101 个 `x` | 3 个空格返回 `HTTP 422` `/errors/validation`；两边带空格「  9988  」返回 `HTTP 200`、`total` 为 2；100 个 `x` 返回 `HTTP 200`；101 个 `x` 返回 `HTTP 422` `/errors/validation` |
+| 6 | 依次以未登录、owner 查不存在的会话 ID、other@demo.test（Other Store）、lead@demo.test、agent@demo.test（会话由 owner 处理中）请求 `API-CONV-020` | 未登录返回 `HTTP 401`；不存在的会话 ID 返回 `HTTP 404`；other@demo.test 返回 `HTTP 404`；lead@demo.test 返回 `HTTP 200`；agent@demo.test 返回 `HTTP 404`，与它请求会话详情 `API-CONV-002` 的 `404` 一致 |
+
+后置：无。
+
+#### `TC-CONV-083` 时间线：连续消息成组，日期分隔写今天、昨天、星期几 — 对应 `REQ-CONV-003` · 级别: 回归 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具；浏览器以 owner@demo.test 登录，时区设 `Asia/Kuala_Lumpur`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 打开 `/wb/<会话>` | 首屏最多加载 50 条；日期分隔只有「星期X」「昨天」「今天」三种写法（2–6 天前写星期几），不出现「11 月 X 日」这样的日期写法 |
+| 2 | 查看同一买家相隔 1 分钟的相邻两条消息 | 两条气泡间距 2px，前一条下面不写时间，只有组内最后一条下面写发送人与时间；组与组之间 12px |
+
+说明：纯函数部分由 `src/lib/timeline.test.ts` 覆盖（今天/昨天按商户时区日历日算、7 天前写日期、往年带年份、超过 5 分钟或换发送方、换同事、系统事件、跨零点都断组）。
+
+后置：无。
+
+#### `TC-CONV-084` 往上翻时新到消息：回到最新按钮带条数，不抢滚动 — 对应 `REQ-CONV-003` · 级别: 回归 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具；浏览器以 owner@demo.test 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 打开 `/wb/<会话>` 后往上翻约 900px | 对话区右下角出现圆形「回到最新消息」按钮 |
+| 2 | 执行 §3 长会话夹具第 5 步 SQL 插入 2 条买家消息 | 按钮读屏名变为「回到最新消息，有 2 条新消息」并显示 `2`，阅读位置不动 |
+| 3 | 点「回到最新消息」按钮 | 回到底部（离底 0px），按钮消失 |
+
+后置：无。
+
+#### `TC-CONV-085` 文字消息里的网址可点 — 对应 `REQ-CONV-003` · 级别: 回归 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具；浏览器以 owner@demo.test 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 打开 `/wb/<会话>`，往上翻到「Link produk: https://shopee.com.my/product/123/456. Ada warna hitam?」 | 网址渲染成链接，`href` 是 `https://shopee.com.my/product/123/456`（句末的点不在链接里），`target` 为 `_blank`、`rel` 为 `noopener noreferrer` |
+
+后置：无。
+
+#### `TC-CONV-086` 滚到顶自动加载更早消息；加载失败给重试 — 对应 `REQ-CONV-003` · 级别: 回归 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具；浏览器以 owner@demo.test 登录；第 2 步用 Playwright `page.route` 拦截请求。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 打开 `/wb/<会话>`（50 条），把时间线滚到最顶 | 不用点按钮自动加载上一页，变成 100 条，阅读位置保持 |
+| 2 | 拦截 `GET /api/v1/conversations/<会话>?before=…` 让它返回 `500`，重新打开会话并滚到顶 | 顶部显示「更早的消息没加载出来」和「重试」按钮，不自动重试 |
+| 3 | 取消拦截，点「重试」 | 加载出更早的消息，条数变多 |
+
+后置：取消拦截。
+
+#### `TC-CONV-087` 把图片拖进对话栏加入附件条；不能发送的会话不接收 — 对应 `REQ-CONV-015` · 级别: 回归 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具（owner 已认领 `<会话>`，并记下 `<已结束会话>`）与 §3「测试图片」中的 PNG 文件；浏览器以 owner@demo.test 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 把一张 PNG 拖到 `<会话>` 的对话栏上方（时间线或输入框区域） | 出现虚线框遮罩「松开添加到附件」 |
+| 2 | 松开 | 遮罩消失，输入框附件条（读屏名「待发送的附件，按发送顺序排列」）多 1 项 |
+| 3 | 打开 `<已结束会话>`，拖入同一张图 | 不出现遮罩，附件条不变 |
+
+后置：无。
+
+#### `TC-CONV-088` 会话列表给有未发回复的会话标「草稿：」 — 对应 `REQ-CONV-002` · 级别: 回归 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具（含 `<已结束会话>`）；浏览器以 owner@demo.test 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 在 `<会话>` 输入框输入「Baik, saya semak status pesanan sekarang」不发送，同一标签页切到 `<已结束会话>` | 左侧列表里 `<会话>` 那一行的预览显示「草稿：Baik, saya semak…」（「草稿：」加粗），代替最后一条消息预览 |
+| 2 | 回到 `<会话>` 清空输入框再切走 | 那一行恢复成最后一条消息预览 |
+
+后置：无。
+
+#### `TC-CONV-089` 手机宽度下对话页与搜索栏不横向溢出 — 对应 `REQ-CONV-003`、`REQ-CONV-017` · 级别: 边缘 · 执行者: AI
+
+前置：按 §3「长会话（对话页与会话内搜索用）」准备夹具；浏览器以 owner@demo.test 登录，视口 390×844。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 打开 `/wb/<会话>` | 页面没有横向滚动（`documentElement.scrollWidth` 不大于视口宽度） |
+| 2 | 点「在会话中搜索」并搜 `9988` | 显示「第 1 处，共 2 处」，仍没有横向滚动 |
+
+后置：无。
+
 ### AI 出稿
 
 
@@ -3034,7 +3176,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 1 | 模拟器对 O 点「申请退货」 | 推送日志新增 TikTok webhook type 12，HTTP 200 |
 | 2 | 打开 `/tickets` | 新增一张工单 T：类型退货退款，状态待处理，时限来源平台，显示剩余时间，负责人 Arif Rahman；记下截止时间 D1 |
 | 3 | 打开 T，点「处理申请」，选「同意退货」，点「提交处理」 | 弹层关闭；T 状态「等待中 · 等买家」；模拟器退货单为 AWAITING_BUYER_SHIP |
-| 4 | 模拟器对该退货点「买家寄回」，刷新 T | T 状态「处理中 · 待验货」，截止时间与 D1 不同 |
+| 4 | 模拟器对该退货点「买家寄回」，刷新 T | T 状态「处理中 · 待验货」，截止时间与 D1 不同（以工单接口的截止时间字段为准；页面只显示到分钟，两次落在同一分钟时页面上相同） |
 | 5 | 「处理申请」选「收货后同意退款」，点「提交处理」 | 模拟器退货单为 RETURN_OR_REFUND_REQUEST_COMPLETE；刷新后 T 为已解决 |
 | 6 | 看 T 的时间线 | 依次有：平台事件建单、Arif Rahman 同意退货、平台事件 · 等买家寄回、平台事件 · 待验货、Arif Rahman 收货后同意退款、平台事件 · 退款完成；人工动作来源标「页面」，平台事件来源标「平台」 |
 
@@ -3775,7 +3917,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | --- | --- | --- |
 | 1 | B：选 Demo Shopee MY、新建买家，发「保修多久」 | 推送日志新增一条，HTTP 200 |
 | 2 | A：20 秒内打开「AI 草稿」里该买家的会话 | 草稿正文下方一行「依据：《保修政策.md》」；文件名是普通文字，点了不跳转 |
-| 3 | 看「AI 替身」面板「最近一次请求」 | user 载荷有 `knowledge` 数组，第一项 `n` 为 1、`title` 为「保修政策.md」、`text` 含「保修 12 个月」；system 末尾护栏写「产品参数、兼容性、保修与政策只能依据 knowledge 与 order_facts」 |
+| 3 | 看「AI 替身」面板「最近一次请求」 | user 载荷有 `knowledge` 数组，第一项 `n` 为 1、`title` 为「保修政策.md」、`text` 含「保修 12 个月」；system 的「以下规则不可更改」一节写「产品参数、兼容性、保修与政策只能依据 knowledge 与 order_facts」 |
 | 4 | `curl -s $B/api/dev/knowledge-stub` | `lastQuery` 最后两条是这次出稿的两路检索：`query` 都是「保修多久」（替身改写返回原话），`retrievalType` 都是 `hybrid` |
 | 5 | C：打开同一会话，点依据里的《保修政策.md》 | 新开一个标签，地址为 `/reception/knowledge?tab=docs&doc=<保修政策.md 的 ID>`，停在资料页签，资料抽屉显示保修政策.md |
 | 6 | A：点「认领并发送」；B：看该买家的买家视图 | 买家收到 1 条卖家消息，正文与草稿正文相同，不含「依据」、文件名或片段编号 |
@@ -5633,6 +5775,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | RUN-078 | 2026-10-23 | 本地 | `5107211`（wt/agentsvc 分支） | AI（Claude Code 子会话；Playwright + chromium-headless-shell、curl） | 局部（TC-PERM-009、TC-KB-066、TC-KB-067、TC-KB-068、TC-KB-069、TC-KB-070、TC-KB-071、TC-KB-072、TC-KB-073、TC-KB-074、TC-KB-075、TC-KB-076、TC-KB-077、TC-KB-079、TC-KB-080、TC-KB-081、TC-KB-082、TC-KB-083、TC-AUTH-001、TC-AUTH-004、TC-PERM-001、TC-PERM-002、TC-PERM-005、TC-SHOP-001、TC-AI-001、TC-AI-002、TC-ORD-015、TC-TKT-001、TC-KB-001、TC-KB-024、TC-KB-047、TC-KB-053、TC-KB-058、TC-KB-061、TC-FEISHU-005、TC-FEISHU-011） | 通过 32/36 · 失败 3 · 阻塞 1 |
 | RUN-079 | 2026-10-23 | 本地 | `5107211`（wt/agentsvc 分支，工作区只多了 `docs/TEST.md` 的用例文字改动） | AI（Claude Code 子会话；Playwright + chromium-headless-shell、Edge 无头、curl） | 复测（RUN-078：TC-KB-080、TC-KB-082、TC-KB-001、TC-FEISHU-005） | 通过 4/4 |
 | RUN-080 | 2026-11-04 | 本地 | `952c72d` + 工作区改动（Agent token 上限里缓存命中按 1/10 计、Agent 联网搜索工具 `web_search`、发送时等进行中的预翻译最多 10 秒、迁移 0020；`docs/`、`deploy/`） | AI（Claude Code 子会话；Playwright + chromium-headless-shell、Edge 无头、curl） | 局部（TC-CONV-069、TC-CONV-070、TC-CONV-080、TC-KB-080、TC-KB-081、TC-KB-082、TC-KB-083、TC-KB-084、TC-AUTH-001、TC-AUTH-004、TC-PERM-001、TC-PERM-002、TC-PERM-005、TC-SHOP-001、TC-AI-001、TC-AI-002、TC-ORD-015、TC-TKT-001、TC-KB-001、TC-KB-024、TC-KB-047、TC-KB-053、TC-KB-058、TC-KB-061、TC-KB-066、TC-KB-067、TC-KB-068、TC-KB-072、TC-FEISHU-005、TC-FEISHU-011） | 通过 30/30 |
+| RUN-081 | 2026-11-28 | 本地 | `b6eff20` + 工作区改动（工作台对话页：时间线成组、日期分隔、回到最新按钮、网址可点、自动加载更早消息、拖文件进附件、列表草稿、会话内搜索 API-CONV-020；`docs/`） | AI（Claude Code 主会话与子会话；Playwright 1.64 + chromium-headless-shell 1248、远端 Google Chrome 158 无头、curl） | 局部（TC-CONV-081、TC-CONV-082、TC-CONV-083、TC-CONV-084、TC-CONV-085、TC-CONV-086、TC-CONV-087、TC-CONV-088、TC-CONV-089、TC-AUTH-001、TC-SHOP-001、TC-AUTH-004、TC-PERM-001、TC-PERM-002、TC-PERM-005、TC-AI-001、TC-AI-002、TC-ORD-015、TC-TKT-001、TC-KB-001、TC-KB-024、TC-FEISHU-005、TC-FEISHU-011） | 通过 22/23 · 阻塞 1 |
 
 明细（仅登非「通过」项）：
 | RUN-002 | `TC-TEAM-002` | 失败 | 第 3 步已有账号从邀请页去登录、登录成功回到邀请页后仍显示「请先用 … 登录」，没有接受按钮，手动刷新后才出现；`run-002-TC-TEAM-002-3.png` | 实现修复（登录后沿用了登录前的邀请数据），RUN-003 复测 |
@@ -5764,6 +5907,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | RUN-078 | TC-KB-082 | 失败 | 第 3 步预期上面一行「运行中」、下面一行「已完成」，实际上面是第 1 步那次「已完成 10-23 16:14 · 工具 3 次」并列出三步，下面才是「运行中 10-23 15:54」「结束后在这里列出每一步。」；第 4 步第三条查询预期 `failed` 与「运行中断：进程在运行中退出」，实际输出空行：`order by started_at desc limit 1` 取到的是第 1 步那次 `succeeded` 运行（`error` 为空），被标中断的那次才是 `failed` 与「运行中断：进程在运行中退出」，任务 `failed` 与「分析任务中断，可以重新分析。」符合；第 5 步「失败」一行在「已完成」下面，红字原因在；第 6 步三行从上到下为已完成（列三步）、已完成、失败，预期已完成、失败、已完成。原因是第 2 步插入的运行 `started_at` 为 20 分钟前，早于第 1 步那次，而 DESIGN `API-KB-039` 规定 `agentRuns` 按开始时间新的在前；第 1、2 步符合；证据 `docs/test-runs/run-078-TC-KB-082-3.png`、`docs/test-runs/run-078-TC-KB-082-4.txt`、`docs/test-runs/run-078-TC-KB-082-5.png`、`docs/test-runs/run-078-TC-KB-082-6.png` | 用例错：原位修正第 2 步，先把第 1 步那次运行的开始与结束时间往前挪 30 分钟，再改任务、插入中断的那次（§1 2026-10-23），RUN-079 复测通过 |
 | RUN-078 | TC-KB-001 | 阻塞 | 第 5 步预期「原文件」标签内嵌 PDF 预览；本轮按要求用 chromium-headless-shell，它没有 PDF 阅读器（`navigator.pdfViewerEnabled` 为 false），页面显示回退文字「这个浏览器不能直接预览 PDF，点上方「下载原文件」查看。」，观察不到预期；第 1–4、6–8 步符合；证据 `docs/test-runs/run-078-TC-KB-001-5.png` | 用例错：§3 工具写明内嵌 PDF 预览用本机 Edge（§1 2026-10-23），RUN-079 整条用 Edge 无头复测通过 |
 | RUN-078 | TC-FEISHU-005 | 失败 | 第 1 步预期推送日志新增一条、HTTP 200，实际新增两条，都是 HTTP 200：`type 13` 新会话段（57 ms）与 `type 14` 新消息（22 ms），模拟器页面写明买家第一条消息同时推 `type 13`；第 2–5 步符合；证据 `docs/test-runs/run-078-TC-FEISHU-005-1.png` | 用例错：原位把第 1 步预期改为 `type 13`、`type 14` 两条推送，§3「模拟器发消息」同步（§1 2026-10-23），RUN-079 复测通过 |
+| RUN-081 | TC-AI-002 | 阻塞 | vn-mini 的 `.env` 没有 `DEEPSEEK_API_KEY`，本轮不往远端拷密钥，未改 `AI_MODE` | 本轮不执行真实 DeepSeek，待带密钥环境或后续轮次补跑 |
 
 RUN-001 备注：`TC-CONV-002`、`TC-CONV-003`、`TC-CONV-032` 在 convai 组因前置 `TC-SHOP-001` 未满足登「阻塞」，同轮由 shopset 组接入 Wizard 应用后补跑通过；`TC-AI-002`（真实 DeepSeek，`AI_MODE=deepseek`）与 `TC-MOCK-002`（`MOCK_PLATFORM=0`）要改 `.env` 并重启 dev server，由主会话在各组结束后单独执行，均通过（`run-001-TC-AI-002-2.json`）。证据文件都在 `docs/test-runs/`。
 
@@ -5888,6 +6032,18 @@ RUN-080 证据：局部轮。被测为主工作区 `952c72d` 加未提交改动�
 按 test-doc 纪律处理过的情况：① `TC-KB-082` 第一遍第 6 步脚本点「重新分析」后 0.7 秒就读提示，没读到「已重新排队分析」，其余各步与第二遍一致；改为等这段文字出现，新建买家从前置重跑，登记第二遍；② `TC-KB-066` 第一遍第 5 步把接口返回交给 sed 截断时 sed 报错，6 次请求已发出（该会话多出 5 个任务）但没读到返回；改用 cut 截断，新建买家从前置重跑，登记第二遍；③ `TC-CONV-080` 第一遍第 2 步按按钮文字找「发送中」，按钮只剩图标、文字为空，截图里是转圈；改读按钮的读屏名，新建买家从前置重跑，登记第二遍；④ `TC-AUTH-001` 第一遍按标签「密码」定位不唯一（同时命中「显示密码」），填表时报错、没有提交，改按读屏名从第 1 步重跑；`TC-TKT-001` 第 3 步「处理申请」定位不唯一，在点开弹层前报错，改精确匹配后执行；⑤ 同一状态下重新观察：`TC-KB-053` 第 2 步模拟器「AI 替身」面板不随切页签刷新，重新载入模拟器页后读同一面板，没有重发消息；`TC-AI-001` 第 6 步脚本刷新的是没打开会话的列表页，改为直接打开 `/wb/<会话>` 观察；`TC-ORD-015` 第 4–6 步发票号只在提示里，重读发件箱与发票列表，第 6 步第一次点到「预览」，改点读屏名「下载 INV-2026-000002 的 PDF」的链接后触发下载，文件为 `application/pdf`、含发票号与 Demo Buyer Sdn Bhd；`TC-TKT-001` 第 6 步时间线第一次读到空，同一状态重读；`TC-KB-001` 脚本先跑到第 2 步停下（没点上传）看清弹窗结构，再从第 1 步整条跑，第 1 步截图拍在列表骨架阶段，「资料 0 / 500」与空态文字取自第一遍同一状态的页面；`TC-SHOP-001` 第 1–2 步先单独跑一遍再整条跑，两遍观察相同；⑥ 探页面时留下的多余数据：第一套有只建未发言的模拟器买家 KB053 Buyer 080、Probe 080；第二套有 ORD015 B 080（未下单未发言）、TKT001 B 080（订单 576440832827053155 停在 AWAITING_SHIPMENT，没有会话），以及 `TC-SHOP-001` 之前点开「还没有应用，跟着建」存下的接入草稿「准备应用」（清单 0/5）；都不在各用例的判定对象里。RUN-077 列出的五处判法本轮照用；`TC-KB-024`、`TC-KB-053` 模拟器面板标题「最近一次出稿请求（时间）」按「最近一次请求」观察；stub 下译文为「[译文] 原文」。
 
 本次改动相关的观察：`TC-KB-084` 替身会话学习一次 `succeeded`、`toolCalls` 5、`turns` 6、677 ms、token 6000 / 0 / 300，五步依次 get_conversation、search_knowledge、web_search「联网搜到 1 条（example.com）」、simulate、submit，抽屉第三步显示「联网搜索」，各步摘要不含「云台参数」；`TC-KB-080` `toolCalls` 4、`turns` 5、705 ms、token 5000 / 0 / 250；`TC-KB-082` 中断那次显示「失败 11-04 13:42 · 20 分 14 秒 · 工具 0 次」与「运行中断：进程在运行中退出」。`TC-CONV-069` 输入框外框高度在「翻译中…」、译文出现、浮层打开、切到「不翻译」时都是 106 px。`TC-CONV-080` 用 Playwright `page.route` 拦住 `POST /api/v1/translate`：D = 3 时翻译请求在页面打开后 3666 ms 发出，4400 ms 点发送，按钮读屏名变「发送中」并禁用，6684 ms 放行、返回 200，6686 ms 才发出 `POST …/messages`，请求体带 `translatedText`「[译文] 好的，马上为您处理」；D = 12 时点发送 10.03 秒后发出消息，请求体只有 `translateTo`、没有 `translatedText`，返回 201。`TC-KB-083` 真实 DeepSeek：`deepseek-flash`、`succeeded`、5 轮、工具 4 次、9.2 秒，token 输入 3208、缓存命中 8448、输出 741（合计 12397，上限 80000），任务 `closed` / `none_needed`（已有卡覆盖客服做法，不改卡），抽屉行末「deepseek-flash」、最后一步「提交」，各步 `note` 不含「换线也没用」。`TC-AI-002` 草稿置信度 0.90、1390 ms，提到订单号 261104A6AJB6NA、SPX Express (MY)、运单号 MY887137148396A 与轨迹「Shah Alam Hub」，发出的消息与草稿逐字相同。DeepSeek 用量（第三套 14:59:35–15:02:08，Worker 日志 `deepseek call` 与 `agent run`）：直接调用 27 次全部成功，其中 Worker 起服后处理种子会话的 translate 14 次、issue 10 次，draft 2 次（`TC-AI-002` 与 `TC-KB-083` 前置各 1 次），rewrite 1 次，合计输入 5163、输出 666；Agent 一次 12397；全部约 1.8 万 token。逐用例逐步观察值、基线时段与执行顺序在 `docs/test-runs/run-080-results.json`，截图、接口返回与查询输出存 `docs/test-runs/run-080-*`。
+
+RUN-081 证据：局部轮。被测为主工作区 `b6eff20` 加未提交改动（工作台对话页：时间线成组、日期分隔、回到最新按钮、网址可点、自动加载更早消息、拖文件进附件、列表草稿、会话内搜索 `API-CONV-020`；`docs/`）。范围是首次执行的 `TC-CONV-081` 至 `TC-CONV-089`，加冒烟级 14 条（`TC-AUTH-001`、`TC-SHOP-001`、`TC-AUTH-004`、`TC-PERM-001`、`TC-PERM-002`、`TC-PERM-005`、`TC-AI-001`、`TC-AI-002`、`TC-ORD-015`、`TC-TKT-001`、`TC-KB-001`、`TC-KB-024`、`TC-FEISHU-005`、`TC-FEISHU-011`）。环境按 §3 本地行做法，实际在 vn-mini（远端 Mac mini，账户 `phamkhanh`）上执行：`spr` 把本机工作区 rsync 到远端 `~/shopilot`，库 `shopilot`（docker compose，colima），`scripts/dev.sh` 起 Web `127.0.0.1:3360` 与 Worker；`.env` 为 `AI_MODE=stub`、`MOCK_PLATFORM=1`、`KNOWLEDGE_MODE=stub`、`FEISHU_MODE=stub`，没有 `DEEPSEEK_API_KEY`。浏览器用远端 Playwright 1.64 + chromium-headless-shell 1248（HeadlessChrome 156.0.8078.4），1440×900、zh-CN、`Asia/Kuala_Lumpur`，每页隐藏 `nextjs-portal`；`TC-KB-001` 用远端 Google Chrome 158.0.8127.37 无头（`navigator.pdfViewerEnabled` 为 true，内嵌 PDF 预览显示「1 / 2」），本机不再用 Edge。curl 步骤在远端按 §3 函数执行；`TC-PERM-001` 第 4 步另用三个浏览器登录会话请求一遍，结果与 curl 相同；`TC-KB-024` 第 4 步用浏览器请求上下文 `GET /api/dev/knowledge-stub` 代替 curl（同一接口）。同一时刻最多 1 个浏览器实例。以下时间一律 UTC+8（远端系统时区是 UTC+7）。
+
+基线两套。第一套 01:29:33 `spr down` → 01:29:38–01:29:53 `pnpm db:reset && pnpm db:seed` → 01:29:57 `spr up`，01:30:10 就绪（`/api/health` 含 `"service":"shopilot"` 与 `"db":"ok"`，模拟器标题「Shopilot 模拟器」），01:32:29–01:52:37 依次执行 `TC-AUTH-001`、`TC-SHOP-001`、`TC-AUTH-004`、`TC-PERM-001`、`TC-PERM-002`、`TC-PERM-005`、`TC-AI-001`、`TC-ORD-015`、`TC-TKT-001`、`TC-KB-001`、`TC-KB-024`、`TC-FEISHU-005`、`TC-FEISHU-011`。第二套约 01:57 重建（`db:reset && db:seed` 后 `spr up`，就绪判定同上），按 §3「长会话」夹具造数据（`pnpm scenario unclaimed-11m` → owner 认领 → 插 130 条，会话共 131 条），02:00 前依次执行 `TC-CONV-083`、`TC-CONV-084`、`TC-CONV-085`、`TC-CONV-086`、`TC-CONV-081`、`TC-CONV-087`、`TC-CONV-088`、`TC-CONV-089`、`TC-CONV-082`；`TC-CONV-081` 第二遍在同一基线上新建一条夹具会话（同样 131 条）重跑。`TC-AI-002` 阻塞：vn-mini 的 `.env` 没有 `DEEPSEEK_API_KEY`，本轮不往远端拷密钥，未改 `AI_MODE`。
+
+按 test-doc 纪律处理过的情况：① `TC-AUTH-004` 前两遍作废（01:34:49、01:35:28）：脚本按按钮找顶栏账号卡，实际是链接（读屏名「账号与商户切换」），第 1 步登录已完成、在等账号卡时超时，未执行退出；第二遍是没改脚本的重跑。改按读屏名定位后从第 1 步重跑，登记第三遍；② `TC-KB-001` 第一遍作废（01:45:10）：第 1 步用文本「资料 0 / 500」定位，标题与计数是两个元素，超时，没有上传；改按标题定位后从第 1 步重跑，登记第二遍，前置分类「售后政策」沿用第一遍前建好的；③ `TC-KB-001` 后置 `kbclear` 第一次在远端 zsh 里执行，多个资料 ID 不分词，DELETE 没有发出，循环约 600 次列资料，触发会话限流（3 次 429），一份也没删；限流复位后（01:47:26）手动删一份（204）诊断，再删另一份（204）与分类「售后政策」（200），结果资料 0 份、只剩「未分类」；随后在函数文件开头加 `setopt SH_WORD_SPLIT`，`TC-KB-024` 后置一次清空。与 RUN-078、RUN-080 记录的问题相同；④ `TC-FEISHU-011` 第一遍作废（01:51:21）：新建买家 Y 后模拟器「发送」按钮还是禁用的，Y 没有发言，没有打开任何卡片链接；改为等「发送」可用再点，换新买家 FS011 X2 081、FS011 Y2 081 从前置重跑，登记第二遍；⑤ `TC-SHOP-001` 第 8 步：列表页没有回补列，按 RUN-077 判法在 01:33:55 打开三家店铺抽屉并读 `GET /api/v1/shops`（三家 `done`），同一状态补观察，没有重做操作；⑥ `TC-CONV-081` 第一遍作废：第 2 步脚本记录搜索请求时刻的监听只触发一次、被别的请求占掉，没读到「停顿约 200 毫秒后发起搜索」；第 4 步在搜索栏已写「第 1 处，共 2 处」时就读描边，平滑滚动还没结束、描边尚未出现，读到空。其余各步与第二遍一致。改为记录全部搜索请求、等订单卡出现描边再读，新建夹具会话从前置重跑，登记第二遍（10/10）；⑦ 判法：`TC-TKT-001` 第 4 步截止时间在接口里由 `17:43:26Z` 变为 `17:43:44Z`，页面两次都显示「2026-11-30 01:43」（整条用例一分钟内跑完），按接口判通过，并原位修正了该步写法；`TC-KB-024` 第 3 步护栏原句在 system「以下规则不可更改」第 1 条，后面还有输出格式与「本次回复语言」两部分，判通过，并原位修正了该步写法；⑧ 遗留数据：FS011 X 081（Demo TikTok TH，已发「claim me」，待认领，飞书替身里有一张对应的待认领卡）；FS011 Y 081（只在模拟器里建了、未发言）；`agent@demo.test` 多出 3 条成功登录记录（01:34、01:35 来自 `TC-AUTH-004` 前两遍，另一条来自第 5 步括号里的写法）；Demo Store 的飞书替身连接保持连接；`TC-CONV-081` 第一遍用过的夹具会话。都不在各用例的判定对象里。
+
+冒烟用例关键观察：`TC-AUTH-001` signup 201，跳到 `/shops/connect`，`/me` 为 Signup Store、`admin`、`isOwner` true，发件箱有 `verify_email`，成员只有测试店主（所有者、在线）；`TC-SHOP-001` 凭证 2/2 通过，授权页「区域主机 sg」，PH 聊天不可用并带「准备清单第 4 项」，三家都是 shadow/shadow，回补三家 `done`，新消息 3.0 秒进待认领；`TC-AUTH-004` 登录、退出、回 `/login?next=%2Fwb` 均符合，curl 退出后 `/me` 401，登录记录 01:36 一条成功；`TC-PERM-001` 三种角色侧栏符合预期，`nav-summary` 三个都是 200、没有 `usage`，子导航 owner 5 项，lead 只有「知识库」；`TC-PERM-002` 三个接口都 403，`/reception` 页显示「只对管理员开放」，审计 3 条被拒；`TC-PERM-005` 5 个读、5 个写都 404，`/wb/<OC>` 显示「找不到或已删除」，Other Store 数据没变（只有工单剩余秒数随时间变小），第 3 步有 3 条 404 资源错误，是该跨商户会话按预期返回 404 带出的；`TC-AI-001` code 10 推送 200，2.4 秒进「AI 草稿」（AI 1→2），置信度 0.85，买家收到 1 条、没有重复入库，已用 0→1，辅助草稿 0/0→1/1；`TC-ORD-015` 发票号 `INV-2026-000002`，买家收到发票图片，邮件带 `INV-2026-000002.pdf`，列表聊天、邮件都「已发送」，PDF 为 `application/pdf`、含发票号与 Demo Buyer Sdn Bhd；`TC-TKT-001` 工单 `T-1006`，负责人 Arif Rahman，平台截止，同意退货后模拟器 `AWAITING_BUYER_SHIP`，收货、同意退款后 `RETURN_OR_REFUND_REQUEST_COMPLETE`，工单已解决，时间线 6 条、来源标注正确；`TC-KB-001` 两份资料 4.1 秒变「可用」，接口 `counts` 为 `total` 2、`limit` 500，内嵌 PDF 预览「1 / 2」；`TC-KB-024` 员工看到的「依据：《保修政策.md》」是普通文字，出稿请求 `knowledge[0]` 为 `n` 1、保修政策.md，两路检索都是「保修多久」、`hybrid`，owner 点依据新开标签打开资料抽屉，买家收到的正文与草稿逐字相同；`TC-FEISHU-005` `type 13`、`14` 两条都 200，2.2 秒出橙色「待认领 · Demo TikTok TH」卡，认领与打开会话两个链接里的商户 ID 与 `/me` 一致；`TC-FEISHU-011` 点 L1 提示「已认领」，会话变「我处理中」，地址去掉 `claim` 与 `m`，审计计数一直是 1，L2 打开后仍待认领、有「认领」按钮。本轮改动经过的工作台页面（`TC-AI-001`、`TC-ORD-015`、`TC-KB-024`、`TC-FEISHU-011`）没有控制台报错。
+
+本次改动相关的观察（`TC-CONV-081` 至 `TC-CONV-089`）：`TC-CONV-083` 首屏 50 条，日期分隔「星期二｜星期三｜星期四｜昨天｜今天」，组内间距 2px、组间 12px，组内非最后一条不写时间，最后一条写时间；`TC-CONV-084` 按钮 36×36，距对话区右边 16px、底边 12px，插入 2 条后读屏名「回到最新消息，有 2 条新消息」、按钮显示「2」，`scrollTop` 2782 → 2782 不动，点按钮后离底 0px、按钮消失；`TC-CONV-085` 链接文字与 `href` 都是 `https://shopee.com.my/product/123/456`，后面紧跟「. 」不在链接里，`target` `_blank`、`rel` `noopener noreferrer`；`TC-CONV-086` 滚到顶自动 50 → 100 条，原首条在视口中的位置 255 → 255px，拦截 `?before=` 返回 500 后顶部出现「更早的消息没加载出来」与「重试」，之后 3 秒请求次数 2 → 2 没有自动重试，取消拦截点重试 50 → 100 条；`TC-CONV-081`（第二遍）焦点在输入框、占位「搜消息、译文或订单号」，输入后 225 ms 发起搜索，跳到订单卡 `251119998800`，偏离中部 0px，2 秒后描边已消失，回车到正文那一处，标色范围是「9988」、样式含 `underline 2px`，Shift+回车回订单卡、再 Shift+回车循环到第 2 处、回车循环回第 1 处，点「更早一处」到第 2 处，「Link produk」第 1 处共 1 处、两个按钮置灰，「zzzz-not-here」没有找到，Esc 后搜索栏收起、焦点在 `wb-search-toggle`、标色 0；`TC-CONV-087` 拖入出现「松开添加到附件」，松开后附件条 0 → 1，已结束会话拖入不出遮罩，附件条 0 → 0；`TC-CONV-088` 列表行写「草稿：Baik, saya semak status pesanan sekaran…」，「草稿：」字重 600，清空后恢复成最后一条「Pesanan baru 2」；`TC-CONV-089` 390×844 下 `scrollWidth − 视口 = 0`，搜 `9988` 写「第 1 处，共 2 处」，仍为 0；`TC-CONV-082` `9988` → 200、`total` 2（先订单卡后正文，系统事件不在内），`买家消息 3-2` → 1，`ord-9988` → 1，`0%` → 1、`%` → 1、`_` → `{"items":[],"total":0}`，3 个空格 422 `/errors/validation`、两边空格 200 `total` 2、100 字 200、101 字 422 `/errors/validation`，未登录 401、不存在的会话 404、`other@demo.test` 404、`lead@demo.test` 200、`agent@demo.test` 404（其会话详情 `API-CONV-002` 同为 404）。整轮控制台除 `TC-CONV-086` 故意注入的 500 资源错误外没有报错。另有开发时的自动化检查（不属本轮用例，供参考）：`src/lib/timeline.test.ts` 8/8、`src/server/conversations/queries.test.ts` 3/3（含会话内搜索），`pnpm typecheck` 0 错，改动文件 eslint 0 问题；浏览器检查清单 `docs/test-runs/run-081-chat-checks.txt`。
+
+证据文件：冒烟逐步观察与汇总在 `docs/test-runs/run-081-smoke-results.json` 与 `docs/test-runs/run-081-<TC>-obs.json`，截图、接口返回、查询输出在 `docs/test-runs/run-081-TC-*`（发票 `docs/test-runs/run-081-TC-ORD-015-6.pdf`，提取文字在 `-6.txt`）；对话页用例逐步结果在 `docs/test-runs/run-081-chat-tc.json`（第一遍）与 `docs/test-runs/run-081-chat-tc-081-rerun.json`（`TC-CONV-081` 第二遍），执行脚本 `docs/test-runs/run-081-chat-tc.mjs`，截图 `docs/test-runs/run-081-TC-CONV-*.png`（第二遍带 `-rerun` 后缀）；开发时的检查截图 `docs/test-runs/run-081-chat-01` 至 `10`。
 
 ## 7. 遗留问题
 

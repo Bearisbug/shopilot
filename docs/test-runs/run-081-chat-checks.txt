@@ -1,0 +1,63 @@
+RUN-081 对话页与会话内搜索检查（vn-mini，2026-11-28，Playwright 1.64 + chromium-headless-shell 1248，1440 × 900、zh-CN、Asia/Kuala_Lumpur）
+被测：b6eff20 + 工作区改动（feat/chat-polish）
+会话 01a21dff-8590-7088-a4c4-836580d42d35（Demo Shopee MY，pnpm scenario unclaimed-11m 建，owner 认领）另插 130 条消息，跨 8.5 天；对照会话 22d14321-4f5f-48c2-9127-8c3445e98925 已结束
+
+== 浏览器与接口（.shot/verify-chat.mjs）28/28 ==
+PASS API 搜订单号：正文与订单卡都命中，从新到旧 — total=2，items[0] 6c416c5a…（订单卡 251119998800，11-19 11:16:05Z），items[1] c60f8b40…（正文 ORD-9988，11:15:05Z）
+PASS API 搜平台译文 — 「买家消息 3-2」total=1
+PASS API 空关键词 422
+PASS API 看不到的会话 404
+PASS 首屏加载 50 条以内 — rows=50
+PASS 日期分隔用今天、昨天、星期几 — 星期三 | 星期四 | 昨天 | 今天
+PASS 连续消息成组：组内间距 2px，非组末不写时间
+PASS 离开底部出现回到最新按钮
+PASS 往上翻时新到 2 条买家消息：按钮读屏名「回到最新消息，有 2 条新消息」，不抢滚动
+PASS 点按钮回到底部、按钮消失 — distance=0
+PASS 滚到顶自动加载更早消息，不用点按钮 — 50 → 100
+PASS 网址渲染成新标签链接 — target=_blank rel=noopener noreferrer
+PASS 搜索栏打开后输入框获得焦点
+PASS 搜到未加载的旧消息：往前加载后跳到它、停在中部并描边 — center 偏移 0 px
+PASS 搜索栏写「第 1 处，共 2 处」
+PASS 回车跳到更早一处，命中的字标色 — highlights=1
+PASS Shift+回车回到更新一处
+PASS 没搜到写「没有找到」
+PASS Esc 收起搜索栏、去掉标色、焦点回到搜索按钮 — focus=wb-search-toggle highlights=0
+PASS 拖文件进对话栏出现「松开添加到附件」
+PASS 松开后进附件条、遮罩消失 — items=1
+PASS 切到别的会话后，列表里这一行写「草稿：Baik, saya semak…」
+PASS 已结束的会话拖入文件：不显示遮罩
+PASS 加载更早消息失败（拦截 ?before= 返回 500）：顶部写「更早的消息没加载出来」与「重试」，不自动重试
+PASS 点重试后加载出更早的消息
+PASS 手机宽度 390 无横向溢出 — overflow=0
+PASS 控制台无报错（拦截注入的 500 资源错误除外）
+PASS 无外部请求
+
+== 接口边界（.shot/verify-search-api.mjs）9/9 ==
+另插买家消息「Diskaun 0% hari ini」与系统事件「系统事件 ORD-9988 已同步」
+PASS 加了含 ORD-9988 的系统事件后「9988」仍是 2 处（系统事件不搜）
+PASS 小写 ord-9988 命中大写 ORD-9988（不区分大小写）— total=1
+PASS 「0%」按字面只命中 1 条
+PASS 单独「%」不当通配：只命中含 % 的 1 条
+PASS 单独「_」不当通配：{"items":[],"total":0}
+PASS 首尾空格去掉后照常搜 — 200，total=2
+PASS 100 字可以搜 — 200
+PASS 101 字返回 422 /errors/validation
+PASS 未登录返回 401
+
+== 首尾循环与按钮（.shot/verify-search-wrap.mjs）4/4 ==
+PASS 在第 1 处（最新）按 Shift+回车：循环到第 2 处（最早）
+PASS 在第 2 处（最早）按回车：循环回第 1 处（最新）
+PASS 点「更早一处」按钮到第 2 处
+PASS 只有 1 处时（搜「Link produk」）上下按钮置灰
+
+== 可见范围（.shot/verify-search-perm*.mjs）==
+PASS other@demo.test（Other Store 管理员）→ 404
+PASS lead@demo.test（组长，负责 Demo Shopee MY）→ 200
+PASS agent@demo.test（员工，会话由 owner 处理中）→ 会话详情 API-CONV-002 404，会话内搜索 404，两者一致
+
+== 单元与数据库测试（vitest）==
+src/lib/timeline.test.ts 8/8：dayLabel 今天/昨天按商户时区日历日、2–6 天写星期、7 天起写日期、往年带年份；sameRun 5 分钟内并组、超 1 秒断开、换发送方/换同事/系统事件/跨零点断开；linkParts 末尾标点、成对括号、非 http(s) 不出链接
+src/server/conversations/queries.test.ts 3/3（含「会话内搜索（API-CONV-020）」：正文、译文、原文、订单卡 orderId 命中，系统消息与别的会话不命中，从新到旧，% 与 _ 按字面，无命中返回 {items:[],total:0}）
+pnpm typecheck 0 错；eslint 改动文件 0 问题
+
+截图：run-081-chat-01-open.png … run-081-chat-10-load-retry.png

@@ -1,0 +1,725 @@
+{
+ "run": "RUN-081",
+ "type": "冒烟集 14 条（§5）",
+ "version": "b6eff20 + 工作区改动（工作台对话页：时间线成组、日期分隔、回到最新按钮、网址可点、自动加载更早消息、拖文件进附件、列表草稿、会话内搜索 API-CONV-020）",
+ "env": "§3 本地行的做法，实际在 vn-mini（远端 Mac mini，账户 phamkhanh）上跑：spr 把本机工作区 rsync 到 ~/shopilot，库 shopilot（docker compose，colima），scripts/dev.sh 起 Web 127.0.0.1:3360 与 Worker；.env 为 AI_MODE=stub、MOCK_PLATFORM=1、KNOWLEDGE_MODE=stub、FEISHU_MODE=stub，没有 DEEPSEEK_API_KEY。浏览器：远端 Playwright 1.64 + chromium-headless-shell 1248（HeadlessChrome 156.0.8078.4），1440×900、zh-CN、Asia/Kuala_Lumpur，每页隐藏 nextjs-portal；TC-KB-001 用远端 Google Chrome 158.0.8127.37 无头。curl 步骤在远端按 §3 函数执行（SP_TMP=/tmp/run081-sp）。远端系统时区 UTC+7，本文件时间一律 UTC+8（Asia/Kuala_Lumpur）。同一时刻最多 1 个浏览器实例。",
+ "started": "2026-11-28 01:29:33",
+ "finished": "2026-11-28 01:52:37",
+ "baselines": [
+  {
+   "at": "2026-11-28 01:29:33 spr down → 01:29:38–01:29:53 pnpm db:reset && pnpm db:seed → 01:29:57 spr up，01:30:10 就绪（/api/health 含 \"service\":\"shopilot\" 与 \"db\":\"ok\"，模拟器标题「Shopilot 模拟器」）",
+   "cases": [
+    "TC-AUTH-001",
+    "TC-SHOP-001",
+    "TC-AUTH-004",
+    "TC-PERM-001",
+    "TC-PERM-002",
+    "TC-PERM-005",
+    "TC-AI-001",
+    "TC-ORD-015",
+    "TC-TKT-001",
+    "TC-KB-001",
+    "TC-KB-024",
+    "TC-FEISHU-005",
+    "TC-FEISHU-011"
+   ]
+  }
+ ],
+ "executionOrder": [
+  "TC-AUTH-001",
+  "TC-SHOP-001",
+  "TC-AUTH-004",
+  "TC-PERM-001",
+  "TC-PERM-002",
+  "TC-PERM-005",
+  "TC-AI-001",
+  "TC-ORD-015",
+  "TC-TKT-001",
+  "TC-KB-001",
+  "TC-KB-024",
+  "TC-FEISHU-005",
+  "TC-FEISHU-011"
+ ],
+ "summary": {
+  "通过": 13,
+  "失败": 0,
+  "阻塞": 1,
+  "total": 14
+ },
+ "cases": [
+  {
+   "id": "TC-AUTH-001",
+   "result": "通过",
+   "start": "2026-11-28 01:32:29",
+   "end": "2026-11-28 01:32:36",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": 1,
+     "expected": "表单有邮箱、密码、姓名、商户名、时区（默认 Asia/Kuala_Lumpur (UTC+8)）与「创建商户」",
+     "observed": "标签 工作邮箱 / 密码 / 你的姓名 / 商户名 / 商户时区；时区显示「Asia/Kuala_Lumpur（UTC+8）」；按钮「创建商户」；run-081-TC-AUTH-001-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "跳到 /shops/connect，有 Shopee 与 TikTok Shop；POST /api/v1/signup 201",
+     "observed": "POST /api/v1/signup 201，跳到 /shops/connect，「选择要连接的平台」下有 Shopee 与 TikTok Shop；run-081-TC-AUTH-001-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "侧栏有工作台、工单、订单与开票、看板、接待设置、店铺与连接、团队与权限、用量与套餐、商户设置",
+     "observed": "侧栏 工作台（待认领、AI 草稿、我处理中、他人处理中、已结束）、工单、订单与开票、看板、接待设置、店铺与连接、团队与权限、用量与套餐、商户设置；run-081-TC-AUTH-001-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "/api/v1/me active.merchantName Signup Store、role admin、isOwner true",
+     "observed": "HTTP 200，active.merchantName「Signup Store」、role「admin」、isOwner true；run-081-TC-AUTH-001-4.png",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "发件箱有发往 signup1@demo.test、模板 verify_email 的邮件",
+     "observed": "最上一封 signup1@demo.test「确认你的 Shopilot 邮箱」模板 verify_email（01:32:31）；run-081-TC-AUTH-001-5.png",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "成员只有「测试店主」一行：管理员、账号所有者标记、在线",
+     "observed": "1 名成员：测试店主 · 账号所有者 · signup1@demo.test · 管理员 · 全部店铺 · 在线；run-081-TC-AUTH-001-6.png",
+     "ok": true
+    }
+   ],
+   "notes": "第 1 步时区写「Asia/Kuala_Lumpur（UTC+8）」（全角括号），按 RUN-077 判法判符合。控制台无报错。"
+  },
+  {
+   "id": "TC-SHOP-001",
+   "result": "通过",
+   "start": "2026-11-28 01:33:17",
+   "end": "2026-11-28 01:34:01",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": 1,
+     "expected": "进入 /shops/connect/shopee/guide，5 项准备清单",
+     "observed": "地址 /shops/connect/shopee/guide，5 个勾选项：注册开发者账号、创建应用、申请上线（Go Live）、确认聊天权限、可选：开 IP 白名单；run-081-TC-SHOP-001-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "进入 /shops/connect/shopee，有 Partner ID、Partner Key 与「验证并保存」",
+     "observed": "地址 /shops/connect/shopee，输入框「Live Partner ID」「Live Partner Key」，按钮「验证并保存」；run-081-TC-SHOP-001-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "显示校验通过、区域 sg、回调已设置；可以进入授权店铺",
+     "observed": "凭证检查「2 / 2 项通过」：Partner ID 与 Key 匹配、已识别为全球控制台（open.shopee.com）、推送回调已改为 Shopilot（订阅 9 类推送）；出现「下一步：授权店铺」；区域 sg 显示在第 4 步授权页「区域主机 sg」；run-081-TC-SHOP-001-3.png、-4.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "模拟授权页列出主账号 900100 下 Wizard Shopee MY、SG、PH",
+     "observed": "授权页「主账号 900100」「主账号下的店铺（3）」：Wizard Shopee MY · 230001、SG · 230002、PH · 230003；run-081-TC-SHOP-001-4.png",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "回到 /shops/connect/shopee/probe",
+     "observed": "勾三家点「授权勾选的店铺」后地址 /shops/connect/shopee/probe",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "三家逐行：MY、SG 聊天与订单可用；PH 聊天不可用、写原因并带「准备清单第 4 项」；每家显示收件人是否打码",
+     "observed": "SG、MY「能收发 / 能查」，PH「不能收发 / 能查」并写「Shopee 返回这家店没有聊天接口权限…（准备清单第 4 项）」，链接 /shops/connect/shopee/guide#item-4；三家买家姓名地址都「被平台隐藏」；run-081-TC-SHOP-001-6.png",
+     "ok": true
+    },
+    {
+     "n": 7,
+     "expected": "提示接入完成",
+     "observed": "选「AI 只起草、不发送（推荐）」点「完成接入」，提示「接入完成：3 家店开始接收买家消息，历史记录在后台拉取」；run-081-TC-SHOP-001-7.png",
+     "ok": true
+    },
+    {
+     "n": 8,
+     "expected": "三家在列表，连接「正常」或「需处理 · …」，shadow / shadow，回补排队中/进行中/已完成之一",
+     "observed": "列表 MY「正常」、PH「需处理 · 聊天不可用」、SG「正常」，三家 shadow / shadow；回补：GET /api/v1/shops 三家 backfill.state 都是 done，SG、PH 抽屉「历史回补 已完成 · 会话 1 · 订单 1」「已完成 · 会话 0 · 订单 1」；run-081-TC-SHOP-001-8.png、-8-SG.png、-8-PH.png",
+     "ok": true
+    },
+    {
+     "n": 9,
+     "expected": "signup1 的 /wb 待认领 15 秒内出现该会话",
+     "observed": "模拟器推送 code 10 聊天 HTTP 200 · 17 ms；发出后 3.0 秒在 /wb 待认领出现「SHOP001 B 081 · Wizard Shopee MY · 接入后第一条 · 待认领」；run-081-TC-SHOP-001-9a.png、-9.png",
+     "ok": true
+    }
+   ],
+   "notes": "第 3、8 步按 RUN-077 判法（区域在授权页「区域主机」；回补看店铺抽屉与接口）。第 8 步列表页没有回补列，在同一状态下补读抽屉与接口（见 deviations）；MY 抽屉截图拍在加载完成前，MY 的回补取自接口。控制台无报错。"
+  },
+  {
+   "id": "TC-AUTH-004",
+   "result": "通过",
+   "start": "2026-11-28 01:36:12",
+   "end": "2026-11-28 01:36:35",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": 1,
+     "expected": "跳到 /wb，顶栏账号卡显示 Nur Aisyah",
+     "observed": "01:36:12 点登录，跳到 /wb，账号卡「Nur Aisyah · Demo Store 员工 agent@demo.test」；run-081-TC-AUTH-004-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "账号弹层点「退出登录」跳到 /login",
+     "observed": "弹层（run-081-TC-AUTH-004-2a.png）点「退出登录」后地址 /login；run-081-TC-AUTH-004-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "直接打开 /wb 被带回 /login",
+     "observed": "地址 /login?next=%2Fwb；run-081-TC-AUTH-004-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "login 输出 200；/me HTTP 200，user.email agent@demo.test",
+     "observed": "login 200；/me HTTP 200，user.email agent@demo.test；run-081-TC-AUTH-004-4-5.txt",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "退出 200；/me 401 /errors/unauthenticated（不带请求体与 Content-Type 同样 200）",
+     "observed": "sign-out {\"success\":true} HTTP 200；/me HTTP 401 type /errors/unauthenticated；括号内写法另登录一次后不带体与头退出也是 HTTP 200；run-081-TC-AUTH-004-4-5.txt",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "owner /team 登录记录有 agent 成功记录，时间与第 1 步一致",
+     "observed": "登录记录里有 11-28 01:36 Nur Aisyah 成功 HeadlessChrome（与第 1 步一致），另有两条 curl 成功（第 4、5 步）与 01:34、01:35 两条 HeadlessChrome 成功（前两遍中断的脚本，见 deviations）；run-081-TC-AUTH-004-6.png",
+     "ok": true
+    }
+   ],
+   "notes": "登记的是第三遍；前两遍在第 1 步按按钮找账号卡超时（账号卡是链接），未执行退出。控制台无报错。"
+  },
+  {
+   "id": "TC-PERM-001",
+   "result": "通过",
+   "start": "2026-11-28 01:36:57",
+   "end": "2026-11-28 01:37:19",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": 1,
+     "expected": "owner 侧栏全量；没有用量卡；收起后只有「展开侧栏」；没有知识库；顶栏没有助手",
+     "observed": "工作台（待认领、AI 草稿、我处理中、他人处理中、已结束）、工单、订单与开票、看板、接待设置、店铺与连接、团队与权限、用量与套餐、商户设置，导航下只有「收起侧栏」；收起后侧栏按钮只有「展开侧栏」；无「知识库」；顶栏无「助手」；run-081-TC-PERM-001-1.png、-1b.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "lead：工作台（含他人处理中）、工单、订单与开票、看板、接待设置；没有店铺与连接等四项",
+     "observed": "工作台（待认领、AI 草稿、我处理中、他人处理中、已结束）、工单、订单与开票、看板、接待设置；没有店铺与连接、团队与权限、用量与套餐、商户设置；run-081-TC-PERM-001-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "agent：工作台五个子项、工单、订单与开票；没有看板、接待设置",
+     "observed": "工作台（待认领、AI 草稿、我处理中、他人处理中、已结束）、工单、订单与开票；无看板、接待设置；run-081-TC-PERM-001-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "三个 nav-summary 都 200、都没有 usage 键",
+     "observed": "浏览器会话与 curl 各请求一次：三个账号都 HTTP 200，键 counts、ticketsBadge、shopsAttention、unreadNotifications，没有 usage；run-081-TC-PERM-001-4.txt",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "owner 点接待设置进入 /reception；子导航依次 店铺模式、工作时间与转人工、语气与提示词、工单类型与时限、知识库",
+     "observed": "地址 /reception，子导航 店铺模式、工作时间与转人工、语气与提示词、工单类型与时限、知识库；run-081-TC-PERM-001-5.png",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "lead 进入 /reception/knowledge，子导航只有知识库",
+     "observed": "地址 /reception/knowledge，子导航只有「知识库」；run-081-TC-PERM-001-6.png",
+     "ok": true
+    }
+   ],
+   "notes": "控制台无报错。"
+  },
+  {
+   "id": "TC-PERM-002",
+   "result": "通过",
+   "start": "2026-11-28 01:37:19",
+   "end": "2026-11-28 01:37:47",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": 1,
+     "expected": "PUT reception/modes 403 /errors/forbidden",
+     "observed": "HTTP 403，type /errors/forbidden，code reception.manage；run-081-TC-PERM-002-1-3.txt",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "GET members 403",
+     "observed": "HTTP 403，/errors/forbidden，code team.manage",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "GET dashboard 403",
+     "observed": "HTTP 403，/errors/forbidden，code dashboard.view",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "/reception 原位显示「这个页面只对管理员开放」与返回工作台入口；点后回 /wb",
+     "observed": "「这个页面只对管理员开放 · 你在「Demo Store」的角色是员工…」与「返回工作台」（/wb），点后地址 /wb；run-081-TC-PERM-002-4.png、-4b.png",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "/settings/audit 近 7 天、操作人 Nur Aisyah：3 条权限被拒",
+     "observed": "3 行：被拒绝 GET /api/v1/dashboard、GET /api/v1/members、PUT /api/v1/reception/modes（11-28 01:37）；库里 action permission_denied 共 3 条；run-081-TC-PERM-002-5.png",
+     "ok": true
+    }
+   ],
+   "notes": "控制台无报错。"
+  },
+  {
+   "id": "TC-PERM-005",
+   "result": "通过",
+   "start": "2026-11-28 01:38:14",
+   "end": "2026-11-28 01:38:55",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "取 Other Store 的 OC、OT、OO、OI、OS 并记状态",
+     "observed": "OC 01a21e0e-708a…（closed、无处理人）、OT T-1001（open）、OO 576486316948490301（AWAITING_SHIPMENT）、OI INV-2026-000001（email sent、chat skipped）、OS Other TikTok VN（connected）；run-081-TC-PERM-005-4-*-pre.json",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "5 个 GET 都 404 /errors/not-found",
+     "observed": "会话、工单、订单、发票 PDF、店铺 5 个都 HTTP 404 /errors/not-found；run-081-TC-PERM-005-1-2.txt",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "5 个写操作都 404",
+     "observed": "claim、notes、cancel（Idempotency-Key tc-perm-005）、resend-email、disconnect 5 个都 HTTP 404 /errors/not-found",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "/wb/<OC> 显示「找不到或已删除」",
+     "observed": "会话栏显示「找不到或已删除」；run-081-TC-PERM-005-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "other 重读 5 个对象与前置记录相同",
+     "observed": "会话、订单、发票、店铺 JSON 与前置逐字节相同；工单只有 remainingSec 随时间变小（231705 → 231666），时间线没有 cross 备注；run-081-TC-PERM-005-4-*-post.json",
+     "ok": true
+    }
+   ],
+   "notes": "第 3 步控制台 3 条「Failed to load resource: 404」，是该会话接口按预期返回 404，未计为异常。"
+  },
+  {
+   "id": "TC-AI-001",
+   "result": "通过",
+   "start": "2026-11-28 01:39:49",
+   "end": "2026-11-28 01:40:57",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "C 记下本期已用 U 与 assist 次数 A0",
+     "observed": "U = 已用 0 次，辅助草稿 0 / 0；A 侧栏「AI 草稿 1」、列表头「待认领 1 · AI 1」；run-081-TC-AI-001-0.png、-0a.png",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "推送日志新增一条 Shopee code 10，HTTP 200",
+     "observed": "新增「code 10 聊天 HTTP 200 · 54 ms 买家：我的包裹到哪了」（买家 AI001 B 081）；run-081-TC-AI-001-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "20 秒内「AI 草稿」计数加 1，列表出现该会话，行上店铺 Demo Shopee MY",
+     "observed": "2.4 秒出现在 /wb?view=ai 列表「AI001 B 081 · Shopee · MY · Demo Shopee MY · AI 接待中 · 售前」；列表头「AI 1」→「AI 2」，侧栏「AI 草稿 1」→「AI 草稿 2」（3.9 秒）；run-081-TC-AI-001-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "时间线有买家消息；草稿 X、置信度 0.85；三个按钮",
+     "observed": "时间线「我的包裹到哪了 · [Shopee 机翻] …」；草稿 X =「您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。」，置信度 0.85，按钮 认领并发送 / 改后发送 / 忽略；run-081-TC-AI-001-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "草稿区消失；新增本方消息 X、已发送；会话进「我处理中」",
+     "observed": "草稿区消失；本方消息 X「Nur Aisyah 01:40 · 已发送」；会话头副标题「Demo Shopee MY · 我处理…」（窄栏截断），出现在「我处理中」列表；run-081-TC-AI-001-4.png、-4b.png",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "买家视图 1 条卖家消息，正文与 X 相同",
+     "observed": "模拟器该买家 1 条卖家文字消息，正文与 X 逐字相同；run-081-TC-AI-001-5.png",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "10 秒后刷新，X 只有 1 条",
+     "observed": "等 10 秒后打开 /wb/<会话>，正文 X 的本方消息 1 条；run-081-TC-AI-001-6.png",
+     "ok": true
+    },
+    {
+     "n": 7,
+     "expected": "已用 U + 1，assist A0 + 1",
+     "observed": "「已用 1 次」，辅助草稿 1 / 1，按店铺 Demo Shopee MY 1 次；run-081-TC-AI-001-7.png",
+     "ok": true
+    }
+   ],
+   "notes": "A 停在 /wb 后在第 2 步点侧栏「AI 草稿」看列表。本轮改动经过的工作台对话页：三个页面上下文均无控制台报错。"
+  },
+  {
+   "id": "TC-AI-002",
+   "result": "阻塞",
+   "start": null,
+   "end": null,
+   "baseline": null,
+   "steps": [],
+   "notes": "vn-mini 的 .env 没有 DEEPSEEK_API_KEY，本轮不往远端拷密钥；未执行，未改 AI_MODE。"
+  },
+  {
+   "id": "TC-ORD-015",
+   "result": "通过",
+   "start": "2026-11-28 01:41:50",
+   "end": "2026-11-28 01:42:10",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "Demo Shopee MY 新买家下单 O、发一条；Nur 认领并回复",
+     "observed": "买家 ORD015 B 081 下单 261127NT64L1D8（READY_TO_SHIP，Bamboo Fibre Bath Towel Set (3 pcs) · Sage Green ×1），发「请帮我开发票」；Nur 在 /wb/<会话> 点「认领」后回复「您好，马上为您开票」（已发送，译文 [译文] …）；run-081-TC-ORD-015-pre-sim.png、-pre.png",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "弹层类型 Invoice，订单 O 与商品行预填",
+     "observed": "类型选中 Invoice；「订单 261127NT64L1D8 · Demo Shopee MY」，商品行「Bamboo Fibre Bath Towel Set (3 pcs) ×1 MYR 45.90」；run-081-TC-ORD-015-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "弹层关闭；显示发票号 INV-<当年>-6 位",
+     "observed": "两个发送勾选都已勾；点「生成并发送」后弹层关闭，提示「已生成 INV-2026-000002 · 图片已发到聊天，邮件已发到 invoice1@demo.test」；run-081-TC-ORD-015-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "买家视图收到一张发票图片",
+     "observed": "模拟器该买家卖家消息：文字 1 条（前置回复）+ 图片 1 张；run-081-TC-ORD-015-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "发件箱有发往 invoice1、模板 invoice、带 PDF 附件、含发票号的邮件",
+     "observed": "invoice1@demo.test「Invoice INV-2026-000002 from Demo Store」模板 invoice，附件 INV-2026-000002.pdf，正文含 INV-2026-000002；run-081-TC-ORD-015-4.png",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "/orders/invoices 该行聊天「已发送」、邮件「已发送」",
+     "observed": "一行「INV-2026-000002 Invoice Demo Buyer Sdn Bhd 261127NT64L1D8 Demo Shopee MY MYR 50.80 聊天已发送 邮件已发送」；run-081-TC-ORD-015-5.png",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "下载 application/pdf，含发票号与抬头",
+     "observed": "点读屏名「下载 INV-2026-000002 的 PDF」触发下载 INV-2026-000002.pdf，同一链接 content-type application/pdf、13,321 字节；文本含 Invoice number INV-2026-000002 与 Demo Buyer Sdn Bhd；run-081-TC-ORD-015-6.pdf、-6.txt、-6.png",
+     "ok": true
+    }
+   ],
+   "notes": "发票号取自提示（RUN-080 已记：发票号只在提示里）。控制台无报错。"
+  },
+  {
+   "id": "TC-TKT-001",
+   "result": "通过",
+   "start": "2026-11-28 01:43:19",
+   "end": "2026-11-28 01:43:57",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "Demo TikTok MY 新买家下单并推进到 DELIVERED，没有会话；lead 登录",
+     "observed": "买家 TKT001 B 081 订单 576468177055623565：AWAITING_SHIPMENT → AWAITING_COLLECTION → IN_TRANSIT → DELIVERED，买家未开口；run-081-TC-TKT-001-pre-sim.png",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "推送新增 TikTok type 12，HTTP 200",
+     "observed": "点「买家申请退货退款」：新增「type 12 退货 HTTP 200 · 11 ms 退货 4035713726617892929 → RETURN_OR_REFUND_REQUEST_PENDING」；run-081-TC-TKT-001-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "新增工单 T：退货退款、待处理、时限来源平台、剩余时间、负责人 Arif Rahman；记 D1",
+     "observed": "T-1006 退货退款「待处理 · 待审核」「剩 47 小时 59 分 · 平台截止」负责人 Arif Rahman；D1 = 2026-11-30 01:43（接口 dueAt 2026-11-29T17:43:26Z）；run-081-TC-TKT-001-2.png、-2b.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "选同意退货提交：弹层关闭；T「等待中 · 等买家」；模拟器 AWAITING_BUYER_SHIP",
+     "observed": "弹层关闭；当前阶段「等待中 · 等买家」；模拟器退货单 AWAITING_BUYER_SHIP；run-081-TC-TKT-001-3a.png、-3.png、-3s.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "买家寄回后 T「处理中 · 待验货」，截止与 D1 不同",
+     "observed": "T「处理中 · 待验货」；接口 dueAt 2026-11-29T17:43:44Z，与 D1（17:43:26Z）不同；页面两次都显示到分钟「2026-11-30 01:43」，差 18 秒在页面上看不出；run-081-TC-TKT-001-4.png",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "收货后同意退款提交：模拟器 RETURN_OR_REFUND_REQUEST_COMPLETE；刷新后已解决",
+     "observed": "模拟器退货单 RETURN_OR_REFUND_REQUEST_COMPLETE；刷新后 T「已解决」（status resolved）；run-081-TC-TKT-001-5a.png、-5.png、-5s.png",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "时间线依次 6 条，人工来源「页面」、平台事件「平台」",
+     "observed": "平台事件建单（平台）、Arif Rahman 同意退货（页面）、平台事件 · 等买家寄回（平台）、平台事件 · 待验货（平台）、Arif Rahman 收货后同意退款（页面）、平台事件 · 退款完成（平台）；run-081-TC-TKT-001-6.png",
+     "ok": true
+    }
+   ],
+   "notes": "工单里买家名平台打码为 T****1 B* 0*1，按订单号定位。第 4 步的截止差异只在接口秒级可见（整条在 1 分钟内跑完），登记时请裁决是否按此判符合。控制台无报错。"
+  },
+  {
+   "id": "TC-KB-001",
+   "result": "通过",
+   "start": "2026-11-28 01:45:10",
+   "end": "2026-11-28 01:48:05",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "建分类「售后政策」返回 201；$KB 备好",
+     "observed": "POST categories HTTP 201；按 §3 配方只生成 保修政策.pdf（3,146,455 字节）、型号对照.xlsx（1,048,732 字节）、保修政策.md、运费说明.txt；run-081-TC-KB-001-pre.txt",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "子导航选中知识库；页签 问答…测试问答，打开选中问答；点资料后 tab=docs、「资料 0 / 500」与空态文字",
+     "observed": "aria-current 接待设置、知识库；页签 问答、经验卡、待审核、学习、资料、产品、测试问答，初始选中「问答」；点「资料」后地址 ?tab=docs，标题「资料 0 / 500」，空态「还没有资料。把产品手册、保修与退换政策拖到这里」；run-081-TC-KB-001-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "弹窗列两个文件与大小（3.0 MB、1.0 MB）都「等待上传」；格式与大小说明；按钮「上传 2 个文件」",
+     "observed": "保修政策.pdf 3.0 MB 等待上传、型号对照.xlsx 1.0 MB 等待上传；说明含「单个文件不超过 20 MB，PDF 以外的文件不超过 4 MB；PPT 请先导出为 PDF 再上传」；按钮「上传 2 个文件」；run-081-TC-KB-001-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "依次显示进度，都「已上传，排队解析」；底部「已上传 2 个」；按钮「完成」",
+     "observed": "分类选售后政策、站点全部站点；上传中读到进度状态，最后两项「已上传，排队解析」，底部「已上传 2 个」，按钮「完成」；run-081-TC-KB-001-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "两行、分类售后政策、站点全部站点；状态变「可用」，AI 可用开；「2 / 500」",
+     "observed": "两行由「排队中」变「可用」（4.1 秒），分类售后政策、全部站点，两个 AI 可用开关 aria-checked true，标题「资料 2 / 500」；run-081-TC-KB-001-4.png",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "地址带 tab=docs 与 doc=<ID>；抽屉标题文件名、可用、1 段分块、分类、全部站点、上传人林晓；原文件内嵌 PDF 预览",
+     "observed": "地址 ?tab=docs&doc=01a21e1d-25d3…；抽屉「保修政策.pdf · 可用 · 3.0 MB · 1 段分块」、分类售后政策、全部站点、「上传 2026-11-28 01:45 · 林晓」；「原文件」内嵌 iframe（639 × 630）显示 Chrome PDF 阅读器，工具栏「1 / 2」；run-081-TC-KB-001-5.png",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "多了 docTab=parsed；列出 #1「替身解析：保修政策.pdf」；刷新后仍停在解析内容",
+     "observed": "点「解析内容（1 段）」后地址加 docTab=parsed，列出「#1 替身解析：保修政策.pdf · 已显示 1 / 1 段」；刷新后抽屉仍开、选中「解析内容（1 段）」；run-081-TC-KB-001-6.png、-6b.png",
+     "ok": true
+    },
+    {
+     "n": 7,
+     "expected": "型号对照.xlsx 原文件无内嵌预览，写「这种格式不能在页面里预览…」；有下载原文件",
+     "observed": "无 iframe，文字「这种格式不能在页面里预览，点上方「下载原文件」查看；AI 用的是「解析内容」里的文字。」，有「下载原文件」；run-081-TC-KB-001-7.png",
+     "ok": true
+    },
+    {
+     "n": 8,
+     "expected": "200；items 2 条 ready、aiEnabled true、markets [\"ALL\"]、partsCount 与 chunksCount 1；counts {total:2,limit:500}",
+     "observed": "HTTP 200；两条 status ready、aiEnabled true、markets [\"ALL\"]、partsCount 1、chunksCount 1；counts {\"total\":2,\"limit\":500}；run-081-TC-KB-001-8.json",
+     "ok": true
+    }
+   ],
+   "notes": "浏览器用远端 Google Chrome 158.0.8127.37 无头（channel chrome），navigator.pdfViewerEnabled 为 true，第 5 步内嵌预览可观察；整条跑完即关闭。登记的是第二遍（第一遍在第 1 步定位标题超时，未上传）。后置 kbclear 第一次在 zsh 下陷入循环、触发 429，见 deviations；最终资料 0 份、只剩「未分类」（run-081-TC-KB-001-post.txt）。控制台无报错。"
+  },
+  {
+   "id": "TC-KB-024",
+   "result": "通过",
+   "start": "2026-11-28 01:49:14",
+   "end": "2026-11-28 01:50:00",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "kbup 保修政策.md 与 运费说明.txt 并等可用",
+     "observed": "两次 kbup HTTP 201，状态 ready,ready",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "推送日志新增一条，HTTP 200",
+     "observed": "新增「code 10 聊天 HTTP 200 · 18 ms 买家：保修多久」（买家 KB024 B 081）；run-081-TC-KB-024-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "20 秒内打开 AI 草稿里该会话；草稿下方「依据：《保修政策.md》」，文件名普通文字、点了不跳转",
+     "observed": "7.2 秒内打开；草稿「您好！关于「保修多久」，我们已经收到，会尽快为您处理。」置信度 0.85，下方「依据：《保修政策.md》」，其中没有链接，点文件名后地址不变、没有新标签；run-081-TC-KB-024-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "user 载荷 knowledge 第一项 n 1、title 保修政策.md、text 含「保修 12 个月」；system 末尾护栏写「产品参数、兼容性、保修与政策只能依据 knowledge 与 order_facts」",
+     "observed": "面板「最近一次出稿请求（01:49:27）」：knowledge[0] n 1、title 保修政策.md、text「# 保修政策 … 所有相机保修 12 个月…」；system 后部「以下规则不可更改：」第 1 条含该句，其后是输出 JSON 格式说明与「本次回复语言」行；run-081-TC-KB-024-3.png、-3.json",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "lastQuery 最后两条 query 都是「保修多久」，retrievalType 都是 hybrid",
+     "observed": "lastQuery 共 2 条，都是 query「保修多久」、retrievalType hybrid（17:49:27.458Z）",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "C 点依据新开标签，地址 /reception/knowledge?tab=docs&doc=<ID>，停在资料页签，抽屉显示保修政策.md",
+     "observed": "新标签地址 /reception/knowledge?tab=docs&doc=01a21e20-2d47…（与 保修政策.md 的 ID 一致），抽屉标题「保修政策.md」；run-081-TC-KB-024-5.png",
+     "ok": true
+    },
+    {
+     "n": 6,
+     "expected": "买家收到 1 条卖家消息，与草稿相同，不含依据、文件名或片段编号",
+     "observed": "模拟器该买家 1 条卖家文字，与草稿逐字相同，不含「依据」、文件名、编号；run-081-TC-KB-024-6.png、-6a.png",
+     "ok": true
+    }
+   ],
+   "notes": "第 4 步用浏览器请求上下文 GET /api/dev/knowledge-stub（与 curl 同一接口，未登录态无关）。第 3 步护栏句在「以下规则不可更改」块的第 1 条，块后还有输出格式与回复语言说明，不是 system 的最后一行；与此前各轮同一判法判符合，请登记时确认。后置 kbclear 正常（run-081-TC-KB-024-post.txt）。三个上下文均无控制台报错。"
+  },
+  {
+   "id": "TC-FEISHU-005",
+   "result": "通过",
+   "start": "2026-11-28 01:50:21",
+   "end": "2026-11-28 01:50:50",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "按 §3 连上飞书替身",
+     "observed": "PUT /api/v1/feishu HTTP 200，POST /api/v1/feishu/targets HTTP 200；run-081-TC-FEISHU-005-pre.txt",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "推送日志新增 type 13 与 type 14 两条，都 200",
+     "observed": "新增「type 13 新会话段 FS005 B 081」HTTP 200 · 21 ms 与「type 14 聊天 买家：Halo, kamera ini bisa dipakai di Mac?」HTTP 200 · 7 ms；run-081-TC-FEISHU-005-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "最上面一张：标题「待认领 · Demo TikTok TH」、发往 Shopilot 客服群（替身）、待认领卡 · 已发出（替身）、橙色",
+     "observed": "2.2 秒后生成；列表最上「Shopilot 客服群（替身） · 待认领 · Demo TikTok TH · 待认领卡 · 已发出（替身）」，template orange；run-081-TC-FEISHU-005-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "AI 总结行、字段行依次、无转人工原因、最近对话与译文",
+     "observed": "「AI 总结　AI 替身总结：买家发来新消息，正在等待客服认领。」；「平台 TikTok Shop · 泰国　买家 FS005 B 081　已等 不到 1 分钟」；无「转人工原因」；「最近对话 / 买家 01:50　Halo, kamera ini bisa dipakai di Mac? / 译文：[译文] Halo, kamera ini bisa dipakai di Mac?」；标题颜色 橙色；run-081-TC-FEISHU-005-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "认领链到 $B/wb/<会话>?claim=1&m=<商户>，打开会话链到 $B/wb/<会话>?m=<商户>；商户 ID 与 /me 相同",
+     "observed": "认领 → http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0?claim=1&m=01a21e0e-664d-75e0-9b10-84dbc64a9474；打开会话 → 同会话 ?m=同商户；/me active.merchantId 01a21e0e-664d-75e0-9b10-84dbc64a9474",
+     "ok": true
+    },
+    {
+     "n": 5,
+     "expected": "owner /wb 待认领有该会话，会话 ID 与按钮链接相同",
+     "observed": "/wb 待认领行「FS005 B 081 · TikTok · TH · Demo TikTok TH · 待认领 · 等待不到 1 分钟」，链接 /wb/01a21e21-81ed-73a6-8339-d991c0934dd0，与按钮一致；run-081-TC-FEISHU-005-5.png",
+     "ok": true
+    }
+   ],
+   "notes": "控制台无报错。"
+  },
+  {
+   "id": "TC-FEISHU-011",
+   "result": "通过",
+   "start": "2026-11-28 01:52:08",
+   "end": "2026-11-28 01:52:37",
+   "baseline": 1,
+   "steps": [
+    {
+     "n": "pre",
+     "expected": "Demo TikTok TH 新买家 X 发「claim me」、Y 发「just open」；记 L1、C、L2、D",
+     "observed": "X = FS011 X2 081、Y = FS011 Y2 081，各推 type 13、type 14 两条都 HTTP 200；两张待认领卡；L1 = /wb/01a21e22-da5a-7646-810d-7782d6b912b6?claim=1&m=01a21e0e-664d…（C），L2 = /wb/01a21e22-e22d-7197-a6dd-fd8b49dd0fbc?m=…（D）；当前商户 Demo Store；run-081-TC-FEISHU-011-pre-X.png、-pre-Y.png",
+     "ok": true
+    },
+    {
+     "n": 1,
+     "expected": "打开 C，提示「已认领」；头部「我处理中」、输入框可用；地址 /wb/<C> 无 claim 与 m",
+     "observed": "提示「已认领」；会话头「Demo TikTok TH · 我处理中」，无「认领」按钮，输入框可编辑；地址 /wb/01a21e22-da5a-7646-810d-7782d6b912b6；run-081-TC-FEISHU-011-1.png",
+     "ok": true
+    },
+    {
+     "n": 2,
+     "expected": "刷新后无已认领提示；审计计数 1",
+     "observed": "刷新后 4 秒内无提示；conversation_claimed 计数 1；run-081-TC-FEISHU-011-2.png",
+     "ok": true
+    },
+    {
+     "n": 3,
+     "expected": "再开 L1 直接打开 C，无提示；计数仍 1",
+     "observed": "地址 /wb/<C>，5 秒内无提示，计数 1；run-081-TC-FEISHU-011-3.png",
+     "ok": true
+    },
+    {
+     "n": 4,
+     "expected": "打开 L2：地址 /wb/<D>；D 仍待认领，头部有认领按钮，无提示",
+     "observed": "地址 /wb/01a21e22-e22d-7197-a6dd-fd8b49dd0fbc；有「认领」按钮、无提示；库里 handling_state awaiting_human、claimed_by 空；run-081-TC-FEISHU-011-4.png",
+     "ok": true
+    }
+   ],
+   "notes": "接在 TC-FEISHU-005 之后、同一套基线，沿用其前置建立的飞书替身连接。登记第二遍（第一遍 Y 的模拟器消息没发出，未打开任何链接）。提示用 150 ms 轮询 sonner 记录。控制台无报错。"
+  }
+ ],
+ "deviations": [
+  "TC-AUTH-004 前两遍作废（01:34:49、01:35:28）：脚本按按钮找顶栏账号卡，实际是链接（/wb?dialog=account，读屏名「账号与商户切换」），第 1 步登录已完成、在等账号卡时超时，未执行退出；第二遍是没改脚本的重跑（为看报错），同样超时。改按读屏名定位后从第 1 步重跑，登记第三遍。两遍各留下一条 agent@demo.test 成功登录记录（01:34、01:35），第 6 步列表里可见",
+  "TC-AUTH-004 第 5 步括号内的写法（不带请求体与 Content-Type 退出）另 login 一次后验证，HTTP 200，多一条 curl 成功登录记录",
+  "TC-SHOP-001 第 8 步同一状态补观察：列表页没有回补列，按 RUN-077 判法在 01:33:55 打开三家店铺抽屉并读 GET /api/v1/shops（三家 done），没有重做任何操作",
+  "TC-KB-001 第一遍作废（01:45:10）：第 1 步用文本「资料 0 / 500」定位，标题与计数是两个元素，超时；只打开了页面、没有上传。改按标题定位后从第 1 步重跑，登记第二遍；前置的分类「售后政策」在第一遍前建好（201），第二遍沿用",
+  "TC-KB-001 后置 kbclear 第一次（01:46:25）：ssh 命令在远端登录 shell zsh 里执行，多个资料 ID 不分词，DELETE 地址非法、curl 没有发出，循环约 600 次列资料，触发会话限流（3 次 429），一份也没删；等限流复位后（01:47:26）手动 DELETE 一份（204）诊断，再用有上限的循环删另一份（204）与分类「售后政策」（200），结果资料 0 份、分类只剩「未分类」。随后在函数文件开头加 setopt SH_WORD_SPLIT，TC-KB-024 后置的 kbclear 一次清空。与 RUN-078 ⑩、RUN-080 记录的问题相同",
+  "TC-FEISHU-011 第一遍作废（01:51:21）：前置里 X（FS011 X 081）发出「claim me」（type 13、14 都 200，生成待认领卡），新建 Y（FS011 Y 081）后模拟器输入框刚重渲染，「发送」按钮禁用，点击超时，Y 没有发言，没有打开任何卡片链接。脚本改为等「发送」可用再点，换新买家 FS011 X2 081、FS011 Y2 081 从前置重跑，登记第二遍",
+  "TC-PERM-001 第 4 步先用三个浏览器登录会话请求，再按用例用 curl 会话各请求一次，两次结果相同；TC-KB-024 第 4 步用浏览器请求上下文 GET /api/dev/knowledge-stub 代替 curl（同一接口，不带登录态）",
+  "TC-AI-002 阻塞：vn-mini 的 .env 没有 DEEPSEEK_API_KEY，本轮不往远端拷密钥；未改 AI_MODE"
+ ],
+ "leftovers": [
+  "FS011 X 081（Demo TikTok TH）：TC-FEISHU-011 第一遍的买家，已发「claim me」，Shopilot 会话待认领、无处理人，飞书替身投递里有一张对应的待认领卡（01:51:23）",
+  "FS011 Y 081（Demo TikTok TH）：TC-FEISHU-011 第一遍新建的模拟器买家，未发言，Shopilot 里没有会话",
+  "agent@demo.test 额外的成功登录记录：01:34、01:35 两条 HeadlessChrome（TC-AUTH-004 前两遍），以及第 5 步括号写法多出的一条 curl",
+  "Demo Store 的飞书替身连接（TC-FEISHU-005 前置建立）保持连接，用例没有要求断开",
+  "TC-KB-001 后置诊断时手动 DELETE 了一份资料，最终状态与 kbclear 相同（0 份资料、只剩未分类）"
+ ],
+ "consoleErrors": "全部浏览器上下文监听 console error 与 pageerror：只有 TC-PERM-005 第 3 步打开跨商户会话时 3 条「Failed to load resource: 404」（预期的 404），工作台对话页（TC-AI-001、TC-ORD-015、TC-KB-024、TC-FEISHU-011）没有报错",
+ "evidence": "docs/test-runs/run-081-TC-*（截图、接口返回、查询输出、发票 PDF 与文本）；run-081-<TC>-obs.json 是各用例脚本的逐步原始观察（含作废的那几遍）"
+}

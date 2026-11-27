@@ -1,0 +1,99 @@
+{
+ "tc": "TC-KB-024",
+ "runs": [
+  {
+   "start": "01:49:16",
+   "steps": {
+    "1": {
+     "simConv": "7124112451865488920",
+     "added": [
+      {
+       "id": "0bb80cd8-55e4-4039-a4a3-df45c0585fa8",
+       "platform": "shopee",
+       "event": 10,
+       "http": 200,
+       "ms": 18,
+       "summary": "聊天 买家：保修多久",
+       "at": "2026-11-27T17:49:19.584Z"
+      }
+     ],
+     "at": "01:49:21"
+    },
+    "2": {
+     "convId": "01a21e20-4042-7406-ab74-047733ea2718",
+     "openedWithinMs": 7162,
+     "citation": "依据：《保修政策.md》",
+     "linksInCitation": 0,
+     "afterClick": {
+      "url": "http://127.0.0.1:3360/wb/01a21e20-4042-7406-ab74-047733ea2718?view=ai",
+      "sameUrl": true,
+      "newPages": 0
+     },
+     "draftText": "您好！关于「保修多久」，我们已经收到，会尽快为您处理。",
+     "at": "01:49:30"
+    },
+    "3": {
+     "summary": "最近一次出稿请求（01:49:27）",
+     "knowledge0": {
+      "n": 1,
+      "title": "保修政策.md",
+      "hasText": true,
+      "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。"
+     },
+     "systemTail": "\"ticket_summary\": \"建工单时一句话写要跟进什么，否则 null\"}}。\nconfidence 表示你对回复事实正确且解决了问题的把握；缺少依据时 confidence 不高于 0.5。\ninsufficient：order_facts 与 knowledge 都不足以回答买家的问题时为 true。used_sources 只列回复里真正用到的片段编号，没用到就给空数组。\n本次回复语言：Simplified Chinese。reply 只用 Simplified Chinese 写，不夹用别的语言。",
+     "guardHit": true,
+     "apiLastAt": "2026-11-27T17:49:27.470Z",
+     "at": "01:49:31"
+    },
+    "4": {
+     "lastTwo": [
+      {
+       "at": "2026-11-27T17:49:27.458Z",
+       "query": "保修多久",
+       "instance": "sp-84dbc64a9474",
+       "maxResults": 20,
+       "retrievalType": "hybrid"
+      },
+      {
+       "at": "2026-11-27T17:49:27.458Z",
+       "query": "保修多久",
+       "instance": "sp-84dbc64a9474",
+       "maxResults": 20,
+       "retrievalType": "hybrid"
+      }
+     ],
+     "total": 2,
+     "at": "01:49:32"
+    },
+    "5": {
+     "href": "/reception/knowledge?tab=docs&doc=01a21e20-2d47-705d-b4c2-dd575a8d818f",
+     "newTabUrl": "http://127.0.0.1:3360/reception/knowledge?tab=docs&doc=01a21e20-2d47-705d-b4c2-dd575a8d818f",
+     "mdId": "01a21e20-2d47-705d-b4c2-dd575a8d818f",
+     "urlMatches": true,
+     "selectedTab": "原文件",
+     "drawerTitle": "保修政策.md",
+     "at": "01:49:37"
+    },
+    "6": {
+     "seller": [
+      {
+       "kind": "text",
+       "text": "您好！关于「保修多久」，我们已经收到，会尽快为您处理。"
+      }
+     ],
+     "equalsDraft": true,
+     "containsCite": false,
+     "at": "01:49:41"
+    },
+    "console": {
+     "A": [],
+     "B": [],
+     "C": [],
+     "at": "01:49:41"
+    }
+   },
+   "errors": [],
+   "end": "01:49:41"
+  }
+ ]
+}

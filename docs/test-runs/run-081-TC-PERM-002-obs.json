@@ -1,0 +1,33 @@
+{
+ "tc": "TC-PERM-002",
+ "runs": [
+  {
+   "start": "01:37:39",
+   "steps": {
+    "4": {
+     "url0": "http://127.0.0.1:3360/reception",
+     "main": "这个页面只对管理员开放 | 你在「Demo Store」的角色是员工。需要时请联系管理员调整角色。 | 返回工作台",
+     "entry": "返回工作台",
+     "href": "/wb",
+     "after": "http://127.0.0.1:3360/wb",
+     "at": "01:37:41"
+    },
+    "5": {
+     "url": "http://127.0.0.1:3360/settings/audit?range=7d&actor=01a21e0e-66ec-763e-a2f7-49603afeb524",
+     "rows": [
+      "11-28 01:37 Nur Aisyah 页面 账号与登录 被拒绝：GET /api/v1/dashboard",
+      "11-28 01:37 Nur Aisyah 页面 账号与登录 被拒绝：GET /api/v1/members",
+      "11-28 01:37 Nur Aisyah 页面 账号与登录 被拒绝：PUT /api/v1/reception/modes"
+     ],
+     "at": "01:37:47"
+    },
+    "console": {
+     "errors": [],
+     "at": "01:37:47"
+    }
+   },
+   "errors": [],
+   "end": "01:37:47"
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "tc": "TC-FEISHU-011",
+ "runs": [
+  {
+   "start": "01:51:21",
+   "steps": {
+    "console": {
+     "A": [],
+     "B": [],
+     "at": "01:51:54"
+    }
+   },
+   "errors": [
+    "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: '发送', exact: true })\n    - locator resolved to <button disabled type=\"button\" data-size=\"sm\" data-slot=\"button\" data-variant=\"default\" class=\"state-layer focus-ring group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-sm font-medium whitespace-nowrap select-none transition-transform duration-(--semantic-motion-duration-fast) active:not-aria-[haspopup]:scale-[0.98] disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrin…>…</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n    - element is not stable\n  - retrying click action\n    - waiting for element to be visible, enabled and stable\n  - element was detached from the DOM, retrying\n    - locator resolved to <button disabled type=\"button\" data-size=\"sm\" data-slot=\"button\" data-variant=\"default\" class=\"state-layer focus-ring group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-sm font-medium whitespace-nowrap select-none transition-transform duration-(--semantic-motion-duration-fast) active:not-aria-[haspopup]:scale-[0.98] disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrin…>…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 100ms\n    58 × waiting for element to be visible, enabled and stable\n       - element is not enabled\n     - retrying click action\n       - waiting 500ms\n"
+   ],
+   "end": "01:51:54"
+  },
+  {
+   "start": "01:52:08",
+   "steps": {
+    "1": {
+     "url": "http://127.0.0.1:3360/wb/01a21e22-da5a-7646-810d-7782d6b912b6",
+     "toasts": [
+      "已认领"
+     ],
+     "headerHasMine": 2,
+     "claimBtn": 0,
+     "composerEditable": true,
+     "header": "FS011 Y2 081 | 01:52 | TikTok · TH | Demo TikTok TH | just open | 待认领 · 等待不到 1 分钟",
+     "at": "01:52:22"
+    },
+    "2": {
+     "url": "http://127.0.0.1:3360/wb/01a21e22-da5a-7646-810d-7782d6b912b6",
+     "toasts": [],
+     "auditCount": "1",
+     "at": "01:52:26"
+    },
+    "3": {
+     "url": "http://127.0.0.1:3360/wb/01a21e22-da5a-7646-810d-7782d6b912b6",
+     "toasts": [],
+     "auditCount": "1",
+     "at": "01:52:31"
+    },
+    "4": {
+     "url": "http://127.0.0.1:3360/wb/01a21e22-e22d-7197-a6dd-fd8b49dd0fbc",
+     "toasts": [],
+     "claimBtn": 1,
+     "pendingText": 1,
+     "header": "FS011 Y2 081 | 01:52 | TikTok · TH | Demo TikTok TH | just open | 待认领 · 等待不到 1 分钟",
+     "db": "awaiting_human|",
+     "at": "01:52:37"
+    },
+    "pre": {
+     "pushesX": [
+      {
+       "id": "f224c190-8abf-4b27-9218-4565c925ed7d",
+       "platform": "tiktok",
+       "event": 14,
+       "http": 200,
+       "ms": 8,
+       "summary": "聊天 买家：claim me",
+       "at": "2026-11-27T17:52:09.981Z"
+      },
+      {
+       "id": "aa3c94b6-15df-484d-a286-852f8d4a4194",
+       "platform": "tiktok",
+       "event": 13,
+       "http": 200,
+       "ms": 16,
+       "summary": "新会话段 FS011 X2 081",
+       "at": "2026-11-27T17:52:09.972Z"
+      }
+     ],
+     "pushesY": [
+      {
+       "id": "1eaaf3d6-9c64-48bd-8f32-b93b6b9a6253",
+       "platform": "tiktok",
+       "event": 14,
+       "http": 200,
+       "ms": 15,
+       "summary": "聊天 买家：just open",
+       "at": "2026-11-27T17:52:11.845Z"
+      },
+      {
+       "id": "9febc52e-ef1c-4f0c-a8df-3fc260202884",
+       "platform": "tiktok",
+       "event": 13,
+       "http": 200,
+       "ms": 18,
+       "summary": "新会话段 FS011 Y2 081",
+       "at": "2026-11-27T17:52:11.830Z"
+      }
+     ],
+     "L1": "http://127.0.0.1:3360/wb/01a21e22-da5a-7646-810d-7782d6b912b6?claim=1&m=01a21e0e-664d-75e0-9b10-84dbc64a9474",
+     "L2": "http://127.0.0.1:3360/wb/01a21e22-e22d-7197-a6dd-fd8b49dd0fbc?m=01a21e0e-664d-75e0-9b10-84dbc64a9474",
+     "C": "01a21e22-da5a-7646-810d-7782d6b912b6",
+     "D": "01a21e22-e22d-7197-a6dd-fd8b49dd0fbc",
+     "cardKinds": [
+      "unclaimed",
+      "unclaimed"
+     ],
+     "currentMerchant": "Demo Store",
+     "at": "01:52:16"
+    },
+    "console": {
+     "A": [],
+     "B": [],
+     "at": "01:52:37"
+    }
+   },
+   "errors": [],
+   "end": "01:52:37"
+  }
+ ]
+}

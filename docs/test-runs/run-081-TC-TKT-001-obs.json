@@ -1,0 +1,152 @@
+{
+ "tc": "TC-TKT-001",
+ "runs": [
+  {
+   "start": "01:43:19",
+   "steps": {
+    "1": {
+     "added": [
+      {
+       "id": "fd27f06d-ac25-414e-a94b-ce6cda4b2924",
+       "platform": "tiktok",
+       "event": 12,
+       "http": 200,
+       "ms": 11,
+       "summary": "退货 4035713726617892929 → RETURN_OR_REFUND_REQUEST_PENDING",
+       "at": "2026-11-27T17:43:26.212Z"
+      }
+     ],
+     "afterSale": [
+      {
+       "id": "4035713726617892929",
+       "status": "RETURN_OR_REFUND_REQUEST_PENDING"
+      }
+     ],
+     "at": "01:43:28"
+    },
+    "2": {
+     "ticket": {
+      "id": "01a21e1a-db3a-77b3-805c-2b92a49acbcd",
+      "number": "T-1006",
+      "type": "return_refund",
+      "status": "open",
+      "phase": "待审核",
+      "dueAt": "2026-11-29T17:43:26.000Z",
+      "dueSource": "platform",
+      "assignee": "Arif Rahman"
+     },
+     "row": "T-1006 退货退款 T****1 B* 0*1 TikTok · MY Demo TikTok MY 订单 576468177055623565 · Wrong product was sent 待处理 · 待审核 RETURN_OR_REFUND_REQUEST_PENDING 剩 47 小时 59 分 平台截止 A Arif Rahman 11-28 01:43 ",
+     "apiKeys": [
+      "id",
+      "number",
+      "type",
+      "origin",
+      "status",
+      "waitingOn",
+      "phase",
+      "platformStatus",
+      "shop",
+      "buyerName",
+      "orderId",
+      "externalOrderId",
+      "conversationId",
+      "description",
+      "assignee",
+      "dueAt",
+      "dueSource",
+      "overdue",
+      "remainingSec",
+      "platformDriven",
+      "version",
+      "createdAt",
+      "updatedAt",
+      "resolvedAt"
+     ],
+     "at": "01:43:32"
+    },
+    "3": {
+     "d1Page": "T-1006 · 退货退款 | T****1 B* 0*1 · TikTok MY · Demo TikTok MY · 订单 576468177055623565 | 转发到飞书 | 返回列表 | 进度 | TikTok 退货退款由平台事件驱动，事件到达后自动推进 | 待处理 · 待审核 | 1 | 待审核 | （当前） | 2 | 等买家寄回 | 3 | 待验货 | 4 | 退款完成 | 平台状态 退货退款待处理 · 卖家下一步 SELLER_RESPOND_RETURN | 说明：Wrong product was sent | 时间线 | 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 | 平台事件建单 T-1006 · 退货退款待处理 | 11-28 01:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 11-30 01:43 | 平台 | 内部备注 | 0 / 2000 | 加备注 | 时限 | 来源：平台截止 | 剩 47 小时 59 分 | 平台截止 2026-11-30 01:43 | 取自平台字段 seller_next_action_response.deadline；截止前 6 小时提醒负责人 | 改时限 | 关联 | 订单 576468177055623565 | Bamboo Fibre Bath Towel Set (3 pcs) ×1 · MYR 47.80 · 已送达 | 订单 | 退货单 4035713726617892929 | 退货退款待处理 · 原因「Wrong product was sent」 | 操作 | 当前阶段：待处理 · 待审核 | 处理申请 | 在订单页查看 | 负责人 | Arif Rahman · 组长 | 只列负责这家店的成员；改派后通知新负责人 | 由平台事件关闭 | 作废",
+     "after": "T-1006 · 退货退款 | T****1 B* 0*1 · TikTok MY · Demo TikTok MY · 订单 576468177055623565 | 转发到飞书 | 返回列表 | 进度 | TikTok 退货退款由平台事件驱动，事件到达后自动推进 | 等待中 · 等买家 | 待审核 | （已完成） | 2 | 等买家寄回 | （当前） | 3 | 待验货 | 4 | 退款完成 | 平台状态 等买家寄回 | 说明：Wrong product was sent | 时间线 | 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 | 平台事件建单 T-1006 · 退货退款待处理 | 11-28 01:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 11-30 01:43 | 平台 | Arif Rahman 同意退货 | 11-28 01:43 | 页面 | 平台事件 · 等买家寄回 | 11-28 01:43 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 | 平台 | 内部备注 | 0 / 2000 | 加备注 | 时限 | 来源：无 | — | 等待中不计时 | 改时限 | 关联 | 订单 576468177055623565 | Bamboo Fibre Bath Towel Set (3 pcs) ×1 · MYR 47.80 · 已送达 | 订单 | 退货单 4035713726617892929 | 等买家寄回 · 原因「Wrong product was sent」 | 操作 | 当前阶段：等待中 · 等买家 | 处理申请 | 在订单页查看 | 负责人 | Arif Rahman · 组长 | 只列负责这家店的成员；改派后通知新负责人 | 由平台事件关闭 | 作废",
+     "simReturn": [
+      "AWAITING_BUYER_SHIP"
+     ],
+     "at": "01:43:43"
+    },
+    "4": {
+     "page": "T-1006 · 退货退款 | T****1 B* 0*1 · TikTok MY · Demo TikTok MY · 订单 576468177055623565 | 转发到飞书 | 返回列表 | 进度 | TikTok 退货退款由平台事件驱动，事件到达后自动推进 | 处理中 · 待验货 | 待审核 | （已完成） | 等买家寄回 | （已完成） | 3 | 待验货 | （当前） | 4 | 退款完成 | 平台状态 买家已寄回 · 卖家下一步 SELLER_RESPOND_RECEIVE_PACKAGE | 说明：Wrong product was sent | 时间线 | 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 | 平台事件建单 T-1006 · 退货退款待处理 | 11-28 01:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 11-30 01:43 | 平台 | Arif Rahman 同意退货 | 11-28 01:43 | 页面 | 平台事件 · 等买家寄回 | 11-28 01:43 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 | 平台 | 平台事件 · 待验货 | 11-28 01:43 · 处理中 · 待验货 · 买家已寄回 · 截止 11-30 01:43 | 平台 | 内部备注 | 0 / 2000 | 加备注 | 时限 | 来源：平台截止 | 剩 47 小时 59 分 | 平台截止 2026-11-30 01:43 | 取自平台字段 seller_next_action_response.deadline；截止前 6 小时提醒负责人 | 改时限 | 关联 | 订单 576468177055623565 | Bamboo Fibre Bath Towel Set (3 pcs) ×1 · MYR 47.80 · 已送达 | 订单 | 退货单 4035713726617892929 | 买家已寄回 · 原因「Wrong product was sent」 | 操作 | 当前阶段：处理中 · 待验货 | 处理申请 | 在订单页查看 | 负责人 | Arif Rahman · 组长 | 只列负责这家店的成员；改派后通知新负责人 | 由平台事件关闭 | 作废",
+     "dueAt": "2026-11-29T17:43:44.000Z",
+     "status": "in_progress",
+     "phase": "待验货",
+     "waitingOn": null,
+     "simReturn": [
+      "BUYER_SHIPPED_ITEM"
+     ],
+     "at": "01:43:49"
+    },
+    "5": {
+     "simReturn": [
+      "RETURN_OR_REFUND_REQUEST_COMPLETE"
+     ],
+     "status": "resolved",
+     "page": "T-1006 · 退货退款 | T****1 B* 0*1 · TikTok MY · Demo TikTok MY · 订单 576468177055623565 | 转发到飞书 | 返回列表 | 进度 | TikTok 退货退款由平台事件驱动，事件到达后自动推进 | 已解决 | 待审核 | （已完成） | 等买家寄回 | （已完成） | 待验货 | （已完成） | 退款完成 | （已完成） | 平台状态 退款完成 | 说明：Wrong product was sent | 时间线 | 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 | 平台事件建单 T-1006 · 退货退款待处理 | 11-28 01:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 11-30 01:43 | 平台 | Arif Rahman 同意退货 | 11-28 01:43 | 页面 | 平台事件 · 等买家寄回 | 11-28 01:43 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 | 平台 | 平台事件 · 待验货 | 11-28 01:43 · 处理中 · 待验货 · 买家已寄回 · 截止 11-30 01:43 | 平台 | Arif Rahman 收货后同意退款 | 11-28 01:43 | 页面 | 平台事件 · 退款完成 | 11-28 01:43 · 已解决 · 退款完成 · 截止 11-30 01:43 | 平台 | 内部备注 | 0 / 2000 | 加备注 | 时限 | 来源：平台截止 | — | 平台截止 2026-11-30 01:43 | 取自平台截止字段；截止前 6 小时提醒负责人 | 关联 | 订单 576468177055623565 | Bamboo Fibre Bath Towel Set (3 pc",
+     "at": "01:43:57"
+    },
+    "6": {
+     "page": "T-1006 · 退货退款 | T****1 B* 0*1 · TikTok MY · Demo TikTok MY · 订单 576468177055623565 | 转发到飞书 | 返回列表 | 进度 | TikTok 退货退款由平台事件驱动，事件到达后自动推进 | 已解决 | 待审核 | （已完成） | 等买家寄回 | （已完成） | 待验货 | （已完成） | 退款完成 | （已完成） | 平台状态 退款完成 | 说明：Wrong product was sent | 时间线 | 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 | 平台事件建单 T-1006 · 退货退款待处理 | 11-28 01:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 11-30 01:43 | 平台 | Arif Rahman 同意退货 | 11-28 01:43 | 页面 | 平台事件 · 等买家寄回 | 11-28 01:43 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 | 平台 | 平台事件 · 待验货 | 11-28 01:43 · 处理中 · 待验货 · 买家已寄回 · 截止 11-30 01:43 | 平台 | Arif Rahman 收货后同意退款 | 11-28 01:43 | 页面 | 平台事件 · 退款完成 | 11-28 01:43 · 已解决 · 退款完成 · 截止 11-30 01:43 | 平台 | 内部备注 | 0 / 2000 | 加备注 | 时限 | 来源：平台截止 | — | 平台截止 2026-11-30 01:43 | 取自平台截止字段；截止前 6 小时提醒负责人 | 关联 | 订单 576468177055623565 | Bamboo Fibre Bath Towel Set (3 pcs) ×1 · MYR 47.80 · 已送达 | 订单 | 退货单 4035713726617892929 | 退款完成 · 原因「Wrong product was sent」 | 操作 | 当前阶段：已解决 | 已解决 · 11-28 01:43 | 负责人 | Arif Rahman（本人）",
+     "timelineApi": [
+      {
+       "kind": "created",
+       "actor": null,
+       "source": "webhook"
+      },
+      {
+       "kind": "action",
+       "actor": "Arif Rahman",
+       "source": "page"
+      },
+      {
+       "kind": "platform_event",
+       "actor": null,
+       "source": "webhook"
+      },
+      {
+       "kind": "platform_event",
+       "actor": null,
+       "source": "webhook"
+      },
+      {
+       "kind": "action",
+       "actor": "Arif Rahman",
+       "source": "page"
+      },
+      {
+       "kind": "platform_event",
+       "actor": null,
+       "source": "webhook"
+      }
+     ],
+     "at": "01:43:57"
+    },
+    "pre": {
+     "simConv": "7494560109732357199",
+     "orderId": "576468177055623565",
+     "statusPath": [
+      "AWAITING_SHIPMENT",
+      "AWAITING_COLLECTION",
+      "IN_TRANSIT",
+      "DELIVERED"
+     ],
+     "buyerThreadStarted": false,
+     "at": "01:43:26"
+    },
+    "console": {
+     "A": [],
+     "B": [],
+     "at": "01:43:57"
+    }
+   },
+   "errors": [],
+   "end": "01:43:57"
+  }
+ ]
+}

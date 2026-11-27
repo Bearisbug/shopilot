@@ -1,0 +1,116 @@
+{
+ "tc": "TC-AUTH-001",
+ "runs": [
+  {
+   "start": "01:32:29",
+   "steps": {
+    "1": {
+     "fields": [
+      "工作邮箱",
+      "密码",
+      "你的姓名",
+      "商户名",
+      "商户时区"
+     ],
+     "timezone": "Asia/Kuala_Lumpur（UTC+8）",
+     "submit": "创建商户",
+     "at": "01:32:30"
+    },
+    "2": {
+     "signupStatus": 201,
+     "url": "http://127.0.0.1:3360/shops/connect",
+     "shopee": 1,
+     "tiktok": 1,
+     "main": "接入平台应用\n\n第 1 步，共 4 步 · 先在平台建一个应用，Shopilot 带你做\n\n1\n选择平台\n（当前）\n两个平台选一\n2\n应用凭证\n粘贴后自动校验\n3\n授权店铺\n店主账号确认\n4\n检查并完成\n能力 · 历史记录 · AI\n选择要连接的平台\n\n两个平台都要先由你在平台上建一个应用；已经有了就直接填\n\nShopee\n\n在 Shopee 开放平台建一个 Seller In-house System 应用\n\n需要准备\n中国营业执照\n店铺主账号\n近 30 天至少 30 单\n客户经理邮箱\n\n缺了哪项先问你的客户经理；不缺也能先看步骤。\n\n已有应用，直接填\n还没有应用，跟着建\nTikTok Shop\n\n在 TikTok Shop Partner Center 用店铺账号建一个自研应用\n\n需要准备\n已通过平台资质审核（KYB）的店铺账号\n已绑定的客户经理\n\n缺了哪项先问你的客户经理；不缺也能先看步骤。\n\n已有应用，直接填\n还没有应用，跟着建\n还没有接入店铺\n\n每个平台接一个应用；同一应用下的店（Shopee 主账号下的店、TikTok 各站点）都从这里授权进来。\n\n卡在平台后台某一步？\n\n约 Shopilot 支持人员视频指导：由你本人操作，Shopilot 不要你的平台账号和密码。\n\n预约远程协助",
+     "at": "01:32:32"
+    },
+    "3": {
+     "navLinks": [
+      "工作台",
+      "待认领",
+      "AI 草稿",
+      "我处理中",
+      "他人处理中",
+      "已结束",
+      "工单",
+      "订单与开票",
+      "看板",
+      "接待设置",
+      "店铺与连接",
+      "团队与权限",
+      "用量与套餐",
+      "商户设置"
+     ],
+     "at": "01:32:32"
+    },
+    "4": {
+     "status": 200,
+     "active": {
+      "merchantId": "01a21e10-dd5f-7063-8d6d-4dd84396a71a",
+      "merchantName": "Signup Store",
+      "timezone": "Asia/Kuala_Lumpur",
+      "membershipId": "01a21e10-dd61-73bd-9ff3-a4689f74255b",
+      "role": "admin",
+      "isOwner": true,
+      "shopIds": null,
+      "shops": [],
+      "disconnectedShops": [],
+      "permissions": [
+       "wb.handle",
+       "wb.transfer",
+       "wb.team",
+       "wb.allShops",
+       "orders.use",
+       "tickets.own",
+       "tickets.manage",
+       "dashboard.view",
+       "reception.manage",
+       "knowledge.manage",
+       "products.manage",
+       "shops.manage",
+       "team.manage",
+       "billing.manage",
+       "billing.owner",
+       "settings.manage",
+       "settings.owner"
+      ],
+      "merchantStatus": "active"
+     },
+     "at": "01:32:32"
+    },
+    "5": {
+     "apiStatus": 200,
+     "top": [
+      {
+       "to": "signup1@demo.test",
+       "template": "verify_email",
+       "subject": "确认你的 Shopilot 邮箱"
+      },
+      {
+       "to": "duc@demo.test",
+       "template": "invoice",
+       "subject": "Invoice INV-2026-000001 from Other Store"
+      },
+      {
+       "to": "kittipong@demo.test",
+       "template": "invoice",
+       "subject": "Receipt RCT-2026-000001 from Demo Store"
+      }
+     ],
+     "pageTop": "发件箱\n\n本期邮件不外发，邀请、重置密码、提醒、发票邮件都写在这里。链接可直接点开。\n\n邮件\n飞书卡片\n按收件人筛选\n筛选\nsignup1@demo.test\n2026/11/28 01:32:31\n确认你的 Shopilot 邮箱\nverify_email\nduc@demo.test\n2026/11/28 01:29:53\nInvoice INV-2026-000001 from Other Store\ninvoice · 1 个附件\nkittipong@demo.test\n2026/11/28 01:29:53\nReceipt RCT-2026-000001 from Demo Store\ninvoice · 1 个附件\nhafiz@demo.test\n2026/11/28 01:29:53\nInvoice INV-2026-000001 from Demo Store\ninvoice · 1 个附件\n\n选一封邮件\n\n左侧点开后在这里看正文、链接与附件。",
+     "at": "01:32:34"
+    },
+    "6": {
+     "table": "团队与权限\n\n1 名成员 · 0 个邀请待接受 · 席位 1 / 10\n\n0\n\n本周人工处理会话段 · 11-23 起\n\n本周\n\n这个周期还没有人工处理的会话\n\n成员认领并回复会话后，这里按人显示处理量。\n\n在线\n1 / 1 人\n已启用 1 人\n人工首响中位\n—\n买家等人工到首次人工回复，含平台后台回复，只累计工作时段\n最长待认领\n—\n当前排队最久的会话\n成员\n\n负责店铺决定组长和员工能看到哪些会话与工单\n\n全部角色\n全部状态\n成员\t角色\t负责店铺\t状态\t\n操作\n\n\n测\n\n测试店主\n账号所有者\n\nsignup1@demo.test\n\n本周处理 —\n\n\t管理员\t全部店铺\t\n在线\t\n角色\n\n1 人 + 0 个邀请 · 改角色立即生效并留痕\n\n权限表\n管理员\n全部店铺与配置 · 含账号所有者\n1 人\n组长\n负责店铺的会话、工单、看板\n0 人\n员工\n负责店铺的会话与指派的工单\n0 人\n邀请\n分配店铺\n登录记录\n最近操作\n\n团队与权限相关的审计记录\n\n全部\n\n还没有团队操作。",
+     "at": "01:32:36"
+    },
+    "console": {
+     "errors": [],
+     "at": "01:32:36"
+    }
+   },
+   "errors": [],
+   "end": "01:32:36"
+  }
+ ]
+}

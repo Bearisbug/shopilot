@@ -1,0 +1,35 @@
+{
+ "tc": "TC-PERM-005",
+ "runs": [
+  {
+   "start": "01:38:43",
+   "steps": {
+    "3": {
+     "url": "http://127.0.0.1:3360/wb/01a21e0e-708a-7284-a207-706e5acb73b7",
+     "main": "聚合客服 | 4 家店 · 待认领 6 · AI 2 | 全部平台 | 全部店铺 | H | Hafiz Rahman | 01:22 | TikTok · MY | Demo TikTok MY | Tuala ni ada warna lain tak? Nak beli lagi satu set. | 待认领 · 等 17 分钟 | พ | พลอย | 01:13 | TikTok · TH | Demo TikTok TH | มีโค้ดส่วนลดไหมคะ | 待认领 · 等 27 分钟 | P | priyanair | 01:07 | Shopee · SG | Demo Shopee SG | App says delivered but I didn't receive anything. Can you check with the courier? | 待认领 · 等 31 分钟 | A | arjunk_my | 00:50 | Shopee · MY | Demo Shopee MY | Is this towel set quick-dry? And is the green colour still in stock? | 待认领 · 等 49 分钟 | ส | สมชาย ใจดี | 00:38 | TikTok · TH | Demo TikTok TH | ส่งคำขอยกเลิกไปแล้วครับ | 待认领 · 等 1 小时 1 分 | 工单 T-1004 · 剩 47 小时 | C | chloelim.sg | 00:35 | Shopee · SG | Demo Shopee SG | Hi, could you send me a tax invoice for this order? Company name ",
+     "hit": 1,
+     "at": "01:38:53"
+    },
+    "console": {
+     "errors": [
+      {
+       "url": "http://127.0.0.1:3360/wb/01a21e0e-708a-7284-a207-706e5acb73b7",
+       "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+       "url": "http://127.0.0.1:3360/wb/01a21e0e-708a-7284-a207-706e5acb73b7",
+       "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+       "url": "http://127.0.0.1:3360/wb/01a21e0e-708a-7284-a207-706e5acb73b7",
+       "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      }
+     ],
+     "at": "01:38:53"
+    }
+   },
+   "errors": [],
+   "end": "01:38:53"
+  }
+ ]
+}

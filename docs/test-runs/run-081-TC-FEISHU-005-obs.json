@@ -1,0 +1,79 @@
+{
+ "tc": "TC-FEISHU-005",
+ "runs": [
+  {
+   "start": "01:50:40",
+   "steps": {
+    "1": {
+     "simConv": "7494560109732392895",
+     "added": [
+      {
+       "id": "a3337eee-4627-404f-abe0-673cc4ccf1e8",
+       "platform": "tiktok",
+       "event": 14,
+       "http": 200,
+       "ms": 7,
+       "summary": "聊天 买家：Halo, kamera ini bisa dipakai di Mac?",
+       "at": "2026-11-27T17:50:41.965Z"
+      },
+      {
+       "id": "f1d8ddc9-5323-4c2f-a44d-4ff490957bfc",
+       "platform": "tiktok",
+       "event": 13,
+       "http": 200,
+       "ms": 21,
+       "summary": "新会话段 FS005 B 081",
+       "at": "2026-11-27T17:50:41.956Z"
+      }
+     ],
+     "at": "01:50:44"
+    },
+    "2": {
+     "cardAfterMs": 2158,
+     "topListItem": "Shopilot 客服群（替身） | 2026/11/28 01:50:42 | 待认领 · Demo TikTok TH | 待认领卡 · 已发出（替身）",
+     "api": {
+      "id": "01a21e21-81f4-7299-8a45-5c7e48428fad",
+      "kind": "unclaimed",
+      "status": "sent",
+      "targetName": "Shopilot 客服群（替身）",
+      "title": "待认领 · Demo TikTok TH",
+      "template": "orange"
+     },
+     "at": "01:50:45"
+    },
+    "3": {
+     "content": "待认领 · Demo TikTok TH ⏎ 发往 Shopilot 客服群（替身） · 待认领卡 · 标题颜色 橙色 · 已发出（替身，未真的发到飞书） · 尝试 1 次 · om_stub_1496d36a3e2a4c13baf6b910eac0068a ⏎ AI 总结　AI 替身总结：买家发来新消息，正在等待客服认领。 ⏎ 平台 TikTok Shop · 泰国　买家 FS005 B 081　已等 不到 1 分钟 ⏎ 最近对话 ⏎ 买家 01:50　Halo, kamera ini bisa dipakai di Mac? ⏎ 译文：[译文] Halo, kamera ini bisa dipakai di Mac? ⏎ 按钮「认领」→ http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0?claim=1&m=01a21e0e-664d-75e0-9b10-84dbc64a9474 ⏎ 按钮「打开会话」→ http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0?m=01a21e0e-664d-75e0-9b10-84dbc64a9474 ⏎ Shopilot · 会话进入待认领，同一段会话只推一次，处理人取消认领后再推 ⏎ 卡片 JSON",
+     "at": "01:50:46"
+    },
+    "4": {
+     "links": [
+      {
+       "text": "按钮「认领」→ http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0?claim=1&m=01a21e0e-664d-75e0-9b10-84dbc64a9474",
+       "href": "http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0?claim=1&m=01a21e0e-664d-75e0-9b10-84dbc64a9474"
+      },
+      {
+       "text": "按钮「打开会话」→ http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0?m=01a21e0e-664d-75e0-9b10-84dbc64a9474",
+       "href": "http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0?m=01a21e0e-664d-75e0-9b10-84dbc64a9474"
+      }
+     ],
+     "meMerchantId": "01a21e0e-664d-75e0-9b10-84dbc64a9474",
+     "at": "01:50:46"
+    },
+    "5": {
+     "view": "待认领（/wb 默认）",
+     "rowHref": "/wb/01a21e21-81ed-73a6-8339-d991c0934dd0",
+     "rowText": "FS005 B 081 | 01:50 | TikTok · TH | Demo TikTok TH | Halo, kamera ini bisa dipakai di Mac? | 待认领 · 等待不到 1 分钟",
+     "url": "http://127.0.0.1:3360/wb/01a21e21-81ed-73a6-8339-d991c0934dd0",
+     "at": "01:50:50"
+    },
+    "console": {
+     "A": [],
+     "B": [],
+     "at": "01:50:50"
+    }
+   },
+   "errors": [],
+   "end": "01:50:50"
+  }
+ ]
+}

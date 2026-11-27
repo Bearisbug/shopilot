@@ -1,0 +1,62 @@
+[
+  {
+    "tc": "夹具",
+    "step": 2,
+    "ok": true,
+    "observed": "消息 131 条，已结束会话 01a21e28-5536-70a0-9abe-c82655c318d9"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 1,
+    "ok": true,
+    "observed": "焦点在输入框，占位「搜消息、译文或订单号」"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 2,
+    "ok": true,
+    "observed": "输入后 225 ms 发起搜索；跳到 9349eac9-9f7e-4883-abd2-67ae601edebb（含 251119998800=true），偏中 0px；2 秒后描边已消失=true"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 3,
+    "ok": true,
+    "observed": "{\"texts\":[\"9988\"],\"deco\":\"underline 2px var(--semantic-color-text-link)\",\"mid\":\"37cdc73e-28c3-4e29-b601-9a76e19f4d84\"}"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 4,
+    "ok": true,
+    "observed": "Shift+回车→第 1 处（订单卡=true）；再 Shift+回车→第 2 处=true；回车→第 1 处=true"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 5,
+    "ok": true,
+    "observed": ""
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 6,
+    "ok": true,
+    "observed": "第 1 处，共 1 处=true"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 7,
+    "ok": true,
+    "observed": ""
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 8,
+    "ok": true,
+    "observed": "{\"closed\":true,\"focus\":\"wb-search-toggle\",\"hl\":0}"
+  },
+  {
+    "tc": "整轮",
+    "step": "控制台",
+    "ok": true,
+    "observed": ""
+  }
+]

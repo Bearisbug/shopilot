@@ -1,0 +1,23 @@
+== step1 00:38:28
+200
+GET conversations/01a21e0e-708a-7284-a207-706e5acb73b7
+/errors/not-found HTTP 404
+GET tickets/01a21e0e-75c5-7333-bd39-38a3f2b022df
+/errors/not-found HTTP 404
+GET orders/01a21e0e-6dd4-70f8-905b-95a4c6e51328
+/errors/not-found HTTP 404
+GET invoices/01a21e0e-7586-709f-8480-3ba4d8c54e80/pdf
+/errors/not-found HTTP 404
+GET shops/01a21e0e-6be4-744b-8025-93013b008c28
+/errors/not-found HTTP 404
+== step2
+POST claim
+/errors/not-found HTTP 404
+POST notes
+/errors/not-found HTTP 404
+POST cancel
+/errors/not-found HTTP 404
+POST resend-email
+/errors/not-found HTTP 404
+POST disconnect
+/errors/not-found HTTP 404

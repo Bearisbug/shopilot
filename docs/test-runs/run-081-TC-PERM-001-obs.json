@@ -1,0 +1,130 @@
+{
+ "tc": "TC-PERM-001",
+ "runs": [
+  {
+   "start": "01:36:57",
+   "steps": {
+    "1": {
+     "links": [
+      "工作台\n8",
+      "待认领\n6",
+      "AI 草稿\n2",
+      "我处理中",
+      "他人处理中\n5",
+      "已结束\n3",
+      "工单",
+      "订单与开票",
+      "看板",
+      "接待设置",
+      "店铺与连接",
+      "团队与权限",
+      "用量与套餐",
+      "商户设置"
+     ],
+     "asideText": "工作台 | 8 | 待认领 | 6 | AI 草稿 | 2 | 我处理中 | 他人处理中 | 5 | 已结束 | 3 | 工单 | 订单与开票 | 看板 | 接待设置 | 店铺与连接 | 团队与权限 | 用量与套餐 | 商户设置 | 收起侧栏",
+     "topbar": "⌘K | 林 | 林晓 · Demo Store 管理员 | owner@demo.test",
+     "helper": 0,
+     "collapsedButtons": [
+      "展开侧栏"
+     ],
+     "asideAfterCollapse": "",
+     "at": "01:37:06"
+    },
+    "2": {
+     "links": [
+      "工作台\n4",
+      "待认领\n2",
+      "AI 草稿\n2",
+      "我处理中\n1",
+      "他人处理中\n2",
+      "已结束\n1",
+      "工单",
+      "订单与开票",
+      "看板",
+      "接待设置"
+     ],
+     "asideText": "工作台 | 4 | 待认领 | 2 | AI 草稿 | 2 | 我处理中 | 1 | 他人处理中 | 2 | 已结束 | 1 | 工单 | 订单与开票 | 看板 | 接待设置 | 收起侧栏",
+     "topbar": "⌘K | A | Arif Rahman · Demo Store 组长 | lead@demo.test",
+     "helper": 0,
+     "at": "01:37:06"
+    },
+    "3": {
+     "links": [
+      "工作台\n2",
+      "待认领\n1",
+      "AI 草稿\n1",
+      "我处理中\n1",
+      "他人处理中",
+      "已结束",
+      "工单",
+      "订单与开票"
+     ],
+     "asideText": "工作台 | 2 | 待认领 | 1 | AI 草稿 | 1 | 我处理中 | 1 | 他人处理中 | 已结束 | 工单 | 订单与开票 | 收起侧栏",
+     "topbar": "⌘K | N | Nur Aisyah · Demo Store 员工 | agent@demo.test",
+     "helper": 0,
+     "at": "01:37:06"
+    },
+    "4": {
+     "navSummary": {
+      "owner": {
+       "status": 200,
+       "keys": [
+        "counts",
+        "ticketsBadge",
+        "shopsAttention",
+        "unreadNotifications"
+       ],
+       "hasUsage": false
+      },
+      "lead": {
+       "status": 200,
+       "keys": [
+        "counts",
+        "ticketsBadge",
+        "shopsAttention",
+        "unreadNotifications"
+       ],
+       "hasUsage": false
+      },
+      "agent": {
+       "status": 200,
+       "keys": [
+        "counts",
+        "ticketsBadge",
+        "shopsAttention",
+        "unreadNotifications"
+       ],
+       "hasUsage": false
+      }
+     },
+     "note": "经浏览器登录会话请求（同 cookie）",
+     "at": "01:37:06"
+    },
+    "5": {
+     "url": "http://127.0.0.1:3360/reception",
+     "subnav": [
+      "店铺模式",
+      "工作时间与转人工",
+      "语气与提示词",
+      "工单类型与时限",
+      "知识库"
+     ],
+     "at": "01:37:08"
+    },
+    "6": {
+     "url": "http://127.0.0.1:3360/reception/knowledge",
+     "subnav": [
+      "知识库"
+     ],
+     "at": "01:37:09"
+    },
+    "console": {
+     "errors": [],
+     "at": "01:37:09"
+    }
+   },
+   "errors": [],
+   "end": "01:37:09"
+  }
+ ]
+}

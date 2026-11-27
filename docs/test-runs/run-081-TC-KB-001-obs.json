@@ -1,0 +1,119 @@
+{
+ "tc": "TC-KB-001",
+ "runs": [
+  {
+   "start": "01:45:10",
+   "steps": {
+    "env": {
+     "browser": "Google Chrome 158.0.8127.37 headless",
+     "pdfViewerEnabled": true,
+     "at": "01:45:10"
+    },
+    "console": {
+     "errors": [],
+     "at": "01:45:28"
+    }
+   },
+   "errors": [
+    "TimeoutError: locator.waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByText(/^资料 \\d+ \\/ 500$/).or(getByText(/资料 0 \\/ 500/)).first() to be visible\n"
+   ],
+   "end": "01:45:28"
+  },
+  {
+   "start": "01:45:51",
+   "steps": {
+    "1": {
+     "tabs": [
+      "问答",
+      "经验卡",
+      "待审核",
+      "学习",
+      "资料",
+      "产品",
+      "测试问答"
+     ],
+     "selectedInitially": "问答",
+     "ariaCurrent": [
+      "接待设置",
+      "知识库"
+     ],
+     "url": "http://127.0.0.1:3360/reception/knowledge?tab=docs",
+     "title": "资料 0 / 500 上传后在后台解析，完成后 AI 才会引用",
+     "empty": "还没有资料。把产品手册、保修与退换政策拖到这里",
+     "at": "01:45:54"
+    },
+    "2": {
+     "files": "保修政策.pdf | 3.0 MB | 等待上传 | 型号对照.xlsx | 1.0 MB | 等待上传",
+     "dialog": "上传资料 | 这一批文件用同一个分类与适用站点；上传后在后台解析，解析完成才会被 AI 引用。 | 把文件拖到这里，或选择文件（可多选） | 支持 PDF、Word（docx）、Excel（xlsx、xls）、CSV、图片（JPG、PNG、WebP、GIF、BMP、TIFF、HEIC）、Markdown、TXT、HTML、ODT、ODS。单个文件不超过 20 MB，PDF 以外的文件不超过 4 MB；PPT 请先导出为 PDF 再上传。 | 保修政策.pdf | 3.0 MB | 等待上传 | 型号对照.xlsx | 1.0 MB | 等待上传 | 分类 | 未分类 | 适用站点 | 全部站点 | MY | TH | VN | PH | SG | ID | 2 个可上传 | 取消 | 上传 2 个文件 | 关闭",
+     "button": "上传 2 个文件",
+     "at": "01:45:55"
+    },
+    "3": {
+     "sites": "全部站点",
+     "progressSnapshots": 2,
+     "sawProgress": true,
+     "final": "上传资料 | 这一批文件用同一个分类与适用站点；上传后在后台解析，解析完成才会被 AI 引用。 | 保修政策.pdf | 3.0 MB | 已上传，排队解析 | 型号对照.xlsx | 1.0 MB | 已上传，排队解析 | 分类 | 售后政策 | 适用站点 | 全部站点 | MY | TH | VN | PH | SG | ID | 已上传 2 个 | 继续上传 | 完成 | 关闭",
+     "at": "01:45:57"
+    },
+    "4": {
+     "waitedMs": 4115,
+     "statesSeen": [
+      "型号对照.xlsx 售后政策 全部站点 排队中 11-28 01:45  || 保修政策.pdf 售后政策 全部站点 排队中 11-28 01:45 ",
+      "型号对照.xlsx 整理成问答 售后政策 全部站点 可用 11-28 01:45  || 保修政策.pdf 整理成问答 售后政策 全部站点 可用 11-28 01:45 "
+     ],
+     "aiSwitches": [
+      "true",
+      "true"
+     ],
+     "title": "资料 2 / 500 点一行看原文件与解析内容；解析好的资料可以「整理成问答」，审核后发布",
+     "at": "01:46:01"
+    },
+    "5": {
+     "url": "http://127.0.0.1:3360/reception/knowledge?tab=docs&doc=01a21e1d-25d3-73bd-babd-407523fc2850",
+     "title": "保修政策.pdf",
+     "drawer": "保修政策.pdf | 可用 | 3.0 MB | 1 段分块 | 分类 | 售后政策 | 适用站点 | 全部站点 | MY | TH | VN | PH | SG | ID | AI 可用 | 解析完成后出稿与测试问答会引用 | 上传 | 2026-11-28 01:45 · 林晓 | 解析完成 | 2026-11-28 01:45 | 重新解析 | 下载原文件 | 删除 | 原文件 | 解析内容（1 段） | 关闭",
+     "iframe": {
+      "title": "保修政策.pdf 预览",
+      "box": {
+       "x": 785,
+       "y": 397,
+       "width": 639,
+       "height": 630
+      }
+     },
+     "fallback": 0,
+     "at": "01:46:05"
+    },
+    "6": {
+     "urlAfterClick": "http://127.0.0.1:3360/reception/knowledge?tab=docs&doc=01a21e1d-25d3-73bd-babd-407523fc2850&docTab=parsed",
+     "parsed": "#1 | 替身解析：保修政策.pdf | 已显示 1 / 1 段",
+     "afterReload": {
+      "url": "http://127.0.0.1:3360/reception/knowledge?tab=docs&doc=01a21e1d-25d3-73bd-babd-407523fc2850&docTab=parsed",
+      "drawerOpen": 1,
+      "selectedTab": "解析内容（1 段）",
+      "hasChunk": 1
+     },
+     "at": "01:46:08"
+    },
+    "7": {
+     "title": "型号对照.xlsx",
+     "iframe": 0,
+     "text": "这种格式不能在页面里预览，点上方「下载原文件」查看；AI 用的是「解析内容」里的文字。",
+     "download": 1,
+     "at": "01:46:10"
+    },
+    "env": {
+     "browser": "Google Chrome 158.0.8127.37 headless",
+     "pdfViewerEnabled": true,
+     "at": "01:45:51"
+    },
+    "console": {
+     "errors": [],
+     "at": "01:46:10"
+    }
+   },
+   "errors": [],
+   "end": "01:46:10"
+  }
+ ]
+}

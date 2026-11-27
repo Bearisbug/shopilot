@@ -1,0 +1,12 @@
+== step4 00:36:21
+200
+{"email":"agent@demo.test"}
+HTTP 200
+== step5
+{"success":true}
+HTTP 200
+{"type":"/errors/unauthenticated","title":"请先登录","status":401,"instance":"/api/v1/me","requestId":"req_01a21e146105723ea63d4099fdd2cdcb"}
+HTTP 401
+== step5 extra: no body/no content-type
+200
+HTTP 200

@@ -1,0 +1,99 @@
+{
+ "tc": "TC-ORD-015",
+ "runs": [
+  {
+   "start": "01:41:50",
+   "steps": {
+    "1": {
+     "type": [
+      "Invoice"
+     ],
+     "sheet": "开 Invoice / Receipt | 生成 PDF 存档，可发到聊天和邮箱 | 订单 261127NT64L1D8 · Demo Shopee MY | 开票资料还缺法定主体名称、地址，照常可以开：卖方名称先用商户名，卖方地址空着。请管理员在「商户设置 → 开票资料」补全。 | 类型 | Invoice | Receipt | 从对话里提取买家给的公司名、税号、地址、邮箱，只填空着的项 | 从对话提取 | 抬头 / 公司名 | 税号（选填） | 地址 | 接收邮箱 | 留空时不发邮件，发票照常生成 | 商品 | Bamboo Fibre Bath Towel Set (3 pcs) ×1 | MYR 45.90 | 商品名与单价取自订单，运费、折扣按订单实付金额拆出，税按开票资料算。 | 商品小计 | MYR 45.90 | 运费及其他费用 | MYR 4.90 | 合计 | MYR 50.80 | 已付 | MYR 50.80 | 开票资料没设税率，不加税。 | 备注（选填） | 发送方式 | 发送到聊天（转成图片发给买家） | 发送邮件（PDF 附件发到接收邮箱） | 取消 | 生成并发送 | 关闭",
+     "at": "01:42:00"
+    },
+    "2": {
+     "checkboxes": {
+      "chat": "checked",
+      "email": "checked"
+     },
+     "toast": "已生成 INV-2026-000002 | 图片已发到聊天，邮件已发到 invoice1@demo.test",
+     "sheetClosed": true,
+     "number": "INV-2026-000002",
+     "at": "01:42:01"
+    },
+    "3": {
+     "sellerMsgs": [
+      {
+       "kind": "text",
+       "text": "[译文] 您好，马上为您开票",
+       "img": false
+      },
+      {
+       "kind": "image",
+       "text": null,
+       "img": true
+      }
+     ],
+     "at": "01:42:05"
+    },
+    "4": {
+     "mail": {
+      "to": "invoice1@demo.test",
+      "template": "invoice",
+      "subject": "Invoice INV-2026-000002 from Demo Store",
+      "attachments": [
+       "INV-2026-000002.pdf"
+      ]
+     },
+     "pane": "发件箱 | 本期邮件不外发，邀请、重置密码、提醒、发票邮件都写在这里。链接可直接点开。 | 邮件 | 飞书卡片 | 按收件人筛选 | 筛选 | invoice1@demo.test | 2026/11/28 01:42:00 | Invoice INV-2026-000002 from Demo Store | invoice · 1 个附件 | signup1@demo.test | 2026/11/28 01:32:31 | 确认你的 Shopilot 邮箱 | verify_email | duc@demo.test | 2026/11/28 01:29:53 | Invoice INV-2026-000001 from Other Store | invoice · 1 个附件 | kittipong@demo.test | 2026/11/28 01:29:53 | Receipt RCT-2026-000001 from Demo Store | invoice · 1 个附件 | hafiz@demo.test | 2026/11/28 01:29:53 | Invoice INV-2026-000001 from Demo Store | invoice · 1 个附件 | Invoice INV-2026-000002 from Demo Store | 发给 invoice1@demo.test · invoice · 已送达 | Hello Demo Buyer Sdn Bhd, | Please find attached invoice INV-2026-000002 for order 261127NT64L1D8, total MYR 50.80. | Demo Store | INV-2026-000002.pdf | 标记退信",
+     "at": "01:42:08"
+    },
+    "5": {
+     "row": "INV-2026-000002 Invoice Demo Buyer Sdn Bhd 261127NT64L1D8 Demo Shopee MY MYR 50.80 聊天已发送 邮件已发送 11-28 01:42 预览 PDF ",
+     "at": "01:42:10"
+    },
+    "6": {
+     "linkCount": 1,
+     "dl": {
+      "via": "download",
+      "file": "INV-2026-000002.pdf",
+      "path": "/tmp/run081/run-081-TC-ORD-015-6.pdf",
+      "href": "/api/v1/invoices/01a21e19-8c76-7401-83cc-4c0581c49333/pdf",
+      "status": 200,
+      "contentType": "application/pdf",
+      "bytes": 13321
+     },
+     "at": "01:42:10"
+    },
+    "pre": {
+     "simConv": "5589243904482458746",
+     "order": {
+      "id": "261127NT64L1D8",
+      "status": "READY_TO_SHIP",
+      "items": [
+       {
+        "name": "Bamboo Fibre Bath Towel Set (3 pcs)",
+        "skuName": "Sage Green",
+        "qty": 1,
+        "price": "45.90"
+       }
+      ]
+     },
+     "convId": "01a21e19-6b2e-76d8-bbd8-4dca00e957b5",
+     "tail": [
+      "请帮我开发票 | 译 · Shopee[Shopee 机翻] 请帮我开发票 | 01:41",
+      "[译文] 您好，马上为您开票 | 原文您好，马上为您开票 | Nur Aisyah | 01:41 | · 已发送"
+     ],
+     "at": "01:41:58"
+    },
+    "console": {
+     "A": [],
+     "B": [],
+     "at": "01:42:10"
+    }
+   },
+   "errors": [],
+   "end": "01:42:10"
+  }
+ ]
+}

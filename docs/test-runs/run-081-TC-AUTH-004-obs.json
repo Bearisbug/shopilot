@@ -1,0 +1,71 @@
+{
+ "tc": "TC-AUTH-004",
+ "runs": [
+  {
+   "start": "01:34:49",
+   "steps": {
+    "console-a": {
+     "errors": [],
+     "at": "01:35:24"
+    }
+   },
+   "errors": [
+    "TimeoutError: locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: '账号与商户切换' }) to be visible\n"
+   ],
+   "end": "01:35:24"
+  },
+  {
+   "start": "01:35:28",
+   "steps": {
+    "console-a": {
+     "errors": [],
+     "at": "01:35:59"
+    }
+   },
+   "errors": [
+    "TimeoutError: locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: '账号与商户切换' }) to be visible\n"
+   ],
+   "end": "01:35:59"
+  },
+  {
+   "start": "01:36:12",
+   "steps": {
+    "1": {
+     "clickedAt": "2026-11-27T17:36:12.527Z",
+     "url": "http://127.0.0.1:3360/wb",
+     "account": "N\nNur Aisyah · Demo Store 员工\nagent@demo.test",
+     "at": "01:36:13"
+    },
+    "2": {
+     "url": "http://127.0.0.1:3360/login",
+     "at": "01:36:14"
+    },
+    "3": {
+     "url": "http://127.0.0.1:3360/login?next=%2Fwb",
+     "at": "01:36:15"
+    },
+    "console-a": {
+     "errors": [],
+     "at": "01:36:15"
+    }
+   },
+   "errors": [],
+   "end": "01:36:15"
+  },
+  {
+   "start": "01:36:31",
+   "steps": {
+    "6": {
+     "dialog": "登录记录 | 成员的登录成功与失败，含失败原因与来源 IP。 | 全部结果 | 近 7 天 | 导出 CSV | 时间\t成员\t结果\tIP\t设备 | 11-28 01:36\t | 林晓 | owner@demo.test | \t成功\t127.0.0.1\tMozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36 | 11-28 01:36\t | Nur Aisyah | agent@demo.test | \t成功\t127.0.0.1\tcurl/8.7.1 | 11-28 01:36\t | Nur Aisyah | agent@demo.test | \t成功\t127.0.0.1\tcurl/8.7.1 | 11-28 01:36\t | Nur Aisyah | agent@demo.test | \t成功\t127.0.0.1\tMozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36 | 11-28 01:35\t | Nur Aisyah | agent@demo.test | \t成功\t127.0.0.1\tMozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36 | 11-28 01:34\t | Nur Aisyah | agent@demo.test | \t成功\t127.0.0.1\tMozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36 | 关闭",
+     "at": "01:36:35"
+    },
+    "console-b": {
+     "errors": [],
+     "at": "01:36:35"
+    }
+   },
+   "errors": [],
+   "end": "01:36:35"
+  }
+ ]
+}

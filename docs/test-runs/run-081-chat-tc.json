@@ -1,0 +1,194 @@
+[
+  {
+    "tc": "夹具",
+    "step": 2,
+    "ok": true,
+    "observed": "消息 131 条，已结束会话 01a21e28-5536-70a0-9abe-c82655c318d9"
+  },
+  {
+    "tc": "TC-CONV-083",
+    "step": 1,
+    "ok": true,
+    "observed": "rows=50；分隔：星期二 | 星期三 | 星期四 | 昨天 | 今天"
+  },
+  {
+    "tc": "TC-CONV-083",
+    "step": 2,
+    "ok": true,
+    "observed": "{\"inner\":2,\"outer\":[12],\"innerMetaOk\":true,\"lastMetaOk\":true}"
+  },
+  {
+    "tc": "TC-CONV-084",
+    "step": 1,
+    "ok": true,
+    "observed": "按钮 36×36，距右 16px、距底 12px"
+  },
+  {
+    "tc": "TC-CONV-084",
+    "step": 2,
+    "ok": true,
+    "observed": "读屏名含 2 条=true，按钮文字「2」，scrollTop 2782 → 2782"
+  },
+  {
+    "tc": "TC-CONV-084",
+    "step": 3,
+    "ok": true,
+    "observed": "离底 0px"
+  },
+  {
+    "tc": "TC-CONV-085",
+    "step": 1,
+    "ok": true,
+    "observed": "{\"text\":\"https://shopee.com.my/product/123/456\",\"target\":\"_blank\",\"rel\":\"noopener noreferrer\",\"after\":\". \"}"
+  },
+  {
+    "tc": "TC-CONV-086",
+    "step": 1,
+    "ok": true,
+    "observed": "50 → 100 条，原首条在视口中的位置 255 → 255px"
+  },
+  {
+    "tc": "TC-CONV-086",
+    "step": 2,
+    "ok": true,
+    "observed": "提示出现=true，3 秒内请求次数 2 → 2"
+  },
+  {
+    "tc": "TC-CONV-086",
+    "step": 3,
+    "ok": true,
+    "observed": "50 → 100 条"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 1,
+    "ok": true,
+    "observed": "焦点在输入框，占位「搜消息、译文或订单号」"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 2,
+    "ok": false,
+    "observed": "输入后 -1795802323721 ms 发起搜索；跳到 c96f99df-53f8-4a84-ac1d-3042d1a2350a（含 251119998800=true），偏中 0px；2 秒后描边已消失=true"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 3,
+    "ok": true,
+    "observed": "{\"texts\":[\"9988\"],\"deco\":\"underline 2px var(--semantic-color-text-link)\",\"mid\":\"a1e43682-ac88-44e2-9d06-31be73605417\"}"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 4,
+    "ok": false,
+    "observed": "Shift+回车→第 1 处（订单卡=false）；再 Shift+回车→第 2 处=true；回车→第 1 处=true"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 5,
+    "ok": true,
+    "observed": ""
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 6,
+    "ok": true,
+    "observed": "第 1 处，共 1 处=true"
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 7,
+    "ok": true,
+    "observed": ""
+  },
+  {
+    "tc": "TC-CONV-081",
+    "step": 8,
+    "ok": true,
+    "observed": "{\"closed\":true,\"focus\":\"wb-search-toggle\",\"hl\":0}"
+  },
+  {
+    "tc": "TC-CONV-087",
+    "step": 1,
+    "ok": true,
+    "observed": "附件条原有 0 项"
+  },
+  {
+    "tc": "TC-CONV-087",
+    "step": 2,
+    "ok": true,
+    "observed": "附件条 0 → 1 项"
+  },
+  {
+    "tc": "TC-CONV-087",
+    "step": 3,
+    "ok": true,
+    "observed": "遮罩未出现=true，附件条 0 → 0 项"
+  },
+  {
+    "tc": "TC-CONV-088",
+    "step": 1,
+    "ok": true,
+    "observed": "行文字「Sscenario.0553377101:47Shopee · MYDemo Shopee MY草稿：Baik, saya semak status pesanan sekaran」；「草稿：」字重 600"
+  },
+  {
+    "tc": "TC-CONV-088",
+    "step": 2,
+    "ok": true,
+    "observed": "行文字「Sscenario.0553377101:47Shopee · MYDemo Shopee MYPesanan baru 2买家再回复 · 等 8 天」"
+  },
+  {
+    "tc": "TC-CONV-089",
+    "step": 1,
+    "ok": true,
+    "observed": "scrollWidth - 视口 = 0"
+  },
+  {
+    "tc": "TC-CONV-089",
+    "step": 2,
+    "ok": true,
+    "observed": "第 1 处，共 2 处=true，scrollWidth - 视口 = 0"
+  },
+  {
+    "tc": "TC-CONV-082",
+    "step": 1,
+    "ok": true,
+    "observed": "200 total=2"
+  },
+  {
+    "tc": "TC-CONV-082",
+    "step": 2,
+    "ok": true,
+    "observed": "total=1"
+  },
+  {
+    "tc": "TC-CONV-082",
+    "step": 3,
+    "ok": true,
+    "observed": "total=1"
+  },
+  {
+    "tc": "TC-CONV-082",
+    "step": 4,
+    "ok": true,
+    "observed": "0%→1，%→1，_→{\"items\":[],\"total\":0}"
+  },
+  {
+    "tc": "TC-CONV-082",
+    "step": 5,
+    "ok": true,
+    "observed": "空格 422 /errors/validation；两边空格 200 total=2；100 字 200；101 字 422 /errors/validation"
+  },
+  {
+    "tc": "TC-CONV-082",
+    "step": 6,
+    "ok": true,
+    "observed": "未登录 401；不存在 404；{\"other@demo.test\":404,\"lead@demo.test\":200,\"agent@demo.test\":404,\"agentDetail\":404}"
+  },
+  {
+    "tc": "整轮",
+    "step": "控制台",
+    "ok": true,
+    "observed": ""
+  }
+]
