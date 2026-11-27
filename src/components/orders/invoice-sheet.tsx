@@ -162,6 +162,17 @@ function useChatTarget(detail: OrderDetail, conv: InvoiceConversation | null) {
   return { id, canSend, hint, link: !conv && own ? `/wb/${own.id}` : null };
 }
 
+/** 商品与币种取自订单、没有输入框可标红，接口按字段报的错直接写进提示，商品行写明第几件 */
+function failureText(e: unknown): string {
+  const fields = e instanceof ApiError ? (e.problem.extra?.fields as Record<string, string> | undefined) : undefined;
+  if (!(e instanceof ApiError) || !fields) return errorText(e);
+  const lines = Object.entries(fields).map(([k, msg]) => {
+    const item = /^fields\.items\.(\d+)\./.exec(k);
+    return item ? `第 ${Number(item[1]) + 1} 件商品：${msg}` : msg;
+  });
+  return `${lines.join("；")}（请求编号 ${e.problem.requestId}）`;
+}
+
 function InvoiceForm({
   detail,
   conv,
@@ -245,7 +256,7 @@ function InvoiceForm({
       close();
     },
     onError: (e) => {
-      setFailure(errorText(e));
+      setFailure(failureText(e));
       if (e instanceof ApiError && e.status < 500) setKey(newKey());
     },
     onSettled: invalidate,
