@@ -2,7 +2,7 @@
 
 import { ArrowDownIcon, BotMessageSquareIcon, CopyIcon, ExternalLinkIcon, GraduationCapIcon, ImageIcon, PackageIcon, PlayIcon, ShoppingBagIcon, SmileIcon, TicketPercentIcon, TriangleAlertIcon, TruckIcon, Undo2Icon, VideoIcon } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { BuyerOrder, DraftItem, FaqRecord, FaqRecordItem, MessageItem, ProductCardInfo } from "@/contracts/conversations";
 import { STATUS_GROUP_LABEL, type StatusGroup } from "@/contracts/orders";
@@ -14,8 +14,10 @@ import { OrderItems, Thumb, useClamped } from "@/components/orders/order-items";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { inTz, money, PLATFORM_LABEL } from "@/lib/format";
 import { platformNoticeText } from "@/lib/platform-notice";
+import { dayLabel, linkParts, sameRun } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import { MediaViewer, type ViewerItem } from "./media-viewer";
+import "./timeline.css";
 import { AiTag, Citations, DraftCardLine, latestEvent } from "./wb-shared";
 
 const STATUS_TEXT = { sending: "发送中", sent: "已发送", failed: "发送失败" } as const;
@@ -37,10 +39,16 @@ type Ctx = {
 };
 type CardLink = { href: string; label: string };
 const NEAR_BOTTOM = 80;
+/** 离底部超过这么多屏，回到最新消息时直接跳，不平滑滚动 */
+const JUMP_SCREENS = 3;
+/** 跳到某条消息后描边停留的时长 */
+const FLASH_MS = 1600;
+/** 计入「回到最新消息」按钮数字的发送方：买家、AI、平台后台（本方同事发的不算） */
+const COUNTED = new Set<MessageItem["senderRole"]>(["buyer", "ai", "platform_human", "platform_bot"]);
 
 /**
- * 会话时间线：首屏与本人发送后贴底；用户往上翻时新消息只出「有新消息」按钮，不抢滚动位置（INT-008）。
- * 贴底时内容变高（图片加载、输入框变高）仍保持贴底；加载更早的消息后保持原来的阅读位置。
+ * 会话时间线：首屏与本人发送后贴底；用户往上翻时新消息只记在「回到最新消息」按钮的数字上，不抢滚动位置（INT-008）。
+ * 贴底时内容变高（图片加载、输入框变高）仍保持贴底；加载更早的消息后保持原来的阅读位置；离顶部不到一屏时自动加载上一页。
  */
 export function Timeline({
   conversationId,
@@ -52,12 +60,15 @@ export function Timeline({
   tz,
   hasMore,
   loadingMore,
+  loadError,
   onLoadMore,
   onRetry,
   retryingId,
   orderUrl,
   select,
   submitted,
+  highlight,
+  focus,
 }: {
   /** 媒体下载接口按会话与消息取文件 */
   conversationId: string;
@@ -70,6 +81,8 @@ export function Timeline({
   tz: string;
   hasMore: boolean;
   loadingMore: boolean;
+  /** 上一次加载更早的消息失败：顶部给重试，不再自动加载 */
+  loadError: boolean;
   onLoadMore: () => void;
   onRetry: (messageId: string) => void;
   retryingId: string | null;
@@ -79,9 +92,14 @@ export function Timeline({
   select?: { picked: ReadonlySet<string>; toggle: (messageId: string) => void; full: boolean };
   /** 已提交过学习的消息 → 最近一次提交的进度或结论：消息下方标「已提交学习 · 待审核」这样一行 */
   submitted?: ReadonlyMap<string, string>;
+  /** 会话内搜索的关键词：正文、译文、原文里命中的字标底色 */
+  highlight?: string;
+  /** 跳到这条消息：滚到对话区中部并描边闪一下；seq 变了就再跳一次 */
+  focus?: { id: string; seq: number } | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
   const lastId = messages[messages.length - 1]?.id;
   const firstId = messages[0]?.id;
   const lastOwn = messages[messages.length - 1]?.direction === "out" && messages[messages.length - 1]?.senderRole === "agent";
@@ -91,6 +109,8 @@ export function Timeline({
   const stick = useRef(true);
   // 点「查看更早的消息」时记下离底部的距离，更早的消息插到上面后按它还原
   const fromBottom = useRef<number | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const jumpOp = useRef(0);
 
   // 新的最后一条：贴底时跟到底；是本人刚发的也跟到底
   useLayoutEffect(() => {
@@ -126,12 +146,78 @@ export function Timeline({
     if (bottom !== atBottom) setAtBottom(bottom);
     if (bottom && seenLastId !== lastId) setSeenLastId(lastId);
   };
-  const hasNew = !atBottom && seenLastId !== lastId && !lastOwn;
+  const seenAt = messages.findIndex((m) => m.id === seenLastId);
+  const unseen = atBottom ? 0 : messages.slice(seenAt + 1).filter((m) => COUNTED.has(m.senderRole)).length;
+  const toLatest = () => {
+    const el = ref.current;
+    if (!el) return;
+    const far = el.scrollHeight - el.scrollTop - el.clientHeight > JUMP_SCREENS * el.clientHeight;
+    const smooth = !far && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  };
   const loadMore = () => {
     const el = ref.current;
     if (el) fromBottom.current = el.scrollHeight - el.scrollTop;
     onLoadMore();
   };
+
+  // 离顶部不到一屏时自动加载上一页；加载完仍在这个范围（历史不满一屏）就接着加载。失败后只靠「重试」
+  const autoLoad = hasMore && !loadingMore && !loadError;
+  useEffect(() => {
+    const root = ref.current;
+    const target = moreRef.current;
+    if (!autoLoad || !root || !target) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), { root, rootMargin: "100% 0px 0px 0px" });
+    io.observe(target);
+    return () => io.disconnect();
+    // loadMore 每次渲染都是新函数，只在能否自动加载、最早一条变了时重挂
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoLoad, firstId]);
+
+  // 跳到某条消息：等平滑滚动停下再描边；连跳时只描最后一次的目标（RESP-058）
+  useEffect(() => {
+    if (!focus) return;
+    const el = contentRef.current?.querySelector<HTMLElement>(`[data-mid="${focus.id}"]`);
+    if (!el) return;
+    const op = ++jumpOp.current;
+    stick.current = false;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scrolled: unknown = el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    void Promise.resolve(scrolled).then(() => op === jumpOp.current && setFlash(focus.id));
+  }, [focus]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), FLASH_MS);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+
+  // 搜索命中标色用 CSS 自定义高亮，不往消息里包元素（INT-114）；浏览器不支持时不标
+  const messageCount = messages.length;
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content || typeof CSS === "undefined" || !("highlights" in CSS)) return;
+    CSS.highlights.clear();
+    const needle = highlight?.trim().toLowerCase();
+    if (!needle) return;
+    const ranges: Range[] = [];
+    for (const box of content.querySelectorAll("[data-search-text]")) {
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        const lower = text.toLowerCase();
+        // 大小写转换改变长度的文字（少数语言）对不上下标，跳过
+        if (lower.length !== text.length) continue;
+        for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + needle.length)) {
+          const r = new Range();
+          r.setStart(node, at);
+          r.setEnd(node, at + needle.length);
+          ranges.push(r);
+        }
+      }
+    }
+    if (ranges.length) CSS.highlights.set("wb-search", new Highlight(...ranges));
+    return () => CSS.highlights.clear();
+  }, [highlight, messageCount, firstId, lastId]);
 
   const shadowByTrigger = new Map<string, DraftItem[]>();
   for (const d of shadowDrafts ?? []) {
@@ -139,7 +225,12 @@ export function Timeline({
     shadowByTrigger.set(d.triggerMessageId, [...(shadowByTrigger.get(d.triggerMessageId) ?? []), d]);
   }
 
-  const days = messages.map((m) => inTz(m.sentAt, tz, "M 月 d 日"));
+  const now = new Date();
+  const days = messages.map((m) => inTz(m.sentAt, tz, "yyyy-MM-dd"));
+  // 连续消息成组：问答记录卡、带影子回复或学习标记的消息把组断开
+  const solo = (m: MessageItem) => faqRecord(m) !== null;
+  const breaksAfter = (m: MessageItem) => solo(m) || shadowByTrigger.has(m.id) || Boolean(submitted?.has(m.id));
+  const joined = messages.map((m, i) => i > 0 && days[i] === days[i - 1] && !breaksAfter(messages[i - 1]) && !solo(m) && sameRun(messages[i - 1], m, tz));
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const markFailed = (messageId: string) => setFailed((s) => (s.has(messageId) ? s : new Set(s).add(messageId)));
   const [viewer, setViewer] = useState<{ items: ViewerItem[]; index: number; trigger: HTMLElement; open: boolean } | null>(null);
@@ -166,38 +257,52 @@ export function Timeline({
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* 滚动位置由上面的逻辑自己还原，关掉浏览器的滚动锚定免得两边一起调；长串在气泡里折行，overflow-x 只是兜底 */}
       <div ref={ref} onScroll={onScroll} className="scroll-y min-h-0 flex-1 overflow-x-hidden [overflow-anchor:none]">
-        <div ref={contentRef} className="@container/tl flex flex-col gap-3 px-4 py-4" aria-live="polite" aria-relevant="additions">
+        <div ref={contentRef} className="@container/tl flex flex-col px-4 py-4" aria-live="polite" aria-relevant="additions">
           {hasMore && (
-            <Button variant="ghost" size="xs" className="self-center" disabled={loadingMore} onClick={loadMore}>
-              {loadingMore ? "加载中…" : "查看更早的消息"}
-            </Button>
+            <div ref={moreRef} className="flex flex-col items-center gap-1.5">
+              {loadError && !loadingMore ? (
+                <>
+                  <p className="text-xs text-muted-foreground">更早的消息没加载出来</p>
+                  <Button variant="outline" size="xs" onClick={loadMore}>
+                    重试
+                  </Button>
+                </>
+              ) : (
+                <Button variant="ghost" size="xs" disabled={loadingMore} onClick={loadMore}>
+                  {loadingMore ? "加载中…" : "查看更早的消息"}
+                </Button>
+              )}
+            </div>
           )}
           {messages.map((m, i) => {
-            const day = days[i];
-            const sep = i === 0 || day !== days[i - 1];
+            const sep = i === 0 || days[i] !== days[i - 1];
+            const groupEnd = i === messages.length - 1 || !joined[i + 1];
+            const row = <MessageRow m={m} ctx={ctx} onRetry={onRetry} retrying={retryingId === m.id} groupEnd={groupEnd} />;
             return (
-              <div key={m.id} className="flex flex-col gap-3">
-                {sep && <p className="self-center text-xs text-muted-foreground">{day}</p>}
-                {select ? (
-                  <div className="flex items-start gap-2">
-                    <Checkbox
-                      className="mt-2"
-                      checked={select.picked.has(m.id)}
-                      disabled={!select.picked.has(m.id) && select.full}
-                      onCheckedChange={() => select.toggle(m.id)}
-                      aria-label={`选择消息：${m.direction === "in" ? "买家" : m.senderRole === "ai" ? "AI" : m.senderRole === "system" ? "系统" : (m.senderName ?? "我方")} ${inTz(m.sentAt, tz, "HH:mm")}${m.text ? `「${[...m.text].slice(0, 20).join("")}」` : ""}`}
-                    />
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <MessageRow m={m} ctx={ctx} onRetry={onRetry} retrying={retryingId === m.id} />
+              <div key={m.id} className={cn("flex flex-col gap-3", joined[i] ? "mt-0.5" : "mt-3 first:mt-0")}>
+                {sep && <p className="self-center text-xs text-muted-foreground">{dayLabel(m.sentAt, tz, now)}</p>}
+                <div data-mid={m.id} className={cn("rounded-md", flash === m.id && "outline-2 outline-offset-4 outline-(--semantic-color-text-link)")}>
+                  {select ? (
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        className="mt-2"
+                        checked={select.picked.has(m.id)}
+                        disabled={!select.picked.has(m.id) && select.full}
+                        onCheckedChange={() => select.toggle(m.id)}
+                        aria-label={`选择消息：${m.direction === "in" ? "买家" : m.senderRole === "ai" ? "AI" : m.senderRole === "system" ? "系统" : (m.senderName ?? "我方")} ${inTz(m.sentAt, tz, "HH:mm")}${m.text ? `「${[...m.text].slice(0, 20).join("")}」` : ""}`}
+                      />
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        {row}
+                        {submitted?.has(m.id) && <LearnedMark m={m} progress={submitted.get(m.id)!} />}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex min-w-0 flex-col">
+                      {row}
                       {submitted?.has(m.id) && <LearnedMark m={m} progress={submitted.get(m.id)!} />}
                     </div>
-                  </div>
-                ) : (
-                  <div className="flex min-w-0 flex-col">
-                    <MessageRow m={m} ctx={ctx} onRetry={onRetry} retrying={retryingId === m.id} />
-                    {submitted?.has(m.id) && <LearnedMark m={m} progress={submitted.get(m.id)!} />}
-                  </div>
-                )}
+                  )}
+                </div>
                 {(shadowByTrigger.get(m.id) ?? []).map((d) => (
                   <ShadowDraft key={d.id} d={d} tz={tz} />
                 ))}
@@ -206,19 +311,26 @@ export function Timeline({
           })}
         </div>
       </div>
-      {hasNew && (
-        <Button
-          size="xs"
-          variant="secondary"
-          className="absolute bottom-3 left-1/2 -translate-x-1/2"
-          onClick={() => {
-            const el = ref.current;
-            if (el) el.scrollTop = el.scrollHeight;
-          }}
-        >
-          <ArrowDownIcon />
-          有新消息
-        </Button>
+      {!atBottom && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              variant="outline"
+              className="absolute right-4 bottom-3 rounded-full bg-card animate-in fade-in zoom-in-90 motion-reduce:zoom-in-100"
+              aria-label={unseen ? `回到最新消息，有 ${unseen} 条新消息` : "回到最新消息"}
+              onClick={toLatest}
+            >
+              <ArrowDownIcon />
+              {unseen > 0 && (
+                <span aria-hidden className="absolute -top-1.5 -right-1.5 min-w-5 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-inverse) px-1 text-xs leading-5 text-(--semantic-color-text-on-inverse) tabular-nums">
+                  {unseen > 99 ? "99+" : unseen}
+                </span>
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>回到最新消息</TooltipContent>
+        </Tooltip>
       )}
       {viewer && (
         <MediaViewer
@@ -245,7 +357,8 @@ function LearnedMark({ m, progress }: { m: MessageItem; progress: string }) {
   );
 }
 
-function MessageRow({ m, ctx, onRetry, retrying }: { m: MessageItem; ctx: Ctx; onRetry: (id: string) => void; retrying: boolean }) {
+/** groupEnd：是连续消息组里的最后一条；只有它写发送人与时间，发送中、发送失败的消息自己也写 */
+function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; ctx: Ctx; onRetry: (id: string) => void; retrying: boolean; groupEnd: boolean }) {
   const time = inTz(m.sentAt, ctx.tz, "HH:mm");
   const faq = faqRecord(m);
   if (faq) {
@@ -290,25 +403,29 @@ function MessageRow({ m, ctx, onRetry, retrying }: { m: MessageItem; ctx: Ctx; o
       {bare ? (
         <Content m={m} ctx={ctx} />
       ) : (
-        <Bubble m={m}>
+        <Bubble m={m} joinedBelow={!groupEnd && !caption}>
           <Content m={m} ctx={ctx} />
         </Bubble>
       )}
       {caption && (
-        <Bubble m={m} className="mt-1">
-          <span className="whitespace-pre-wrap">{caption}</span>
+        <Bubble m={m} className="mt-1" joinedBelow={!groupEnd}>
+          <span data-search-text className="whitespace-pre-wrap">
+            <Linked text={caption} />
+          </span>
         </Bubble>
       )}
-      <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-        {m.senderRole === "ai" && <AiTag />}
-        {ours && m.senderName && m.senderRole !== "ai" && <span>{m.senderName}</span>}
-        <span className="tabular-nums">{time}</span>
-        {ours && m.sendStatus && (
-          <span className={cn(m.sendStatus === "failed" && "text-destructive")}>
-            · {STATUS_TEXT[m.sendStatus]}
-          </span>
-        )}
-      </span>
+      {(groupEnd || (ours && m.sendStatus !== null && m.sendStatus !== "sent")) && (
+        <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+          {m.senderRole === "ai" && <AiTag />}
+          {ours && m.senderName && m.senderRole !== "ai" && <span>{m.senderName}</span>}
+          <span className="tabular-nums">{time}</span>
+          {ours && m.sendStatus && (
+            <span className={cn(m.sendStatus === "failed" && "text-destructive")}>
+              · {STATUS_TEXT[m.sendStatus]}
+            </span>
+          )}
+        </span>
+      )}
       {m.sendStatus === "failed" && (
         <span className="mt-1 flex max-w-full items-start gap-1.5 text-xs text-destructive">
           <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
@@ -322,18 +439,21 @@ function MessageRow({ m, ctx, onRetry, retrying }: { m: MessageItem; ctx: Ctx; o
   );
 }
 
-/** 聊天气泡：我方在右、用 accent 底，对方在左、用 muted 底；平台译文与发送前的原文跟在正文下面 */
-function Bubble({ m, className, children }: { m: MessageItem; className?: string; children: React.ReactNode }) {
+/**
+ * 聊天气泡：我方在右、用 accent 底，对方在左、用 muted 底；平台译文与发送前的原文跟在正文下面。
+ * 发送方一侧的上角是小圆角；下面还接着同组的消息时（joinedBelow），这一侧的下角也收小
+ */
+function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; className?: string; joinedBelow?: boolean; children: React.ReactNode }) {
   const ours = m.direction === "out";
   return (
-    <div className={cn("max-w-full min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-muted", className)}>
+    <div className={cn("max-w-full min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-muted", joinedBelow && (ours ? "rounded-br-sm" : "rounded-bl-sm"), className)}>
       {children}
       {m.translation && (
         <p className="mt-1.5 border-t border-border pt-1.5 text-xs leading-relaxed text-muted-foreground">
           <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
             译 · {m.translationSource === "platform" ? "Shopee" : "Shopilot"}
           </Badge>
-          {m.translation}
+          <span data-search-text>{m.translation}</span>
         </p>
       )}
       {m.originalText && (
@@ -341,11 +461,26 @@ function Bubble({ m, className, children }: { m: MessageItem; className?: string
           <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
             原文
           </Badge>
-          {m.originalText}
+          <span data-search-text>{m.originalText}</span>
         </p>
       )}
     </div>
   );
+}
+
+/** 文字里的 http(s) 网址可点，新标签打开 */
+function Linked({ text }: { text: string }) {
+  return linkParts(text).map((p, i) => (
+    <Fragment key={i}>
+      {p.href ? (
+        <a href={p.href} target="_blank" rel="noopener noreferrer" className="focus-ring rounded-sm text-(--semantic-color-text-link) underline decoration-1 underline-offset-2">
+          {p.text}
+        </a>
+      ) : (
+        p.text
+      )}
+    </Fragment>
+  ));
 }
 
 // 卡片宽度随对话栏自适应：首选 30rem，放不下时占满消息列（消息列宽度见 MessageRow）
@@ -706,7 +841,11 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
   const orderId = typeof p.orderId === "string" ? p.orderId : "";
   switch (m.type) {
     case "text":
-      return <span className="whitespace-pre-wrap">{m.text}</span>;
+      return (
+        <span data-search-text className="whitespace-pre-wrap">
+          <Linked text={m.text ?? ""} />
+        </span>
+      );
     case "image": {
       const url = typeof p.url === "string" ? p.url : null;
       const w = Number(p.width) || 240;

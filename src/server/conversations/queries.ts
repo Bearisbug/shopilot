@@ -1,9 +1,11 @@
 // 会话读取：列表（API-CONV-001）、详情（API-CONV-002）、买家与订单（API-CONV-003）、商品卡信息（API-CONV-016）。全部经 visibleConversations 收窄（ADR-003）。
-import { and, asc, desc, eq, gte, inArray, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { MESSAGE_SEARCH_LIMIT, type MessageSearchResult } from "@/contracts/conversations";
 import type { BuyerOrder, BuyerPanel, ConversationDetail, ConversationList, ConversationListItem, ConversationsQuery, DraftItem, MessageItem, ProductCardInfo, TicketChip } from "@/contracts/conversations";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema, type Executor } from "@/server/db/client";
 import { Problem } from "@/server/http/problem";
+import { likePattern } from "@/server/search/service";
 import { afterSaleOpen } from "@/server/orders/status";
 import { isReadOnlyShop, shopAppRegion } from "@/server/platforms/clients";
 import { READ_ONLY_COMPOSER_NOTICE } from "@/server/platforms/readonly";
@@ -183,6 +185,27 @@ export async function messagePage(conversationId: string, before?: string, exec:
     if (pivot) conds.push(sql`(${m.sentAt}, ${m.id}) < (select p.sent_at, p.id from message p where p.id = ${pivot.id})`);
   }
   return exec.select().from(m).where(and(...conds)).orderBy(desc(m.sentAt), desc(m.id)).limit(MSG_PAGE + 1);
+}
+
+/**
+ * 会话内搜索（API-CONV-020）：正文、平台译文、发送前原文与卡片上的订单号，不搜系统事件；
+ * 从新到旧取前 MESSAGE_SEARCH_LIMIT 条，total 是全部命中数。先按会话过滤，走 message_conversation_sent_idx。
+ */
+export async function messageSearchHits(conversationId: string, q: string, exec: Executor = db()): Promise<MessageSearchResult> {
+  const m = schema.message;
+  const pattern = likePattern(q);
+  const rows = await exec
+    .select({ id: m.id, sentAt: m.sentAt, total: sql<number>`count(*) over ()`.mapWith(Number) })
+    .from(m)
+    .where(and(eq(m.conversationId, conversationId), ne(m.senderRole, "system"), or(ilike(m.text, pattern), ilike(m.translation, pattern), ilike(m.originalText, pattern), sql`${m.payload}->>'orderId' ilike ${pattern}`)))
+    .orderBy(desc(m.sentAt), desc(m.id))
+    .limit(MESSAGE_SEARCH_LIMIT);
+  return { items: rows.map((r) => ({ id: r.id, sentAt: r.sentAt.toISOString() })), total: rows[0]?.total ?? 0 };
+}
+
+export async function searchConversationMessages(ctx: MemberContext, id: string, q: string): Promise<MessageSearchResult> {
+  const conv = await loadVisible(ctx, id);
+  return messageSearchHits(conv.id, q);
 }
 
 /** 历史会话段（新的在前）与每段的消息数（不含系统事件） */

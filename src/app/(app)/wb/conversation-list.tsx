@@ -14,7 +14,7 @@ import { useMe } from "@/hooks/use-me";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AiTag, Avatar, listPoll, PlatformTag, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
+import { AiTag, Avatar, listPoll, PlatformTag, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
 
 const VIEWS: ConvView[] = ["queue", "ai", "mine", "team", "done"];
 
@@ -160,6 +160,9 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
   const time = item.lastMessageAt ? (now - new Date(item.lastMessageAt).getTime() < 20 * 3600_000 ? inTz(item.lastMessageAt, tz, "HH:mm") : inTz(item.lastMessageAt, tz, "MM-dd")) : "";
   const ticket = item.openTickets[0];
   const qc = useQueryClient();
+  // 本标签页里这个会话有没发出的回复：不是当前打开的会话时，预览行改写草稿
+  const [reply] = useReplyText(item.id);
+  const draft = selected ? "" : reply.trim();
   // 列表一进视口不预取（几十行同时取会话页没有必要）；指到、聚焦或按下这一行才预取整条路由和会话数据
   const [intent, setIntent] = useState(false);
   const warm = () => {
@@ -198,7 +201,16 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
             <PlatformTag platform={item.shop.platform} market={item.shop.market} />
             <span className="truncate text-xs text-muted-foreground">{item.shop.name}</span>
           </span>
-          <span className="mt-1 block truncate text-xs leading-relaxed">{item.preview || " "}</span>
+          <span className="mt-1 block truncate text-xs leading-relaxed">
+            {draft ? (
+              <>
+                <span className="font-semibold">草稿：</span>
+                {draft}
+              </>
+            ) : (
+              item.preview || " "
+            )}
+          </span>
           <StatusLine item={item} view={view} />
           {ticket && (
             <span className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">

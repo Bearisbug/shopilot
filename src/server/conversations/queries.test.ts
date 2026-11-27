@@ -2,7 +2,7 @@
 // 每个用例在事务里造数据、最后回滚，不在库里留痕。
 import { afterAll, describe, expect, it } from "vitest";
 import { db, pool, schema, type Tx } from "@/server/db/client";
-import { messagePage, segmentHistory } from "./queries";
+import { messageSearchHits, messagePage, segmentHistory } from "./queries";
 
 class Rollback extends Error {}
 
@@ -56,6 +56,46 @@ describe.skipIf(!process.env.DATABASE_URL)("会话详情查询（API-CONV-002）
       expect(new Set(texts).size).toBe(62);
       // 倒序：同一秒内按写入顺序
       expect(texts).toEqual(Array.from({ length: 62 }, (_, i) => `m${61 - i}`));
+    });
+  });
+
+  it("会话内搜索（API-CONV-020）：正文、译文、原文与卡片订单号都能搜到，不搜系统事件，从新到旧", async () => {
+    await inRollback(async (tx) => {
+      const conv = await newConversation(tx);
+      const other = await newConversation(tx);
+      const base = Date.UTC(2026, 0, 1, 0, 0, 0);
+      const row = (i: number, x: Partial<typeof schema.message.$inferInsert>) => ({
+        merchantId: conv.merchantId,
+        conversationId: conv.id,
+        direction: "in" as const,
+        senderRole: "buyer" as const,
+        type: "text" as const,
+        sentAt: new Date(base + i * 1000),
+        ...x,
+      });
+      const [a, b, c, d] = await tx
+        .insert(schema.message)
+        .values([
+          row(0, { text: "Bila barang sampai? Webcam" }),
+          row(1, { text: "Terima kasih", translation: "谢谢，摄像头收到了" }),
+          row(2, { direction: "out", senderRole: "agent", text: "Baik, kami semak", originalText: "好的，我们查一下摄像头" }),
+          row(3, { type: "order_card", text: null, payload: { orderId: "2511280ABCDE" } }),
+          row(4, { direction: "out", senderRole: "system", text: "摄像头 system notice" }),
+          row(5, { text: "100% original? a_b" }),
+        ])
+        .returning();
+      await tx.insert(schema.message).values({ ...row(6, { text: "摄像头 in another conversation" }), conversationId: other.id });
+
+      const cam = await messageSearchHits(conv.id, "摄像头", tx);
+      expect(cam.items.map((x) => x.id)).toEqual([c.id, b.id]);
+      expect(cam.total).toBe(2);
+      expect((await messageSearchHits(conv.id, "webCAM", tx)).items.map((x) => x.id)).toEqual([a.id]);
+      expect((await messageSearchHits(conv.id, "0abcde", tx)).items.map((x) => x.id)).toEqual([d.id]);
+      // % 与 _ 按字面匹配，不当通配符
+      expect((await messageSearchHits(conv.id, "0%", tx)).total).toBe(1);
+      expect((await messageSearchHits(conv.id, "a_b", tx)).total).toBe(1);
+      expect((await messageSearchHits(conv.id, "s_m", tx)).total).toBe(0);
+      expect(await messageSearchHits(conv.id, "nothing here", tx)).toEqual({ items: [], total: 0 });
     });
   });
 

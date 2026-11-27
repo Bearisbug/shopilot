@@ -1,0 +1,7 @@
+/* 会话内搜索命中的字（timeline.tsx 用 CSS 自定义高亮登记 wb-search）。
+   底色与气泡底色对比不到 3:1，另加下划线标出命中范围（INT-114） */
+::highlight(wb-search) {
+  background-color: var(--semantic-color-surface-decorative);
+  color: var(--semantic-color-text-primary);
+  text-decoration: underline 2px var(--semantic-color-text-link);
+}

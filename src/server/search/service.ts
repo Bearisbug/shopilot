@@ -16,7 +16,8 @@ const o = schema.order;
 const t = schema.ticket;
 const s = schema.shop;
 
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
+/** ILIKE 的包含匹配：用户输入里的 \ % _ 先转义 */
+export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
 
 /** 消息正文里命中处前后各取一段，超出用省略号 */
 export function snippet(text: string, q: string, around = 28): string {

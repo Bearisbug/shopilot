@@ -16,6 +16,11 @@ export const conversationsQuery = z.object({
 export type ConversationsQuery = z.infer<typeof conversationsQuery>;
 
 export const conversationQuery = z.object({ before: zUuid.optional() });
+/** API-CONV-020 会话内搜索：去掉首尾空格后 1–100 字 */
+export const messageSearchQuery = z.object({ q: z.string().trim().min(1, "请输入要搜的内容").max(100, "最多 100 字") });
+/** 会话内搜索最多返回的命中条数（从新到旧） */
+export const MESSAGE_SEARCH_LIMIT = 500;
+export type MessageSearchResult = { items: Array<{ id: string; sentAt: string }>; total: number };
 /** 认领：带 version 时只在会话版本未变时认领；不带时不比对版本（飞书卡片「认领」落地时会话可能看不到，靠认领接口的 409 得知处理人） */
 export const claimBody = z.object({ version: z.number().int().min(1).optional() });
 /** 取消认领：只有当前处理人，版本一致才放回待认领 */

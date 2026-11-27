@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ClipboardPlusIcon, ImageIcon, InfoIcon, LayoutGridIcon, LoaderCircleIcon, SendIcon, TicketPercentIcon, XIcon, ZapIcon } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { ConversationDetail, DraftItem, MessageItem, SendBody } from "@/contracts/conversations";
 import type { QuickReply, QuickReplyLang } from "@/contracts/reception";
@@ -145,7 +145,20 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
 /** 正在改的草稿；before 是进入编辑前输入框里的字，「不改了」时放回去 */
 export type EditingDraft = { id: string; before: string } | null;
 
-export function Composer({ detail, editing, onDoneEditing, onCancelEditing }: { detail: ConversationDetail; editing: EditingDraft; onDoneEditing: () => void; onCancelEditing: () => void }) {
+/** dropTargetRef：对话栏收到拖入的文件时交给这里，和粘贴、点按钮选的文件走同一套检查 */
+export function Composer({
+  detail,
+  dropTargetRef,
+  editing,
+  onDoneEditing,
+  onCancelEditing,
+}: {
+  detail: ConversationDetail;
+  dropTargetRef?: React.RefObject<((files: File[]) => void) | null>;
+  editing: EditingDraft;
+  onDoneEditing: () => void;
+  onCancelEditing: () => void;
+}) {
   const c = detail.conversation;
   const [text, setText] = useReplyText(c.id);
   const [translateTo, setTranslateTo] = useTranslateTo(c.id, defaultTranslate(c));
@@ -256,6 +269,15 @@ export function Composer({ detail, editing, onDoneEditing, onCancelEditing }: { 
     if (errors.length) toast.error(accepted.length ? "有文件没有加入" : "没有可发的图片或视频", { description: errors.join(" ") });
     if (accepted.length) atts.add(accepted);
   };
+
+  // 输入框在时才接收拖入的文件；卸下（会话不能发送、进入提交学习）后对话栏不再显示拖入遮罩
+  useEffect(() => {
+    if (!dropTargetRef) return;
+    dropTargetRef.current = addFiles;
+    return () => {
+      dropTargetRef.current = null;
+    };
+  });
 
   /** 剪贴板里有文件（截图、复制的图片）：放进附件条。同时带文字的（表格、网页片段）按文字粘贴 */
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {

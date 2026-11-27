@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeftIcon, CircleCheckIcon, ClipboardListIcon, CopyIcon, GraduationCapIcon, HandIcon, PanelRightIcon, TimerIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon } from "lucide-react";
+import { ChevronLeftIcon, CircleCheckIcon, ClipboardListIcon, CopyIcon, GraduationCapIcon, HandIcon, ImagePlusIcon, PanelRightIcon, SearchIcon, TimerIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
 import type { BuyerOrder, ConversationDetail, DraftItem, MessageItem, ProductCardInfo } from "@/contracts/conversations";
@@ -18,6 +18,7 @@ import { sellerOrderUrl } from "@/lib/seller-center";
 import { cn } from "@/lib/utils";
 import { Composer, DraftCard, type EditingDraft } from "./composer";
 import { ConversationPlaceholder } from "./conversation-placeholder";
+import { ConversationSearch } from "./conversation-search";
 import { LearningBar, useLearnedMessages } from "./learning-bar";
 import { Timeline } from "./timeline";
 import { Avatar, focusReply, HANDOFF_LABEL, listItemFor, PlatformTag, PollErrorBar, readReply, rememberClaimLost, useBuyer, useConversation, useProductProgress, useReplyText, useWbParams, waitText, writeReply } from "./wb-shared";
@@ -37,6 +38,16 @@ export function ConversationPane({ id }: { id: string }) {
   // 提交学习的选择模式：null = 不在选择；临时状态，不进地址（INT-007）
   const [learnPicked, setLearnPicked] = useState<ReadonlySet<string> | null>(null);
   const learned = useLearnedMessages(id);
+  // 会话内搜索：生效的关键词（标色用）、要跳到的消息、是否正在往前加载去找目标
+  const [searching, setSearching] = useState(false);
+  const [highlight, setHighlight] = useState("");
+  const [focusMsg, setFocusMsg] = useState<{ id: string; seq: number } | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const jumpSeq = useRef(0);
+  // 拖文件进对话栏：输入框在时由它登记接收函数；不能发送时为 null，不接收
+  const dropTarget = useRef<((files: File[]) => void) | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
   const cards: Record<string, ProductCardInfo> = { ...olderProducts, ...q.data?.products };
   const progress = useProductProgress(
     id,
@@ -48,12 +59,15 @@ export function ConversationPane({ id }: { id: string }) {
   const loadOlder = useMutation({
     mutationFn: (before: string) => api.get<ConversationDetail>(`/api/v1/conversations/${id}?before=${before}`),
     onSuccess: (d) => {
-      setOlder((prev) => [...d.messages, ...prev]);
+      // 搜索往前找目标与滚到顶自动加载可能取到同一页，按 id 去重
+      setOlder((prev) => {
+        const have = new Set(prev.map((m) => m.id));
+        return [...d.messages.filter((m) => !have.has(m.id)), ...prev];
+      });
       setOlderHasMore(d.hasMore);
       setOlderProducts((prev) => ({ ...prev, ...d.products }));
       setOlderCardOrders((prev) => [...prev, ...d.cardOrders]);
     },
-    onError: (e) => toast.error(errorText(e)),
   });
   const retry = useMutation({
     mutationFn: (messageId: string) => api.post(`/api/v1/conversations/${id}/messages/${messageId}/retry`, {}),
@@ -91,14 +105,74 @@ export function ConversationPane({ id }: { id: string }) {
   const recentIds = new Set(d.messages.map((m) => m.id));
   const messages = [...older.filter((m) => !recentIds.has(m.id)), ...d.messages];
   const hasMore = olderHasMore ?? d.hasMore;
+
+  /** 跳到某条消息：还没加载就一页页往前加载直到找到；连跳时只算最后一次 */
+  const jumpTo = async (messageId: string) => {
+    const seq = ++jumpSeq.current;
+    let found = messages.some((m) => m.id === messageId);
+    let oldest = messages[0]?.id;
+    let more = hasMore;
+    if (!found) setRevealing(true);
+    try {
+      while (!found && more && oldest) {
+        const page = await loadOlder.mutateAsync(oldest);
+        if (seq !== jumpSeq.current) return;
+        found = page.messages.some((m) => m.id === messageId);
+        more = page.hasMore;
+        oldest = page.messages[0]?.id;
+      }
+    } catch {
+      // 时间线顶部已显示「更早的消息没加载出来」与重试
+      return;
+    } finally {
+      if (seq === jumpSeq.current) setRevealing(false);
+    }
+    if (found && seq === jumpSeq.current) setFocusMsg({ id: messageId, seq });
+  };
+  const closeSearch = () => {
+    jumpSeq.current++;
+    setSearching(false);
+    setHighlight("");
+    setRevealing(false);
+    requestAnimationFrame(() => document.getElementById("wb-search-toggle")?.focus());
+  };
+
+  // 拖进来的是文件、输入框也在时才显示遮罩；进出子元素会成对触发 enter / leave，按层数计
+  const dragHasFiles = (e: React.DragEvent) => dropTarget.current !== null && e.dataTransfer.types.includes("Files");
+  const drop = {
+    onDragEnter: (e: React.DragEvent) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current++;
+      setDragging(true);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    },
+    onDragLeave: () => {
+      if (dragDepth.current === 0) return;
+      dragDepth.current--;
+      if (dragDepth.current === 0) setDragging(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      dragDepth.current = 0;
+      setDragging(false);
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      dropTarget.current?.(Array.from(e.dataTransfer.files));
+    },
+  };
   // 还在获取中的商品卡用进度查询的结果
   const products = Object.fromEntries(Object.entries(cards).map(([k, v]) => [k, v.state === "loading" ? (progress.data?.products[k] ?? v) : v]));
   // 卡片引用的订单先放，买家右栏的订单（带售后）后放、同号时覆盖
   const ordersById = new Map<string, BuyerOrder>([...olderCardOrders, ...d.cardOrders, ...(buyer.data?.orders ?? [])].map((o) => [o.externalOrderId, o]));
 
   return (
-    <section aria-label={`与 ${d.conversation.buyerName} 的会话`} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl bg-card">
-      <Header d={d} tz={tz} learning={learnPicked !== null} onLearn={() => setLearnPicked(learnPicked ? null : new Set())} />
+    <section aria-label={`与 ${d.conversation.buyerName} 的会话`} className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-xl bg-card" {...drop}>
+      <Header d={d} tz={tz} learning={learnPicked !== null} onLearn={() => setLearnPicked(learnPicked ? null : new Set())} searching={searching} onSearch={() => (searching ? closeSearch() : setSearching(true))} />
+      {searching && <ConversationSearch conversationId={id} revealing={revealing} onJump={jumpTo} onQuery={setHighlight} onClose={closeSearch} />}
       {q.isError && <PollErrorBar className="mx-4 mt-2 shrink-0" onRetry={() => q.refetch()} />}
       <Timeline
         key={id}
@@ -110,8 +184,11 @@ export function ConversationPane({ id }: { id: string }) {
         platform={d.conversation.shop.platform}
         tz={tz}
         hasMore={hasMore}
-        loadingMore={loadOlder.isPending}
+        loadingMore={loadOlder.isPending || revealing}
+        loadError={loadOlder.isError}
         onLoadMore={() => messages[0] && loadOlder.mutate(messages[0].id)}
+        highlight={searching ? highlight : ""}
+        focus={focusMsg}
         onRetry={(mid) => retry.mutate(mid)}
         retryingId={retry.isPending ? (retry.variables ?? null) : null}
         orderUrl={(orderNo) => sellerOrderUrl(d.conversation.shop, orderNo)}
@@ -139,6 +216,7 @@ export function ConversationPane({ id }: { id: string }) {
           {d.draft && d.conversation.handlingState !== "closed" && editing?.id !== d.draft.id && <DraftCard detail={d} draft={d.draft} onEdit={startEdit} />}
           <Footer
             d={d}
+            dropTargetRef={dropTarget}
             editing={editing}
             onDoneEditing={() => setEditing(null)}
             onCancelEditing={() => {
@@ -148,6 +226,12 @@ export function ConversationPane({ id }: { id: string }) {
             }}
           />
         </>
+      )}
+      {dragging && (
+        <div aria-hidden className="pointer-events-none absolute inset-2 z-10 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-(--semantic-color-text-link) bg-card/90 text-sm font-medium animate-in fade-in">
+          <ImagePlusIcon className="size-6 text-(--semantic-color-text-link)" />
+          松开添加到附件
+        </div>
       )}
       <AlertDialog open={replacing !== null} onOpenChange={(o) => !o && setReplacing(null)}>
         <AlertDialogContent
@@ -234,7 +318,7 @@ function UnsentReply({ id, className }: { id: string; className?: string }) {
   );
 }
 
-function Header({ d, tz, learning, onLearn }: { d: ConversationDetail; tz: string; learning: boolean; onLearn: () => void }) {
+function Header({ d, tz, learning, onLearn, searching, onSearch }: { d: ConversationDetail; tz: string; learning: boolean; onLearn: () => void; searching: boolean; onSearch: () => void }) {
   const c = d.conversation;
   const { set, params } = useWbParams();
   const listParams = new URLSearchParams(params.toString());
@@ -325,6 +409,9 @@ function Header({ d, tz, learning, onLearn }: { d: ConversationDetail; tz: strin
           <IconAction label="建工单" onClick={() => set({ dialog: "ticket" }, "push")}>
             <ClipboardListIcon />
           </IconAction>
+          <IconAction id="wb-search-toggle" label="在会话中搜索" pressed={searching} onClick={onSearch}>
+            <SearchIcon />
+          </IconAction>
           <IconAction label="提交学习" pressed={learning} onClick={onLearn}>
             <GraduationCapIcon />
           </IconAction>
@@ -357,11 +444,11 @@ function Header({ d, tz, learning, onLearn }: { d: ConversationDetail; tz: strin
   );
 }
 
-function IconAction({ label, onClick, children, className, pressed }: { label: string; onClick: () => void; children: React.ReactNode; className?: string; pressed?: boolean }) {
+function IconAction({ id, label, onClick, children, className, pressed }: { id?: string; label: string; onClick: () => void; children: React.ReactNode; className?: string; pressed?: boolean }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="outline" size="icon-sm" aria-label={label} aria-pressed={pressed} onClick={onClick} className={cn(pressed && "bg-(--semantic-color-surface-selected)", className)}>
+        <Button id={id} variant="outline" size="icon-sm" aria-label={label} aria-pressed={pressed} onClick={onClick} className={cn(pressed && "bg-(--semantic-color-surface-selected)", className)}>
           {children}
         </Button>
       </TooltipTrigger>
@@ -370,7 +457,7 @@ function IconAction({ label, onClick, children, className, pressed }: { label: s
   );
 }
 
-function Footer({ d, editing, onDoneEditing, onCancelEditing }: { d: ConversationDetail; editing: EditingDraft; onDoneEditing: () => void; onCancelEditing: () => void }) {
+function Footer({ d, dropTargetRef, editing, onDoneEditing, onCancelEditing }: { d: ConversationDetail; dropTargetRef: React.RefObject<((files: File[]) => void) | null>; editing: EditingDraft; onDoneEditing: () => void; onCancelEditing: () => void }) {
   const c = d.conversation;
   let reason: string | null = null;
   if (c.handlingState === "closed") reason = "会话已结束。买家再发消息时会开新的会话段，按当时的接待模式进入 AI 或待认领。";
@@ -393,5 +480,5 @@ function Footer({ d, editing, onDoneEditing, onCancelEditing }: { d: Conversatio
       </div>
     );
   }
-  return <Composer detail={d} editing={editing} onDoneEditing={onDoneEditing} onCancelEditing={onCancelEditing} />;
+  return <Composer detail={d} dropTargetRef={dropTargetRef} editing={editing} onDoneEditing={onDoneEditing} onCancelEditing={onCancelEditing} />;
 }
