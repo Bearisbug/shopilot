@@ -42,6 +42,7 @@ push 到 `main` 即发布（只改 `docs/` 或 Markdown 文件的推送不触发
 - 站点返回 503：Caddy 判定上游不健康。`sudo journalctl -u caddy -n 50`，出现 `response body failed expectations` 说明 3001 端口上的不是本项目；否则看 web 容器是否 healthy。
 - 平台推送：Shopee 推送打到 `https://shopilot.live/api/webhooks/shopee/<应用ID>`，TikTok 打到 `.../api/webhooks/tiktok/<应用ID>`；收到但验签失败时 web 日志有记录。
 - 磁盘：`df -h /`；镜像与构建缓存由发布脚本清理，备份保留 14 份。本机不构建镜像，本机侧无需清理。
+- 发布构建失败：发布失败且停在「切换新版本」步时，Actions 日志里有服务器构建输出的最后 60 行；构建时 `src/app/layout.tsx` 的 `next/font/google` 会在线下载字体，偶发下载失败时重跑失败的 job（`gh run rerun <run id> --failed`）。
 
 ## 4. 回滚
 
@@ -107,3 +108,4 @@ scp -i ~/.ssh/shopilot-hk.pem deploy/compose.yaml deploy/backup.sh deploy/remote
 | 2026-10-15 | 发布期间全站 503 约 110 秒 | 文档提交 `df5ba5c` 触发的部署里，Compose 用同一条 `up` 重建 web 与 worker，要等旧 worker 优雅停机（等任务收尾 110 秒）后才启动新 web。`remote.sh` 改为先 web 后 worker 分开重建；只改文档的推送不再触发部署 |
 | 2026-10-15 | 备份恢复演练 | `backup.sh` 生成 `db-20261015-0006.sql.gz`，恢复到临时库 `restore_drill` 后表数 56 与线上一致、迁移记录 1 与线上一致，临时库已删除 |
 | 2026-11-04 | db 预加载 pg_stat_statements | push `b6f1982` 触发的 run 41790459141 通过；`remote.sh` 备份后重建 db（07:20:31 启动，`shared_preload_libraries` 为 `pg_stat_statements`），迁移 0020 建扩展 1.11；对外健康检查返回 `b6f1982`、`db: ok`；发布后约 2 分钟视图里 150 行，web 与 worker 无 error 级日志 |
+| 2026-11-28 | 构建失败日志 | run 46046729731 首次在服务器构建失败，日志只留最后 3 行，仅见 `pnpm build` 退出码 1（推测 `next/font/google` 在线下载字体失败，日志截断无法确认）；在 vn-mini（linux/arm64 Docker）用同一 Dockerfile 构建提交 `492c388` 通过，重跑失败的 deploy job 后成功上线（约 5 分钟）。`deploy/remote.sh` 的 `switch` 改为先将构建输出写入临时文件：失败时打印最后 60 行并以退出码 1 结束（不执行后续备份、迁移与切换），成功时仍打印最后 3 行，临时文件随即删除 |

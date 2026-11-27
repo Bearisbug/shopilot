@@ -15,7 +15,12 @@ cmd=${1:?用法见文件头}
 case "$cmd" in
   switch)
     TAG=${2:?缺 TAG}
-    docker build -t "shopilot:$TAG" build </dev/null 2>&1 | tail -3
+    # 构建输出先写进临时文件：成功只打印最后 3 行，失败打印最后 60 行，让 Actions 日志里看得到报错原因
+    log=$(mktemp)
+    if ! docker build -t "shopilot:$TAG" build </dev/null >"$log" 2>&1; then
+      tail -60 "$log"; rm -f "$log"; exit 1
+    fi
+    tail -3 "$log"; rm -f "$log"
     ./backup.sh </dev/null
     # db 的启动参数等配置改了才重建（约 10 秒连不上库），没改时什么都不做；放在迁移之前，迁移按新配置跑
     docker compose up -d --wait --wait-timeout 120 db </dev/null
