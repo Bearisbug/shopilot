@@ -1,0 +1,131 @@
+{
+ "tc": "TC-KB-067",
+ "start": "12:58:30",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:58:57",
+   "learningTab": "学习 1",
+   "rowLines": [
+    "Learn A · Demo Shopee MY",
+    "11-28 12:58",
+    "「设备坏了想换货」",
+    "客服提交（Mei Lin） · 流程需要补充",
+    "待审核"
+   ],
+   "taskId": "01a22085-1a9c-7688-9d7f-00068f8e53b7"
+  },
+  "2": {
+   "ok": true,
+   "at": "12:58:58",
+   "h3": [
+    "原始消息",
+    "背景",
+    "判断依据与建议",
+    "相似内容",
+    "Agent 过程",
+    "测试结果",
+    "建议更新内容"
+   ],
+   "selectedMarked": [
+    "买家 设备坏了想换货 11-28 12:58 （已勾选）",
+    "客服 [译文] 好的，给您安排换货 11-28 12:58 （已勾选）"
+   ],
+   "proposalTitle": "替身：设备坏了想换货"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:58:58",
+   "retestLine": "复测：当前内容还没复测，复测通过才能发布",
+   "publishAriaDisabled": "true"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:58:58",
+   "status": "HTTP 409",
+   "code": "retest_required",
+   "detail": "内容改过后还没复测通过，请先复测。"
+  },
+  "5": {
+   "ok": true,
+   "at": "12:58:59",
+   "toast": true,
+   "ms": 98,
+   "retestLine": "复测：当前内容已复测通过",
+   "publishAriaDisabled": null,
+   "originalBlock": "原问题（用拟发布的内容） 您好！关于「设备坏了想换货」，我们已经收到，会尽快为您处理。 经验卡：换货流程：设备故障时安排换货 · 第 1 步 · 继续处理"
+  },
+  "6": {
+   "ok": true,
+   "at": "12:59:00",
+   "retestLine": "复测：当前内容还没复测，复测通过才能发布",
+   "publishAriaDisabled": "true"
+  },
+  "7": {
+   "ok": true,
+   "at": "12:59:01",
+   "toast": "已发布经验卡「换货流程：设备故障时安排换货」 下一次出稿起 AI 就会按这张卡处理。",
+   "drawerHead": "学习任务 已发布 客服提交（Mei Lin） · 2026-11-28 12:58 Learn A · Demo Shopee MY 林晓 审核后新建了经验卡「换货流程：设备故障时安排换货」，现在是第 1 版 · 11-28 12:59 原始消息 高亮的是客服勾选的消息，其余是前后对话 买家 设备坏了想换货 11-28 12:58 （已勾选） 客服 [译文] 好的，给您安排换货 11-28 12:58 （已勾选） 客服备注：换货流程要记下来 背景 产品 没识别到 服务阶段 售前 判断依据与建议 流程需要补充 依据：替身：按关键词判断 建议：替身：按建议更新 相似内容 AI 分析时参考的已发布经",
+   "db": "published|new_card"
+  },
+  "8": {
+   "ok": true,
+   "at": "12:59:02",
+   "status": "HTTP 200",
+   "items": [
+    {
+     "title": "换货流程：设备故障时安排换货",
+     "version": 1,
+     "source": "member",
+     "tips": "先确认订单号"
+    }
+   ]
+  },
+  "9": {
+   "ok": true,
+   "at": "12:59:03",
+   "marks": {
+    "buyer": "已提交学习 · 新建了经验卡",
+    "reply": "已提交学习 · 新建了经验卡"
+   }
+  }
+ },
+ "TC-KB-067-pre-pre": {
+  "simConv": "7344924914242440016",
+  "say": "true",
+  "draft": "01a22085-092b-761d-9d93-3c996c6a6118",
+  "convId": "01a22084-e9d9-708d-95a3-fc4af217339a",
+  "buyerMsg": "01a22084-e9db-74ca-9675-eba426087cd3",
+  "replyMsg": "01a22085-12b2-76a8-83c4-558f240986e2",
+  "claimed": "human"
+ },
+ "pre066step1": {
+  "ok": true,
+  "ariaPressed": "true",
+  "checkboxes": 2,
+  "messages": 2,
+  "composerVisible": false,
+  "bar": "提交学习 已选 0 / 20 条 勾选能说明这次怎么处理的消息，买家和客服的都可以；AI 会连同前后几条对话一起分析。 备注（选填） 0 / 200 取消 提交"
+ },
+ "pre066step2": {
+  "ok": true,
+  "toast": "已提交学习 AI 分析后，组长或管理员会在知识库「学习」页签审核。",
+  "ariaPressed": "false",
+  "checkboxesLeft": 0,
+  "marks": {
+   "buyer": "已提交学习 · 分析中",
+   "reply": "已提交学习 · 分析中"
+  }
+ },
+ "pre066step3": {
+  "ok": true,
+  "marks": {
+   "buyer": "已提交学习 · 待审核",
+   "reply": "已提交学习 · 待审核"
+  }
+ },
+ "post": "0",
+ "errors": [],
+ "end": "12:59:04",
+ "result": "通过"
+}

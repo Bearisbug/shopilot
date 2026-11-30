@@ -28,7 +28,7 @@ const NO_SHOP = "none";
 const ANY = "any";
 const TEST_STAGES = ["presale", "insale", "aftersale"] as const;
 const ROUTE_LABEL: Record<KnowledgeRoute["kind"], string> = { rewritten: "改写路", original: "原话路" };
-const ROUTE_ERROR: Record<string, string> = { timeout: "超时", no_vector: "结果里没有向量分" };
+const MODE_LABEL: Record<KnowledgeRoute["mode"], string> = { hybrid: "混合检索", keyword_only: "只用关键词（向量化失败）" };
 
 const seconds = (ms: number) => (ms < 1000 ? `${Math.round(ms)} 毫秒` : `${(ms / 1000).toFixed(1)} 秒`);
 const score = (n: number | null | undefined) => (typeof n === "number" ? n.toFixed(2) : "—");
@@ -357,9 +357,9 @@ function RetrievalDetails({ retrieval }: { retrieval: NonNullable<KnowledgeTestR
           <div key={i} className="flex flex-col gap-1.5">
             <p className="flex flex-wrap items-center gap-x-2 text-xs">
               <span className="font-semibold">{ROUTE_LABEL[rt.kind]}</span>
-              <span className="text-muted-foreground">{rt.mode === "vector_only" ? "纯向量重试" : "混合检索"}</span>
+              <span className="text-muted-foreground">{MODE_LABEL[rt.mode]}</span>
               <span className="text-muted-foreground tabular-nums">{seconds(rt.latencyMs)}</span>
-              {rt.error && <span className="text-destructive">失败：{ROUTE_ERROR[rt.error] ?? rt.error}</span>}
+              {rt.error && <span className="text-destructive">失败：{rt.error}</span>}
               {!rt.error && <span className="text-muted-foreground tabular-nums">{rt.chunks.length} 段</span>}
             </p>
             {rt.chunks.length > 0 && (
@@ -375,7 +375,7 @@ function RetrievalDetails({ retrieval }: { retrieval: NonNullable<KnowledgeTestR
                       </span>
                     </p>
                     <p className="text-xs text-muted-foreground tabular-nums">
-                      向量 {score(c.scoreDetails.vectorScore)} · 关键词 {score(c.scoreDetails.keywordScore)} · 重排 {score(c.scoreDetails.rerankingScore)}
+                      向量 {score(c.scoreDetails.vectorScore)} · 关键词 {score(c.scoreDetails.keywordScore)}
                     </p>
                     <p className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{c.text}</p>
                   </li>

@@ -1,12 +1,14 @@
 // 后台任务 knowledge.ingest（§11.14 start → indexed / fail、§12.7、§17）：确认检索实例 → 大 PDF 按页拆分 → 逐条目上传并等索引
-// （失败删除后同名重传，最多 2 次）→ 读回分块 → 资料 ready。每一步之前重读资料状态，发现删除中即停（§16「删除与入库交错」）。
+// （失败删除后同名重传，最多 2 次）→ 读回分块 → 分块向量化（失败留空，由 knowledge.qa_embed 补）→ 资料 ready。
+// 每一步之前重读资料状态，发现删除中即停（§16「删除与入库交错」）。
 import { readFile } from "node:fs/promises";
-import { and, asc, count, eq, lt, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, lt, sql } from "drizzle-orm";
 import { audit, systemActor } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { dataPath } from "@/server/files/storage";
 import { enqueue } from "@/server/jobs/boss";
 import { KNOWLEDGE_NON_PDF_MAX } from "@/contracts/knowledge";
+import { EMBED_MODEL, embedTexts } from "./embed";
 import { searchService } from "./search-service";
 import { splitPdf, type PdfPart } from "./split";
 import { KnowledgeServiceError, instanceName, type KnowledgeSearchService } from "./types";
@@ -18,6 +20,8 @@ export const MAX_RETRIES = 2;
 export const MERCHANT_SLOTS = 2;
 /** 同商户已有 2 份在解析时，过这么久再排 */
 const BUSY_DELAY_SECONDS = 15;
+/** 分块向量化每批 50 段的超时（入库与补扫共用） */
+const CHUNK_EMBED_TIMEOUT_MS = 10_000;
 
 const d = schema.knowledgeDocument;
 const p = schema.knowledgePart;
@@ -132,6 +136,11 @@ export async function ingestDocument(data: Record<string, unknown>, svc: Knowled
       await alive();
       for (const c of await svc.listChunks(instance, itemIds[i])) chunkRows.push({ merchantId: doc.merchantId, documentId: doc.id, partId: part.id, no: chunkRows.length + 1, remoteId: c.id, text: c.text });
     }
+    const embedded = await embedTexts(
+      chunkRows.map((r) => r.text),
+      CHUNK_EMBED_TIMEOUT_MS,
+    ).catch(() => null);
+    if (embedded) chunkRows.forEach((r, i) => Object.assign(r, { embedding: embedded[i], embeddingModel: EMBED_MODEL }));
     await alive();
 
     const ready = await db().transaction(async (tx) => {
@@ -143,7 +152,7 @@ export async function ingestDocument(data: Record<string, unknown>, svc: Knowled
       return true;
     });
     if (!ready) throw new IngestStop();
-    log({ documentId: doc.id, merchantId: doc.merchantId, result: "ready", parts: parts.length, chunks: chunkRows.length, retries, durationMs: Date.now() - started });
+    log({ documentId: doc.id, merchantId: doc.merchantId, result: "ready", parts: parts.length, chunks: chunkRows.length, embedded: !!embedded, retries, durationMs: Date.now() - started });
   } catch (e) {
     if (instance) await removeUploaded(instance, uploaded, svc);
     if (e instanceof IngestStop) {
@@ -271,4 +280,34 @@ export async function sweepIngest(): Promise<void> {
     .where(and(eq(d.status, "processing"), lt(d.updatedAt, new Date(Date.now() - INGEST_DEADLINE_MS - 5 * 60_000))))
     .returning({ id: d.id, merchantId: d.merchantId, name: d.name });
   for (const row of stuck) await audit(systemActor(row.merchantId), { module: "reception", action: "knowledge_failed", summary: `资料「${row.name}」入库失败：入库任务中断`, targetType: "knowledge_document", targetId: row.id, data: { document_id: row.id, reason: "入库任务中断" } });
+}
+
+/** knowledge.qa_embed 顺带：补解析完成的资料里向量为空的分块，每轮最多 200 段、每批 50 段；向量化失败留到下一轮 */
+export async function embedMissingChunks(limit = 200): Promise<{ picked: number; embedded: number }> {
+  const ch = schema.knowledgeChunk;
+  const rows = await db()
+    .select({ id: ch.id, text: ch.text })
+    .from(ch)
+    .innerJoin(d, eq(d.id, ch.documentId))
+    .where(and(isNull(ch.embedding), eq(d.status, "ready")))
+    .orderBy(ch.documentId, ch.no)
+    .limit(limit);
+  let embedded = 0;
+  for (let i = 0; i < rows.length; i += 50) {
+    const batch = rows.slice(i, i + 50);
+    let vecs: number[][];
+    try {
+      vecs = await embedTexts(
+        batch.map((r) => r.text),
+        CHUNK_EMBED_TIMEOUT_MS,
+      );
+    } catch {
+      break;
+    }
+    for (const [j, r] of batch.entries()) {
+      await db().update(ch).set({ embedding: vecs[j], embeddingModel: EMBED_MODEL }).where(and(eq(ch.id, r.id), isNull(ch.embedding)));
+      embedded += 1;
+    }
+  }
+  return { picked: rows.length, embedded };
 }

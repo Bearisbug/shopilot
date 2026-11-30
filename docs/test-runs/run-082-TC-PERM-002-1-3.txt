@@ -1,0 +1,8 @@
+12:25:02
+200
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/reception/modes","requestId":"req_01a2206641af77a4a02637e952055d91","code":"reception.manage"}
+HTTP 403
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/members","requestId":"req_01a2206641d576da955475cee2077c92","code":"team.manage"}
+HTTP 403
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/dashboard","requestId":"req_01a22066425f718494594b072b016314","code":"dashboard.view"}
+HTTP 403

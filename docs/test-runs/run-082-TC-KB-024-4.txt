@@ -1,0 +1,4 @@
+12:17:06 $ q "select retrieval->'routes' from draft order by created_at desc limit 1"
+[{"hits": [{"score": 1, "chunkId": "01a2205e-c202-76ad-8478-8a334b07fa5d", "documentId": "01a2205e-bc5d-768b-be10-6ff5323546f4"}, {"score": 0.4919354838709677, "chunkId": "01a2205e-c9c9-7551-aca3-b1fc8a242eaa", "documentId": "01a2205e-c4b9-7056-8939-f22f858e4377"}], "kind": "rewritten", "mode": "hybrid", "latencyMs": 3}, {"hits": [{"score": 1, "chunkId": "01a2205e-c202-76ad-8478-8a334b07fa5d", "documentId": "01a2205e-bc5d-768b-be10-6ff5323546f4"}, {"score": 0.4919354838709677, "chunkId": "01a2205e-c9c9-7551-aca3-b1fc8a242eaa", "documentId": "01a2205e-c4b9-7056-8939-f22f858e4377"}], "kind": "original", "mode": "hybrid", "latencyMs": 6}]
+
+（最新草稿所属会话 01a2205e-d79a-7340-9cb8-1a09c9b7b083；本用例会话 01a2205e-d79a-7340-9cb8-1a09c9b7b083）

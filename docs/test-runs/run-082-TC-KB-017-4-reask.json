@@ -1,0 +1,139 @@
+{
+ "ui": {
+  "rewritten": "保修多久",
+  "routes": [
+   {
+    "head": [
+     "改写路",
+     "混合检索",
+     "10 毫秒",
+     "2 段"
+    ],
+    "chunks": [
+     {
+      "name": "保修政策.md #1",
+      "fused": "1.00",
+      "scoreLine": "向量 0.25 · 关键词 0.69",
+      "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。"
+     },
+     {
+      "name": "运费说明.txt #1",
+      "fused": "0.49",
+      "scoreLine": "向量 0.06 · 关键词 —",
+      "text": "运费说明：马来西亚境内订单满 100 令吉包邮。"
+     }
+    ]
+   },
+   {
+    "head": [
+     "原话路",
+     "混合检索",
+     "8 毫秒",
+     "2 段"
+    ],
+    "chunks": [
+     {
+      "name": "保修政策.md #1",
+      "fused": "1.00",
+      "scoreLine": "向量 0.25 · 关键词 0.69",
+      "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。"
+     },
+     {
+      "name": "运费说明.txt #1",
+      "fused": "0.49",
+      "scoreLine": "向量 0.06 · 关键词 —",
+      "text": "运费说明：马来西亚境内订单满 100 令吉包邮。"
+     }
+    ]
+   }
+  ],
+  "merged": {
+   "title": "合并后给 AI 的 2 段",
+   "items": [
+    "[1]保修政策.md #1",
+    "[2]运费说明.txt #1"
+   ],
+   "empty": null
+  },
+  "text": "改写后的问题\n\n保修多久\n\n改写路\n混合检索\n10 毫秒\n2 段\n\n保修政策.md #1\n1.00\n\n向量 0.25 · 关键词 0.69\n\n# 保修政策 所有相机保修 12 个月，自签收之日起计算。 退货需在签收后 7 天内申请。\n\n运费说明.txt #1\n0.49\n\n向量 0.06 · 关键词 —\n\n运费说明：马来西亚境内订单满 100 令吉包邮。\n\n原话路\n混合检索\n8 毫秒\n2 段\n\n保修政策.md #1\n1.00\n\n向量 0.25 · 关键词 0.69\n\n# 保修政策 所有相机保修 12 个月，自签收之日起计算。 退货需在签收后 7 天内申请。\n\n运费说明.txt #1\n0.49\n\n向量 0.06 · 关键词 —\n\n运费说明：马来西亚境内订单满 100 令吉包邮。\n\n合并后给 AI 的 2 段\n\n[1]\n保修政策.md #1\n[2]\n运费说明.txt #1"
+ },
+ "apiRetrieval": {
+  "rewrittenQuery": "保修多久",
+  "routes": [
+   {
+    "kind": "rewritten",
+    "mode": "hybrid",
+    "latencyMs": 10,
+    "error": null,
+    "chunks": [
+     {
+      "documentId": "01a2205a-42b3-70c5-84f1-70c587442dfd",
+      "name": "保修政策.md",
+      "chunkNo": 1,
+      "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。",
+      "score": 1,
+      "scoreDetails": {
+       "vectorScore": 0.25197628867838473,
+       "keywordScore": 0.6931471805599453
+      }
+     },
+     {
+      "documentId": "01a2205a-4b36-71fa-b037-d11cc020df3a",
+      "name": "运费说明.txt",
+      "chunkNo": 1,
+      "text": "运费说明：马来西亚境内订单满 100 令吉包邮。",
+      "score": 0.4919354838709677,
+      "scoreDetails": {
+       "vectorScore": 0.0605227536274644,
+       "keywordScore": null
+      }
+     }
+    ]
+   },
+   {
+    "kind": "original",
+    "mode": "hybrid",
+    "latencyMs": 8,
+    "error": null,
+    "chunks": [
+     {
+      "documentId": "01a2205a-42b3-70c5-84f1-70c587442dfd",
+      "name": "保修政策.md",
+      "chunkNo": 1,
+      "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。",
+      "score": 1,
+      "scoreDetails": {
+       "vectorScore": 0.25197628867838473,
+       "keywordScore": 0.6931471805599453
+      }
+     },
+     {
+      "documentId": "01a2205a-4b36-71fa-b037-d11cc020df3a",
+      "name": "运费说明.txt",
+      "chunkNo": 1,
+      "text": "运费说明：马来西亚境内订单满 100 令吉包邮。",
+      "score": 0.4919354838709677,
+      "scoreDetails": {
+       "vectorScore": 0.0605227536274644,
+       "keywordScore": null
+      }
+     }
+    ]
+   }
+  ],
+  "merged": [
+   {
+    "n": 1,
+    "documentId": "01a2205a-42b3-70c5-84f1-70c587442dfd",
+    "chunkNo": 1
+   },
+   {
+    "n": 2,
+    "documentId": "01a2205a-4b36-71fa-b037-d11cc020df3a",
+    "chunkNo": 1
+   }
+  ],
+  "degraded": false,
+  "degradedReason": null
+ }
+}

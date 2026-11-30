@@ -39,7 +39,7 @@ describe("问答合并与载荷（§12.8）", () => {
     expect(merged.map((m) => m.n)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  const chunk = { chunkId: "k1", documentId: "doc1", name: "保修.pdf", fileId: "f", chunkNo: 1, text: "保修 12 个月", score: 0.5, vectorScore: 0.5, keywordScore: null, rerankingScore: null };
+  const chunk = { chunkId: "k1", documentId: "doc1", name: "保修.pdf", fileId: "f", chunkNo: 1, text: "保修 12 个月", score: 0.5, vectorScore: 0.5, keywordScore: null };
   const qa = { latencyMs: 5, error: null, stage: null, productIds: [], hits: [], merged: [{ n: 1, hit: hit("q1") }] };
   const outcome = { merged: [{ n: 2, chunk }], degraded: false, qa } as unknown as RetrievalOutcome;
 

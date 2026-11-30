@@ -1,0 +1,16 @@
+13:02:42 连续 6 次提交的状态行：
+HTTP 201
+HTTP 201
+HTTP 201
+HTTP 201
+HTTP 201
+HTTP 429
+第 6 次响应体：
+{
+ "type": "/errors/rate-limited",
+ "title": "操作太频繁",
+ "status": 429,
+ "detail": "同一个会话每分钟最多提交 5 次学习，请稍后再试。",
+ "instance": "/api/v1/conversations/01a22087-7995-711f-8753-f04916ef7808/learning",
+ "requestId": "req_01a22088be4070c387081c52cc444002"
+}

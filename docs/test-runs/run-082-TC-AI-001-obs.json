@@ -1,0 +1,98 @@
+{
+ "tc": "TC-AI-001",
+ "start": "12:38:53",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:38:58",
+   "simConv": "3665881212253077491",
+   "added": [
+    {
+     "event": 10,
+     "http": 200,
+     "summary": "聊天 买家：我的包裹到哪了",
+     "at": "2026-11-28T04:38:57.404Z"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:39:07",
+   "aiCountBefore": 1,
+   "aiCountAfter": 2,
+   "countChangedMs": 7723,
+   "rowAppearedMs": 942,
+   "rowText": "A AI001 Buyer 082b 12:38 Shopee · MY Demo Shopee MY 我的包裹到哪了 AI AI 接待中 · 售前"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:39:07",
+   "convId": "01a22073-00fe-7467-868d-87be22bcd905",
+   "draftDb": {
+    "text": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。",
+    "confidence": "0.85",
+    "mode": "assist",
+    "status": "generated"
+   },
+   "cardText": "AI AI 草稿 售前 置信度 0.85 您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。 认领并发送 改后发送 忽略",
+   "buyerMsgVisible": true,
+   "buttons": {
+    "认领并发送": true,
+    "改后发送": true,
+    "忽略": true
+   }
+  },
+  "4": {
+   "ok": true,
+   "at": "12:39:10",
+   "cardGone": true,
+   "timelineOutWithX": 1,
+   "statusNearby": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。Nur Aisyah12:39· 已发送",
+   "dbOutMessages": [
+    "sent|agent|Nur Aisyah"
+   ],
+   "conversation": "human|Nur Aisyah",
+   "inMine": true
+  },
+  "5": {
+   "ok": true,
+   "at": "12:39:11",
+   "sellerMessages": [
+    {
+     "text": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。",
+     "at": "2026-11-28T04:39:07.723Z"
+    }
+   ]
+  },
+  "6": {
+   "ok": true,
+   "at": "12:39:23",
+   "timelineOutWithX": 1,
+   "dbOutWithX": "1"
+  },
+  "7": {
+   "ok": true,
+   "at": "12:39:24",
+   "before": {
+    "U": 1,
+    "A": 1
+   },
+   "after": {
+    "U": 2,
+    "A": 2
+   },
+   "usedText": "已用 2 次",
+   "assistRow": "辅助草稿 2 / 2 员工采纳或改写后发送"
+  }
+ },
+ "pre": {
+  "U": 1,
+  "A": 1,
+  "usedText": "已用 1 次",
+  "assistRow": "辅助草稿 1 / 1 员工采纳或改写后发送"
+ },
+ "aiCountBefore": 1,
+ "errors": [],
+ "end": "12:39:24",
+ "result": "通过"
+}

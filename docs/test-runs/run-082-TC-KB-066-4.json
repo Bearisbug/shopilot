@@ -1,0 +1,19 @@
+{
+ "status": "HTTP 200",
+ "body": {
+  "items": [
+   {
+    "id": "01a22087-a0d1-74b0-a6d3-7c9aafd97513",
+    "source": "member",
+    "status": "pending_review",
+    "result": null,
+    "messageIds": [
+     "01a22087-7999-73de-8edf-a7926dbd01d6",
+     "01a22087-98d2-7277-983e-64e2247383ae"
+    ],
+    "submittedByName": "Mei Lin",
+    "createdAt": "2026-11-28T05:01:29.176Z"
+   }
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "status": "HTTP 409",
+ "body": {
+  "type": "/errors/conflict",
+  "title": "状态已被他人改变",
+  "status": 409,
+  "detail": "内容改过后还没复测通过，请先复测。",
+  "instance": "/api/v1/knowledge/learning/01a22085-1a9c-7688-9d7f-00068f8e53b7/publish",
+  "requestId": "req_01a220855600767d923df8a796e94746",
+  "code": "retest_required",
+  "extra": {
+   "retestPassed": false
+  }
+ }
+}

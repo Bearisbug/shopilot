@@ -5,7 +5,7 @@ import type { SimResult } from "@/contracts/cards";
 import { receptionContext } from "@/server/conversations/hours";
 import { db, schema } from "@/server/db/client";
 import { cardsPayload, cardUsed, type CardOverride } from "@/server/knowledge/card-retrieve";
-import { knowledgePayload, retrieveForDraft } from "@/server/knowledge/retrieve";
+import { knowledgePayload, retrieveForDraft, type RetrievalMemo } from "@/server/knowledge/retrieve";
 import { chat, parseJson } from "./client";
 import { handoffVerdict, parseModelOutput } from "./draft";
 import { replyLanguage } from "./language";
@@ -25,6 +25,8 @@ export async function simulateDraft(input: {
   question: string;
   override?: CardOverride | null;
   active?: { cardId: string; step: number } | null;
+  /** 同一学习任务里的模拟共用一份，同一段对话只检索一次资料 */
+  memo?: RetrievalMemo;
 }): Promise<SimResult> {
   const started = Date.now();
   const [merchant] = await db().select({ name: schema.merchant.name }).from(schema.merchant).where(eq(schema.merchant.id, input.merchantId)).limit(1);
@@ -66,6 +68,7 @@ export async function simulateDraft(input: {
     productIds: input.productIds,
     active: input.active,
     cardOverride: input.override,
+    memo: input.memo,
   });
   const knowledge = knowledgePayload(retrieval);
   const userPayload = {

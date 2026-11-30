@@ -1,0 +1,50 @@
+{
+ "tc": "TC-AUTH-004",
+ "start": "12:24:48",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:24:49",
+   "url": "/wb",
+   "accountCard": "N Nur Aisyah · Demo Store 员工 agent@demo.test"
+  },
+  "2": {
+   "ok": true,
+   "at": "12:24:51",
+   "url": "/login"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:24:51",
+   "url": "/login?next=%2Fwb"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:24:51",
+   "login": "200",
+   "meHttp": "HTTP 200",
+   "email": "agent@demo.test"
+  },
+  "5": {
+   "ok": true,
+   "at": "12:24:51",
+   "signOut": "HTTP 200",
+   "meHttp": "HTTP 401",
+   "type": "/errors/unauthenticated"
+  },
+  "6": {
+   "ok": true,
+   "at": "12:24:53",
+   "step1At": "12:24:49",
+   "agentSuccessRows": [
+    "11-28 12:24 Nur Aisyah agent@demo.test 成功 127.0.0.1 curl/8.7.1",
+    "11-28 12:24 Nur Aisyah agent@demo.test 成功 127.0.0.1 Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36"
+   ]
+  }
+ },
+ "errors": [
+  "12:24:51 A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` wh"
+ ],
+ "end": "12:24:53",
+ "result": "通过"
+}

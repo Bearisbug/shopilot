@@ -1,0 +1,73 @@
+{
+ "tc": "TC-AI-003",
+ "start": "13:29:33",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "13:29:51",
+   "pushAdded": [
+    {
+     "event": 10,
+     "http": 200,
+     "summary": "聊天 买家：我的包裹到哪了",
+     "at": "2026-11-28T05:29:39.041Z"
+    }
+   ],
+   "convId": "01a220a1-6efa-7081-8159-880de1859791",
+   "draftWithinMs": 8992,
+   "citationLines": 0
+  },
+  "2": {
+   "ok": true,
+   "at": "13:29:52",
+   "summary": "最近一次出稿请求（13:29:48）",
+   "checks": {
+    "售中标记": true,
+    "语气标记": true,
+    "订单号": true,
+    "SHIPPED": true,
+    "买家原文": true,
+    "G在提示部分": true,
+    "G之后的非空行": [
+     "本次回复语言：Simplified Chinese。reply 只用 Simplified Chinese 写，不夹用别的语言。"
+    ],
+    "user无knowledge": true
+   },
+   "userKeys": [
+    "reply_language",
+    "brand_voice",
+    "timezone",
+    "order_facts",
+    "conversation",
+    "latest_buyer_message"
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "13:29:52",
+   "output": "t",
+   "latestDraftConv": "01a220a1-6efa-7081-8159-880de1859791"
+  }
+ },
+ "preDocs": "0",
+ "pre": {
+  "savedToast": true,
+  "voiceStartsWith": "【语气标记】",
+  "insaleStartsWith": "【售中测试标记】你是「{mercha",
+  "guardrailsLen": 1393,
+  "guardrailsHead": "以下规则不可更改：\n1. 订单状态、物流、金额、退换货进度只能依据 order_facts；产品参数、兼容性、保修与政策"
+ },
+ "order": {
+  "simConv": "7068825617162350688",
+  "orderId": "261128K7A1G59T",
+  "status": "SHIPPED",
+  "path": [
+   "READY_TO_SHIP",
+   "PROCESSED",
+   "SHIPPED"
+  ]
+ },
+ "errors": [],
+ "end": "13:29:52",
+ "result": "通过"
+}

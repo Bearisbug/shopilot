@@ -1,0 +1,204 @@
+{
+ "items": [
+  {
+   "id": "01a2207c-1c4e-7446-937f-b8279c91965a",
+   "platform": "shopee",
+   "name": "Wizard Shopee MY",
+   "market": "MY",
+   "status": "connected",
+   "readOnly": false,
+   "authExpiresAt": "2027-11-28T04:48:53.000Z",
+   "modes": {
+    "inHours": "shadow",
+    "offHours": "shadow"
+   },
+   "lastInboundAt": null,
+   "zeroInbound7d": false,
+   "metrics": {
+    "basis": "账户健康当期值，不随周期变化",
+    "rating": 3,
+    "target": 70,
+    "currentOnly": true,
+    "nonResponded": 2,
+    "responseRate": 88,
+    "platformLabel": "Shopee 聊天回复率",
+    "responseTimeDays": 0.4
+   },
+   "metricsAt": "2026-11-28T04:48:58.410Z",
+   "issues": [],
+   "backfill": {
+    "state": "done",
+    "orders": 1,
+    "conversations": 1
+   },
+   "caps": {
+    "chat": true,
+    "piiMasked": true,
+    "productScope": true
+   }
+  },
+  {
+   "id": "01a2207c-1c57-7652-a3e3-6bdee36b52b1",
+   "platform": "shopee",
+   "name": "Wizard Shopee PH",
+   "market": "PH",
+   "status": "connected",
+   "readOnly": false,
+   "authExpiresAt": "2027-11-28T04:48:53.000Z",
+   "modes": {
+    "inHours": "shadow",
+    "offHours": "shadow"
+   },
+   "lastInboundAt": null,
+   "zeroInbound7d": false,
+   "metrics": {
+    "basis": "账户健康当期值，不随周期变化",
+    "rating": 3,
+    "target": 70,
+    "currentOnly": true,
+    "nonResponded": 2,
+    "responseRate": 88,
+    "platformLabel": "Shopee 聊天回复率",
+    "responseTimeDays": 0.4
+   },
+   "metricsAt": "2026-11-28T04:48:58.427Z",
+   "issues": [
+    {
+     "key": "chat_unavailable",
+     "text": "收发聊天不可用：Shopee 返回这家店没有聊天接口权限：先确认应用类型是 Seller In-house System，再按 Shopee 聊天白名单说明申请（准备清单第 4 项）。"
+    }
+   ],
+   "backfill": {
+    "state": "pending",
+    "orders": 0,
+    "conversations": 0
+   },
+   "caps": {
+    "chat": false,
+    "piiMasked": true,
+    "productScope": true
+   }
+  },
+  {
+   "id": "01a2207c-1c53-7072-bcb0-1ba9e743a7b9",
+   "platform": "shopee",
+   "name": "Wizard Shopee SG",
+   "market": "SG",
+   "status": "connected",
+   "readOnly": false,
+   "authExpiresAt": "2027-11-28T04:48:53.000Z",
+   "modes": {
+    "inHours": "shadow",
+    "offHours": "shadow"
+   },
+   "lastInboundAt": null,
+   "zeroInbound7d": false,
+   "metrics": {
+    "basis": "账户健康当期值，不随周期变化",
+    "rating": 3,
+    "target": 70,
+    "currentOnly": true,
+    "nonResponded": 2,
+    "responseRate": 88,
+    "platformLabel": "Shopee 聊天回复率",
+    "responseTimeDays": 0.4
+   },
+   "metricsAt": "2026-11-28T04:48:58.418Z",
+   "issues": [],
+   "backfill": {
+    "state": "done",
+    "orders": 1,
+    "conversations": 1
+   },
+   "caps": {
+    "chat": true,
+    "piiMasked": true,
+    "productScope": true
+   }
+  }
+ ],
+ "apps": [
+  {
+   "id": "01a2207c-0d24-7647-b39a-d3992b9ede33",
+   "platform": "shopee",
+   "appKey": "2001001",
+   "status": "verified",
+   "region": "sg",
+   "shopCount": 3,
+   "authExpiresAt": "2027-11-28T04:48:53.000Z",
+   "keyExpiresAt": null,
+   "webhookUrl": "http://127.0.0.1:3360/api/webhooks/shopee/73f66b2fb3424d849ca9fe0c158547eb",
+   "pushSubscribed": true
+  }
+ ],
+ "events": [
+  {
+   "id": "01a2207c-2c0f-70f1-adbc-6a7fc8ff7938",
+   "shopId": "01a2207c-1c4e-7446-937f-b8279c91965a",
+   "shopName": "Wizard Shopee MY",
+   "kind": "completed",
+   "text": "完成接入，AI 初始方式：只起草、不发送",
+   "createdAt": "2026-11-28T04:48:58.369Z"
+  },
+  {
+   "id": "01a2207c-2c12-7118-8004-9aff674a2e05",
+   "shopId": "01a2207c-1c53-7072-bcb0-1ba9e743a7b9",
+   "shopName": "Wizard Shopee SG",
+   "kind": "completed",
+   "text": "完成接入，AI 初始方式：只起草、不发送",
+   "createdAt": "2026-11-28T04:48:58.369Z"
+  },
+  {
+   "id": "01a2207c-2c14-7753-ba42-3cf686d10f87",
+   "shopId": "01a2207c-1c57-7652-a3e3-6bdee36b52b1",
+   "shopName": "Wizard Shopee PH",
+   "kind": "completed",
+   "text": "完成接入，AI 初始方式：只起草、不发送",
+   "createdAt": "2026-11-28T04:48:58.369Z"
+  },
+  {
+   "id": "01a2207c-1c51-74b3-ae48-676182dff988",
+   "shopId": "01a2207c-1c4e-7446-937f-b8279c91965a",
+   "shopName": "Wizard Shopee MY",
+   "kind": "authorized",
+   "text": "授权接入",
+   "createdAt": "2026-11-28T04:48:54.338Z"
+  },
+  {
+   "id": "01a2207c-1c55-74e8-923d-f0155ad73249",
+   "shopId": "01a2207c-1c53-7072-bcb0-1ba9e743a7b9",
+   "shopName": "Wizard Shopee SG",
+   "kind": "authorized",
+   "text": "授权接入",
+   "createdAt": "2026-11-28T04:48:54.338Z"
+  },
+  {
+   "id": "01a2207c-1c58-7741-ae0c-26c5268d40a6",
+   "shopId": "01a2207c-1c57-7652-a3e3-6bdee36b52b1",
+   "shopName": "Wizard Shopee PH",
+   "kind": "authorized",
+   "text": "授权接入",
+   "createdAt": "2026-11-28T04:48:54.338Z"
+  }
+ ],
+ "summary": {
+  "total": 3,
+  "byPlatform": {
+   "shopee": 3,
+   "tiktok": 0
+  },
+  "authValid": 3,
+  "attention": 1,
+  "attentionText": [
+   "Wizard Shopee PH 收发聊天不可用"
+  ],
+  "todayInbound": 0,
+  "lastInbound": null,
+  "lowestRate": {
+   "value": 88,
+   "shopName": "Wizard Shopee MY",
+   "platform": "shopee"
+  },
+  "metricsAt": "2026-11-28T04:48:58.427Z"
+ }
+}

@@ -1,0 +1,15 @@
+12:44:06 卡片正文（页面 innerText，逐行）
+AI 总结　AI 替身总结：买家发来新消息，正在等待客服认领。
+
+平台 TikTok Shop · 泰国　买家 FEISHU005 Buyer 082b　已等 不到 1 分钟
+
+最近对话
+
+买家 12:44　Halo, kamera ini bisa dipakai di Mac?
+译文：[译文] Halo, kamera ini bisa dipakai di Mac?
+
+按钮「认领」→ http://127.0.0.1:3360/wb/01a22077-ab17-77ff-9107-e27170b70118?claim=1&m=01a22060-b7c6-71f1-a437-6edf538eb94e
+
+按钮「打开会话」→ http://127.0.0.1:3360/wb/01a22077-ab17-77ff-9107-e27170b70118?m=01a22060-b7c6-71f1-a437-6edf538eb94e
+
+Shopilot · 会话进入待认领，同一段会话只推一次，处理人取消认领后再推

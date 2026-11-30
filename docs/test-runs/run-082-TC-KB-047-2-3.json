@@ -1,0 +1,34 @@
+{
+ "step2": {
+  "status": "HTTP 422",
+  "body": {
+   "type": "/errors/validation",
+   "title": "提交的内容有误",
+   "status": 422,
+   "detail": "提交的内容有误，请检查标红的字段。",
+   "instance": "/api/v1/knowledge/qa",
+   "requestId": "req_01a2207e89f671e0a050bb2ecbf2b37a",
+   "extra": {
+    "fields": {
+     "questions": "问法不能重复"
+    }
+   }
+  }
+ },
+ "step3": {
+  "status": "HTTP 422",
+  "body": {
+   "type": "/errors/validation",
+   "title": "提交的内容有误",
+   "status": 422,
+   "detail": "提交的内容有误，请检查标红的字段。",
+   "instance": "/api/v1/knowledge/qa",
+   "requestId": "req_01a2207e8a107301b7f90cf44425d3e6",
+   "extra": {
+    "fields": {
+     "questions": "至少写一个问法"
+    }
+   }
+  }
+ }
+}

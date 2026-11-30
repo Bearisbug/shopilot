@@ -1,0 +1,98 @@
+{
+ "tc": "TC-KB-053",
+ "start": "12:51:36",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:51:40",
+   "simConv": "2388040932916717648",
+   "added": [
+    {
+     "event": 10,
+     "http": 200,
+     "summary": "聊天 买家：towel set 可以退货吗",
+     "at": "2026-11-28T04:51:40.024Z"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:51:48",
+   "draftWithinMs": 6515,
+   "summary": "最近一次出稿请求（12:51:47）",
+   "knowledgeTitles": [
+    "问答：towel set 可以退货吗",
+    "保修政策.md"
+   ],
+   "firstItemKeys": [
+    "n",
+    "title",
+    "text"
+   ],
+   "firstBodyHead": "问：towel set 可以退货吗\n答：QA1 的回复：签收后 7 天内可退。"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:51:48",
+   "productIds": [
+    "01a2207e-9c9f-769c-9f25-6fe44f829eb5"
+   ],
+   "mergedQaIds": [
+    "01a2207e-9db6-7394-ac47-f81ea607400b"
+   ],
+   "qa1": "01a2207e-9db6-7394-ac47-f81ea607400b"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:51:50",
+   "citations": "依据：问答「towel set 可以退货吗」"
+  }
+ },
+ "pre": {
+  "kbup": "HTTP 201",
+  "docId": "01a2207e-96eb-7357-8c25-9511cebc7bb5",
+  "ready": "ready",
+  "import": {
+   "status": "HTTP 200",
+   "created": 2,
+   "skipped": 0,
+   "errors": []
+  },
+  "T": "01a2207e-9c9f-769c-9f25-6fe44f829eb5",
+  "M": "01a2207e-9ca0-7567-96ae-89e87af78237",
+  "qas": [
+   {
+    "label": "QA1",
+    "status": "HTTP 201",
+    "id": "01a2207e-9db6-7394-ac47-f81ea607400b",
+    "qaStatus": "published",
+    "embedded": true
+   },
+   {
+    "label": "QA2",
+    "status": "HTTP 201",
+    "id": "01a2207e-9dd6-74d1-8020-628734aa3a4b",
+    "qaStatus": "published",
+    "embedded": true
+   },
+   {
+    "label": "QA3",
+    "status": "HTTP 201",
+    "id": "01a2207e-9df7-728f-a442-27ec1daa5bce",
+    "qaStatus": "published",
+    "embedded": true
+   },
+   {
+    "label": "QA4",
+    "status": "HTTP 201",
+    "id": "01a2207e-9e1b-7506-9532-2bf6e561bd16",
+    "qaStatus": "published",
+    "embedded": true
+   }
+  ]
+ },
+ "post": "0|1|0",
+ "errors": [],
+ "end": "12:51:52",
+ "result": "通过"
+}

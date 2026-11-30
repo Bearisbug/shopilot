@@ -1,0 +1,67 @@
+{
+ "tc": "TC-FEISHU-005",
+ "start": "12:44:00",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:44:03",
+   "simConv": "7494560109732362545",
+   "added": [
+    {
+     "event": 14,
+     "http": 200,
+     "summary": "聊天 买家：Halo, kamera ini bisa dipakai di Mac?",
+     "at": "2026-11-28T04:44:02.402Z"
+    },
+    {
+     "event": 13,
+     "http": 200,
+     "summary": "新会话段 FEISHU005 Buyer 082b",
+     "at": "2026-11-28T04:44:02.391Z"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:44:05",
+   "foundAfterMs": 2139,
+   "index": 0,
+   "listText": "Shopilot 客服群（替身） 2026/11/28 12:44:03 待认领 · Demo TikTok TH 待认领卡 · 已发出（替身）",
+   "head": "待认领 · Demo TikTok TH 发往 Shopilot 客服群（替身） · 待认领卡 · 标题颜色 橙色 · 已发出（替身，未真的发到飞书） · 尝试 1 次 · om_stub_7b07c1f9540d479394c7ada696b931e9"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:44:06",
+   "firstLine": "AI 总结　AI 替身总结：买家发来新消息，正在等待客服认领。",
+   "fieldRow": "平台 TikTok Shop · 泰国　买家 FEISHU005 Buyer 082b　已等 不到 1 分钟",
+   "fieldIdx": [
+    0,
+    1,
+    2
+   ],
+   "buyerName": "FEISHU005 Buyer 082b",
+   "recentIdx": 2,
+   "msgLine": "买家 12:44　Halo, kamera ini bisa dipakai di Mac?",
+   "nextLine": "译文：[译文] Halo, kamera ini bisa dipakai di Mac?",
+   "hasHandoffReason": false,
+   "pushHmBangkok": "11:44",
+   "pushHmKL": "12:44"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:44:06",
+   "claimHref": "http://127.0.0.1:3360/wb/01a22077-ab17-77ff-9107-e27170b70118?claim=1&m=01a22060-b7c6-71f1-a437-6edf538eb94e",
+   "openHref": "http://127.0.0.1:3360/wb/01a22077-ab17-77ff-9107-e27170b70118?m=01a22060-b7c6-71f1-a437-6edf538eb94e",
+   "convId": "01a22077-ab17-77ff-9107-e27170b70118",
+   "meActiveMerchantId": "01a22060-b7c6-71f1-a437-6edf538eb94e"
+  },
+  "5": {
+   "ok": true,
+   "at": "12:44:06",
+   "rowHref": "/wb/01a22077-ab17-77ff-9107-e27170b70118?view=queue"
+  }
+ },
+ "errors": [],
+ "end": "12:44:06",
+ "result": "通过"
+}

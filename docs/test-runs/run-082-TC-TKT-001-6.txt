@@ -1,0 +1,15 @@
+12:42:16 工单 T-1008 时间线（页面，按页面顺序）
+平台事件建单 T-1008 · 退货退款待处理 11-28 12:41 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 11-30 12:41 平台
+Arif Rahman 同意退货 11-28 12:42 页面
+平台事件 · 等买家寄回 11-28 12:42 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 平台
+平台事件 · 待验货 11-28 12:42 · 处理中 · 待验货 · 买家已寄回 · 截止 11-30 12:42 平台
+Arif Rahman 收货后同意退款 11-28 12:42 页面
+平台事件 · 退款完成 11-28 12:42 · 已解决 · 退款完成 · 截止 11-30 12:42 平台
+
+$ q "select type, source, actor, data from ticket_event where ticket_id=<T> order by created_at"
+created|webhook||{"dueAt": "2026-11-30T04:41:59.000Z", "phase": "待审核", "status": "open", "assigneeId": "01a22060-b7db-75f2-a9aa-7003cbcc7344", "platformStatus": "RETURN_OR_REFUND_REQUEST_PENDING"}
+action|page|Arif Rahman|{"label": "同意退货", "action": "approve_return"}
+platform_event|webhook||{"to": "waiting", "from": "open", "dueAt": null, "phase": "等买家寄回", "waitingOn": "buyer", "fromWaitingOn": null, "platformStatus": "AWAITING_BUYER_SHIP"}
+platform_event|webhook||{"to": "in_progress", "from": "waiting", "dueAt": "2026-11-30T04:42:05.000Z", "phase": "待验货", "waitingOn": null, "fromWaitingOn": "buyer", "platformStatus": "BUYER_SHIPPED_ITEM"}
+action|page|Arif Rahman|{"label": "收货后同意退款", "action": "approve_received"}
+platform_event|webhook||{"to": "resolved", "from": "in_progress", "dueAt": "2026-11-30T04:42:05.000Z", "phase": "退款完成", "waitingOn": null, "fromWaitingOn": null, "platformStatus": "RETURN_OR_REFUND_REQUEST_COMPLETE"}

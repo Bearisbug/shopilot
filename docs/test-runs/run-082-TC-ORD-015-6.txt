@@ -1,0 +1,23 @@
+12:40:35 下载文件 INV-2026-000004.pdf，13489 字节，前 5 字节 "%PDF-"，Content-Type application/pdf
+--- PDF 文本（pdfium getText）---
+Invoice
+Invoice number INV-2026-000004
+Order number 261128KPVCFWJ6
+Date November 28, 2026
+Demo Store Bill to
+Demo Buyer Sdn Bhd
+1 Jalan Demo, Kuala Lumpur
+invoice1@demo.test
+Total MYR 50.80
+Description Qty Unit price Amount
+Bamboo Fibre Bath Towel Set (3 pcs)
+Sage Green
+1 MYR 45.90 MYR 45.90
+Subtotal MYR 45.90
+Shipping & fees MYR 4.90
+Total MYR 50.80
+Amount paid MYR 50.80
+Payment history
+Payment method Date Amount paid Order number
+ShopeePay November 28, 2026 MYR 50.80 261128KPVCFWJ6
+INV-2026-000004 · Total MYR 50.80 Page 1 of 1

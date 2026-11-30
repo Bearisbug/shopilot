@@ -1,0 +1,118 @@
+{
+ "tc": "TC-KB-024",
+ "start": "12:16:49",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:16:57",
+   "simConv": "9552802041053231099",
+   "added": [
+    {
+     "event": 10,
+     "http": 200,
+     "summary": "聊天 买家：保修多久",
+     "at": "2026-11-28T04:16:56.150Z"
+    }
+   ],
+   "pushTabTop": [
+    "code 10 聊天 HTTP 200 · 13 ms 聊天 买家：保修多久 Demo Shopee MY · 11-28 12:16 · http://127.0.0.1:3360/api/webhooks/shopee/de5143bcc9654bd99fc127c268977bf5 重发",
+    "code 10 聊天 HTTP 200 · 23 ms 聊天 卖家：您好！关于「保修多久」，我们已经收到，会尽快为您处理。 Demo Shopee MY · 11-28 12:16 · http://127.0.0.1:3360/api/webhooks/shopee/de5143bcc9654bd99fc127c268977bf5 重发"
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:17:05",
+   "convId": "01a2205e-d79a-7340-9cb8-1a09c9b7b083",
+   "openedWithinMs": 1326,
+   "draftText": "您好！关于「保修多久」，我们已经收到，会尽快为您处理。",
+   "citation": "依据：《保修政策.md》",
+   "linksInCitation": 0,
+   "afterClick": {
+    "sameUrl": true,
+    "newPages": 0
+   }
+  },
+  "3": {
+   "ok": true,
+   "at": "12:17:06",
+   "summary": "最近一次出稿请求（12:17:02）",
+   "knowledge0": {
+    "n": 1,
+    "title": "保修政策.md",
+    "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。"
+   },
+   "knowledgeLen": 2,
+   "fixedSectionAt": 185,
+   "guardAt": 231,
+   "fixedSection": "以下规则不可更改：\n1. 订单状态、物流、金额、退换货进度只能依据 order_facts；产品参数、兼容性、保修与政策只能依据 knowledge 与 order_facts，没有依据不要编，说明会有同事跟进核实。\n2. 不要在回复里提到「系统」「订单事实」「知识库」「资料」这些内部词，也不要写 knowledge 片段的编号。\n3. 不承诺已经下单、退款、改地址、催发货等操作；涉及退款、退货、投诉、差评、赔偿、账号安全、明确要求人工"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:17:06",
+   "routes": [
+    {
+     "kind": "rewritten",
+     "mode": "hybrid",
+     "error": null,
+     "hits0": "01a2205e-bc5d-768b-be10-6ff5323546f4",
+     "hitsLen": 2,
+     "keys": [
+      "hits",
+      "kind",
+      "mode",
+      "latencyMs"
+     ]
+    },
+    {
+     "kind": "original",
+     "mode": "hybrid",
+     "error": null,
+     "hits0": "01a2205e-bc5d-768b-be10-6ff5323546f4",
+     "hitsLen": 2,
+     "keys": [
+      "hits",
+      "kind",
+      "mode",
+      "latencyMs"
+     ]
+    }
+   ],
+   "docId": "01a2205e-bc5d-768b-be10-6ff5323546f4"
+  },
+  "5": {
+   "ok": true,
+   "at": "12:17:09",
+   "url": "/reception/knowledge?tab=docs&doc=01a2205e-bc5d-768b-be10-6ff5323546f4",
+   "activeTab": "资料",
+   "drawerTitle": "保修政策.md"
+  },
+  "6": {
+   "ok": true,
+   "at": "12:17:13",
+   "sellerMessages": [
+    "您好！关于「保修多久」，我们已经收到，会尽快为您处理。"
+   ],
+   "draftText": "您好！关于「保修多久」，我们已经收到，会尽快为您处理。",
+   "equal": true
+  }
+ },
+ "pre": {
+  "保修政策.md": {
+   "http": "HTTP 201",
+   "id": "01a2205e-bc5d-768b-be10-6ff5323546f4",
+   "readyAfterS": 2
+  },
+  "运费说明.txt": {
+   "http": "HTTP 201",
+   "id": "01a2205e-c4b9-7056-8939-f22f858e4377",
+   "readyAfterS": 2
+  }
+ },
+ "logControl": "1",
+ "post": {
+  "docs": "2"
+ },
+ "errors": [],
+ "end": "12:17:13",
+ "result": "通过"
+}

@@ -1,0 +1,17 @@
+{
+ "otherMessageId": "01a22087-2bd0-75a9-8f54-5fe524f04cad",
+ "status": "HTTP 422",
+ "body": {
+  "type": "/errors/validation",
+  "title": "提交的内容有误",
+  "status": 422,
+  "detail": "有消息不属于这个会话，请刷新后重新勾选。",
+  "instance": "/api/v1/conversations/01a22087-7995-711f-8753-f04916ef7808/learning",
+  "requestId": "req_01a22089a95471ed9a59fc4b9fb8c8da",
+  "extra": {
+   "fields": {
+    "messageIds": "有消息不属于这个会话"
+   }
+  }
+ }
+}

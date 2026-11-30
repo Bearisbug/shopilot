@@ -19,7 +19,7 @@ import { deliverEmail } from "@/server/core/mailer";
 import { deliverFeishuCard } from "@/server/feishu/deliver";
 import { backfillOrderImages } from "@/server/orders/images";
 import { fetchProduct, prefetchAllProducts } from "@/server/products/info";
-import { ingestDocument } from "@/server/knowledge/ingest";
+import { embedMissingChunks, ingestDocument } from "@/server/knowledge/ingest";
 import { purgeJob } from "@/server/knowledge/purge";
 import { embedMissing } from "@/server/knowledge/qa";
 import { extractQa, failStaleExtracts } from "@/server/knowledge/qa-extract";
@@ -82,7 +82,9 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
     await cleanAgentDirs();
     const r = await embedMissing();
     const cards = await embedMissingCards();
-    if (r.picked || stale || staleLearning || cards.picked) console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "qa embed sweep", ...r, staleExtracts: stale, staleLearning, cardsPicked: cards.picked, cardsEmbedded: cards.embedded }));
+    const chunks = await embedMissingChunks();
+    if (r.picked || stale || staleLearning || cards.picked || chunks.picked)
+      console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "qa embed sweep", ...r, staleExtracts: stale, staleLearning, cardsPicked: cards.picked, cardsEmbedded: cards.embedded, chunksPicked: chunks.picked, chunksEmbedded: chunks.embedded }));
   },
   "product.listing_sync": syncListings,
   "learning.analyze": analyzeLearning,

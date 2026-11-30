@@ -1,0 +1,9 @@
+12:51:48 $ q "select retrieval->'qa' from draft d join conversation c on c.id = d.conversation_id where c.buyer_name = 'KB053 Buyer 082' order by d.created_at desc limit 1"
+{"hits": [{"qaId": "01a2207e-9db6-7394-ac47-f81ea607400b", "route": "rewritten", "distance": 0}, {"qaId": "01a2207e-9db6-7394-ac47-f81ea607400b", "route": "original", "distance": 0}], "merged": [{"n": 1, "qaId": "01a2207e-9db6-7394-ac47-f81ea607400b"}], "latencyMs": 11, "productIds": ["01a2207e-9c9f-769c-9f25-6fe44f829eb5"]}
+
+T=01a2207e-9c9f-769c-9f25-6fe44f829eb5
+M=01a2207e-9ca0-7567-96ae-89e87af78237
+QA1=01a2207e-9db6-7394-ac47-f81ea607400b
+QA2=01a2207e-9dd6-74d1-8020-628734aa3a4b
+QA3=01a2207e-9df7-728f-a442-27ec1daa5bce
+QA4=01a2207e-9e1b-7506-9532-2bf6e561bd16

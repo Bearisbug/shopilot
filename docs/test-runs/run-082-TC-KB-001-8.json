@@ -1,0 +1,59 @@
+{
+ "items": [
+  {
+   "id": "01a22079-a188-77f7-ba68-ae36e01a0ef0",
+   "name": "型号对照.xlsx",
+   "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+   "size": 1048732,
+   "categoryId": "01a22079-9318-7727-9237-268a601d3246",
+   "markets": [
+    "ALL"
+   ],
+   "status": "ready",
+   "aiEnabled": true,
+   "failureReason": null,
+   "partsCount": 1,
+   "chunksCount": 1,
+   "qaExtract": {
+    "status": "idle",
+    "count": 0,
+    "error": null,
+    "extractedAt": null
+   },
+   "publishedQaCount": 0,
+   "uploadedByName": "林晓",
+   "createdAt": "2026-11-28T04:46:11.831Z",
+   "readyAt": "2026-11-28T04:46:13.092Z"
+  },
+  {
+   "id": "01a22079-a15a-712b-aba8-7a2836734c2a",
+   "name": "保修政策.pdf",
+   "mime": "application/pdf",
+   "size": 3146455,
+   "categoryId": "01a22079-9318-7727-9237-268a601d3246",
+   "markets": [
+    "ALL"
+   ],
+   "status": "ready",
+   "aiEnabled": true,
+   "failureReason": null,
+   "partsCount": 1,
+   "chunksCount": 1,
+   "qaExtract": {
+    "status": "idle",
+    "count": 0,
+    "error": null,
+    "extractedAt": null
+   },
+   "publishedQaCount": 0,
+   "uploadedByName": "林晓",
+   "createdAt": "2026-11-28T04:46:11.785Z",
+   "readyAt": "2026-11-28T04:46:13.092Z"
+  }
+ ],
+ "counts": {
+  "total": 2,
+  "limit": 500
+ },
+ "nextCursor": null
+}

@@ -10,6 +10,7 @@ import { draftCase, type ReviewCase } from "@/server/knowledge/card-review";
 import type { CardRow } from "@/server/knowledge/card-store";
 import { cardContentOf } from "@/server/knowledge/card-store";
 import { embedTexts } from "@/server/knowledge/embed";
+import type { RetrievalMemo } from "@/server/knowledge/retrieve";
 import { simInputOf, type TaskRow } from "@/server/knowledge/retest";
 import { defineTool, type AgentTool } from "./registry";
 import { webSearchTool } from "./web";
@@ -112,6 +113,7 @@ export function learnTools(input: {
   conversation: Record<string, unknown>;
   keys: CardKeys;
   toCard: (raw: unknown, target: CardRow | null) => CardContent | null;
+  memo: RetrievalMemo;
 }): AgentTool[] {
   const { task } = input;
   return [
@@ -138,7 +140,7 @@ export function learnTools(input: {
         if (target_card && !target) return { result: `没有编号为 ${target_card} 的卡，只能用 get_conversation 或 search_knowledge 里出现过的编号。`, note: "卡编号不对，没有模拟" };
         const content = input.toCard(card, target ?? null);
         if (!content) return { result: BAD_CARD, note: "卡不完整，没有模拟" };
-        const r = await simulateDraft({ merchantId: task.merchantId, shopId: task.shopId, stage: task.stage, productIds: task.productIds, ...simInputOf(task), override: { cardId: target?.id ?? null, content } });
+        const r = await simulateDraft({ merchantId: task.merchantId, shopId: task.shopId, stage: task.stage, productIds: task.productIds, ...simInputOf(task), override: { cardId: target?.id ?? null, content }, memo: input.memo });
         return { result: brief(r), note: `拟${target ? "改" : "新建"}的卡：${usedNote(r, target?.id ?? PROPOSAL_CARD_ID)}` };
       },
     }),
@@ -153,6 +155,7 @@ export function reviewTools(input: {
   card: CardRow;
   cases: ReviewCase[];
   toCard: (raw: unknown) => CardContent | null;
+  memo: RetrievalMemo;
 }): AgentTool[] {
   const { task, card, cases } = input;
   return [
@@ -197,7 +200,7 @@ export function reviewTools(input: {
         if (raw && !content) return { result: BAD_CARD, note: "卡不完整，没有模拟" };
         const sim = await draftCase(c.draftId);
         if (!sim) return { result: "这个用例的会话已删除或没有买家问题，换一个用例。", note: "用例已不可用" };
-        const r = await simulateDraft({ merchantId: task.merchantId, shopId: sim.shopId, stage: sim.stage, productIds: sim.productIds, conversation: sim.conversation, question: sim.question, override: content ? { cardId: card.id, content } : null });
+        const r = await simulateDraft({ merchantId: task.merchantId, shopId: sim.shopId, stage: sim.stage, productIds: sim.productIds, conversation: sim.conversation, question: sim.question, override: content ? { cardId: card.id, content } : null, memo: input.memo });
         return { result: brief(r), note: `第 ${case_n} 个用例 · ${content ? "拟改的卡" : "现在的卡"}：${usedNote(r, card.id)}` };
       },
     }),

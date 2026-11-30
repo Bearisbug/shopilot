@@ -13,15 +13,29 @@ import { can, permissionsFor, type Role } from "@/lib/permissions";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
-// AI 替身把「最后一次请求」存在共用的一行里，并行的测试文件会互相覆盖；出稿请求在这里按调用截获
-const { draftRequests } = vi.hoisted(() => ({ draftRequests: [] as Array<Array<{ role: string; content: string }>> }));
+// AI 替身把「最后一次请求」存在共用的一行里，并行的测试文件会互相覆盖；出稿请求在这里按调用截获，改写按次数计
+const { draftRequests, rewrites } = vi.hoisted(() => ({ draftRequests: [] as Array<Array<{ role: string; content: string }>>, rewrites: { n: 0 } }));
 vi.mock("@/server/ai/client", async (importOriginal) => {
   const m = await importOriginal<typeof import("@/server/ai/client")>();
   return {
     ...m,
     chat: vi.fn(async (...args: Parameters<typeof m.chat>) => {
       if (args[0] === "draft") draftRequests.push(args[1] as Array<{ role: string; content: string }>);
+      if (args[0] === "rewrite") rewrites.n += 1;
       return m.chat(...args);
+    }),
+  };
+});
+// 向量化：fail 打开时每次都报超时，calls 记调用次数
+const { embedCtl } = vi.hoisted(() => ({ embedCtl: { fail: false, calls: 0 } }));
+vi.mock("./embed", async (importOriginal) => {
+  const m = await importOriginal<typeof import("./embed")>();
+  return {
+    ...m,
+    embedTexts: vi.fn(async (...args: Parameters<typeof m.embedTexts>) => {
+      embedCtl.calls += 1;
+      if (embedCtl.fail) throw new m.EmbedError("timeout", "向量化超时");
+      return m.embedTexts(...args);
     }),
   };
 });
@@ -57,16 +71,17 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库（需要数据库）", asy
   const { Problem } = await import("@/server/http/problem");
   const docs = await import("./documents");
   const cats = await import("./categories");
-  const { ingestDocument } = await import("./ingest");
+  const { embedMissingChunks, ingestDocument } = await import("./ingest");
   const { purgeDocument } = await import("./purge");
   const { retrieveForDraft } = await import("./retrieve");
   const { stubSearchService, STUB_INGEST_ERROR } = await import("./stub");
-  const { instanceName, KnowledgeServiceError } = await import("./types");
+  const { instanceName } = await import("./types");
   const { askKnowledge } = await import("./ask");
   const { generateDraft } = await import("@/server/ai/draft");
   const { getConversation } = await import("@/server/conversations/queries");
   const { downloadFile } = await import("@/server/files/service");
   type MemberContext = import("@/server/auth/context").MemberContext;
+  type RetrievalMemo = import("./retrieve").RetrievalMemo;
   type Merchant = typeof schema.merchant.$inferSelect;
 
   const svc = stubSearchService();
@@ -122,7 +137,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库（需要数据库）", asy
 
   const text = (s: string) => new TextEncoder().encode(s);
   const docRow = async (id: string) => (await db().select().from(schema.knowledgeDocument).where(eq(schema.knowledgeDocument.id, id)))[0];
-  async function setKbStub(next: "normal" | "no_vector" | "timeout" | "error" | "ingest_error", sticky = false) {
+  async function setKbStub(next: "normal" | "ingest_error", sticky = false) {
     await db().insert(schema.devKnowledgeStub).values({ id: 1, next, sticky }).onConflictDoUpdate({ target: schema.devKnowledgeStub.id, set: { next, sticky } });
   }
   async function setAiStub(next: "normal" | "insufficient", sticky = false) {
@@ -167,7 +182,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库（需要数据库）", asy
   afterAll(async () => {
     const restoreAi = savedAiStub ? { next: savedAiStub.next, sticky: savedAiStub.sticky, lastRequest: savedAiStub.lastRequest } : { next: "normal" as const, sticky: false, lastRequest: null };
     await db().insert(schema.devAiStub).values({ id: 1, ...restoreAi }).onConflictDoUpdate({ target: schema.devAiStub.id, set: restoreAi });
-    const restoreKb = savedKbStub ? { next: savedKbStub.next, sticky: savedKbStub.sticky, lastQuery: savedKbStub.lastQuery } : { next: "normal" as const, sticky: false, lastQuery: null };
+    const restoreKb = savedKbStub ? { next: savedKbStub.next, sticky: savedKbStub.sticky } : { next: "normal" as const, sticky: false };
     await db().insert(schema.devKnowledgeStub).values({ id: 1, ...restoreKb }).onConflictDoUpdate({ target: schema.devKnowledgeStub.id, set: restoreKb });
     if (merchantIds.length) await db().delete(schema.merchant).where(inArray(schema.merchant.id, merchantIds));
     if (userIds.length) await db().delete(schema.user).where(inArray(schema.user.id, userIds));
@@ -392,81 +407,107 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库（需要数据库）", asy
       expect(docsOf(th)).toEqual([warrantyId]);
       const my = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] });
       expect(docsOf(my)).toEqual([warrantyId, myOnlyId].sort());
-      expect(my?.routes.map((r) => [r.kind, r.mode])).toEqual([
-        ["rewritten", "hybrid"],
-        ["original", "hybrid"],
+      expect(my?.routes.map((r) => [r.kind, r.mode, r.error])).toEqual([
+        ["rewritten", "hybrid", null],
+        ["original", "hybrid", null],
       ]);
       expect(my?.degraded).toBe(false);
-      const [stub] = await db().select().from(schema.devKnowledgeStub).where(eq(schema.devKnowledgeStub.id, 1));
-      expect(stub.lastQuery?.slice(-2).map((q) => q.query)).toEqual(["保修多久", "保修多久"]);
+      // 融合分：两半都排第一为 1，只在一半里排第一为 0.5；向量分是余弦相似度，关键词分是命中词的权重之和
+      const [top] = my!.routes[1].chunks;
+      expect(top.score).toBeGreaterThan(0.5);
+      expect(top.score).toBeLessThanOrEqual(1);
+      expect(top.vectorScore).toBeGreaterThan(0);
+      expect(top.keywordScore).toBeGreaterThan(0);
       // 站点为 TW 等其他值的店只匹配「全部站点」；没有可用资料时不改写、不检索
       expect(docsOf(await retrieveForDraft({ merchantId: ctx.merchant.id, market: "TW", original: "保修多久", conversation: [], orderFacts: [] }))).toEqual([warrantyId]);
       const other = await newMerchant("没有资料");
       expect(await retrieveForDraft({ merchantId: other.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] })).toBeNull();
     });
 
-    it("混合检索没有向量分时改用纯向量重试；两路都超时则降级、不带资料", async () => {
-      await setKbStub("no_vector", true);
-      const retried = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] });
-      expect(retried?.vectorRetry).toBe(true);
-      expect(retried?.routes.map((r) => [r.kind, r.mode, r.error])).toEqual([
-        ["rewritten", "hybrid", "no_vector"],
-        ["rewritten", "vector_only", null],
-        ["original", "hybrid", "no_vector"],
-        ["original", "vector_only", null],
-      ]);
-      expect(retried?.merged.length).toBeGreaterThan(0);
-
-      await setKbStub("timeout", true);
-      const failed = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] });
-      expect(failed).toMatchObject({ degraded: true, merged: [] });
-      expect(failed?.degradedReason).toContain("timeout");
-      await setKbStub("normal");
-    });
-
-    it("买家原话没有文字、改写也为空时不调检索，按没检索到资料处理、不标降级", async () => {
-      // 仿 Cloudflare：空查询返回 400 7001
-      const queries: string[] = [];
-      const strict = {
-        ...svc,
-        async search(instance: string, req: Parameters<typeof svc.search>[1]) {
-          queries.push(req.query);
-          if (!req.query.trim()) throw new KnowledgeServiceError("http", "400 7001 All user messages must have non-empty content", 400);
-          return svc.search(instance, req);
-        },
-      };
-      for (const original of ["", "  "]) {
-        const r = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original, conversation: [], orderFacts: [], svc: strict });
-        expect(r).toMatchObject({ rewrittenQuery: null, routes: [], merged: [], degraded: false, degradedReason: null, vectorRetry: false });
+    it("向量化失败时两路只用关键词，照样带资料、不标降级", async () => {
+      embedCtl.fail = true;
+      try {
+        const r = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] });
+        expect(r?.routes.map((a) => [a.kind, a.mode, a.error])).toEqual([
+          ["rewritten", "keyword_only", null],
+          ["original", "keyword_only", null],
+        ]);
+        expect(r).toMatchObject({ degraded: false, degradedReason: null });
+        expect(r?.merged.length).toBeGreaterThan(0);
+        expect(r?.merged.every((m) => m.chunk.vectorScore === null && (m.chunk.keywordScore ?? 0) > 0)).toBe(true);
+      } finally {
+        embedCtl.fail = false;
       }
-      expect(queries).toEqual([]);
     });
 
-    it("混合检索每路 5 秒，超时立即改纯向量重试（5 秒），不记降级", async () => {
-      const calls: Array<[string, number]> = [];
-      const slow = {
-        ...svc,
-        async search(instance: string, req: Parameters<typeof svc.search>[1]) {
-          calls.push([req.retrievalType, req.timeoutMs]);
-          if (req.retrievalType === "hybrid") throw new KnowledgeServiceError("timeout", "检索服务超时");
-          return svc.search(instance, req);
-        },
-      };
-      const r = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [], svc: slow });
-      expect(calls.sort()).toEqual([
-        ["hybrid", 5000],
-        ["hybrid", 5000],
-        ["vector", 5000],
-        ["vector", 5000],
-      ]);
-      expect(r?.routes.map((a) => [a.kind, a.mode, a.error])).toEqual([
-        ["rewritten", "hybrid", "timeout"],
-        ["rewritten", "vector_only", null],
-        ["original", "hybrid", "timeout"],
-        ["original", "vector_only", null],
-      ]);
-      expect(r).toMatchObject({ degraded: false, vectorRetry: true });
-      expect(r?.merged.length).toBeGreaterThan(0);
+    it("两路资料检索都出错时降级：不带资料、记原因，问答与卡照常（RULE-KB-002）", async () => {
+      // 关键词那一半用 db().execute 查询；让它出错，两路都记失败
+      const spy = vi.spyOn(db(), "execute").mockRejectedValue(new Error("连接被重置"));
+      try {
+        const r = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] });
+        expect(r).toMatchObject({ degraded: true, merged: [], degradedReason: "检索失败（改写路：连接被重置；原话路：连接被重置）" });
+        expect(r?.routes.map((a) => [a.kind, a.error])).toEqual([
+          ["rewritten", "连接被重置"],
+          ["original", "连接被重置"],
+        ]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("关键词越少见权重越高；还没有向量的分块只靠关键词检到，knowledge.qa_embed 补上向量后两半都能检到", async () => {
+      embedCtl.fail = true;
+      let modelId: string;
+      try {
+        modelId = (await uploadReady(ctx, "型号说明.txt", text("型号 XK9000 支持 4K 录制。"))).id;
+      } finally {
+        embedCtl.fail = false;
+      }
+      const chunkOf = async () => (await db().select().from(schema.knowledgeChunk).where(eq(schema.knowledgeChunk.documentId, modelId)))[0];
+      expect((await chunkOf()).embedding).toBeNull();
+      const ask = async () => (await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "XK9000 保修", conversation: [], orderFacts: [] }))!.routes.find((a) => a.kind === "original")!;
+      const before = await ask();
+      // XK9000 只在一段里出现，「保修」在两段里出现：只含 XK9000 的那段关键词分更高
+      const model = before.chunks.find((c) => c.documentId === modelId)!;
+      const warranty = before.chunks.find((c) => c.documentId === warrantyId)!;
+      expect(model).toMatchObject({ vectorScore: null });
+      expect(model.keywordScore).toBeGreaterThan(warranty.keywordScore!);
+
+      // 库里可能还有别的测试留下的空向量分块：一轮 200 段，补到不满一轮为止
+      let swept;
+      do swept = await embedMissingChunks();
+      while (swept.picked === 200);
+      const chunk = await chunkOf();
+      expect(chunk.embedding).toHaveLength(1024);
+      expect(chunk.embeddingModel).toBe("@cf/baai/bge-m3");
+      expect((await ask()).chunks.find((c) => c.documentId === modelId)?.vectorScore).toBeGreaterThan(0);
+      await docs.deleteDocument(ctx, modelId);
+      await purgeDocument(modelId, svc);
+    });
+
+    it("买家原话没有文字、改写也为空时不检索资料，按没检索到资料处理、不标降级", async () => {
+      for (const original of ["", "  "]) {
+        const r = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original, conversation: [], orderFacts: [] });
+        expect(r).toMatchObject({ rewrittenQuery: null, routes: [], merged: [], degraded: false, degradedReason: null });
+      }
+    });
+
+    it("同一份 memo：同样的站点、原话与对话只改写、向量化、检索资料一次，并发的也只一次；换了问题照常检索（§12.17）", async () => {
+      const memo: RetrievalMemo = new Map();
+      const ask = (original: string) => retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original, conversation: [], orderFacts: [], memo });
+      const r0 = rewrites.n;
+      const e0 = embedCtl.calls;
+      const [a, b] = await Promise.all([ask("保修多久"), ask("保修多久")]);
+      const c = await ask("保修多久");
+      expect([rewrites.n - r0, embedCtl.calls - e0]).toEqual([1, 1]);
+      expect(a?.merged.length).toBeGreaterThan(0);
+      expect(b?.merged.map((m) => m.chunk.chunkId)).toEqual(a?.merged.map((m) => m.chunk.chunkId));
+      expect(c?.merged.map((m) => m.chunk.chunkId)).toEqual(a?.merged.map((m) => m.chunk.chunkId));
+      await ask("保修几个月");
+      expect([rewrites.n - r0, embedCtl.calls - e0]).toEqual([2, 2]);
+      // 不给 memo 时每次都改写、向量化、检索
+      await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] });
+      expect([rewrites.n - r0, embedCtl.calls - e0]).toEqual([3, 3]);
     });
 
     /** 10 秒前到达的买家消息：出稿要等买家停手 6 秒 */

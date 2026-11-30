@@ -1,0 +1,22 @@
+{
+ "tc": "hours",
+ "start": "13:03:50",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "13:04:52",
+   "today": "2026-11-28",
+   "dayName": "周六",
+   "before": {
+    "on": "false",
+    "start": null,
+    "end": null,
+    "holidays": []
+   },
+   "removedTodayHoliday": false,
+   "saved": true
+  }
+ },
+ "end": "13:04:52",
+ "result": "通过"
+}

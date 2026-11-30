@@ -1,0 +1,114 @@
+{
+ "tc": "TC-KB-058",
+ "start": "12:55:02",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:55:04",
+   "activeTab": "经验卡",
+   "emptyTitle": true,
+   "newButtons": 2
+  },
+  "2": {
+   "ok": true,
+   "at": "12:55:04",
+   "title": "新建经验卡",
+   "missingLabels": [],
+   "submitButton": "发布"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:55:06",
+   "steps": [
+    {
+     "num": "1.",
+     "text": "问清电脑系统和连接方式",
+     "branch": {
+      "when": "急用",
+      "action": "转人工"
+     }
+    },
+    {
+     "num": "2.",
+     "text": "换线、换接口",
+     "branch": {
+      "when": "保修",
+      "action": "建工单"
+     }
+    },
+    {
+     "num": "3.",
+     "text": "安装或更新配套软件",
+     "branch": null
+    }
+   ],
+   "conditionMode": "全部满足",
+   "stage": "全部阶段"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:55:06",
+   "ms": 128,
+   "lines": [
+    "用到了这张卡：第 1 步 · 转人工",
+    "判断：替身：调用条件成立",
+    "您好！关于「摄像头识别不到，我急用」，我们已经收到，会尽快为您处理。",
+    "按当前设置这条会转人工。"
+   ]
+  },
+  "5": {
+   "ok": true,
+   "at": "12:55:06",
+   "toast": true,
+   "rowLines": [
+    "摄像头识别不到：帮买家恢复使用",
+    "全部满足：买家说摄像头识别不到",
+    "3 步 · 第 1 版"
+   ],
+   "heading": "经验卡 已发布 1"
+  },
+  "6": {
+   "ok": true,
+   "at": "12:55:06",
+   "status": "HTTP 200",
+   "counts": {
+    "published": 1,
+    "archived": 0
+   },
+   "item": {
+    "version": 1,
+    "status": "published",
+    "source": "member",
+    "embedded": true,
+    "steps": 3,
+    "agentUnseen": false
+   }
+  },
+  "7": {
+   "ok": true,
+   "at": "12:55:06",
+   "status": "HTTP 422",
+   "type": "/errors/validation",
+   "fields": {
+    "steps.0.branches.0.goto": "跳到的步骤要是本卡里的另一步"
+   }
+  },
+  "8": {
+   "ok": true,
+   "at": "12:55:06",
+   "status": "HTTP 422",
+   "type": "/errors/validation",
+   "fields": {
+    "conditions": "至少写一条调用条件",
+    "steps": "至少写一个步骤"
+   }
+  }
+ },
+ "pre": {
+  "cards": "0"
+ },
+ "post": "0",
+ "errors": [],
+ "end": "12:55:07",
+ "result": "通过"
+}

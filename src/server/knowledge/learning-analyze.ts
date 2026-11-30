@@ -39,6 +39,7 @@ import { cardContentOf, sameCardContent, needsEmbed, tryEmbedCard, writeCardVers
 import { basisText, buyerTextsOf, productCardIdsOf, productStatusOf, SNAPSHOT_MAX } from "./learning";
 import { snapshotOf } from "./snapshot";
 import { retestProposal, simInputOf, type TaskRow } from "./retest";
+import type { RetrievalMemo } from "./retrieve";
 
 const T = schema.learningTask;
 const C = schema.experienceCard;
@@ -215,13 +216,14 @@ async function analyze(task: TaskRow, finish: Finish) {
   };
   const keys: CardKeys = new Map(near.cards.map((c) => [c.key, c.row]));
   const codeToId = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.id]));
+  const memo: RetrievalMemo = new Map();
   const { output: out } = await runAgent({
     purpose: "learn",
     merchantId: task.merchantId,
     learningTaskId: task.id,
     system: LEARN_AGENT_PROMPT,
     prompt: "分析这次的学习任务：先读会话，最后调用 submit 提交诊断与建议。",
-    tools: learnTools({ task, market: shop?.market ?? null, conversation, keys, toCard: (raw, target) => cardFromModel(raw, target ? cardContentOf(target) : null, codeToId, task.stage) }),
+    tools: learnTools({ task, market: shop?.market ?? null, conversation, keys, toCard: (raw, target) => cardFromModel(raw, target ? cardContentOf(target) : null, codeToId, task.stage), memo }),
     submit: learnSubmit(task, keys, codeToId),
   });
   const similar: LearningSimilar[] = near.cards.map((c) => ({ cardId: c.row.id, title: c.row.title, distance: Number(c.distance.toFixed(4)), productMatch: c.productMatch, stageMatch: c.stageMatch }));
@@ -239,14 +241,14 @@ async function analyze(task: TaskRow, finish: Finish) {
   if (!target) {
     // 新卡：内部测试——改前按现有知识、改后加上这张卡，各模拟一次，进待审核
     const input = simInputOf(t);
-    const base = { merchantId: task.merchantId, shopId: task.shopId, stage: task.stage, productIds: task.productIds, ...input };
+    const base = { merchantId: task.merchantId, shopId: task.shopId, stage: task.stage, productIds: task.productIds, ...input, memo };
     const [before, after] = await Promise.all([simulateDraft(base), simulateDraft({ ...base, override: { content } })]);
     return finish({ ...common, status: "pending_review", proposal: content, targetCardId: null, test: { question: input.question, before, after } });
   }
 
   // 改已有卡：内容和原卡一样就不写新版本；否则直接复测，通过即生效（Agent 版本，标还没人看过）
   if (sameCardContent(cardContentOf(target), content)) return finish({ ...common, status: "closed", result: "none_needed", targetCardId: target.id });
-  const retest = await retestProposal(t, content, { id: target.id, version: target.version });
+  const retest = await retestProposal(t, content, { id: target.id, version: target.version }, [], memo);
   if (!retest.passed) return finish({ ...common, status: "closed", result: "retest_failed", proposal: content, targetCardId: target.id, retest, error: retest.failReason });
   await applyAgentEdit(task, common, content, target, retest, out.reason || out.suggestion || null);
 }
@@ -315,13 +317,14 @@ async function analyzeCardReview(task: TaskRow, finish: Finish) {
   const cases = await loadReviewCases(draftIds);
   const base = cardContentOf(card);
   const toCard = (raw: unknown) => cardFromModel(raw, base, new Map(), task.stage);
+  const memo: RetrievalMemo = new Map();
   const { output: v } = await runAgent({
     purpose: "card_review",
     merchantId: task.merchantId,
     learningTaskId: task.id,
     system: REVIEW_AGENT_PROMPT,
     prompt: "给这张经验卡做体检：先看卡和用例，最后调用 submit 提交结论。",
-    tools: reviewTools({ task, card, cases, toCard }),
+    tools: reviewTools({ task, card, cases, toCard, memo }),
     submit: {
       description: "提交体检结论（只调一次）：keep 不改；revise 时 card 写改后的完整卡",
       input: { verdict: z.enum(["keep", "revise"]), reason: z.string(), suggestion: z.string().optional(), card: zModelCard.nullish() },
@@ -354,7 +357,7 @@ async function analyzeCardReview(task: TaskRow, finish: Finish) {
     await finish({ ...common, status: "closed", result: "none_needed" });
     return reviewed("keep");
   }
-  const retest = await retestProposal(task, content, { id: card.id, version: card.version }, await sentCases(draftIds));
+  const retest = await retestProposal(task, content, { id: card.id, version: card.version }, await sentCases(draftIds), memo);
   if (!retest.passed) {
     await finish({ ...common, status: "closed", result: "retest_failed", proposal: content, targetCardId: card.id, retest, error: retest.failReason });
     return reviewed("retest_failed");

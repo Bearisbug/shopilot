@@ -1,8 +1,8 @@
-// 出稿检索（REQ-AI-002、REQ-KB-006、REQ-KB-012、§12.8「出稿检索规则」）：有可用资料、已发布问答或已发布经验卡时改写问题 →
-// 资料（AI Search 两路检索，按 Shopilot 库里资料的当前状态、AI 可用与站点过滤，两路交替合并去重取前 8 段）、
-// 问答（Postgres 向量检索，见 qa-retrieve.ts）与经验卡（见 card-retrieve.ts）并行；问答与卡共用一次向量化。
+// 出稿检索（REQ-AI-002、REQ-KB-006、REQ-KB-012、§12.8「出稿检索规则」）：有可用资料、已发布问答或已发布经验卡时改写问题，
+// 改写后的问题与买家原话一次向量化，资料、问答（见 qa-retrieve.ts）与经验卡（见 card-retrieve.ts）共用这两个向量。
+// 资料在 Postgres 里两路检索：每路向量与关键词各取 20 条按名次融合留 10 条，只取可用资料的分块；两路交替合并去重取前 8 段。
 // 问答编号在前，资料分块接着编号；卡另编 K1…。出稿任务、测试问答（API-KB-012）与模拟出稿共用。
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { KnowledgeQaRetrieval, KnowledgeRetrieval } from "@/contracts/knowledge";
 import { AiError, chat, parseJson } from "@/server/ai/client";
 import { REWRITE_PROMPT } from "@/server/ai/prompts";
@@ -11,15 +11,15 @@ import type { DraftCitation, DraftRetrieval } from "@/server/db/schema";
 import { hasPublishedCards, retrieveCards, type CardOutcome, type CardOverride } from "./card-retrieve";
 import { EMBED_TIMEOUT_MS, embedTexts } from "./embed";
 import { hasPublishedQa, retrieveQa, type QaOutcome, type RouteVector } from "./qa-retrieve";
-import { searchService } from "./search-service";
-import { KnowledgeServiceError, type KnowledgeSearchService, type SearchHit } from "./types";
 
-/** 每路要 20 条、过滤后留 10 条，合并取前 8 段；混合检索每路 5 秒，超时即改纯向量重试 5 秒（§15） */
+/** 每路向量、关键词各取 20 条，融合后留 10 条，两路合并取前 8 段 */
 export const ROUTE_FETCH = 20;
 export const ROUTE_KEEP = 10;
 export const MERGED_KEEP = 8;
-export const SEARCH_TIMEOUT_MS = 5_000;
-export const RETRY_TIMEOUT_MS = 5_000;
+/** 名次融合（RRF）的常数：一条在某一半排第 r 名得 1 / (60 + r) */
+export const RRF_K = 60;
+/** 一次查询最多用多少个关键词 */
+export const KEYWORD_TERMS_MAX = 64;
 
 const d = schema.knowledgeDocument;
 const ch = schema.knowledgeChunk;
@@ -31,12 +31,15 @@ export type RetrievedChunk = {
   fileId: string;
   chunkNo: number;
   text: string;
+  /** 融合分：向量、关键词都排第一为 1，只在一半里排第一为 0.5 */
   score: number;
+  /** 余弦相似度；这一路没有向量或分块还没有向量时为 null */
   vectorScore: number | null;
+  /** 命中的关键词按稀少程度加权之和；没命中关键词为 null */
   keywordScore: number | null;
-  rerankingScore: number | null;
 };
-export type RouteAttempt = { kind: "rewritten" | "original"; mode: "hybrid" | "vector_only"; latencyMs: number; error: string | null; chunks: RetrievedChunk[] };
+/** 一路检索；向量化失败时只用关键词（keyword_only），查询出错时 error 记原因、这一路记失败 */
+export type RouteAttempt = { kind: "rewritten" | "original"; mode: "hybrid" | "keyword_only"; latencyMs: number; error: string | null; chunks: RetrievedChunk[] };
 export type RetrievalOutcome = {
   rewrittenQuery: string | null;
   routes: RouteAttempt[];
@@ -45,7 +48,6 @@ export type RetrievalOutcome = {
   /** 资料检索两路都失败（问答检索的失败记在 qa.error，不算降级） */
   degraded: boolean;
   degradedReason: string | null;
-  vectorRetry: boolean;
   latencyMs: number;
   /** 问答检索；没有已发布问答时为 null */
   qa: QaOutcome | null;
@@ -84,55 +86,100 @@ export async function rewriteQuestion(input: { conversation: unknown[]; orderFac
   }
 }
 
-/** 检索结果对回 Shopilot 的分块并按资料当前值过滤（元数据只是上传时的快照，不用来过滤），保持名次，留前 10 条 */
-async function filterHits(merchantId: string, market: string | null, hits: SearchHit[]): Promise<RetrievedChunk[]> {
-  if (hits.length === 0) return [];
-  const rows = await db()
-    .select({ chunkId: ch.id, remoteId: ch.remoteId, documentId: d.id, name: d.name, fileId: d.fileId, chunkNo: ch.no, text: ch.text })
-    .from(ch)
-    .innerJoin(d, eq(d.id, ch.documentId))
-    .where(and(eq(ch.merchantId, merchantId), inArray(ch.remoteId, [...new Set(hits.map((h) => h.id))]), ...usableWhere(merchantId, market)));
-  const byRemote = new Map(rows.map((r) => [r.remoteId, r]));
-  const out: RetrievedChunk[] = [];
-  for (const h of hits) {
-    const r = byRemote.get(h.id);
-    if (!r || out.some((o) => o.chunkId === r.chunkId)) continue;
-    out.push({ chunkId: r.chunkId, documentId: r.documentId, name: r.name, fileId: r.fileId, chunkNo: r.chunkNo, text: r.text, score: h.score, vectorScore: h.vectorScore, keywordScore: h.keywordScore, rerankingScore: h.rerankingScore });
-    if (out.length >= ROUTE_KEEP) break;
+/** 不用空格分词的文字：中文、日文、泰文、老挝文、高棉文、缅甸文 */
+const UNSPACED = String.raw`\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}`;
+const SEGMENT = new RegExp(`[${UNSPACED}]+|[^${UNSPACED}]+`, "gu");
+const IS_UNSPACED = new RegExp(`[${UNSPACED}]`, "u");
+
+/** 关键词：小写后，用空格分词的文字取两个字以上的词（含数字的不限长短），不用空格分词的文字取相邻两字；去重后最多 64 个 */
+export function keywordTerms(query: string): string[] {
+  const out = new Set<string>();
+  for (const run of query.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu) ?? []) {
+    for (const seg of run.match(SEGMENT) ?? []) {
+      const chars = [...seg];
+      if (IS_UNSPACED.test(seg)) {
+        if (chars.length === 1) out.add(seg);
+        for (let i = 0; i + 1 < chars.length; i++) out.add(chars[i] + chars[i + 1]);
+      } else if (chars.length >= 2 || /\p{N}/u.test(seg)) out.add(seg);
+    }
   }
-  return out;
+  return [...out].slice(0, KEYWORD_TERMS_MAX);
 }
 
-const errorText = (e: unknown) => (e instanceof KnowledgeServiceError && e.kind === "timeout" ? "timeout" : e instanceof Error ? e.message : String(e));
+/** 向量一半：可用资料里有向量的分块按余弦距离取前 20 条（单商户分块少，精确计算不走向量索引） */
+async function nearestChunks(merchantId: string, market: string | null, vec: number[]): Promise<Array<{ id: string }>> {
+  const distance = sql<number>`(${ch.embedding} <=> ${`[${vec.join(",")}]`}::vector)`;
+  return db()
+    .select({ id: ch.id })
+    .from(ch)
+    .innerJoin(d, eq(d.id, ch.documentId))
+    .where(and(eq(ch.merchantId, merchantId), isNotNull(ch.embedding), ...usableWhere(merchantId, market)))
+    .orderBy(distance)
+    .limit(ROUTE_FETCH);
+}
 
-/** 一路检索：混合检索没有向量分或失败时改用纯向量重试一次；重试仍失败这一路记失败 */
-async function runRoute(svc: KnowledgeSearchService, instance: string, merchantId: string, market: string | null, kind: "rewritten" | "original", query: string): Promise<{ attempts: RouteAttempt[]; chunks: RetrievedChunk[] | null }> {
-  const attempts: RouteAttempt[] = [];
+/**
+ * 关键词一半：分块正文（小写）包含该词即命中，不看词的边界；每个词按 BM25 的稀少程度加权
+ * ln(1 + (N − n + 0.5) / (n + 0.5))（N 为可用分块数，n 为含这个词的分块数），分块的分是命中词的权重之和，取前 20 条
+ */
+async function keywordChunks(merchantId: string, market: string | null, query: string): Promise<Array<{ id: string; score: number }>> {
+  const terms = keywordTerms(query);
+  if (terms.length === 0) return [];
+  const list = sql.join(
+    terms.map((t) => sql`${t}`),
+    sql`, `,
+  );
+  const res = await db().execute<{ id: string; score: number }>(sql`
+    with cand as materialized (
+      select ${ch.id} as id, lower(${ch.text}) as t from ${ch} inner join ${d} on ${d.id} = ${ch.documentId}
+      where ${and(eq(ch.merchantId, merchantId), ...usableWhere(merchantId, market))}
+    ),
+    hit as materialized (select cand.id, q.term from cand join unnest(array[${list}]::text[]) as q(term) on strpos(cand.t, q.term) > 0),
+    w as (select term, ln(1 + ((select count(*) from cand) - count(*) + 0.5) / (count(*) + 0.5)) as w from hit group by term)
+    select hit.id, sum(w.w)::float8 as score from hit join w using (term) group by hit.id order by score desc, hit.id limit ${ROUTE_FETCH}
+  `);
+  return res.rows.map((r) => ({ id: r.id, score: Number(r.score) }));
+}
+
+/** 一路资料检索：向量与关键词按名次融合（RRF）留前 10 条；没有向量（向量化失败）时只用关键词 */
+async function searchChunks(merchantId: string, market: string | null, query: string, vec: number[] | null): Promise<RetrievedChunk[]> {
+  const [byVector, byKeyword] = await Promise.all([vec ? nearestChunks(merchantId, market, vec) : Promise.resolve([]), keywordChunks(merchantId, market, query)]);
+  const fused = new Map<string, number>();
+  for (const list of [byVector, byKeyword]) list.forEach((c, i) => fused.set(c.id, (fused.get(c.id) ?? 0) + 1 / (RRF_K + i + 1)));
+  // 同分时向量那一半先出现的在前（Map 保留插入顺序，排序稳定）
+  const top = [...fused].sort((a, b) => b[1] - a[1]).slice(0, ROUTE_KEEP);
+  if (top.length === 0) return [];
+  const similarity = vec ? sql<number | null>`1 - (${ch.embedding} <=> ${`[${vec.join(",")}]`}::vector)` : sql<null>`null`;
+  const rows = await db()
+    .select({ chunkId: ch.id, documentId: d.id, name: d.name, fileId: d.fileId, chunkNo: ch.no, text: ch.text, similarity })
+    .from(ch)
+    .innerJoin(d, eq(d.id, ch.documentId))
+    .where(
+      inArray(
+        ch.id,
+        top.map(([id]) => id),
+      ),
+    );
+  const byId = new Map(rows.map((r) => [r.chunkId, r]));
+  const keyword = new Map(byKeyword.map((k) => [k.id, k.score]));
+  const best = 2 / (RRF_K + 1);
+  return top.flatMap(([id, rrf]) => {
+    const r = byId.get(id);
+    if (!r) return [];
+    const sim = r.similarity === null ? null : Number(r.similarity);
+    return [{ chunkId: r.chunkId, documentId: r.documentId, name: r.name, fileId: r.fileId, chunkNo: r.chunkNo, text: r.text, score: rrf / best, vectorScore: sim, keywordScore: keyword.get(id) ?? null }];
+  });
+}
+
+/** 一路检索：查询出错时这一路记失败（chunks 为 null） */
+async function runRoute(merchantId: string, market: string | null, kind: RouteAttempt["kind"], query: string, vec: number[] | null): Promise<{ attempt: RouteAttempt; chunks: RetrievedChunk[] | null }> {
   const t0 = Date.now();
-  let firstError: string;
+  const mode = vec ? "hybrid" : "keyword_only";
   try {
-    const hits = await svc.search(instance, { query, maxResults: ROUTE_FETCH, retrievalType: "hybrid", timeoutMs: SEARCH_TIMEOUT_MS });
-    const chunks = await filterHits(merchantId, market, hits);
-    // 约 2.6% 的混合检索静默降级为只有关键词结果或空（§17）：一个向量分都没有就重试
-    if (hits.some((h) => h.vectorScore !== null)) {
-      attempts.push({ kind, mode: "hybrid", latencyMs: Date.now() - t0, error: null, chunks });
-      return { attempts, chunks };
-    }
-    firstError = "no_vector";
-    attempts.push({ kind, mode: "hybrid", latencyMs: Date.now() - t0, error: firstError, chunks });
+    const chunks = await searchChunks(merchantId, market, query, vec);
+    return { attempt: { kind, mode, latencyMs: Date.now() - t0, error: null, chunks }, chunks };
   } catch (e) {
-    firstError = errorText(e);
-    attempts.push({ kind, mode: "hybrid", latencyMs: Date.now() - t0, error: firstError, chunks: [] });
-  }
-  const t1 = Date.now();
-  try {
-    const hits = await svc.search(instance, { query, maxResults: ROUTE_FETCH, retrievalType: "vector", timeoutMs: RETRY_TIMEOUT_MS });
-    const chunks = await filterHits(merchantId, market, hits);
-    attempts.push({ kind, mode: "vector_only", latencyMs: Date.now() - t1, error: null, chunks });
-    return { attempts, chunks };
-  } catch (e) {
-    attempts.push({ kind, mode: "vector_only", latencyMs: Date.now() - t1, error: errorText(e), chunks: [] });
-    return { attempts, chunks: null };
+    return { attempt: { kind, mode, latencyMs: Date.now() - t0, error: e instanceof Error ? e.message : String(e), chunks: [] }, chunks: null };
   }
 }
 
@@ -167,31 +214,33 @@ export async function retrieveForDraft(input: {
   productIds?: string[];
   active?: { cardId: string; step: number } | null;
   cardOverride?: CardOverride | null;
-  svc?: KnowledgeSearchService;
+  /** 同一学习任务共用一份：同样的站点、原话与对话只改写、检索资料、向量化一次 */
+  memo?: RetrievalMemo;
 }): Promise<RetrievalOutcome | null> {
   const [docsUsable, qaUsable, cardsPublished] = await Promise.all([hasUsableDocuments(input.merchantId, input.market), hasPublishedQa(input.merchantId, input.market), hasPublishedCards(input.merchantId, input.market)]);
   const cardsUsable = cardsPublished || !!input.cardOverride;
-  const [idx] = docsUsable ? await db().select().from(schema.knowledgeIndex).where(eq(schema.knowledgeIndex.merchantId, input.merchantId)).limit(1) : [];
-  if (!idx && !qaUsable && !cardsUsable) return null;
-  const svc = input.svc ?? searchService();
+  if (!docsUsable && !qaUsable && !cardsUsable) return null;
   const started = Date.now();
-  const rewrittenQuery = await rewriteQuestion({ conversation: input.conversation, orderFacts: input.orderFacts, original: input.original });
-  // 检索服务不接受空查询（Cloudflare 400 7001）：买家只发图片、商品卡时原话为空，这一路不跑；改写也为空时两路都不跑，按没检索到资料处理
   const original = input.original.trim();
+  const key = JSON.stringify([input.market, input.original, input.conversation, input.orderFacts]);
+  let side = input.memo?.get(key);
+  if (!side) {
+    side = querySide(input, original, docsUsable, docsUsable || qaUsable || cardsPublished);
+    input.memo?.set(key, side);
+  }
+  const { rewrittenQuery, docs, embedded } = await side;
   const filter = { merchantId: input.merchantId, market: input.market, stage: input.stage ?? null, productIds: input.productIds ?? [] };
-  // 向量化与资料检索并行：问答与卡等向量，资料不等
-  const embedded = qaUsable || cardsPublished ? embedRoutes(rewrittenQuery, original) : Promise.resolve({ vectors: [], error: null });
-  const [rw, og, qa, cards] = await Promise.all([
-    idx && rewrittenQuery ? runRoute(svc, idx.instanceName, input.merchantId, input.market, "rewritten", rewrittenQuery) : Promise.resolve(null),
-    idx && original ? runRoute(svc, idx.instanceName, input.merchantId, input.market, "original", original) : Promise.resolve(null),
+  // 问答与卡每次照挑：拟发布的卡每次可能不同
+  const [[rw, og], qa, cards] = await Promise.all([
+    docs,
     qaUsable ? embedded.then((e) => retrieveQa({ ...filter, rewritten: rewrittenQuery, original, vectors: e.vectors, embedError: e.error })) : Promise.resolve(null),
     cardsUsable ? embedded.then((e) => retrieveCards({ ...filter, vectors: cardsPublished ? e.vectors : [], embedError: e.error, active: input.active, override: input.cardOverride })) : Promise.resolve(null),
   ]);
-  const attempts = [...(rw?.attempts ?? []), ...(og?.attempts ?? [])];
+  const attempts = [rw?.attempt, og?.attempt].filter((a) => !!a);
   const failed = [rw, og].filter((r) => r && r.chunks === null).length;
-  const ran = [rw, og].filter(Boolean).length;
+  const ran = attempts.length;
   const degraded = ran > 0 && failed === ran;
-  const errors = attempts.filter((a) => a.mode === "vector_only" && a.error).map((a) => `${a.kind === "rewritten" ? "改写路" : "原话路"}：${a.error}`);
+  const errors = attempts.filter((a) => a.error).map((a) => `${a.kind === "rewritten" ? "改写路" : "原话路"}：${a.error}`);
   const offset = qa?.merged.length ?? 0;
   return {
     rewrittenQuery,
@@ -199,14 +248,35 @@ export async function retrieveForDraft(input: {
     merged: degraded ? [] : mergeRoutes(rw?.chunks ?? null, og?.chunks ?? null).map((m) => ({ n: m.n + offset, chunk: m.chunk })),
     degraded,
     degradedReason: degraded ? `检索失败（${errors.join("；")}）` : null,
-    vectorRetry: attempts.some((a) => a.mode === "vector_only"),
     latencyMs: Date.now() - started,
     qa,
     cards,
   };
 }
 
-/** 改写问题与买家原话一次向量化（问答与卡共用）；失败只记原因，两样都降级 */
+type RouteResult = Awaited<ReturnType<typeof runRoute>>;
+type QuerySide = { rewrittenQuery: string | null; docs: Promise<[RouteResult | null, RouteResult | null]>; embedded: ReturnType<typeof embedRoutes> };
+/** 一个学习任务里多次模拟出稿共用的检索结果（§12.17），键是站点、原话、对话与订单事实 */
+export type RetrievalMemo = Map<string, Promise<QuerySide>>;
+
+/** 改写后向量化一次，资料两路检索等向量（向量化失败时只用关键词） */
+async function querySide(input: { merchantId: string; market: string | null; original: string; conversation: unknown[]; orderFacts: unknown[] }, original: string, docsUsable: boolean, embed: boolean): Promise<QuerySide> {
+  const rewrittenQuery = await rewriteQuestion({ conversation: input.conversation, orderFacts: input.orderFacts, original: input.original });
+  const embedded = embed ? embedRoutes(rewrittenQuery, original) : Promise.resolve({ vectors: [], error: null });
+  const vecOf = (e: Awaited<typeof embedded>, route: RouteVector["route"]) => e.vectors.find((v) => v.route === route)?.vec ?? null;
+  // 买家只发图片、商品卡时原话为空，这一路不跑；改写也为空时两路都不跑，按没检索到资料处理
+  const docs: QuerySide["docs"] = docsUsable
+    ? embedded.then((e) =>
+        Promise.all([
+          rewrittenQuery ? runRoute(input.merchantId, input.market, "rewritten", rewrittenQuery, vecOf(e, "rewritten")) : null,
+          original ? runRoute(input.merchantId, input.market, "original", original, vecOf(e, "original")) : null,
+        ]),
+      )
+    : Promise.resolve([null, null]);
+  return { rewrittenQuery, docs, embedded };
+}
+
+/** 改写问题与买家原话一次向量化（资料、问答与卡共用）；失败只记原因：资料只用关键词，问答与卡降级 */
 async function embedRoutes(rewritten: string | null, original: string): Promise<{ vectors: RouteVector[]; error: string | null }> {
   const routes = [...(rewritten?.trim() ? [{ route: "rewritten" as const, text: rewritten.trim() }] : []), ...(original ? [{ route: "original" as const, text: original }] : [])];
   if (routes.length === 0) return { vectors: [], error: null };
@@ -303,7 +373,7 @@ export function retrievalDetail(r: RetrievalOutcome): KnowledgeRetrieval {
       mode: a.mode,
       latencyMs: a.latencyMs,
       error: a.error,
-      chunks: a.chunks.map((c) => ({ documentId: c.documentId, name: c.name, chunkNo: c.chunkNo, text: c.text, score: c.score, scoreDetails: { vectorScore: c.vectorScore, keywordScore: c.keywordScore, rerankingScore: c.rerankingScore } })),
+      chunks: a.chunks.map((c) => ({ documentId: c.documentId, name: c.name, chunkNo: c.chunkNo, text: c.text, score: c.score, scoreDetails: { vectorScore: c.vectorScore, keywordScore: c.keywordScore } })),
     })),
     merged: r.merged.map((m) => ({ n: m.n, documentId: m.chunk.documentId, chunkNo: m.chunk.chunkNo })),
     degraded: r.degraded,

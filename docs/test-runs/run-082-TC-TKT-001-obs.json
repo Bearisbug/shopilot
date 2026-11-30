@@ -1,0 +1,95 @@
+{
+ "tc": "TC-TKT-001",
+ "start": "12:41:55",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:42:00",
+   "pushAdded": [
+    {
+     "event": 12,
+     "http": 200,
+     "summary": "退货 4035353334009280501 → RETURN_OR_REFUND_REQUEST_PENDING"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:42:01",
+   "ticket": "T-1008",
+   "rowText": "T-1008 退货退款 T****1 B***r 0**c TikTok · MY Demo TikTok MY 订单 576421654290437639 · Wrong product was sent 待处理 · 待审核 RETURN_OR_REFUND_REQUEST_PENDING 剩 47 小时 59 分 平台截止 A Arif Rahman 11-28 12:41 ",
+   "api": {
+    "type": "return_refund",
+    "status": "open",
+    "dueSource": "platform",
+    "dueAt": "2026-11-30T04:41:59.000Z",
+    "assignee": "Arif Rahman"
+   }
+  },
+  "3": {
+   "ok": true,
+   "at": "12:42:05",
+   "dialogClosed": true,
+   "statusShown": "等待中 · 等买家",
+   "simAfterSale": [
+    {
+     "id": "4035353334009280501",
+     "status": "AWAITING_BUYER_SHIP",
+     "actions": [
+      "buyer_ship_return"
+     ]
+    }
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "12:42:10",
+   "statusShown": "处理中 · 待验货",
+   "dueAtBefore": "2026-11-30T04:41:59.000Z",
+   "dueAtAfter": "2026-11-30T04:42:05.000Z",
+   "simAfterSale": [
+    {
+     "status": "BUYER_SHIPPED_ITEM"
+    }
+   ]
+  },
+  "5": {
+   "ok": true,
+   "at": "12:42:15",
+   "simAfterSale": [
+    "RETURN_OR_REFUND_REQUEST_COMPLETE"
+   ],
+   "apiStatus": "resolved",
+   "statusShown": "已解决"
+  },
+  "6": {
+   "ok": true,
+   "at": "12:42:16",
+   "timeline": [
+    "平台事件建单 T-1008 · 退货退款待处理 11-28 12:41 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 11-30 12:41 平台",
+    "Arif Rahman 同意退货 11-28 12:42 页面",
+    "平台事件 · 等买家寄回 11-28 12:42 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 平台",
+    "平台事件 · 待验货 11-28 12:42 · 处理中 · 待验货 · 买家已寄回 · 截止 11-30 12:42 平台",
+    "Arif Rahman 收货后同意退款 11-28 12:42 页面",
+    "平台事件 · 退款完成 11-28 12:42 · 已解决 · 退款完成 · 截止 11-30 12:42 平台"
+   ]
+  }
+ },
+ "pre": {
+  "simConv": "7494560109732312763",
+  "order": {
+   "orderId": "576421654290437639",
+   "status": "DELIVERED",
+   "path": [
+    "AWAITING_SHIPMENT",
+    "AWAITING_COLLECTION",
+    "IN_TRANSIT",
+    "DELIVERED"
+   ]
+  },
+  "shopilotConversation": "0"
+ },
+ "errors": [],
+ "end": "12:42:16",
+ "result": "通过"
+}

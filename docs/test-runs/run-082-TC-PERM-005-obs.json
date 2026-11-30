@@ -1,0 +1,67 @@
+{
+ "tc": "TC-PERM-005",
+ "start": "12:25:50",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:25:50",
+   "lines": [
+    "/api/v1/conversations/01a22060-b880-7559-9b70-f11deae1de7f HTTP 404 /errors/not-found",
+    "/api/v1/tickets/01a22060-b9c4-748b-8d0b-bda04ecc64e7 HTTP 404 /errors/not-found",
+    "/api/v1/orders/01a22060-b841-7004-9abd-fe0ddea8eebd HTTP 404 /errors/not-found",
+    "/api/v1/invoices/01a22060-b9b9-762c-bf3a-0f24c8b8616b/pdf HTTP 404 /errors/not-found",
+    "/api/v1/shops/01a22060-b81f-7297-ae41-80d0c2917b04 HTTP 404 /errors/not-found"
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:25:50",
+   "lines": [
+    "claim HTTP 404 /errors/not-found",
+    "notes HTTP 404 /errors/not-found",
+    "cancel HTTP 404 /errors/not-found",
+    "resend HTTP 404 /errors/not-found",
+    "disconnect HTTP 404 /errors/not-found"
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "12:25:53",
+   "notFoundText": 1,
+   "consoleErrors": 3
+  },
+  "4": {
+   "ok": true,
+   "at": "12:25:53",
+   "after": [
+    "{\"conversation\":{\"handlingState\":\"closed\",\"claimedBy\":null,\"version\":1}}",
+    "{\"ticket\":{\"status\":\"open\",\"version\":1,\"events\":1,\"cross\":0}}",
+    "{\"order\":{\"platformStatus\":\"AWAITING_SHIPMENT\",\"statusGroup\":\"to_ship\",\"afterSale\":null,\"cancel\":{\"allowed\":true,\"reason\":null}}}",
+    "{\"invoice\":{\"emailStatus\":\"sent\",\"chatStatus\":\"skipped\"}}",
+    "{\"shop\":{\"status\":\"connected\"}}"
+   ],
+   "same": true
+  }
+ },
+ "pre": {
+  "OC": "01a22060-b880-7559-9b70-f11deae1de7f",
+  "OT": "01a22060-b9c4-748b-8d0b-bda04ecc64e7",
+  "OO": "01a22060-b841-7004-9abd-fe0ddea8eebd",
+  "OI": "01a22060-b9b9-762c-bf3a-0f24c8b8616b",
+  "OS": "01a22060-b81f-7297-ae41-80d0c2917b04",
+  "before": [
+   "{\"conversation\":{\"handlingState\":\"closed\",\"claimedBy\":null,\"version\":1}}",
+   "{\"ticket\":{\"status\":\"open\",\"version\":1,\"events\":1,\"cross\":0}}",
+   "{\"order\":{\"platformStatus\":\"AWAITING_SHIPMENT\",\"statusGroup\":\"to_ship\",\"afterSale\":null,\"cancel\":{\"allowed\":true,\"reason\":null}}}",
+   "{\"invoice\":{\"emailStatus\":\"sent\",\"chatStatus\":\"skipped\"}}",
+   "{\"shop\":{\"status\":\"connected\"}}"
+  ]
+ },
+ "errors": [
+  "12:25:51 Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "12:25:51 Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "12:25:51 Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "end": "12:25:53",
+ "result": "通过"
+}

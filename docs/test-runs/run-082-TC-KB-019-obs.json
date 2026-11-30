@@ -1,0 +1,27 @@
+{
+ "tc": "TC-KB-019",
+ "start": "12:03:56",
+ "steps": {
+  "1": {
+   "ok": false,
+   "at": "12:04:00",
+   "http": 200,
+   "retrieval": null,
+   "qa": null,
+   "answer": "您好！关于「保修多久」，我们已经收到，会尽快为您处理。",
+   "notice": "没有对这个范围可用的问答或资料，这次没有检索，回答只依据订单事实与提示词。",
+   "sourcesHeading": "引用的资料 0",
+   "hasLiteralCite0": false,
+   "noCiteText": true,
+   "hasDetails": false,
+   "panel": "测试问答\n\n用 AI 出稿同一条链路回答，看它命中了哪些问答、引用了哪些资料；不存草稿、不计出稿用量\n\n问题（任意语言）\n4 / 500\n店铺（可不选）\n不选店铺：不按站点过滤\n不选店铺：不按站点过滤\nDemo Shopee MY · Shopee MY\nDemo Shopee SG · Shopee SG\nDemo TikTok MY · TikTok MY\nDemo TikTok TH · TikTok TH\n\n选了店铺时只查适用该店站点的问答与资料，用该店的提示词变量\n\n服务阶段（可不选）\n不按阶段过滤\n不按阶段过滤\n售前\n售中\n售后\n买家问的产品（可不选）\n没识别出产品\n没识别出产品\n提问\n没有对这个范围可用的问答或资料，这次没有检索，回答只依据订单事实与提示词。\nAI\n回答\n\n您好！关于「保修多久」，我们已经收到，会尽快为您处理。\n\n置信度 0.85\n按当前阈值会出草稿\n耗时 12 毫秒\n\n用到的经验卡\n\n回答没有用经验卡。\n\n引用的问答 0\n\n回答没有引用问答。\n\n引用的资料 0\n\n回答没有引用资料。"
+  }
+ },
+ "pre": {
+  "docs": "0",
+  "chunks": "0"
+ },
+ "errors": [],
+ "end": "12:04:00",
+ "result": "失败（第 1 步）"
+}

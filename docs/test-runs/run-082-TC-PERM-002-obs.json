@@ -1,0 +1,50 @@
+{
+ "tc": "TC-PERM-002",
+ "start": "12:25:01",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:25:02",
+   "http": "403",
+   "type": "/errors/forbidden"
+  },
+  "2": {
+   "ok": true,
+   "at": "12:25:02",
+   "http": "403",
+   "type": "/errors/forbidden"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:25:02",
+   "http": "403",
+   "type": "/errors/forbidden"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:25:03",
+   "notice": 1,
+   "backLink": "返回工作台",
+   "urlAfterClick": "/wb"
+  },
+  "5": {
+   "ok": true,
+   "at": "12:25:06",
+   "url": "/settings/audit?range=7d&actor=01a22060-b7dc-7234-b779-16af672f6720",
+   "permissionDenied": [
+    "被拒绝：GET /api/v1/dashboard",
+    "被拒绝：GET /api/v1/members",
+    "被拒绝：PUT /api/v1/reception/modes"
+   ],
+   "uiRows": [
+    "11-28 12:25 Nur Aisyah 页面 账号与登录 被拒绝：GET /api/v1/dashboard",
+    "11-28 12:25 Nur Aisyah 页面 账号与登录 被拒绝：GET /api/v1/members",
+    "11-28 12:25 Nur Aisyah 页面 账号与登录 被拒绝：PUT /api/v1/reception/modes"
+   ]
+  }
+ },
+ "preDenied": "0",
+ "errors": [],
+ "end": "12:25:06",
+ "result": "通过"
+}

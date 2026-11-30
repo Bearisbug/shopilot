@@ -520,10 +520,10 @@ export const message = pgTable(
   ],
 );
 
-/** 检索快照（DESIGN §9.3 draft.retrieval）；同一路重试时 routes 里先记失败的混合检索，再记纯向量重试 */
+/** 检索快照（DESIGN §9.3 draft.retrieval）；检索还走 AI Search 时的旧快照里有 vector_only（纯向量重试），一路可能记两条 */
 export type DraftRetrieval = {
   rewrittenQuery: string | null;
-  routes: Array<{ kind: "rewritten" | "original"; mode: "hybrid" | "vector_only"; latencyMs: number; error?: string; hits: Array<{ chunkId: string; documentId: string; score: number }> }>;
+  routes: Array<{ kind: "rewritten" | "original"; mode: "hybrid" | "keyword_only"; latencyMs: number; error?: string; hits: Array<{ chunkId: string; documentId: string; score: number }> }>;
   merged: Array<{ n: number; chunkId: string; documentId: string }>;
   degraded: boolean;
   degradedReason?: string;
@@ -1078,6 +1078,8 @@ export const knowledgeDocument = pgTable(
   ],
 );
 
+export const QA_EMBED_DIMS = 1024;
+
 export const knowledgePart = pgTable(
   "knowledge_part",
   {
@@ -1112,9 +1114,12 @@ export const knowledgeChunk = pgTable(
       .notNull()
       .references(() => knowledgePart.id, { onDelete: "cascade" }),
     no: integer("no").notNull(),
-    /** 检索服务给的分块 ID，用来把检索结果对回分块 */
+    /** 检索服务给的分块 ID（入库读回分块时记下） */
     remoteId: text("remote_id").notNull(),
     text: text("text").notNull(),
+    /** 出稿检索用的向量：入库时算，失败留空由 knowledge.qa_embed 补；空着的分块只能被关键词检索到 */
+    embedding: vector("embedding", { dimensions: QA_EMBED_DIMS }),
+    embeddingModel: text("embedding_model"),
   },
   (t) => [uniqueIndex("knowledge_chunk_document_no_uq").on(t.documentId, t.no), index("knowledge_chunk_remote_idx").on(t.merchantId, t.remoteId)],
 );
@@ -1152,8 +1157,6 @@ export const productListing = pgTable(
   },
   (t) => [uniqueIndex("product_listing_uq").on(t.shopId, t.externalProductId, t.sku), index("product_listing_merchant_sku_idx").on(t.merchantId, t.sku)],
 );
-
-export const QA_EMBED_DIMS = 1024;
 
 /** 问答：手写的保存即发布；资料整理出的先是待审核候选，审核通过才发布（只有 published 参与检索） */
 export const knowledgeQa = pgTable(
@@ -1491,12 +1494,10 @@ export const devAiStub = pgTable("dev_ai_stub", {
   updatedAt: updatedAt(),
 });
 
-/** 检索替身（KNOWLEDGE_MODE=stub，API-MOCK-010）：下一次检索或入库的表现，与最近几次检索请求 */
-export type KnowledgeStubQuery = { at: string; instance: string; query: string; retrievalType: "hybrid" | "vector"; maxResults: number };
+/** 检索替身（KNOWLEDGE_MODE=stub，API-MOCK-010）：下一次入库的表现 */
 export const devKnowledgeStub = pgTable("dev_knowledge_stub", {
   id: integer("id").primaryKey().default(1),
-  next: text("next", { enum: ["normal", "no_vector", "timeout", "error", "ingest_error"] }).notNull().default("normal"),
+  next: text("next", { enum: ["normal", "ingest_error"] }).notNull().default("normal"),
   sticky: boolean("sticky").notNull().default(false),
-  lastQuery: jsonb("last_query").$type<KnowledgeStubQuery[] | null>(),
   updatedAt: updatedAt(),
 });

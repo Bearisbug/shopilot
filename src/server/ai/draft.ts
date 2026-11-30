@@ -394,10 +394,13 @@ export function handoffVerdict(p: ModelOutput, threshold: number): HandoffReason
 /** EVT:draft_generated、EVT:handoff 的检索属性（§20）；没检索时不带 */
 function retrievalEvent(r: RetrievalOutcome | null, insufficient: boolean) {
   if (!r) return { insufficient };
-  return { insufficient, retrieval_ms: r.latencyMs, retrieval_degraded: r.degraded, vector_retry: r.vectorRetry, qa_hits: r.qa?.merged.length ?? 0 };
+  return { insufficient, retrieval_ms: r.latencyMs, retrieval_degraded: r.degraded, keyword_only: keywordOnly(r), qa_hits: r.qa?.merged.length ?? 0 };
 }
 
-/** §21 日志字段：job=draft.generate 的 retrievalMs、retrievalDegraded、vectorRetry、insufficient，问答检索的 qaRetrievalMs、qaHits、qaError，经验卡的 cardHits（两路命中数）与 cardKeys（交给模型的卡编号=卡 ID） */
+/** 资料检索有一路因向量化失败只用了关键词 */
+const keywordOnly = (r: RetrievalOutcome) => r.routes.some((a) => a.mode === "keyword_only");
+
+/** §21 日志字段：job=draft.generate 的 retrievalMs、retrievalDegraded、keywordOnly、insufficient，问答检索的 qaRetrievalMs、qaHits、qaError，经验卡的 cardHits（两路命中数）与 cardKeys（交给模型的卡编号=卡 ID） */
 function logRetrieval(conv: ConversationRow, r: RetrievalOutcome | null, insufficient: boolean | null) {
   if (!r) return;
   console.log(
@@ -409,7 +412,7 @@ function logRetrieval(conv: ConversationRow, r: RetrievalOutcome | null, insuffi
       conversationId: conv.id,
       retrievalMs: r.latencyMs,
       retrievalDegraded: r.degraded,
-      vectorRetry: r.vectorRetry,
+      keywordOnly: keywordOnly(r),
       insufficient,
       qaRetrievalMs: r.qa?.latencyMs ?? null,
       qaHits: r.qa ? r.qa.merged.length : null,

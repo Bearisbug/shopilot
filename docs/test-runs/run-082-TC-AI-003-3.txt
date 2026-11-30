@@ -1,0 +1,3 @@
+12:18:34 $ q "select retrieval is null from draft order by created_at desc limit 1"
+t
+（最新草稿所属会话 01a22060-2ecb-7260-90e8-a696ee4d731f；本用例会话 01a22060-2ecb-7260-90e8-a696ee4d731f）

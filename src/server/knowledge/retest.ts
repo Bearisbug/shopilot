@@ -9,6 +9,7 @@ import { JUDGE_PROMPT } from "@/server/ai/prompts";
 import { simulateDraft, type SimTurn } from "@/server/ai/simulate";
 import { db, schema } from "@/server/db/client";
 import { PROPOSAL_CARD_ID } from "./card-retrieve";
+import type { RetrievalMemo } from "./retrieve";
 
 const T = schema.learningTask;
 export type TaskRow = typeof T.$inferSelect;
@@ -65,10 +66,10 @@ export type RegressionCase = {
   conversation: SimTurn[];
 };
 
-/** 复测；模拟出稿或判定出错时抛 AiError，由调用方处理。extra 是按卡体检加的原样发送用例（最多 3 个） */
-export async function retestProposal(task: TaskRow, content: CardContent, target: RetestTarget, extra: RegressionCase[] = []): Promise<LearningRetest> {
+/** 复测；模拟出稿或判定出错时抛 AiError，由调用方处理。extra 是按卡体检加的原样发送用例（最多 3 个）；memo 是本任务共用的检索结果，同一段对话只检索一次资料 */
+export async function retestProposal(task: TaskRow, content: CardContent, target: RetestTarget, extra: RegressionCase[] = [], memo: RetrievalMemo = new Map()): Promise<LearningRetest> {
   const targetCardId = target?.id ?? null;
-  const base = { merchantId: task.merchantId, shopId: task.shopId, stage: task.stage, productIds: task.productIds };
+  const base = { merchantId: task.merchantId, shopId: task.shopId, stage: task.stage, productIds: task.productIds, memo };
   const override = { cardId: targetCardId, content };
   const own = simInputOf(task);
   const cases = targetCardId
@@ -88,12 +89,12 @@ export async function retestProposal(task: TaskRow, content: CardContent, target
     simulateDraft({ ...base, ...own, override }),
     Promise.all([
       ...cases.map((c) =>
-        regress({ taskId: c.id, conversationId: c.conversationId, segmentId: c.segmentId }, { merchantId: c.merchantId, shopId: c.shopId, stage: c.stage, productIds: c.productIds, ...simInputOf(c) }),
+        regress({ taskId: c.id, conversationId: c.conversationId, segmentId: c.segmentId }, { merchantId: c.merchantId, shopId: c.shopId, stage: c.stage, productIds: c.productIds, ...simInputOf(c), memo }),
       ),
       ...extra.map((x) =>
         regress(
           { taskId: null, draftId: x.draftId, conversationId: x.conversationId, segmentId: x.segmentId },
-          { merchantId: task.merchantId, shopId: x.shopId, stage: x.stage, productIds: x.productIds, conversation: x.conversation, question: x.question },
+          { merchantId: task.merchantId, shopId: x.shopId, stage: x.stage, productIds: x.productIds, conversation: x.conversation, question: x.question, memo },
         ),
       ),
     ]),

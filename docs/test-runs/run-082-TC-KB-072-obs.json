@@ -1,0 +1,120 @@
+{
+ "tc": "TC-KB-072",
+ "start": "13:05:05",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "13:05:30",
+   "drafts": [
+    "01a2208b-0d15-72e8-8087-b873d14eefb1",
+    "01a2208b-2c5a-7038-b7a2-5488b00c4121",
+    "01a2208b-4b9b-7646-b99a-ed5ef7041c33"
+   ],
+   "count": "3"
+  },
+  "2": {
+   "ok": true,
+   "at": "13:05:31",
+   "dispose": [
+    "HTTP 201",
+    "HTTP 201",
+    "HTTP 200"
+   ],
+   "statuses": [
+    "edited_sent",
+    "ignored",
+    "sent"
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "13:05:35",
+   "output": "published|card_updated"
+  },
+  "4": {
+   "ok": true,
+   "at": "13:05:35",
+   "status": "HTTP 200",
+   "card": {
+    "version": 2,
+    "agentUnseen": true,
+    "lastAuthor": "agent",
+    "lastStep": "替身补充的一步"
+   },
+   "versions0": {
+    "author": "agent",
+    "retest": {
+     "passed": true,
+     "regressions": 1
+    }
+   },
+   "reviews": [
+    {
+     "result": "card_updated",
+     "version": 2,
+     "reason": "替身：客服改写过这张卡的草稿"
+    }
+   ]
+  },
+  "5": {
+   "ok": true,
+   "at": "13:05:38",
+   "quota": "今天 Agent 已直接改卡 1 / 5 次",
+   "rows": [
+    "摄像头识别不到：帮买家恢复使用 Agent 改过，未看 全部满足：买家说摄像头识别不到 4 步 · 第 2 版 通用 全部阶段 Agent 11-28 13:05 调用 3 次 采纳 67% · 转人工 0%"
+   ]
+  },
+  "6": {
+   "ok": true,
+   "at": "13:05:39",
+   "records": [
+    [
+     "2026-11-28",
+     "改了经验卡",
+     "改成第 2 版",
+     "查看任务",
+     "替身：客服改写过这张卡的草稿"
+    ]
+   ],
+   "today": "2026-11-28",
+   "focusedId": "card-v-2"
+  },
+  "7": {
+   "ok": true,
+   "at": "13:05:41",
+   "checks": {
+    "改的是": true,
+    "原始消息说明": true,
+    "背景产品": true,
+    "辅助草稿": true,
+    "影子回复": true,
+    "按卡转人工": true,
+    "复测": true
+   },
+   "url": "/reception/knowledge?tab=learning&cUnseen=1&task=01a2208b-5aad-76d3-bdf3-08f733bd27c8",
+   "taskId": "01a2208b-5aad-76d3-bdf3-08f733bd27c8"
+  },
+  "8": {
+   "ok": true,
+   "at": "13:05:43",
+   "rows": [
+    [
+     "经验卡「摄像头识别不到：帮买家恢复使用」",
+     "11-28 13:05",
+     "「摄像头识别不到」",
+     "按卡体检 · 3 个用例 · 流程需要补充 · 改了经验卡",
+     "已发布"
+    ]
+   ],
+   "url": "/reception/knowledge?tab=learning&cUnseen=1&lsource=card_review"
+  }
+ },
+ "pre": {
+  "K": "01a2208a-ef0e-7617-8b52-168e6324370d",
+  "versionsAt": "1@2026-11-26 05:05:05.894679+00"
+ },
+ "post": "0",
+ "errors": [],
+ "end": "13:05:43",
+ "result": "通过"
+}

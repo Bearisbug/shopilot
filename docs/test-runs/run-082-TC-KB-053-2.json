@@ -1,0 +1,30 @@
+{
+ "summary": "最近一次出稿请求（12:51:47）",
+ "user": {
+  "reply_language": "Simplified Chinese",
+  "brand_voice": "",
+  "timezone": "Asia/Kuala_Lumpur",
+  "order_facts": [],
+  "conversation": [
+   {
+    "from": "buyer",
+    "type": "text",
+    "text": "towel set 可以退货吗",
+    "at": "2026-11-28 12:51"
+   }
+  ],
+  "latest_buyer_message": "towel set 可以退货吗",
+  "knowledge": [
+   {
+    "n": 1,
+    "title": "问答：towel set 可以退货吗",
+    "text": "问：towel set 可以退货吗\n答：QA1 的回复：签收后 7 天内可退。"
+   },
+   {
+    "n": 2,
+    "title": "保修政策.md",
+    "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。"
+   }
+  ]
+ }
+}

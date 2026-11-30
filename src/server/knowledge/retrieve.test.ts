@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { handoffVerdict, parseModelOutput } from "@/server/ai/draft";
-import { citationsFrom, mergeRoutes, type RetrievalOutcome, type RetrievedChunk } from "./retrieve";
-import { stubChunkTexts, stubTokens } from "./stub";
+import { citationsFrom, keywordTerms, mergeRoutes, type RetrievalOutcome, type RetrievedChunk } from "./retrieve";
+import { stubChunkTexts } from "./stub";
 
-const chunk = (id: string, doc = `doc-${id}`): RetrievedChunk => ({ chunkId: id, documentId: doc, name: `${doc}.pdf`, fileId: "f", chunkNo: 1, text: id, score: 0.5, vectorScore: 0.5, keywordScore: null, rerankingScore: null });
+const chunk = (id: string, doc = `doc-${id}`): RetrievedChunk => ({ chunkId: id, documentId: doc, name: `${doc}.pdf`, fileId: "f", chunkNo: 1, text: id, score: 0.5, vectorScore: 0.5, keywordScore: null });
+
+describe("关键词（§12.8）", () => {
+  it("用空格分词的文字按词取（小写，至少两个字，含数字的不限），中文、泰文按相邻两字", () => {
+    expect(keywordTerms("Berapa lama waranti? A 2")).toEqual(["berapa", "lama", "waranti", "2"]);
+    expect(keywordTerms("Bảo hành bao lâu")).toEqual(["bảo", "hành", "bao", "lâu"]);
+    expect(keywordTerms("保修多久")).toEqual(["保修", "修多", "多久"]);
+    expect(keywordTerms("รับประกัน")).toEqual(["รั", "ับ", "บป", "ปร", "ระ", "ะก", "กั", "ัน"]);
+    expect(keywordTerms("好")).toEqual(["好"]);
+  });
+
+  it("文字挨着时按文字切开，重复的只留一个，最多 64 个", () => {
+    expect(keywordTerms("Tiny2支持4K，tiny2")).toEqual(["tiny2", "支持", "4k"]);
+    expect(keywordTerms("！？…")).toEqual([]);
+    expect(keywordTerms("甲乙丙丁戊己庚辛壬癸".repeat(10)).length).toBeLessThanOrEqual(64);
+    expect(keywordTerms(Array.from({ length: 100 }, (_, i) => `w${i}`).join(" "))).toHaveLength(64);
+  });
+});
 
 describe("两路合并（§12.8）", () => {
   it("按名次交替取、改写路在前、按分块去重、最多 8 段并编号 1–8", () => {
@@ -54,8 +71,4 @@ describe("检索替身（API-MOCK-010）", () => {
     expect(stubChunkTexts("d/1.pdf", new Uint8Array([1]), "保修政策.pdf")).toEqual(["替身解析：保修政策.pdf"]);
   });
 
-  it("关键词：拉丁按词、中文按相邻两字", () => {
-    expect([...stubTokens("Berapa lama waranti?")]).toEqual(["berapa", "lama", "waranti"]);
-    expect([...stubTokens("保修多久")]).toEqual(["保修", "修多", "多久"]);
-  });
 });

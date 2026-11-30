@@ -1,0 +1,80 @@
+{
+ "tc": "TC-FEISHU-011",
+ "start": "12:44:11",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:44:18",
+   "toastClaimed": true,
+   "url": "/wb/01a22077-d227-7262-a15a-18595fc774f3",
+   "headerMine": 1,
+   "replyEnabled": true,
+   "db": "human|林晓"
+  },
+  "2": {
+   "ok": true,
+   "at": "12:44:22",
+   "toastClaimedCount": 0,
+   "auditCount": "1"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:44:25",
+   "url": "/wb/01a22077-d227-7262-a15a-18595fc774f3",
+   "toastClaimedCount": 0,
+   "auditCount": "1"
+  },
+  "4": {
+   "ok": true,
+   "at": "12:44:29",
+   "url": "/wb/01a22077-d7f8-736e-88db-d189c977cd4f",
+   "claimButton": true,
+   "toastClaimedCount": 0,
+   "handlingState": "awaiting_human"
+  }
+ },
+ "pre": {
+  "pushX": [
+   {
+    "event": 14,
+    "http": 200,
+    "summary": "聊天 买家：claim me",
+    "at": "2026-11-28T04:44:12.392Z"
+   },
+   {
+    "event": 13,
+    "http": 200,
+    "summary": "新会话段 FEISHU011 X 082",
+    "at": "2026-11-28T04:44:12.379Z"
+   }
+  ],
+  "pushY": [
+   {
+    "event": 14,
+    "http": 200,
+    "summary": "聊天 买家：just open",
+    "at": "2026-11-28T04:44:13.823Z"
+   },
+   {
+    "event": 13,
+    "http": 200,
+    "summary": "新会话段 FEISHU011 Y 082",
+    "at": "2026-11-28T04:44:13.810Z"
+   }
+  ],
+  "L1": "http://127.0.0.1:3360/wb/01a22077-d227-7262-a15a-18595fc774f3?claim=1&m=01a22060-b7c6-71f1-a437-6edf538eb94e",
+  "L2": "http://127.0.0.1:3360/wb/01a22077-d7f8-736e-88db-d189c977cd4f?m=01a22060-b7c6-71f1-a437-6edf538eb94e",
+  "C": "01a22077-d227-7262-a15a-18595fc774f3",
+  "D": "01a22077-d7f8-736e-88db-d189c977cd4f",
+  "activeMerchant": "Demo Store"
+ },
+ "errors": [],
+ "end": "12:44:29",
+ "result": "通过",
+ "复核": [
+  {
+   "step": 1,
+   "note": "脚本的「我处理中」计数命中的是侧栏链接；会话头部是否为「我处理中」以截图 run-082-TC-FEISHU-011-1.png 为准：头部写「Demo TikTok TH · 我处理中」，判为符合"
+  }
+ ]
+}

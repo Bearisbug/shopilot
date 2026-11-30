@@ -135,18 +135,18 @@ export type KnowledgeCategoryList = { items: KnowledgeCategory[] };
 /** API-KB-011 */
 export type KnowledgeCategoryDeleteResult = { movedDocuments: number };
 
+/** vectorScore 是余弦相似度，keywordScore 是命中关键词按稀少程度加权之和；没算出来为 null */
 export type KnowledgeScoreDetails = {
   vectorScore: number | null;
   keywordScore: number | null;
-  rerankingScore: number | null;
 };
 
-/** 一路检索的一次请求；某路重试时先列失败的混合检索，再列纯向量重试 */
+/** 一路检索：hybrid 向量加关键词，keyword_only 是向量化失败时只用关键词 */
 export type KnowledgeRoute = {
   kind: "rewritten" | "original";
-  mode: "hybrid" | "vector_only";
+  mode: "hybrid" | "keyword_only";
   latencyMs: number;
-  /** 失败原因：timeout、no_vector（结果里没有向量分）或检索服务的错误 */
+  /** 查询出错的原因；有值时这一路记失败 */
   error: string | null;
   /** 按 Shopilot 库里资料的当前状态、AI 可用与站点过滤后的前 10 条 */
   chunks: Array<{ documentId: string; name: string; chunkNo: number; text: string; score: number; scoreDetails: KnowledgeScoreDetails }>;

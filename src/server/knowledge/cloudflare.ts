@@ -1,7 +1,7 @@
 // Cloudflare AI Search REST 适配器（ADR-014、§17）。接口路径 /accounts/{account}/ai-search/namespaces/default/instances/...，
 // 字段以 developers.cloudflare.com/api/resources/ai_search 为准（2026-10-15 核对）。token 只从环境变量读，不进日志。
 import { env } from "@/server/env";
-import { KnowledgeServiceError, type ItemMetadata, type KnowledgeSearchService, type RemoteChunk, type RemoteItem, type SearchHit, type SearchRequest } from "./types";
+import { KnowledgeServiceError, type ItemMetadata, type KnowledgeSearchService, type RemoteChunk, type RemoteItem } from "./types";
 
 const NAMESPACE = "default";
 /** 上传与删除条目 30 秒；网络错误、429 与 5xx 重试 2 次（1 秒、2 秒） */
@@ -34,13 +34,6 @@ export const INSTANCE_CONFIG = {
 type Envelope<T> = { success?: boolean; errors?: Array<{ code?: number; message?: string }>; result?: T; result_info?: { total?: number } };
 type CfItem = { id: string; key: string; status: RemoteItem["status"]; error?: string | null; chunks_count?: number };
 type CfChunk = { id: string; text: string };
-type CfSearchChunk = {
-  id: string;
-  text: string;
-  score: number;
-  item?: { key?: string };
-  scoring_details?: { vector_score?: number; keyword_score?: number; reranking_score?: number };
-};
 
 function base(): { url: string; token: string } {
   const e = env();
@@ -173,30 +166,10 @@ export function cloudflareSearchService(): KnowledgeSearchService {
       }
       return all;
     },
-
-    async search(instance, req: SearchRequest) {
-      // 门槛一律 0：默认 0.4 会让约 70% 的原话查询返回空（§12.8）
-      const retrieval: Record<string, unknown> = { max_num_results: req.maxResults, match_threshold: 0 };
-      if (req.retrievalType === "vector") retrieval.retrieval_type = "vector";
-      const body = { messages: [{ role: "user", content: req.query }], ai_search_options: { retrieval, reranking: { enabled: true, match_threshold: 0 } } };
-      const r = await call<{ chunks?: CfSearchChunk[] }>("POST", `/instances/${enc(instance)}/search`, { json: body, timeoutMs: req.timeoutMs, retry: false });
-      const result = ok(r);
-      return (result.chunks ?? []).map(
-        (c): SearchHit => ({
-          id: c.id,
-          text: c.text,
-          score: c.score,
-          itemKey: c.item?.key ?? "",
-          vectorScore: c.scoring_details?.vector_score ?? null,
-          keywordScore: c.scoring_details?.keyword_score ?? null,
-          rerankingScore: c.scoring_details?.reranking_score ?? null,
-        }),
-      );
-    },
   };
 }
 
-/** code：失败时 Cloudflare 返回的错误码（如 7069 月度检索额度用完），只记码不记正文 */
+/** code：失败时 Cloudflare 返回的错误码，只记码不记正文 */
 function log(method: string, path: string, status: number | null, ms: number, error?: string, code?: number) {
   console.log(JSON.stringify({ t: new Date().toISOString(), level: error || (status ?? 0) >= 400 ? "warn" : "info", msg: "ai-search call", method, path: path.split("?")[0], status, ms, error, code }));
 }

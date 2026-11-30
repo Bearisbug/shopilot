@@ -1,0 +1,104 @@
+{
+ "tc": "TC-ORD-015",
+ "start": "12:40:22",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:40:28",
+   "typeSelected": "Invoice",
+   "orderLine": "订单 261128KPVCFWJ6 · Demo Shopee MY",
+   "orderO": "261128KPVCFWJ6",
+   "items": [
+    "Bamboo Fibre Bath Towel Set (3 pcs) ×1 MYR 45.90"
+   ],
+   "simItems": [
+    {
+     "name": "Bamboo Fibre Bath Towel Set (3 pcs)",
+     "skuName": "Sage Green",
+     "qty": 1,
+     "price": "45.90"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:40:29",
+   "checkboxes": {
+    "sendToChat": "checked",
+    "sendEmail": "checked"
+   },
+   "sheetClosed": true,
+   "toastText": "已生成 INV-2026-000004 图片已发到聊天，邮件已发到 invoice1@demo.test",
+   "invoiceNumber": "INV-2026-000004"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:40:32",
+   "sellerImages": [
+    {
+     "imageUrl": "http://127.0.0.1:3360/mock/files/5e772440b6dfaa70770d7950",
+     "at": "2026-11-28T04:40:29.115Z"
+    }
+   ],
+   "sellerMessages": [
+    {
+     "kind": "text",
+     "text": "[译文] 好的，马上为您开票"
+    },
+    {
+     "kind": "image",
+     "text": null
+    }
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "12:40:34",
+   "outboxRowsToInvoice1": [
+    "invoice1@demo.test|invoice|Invoice INV-2026-000004 from Demo Store|[{\"name\": \"INV-2026-000004.pdf\", \"fileId\": \"01a22074-669f-74e4-bb16-63f6d0517689\"}]|true",
+    "invoice1@demo.test|invoice|Invoice INV-2026-000003 from Demo Store|[{\"name\": \"INV-2026-000003.pdf\", \"fileId\": \"01a22073-fa4c-7430-9945-6a70564780b3\"}]|false",
+    "invoice1@demo.test|invoice|Invoice INV-2026-000002 from Demo Store|[{\"name\": \"INV-2026-000002.pdf\", \"fileId\": \"01a22073-9845-74eb-ade2-2a3751f5a52f\"}]|false"
+   ],
+   "rowsWithThisInvoice": 1,
+   "pageShowsInvoiceNumber": true
+  },
+  "5": {
+   "ok": true,
+   "at": "12:40:35",
+   "rowText": "INV-2026-000004 Invoice Demo Buyer Sdn Bhd 261128KPVCFWJ6 Demo Shopee MY MYR 50.80 聊天已发送 邮件已发送 11-28 12:40 预览 PDF ",
+   "db": "sent|sent"
+  },
+  "6": {
+   "ok": true,
+   "at": "12:40:35",
+   "filename": "INV-2026-000004.pdf",
+   "bytes": 13489,
+   "contentType": "application/pdf",
+   "hasInvoiceNumber": true,
+   "hasBuyerName": true
+  }
+ },
+ "pre": {
+  "simConv": "9982556638929911432",
+  "order": {
+   "orderId": "261128KPVCFWJ6",
+   "status": "READY_TO_SHIP",
+   "path": [
+    "READY_TO_SHIP"
+   ]
+  },
+  "buyerPush": [
+   {
+    "event": 10,
+    "http": 200,
+    "summary": "聊天 买家：请帮我开一张发票",
+    "at": "2026-11-28T04:40:24.714Z"
+   }
+  ],
+  "convId": "01a22074-5785-73f1-86f9-1ead82a6114f",
+  "conversation": "human|Nur Aisyah"
+ },
+ "errors": [],
+ "end": "12:40:35",
+ "result": "通过"
+}

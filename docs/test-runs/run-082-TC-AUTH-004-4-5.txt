@@ -1,0 +1,10 @@
+12:24:51
+$ login agent@demo.test; api agent@demo.test $B/api/v1/me
+200
+{"user":{"id":"rRJtU9EutSO9o9XI982Me48RvqKnFykW","name":"Nur Aisyah","email":"agent@demo.test","twoFactorEnabled":false},"memberships":[{"merchantId":"01a22060-b7c6-71f1-a437-6edf538eb94e","merchantName":"Demo Store","role":"agent","status":"active","shopCount":1},{"merchantId":"01a22060-b7d4-7228-a4e5-112e5ebda3de","merchantName":"Other Store","role":"agent","status":"active","shopCount":1}],"active":{"merchantId":"01a22060-b7c6-71f1-a437-6edf538eb94e","merchantName":"Demo Store","timezone":"Asia/Kuala_Lumpur","membershipId":"01a22060-b7dc-7234-b779-16af672f6720","role":"agent","isOwner":false,"shopIds":["01a22060-b817-7601-8bcc-f3f3c1b39f33"],"shops":[{"id":"01a22060-b817-7601-8bcc-f3f3c1b39f33","name":"Demo Shopee MY","platform":"shopee","market":"MY","status":"connected"}],"disconnectedShops":[],"permissions":["wb.handle","wb.transfer","orders.use","tickets.own"],"merchantStatus":"active"},"preferences":{"sound":true,"desktopNotify":false},"twoFactorRequired":false}
+HTTP 200
+
+$ api agent@demo.test -X POST $B/api/auth/sign-out -d '{}'; api agent@demo.test $B/api/v1/me
+HTTP 200
+{"type":"/errors/unauthenticated","title":"请先登录","status":401,"instance":"/api/v1/me","requestId":"req_01a22066178375c498ed7c2e616de7b8"}
+HTTP 401

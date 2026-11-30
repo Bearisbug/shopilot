@@ -1,0 +1,74 @@
+{
+ "tc": "TC-AUTH-001",
+ "start": "12:48:11",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:48:12",
+   "fields": {
+    "email": 1,
+    "password": 1,
+    "name": 1,
+    "merchantName": 1
+   },
+   "timezoneDefault": "Asia/Kuala_Lumpur（UTC+8）",
+   "submitButton": 1
+  },
+  "2": {
+   "ok": true,
+   "at": "12:48:14",
+   "signupStatus": 201,
+   "url": "/shops/connect",
+   "hasShopee": true,
+   "hasTikTok": true
+  },
+  "3": {
+   "ok": true,
+   "at": "12:48:14",
+   "nav": [
+    "工作台",
+    "待认领",
+    "AI 草稿",
+    "我处理中",
+    "他人处理中",
+    "已结束",
+    "工单",
+    "订单与开票",
+    "看板",
+    "接待设置",
+    "店铺与连接",
+    "团队与权限",
+    "用量与套餐",
+    "商户设置"
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "12:48:14",
+   "merchantName": "Signup Store",
+   "role": "admin",
+   "isOwner": true
+  },
+  "5": {
+   "ok": true,
+   "at": "12:48:15",
+   "lines": [
+    "signup1@demo.test"
+   ],
+   "hasVerifyTemplate": true
+  },
+  "6": {
+   "ok": true,
+   "at": "12:48:17",
+   "rows": [
+    "测 测试店主 账号所有者 signup1@demo.test 本周处理 — 管理员 全部店铺 在线 "
+   ]
+  }
+ },
+ "pre": {
+  "exists": "0"
+ },
+ "errors": [],
+ "end": "12:48:17",
+ "result": "通过"
+}

@@ -1,0 +1,125 @@
+{
+ "tc": "TC-PERM-001",
+ "start": "12:25:42",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:25:47",
+   "nav": [
+    "工作台",
+    "待认领",
+    "AI 草稿",
+    "我处理中",
+    "他人处理中",
+    "已结束",
+    "工单",
+    "订单与开票",
+    "看板",
+    "接待设置",
+    "店铺与连接",
+    "团队与权限",
+    "用量与套餐",
+    "商户设置"
+   ],
+   "usageCard": false,
+   "collapsedButtons": [
+    "展开侧栏"
+   ],
+   "topbarHas助手": false
+  },
+  "2": {
+   "ok": true,
+   "at": "12:25:47",
+   "nav": [
+    "工作台",
+    "待认领",
+    "AI 草稿",
+    "我处理中",
+    "他人处理中",
+    "已结束",
+    "工单",
+    "订单与开票",
+    "看板",
+    "接待设置"
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "12:25:47",
+   "nav": [
+    "工作台",
+    "待认领",
+    "AI 草稿",
+    "我处理中",
+    "他人处理中",
+    "已结束",
+    "工单",
+    "订单与开票"
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "12:25:48",
+   "browser": {
+    "owner@demo.test": {
+     "status": 200,
+     "hasUsage": false,
+     "keys": [
+      "counts",
+      "ticketsBadge",
+      "shopsAttention",
+      "unreadNotifications"
+     ]
+    },
+    "lead@demo.test": {
+     "status": 200,
+     "hasUsage": false,
+     "keys": [
+      "counts",
+      "ticketsBadge",
+      "shopsAttention",
+      "unreadNotifications"
+     ]
+    },
+    "agent@demo.test": {
+     "status": 200,
+     "hasUsage": false,
+     "keys": [
+      "counts",
+      "ticketsBadge",
+      "shopsAttention",
+      "unreadNotifications"
+     ]
+    }
+   },
+   "curl": [
+    "owner@demo.test HTTP 200 usage=false",
+    "lead@demo.test HTTP 200 usage=false",
+    "agent@demo.test HTTP 200 usage=false"
+   ]
+  },
+  "5": {
+   "ok": true,
+   "at": "12:25:49",
+   "url": "/reception",
+   "subnav": [
+    "店铺模式",
+    "工作时间与转人工",
+    "语气与提示词",
+    "工单类型与时限",
+    "知识库"
+   ]
+  },
+  "6": {
+   "ok": true,
+   "at": "12:25:50",
+   "url": "/reception/knowledge",
+   "subnav": [
+    "知识库"
+   ]
+  }
+ },
+ "errors": [],
+ "end": "12:25:50",
+ "result": "通过"
+}

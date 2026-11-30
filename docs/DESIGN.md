@@ -16,6 +16,9 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-11-28 | v1.40 | FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-KB-INGEST、FLOW-KB-TEST、REQ-KB-006、RULE-KB-002、API-KB-012、API-MOCK-010、ADR-014、ADR-016、ADR-022 | 出稿资料检索改在库内（bge-m3 向量加关键词 RRF 融合），分块入库算向量并补扫，AI Search 只管解析切块 | 功能 |
+| 2026-11-28 | v1.40 | FLOW-AI-DRAFT | 验收场景「提示词版本与护栏」改为护栏之后只有本次回复语言一行，与 v1.22 的语言行一致 | 文档 |
+| 2026-11-28 | v1.39 | REQ-KB-013、REQ-KB-014、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW | 同一学习任务里对同一段对话的多次模拟出稿只改写、检索资料与问题向量化一次，之后复用 | 功能 |
 | 2026-11-28 | v1.38 | REQ-CONV-017、API-CONV-020、PAGE-WB、FLOW-WB-HANDLE | 工作台新增会话内搜索，可搜含未加载历史的全部消息并按时间跳转高亮 | 功能 |
 | 2026-11-28 | v1.38 | PAGE-WB | 对话时间线连续同方消息成组显示，日期分隔按商户时区写今天、昨天与星期 | 功能 |
 | 2026-11-28 | v1.38 | PAGE-WB | 离开对话底部时右下角显示回到最新按钮，带新到消息计数 | 功能 |
@@ -210,12 +213,13 @@
 4. S4 后台确认商户有检索实例，没有就创建 〔无界面〕
 5. S5 超过 10 MB 的 PDF 按页拆成多个条目 〔无界面〕
 6. S6 每个条目上传到检索服务并等索引完成 〔无界面〕
-7. S7 读回分块文字，资料变为可用 〔无界面〕
-8. S8 列表显示可用，抽屉可看解析内容（API-KB-001、API-KB-004） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/knowledge-client.tsx、src/app/(app)/reception/knowledge/document-drawer.tsx〕
+7. S7 读回分块文字 〔无界面〕
+8. S8 分块一次向量化（bge-m3，每批 50 段、10 秒超时），正文与向量一起存 〔无界面〕
+9. S9 列表显示可用，抽屉可看解析内容（API-KB-001、API-KB-004） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/knowledge-client.tsx、src/app/(app)/reception/knowledge/document-drawer.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S2–S7
+> 分支未与用户逐类核对：S2–S8
 
 ##### S2 检查格式与大小
 
@@ -270,6 +274,12 @@
 | 边界 | 入库中管理员已关掉 AI 可用 | 解析完成后显示「已停用」，不被引用 | 字段 knowledge_document.ai_enabled；RULE-KB-001 | 无用例 |
 | 边界 | 分块从哪里来 | 按条目分页读回检索服务的分块，与检索用的一致 | API-KB-004 | TC-KB-015 |
 
+##### S8 分块向量化
+
+| 类型 | 分支 | 结果 | 依据 | 测试 |
+| --- | --- | --- | --- | --- |
+| 失败 | 分块向量化失败或超时 | 资料照样可用、向量留空，由补扫每 5 分钟补，补上前只走关键词 | §15 顺带补 ≤ 200 段无向量的资料分块；§17 knowledge.qa_embed | 不测：代码仓 knowledge.test.ts 覆盖 |
+
 #### 待决策
 
 无。
@@ -278,7 +288,7 @@
 
 #### 关联
 
-- **契约锚点**：API-KB-002；API-KB-001；API-KB-004；ENT-KnowledgeDocument；ENT-KnowledgePart；迁移 ENT-KnowledgeDocument [*]→queued；迁移 ENT-KnowledgeDocument processing→ready；ADR-014
+- **契约锚点**：API-KB-002；API-KB-001；API-KB-004；ENT-KnowledgeDocument；ENT-KnowledgePart；迁移 ENT-KnowledgeDocument [*]→queued；迁移 ENT-KnowledgeDocument processing→ready；ADR-014；ADR-022
 - **上游**：—
 - **下游**：FLOW-KB-MANAGE、FLOW-AI-DRAFT
 - **守住的不变量**：INV-KB-001、INV-KB-003
@@ -288,7 +298,8 @@
 | S1 | `src/app/(app)/reception/knowledge/upload-dialog.tsx#UploadDialog` |
 | S2–S3 | `src/app/(app)/reception/knowledge/upload-dialog.tsx#UploadDialog`；`src/server/knowledge/documents.ts#uploadDocument` |
 | S4–S7 | `src/server/knowledge/ingest.ts#ingestDocument`；`src/server/knowledge/search-service.ts#KnowledgeSearchService` |
-| S8 | `src/app/(app)/reception/knowledge/knowledge-client.tsx#KnowledgePage`；`src/app/(app)/reception/knowledge/document-drawer.tsx#DocumentDrawer` |
+| S8 | `src/server/knowledge/ingest.ts#ingestDocument`；`src/server/knowledge/ingest.ts#embedMissingChunks` |
+| S9 | `src/app/(app)/reception/knowledge/knowledge-client.tsx#KnowledgePage`；`src/app/(app)/reception/knowledge/document-drawer.tsx#DocumentDrawer` |
 
 ### FLOW-KB-MANAGE · 维护资料
 
@@ -839,6 +850,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 新卡 | 用现有知识与加上这张卡各试答一次，并排给审核人看 | 字段 learning_task.test；ADR-017 | TC-KB-067 |
+| 边界 | 同一任务里对同一段对话模拟出稿多次 | 改写、资料检索与问题向量化只做一次，之后复用；问答与卡每次照挑 | §12 同一任务里站点、问题与对话相同的模拟出稿只改写、检索资料与问题向量化一次 | 不测：代码仓 knowledge.test.ts 覆盖 |
 
 ##### S6 打开任务
 
@@ -954,6 +966,7 @@
 | 失败 | 代表性用例改后没用到这张卡 | 复测不通过，任务结束，卡不动 | 迁移 ENT-LearningTask analyzing→closed「retest_failed」；§15 回归用例最多 6 个 | 不测：替身总用拟发布的卡，造不出没用到的情形 |
 | 失败 | 原样发送的用例或回归用例变差 | 复测不通过，列出变差的用例 | 迁移 ENT-LearningTask analyzing→closed「retest_failed」；§15 回归用例最多 6 个 | TC-KB-079 |
 | 并发 | 复测期间卡被人改过 | 这次不写入，标分析失败 | 迁移 ENT-LearningTask analyzing→failed「changed」；竞态「两人同时改同一张经验卡」 | 不测：要在复测几秒内改卡；代码仓 learning.test.ts 覆盖 |
+| 边界 | 同一次体检里同一个用例模拟出稿多次 | 改写、资料检索与问题向量化只做一次，之后复用；问答与卡每次照挑 | §12 同一次体检里，同一个用例的多次模拟出稿 | 不测：代码仓 knowledge.test.ts 覆盖 |
 
 ##### S4 生效
 
@@ -1080,7 +1093,7 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 改写出错或超过 6 秒 | 只用买家原话检索一路 | §17 改写失败时只用买家原话检索；§15 改写 6 秒、混合检索每路 5 秒加纯向量重试 5 秒 | 不测：替身改写不会失败 |
+| 失败 | 改写出错或超过 6 秒 | 只用买家原话检索一路 | §17 改写失败时只用买家原话检索；§15 改写 6 秒、向量化 2 秒 | 不测：替身改写不会失败 |
 | 边界 | 没有对该店站点可用的资料 | 跳过改写与检索，照旧出稿 | RULE-KB-001；场景「assist 模式出草稿」 | TC-AI-003 |
 | 边界 | 没有资料，但有已发布问答 | 照常改写，只检索问答 | RULE-KB-004；ADR-016 | TC-KB-053 |
 | 边界 | 没有资料与问答，但有已发布经验卡 | 照常改写，只挑候选卡 | RULE-KB-005；ADR-017 | TC-KB-061 |
@@ -1089,13 +1102,13 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 某路结果没有向量分、超过 5 秒或返回错误 | 这一路改用纯向量检索重试一次 | 场景「混合检索降级时改用纯向量重试」；§15 改写 6 秒、混合检索每路 5 秒加纯向量重试 5 秒 | TC-KB-028、TC-KB-029 |
-| 失败 | 两路重试后都失败 | 不带资料出稿，不转人工，记降级 | RULE-KB-002；场景「检索失败时不带资料出稿」；§15 出稿超时转人工，检索超时只降级 | TC-KB-030 |
+| 失败 | 向量化失败或超过 2 秒 | 两路资料只用关键词检索，问答与经验卡不带，不算降级 | 场景「向量化失败时资料只用关键词检索」；§15 向量化 2 秒 | 不测：代码仓 knowledge.test.ts 覆盖 |
+| 失败 | 两路资料查询都出错 | 不带资料出稿，不转人工，记降级 | RULE-KB-002；场景「检索失败时不带资料出稿」；§15 出稿超时转人工，检索失败只降级 | 不测：代码仓 knowledge.test.ts 覆盖 |
 | 边界 | 买家原话没有文字 | 原话一路不检索；改写也为空时两路都不检索，不记降级 | 场景「影子模式下买家只发图片时不出稿」 | TC-AI-032、TC-KB-042 |
-| 边界 | 命中已停用、站点不符或已删除的资料 | 从结果里丢掉这些分块 | RULE-KB-001；字段 knowledge_document.ai_enabled | TC-KB-026 |
+| 边界 | 已停用、站点不符或未解析完成的资料 | 查询时过滤掉，不进入结果 | RULE-KB-001；字段 knowledge_document.ai_enabled | TC-KB-026 |
 | 边界 | 问答检索的过滤 | 只取已发布、站点、阶段与产品相符的问答 | RULE-KB-004；INV-KB-004 | TC-KB-053 |
 | 边界 | 识别买家问的产品 | 依次看商品卡、近 180 天订单的卖家 SKU、文字里的编码与名称 | 字段 order.items；字段 product_listing.product_id；§12 识别产品的顺序 | TC-KB-053 |
-| 失败 | 问答向量化或查询出错、超过 2 秒 | 只丢掉问答一路，资料照常，不阻塞出稿 | §15 问答检索与向量化 2 秒；ADR-016 | 不测：本地向量替身不会失败，代码仓测试 qa.test.ts 覆盖 |
+| 失败 | 问答查询出错或超过 2 秒 | 只丢掉问答一路，资料照常，不阻塞出稿 | §15 问答检索与向量化 2 秒；ADR-016 | 不测：代码仓测试 qa.test.ts 覆盖 |
 
 ##### S6 合并结果
 
@@ -1109,7 +1122,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 失败 | 模型返回的不是合法 JSON | 转人工，原因「模型出错」，退回用量 | 场景「模型输出不合法时转人工」；迁移 ENT-Conversation bot→awaiting_human | TC-AI-008 |
-| 失败 | 模型 25 秒内没返回 | 转人工，原因「模型超时」，退回用量 | 迁移 ENT-Conversation bot→awaiting_human；§15 出稿超时转人工，检索超时只降级 | TC-AI-009 |
+| 失败 | 模型 25 秒内没返回 | 转人工，原因「模型超时」，退回用量 | 迁移 ENT-Conversation bot→awaiting_human；§15 出稿超时转人工，检索失败只降级 | TC-AI-009 |
 | 失败 | 模型要求转人工 | 转人工，原因取模型给的，自动模式发它的安抚句 | 字段 conversation.handoff_reason；迁移 ENT-Conversation bot→awaiting_human | TC-AI-019 |
 | 失败 | 置信度低于阈值 | 转人工，原因「置信度低于阈值」 | 迁移 ENT-Draft [*]→generated；场景「转人工条件」 | TC-AI-016、TC-AI-017 |
 | 边界 | 模型判定资料不足 | 不论阈值一律转人工，原因记「置信度低于阈值」 | RULE-KB-003；场景「资料不足时转人工」 | TC-KB-027 |
@@ -1146,11 +1159,11 @@
 
 无。
 
-另见：§28 Cloudflare AI Search 是 2026-10-01 才 GA 的新产品；§28 重排模型对泰语、马来语打分接近 0
+另见：§28 检索没有重排
 
 #### 关联
 
-- **契约锚点**：API-CONV-002；ENT-Draft；迁移 ENT-Draft [*]→generated；ADR-014；ADR-016；ADR-017；RULE-KB-001；RULE-KB-002；RULE-KB-003；RULE-KB-004；RULE-KB-005
+- **契约锚点**：API-CONV-002；ENT-Draft；迁移 ENT-Draft [*]→generated；ADR-014；ADR-016；ADR-017；ADR-022；RULE-KB-001；RULE-KB-002；RULE-KB-003；RULE-KB-004；RULE-KB-005
 - **上游**：FLOW-INBOUND、FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW
 - **下游**：FLOW-WB-HANDLE、FLOW-FEISHU-CARD、FLOW-DRAFT-COMPARE、FLOW-AI-CARD、FLOW-KB-LEARN
 - **守住的不变量**：INV-KB-002、INV-KB-004、INV-AI-001
@@ -1175,7 +1188,7 @@
 
 #### 主流程
 
-1. S1 与问答共用向量挑候选卡，取前 3 张 〔无界面〕
+1. S1 与资料、问答共用向量挑候选卡，取前 3 张 〔无界面〕
 2. S2 带上本段正在用的卡与它做到的那一步 〔无界面〕
 3. S3 模型判断调用条件、第几步与走哪个分支 〔无界面〕
 4. S4 按卡继续、转人工或建工单 〔无界面〕
@@ -1836,10 +1849,10 @@
 
 适用链路：FLOW-AI-DRAFT、FLOW-KB-TEST
 
-- IF 两路检索在纯向量重试后都失败
+- IF 两路资料检索都出错
 - THEN 不带资料继续出稿，不因此转人工，记一次检索降级
 
-出处：场景「检索失败时不带资料出稿」；ADR-014
+出处：场景「检索失败时不带资料出稿」；ADR-014；ADR-022
 
 ### RULE-KB-003 · 资料不足时一律转人工
 
@@ -2032,11 +2045,11 @@
 | 资料分类 | 商户自定义的资料分组，每份资料一个分类；内置「未分类」 | `knowledge_category` | `ENT-KnowledgeCategory` |
 | 适用站点 | 资料适用的站点：全部站点，或 MY、TH、VN、PH、SG、ID 中的若干个 | `knowledge_document.markets` | `ENT-KnowledgeDocument` |
 | AI 可用 | 资料能否被出稿与测试问答引用的开关，默认开 | `knowledge_document.ai_enabled` | `ENT-KnowledgeDocument` |
-| 检索服务实例 | 每个商户在 Cloudflare AI Search 上的一个实例，存该商户全部资料的检索副本 | `knowledge_index` | `ENT-KnowledgeIndex` |
+| 检索服务实例 | 每个商户在 Cloudflare AI Search 上的一个实例，用来解析资料、切分块；出稿检索不用它 | `knowledge_index` | `ENT-KnowledgeIndex` |
 | 检索条目 | 资料上传到检索服务的一份；超过 10 MB 的 PDF 按页拆成多份 | `knowledge_part` | `ENT-KnowledgePart` |
-| 分块 | 检索服务从条目切出的一段文字，检索按分块返回 | `knowledge_chunk` | `ENT-KnowledgeChunk` |
+| 分块 | 检索服务从条目切出的一段文字，Shopilot 存正文与向量，出稿按分块检索 | `knowledge_chunk` | `ENT-KnowledgeChunk` |
 | 检索快照 | 一次出稿的改写问题、两路检索结果、分数与耗时，存在草稿上 | `draft.retrieval` | `ENT-Draft` |
-| 检索降级 | 两路检索都失败或超时，改为不带资料出稿 | `draft.retrieval.degraded` | `ENT-Draft` |
+| 检索降级 | 两路资料检索都出错，改为不带资料出稿 | `draft.retrieval.degraded` | `ENT-Draft` |
 | 依据 | 模型声明用到的资料，显示在草稿下方，只给成员看，买家看不到 | `draft.citations` | `ENT-Draft` |
 | 资料不足 | 模型判定订单事实与资料片段都不足以回答买家的问题 | `draft.insufficient` | `ENT-Draft` |
 | 产品 | 商户的一个官方产品，物料编码与官方产品名称一一对应，可带别名 | `product` | `ENT-Product` |
@@ -2337,7 +2350,7 @@ flowchart LR
   files[(DATA_DIR 本地文件)]
   ds[DeepSeek API]
   dsa[DeepSeek Anthropic 兼容接口]
-  cfs[Cloudflare AI Search · 每商户一个实例]
+  cfs[Cloudflare AI Search · 资料解析与切块 · 每商户一个实例]
   fs[飞书开放平台 · 群自定义机器人]
   real[真实 Shopee / TikTok 开放平台 · 本期不接]
   users --> pages
@@ -2357,8 +2370,7 @@ flowchart LR
   cli -->|多轮对话 · deepseek-flash| dsa
   cli -.->|工具调用回到 Worker 进程| tools
   tools -->|只查本商户| core
-  jobs -->|资料入库、出稿检索| cfs
-  core -->|测试问答检索| cfs
+  jobs -->|资料解析与切块| cfs
   jobs -->|待认领卡、超时卡| fs
   core -->|校验凭证、列群、测试卡片| fs
   adapters -->|HTTP 签名请求| mockapi
@@ -2378,7 +2390,7 @@ flowchart LR
 - 名额闸、复测、写卡版本与审计都在代码里，Agent 交回的结论照常过这些检查。
 - 写工具（以后全量托管时的发消息、建工单这类）每次调用必须写审计，本期没有写工具。
 - Agent 服务另依赖 DeepSeek 的 Anthropic 兼容接口与 Claude Agent SDK，联网搜索工具依赖 DeepSeek Search（ADR-021），见 §17 依赖表。
-- 外部依赖与 §17 一一对应：DeepSeek、Cloudflare AI Search、飞书开放平台与群自定义机器人、平台开放接口（本期为模拟平台）、PostgreSQL、本地文件。邮件本期不出进程（写 `email_outbox`）。
+- 外部依赖与 §17 一一对应：DeepSeek、Cloudflare AI Search（资料解析与切块）、Workers AI（bge-m3 向量化）、飞书开放平台与群自定义机器人、平台开放接口（本期为模拟平台）、PostgreSQL、本地文件。邮件本期不出进程（写 `email_outbox`）。
 
 ## 7. 数据模型 / 领域实体
 
@@ -3462,7 +3474,7 @@ erDiagram
 | `API-KB-009` | `POST /api/v1/knowledge/categories` | REQ-KB-003 | `{ name }`（1..20 字） | 201 分类；审计 `EVT:knowledge_category_created` | 409 `/errors/duplicate`（同名）；409 `/errors/not-allowed`（`code: category_quota`，已有 50 个） | 幂等键 |
 | `API-KB-010` | `PATCH /api/v1/knowledge/categories/{id}` | REQ-KB-003 | `{ name }` | 200 分类；审计 `EVT:knowledge_category_renamed` | 409 `/errors/duplicate`；409 `/errors/not-allowed`（`code: builtin`，「未分类」不能改名） | 幂等 |
 | `API-KB-011` | `DELETE /api/v1/knowledge/categories/{id}` | REQ-KB-003 | — | 200 `{ movedDocuments }`，其中资料改归「未分类」，不重新解析；审计 `EVT:knowledge_category_deleted` | 409 `/errors/not-allowed`（`code: builtin`，「未分类」不能删） | 重复删除返回 404 |
-| `API-KB-012` | `POST /api/v1/knowledge/test` | REQ-KB-005、REQ-KB-010 | `{ question, shopId?, stage?, productId?, card?, cardId? }`（问题 1..500 字，任意语言；`card` 是写卡表单里还没保存的卡，只在这次生效，带 `cardId` 时替换那张卡） | 200 `{ answer, confidence, insufficient, wouldHandoff, handoffReason?, sources[{ n, documentId, name, snippet, fileUrl }], qaSources[{ n, qaId, question, answer }], qa{ latencyMs, error?, stage?, productIds[], hits[{ route, qaId, question, answer, distance }], merged[{ n, qaId }] }, retrieval{ rewrittenQuery, routes[{ kind: rewritten\|original, mode: hybrid\|vector_only, latencyMs, error?, chunks[{ documentId, name, chunkNo, text, score, scoreDetails }] }], merged[{ n, documentId, chunkNo }], degraded, degradedReason? }, card?{ cardId, title, step, action, reason, ticketSummary }, latencyMs }`；走 12.8 同一条链路，不存草稿、不计出稿用量；资料、已发布问答与经验卡都没有时不改写、不检索，`retrieval` 与 `qa` 为 null；带的新卡用到时 `cardId` 为 `proposal` | 404 `/errors/not-found`（`shopId` 不是本人可见、未断开的店铺）；502 `/errors/ai-unavailable`（出稿那次 DeepSeek 调用失败或超时）；429 `/errors/rate-limited`（每商户每分钟 20 次，计数在 Web 进程内存里） | 不幂等；前端超时 60 秒，不自动重试 |
+| `API-KB-012` | `POST /api/v1/knowledge/test` | REQ-KB-005、REQ-KB-010 | `{ question, shopId?, stage?, productId?, card?, cardId? }`（问题 1..500 字，任意语言；`card` 是写卡表单里还没保存的卡，只在这次生效，带 `cardId` 时替换那张卡） | 200 `{ answer, confidence, insufficient, wouldHandoff, handoffReason?, sources[{ n, documentId, name, snippet, fileUrl }], qaSources[{ n, qaId, question, answer }], qa{ latencyMs, error?, stage?, productIds[], hits[{ route, qaId, question, answer, distance }], merged[{ n, qaId }] }, retrieval{ rewrittenQuery, routes[{ kind: rewritten\|original, mode: hybrid\|keyword_only, latencyMs, error?, chunks[{ documentId, name, chunkNo, text, score, scoreDetails{ vectorScore?, keywordScore? } }] }], merged[{ n, documentId, chunkNo }], degraded, degradedReason? }, card?{ cardId, title, step, action, reason, ticketSummary }, latencyMs }`（每路只有一条记录，`scoreDetails` 只有余弦相似度 `vectorScore` 与命中词权重之和 `keywordScore`，无 `rerankingScore`）；走 12.8 同一条链路，不存草稿、不计出稿用量；资料、已发布问答与经验卡都没有时不改写、不检索，`retrieval` 与 `qa` 为 null；带的新卡用到时 `cardId` 为 `proposal` | 404 `/errors/not-found`（`shopId` 不是本人可见、未断开的店铺）；502 `/errors/ai-unavailable`（出稿那次 DeepSeek 调用失败或超时）；429 `/errors/rate-limited`（每商户每分钟 20 次，计数在 Web 进程内存里） | 不幂等；前端超时 60 秒，不自动重试 |
 | `API-KB-013` | `GET /api/v1/knowledge/qa` | REQ-KB-008、REQ-KB-009 | `?status=&stage=&productId=<id>\|none&market=&documentId=&q=&cursor=&limit=`（`none` 只列通用问答，`limit` 1..100、默认 30） | `{ items[问答视图], counts{ pending, published, rejected, archived }, nextCursor }`，按更新时间倒序 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-014` | `POST /api/v1/knowledge/qa` | REQ-KB-008 | `{ questions[1..10], answer, productIds[], stage: presale\|insale\|aftersale\|any, markets?, tags? }`（字段上限见表下） | 201 `{ qa }`（已发布），同步向量化，向量化失败也照常发布；审计 `EVT:knowledge_qa_created` | 422 `/errors/validation`（产品不属于本商户） | 幂等键 |
 | `API-KB-015` | `GET /api/v1/knowledge/qa/{id}` | REQ-KB-008 | — | `{ qa }` | — | no-store |
@@ -3623,7 +3635,7 @@ Agent 运行视图（`API-KB-039`）：
 | `API-MOCK-007` | `GET/PUT /api/mock/sim/faults` | REQ-MOCK-002 | 故障注入：`{ platform, shopId, category: send_message\|order_read\|after_sale_write, mode: once\|sticky\|off, kind: error\|timeout }`；error 返回平台 5xx（Shopee `error_server`、TikTok 36009003），timeout 延迟 12 秒后照常响应 |
 | `API-MOCK-008` | `GET/PUT /api/dev/ai-stub` | REQ-MOCK-002 | AI 替身（`AI_MODE=stub`）：`next: normal\|low_confidence\|handoff\|invalid_json\|timeout\|insufficient`、`sticky`（否则用一次回到 normal）；请求带资料片段时 normal 回复在 `used_sources` 里引用第 1 段，`insufficient` 返回 `insufficient = true`、`confidence 0.9`；改写请求一律返回买家原话、不受 `next` 影响、不记入 `lastRequest`；GET 另返回各选项的回复 JSON 与 `lastRequest`（最近一次出稿请求的 system 与 messages） |
 | `API-MOCK-009` | `POST /mock/erp/{path}` | REQ-MOCK-001 | 模拟商户自有系统的推送接收端，任何请求都回 200；把模拟应用的回调改到「别处」时用它，平台发的测试推送才能通过 |
-| `API-MOCK-010` | `GET/PUT /api/dev/knowledge-stub` | REQ-MOCK-002 | 检索替身（`KNOWLEDGE_MODE=stub`）：`next: normal\|no_vector\|timeout\|error\|ingest_error`、`sticky`（否则用一次回到 normal）；替身入库把文本类资料按 1,500 字切块，其余格式生成一段「替身解析：<文件名>」，检索按关键词重合打分并给出向量分；GET 另返回最近 6 次检索请求（`lastQuery`，含实例名、查询文字与检索方式） |
+| `API-MOCK-010` | `GET/PUT /api/dev/knowledge-stub` | REQ-MOCK-002 | 检索替身（`KNOWLEDGE_MODE=stub`）：只管入库（文本类按 1,500 字切块、其余格式「替身解析：<文件名>」、上传即报索引完成）；`next: normal\|ingest_error`、`sticky`（否则用一次回到 normal）；GET 只返回 `next` 与 `sticky`，没有 `lastQuery`。出稿检索在本机与测试里照常查库，向量用替身向量（`embed.ts`：按字与相邻两字哈希到 1024 维，字面相近的文本向量也近，不出网） |
 | `API-MOCK-011` | `GET /api/dev/feishu`；页面 `/dev/outbox?tab=feishu` | REQ-MOCK-004 | 飞书投递记录（最近 100 条，最多 500）：卡种、状态、目标群、尝试次数、`message_id`、是否替身、失败原因与卡片 JSON；替身上传的图片 key 带着原图地址（上传的是图片字节时带 data URL），接口另返回 `images{ key: url }` 供页面显示；只在 `MOCK_PLATFORM=1` 时可用 |
 
 ## 9. 数据字典
@@ -3757,7 +3769,7 @@ Agent 运行视图（`API-KB-039`）：
 | 模型 | — | `draft.model` | text | 是 | 如 `deepseek-flash` | — | — |
 | 耗时 | — | `draft.latency_ms` | int | 是 | — | 毫秒 | — |
 | 资料不足 | `insufficient` | `draft.insufficient` | boolean | 是 | 默认 false；模型判定订单事实与资料片段都不足以回答时为 true，此时一律转人工（RULE-KB-003） | — | — |
-| 检索快照 | — | `draft.retrieval` | jsonb | 否 | 商户有对该店可用的资料时写入：`{ rewrittenQuery, routes[{ kind, mode, latencyMs, error?, hits[{ chunkId, documentId, score }] }], merged[{ n, chunkId, documentId }], degraded, degradedReason?, latencyMs, qa?{ latencyMs, error?, productIds, hits[{ route, qaId, distance }], merged[{ n, qaId }] }, cards?{ latencyMs, error?, hits[{ route, cardId, distance }], candidates[{ key, cardId, version, distance, active }] } }`；只存 ID、分数与距离，不存正文 | — | — |
+| 检索快照 | — | `draft.retrieval` | jsonb | 否 | 商户有对该店可用的资料、问答或经验卡时写入：`{ rewrittenQuery, routes[{ kind, mode: hybrid\|keyword_only, latencyMs, error?, hits[{ chunkId, documentId, score }] }], merged[{ n, chunkId, documentId }], degraded, degradedReason?, latencyMs, qa?{ latencyMs, error?, productIds, hits[{ route, qaId, distance }], merged[{ n, qaId }] }, cards?{ latencyMs, error?, hits[{ route, cardId, distance }], candidates[{ key, cardId, version, distance, active }] } }`；`routes` 每路一条（检索还走 AI Search 时的旧快照里有 `vector_only`，一路可能两条）；只存 ID、分数与距离，不存正文 | — | — |
 | 依据 | `citations` | `draft.citations` | jsonb | 否 | 模型声明用到的资料或问答 `[{ n, kind?, documentId?, qaId?, name }]`，只收合并结果里有的编号；`kind` 缺省为资料，`name` 是资料文件名或问答第一个问法的快照；只返回给成员，不随消息发给买家 | — | — |
 | 用到的经验卡 | `card.cardId` | `draft.card_id` | uuid | 否 | 模型用到、且在候选里的卡；卡删除后置空，`draft.card` 快照仍在 | — | — |
 | 经验卡快照 | `card` | `draft.card` | jsonb | 否 | `{ version, title, step, action: continue\|handoff\|ticket, reason, ticketSummary }`：出稿时的卡名、版本、第几步与条件成立的理由 | — | — |
@@ -3841,7 +3853,7 @@ Agent 运行视图（`API-KB-039`）：
 | 自动续费 | `autoRenew` | `subscription.auto_renew` | boolean | 是 | 默认 true | — | — |
 | 订阅状态 | `status` | `subscription.status` | enum | 是 | `active` / `readonly`（关闭自动续费后到期，或续费扣款失败；下次扣款成功恢复） | — | — |
 | AI 替身设定 | — | `dev_ai_stub.next` / `sticky` / `last_request` | text / bool / jsonb | 是 | 只在 `AI_MODE=stub` 时读写，单行（id = 1），见 `API-MOCK-008` | — | — |
-| 检索替身设定 | — | `dev_knowledge_stub.next` / `sticky` / `last_query` | text / bool / jsonb | 是 | 只在 `KNOWLEDGE_MODE=stub` 时读写，单行（id = 1），见 `API-MOCK-010` | — | — |
+| 检索替身设定 | — | `dev_knowledge_stub.next` / `sticky` | text / bool | 是 | 只在 `KNOWLEDGE_MODE=stub` 时读写，单行（id = 1），见 `API-MOCK-010` | — | — |
 | 付款方式 | `paymentMethod` | `subscription.payment_method` | jsonb | 否 | `{ brand, last4, expiry, mockFail: bool }`；不存完整卡号 | — | — |
 | 超量策略 | `overage.policy` | `subscription.overage_policy` | enum | 是 | `stop`（默认）/ `continue` | — | — |
 | 超量预算 | `overage.budget` | `subscription.overage_budget` | numeric(10,2) | 否 | `continue` 时必填 | 美元 | — |
@@ -3889,8 +3901,10 @@ Agent 运行视图（`API-KB-039`）：
 | 重传次数 | `retries` | `knowledge_part.retries` | int | 是 | 0..2 | 次 | — |
 | 条目错误 | `error` | `knowledge_part.error` | text | 否 | 检索服务返回的错误码与说明 | — | — |
 | 分块序号 | `no` | `knowledge_chunk.no` | int | 是 | 资料内从 1 连续编号，按条目号、条目内顺序 | — | — |
-| 分块远端 ID | — | `knowledge_chunk.remote_id` | text | 是 | 检索服务给的分块 ID，用来把检索结果对回分块 | — | — |
+| 分块远端 ID | — | `knowledge_chunk.remote_id` | text | 是 | 检索服务给的分块 ID，入库读回分块时记下 | — | — |
 | 分块正文 | `text` | `knowledge_chunk.text` | text | 是 | 检索服务切出的文字（512 token、重叠 15%） | — | — |
+| 分块向量 | — | `knowledge_chunk.embedding` | vector(1024) | 否 | `@cf/baai/bge-m3` 按分块正文生成；入库时算，失败留空由 `knowledge.qa_embed` 补；为空的分块出稿只能被关键词检到 | — | — |
+| 向量模型 | — | `knowledge_chunk.embedding_model` | text | 否 | 生成向量用的模型，现为 `@cf/baai/bge-m3` | — | — |
 | 整理状态 | `qaExtract.status` | `knowledge_document.qa_extract_status` | enum | 是 | `idle`（没整理过）/ `running`（整理中）/ `done`（完成）/ `failed`（失败），见 11.17 | — | — |
 | 整理候选数 | `qaExtract.count` | `knowledge_document.qa_extract_count` | int | 是 | 最近一次整理生成的候选数，默认 0，每份资料 ≤ 200 | 条 | — |
 | 整理失败原因 | `qaExtract.error` | `knowledge_document.qa_extract_error` | text | 否 | `failed` 时必有，中文 | — | — |
@@ -5022,7 +5036,6 @@ sequenceDiagram
   participant W as Worker（draft.generate）
   participant DB as PostgreSQL
   participant DS as DeepSeek
-  participant CF as Cloudflare AI Search
   participant WA as Workers AI（bge-m3）
   participant API as Shopilot API
   participant FE as 员工浏览器
@@ -5032,21 +5045,16 @@ sequenceDiagram
   else 有资料、问答或经验卡
     W->>DB: 读最近 10 条消息与订单事实，识别产品
     W->>DS: 改写成一个中文完整问题（6 秒超时）
-    par 问答
-      W->>WA: 改写与原话一起向量化（2 秒超时）
-      W->>DB: 按站点、阶段、产品过滤，每路取最近 5 条
-      W->>DB: 经验卡按同样条件每路取最近 3 张，带上本段正在用的卡
+    W->>WA: 改写与原话一起向量化（2 秒超时，资料、问答、经验卡共用）
+    par 问答与经验卡
+      W->>DB: 向量化成功时，问答按站点、阶段、产品过滤每路取最近 5 条；经验卡取最近 3 张，带上本段正在用的卡
     and 资料改写路
-      W->>CF: 混合检索 20 条，门槛 0（5 秒超时）
+      W->>DB: 向量前 20 段与关键词前 20 段并行查询（RULE-KB-001 过滤），RRF 融合留前 10 段（向量化失败则只用关键词）
     and 资料原话路
-      W->>CF: 混合检索 20 条，门槛 0（5 秒超时）
+      W->>DB: 向量前 20 段与关键词前 20 段并行查询（RULE-KB-001 过滤），RRF 融合留前 10 段（向量化失败则只用关键词）
     end
-    opt 某路结果没有向量分、超时或返回错误
-      W->>CF: 这一路改用纯向量检索重试一次（5 秒超时）
-    end
-    W->>DB: 按资料当前状态与站点过滤，每路留前 10 条
     W->>W: 问答合并取前 6 条在前，资料合并取前 8 段在后，统一编号
-    alt 两路都失败
+    alt 两路资料查询都出错
       W->>DS: 出稿，不带资料段，记检索降级
     else 至少一路有结果
       W->>DS: 出稿，带编号资料片段与候选经验卡（25 秒超时）
@@ -5067,18 +5075,18 @@ sequenceDiagram
 - 改写输出：一个中文完整问题，概括买家最近几条消息在问什么
 - 改写规则：政策类问题（退换货、保修、运费、发票）不加品牌名与型号，产品类问题带上对话里出现的型号
 - 改写失败时只用买家原话检索一路
-- 两路检索：改写后的问题与买家最近一条文字消息原文并行检索，每路要 20 条
+- 向量化：改写后的问题与买家原话一起交给 Workers AI `@cf/baai/bge-m3` 生成 1024 维向量，一次请求、2 秒超时，资料、问答、经验卡共用这两个向量
+- 资料检索在库里做（ADR-022）：出稿、测试问答（`API-KB-012`）与模拟出稿不再调 Cloudflare AI Search 的检索接口，直接在 PostgreSQL 查 `knowledge_chunk`；只在查询里取解析完成、AI 可用开着、站点相符的资料的分块（RULE-KB-001）
+- 两路并行，每路两半并行（向量一半 + 关键词一半）：
+  - 向量一半：可用资料里有向量的分块按余弦距离取前 20 段；单商户分块少，精确计算、不建向量索引；向量为空的分块只能被关键词检到
+  - 关键词一半：取前 20 段。查询小写后，用空格分词的文字（英文、马来文、越南文等）取两个字以上的词，含数字的不限长短；不用空格分词的文字（中文、日文、泰文、老挝文、高棉文、缅甸文）取相邻两字（只有一个字时取这一个字）；文字挨着时按文字切开（如「Tiny2支持4K」取 `tiny2`、`支持`、`4k`）；去重后最多 64 个。分块正文小写后包含这个词即命中，不看词的边界
+  - 关键词打分：每个词的权重 `ln(1 + (N − n + 0.5) / (n + 0.5))`，`N` 是这次可用的分块数，`n` 是含这个词的分块数（BM25 的稀少程度权重，不算词频与长度）；分块的关键词分是命中词的权重之和。越少见的词权重越高，「the」「saya」这类到处都有的词权重接近 0
+  - 融合：两半按名次倒数融合（RRF，`k = 60`）：一段在某一半排第 `r` 名得 `1 / (60 + r)`，两半相加，留前 10 段；同分时向量一半先出现的在前。分数换算成「两半都排第一为 1，只在一半里排第一为 0.5」
+- 向量化失败或超时：两路资料只用关键词（检索快照与测试问答里这一路的 `mode` 为 `keyword_only`），不算降级；问答与经验卡照旧不带（降级）
 - 空查询不检索：买家这条消息没有文字时不跑原话一路，改写也为空时两路都不跑；检索快照不标降级
-- 检索服务不接受空查询：Cloudflare AI Search 对空查询返回 400「7001 All user messages must have non-empty content」
-- 每次检索请求都传 `reranking.match_threshold: 0` 与向量门槛 0：默认门槛 0.4 会让约 70% 的原话查询返回空
-- 纯向量重试：某一路结果里没有任何向量分、5 秒内没返回或返回 HTTP 错误，这一路改用纯向量检索重试一次，5 秒超时
-- 混合检索为什么等 5 秒：2026-10-15 至 16 日线上 106 次混合检索 P50 约 4 秒、8 次超过 8 秒；纯向量 P50 约 2 秒。按线上数据推算，检索（含改写）P95 从 11.3 秒降到约 8.5 秒，P50 不变
-- 两路都用混合：2026-10-17 用 46 个线上问题在本机对比，一路混合、一路纯向量时检索 P95 9.0–9.9 秒，没压到 5 秒；前 8 段与两路混合的重合降到 73–80%，线上被引用的 15 个分块留住 12 个（两路混合 13 个）
-- 重试仍失败的那一路记失败；只有一路失败时用另一路的结果
-- 过滤：按 Shopilot 库里资料的当前状态、AI 可用与站点过滤，每路留前 10 条
-- 检索服务里的元数据是上传时的快照，只用来把结果对回资料，不用来过滤
-- 合并：两路按名次交替取，改写路在前，按分块去重，取前 8 段，编号 1–8 放进出稿请求
-- 降级：两路都失败时不带资料出稿、不转人工，检索快照记 `degraded = true` 与原因（RULE-KB-002）
+- 查询出错的那一路记失败（`error` 记原因）；只有一路失败时用另一路的结果
+- 合并：两路按名次交替取，改写路在前，按分块去重，取前 8 段，编号接在问答后面放进出稿请求
+- 降级：两路资料查询都出错时不带资料出稿、不转人工，检索快照记 `degraded = true` 与原因「检索失败（改写路：…；原话路：…）」（RULE-KB-002）
 - 出稿请求的 user 载荷新增 `knowledge: [{ n, title, text }]`
 - 护栏改为：产品参数、兼容性、保修与政策只能依据 `knowledge` 与 `order_facts`，回复里不写片段编号
 - 输出 JSON：`{ reply, confidence, handoff, reason, insufficient, used_sources, card }`，`used_sources` 是用到的片段编号，`card` 见下方「经验卡规则」
@@ -5086,7 +5094,7 @@ sequenceDiagram
 - `insufficient = true` 时不论阈值一律转人工，原因记「置信度低于阈值」（RULE-KB-003）
 - 依据：`used_sources` 里在合并结果中的编号按资料去重，存进 `draft.citations`，不在结果里的编号忽略
 - 买家只收到 `reply`，依据与片段编号不随消息发出
-- 耗时预算：改写 ≤ 6 秒，混合检索每路 ≤ 5 秒、重试 ≤ 5 秒，出稿 ≤ 25 秒，出稿任务超时 60 秒（§17 内部后台任务）
+- 耗时预算：改写 ≤ 6 秒，向量化 ≤ 2 秒，资料检索在库里（2026-11-28 在 vn-mini 的 PostgreSQL 17 + pgvector 0.8 上用 5,000 段合成分块、每段约 1,484 字实测：向量一半约 10 毫秒、关键词一半 30 个词约 146 毫秒；线上 426 段按比例约 1 毫秒与 12 毫秒），出稿 ≤ 25 秒，出稿任务超时 60 秒（§17 内部后台任务）
 - 测试问答（`API-KB-012`）在 API 进程里同步走同一条链路，问题本身既是改写输入也是原话
 - 测试问答选了店铺时按该店站点过滤、用该店的提示词变量，没选时不按站点过滤
 - 测试问答选的店铺不是本人可见、未断开的店铺时返回 404，不计入限流
@@ -5494,6 +5502,7 @@ sequenceDiagram
 - 复测通过：原问题的新回答用到了这张卡，且回归用例都判「改后不比改前差」；新卡没有回归用例
 - 回归用例：这张卡以前发布过的学习任务里的提问，取最近 3 个
 - 分析、内部测试与复测都不计商户出稿用量；Agent 运行记 `agent_run`，DeepSeek 单次调用用途记 simulate、judge
+- 同一任务里站点、问题与对话相同的模拟出稿只改写、检索资料与问题向量化一次，之后复用（含审核人复测）；问答与经验卡因拟发布的卡不同每次照挑
 
 ### 12.18 按卡定时体检（REQ-KB-014）
 
@@ -5544,6 +5553,7 @@ sequenceDiagram
 - 改卡时适用范围沿用原卡（RULE-KB-006）
 - 回归用例：这张卡以前发布过的学习任务最近 3 个，加证据里原样发送的用例最多 3 个（按草稿生成时的对话复原）
 - 不计商户出稿用量；Agent 运行记 `agent_run`，DeepSeek 单次调用用途记 simulate、judge
+- 同一次体检里，同一个用例的多次模拟出稿（Agent 自测、复测）只改写、检索资料与问题向量化一次，之后复用；问答与经验卡每次照挑
 
 ### 12.19 AI 质量周指标与自动生效暂停（REQ-KB-015）
 
@@ -5646,7 +5656,7 @@ sequenceDiagram
 - 筛选与地址：分类、站点、状态筛选与文件名搜索写进地址参数 `category`（分类 ID）、`market`（`MY` 等站点或 `ALL`）、`state`（`queued`、`processing`、`available`、`disabled`、`failed`）、`q`；地址里不认识的值丢掉，不发给接口。
 - 资料抽屉：顶部文件名、状态、失败原因与操作（改分类、改站点、AI 可用开关、重新解析、删除）；下方两个标签「原文件」（PDF 内嵌预览、图片大图、其他格式给下载）与「解析内容」（按序号列出分块文字，拆分的 PDF 标出页码范围）；切到「解析内容」时地址带 `?docTab=parsed`，刷新后仍停在该标签。删除前二次确认，写明会同时删掉检索服务里的副本。
 - 分类管理弹窗：列出分类与资料数，新增、改名、删除；「未分类」不能改名或删除；删除时提示其中资料会归入「未分类」。
-- 测试问答：问题输入框（任意语言）、店铺下拉（可不选，只列本人可见的店铺，来自 `API-AUTH-006`）、「提问」按钮；结果区依次是回答、置信度与「按当前阈值会出草稿 / 会转人工」、「资料不足」标记、引用列表（文件名 + 片段，点开打开资料抽屉）、可展开的「检索明细」（改写后的问题、两路各自返回的分块与分数、是否纯向量重试、合并后的 8 段）。
+- 测试问答：问题输入框（任意语言）、店铺下拉（可不选，只列本人可见的店铺，来自 `API-AUTH-006`）、「提问」按钮；结果区依次是回答、置信度与「按当前阈值会出草稿 / 会转人工」、「资料不足」标记、引用列表（文件名 + 片段，点开打开资料抽屉）、可展开的「检索明细」（改写后的问题、两路各自写「混合检索」或「只用关键词（向量化失败）」及返回的分块与融合分、每段下方一行「向量 x.xx · 关键词 y.yy」（没有就写「—」）、出错时写「失败：<原因>」、合并后的 8 段）。
 - 页态：没有资料时列表区是空态，引导拖入文件，测试问答仍可用并会标「资料不足」；提问中显示加载并禁用按钮；检索降级时结果区顶部提示「这次没查到资料，回答没有引用」；DeepSeek 失败时提示「AI 暂时不可用」并保留问题可重试。
 - 页签（2026-10-21 起）：问答、待审核、资料、产品、测试问答；页签与筛选写进地址，刷新与后退能恢复；地址里不认识的页签回到「问答」，带 `doc` 参数时默认停在「资料」
 - 页签条：横向排列，窄屏横向滚动且不露滚动条；「待审核」后面带待审核数量，没有时不显示数字
@@ -5930,7 +5940,7 @@ flowchart LR
 | 延迟 | 会话列表、会话详情、工单列表、订单列表 | 服务端 P95 < 300 ms（280 次/秒读负载下） |
 | 延迟 | 发送消息（不含平台耗时） | 服务端 P95 < 300 ms；含平台调用的总超时 10 秒 |
 | 延迟 | 预翻译 | 停止输入 800 毫秒后发起；带预译文的发送不再同步调 DeepSeek；点发送时预翻译还没返回就等它，最多 10 秒，等不到再由服务端同步翻译（2026-10-28 至 11-03 线上 848 次发送里 225 次同步翻译，P95 2.25 秒，其余 P95 1.27 秒）。2026-10-16 至 20 日线上发送 355 次 P50 1.46 秒、P95 2.0 秒（翻译约 0.8 秒、平台发送约 0.6 秒），上线后核对 P50 降到约 0.6–0.7 秒；预览出现、消失、状态切换不改变输入框高度 |
-| 延迟 | 买家消息到草稿出现在工作台 | P95 < 20 秒，含等买家停手 6 秒与知识检索（2026-10-15 至 16 日线上检索含改写 P50 5.6 秒、P95 11.3 秒，混合检索改 5 秒后推算 P95 约 8.5 秒）；每跳超时：改写 6 秒、混合检索每路 5 秒加纯向量重试 5 秒、出稿 25 秒，入队与轮询 ≤ 5 秒；出稿超时转人工，检索超时只降级 |
+| 延迟 | 买家消息到草稿出现在工作台 | P95 < 20 秒，含等买家停手 6 秒与知识检索（2026-10-15 至 16 日线上检索含改写 P50 5.6 秒、P95 11.3 秒，混合检索改 5 秒后推算 P95 约 8.5 秒；ADR-022 改库内检索后，5,000 段实测向量约 10 ms、关键词约 146 ms）；每跳超时：改写 6 秒、向量化 2 秒、资料检索在库里、出稿 25 秒，入队与轮询 ≤ 5 秒；出稿超时转人工，检索失败只降级 |
 | 延迟 | 买家消息到出现在工作台 | 会话列表 P95 < 6 秒，已打开会话的时间线 P95 < 4 秒：平台推送到入库实测 P90 1.4–2.3 秒（2026-10-15 至 16 日线上 587 条聊天推送），再加一次轮询间隔 |
 | 延迟 | 测试问答（`API-KB-012`） | P95 < 25 秒，同出稿链路但同步返回；前端超时 60 秒 |
 | 延迟 | 飞书卡片（`feishu.send`） | 会话进入待认领到卡片发出 P95 < 30 秒：AI 总结与补译文并行，各 ≤ 6 秒，每张图片上传 ≤ 12 秒，发送 ≤ 10 秒 |
@@ -5954,7 +5964,7 @@ flowchart LR
 | 容量 | 知识库 | 每商户 ≤ 500 份资料、≤ 50 个分类；单文件 ≤ 20 MB；`knowledge.ingest` 全局并发 4、单商户 2，单份资料入库 ≤ 20 分钟 |
 | 延迟 | 问答检索 | 向量化与查询合计 ≤ 2 秒，超时只丢掉问答一路；每路取 5 条、距离 ≤ 0.55，合并取前 6 条 |
 | 容量 | 资料整理成问答 | `knowledge.qa_extract` 单例、30 分钟过期、不重试；每批约 6,000 字，每份资料 ≤ 200 条候选，单批 AI 调用 90 秒超时 |
-| 容量 | 补检索向量 | `knowledge.qa_embed` 每 5 分钟一轮，每轮 ≤ 200 条；同时把整理中超过 30 分钟的资料、分析中超过 15 分钟的学习任务标失败 |
+| 容量 | 补检索向量 | `knowledge.qa_embed` 每 5 分钟一轮，每轮 ≤ 200 条问答、≤ 200 张经验卡，顺带补 ≤ 200 段无向量的资料分块；同时把整理中超过 30 分钟的资料、分析中超过 15 分钟的学习任务标失败 |
 | 容量 | 经验卡 | 每商户 ≤ 2,000 张（含已下架）；卡详情最多列 50 个版本 |
 | 延迟 | 候选经验卡 | 与问答共用向量化（2 秒），每路取 3 张、距离 < 0.6，合并取前 3 张；向量化失败只带正在用的卡 |
 | 限流 | 提交学习 | 同一会话每分钟最多 5 次，超出 429 |
@@ -5965,7 +5975,7 @@ flowchart LR
 | 容量 | Agent 工具 | 工具调用每次 ≤ 20 次，模拟出稿每次分析 ≤ 6 次，联网搜索每次分析 ≤ 3 次（每次 5 条结果、10 秒超时、不重试），到上限后工具只提示直接提交 |
 | 成本 | Agent 用量 | Agent token 每次 ≤ 8 万，缓存命中按十分之一计（ADR-020），超出即中止；中止后 SDK 约 2 秒才结束子进程，期间已发出的那次请求不计入；2026-10-22 本机 3 张卡实测 1.2 万–5.6 万 |
 | 延迟 | 学习任务复测（`API-KB-040`） | 同步返回，服务端 ≤ 60 秒，前端超时 90 秒 |
-| 成本 | 会话学习 | 不计商户出稿用量；Agent 分析加自测最多 6 次模拟出稿、3 次联网搜索，新卡另 2 次、改卡复测另最多 10 次 DeepSeek 调用 |
+| 成本 | 会话学习 | 不计商户出稿用量；Agent 分析加自测最多 6 次模拟出稿、3 次联网搜索，新卡另 2 次、改卡复测另最多 10 次 DeepSeek 调用；同一任务里同一段对话的改写与资料检索只做一次（2026-11-20 至 26 日线上模拟出稿 974 次，占 1,425 次的 68%） |
 | 容量 | 产品清单 | 每次导入 ≤ 2,000 行、≤ 20 万字符；每商户 ≤ 5,000 个产品；未对应的平台商品列表 ≤ 500 条 |
 | 容量 | 问答 | 问法 ≤ 10 个、每个 ≤ 200 字；回复 ≤ 2,000 字；向量索引 HNSW；按 §2 每商户 ≤ 500 份资料、每份 ≤ 200 条推算，每商户 ≤ 10 万条 |
 | 限流 | 登录 | 同一邮箱 15 分钟内失败 10 次锁 15 分钟（423）；同一 IP 每分钟 30 次（429） |
@@ -6051,8 +6061,8 @@ flowchart LR
 | DeepSeek Anthropic 兼容接口 `https://api.deepseek.com/anthropic`，模型固定 `deepseek-flash` | Agent 服务：会话学习的分析、按卡体检的分析 | 未公布 SLA，按 99% 假设 | 每次运行 3 分钟墙钟上限，单次请求失败由 CLI 自己重试，运行本身不重试 | 这次分析失败 | 学习任务标分析失败，管理员、组长可重新分析 |
 | DeepSeek Search `https://api.deepseek.com/v1/tools/search`（复用 `DEEPSEEK_API_KEY`，每千次有结果的调用 0.75 美元，没结果、失败不计费） | Agent 的联网搜索工具：会话学习与按卡体检查证产品事实（ADR-021）；出稿不调用 | 未公布 SLA，按 99% 假设；每账号 100 QPS | 10 秒、不重试；每次 5 条结果，只取标题、链接、站点、日期与摘要 | 这次搜索交回出错 | Agent 照常分析，只是少了网页查证 |
 | Claude Agent SDK `@anthropic-ai/claude-agent-sdk` 0.3.306，钉死版本，含 CLI 原生二进制 | 多轮工具循环：每次运行起一个 CLI 子进程，工具调用经进程内 MCP 回到 Worker | 本机子进程，无 SLA | 子进程约 250 MB，每次用新建的临时目录、结束即删 | 子进程起不来时这次分析失败 | 同上 |
-| Cloudflare AI Search（2026-10-01 GA；每商户一个实例，内置存储，不用 R2） | 资料入库、读回分块、出稿与测试问答检索 | 未公布 SLA，按 99% 假设；实测约 2.6% 的混合检索静默降级为只有关键词结果或空，HTTP 200 不报错 | 混合检索每路 5 秒，无向量分、超时或返回 HTTP 错误时改纯向量重试 1 次（5 秒）；上传与删除条目 30 秒，网络错误重试 2 次（1 秒、2 秒）；索引状态每 15 秒查一次，最长 15 分钟 | 出稿与测试问答查不到资料；资料入库失败 | 检索失败不带资料出稿、不转人工（RULE-KB-002）；条目索引失败删除后同名重传，最多 2 次，仍失败标资料失败并写原因 |
-| Cloudflare Workers AI `@cf/baai/bge-m3`（复用 `CLOUDFLARE_API_TOKEN`，令牌 2026-10-21 加了 Workers AI Read） | 问答问法、经验卡标题与调用条件、出稿查询的向量化 | 未公布 SLA；2026-10-21 生产实测单次约 90 ms | 出稿与手写问答 2 秒、整理任务 10 秒；每次 ≤ 50 条，不重试 | 问答检索不到，新问答暂时没有向量 | 只丢掉问答一路；没向量的问答由 `knowledge.qa_embed` 补 |
+| Cloudflare AI Search（2026-10-01 GA；每商户一个实例，内置存储，不用 R2） | 资料入库（解析、OCR、切块、读回分块）；出稿检索不调用（ADR-022），检索额度用完（错误码 7069）不再影响出稿 | 未公布 SLA，按 99% 假设 | 上传与删除条目 30 秒，网络错误重试 2 次（1 秒、2 秒）；索引状态每 15 秒查一次，最长 15 分钟 | 资料入库失败 | 条目索引失败删除后同名重传，最多 2 次，仍失败标资料失败并写原因 |
+| Cloudflare Workers AI `@cf/baai/bge-m3`（复用 `CLOUDFLARE_API_TOKEN`，令牌 2026-10-21 加了 Workers AI Read） | 问答问法、经验卡标题与调用条件、资料分块（入库与补扫，每批 50 段、10 秒超时）、出稿查询的向量化（资料、问答、经验卡共用） | 未公布 SLA；2026-10-21 生产实测单次约 90 ms；免费额度每天 10,000 neurons（每百万 token 1,075 neurons） | 出稿与手写问答 2 秒、资料入库分块与整理任务 10 秒；每次 ≤ 50 条，不重试 | 问答与经验卡检索不到，新资料分块与新问答暂时没有向量 | 出稿向量化失败时资料只用关键词（不算降级），问答与卡不带；没向量的资料分块、问答与卡由 `knowledge.qa_embed` 补 |
 | 飞书开放平台（应用接法）与群自定义机器人 | 发待认领卡、超时卡与工单转发卡；校验应用凭证、列机器人所在的群、上传图片、发测试卡片 | 未公布 SLA；自定义机器人每个每分钟 100 次、每秒 5 次 | 10 秒、图片上传 15 秒；token 按 App ID 缓存约 2 小时，鉴权失败换一次；`feishu.send` 重试 5 次指数退避 | 卡片晚到或发不出 | 失败写原因，设置页显示最近一次失败；会话照常在工作台待认领里 |
 | 平台开放接口（本期为模拟平台；上线后 Shopee Open Platform v2、TikTok Shop Open API） | 授权、收发消息与视频、按 ID 拉常见问题记录、订单、售后、店铺指标、在售商品目录 | 未公布 SLA | 10 秒（Shopee 视频上传、TikTok 视频每块更长，见 §15）；只读调用 5xx / 网络错误重试 2 次（0.5 秒、1 秒）；写调用不自动重试，TikTok 售后写带 `idempotency_key` | 发送失败、订单读不到 | 发送失败转人工并给重试；订单读不到时用镜像并标「数据可能过期」；阶段判定走关键词兜底 |
 | PostgreSQL 17（含 pgvector 0.8 与 pg_stat_statements 扩展） | 全部业务数据、任务队列、问答检索向量（ADR-016）；按语句统计调用次数与耗时，供排查慢查询 | 单实例，本机 | 连接池 20；查询超时 5 秒（报表 30 秒） | 全站不可用 | 无降级，返回 503 |
@@ -6066,11 +6076,11 @@ flowchart LR
 | `inbound.process` | 回调落库后入队 | 单事件；并发 10；同会话咨询锁 | 30 秒 | 记 `failed`，由 `inbound.sweep` 重试至第 3 次 | 本期无告警（§21 N/A），Worker 日志 error |
 | `inbound.sweep` | 每分钟 | 单实例 | 1 分钟 | 下轮补扫 | 同上 |
 | `inbound.refetch` | Shopee 会话通知 `mark_as_replied` 处理后入队，10 秒后执行 | `singletonKey = 店铺:会话`；每次 1 页 20 条 | 1 分钟 | 平台超时、5xx、网络错误 30 秒后重试 2 次；授权失效、无聊天权限、会话不存在只记日志 | 同上 |
-| `draft.generate` | 入站处理后入队，6 秒后执行；最后一条买家消息到达不满 6 秒时按剩余时间重排 | `singletonKey = conversation_id`，同一键最多一个排队、一个执行中；全局并发 20、单商户 5 | 60 秒（改写 6 + 检索 10 + 出稿 25 + 余量） | 不重试；转人工 | 同上 |
+| `draft.generate` | 入站处理后入队，6 秒后执行；最后一条买家消息到达不满 6 秒时按剩余时间重排 | `singletonKey = conversation_id`，同一键最多一个排队、一个执行中；全局并发 20、单商户 5 | 60 秒（改写 6 + 向量化 2 + 检索 + 出稿 25 + 余量） | 不重试；转人工 | 同上 |
 | `knowledge.ingest` | `API-KB-002`、`API-KB-006` | `singletonKey = document_id`；全局并发 4、单商户 2 | 20 分钟 | 条目级删除后同名重传最多 2 次；任务异常或超时把资料标 `failed`，管理员可重新解析 | 同上 |
 | `knowledge.purge` | `API-KB-007`；每小时补扫停在 `deleting` 超过 10 分钟的资料，同时补扫入库：排队中且 10 分钟没有任何更新的重新排入库（改分类、站点、AI 可用都会重新计时），`processing` 超过 25 分钟没有更新的标失败，原因「入库任务中断，请重新解析」；`merchant.purge` 删整个实例 | 单资料一次；单实例互斥 | 5 分钟 | 重试 5 次指数退避（起步 30 秒），仍失败留 `deleting` 等补扫 | 同上 |
 | `knowledge.qa_extract` | `API-KB-028` | `singletonKey = document_id` | 30 分钟 | 不重试；AI 出错写失败原因，任务中断由 `knowledge.qa_embed` 30 分钟后标失败 | 同上 |
-| `knowledge.qa_embed` | 每 5 分钟 | 每轮 ≤ 200 条已发布与待审核的无向量问答，顺带补 ≤ 200 张无向量的已发布经验卡（卡版本没变才写入），并把分析中超过 15 分钟的学习任务标失败 | 2 分钟 | 下轮补 | 同上 |
+| `knowledge.qa_embed` | 每 5 分钟 | 每轮 ≤ 200 条已发布与待审核的无向量问答，顺带补 ≤ 200 张无向量的已发布经验卡（卡版本没变才写入）与 ≤ 200 段解析完成资料里无向量的分块（每批 50 段），并把分析中超过 15 分钟的学习任务标失败 | 2 分钟 | 下轮补 | 同上 |
 | `product.listing_sync` | `API-KB-021`、`API-KB-025` | 逐店强制重拉商品目录 | 30 分钟 | 重试 1 次（60 秒后） | 同上 |
 | `message.translate` | TikTok 买家消息落库后入队 | 并发 10 | 15 秒 | 重试 1 次，仍失败保留原文 | 同上 |
 | `shopee.bundle` | Shopee 常见问题记录入库后入队；历史补拉脚本 `scripts/shopee-bundles.ts` | `singletonKey = 消息 ID` | 1 分钟 | 超时与 5xx 重试 4 次指数退避（起步 15 秒）；授权失效、无权限、参数错、查不到直接记取不到 | 同上 |
@@ -6112,7 +6122,7 @@ Agent 服务的运行约束（ADR-019）：
 - 替身按原来的学习与体检替身规则，依次调读取、自测、提交工具
 - 联网搜索工具在 Worker 进程里调 DeepSeek Search（ADR-021）；检索词不进日志与运行步骤，工具说明要求检索词不带买家姓名、电话、地址、订单号；`AI_MODE=stub` 时返回固定的替身结果，不出网
 
-Cloudflare AI Search 的实例配置与限制（ADR-014）：
+Cloudflare AI Search 的实例配置与限制（ADR-014；2026-11-28 起出稿检索不调 AI Search（ADR-022），实例上的混合检索与重排配置保留不用）：
 
 - 接口：REST 路径 `https://api.cloudflare.com/client/v4/accounts/{账号 ID}/ai-search/namespaces/default/instances/...`，实例、条目、分块、检索都在 `default` 命名空间下。
 - 实例：每商户一个，首次入库时创建，名字见 §9 `knowledge_index.instance_name`；账号上限免费档 100 个、付费档 5,000 个，到上限时新商户的资料入库失败并写原因。
@@ -6121,8 +6131,8 @@ Cloudflare AI Search 的实例配置与限制（ADR-014）：
 - 文件上限：开 OCR 的 PDF 10 MiB，其他格式 4 MiB。超限的 PDF 按页拆成多个条目，单页仍超限判失败；其他格式超限在上传时拒收。
 - 索引完成的判定：条目状态为完成，或分块数大于 0 且连续两次查询（间隔 15 秒）不变。实测条目常在「处理中」停 3–10 分钟以上，而分块约 20 秒后就可读、可检索。
 - 已知问题：入库偶发 `workers_ai_timeout_error`；「重新同步」接口返回成功但实际没有重建，所以重试一律用「删除后同名重传」；删除条目是异步的，删除接口返回成功后约 30 秒内仍可能查到该条目，以删除接口返回成功为准，不等它查不到。
-- 计费（2026-12-01 起，Cloudflare 价目页 2026-11-04 读取）：语义检索每千次 0.75 美元（每月含 1,000 次，用完后每次检索报 7069，到下月 1 日恢复）；入库每百万 token 0.75 美元（每月含 500 万）；存储每 GB 每月 2 美元（含 10 GB）。每份草稿检索 2 次，纯向量重试另计。
-- 本机与测试：`KNOWLEDGE_MODE=stub` 时检索层换成进程内替身（`API-MOCK-010`），不调用 Cloudflare；只有服务器为 `cloudflare`。本机临时用 `cloudflare` 模式联调时，Web 与 Worker 都要带 `NODE_USE_ENV_PROXY=1`，让 Node 的 fetch 走本机代理；服务器直连 Cloudflare，不需要。
+- 计费（2026-12-01 起，Cloudflare 价目页 2026-11-04 读取）：语义检索每千次 0.75 美元（每月含 1,000 次，用完后每次检索报 7069，到下月 1 日恢复）；入库每百万 token 0.75 美元（每月含 500 万）；存储每 GB 每月 2 美元（含 10 GB）。
+- 本机与测试：`KNOWLEDGE_MODE=stub` 时检索替身（`API-MOCK-010`）只管入库（文本类按 1,500 字切块、其余格式「替身解析：<文件名>」、上传即报索引完成），不调用 Cloudflare；出稿检索在本机与测试里照常查库，向量用替身向量（`embed.ts`：按字与相邻两字哈希到 1024 维，字面相近的文本向量也近，不出网）。只有服务器为 `cloudflare`。本机临时用 `cloudflare` 模式联调时，Web 与 Worker 都要带 `NODE_USE_ENV_PROXY=1`，让 Node 的 fetch 走本机代理；服务器直连 Cloudflare，不需要。
 
 飞书接口与卡片（ADR-015）：
 
@@ -6226,7 +6236,7 @@ Cloudflare AI Search 的实例配置与限制（ADR-014）：
   - Alternatives：Recharts（Obsbot v2 在用）——与用户指定不符。
   - Consequences：图表配色从 brand tokens 读取，深浅色一致。
 
-- **`ADR-014` 出稿先检索知识库，检索层用 Cloudflare AI Search** — Status: Accepted（用户 10-15 同意知识库一期方案）
+- **`ADR-014` 出稿先检索知识库，检索层用 Cloudflare AI Search** — Status: Accepted（用户 10-15 同意知识库一期方案；部分被 ADR-022 取代：出稿检索改在 Postgres 里做，资料解析与切块仍用 AI Search）
   - Context：知识库一期要在出稿前检索商户资料。资料多是 PDF（含扫描件）、表格与图片，买家用马来语、泰语、越南语、英语等提问。2026-10 用 OBSBOT 32 份真实资料与 85 道真实买家问题实测：77 道可答题里，买家原话单路检索前 5 含答案 79%，中文改写单路 82%（找对产品资料 100%），两路合并 10 段 96%；延迟 P50 3–4 秒、P95 7–10 秒（本机经代理）。
   - Decision：出稿仍用 DeepSeek（沿用 `ADR-011` 的模型与护栏）。检索层用 Cloudflare AI Search，每商户一个实例，配置见 §17 实例配置与限制；出稿前改写问题、两路并行检索、合并取前 8 段，规则见 12.8；资料够不够由模型判断，不靠分数门槛。原文件存在 Shopilot 自己的 `DATA_DIR`。检索层做成接口，本机与测试用替身（`KNOWLEDGE_MODE=stub`）。
   - Alternatives：自建 pgvector + 百炼向量与重排——PostgreSQL 已带 pgvector，模型可按语种换，但 PDF、Office、图片的解析与 OCR、分块、混合检索、入库队列都要自己写和维护，一期工作量最大；百炼知识库——托管解析与检索，但要另开阿里云账号与计费，每商户隔离的方式与配额要另行核实；Amazon Bedrock 知识库——服务器已在 AWS，但要另配向量存储与 S3 数据源，每商户隔离要建多个知识库或靠元数据过滤，配置项最多；Ragie——接入快，但多一家处理商户资料的第三方与计费。选 AI Search 是因为项目已有 Cloudflare 账号，解析（含 PDF OCR）、混合检索与重排都托管，实测命中率达标，每商户一个实例天然隔离。
@@ -6248,7 +6258,7 @@ Cloudflare AI Search 的实例配置与限制（ADR-014）：
   - Context：10-19 确认稿把知识改成问答与经验卡，按产品、阶段、站点组织，审核通过即生效。2026-10-16 至 20 日生产日志：出稿检索 P95 11 秒，超过 §21 的 10 秒告警线；189 次检索出稿里 83 次（44%）混合检索超时要纯向量重试。
   - Decision：问答存在 `knowledge_qa`，向量列 `vector(1024)` 加 HNSW 索引；问法与出稿查询用 Workers AI `@cf/baai/bge-m3` 生成向量（生产单次约 90 ms）。
   - Decision：出稿两路查询各取最近 5 条，距离 ≤ 0.55，产品、阶段、站点用 SQL 条件精确过滤，合并取前 6 条排在资料前面；问答一路 2 秒超时，失败只降级。
-  - Decision：旧资料过渡期照常走 AI Search，与问答并行检索；资料的 AI 可用不随问答发布自动关闭，由管理员逐份关。
+  - Decision：旧资料过渡期照常走 AI Search，与问答并行检索；资料的 AI 可用不随问答发布自动关闭，由管理员逐份关。（ADR-022 起资料也在 Postgres 里检索）
   - Alternatives：问答也上传到 AI Search——不用新建向量列，但混合检索慢的问题不变，元数据过滤只有 5 个字段且改了要重传，发布后要等索引才可检索。
   - Alternatives：Workers AI `qwen3-embedding-0.6b`（AI Search 在用的模型）——生产实测单次 330–3,400 ms，2 秒超时下不稳定。
   - Consequences：要维护向量与索引；依赖 Workers AI 推理，生产令牌在 2026-10-21 加了 Workers AI Read 权限，令牌值不变；没向量的问答由每 5 分钟的补算任务补上。
@@ -6315,6 +6325,23 @@ Cloudflare AI Search 的实例配置与限制（ADR-014）：
   - Alternatives：不接——Agent 查不到本商户问答里没有的事实。
   - Consequences：检索词发给 DeepSeek，日志和运行步骤只记结果条数与站点，不记检索词。
   - Consequences：每千次有结果的调用 0.75 美元；本周 160 次运行每次都搜满 3 次也约 0.4 美元。
+- **`ADR-022` 资料检索改在 Postgres 里做，AI Search 只管解析与切块** — Status: Accepted（用户 2026-11-28）
+  - Context：2026-11-20 至 26 日生产日志显示，资料检索 4,529 次里 3,821 次被 Cloudflare AI Search 拒绝；11-23 起一次都没成功（错误码 7069，每月 1,000 次检索额度用完），出稿全部记「检索降级」（§21 告警线 5%）。
+  - Context（续）：夜间会话学习的模拟出稿占全部检索的 68%（v1.39 已让同一任务同一段对话只检索一次）；账号是 Workers 免费档，只算真实出稿每月约 3,400 次检索，免费额度每月都会用完。
+  - Context（续）：2026-11-28 线上资料 31 份、分块 426 段（1 个商户，共 46.6 万字）：拉丁文字（英文、马来文、越南文）202 段、泰文 123 段、含中文 101 段。
+  - Context（续）：用户前一轮问「有没有更好的方案？Deepseek 的全能 API 呢？或者直接关键词检索呢？不用 AI Search 了」，2026-11-28 答复「行：向量加关键词，在自己的数据库里查；上传时的解析和切块暂时仍交给 Cloudflare」。
+  - Decision：出稿、测试问答（`API-KB-012`）、模拟出稿的资料检索不再调 AI Search 的检索接口，改在 Shopilot 自己的 PostgreSQL 查 `knowledge_chunk`；AI Search 只做上传时的解析、OCR、切块与读回分块。
+  - Decision：改写后的问题与买家原话一次向量化（Workers AI `@cf/baai/bge-m3`，2 秒超时），资料、问答、经验卡共用这两个向量。
+  - Decision：每路（改写路、原话路）两半并行——向量一半按余弦距离精确取前 20 段（不建向量索引），关键词一半按文字切词（空格分词文字取 ≥ 2 字或含数字词、无空格文字取相邻两字，最多 64 词）并按稀少程度权重（BM25 IDF）取前 20 段，两半按名次倒数融合（RRF，`k = 60`）留前 10 段，查询里直接按 RULE-KB-001 过滤。
+  - Decision：向量化失败或超时时两路资料只用关键词（`mode = keyword_only`），不算降级，问答与经验卡照旧不带；只有两路资料查询都出错才降级（RULE-KB-002）。
+  - Decision：`knowledge_chunk` 新增可空 `embedding`（`vector(1024)`）与 `embedding_model`（迁移 `drizzle/0021_chunk_embedding.sql`）；入库读回分块后按每批 50 段、10 秒超时一次向量化，失败照样 ready、向量留空；`knowledge.qa_embed` 每 5 分钟顺带补 ≤ 200 段无向量分块（线上已有 426 段约 3 轮、15 分钟补完，上限约 47 万 token、约 500 neurons，在 Workers AI 免费额度每天 10,000 neurons 内）。
+  - Alternatives：开 Workers Paid 让超出的检索按量付费（每千次 0.75 美元）——用户问有没有更好的方案，没选。
+  - Alternatives：DeepSeek 的接口——没有向量与检索接口，文件输入是把整份文件拼进上下文，46.6 万字的资料一次放不下。
+  - Alternatives：只用关键词——改写路是中文问题、资料多是英文与泰文，跨语言靠不住。
+  - Alternatives：PostgreSQL 全文检索——按空格分词，泰文与中文分块（共 224 段，占 53%）切不开。
+  - Consequences：没有重排模型（原来重排对泰语、马来语打分接近 0）；关键词不看词边界，「is」会命中「this」，靠稀少程度权重压低。
+  - Consequences：向量精确计算、不建索引；2026-11-28 在 vn-mini 的 PostgreSQL 17 + pgvector 0.8 上用 5,000 段合成分块（每段约 1,484 字、1024 维）实测：向量一半约 10 ms、关键词一半（30 个词）约 146 ms，线上 426 段按比例约 1 ms 与 12 ms；单商户分块超过 2 万段或关键词一半超过 500 ms 时再加索引（pg_trgm 或向量索引）。
+  - Consequences：AI Search 的检索额度不再影响出稿，入库仍依赖 AI Search；上线后已有分块补完向量前只能被关键词检到。
 ## 19. 验收 / 测试
 
 测试策略：
@@ -6326,7 +6353,7 @@ Cloudflare AI Search 的实例配置与限制（ADR-014）：
 | 端到端 | Playwright（本机 Edge） | 下列 Gherkin 场景的主路径：注册接入、邀请、模拟器发消息 → 草稿 → 发送、退货工单、开票、三角色侧栏与 403 | `pnpm dev` + Worker + 模拟平台 |
 | 人工 | [TEST.md](TEST.md) | 视觉与交互对照 Quilt 原型、窄屏抽屉、键盘焦点 | 同上 |
 
-DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路径至少一轮调用真实 DeepSeek。Cloudflare AI Search 在单元、集成、端到端测试里一律用检索替身（`KNOWLEDGE_MODE=stub`，`API-MOCK-010`）；真实检索只在服务器上由人工按 TEST.md 验收。
+DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路径至少一轮调用真实 DeepSeek。资料解析在单元、集成、端到端测试里一律用检索替身（`KNOWLEDGE_MODE=stub`，`API-MOCK-010`）；出稿检索照常查库，向量用替身向量；真实解析只在服务器上由人工按 TEST.md 验收。
 
 ```gherkin
 功能: 注册与登录
@@ -6930,7 +6957,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 草稿回答保修 12 个月，草稿下方显示「依据：《保修政策.pdf》」
   And 管理员、组长点文件名在新标签打开知识库页的资料抽屉，员工只看到文件名、不能点开
   And 模拟器买家端只收到回复正文，看不到依据与片段编号
-  And AI 替身「最近一次请求」里含编号的资料片段，检索替身「最近一次检索请求」里有改写问题与买家原话两路
+  And AI 替身「最近一次请求」里含编号的资料片段，草稿的检索快照里改写路与原话路 mode 都是 hybrid、有命中
 
 场景: 导入产品清单并对应平台商品 (REQ-KB-007)
   Given 管理员在知识库页「产品」页签
@@ -7076,20 +7103,20 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   When 买家发消息
   Then 不生成草稿，转人工原因为 low_confidence，审计里这次转人工带「资料不足」标记
 
-场景: 混合检索降级时改用纯向量重试 (REQ-KB-006)
-  Given 检索替身设为返回没有向量分的结果
-  When 买家发消息
-  Then 该路检索改用纯向量重试一次，草稿照常生成，检索快照记录了这次重试
+场景: 向量化失败时资料只用关键词检索 (REQ-KB-006)
+  Given 商户有对该店可用的资料
+  When 出稿时问题向量化失败或超过 2 秒
+  Then 两路资料只用关键词检索，草稿照常带资料生成，检索快照两路 mode 为 keyword_only、不标降级
 
 场景: 检索失败时不带资料出稿 (REQ-KB-006)
-  Given 检索替身设为超时并保持
+  Given 商户有对该店可用的资料，两路资料查询都出错
   When 买家发消息
   Then 草稿照常生成且没有依据，会话不转人工，检索快照标记降级与原因
 
 场景: 影子模式下买家只发图片时不出稿 (REQ-AI-001, REQ-KB-006)
   Given 商户有对该店站点可用的资料，店铺是影子模式
   When 买家只发一张图片，之后 6 秒内没有补发文字
-  Then 不生成影子回复，用量不变，检索服务没有收到请求
+  Then 不生成影子回复，用量不变，不触发检索
 
 场景: 影子模式开段不是文字时按第一句文字出稿 (REQ-AI-001)
   Given 店铺是影子模式
@@ -7248,7 +7275,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 场景: 提示词版本与护栏 (REQ-RCP-003)
   When 管理员修改售前提示词并保存两次，再点「恢复默认」
   Then 售前回到内置默认，版本列表保留之前的 2 个版本
-  And 护栏段只读，出稿请求里护栏总在提示词末尾
+  And 护栏段只读，出稿请求里护栏之后只有本次回复语言一行
 
 场景: 工单类型配置只影响新工单 (REQ-RCP-004)
   Given 一张「开票」工单的时限是 2 个工作日
@@ -7573,7 +7600,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 | `EVT:conversation_claimed` | 认领（11.1 claim） | wait_sec | 人工首响平均时长（诊断） |
 | `EVT:conversation_unclaimed` | 处理人取消认领（11.1 unclaim） | — | 团队运营（诊断） |
 | `EVT:agent_reply_sent` | 成员发出消息成功 | segment_id, is_first_human_reply, seconds_since_segment_start, in_hours | 人工首响平均时长 |
-| `EVT:draft_generated` | 草稿生成（11.2 create / create_shadow） | mode, confidence, latency_ms, stage, insufficient, retrieval_ms, retrieval_degraded, vector_retry, sources_used, card_id, card_step, card_action | 草稿采纳率（分母诊断）、用量、检索耗时与降级、资料不足率、经验卡效果 |
+| `EVT:draft_generated` | 草稿生成（11.2 create / create_shadow） | mode, confidence, latency_ms, stage, insufficient, retrieval_ms, retrieval_degraded, keyword_only, sources_used, card_id, card_step, card_action | 草稿采纳率（分母诊断）、用量、检索耗时与降级、资料不足率、经验卡效果 |
 | `EVT:draft_disposed` | 草稿被发送、改后发送、忽略 | disposition, edit_distance, mode | 草稿采纳率 |
 | `EVT:handoff` | 转人工（11.1 handoff） | reason, mode, insufficient, retrieval_degraded（后两项只在模型出稿后转人工时有）, card_id, card_step, card_action | 看板转人工原因、资料不足率 |
 | `EVT:conversation_closed` | 会话段结束 | end_reason, ai_resolved | 看板 AI 独立解决 |
@@ -7639,13 +7666,13 @@ Agent 每次运行记一行（`msg = agent run`）：`purpose`、`model`、`runI
 
 平台回调每次记一行（`msg = webhook`）：`platform`、`eventType`（验签与解析都通过后才有，如 `shopee:10`）、`status`、`durationMs`、`requestId`；不记推送地址里的商户专属码与推送内容。补 SLI 时据此算回调应答 P99（§15 目标 < 1 秒）。
 
-AI Search 每次调用记一行（`msg = ai-search call`）：`method`、`path`、`status`、`ms`、`error`（timeout、network）；失败时另记 Cloudflare 返回的错误码 `code`（如 7069 = 当月检索额度已用完，到下月 1 日前每次检索都会失败），不记查询内容与返回正文。
+AI Search 每次调用记一行（`msg = ai-search call`）：`method`、`path`、`status`、`ms`、`error`（timeout、network）；失败时另记 Cloudflare 返回的错误码 `code`，不记查询内容与返回正文。
 
 联网搜索每次调用记一行（`msg = web search call`）：`status`、`ms`、`results`（结果条数）、`error`（timeout、network、`http_<状态码>`）；不记检索词与网页内容。
 
 数据库开着 `pg_stat_statements`（服务器 `db` 容器启动参数预加载，迁移建扩展）：按语句累计调用次数、总耗时与读取行数，排查慢查询时按总耗时取前 10；统计随数据库重启清零，看增量时记下起算时刻。
 
-知识库另记三项（日志字段 `job=draft.generate` 的 `retrievalMs`、`retrievalDegraded`、`vectorRetry`、`insufficient`，与 `EVT:draft_generated`、`EVT:handoff` 同口径）：检索耗时 P50 与 P95；检索降级次数占有检索出稿的比例；资料不足率 = 模型判定资料不足的出稿 / 有检索的出稿。入库另记 `job=knowledge.ingest` 的条目重传次数与失败原因。补 SLI 时这三项一并纳入，降级比例超过 5% 或检索 P95 超过 10 秒时告警。
+知识库另记三项（日志字段 `job=draft.generate` 的 `retrievalMs`、`retrievalDegraded`、`keywordOnly`（有一路只用了关键词）、`insufficient`，与 `EVT:draft_generated`、`EVT:handoff` 同口径）：检索耗时 P50 与 P95；检索降级次数占有检索出稿的比例；资料不足率 = 模型判定资料不足的出稿 / 有检索的出稿。入库另记 `job=knowledge.ingest` 的条目重传次数、失败原因与 ready 行的 `embedded`（true/false）；补扫日志 `qa embed sweep` 另记 `chunksPicked`、`chunksEmbedded`。补 SLI 时这三项一并纳入，降级比例超过 5% 或检索 P95 超过 10 秒时告警。ADR-022 上线后要看：检索降级比例从 100% 回到 5% 以下；资料不足率与检索还成功时（2026-11-22 之前）相比没有升高。
 
 ## 22. 运维 Runbook
 
@@ -7676,6 +7703,8 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 迁移 0018 只加表与列，不回填：学习任务加类型（默认会话学习）与体检证据，新建 AI 质量周指标表，商户加暂停时间与原因；Agent 挑会话的部分唯一索引改为只管会话学习任务。旧版代码不读这些新列，回滚只切镜像。
 
 迁移 0019 只加 Agent 运行表，不回填；旧版代码不读它，回滚只切镜像。
+
+迁移 0021（`drizzle/0021_chunk_embedding.sql`）给 `knowledge_chunk` 加可空 `embedding`（`vector(1024)`）与 `embedding_model`（`text`），并删掉 `dev_knowledge_stub.last_query`；不做数据迁移，已有分块的向量上线后由 `knowledge.qa_embed` 补扫（线上 426 段约 3 轮、15 分钟补完）；可回退：删列即可。
 
 ## 26. 里程碑
 
@@ -7715,7 +7744,7 @@ N/A — 本期不上线。
 | 风险 | 已知限制：Shopee 同一轮里接着发的后台回复不再通知，要等下一次 `mark_as_replied` 补拉才进 Shopilot；店铺自动回复按「距买家消息 ≤ 2 秒」判断，买家与店员恰好同时发时会把人工回复记成自动回复 | 实现 | 上线后看两周补拉日志 |
 | 风险 | 已知限制：TikTok 会话建立前到达的卖家侧消息不入库。2026-10-16 线上核对近 22 小时被丢的 78 条：65 条是店铺机器人的问候与问题菜单，13 条是平台通知，没有人工回复；其中只有 9 条所在的会话后来建立 | 实现 | 出现人工回复被丢时 |
 | 风险 | 商户没上传资料、或资料没覆盖买家问的内容时，AI 对产品参数类问题仍会因资料不足转人工，草稿采纳率随资料覆盖面变化 | 用户 | 知识库上线后看两周数据 |
-| 风险 | Cloudflare AI Search 是 2026-10-01 才 GA 的新产品，2026-12-01 起计费，每月含 1,000 次检索，2026-11-03 已用完；实测混合检索约 2.6% 静默降级、入库偶发超时、「重新同步」返回成功却没重建，接口与价格可能再变 | 实现 | 每月核对一次产品变更；命中 ADR-014 换回条件时 |
+| 风险 | Cloudflare AI Search 是 2026-10-01 才 GA 的新产品（ADR-022 起只用于资料入库）；入库偶发超时、「重新同步」返回成功却没重建，接口与价格可能再变 | 实现 | 每月核对一次产品变更 |
 | 已决 | 平台商品对应要先同步一次：只有拉过商品目录的店才有对应记录，导入产品后自动排一次同步；线上首次使用前，管理员先点「同步平台商品」 | 用户 | 已定（v1.25） |
 | 已决 | 旧资料过渡期照常被检索：问答发布后不自动关资料的 AI 可用，资料页提示管理员逐份关（10-19 答复第 1 项） | 用户 | 已定（v1.25） |
 | 已决 | 与架构文档「AI 不自动发布」的差异：10-19 答复第 7 项定 Agent 改已有经验卡复测通过即生效，人工事后审改；经验卡已按此实现，见 RULE-KB-006 | 用户 | 已定（v1.25） |
@@ -7732,9 +7761,9 @@ N/A — 本期不上线。
 | 风险 | 草稿对比配对会漏算：人工回复前买家又插话时，只取插话之前的人工回复，取不到就不比，这类草稿不进一致率，一致率的样本偏向一问一答的会话 | 实现 | 上线后看两周已对比份数与影子回复总数之比 |
 | 风险 | 修改后发送的对比只存发出的那条：发送前翻译时存的是译文，客服写的原文只给模型参考、不入库，样例抽屉里看不到原文 | 实现 | 有人要在样例里看原文时 |
 | 风险 | 草稿对比 2026-10-20 20:03 UTC 上线第一轮选中 50 份，全部比上；修改分类准不准还没人工抽检过 | 用户 | 上线后一周按 TC-DASH-019 抽检 |
-| Open Question | 检索 P95 改 5 秒后推算仍约 8.5 秒。本机实测两路各自同时发混合与纯向量、5 秒内混合带向量分就用混合，否则用纯向量，P95 5.7 秒，前 8 段与两路混合重合 95%；代价是每份草稿的检索次数从 2 次变 4 次 | 用户 | 下一轮检索提速前 |
+| 已决 | 检索 P95 改 5 秒后推算仍约 8.5 秒，曾评估两路各同时发混合与纯向量（次数从 2 次变 4 次）；ADR-022 起资料检索改在库里做，不再调 AI Search 检索，此项已不适用 | 用户 | 已定（ADR-022） |
 | 已决 | 影子模式开段那条不是文字时：本段还没有影子回复，买家后到的第一句文字照常出影子回复（同样等买家停手 6 秒），本段已有影子回复后不再出。2026-10-14 至 16 日线上 100 份影子回复里 20 份由非文字触发：1 份 6 秒内补了文字，13 份在 6.2–34.7 秒后才补（按此规则仍各出一份），6 份没补（不再出） | 用户 | 已定（v1.22，2026-10-17 协调会话代用户拍板） |
-| 风险 | 重排模型对泰语、马来语打分接近 0，越南语扫描件 OCR 丢声调；这几种语言的检索主要靠中文改写那一路 | 实现 | 上线后按语种抽检命中率 |
+| 风险 | 检索没有重排；关键词不看词边界（「is」会命中「this」），小语种问题的排序只靠向量与稀少程度权重 | 实现 | 上线后按语种抽检命中率 |
 | 风险 | 已知限制：测试问答的限流计数存在 Web 进程内存里，重启清零；多实例部署时每商户每分钟的实际上限是 20 × 实例数 | 实现 | Web 扩到多实例时改存数据库或 Redis |
 | 风险 | 资料自相矛盾时 AI 会照着答错：OBSBOT 话术库 PRE-015 写「所有相机都有内置麦克风」，而 Tail 2 只有 3.5mm 麦克风接口，曾导致真实投诉 | 用户 | OBSBOT 资料入库前清理一遍 |
 | 假设 | 检索费用：按 §2 草稿上限每月约 33 万次检索、约 250 美元；OBSBOT 规模（每天约 300 份草稿）每月约 1.8 万次、约 13 美元；入库与存储在免费额度内。费用由 Shopilot 承担，不计商户出稿用量 | 用户 | 定价时 |

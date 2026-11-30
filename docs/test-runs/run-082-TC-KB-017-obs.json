@@ -1,0 +1,127 @@
+{
+ "tc": "TC-KB-017",
+ "start": "12:11:55",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:12:03",
+   "seen": {
+    "busyBtn": true,
+    "placeholder": true
+   },
+   "http": 200,
+   "answer": "您好！关于「保修多久」，我们已经收到，会尽快为您处理。",
+   "conf": "置信度 0.85",
+   "verdict": "按当前阈值会出草稿",
+   "latency": "耗时 30 毫秒"
+  },
+  "2": {
+   "ok": false,
+   "at": "12:12:03",
+   "heading": "引用的资料 1",
+   "hasLiteral引用1": false,
+   "items": [
+    "[1]\n《保修政策.md》\n# 保修政策 所有相机保修 12 个月，自签收之日起计算。 退货需在签收后 7 天内申请。"
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "12:12:03",
+   "drawerTitle": "保修政策.md",
+   "url": "http://127.0.0.1:3360/reception/knowledge?tab=docs&doc=01a2205a-42b3-70c5-84f1-70c587442dfd"
+  },
+  "4": {
+   "ok": false,
+   "at": "12:12:05",
+   "note": "关掉抽屉后停在「资料」页签，测试问答的结果不在页面上，没有「检索明细」可展开；后退回到测试问答页签，结果也没有保留",
+   "afterClose": {
+    "url": "http://127.0.0.1:3360/reception/knowledge?tab=docs",
+    "dialogs": 1,
+    "answerOnPage": 0,
+    "detailsOnPage": 0,
+    "activeTab": "资料"
+   },
+   "afterBack": {
+    "url": "http://127.0.0.1:3360/reception/knowledge?tab=test",
+    "activeTab": "测试问答",
+    "answerOnPage": 0,
+    "detailsOnPage": 0
+   }
+  },
+  "5": {
+   "ok": true,
+   "at": "12:12:08",
+   "U": "0",
+   "U2": "0"
+  },
+  "6": {
+   "ok": true,
+   "at": "12:12:09",
+   "err1": "请输入问题",
+   "err2": "问题最多 500 个字",
+   "count": "501 / 500",
+   "red": true,
+   "testRequestsBefore": 2,
+   "after": 2,
+   "answerStill": "",
+   "answerSectionCount": 1
+  }
+ },
+ "pre": {
+  "保修政策.md": {
+   "http": "HTTP 201",
+   "id": "01a2205a-42b3-70c5-84f1-70c587442dfd",
+   "readyAfterS": 2
+  },
+  "运费说明.txt": {
+   "http": "HTTP 201",
+   "id": "01a2205a-4b36-71fa-b037-d11cc020df3a",
+   "readyAfterS": 2
+  }
+ },
+ "U": "0",
+ "step4Supplement": {
+  "matchesStep4Expectation": true,
+  "rewritten": "保修多久",
+  "routes": [
+   {
+    "head": [
+     "改写路",
+     "混合检索",
+     "10 毫秒",
+     "2 段"
+    ],
+    "chunks": [
+     "保修政策.md #1 1.00 | 向量 0.25 · 关键词 0.69",
+     "运费说明.txt #1 0.49 | 向量 0.06 · 关键词 —"
+    ]
+   },
+   {
+    "head": [
+     "原话路",
+     "混合检索",
+     "8 毫秒",
+     "2 段"
+    ],
+    "chunks": [
+     "保修政策.md #1 1.00 | 向量 0.25 · 关键词 0.69",
+     "运费说明.txt #1 0.49 | 向量 0.06 · 关键词 —"
+    ]
+   }
+  ],
+  "merged": {
+   "title": "合并后给 AI 的 2 段",
+   "items": [
+    "[1]保修政策.md #1",
+    "[2]运费说明.txt #1"
+   ],
+   "empty": null
+  }
+ },
+ "post": {
+  "docs": "2"
+ },
+ "errors": [],
+ "end": "12:12:09",
+ "result": "失败（第 2、4 步）"
+}

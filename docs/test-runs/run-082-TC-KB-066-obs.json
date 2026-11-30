@@ -1,0 +1,89 @@
+{
+ "tc": "TC-KB-066",
+ "start": "13:01:18",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "13:01:41",
+   "ariaPressed": "true",
+   "checkboxes": 2,
+   "messages": 2,
+   "composerVisible": false,
+   "bar": "提交学习 已选 0 / 20 条 勾选能说明这次怎么处理的消息，买家和客服的都可以；AI 会连同前后几条对话一起分析。 备注（选填） 0 / 200 取消 提交"
+  },
+  "2": {
+   "ok": true,
+   "at": "13:01:41",
+   "toast": "已提交学习 AI 分析后，组长或管理员会在知识库「学习」页签审核。",
+   "ariaPressed": "false",
+   "checkboxesLeft": 0,
+   "marks": {
+    "buyer": "已提交学习 · 分析中",
+    "reply": "已提交学习 · 分析中"
+   }
+  },
+  "3": {
+   "ok": true,
+   "at": "13:01:41",
+   "marks": {
+    "buyer": "已提交学习 · 待审核",
+    "reply": "已提交学习 · 待审核"
+   }
+  },
+  "4": {
+   "ok": true,
+   "at": "13:01:41",
+   "status": "HTTP 200",
+   "items": [
+    {
+     "source": "member",
+     "status": "pending_review",
+     "messageIds": [
+      "01a22087-7999-73de-8edf-a7926dbd01d6",
+      "01a22087-98d2-7277-983e-64e2247383ae"
+     ],
+     "submittedByName": "Mei Lin"
+    }
+   ],
+   "expectIds": [
+    "01a22087-7999-73de-8edf-a7926dbd01d6",
+    "01a22087-98d2-7277-983e-64e2247383ae"
+   ]
+  },
+  "5": {
+   "ok": true,
+   "at": "13:02:42",
+   "codes": [
+    "HTTP 201",
+    "HTTP 201",
+    "HTTP 201",
+    "HTTP 201",
+    "HTTP 201",
+    "HTTP 429"
+   ],
+   "sixth": {
+    "type": "/errors/rate-limited",
+    "detail": "同一个会话每分钟最多提交 5 次学习，请稍后再试。"
+   }
+  },
+  "6": {
+   "ok": true,
+   "at": "13:03:42",
+   "status": "HTTP 422",
+   "type": "/errors/validation",
+   "detail": "有消息不属于这个会话，请刷新后重新勾选。"
+  }
+ },
+ "TC-KB-066-pre": {
+  "simConv": "1210867733672837203",
+  "say": "true",
+  "draft": "01a22087-91f0-76d8-ae7c-6fc3653e20ea",
+  "convId": "01a22087-7995-711f-8753-f04916ef7808",
+  "buyerMsg": "01a22087-7999-73de-8edf-a7926dbd01d6",
+  "replyMsg": "01a22087-98d2-7277-983e-64e2247383ae",
+  "claimed": "human"
+ },
+ "errors": [],
+ "end": "13:03:42",
+ "result": "通过"
+}

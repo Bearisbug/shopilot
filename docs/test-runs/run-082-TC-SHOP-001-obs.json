@@ -1,0 +1,157 @@
+{
+ "tc": "TC-SHOP-001",
+ "start": "12:48:17",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "12:48:48",
+   "url": "/shops/connect/shopee/guide",
+   "checklistItems": 5,
+   "labels": [
+    "第 1 项「注册开发者账号」我做完了",
+    "第 2 项「创建应用」我做完了",
+    "第 3 项「申请上线（Go Live）」我做完了",
+    "第 4 项「确认聊天权限」我做完了",
+    "第 5 项「可选：开 IP 白名单」我做完了"
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "12:48:49",
+   "url": "/shops/connect/shopee"
+  },
+  "3": {
+   "ok": true,
+   "at": "12:48:51",
+   "lines": [
+    "授权店铺",
+    "主账号一次授权",
+    "粘贴后点「验证并保存」立即校验；保存后只显示「已配置」，不再显示 Key",
+    "控制台在中国大陆、全球还是巴西，Shopilot 自动识别。",
+    "保存后自动开启推送：买家消息、订单、物流、退货、授权到期提醒。不用你去控制台勾选。",
+    "已识别为全球控制台（open.shopee.com）",
+    "已有 0 家店授权给这个应用",
+    "推送回调已改为 Shopilot，订阅 9 类推送"
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "12:48:53",
+   "url": "/mock/shopee/sg/api/v2/shop/auth_partner?partner_id=2001001&timestamp=1795841332",
+   "facts": [
+    "授权「Wizard Seller App」访问你的店铺",
+    "区域主机",
+    "主账号",
+    "主账号下的店铺（3）",
+    "Wizard Shopee MYMY · 230001",
+    "Wizard Shopee SGSG · 230002",
+    "Wizard Shopee PHPH · 230003",
+    "主账号授权一次接入勾选的店铺，回调带 main_account_id；授权有效期 365 天。",
+    "Wizard Shopee MY · 230001",
+    "Wizard Shopee MY · 230001",
+    "Wizard Shopee SG · 230002",
+    "Wizard Shopee PH · 230003"
+   ]
+  },
+  "5": {
+   "ok": true,
+   "at": "12:48:54",
+   "url": "/shops/connect/shopee/probe",
+   "authorizeChecked": [
+    "授权 Wizard Shopee MY=checked",
+    "授权 Wizard Shopee SG=checked",
+    "授权 Wizard Shopee PH=checked"
+   ]
+  },
+  "6": {
+   "ok": true,
+   "at": "12:48:57",
+   "rows": [
+    "Wizard Shopee MY Shopee · MY 能收发 能查 被平台隐藏",
+    "Wizard Shopee SG Shopee · SG 能收发 能查 被平台隐藏",
+    "Wizard Shopee PH Shopee · PH 不能收发 能查 被平台隐藏",
+    "聊天：Shopee 返回这家店没有聊天接口权限：先确认应用类型是 Seller In-house System，再按 Shopee 聊天白名单说明申请（准备清单第 4 项）。"
+   ],
+   "excerpt": [
+    "店铺\t聊天\t订单\t买家姓名地址",
+    "Wizard Shopee MY",
+    "被平台隐藏",
+    "Wizard Shopee SG",
+    "被平台隐藏",
+    "Wizard Shopee PH",
+    "被平台隐藏",
+    "聊天：Shopee 返回这家店没有聊天接口权限：先确认应用类型是 Seller In-house System，再按 Shopee 聊天白名单说明申请（准备清单第 4 项）。",
+    "买家姓名地址被隐藏：Shopee 要开 IP 白名单才返回，开票时带不出收件信息。不影响接客服，可以以后再开（准备清单第 5 项）。",
+    "聊天记录",
+    "Wizard Shopee MY",
+    "Wizard Shopee SG",
+    "Wizard Shopee PH",
+    "家店能收发聊天、能查订单",
+    "买家姓名地址被隐藏",
+    "1 家店不能收发聊天",
+    "完成接入后这家店只收订单，聊天权限批下来后续期授权即可"
+   ]
+  },
+  "7": {
+   "ok": true,
+   "at": "12:48:58",
+   "toast": "接入完成：3 家店开始接收买家消息，历史记录在后台拉取",
+   "url": "/shops"
+  },
+  "8": {
+   "ok": true,
+   "at": "12:49:00",
+   "rows": [
+    "Wizard Shopee MY Shopee · MY 正常 授权至 2027-11-28 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未 ",
+    "Wizard Shopee PH Shopee · PH 需处理 · 聊天不可用 授权至 2027-11-28 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未 ",
+    "Wizard Shopee SG Shopee · SG 正常 授权至 2027-11-28 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未 "
+   ],
+   "api": [
+    {
+     "name": "Wizard Shopee MY",
+     "status": "connected",
+     "modes": {
+      "inHours": "shadow",
+      "offHours": "shadow"
+     },
+     "backfill": "done"
+    },
+    {
+     "name": "Wizard Shopee PH",
+     "status": "connected",
+     "modes": {
+      "inHours": "shadow",
+      "offHours": "shadow"
+     },
+     "backfill": "pending"
+    },
+    {
+     "name": "Wizard Shopee SG",
+     "status": "connected",
+     "modes": {
+      "inHours": "shadow",
+      "offHours": "shadow"
+     },
+     "backfill": "done"
+    }
+   ]
+  },
+  "9": {
+   "ok": true,
+   "at": "12:49:03",
+   "shop": "shopee:230001",
+   "pushAdded": [
+    {
+     "event": 10,
+     "http": 200,
+     "summary": "聊天 买家：接入后第一条",
+     "at": "2026-11-28T04:49:02.253Z"
+    }
+   ],
+   "appearedInQueueMs": 1069
+  }
+ },
+ "errors": [],
+ "end": "12:49:03",
+ "result": "通过"
+}

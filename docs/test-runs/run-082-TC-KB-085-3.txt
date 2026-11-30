@@ -1,0 +1,2 @@
+12:12:51 $ q "select count(*) filter (where c.embedding is not null), count(*) from knowledge_chunk c join knowledge_document d on d.id = c.document_id join merchant m on m.id = d.merchant_id where m.name = 'Demo Store'"
+3|3
