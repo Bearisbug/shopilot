@@ -1,0 +1,2 @@
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/assessment-targets","requestId":"req_01a22d5fe17372309fbe0d2e4993ea82","code":"assessment.manage"}
+HTTP 403

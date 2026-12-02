@@ -1,0 +1,225 @@
+{
+ "tc": "TC-PERM-001",
+ "start": "00:19:15",
+ "steps": {
+  "1": {
+   "ok": false,
+   "at": "00:19:17",
+   "nav": [
+    {
+     "text": "今日看板",
+     "href": "/today"
+    },
+    {
+     "text": "工作台8",
+     "href": "/wb"
+    },
+    {
+     "text": "待认领6",
+     "href": "/wb?view=queue"
+    },
+    {
+     "text": "AI 草稿2",
+     "href": "/wb?view=ai"
+    },
+    {
+     "text": "我处理中",
+     "href": "/wb?view=mine"
+    },
+    {
+     "text": "他人处理中5",
+     "href": "/wb?view=team"
+    },
+    {
+     "text": "已结束3",
+     "href": "/wb?view=done"
+    },
+    {
+     "text": "工单",
+     "href": "/tickets"
+    },
+    {
+     "text": "订单与开票",
+     "href": "/orders"
+    },
+    {
+     "text": "数据",
+     "href": "/dashboard"
+    },
+    {
+     "text": "接待设置",
+     "href": "/reception"
+    },
+    {
+     "text": "店铺与连接1",
+     "href": "/shops"
+    },
+    {
+     "text": "团队与权限",
+     "href": "/team"
+    },
+    {
+     "text": "用量与套餐",
+     "href": "/billing"
+    },
+    {
+     "text": "商户设置",
+     "href": "/settings"
+    }
+   ],
+   "missing": [
+    "看板"
+   ],
+   "extra": [
+    "今日看板",
+    "数据"
+   ],
+   "knowledgeInNav": false,
+   "usageCardInSidebar": false,
+   "topbarHasAssistant": false,
+   "collapsedButtons": [
+    "展开侧栏"
+   ]
+  },
+  "2": {
+   "ok": false,
+   "at": "00:19:21",
+   "nav": [
+    {
+     "text": "今日看板",
+     "href": "/today"
+    },
+    {
+     "text": "工作台4",
+     "href": "/wb"
+    },
+    {
+     "text": "待认领2",
+     "href": "/wb?view=queue"
+    },
+    {
+     "text": "AI 草稿2",
+     "href": "/wb?view=ai"
+    },
+    {
+     "text": "我处理中1",
+     "href": "/wb?view=mine"
+    },
+    {
+     "text": "他人处理中2",
+     "href": "/wb?view=team"
+    },
+    {
+     "text": "已结束1",
+     "href": "/wb?view=done"
+    },
+    {
+     "text": "工单",
+     "href": "/tickets"
+    },
+    {
+     "text": "订单与开票",
+     "href": "/orders"
+    },
+    {
+     "text": "数据",
+     "href": "/dashboard"
+    },
+    {
+     "text": "接待设置",
+     "href": "/reception/knowledge"
+    }
+   ],
+   "missing": [
+    "看板"
+   ],
+   "forbiddenPresent": []
+  },
+  "3": {
+   "ok": true,
+   "at": "00:19:23",
+   "nav": [
+    {
+     "text": "今日看板",
+     "href": "/today"
+    },
+    {
+     "text": "工作台2",
+     "href": "/wb"
+    },
+    {
+     "text": "待认领1",
+     "href": "/wb?view=queue"
+    },
+    {
+     "text": "AI 草稿1",
+     "href": "/wb?view=ai"
+    },
+    {
+     "text": "我处理中1",
+     "href": "/wb?view=mine"
+    },
+    {
+     "text": "他人处理中",
+     "href": "/wb?view=team"
+    },
+    {
+     "text": "已结束",
+     "href": "/wb?view=done"
+    },
+    {
+     "text": "工单",
+     "href": "/tickets"
+    },
+    {
+     "text": "订单与开票",
+     "href": "/orders"
+    }
+   ],
+   "missing": [],
+   "extra": [
+    "今日看板"
+   ]
+  },
+  "5": {
+   "ok": true,
+   "at": "00:19:19",
+   "url": "/reception",
+   "subnav": [
+    {
+     "text": "店铺模式",
+     "href": "/reception"
+    },
+    {
+     "text": "工作时间与转人工",
+     "href": "/reception/hours"
+    },
+    {
+     "text": "语气与提示词",
+     "href": "/reception/prompts"
+    },
+    {
+     "text": "工单类型与时限",
+     "href": "/reception/tickets"
+    },
+    {
+     "text": "知识库",
+     "href": "/reception/knowledge"
+    }
+   ]
+  },
+  "6": {
+   "ok": true,
+   "at": "00:19:21",
+   "url": "/reception/knowledge",
+   "subnav": [
+    {
+     "text": "知识库",
+     "href": "/reception/knowledge"
+    }
+   ]
+  }
+ },
+ "consoleErrors": [],
+ "end": "00:19:23"
+}

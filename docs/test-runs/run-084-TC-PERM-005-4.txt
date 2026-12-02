@@ -1,0 +1,6 @@
+## 第 4 步 00:20:05（other 重新读取）
+{"handlingState":"closed","claimedBy":null}
+{"status":"open","timeline":0,"notes":0}
+{"status":null}
+{"number":"INV-2026-000001","chatStatus":"skipped","emailStatus":"sent"}
+{"status":"connected"}

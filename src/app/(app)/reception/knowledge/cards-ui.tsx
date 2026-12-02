@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import { useState } from "react";
-import { BRANCH_ACTION_LABEL, CONDITION_MODE_LABEL, type AgentStatus, type CardBranch, type CardList, type CardStats } from "@/contracts/cards";
+import { CONDITION_MODE_LABEL, type AgentStatus, type CardList, type CardStats } from "@/contracts/cards";
 import type { KnowledgeQaList } from "@/contracts/knowledge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -53,9 +53,6 @@ export const handoffRate = (s: CardStats) => pct(s.handoffs, s.calls);
 export const shadowSameRate = (s: CardStats) => pct(s.shadowSame, s.shadowSame + s.shadowPartial + s.shadowDifferent);
 
 export const modeText = (m: keyof typeof CONDITION_MODE_LABEL) => CONDITION_MODE_LABEL[m];
-export function branchText(b: CardBranch) {
-  return `如果${b.when}：${b.action === "goto" ? `跳到第 ${b.goto} 步` : BRANCH_ACTION_LABEL[b.action]}`;
-}
 
 /** 已发布的问答（关联问答选择、版本对比里把问答 ID 换成问法用）；最多取 100 条，按问法在本地搜 */
 export function usePublishedQa() {

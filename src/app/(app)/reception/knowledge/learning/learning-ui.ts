@@ -3,7 +3,7 @@
 // 「学习」页签共用：查询键、待审核数、审核时的本机草稿（PAGE-RECEPTION-KB）
 import { useQuery } from "@tanstack/react-query";
 import { LEARNING_SOURCE_LABEL, type LearningList, type LearningTask } from "@/contracts/cards";
-import type { CardFormValues } from "@/lib/card-form";
+import { upgradeFormValues, type CardFormValues } from "@/lib/card-form";
 import { api } from "@/lib/api";
 
 export const learningKey = ["knowledge-learning"] as const;
@@ -31,7 +31,7 @@ export function readLearningDraft(key: string): LearningDraft | null {
   try {
     const raw = window.localStorage.getItem(key);
     const d = raw ? (JSON.parse(raw) as LearningDraft) : null;
-    return d && d.values && typeof d.savedAt === "string" ? d : null;
+    return d && d.values && typeof d.savedAt === "string" ? { ...d, values: upgradeFormValues(d.values) } : null;
   } catch {
     return null;
   }

@@ -8,7 +8,7 @@ import { cardsPayload, cardUsed, type CardOverride } from "@/server/knowledge/ca
 import { knowledgePayload, retrieveForDraft, type RetrievalMemo } from "@/server/knowledge/retrieve";
 import { chat, parseJson } from "./client";
 import { handoffVerdict, parseModelOutput } from "./draft";
-import { replyLanguage } from "./language";
+import { replyLang, replyLanguageName } from "./language";
 import { composePrompt, DEFAULT_PROMPTS, PROMPT_STAGES, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
 
 export type SimTurn = { from: string; type: string; text: string; at: string };
@@ -50,7 +50,8 @@ export async function simulateDraft(input: {
   }
   const market = shop?.market ?? null;
   const buyerTexts = input.conversation.filter((m) => m.from === "buyer" && m.type === "text" && m.text).map((m) => m.text).reverse();
-  const lang = replyLanguage(buyerTexts.length ? buyerTexts : [input.question], market);
+  const replyCode = replyLang(buyerTexts.length ? buyerTexts : [input.question], market);
+  const lang = replyLanguageName(replyCode);
   const system = composePrompt(body, {
     merchantName: merchant?.name ?? "",
     shopName: shop?.name ?? "（测试，未选店铺）",
@@ -70,7 +71,7 @@ export async function simulateDraft(input: {
     cardOverride: input.override,
     memo: input.memo,
   });
-  const knowledge = knowledgePayload(retrieval);
+  const knowledge = knowledgePayload(retrieval, replyCode);
   const userPayload = {
     reply_language: lang,
     brand_voice: rc.brandVoice ?? "",

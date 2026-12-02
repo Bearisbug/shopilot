@@ -1,0 +1,108 @@
+{
+ "id": "01a2305d-395b-74f9-bd59-fcd737ee05e3",
+ "merchantId": "01a22fdb-34cd-72a5-8672-373a50b477fb",
+ "conversationId": "01a2305d-394c-702f-a8e4-e88916616d55",
+ "ticketId": null,
+ "kind": "unclaimed",
+ "status": "sent",
+ "targetName": "Shopilot 客服群（替身）",
+ "attempts": 1,
+ "messageId": "om_stub_517a4f3a2f6e4c3ea9b59e0c143235ac",
+ "stub": true,
+ "error": null,
+ "card": {
+  "body": {
+   "elements": [
+    {
+     "tag": "markdown",
+     "content": "**AI 总结**　AI 替身总结：买家发来新消息，正在等待客服认领。"
+    },
+    {
+     "tag": "markdown",
+     "content": "**平台** TikTok Shop · 泰国　**买家** FS005 Buyer 087　**已等** 不到 1 分钟"
+    },
+    {
+     "tag": "hr"
+    },
+    {
+     "tag": "markdown",
+     "content": "**最近对话**"
+    },
+    {
+     "tag": "markdown",
+     "content": "**买家** <font color='grey'>14:49</font>　Halo, kamera ini bisa dipakai di Mac?\n<font color='grey'>译文：&#91;译文&#93; Halo, kamera ini bisa dipakai di Mac?</font>"
+    },
+    {
+     "tag": "hr"
+    },
+    {
+     "tag": "column_set",
+     "columns": [
+      {
+       "tag": "column",
+       "width": "auto",
+       "elements": [
+        {
+         "tag": "button",
+         "text": {
+          "tag": "plain_text",
+          "content": "认领"
+         },
+         "type": "primary",
+         "behaviors": [
+          {
+           "type": "open_url",
+           "default_url": "http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?claim=1&m=01a22fdb-34cd-72a5-8672-373a50b477fb"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "column",
+       "width": "auto",
+       "elements": [
+        {
+         "tag": "button",
+         "text": {
+          "tag": "plain_text",
+          "content": "打开会话"
+         },
+         "type": "default",
+         "behaviors": [
+          {
+           "type": "open_url",
+           "default_url": "http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?m=01a22fdb-34cd-72a5-8672-373a50b477fb"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "flex_mode": "none",
+     "horizontal_spacing": "8px"
+    },
+    {
+     "tag": "markdown",
+     "content": "<font color='grey'>Shopilot · 会话进入待认领，同一段会话只推一次，处理人取消认领后再推</font>"
+    }
+   ]
+  },
+  "config": {
+   "summary": {
+    "content": "待认领 · Demo TikTok TH · FS005 Buyer 087"
+   },
+   "update_multi": true
+  },
+  "header": {
+   "title": {
+    "tag": "plain_text",
+    "content": "待认领 · Demo TikTok TH"
+   },
+   "template": "orange"
+  },
+  "schema": "2.0"
+ },
+ "createdAt": "2026-12-01T06:49:05.635Z",
+ "sentAt": "2026-12-01T06:49:06.019Z"
+}

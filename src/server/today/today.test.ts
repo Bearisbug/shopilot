@@ -1,0 +1,351 @@
+// 今日看板（DESIGN API-DASH-008）与考核目标线（API-DASH-009）：提交校验、员工无权、最后保存生效并写审计（EVT:assessment_target_updated）、
+// 三种角色的统计范围、员工待处理队列按剩余时间排序、样本不足时比率为 null。
+// 需要数据库的部分在 DATABASE_URL 未设置时跳过（set -a && . ./.env && set +a && pnpm exec vitest run src/server/today）；造的商户、账号在 afterAll 删除。
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { TZDate } from "@date-fns/tz";
+import { and, eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { assessmentTargetsBody } from "@/contracts/today";
+import { can, permissionsFor, type Role } from "@/lib/permissions";
+
+describe("考核目标线提交校验（API-DASH-009）", () => {
+  const body = (metric: string, targetValue: number | null, platform = "shopee") => ({ targets: [{ platform, metric, targetValue }] });
+  const ok = (b: unknown) => assessmentTargetsBody.safeParse(b).success;
+
+  it("首响上限是 1 到 86400 的整数秒，回复率下限在 0 到 1 之间，null 表示清空；不合规的整单拒绝", () => {
+    expect(ok(body("first_reply_avg_sec", 300))).toBe(true);
+    expect(ok(body("first_reply_avg_sec", null))).toBe(true);
+    expect(ok(body("replied_12h_rate", 0.95, "tiktok"))).toBe(true);
+    expect(ok(body("replied_12h_rate", 0))).toBe(true);
+    expect(ok(body("replied_12h_rate", 1))).toBe(true);
+    for (const v of [0, -3, 1.5, 86_401]) expect(ok(body("first_reply_avg_sec", v))).toBe(false);
+    for (const v of [-0.1, 1.2]) expect(ok(body("replied_12h_rate", v))).toBe(false);
+    expect(ok({ targets: [] })).toBe(false);
+    expect(ok(body("first_reply_avg_sec", 300, "lazada"))).toBe(false);
+    expect(assessmentTargetsBody.safeParse(body("replied_12h_rate", 1.5)).error?.issues[0]).toMatchObject({ path: ["targets", 0, "targetValue"], message: "12 小时回复率下限要在 0 到 1 之间。" });
+  });
+});
+
+describe("今日看板与考核目标线的权限", () => {
+  it("今日看板三种角色都能看；考核目标线只给组长与管理员，GET、PUT 都要求 assessment.manage", async () => {
+    for (const role of ["admin", "lead", "agent"] as const) expect(can(role, false, "today.view")).toBe(true);
+    expect([can("admin", false, "assessment.manage"), can("lead", false, "assessment.manage"), can("agent", false, "assessment.manage")]).toEqual([true, true, false]);
+    const api = path.resolve(import.meta.dirname, "../../app/api/v1");
+    const targets = await readFile(path.join(api, "assessment-targets/route.ts"), "utf8");
+    expect(targets.match(/export const (GET|POST|PUT|PATCH|DELETE) = route\(/g)).toEqual(["export const GET = route(", "export const PUT = route("]);
+    expect(targets.match(/auth: "member",\s+perm: "assessment\.manage"/g)).toHaveLength(2);
+    const board = await readFile(path.join(api, "today/route.ts"), "utf8");
+    expect(board.match(/export const (GET|POST|PUT|PATCH|DELETE) = route\(/g)).toEqual(["export const GET = route("]);
+    expect(board).toMatch(/auth: "member",\s+perm: "today\.view"/);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需要数据库）", async () => {
+  const { db, pool, schema } = await import("@/server/db/client");
+  const { encrypt } = await import("@/server/core/crypto");
+  const { provisionMerchant } = await import("@/server/merchants/provision");
+  const { Problem } = await import("@/server/http/problem");
+  const { today } = await import("./service");
+  const { assessmentTargets, saveAssessmentTargets } = await import("./targets");
+  type MemberContext = import("@/server/auth/context").MemberContext;
+  type Merchant = typeof schema.merchant.$inferSelect;
+
+  const TZ = "Asia/Kuala_Lumpur";
+  const MIN = 60_000;
+  const userIds: string[] = [];
+  let merchantId = "";
+  let admin: MemberContext;
+  let lead: MemberContext;
+  let agent: MemberContext;
+  let shopA = "";
+  const queue: Record<"q45" | "q700" | "q360", string> = { q45: "", q700: "", q360: "" };
+
+  function ctxFor(merchant: Merchant, membershipId: string, userId: string, role: Role, shopIds: string[] | null, name: string): MemberContext {
+    const isOwner = role === "admin" && merchant.ownerUserId === userId;
+    return {
+      requestId: "req_test",
+      ip: "127.0.0.1",
+      userAgent: null,
+      user: { id: userId, name, email: `${userId}@test.invalid`, twoFactorEnabled: false },
+      session: { id: "s", createdAt: new Date() },
+      merchant,
+      membership: { id: membershipId, role, status: "active" },
+      isOwner,
+      shopIds,
+      twoFactorRequired: false,
+      actor: { kind: "member", merchantId: merchant.id, membershipId, userId, name, requestId: "req_test" },
+      can: (p) => can(role, isOwner, p),
+      permissions: permissionsFor(role, isOwner),
+    };
+  }
+
+  async function addMember(merchant: Merchant, role: Role, name: string, shopIds: string[]) {
+    const userId = `test-${randomUUID()}`;
+    await db().insert(schema.user).values({ id: userId, name, email: `${userId}@test.invalid` });
+    userIds.push(userId);
+    const [m] = await db().insert(schema.membership).values({ merchantId: merchant.id, userId, role }).returning();
+    await db().insert(schema.membershipShop).values(shopIds.map((shopId) => ({ membershipId: m.id, shopId })));
+    return ctxFor(merchant, m.id, userId, role, shopIds, name);
+  }
+
+  async function problemOf(p: Promise<unknown>): Promise<InstanceType<typeof Problem>> {
+    try {
+      await p;
+    } catch (e) {
+      if (e instanceof Problem) return e;
+      throw e;
+    }
+    throw new Error("没有抛出 Problem");
+  }
+
+  beforeAll(async () => {
+    const ownerId = `test-${randomUUID()}`;
+    await db().insert(schema.user).values({ id: ownerId, name: "看板测试管理员", email: `${ownerId}@test.invalid` });
+    userIds.push(ownerId);
+    const { merchant, membership } = await db().transaction((tx) => provisionMerchant(tx, { name: "今日看板测试商户", timezone: TZ, ownerUserId: ownerId }));
+    merchantId = merchant.id;
+    admin = ctxFor(merchant, membership.id, ownerId, "admin", null, "看板测试管理员");
+
+    const caps = { chat: true, orders: true, piiMasked: false, productScope: false, cards: [], coupons: false, endSession: false, maxTextLength: 500 };
+    const apps = new Map<string, string>();
+    const addShop = async (platform: "shopee" | "tiktok", name: string, extra: Partial<typeof schema.shop.$inferInsert> = {}) => {
+      if (!apps.has(platform)) {
+        const [app] = await db()
+          .insert(schema.platformApp)
+          .values({ merchantId, platform, appKey: `app-${randomUUID()}`, secretEnc: encrypt("secret"), apiHost: "http://platform.test", region: "sg", status: "verified" })
+          .returning();
+        apps.set(platform, app.id);
+      }
+      const [shop] = await db()
+        .insert(schema.shop)
+        .values({ merchantId, platformAppId: apps.get(platform)!, platform, externalShopId: `s-${randomUUID()}`, name, market: "MY", accessTokenEnc: encrypt("t"), capabilities: caps, ...extra })
+        .returning();
+      return shop.id;
+    };
+    // Shopee 店铺指标里平台给的聊天回复率目标（百分数）：取未断开店铺的最高值作预填，断开的店不算
+    const metric = (target: number) => ({ platformLabel: "Shopee 聊天回复率", basis: "账户健康当期值，不随周期变化", responseRate: 90, target });
+    shopA = await addShop("shopee", "Today Shopee MY", { metrics: { "7d": metric(80), "30d": metric(85) } });
+    const shopB = await addShop("tiktok", "Today TikTok MY");
+    await addShop("shopee", "Today Shopee 已断开", { status: "disconnected", metrics: { "7d": metric(95) } });
+
+    lead = await addMember(merchant, "lead", "看板测试组长", [shopA]);
+    agent = await addMember(merchant, "agent", "看板测试员工", [shopA]);
+    const agent2 = await addMember(merchant, "agent", "看板测试员工二", [shopA]);
+
+    const local = new TZDate(Date.now(), TZ);
+    const dayStart = new TZDate(local.getFullYear(), local.getMonth(), local.getDate(), 0, 0, 0, TZ).getTime();
+    const now = Date.now();
+    /** 今天（商户时区）0 点到现在之间的一刻，f 取 0 到 1 */
+    const inToday = (f: number) => new Date(dayStart + Math.floor((now - dayStart) * f));
+
+    /** 今天开始并已结束的一段：claimedBy 认领并在几分钟内回复，或 AI 自动接待并独立解决 */
+    const closedSegment = async (shopId: string, platform: "shopee" | "tiktok", f: number, by: { claimedBy: string } | "ai") => {
+      const start = inToday(f);
+      const reply = inToday(f + 0.05);
+      const claimedBy = by === "ai" ? null : by.claimedBy;
+      const [conv] = await db()
+        .insert(schema.conversation)
+        .values({ merchantId, shopId, platform, externalConversationId: `c-${randomUUID()}`, buyerExternalId: "b", buyerName: "Buyer", handlingState: "closed", claimedBy, lastBuyerAt: start, lastAgentAt: reply })
+        .returning();
+      const [seg] = await db()
+        .insert(schema.segment)
+        .values({
+          merchantId,
+          conversationId: conv.id,
+          stage: "presale",
+          startedAt: start,
+          firstBuyerAt: start,
+          endedAt: reply,
+          endReason: "resolved",
+          openMode: by === "ai" ? "auto" : "off",
+          aiReplied: by === "ai",
+          aiResolved: by === "ai",
+          humanReplied: !!claimedBy,
+          firstHumanReplyAt: claimedBy ? reply : null,
+          firstClaimedBy: claimedBy,
+        })
+        .returning();
+      await db().update(schema.conversation).set({ currentSegmentId: seg.id }).where(eq(schema.conversation.id, conv.id));
+      const msg = (senderRole: "buyer" | "agent" | "ai", sentAt: Date) => ({
+        merchantId,
+        conversationId: conv.id,
+        segmentId: seg.id,
+        externalMessageId: `m-${randomUUID()}`,
+        direction: senderRole === "buyer" ? ("in" as const) : ("out" as const),
+        senderRole,
+        sentBy: senderRole === "agent" ? claimedBy : null,
+        sendStatus: senderRole === "buyer" ? null : ("sent" as const),
+        type: "text" as const,
+        text: "hi",
+        sentAt,
+      });
+      await db().insert(schema.message).values([msg("buyer", start), msg(by === "ai" ? "ai" : "agent", reply)]);
+    };
+    // 店铺 A：员工 2 段、同事 1 段、AI 1 段；店铺 B（组长、员工都不负责）：AI 3 段
+    await closedSegment(shopA, "shopee", 0.1, { claimedBy: agent.membership.id });
+    await closedSegment(shopA, "shopee", 0.3, { claimedBy: agent.membership.id });
+    await closedSegment(shopA, "shopee", 0.5, { claimedBy: agent2.membership.id });
+    await closedSegment(shopA, "shopee", 0.7, "ai");
+    for (const f of [0.2, 0.4, 0.6]) await closedSegment(shopB, "tiktok", f, "ai");
+
+    /** 处理中的会话：messages 为 [角色, 几分钟前]，按时间先后给 */
+    const handling = async (claimedBy: string, messages: Array<["buyer" | "agent", number]>) => {
+      const at = (ago: number) => new Date(now - ago * MIN);
+      const buyer = messages.filter(([r]) => r === "buyer");
+      const agentMsgs = messages.filter(([r]) => r === "agent");
+      const [conv] = await db()
+        .insert(schema.conversation)
+        .values({
+          merchantId,
+          shopId: shopA,
+          platform: "shopee",
+          externalConversationId: `c-${randomUUID()}`,
+          buyerExternalId: "b",
+          buyerName: `Waiting ${messages[0][1]}`,
+          handlingState: "human",
+          claimedBy,
+          lastBuyerAt: at(buyer[buyer.length - 1][1]),
+          lastAgentAt: agentMsgs.length ? at(agentMsgs[agentMsgs.length - 1][1]) : null,
+        })
+        .returning();
+      await db()
+        .insert(schema.message)
+        .values(
+          messages.map(([role, ago]) => ({
+            merchantId,
+            conversationId: conv.id,
+            externalMessageId: `m-${randomUUID()}`,
+            direction: role === "buyer" ? ("in" as const) : ("out" as const),
+            senderRole: role,
+            sentBy: role === "agent" ? claimedBy : null,
+            sendStatus: role === "buyer" ? null : ("sent" as const),
+            type: "text" as const,
+            text: "hi",
+            sentAt: at(ago),
+          })),
+        );
+      return conv.id;
+    };
+    const me = agent.membership.id;
+    queue.q45 = await handling(me, [["buyer", 45]]);
+    // 800 分钟前回过一次，之后买家连发两条：从 700 分钟前那条起算，还剩 20 分钟
+    queue.q700 = await handling(me, [["buyer", 800], ["agent", 750], ["buyer", 700], ["buyer", 690]]);
+    queue.q360 = await handling(me, [["buyer", 360]]);
+    await handling(me, [["buyer", 100], ["agent", 90]]); // 已回复，不在队列
+    await handling(agent2.membership.id, [["buyer", 500]]); // 同事名下
+    await db().insert(schema.draft).values({ merchantId, conversationId: queue.q360, mode: "assist", text: "草稿", confidence: 0.8, status: "generated", model: "test", latencyMs: 1 });
+  });
+
+  afterAll(async () => {
+    if (merchantId) await db().delete(schema.merchant).where(eq(schema.merchant.id, merchantId));
+    if (userIds.length) await db().delete(schema.user).where(inArray(schema.user.id, userIds));
+    await pool().end();
+  });
+
+  it("三种角色的范围：管理员看全部店，组长只看负责店铺，员工只看本人认领的段；考核目标线只给组长与管理员", async () => {
+    const [a, l, g] = await Promise.all([today(admin), today(lead), today(agent)]);
+    const segments = (r: typeof a) => r.metrics.find((m) => m.key === "segments")?.value;
+
+    expect(a).toMatchObject({ role: "admin", shopCount: 2, scopeLabel: "全部 2 家店", pendingQueue: null, assessmentProgress: null });
+    expect(a.shops.map((s) => [s.name, s.segments])).toEqual([
+      ["Today Shopee MY", 4],
+      ["Today TikTok MY", 3],
+    ]);
+    expect(segments(a)).toBe(7);
+    expect(a.aiSummary.aiResolved).toBe(4);
+    expect(a.assessmentTargets).toHaveLength(4);
+
+    expect(l).toMatchObject({ role: "lead", shopCount: 1, scopeLabel: "负责 1 家店", pendingQueue: null, assessmentProgress: null });
+    expect(l.shops.map((s) => [s.name, s.segments])).toEqual([["Today Shopee MY", 4]]);
+    expect(segments(l)).toBe(4);
+    expect(l.aiSummary.aiResolved).toBe(1);
+    expect(l.assessmentTargets).toHaveLength(4);
+
+    // 员工：同事认领的段与 AI 段都不算；指标按本月
+    expect(g).toMatchObject({ role: "agent", shopCount: 1, scopeLabel: "负责 1 家店 · 只看本人", assessmentTargets: null });
+    expect(g.shops.map((s) => [s.name, s.segments])).toEqual([["Today Shopee MY", 2]]);
+    expect(segments(g)).toBe(2);
+    expect(g.aiSummary).toMatchObject({ aiResolved: 0, recent: [], monthValue: null });
+    // 员工只负责 Shopee 店：考核进度只列 Shopee 两项，还没设目标线
+    expect(g.assessmentProgress?.map((p) => [p.platform, p.metric, p.status])).toEqual([
+      ["shopee", "first_reply_avg_sec", "no_target"],
+      ["shopee", "replied_12h_rate", "no_target"],
+    ]);
+  });
+
+  it("员工待处理队列：只列本人名下等回复的会话，按剩余时间从少到多，从最早一条未回买家消息起算 12 小时", async () => {
+    const g = await today(agent);
+    const q = g.pendingQueue ?? [];
+    expect(q.map((x) => x.conversationId)).toEqual([queue.q700, queue.q360, queue.q45]);
+    expect(q.map((x) => x.remainingSec)).toEqual([...q.map((x) => x.remainingSec)].sort((x, y) => x - y));
+    expect(Math.abs(q[0].remainingSec - 20 * 60)).toBeLessThan(30);
+    expect(Date.parse(q[0].deadlineAt) - Date.parse(q[0].oldestUnrepliedAt)).toBe(12 * 3600_000);
+    expect(q.map((x) => x.hasDraft)).toEqual([false, true, false]);
+    expect(g.todos.find((t) => t.key === "my_waiting")).toMatchObject({ count: 3, href: "/wb?view=mine" });
+    expect(g.todos.find((t) => t.key === "my_drafts")?.count).toBe(1);
+  });
+
+  it("考核目标线：四项都在、没保存过的 Shopee 回复率带预填；最后保存生效；同一项重复提交 422；值变了才写审计", async () => {
+    const keys = (list: Awaited<ReturnType<typeof assessmentTargets>>) => list.map((x) => `${x.platform}:${x.metric}`);
+    const initial = await assessmentTargets(merchantId);
+    expect(keys(initial)).toEqual(["shopee:first_reply_avg_sec", "shopee:replied_12h_rate", "tiktok:first_reply_avg_sec", "tiktok:replied_12h_rate"]);
+    expect(initial.map((x) => [x.targetValue, x.suggestedValue, x.updatedByName])).toEqual([
+      [null, null, null],
+      [null, 0.85, null],
+      [null, null, null],
+      [null, null, null],
+    ]);
+
+    const dup = { platform: "shopee" as const, metric: "first_reply_avg_sec" as const, targetValue: 60 };
+    expect(await problemOf(saveAssessmentTargets(lead, { targets: [dup, { ...dup, targetValue: 90 }] }))).toMatchObject({ status: 422, type: "validation" });
+
+    await saveAssessmentTargets(lead, {
+      targets: [
+        { platform: "shopee", metric: "first_reply_avg_sec", targetValue: 300 },
+        { platform: "shopee", metric: "replied_12h_rate", targetValue: 0.9 },
+      ],
+    });
+    const { targets } = await saveAssessmentTargets(admin, {
+      targets: [
+        { platform: "shopee", metric: "first_reply_avg_sec", targetValue: 240 },
+        { platform: "shopee", metric: "replied_12h_rate", targetValue: 0.9 },
+      ],
+    });
+    expect(keys(targets)).toEqual(keys(initial));
+    expect(targets.slice(0, 2).map((x) => [x.targetValue, x.suggestedValue, x.updatedByName])).toEqual([
+      [240, null, "看板测试管理员"],
+      [0.9, null, "看板测试管理员"],
+    ]);
+
+    const audits = await db()
+      .select({ by: schema.auditLog.actorMembershipId, summary: schema.auditLog.summary, data: schema.auditLog.data })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.merchantId, merchantId), eq(schema.auditLog.action, "assessment_target_updated")));
+    const who = (id: string | null) => (id === lead.membership.id ? "lead" : id === admin.membership.id ? "admin" : id);
+    const rows = audits.map((r) => ({ by: who(r.by), ...r.data }));
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { by: "lead", platform: "shopee", metric: "first_reply_avg_sec", before: null, after: 300 },
+        { by: "lead", platform: "shopee", metric: "replied_12h_rate", before: null, after: 0.9 },
+        { by: "admin", platform: "shopee", metric: "first_reply_avg_sec", before: 300, after: 240 },
+      ]),
+    );
+    expect(audits.map((r) => r.summary)).toContain("考核目标线：Shopee 人工首响上限 300 秒 → 240 秒");
+  });
+
+  it("样本不足：本月本人 12 小时回复率分母不到 10 时为 null，考核进度记为样本不足、不给实际值", async () => {
+    const g = await today(agent);
+    expect(g.metrics.find((m) => m.key === "replied_12h_rate")).toMatchObject({ value: null, sample: 2 });
+    expect(g.assessmentProgress).toEqual([
+      expect.objectContaining({ platform: "shopee", metric: "first_reply_avg_sec", target: 240, actual: null, status: "insufficient" }),
+      { platform: "shopee", metric: "replied_12h_rate", target: 0.9, actual: null, sample: 2, status: "insufficient" },
+    ]);
+    // 组长、管理员按今天，团队样本同样不到 10
+    const l = await today(lead);
+    expect(l.metrics.find((m) => m.key === "replied_12h_rate")).toMatchObject({ value: null, sample: 4 });
+    expect(l.shops[0].replied12h).toMatchObject({ num: 4, den: 4, rate: null });
+  });
+});

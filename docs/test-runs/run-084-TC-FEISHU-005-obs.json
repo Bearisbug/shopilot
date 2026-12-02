@@ -1,0 +1,67 @@
+{
+ "tc": "TC-FEISHU-005",
+ "start": "00:45:53",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "00:45:53",
+   "shop": "tiktok:7000002",
+   "simConv": "7494560109732371320",
+   "pushes": [
+    {
+     "event": 14,
+     "http": 200,
+     "summary": "聊天 买家：Halo, kamera ini bisa dipakai di Mac?"
+    },
+    {
+     "event": 13,
+     "http": 200,
+     "summary": "新会话段 FS005 Buyer 084"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "00:46:00",
+   "listIndex": 0,
+   "sinceSendMs": 6758,
+   "listItem": "Shopilot 客服群（替身） 2026/12/1 00:45:54 待认领 · Demo TikTok TH 待认领卡 · 已发出（替身）",
+   "title": "待认领 · Demo TikTok TH",
+   "meta": "发往 Shopilot 客服群（替身） · 待认领卡 · 标题颜色 橙色 · 已发出（替身，未真的发到飞书） · 尝试 1 次 · om_stub_179b3f64489f4a409787c4b2af59ac8e"
+  },
+  "3": {
+   "ok": true,
+   "at": "00:46:00",
+   "paragraphs": [
+    "AI 总结　AI 替身总结：买家发来新消息，正在等待客服认领。",
+    "平台 TikTok Shop · 泰国　买家 FS005 Buyer 084　已等 不到 1 分钟",
+    "最近对话",
+    "买家 00:45　Halo, kamera ini bisa dipakai di Mac?\n译文：[译文] Halo, kamera ini bisa dipakai di Mac?",
+    "按钮「认领」→ http://127.0.0.1:3360/wb/01a22d59-4373-7507-b327-9aeb6c583d9d?claim=1&m=01a22d36-2179-77e6-adc1-c54b711b0187",
+    "按钮「打开会话」→ http://127.0.0.1:3360/wb/01a22d59-4373-7507-b327-9aeb6c583d9d?m=01a22d36-2179-77e6-adc1-c54b711b0187",
+    "Shopilot · 会话进入待认领，同一段会话只推一次，处理人取消认领后再推"
+   ],
+   "fieldsOrder": [
+    32,
+    52,
+    71
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "00:46:00",
+   "claimUrl": "http://127.0.0.1:3360/wb/01a22d59-4373-7507-b327-9aeb6c583d9d?claim=1&m=01a22d36-2179-77e6-adc1-c54b711b0187",
+   "openUrl": "http://127.0.0.1:3360/wb/01a22d59-4373-7507-b327-9aeb6c583d9d?m=01a22d36-2179-77e6-adc1-c54b711b0187",
+   "meMerchantId": "01a22d36-2179-77e6-adc1-c54b711b0187",
+   "convId": "01a22d59-4373-7507-b327-9aeb6c583d9d"
+  },
+  "5": {
+   "ok": true,
+   "at": "00:46:01",
+   "urlId": "01a22d59-4373-7507-b327-9aeb6c583d9d",
+   "linkConvId": "01a22d59-4373-7507-b327-9aeb6c583d9d"
+  }
+ },
+ "consoleErrors": [],
+ "end": "00:46:01"
+}

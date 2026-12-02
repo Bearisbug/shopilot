@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeQa } from "@/contracts/knowledge";
+import { versionLangs } from "@/contracts/reception";
 import { formToBody, kbTab, parseTags, qaFormSchema, qaToForm, toQaBody } from "./qa-form";
 
 const PID = "01a13b78-c4e7-724d-b158-9ef4894435bd";
@@ -11,15 +12,28 @@ describe("问答表单", () => {
   });
 
   it("新建的默认值：一个空问法、全部阶段、全部站点、通用", () => {
-    expect(qaToForm()).toEqual({ questions: [{ value: "" }], answer: "", productIds: [], stage: "any", markets: ["ALL"], tagsText: "" });
+    expect(qaToForm()).toEqual({ questions: [{ value: "" }], answer: "", answerVariants: [], productIds: [], stage: "any", markets: ["ALL"], tagsText: "" });
   });
 
   it("已有问答回填表单再转回请求体，内容不变", () => {
-    const qa = { questions: ["保修多久", "warranty?"], answer: "一年", products: [{ id: PID, code: "TL2", name: "Tail 2" }], stage: "aftersale", markets: ["MY", "TH"], tags: ["保修"] } as Pick<
-      KnowledgeQa,
-      "questions" | "answer" | "products" | "stage" | "markets" | "tags"
-    >;
-    expect(toQaBody(qaToForm(qa))).toEqual({ questions: ["保修多久", "warranty?"], answer: "一年", productIds: [PID], stage: "aftersale", markets: ["MY", "TH"], tags: ["保修"] });
+    const qa = {
+      questions: ["保修多久", "warranty?"],
+      answer: "一年",
+      answerVariants: [{ lang: "en", text: "One year" }],
+      products: [{ id: PID, code: "TL2", name: "Tail 2" }],
+      stage: "aftersale",
+      markets: ["MY", "TH"],
+      tags: ["保修"],
+    } as Pick<KnowledgeQa, "questions" | "answer" | "answerVariants" | "products" | "stage" | "markets" | "tags">;
+    expect(toQaBody(qaToForm(qa))).toEqual({
+      questions: ["保修多久", "warranty?"],
+      answer: "一年",
+      answerVariants: [{ lang: "en", text: "One year" }],
+      productIds: [PID],
+      stage: "aftersale",
+      markets: ["MY", "TH"],
+      tags: ["保修"],
+    });
   });
 
   it("提交前去掉问法与回复的首尾空白", () => {
@@ -41,6 +55,21 @@ describe("问答表单", () => {
     expect(longTag.error?.issues.map((i) => i.path.join("."))).toContain("tagsText");
 
     expect(qaFormSchema.safeParse({ ...qaToForm(), questions: [{ value: "a" }], answer: "x" }).success).toBe(true);
+  });
+
+  it("语言版本：空白的版本报在那个版本上，同一种语言两版报在整组上", () => {
+    const blank = qaFormSchema.safeParse({ ...qaToForm(), questions: [{ value: "a" }], answer: "x", answerVariants: [{ lang: "en", text: "ok" }, { lang: "th", text: "  " }] });
+    expect(blank.error?.issues.map((i) => i.path.join("."))).toEqual(["answerVariants.1.text"]);
+    const dup = qaFormSchema.safeParse({ ...qaToForm(), questions: [{ value: "a" }], answer: "x", answerVariants: [{ lang: "en", text: "a" }, { lang: "en", text: "b" }] });
+    expect(dup.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([["answerVariants", "同一种语言只能有一个版本"]]);
+  });
+});
+
+describe("能加的语言版本", () => {
+  it("中文、英文一直有；按站点加本地语言，新加坡不加；顺序固定、不重复", () => {
+    expect(versionLangs([])).toEqual(["zh", "en"]);
+    expect(versionLangs(["VN", "TH", "SG", "TH"])).toEqual(["zh", "en", "th", "vi"]);
+    expect(versionLangs(["PH", "ID", "MY"])).toEqual(["zh", "en", "ms", "id", "tl"]);
   });
 });
 

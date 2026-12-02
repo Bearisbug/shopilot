@@ -1,39 +1,41 @@
 "use client";
 
-// 「经验卡」页签（PAGE-RECEPTION-KB，API-KB-029）：已发布与已下架的卡，筛选存地址；点一行打开卡抽屉。
+// 「经验卡」页签（PAGE-RECEPTION-KB，API-KB-029）：已发布与已下架的卡按服务阶段叠成卡包，筛选存地址；点一张打开详情。
 // 顶部写 Agent 自动改卡的状态（API-KB-045）：暂停时横幅写原因与日期，管理员可恢复（API-KB-044）
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArchiveIcon, BotIcon, PlusIcon, SearchIcon, TriangleAlertIcon, WaypointsIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
-import { CARD_STATUSES, CARD_STATUS_LABEL, type CardList, type CardStatus, type ExperienceCard } from "@/contracts/cards";
-import { KNOWLEDGE_MARKETS, QA_STAGES, type KnowledgeMarket, type QaStage } from "@/contracts/knowledge";
+import { CARD_STATUSES, CARD_STATUS_LABEL, type CardList, type CardStatus } from "@/contracts/cards";
+import { KNOWLEDGE_MARKETS, type KnowledgeMarket } from "@/contracts/knowledge";
 import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
-import { adoptionRate, agentStatusKey, cardsKey, handoffRate, useAgentStatus } from "./cards-ui";
-import { MARKET_LABEL, marketsText, useUrlParams } from "./knowledge-ui";
-import { ProductFilter, productsText, STAGE_OPTIONS, stageText, useProducts } from "./qa-ui";
+import { STAGE_ORDER, WalletGroup } from "./card-wallet";
+import { agentStatusKey, cardsKey, useAgentStatus } from "./cards-ui";
+import { MARKET_LABEL, useUrlParams } from "./knowledge-ui";
+import { ProductFilter, useProducts } from "./qa-ui";
+
+/** 卡包要按阶段分摞，一页多取一些（接口上限 100） */
+const PAGE_SIZE = 100;
 
 export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen: (id: string) => void }) {
   const { params, update } = useUrlParams();
   const products = useProducts();
   const rawStatus = params.get("cStatus");
-  const rawStage = params.get("cStage");
   const rawMarket = params.get("cMarket");
   const rawProduct = params.get("cProduct");
   const status: CardStatus = (CARD_STATUSES as readonly string[]).includes(rawStatus ?? "") ? (rawStatus as CardStatus) : "published";
-  const stage = (QA_STAGES as readonly string[]).includes(rawStage ?? "") ? (rawStage as QaStage) : "all";
   const market = (KNOWLEDGE_MARKETS as readonly string[]).includes(rawMarket ?? "") ? (rawMarket as KnowledgeMarket) : "all";
   const product = rawProduct === "none" || products.data?.items.some((p) => p.id === rawProduct) ? rawProduct! : "all";
   const unseen = params.get("cUnseen") === "1";
+  const staleStage = params.has("cStage");
   const qParam = (params.get("cQ") ?? "").slice(0, 100);
   const [search, setSearch] = useState(qParam);
 
@@ -41,13 +43,14 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
   useEffect(() => {
     const bad: Record<string, null> = {};
     if (rawStatus !== null && status === "published" && rawStatus !== "published") bad.cStatus = null;
-    if (rawStage !== null && stage === "all") bad.cStage = null;
+    // 卡包已按阶段分摞，旧链接里的阶段筛选清掉
+    if (staleStage) bad.cStage = null;
     if (rawMarket !== null && market === "all") bad.cMarket = null;
     if (rawProduct !== null && products.data && product === "all") bad.cProduct = null;
     if (params.has("cUnseen") && !unseen) bad.cUnseen = null;
     if (Object.keys(bad).length) update(bad);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在地址里的筛选或产品清单变化时校验
-  }, [rawStatus, rawStage, rawMarket, rawProduct, unseen, products.data]);
+  }, [rawStatus, staleStage, rawMarket, rawProduct, unseen, products.data]);
 
   useEffect(() => {
     if (search.trim() === qParam) return;
@@ -56,8 +59,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只跟随输入变化
   }, [search]);
 
-  const filters = new URLSearchParams({ status });
-  if (stage !== "all") filters.set("stage", stage);
+  const filters = new URLSearchParams({ status, limit: String(PAGE_SIZE) });
   if (market !== "all") filters.set("market", market);
   if (product !== "all") filters.set("productId", product);
   if (unseen) filters.set("unseen", "1");
@@ -74,10 +76,10 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
   });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const first = list.data?.pages[0];
-  const filtered = stage !== "all" || market !== "all" || product !== "all" || unseen || qParam !== "";
+  const filtered = market !== "all" || product !== "all" || unseen || qParam !== "";
   const clearFilters = () => {
     setSearch("");
-    update({ cStage: null, cMarket: null, cProduct: null, cQ: null, cUnseen: null });
+    update({ cMarket: null, cProduct: null, cQ: null, cUnseen: null });
   };
 
   return (
@@ -88,7 +90,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
             经验卡
             {first && <span className="text-sm font-normal text-muted-foreground tabular-nums">已发布 {first.counts.published}</span>}
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">写遇到什么情况、按什么步骤处理；买家情况满足调用条件时，AI 按卡上的步骤出稿。点一行查看</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">写遇到什么情况、按什么步骤处理；买家情况满足调用条件时，AI 按卡上的步骤出稿。按服务阶段叠放，悬停或聚焦一张展开，点开看流程图</p>
           <AgentTodayLine />
         </div>
         <Button onClick={onNew}>
@@ -118,20 +120,6 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
           <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜标题或调用条件" aria-label="按标题或调用条件搜索" />
         </InputGroup>
         <ProductFilter value={product} onChange={(v) => update({ cProduct: v === "all" ? null : v })} products={products.data?.items ?? []} />
-        <Select value={stage} onValueChange={(v) => update({ cStage: v === "all" ? null : v })}>
-          <SelectTrigger size="sm" aria-label="按服务阶段筛选">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部阶段</SelectItem>
-            {STAGE_OPTIONS.filter((s) => s !== "any").map((s) => (
-              <SelectItem key={s} value={s}>
-                {stageText(s)}
-              </SelectItem>
-            ))}
-            <SelectItem value="any">只看「全部阶段」的</SelectItem>
-          </SelectContent>
-        </Select>
         <Select value={market} onValueChange={(v) => update({ cMarket: v === "all" ? null : v })}>
           <SelectTrigger size="sm" aria-label="按站点筛选">
             <SelectValue />
@@ -160,7 +148,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
         <EmptyState
           icon={SearchIcon}
           title={unseen ? "没有 Agent 改过、还没人看过的卡" : "没有符合筛选条件的经验卡"}
-          description={unseen ? "Agent 改卡复测通过后会出现在这里，看过或回退后消失。" : "换个产品、阶段或站点，或改一下关键词。"}
+          description={unseen ? "Agent 改卡复测通过后会出现在这里，看过或回退后消失。" : "换个产品或站点，或改一下关键词。"}
           action={
             <Button variant="outline" onClick={clearFilters}>
               清除筛选
@@ -185,7 +173,12 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
         )
       ) : (
         <>
-          <CardsTable me={me} items={items} onOpen={onOpen} />
+          <div className="grid items-start gap-x-6 gap-y-8 @2xl:grid-cols-2 @6xl:grid-cols-4">
+            {STAGE_ORDER.map((st) => {
+              const group = items.filter((c) => c.stage === st);
+              return group.length > 0 && <WalletGroup key={st} stage={st} cards={group} onOpen={onOpen} />;
+            })}
+          </div>
           <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
             <span className="tabular-nums">
               已显示 {items.length} 张{filtered ? "（筛选后）" : ""}
@@ -202,72 +195,6 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
         </>
       )}
     </Panel>
-  );
-}
-
-/** 最近改动的人：Agent 写的当前版本显示「Agent」，否则显示人名 */
-function authorText(c: ExperienceCard) {
-  return c.lastAuthor === "agent" ? "Agent" : (c.updatedByName ?? c.createdByName ?? "—");
-}
-
-function CardsTable({ me, items, onOpen }: { me: Me; items: ExperienceCard[]; onOpen: (id: string) => void }) {
-  const tz = me.active.timezone;
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>标题与调用条件</TableHead>
-          <TableHead className="hidden w-36 @3xl:table-cell">产品 · 阶段</TableHead>
-          <TableHead className="hidden w-32 @2xl:table-cell">最近改动</TableHead>
-          <TableHead className="hidden w-44 @xl:table-cell">近 30 天</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((c) => (
-          <TableRow key={c.id} className="state-layer cursor-pointer align-top" onClick={() => onOpen(c.id)}>
-            <TableCell className="py-3 whitespace-normal">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <button type="button" className="focus-ring rounded-sm text-left font-medium [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), onOpen(c.id))}>
-                  {c.title}
-                </button>
-                {c.agentUnseen && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-accent px-1.5 text-xs whitespace-nowrap text-(--semantic-color-text-link)">
-                    <BotIcon className="size-3" aria-hidden />
-                    Agent 改过，未看
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                {c.conditionMode === "all" ? "全部满足：" : "满足任一："}
-                {c.conditions.join("；")}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {c.steps.length} 步 · 第 {c.version} 版<span className="@3xl:hidden"> · {productsText(c.products)} · {stageText(c.stage)}</span>
-                <span className="@4xl:hidden"> · {marketsText(c.markets)}</span>
-              </p>
-              {c.status === "published" && !c.embedded && <p className="mt-1 text-xs text-(--semantic-color-feedback-warning)">检索向量生成中，最多 5 分钟后 AI 出稿才找得到这张卡</p>}
-            </TableCell>
-            <TableCell className="hidden py-3 whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @3xl:table-cell">
-              {productsText(c.products)}
-              <br />
-              {stageText(c.stage)}
-            </TableCell>
-            <TableCell className="hidden py-3 text-muted-foreground @2xl:table-cell">
-              {authorText(c)}
-              <br />
-              <span className="text-xs tabular-nums">{inTz(c.updatedAt ?? c.createdAt, tz)}</span>
-            </TableCell>
-            <TableCell className="hidden py-3 text-muted-foreground tabular-nums @xl:table-cell">
-              调用 {c.stats.calls} 次
-              <br />
-              <span className="text-xs">
-                采纳 {adoptionRate(c.stats)} · 转人工 {handoffRate(c.stats)}
-              </span>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }
 

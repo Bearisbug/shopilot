@@ -9,6 +9,9 @@ import { and, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm"
 import { z } from "zod";
 import {
   BRANCH_ACTIONS,
+  CARD_BENEFIT_DETAIL_MAX,
+  CARD_BENEFIT_TITLE_MAX,
+  CARD_BENEFITS_MAX,
   CARD_BRANCHES_MAX,
   CARD_CONDITION_MAX,
   CARD_CONDITIONS_MAX,
@@ -18,7 +21,9 @@ import {
   CARD_TITLE_MAX,
   DIAGNOSES,
   DIAGNOSIS_LABEL,
+  normalizeCardContent,
   zCardContent,
+  type CardBenefit,
   type CardContent,
   type Diagnosis,
   type LearningRetest,
@@ -87,10 +92,12 @@ async function neighbors(task: TaskRow, market: string | null): Promise<{ cards:
 /**
  * 模型写的卡转成卡内容：超长的截断、多出的条目丢掉、跳转不合法的分支丢掉。
  * 改已有卡（base）时适用范围不由模型改：产品、阶段、站点、标签、关联问答都沿用原卡——Agent 改卡复测通过即生效，
- * 范围被改窄或改成通用会悄悄影响别的产品。新卡的产品按物料编码对到产品，站点用全部站点。仍不合规时返回 null。
+ * 范围被改窄或改成通用会悄悄影响别的产品。问答按步号沿用：第 n 步挂原卡第 n 步的问答，原卡多出来的步骤上的问答挂到最后一步。
+ * 新卡的产品按物料编码对到产品，站点用全部站点。仍不合规时返回 null。
  */
-export function cardFromModel(raw: unknown, base: CardContent | null, codeToId: Map<string, string>, fallbackStage: string): CardContent | null {
+export function cardFromModel(raw: unknown, original: CardContent | null, codeToId: Map<string, string>, fallbackStage: string): CardContent | null {
   if (!raw || typeof raw !== "object") return null;
+  const base = original ? normalizeCardContent(original) : null;
   const r = raw as Record<string, unknown>;
   const steps = (Array.isArray(r.steps) ? r.steps : []).slice(0, CARD_STEPS_MAX).map((st) => {
     const s = (st ?? {}) as Record<string, unknown>;
@@ -109,6 +116,7 @@ export function cardFromModel(raw: unknown, base: CardContent | null, codeToId: 
     conditionMode: r.condition_mode === "any" ? "any" : "all",
     steps: steps.map((s, i) => ({
       text: s.text,
+      qaIds: base ? stepQaFrom(base, i, stepCount) : [],
       branches: s.rawBranches
         .map((b) => (b ?? {}) as Record<string, unknown>)
         .filter((b) => (BRANCH_ACTIONS as readonly string[]).includes(String(b.action)))
@@ -117,17 +125,46 @@ export function cardFromModel(raw: unknown, base: CardContent | null, codeToId: 
         .slice(0, CARD_BRANCHES_MAX),
     })),
     tips: typeof r.tips === "string" && r.tips.trim() ? clipText(r.tips, CARD_TIPS_MAX) : null,
-    qaIds: base?.qaIds ?? [],
+    qaIds: [],
   };
   const parsed = zCardContent.safeParse(content);
   return parsed.success ? parsed.data : null;
+}
+
+/** 改卡后第 i 步（共 count 步）沿用原卡哪些问答 */
+function stepQaFrom(base: CardContent, i: number, count: number): string[] {
+  const own = base.steps[i]?.qaIds ?? [];
+  if (i < count - 1) return own;
+  return [...new Set([...own, ...base.steps.slice(count).flatMap((s) => s.qaIds)])];
+}
+
+/** 模型写的改卡好处：最多 CARD_BENEFITS_MAX 条，标题或说明为空的丢掉 */
+export function benefitsFromModel(raw: unknown): CardBenefit[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((b) => (b ?? {}) as Record<string, unknown>)
+    .map((b) => ({ title: clipText(b.title, CARD_BENEFIT_TITLE_MAX), detail: clipText(b.detail, CARD_BENEFIT_DETAIL_MAX) }))
+    .filter((b) => b.title && b.detail)
+    .slice(0, CARD_BENEFITS_MAX);
 }
 
 const ACTION_TEXT = { none: "不改卡", new_card: "新建卡", edit_card: "改已有卡" } as const;
 /** 这几种诊断不出卡，提交的卡不校验 */
 const NO_CARD: Diagnosis[] = ["covered", "insufficient", "missing_knowledge", "conflict"];
 
-type LearnVerdict = { diagnosis: Diagnosis; reason: string; suggestion: string; action: keyof typeof ACTION_TEXT; target: CardRow | null; content: CardContent | null; testQuestion: string };
+type LearnVerdict = {
+  diagnosis: Diagnosis;
+  reason: string;
+  suggestion: string;
+  action: keyof typeof ACTION_TEXT;
+  target: CardRow | null;
+  content: CardContent | null;
+  benefits: CardBenefit[];
+  testQuestion: string;
+};
+
+/** 模型交回的改卡好处（submit 的 benefits） */
+const zModelBenefits = z.array(z.object({ title: z.string(), detail: z.string() })).optional();
 
 const learnSubmit = (task: TaskRow, keys: CardKeys, codeToId: Map<string, string>) => ({
   description: "提交诊断与建议（只调一次）：action 为 new_card 或 edit_card 时 card 写完整的一张卡，edit_card 的 target_card 写要改的卡编号",
@@ -138,6 +175,7 @@ const learnSubmit = (task: TaskRow, keys: CardKeys, codeToId: Map<string, string
     action: z.enum(["none", "new_card", "edit_card"]),
     target_card: z.string().nullish(),
     card: zModelCard.nullish(),
+    benefits: zModelBenefits,
     test_question: z.string().optional(),
   },
   accept: (a: Record<string, unknown>) => {
@@ -155,6 +193,7 @@ const learnSubmit = (task: TaskRow, keys: CardKeys, codeToId: Map<string, string
       action,
       target: action === "edit_card" || diagnosis === "conflict" ? target : null,
       content,
+      benefits: benefitsFromModel(a.benefits),
       testQuestion: clipText(a.test_question, 500),
     };
     return { ok: true as const, output, note: `${DIAGNOSIS_LABEL[diagnosis]} · ${ACTION_TEXT[action]}` };
@@ -250,14 +289,22 @@ async function analyze(task: TaskRow, finish: Finish) {
   if (sameCardContent(cardContentOf(target), content)) return finish({ ...common, status: "closed", result: "none_needed", targetCardId: target.id });
   const retest = await retestProposal(t, content, { id: target.id, version: target.version }, [], memo);
   if (!retest.passed) return finish({ ...common, status: "closed", result: "retest_failed", proposal: content, targetCardId: target.id, retest, error: retest.failReason });
-  await applyAgentEdit(task, common, content, target, retest, out.reason || out.suggestion || null);
+  await applyAgentEdit(task, common, content, target, retest, out.reason || out.suggestion || null, out.benefits);
 }
 
 /**
  * Agent 改已有卡、复测已通过：在同一事务里锁卡再判断——卡被下架或删除、分析期间被改过、RULE-KB-007 不允许直接生效时
  * 分别落待审核（体检的结束）、分析失败、待审核（建议栏写原因）；都满足才写 Agent 版本、标还没人看过。
  */
-async function applyAgentEdit(task: TaskRow, common: Common, content: CardContent, targetRow: CardRow, retest: LearningRetest, note: string | null): Promise<"applied" | "held" | "changed" | "gone"> {
+async function applyAgentEdit(
+  task: TaskRow,
+  common: Common,
+  content: CardContent,
+  targetRow: CardRow,
+  retest: LearningRetest,
+  note: string | null,
+  benefits: CardBenefit[],
+): Promise<"applied" | "held" | "changed" | "gone"> {
   const vec = needsEmbed(targetRow, content) ? await tryEmbedCard(content) : undefined;
   return db().transaction(async (tx) => {
     const [fresh] = await tx.select().from(C).where(eq(C.id, targetRow.id)).for("update");
@@ -293,6 +340,7 @@ async function applyAgentEdit(task: TaskRow, common: Common, content: CardConten
       vec,
       learningTaskId: task.id,
       note,
+      benefits,
       retest: { passed: true, regressions: retest.regressions.length, failReason: null },
     });
     await settle({ status: "published", result: "card_updated", proposal: content, targetCardId: card.id, retest, publishedCardId: card.id, publishedVersion: card.version });
@@ -327,12 +375,13 @@ async function analyzeCardReview(task: TaskRow, finish: Finish) {
     tools: reviewTools({ task, card, cases, toCard, memo }),
     submit: {
       description: "提交体检结论（只调一次）：keep 不改；revise 时 card 写改后的完整卡",
-      input: { verdict: z.enum(["keep", "revise"]), reason: z.string(), suggestion: z.string().optional(), card: zModelCard.nullish() },
+      input: { verdict: z.enum(["keep", "revise"]), reason: z.string(), suggestion: z.string().optional(), card: zModelCard.nullish(), benefits: zModelBenefits },
       accept: (a: Record<string, unknown>) => {
         const verdict = a.verdict === "revise" ? ("revise" as const) : ("keep" as const);
         const content = verdict === "revise" ? toCard(a.card) : null;
         if (verdict === "revise" && !content) return { ok: false as const, error: BAD_CARD };
-        return { ok: true as const, output: { verdict, reason: clipText(a.reason, 300), suggestion: clipText(a.suggestion, 300), content }, note: verdict === "keep" ? "不改" : "改卡" };
+        const output = { verdict, reason: clipText(a.reason, 300), suggestion: clipText(a.suggestion, 300), content, benefits: benefitsFromModel(a.benefits) };
+        return { ok: true as const, output, note: verdict === "keep" ? "不改" : "改卡" };
       },
     },
   });
@@ -362,7 +411,7 @@ async function analyzeCardReview(task: TaskRow, finish: Finish) {
     await finish({ ...common, status: "closed", result: "retest_failed", proposal: content, targetCardId: card.id, retest, error: retest.failReason });
     return reviewed("retest_failed");
   }
-  return reviewed(await applyAgentEdit(task, common, content, card, retest, common.reason ?? common.suggestion ?? null));
+  return reviewed(await applyAgentEdit(task, common, content, card, retest, common.reason ?? common.suggestion ?? null, v.benefits));
 }
 
 /** 分析中超过 15 分钟没有动静（任务被杀、排队失败）就标分析失败，可以重新分析；learning.analyze 本身 10 分钟过期、不重试 */

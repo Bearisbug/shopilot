@@ -1,0 +1,7 @@
+# TC-KB-001 前置  2026-12-02 13:19:44 UTC+8
+KB 文件：保修政策.pdf 3146454 字节；型号对照.xlsx 1048732 字节
+$ login owner@demo.test
+200
+$ api owner@demo.test -X POST $B/api/v1/knowledge/categories -d '{"name":"售后政策"}'
+{"id":"01a23531-c7b0-739f-a45c-f554cffd344c","name":"售后政策","builtin":false,"documentCount":0}
+HTTP 201

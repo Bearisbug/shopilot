@@ -1,0 +1,7 @@
+## §3「连上飞书替身」00:45:52
+$ login owner@demo.test
+200
+$ api owner@demo.test -X PUT $B/api/v1/feishu -d '{"method":"app","appId":"cli_demo12345678","appSecret":"good-secret-123"}'
+HTTP 200
+$ api owner@demo.test -X POST $B/api/v1/feishu/targets -d '{"shopId":null,"chatId":"oc_stub_service"}'
+HTTP 200

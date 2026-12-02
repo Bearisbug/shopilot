@@ -12,6 +12,8 @@ export const PERMISSION_TABLE = [
   { perm: "tickets.own", module: "工单", action: "建工单，处理指派给自己的工单", admin: "yes", lead: "yes", agent: "yes" },
   { perm: "tickets.manage", module: "工单", action: "查看负责店铺全部工单、改派、作废、改单张时限", admin: "yes", lead: "scope", agent: "no" },
   { perm: "dashboard.view", module: "看板", action: "查看看板", admin: "yes", lead: "scope", agent: "no" },
+  { perm: "today.view", module: "今日看板", action: "查看今日看板；员工只看本人认领的会话段、本人的草稿与工单", admin: "yes", lead: "scope", agent: "yes" },
+  { perm: "assessment.manage", module: "今日看板", action: "查看与设置考核目标线（全商户一套）", admin: "yes", lead: "yes", agent: "no" },
   { perm: "reception.manage", module: "接待设置", action: "接待模式、工作时间、提示词、工单类型与时限", admin: "yes", lead: "no", agent: "no" },
   { perm: "knowledge.manage", module: "知识库", action: "上传、查看、分类、停用、删除资料，录入、审核、发布问答与经验卡，审核学习任务，测试问答", admin: "yes", lead: "yes", agent: "no" },
   { perm: "products.manage", module: "知识库", action: "导入、修改、删除产品清单（物料编码与官方产品名称）", admin: "yes", lead: "no", agent: "no" },

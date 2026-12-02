@@ -1,0 +1,22 @@
+## 第 1 步 00:19:59
+$ api owner GET /api/v1/conversations/01a22d36-224a-768d-9869-fb406d9b9d50
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"instance":"/api/v1/conversations/01a22d36-224a-768d-9869-fb406d9b9d50","requestId":"req_01a22d418a7e7162b95575de8564ea1d"} → HTTP 404
+$ api owner GET /api/v1/tickets/01a22d36-23a0-76e4-8efa-df32d29bedd8
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张工单，或它不在你的可见范围内。","instance":"/api/v1/tickets/01a22d36-23a0-76e4-8efa-df32d29bedd8","requestId":"req_01a22d418aa1761c90ea0a4d084f7635"} → HTTP 404
+$ api owner GET /api/v1/orders/01a22d36-2208-7623-ac31-1cef21de7e5b
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张订单，或它不在你负责的店铺里。","instance":"/api/v1/orders/01a22d36-2208-7623-ac31-1cef21de7e5b","requestId":"req_01a22d418ac2730fbd91f209236057be"} → HTTP 404
+$ api owner GET /api/v1/invoices/01a22d36-2395-7426-a575-b960e3c8a5a7/pdf
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张发票，或它不在你负责的店铺里。","instance":"/api/v1/invoices/01a22d36-2395-7426-a575-b960e3c8a5a7/pdf","requestId":"req_01a22d418d1975b08cd812cb1f30ab4f"} → HTTP 404
+$ api owner GET /api/v1/shops/01a22d36-21df-719e-b79e-7696f8edb569
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"店铺不存在或已删除。","instance":"/api/v1/shops/01a22d36-21df-719e-b79e-7696f8edb569","requestId":"req_01a22d418d4b755ea0f087840e381990"} → HTTP 404
+## 第 2 步 00:20:00
+$ POST conversations/OC/claim
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"instance":"/api/v1/conversations/01a22d36-224a-768d-9869-fb406d9b9d50/claim","requestId":"req_01a22d418f76708b9ded892445e32e3d"} → HTTP 404
+$ POST tickets/OT/notes
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张工单，或它不在你的可见范围内。","instance":"/api/v1/tickets/01a22d36-23a0-76e4-8efa-df32d29bedd8/notes","requestId":"req_01a22d4191a371f18f81c6cd6dcf5444"} → HTTP 404
+$ POST orders/OO/cancel
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张订单，或它不在你负责的店铺里。","instance":"/api/v1/orders/01a22d36-2208-7623-ac31-1cef21de7e5b/cancel","requestId":"req_01a22d4193d177f99619bf62822a7af4"} → HTTP 404
+$ POST invoices/OI/resend-email
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张发票，或它不在你负责的店铺里。","instance":"/api/v1/invoices/01a22d36-2395-7426-a575-b960e3c8a5a7/resend-email","requestId":"req_01a22d41963b7009b8001908b6ad15fc"} → HTTP 404
+$ POST shops/OS/disconnect
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"店铺不存在或已删除。","instance":"/api/v1/shops/01a22d36-21df-719e-b79e-7696f8edb569/disconnect","requestId":"req_01a22d41986574429a685670e8fe2d22"} → HTTP 404

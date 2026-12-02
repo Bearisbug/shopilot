@@ -1,0 +1,72 @@
+{
+ "tc": "TC-FEISHU-011",
+ "start": "00:46:06",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "00:46:19",
+   "toasts": [
+    "已认领"
+   ],
+   "header": "Demo TikTok TH · 我处理中",
+   "replyEditable": true,
+   "url": "/wb/01a22d59-7830-7218-a96f-bbacafcc0e31"
+  },
+  "2": {
+   "ok": true,
+   "at": "00:46:23",
+   "toasts": [],
+   "auditCount": "1"
+  },
+  "3": {
+   "ok": true,
+   "at": "00:46:26",
+   "toasts": [],
+   "auditCount": "1",
+   "url": "/wb/01a22d59-7830-7218-a96f-bbacafcc0e31"
+  },
+  "4": {
+   "ok": true,
+   "at": "00:46:30",
+   "url": "/wb/01a22d59-7c14-72ae-b6a7-8b66b4f3d42e",
+   "claimButtons": 1,
+   "toasts": [],
+   "dbState": "awaiting_human|null",
+   "header": "Demo TikTok TH · 待认领"
+  }
+ },
+ "consoleErrors": [],
+ "precondition": {
+  "X": "FS011 X 084",
+  "Y": "FS011 Y 084",
+  "xPushes": [
+   {
+    "id": "cfaeecab-3573-4133-b0c9-64df6e392120",
+    "httpStatus": 200,
+    "error": null
+   },
+   {
+    "id": "ceeef365-6efc-48eb-9907-259a3518b4fc",
+    "httpStatus": 200,
+    "error": null
+   }
+  ],
+  "yPushes": [
+   {
+    "id": "f91a1465-7aa9-4859-9267-d60efbdea4ab",
+    "httpStatus": 200,
+    "error": null
+   },
+   {
+    "id": "b2d4eb16-9fc6-41a4-a7fa-82b67afa3cfa",
+    "httpStatus": 200,
+    "error": null
+   }
+  ],
+  "L1": "http://127.0.0.1:3360/wb/01a22d59-7830-7218-a96f-bbacafcc0e31?claim=1&m=01a22d36-2179-77e6-adc1-c54b711b0187",
+  "L2": "http://127.0.0.1:3360/wb/01a22d59-7c14-72ae-b6a7-8b66b4f3d42e?m=01a22d36-2179-77e6-adc1-c54b711b0187",
+  "C": "01a22d59-7830-7218-a96f-bbacafcc0e31",
+  "D": "01a22d59-7c14-72ae-b6a7-8b66b4f3d42e"
+ },
+ "end": "00:46:30"
+}

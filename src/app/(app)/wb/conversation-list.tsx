@@ -4,10 +4,11 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardListIcon, CornerDownLeftIcon, FilterXIcon, InboxIcon, PinIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ConversationList, ConversationListItem, ConvView } from "@/contracts/conversations";
 import { ShopFilter } from "@/components/common/shop-filter";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
+import { CountBadge } from "@/components/shell/sidebar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMe } from "@/hooks/use-me";
@@ -17,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { AiTag, Avatar, listPoll, PlatformTag, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
 
 const VIEWS: ConvView[] = ["queue", "ai", "mine", "team", "done"];
+/** 窄屏分组标签条：按处理顺序排，不放「他人处理中」（窄屏从左上角菜单进） */
+const TABS: ConvView[] = ["queue", "mine", "ai", "done"];
 
 const EMPTY: Record<ConvView, string> = {
   queue: "没有待认领的会话。买家新消息在店铺为 off 或影子模式时进这里，转人工的会话也在这里。",
@@ -25,6 +28,44 @@ const EMPTY: Record<ConvView, string> = {
   team: "同事处理中的会话，以及平台后台有人回复过、还没有人接手的会话会出现在这里。",
   done: "结束的会话会出现在这里。",
 };
+
+/** 分组标签条两端渐隐的宽度（与 scroll-px-8、遮罩里的 2rem 一致） */
+const FADE_PX = 32;
+
+/** 分组标签条：放不下时在还有标签的一侧渐隐（RESP-016），滚到头去掉 */
+function useInlineFade(ref: React.RefObject<HTMLElement | null>) {
+  const [fade, setFade] = useState<"start" | "end" | "both" | undefined>(undefined);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const start = el.scrollLeft > 1;
+      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setFade(start && end ? "both" : start ? "start" : end ? "end" : undefined);
+    };
+    update();
+    // 滚动时每帧最多算一次（PERF-016）
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          update();
+        });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    // 计数出现或变位数时标签变宽：盯住每个标签
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    for (const child of el.children) ro.observe(child);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [ref]);
+  return fade;
+}
 
 export function ConversationListPanel({ selectedId, className }: { selectedId: string | null; className?: string }) {
   const me = useMe();
@@ -76,14 +117,57 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   const items = [...byId.values()];
   const filtered = platform !== "all" || shopId !== "all";
 
+  // 分组标签（窄于 lg、侧栏收进菜单时）：换分组保留筛选与打开着的会话；当前分组滚进渐隐带以内
+  const viewHref = (v: ConvView) => {
+    const next = new URLSearchParams(params.toString());
+    next.set("view", v);
+    return `${pathname}?${next.toString()}`;
+  };
+  const strip = useRef<HTMLElement>(null);
+  const currentTab = useRef<HTMLAnchorElement>(null);
+  const fade = useInlineFade(strip);
+  const hasCounts = counts !== undefined;
+  useEffect(() => {
+    const s = strip.current;
+    const el = currentTab.current;
+    if (!s || !el) return;
+    if (el.offsetLeft - FADE_PX < s.scrollLeft) s.scrollLeft = el.offsetLeft - FADE_PX;
+    else if (el.offsetLeft + el.offsetWidth + FADE_PX > s.scrollLeft + s.clientWidth) s.scrollLeft = el.offsetLeft + el.offsetWidth + FADE_PX - s.clientWidth;
+    // 计数第一次到达时标签变宽，当前分组可能被挤出去：再对一次
+  }, [view, hasCounts]);
+
   return (
     <section aria-label="会话列表" className={cn("flex min-h-0 flex-col rounded-xl bg-card", className)}>
       <div className="shrink-0 border-b border-border px-4 pt-4 pb-3">
-        <h1 className="text-lg font-semibold">聚合客服</h1>
+        <h1 className="text-lg font-semibold">聚合客服 · {VIEW_LABEL[view]}</h1>
         <p className="text-xs text-muted-foreground tabular-nums">
           {me.data ? `${me.data.active.shops.length} 家店` : " "}
           {counts ? ` · 待认领 ${counts.queue} · AI ${counts.ai}` : ""}
         </p>
+        <nav
+          ref={strip}
+          aria-label="会话分组"
+          data-fade={fade}
+          className="scroll-nav -mx-4 mt-2 flex scroll-px-8 gap-4 overflow-x-auto px-4 lg:hidden data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_2rem,#000_calc(100%-2rem),transparent)] data-[fade=end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] data-[fade=start]:[mask-image:linear-gradient(to_right,transparent,#000_2rem)]"
+        >
+          {TABS.map((v) => (
+            <Link
+              key={v}
+              ref={v === view ? currentTab : undefined}
+              href={viewHref(v)}
+              scroll={false}
+              aria-current={v === view ? "page" : undefined}
+              className={cn(
+                "state-layer focus-ring relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md text-sm font-medium whitespace-nowrap select-none [-webkit-touch-callout:none]",
+                "before:absolute before:inset-x-0 before:bottom-0 before:h-0.5 before:bg-foreground before:opacity-0",
+                v === view ? "text-foreground before:opacity-100" : "text-foreground/60",
+              )}
+            >
+              {VIEW_LABEL[v]}
+              {counts?.[v] ? <CountBadge n={counts[v]} /> : null}
+            </Link>
+          ))}
+        </nav>
         <div className="mt-3 flex gap-2">
           <Select
             value={platform}

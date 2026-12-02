@@ -35,6 +35,7 @@ export async function qaViews(rows: QaRow[], tx: Executor = db()): Promise<Knowl
       id: r.id,
       questions: r.questions,
       answer: r.answer,
+      answerVariants: r.answerVariants,
       products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
       stage: r.stage,
       markets: r.markets,
@@ -148,6 +149,7 @@ export async function createQa(ctx: MemberContext, body: QaBody) {
       merchantId: ctx.merchant.id,
       questions: body.questions,
       answer: body.answer,
+      answerVariants: body.answerVariants,
       productIds: body.productIds,
       stage: body.stage,
       markets: body.markets,
@@ -172,6 +174,7 @@ async function applyFields(row: QaRow, f: QaFields) {
   const set: Partial<typeof q.$inferInsert> = {};
   if (f.questions !== undefined) set.questions = f.questions;
   if (f.answer !== undefined) set.answer = f.answer;
+  if (f.answerVariants !== undefined) set.answerVariants = f.answerVariants;
   if (f.productIds !== undefined) set.productIds = f.productIds;
   if (f.stage !== undefined) set.stage = f.stage;
   if (f.markets !== undefined) set.markets = f.markets;

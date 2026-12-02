@@ -22,9 +22,9 @@ const card = (over: Partial<CardContent> = {}): CardContent => ({
   conditions: ["买家说设备已接上电脑", "电脑或配套软件找不到设备"],
   conditionMode: "all",
   steps: [
-    { text: "问清电脑系统和连接方式", branches: [{ when: "急用", action: "handoff" }] },
-    { text: "换线、换接口", branches: [] },
-    { text: "安装或更新配套软件", branches: [{ when: "保修", action: "ticket" }] },
+    { text: "问清电脑系统和连接方式", branches: [{ when: "急用", action: "handoff" }], qaIds: [] },
+    { text: "换线、换接口", branches: [], qaIds: [] },
+    { text: "安装或更新配套软件", branches: [{ when: "保修", action: "ticket" }], qaIds: [] },
   ],
   tips: "每次只让买家做一步",
   qaIds: [],
@@ -36,10 +36,22 @@ describe("卡内容校验", () => {
     expect(zCardContent.safeParse(card()).success).toBe(true);
     expect(zCardContent.safeParse(card({ conditions: [] })).success).toBe(false);
     expect(zCardContent.safeParse(card({ steps: [] })).success).toBe(false);
-    const selfJump = card({ steps: [{ text: "一", branches: [{ when: "x", action: "goto", goto: 1 }] }, { text: "二", branches: [] }] });
+    const selfJump = card({ steps: [{ text: "一", branches: [{ when: "x", action: "goto", goto: 1 }], qaIds: [] }, { text: "二", branches: [], qaIds: [] }] });
     expect(zCardContent.safeParse(selfJump).error?.issues[0].path).toEqual(["steps", 0, "branches", 0, "goto"]);
-    expect(zCardContent.safeParse(card({ steps: [{ text: "一", branches: [{ when: "x", action: "goto", goto: 2 }] }, { text: "二", branches: [] }] })).success).toBe(true);
+    expect(zCardContent.safeParse(card({ steps: [{ text: "一", branches: [{ when: "x", action: "goto", goto: 2 }], qaIds: [] }, { text: "二", branches: [], qaIds: [] }] })).success).toBe(true);
     expect(zCardContent.parse({ ...card(), tips: "  " }).tips).toBeNull();
+  });
+  it("问答挂在每一步：整卡 qaIds 改成各步问答的并集；旧写法只挂整卡时全挂到第 1 步；合起来超过 10 个报在超出的那一步", () => {
+    const ids = Array.from({ length: 11 }, (_, i) => `44444444-4444-4444-8444-${String(i).padStart(12, "0")}`);
+    const two = (a: string[], b: string[]) => card({ steps: [{ text: "一", branches: [], qaIds: a }, { text: "二", branches: [], qaIds: b }] });
+    expect(zCardContent.parse(two([ids[0]], [ids[1], ids[0]])).qaIds).toEqual([ids[0], ids[1]]);
+    const legacy = zCardContent.parse({ ...card(), qaIds: [ids[2]] });
+    expect(legacy.steps.map((x) => x.qaIds)).toEqual([[ids[2]], [], []]);
+    expect(legacy.qaIds).toEqual([ids[2]]);
+    // 步骤上已经挂了问答时，整卡 qaIds 不再往第 1 步挂
+    expect(zCardContent.parse({ ...two([], [ids[3]]), qaIds: [ids[4]] }).steps.map((x) => x.qaIds)).toEqual([[], [ids[3]]]);
+    const over = zCardContent.safeParse(two(ids.slice(0, 6), ids.slice(6, 11)));
+    expect(over.error?.issues.map((x) => x.path)).toEqual([["steps", 1, "qaIds"]]);
   });
 });
 

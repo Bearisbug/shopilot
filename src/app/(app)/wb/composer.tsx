@@ -297,7 +297,7 @@ export function Composer({
             焦点期间的透明 outline 只在强制颜色模式下被系统着色，兜住描边换色在该模式下失效（A11Y-008） */}
         <PopoverAnchor asChild>
           <div
-            className="@container/composer rounded-lg border border-border bg-card focus-within:border-ring focus-within:outline focus-within:outline-transparent has-[[aria-invalid=true]]:border-destructive"
+            className="@container/composer flex flex-col rounded-lg border border-border bg-card focus-within:border-ring focus-within:outline focus-within:outline-transparent has-[[aria-invalid=true]]:border-destructive"
             // 文字区上下的留白属于盒子本身：点在这里也聚焦输入框
             onMouseDown={(e) => {
               if (e.target !== e.currentTarget) return;
@@ -306,13 +306,13 @@ export function Composer({
             }}
           >
             {detail.readOnlyNotice && (
-              <p role="note" className="flex items-start gap-2 px-3 pt-3 text-xs text-muted-foreground">
+              <p role="note" className="flex items-start gap-2 px-3 pt-3 text-xs text-muted-foreground @max-sm/composer:order-first">
                 <InfoIcon className="mt-px size-3.5 shrink-0" aria-hidden />
                 {detail.readOnlyNotice}
               </p>
             )}
             {editing && (
-              <p className="flex items-center gap-2 px-3 pt-2 text-xs text-muted-foreground">
+              <p className="flex items-center gap-2 px-3 pt-2 text-xs text-muted-foreground @max-sm/composer:order-first">
                 <AiTag />
                 正在修改 AI 草稿，发送后记为「改后发送」
                 <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing}>
@@ -343,7 +343,7 @@ export function Composer({
               aria-describedby={over > 0 ? "wb-reply-over" : undefined}
               // 写满 max-h-40 后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
               // 上下留白用外边距而不是内边距：内边距会随内容一起滚走，滚动时文字贴到盒子描边上
-              className="scroll-nav mt-3 mb-2 max-h-40 min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-relaxed shadow-none focus-visible:outline-none"
+              className="scroll-nav mt-3 mb-2 max-h-40 min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-relaxed shadow-none focus-visible:outline-none @max-sm/composer:mt-1"
             />
             {/* 粘贴或选择的图片、视频先放这里，和文字一起发：先文字，再按这里的顺序 */}
             <AttachmentStrip list={atts.list} locked={sending} onRemove={atts.remove} onRetryUpload={atts.retryUpload} />
@@ -353,9 +353,10 @@ export function Composer({
                 超出 {over.toLocaleString("en-US")} 字，最多 {max.toLocaleString("en-US")} 字
               </p>
             )}
-            {/* 盒子窄于 24rem（手机宽度）时固定分两行：图标一行，翻译、计数、发送一行，发送始终在右下角；更宽时放不下也整组换行 */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2">
-              <div className="flex items-center gap-0.5">
+            {/* 盒子窄于 24rem（手机宽度）时拆开：图标一行挪到文字区上方（底部在手机上不好按），翻译、计数、发送留在底部一行，发送始终在右下角；
+                更宽时同在底部一行，放不下整组换行 */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2 @max-sm/composer:contents">
+              <div className="flex items-center gap-0.5 @max-sm/composer:order-first @max-sm/composer:px-3 @max-sm/composer:pt-2">
                 {/* -ml-2 抵消 ghost 图标按钮的内边距（(32−16)/2 = 8px），图形左缘与文字左缘对齐 */}
                 <Tip label={`添加图片或视频（${rule}；也可直接粘贴），和文字一起发`}>
                   <Button variant="ghost" size="icon-sm" aria-label={`添加图片或视频（${rule}）`} onClick={() => fileRef.current?.click()} className="-ml-2">
@@ -382,7 +383,7 @@ export function Composer({
                   </Button>
                 </Tip>
               </div>
-              <div className="flex min-w-0 flex-auto items-center gap-2 @max-sm/composer:basis-full">
+              <div className="flex min-w-0 flex-auto items-center gap-2 @max-sm/composer:px-3 @max-sm/composer:pb-2">
                 {/* -ml-2.5 抵消触发器左内边距（pl-2.5），换到第二行时文字与输入框文字左缘对齐 */}
                 <Select
                   value={sendLang}

@@ -1,0 +1,90 @@
+{
+ "tc": "TC-AI-001",
+ "start": "00:23:01",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "00:23:04",
+   "simConv": "4377838969755430701",
+   "added": [
+    {
+     "event": 10,
+     "http": 200,
+     "summary": "聊天 买家：我的包裹到哪了",
+     "at": "2026-11-30T16:23:04.823Z"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "00:23:15",
+   "aiCountBefore": 1,
+   "aiCountAfter": 2,
+   "countChangedMs": 10387,
+   "rowAppearedMs": 3372,
+   "rowText": "A AI001 Buyer 084 00:23 Shopee · MY Demo Shopee MY 我的包裹到哪了 AI 草稿待审 · 售前"
+  },
+  "3": {
+   "ok": true,
+   "at": "00:23:16",
+   "convId": "01a22d44-5eb0-7508-9876-9ed0cdee60da",
+   "draftDb": {
+    "text": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。",
+    "confidence": "0.85",
+    "mode": "assist",
+    "status": "generated"
+   },
+   "cardText": "AI AI 草稿 售前 置信度 0.85 您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。 认领并发送 改后发送 忽略",
+   "buyerMsgVisible": true,
+   "buttons": {
+    "认领并发送": true,
+    "改后发送": true,
+    "忽略": true
+   }
+  },
+  "4": {
+   "ok": true,
+   "at": "00:23:21",
+   "outCountInTimeline": 1,
+   "outText": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。 Nur Aisyah 00:23 · 已发送",
+   "dbMessage": "out|sent|1",
+   "inMine": true,
+   "mineLink": "我处理中\n2"
+  },
+  "5": {
+   "ok": true,
+   "at": "00:23:22",
+   "sellerMessages": [
+    {
+     "text": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。",
+     "at": "2026-11-30T16:23:17.467Z"
+    }
+   ]
+  },
+  "6": {
+   "ok": true,
+   "at": "00:23:34",
+   "timelineCount": 1,
+   "dbOutCount": "1"
+  },
+  "7": {
+   "ok": true,
+   "at": "00:23:35",
+   "usedBefore": 0,
+   "usedAfter": 1,
+   "assistBefore": 0,
+   "assistAfter": 1,
+   "usedText0": "已用 0 次",
+   "usedText1": "已用 1 次",
+   "assistLine": "辅助草稿 影子生成 本期费用 USD 49.00 基础版月费 · 超量 USD 0.00"
+  }
+ },
+ "consoleErrors": [],
+ "precondition": {
+  "U": 0,
+  "A0": 0,
+  "usedText0": "已用 0 次",
+  "aiCount0": 1
+ },
+ "end": "00:23:35"
+}

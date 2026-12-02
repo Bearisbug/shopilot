@@ -1,7 +1,7 @@
 // 经验卡写入（DESIGN §9.6、§11 经验卡）：建卡、写新版本、向量化。人写的与 Agent 写的都走这里，审计由调用方写。
 // 每次内容变化写一行 experience_card_version；卡上的 version 同时是乐观锁。向量 = 标题 + 调用条件，失败照样保存、向量留空，由 knowledge.qa_embed 补上。
 import { and, count, eq, inArray } from "drizzle-orm";
-import { CARD_LIMIT, zCardContent, type CardContent, type CardRetestSummary } from "@/contracts/cards";
+import { CARD_LIMIT, normalizeCardContent, zCardContent, type CardBenefit, type CardContent, type CardRetestSummary } from "@/contracts/cards";
 import { db, schema, type Executor } from "@/server/db/client";
 import { conflict, notAllowed, validation } from "@/server/http/problem";
 import { EMBED_MODEL, embedTexts } from "./embed";
@@ -12,7 +12,7 @@ export type CardAuthorInput = { kind: "member"; memberId: string } | { kind: "ag
 type Vec = { embedding: number[] | null; embeddingModel: string | null };
 
 export function cardContentOf(row: CardRow): CardContent {
-  return {
+  return normalizeCardContent({
     title: row.title,
     productIds: row.productIds,
     stage: row.stage,
@@ -23,7 +23,7 @@ export function cardContentOf(row: CardRow): CardContent {
     steps: row.steps,
     tips: row.tips,
     qaIds: row.qaIds,
-  };
+  });
 }
 
 /** 两份卡内容是否相同：库里读出的 jsonb 键序与请求体不同（分支的 goto 在前），先按契约的结构整理一遍再比 */
@@ -127,7 +127,16 @@ export async function insertCard(
  */
 export async function writeCardVersion(
   tx: Executor,
-  input: { row: CardRow; content: CardContent; author: CardAuthorInput; vec?: Vec; learningTaskId?: string | null; note?: string | null; retest?: CardRetestSummary | null },
+  input: {
+    row: CardRow;
+    content: CardContent;
+    author: CardAuthorInput;
+    vec?: Vec;
+    learningTaskId?: string | null;
+    note?: string | null;
+    benefits?: CardBenefit[] | null;
+    retest?: CardRetestSummary | null;
+  },
 ): Promise<CardRow> {
   const memberId = input.author.kind === "member" ? input.author.memberId : null;
   const next = input.row.version + 1;
@@ -146,6 +155,7 @@ export async function writeCardVersion(
     memberId,
     learningTaskId: input.learningTaskId ?? null,
     note: input.note ?? null,
+    benefits: input.benefits?.length ? input.benefits : null,
     retest: input.retest ?? null,
   });
   return updated;

@@ -1,0 +1,57 @@
+{
+  "tc": "TC-TODAY-005",
+  "start": "00:52:55",
+  "steps": {
+    "1": {
+      "ok": true,
+      "at": "00:53:01",
+      "dialogOpen": true,
+      "firstReplyError": "人工首响上限要填 1 到 86400 之间的整数秒，留空表示不设目标。",
+      "rateError": "12 小时回复率下限要填 0 到 100 之间的百分数，留空表示不设目标。",
+      "ariaInvalid": [
+        "true",
+        "true"
+      ],
+      "requestsDuringSave": [],
+      "responses": [
+        "GET 200"
+      ],
+      "toasts": [],
+      "note": "弹窗前端校验拦下，保存时没有发出 PUT（requestsDuringSave 为空），弹窗未关，两个字段下方各一条错误"
+    },
+    "2": {
+      "ok": true,
+      "at": "00:53:07",
+      "http": 422,
+      "type": "/errors/validation",
+      "fields": [
+        "targets.0.targetValue",
+        "targets.1.targetValue"
+      ]
+    },
+    "3": {
+      "ok": true,
+      "at": "00:53:08",
+      "http": 403,
+      "type": "/errors/forbidden",
+      "code": "assessment.manage"
+    },
+    "4": {
+      "ok": true,
+      "at": "00:53:09",
+      "leadPut": 200,
+      "ownerPut": 200,
+      "get": {
+        "targetValue": 240,
+        "updatedByName": "林晓"
+      },
+      "auditCount": 2,
+      "audit": [
+        "林晓 考核目标线：Shopee 人工首响上限 300 秒 → 240 秒",
+        "Arif Rahman 考核目标线：Shopee 人工首响上限 未设 → 300 秒"
+      ]
+    }
+  },
+  "consoleErrors": [],
+  "end": "00:53:01"
+}

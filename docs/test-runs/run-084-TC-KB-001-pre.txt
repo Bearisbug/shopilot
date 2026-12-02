@@ -1,0 +1,13 @@
+total 8224
+drwxr-xr-x  6 phamkhanh  wheel      192 Nov 30 23:31 .
+drwxr-xr-x  7 phamkhanh  wheel      224 Nov 30 23:31 ..
+-rw-r--r--  1 phamkhanh  wheel      115 Nov 30 23:31 保修政策.md
+-rw-r--r--  1 phamkhanh  wheel  3146455 Nov 30 23:31 保修政策.pdf
+-rw-r--r--  1 phamkhanh  wheel       63 Nov 30 23:31 运费说明.txt
+-rw-r--r--  1 phamkhanh  wheel  1048732 Nov 30 23:31 型号对照.xlsx
+## TC-KB-001 前置 00:31:10
+$ login owner@demo.test
+200
+$ api owner@demo.test -X POST $B/api/v1/knowledge/categories -d '{"name":"售后政策"}'
+{"id":"01a22d4b-c756-7740-a3c3-a48abf9f8795","name":"售后政策","builtin":false,"documentCount":0}
+HTTP 201

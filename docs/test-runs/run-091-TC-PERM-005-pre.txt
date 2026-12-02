@@ -1,0 +1,11 @@
+# TC-PERM-005 前置  2026-12-02 13:18:01 UTC+8
+$ login other@demo.test
+200
+OC=01a23530-33d9-7078-afb7-728a3943c3c3 OT=01a23530-3533-77ef-9489-430d0b15c3cd OO=01a23530-338d-73a0-bee0-f119f38db0c5 OI=01a23530-3528-764d-9fce-093dda767d43 OS=01a23530-335d-73b3-8249-2b69a82f7a4a
+会话 OC：{"handlingState":"closed","claimedBy":null,"version":1}
+工单 OT：{"status":"open","version":1,"events":["系统建单 T-1001"],"hasCross":false}
+订单 OO：{"platformStatus":"AWAITING_SHIPMENT","statusGroup":"to_ship"}
+发票 OI：{"number":"INV-2026-000001","emailStatus":"sent","emailTo":"duc@demo.test","chatStatus":"skipped"}
+店铺 OS：{"status":"connected","disconnectedAt":null}
+$ login owner@demo.test
+200

@@ -24,32 +24,36 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
     <>
       <section aria-busy="true" aria-label={item ? `正在打开与 ${item.buyerName} 的会话` : "正在打开会话"} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl bg-card">
         <div className="shrink-0 border-b border-border px-4 pt-3 pb-3">
-          <div className="flex items-start gap-3">
-            <Button asChild variant="ghost" size="icon-sm" className="md:hidden">
-              {/* 窄屏点下会话后立刻返回：地址还停在列表上，要手动撤掉占位 */}
-              <Link href={listHref} aria-label="返回会话列表" onClick={() => setPendingOpen(null)}>
-                <ChevronLeftIcon />
-              </Link>
-            </Button>
-            {item ? <Avatar name={item.buyerName} src={item.buyerAvatarUrl} /> : <Skeleton className={cn(bar, "size-8 shrink-0 rounded-full")} />}
-            <div className="min-w-0 flex-1">
-              {item ? (
-                <>
-                  <p className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 truncate font-semibold">{item.buyerName}</span>
-                    <PlatformTag platform={item.shop.platform} market={item.shop.market} className="hidden shrink-0 sm:inline-flex" />
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {item.shop.name} · {STATE_LABEL[item.handlingState]}
-                  </p>
-                </>
-              ) : (
-                <div aria-hidden>
-                  <Skeleton className={cn(bar, "h-6 w-32")} />
-                  <Skeleton className={cn(bar, "mt-0.5 h-4 w-48 max-w-full")} />
-                </div>
-              )}
+          {/* 与真实会话头同样的换行：按钮骨架和买家名并排放不下时换到下一行 */}
+          <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-[1_1_12rem] items-start gap-3">
+              <Button asChild variant="ghost" size="icon-sm" className="md:hidden">
+                {/* 窄屏点下会话后立刻返回：地址还停在列表上，要手动撤掉占位 */}
+                <Link href={listHref} aria-label="返回会话列表" onClick={() => setPendingOpen(null)}>
+                  <ChevronLeftIcon />
+                </Link>
+              </Button>
+              {item ? <Avatar name={item.buyerName} src={item.buyerAvatarUrl} /> : <Skeleton className={cn(bar, "size-8 shrink-0 rounded-full")} />}
+              <div className="min-w-0 flex-1">
+                {item ? (
+                  <>
+                    <p className="flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 truncate font-semibold">{item.buyerName}</span>
+                      <PlatformTag platform={item.shop.platform} market={item.shop.market} className="hidden shrink-0 sm:inline-flex" />
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {item.shop.name} · {STATE_LABEL[item.handlingState]}
+                    </p>
+                  </>
+                ) : (
+                  <div aria-hidden>
+                    <Skeleton className={cn(bar, "h-6 w-32")} />
+                    <Skeleton className={cn(bar, "mt-0.5 h-4 w-48 max-w-full")} />
+                  </div>
+                )}
+              </div>
             </div>
+            <Skeleton aria-hidden className={cn(bar, "ml-auto h-8 w-[16.5rem] max-w-full")} />
           </div>
           {/* 买家在等时真实会话头多一条等待条：同样的字、同样会折行，接待时限要等详情，先画骨架 */}
           {item && item.waitingSinceSec !== null && (
@@ -70,15 +74,15 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
             <Skeleton key={c} className={cn(bar, "max-w-full rounded-lg", c)} />
           ))}
         </div>
-        {/* 输入盒子按真实输入框的行高搭：文字区一行、工具栏一行，盒子窄于 24rem 时工具栏同样折成两行 */}
+        {/* 输入盒子按真实输入框的行高搭：文字区一行、工具栏一行；盒子窄于 24rem 时同样拆开，图标挪到文字区上方 */}
         <div className="shrink-0 px-4 pt-2 pb-4" aria-hidden>
-          <div className="@container/composer rounded-lg border border-border">
-            <div className="mt-3 mb-2 flex h-11 items-start px-3">
+          <div className="@container/composer flex flex-col rounded-lg border border-border">
+            <div className="mt-3 mb-2 flex h-11 items-start px-3 @max-sm/composer:mt-1">
               <Skeleton className={cn(bar, "mt-1 h-4 w-1/2")} />
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2">
-              <Skeleton className={cn(bar, "h-8 w-24")} />
-              <div className="flex min-w-0 flex-auto items-center gap-2 @max-sm/composer:basis-full">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2 @max-sm/composer:contents">
+              <Skeleton className={cn(bar, "h-8 w-24 @max-sm/composer:order-first @max-sm/composer:mx-3 @max-sm/composer:mt-2")} />
+              <div className="flex min-w-0 flex-auto items-center gap-2 @max-sm/composer:px-3 @max-sm/composer:pb-2">
                 <Skeleton className={cn(bar, "h-8 w-20")} />
                 <Skeleton className={cn(bar, "ml-auto size-8")} />
               </div>

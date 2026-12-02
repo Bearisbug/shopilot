@@ -1,11 +1,13 @@
 // 知识库页的纯函数：问答表单与 API-KB-014 请求体互转、标签文本解析、页签取值（PAGE-RECEPTION-KB）
 import { z } from "zod";
-import { KNOWLEDGE_MARKETS, qaBody, QA_STAGES, type KnowledgeMarket, type KnowledgeQa, type QaBody, type QaStage } from "@/contracts/knowledge";
+import { TRANSLATE_TARGETS } from "@/contracts/conversations";
+import { KNOWLEDGE_MARKETS, qaBody, QA_STAGES, type KnowledgeMarket, type KnowledgeQa, type QaBody, type QaStage, type QaVariant } from "@/contracts/knowledge";
 
 /** 表单值：问法用对象数组（useFieldArray 要求），标签是一段文本 */
 export type QaFormValues = {
   questions: Array<{ value: string }>;
   answer: string;
+  answerVariants: QaVariant[];
   productIds: string[];
   stage: QaStage;
   markets: KnowledgeMarket[];
@@ -22,11 +24,12 @@ export function parseTags(text: string): string[] {
   return out;
 }
 
-export function qaToForm(qa?: Pick<KnowledgeQa, "questions" | "answer" | "products" | "stage" | "markets" | "tags">): QaFormValues {
-  if (!qa) return { questions: [{ value: "" }], answer: "", productIds: [], stage: "any", markets: ["ALL"], tagsText: "" };
+export function qaToForm(qa?: Pick<KnowledgeQa, "questions" | "answer" | "answerVariants" | "products" | "stage" | "markets" | "tags">): QaFormValues {
+  if (!qa) return { questions: [{ value: "" }], answer: "", answerVariants: [], productIds: [], stage: "any", markets: ["ALL"], tagsText: "" };
   return {
     questions: qa.questions.map((value) => ({ value })),
     answer: qa.answer,
+    answerVariants: qa.answerVariants,
     productIds: qa.products.map((p) => p.id),
     stage: qa.stage,
     markets: qa.markets,
@@ -38,6 +41,7 @@ export function formToBody(v: QaFormValues): z.input<typeof qaBody> {
   return {
     questions: v.questions.map((q) => q.value.trim()),
     answer: v.answer.trim(),
+    answerVariants: v.answerVariants.map((x) => ({ lang: x.lang, text: x.text.trim() })),
     productIds: v.productIds,
     stage: v.stage,
     markets: v.markets,
@@ -45,11 +49,12 @@ export function formToBody(v: QaFormValues): z.input<typeof qaBody> {
   };
 }
 
-/** 契约的问题路径换成表单字段路径：questions.N → questions.N.value，tags.* → tagsText */
+/** 契约的问题路径换成表单字段路径：questions.N → questions.N.value，tags.* → tagsText，answerVariants 原样 */
 function formPath(path: PropertyKey[]): PropertyKey[] {
   const [head, i] = path;
   if (head === "questions" && typeof i === "number") return ["questions", i, "value"];
   if (head === "tags") return ["tagsText"];
+  if (head === "answerVariants") return path;
   return [head];
 }
 
@@ -58,6 +63,7 @@ export const qaFormSchema = z
   .object({
     questions: z.array(z.object({ value: z.string() })),
     answer: z.string(),
+    answerVariants: z.array(z.object({ lang: z.enum(TRANSLATE_TARGETS), text: z.string() })),
     productIds: z.array(z.string()),
     stage: z.enum(QA_STAGES),
     markets: z.array(z.enum(KNOWLEDGE_MARKETS)),

@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
-import { cardFormSchema, cardToForm, toCardContent, type CardFormValues } from "@/lib/card-form";
+import { cardFormSchema, cardToForm, toCardContent, upgradeFormValues, type CardFormValues } from "@/lib/card-form";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CardFields } from "./card-fields";
@@ -67,7 +67,7 @@ function readDraft(key: string): Draft | null {
   try {
     const raw = window.localStorage.getItem(key);
     const d = raw ? (JSON.parse(raw) as Draft) : null;
-    return d && d.values && typeof d.savedAt === "string" ? d : null;
+    return d && d.values && typeof d.savedAt === "string" ? { ...d, values: upgradeFormValues(d.values) } : null;
   } catch {
     return null;
   }

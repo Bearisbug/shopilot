@@ -1,0 +1,9 @@
+## 第 4 步数据库核对 00:21:03：前置在 00:19:56（UTC+8）= 16:19:56 UTC
+ticket status=open updated_at=2026-11-30 16:07:32.512+00
+ticket notes/events containing cross: 0
+platform_created_at platform_updated_at ship_by_at synced_at 
+order platform_status=AWAITING_SHIPMENT synced_at=2026-11-30 16:07:32.104+00
+conversation state=closed claimed_by=null
+invoice email_status=sent chat_status=skipped
+
+Other Store 审计（16:19:50 UTC 之后）: 0

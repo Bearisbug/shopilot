@@ -1,0 +1,15 @@
+## TC-PERM-002 前置 00:19:37
+$ login agent@demo.test
+200
+## 第 1 步
+$ api agent@demo.test -X PUT $B/api/v1/reception/modes -d '{"shops":[]}'
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/reception/modes","requestId":"req_01a22d4134a876c99ed2e4dc3325e7ee","code":"reception.manage"}
+HTTP 403
+## 第 2 步
+$ api agent@demo.test $B/api/v1/members
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/members","requestId":"req_01a22d4134d0775fb2a462a20118f282","code":"team.manage"}
+HTTP 403
+## 第 3 步
+$ api agent@demo.test $B/api/v1/dashboard
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/dashboard","requestId":"req_01a22d41355f76e38c353aa70fed3a61","code":"dashboard.view"}
+HTTP 403

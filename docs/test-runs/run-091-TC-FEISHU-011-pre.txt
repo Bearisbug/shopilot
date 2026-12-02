@@ -1,0 +1,8 @@
+# TC-FEISHU-011 前置：§3「连上飞书替身」  2026-12-02 13:26:36 UTC+8
+$ login owner@demo.test
+200
+$ api owner@demo.test -X PUT $B/api/v1/feishu -d '{"method":"app","appId":"cli_demo12345678","appSecret":"（§3 替身 App Secret）"}'
+HTTP 200
+$ api owner@demo.test -X POST $B/api/v1/feishu/targets -d '{"shopId":null,"chatId":"oc_stub_service"}'
+HTTP 200
+merchantId（/me active.merchantId）：01a23538-0bf2-71d7-a2bf-a222821b1016

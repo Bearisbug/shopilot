@@ -1,0 +1,383 @@
+{
+ "OC": "01a22fdb-35df-7524-9049-eb289faaacfb",
+ "OT": "01a22fdb-3751-70e3-9286-78bc552c2615",
+ "OO": "01a22fdb-358b-7182-9a3a-0e1159d32fb0",
+ "OI": "01a22fdb-3741-72b2-bb4e-d7aa40fac9be",
+ "OS": "01a22fdb-3558-7583-ad99-b8e3859e9ebd",
+ "conv": {
+  "conversation": {
+   "id": "01a22fdb-35df-7524-9049-eb289faaacfb",
+   "shop": {
+    "id": "01a22fdb-3558-7583-ad99-b8e3859e9ebd",
+    "name": "Other TikTok VN",
+    "platform": "tiktok",
+    "market": "VN",
+    "status": "connected",
+    "readOnly": false,
+    "externalShopId": "7000003",
+    "appRegion": "global"
+   },
+   "buyerName": "Trần Minh Đức",
+   "buyerAvatarUrl": null,
+   "buyerExternalId": "7021436810468230302",
+   "buyerKind": "buyer",
+   "buyerLanguage": "vi",
+   "handlingState": "closed",
+   "handoffReason": null,
+   "claimedBy": null,
+   "version": 1,
+   "pinned": false,
+   "waitingSinceSec": null,
+   "lastBuyerAt": "2026-11-30T04:27:04.000Z",
+   "responseSlaMinutes": 15,
+   "overdue": false,
+   "canReply": true,
+   "replyBlockedReason": null
+  },
+  "readOnlyNotice": null,
+  "segment": {
+   "id": "01a22fdb-35e1-771e-bba0-cdc4f75e7d97",
+   "stage": "insale",
+   "stageSource": "auto",
+   "stageBasis": "订单 576486316948490302 IN_TRANSIT",
+   "startedAt": "2026-11-30T04:27:04.000Z"
+  },
+  "messages": [
+   {
+    "id": "01a22fdb-35e2-7495-bb37-b23201919955",
+    "direction": "in",
+    "senderRole": "buyer",
+    "senderName": "Trần Minh Đức",
+    "type": "text",
+    "text": "Cho mình hỏi mã vận đơn với ạ.",
+    "originalText": null,
+    "translation": "[译文] Cho mình hỏi mã vận đơn với ạ.",
+    "translationSource": "shopilot",
+    "payload": {},
+    "sendStatus": null,
+    "sendError": null,
+    "sentAt": "2026-11-30T04:27:04.000Z",
+    "segmentId": "01a22fdb-35e1-771e-bba0-cdc4f75e7d97"
+   },
+   {
+    "id": "01a22fdb-35e2-7495-bb37-b7d213a32e77",
+    "direction": "out",
+    "senderRole": "agent",
+    "senderName": "Rizal Hakim",
+    "type": "text",
+    "text": "Dạ đơn của anh đang được giao, anh xem mã vận đơn trong mục đơn hàng giúp shop nhé.",
+    "originalText": null,
+    "translation": null,
+    "translationSource": null,
+    "payload": {},
+    "sendStatus": "sent",
+    "sendError": null,
+    "sentAt": "2026-11-30T04:42:04.000Z",
+    "segmentId": "01a22fdb-35e1-771e-bba0-cdc4f75e7d97"
+   }
+  ],
+  "products": {},
+  "cardOrders": [],
+  "hasMore": false,
+  "draft": null,
+  "shadowDrafts": [],
+  "capabilities": {
+   "cards": [
+    "order_card",
+    "logistics_card",
+    "return_card",
+    "product_card"
+   ],
+   "productCard": {
+    "enabled": true
+   },
+   "coupons": true,
+   "endSession": true,
+   "maxTextLength": 2000,
+   "image": true
+  },
+  "events": [],
+  "openTickets": [],
+  "history": [
+   {
+    "id": "01a22fdb-35e1-771e-bba0-cdc4f75e7d97",
+    "stage": "insale",
+    "startedAt": "2026-11-30T04:27:04.000Z",
+    "endedAt": "2026-11-30T04:42:04.000Z",
+    "endReason": "resolved",
+    "claimedBy": null,
+    "messages": 2
+   }
+  ],
+  "permissions": {
+   "canClaim": false,
+   "canUnclaim": false,
+   "canSend": false,
+   "canTransfer": false,
+   "canClose": false,
+   "canChangeStage": false,
+   "canIgnoreDraft": false
+  }
+ },
+ "ticket": {
+  "ticket": {
+   "id": "01a22fdb-3751-70e3-9286-78bc552c2615",
+   "number": "T-1001",
+   "type": "internal",
+   "origin": "manual",
+   "status": "open",
+   "waitingOn": null,
+   "phase": null,
+   "platformStatus": null,
+   "shop": {
+    "id": "01a22fdb-3558-7583-ad99-b8e3859e9ebd",
+    "name": "Other TikTok VN",
+    "platform": "tiktok",
+    "market": "VN"
+   },
+   "buyerName": "Phạm Thu Hà",
+   "orderId": null,
+   "externalOrderId": null,
+   "conversationId": null,
+   "description": "确认硅胶厨具套装的耐热温度后回复买家",
+   "assignee": {
+    "id": "01a22fdb-34e3-7013-8354-ea925212cd1c",
+    "name": "Nur Aisyah"
+   },
+   "dueAt": "2026-12-02T10:00:00.000Z",
+   "dueSource": "merchant",
+   "overdue": false,
+   "remainingSec": 106061,
+   "platformDriven": false,
+   "version": 1,
+   "createdAt": "2026-12-01T04:27:05.408Z",
+   "updatedAt": "2026-12-01T04:27:05.424Z",
+   "resolvedAt": null,
+   "manualStatusAllowed": true,
+   "phases": [
+    {
+     "label": "待处理",
+     "state": "current"
+    },
+    {
+     "label": "处理中",
+     "state": "todo"
+    },
+    {
+     "label": "已解决",
+     "state": "todo"
+    }
+   ],
+   "nextActions": [
+    {
+     "kind": "status",
+     "status": "in_progress",
+     "label": "开始处理"
+    },
+    {
+     "kind": "status",
+     "status": "waiting",
+     "waitingOn": "buyer",
+     "label": "等待中 · 等买家"
+    },
+    {
+     "kind": "status",
+     "status": "waiting",
+     "waitingOn": "platform",
+     "label": "等待中 · 等平台"
+    },
+    {
+     "kind": "status",
+     "status": "waiting",
+     "waitingOn": "internal",
+     "label": "等待中 · 等内部"
+    },
+    {
+     "kind": "status",
+     "status": "resolved",
+     "label": "标为已解决"
+    }
+   ],
+   "voidReason": null,
+   "closedAt": null,
+   "remind": {
+    "remainingPercent": 20
+   }
+  },
+  "events": [
+   {
+    "id": "01a22fdb-3752-7531-9625-b224652c3f68",
+    "type": "created",
+    "source": "system",
+    "actorName": null,
+    "at": "2026-12-01T04:27:05.408Z",
+    "title": "系统建单 T-1001",
+    "detail": "指派 Nur Aisyah · 待处理 · 截止 12-02 18:00"
+   }
+  ],
+  "links": {},
+  "related": {
+   "conversation": null,
+   "order": null,
+   "afterSale": null
+  },
+  "permissions": {
+   "canChangeStatus": true,
+   "canAssign": true,
+   "canVoid": true,
+   "canChangeDue": true,
+   "canNote": true
+  },
+  "feishu": {
+   "available": false,
+   "reason": "还没有连接飞书，请管理员在「商户设置 → 通知」连接后再转发"
+  }
+ },
+ "order": {
+  "order": {
+   "id": "01a22fdb-358b-7182-9a3a-0e1159d32fb0",
+   "shop": {
+    "id": "01a22fdb-3558-7583-ad99-b8e3859e9ebd",
+    "name": "Other TikTok VN",
+    "platform": "tiktok",
+    "market": "VN"
+   },
+   "externalOrderId": "576486316948490301",
+   "buyerName": "N****n T*ị L*n",
+   "statusGroup": "to_ship",
+   "platformStatus": "AWAITING_SHIPMENT",
+   "total": "234000.00",
+   "currency": "VND",
+   "items": [
+    {
+     "name": "Bình giữ nhiệt inox 900ml",
+     "sku": "Đen nhám",
+     "qty": 1,
+     "unitPrice": "219000.00",
+     "image": "http://127.0.0.1:3360/mock/img/product/1729582718312380302.svg"
+    }
+   ],
+   "shipByAt": "2026-12-03T01:09:04.000Z",
+   "createdAt": "2026-12-01T01:07:04.000Z",
+   "updatedAt": "2026-12-01T01:09:04.000Z",
+   "tracking": {
+    "carrier": null,
+    "trackingNo": null,
+    "lastEvent": null
+   },
+   "afterSale": null,
+   "openTicket": null,
+   "recipient": {
+    "name": "N****n T*ị L*n",
+    "phone": "(+84)91*****78",
+    "masked": true,
+    "address": "25 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh, 700000"
+   },
+   "trackingEvents": [],
+   "deadlines": {
+    "rts_sla_time": "2026-12-03T01:09:04.000Z",
+    "delivery_due_time": "2026-12-11T01:09:04.000Z",
+    "delivery_sla_time": "2026-12-11T01:09:04.000Z",
+    "shipping_due_time": "2026-12-04T01:09:04.000Z",
+    "collection_due_time": "2026-12-05T01:09:04.000Z",
+    "cancel_order_sla_time": "2026-12-02T01:07:04.000Z"
+   },
+   "syncedAt": "2026-12-01T04:27:04.971Z",
+   "sellerUrl": "https://seller.tiktokshopglobalselling.com/order/detail?order_no=576486316948490301&shop_region=VN"
+  },
+  "afterSales": [],
+  "tickets": [],
+  "invoices": [],
+  "conversation": {
+   "id": "01a22fdb-35d9-765a-9c1b-08aeb4543520",
+   "handlingState": "bot",
+   "claimedByMe": false
+  },
+  "cancel": {
+   "allowed": true,
+   "reason": null
+  }
+ },
+ "invoice": {
+  "id": "01a22fdb-3741-72b2-bb4e-d7aa40fac9be",
+  "number": "INV-2026-000001",
+  "kind": "invoice",
+  "buyerName": "Trần Minh Đức",
+  "amount": "304000.00",
+  "currency": "VND",
+  "chatStatus": "skipped",
+  "chatError": null,
+  "emailStatus": "sent",
+  "emailError": null,
+  "emailTo": "duc@demo.test",
+  "pdfUrl": "/api/v1/invoices/01a22fdb-3741-72b2-bb4e-d7aa40fac9be/pdf",
+  "imageUrl": "/api/v1/files/01a22fdb-3740-708c-aa92-cd2a63fea913",
+  "createdAt": "2026-12-01T04:27:05.321Z",
+  "orderId": "01a22fdb-3589-720b-a176-0051b6b1a071",
+  "externalOrderId": "576486316948490302",
+  "conversationId": null,
+  "shop": {
+   "id": "01a22fdb-3558-7583-ad99-b8e3859e9ebd",
+   "name": "Other TikTok VN",
+   "platform": "tiktok",
+   "market": "VN"
+  },
+  "ticket": null
+ },
+ "shop": {
+  "id": "01a22fdb-3558-7583-ad99-b8e3859e9ebd",
+  "platform": "tiktok",
+  "name": "Other TikTok VN",
+  "market": "VN",
+  "status": "connected",
+  "readOnly": false,
+  "authExpiresAt": "2027-12-01T04:27:04.812Z",
+  "modes": {
+   "inHours": "assist",
+   "offHours": "assist"
+  },
+  "lastInboundAt": "2026-12-01T04:27:05.061Z",
+  "zeroInbound7d": false,
+  "metrics": null,
+  "metricsAt": null,
+  "issues": [],
+  "backfill": {
+   "state": "done",
+   "orders": 2,
+   "conversations": 3
+  },
+  "caps": {
+   "chat": true,
+   "piiMasked": true,
+   "productScope": true
+  },
+  "appKey": "mockttother01",
+  "externalShopId": "7000003",
+  "mainAccountId": null,
+  "connectedAt": "2026-11-01T04:27:04.920Z",
+  "disconnectedAt": null,
+  "capabilities": {
+   "chat": true,
+   "orders": true,
+   "piiMasked": true,
+   "productScope": true,
+   "cards": [
+    "order_card",
+    "logistics_card",
+    "return_card",
+    "product_card"
+   ],
+   "coupons": true,
+   "endSession": true,
+   "maxTextLength": 2000
+  },
+  "events": [
+   {
+    "id": "01a22fdb-3559-7495-9cba-a9a8df56a30a",
+    "kind": "connected",
+    "text": "店铺已接入（种子）",
+    "createdAt": "2026-12-01T04:27:04.909Z"
+   }
+  ]
+ }
+}

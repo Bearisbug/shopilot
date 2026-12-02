@@ -1,0 +1,2028 @@
+{
+ "run": "RUN-087（冒烟部分）",
+ "date": "2026-12-01",
+ "env": "本地（按 §3 本地行做法，实际在远端 vn-mini 执行）",
+ "time": "12:23–14:56（UTC+8）；12:36–14:42 之间执行中断约两小时（会话外暂停），中断前后代码指纹相同",
+ "version": "HEAD 8ae9106 + 未提交改动（今日看板第一批 + 手机端会话列表分组标签与对话栏顶部换行缺陷修复，DESIGN v1.43）",
+ "fingerprint": {
+  "algo": "find src drizzle scripts package.json pnpm-lock.yaml -type f -print0 | sort -z | xargs -0 shasum | shasum | cut -c1-12",
+  "files": 741,
+  "start": {
+   "local": "21f897fd9913",
+   "remote": "21f897fd9913"
+  },
+  "afterPause": {
+   "local": "21f897fd9913",
+   "remote": "21f897fd9913"
+  },
+  "end": {
+   "local": "21f897fd9913",
+   "remote": "21f897fd9913"
+  },
+  "mainSession": "21f897fd9913"
+ },
+ "tools": {
+  "node": "v26.13.0",
+  "pnpm": "11.17.0",
+  "postgres": "PostgreSQL 17.11 (Debian 17.11-1.pgdg12+2，docker compose pgvector/pgvector:pg17)",
+  "pgvector": "0.8.7",
+  "playwright": "@playwright/test 1.64.0",
+  "browser": "chromium-headless-shell 1248（HeadlessChrome/156.0.8078.4），1440×900、zh-CN、Asia/Kuala_Lumpur；TC-KB-001 第 5 步内嵌 PDF 预览另用远端 Google Chrome 158.0.8127.37 无头（channel chrome）补看，与 headless shell 不同时开",
+  "api": "curl（§3 curl 会话函数原样 source）+ jq",
+  "envFile": "AI_MODE=stub、MOCK_PLATFORM=1、KNOWLEDGE_MODE=stub、FEISHU_MODE=stub（逐行 grep -cx 计数各为 1，没读值）；DEEPSEEK_API_KEY 行计数 0"
+ },
+ "baselines": [
+  "S：12:27 pnpm db:reset && pnpm db:seed，/api/health 返回 service=shopilot、db=ok，模拟器标题「Shopilot 模拟器」；在 S 上依次跑 TC-PERM-002、TC-AUTH-004、TC-TODAY-006、TC-PERM-001、TC-PERM-005、TC-AUTH-001、TC-SHOP-001、TC-AI-001、TC-TKT-001、TC-ORD-015、TC-KB-001、TC-KB-024、TC-FEISHU-005、TC-FEISHU-011",
+  "T：14:51 重置 + 种子，就绪判定同上，再执行 pnpm scenario today-board（输出见 run-087-TC-TODAY-001-scenario.txt），跑 TC-TODAY-001",
+  "收尾：14:56 再做一次 pnpm db:reset && pnpm db:seed，/api/health db=ok，库里商户 2 个（Demo Store、Other Store）、知识库资料 0、飞书投递 0"
+ ],
+ "verdicts": {
+  "TC-AUTH-001": {
+   "result": "通过",
+   "note": "第 1 步表单标签为「工作邮箱、密码、你的姓名、商户名、商户时区」，时区默认显示「Asia/Kuala_Lumpur（UTC+8）」（全角括号）；第 2 步 POST /api/v1/signup 201 并跳 /shops/connect；第 3 步侧栏依次为今日看板、工作台、工单、订单与开票、数据、接待设置、店铺与连接、团队与权限、用量与套餐、商户设置；第 5 步发件箱 verify_email；第 6 步成员只有「测试店主」一行：账号所有者、管理员、在线"
+  },
+  "TC-SHOP-001": {
+   "result": "通过",
+   "note": "第 3 步凭证检查「2 / 2 项通过」：Partner ID 与 Key 匹配、「已识别为全球控制台（open.shopee.com）」（页面对 sg 区域的写法）、推送回调已改为 Shopilot 订阅 9 类推送，带「下一步：授权店铺」；第 6 步 PH「不能收发」并写原因，带「准备清单第 4 项」链接（/shops/connect/shopee/guide#item-4），三家买家姓名地址都写「被平台隐藏」；第 7 步提示「接入完成：3 家店开始接收买家消息，历史记录在后台拉取」；第 8 步列表 MY、SG「正常」、PH「需处理 · 聊天不可用」，接待模式 shadow / shadow；列表页没有回补列，回补状态在店铺抽屉「历史回补」读到三家都是「已完成」（证据 run-087-TC-SHOP-001-8b.txt）；第 9 步买家发出后 2076 ms 出现在 signup1 的待认领"
+  },
+  "TC-AUTH-004": {
+   "result": "通过",
+   "note": "第 3 步被带回 /login?next=%2Fwb；第 5 步带 -d '{}' 退出 200、随后 /me 401 unauthenticated；括号补充（不带请求体与 Content-Type）退出同样 200；第 6 步登录记录有 12:29 agent@demo.test 成功（与第 1 步同一分钟）。第一遍作废见 summary.void"
+  },
+  "TC-TODAY-006": {
+   "result": "通过",
+   "note": "owner、lead 登录落 /today，侧栏第一项今日看板、有「数据」→/dashboard；agent 落 /wb、侧栏第一项今日看板、无「数据」；/login?next=/tickets 登录后到 /tickets"
+  },
+  "TC-TODAY-001": {
+   "result": "通过",
+   "note": "标签标题「今日看板 · Shopilot」（页头大标题为问候「下午好，Nur Aisyah」，同 RUN-084 判法按标签标题判）；无「考核目标线」按钮；待办：等我回复 5（最急已超时 40 分）、待处置 AI 草稿 2、我的未结工单 1（6 小时内到期 1 · 已超时 0）；店铺卡只有 Demo Shopee MY；简报第一句「你名下最急的买家 today.a4f07329 已超过 12 小时回复时限 40 分；…」，「40 分」红色 rgb(180, 35, 24)，第三句「本月 AI 草稿帮你原样发送 2 条、改后发送 1 条。」；我的指标「本月本人数据，对比上月」；队列 5 条按已超时 40 分、剩 19 分、5 时 59 分、9 时 9 分、11 时 14 分升序，已超时那条标红，「在工作台查看」→ /wb?view=mine，地址仍是 /today；考核进度 Shopee 人工首响「达标」、12 小时回复率「未设目标」；AI 帮我原样 2、改后 1；接口 200、role agent、7 个键齐、shops 只有 Demo Shopee MY"
+  },
+  "TC-AI-001": {
+   "result": "通过",
+   "note": "登记遍为第二遍（买家 AI001 Buyer 087-2）：第 1 步 code 10 HTTP 200；第 2 步列表行 976 ms 出现、侧栏「AI 草稿」1→2（8.1 秒）、列表头「AI 1」→「AI 2」；第 3 步置信度 0.85 与三个按钮；第 4 步已发送、在我处理中；第 5 步模拟器 1 条卖家消息与草稿相同；第 6 步 10 秒后刷新本方消息仍 1 条（库内 1 条）；第 7 步用量 1→2、辅助草稿 1→2。第一遍作废：第 4 步点完「认领并发送」后脚本查询写错列名（message 表没有 status 列）中止，未做观察，证据改名 run-087-TC-AI-001-void-*"
+  },
+  "TC-AI-002": {
+   "result": "阻塞",
+   "step": "前置",
+   "expected": ".env 中 AI_MODE=deepseek、DEEPSEEK_API_KEY 已填后重启并过就绪判定",
+   "actual": "vn-mini 的 .env 没有 DEEPSEEK_API_KEY（grep -c 计数 0，没读值）；本轮不往远端拷密钥、不改 AI_MODE，第 1 步起未执行",
+   "judge": "环境问题（缺密钥），同 RUN-081、RUN-082、RUN-084",
+   "ev": "docs/test-runs/run-087-TC-AI-002-blocked.txt"
+  },
+  "TC-TKT-001": {
+   "result": "通过",
+   "note": "登记遍工单 T-1007：第 1 步 TikTok type 12 HTTP 200；第 2 步列表行「退货退款 · 待处理 · 待审核 · 剩 47 小时 59 分 · 平台截止 · Arif Rahman」，D1=2026-12-03T06:43:15Z；第 3 步弹层关闭、「等待中 · 等买家」、模拟器 AWAITING_BUYER_SHIP；第 4 步「处理中 · 待验货」，接口截止 06:43:25Z 与 D1 不同（页面同一分钟 12-03 14:43，用例已注明以接口为准）；第 5 步模拟器 RETURN_OR_REFUND_REQUEST_COMPLETE、工单 resolved；第 6 步时间线 6 条顺序与预期一致，人工动作标「页面」、平台事件标「平台」。第一遍作废：第 3 步「处理申请」按钮定位同时命中 2 个元素（另一个是 aria-label 里含「处理申请」的「由平台事件关闭」禁用按钮），脚本在点击前中止，T-1006 留在待处理；与 RUN-084 同一原因"
+  },
+  "TC-ORD-015": {
+   "result": "通过",
+   "note": "发票 INV-2026-000002（订单 2612018QCJ0Z01）：第 1 步类型 Invoice 选中、订单与商品行预填；第 2 步弹层关闭，页面 toast「已生成 INV-2026-000002 / 图片已发到聊天，邮件已发到 invoice1@demo.test」（复核改判：脚本只在 main 里找发票号，toast 在 main 外，截图 run-087-TC-ORD-015-2.png 可见）；第 3 步模拟器收到 1 张卖家图片；第 4 步 invoice1@demo.test、模板 invoice、1 个附件 INV-2026-000002.pdf，主题含发票号；第 5 步行内「聊天已发送 · 邮件已发送」；第 6 步 application/pdf、13,502 字节、Content-Disposition attachment，抽出文字含发票号与「Demo Buyer Sdn Bhd」。第 6 步脚本第一次点 PDF 后 20 秒内没收到 download 事件而中止，随后新开上下文重点同一链接立即下载；收尾前按原顺序（发件箱→发票列表→点 PDF）复现 3 次都在约 60 ms 内触发下载，未能复现，不判缺陷"
+  },
+  "TC-PERM-001": {
+   "result": "通过",
+   "note": "第 1 步 owner 侧栏顺序与预期一致、无知识库、无用量卡，收起后侧栏只剩「展开侧栏」按钮，顶栏无「助手」；「收起侧栏」按钮被 Next dev 左下角开发指示器挡住，脚本改用 DOM click 触发；第 2 步 lead 侧栏今日看板、工作台（含他人处理中）、工单、订单与开票、数据、接待设置；第 3 步 agent 今日看板、工作台五个子项、工单、订单与开票；第 4 步三个 nav-summary 都 200 且无 usage 键；第 5 步 /reception 子导航五项顺序一致；第 6 步 lead 进 /reception/knowledge、子导航只有知识库。第一遍作废见 summary.void"
+  },
+  "TC-PERM-002": {
+   "result": "通过",
+   "note": "三个接口都 403 /errors/forbidden；/reception 原位显示「这个页面只对管理员开放」与「返回工作台」，点后到 /wb；审计近 7 天、操作人 Nur Aisyah 共 3 条「被拒绝：…」，库内 permission_denied 计数 3"
+  },
+  "TC-PERM-005": {
+   "result": "通过",
+   "note": "GET 5 个、POST 5 个全部 404 /errors/not-found；/wb/<OC> 显示「找不到或已删除」；第 4 步会话、订单、发票、店铺响应与前置逐字节相同，工单只差 remainingSec（106061→106055，按当前时间计算的剩余秒数），时间线没有 cross 备注（复核改判：脚本整份比较把 remainingSec 算成变化）"
+  },
+  "TC-KB-001": {
+   "result": "通过",
+   "note": "登记遍为第二遍：第 1 步页签依次问答、经验卡、待审核、学习、资料、产品、测试问答，打开时选中问答，子导航选中知识库，点资料后 tab=docs、「资料 0 / 500」与空态原文；第 2 步两个文件 3.0 MB、1.0 MB「等待上传」，格式与大小限制原文，按钮「上传 2 个文件」；第 3 步分类售后政策、全部站点，两个文件「已上传，排队解析」、「已上传 2 个」、按钮变「完成」；第 4 步 5.1 秒两行都「可用」、AI 可用开、2 / 500；第 5 步地址带 doc=<ID>，抽屉标题「保修政策.pdf」、可用、1 段分块、售后政策、全部站点、上传人林晓，chromium-headless-shell 的 navigator.pdfViewerEnabled=false，「原文件」显示「这个浏览器不能直接预览 PDF」，按 §3 改用远端 Chrome 158 无头补看：pdfViewerEnabled=true，抽屉里内嵌 iframe（637×628）显示 2 页 PDF 阅读器（证据 run-087-TC-KB-001-5-chrome.png，补看时 KB-001 的资料已被 KB-024 前置 kbclear 删掉，重新上传同一份保修政策.pdf 后看，看完 kbclear）；第 6 步 docTab=parsed、#1「替身解析：保修政策.pdf」，刷新后抽屉仍开在「解析内容（1 段）」；第 7 步 xlsx 无内嵌预览、原文提示、有「下载原文件」；第 8 步接口 2 条 ready、aiEnabled true、markets [ALL]、partsCount/chunksCount 1、counts {total:2,limit:500}。第一遍作废：第 3 步选完分类后读「适用站点」时脚本定位命中 2 个元素中止，未点上传；重跑前先 kbclear 恢复前置"
+  },
+  "TC-KB-024": {
+   "result": "通过",
+   "note": "第 2 步 8.9 秒打开，员工看到「依据：《保修政策.md》」，文件名不是链接；第 3 步 lastRequest kind=draft，knowledge[0] n=1、title 保修政策.md、text 含「保修 12 个月」，system 含规则原文；第 4 步 routes 两组 rewritten / original，mode 都是 hybrid、无 error，首条命中都是保修政策.md；第 5 步新标签 /reception/knowledge?tab=docs&doc=<保修政策.md ID>，抽屉标题保修政策.md（脚本取到的选中页签是抽屉里的「原文件」，因为抽屉打开时页面页签被设为 aria-hidden；截图 run-087-TC-KB-024-5.png 里资料页签选中，复核符合）；第 6 步买家收到 1 条，与草稿相同，不含依据、文件名、片段编号。前置与后置 kbclear 后资料数 0"
+  },
+  "TC-FEISHU-005": {
+   "result": "通过",
+   "note": "第 1 步 type 13 与 type 14 各一条 HTTP 200；第 2 步 1.0 秒出卡，标题「待认领 · Demo TikTok TH」、发往 Shopilot 客服群（替身）、待认领卡、标题颜色橙色、已发出（替身）；第 3 步正文第一行、字段行「平台 TikTok Shop · 泰国　买家 FS005 Buyer 087　已等 不到 1 分钟」、无转人工原因、最近对话与译文行与预期一致；第 4 步「认领」→ /wb/<会话>?claim=1&m=<商户>，「打开会话」→ /wb/<会话>?m=<商户>，商户 ID 与 /me 的 active.merchantId 相同（复核改判：脚本按链接文字找「认领」，发件箱页把按钮渲染成「按钮「认领」→ <链接>」，链接文字就是网址）；第 5 步待认领里有该会话，ID 与链接一致"
+  },
+  "TC-FEISHU-011": {
+   "result": "通过",
+   "note": "买家 FS011 X 087c、FS011 Y 087c：第 1 步打开 L1 后提示「已认领」，地址 /wb/<C>（无 claim 与 m），头部「Demo TikTok TH · 我处理中」，输入框可用；第 2 步刷新后无提示，审计 conversation_claimed 计数 1；第 3 步再开 L1 无提示、计数仍 1；第 4 步 L2 打开 D，地址 /wb/<D>，D 仍待认领（awaiting_human）、头部有「认领」、无提示。前两次脚本在取卡片链接时中止（未执行任何步骤）：留下买家 FS011 X/Y 087、087b 的待认领会话与卡片，不影响判定"
+  }
+ },
+ "summary": {
+  "total": 16,
+  "pass": 15,
+  "fail": 0,
+  "blocked": 1,
+  "manual": 0,
+  "void": [
+   "TC-AUTH-004 第一遍：第 1 步登录后按「按钮」角色找账号卡（实为链接）超时中止，无观察、无证据文件",
+   "TC-PERM-001 第一遍：第 1 步点「收起侧栏」被 Next dev 开发指示器拦截超时中止，截图被第二遍覆盖",
+   "TC-AI-001 第一遍：第 4 步点完「认领并发送」后脚本 SQL 写错列名中止，证据 run-087-TC-AI-001-void-*",
+   "TC-TKT-001 第一遍：第 3 步「处理申请」定位命中 2 个元素中止，T-1006 留在待处理，证据 run-087-TC-TKT-001-void-2.png",
+   "TC-KB-001 第一遍：第 3 步读「适用站点」定位命中 2 个元素中止（未点上传），证据 run-087-TC-KB-001-void-*"
+  ],
+  "recheck": [
+   "TC-PERM-005 第 4 步",
+   "TC-ORD-015 第 2 步",
+   "TC-KB-024 第 5 步",
+   "TC-FEISHU-005 第 4 步"
+  ]
+ },
+ "deviations": [
+  "模拟器一侧操作（新建买家、发消息、下单、推进、申请退货、买家寄回）与买家视图读取都走 /api/mock/sim/* 接口，没开模拟器页面；AI 替身「最近一次请求」用 GET /api/dev/ai-stub 读（同 RUN-084）",
+  "TC-KB-001 第 5 步内嵌 PDF 预览用远端 Google Chrome 158 无头补看（chromium-headless-shell 没有 PDF 阅读器），补看前重新上传了同一份 PDF",
+  "TC-PERM-001 第 1 步「收起侧栏」「展开侧栏」用 DOM click：Next dev 模式左下角开发指示器（「1 Insight」气泡）在 1440×900 下盖住这个按钮，Playwright 真实点击被拦截；只出现在 next dev，生产构建没有这个指示器",
+  "spr 经本机已有的直连 Tailscale 主连接同步与执行时第一条命令用了 2 分 29 秒，之后改用经大阪跳板（ssh -J root@100.98.235.121）的独立主连接执行远端命令；代码同步只在开跑时做了一次（spr），之后两端指纹三次一致",
+  "§3 的 kbclear 在 bash 下 source 执行，没有 zsh 分词问题"
+ ],
+ "observations": [
+  "TC-ORD-015 第 6 步第一次点击 PDF 未触发下载（见该条），复现 3 次未再出现",
+  "TC-TKT-001、RUN-084 两轮都遇到「处理申请」可访问名同时命中禁用按钮「由平台事件关闭（不可用：…用上方「处理申请」处理）」：读屏或按名称定位的工具会撞上，属可访问名设计观察，不判缺陷"
+ ],
+ "observations_by_case": {
+  "TC-AI-001-void": {
+   "tc": "TC-AI-001",
+   "start": "12:36:32",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "12:36:39",
+     "simConv": "5626105347885853941",
+     "pushes": [
+      {
+       "event": 10,
+       "http": 200,
+       "summary": "聊天 买家：我的包裹到哪了"
+      }
+     ]
+    },
+    "2": {
+     "ok": null,
+     "at": "12:36:47",
+     "sidebarBefore": "AI 草稿 1",
+     "sidebarAfter": "AI 草稿 2",
+     "sidebarChangedMs": 8131,
+     "headerBefore": "1 家店 · 待认领 1 · AI 1",
+     "headerAfter": "1 家店 · 待认领 1 · AI 2",
+     "rowAppearedMs": 986,
+     "rowText": "A AI001 Buyer 087 12:36 Shopee · MY Demo Shopee MY 我的包裹到哪了 AI 草稿待审 · 售前",
+     "ev": "run-087-TC-AI-001-2.png"
+    },
+    "3": {
+     "ok": true,
+     "at": "12:36:47",
+     "convId": "01a22fe3-f8d7-77f0-9d94-b6098c128197",
+     "draftDb": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。|0.85|assist|generated",
+     "cardText": "AI AI 草稿 售前 置信度 0.85 您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。 认领并发送 改后发送 忽略",
+     "buyerMsgVisible": 2,
+     "buttons": {
+      "认领并发送": true,
+      "改后发送": true,
+      "忽略": true
+     },
+     "ev": "run-087-TC-AI-001-3.png"
+    }
+   },
+   "pre": {
+    "U": 0,
+    "A0": 0,
+    "ev": "run-087-TC-AI-001-0.png"
+   }
+  },
+  "TC-AI-001": {
+   "tc": "TC-AI-001",
+   "start": "14:42:08",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "14:42:14",
+     "simConv": "9553900910998544210",
+     "pushes": [
+      {
+       "event": 10,
+       "http": 200,
+       "summary": "聊天 买家：我的包裹到哪了"
+      }
+     ]
+    },
+    "2": {
+     "ok": null,
+     "at": "14:42:22",
+     "sidebarBefore": "AI 草稿 1",
+     "sidebarAfter": "AI 草稿 2",
+     "sidebarChangedMs": 8116,
+     "headerBefore": "1 家店 · 待认领 1 · AI 1",
+     "headerAfter": "1 家店 · 待认领 1 · AI 2",
+     "rowAppearedMs": 976,
+     "rowText": "A AI001 Buyer 087-2 14:42 Shopee · MY Demo Shopee MY 我的包裹到哪了 AI AI 接待中 · 售前",
+     "ev": "run-087-TC-AI-001-2.png"
+    },
+    "3": {
+     "ok": true,
+     "at": "14:42:23",
+     "convId": "01a23056-f448-76de-8d74-f8c37664c7b5",
+     "draftDb": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。|0.85|assist|generated",
+     "cardText": "AI AI 草稿 售前 置信度 0.85 您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。 认领并发送 改后发送 忽略",
+     "buyerMsgVisible": 2,
+     "buttons": {
+      "认领并发送": true,
+      "改后发送": true,
+      "忽略": true
+     },
+     "ev": "run-087-TC-AI-001-3.png"
+    },
+    "4": {
+     "ok": true,
+     "at": "14:42:24",
+     "draftGone": true,
+     "sentVisible": true,
+     "inMineApi": true,
+     "mineLink": "我处理中 3",
+     "dbOut": "out|sent|1",
+     "ev": "run-087-TC-AI-001-4.png"
+    },
+    "5": {
+     "ok": true,
+     "at": "14:42:24",
+     "sellerMsgs": [
+      {
+       "sender": "seller",
+       "kind": "text",
+       "text": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。"
+      }
+     ],
+     "ev": "run-087-TC-AI-001-5.json"
+    },
+    "6": {
+     "ok": true,
+     "at": "14:42:37",
+     "pageExactMatches": 1,
+     "listMatches": 0,
+     "dbOutCount": "1",
+     "ev": "run-087-TC-AI-001-6.png"
+    },
+    "7": {
+     "ok": true,
+     "at": "14:42:39",
+     "U": 1,
+     "U1": 2,
+     "A0": 1,
+     "A1": 2,
+     "page": "用量与套餐 基础版 · 月付 · 计费周期 12-01 至 01-01 2 本期 AI 出稿（次）· 12-01 至今 近 7 天 自动发送 辅助草稿 影子生成 本期费用 USD 49.00 基础版月费 · 超量 USD 0.00 预计周期末出稿 62 次 额度的 3% 日均出稿 2 次 本期还剩 31 天 本期出稿额度 用尽后停止 AI 出稿，新会话直接进入待认领 已用 2 次 2,000 次 套餐额度 2,000 加购额度 0 剩余 1,998 影子模式也计入出稿 影子模式下 AI 起草的回复不发送、不给员工看，但同样计 1 次出稿。新接入的店默认是影子模式。 去接待设置 按店铺用量 12-01 至 01-01 2 次 Demo Shopee MY 2 100% AI 独立解决 会话段结束时没有人工参与 0 段 还没有结束的 AI 接待段 本期有开段时为辅助或自动模式的会话段结束后，这里显示 AI 独立解决的占比。 出稿来源 本期，按接待模式 提醒 自动发送 0 / 2 AI 直接回复买家 辅助草稿 2 / 2 员工采纳或改写后发送 影子生成 0 / 2 只生成不发送，也计出稿 当前套餐 01-01 自动续费 续费设置 基础版 USD 49.00 / 月 店铺 4 / 5 出稿 2,000 次 / 月 至 01-01 加购 付款 发票 提醒 套餐 用量提醒发给 80%、100%",
+     "ev": "run-087-TC-AI-001-7.png"
+    }
+   },
+   "pre": {
+    "U": 1,
+    "A0": 1,
+    "ev": "run-087-TC-AI-001-0.png"
+   },
+   "end": "14:42:39"
+  },
+  "TC-AUTH-001": {
+   "tc": "TC-AUTH-001",
+   "start": "12:32:24",
+   "steps": {
+    "1": {
+     "ok": null,
+     "at": "12:32:25",
+     "labels": [
+      "工作邮箱",
+      "密码",
+      "你的姓名",
+      "商户名",
+      "商户时区"
+     ],
+     "timezoneDefault": "Asia/Kuala_Lumpur（UTC+8）",
+     "createButton": true,
+     "ev": "run-087-TC-AUTH-001-1.png"
+    },
+    "2": {
+     "ok": true,
+     "at": "12:32:26",
+     "signupStatus": 201,
+     "url": "/shops/connect",
+     "main": "接入平台应用\n\n第 1 步，共 4 步 · 先在平台建一个应用，Shopilot 带你做\n\n1\n选择平台\n（当前）\n两个平台选一\n2\n应用凭证\n粘贴后自动校验\n3\n授权店铺\n店主账号确认\n4\n检查并完成\n能力 · 历史记录 · AI\n选择要连接的平台\n\n两个平台都要先由你在平台上建一个应用；已经有了就直接填\n\nShopee\n\n在 Shopee 开放平台建一个 Seller In-house System 应用\n\n需要准备\n中国营业执照\n店铺主账号\n近 30 天至少 30 单\n客户经理邮箱\n\n缺了哪项先问你的客户经理；不缺也能先看步骤。\n\n已有应用，直接填\n还没有应用，跟着建\nTikTok Shop\n\n在 TikTok Shop Partner Center 用店铺账号建一个自研应用\n\n需要准备\n已通过平台资质审核（KYB）的店铺账号\n已绑定的客户经理\n\n缺了哪项先问你的客户经理；不缺也能先",
+     "ev": "run-087-TC-AUTH-001-2.png"
+    },
+    "3": {
+     "ok": null,
+     "at": "12:32:27",
+     "links": [
+      {
+       "t": "今日看板",
+       "h": "/today"
+      },
+      {
+       "t": "工作台",
+       "h": "/wb"
+      },
+      {
+       "t": "待认领",
+       "h": "/wb?view=queue"
+      },
+      {
+       "t": "AI 草稿",
+       "h": "/wb?view=ai"
+      },
+      {
+       "t": "我处理中",
+       "h": "/wb?view=mine"
+      },
+      {
+       "t": "他人处理中",
+       "h": "/wb?view=team"
+      },
+      {
+       "t": "已结束",
+       "h": "/wb?view=done"
+      },
+      {
+       "t": "工单",
+       "h": "/tickets"
+      },
+      {
+       "t": "订单与开票",
+       "h": "/orders"
+      },
+      {
+       "t": "数据",
+       "h": "/dashboard"
+      },
+      {
+       "t": "接待设置",
+       "h": "/reception"
+      },
+      {
+       "t": "店铺与连接",
+       "h": "/shops"
+      },
+      {
+       "t": "团队与权限",
+       "h": "/team"
+      },
+      {
+       "t": "用量与套餐",
+       "h": "/billing"
+      },
+      {
+       "t": "商户设置",
+       "h": "/settings"
+      }
+     ],
+     "ev": "run-087-TC-AUTH-001-3.png"
+    },
+    "4": {
+     "ok": true,
+     "at": "12:32:27",
+     "active": {
+      "merchantId": "01a22fe0-19dd-7251-9531-e2e38d914935",
+      "merchantName": "Signup Store",
+      "timezone": "Asia/Kuala_Lumpur",
+      "membershipId": "01a22fe0-19df-75a7-88ef-20608465c755",
+      "role": "admin",
+      "isOwner": true,
+      "shopIds": null,
+      "shops": [],
+      "disconnectedShops": [],
+      "permissions": [
+       "wb.handle",
+       "wb.transfer",
+       "wb.team",
+       "wb.allShops",
+       "orders.use",
+       "tickets.own",
+       "tickets.manage",
+       "dashboard.view",
+       "today.view",
+       "assessment.manage",
+       "reception.manage",
+       "knowledge.manage",
+       "products.manage",
+       "shops.manage",
+       "team.manage",
+       "billing.manage",
+       "billing.owner",
+       "settings.manage",
+       "settings.owner"
+      ],
+      "merchantStatus": "active"
+     },
+     "ev": "run-087-TC-AUTH-001-4.png"
+    },
+    "5": {
+     "ok": null,
+     "at": "12:32:28",
+     "outboxHead": "发件箱\n\n本期邮件不外发，邀请、重置密码、提醒、发票邮件都写在这里。链接可直接点开。\n\n邮件\n飞书卡片\n按收件人筛选\n筛选\nsignup1@demo.test\n2026/12/1 12:32:25\n确认你的 Shopilot 邮箱\nverify_email\nduc@demo.test\n2026/12/1 12:27:05\nInvoice INV-2026-000001 from Other Store\ninvoice · 1 个附件\nkittipong@demo.test\n2026/12/1 12:27:05\nReceipt RCT-2026-000001 from Demo Store\ninvoice · 1 个附件\nhafiz@demo.test\n2026/12/1 12:27:05\nInvoice INV-2026-000001 from Demo Store\ninvoice · 1 个附件\n\n选一封邮件\n\n左侧点开后在这里看正文、链接与附件。",
+     "db": "signup1@demo.test|verify_email|确认你的 Shopilot 邮箱",
+     "ev": "run-087-TC-AUTH-001-5.png"
+    },
+    "6": {
+     "ok": null,
+     "at": "12:32:29",
+     "rows": [
+      "测 测试店主 账号所有者 signup1@demo.test 本周处理 — 管理员 全部店铺 在线"
+     ],
+     "ev": "run-087-TC-AUTH-001-6.png"
+    }
+   },
+   "end": "12:32:29"
+  },
+  "TC-AUTH-004": {
+   "tc": "TC-AUTH-004",
+   "start": "12:29:23",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "12:29:24",
+     "url": "/wb",
+     "account": "N Nur Aisyah · Demo Store 员工 agent@demo.test",
+     "loginAt": "12:29:24",
+     "ev": "run-087-TC-AUTH-004-1.png"
+    },
+    "2": {
+     "ok": true,
+     "at": "12:29:25",
+     "url": "/login",
+     "ev": [
+      "run-087-TC-AUTH-004-2a.png",
+      "run-087-TC-AUTH-004-2.png"
+     ]
+    },
+    "3": {
+     "ok": true,
+     "at": "12:29:25",
+     "url": "/login?next=%2Fwb",
+     "ev": "run-087-TC-AUTH-004-3.png"
+    },
+    "4": {
+     "ok": true,
+     "at": "12:29:25",
+     "login": "200",
+     "me": 200,
+     "email": "agent@demo.test"
+    },
+    "5": {
+     "ok": true,
+     "at": "12:29:25",
+     "signOut": 200,
+     "me": 401,
+     "type": "/errors/unauthenticated",
+     "signOutNoBody": "200",
+     "meAfterNoBody": 401,
+     "ev": "run-087-TC-AUTH-004-4-5.txt"
+    },
+    "6": {
+     "ok": true,
+     "at": "12:29:27",
+     "step1Minute": "12:29",
+     "agentSuccessRows": [
+      "12-01 12:29 Nur Aisyah agent@demo.test 成功 127.0.0.1 curl/8.7.1",
+      "12-01 12:29 Nur Aisyah agent@demo.test 成功 127.0.0.1 curl/8.7.1",
+      "12-01 12:29 Nur Aisyah agent@demo.test 成功 127.0.0.1 Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+      "12-01 12:28 Nur Aisyah agent@demo.test 成功 127.0.0.1 Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+      "12-01 12:28 Nur Aisyah agent@demo.test 成功 127.0.0.1 Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+      "12-01 12:28 Nur Aisyah agent@demo.test 成功 127.0.0.1 curl/8.7.1"
+     ],
+     "ev": "run-087-TC-AUTH-004-6.png"
+    }
+   },
+   "end": "12:29:27"
+  },
+  "TC-FEISHU-005": {
+   "tc": "TC-FEISHU-005",
+   "start": "14:49:04",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "14:49:05",
+     "shopId": "7000002",
+     "simConv": "7494560109732399983",
+     "pushes": [
+      {
+       "event": 14,
+       "http": 200,
+       "summary": "聊天 买家：Halo, kamera ini bisa dipakai di Mac?"
+      },
+      {
+       "event": 13,
+       "http": 200,
+       "summary": "新会话段 FS005 Buyer 087"
+      }
+     ]
+    },
+    "2": {
+     "ok": null,
+     "at": "14:49:07",
+     "cardWithinMs": 1019,
+     "listTop": "Shopilot 客服群（替身） 2026/12/1 14:49:05 待认领 · Demo TikTok TH 待认领卡 · 已发出（替身）",
+     "head": "待认领 · Demo TikTok TH 发往 Shopilot 客服群（替身） · 待认领卡 · 标题颜色 橙色 · 已发出（替身，未真的发到飞书） · 尝试 1 次 · om_stub_517a4f3a2f6e4c3ea9b59e0c143235ac",
+     "ev": "run-087-TC-FEISHU-005-2.png"
+    },
+    "3": {
+     "ok": null,
+     "at": "14:49:07",
+     "body": "AI 总结　AI 替身总结：买家发来新消息，正在等待客服认领。\n\n平台 TikTok Shop · 泰国　买家 FS005 Buyer 087　已等 不到 1 分钟\n\n最近对话\n\n买家 14:49　Halo, kamera ini bisa dipakai di Mac?\n译文：[译文] Halo, kamera ini bisa dipakai di Mac?\n\n按钮「认领」→ http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?claim=1&m=01a22fdb-34cd-72a5-8672-373a50b477fb\n\n按钮「打开会话」→ http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?m=01a22fdb-34cd-72a5-8672-373a50b477fb\n\nShopilot · 会话进入待认领，同一段会话只推一次，处理人取消认领后再推",
+     "ev": [
+      "run-087-TC-FEISHU-005-3.png",
+      "run-087-TC-FEISHU-005-3.json"
+     ]
+    },
+    "4": {
+     "ok": false,
+     "at": "14:49:08",
+     "links": [
+      {
+       "t": "http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?claim=1&m=01a22fdb-34cd-72a5-8672-373a50b477fb",
+       "h": "http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?claim=1&m=01a22fdb-34cd-72a5-8672-373a50b477fb"
+      },
+      {
+       "t": "http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?m=01a22fdb-34cd-72a5-8672-373a50b477fb",
+       "h": "http://127.0.0.1:3360/wb/01a2305d-394c-702f-a8e4-e88916616d55?m=01a22fdb-34cd-72a5-8672-373a50b477fb"
+      }
+     ],
+     "merchantId": "01a22fdb-34cd-72a5-8672-373a50b477fb",
+     "convId": "01a2305d-394c-702f-a8e4-e88916616d55"
+    },
+    "5": {
+     "ok": true,
+     "at": "14:49:08",
+     "rowHref": "/wb/01a2305d-394c-702f-a8e4-e88916616d55?view=queue",
+     "url": "/wb/01a2305d-394c-702f-a8e4-e88916616d55?view=queue",
+     "ev": "run-087-TC-FEISHU-005-5.png"
+    }
+   },
+   "pre": {
+    "connect": [
+     "HTTP 200",
+     "HTTP 200"
+    ]
+   },
+   "end": "14:49:08"
+  },
+  "TC-FEISHU-011": {
+   "tc": "TC-FEISHU-011",
+   "start": "14:50:12",
+   "steps": {
+    "1": {
+     "ok": null,
+     "at": "14:50:21",
+     "url": "/wb/01a2305e-4350-700d-9a04-87c9e47128c7",
+     "toasts": [
+      "已认领"
+     ],
+     "hasMineLabel": true,
+     "composerEnabled": true,
+     "claimButtons": 0,
+     "db": "human|01a22fdb-34cf-73ba-b394-0ec53e0d0c1e",
+     "ev": "run-087-TC-FEISHU-011-1.png"
+    },
+    "2": {
+     "ok": true,
+     "at": "14:50:24",
+     "toasts": [],
+     "auditCount": "1",
+     "ev": "run-087-TC-FEISHU-011-2.png"
+    },
+    "3": {
+     "ok": true,
+     "at": "14:50:27",
+     "url": "/wb/01a2305e-4350-700d-9a04-87c9e47128c7",
+     "toasts": [],
+     "auditCount": "1",
+     "ev": "run-087-TC-FEISHU-011-3.png"
+    },
+    "4": {
+     "ok": true,
+     "at": "14:50:30",
+     "url": "/wb/01a2305e-473c-7674-baab-0ffe88e37926",
+     "toasts": [],
+     "claimButtons": 1,
+     "db": "awaiting_human|-",
+     "ev": "run-087-TC-FEISHU-011-4.png"
+    }
+   },
+   "pre": {
+    "connect": [
+     "HTTP 200",
+     "HTTP 200"
+    ],
+    "L1": "http://127.0.0.1:3360/wb/01a2305e-4350-700d-9a04-87c9e47128c7?claim=1&m=01a22fdb-34cd-72a5-8672-373a50b477fb",
+    "L2": "http://127.0.0.1:3360/wb/01a2305e-473c-7674-baab-0ffe88e37926?m=01a22fdb-34cd-72a5-8672-373a50b477fb",
+    "C": "01a2305e-4350-700d-9a04-87c9e47128c7",
+    "D": "01a2305e-473c-7674-baab-0ffe88e37926",
+    "ev": [
+     "run-087-TC-FEISHU-011-pre-X.png",
+     "run-087-TC-FEISHU-011-pre-Y.png"
+    ]
+   },
+   "end": "14:50:30"
+  },
+  "TC-KB-001-void": {
+   "tc": "TC-KB-001",
+   "start": "14:46:39",
+   "steps": {
+    "1": {
+     "ok": null,
+     "at": "14:46:42",
+     "subnavCurrent": "知识库",
+     "tabsBefore": [
+      {
+       "t": "问答",
+       "sel": "true"
+      },
+      {
+       "t": "经验卡",
+       "sel": "false"
+      },
+      {
+       "t": "待审核",
+       "sel": "false"
+      },
+      {
+       "t": "学习",
+       "sel": "false"
+      },
+      {
+       "t": "资料",
+       "sel": "false"
+      },
+      {
+       "t": "产品",
+       "sel": "false"
+      },
+      {
+       "t": "测试问答",
+       "sel": "false"
+      }
+     ],
+     "url": "/reception/knowledge?tab=docs",
+     "panel": "资料 0 / 500 上传后在后台解析，完成后 AI 才会引用 分类管理 上传资料 还没有资料。把产品手册、保修与退换政策拖到这里 AI 出稿前会先查这里的资料，回答产品参数、保修与政策问题。支持 PDF、Word（docx）、Excel（xlsx、xls）、CSV、图片（JPG、PNG、WebP、GIF、BMP、TIFF、HEIC）、Markdown、TXT、HTML、ODT、ODS；单个文件不超过 20 MB，PDF 以外的文件不超过 4 MB；PPT 请先导出为 PDF 再上传。 选择文件 没有资料时也能用测试问答提问，回答会标「资料不足」。",
+     "ev": "run-087-TC-KB-001-1.png"
+    },
+    "2": {
+     "ok": null,
+     "at": "14:46:43",
+     "files": [
+      "保修政策.pdf 3.0 MB 等待上传",
+      "型号对照.xlsx 1.0 MB 等待上传"
+     ],
+     "uploadButton": "上传 2 个文件",
+     "dialog": "上传资料 这一批文件用同一个分类与适用站点；上传后在后台解析，解析完成才会被 AI 引用。 把文件拖到这里，或选择文件（可多选） 支持 PDF、Word（docx）、Excel（xlsx、xls）、CSV、图片（JPG、PNG、WebP、GIF、BMP、TIFF、HEIC）、Markdown、TXT、HTML、ODT、ODS。单个文件不超过 20 MB，PDF 以外的文件不超过 4 MB；PPT 请先导出为 PDF 再上传。 保修政策.pdf 3.0 MB 等待上传 型号对照.xlsx 1.0 MB 等待上传 分类 未分类 适用站点 全部站点 MY TH VN PH SG ID 2 个可上传 取消 上传 2 个文件 关闭",
+     "ev": "run-087-TC-KB-001-2.png"
+    }
+   },
+   "pre": {
+    "categoryCreate": 201
+   }
+  },
+  "TC-KB-001": {
+   "tc": "TC-KB-001",
+   "start": "14:47:00",
+   "steps": {
+    "1": {
+     "ok": null,
+     "at": "14:47:03",
+     "subnavCurrent": "知识库",
+     "tabsBefore": [
+      {
+       "t": "问答",
+       "sel": "true"
+      },
+      {
+       "t": "经验卡",
+       "sel": "false"
+      },
+      {
+       "t": "待审核",
+       "sel": "false"
+      },
+      {
+       "t": "学习",
+       "sel": "false"
+      },
+      {
+       "t": "资料",
+       "sel": "false"
+      },
+      {
+       "t": "产品",
+       "sel": "false"
+      },
+      {
+       "t": "测试问答",
+       "sel": "false"
+      }
+     ],
+     "url": "/reception/knowledge?tab=docs",
+     "panel": "资料 0 / 500 上传后在后台解析，完成后 AI 才会引用 分类管理 上传资料 还没有资料。把产品手册、保修与退换政策拖到这里 AI 出稿前会先查这里的资料，回答产品参数、保修与政策问题。支持 PDF、Word（docx）、Excel（xlsx、xls）、CSV、图片（JPG、PNG、WebP、GIF、BMP、TIFF、HEIC）、Markdown、TXT、HTML、ODT、ODS；单个文件不超过 20 MB，PDF 以外的文件不超过 4 MB；PPT 请先导出为 PDF 再上传。 选择文件 没有资料时也能用测试问答提问，回答会标「资料不足」。",
+     "ev": "run-087-TC-KB-001-1.png"
+    },
+    "2": {
+     "ok": null,
+     "at": "14:47:04",
+     "files": [
+      "保修政策.pdf 3.0 MB 等待上传",
+      "型号对照.xlsx 1.0 MB 等待上传"
+     ],
+     "uploadButton": "上传 2 个文件",
+     "dialog": "上传资料 这一批文件用同一个分类与适用站点；上传后在后台解析，解析完成才会被 AI 引用。 把文件拖到这里，或选择文件（可多选） 支持 PDF、Word（docx）、Excel（xlsx、xls）、CSV、图片（JPG、PNG、WebP、GIF、BMP、TIFF、HEIC）、Markdown、TXT、HTML、ODT、ODS。单个文件不超过 20 MB，PDF 以外的文件不超过 4 MB；PPT 请先导出为 PDF 再上传。 保修政策.pdf 3.0 MB 等待上传 型号对照.xlsx 1.0 MB 等待上传 分类 未分类 适用站点 全部站点 MY TH VN PH SG ID 2 个可上传 取消 上传 2 个文件 关闭",
+     "ev": "run-087-TC-KB-001-2.png"
+    },
+    "3": {
+     "ok": null,
+     "at": "14:47:05",
+     "markets": "适用站点 全部站点 MY TH VN PH SG ID",
+     "marketsSelected": [
+      "全部站点"
+     ],
+     "files": [
+      "保修政策.pdf 3.0 MB 已上传，排队解析",
+      "型号对照.xlsx 1.0 MB 已上传，排队解析"
+     ],
+     "doneButton": true,
+     "footerHasUploaded2": true,
+     "dialog": "上传资料 这一批文件用同一个分类与适用站点；上传后在后台解析，解析完成才会被 AI 引用。 保修政策.pdf 3.0 MB 已上传，排队解析 型号对照.xlsx 1.0 MB 已上传，排队解析 分类 售后政策 适用站点 全部站点 MY TH VN PH SG ID 已上传 2 个 继续上传 完成 关闭",
+     "ev": "run-087-TC-KB-001-3.png"
+    },
+    "4": {
+     "ok": null,
+     "at": "14:47:10",
+     "readyMs": 5099,
+     "rows": [
+      "型号对照.xlsx 整理成问答 售后政策 全部站点 可用 12-01 14:47",
+      "保修政策.pdf 整理成问答 售后政策 全部站点 可用 12-01 14:47"
+     ],
+     "switches": [
+      {
+       "label": "型号对照.xlsx AI 可用",
+       "checked": "true"
+      },
+      {
+       "label": "保修政策.pdf AI 可用",
+       "checked": "true"
+      }
+     ],
+     "title": "资料 | 2 / 500 | ",
+     "ev": "run-087-TC-KB-001-4.png"
+    },
+    "5": {
+     "ok": null,
+     "at": "14:47:12",
+     "url": "/reception/knowledge?tab=docs&doc=01a2305b-610b-77c6-b91b-e765f05da0b6",
+     "title": "保修政策.pdf",
+     "drawer": "保修政策.pdf 可用 3.0 MB 1 段分块 分类 售后政策 适用站点 全部站点 MY TH VN PH SG ID AI 可用 解析完成后出稿与测试问答会引用 上传 2026-12-01 14:47 · 林晓 解析完成 2026-12-01 14:47 重新解析 下载原文件 删除 原文件 解析内容（1 段） 保修政策.pdf 这个浏览器不能直接预览 PDF，点上方「下载原文件」查看。 关闭",
+     "iframe": [],
+     "pdfViewerEnabled": false,
+     "ev": "run-087-TC-KB-001-5.png"
+    },
+    "6": {
+     "ok": null,
+     "at": "14:47:16",
+     "urlBeforeReload": "/reception/knowledge?tab=docs&doc=01a2305b-610b-77c6-b91b-e765f05da0b6&docTab=parsed",
+     "hasChunk": true,
+     "parsedExcerpt": "解析内容（1 段） #1 替身解析：保修政策.pdf 已显示 1 / 1 段 关闭",
+     "afterReload": {
+      "drawerOpen": 1,
+      "selectedTab": "解析内容（1 段）",
+      "hasChunk": true
+     },
+     "ev": "run-087-TC-KB-001-6.png"
+    },
+    "7": {
+     "ok": true,
+     "at": "14:47:19",
+     "drawer": "型号对照.xlsx 可用 1.0 MB 1 段分块 分类 售后政策 适用站点 全部站点 MY TH VN PH SG ID AI 可用 解析完成后出稿与测试问答会引用 上传 2026-12-01 14:47 · 林晓 解析完成 2026-12-01 14:47 重新解析 下载原文件 删除 原文件 解析内容（1 段） 型号对照.xlsx 这种格式不能在页面里预览，点上方「下载原文件」查看；AI 用的是「解析内容」里的文字。 关闭",
+     "downloadButton": 2,
+     "ev": "run-087-TC-KB-001-7.png"
+    },
+    "8": {
+     "ok": true,
+     "at": "14:47:19",
+     "status": 200,
+     "items": [
+      {
+       "name": "型号对照.xlsx",
+       "status": "ready",
+       "aiEnabled": true,
+       "markets": [
+        "ALL"
+       ],
+       "partsCount": 1,
+       "chunksCount": 1
+      },
+      {
+       "name": "保修政策.pdf",
+       "status": "ready",
+       "aiEnabled": true,
+       "markets": [
+        "ALL"
+       ],
+       "partsCount": 1,
+       "chunksCount": 1
+      }
+     ],
+     "counts": {
+      "total": 2,
+      "limit": 500
+     },
+     "ev": "run-087-TC-KB-001-8.json"
+    }
+   },
+   "pre": {
+    "categoryCreate": 201
+   },
+   "docIdPdf": "01a2305b-610b-77c6-b91b-e765f05da0b6",
+   "end": "14:47:19"
+  },
+  "TC-KB-024": {
+   "tc": "TC-KB-024",
+   "start": "14:47:19",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "14:47:22",
+     "simConv": "7623026037321004699",
+     "pushes": [
+      {
+       "event": 10,
+       "http": 200,
+       "summary": "聊天 买家：保修多久"
+      }
+     ]
+    },
+    "2": {
+     "ok": true,
+     "at": "14:47:31",
+     "convId": "01a2305b-a7f5-74e0-854b-3ee27d87f874",
+     "openedMs": 8926,
+     "citation": "依据：《保修政策.md》",
+     "linksInCitation": 0,
+     "ev": "run-087-TC-KB-024-2.png"
+    },
+    "3": {
+     "ok": true,
+     "at": "2026-12-01T06:47:29.984Z",
+     "kind": "draft",
+     "lastRequestKeys": [
+      "at",
+      "kind",
+      "model",
+      "system",
+      "messages"
+     ],
+     "knowledge0": {
+      "n": 1,
+      "title": "保修政策.md",
+      "text": "# 保修政策\n\n所有相机保修 12 个月，自签收之日起计算。\n退货需在签收后 7 天内申请。"
+     },
+     "systemHasRule": true,
+     "ev": "run-087-TC-KB-024-3.json"
+    },
+    "4": {
+     "ok": true,
+     "at": "14:47:32",
+     "routes": [
+      {
+       "kind": "rewritten",
+       "mode": "hybrid",
+       "error": null,
+       "firstHit": "01a2305b-9c37-753e-be65-87a97e107ab5"
+      },
+      {
+       "kind": "original",
+       "mode": "hybrid",
+       "error": null,
+       "firstHit": "01a2305b-9c37-753e-be65-87a97e107ab5"
+      }
+     ],
+     "mdId": "01a2305b-9c37-753e-be65-87a97e107ab5",
+     "ev": "run-087-TC-KB-024-4.json"
+    },
+    "5": {
+     "ok": true,
+     "at": "14:47:35",
+     "url": "/reception/knowledge?tab=docs&doc=01a2305b-9c37-753e-be65-87a97e107ab5",
+     "selectedTab": "原文件",
+     "drawerTitle": "保修政策.md",
+     "ev": "run-087-TC-KB-024-5.png"
+    },
+    "6": {
+     "ok": true,
+     "at": "14:47:36",
+     "draftText": "您好！关于「保修多久」，我们已经收到，会尽快为您处理。",
+     "sellerMessages": [
+      "您好！关于「保修多久」，我们已经收到，会尽快为您处理。"
+     ],
+     "ev": [
+      "run-087-TC-KB-024-6.png",
+      "run-087-TC-KB-024-6.json"
+     ]
+    }
+   },
+   "pre": {
+    "up": [
+     201,
+     201
+    ],
+    "ready": true,
+    "mdId": "01a2305b-9c37-753e-be65-87a97e107ab5"
+   },
+   "post": "{\"items\":[],\"counts\":{\"total\":0,\"limit\":500},\"nextCursor\":null}\nHTTP 200",
+   "end": "14:47:36"
+  },
+  "TC-ORD-015": {
+   "tc": "TC-ORD-015",
+   "start": "14:43:35",
+   "steps": {
+    "1": {
+     "ok": null,
+     "at": "14:43:40",
+     "typeToggle": [
+      {
+       "t": "Invoice",
+       "checked": "true"
+      },
+      {
+       "t": "Receipt",
+       "checked": "false"
+      }
+     ],
+     "hasOrder": true,
+     "hasItem": true,
+     "dialog": "开 Invoice / Receipt 生成 PDF 存档，可发到聊天和邮箱 订单 2612018QCJ0Z01 · Demo Shopee MY 开票资料还缺法定主体名称、地址，照常可以开：卖方名称先用商户名，卖方地址空着。请管理员在「商户设置 → 开票资料」补全。 类型 Invoice Receipt 从对话里提取买家给的公司名、税号、地址、邮箱，只填空着的项 从对话提取 抬头 / 公司名 税号（选填） 地址 接收邮箱 留空时不发邮件，发票照常生成 商品 Bamboo Fibre Bath Towel Set (3 pcs) ×1 MYR 45.90 商品名与单价取自订单，运费、折扣按订单实付金额拆出，税按开票资料算。 商品小计 MYR 45.90 运费及其他费用 MYR 4.90 合计 MYR 50.80 已付 MYR 50.80 开票资料没设税率，不加税。 备注（选填） 发送方式 发送到聊天（转成图片发给买家） 发送邮件（PDF 附件发到接收邮箱） 取消 生成并发送 关闭",
+     "ev": "run-087-TC-ORD-015-1.png"
+    },
+    "2": {
+     "ok": false,
+     "at": "14:43:42",
+     "checkboxes": [
+      {
+       "id": "inv-sendToChat",
+       "checked": "true"
+      },
+      {
+       "id": "inv-sendEmail",
+       "checked": "true"
+      }
+     ],
+     "dialogClosed": true,
+     "invoiceNumberOnPage": null,
+     "ev": "run-087-TC-ORD-015-2.png"
+    },
+    "3": {
+     "ok": true,
+     "at": "14:43:42",
+     "sellerImages": [
+      {
+       "kind": "image",
+       "imageUrl": "http://127.0.0.1:3360/mock/files/e95ab856e5dc27d4a9cd31ec",
+       "at": "2026-12-01T06:43:40.412Z"
+      }
+     ],
+     "ev": "run-087-TC-ORD-015-3.json"
+    },
+    "4": {
+     "ok": null,
+     "at": "14:43:44",
+     "db": "invoice1@demo.test|invoice|Invoice INV-2026-000002 from Demo Store|1",
+     "outboxText": "发件箱 本期邮件不外发，邀请、重置密码、提醒、发票邮件都写在这里。链接可直接点开。 邮件 飞书卡片 按收件人筛选 筛选 invoice1@demo.test 2026/12/1 14:43:40 Invoice INV-2026-000002 from Demo Store invoice · 1 个附件 Invoice INV-2026-000002 from Demo Store 发给 invoice1@demo.test · invoice · 已送达 Hello Demo Buyer Sdn Bhd, Please find attached invoice INV-2026-000002 for order 2612018QCJ0Z01, total MYR 50.80. Demo Store INV-2026-000002.pdf 标记退信",
+     "ev": "run-087-TC-ORD-015-4.png"
+    },
+    "5": {
+     "ok": null,
+     "at": "14:43:46",
+     "row": "INV-2026-000002 Invoice Demo Buyer Sdn Bhd 2612018QCJ0Z01 Demo Shopee MY MYR 50.80 聊天已发送 邮件已发送 12-01 14:43 预览 PDF ",
+     "ev": "run-087-TC-ORD-015-5.png"
+    }
+   },
+   "pre": {
+    "simConv": "3645702267073384160",
+    "orderId": "2612018QCJ0Z01",
+    "convId": "01a23058-3525-7254-909d-c097232cad8f",
+    "ev": "run-087-TC-ORD-015-0.png"
+   }
+  },
+  "TC-PERM-001": {
+   "tc": "TC-PERM-001",
+   "start": "12:30:29",
+   "steps": {
+    "1": {
+     "ok": null,
+     "at": "12:30:31",
+     "devOverlayText": ":host {\n  all: initial;\n\n  /* the direction property is not reset by 'all' */\n  direction: ltr;\n}\n\n/*!\n * Bootstrap Reboot v4.4.1 (https://getbootstrap.com/)\n * Copyright 2011-2019 The Bootstrap Authors\n * Copyright 2011-2019 Twitter, Inc.\n * Licensed under MIT (https://github.com/twbs/bootstrap/blo",
+     "links": [
+      {
+       "t": "今日看板",
+       "h": "/today"
+      },
+      {
+       "t": "工作台 8",
+       "h": "/wb"
+      },
+      {
+       "t": "待认领 6",
+       "h": "/wb?view=queue"
+      },
+      {
+       "t": "AI 草稿 2",
+       "h": "/wb?view=ai"
+      },
+      {
+       "t": "我处理中",
+       "h": "/wb?view=mine"
+      },
+      {
+       "t": "他人处理中 5",
+       "h": "/wb?view=team"
+      },
+      {
+       "t": "已结束 3",
+       "h": "/wb?view=done"
+      },
+      {
+       "t": "工单",
+       "h": "/tickets"
+      },
+      {
+       "t": "订单与开票",
+       "h": "/orders"
+      },
+      {
+       "t": "数据",
+       "h": "/dashboard"
+      },
+      {
+       "t": "接待设置",
+       "h": "/reception"
+      },
+      {
+       "t": "店铺与连接",
+       "h": "/shops"
+      },
+      {
+       "t": "团队与权限",
+       "h": "/team"
+      },
+      {
+       "t": "用量与套餐",
+       "h": "/billing"
+      },
+      {
+       "t": "商户设置",
+       "h": "/settings"
+      }
+     ],
+     "asideText": "今日看板\n工作台\n8\n待认领\n6\nAI 草稿\n2\n我处理中\n他人处理中\n5\n已结束\n3\n工单\n订单与开票\n数据\n接待设置\n店铺与连接\n团队与权限\n用量与套餐\n商户设置\n收起侧栏",
+     "header": "⌘K 林 林晓 · Demo Store 管理员 owner@demo.test",
+     "collapsedButtons": [
+      "展开侧栏"
+     ],
+     "asideCollapsedText": "",
+     "hasKnowledge": false,
+     "hasUsageCard": false,
+     "headerHasAssistant": false,
+     "ev": [
+      "run-087-TC-PERM-001-1.png",
+      "run-087-TC-PERM-001-1b.png"
+     ]
+    },
+    "2": {
+     "ok": null,
+     "at": "12:30:32",
+     "links": [
+      {
+       "t": "今日看板",
+       "h": "/today"
+      },
+      {
+       "t": "工作台 4",
+       "h": "/wb"
+      },
+      {
+       "t": "待认领 2",
+       "h": "/wb?view=queue"
+      },
+      {
+       "t": "AI 草稿 2",
+       "h": "/wb?view=ai"
+      },
+      {
+       "t": "我处理中 1",
+       "h": "/wb?view=mine"
+      },
+      {
+       "t": "他人处理中 2",
+       "h": "/wb?view=team"
+      },
+      {
+       "t": "已结束 1",
+       "h": "/wb?view=done"
+      },
+      {
+       "t": "工单",
+       "h": "/tickets"
+      },
+      {
+       "t": "订单与开票",
+       "h": "/orders"
+      },
+      {
+       "t": "数据",
+       "h": "/dashboard"
+      },
+      {
+       "t": "接待设置",
+       "h": "/reception/knowledge"
+      }
+     ],
+     "ev": "run-087-TC-PERM-001-2.png"
+    },
+    "3": {
+     "ok": null,
+     "at": "12:30:34",
+     "links": [
+      {
+       "t": "今日看板",
+       "h": "/today"
+      },
+      {
+       "t": "工作台 2",
+       "h": "/wb"
+      },
+      {
+       "t": "待认领 1",
+       "h": "/wb?view=queue"
+      },
+      {
+       "t": "AI 草稿 1",
+       "h": "/wb?view=ai"
+      },
+      {
+       "t": "我处理中 1",
+       "h": "/wb?view=mine"
+      },
+      {
+       "t": "他人处理中",
+       "h": "/wb?view=team"
+      },
+      {
+       "t": "已结束",
+       "h": "/wb?view=done"
+      },
+      {
+       "t": "工单",
+       "h": "/tickets"
+      },
+      {
+       "t": "订单与开票",
+       "h": "/orders"
+      }
+     ],
+     "ev": "run-087-TC-PERM-001-3.png"
+    },
+    "4": {
+     "ok": true,
+     "at": "12:30:34",
+     "statuses": [
+      200,
+      200,
+      200
+     ],
+     "keys": [
+      [
+       "counts",
+       "ticketsBadge",
+       "shopsAttention",
+       "unreadNotifications"
+      ],
+      [
+       "counts",
+       "ticketsBadge",
+       "shopsAttention",
+       "unreadNotifications"
+      ],
+      [
+       "counts",
+       "ticketsBadge",
+       "shopsAttention",
+       "unreadNotifications"
+      ]
+     ],
+     "ev": "run-087-TC-PERM-001-4.txt"
+    },
+    "5": {
+     "ok": true,
+     "at": "12:30:31",
+     "url": "/reception",
+     "subnav": [
+      "店铺模式",
+      "工作时间与转人工",
+      "语气与提示词",
+      "工单类型与时限",
+      "知识库"
+     ],
+     "ev": "run-087-TC-PERM-001-5.png"
+    },
+    "6": {
+     "ok": true,
+     "at": "12:30:33",
+     "url": "/reception/knowledge",
+     "subnav": [
+      "知识库"
+     ],
+     "ev": "run-087-TC-PERM-001-6.png"
+    }
+   },
+   "end": "12:30:34"
+  },
+  "TC-PERM-002": {
+   "tc": "TC-PERM-002",
+   "start": "12:28:31",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "12:28:32",
+     "status": 403,
+     "type": "/errors/forbidden",
+     "ev": "run-087-TC-PERM-002-1-3.txt"
+    },
+    "2": {
+     "ok": true,
+     "at": "12:28:32",
+     "status": 403,
+     "type": "/errors/forbidden"
+    },
+    "3": {
+     "ok": true,
+     "at": "12:28:32",
+     "status": 403,
+     "type": "/errors/forbidden"
+    },
+    "4": {
+     "ok": true,
+     "at": "12:28:33",
+     "mainText": "这个页面只对管理员开放\n\n你在「Demo Store」的角色是员工。需要时请联系管理员调整角色。\n\n返回工作台",
+     "mainLinks": [
+      {
+       "t": "返回工作台",
+       "h": "/wb"
+      }
+     ],
+     "afterClick": "/wb",
+     "ev": "run-087-TC-PERM-002-4.png"
+    },
+    "5": {
+     "ok": null,
+     "at": "12:28:37",
+     "url": "http://127.0.0.1:3360/settings/audit?range=7d&actor=01a22fdb-34e6-72e7-93dc-15856b5461f1",
+     "rows": [
+      "12-01 12:28 Nur Aisyah 页面 账号与登录 被拒绝：GET /api/v1/dashboard",
+      "12-01 12:28 Nur Aisyah 页面 账号与登录 被拒绝：GET /api/v1/members",
+      "12-01 12:28 Nur Aisyah 页面 账号与登录 被拒绝：PUT /api/v1/reception/modes"
+     ],
+     "rowCount": 3,
+     "dbPermissionDenied": "3",
+     "ev": "run-087-TC-PERM-002-5.png"
+    }
+   },
+   "end": "12:28:37"
+  },
+  "TC-PERM-005": {
+   "tc": "TC-PERM-005",
+   "start": "12:32:17",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "12:32:23",
+     "results": [
+      [
+       "conversations",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "tickets",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "orders",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "invoices",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "shops",
+       404,
+       "/errors/not-found"
+      ]
+     ],
+     "ev": "run-087-TC-PERM-005-1-2.txt"
+    },
+    "2": {
+     "ok": true,
+     "at": "12:32:23",
+     "results": [
+      [
+       "conversations",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "tickets",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "orders",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "invoices",
+       404,
+       "/errors/not-found"
+      ],
+      [
+       "shops",
+       404,
+       "/errors/not-found"
+      ]
+     ]
+    },
+    "3": {
+     "ok": true,
+     "at": "12:32:24",
+     "url": "/wb/01a22fdb-35df-7524-9049-eb289faaacfb",
+     "ev": "run-087-TC-PERM-005-3.png"
+    },
+    "4": {
+     "ok": false,
+     "at": "12:32:24",
+     "same": {
+      "conv": true,
+      "ticket": false,
+      "ticketHasCross": false,
+      "order": true,
+      "invoice": true,
+      "shop": true
+     },
+     "statuses": [
+      200,
+      200,
+      200,
+      200
+     ],
+     "ev": [
+      "run-087-TC-PERM-005-pre.txt",
+      "run-087-TC-PERM-005-4.txt"
+     ]
+    }
+   },
+   "ids": {
+    "OC": "01a22fdb-35df-7524-9049-eb289faaacfb",
+    "OT": "01a22fdb-3751-70e3-9286-78bc552c2615",
+    "OO": "01a22fdb-358b-7182-9a3a-0e1159d32fb0",
+    "OI": "01a22fdb-3741-72b2-bb4e-d7aa40fac9be",
+    "OS": "01a22fdb-3558-7583-ad99-b8e3859e9ebd"
+   },
+   "end": "12:32:24"
+  },
+  "TC-SHOP-001": {
+   "tc": "TC-SHOP-001",
+   "start": "12:32:29",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "12:32:31",
+     "url": "/shops/connect/shopee/guide",
+     "checkboxes": [
+      "第 1 项「注册开发者账号」我做完了",
+      "第 2 项「创建应用」我做完了",
+      "第 3 项「申请上线（Go Live）」我做完了",
+      "第 4 项「确认聊天权限」我做完了",
+      "第 5 项「可选：开 IP 白名单」我做完了"
+     ],
+     "ev": "run-087-TC-SHOP-001-1.png"
+    },
+    "2": {
+     "ok": true,
+     "at": "12:32:31",
+     "url": "/shops/connect/shopee",
+     "inputs": [
+      {
+       "id": "partner-id",
+       "name": "partnerId",
+       "type": "text",
+       "label": "Live Partner ID"
+      },
+      {
+       "id": "partner-key",
+       "name": "partnerKey",
+       "type": "password",
+       "label": "Live Partner Key"
+      }
+     ],
+     "ev": "run-087-TC-SHOP-001-2.png"
+    },
+    "3": {
+     "ok": null,
+     "at": "12:32:34",
+     "url": "/shops/connect/shopee",
+     "main": "接入平台应用\n\nShopee · 第 2 步，共 4 步 · 凭证由你提供，Shopilot 加密保存\n\n选择平台\n（已完成）\nShopee\n2\n应用凭证\n（当前）\nPartner ID · Key\n3\n授权店铺\n主账号一次授权\n4\n检查并完成\n能力 · 历史记录 · AI\n应用凭证\n\n粘贴后点「验证并保存」立即校验；保存后只显示「已配置」，不再显示 Key\n\nLive Partner ID\n\n控制台应用详情里的 Live Partner ID\n\nLive Partner Key\n\n同一页面的 Live Partner Key\n\n控制台在中国大陆、全球还是巴西，Shopilot 自动识别。\n\n高级（可选）\n\n保存后自动开启推送：买家消息、订单、物流、退货、授权到期提醒。不用你去控制台勾选。\n\n填回 Shopee 控制台\n\n这两个地址是本商户专属的，现在就可以填进 App 设置\n\nLive Redirect URL Domain\nhttp://127.0.0.1:3360\n复制\nLive Call Back URL\nhttp://127.0.0.1:3360/api/webhooks/shopee/abea8785553c44829b6b81c4955e44c6\n复制\n\nLive Call Back URL 不填也行：点「验证并保存」时 Shopilot 会自动写入 Shopee。\n\n凭证检查\n\nPartner ID 2001001 已配置，Key 已加密保存\n\n2 / 2 项通过\n\n通过：\nPartner ID 与 Key 匹配\n已识别为全球控制台（open.shopee.com）\n通过：\n已有 0 家店授权给这个应用\n推送回调已改为 Shopilot，订阅 9 类推送\n聊天权限、买家姓名地址\n授权后在第 4 步按店检查\n没通过时怎么办\n下一步：授权店铺\n重新验证并保存\n上一步",
+     "ev": "run-087-TC-SHOP-001-3.png"
+    },
+    "4": {
+     "ok": true,
+     "at": "12:32:36",
+     "url": "/mock/shopee/sg/api/v2/shop/auth_partner?partner_id=2001001&timestamp=1796099555",
+     "shopBoxes": [
+      {
+       "label": "授权 Wizard Shopee MY",
+       "checked": "true"
+      },
+      {
+       "label": "授权 Wizard Shopee SG",
+       "checked": "true"
+      },
+      {
+       "label": "授权 Wizard Shopee PH",
+       "checked": "true"
+      }
+     ],
+     "text": "Shopee Open Platform · 模拟平台\n\n授权「Wizard Seller App」访问你的店铺\nPartner ID\n2001001\n区域主机\nsg\n主账号\n900100\n授权后回到\nhttp://127.0.0.1:3360/api/v1/oauth/shopee/callback\n主账号下的店铺（3）\nWizard Shopee MYMY · 230001\n未授权\nWizard Shopee SGSG · 230002\n未授权\nWizard Shopee PHPH · 230003\n未授权\n\n主账号授权一次接入勾选的店铺，回调带 main_account_id；授权有效期 365 天。\n\n授权勾选的店铺\n模拟拒绝\n模拟子账号授权\n模拟子账号授权\n\n只授权一家店，回调只带 shop_id，用来验证 Shopilot 的子账号提示。\n\nWizard Shopee MY · 230001\nWizard Shopee MY · 230001\nWizard Shopee SG · 230002\nWizard Shopee PH · 230003\n以子账号授权",
+     "ev": "run-087-TC-SHOP-001-4.png"
+    },
+    "5": {
+     "ok": true,
+     "at": "12:32:38",
+     "url": "/shops/connect/shopee/probe",
+     "ev": "run-087-TC-SHOP-001-5.png"
+    },
+    "6": {
+     "ok": null,
+     "at": "12:32:41",
+     "main": "接入平台应用\n\nShopee · 第 4 步，共 4 步 · 3 家店\n\n选择平台\n（已完成）\nShopee\n应用凭证\n（已完成）\nPartner ID · Key\n授权店铺\n（已完成）\n主账号一次授权\n4\n检查并完成\n（当前）\n能力 · 历史记录 · AI\n每家店能用什么\n\n授权后逐店实测：会话列表、订单列表、取一单看收件人 · 检查于 12:32:39\n\n重新检查\n店铺\t聊天\t订单\t买家姓名地址\n\nWizard Shopee SG\nShopee · SG\t\n能收发\t\n能查\t\n被平台隐藏\n\nWizard Shopee PH\nShopee · PH\t\n不能收发\t\n能查\t\n被平台隐藏\n聊天：Shopee 返回这家店没有聊天接口权限：先确认应用类型是 Seller In-house System，再按 Shopee 聊天白名单说明申请（准备清单第 4 项）。\n\nWizard Shopee MY\nShopee · MY\t\n能收发\t\n能查\t\n被平台隐藏\n\n买家姓名地址被隐藏：Shopee 要开 IP 白名单才返回，开票时带不出收件信息。不影响接客服，可以以后再开（准备清单第 5 项）。\n\n历史记录\n\n完成接入后在后台按店拉取；不用等它跑完\n\n聊天记录\n\n约 90 天：Shopee 最早只给到 90 天前\n\n订单\n\n180 天，之后随推送实时更新\n\nWizard Shopee SG\nShopee · SG\n完成接入后开始\nWizard Shopee PH\nShopee · PH\n完成接入后开始\nWizard Shopee MY\nShopee · MY\n完成接入后开始\n\n拉回来的历史会话标为「历史」：不触发 AI、不发通知、不计入看板。\n\nAI 初始方式\n\n对这次接入的 3 家店统一生效\n\nAI 只起草、不发送（推荐）\nAI 为每段会话生成草稿，不发给买家；每次生成计 1 次出稿\n暂不启用 AI\n只收消息和订单，不生成草稿\n\n想让某家店不一样，完成后到接待设置逐店调整。\n\n检查结果\n\n2 / 3\n\n家店能收发聊天、能查订单\n\n推送已自动开启\n买家消息、订单、物流、退货、授权到期提醒\n买家姓名地址被隐藏\n不影响接客服\n1 家店不能收发聊天\n完成接入后这家店只收订单，聊天权限批下来后续期授权即可\n完成后会话进入工作台\n按店铺负责人分配可见范围\n完成接入\n上一步",
+     "step4links": [
+      {
+       "t": "准备清单第 4 项",
+       "h": "/shops/connect/shopee/guide#item-4"
+      }
+     ],
+     "ev": "run-087-TC-SHOP-001-6.png"
+    },
+    "7": {
+     "ok": null,
+     "at": "12:32:43",
+     "radioChecked": "true",
+     "toast": "接入完成：3 家店开始接收买家消息，历史记录在后台拉取",
+     "url": "/shops",
+     "ev": "run-087-TC-SHOP-001-7.png"
+    },
+    "8": {
+     "ok": null,
+     "at": "12:32:46",
+     "rows": [
+      "Wizard Shopee MY Shopee · MY 正常 授权至 2027-12-01 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未",
+      "Wizard Shopee PH Shopee · PH 需处理 · 聊天不可用 授权至 2027-12-01 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未",
+      "Wizard Shopee SG Shopee · SG 正常 授权至 2027-12-01 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未"
+     ],
+     "api": [
+      {
+       "name": "Wizard Shopee MY",
+       "status": "connected",
+       "issues": [],
+       "modes": {
+        "inHours": "shadow",
+        "offHours": "shadow"
+       },
+       "backfill": {
+        "state": "done",
+        "orders": 1,
+        "conversations": 1
+       }
+      },
+      {
+       "name": "Wizard Shopee PH",
+       "status": "connected",
+       "issues": [
+        {
+         "key": "chat_unavailable",
+         "text": "收发聊天不可用：Shopee 返回这家店没有聊天接口权限：先确认应用类型是 Seller In-house System，再按 Shopee 聊天白名单说明申请（准备清单第 4 项）。"
+        }
+       ],
+       "modes": {
+        "inHours": "shadow",
+        "offHours": "shadow"
+       },
+       "backfill": {
+        "state": "done",
+        "orders": 1,
+        "conversations": 0
+       }
+      },
+      {
+       "name": "Wizard Shopee SG",
+       "status": "connected",
+       "issues": [],
+       "modes": {
+        "inHours": "shadow",
+        "offHours": "shadow"
+       },
+       "backfill": {
+        "state": "done",
+        "orders": 1,
+        "conversations": 1
+       }
+      }
+     ],
+     "ev": "run-087-TC-SHOP-001-8.png"
+    },
+    "9": {
+     "ok": true,
+     "at": "12:32:49",
+     "shopId": "230001",
+     "simConv": "6862357961591793704",
+     "push": [
+      {
+       "id": "f6e108bd-e26b-42f7-bd3e-31245d6fa53c",
+       "httpStatus": 200,
+       "error": null
+      }
+     ],
+     "appearedMs": 2076,
+     "ev": "run-087-TC-SHOP-001-9.png"
+    }
+   },
+   "end": "12:32:49"
+  },
+  "TC-TKT-001-void": {
+   "tc": "TC-TKT-001",
+   "start": "14:42:39",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "14:42:41",
+     "pushes": [
+      {
+       "event": 12,
+       "http": 200,
+       "summary": "退货 4035921187066856740 → RETURN_OR_REFUND_REQUEST_PENDING",
+       "platform": "tiktok"
+      }
+     ]
+    },
+    "2": {
+     "ok": null,
+     "at": "14:42:45",
+     "number": "T-1006",
+     "listRow": "T-1006 退货退款 T****1 B***r 0*7 TikTok · MY Demo TikTok MY 订单 576493617320106131 · Wrong product was sent 待处理 · 待审核 RETURN_OR_REFUND_REQUEST_PENDING 剩 47 小时 59 分 平台截止 A Arif Rahman 12-01 14:42 ",
+     "api": {
+      "type": "return_refund",
+      "status": "open",
+      "dueSource": "platform",
+      "dueAt": "2026-12-03T06:42:41.000Z",
+      "remainingSec": 172798
+     },
+     "ev": "run-087-TC-TKT-001-2.png"
+    }
+   },
+   "pre": {
+    "simConv": "7494560109732383796",
+    "orderId": "576493617320106131",
+    "status": "DELIVERED",
+    "createOrder": true
+   }
+  },
+  "TC-TKT-001": {
+   "tc": "TC-TKT-001",
+   "start": "14:43:13",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "14:43:15",
+     "pushes": [
+      {
+       "event": 12,
+       "http": 200,
+       "summary": "退货 4035185969162970503 → RETURN_OR_REFUND_REQUEST_PENDING",
+       "platform": "tiktok"
+      }
+     ]
+    },
+    "2": {
+     "ok": null,
+     "at": "14:43:19",
+     "number": "T-1007",
+     "listRow": "T-1007 退货退款 T****1 B***r 0***2 TikTok · MY Demo TikTok MY 订单 576477115765490013 · Wrong product was sent 待处理 · 待审核 RETURN_OR_REFUND_REQUEST_PENDING 剩 47 小时 59 分 平台截止 A Arif Rahman 12-01 14:43 ",
+     "api": {
+      "type": "return_refund",
+      "status": "open",
+      "dueSource": "platform",
+      "dueAt": "2026-12-03T06:43:15.000Z",
+      "remainingSec": 172798
+     },
+     "ev": "run-087-TC-TKT-001-2.png"
+    },
+    "3": {
+     "ok": null,
+     "at": "14:43:25",
+     "sheetClosed": true,
+     "hasWaitingBuyer": true,
+     "main": "T-1007 · 退货退款 T****1 B***r 0***2 · TikTok MY · Demo TikTok MY · 订单 576477115765490013 转发到飞书 返回列表 进度 TikTok 退货退款由平台事件驱动，事件到达后自动推进 等待中 · 等买家 待审核 （已完成） 2 等买家寄回 （当前） 3 待验货 4 退款完成 平台状态 等买家寄回 说明：Wrong product was sent 时间线 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 平台事件建单 T-1007 · 退货退款待处理 12-01 14:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 12-03 14:43 平台 Arif Rahman 同意退货 12-01 14:43 页面 平台事件 · 等买家寄回 12-01 14:43 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 平台 内部备注 0 / 2000 加备注 时限 来源：无 — 等待中不计时 改时限 关联 订单 576477115765490013 Bamboo Fibre B",
+     "simAfterSale": [
+      "AWAITING_BUYER_SHIP"
+     ],
+     "apiStatus": "waiting",
+     "ev": "run-087-TC-TKT-001-3.png"
+    },
+    "4": {
+     "ok": null,
+     "at": "14:43:30",
+     "shipOk": true,
+     "pushes": [
+      {
+       "id": "d910f13e-7174-409d-a62d-52ce2e0d5439",
+       "httpStatus": 200,
+       "error": null
+      }
+     ],
+     "hasPendingInspect": true,
+     "main": "T-1007 · 退货退款 T****1 B***r 0***2 · TikTok MY · Demo TikTok MY · 订单 576477115765490013 转发到飞书 返回列表 进度 TikTok 退货退款由平台事件驱动，事件到达后自动推进 处理中 · 待验货 待审核 （已完成） 等买家寄回 （已完成） 3 待验货 （当前） 4 退款完成 平台状态 买家已寄回 · 卖家下一步 SELLER_RESPOND_RECEIVE_PACKAGE 说明：Wrong product was sent 时间线 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 平台事件建单 T-1007 · 退货退款待处理 12-01 14:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 12-03 14:43 平台 Arif Rahman 同意退货 12-01 14:43 页面 平台事件 · 等买家寄回 12-01 14:43 · 等待中 · 等买家 · 等买家寄回 · 无平台截止 平台 平台事件 · 待验货 12-01 14:43 · 处理中 · 待验货 ",
+     "D1": "2026-12-03T06:43:15.000Z",
+     "D2": "2026-12-03T06:43:25.000Z",
+     "differs": true,
+     "apiStatus": "in_progress",
+     "ev": "run-087-TC-TKT-001-4.png"
+    },
+    "5": {
+     "ok": true,
+     "at": "14:43:35",
+     "sheetClosed": true,
+     "simAfterSale": [
+      "RETURN_OR_REFUND_REQUEST_COMPLETE"
+     ],
+     "apiStatus": "resolved",
+     "main": "T-1007 · 退货退款 T****1 B***r 0***2 · TikTok MY · Demo TikTok MY · 订单 576477115765490013 转发到飞书 返回列表 进度 TikTok 退货退款由平台事件驱动，事件到达后自动推进 已解决 待审核 （已完成） 等买家寄回 （已完成） 待验货 （已完成） 退款完成 （已完成） 平台状态 退款完成 说明：Wrong product was sent 时间线 平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致 平台事件建单 T-1007 · 退货退款待处理 12-01 14:43 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 12-03 14:43 平台 Arif Rahman 同意退货 12-01 14:43 页面 平台事件 · 等买家寄回 12-01 14:43 · 等待中 · 等",
+     "ev": "run-087-TC-TKT-001-5.png"
+    },
+    "6": {
+     "ok": null,
+     "at": "14:43:35",
+     "events": [
+      {
+       "kind": "created",
+       "text": "平台事件建单 T-1007 · 退货退款待处理",
+       "actor": null,
+       "source": "webhook"
+      },
+      {
+       "kind": "action",
+       "text": "Arif Rahman 同意退货",
+       "actor": "Arif Rahman",
+       "source": "page"
+      },
+      {
+       "kind": "platform_event",
+       "text": "平台事件 · 等买家寄回",
+       "actor": null,
+       "source": "webhook"
+      },
+      {
+       "kind": "platform_event",
+       "text": "平台事件 · 待验货",
+       "actor": null,
+       "source": "webhook"
+      },
+      {
+       "kind": "action",
+       "text": "Arif Rahman 收货后同意退款",
+       "actor": "Arif Rahman",
+       "source": "page"
+      },
+      {
+       "kind": "platform_event",
+       "text": "平台事件 · 退款完成",
+       "actor": null,
+       "source": "webhook"
+      }
+     ],
+     "ev": [
+      "run-087-TC-TKT-001-6.png",
+      "run-087-TC-TKT-001-6.json"
+     ]
+    }
+   },
+   "pre": {
+    "simConv": "7494560109732399687",
+    "orderId": "576477115765490013",
+    "status": "DELIVERED",
+    "createOrder": true
+   },
+   "end": "14:43:35"
+  },
+  "TC-TODAY-001": {
+   "tc": "TC-TODAY-001",
+   "start": "14:51:14",
+   "steps": {
+    "1": {
+     "ok": null,
+     "at": "14:51:17",
+     "title": "今日看板 · Shopilot",
+     "h1": "下午好，Nur Aisyah",
+     "targetsButtons": 0,
+     "todos": [
+      "等我回复 5 最急一条已超过 12 小时回复时限 40 分",
+      "待处置 AI 草稿 2 负责店铺里等人确认的 AI 草稿，最早一份等了 8 分",
+      "我的未结工单 1 6 小时内到期 1 · 已超时 0"
+     ],
+     "brief": [
+      {
+       "text": "你名下最急的买家 today.a4f07329 已超过 12 小时回复时限 40 分；你的工单 1 张 6 小时内到期。",
+       "red": [
+        {
+         "t": "40 分",
+         "color": "rgb(180, 35, 24)"
+        }
+       ]
+      },
+      {
+       "text": "本月你的人工首响平均 4 分、12 小时回复率 92.3%；对照考核目标线达标 1 项。",
+       "red": []
+      },
+      {
+       "text": "本月 AI 草稿帮你原样发送 2 条、改后发送 1 条。",
+       "red": []
+      }
+     ],
+     "shops": "店铺 今天 0 点到现在 · 负责 1 家店 · 只看本人 Demo Shopee MY Shopee · MY 会话段 17 等待回复 6 AI 独立解决 0 转人工 0 人工首响平均 4 分 30 秒 12 小时回复率 92% 样本 13",
+     "myMetricsHeader": "我的指标 本月本人数据，对比上月",
+     "ev": "run-087-TC-TODAY-001-1.png"
+    },
+    "2": {
+     "ok": null,
+     "at": "14:51:18",
+     "url": "/today",
+     "tileExpanded": "true",
+     "wbLink": "/wb?view=mine",
+     "rows": [
+      {
+       "text": "today.a4f07329 已超时 40 分 最久等待 12 时 40 分 无 Shopee Demo Shopee MY 去回复",
+       "remain": "已超时 40 分",
+       "red": "rgb(180, 35, 24)",
+       "redClass": true
+      },
+      {
+       "text": "today.9a28ccc1 剩 19 分 最久等待 11 时 40 分 无 Shopee Demo Shopee MY 去回复",
+       "remain": "剩 19 分",
+       "red": "rgb(47, 31, 22)",
+       "redClass": false
+      },
+      {
+       "text": "today.4a63019c 剩 5 时 59 分 最久等待 6 时 无 Shopee Demo Shopee MY 去回复",
+       "remain": "剩 5 时 59 分",
+       "red": "rgb(47, 31, 22)",
+       "redClass": false
+      },
+      {
+       "text": "tanweiming88 剩 9 时 9 分 最久等待 2 时 50 分 无 Shopee Demo Shopee MY 去回复",
+       "remain": "剩 9 时 9 分",
+       "red": "rgb(47, 31, 22)",
+       "redClass": false
+      },
+      {
+       "text": "today.9c0de48f 剩 11 时 14 分 最久等待 45 分 无 Shopee Demo Shopee MY 去回复",
+       "remain": "剩 11 时 14 分",
+       "red": "rgb(47, 31, 22)",
+       "redClass": false
+      }
+     ],
+     "ev": "run-087-TC-TODAY-001-2.png"
+    },
+    "3": {
+     "ok": null,
+     "at": "14:51:18",
+     "progress": [
+      "Shopee 人工首响平均 不超过 5 分 00 秒 4 分 30 秒 12 达标",
+      "Shopee 12 小时回复率 未设目标 92.3% 13 未设目标"
+     ],
+     "aiHelp": "AI 帮我 本月你发出的 AI 辅助草稿 发出的 AI 草稿 3 张 原样发送 2 张 改后发送 1 张",
+     "ev": [
+      "run-087-TC-TODAY-001-3.png",
+      "run-087-TC-TODAY-001-3a.png"
+     ]
+    },
+    "4": {
+     "ok": true,
+     "at": "14:51:18",
+     "status": 200,
+     "role": "agent",
+     "keys": [
+      "role",
+      "generatedAt",
+      "timezone",
+      "date",
+      "scopeLabel",
+      "shopCount",
+      "shops",
+      "todos",
+      "briefing",
+      "metrics",
+      "aiSummary",
+      "pendingQueue",
+      "assessmentProgress",
+      "assessmentTargets"
+     ],
+     "shops": [
+      "Demo Shopee MY"
+     ],
+     "ev": "run-087-TC-TODAY-001-4.json"
+    }
+   },
+   "end": "14:51:18"
+  },
+  "TC-TODAY-006": {
+   "tc": "TC-TODAY-006",
+   "start": "12:29:27",
+   "steps": {
+    "1": {
+     "ok": true,
+     "at": "12:29:28",
+     "email": "owner@demo.test",
+     "path": "/today",
+     "links": [
+      {
+       "t": "今日看板",
+       "h": "/today"
+      },
+      {
+       "t": "工作台 8",
+       "h": "/wb"
+      },
+      {
+       "t": "待认领 6",
+       "h": "/wb?view=queue"
+      },
+      {
+       "t": "AI 草稿 2",
+       "h": "/wb?view=ai"
+      },
+      {
+       "t": "我处理中",
+       "h": "/wb?view=mine"
+      },
+      {
+       "t": "他人处理中 5",
+       "h": "/wb?view=team"
+      },
+      {
+       "t": "已结束 3",
+       "h": "/wb?view=done"
+      },
+      {
+       "t": "工单",
+       "h": "/tickets"
+      },
+      {
+       "t": "订单与开票",
+       "h": "/orders"
+      },
+      {
+       "t": "数据",
+       "h": "/dashboard"
+      },
+      {
+       "t": "接待设置",
+       "h": "/reception"
+      },
+      {
+       "t": "店铺与连接",
+       "h": "/shops"
+      },
+      {
+       "t": "团队与权限",
+       "h": "/team"
+      },
+      {
+       "t": "用量与套餐",
+       "h": "/billing"
+      },
+      {
+       "t": "商户设置",
+       "h": "/settings"
+      }
+     ],
+     "ev": "run-087-TC-TODAY-006-1.png"
+    },
+    "2": {
+     "ok": true,
+     "at": "12:29:29",
+     "email": "lead@demo.test",
+     "path": "/today",
+     "links": [
+      {
+       "t": "今日看板",
+       "h": "/today"
+      },
+      {
+       "t": "工作台 4",
+       "h": "/wb"
+      },
+      {
+       "t": "待认领 2",
+       "h": "/wb?view=queue"
+      },
+      {
+       "t": "AI 草稿 2",
+       "h": "/wb?view=ai"
+      },
+      {
+       "t": "我处理中 1",
+       "h": "/wb?view=mine"
+      },
+      {
+       "t": "他人处理中 2",
+       "h": "/wb?view=team"
+      },
+      {
+       "t": "已结束 1",
+       "h": "/wb?view=done"
+      },
+      {
+       "t": "工单",
+       "h": "/tickets"
+      },
+      {
+       "t": "订单与开票",
+       "h": "/orders"
+      },
+      {
+       "t": "数据",
+       "h": "/dashboard"
+      },
+      {
+       "t": "接待设置",
+       "h": "/reception/knowledge"
+      }
+     ],
+     "ev": "run-087-TC-TODAY-006-2.png"
+    },
+    "3": {
+     "ok": true,
+     "at": "12:29:31",
+     "email": "agent@demo.test",
+     "path": "/wb",
+     "links": [
+      {
+       "t": "今日看板",
+       "h": "/today"
+      },
+      {
+       "t": "工作台 2",
+       "h": "/wb"
+      },
+      {
+       "t": "待认领 1",
+       "h": "/wb?view=queue"
+      },
+      {
+       "t": "AI 草稿 1",
+       "h": "/wb?view=ai"
+      },
+      {
+       "t": "我处理中 1",
+       "h": "/wb?view=mine"
+      },
+      {
+       "t": "他人处理中",
+       "h": "/wb?view=team"
+      },
+      {
+       "t": "已结束",
+       "h": "/wb?view=done"
+      },
+      {
+       "t": "工单",
+       "h": "/tickets"
+      },
+      {
+       "t": "订单与开票",
+       "h": "/orders"
+      }
+     ],
+     "ev": "run-087-TC-TODAY-006-3.png"
+    },
+    "4": {
+     "ok": true,
+     "at": "12:29:32",
+     "url": "/tickets",
+     "ev": "run-087-TC-TODAY-006-4.png"
+    }
+   },
+   "end": "12:29:32"
+  }
+ }
+}

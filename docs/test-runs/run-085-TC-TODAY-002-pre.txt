@@ -1,0 +1,22 @@
+## 01:15:32 pnpm job shop.metrics
+{"job":"shop.metrics","ok":true,"durationMs":10561}
+## 01:15:44 pnpm scenario today-board
+$ tsx --env-file=.env scripts/scenario.ts today-board
+{
+  "logins": [
+    "owner@demo.test（管理员）",
+    "lead@demo.test（组长）",
+    "agent@demo.test（员工）"
+  ],
+  "agentQueue": [
+    "01a22d74-9679-7430-b3ff-b9e40b589fc2",
+    "01a22d74-9684-7310-84ba-727819f8a3e0",
+    "01a22d74-968b-7342-8ad5-f5d304014799",
+    "01a22d74-9692-7559-8151-08ee16725611"
+  ],
+  "pendingDraftConversation": "01a22d74-96dc-734f-b3c0-162ae53c229f",
+  "cardTicket": "T-1006",
+  "agentTicketDue4h": "T-1007",
+  "learningTask": "01a22d74-9709-7232-9f8f-e6a43cf24b4b"
+}
+exit 0

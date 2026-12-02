@@ -1,4 +1,4 @@
-// 看板页的格式与图表轴配置（只在本页用）。
+// 数据页的格式与图表轴配置；数字、比率与回复时长的格式今日看板也用。
 import type { BrandColors } from "@/components/charts/chart";
 import type { Ratio } from "@/contracts/dashboard";
 import { duration } from "@/lib/format";

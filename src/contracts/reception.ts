@@ -192,6 +192,19 @@ export const QUICK_REPLY_TITLE_MAX = 40;
 export type QuickReplyLang = (typeof TRANSLATE_TARGETS)[number];
 export type QuickReplyVariant = { lang: QuickReplyLang; text: string };
 
+/** 站点的本地语言（新加坡只用中英，不加） */
+const MARKET_LOCAL_LANG: Record<string, QuickReplyLang> = { MY: "ms", TH: "th", VN: "vi", ID: "id", PH: "tl" };
+const VERSION_LANG_ORDER: QuickReplyLang[] = ["zh", "en", "ms", "th", "vi", "id", "tl"];
+/** 回复的其他语言版本能加哪些语言（问答与快捷回复共用）：中文、英文一直能加，另按已接入店铺的站点加本地语言 */
+export function versionLangs(markets: string[]): QuickReplyLang[] {
+  const want = new Set<QuickReplyLang>(["zh", "en"]);
+  for (const m of markets) {
+    const lang = MARKET_LOCAL_LANG[m.toUpperCase()];
+    if (lang) want.add(lang);
+  }
+  return VERSION_LANG_ORDER.filter((l) => want.has(l));
+}
+
 const quickReplyText = (empty: string) => zText(QUICK_REPLY_TEXT_MAX, `回复内容最多 ${QUICK_REPLY_TEXT_MAX.toLocaleString("en-US")} 字`).refine((s) => s.length > 0, empty);
 
 export const quickReplyBody = z.object({

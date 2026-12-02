@@ -1,0 +1,17 @@
+$ tsx --env-file=.env scripts/scenario.ts today-board
+{
+  "logins": [
+    "owner@demo.test（管理员）",
+    "lead@demo.test（组长）",
+    "agent@demo.test（员工）"
+  ],
+  "agentQueue": [
+    "01a22d60-448e-705d-be62-7145eac45763",
+    "01a22d60-449a-71e2-a08f-e9106c1e2182",
+    "01a22d60-44a2-7501-b353-bb92abcdf94d"
+  ],
+  "pendingDraftConversation": "01a22d60-44cb-75ba-bd5a-3cecbbc51e4e",
+  "cardTicket": "T-1006",
+  "agentTicketDue4h": "T-1007",
+  "learningTask": "01a22d60-44e0-7143-9c5b-ba44f85c5b78"
+}

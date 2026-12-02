@@ -9,7 +9,7 @@ import { Controller, useFieldArray, useForm, useWatch, type Control } from "reac
 import { toast } from "sonner";
 import { QA_ANSWER_MAX, QA_QUESTIONS_MAX, QA_STATUS_LABEL, type KnowledgeQa, type KnowledgeQaResult } from "@/contracts/knowledge";
 import type { Product } from "@/contracts/products";
-import { charCount } from "@/contracts/reception";
+import { charCount, type QuickReplyLang } from "@/contracts/reception";
 import { Notice } from "@/components/orders/order-ui";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { qaFormSchema, qaToForm, toQaBody, type QaFormValues } from "@/lib/qa-form";
 import { cn } from "@/lib/utils";
+import { LANG_LABEL } from "../../wb/wb-shared";
+import { LangVersionTabs } from "../lang-versions";
 import { MarketsPicker, marketsText } from "./knowledge-ui";
 import { ProductPicker, qaItemKey, qaKey, STAGE_OPTIONS, stageText, useProducts } from "./qa-ui";
 
@@ -70,9 +72,27 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
   const review = qa?.status === "pending";
   const form = useForm<QaFormValues>({ resolver: zodResolver(qaFormSchema), mode: "onTouched", defaultValues: qaToForm(qa) });
   const questions = useFieldArray({ control: form.control, name: "questions" });
-  const answer = useWatch({ control: form.control, name: "answer" });
-  const n = charCount(answer ?? "");
+  const variants = useFieldArray({ control: form.control, name: "answerVariants" });
+  const watched = useWatch({ control: form.control, name: ["answer", "answerVariants"] });
+  // 当前编辑的回复版本：default 或语言代码
+  const [tab, setTab] = useState<string>("default");
+  const n = charCount((tab === "default" ? watched[0] : watched[1]?.find((v) => v.lang === tab)?.text) ?? "");
   const errors = form.formState.errors;
+  const tabError = (t: string) => (t === "default" ? !!errors.answer : !!errors.answerVariants?.[variants.fields.findIndex((f) => f.lang === t)]?.text);
+  // 校验没过：切到第一个出错的回复版本，免得错误藏在没打开的页签里
+  const onInvalid = (errs: typeof errors) => {
+    if (errs.answer) return setTab("default");
+    const i = Array.isArray(errs.answerVariants) ? errs.answerVariants.findIndex((v) => v?.text) : -1;
+    if (i >= 0) setTab(variants.fields[i].lang);
+  };
+  const addLang = (lang: QuickReplyLang) => {
+    variants.append({ lang, text: "" });
+    setTab(lang);
+  };
+  const removeLang = (lang: QuickReplyLang) => {
+    variants.remove(variants.fields.findIndex((f) => f.lang === lang));
+    setTab("default");
+  };
 
   const save = useMutation({
     mutationFn: (v: QaFormValues) => {
@@ -105,7 +125,7 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
   });
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((v) => !save.isPending && save.mutate(v))} className="flex flex-col gap-4">
+    <form noValidate onSubmit={form.handleSubmit((v) => !save.isPending && save.mutate(v), onInvalid)} className="flex flex-col gap-4">
       {qa && qa.status !== "published" && qa.status !== "pending" && (
         <Notice tone="info">这条问答目前「{QA_STATUS_LABEL[qa.status]}」，AI 出稿不会引用；保存只改内容，不改状态。</Notice>
       )}
@@ -158,22 +178,51 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
             )}
           </div>
         </Field>
-        <Controller
-          name="answer"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <div className="flex items-end justify-between gap-3">
-                <FieldLabel htmlFor="qa-answer">回复</FieldLabel>
-                <span className={cn("text-xs tabular-nums", n > QA_ANSWER_MAX ? "text-destructive" : "text-muted-foreground")}>
-                  {n.toLocaleString("en-US")} / {QA_ANSWER_MAX.toLocaleString("en-US")}
-                </span>
-              </div>
-              <Textarea {...field} id="qa-answer" rows={5} className="scroll-y max-h-72" placeholder="AI 回答这类问题时依据的内容，写事实与政策，不用写客套话" aria-invalid={fieldState.invalid} />
-              {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-            </Field>
-          )}
-        />
+        <Field>
+          <div className="flex items-end justify-between gap-3">
+            <FieldLabel htmlFor={tab === "default" ? "qa-answer" : `qa-answer-${tab}`}>回复</FieldLabel>
+            <span className={cn("text-xs tabular-nums", n > QA_ANSWER_MAX ? "text-destructive" : "text-muted-foreground")}>
+              {n.toLocaleString("en-US")} / {QA_ANSWER_MAX.toLocaleString("en-US")}
+            </span>
+          </div>
+          <LangVersionTabs
+            tab={tab}
+            onTabChange={setTab}
+            langs={variants.fields.map((f) => f.lang)}
+            onAdd={addLang}
+            onRemove={removeLang}
+            hasError={tabError}
+            defaultContent={
+              <>
+                <Controller
+                  name="answer"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <>
+                      <Textarea {...field} id="qa-answer" rows={5} className="scroll-y max-h-72" placeholder="AI 回答这类问题时依据的内容，写事实与政策，不用写客套话" aria-invalid={fieldState.invalid} />
+                      {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+                    </>
+                  )}
+                />
+                <FieldDescription>AI 用某种语言回复、这条问答没有那个语言的版本时，依据默认版本作答。</FieldDescription>
+              </>
+            }
+            renderVariant={(lang, i) => (
+              <Controller
+                name={`answerVariants.${i}.text`}
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <>
+                    <Textarea {...field} id={`qa-answer-${lang}`} rows={5} className="scroll-y max-h-72" placeholder={`${LANG_LABEL[lang]}的回复`} aria-invalid={fieldState.invalid} />
+                    {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+                  </>
+                )}
+              />
+            )}
+            variantNote={(lang) => `AI 用${LANG_LABEL[lang]}回复时依据这一版作答。`}
+          />
+          {errors.answerVariants?.root?.message && <FieldError>{errors.answerVariants.root.message}</FieldError>}
+        </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
           <Controller
             name="productIds"

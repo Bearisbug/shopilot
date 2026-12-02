@@ -7,7 +7,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { TRANSLATE_TARGETS } from "@/contracts/conversations";
 import {
   QUICK_REPLY_STAGES,
   QUICK_REPLY_TEXT_MAX,
@@ -23,18 +22,17 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { STAGE_LABEL } from "@/server/ai/prompts";
 import { LANG_LABEL } from "../../wb/wb-shared";
+import { LangVersionTabs } from "../lang-versions";
 
 const QR_STAGE_LABEL: Record<QuickReplyStage, string> = { presale: STAGE_LABEL.presale, insale: STAGE_LABEL.insale, aftersale: STAGE_LABEL.aftersale, any: "通用" };
 const DIALOG = "quick-reply";
@@ -181,7 +179,6 @@ function ReplyForm({ reply, close }: { reply?: QuickReply; close: () => void }) 
   const watched = useWatch({ control: form.control, name: ["text", "variants"] });
   // 当前编辑的版本：default 或语言代码
   const [tab, setTab] = useState<string>("default");
-  const addable = TRANSLATE_TARGETS.filter((l) => !variants.fields.some((f) => f.lang === l));
   const errors = form.formState.errors;
   const tabError = (t: string) => (t === "default" ? !!errors.text : !!errors.variants?.[variants.fields.findIndex((f) => f.lang === t)]?.text);
   const n = charCount((tab === "default" ? watched[0] : watched[1]?.find((v) => v.lang === tab)?.text) ?? "");
@@ -212,7 +209,7 @@ function ReplyForm({ reply, close }: { reply?: QuickReply; close: () => void }) 
     variants.append({ lang, text: "" });
     setTab(lang);
   };
-  const removeLang = (lang: string) => {
+  const removeLang = (lang: QuickReplyLang) => {
     variants.remove(variants.fields.findIndex((f) => f.lang === lang));
     setTab("default");
   };
@@ -261,70 +258,42 @@ function ReplyForm({ reply, close }: { reply?: QuickReply; close: () => void }) 
               {n.toLocaleString("en-US")} / {QUICK_REPLY_TEXT_MAX.toLocaleString("en-US")}
             </span>
           </div>
-          <Tabs value={tab} onValueChange={setTab} className="gap-3">
-            {/* 版本多时横向滚动，不显示滚动条（RESP-016）；-ml-1.5 抵消页签内边距，「默认」与「回复内容」左缘对齐 */}
-            <div className="flex min-w-0 items-center gap-1">
-              <TabsList variant="line" className="scroll-nav -ml-1.5 min-w-0 justify-start overflow-x-auto px-0">
-                {["default", ...variants.fields.map((f) => f.lang)].map((t) => (
-                  <TabsTrigger key={t} value={t} className="flex-none" aria-invalid={tabError(t) || undefined}>
-                    {t === "default" ? "默认" : LANG_LABEL[t]}
-                    {tabError(t) && <span aria-hidden className="size-1.5 rounded-full bg-destructive" />}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-              {addable.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="ghost" size="sm" className="shrink-0">
-                      <PlusIcon />
-                      语言版本
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    {addable.map((l) => (
-                      <DropdownMenuItem key={l} onSelect={() => addLang(l)}>
-                        {LANG_LABEL[l]}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-            <TabsContent value="default" className="flex flex-col gap-2">
-              <Controller
-                name="text"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <>
-                    <Textarea {...field} id="qr-text" rows={5} placeholder="例如：订单会在 1–2 个工作日内发出。" aria-invalid={fieldState.invalid} className="scroll-y max-h-72" />
-                    {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-                  </>
-                )}
-              />
-              <FieldDescription>会话的发送目标语言没有对应版本时插入默认版本，发送前照常翻译。</FieldDescription>
-            </TabsContent>
-            {variants.fields.map((f, i) => (
-              <TabsContent key={f.id} value={f.lang} className="flex flex-col gap-2">
+          <LangVersionTabs
+            tab={tab}
+            onTabChange={setTab}
+            langs={variants.fields.map((f) => f.lang)}
+            onAdd={addLang}
+            onRemove={removeLang}
+            hasError={tabError}
+            defaultContent={
+              <>
                 <Controller
-                  name={`variants.${i}.text`}
+                  name="text"
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <>
-                      <Textarea {...field} id={`qr-text-${f.lang}`} rows={5} placeholder={`${LANG_LABEL[f.lang]}的回复内容`} aria-invalid={fieldState.invalid} className="scroll-y max-h-72" />
+                      <Textarea {...field} id="qr-text" rows={5} placeholder="例如：订单会在 1–2 个工作日内发出。" aria-invalid={fieldState.invalid} className="scroll-y max-h-72" />
                       {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
                     </>
                   )}
                 />
-                <div className="flex items-start justify-between gap-3">
-                  <FieldDescription className="min-w-0 flex-1">会话的发送目标语言是{LANG_LABEL[f.lang]}时插入这一版，发送时不再翻译。</FieldDescription>
-                  <Button type="button" variant="ghost" size="sm" className="-mr-2 shrink-0 text-muted-foreground" onClick={() => removeLang(f.lang)}>
-                    <Trash2Icon />
-                    删除这个版本
-                  </Button>
-                </div>
-              </TabsContent>
-            ))}
-          </Tabs>
+                <FieldDescription>会话的发送目标语言没有对应版本时插入默认版本，发送前照常翻译。</FieldDescription>
+              </>
+            }
+            renderVariant={(lang, i) => (
+              <Controller
+                name={`variants.${i}.text`}
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <>
+                    <Textarea {...field} id={`qr-text-${lang}`} rows={5} placeholder={`${LANG_LABEL[lang]}的回复内容`} aria-invalid={fieldState.invalid} className="scroll-y max-h-72" />
+                    {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+                  </>
+                )}
+              />
+            )}
+            variantNote={(lang) => `会话的发送目标语言是${LANG_LABEL[lang]}时插入这一版，发送时不再翻译。`}
+          />
           {errors.variants?.root?.message && <FieldError>{errors.variants.root.message}</FieldError>}
         </Field>
       </FieldGroup>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLanguage, replyLanguage } from "./language";
+import { detectLanguage, replyLang, replyLanguageName } from "./language";
 
 describe("回复语言判定（§12.8）", () => {
   it("按书写判泰语、中文、越南语", () => {
@@ -25,12 +25,12 @@ describe("回复语言判定（§12.8）", () => {
   });
 
   it("从新到旧找第一条判得出的，都判不出用站点默认，表外站点用英语", () => {
-    expect(replyLanguage(["👍", "Nếu ko có máy tính có sd được ko ạ"], "VN")).toBe("Vietnamese");
-    expect(replyLanguage(["ok", "สวัสดีครับ"], "TH")).toBe("Thai");
-    expect(replyLanguage(["0123438960"], "MY")).toBe("Malay");
-    expect(replyLanguage([], "TH")).toBe("Thai");
-    expect(replyLanguage(["12345"], "PH")).toBe("English");
-    expect(replyLanguage(["12345"], "BR")).toBe("English");
-    expect(replyLanguage(["保修多久"], null)).toBe("Simplified Chinese");
+    expect(replyLang(["👍", "Nếu ko có máy tính có sd được ko ạ"], "VN")).toBe("vi");
+    expect(replyLang(["ok", "สวัสดีครับ"], "TH")).toBe("th");
+    expect(replyLang(["0123438960"], "MY")).toBe("ms");
+    expect(replyLang([], "TH")).toBe("th");
+    expect(replyLang(["12345"], "PH")).toBe("en");
+    expect(replyLang(["12345"], "BR")).toBe("en");
+    expect(replyLanguageName(replyLang(["保修多久"], null))).toBe("Simplified Chinese");
   });
 });

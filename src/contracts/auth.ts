@@ -30,6 +30,8 @@ export type Me = {
     shops: Array<{ id: string; name: string; platform: "shopee" | "tiktok"; market: string; status: string }>;
     /** 已断开的店：只给会话、订单的店铺筛选用（保留了历史时还能按店筛） */
     disconnectedShops: Array<{ id: string; name: string; platform: "shopee" | "tiktok"; market: string }>;
+    /** 商户已接入店铺的站点（含成员看不到的店，不含已断开的）：定回复语言版本能加哪些语言 */
+    markets: string[];
     permissions: string[];
     merchantStatus: "active" | "pending_deletion" | "deleted";
   };

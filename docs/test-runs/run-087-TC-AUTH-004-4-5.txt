@@ -1,0 +1,7 @@
+login agent → 200
+/me → HTTP 200 email=agent@demo.test
+
+sign-out -d '{}' → HTTP 200 {"success":true}
+/me → HTTP 401 {"type":"/errors/unauthenticated","title":"请先登录","status":401,"instance":"/api/v1/me","requestId":"req_01a22fdd5af0716e8fbb8ac32695672e"}
+
+(无请求体与 Content-Type) sign-out → HTTP 200；随后 /me → HTTP 401 type=/errors/unauthenticated

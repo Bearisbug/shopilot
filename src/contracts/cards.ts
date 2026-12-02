@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AgentRunView } from "./agent";
 import { zUuid } from "./common";
-import { knowledgeTestBody, QA_STAGES, zKnowledgeMarket, zMarkets, type KnowledgeMarket, type QaStage } from "./knowledge";
+import { knowledgeTestBody, QA_STAGES, zKnowledgeMarket, zMarkets, type KnowledgeMarket, type QaStage, type QaVariant } from "./knowledge";
 import { charCount } from "./reception";
 
 // 经验卡与会话学习（DESIGN §8.8 API-KB-029 至 API-KB-043、§8.5 API-CONV-018、API-CONV-019、§9.6）：
@@ -15,6 +15,12 @@ export const CARD_STEP_MAX = 300;
 export const CARD_BRANCHES_MAX = 3;
 export const CARD_TIPS_MAX = 500;
 export const CARD_QA_MAX = 10;
+/** AI 改卡写的好处：最多几条，每条标题与说明的字数 */
+export const CARD_BENEFITS_MAX = 4;
+export const CARD_BENEFIT_TITLE_MAX = 30;
+export const CARD_BENEFIT_DETAIL_MAX = 200;
+/** RULE-KB-008：近 30 天有结果的调用不到这么多次时不给百分比，写「样本不足」 */
+export const CARD_SUCCESS_MIN_SAMPLE = 30;
 export const CARD_PRODUCTS_MAX = 50;
 export const CARD_TAGS_MAX = 10;
 export const CARD_TAG_MAX = 20;
@@ -48,7 +54,8 @@ const text = (max: number, empty: string, long: string) =>
     .refine((s) => charCount(s) <= max, long);
 
 export type CardBranch = { when: string; action: BranchAction; goto?: number };
-export type CardStep = { text: string; branches: CardBranch[] };
+/** 每步可挂自己的问答（qaIds），出稿推进到这一步时引用 */
+export type CardStep = { text: string; branches: CardBranch[]; qaIds: string[] };
 /** 卡的全部内容字段：写卡表单、版本快照、学习任务的拟发布内容都用这一个结构；productIds 为空 = 通用 */
 export type CardContent = {
   title: string;
@@ -60,8 +67,25 @@ export type CardContent = {
   conditionMode: ConditionMode;
   steps: CardStep[];
   tips: string | null;
+  /** 各步问答的并集（整卡最多 CARD_QA_MAX 个），由 normalizeCardContent 从步骤汇总，不单独编辑 */
   qaIds: string[];
 };
+
+/**
+ * 整理卡内容：整卡 qaIds 一律改成各步问答的并集。旧内容（问答只挂在整卡上、步骤上都没有）全挂到第 1 步（Q-KB-CARD-1）；
+ * 库里旧版本快照的步骤可能没有 qaIds 字段，这里补成空数组。
+ */
+export function normalizeCardContent<T extends CardContent>(c: T): T {
+  const steps = c.steps.map((s) => ({ ...s, qaIds: s.qaIds ?? [] }));
+  if (steps.length > 0 && c.qaIds.length > 0 && steps.every((s) => s.qaIds.length === 0)) steps[0] = { ...steps[0], qaIds: [...c.qaIds] };
+  return { ...c, steps, qaIds: [...new Set(steps.flatMap((s) => s.qaIds))] };
+}
+
+const zUniqueIds = (max: number, label: string) =>
+  z
+    .array(zUuid)
+    .max(max, `最多关联 ${max} 个${label}`)
+    .refine((a) => new Set(a).size === a.length, `${label}不能重复`);
 
 const zBranch = z.object({
   when: text(CARD_CONDITION_MAX, "请写分支的条件", `分支条件最多 ${CARD_CONDITION_MAX} 个字`),
@@ -71,12 +95,8 @@ const zBranch = z.object({
 const zStep = z.object({
   text: text(CARD_STEP_MAX, "步骤不能为空", `每一步最多 ${CARD_STEP_MAX} 个字`),
   branches: z.array(zBranch).max(CARD_BRANCHES_MAX, `每一步最多 ${CARD_BRANCHES_MAX} 个分支`).default([]),
+  qaIds: zUniqueIds(CARD_QA_MAX, "问答").default([]),
 });
-const zUniqueIds = (max: number, label: string) =>
-  z
-    .array(zUuid)
-    .max(max, `最多关联 ${max} 个${label}`)
-    .refine((a) => new Set(a).size === a.length, `${label}不能重复`);
 
 export const zCardContent = z
   .object({
@@ -101,6 +121,7 @@ export const zCardContent = z
       .refine((s) => charCount(s) <= CARD_TIPS_MAX, `沟通提示最多 ${CARD_TIPS_MAX} 个字`)
       .nullish()
       .transform((s) => s || null),
+    /** 旧写法的整卡问答：步骤上都没挂问答时挂到第 1 步；新写法留空 */
     qaIds: zUniqueIds(CARD_QA_MAX, "问答").default([]),
   })
   .superRefine((c, ctx) => {
@@ -110,7 +131,15 @@ export const zCardContent = z
         if (!b.goto || b.goto > c.steps.length || b.goto === i + 1) ctx.addIssue({ code: "custom", path: ["steps", i, "branches", j, "goto"], message: "跳到的步骤要是本卡里的另一步" });
       }),
     );
-  });
+    // 各步问答合起来（去重）也不能超过上限：报在超出的那一步上
+    const seen = new Set<string>();
+    c.steps.forEach((s, i) => {
+      const before = seen.size;
+      for (const id of s.qaIds) seen.add(id);
+      if (seen.size > CARD_QA_MAX && before <= CARD_QA_MAX) ctx.addIssue({ code: "custom", path: ["steps", i, "qaIds"], message: `整张卡最多关联 ${CARD_QA_MAX} 个问答` });
+    });
+  })
+  .transform((c) => normalizeCardContent(c));
 
 // ── 经验卡请求（API-KB-029 至 API-KB-037） ──
 
@@ -140,16 +169,34 @@ export type CardListQuery = z.infer<typeof cardListQuery>;
 
 // ── 经验卡响应 ──
 
-/** 近 30 天效果：calls = 用到这张卡的草稿数；sent / edited / ignored 是辅助模式草稿的处置；handoffs = 按卡转人工或建工单的次数；shadow* 是影子回复与人工回复的对比结果 */
-export type CardStats = { calls: number; sent: number; edited: number; ignored: number; handoffs: number; shadowSame: number; shadowPartial: number; shadowDifferent: number };
+/**
+ * 近 30 天效果：calls = 用到这张卡的草稿数加按卡转人工（没存草稿）的次数；sent / edited / ignored 是辅助模式草稿的处置；
+ * handoffs = 按卡转人工或建工单的次数；shadow* 是影子回复与人工回复的对比结果；
+ * successCount / resolvedCount 是 RULE-KB-008 的成功次数与有结果次数（调用成功率 = 两者之比）
+ */
+export type CardStats = {
+  calls: number;
+  sent: number;
+  edited: number;
+  ignored: number;
+  handoffs: number;
+  shadowSame: number;
+  shadowPartial: number;
+  shadowDifferent: number;
+  successCount: number;
+  resolvedCount: number;
+};
+/** 调用成功率（0–1）；有结果的调用不到 CARD_SUCCESS_MIN_SAMPLE 次时为 null（界面写「样本不足」） */
+export const cardSuccessRate = (s: Pick<CardStats, "successCount" | "resolvedCount">): number | null =>
+  s.resolvedCount >= CARD_SUCCESS_MIN_SAMPLE ? s.successCount / s.resolvedCount : null;
 export type CardAuthor = "member" | "agent";
 
 export type ExperienceCard = Omit<CardContent, "productIds" | "qaIds"> & {
   id: string;
   /** 关联的产品；空 = 通用。产品被删了就不再列出 */
   products: Array<{ id: string; code: string; name: string }>;
-  /** 关联的问答（删了的不列）：第一个问法与状态 */
-  qa: Array<{ id: string; question: string; status: string }>;
+  /** 关联的问答（删了的不列）：第一个问法、状态、另有哪些语言版本的回复 */
+  qa: Array<{ id: string; question: string; status: string; langs: QaVariant["lang"][] }>;
   status: CardStatus;
   source: CardAuthor;
   version: number;
@@ -168,13 +215,18 @@ export type ExperienceCard = Omit<CardContent, "productIds" | "qaIds"> & {
 
 /** 复测摘要（Agent 改卡的版本才有） */
 export type CardRetestSummary = { passed: boolean; regressions: number; failReason: string | null };
+/** AI 改卡写的一条好处：标题一句话，说明写依据（复测与用例里看得到的事） */
+export type CardBenefit = { title: string; detail: string };
 export type CardVersionView = {
   version: number;
   snapshot: CardContent;
   author: CardAuthor;
   memberName: string | null;
   learningTaskId: string | null;
+  /** 改动说明：AI 改卡的整体原因，或「回退到第 n 版」 */
   note: string | null;
+  /** AI 改卡写的好处；人写的版本为 null */
+  benefits: CardBenefit[] | null;
   retest: CardRetestSummary | null;
   seenByName: string | null;
   seenAt: string | null;

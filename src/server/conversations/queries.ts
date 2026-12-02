@@ -20,7 +20,7 @@ const MSG_PAGE = 50;
 const REPLY_WINDOW_MS = 7 * 86400_000;
 
 /** 置顶：待认领或处理中，且买家最后发言晚于本方最后发言 */
-const pinnedSql = sql<boolean>`(${c.handlingState} in ('awaiting_human','human') and ${c.lastBuyerAt} is not null and (${c.lastAgentAt} is null or ${c.lastBuyerAt} > ${c.lastAgentAt}))`;
+export const pinnedSql = sql<boolean>`(${c.handlingState} in ('awaiting_human','human') and ${c.lastBuyerAt} is not null and (${c.lastAgentAt} is null or ${c.lastBuyerAt} > ${c.lastAgentAt}))`;
 
 const PREVIEW_LABEL: Record<string, string> = {
   image: "[图片]",
@@ -75,7 +75,7 @@ async function ticketChips(conversationIds: string[]): Promise<Map<string, Ticke
 }
 
 /** 最早一条未被本方回复的买家消息时间（置顶会话的「已等」起点） */
-async function waitingSince(ids: string[]): Promise<Map<string, Date>> {
+export async function waitingSince(ids: string[]): Promise<Map<string, Date>> {
   const out = new Map<string, Date>();
   if (ids.length === 0) return out;
   const rows = await db()

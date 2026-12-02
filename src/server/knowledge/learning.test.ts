@@ -8,7 +8,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CardContent, LearningMessage } from "@/contracts/cards";
 import { can, permissionsFor } from "@/lib/permissions";
-import { cardFromModel } from "./learning-analyze";
+import { benefitsFromModel, cardFromModel } from "./learning-analyze";
 import { snapshotWindow, takeRetestQuota } from "./learning";
 import { proposalHash, simInputOf } from "./retest";
 
@@ -35,7 +35,7 @@ const card = (over: Partial<CardContent> = {}): CardContent => ({
   tags: [],
   conditions: ["买家说设备已接上电脑但识别不到"],
   conditionMode: "all",
-  steps: [{ text: "问清电脑系统和连接方式", branches: [] }],
+  steps: [{ text: "问清电脑系统和连接方式", branches: [], qaIds: [] }],
   tips: null,
   qaIds: [],
   ...over,
@@ -65,8 +65,8 @@ describe("模型写的卡", () => {
         conditions: ["条件一", "", "条件二"],
         condition_mode: "any",
         steps: [
-          { text: "第一步", branches: [{ when: "急用", action: "handoff" }, { when: "跳自己", action: "goto", goto: 1 }, { when: "x", action: "refund" }] },
-          { text: "第二步", branches: [{ when: "回去", action: "goto", goto: 1 }] },
+          { text: "第一步", branches: [{ when: "急用", action: "handoff" }, { when: "跳自己", action: "goto", goto: 1 }, { when: "x", action: "refund" }], qaIds: [] },
+          { text: "第二步", branches: [{ when: "回去", action: "goto", goto: 1 }], qaIds: [] },
         ],
         tips: "  ",
         stage: "insale",
@@ -92,6 +92,24 @@ describe("模型写的卡", () => {
     expect(cardFromModel({ title: "无条件", conditions: [], steps: [{ text: "s" }] }, null, codes, "unknown")).toBeNull();
     expect(cardFromModel({ title: "无步骤", conditions: ["c"], steps: [] }, null, codes, "unknown")).toBeNull();
     expect(cardFromModel({ title: "阶段", conditions: ["c"], steps: [{ text: "s" }] }, null, codes, "unknown")!.stage).toBe("any");
+  });
+  it("改卡时每步问答按步号沿用，原卡多出来的步骤上的问答挂到最后一步；新卡不挂问答", () => {
+    const [q1, q2, q3] = ["33333333-3333-4333-8333-333333333331", "33333333-3333-4333-8333-333333333332", "33333333-3333-4333-8333-333333333333"];
+    const base = card({ steps: [{ text: "一", branches: [], qaIds: [q1] }, { text: "二", branches: [], qaIds: [q2] }, { text: "三", branches: [], qaIds: [q3] }] });
+    const shorter = cardFromModel({ title: "改", conditions: ["c"], steps: [{ text: "一" }, { text: "合并二三" }] }, base, codes, "aftersale")!;
+    expect(shorter.steps.map((x) => x.qaIds)).toEqual([[q1], [q2, q3]]);
+    expect(shorter.qaIds).toEqual([q1, q2, q3]);
+    const longer = cardFromModel({ title: "改", conditions: ["c"], steps: [{ text: "一" }, { text: "二" }, { text: "三" }, { text: "四" }] }, base, codes, "aftersale")!;
+    expect(longer.steps.map((x) => x.qaIds)).toEqual([[q1], [q2], [q3], []]);
+    expect(cardFromModel({ title: "新", conditions: ["c"], steps: [{ text: "一" }] }, null, codes, "aftersale")!.steps[0].qaIds).toEqual([]);
+  });
+  it("改卡好处：最多 4 条，标题或说明为空的丢掉，超长截断", () => {
+    const raw = [{ title: "少转人工", detail: "复测里 3 个用例不再转人工" }, { title: "", detail: "没标题" }, { title: "x".repeat(50), detail: "y" }, ...Array.from({ length: 4 }, (_, i) => ({ title: `第 ${i} 条`, detail: "d" }))];
+    const b = benefitsFromModel(raw);
+    expect(b).toHaveLength(4);
+    expect(b[0]).toEqual({ title: "少转人工", detail: "复测里 3 个用例不再转人工" });
+    expect([...b[1].title].length).toBeLessThanOrEqual(30);
+    expect(benefitsFromModel("不是数组")).toEqual([]);
   });
 });
 
@@ -273,12 +291,14 @@ describe.skipIf(!process.env.DATABASE_URL)("会话学习（需要数据库）", 
     expect(done.retest).toMatchObject({ passed: true, regressions: [] });
     const [cardRow] = await db().select().from(schema.experienceCard).where(eq(schema.experienceCard.id, target.id));
     expect(cardRow).toMatchObject({ version: 2, agentUnseen: true });
-    expect(cardRow.steps.at(-1)).toEqual({ text: "替身补充的一步", branches: [] });
+    expect(cardRow.steps.at(-1)).toEqual({ text: "替身补充的一步", branches: [], qaIds: [] });
     const [v2] = await db()
       .select()
       .from(schema.experienceCardVersion)
       .where(and(eq(schema.experienceCardVersion.cardId, target.id), eq(schema.experienceCardVersion.version, 2)));
     expect(v2).toMatchObject({ author: "agent", learningTaskId: ta.task.id, retest: { passed: true, regressions: 0, failReason: null } });
+    // AI 改卡写明好处，详情页的版本里带出来
+    expect(v2.benefits).toEqual([{ title: "替身：流程更完整", detail: "替身：会话里客服多做了一步，卡上补上后试答也做到了" }]);
 
     const b = await conversation([["buyer", "云台又转不动"]]);
     const tb = await svc.submitLearning(ctx, b.conv.id, { messageIds: b.ids });
@@ -296,7 +316,7 @@ describe.skipIf(!process.env.DATABASE_URL)("会话学习（需要数据库）", 
     await job.analyzeLearning({ taskId: t.task.id });
     const pending = (await svc.getLearning(ctx, t.task.id)).task;
     expect(pending.status).toBe("pending_review");
-    const edited = { ...pending.proposal!, title: "手机支架装不上：帮买家装好", steps: [{ text: "先拧松底座", branches: [] }] };
+    const edited = { ...pending.proposal!, title: "手机支架装不上：帮买家装好", steps: [{ text: "先拧松底座", branches: [], qaIds: [] }] };
     expect(await problemOf(svc.publishLearning(ctx, t.task.id, { version: pending.version, card: edited }))).toMatchObject({ code: "retest_required", detail: "内容改过后还没复测通过，请先复测。" });
 
     const retested = (await svc.retestLearning(ctx, t.task.id, { version: pending.version, card: edited })).task;

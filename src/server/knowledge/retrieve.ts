@@ -5,12 +5,13 @@
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { KnowledgeQaRetrieval, KnowledgeRetrieval } from "@/contracts/knowledge";
 import { AiError, chat, parseJson } from "@/server/ai/client";
+import type { ReplyLang } from "@/server/ai/language";
 import { REWRITE_PROMPT } from "@/server/ai/prompts";
 import { db, schema } from "@/server/db/client";
 import type { DraftCitation, DraftRetrieval } from "@/server/db/schema";
 import { hasPublishedCards, retrieveCards, type CardOutcome, type CardOverride } from "./card-retrieve";
 import { EMBED_TIMEOUT_MS, embedTexts } from "./embed";
-import { hasPublishedQa, retrieveQa, type QaOutcome, type RouteVector } from "./qa-retrieve";
+import { hasPublishedQa, retrieveQa, type QaHitRow, type QaOutcome, type RouteVector } from "./qa-retrieve";
 
 /** 每路向量、关键词各取 20 条，融合后留 10 条，两路合并取前 8 段 */
 export const ROUTE_FETCH = 20;
@@ -291,13 +292,16 @@ async function embedRoutes(rewritten: string | null, original: string): Promise<
   }
 }
 
+/** 问答的回复：有本次回复语言的版本就用它，没有用主回复 */
+export const qaAnswerFor = (hit: QaHitRow, lang: ReplyLang): string => hit.variants.find((v) => v.lang === lang)?.text ?? hit.answer;
+
 /**
- * 出稿请求 user 载荷里的资料段 `knowledge: [{ n, title, text }]`：问答在前（标题「问答：第一个问法」，正文「问：…答：…」），
+ * 出稿请求 user 载荷里的资料段 `knowledge: [{ n, title, text }]`：问答在前（标题「问答：第一个问法」，正文「问：…答：…」，答按回复语言取版本），
  * 资料分块在后；资料检索降级时只带问答，两样都没有时不带。
  */
-export function knowledgePayload(r: RetrievalOutcome | null): Array<{ n: number; title: string; text: string }> | undefined {
+export function knowledgePayload(r: RetrievalOutcome | null, lang: ReplyLang): Array<{ n: number; title: string; text: string }> | undefined {
   if (!r) return undefined;
-  const qa = (r.qa?.merged ?? []).map((m) => ({ n: m.n, title: `问答：${m.hit.questions[0]}`, text: `问：${m.hit.questions.join(" / ")}\n答：${m.hit.answer}` }));
+  const qa = (r.qa?.merged ?? []).map((m) => ({ n: m.n, title: `问答：${m.hit.questions[0]}`, text: `问：${m.hit.questions.join(" / ")}\n答：${qaAnswerFor(m.hit, lang)}` }));
   const docs = r.degraded ? [] : r.merged.map((m) => ({ n: m.n, title: m.chunk.name, text: m.chunk.text }));
   const all = [...qa, ...docs];
   return all.length ? all : undefined;

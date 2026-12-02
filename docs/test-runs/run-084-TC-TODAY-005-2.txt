@@ -1,0 +1,2 @@
+{"type":"/errors/validation","title":"提交的内容有误","status":422,"detail":"提交的内容有误，请检查标红的字段。","instance":"/api/v1/assessment-targets","requestId":"req_01a22d5fe14c71119328c07edbf45760","extra":{"fields":{"targets.0.targetValue":"人工首响上限要填 1 到 86400 之间的整数秒。","targets.1.targetValue":"12 小时回复率下限要在 0 到 1 之间。"}}}
+HTTP 422

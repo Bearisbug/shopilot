@@ -1,0 +1,28 @@
+{
+ "sellerMessages": [
+  {
+   "id": "9845649885366677847",
+   "sender": "seller",
+   "kind": "text",
+   "rawType": "text",
+   "text": "[译文] 好的，马上为您开票。",
+   "imageUrl": null,
+   "orderId": null,
+   "productName": null,
+   "couponTitle": null,
+   "createdAt": "2026-12-02T05:14:03.721Z"
+  },
+  {
+   "id": "4553889433222628113",
+   "sender": "seller",
+   "kind": "image",
+   "rawType": "image",
+   "text": null,
+   "imageUrl": "http://127.0.0.1:3360/mock/files/c610803a5ce4705e77fc89a8",
+   "orderId": null,
+   "productName": null,
+   "couponTitle": null,
+   "createdAt": "2026-12-02T05:14:06.211Z"
+  }
+ ]
+}

@@ -59,7 +59,7 @@ function zeroInbound(s: ShopDb, now = Date.now()): boolean {
 /** 店铺所属应用里与「需处理」有关的两项 */
 type AppFlags = { readOnly: boolean; callbackState: CallbackState };
 
-function issuesOf(s: ShopDb, metric: ShopRow["metrics"], app: AppFlags): ShopIssue[] {
+export function issuesOf(s: ShopDb, metric: ShopRow["metrics"], app: AppFlags): ShopIssue[] {
   if (s.status === "disconnected") return [];
   const out: ShopIssue[] = [];
   // 只读接入不刷新 token：借用的 token 过期后拉取停止，等重新同步（店铺状态保持已连接）

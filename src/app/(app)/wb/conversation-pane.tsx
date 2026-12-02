@@ -362,29 +362,32 @@ function Header({ d, tz, learning, onLearn, searching, onSearch }: { d: Conversa
 
   return (
     <div className="shrink-0 border-b border-border px-4 pt-3 pb-3">
-      <div className="flex items-start gap-3">
-        <Button asChild variant="ghost" size="icon-sm" className="md:hidden">
-          <Link href={listHref} aria-label="返回会话列表">
-            <ChevronLeftIcon />
-          </Link>
-        </Button>
-        <Avatar name={c.buyerName} src={c.buyerAvatarUrl} />
-        <div className="min-w-0 flex-1">
-          <p className="flex min-w-0 items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="min-w-0 truncate font-semibold">{c.buyerName}</span>
-              </TooltipTrigger>
-              <TooltipContent>{c.buyerName}</TooltipContent>
-            </Tooltip>
-            <PlatformTag platform={c.shop.platform} market={c.shop.market} className="hidden shrink-0 sm:inline-flex" />
-            {c.buyerKind === "affiliate" && <span className="text-xs text-muted-foreground">达人会话</span>}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            {c.shop.name} · {stateText}
-          </p>
+      {/* 买家名至少留 12rem；按钮和它并排放不下时整排换到下一行（RESP-036） */}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-[1_1_12rem] items-start gap-3">
+          <Button asChild variant="ghost" size="icon-sm" className="md:hidden">
+            <Link href={listHref} aria-label="返回会话列表">
+              <ChevronLeftIcon />
+            </Link>
+          </Button>
+          <Avatar name={c.buyerName} src={c.buyerAvatarUrl} />
+          <div className="min-w-0 flex-1">
+            <p className="flex min-w-0 items-center gap-2">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="min-w-0 truncate font-semibold">{c.buyerName}</span>
+                </TooltipTrigger>
+                <TooltipContent>{c.buyerName}</TooltipContent>
+              </Tooltip>
+              <PlatformTag platform={c.shop.platform} market={c.shop.market} className="hidden shrink-0 sm:inline-flex" />
+              {c.buyerKind === "affiliate" && <span className="text-xs text-muted-foreground">达人会话</span>}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {c.shop.name} · {stateText}
+            </p>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {d.permissions.canClaim && (
             <Button size="sm" variant="outline" disabled={claim.isPending} onClick={() => claim.mutate()}>
               <HandIcon />

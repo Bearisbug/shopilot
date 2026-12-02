@@ -5,7 +5,7 @@ import type { CardTestBody } from "@/contracts/cards";
 import type { KnowledgeTestResult } from "@/contracts/knowledge";
 import { AiError, chat, parseJson } from "@/server/ai/client";
 import { handoffVerdict, parseModelOutput } from "@/server/ai/draft";
-import { replyLanguage } from "@/server/ai/language";
+import { replyLang, replyLanguageName } from "@/server/ai/language";
 import { composePrompt, DEFAULT_PROMPTS } from "@/server/ai/prompts";
 import { inScope, type MemberContext } from "@/server/auth/context";
 import { receptionContext } from "@/server/conversations/hours";
@@ -13,7 +13,7 @@ import { db, schema } from "@/server/db/client";
 import { Problem, notFound } from "@/server/http/problem";
 import { cardsPayload, cardUsed } from "./card-retrieve";
 import { checkCardRefs } from "./card-store";
-import { knowledgePayload, qaDetail, retrievalDetail, retrieveForDraft } from "./retrieve";
+import { knowledgePayload, qaAnswerFor, qaDetail, retrievalDetail, retrieveForDraft } from "./retrieve";
 
 export const TEST_RATE_PER_MINUTE = 20;
 const SNIPPET_CHARS = 300;
@@ -52,7 +52,8 @@ export async function askKnowledge(ctx: MemberContext, body: CardTestBody): Prom
     .from(schema.promptTemplate)
     .where(and(eq(schema.promptTemplate.merchantId, merchantId), eq(schema.promptTemplate.stage, "presale")))
     .limit(1);
-  const lang = replyLanguage([body.question], shop?.market ?? null);
+  const replyCode = replyLang([body.question], shop?.market ?? null);
+  const lang = replyLanguageName(replyCode);
   const system = composePrompt(tpl?.text.trim() ? tpl.text : DEFAULT_PROMPTS.presale, {
     merchantName: ctx.merchant.name,
     shopName: shop?.name ?? "（测试问答，未选店铺）",
@@ -72,7 +73,7 @@ export async function askKnowledge(ctx: MemberContext, body: CardTestBody): Prom
   if (body.card) await checkCardRefs(merchantId, body.card);
   const cardOverride = body.card ? { cardId: body.cardId ?? null, content: body.card } : null;
   const retrieval = await retrieveForDraft({ merchantId, market: shop?.market ?? null, original: body.question, conversation, orderFacts: [], stage: body.stage ?? null, productIds: body.productId ? [body.productId] : [], cardOverride });
-  const knowledge = knowledgePayload(retrieval);
+  const knowledge = knowledgePayload(retrieval, replyCode);
   const userPayload = {
     reply_language: lang,
     brand_voice: rc.brandVoice ?? "",
@@ -104,7 +105,7 @@ export async function askKnowledge(ctx: MemberContext, body: CardTestBody): Prom
   const sources = (retrieval?.merged ?? [])
     .filter((m) => parsed.usedSources.includes(m.n))
     .map((m) => ({ n: m.n, documentId: m.chunk.documentId, name: m.chunk.name, snippet: [...m.chunk.text].slice(0, SNIPPET_CHARS).join(""), fileUrl: `/api/v1/files/${m.chunk.fileId}` }));
-  const qaSources = (retrieval?.qa?.merged ?? []).filter((m) => parsed.usedSources.includes(m.n)).map((m) => ({ n: m.n, qaId: m.hit.qaId, question: m.hit.questions[0], answer: m.hit.answer }));
+  const qaSources = (retrieval?.qa?.merged ?? []).filter((m) => parsed.usedSources.includes(m.n)).map((m) => ({ n: m.n, qaId: m.hit.qaId, question: m.hit.questions[0], answer: qaAnswerFor(m.hit, replyCode) }));
   const card = cardUsed(retrieval?.cards ?? null, parsed.card);
   return {
     answer: parsed.reply,

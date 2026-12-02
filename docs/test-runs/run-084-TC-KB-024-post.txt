@@ -1,0 +1,6 @@
+## TC-KB-024 后置 kbclear 00:43:34
+jq: error (at <stdin>:0): Cannot iterate over null (null)
+jq: error (at <stdin>:0): Cannot iterate over null (null)
+null
+## TC-KB-024 后置 kbclear 重试（函数文件加 setopt SH_WORD_SPLIT）00:44:44
+{"total":0,"limit":500}

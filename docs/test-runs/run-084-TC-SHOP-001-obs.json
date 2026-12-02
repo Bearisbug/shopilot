@@ -1,0 +1,161 @@
+{
+  "tc": "TC-SHOP-001",
+  "start": "00:15:46",
+  "steps": {
+    "1": {
+      "ok": true,
+      "at": "00:15:49",
+      "url": "/shops/connect/shopee/guide",
+      "checkboxes": 5,
+      "labels": [
+        "第 1 项「注册开发者账号」我做完了",
+        "第 2 项「创建应用」我做完了",
+        "第 3 项「申请上线（Go Live）」我做完了",
+        "第 4 项「确认聊天权限」我做完了",
+        "第 5 项「可选：开 IP 白名单」我做完了"
+      ]
+    },
+    "2": {
+      "ok": true,
+      "at": "00:15:51",
+      "url": "/shops/connect/shopee"
+    },
+    "3": {
+      "ok": true,
+      "at": "00:15:52",
+      "mainExcerpt": "接入平台应用 Shopee · 第 2 步，共 4 步 · 凭证由你提供，Shopilot 加密保存 选择平台 （已完成） Shopee 2 应用凭证 （当前） Partner ID · Key 3 授权店铺 主账号一次授权 4 检查并完成 能力 · 历史记录 · AI 应用凭证 粘贴后点「验证并保存」立即校验；保存后只显示「已配置」，不再显示 Key Live Partner ID 控制台应用详情里的 Live Partner ID Live Partner Key 同一页面的 Live Partner Key 控制台在中国大陆、全球还是巴西，Shopilot 自动识别。 高级（可选） 保存后自动开启推送：买家消息、订单、物流、退货、授权到期提醒。不用你去控制台勾选。 填回 Shopee 控制台 这两个地址是本商户专属的，现在就可以填进 App 设置 Live Redirect URL Domain http://127.0.0.1:3360 复制 Live Call Back URL http://127.0.0.1:3360/api/webhooks/shopee/2cbaaf1237fa4ec3bac54256ded4f2bf 复制 Live Call Back URL 不填也行：点「验证并保存」时 Shopilot 会自动写入 Shopee。 凭证检查 Partner ID 2001001 已配置，Key 已加密保存 2 / 2 项通过 通过： Partner ID 与 Key 匹配 已识别为全球控制台（open.shopee.com） 通过： 已有 0 家店授权给这个应用 推送回调已改为 Shopilot，订阅 9 类推送 聊天权限、买家姓名地址 授权后在第 4 步按店检查 没通过时怎么办 下一步：授权店铺 重新验证并保存 上一步",
+      "authEntryCount": 1
+    },
+    "4": {
+      "ok": true,
+      "at": "00:15:56",
+      "url": "/mock/shopee/sg/api/v2/shop/auth_partner?partner_id=2001001&timestamp=1796055355&sign=17837bf0ab8296cc3849dbcb5992c6e38d",
+      "excerpt": "Shopee Open Platform · 模拟平台 授权「Wizard Seller App」访问你的店铺 Partner ID 2001001 区域主机 sg 主账号 900100 授权后回到 http://127.0.0.1:3360/api/v1/oauth/shopee/callback 主账号下的店铺（3） Wizard Shopee MYMY · 230001 未授权 Wizard Shopee SGSG · 230002 未授权 Wizard Shopee PHPH · 230003 未授权 主账号授权一次接入勾选的店铺，回调带 main_account_id；授权有效期 365 天。 授权勾选的店铺 模拟拒绝 模拟子账号授权 模拟子账号授权 只授权一家店，回调只带 shop_id，用来验证 Shopilot 的子账号提示。 Wizard Shopee MY · 230001 Wizard Shopee MY · 230001 Wizard Shopee SG · 230002 Wizard Shopee PH · 230003 以子账号授权"
+    },
+    "5": {
+      "ok": true,
+      "at": "00:15:58",
+      "url": "/shops/connect/shopee/probe",
+      "checkedBoxes": 3
+    },
+    "6": {
+      "ok": true,
+      "at": "00:16:01",
+      "excerpt": "接入平台应用 Shopee · 第 4 步，共 4 步 · 3 家店 选择平台 （已完成） Shopee 应用凭证 （已完成） Partner ID · Key 授权店铺 （已完成） 主账号一次授权 4 检查并完成 （当前） 能力 · 历史记录 · AI 每家店能用什么 授权后逐店实测：会话列表、订单列表、取一单看收件人 · 检查于 00:15:59 重新检查 店铺 聊天 订单 买家姓名地址 Wizard Shopee MY Shopee · MY 能收发 能查 被平台隐藏 Wizard Shopee SG Shopee · SG 能收发 能查 被平台隐藏 Wizard Shopee PH Shopee · PH 不能收发 能查 被平台隐藏 聊天：Shopee 返回这家店没有聊天接口权限：先确认应用类型是 Seller In-house System，再按 Shopee 聊天白名单说明申请（准备清单第 4 项）。 买家姓名地址被隐藏：Shopee 要开 IP 白名单才返回，开票时带不出收件信息。不影响接客服，可以以后再开（准备清单第 5 项）。 历史记录 完成接入后在后台按店拉取；不用等它跑完 聊天记录 约 90 天：Shopee 最早只给到 90 天前 订单 180 天，之后随推送实时更新 Wizard Shopee MY Shopee · MY 完成接入后开始 Wizard Shopee SG Shopee · SG 完成接入后开始 Wizard Shopee PH Shopee · PH 完成接入后开始 拉回来的历史会话标为「历史」：不触发 AI、不发通知、不计入看板。 AI 初始方式 对这次接入的 3 家店统一生效 AI 只起草、不发送（推荐） AI 为每段会话生成草稿，不发给买家；每次生成计 1 次出稿 暂不启用 AI 只收消息和订单，不生成草稿 想让某家店不一样，完成后到接待设置逐店调整。 检查结果 2 / 3 家店能收发聊天、能查订单 推送已自动开启 买家消息、订单、物流、退货、授权到期提醒 买家姓名地址被隐藏 不影响接客服 1 家店不能收发聊天 完成接入后这家店只收订单，聊天权限批下来后续期授权即可 完成后会话进入工作台 按店铺负责人分配可见范围 完成接入 上一步",
+      "checklistLinks": 1,
+      "review": "复核：脚本按「打码」字样匹配过严；页面每家店写「买家姓名地址：被平台隐藏」，见 run-084-TC-SHOP-001-6.png，与 RUN-082 口径一致"
+    },
+    "7": {
+      "ok": true,
+      "at": "00:16:03",
+      "url": "/shops",
+      "toastSeen": true,
+      "excerpt": "00:15 Wizard Shopee PH 授权接入 12-01 00:15 接入完成：3 家店开始接收买家消息，历史记录在后台拉取"
+    },
+    "8": {
+      "ok": true,
+      "at": "00:16:05",
+      "rows": [
+        "Wizard Shopee MY Shopee · MY 正常 授权至 2027-12-01 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未",
+        "Wizard Shopee PH Shopee · PH 需处理 · 聊天不可用 授权至 2027-12-01 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未",
+        "Wizard Shopee SG Shopee · SG 正常 授权至 2027-12-01 88% 目标 ≥ 70% · 当期值 总评 3 · 响应 0.4 天 · 未回复 2 shadow / shadow 工作时间内 / 外 从未"
+      ],
+      "apiShops": [
+        {
+          "name": "Wizard Shopee MY",
+          "status": "connected",
+          "connection": null,
+          "modes": {
+            "inHours": "shadow",
+            "offHours": "shadow"
+          },
+          "backfill": {
+            "state": "done",
+            "orders": 1,
+            "conversations": 1
+          }
+        },
+        {
+          "name": "Wizard Shopee PH",
+          "status": "connected",
+          "connection": null,
+          "modes": {
+            "inHours": "shadow",
+            "offHours": "shadow"
+          },
+          "backfill": {
+            "state": "pending",
+            "orders": 0,
+            "conversations": 0
+          }
+        },
+        {
+          "name": "Wizard Shopee SG",
+          "status": "connected",
+          "connection": null,
+          "modes": {
+            "inHours": "shadow",
+            "offHours": "shadow"
+          },
+          "backfill": {
+            "state": "done",
+            "orders": 1,
+            "conversations": 1
+          }
+        }
+      ],
+      "rawFirst": {
+        "id": "01a22d3d-da79-7208-ac57-d57ddbf653b3",
+        "platform": "shopee",
+        "name": "Wizard Shopee MY",
+        "market": "MY",
+        "status": "connected",
+        "readOnly": false,
+        "authExpiresAt": "2027-11-30T16:15:57.000Z",
+        "modes": {
+          "inHours": "shadow",
+          "offHours": "shadow"
+        },
+        "lastInboundAt": null,
+        "zeroInbound7d": false,
+        "metrics": {
+          "basis": "账户健康当期值，不随周期变化",
+          "rating": 3,
+          "target": 70,
+          "currentOnly": true,
+          "nonResponded": 2,
+          "responseRate": 88,
+          "platformLabel": "Shopee 聊天回复率",
+          "responseTimeDays": 0.4
+        },
+        "metricsAt": "2026-11-30T16:16:02.463Z",
+        "issues": [],
+        "backfill": {
+          "state": "done",
+          "orders": 1,
+          "conversations": 1
+        },
+        "caps": {
+          "chat": true,
+          "piiMasked": true,
+          "productScope": true
+        }
+      }
+    },
+    "9": {
+      "ok": true,
+      "at": "00:16:09",
+      "simConv": "5567902497591358937",
+      "pushes": [
+        {
+          "id": "68861969-e949-4cd2-95f4-ba001a9f1cce",
+          "httpStatus": 200,
+          "error": null
+        }
+      ],
+      "appearedMs": 1881
+    }
+  },
+  "consoleErrors": [],
+  "end": "00:16:09"
+}

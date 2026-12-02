@@ -1,0 +1,92 @@
+{
+  "tc": "TC-ORD-015",
+  "start": "00:26:00",
+  "steps": {
+    "1": {
+      "ok": true,
+      "at": "00:26:05",
+      "kindSelected": [],
+      "orderInDialog": true,
+      "productInDialog": true,
+      "product": "Bamboo Fibre Bath Towel Set (3 pcs)",
+      "excerpt": "开 Invoice / Receipt 生成 PDF 存档，可发到聊天和邮箱 订单 2611305UXSSSK5 · Demo Shopee MY 开票资料还缺法定主体名称、地址，照常可以开：卖方名称先用商户名，卖方地址空着。请管理员在「商户设置 → 开票资料」补全。 类型 Invoice Receipt 从对话里提取买家给的公司名、税号、地址、邮箱，只填空着的项 从对话提取 抬头 / 公司名 税号（选填） 地址 接收邮箱 留空时不发邮件，发票照常生成 商品 Bamboo Fibre Bath Towel Set (3 pcs) ×1 MYR 45.90 商品名与单价取自订单，运费、折扣按订单实付金额拆出，税按开票资料算。 商品小计 MYR 45.90 运费及其他费用 MYR 4.90 合计 MYR 50.80 已付 MYR 50.80 开票资料没设税率，不加税。 备注（选填） 发送方式 发送到聊天（转成图片发给买家） 发送邮件（PDF 附件发到接收邮箱） 取消 生成并发送 关闭",
+      "review": "复核：脚本读切换按钮选中态的选择器没匹配到元素；截图 run-084-TC-ORD-015-1.png 显示已选 Invoice"
+    },
+    "2": {
+      "ok": true,
+      "at": "00:26:09",
+      "chatChecked": "true",
+      "mailChecked": "true",
+      "dialogClosed": true,
+      "invoiceNumber": "INV-2026-000002",
+      "numberShownOnPage": true
+    },
+    "3": {
+      "ok": true,
+      "at": "00:26:09",
+      "sellerImages": [
+        {
+          "kind": "image",
+          "imageUrl": "http://127.0.0.1:3360/mock/files/8aa6f0ff6f729f634967b847",
+          "at": "2026-11-30T16:26:06.148Z"
+        }
+      ]
+    },
+    "4": {
+      "ok": true,
+      "at": "00:26:11",
+      "mailsToInvoice1": 1,
+      "headerLine": "发给 invoice1@demo.test · invoice · 已送达",
+      "containsNumber": true,
+      "attachments": [
+        {
+          "text": "INV-2026-000002.pdf",
+          "href": "/api/dev/outbox/01a22d47-21cf-76a8-bea3-05893b4ad28c/attachments/01a22d47-219d-770f-af7a-0ef9ee0ded83"
+        }
+      ]
+    },
+    "5": {
+      "ok": true,
+      "at": "00:26:12",
+      "rowText": "INV-2026-000002 Invoice Demo Buyer Sdn Bhd 2611305UXSSSK5 Demo Shopee MY MYR 50.80 聊天已发送 邮件已发送 12-01 00:26 预览 PDF",
+      "sendCell": "聊天已发送 邮件已发送"
+    },
+    "6": {
+      "ok": true,
+      "at": "00:26:13",
+      "how": "download",
+      "href": "/api/v1/invoices/01a22d47-21a1-70e3-8894-c84e9946be53/pdf",
+      "contentType": "application/pdf",
+      "bytes": 13475,
+      "note": "文字内容另由提取脚本核对"
+    }
+  },
+  "consoleErrors": [],
+  "precondition": {
+    "simConv": "1376748931255521113",
+    "product": "Bamboo Fibre Bath Towel Set (3 pcs)",
+    "order": "2611305UXSSSK5",
+    "orderPushes": [
+      {
+        "id": "aefd4541-8ef6-46ef-97d9-b0028462bf81",
+        "httpStatus": 200,
+        "error": null
+      },
+      {
+        "id": "efbf53a0-39f3-459e-af7f-35a2b70bd404",
+        "httpStatus": 200,
+        "error": null
+      }
+    ],
+    "sayPushes": [
+      {
+        "id": "7311100a-60a6-4ef5-8b64-c25d41755380",
+        "httpStatus": 200,
+        "error": null
+      }
+    ],
+    "convId": "01a22d47-1167-735a-a79d-6be49403310d"
+  },
+  "invoiceNumber": "INV-2026-000002",
+  "end": "00:26:13"
+}

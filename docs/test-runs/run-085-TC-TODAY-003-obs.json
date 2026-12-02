@@ -1,0 +1,52 @@
+{
+ "tc": "TC-TODAY-003",
+ "start": "01:15:14",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "01:15:16",
+   "todos": [
+    "授权与同步 1 授权 7 天内到期 1 · 授权或同步异常 0",
+    "未对应产品的平台商品 2 涉及 1 家店，卖家 SKU 没对应到产品清单",
+    "知识审核积压 3 问答待审核 2 · 学习任务待审核 1（待确认产品 1） · 最久等了 2 天"
+   ],
+   "briefing": [
+    "今天全店 27 段会话，AI 接待 9 段，占 33.3%。",
+    "授权 7 天内到期 1 家、授权或同步异常 0 家：Demo Shopee SG。",
+    "本月 AI 独立解决 4 段，按每段 4 分钟折算节省人工 16 分。"
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "01:15:16",
+   "shopCards": [
+    "Demo Shopee MY Shopee · MY 会话段 15 等待回复 7 AI 独立解决 0 转人工 1 人工首响平均 — 今天还没有人工首响 12 小时回复率 100% 样本 12",
+    "Demo Shopee SG Shopee · SG 授权快过期 授权 3 天内到期，请续期 会话段 3 等待回复 3 AI 独立解决 0 转人工 0 人工首响平均 — 今天还没有人工首响 12 小时回复率 数据不足 样本 0，满 10 才计算",
+    "Demo TikTok MY TikTok · MY 会话段 7 等待回复 4 AI 独立解决 4 转人工 2 人工首响平均 — 今天还没有人工首响 12 小时回复率 数据不足 样本 4，满 10 才计算",
+    "Demo TikTok TH TikTok · TH 会话段 2 等待回复 2 AI 独立解决 0 转人工 0 人工首响平均 — 今天还没有人工首响 12 小时回复率 数据不足 样本 0，满 10 才计算"
+   ],
+   "metrics": {
+    "desc": "今天 0 点到现在，对比昨天",
+    "figures": [
+     "会话段 27 较昨天 +17",
+     "人工首响平均 — 样本 0 段",
+     "12 小时回复率 100% 样本 16 昨天没有可比数据",
+     "AI 独立解决率 数据不足 样本 4，满 10 才计算",
+     "转人工率 数据不足 样本 9，满 10 才计算",
+     "工单按时解决率 数据不足 样本 0，满 10 才计算"
+    ]
+   },
+   "aiTitle": "AI 做了什么",
+   "aiFirstBlock": {
+    "h3": "本月价值摘要",
+    "text": "本月价值摘要AI 接待段9占全部会话段 33%（共 27 段）AI 独立解决4 段未经人工即结束节省人工时长16 分钟AI 独立解决段 × 每段 4 分钟"
+   },
+   "monthValueInMetricsPanel": 0,
+   "aiItemCount": 13,
+   "aiLinkCount": 13,
+   "aiText": "AI 做了什么 今天 0 点到现在 本月价值摘要 AI 接待段 9 占全部会话段 33%（共 27 段） AI 独立解决 4 段 未经人工即结束 节省人工时长 16 分钟 AI 独立解决段 × 每段 4 分钟 AI 接待占比 33% AI 接待 9 / 全部 27 段 AI 独立解决 4 段 转人工 3 段 Agent 完成任务 1 个 转人工原因前三 置信度低于阈值 3 段 最近 AI 动作 01:14 AI 回复 AI 回复了 today.014fb032 · Demo TikTok MY 01:14 AI 回复 AI 回复了 today.5bb39223 · Demo TikTok MY 01:14 AI 回复 AI 回复了 today.2f6ba503 · Demo TikTok MY 01:14 AI 回复 AI 回复了 today.2d0a4a89 · Demo TikTok MY 01:13 Agent Agent 分析完一条学习任务 · Demo Shopee MY 01:13 建工单 AI 按经验卡建了工单 T-1006 · Demo TikTok MY 01:13 辅助草稿 AI 给 today.cc99b8c7 起草了回复 · Demo Shopee MY 01:13 辅助草稿 AI 给 today.abf8e8e8 起草了回复 · Demo Shopee MY 01:13 辅助草稿 AI 给 today.0c7e5002 起草了回复 · Demo Shopee MY 01:11 辅助草稿 AI 给 Farah Hanim 起草了回复 · Demo TikTok MY 01:11 辅助草稿 AI 给 nurul.aisyah92 起草了回复 · Demo Shopee MY 01:06 辅助草稿 AI 给 today.8edd9471 起草了回复 · Demo Shopee MY 00:45 转人工 today.828e85c9 转人工：置信度低于阈值 · Demo TikTok MY"
+  }
+ },
+ "consoleErrors": [],
+ "end": "01:15:16"
+}

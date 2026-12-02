@@ -1,24 +1,38 @@
 "use client";
 
-// 卡抽屉（API-KB-031、API-KB-033 至 API-KB-037）：?card=<id> 打开；当前内容、近 30 天效果、体检记录、版本与逐字段对比、回退、标为已看、下架恢复、删除
+// 经验卡详情（PAGE-RECEPTION-KB 经验卡详情，API-KB-031、API-KB-033 至 API-KB-037）：?card=<id> 打开的弹窗。
+// 阶段色带卡头（阶段、AI 标记、标题、版本、近 30 天调用与成功率、操作）→ AI 改卡对比（为什么改、好处、改前改后流程图）→ 什么时候用 → 流程图与流程说明 → 效果、体检记录、版本
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveIcon, ArchiveRestoreIcon, BotIcon, EyeIcon, PencilIcon, RotateCcwIcon, SearchXIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
-import { CARD_STATUS_LABEL, LEARNING_RESULT_LABEL, LEARNING_STATUS_LABEL, type CardDetail, type CardResult, type CardReviewItem, type CardVersionView, type ExperienceCard } from "@/contracts/cards";
+import {
+  CARD_STATUS_LABEL,
+  LEARNING_RESULT_LABEL,
+  LEARNING_STATUS_LABEL,
+  type CardContent,
+  type CardDetail,
+  type CardResult,
+  type CardReviewItem,
+  type CardVersionView,
+  type ExperienceCard,
+} from "@/contracts/cards";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError, api, errorText } from "@/lib/api";
 import { diffCards } from "@/lib/card-form";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { adoptionRate, branchText, cardItemKey, cardsKey, editRate, handoffRate, modeText, shadowSameRate, usePublishedQa, useCardParams } from "./cards-ui";
+import { FlowChart, type FlowQa } from "./card-flow";
+import { AiBadge, STAGE_ICON, STAGE_NAME, STAGE_TONE, qaCount, successOf, tint } from "./card-wallet";
+import { adoptionRate, cardItemKey, cardsKey, editRate, handoffRate, modeText, shadowSameRate, usePublishedQa, useCardParams } from "./cards-ui";
 import { marketsText, useUrlParams } from "./knowledge-ui";
 import { productsText, stageText, useProducts } from "./qa-ui";
 
@@ -27,33 +41,32 @@ const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 export function CardDrawer({ me }: { me: Me }) {
   const p = useCardParams();
   return (
-    <Sheet open={p.drawerOpen} onOpenChange={(o) => !o && p.closeDrawer()}>
-      <SheetContent
-        className="w-full gap-0 overscroll-contain data-[side=right]:sm:max-w-2xl"
+    <Dialog open={p.drawerOpen} onOpenChange={(o) => !o && p.closeDrawer()}>
+      <DialogContent
+        // AI 改过的卡要并排两张流程图，宽屏放宽到 6xl
+        className="gap-0 overflow-x-clip p-0 sm:max-w-3xl lg:has-[[data-compare]]:max-w-6xl"
         aria-describedby={undefined}
-        // 打开它的那一行已不在（删除后、或从草稿依据直接打开）时焦点落到经验卡列表的标题上
+        // 打开它的那张卡已不在（删除后、或从草稿依据直接打开）时焦点落到经验卡页签的标题上
         onCloseAutoFocus={() =>
           requestAnimationFrame(() => {
             if (document.activeElement === document.body) document.getElementById("kb-cards-title")?.focus();
           })
         }
       >
-        {p.drawerOpen && p.cardId && <DrawerBody key={p.cardId} me={me} cardId={p.cardId} onClose={p.closeDrawer} onEdit={() => p.openEdit(p.cardId!)} />}
-      </SheetContent>
-    </Sheet>
+        {p.drawerOpen && p.cardId && <DetailBody key={p.cardId} me={me} cardId={p.cardId} onClose={p.closeDrawer} onEdit={() => p.openEdit(p.cardId!)} />}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function DrawerBody({ me, cardId, onClose, onEdit }: { me: Me; cardId: string; onClose: () => void; onEdit: () => void }) {
+function DetailBody({ me, cardId, onClose, onEdit }: { me: Me; cardId: string; onClose: () => void; onEdit: () => void }) {
   const valid = isUuid(cardId);
   const q = useQuery({ queryKey: cardItemKey(cardId), queryFn: () => api.get<CardDetail>(`/api/v1/knowledge/cards/${cardId}`), enabled: valid });
   const notFound = !valid || (q.error instanceof ApiError && q.error.status === 404);
   if (notFound || q.isError)
     return (
-      <>
-        <SheetHeader className="border-b border-border pr-12">
-          <SheetTitle className="text-lg">经验卡</SheetTitle>
-        </SheetHeader>
+      <div className="grid gap-2 p-5 sm:p-6">
+        <DialogTitle className="pr-8 text-lg">经验卡</DialogTitle>
         {notFound ? (
           <EmptyState
             icon={SearchXIcon}
@@ -61,28 +74,24 @@ function DrawerBody({ me, cardId, onClose, onEdit }: { me: Me; cardId: string; o
             description="它可能已被删除；草稿里的旧链接也会落到这里。"
             action={
               <Button variant="outline" onClick={onClose}>
-                回到经验卡列表
+                回到经验卡
               </Button>
             }
           />
         ) : (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         )}
-      </>
+      </div>
     );
   if (!q.data)
     return (
-      <>
-        <SheetHeader className="border-b border-border pr-12">
-          <SheetTitle className="text-lg">经验卡</SheetTitle>
-          <Skeleton className="h-4 w-48 bg-muted" />
-        </SheetHeader>
-        <div className="px-4 pt-4">
-          <LoadingRows rows={6} />
-        </div>
-      </>
+      <div className="grid gap-4 p-5 sm:p-6">
+        <DialogTitle className="pr-8 text-lg">经验卡</DialogTitle>
+        <Skeleton className="h-4 w-48 bg-muted" />
+        <LoadingRows rows={6} />
+      </div>
     );
-  return <DrawerContent me={me} detail={q.data} onClose={onClose} onEdit={onEdit} />;
+  return <DetailContent me={me} detail={q.data} onClose={onClose} onEdit={onEdit} />;
 }
 
 function useCardAction() {
@@ -107,12 +116,31 @@ function useCardAction() {
   });
 }
 
-function DrawerContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDetail; onClose: () => void; onEdit: () => void }) {
+/** 当前版本是 Agent 改的、并且有上一版时，才有改前改后可比 */
+function revisionOf(detail: CardDetail) {
+  const [cur, prev] = detail.versions;
+  if (!cur || !prev || cur.author !== "agent" || cur.version !== detail.card.version) return null;
+  return { cur, prev };
+}
+
+/** 问答 ID → 问法：先看这张卡关联的（带状态），再看已发布列表（旧版本里挂过、现在没挂的） */
+function useQaLookup(card: ExperienceCard) {
+  const published = usePublishedQa();
+  return (id: string): FlowQa | undefined => {
+    const own = card.qa.find((q) => q.id === id);
+    if (own) return own;
+    const q = published.data?.items.find((x) => x.id === id);
+    return q ? { id: q.id, question: q.questions[0], status: q.status, langs: q.answerVariants.map((v) => v.lang) } : undefined;
+  };
+}
+
+function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDetail; onClose: () => void; onEdit: () => void }) {
   const c = detail.card;
   const tz = me.active.timezone;
   const qc = useQueryClient();
   const { update } = useUrlParams();
   const act = useCardAction();
+  const qa = useQaLookup(c);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/v1/knowledge/cards/${c.id}`),
@@ -126,41 +154,57 @@ function DrawerContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
   });
   const busy = act.isPending;
   const s = c.stats;
+  const success = successOf(s);
+  const rev = revisionOf(detail);
+  const Icon = STAGE_ICON[c.stage];
+  const openQa = (id: string) => update({ dialog: "qa", qa: id, card: null }, "push");
+  const author = c.lastAuthor === "agent" ? "Agent" : (c.updatedByName ?? c.createdByName ?? "—");
   return (
-    <>
-      <SheetHeader className="gap-2 border-b border-border pr-12">
-        <SheetTitle className="text-lg [overflow-wrap:anywhere]">{c.title}</SheetTitle>
-        <SheetDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className={cn("font-medium", c.status === "published" ? "text-(--semantic-color-feedback-success)" : "text-muted-foreground")}>{CARD_STATUS_LABEL[c.status]}</span>
-          <span>· 第 {c.version} 版</span>
-          <span>
-            · 最近改动 {c.lastAuthor === "agent" ? "Agent" : (c.updatedByName ?? c.createdByName ?? "—")} {inTz(c.updatedAt ?? c.createdAt, tz)}
+    <article className="min-w-0" data-compare={rev ? "" : undefined}>
+      <header className="grid gap-3 px-5 pt-5 pb-4 sm:px-6" style={{ background: tint(c.stage, 12) }}>
+        <div className="flex flex-wrap items-center gap-2 pr-8">
+          <span className="inline-flex items-center gap-1.5 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs font-semibold">
+            <Icon className="size-3.5" style={{ color: STAGE_TONE[c.stage] }} aria-hidden />
+            {STAGE_NAME[c.stage]}
           </span>
-          {c.agentUnseen && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent px-1.5 text-(--semantic-color-text-link)">
-              <BotIcon className="size-3" aria-hidden />
-              Agent 改过，还没人看过
-            </span>
+          {c.agentUnseen && <AiBadge />}
+          {c.status === "archived" && (
+            <span className="rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs text-(--semantic-color-text-secondary)">{CARD_STATUS_LABEL[c.status]}</span>
           )}
-        </SheetDescription>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button size="sm" onClick={onEdit}>
+        </div>
+        <DialogTitle className="text-2xl font-semibold [overflow-wrap:anywhere]">{c.title}</DialogTitle>
+        <DialogDescription asChild>
+          <p className="text-sm text-(--semantic-color-text-secondary)">
+            第 {c.version} 版 · {author} · {inTz(c.updatedAt ?? c.createdAt, tz)}
+          </p>
+        </DialogDescription>
+        <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5">
+          <Fact label="适用产品" value={productsText(c.products)} />
+          <Fact label="站点" value={marketsText(c.markets)} />
+          <Fact label="近 30 天调用" value={`${s.calls} 次`} />
+          <Fact label="调用成功率" value={success.rate === null ? `样本不足 · ${s.successCount}/${s.resolvedCount}` : success.text} hint={success.hint} />
+          <Fact label="问答" value={`${qaCount(c)} 条`} />
+        </dl>
+        {c.tags.length > 0 && <p className="text-xs text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">标签：{c.tags.join("，")}</p>}
+        {c.status === "published" && !c.embedded && <p className="text-xs text-(--semantic-color-feedback-warning)">检索向量生成中，最多 5 分钟后 AI 出稿才找得到这张卡</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" onClick={onEdit}>
             <PencilIcon />
             编辑
           </Button>
-          {c.agentUnseen && (
-            <Button size="sm" variant="outline" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "seen" })}>
+          {c.agentUnseen && !rev && (
+            <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "seen" })}>
               {busy && act.variables?.action === "seen" ? <Spinner /> : <EyeIcon />}
               标为已看
             </Button>
           )}
           {c.status === "published" ? (
-            <Button size="sm" variant="outline" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "archive" })}>
+            <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "archive" })}>
               {busy && act.variables?.action === "archive" ? <Spinner /> : <ArchiveIcon />}
               下架
             </Button>
           ) : (
-            <Button size="sm" variant="outline" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "restore" })}>
+            <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "restore" })}>
               {busy && act.variables?.action === "restore" ? <Spinner /> : <ArchiveRestoreIcon />}
               恢复发布
             </Button>
@@ -170,68 +214,29 @@ function DrawerContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
             删除
           </Button>
         </div>
-      </SheetHeader>
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-6 overscroll-contain px-4 py-4">
-        <Section title={`调用条件（${modeText(c.conditionMode)}）`}>
-          <ul className="flex flex-col gap-1 text-sm">
-            {c.conditions.map((x, i) => (
-              <li key={i} className="[overflow-wrap:anywhere]">
-                · {x}
-              </li>
-            ))}
-          </ul>
-        </Section>
-        <Section title="处理步骤">
-          <ol className="flex flex-col gap-2 text-sm">
-            {c.steps.map((st, i) => (
-              <li key={i} className="flex gap-2">
-                <span className="w-5 shrink-0 font-semibold text-muted-foreground tabular-nums">{i + 1}.</span>
-                <div className="min-w-0">
-                  <p className="[overflow-wrap:anywhere]">{st.text}</p>
-                  {st.branches.map((b, j) => (
-                    <p key={j} className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      ↳ {branchText(b)}
-                    </p>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Section>
-        {c.tips && (
-          <Section title="沟通提示">
-            <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{c.tips}</p>
-          </Section>
+      </header>
+
+      <div className="grid gap-6 px-4 py-5 sm:px-6">
+        {rev && <RevisionNote me={me} card={c} cur={rev.cur} prev={rev.prev} reviews={detail.reviews} act={act} />}
+        <Conditions card={c} />
+        {rev ? (
+          <RevisionFlows card={c} prev={rev.prev} qa={qa} onOpenQa={openQa} />
+        ) : (
+          <>
+            <section aria-labelledby="card-flow-title" className="grid gap-3">
+              <FlowHeading id="card-flow-title" />
+              <FlowChart steps={c.steps} qa={qa} onOpenQa={openQa} />
+            </section>
+            <Notes text={c.tips} />
+          </>
         )}
-        <Section title="适用范围">
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">产品</dt>
-            <dd className="[overflow-wrap:anywhere]">{productsText(c.products)}</dd>
-            <dt className="text-muted-foreground">阶段</dt>
-            <dd>{stageText(c.stage)}</dd>
-            <dt className="text-muted-foreground">站点</dt>
-            <dd>{marketsText(c.markets)}</dd>
-            <dt className="text-muted-foreground">标签</dt>
-            <dd className="[overflow-wrap:anywhere]">{c.tags.length ? c.tags.join("，") : "—"}</dd>
-            <dt className="text-muted-foreground">关联问答</dt>
-            <dd className="flex flex-col items-start gap-0.5">
-              {c.qa.length === 0
-                ? "—"
-                : c.qa.map((q) => (
-                    <button key={q.id} type="button" className="focus-ring rounded-sm text-left text-(--semantic-color-text-link) [overflow-wrap:anywhere] hover:underline" onClick={() => update({ dialog: "qa", qa: q.id, card: null }, "push")}>
-                      {q.question}
-                      {q.status !== "published" && <span className="ml-1 text-xs text-muted-foreground">（{q.status === "archived" ? "已下架" : "未发布"}）</span>}
-                    </button>
-                  ))}
-            </dd>
-          </dl>
-        </Section>
         <Section title="近 30 天效果">
           {s.calls === 0 ? (
             <p className="text-sm text-muted-foreground">近 30 天 AI 出稿还没有用到这张卡。</p>
           ) : (
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               <Metric label="调用" value={`${s.calls} 次`} />
+              <Metric label="调用成功率" value={success.rate === null ? "样本不足" : success.text} hint={`成功 ${s.successCount} · 有结果 ${s.resolvedCount}`} />
               <Metric label="采纳率" value={adoptionRate(s)} hint={`原样 ${s.sent} · 改后 ${s.edited} · 弃用 ${s.ignored}`} />
               <Metric label="改写率" value={editRate(s)} />
               <Metric label="转人工率" value={handoffRate(s)} hint={`转人工或建工单 ${s.handoffs} 次`} />
@@ -253,7 +258,209 @@ function DrawerContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
         pending={remove.isPending}
         onConfirm={() => remove.mutate()}
       />
-    </>
+    </article>
+  );
+}
+
+function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="grid min-w-0 content-start gap-0.5">
+      <dt className="text-xs text-(--semantic-color-text-secondary)">{label}</dt>
+      <dd className="line-clamp-2 font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</dd>
+      {hint && <dd className="sr-only">{hint}</dd>}
+    </div>
+  );
+}
+
+function FlowHeading({ id, children }: { id: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h3 id={id} className="font-semibold">
+        {children ?? "处理流程"}
+      </h3>
+      <span className="text-xs text-(--semantic-color-text-tertiary)">点方框看这一步的全文、分支和调取的问答</span>
+    </div>
+  );
+}
+
+function Conditions({ card }: { card: Pick<CardContent, "conditions" | "conditionMode"> }) {
+  return (
+    <section className="grid gap-2" aria-labelledby="card-cond-title">
+      <h3 id="card-cond-title" className="font-semibold">
+        什么时候用这张卡
+        <span className="ml-2 text-sm font-normal text-(--semantic-color-text-secondary)">{modeText(card.conditionMode)}</span>
+      </h3>
+      <ConditionList items={card.conditions} />
+    </section>
+  );
+}
+
+function ConditionList({ items, compact }: { items: string[]; compact?: boolean }) {
+  return (
+    <ul className={cn("grid gap-1", compact && "text-sm")}>
+      {items.map((x, i) => (
+        <li key={i} className="rounded-(--semantic-radius-sm) bg-(--semantic-color-surface-sunken) px-3 py-2 [overflow-wrap:anywhere]">
+          {x}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 流程说明：直接用沟通提示字段 */
+function Notes({ text, compact }: { text: string | null; compact?: boolean }) {
+  return (
+    <section className={cn("grid gap-1.5 border-t border-border pt-4", compact && "text-sm")} aria-label="流程说明">
+      <h3 className={cn("font-semibold", compact && "text-sm")}>流程说明</h3>
+      {text ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p> : <p className="text-(--semantic-color-text-secondary)">这张卡还没有写流程说明。</p>}
+    </section>
+  );
+}
+
+/** AI 改卡：为什么改、改后的好处、出处与复测；没看过时可标为已看或退回上一版，看过后只留一句 */
+function RevisionNote({
+  me,
+  card,
+  cur,
+  prev,
+  reviews,
+  act,
+}: {
+  me: Me;
+  card: ExperienceCard;
+  cur: CardVersionView;
+  prev: CardVersionView;
+  reviews: CardReviewItem[];
+  act: ReturnType<typeof useCardAction>;
+}) {
+  const { update } = useUrlParams();
+  const [confirmBack, setConfirmBack] = useState(false);
+  const busy = act.isPending;
+  const fromReview = reviews.some((r) => r.version === cur.version);
+  const benefits = cur.benefits ?? [];
+  const seenBy = cur.seenByName && cur.seenByName !== me.user.name ? `${cur.seenByName} 已看过这次优化。` : "你已看过这次优化。";
+  return (
+    <section className="grid gap-4 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-warm) p-4 sm:p-5" aria-labelledby="card-rev-title">
+      <div className="flex flex-wrap items-start gap-3">
+        <BotIcon className="mt-0.5 size-5 shrink-0" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h3 id="card-rev-title" className="font-semibold">
+            AI 优化了这张卡：第 {prev.version} 版 → 第 {cur.version} 版
+          </h3>
+          <p className="text-sm text-(--semantic-color-text-secondary)">
+            {fromReview ? "按卡体检" : "从客服会话学习"}，{inTz(cur.createdAt, me.active.timezone)}
+            {cur.retest && `；复测${cur.retest.passed ? "通过" : "没通过"}，回归用例 ${cur.retest.regressions} 个`}
+            {cur.learningTaskId && (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  className="focus-ring rounded-sm text-(--semantic-color-text-link) underline-offset-4 hover:underline"
+                  onClick={() => update({ tab: "learning", task: cur.learningTaskId, card: null }, "push")}
+                >
+                  查看任务
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+      <div className={cn("grid gap-5", benefits.length > 0 && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
+        <div className="grid content-start gap-1.5">
+          <h4 className="text-sm font-semibold">为什么改</h4>
+          <p className="leading-7 [overflow-wrap:anywhere]">{cur.note ?? "这次改动没有写原因。"}</p>
+        </div>
+        {benefits.length > 0 && (
+          <div className="grid content-start gap-2">
+            <h4 className="text-sm font-semibold">改后的好处</h4>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {benefits.map((b, i) => (
+                <li key={i} className="grid content-start gap-1 rounded-(--semantic-radius-md) bg-(--semantic-color-surface-raised) p-3">
+                  <p className="font-semibold [overflow-wrap:anywhere]">{b.title}</p>
+                  <p className="text-sm text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">{b.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {card.agentUnseen ? (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card, action: "seen" })}>
+            {busy && act.variables?.action === "seen" && <Spinner />}
+            没问题，标为已看
+          </Button>
+          <Button variant="outline" size="sm" className="bg-(--semantic-color-surface-raised)" onClick={() => setConfirmBack(true)}>
+            <RotateCcwIcon aria-hidden />
+            退回第 {prev.version} 版
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm text-(--semantic-color-text-secondary)">{seenBy}</p>
+      )}
+      <ConfirmDialog
+        open={confirmBack}
+        onOpenChange={setConfirmBack}
+        title={`退回第 ${prev.version} 版？`}
+        desc={`用第 ${prev.version} 版的内容保存为新的第 ${card.version + 1} 版并立即生效；AI 改的第 ${cur.version} 版仍留在版本记录里。`}
+        confirmText="退回"
+        pending={busy}
+        onConfirm={() => act.mutate({ card, action: "rollback", body: { toVersion: prev.version } }, { onSettled: () => setConfirmBack(false) })}
+      />
+    </section>
+  );
+}
+
+type Side = "before" | "after";
+
+/** 改前、改后两版流程图并排；窄屏一次看一版。调用条件也改了时，每栏另列这一版的条件 */
+function RevisionFlows({ card, prev, qa, onOpenQa }: { card: ExperienceCard; prev: CardVersionView; qa: (id: string) => FlowQa | undefined; onOpenQa: (id: string) => void }) {
+  const [side, setSide] = useState<Side>("after");
+  const before = prev.snapshot;
+  const condChanged = before.conditionMode !== card.conditionMode || before.conditions.join("\n") !== card.conditions.join("\n");
+  const columns: Array<{ side: Side; title: string; flow: Pick<CardContent, "steps" | "tips" | "conditions" | "conditionMode"> }> = [
+    { side: "before", title: `改前 · 第 ${prev.version} 版`, flow: before },
+    { side: "after", title: `改后 · 第 ${card.version} 版（当前）`, flow: card },
+  ];
+  return (
+    <section className="grid gap-3" aria-labelledby="card-compare-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FlowHeading id="card-compare-title">改前改后对比</FlowHeading>
+        <ToggleGroup type="single" variant="outline" size="sm" value={side} onValueChange={(v) => v && setSide(v as Side)} aria-label="看哪一版" className="lg:hidden">
+          <ToggleGroupItem value="before">改前</ToggleGroupItem>
+          <ToggleGroupItem value="after">改后</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {columns.map((v) => (
+          <section
+            key={v.side}
+            className={cn(
+              "min-w-0 flex-col gap-4 rounded-(--semantic-radius-lg) border p-3 sm:p-4 lg:flex",
+              v.side === "after" ? "border-(--semantic-color-text-link)" : "border-border",
+              side === v.side ? "flex" : "hidden",
+            )}
+            aria-label={v.title}
+          >
+            <h4 className="flex items-center gap-2 font-semibold">
+              <span className={cn("size-2 rounded-full", v.side === "after" ? "bg-(--semantic-color-text-link)" : "bg-(--semantic-color-text-tertiary)")} aria-hidden />
+              {v.title}
+              <span className="text-sm font-normal text-(--semantic-color-text-secondary) tabular-nums">{v.flow.steps.length} 步</span>
+            </h4>
+            {condChanged && (
+              <div className="grid gap-1.5">
+                <p className="text-sm font-semibold">
+                  调用条件<span className="ml-2 font-normal text-(--semantic-color-text-secondary)">{modeText(v.flow.conditionMode)}</span>
+                </p>
+                <ConditionList items={v.flow.conditions} compact />
+              </div>
+            )}
+            <FlowChart steps={v.flow.steps} qa={qa} onOpenQa={onOpenQa} compact label={`${v.title}的处理流程图`} />
+            <Notes text={v.flow.tips} compact />
+          </section>
+        ))}
+      </div>
+    </section>
   );
 }
 

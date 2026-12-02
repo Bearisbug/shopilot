@@ -1,0 +1,309 @@
+{
+  "TC-CONV-090": [
+    {
+      "step": 1,
+      "pass": true,
+      "actual": {
+        "title": "聚合客服 · 待认领",
+        "tabs": [
+          {
+            "text": "待认领4",
+            "current": "page"
+          },
+          {
+            "text": "我处理中1",
+            "current": null
+          },
+          {
+            "text": "AI 草稿3",
+            "current": null
+          },
+          {
+            "text": "已结束17",
+            "current": null
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "pass": true,
+      "actual": {
+        "url": "/wb?view=mine",
+        "title": "聚合客服 · 我处理中",
+        "rows": 1,
+        "apiMine": 1
+      }
+    },
+    {
+      "step": 3,
+      "pass": true,
+      "actual": {
+        "current": "page",
+        "left": 287.109375,
+        "right": 362.359375,
+        "scrollbarWidth": "none",
+        "barPx": 0,
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 4,
+      "pass": true,
+      "actual": {
+        "url": "/wb?view=queue&platform=tiktok",
+        "rows": 3,
+        "allTiktok": true,
+        "tab": "待认领3"
+      }
+    },
+    {
+      "step": 5,
+      "pass": true,
+      "actual": {
+        "title": "聚合客服 · 待认领",
+        "stripVisible": false,
+        "sidebarGroups": [
+          "待认领",
+          "AI 草稿",
+          "我处理中",
+          "他人处理中",
+          "已结束"
+        ]
+      }
+    }
+  ],
+  "TC-CONV-091": [
+    {
+      "step": 1,
+      "pass": true,
+      "actual": {
+        "url": "/wb/01a230ad-a31a-713f-b8d0-ce12ca279359?view=queue",
+        "listHidden": true
+      }
+    },
+    {
+      "step": 2,
+      "pass": true,
+      "actual": {
+        "pane": {
+          "left": 12,
+          "right": 378
+        },
+        "buyerName": "Hafiz Rahman",
+        "nameWidth": 89,
+        "nameTop": 84,
+        "buttons": [
+          {
+            "name": "认领",
+            "left": 97,
+            "right": 172,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "结束会话（同步结束 TikTok 会话）",
+            "left": 178,
+            "right": 210,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "建工单",
+            "left": 216,
+            "right": 248,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "在会话中搜索",
+            "left": 254,
+            "right": 286,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "提交学习",
+            "left": 292,
+            "right": 324,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "买家与订单",
+            "left": 330,
+            "right": 362,
+            "top": 130,
+            "inside": true
+          }
+        ],
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 3,
+      "pass": true,
+      "actual": {
+        "toast": true,
+        "pane": {
+          "left": 12,
+          "right": 378
+        },
+        "buyerName": "Hafiz Rahman",
+        "nameWidth": 89,
+        "nameTop": 84,
+        "buttons": [
+          {
+            "name": "取消认领（放回待认领）",
+            "left": 102,
+            "right": 134,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "转交给同事",
+            "left": 140,
+            "right": 172,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "结束会话（同步结束 TikTok 会话）",
+            "left": 178,
+            "right": 210,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "建工单",
+            "left": 216,
+            "right": 248,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "在会话中搜索",
+            "left": 254,
+            "right": 286,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "提交学习",
+            "left": 292,
+            "right": 324,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "买家与订单",
+            "left": 330,
+            "right": 362,
+            "top": 130,
+            "inside": true
+          }
+        ],
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 4,
+      "pass": true,
+      "actual": {
+        "nameTop": 84,
+        "buttonTops": [
+          84,
+          84,
+          84,
+          84,
+          84,
+          84
+        ]
+      }
+    }
+  ],
+  "TC-CONV-092": [
+    {
+      "step": 1,
+      "pass": true,
+      "actual": {
+        "iconTop": 667,
+        "iconBottom": 699,
+        "quickBottom": 699,
+        "taTop": 703,
+        "taBottom": 755,
+        "langTop": 763,
+        "sendTop": 763,
+        "sendRight": 349,
+        "sendBottom": 795,
+        "boxRight": 362,
+        "boxBottom": 804,
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 2,
+      "pass": true,
+      "actual": {
+        "iconTop": 641,
+        "iconBottom": 673,
+        "quickBottom": 673,
+        "taTop": 677,
+        "taBottom": 755,
+        "langTop": 763,
+        "sendTop": 763,
+        "sendRight": 349,
+        "sendBottom": 795,
+        "boxRight": 362,
+        "boxBottom": 804,
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 3,
+      "pass": true,
+      "actual": {
+        "dialog": true,
+        "title": "快捷回复",
+        "url": "/wb/01a230ad-a80a-72fe-88d0-1094816cb8f2?view=queue&dialog=replies"
+      }
+    },
+    {
+      "step": 4,
+      "pass": true,
+      "actual": {
+        "iconTop": 1099,
+        "iconBottom": 1131,
+        "quickBottom": 1131,
+        "taTop": 1047,
+        "taBottom": 1091,
+        "langTop": 1099,
+        "sendTop": 1099,
+        "sendRight": 767,
+        "sendBottom": 1131,
+        "boxRight": 780,
+        "boxBottom": 1140,
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 5,
+      "pass": true,
+      "actual": {
+        "iconTop": 819,
+        "iconBottom": 851,
+        "quickBottom": 851,
+        "taTop": 767,
+        "taBottom": 811,
+        "langTop": 819,
+        "sendTop": 819,
+        "sendRight": 1035,
+        "sendBottom": 851,
+        "boxRight": 1048,
+        "boxBottom": 860,
+        "noHScroll": true
+      }
+    }
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,9 @@
+## TC-KB-024 前置 00:42:33
+$ login owner@demo.test
+200
+$ kbup owner@demo.test "$KB/保修政策.md"
+HTTP 201
+$ kbup owner@demo.test "$KB/运费说明.txt"
+HTTP 201
+等可用：��3 秒）
+[{"id":"01a22d56-3188-737d-99e3-2408c9096361","name":"运费说明.txt","status":"ready"},{"id":"01a22d56-3164-747f-8876-5fcb9707c6e3","name":"保修政策.md","status":"ready"}]

@@ -1,0 +1,33 @@
+# TC-PERM-005 第 1–2 步（owner 访问 Other Store 对象）  2026-12-02 13:18:02 UTC+8
+## 第 1 步
+$ api owner@demo.test $B/api/v1/conversations/01a23530-33d9-7078-afb7-728a3943c3c3
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"instance":"/api/v1/conversations/01a23530-33d9-7078-afb7-728a3943c3c3","requestId":"req_01a23530381575aba742374b3b3d8dfe"}
+HTTP 404
+$ api owner@demo.test $B/api/v1/tickets/01a23530-3533-77ef-9489-430d0b15c3cd
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张工单，或它不在你的可见范围内。","instance":"/api/v1/tickets/01a23530-3533-77ef-9489-430d0b15c3cd","requestId":"req_01a23530382e771da4b3d035f5e316a8"}
+HTTP 404
+$ api owner@demo.test $B/api/v1/orders/01a23530-338d-73a0-bee0-f119f38db0c5
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张订单，或它不在你负责的店铺里。","instance":"/api/v1/orders/01a23530-338d-73a0-bee0-f119f38db0c5","requestId":"req_01a23530384876cb9d6a5c1b452a9d55"}
+HTTP 404
+$ api owner@demo.test $B/api/v1/invoices/01a23530-3528-764d-9fce-093dda767d43/pdf
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张发票，或它不在你负责的店铺里。","instance":"/api/v1/invoices/01a23530-3528-764d-9fce-093dda767d43/pdf","requestId":"req_01a23530386473b9b2b770bd089502b9"}
+HTTP 404
+$ api owner@demo.test $B/api/v1/shops/01a23530-335d-73b3-8249-2b69a82f7a4a
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"店铺不存在或已删除。","instance":"/api/v1/shops/01a23530-335d-73b3-8249-2b69a82f7a4a","requestId":"req_01a23530387971aa877b843ea79a9a53"}
+HTTP 404
+## 第 2 步
+$ api owner@demo.test -X POST $B/api/v1/conversations/01a23530-33d9-7078-afb7-728a3943c3c3/claim -d '{"version":1}'
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"instance":"/api/v1/conversations/01a23530-33d9-7078-afb7-728a3943c3c3/claim","requestId":"req_01a23530389072e9bddcf4b0f5beba25"}
+HTTP 404
+$ api owner@demo.test -X POST $B/api/v1/tickets/01a23530-3533-77ef-9489-430d0b15c3cd/notes -d '{"text":"cross"}'
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张工单，或它不在你的可见范围内。","instance":"/api/v1/tickets/01a23530-3533-77ef-9489-430d0b15c3cd/notes","requestId":"req_01a2353038d970acaea8b17915eda613"}
+HTTP 404
+$ api owner@demo.test -X POST $B/api/v1/orders/01a23530-338d-73a0-bee0-f119f38db0c5/cancel -H 'Idempotency-Key: tc-perm-005' -d '{"reason":"buyer_request"}'
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张订单，或它不在你负责的店铺里。","instance":"/api/v1/orders/01a23530-338d-73a0-bee0-f119f38db0c5/cancel","requestId":"req_01a23530391a7289b535bd902037b2e2"}
+HTTP 404
+$ api owner@demo.test -X POST $B/api/v1/invoices/01a23530-3528-764d-9fce-093dda767d43/resend-email -d '{}'
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"找不到这张发票，或它不在你负责的店铺里。","instance":"/api/v1/invoices/01a23530-3528-764d-9fce-093dda767d43/resend-email","requestId":"req_01a2353039637194aa2d8d27527803fe"}
+HTTP 404
+$ api owner@demo.test -X POST $B/api/v1/shops/01a23530-335d-73b3-8249-2b69a82f7a4a/disconnect -d '{"keepHistory":true}'
+{"type":"/errors/not-found","title":"找不到或已删除","status":404,"detail":"店铺不存在或已删除。","instance":"/api/v1/shops/01a23530-335d-73b3-8249-2b69a82f7a4a/disconnect","requestId":"req_01a23530399e77b38c7ee3fd27cc0719"}
+HTTP 404

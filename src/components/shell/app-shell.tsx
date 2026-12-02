@@ -34,10 +34,11 @@ export function useNavSummary() {
 
 /** 各页的标签页标题（WCAG 2.4.2）：(app) 下的页面是客户端组件，导出不了 metadata，由外壳按路由设置，格式同根布局的 title.template */
 const PAGE_TITLES: [prefix: string, title: string][] = [
+  ["/today", "今日看板"],
   ["/wb", "工作台"],
   ["/tickets", "工单"],
   ["/orders", "订单与开票"],
-  ["/dashboard", "看板"],
+  ["/dashboard", "数据"],
   ["/reception", "接待设置"],
   ["/shops", "店铺与连接"],
   ["/team", "团队与权限"],

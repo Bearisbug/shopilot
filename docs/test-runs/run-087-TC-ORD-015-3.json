@@ -1,0 +1,38 @@
+[
+ {
+  "id": "2071768617784235096",
+  "sender": "buyer",
+  "kind": "text",
+  "rawType": "text",
+  "text": "Hi, I need an invoice please",
+  "imageUrl": null,
+  "orderId": null,
+  "productName": null,
+  "couponTitle": null,
+  "createdAt": "2026-12-01T06:43:35.810Z"
+ },
+ {
+  "id": "9359367910657991771",
+  "sender": "seller",
+  "kind": "text",
+  "rawType": "text",
+  "text": "[译文] Sure, I will prepare the invoice now.",
+  "imageUrl": null,
+  "orderId": null,
+  "productName": null,
+  "couponTitle": null,
+  "createdAt": "2026-12-01T06:43:38.572Z"
+ },
+ {
+  "id": "4904693670464172610",
+  "sender": "seller",
+  "kind": "image",
+  "rawType": "image",
+  "text": null,
+  "imageUrl": "http://127.0.0.1:3360/mock/files/e95ab856e5dc27d4a9cd31ec",
+  "orderId": null,
+  "productName": null,
+  "couponTitle": null,
+  "createdAt": "2026-12-01T06:43:40.412Z"
+ }
+]

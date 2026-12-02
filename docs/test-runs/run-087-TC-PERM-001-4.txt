@@ -1,0 +1,11 @@
+# owner
+HTTP 200
+{"counts":{"queue":6,"ai":2,"mine":0,"team":5,"done":3},"ticketsBadge":0,"shopsAttention":0,"unreadNotifications":5}
+
+# lead
+HTTP 200
+{"counts":{"queue":2,"ai":2,"mine":1,"team":2,"done":1},"ticketsBadge":0,"shopsAttention":0,"unreadNotifications":3}
+
+# agent
+HTTP 200
+{"counts":{"queue":1,"ai":1,"mine":1,"team":0,"done":0},"ticketsBadge":0,"shopsAttention":0,"unreadNotifications":0}

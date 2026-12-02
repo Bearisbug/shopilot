@@ -11,8 +11,8 @@ const content: CardContent = {
   conditions: ["买家说已接上电脑", "软件找不到设备"],
   conditionMode: "all",
   steps: [
-    { text: "问系统", branches: [{ when: "急用", action: "handoff" }] },
-    { text: "换线", branches: [{ when: "换了也不行", action: "goto", goto: 1 }] },
+    { text: "问系统", branches: [{ when: "急用", action: "handoff" }], qaIds: [] },
+    { text: "换线", branches: [{ when: "换了也不行", action: "goto", goto: 1 }], qaIds: [] },
   ],
   tips: null,
   qaIds: [],
@@ -29,7 +29,7 @@ describe("写卡表单", () => {
 
   it("错误落在表单字段上：调用条件、标签、没选步号的跳转", () => {
     const form = contentToForm(content);
-    const bad = cardFormSchema.safeParse({ ...form, conditions: [{ value: " " }], steps: [{ text: "一", branches: [{ ...emptyBranch(), when: "x", action: "goto" }] }, { text: "二", branches: [] }] });
+    const bad = cardFormSchema.safeParse({ ...form, conditions: [{ value: " " }], steps: [{ text: "一", branches: [{ ...emptyBranch(), when: "x", action: "goto" }], qaIds: [] }, { text: "二", branches: [], qaIds: [] }] });
     const paths = bad.error?.issues.map((i) => i.path.join("."));
     expect(paths).toContain("conditions.0.value");
     expect(paths).toContain("steps.0.branches.0.goto");

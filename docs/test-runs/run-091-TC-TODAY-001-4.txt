@@ -1,0 +1,6 @@
+# TC-TODAY-001 第 4 步  2026-12-02 13:07:34 UTC+8
+$ login agent@demo.test
+200
+$ api agent@demo.test "$B/api/v1/today"（响应体存 run-091-TC-TODAY-001-4.json）
+HTTP 200
+{"role":"agent","keys":["aiSummary","assessmentProgress","assessmentTargets","briefing","date","generatedAt","metrics","pendingQueue","role","scopeLabel","shopCount","shops","timezone","todos"],"shops":["Demo Shopee MY"]}

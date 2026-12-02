@@ -137,7 +137,7 @@ export async function retrieveCards(input: {
   };
 }
 
-/** 出稿载荷里的 cards 与 active_card；关联问答列第一个问法（删除或下架的不列）。没有候选卡时都不带 */
+/** 出稿载荷里的 cards 与 active_card；每步挂的问答列在那一步的 related_qa 里，只列第一个问法（删除或下架的不列）。没有候选卡时都不带 */
 export async function cardsPayload(o: CardOutcome | null, merchantId: string) {
   if (!o || o.candidates.length === 0) return {};
   const qaIds = [...new Set(o.candidates.flatMap((x) => x.content.qaIds))];
@@ -150,22 +150,22 @@ export async function cardsPayload(o: CardOutcome | null, merchantId: string) {
   const question = new Map(rows.map((r) => [r.id, r.questions[0]]));
   const active = o.candidates.find((x) => x.active);
   return {
-    cards: o.candidates.map((x) => {
-      const related = x.content.qaIds.map((id) => question.get(id)).filter((q): q is string => !!q);
-      return {
-        id: x.key,
-        title: x.content.title,
-        conditions: x.content.conditions,
-        condition_mode: x.content.conditionMode,
-        steps: x.content.steps.map((st, i) => ({
+    cards: o.candidates.map((x) => ({
+      id: x.key,
+      title: x.content.title,
+      conditions: x.content.conditions,
+      condition_mode: x.content.conditionMode,
+      steps: x.content.steps.map((st, i) => {
+        const related = st.qaIds.map((id) => question.get(id)).filter((q): q is string => !!q);
+        return {
           n: i + 1,
           text: st.text,
           branches: st.branches.map((b) => ({ when: b.when, then: b.action === "handoff" ? "转人工" : b.action === "ticket" ? "建工单" : `跳到第 ${b.goto} 步` })),
-        })),
-        ...(x.content.tips ? { tips: x.content.tips } : {}),
-        ...(related.length ? { related_qa: related } : {}),
-      };
-    }),
+          ...(related.length ? { related_qa: related } : {}),
+        };
+      }),
+      ...(x.content.tips ? { tips: x.content.tips } : {}),
+    })),
     ...(active && o.activeStep !== null ? { active_card: { id: active.key, step: o.activeStep } } : {}),
   };
 }

@@ -1,0 +1,21 @@
+# TC-AUTH-004 第 4–5 步（§3 curl 会话函数，bash）  2026-12-02 13:05:02 UTC+8
+$ login agent@demo.test
+200
+$ api agent@demo.test $B/api/v1/me（响应体用 jq 摘取 user 与 active）
+{"user":{"email":"agent@demo.test","name":"Nur Aisyah"},"active":{"merchantName":"Demo Store","role":"agent"}}
+HTTP 200
+$ api agent@demo.test -X POST $B/api/auth/sign-out -d '{}'
+{"success":true}
+HTTP 200
+$ api agent@demo.test $B/api/v1/me
+{"type":"/errors/unauthenticated","title":"请先登录","status":401,"instance":"/api/v1/me","requestId":"req_01a2352451ce758b8d2d4e2a85789990"}
+HTTP 401
+# 括号补充：不带请求体与 Content-Type 的退出
+$ login agent@demo.test
+200
+$ curl -s -b cookie -H Origin -X POST $B/api/auth/sign-out（无请求体、无 Content-Type）
+{"success":true}
+HTTP 200
+$ api agent@demo.test $B/api/v1/me
+{"type":"/errors/unauthenticated","title":"请先登录","status":401,"instance":"/api/v1/me","requestId":"req_01a23524524e70ffbdb36eb9ddd309dd"}
+HTTP 401

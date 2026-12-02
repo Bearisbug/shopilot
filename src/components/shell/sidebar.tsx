@@ -7,6 +7,7 @@ import {
   ClipboardListIcon,
   GaugeIcon,
   InboxIcon,
+  LayoutDashboardIcon,
   ReceiptIcon,
   SettingsIcon,
   StoreIcon,
@@ -19,13 +20,14 @@ import type { NavSummary } from "@/contracts/nav";
 import { Lockup, Symbol } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TODAY_BOARD_OPEN } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: string; badge?: number; match: (p: string) => boolean };
 
 const countText = (n: number) => (n > 99 ? "99+" : String(n));
 
-function CountBadge({ n, className }: { n: number; className?: string }) {
+export function CountBadge({ n, className }: { n: number; className?: string }) {
   if (!n) return null;
   return (
     <span className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--semantic-color-surface-inverse) px-1.5 text-xs font-semibold text-(--semantic-color-text-on-inverse) tabular-nums", className)}>
@@ -143,7 +145,7 @@ export function Sidebar({
   const primary: Item[] = [
     { href: "/tickets", label: "工单", icon: ClipboardListIcon, badge: summary?.ticketsBadge, match: (p) => p.startsWith("/tickets") },
     { href: "/orders", label: "订单与开票", icon: ReceiptIcon, match: (p) => p.startsWith("/orders") },
-    { href: "/dashboard", label: "看板", icon: ChartColumnIcon, perm: "dashboard.view", match: (p) => p.startsWith("/dashboard") },
+    { href: "/dashboard", label: "数据", icon: ChartColumnIcon, perm: "dashboard.view", match: (p) => p.startsWith("/dashboard") },
     {
       href: fullReception ? "/reception" : "/reception/knowledge",
       label: "接待设置",
@@ -198,6 +200,13 @@ export function Sidebar({
           ) : (
             <>
               <div className="space-y-1 text-base">
+                {TODAY_BOARD_OPEN && can("today.view") && (
+                  <NavLink
+                    item={{ href: "/today", label: "今日看板", icon: LayoutDashboardIcon, match: (p) => p.startsWith("/today") }}
+                    active={pathname.startsWith("/today")}
+                    collapsed={collapsed}
+                  />
+                )}
                 <NavLink item={{ href: "/wb", label: "工作台", icon: InboxIcon, badge: wbBadge, match: () => inWb }} active={inWb} current={inWb && !wbSubActive} collapsed={collapsed} />
                 {!collapsed && (
                   <div className="ml-5 border-l border-border pl-3 text-sm">

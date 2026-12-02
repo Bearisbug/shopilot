@@ -1,0 +1,3 @@
+## 第 4 步补读（同一状态，用正确字段名）00:20:28
+{"status":"open","events":1,"cross":0}
+{"platformStatus":"AWAITING_SHIPMENT","statusGroup":"to_ship"}

@@ -1,0 +1,22 @@
+## 第 4 步 00:17:19
+$ login agent@demo.test
+200
+$ api agent@demo.test $B/api/v1/me
+{"email":"agent@demo.test","active":"Demo Store"}
+HTTP 200
+## 第 5 步 00:17:19
+$ api agent@demo.test -X POST $B/api/auth/sign-out -d '{}'
+{"success":true}
+HTTP 200
+$ api agent@demo.test $B/api/v1/me
+{"type":"/errors/unauthenticated","title":"请先登录","status":401,"instance":"/api/v1/me","requestId":"req_01a22d3f177b7211928571ba370b25aa"}
+HTTP 401
+## 第 5 步括号：不带请求体与 Content-Type 退出 00:17:19
+$ login agent@demo.test
+200
+$ curl -s -b cookie -H "Origin: $B" -X POST $B/api/auth/sign-out
+{"success":true}
+HTTP 200
+$ api agent@demo.test $B/api/v1/me
+{"type":"/errors/unauthenticated","title":"请先登录","status":401,"instance":"/api/v1/me","requestId":"req_01a22d3f17f272fd9fdf5ae5c09803d3"}
+HTTP 401

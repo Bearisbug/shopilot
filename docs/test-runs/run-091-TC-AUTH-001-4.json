@@ -1,0 +1,49 @@
+{
+ "user": {
+  "email": "signup1@demo.test",
+  "name": "测试店主"
+ },
+ "active": {
+  "merchantId": "01a23522-d267-765f-9b01-db88e50691c9",
+  "merchantName": "Signup Store",
+  "timezone": "Asia/Kuala_Lumpur",
+  "membershipId": "01a23522-d268-7298-b7fd-ec40d559bcaf",
+  "role": "admin",
+  "isOwner": true,
+  "shopIds": null,
+  "shops": [],
+  "disconnectedShops": [],
+  "markets": [],
+  "permissions": [
+   "wb.handle",
+   "wb.transfer",
+   "wb.team",
+   "wb.allShops",
+   "orders.use",
+   "tickets.own",
+   "tickets.manage",
+   "dashboard.view",
+   "today.view",
+   "assessment.manage",
+   "reception.manage",
+   "knowledge.manage",
+   "products.manage",
+   "shops.manage",
+   "team.manage",
+   "billing.manage",
+   "billing.owner",
+   "settings.manage",
+   "settings.owner"
+  ],
+  "merchantStatus": "active"
+ },
+ "memberships": [
+  {
+   "merchantId": "01a23522-d267-765f-9b01-db88e50691c9",
+   "merchantName": "Signup Store",
+   "role": "admin",
+   "status": "active",
+   "shopCount": 0
+  }
+ ]
+}

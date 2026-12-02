@@ -126,7 +126,8 @@ function decide(body: Body): Call | null {
     if (!bad) return call("submit", { verdict: "keep", reason: "替身：用例没有明显问题", suggestion: "" });
     const revised = { ...card.card, steps: [...card.card.steps, { text: "替身补充的一步", branches: [] }] };
     if (!resultOf("simulate")) return call("simulate", { case_n: bad.n, card: revised });
-    return call("submit", { verdict: "revise", reason: "替身：客服改写过这张卡的草稿", suggestion: "替身：补一步", card: revised });
+    const benefits = [{ title: "替身：补上客服常做的一步", detail: "替身：被改写的用例里客服都多做了这一步，改后试答也做到了" }];
+    return call("submit", { verdict: "revise", reason: "替身：客服改写过这张卡的草稿", suggestion: "替身：补一步", card: revised, benefits });
   }
   const script = scriptOf(body.messages ?? []);
   const step = script[done.length];
@@ -176,6 +177,7 @@ function stubLearn(p: StubLearnPayload) {
       action: "edit_card",
       target_card: target.id,
       card: { title: target.title, conditions: target.conditions, condition_mode: target.condition_mode, steps: [...target.steps, { text: "替身补充的一步", branches: [] }], tips: target.tips, stage: target.stage, product_codes: null },
+      benefits: [{ title: "替身：流程更完整", detail: "替身：会话里客服多做了一步，卡上补上后试答也做到了" }],
     };
   const head = [...question].slice(0, 20).join("") || "买家的问题";
   return {

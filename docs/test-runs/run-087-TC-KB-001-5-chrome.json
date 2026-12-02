@@ -1,0 +1,19 @@
+{
+ "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+ "pdfViewerEnabled": true,
+ "title": "保修政策.pdf",
+ "selectedTab": "原文件",
+ "iframe": [
+  {
+   "src": "/api/v1/files/f2df5c76-1d0e-4944-8de8-9e1236419294",
+   "title": "保修政策.pdf 预览",
+   "w": 637,
+   "h": 628
+  }
+ ],
+ "noPreviewText": false,
+ "uploadedFor": "补看：KB-001 流程里的资料已被 TC-KB-024 前置的 kbclear 删除，这里重新上传同一份保修政策.pdf（售后政策、全部站点）后在 Chrome 无头里打开抽屉",
+ "upload": 201,
+ "docId": "01a2305c-3a71-710b-92da-cf8b37f00617",
+ "ev": "run-087-TC-KB-001-5-chrome.png"
+}

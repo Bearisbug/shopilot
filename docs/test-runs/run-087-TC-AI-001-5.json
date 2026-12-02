@@ -1,0 +1,29 @@
+{
+ "simConv": "9553900910998544210",
+ "messages": [
+  {
+   "id": "8679714757662791812",
+   "sender": "buyer",
+   "kind": "text",
+   "rawType": "text",
+   "text": "我的包裹到哪了",
+   "imageUrl": null,
+   "orderId": null,
+   "productName": null,
+   "couponTitle": null,
+   "createdAt": "2026-12-01T06:42:14.579Z"
+  },
+  {
+   "id": "4608713422564511790",
+   "sender": "seller",
+   "kind": "text",
+   "rawType": "text",
+   "text": "您好！关于「我的包裹到哪了」，我们已经收到，会尽快为您处理。",
+   "imageUrl": null,
+   "orderId": null,
+   "productName": null,
+   "couponTitle": null,
+   "createdAt": "2026-12-01T06:42:23.310Z"
+  }
+ ]
+}

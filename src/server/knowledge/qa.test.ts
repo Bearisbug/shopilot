@@ -30,7 +30,7 @@ describe("替身向量", () => {
   });
 });
 
-const hit = (id: string, route: QaHitRow["route"] = "rewritten"): QaHitRow => ({ route, qaId: id, questions: [`问${id}`], answer: `答${id}`, distance: 0.2 });
+const hit = (id: string, route: QaHitRow["route"] = "rewritten"): QaHitRow => ({ route, qaId: id, questions: [`问${id}`], answer: `答${id}`, variants: [], distance: 0.2 });
 
 describe("问答合并与载荷（§12.8）", () => {
   it("两路交替取、改写路在前、按问答去重、最多 6 条并编号 1–6", () => {
@@ -44,12 +44,18 @@ describe("问答合并与载荷（§12.8）", () => {
   const outcome = { merged: [{ n: 2, chunk }], degraded: false, qa } as unknown as RetrievalOutcome;
 
   it("问答排在资料前面，标题「问答：第一个问法」，正文「问：…答：…」；资料降级时只带问答", () => {
-    expect(knowledgePayload(outcome)).toEqual([
+    expect(knowledgePayload(outcome, "zh")).toEqual([
       { n: 1, title: "问答：问q1", text: "问：问q1\n答：答q1" },
       { n: 2, title: "保修.pdf", text: "保修 12 个月" },
     ]);
-    expect(knowledgePayload({ ...outcome, degraded: true, merged: [] })).toEqual([{ n: 1, title: "问答：问q1", text: "问：问q1\n答：答q1" }]);
-    expect(knowledgePayload({ ...outcome, merged: [], qa: { ...qa, merged: [] } })).toBeUndefined();
+    expect(knowledgePayload({ ...outcome, degraded: true, merged: [] }, "zh")).toEqual([{ n: 1, title: "问答：问q1", text: "问：问q1\n答：答q1" }]);
+    expect(knowledgePayload({ ...outcome, merged: [], qa: { ...qa, merged: [] } }, "zh")).toBeUndefined();
+  });
+
+  it("问答有本次回复语言的版本就用它作答，没有用主回复", () => {
+    const withTh = { ...outcome, merged: [], qa: { ...qa, merged: [{ n: 1, hit: { ...hit("q1"), variants: [{ lang: "th" as const, text: "รับประกัน 1 ปี" }] } }] } } as RetrievalOutcome;
+    expect(knowledgePayload(withTh, "th")).toEqual([{ n: 1, title: "问答：问q1", text: "问：问q1\n答：รับประกัน 1 ปี" }]);
+    expect(knowledgePayload(withTh, "vi")).toEqual([{ n: 1, title: "问答：问q1", text: "问：问q1\n答：答q1" }]);
   });
 
   it("依据按编号分到问答或资料，各自去重", () => {
@@ -272,10 +278,10 @@ describe.skipIf(!process.env.DATABASE_URL)("问答与产品清单（需要数据
   });
 
   it("手写问答保存即发布并向量化；列表按状态、阶段、产品、站点、关键字筛选；改问法重算向量、版本不对 409", async () => {
-    const a = await qaSvc.createQa(ctx, { questions: ["Tail 2 有没有内置麦克风", "Tail 2 能收音吗"], answer: "Tail 2 没有内置麦克风，需要外接。", productIds: [products["TL2-B"]], stage: "presale", markets: ["ALL"], tags: [] });
+    const a = await qaSvc.createQa(ctx, { questions: ["Tail 2 有没有内置麦克风", "Tail 2 能收音吗"], answer: "Tail 2 没有内置麦克风，需要外接。", answerVariants: [{ lang: "en", text: "Tail 2 has no built-in mic." }], productIds: [products["TL2-B"]], stage: "presale", markets: ["ALL"], tags: [] });
     expect(a.qa).toMatchObject({ status: "published", source: "manual", embedded: true, version: 1, products: [{ code: "TL2-B" }], createdByName: "问答测试" });
-    await qaSvc.createQa(ctx, { questions: ["退货要几天"], answer: "签收 7 天内可申请退货。", productIds: [], stage: "aftersale", markets: ["MY"], tags: ["退换"] });
-    await qaSvc.createQa(ctx, { questions: ["泰国站发什么快递"], answer: "泰国站用 Flash Express。", productIds: [], stage: "insale", markets: ["TH"], tags: [] });
+    await qaSvc.createQa(ctx, { questions: ["退货要几天"], answer: "签收 7 天内可申请退货。", answerVariants: [], productIds: [], stage: "aftersale", markets: ["MY"], tags: ["退换"] });
+    await qaSvc.createQa(ctx, { questions: ["泰国站发什么快递"], answer: "泰国站用 Flash Express。", answerVariants: [], productIds: [], stage: "insale", markets: ["TH"], tags: [] });
 
     const all = await qaSvc.listQa(ctx, { limit: 30 });
     expect(all.counts.published).toBe(3);
@@ -290,13 +296,19 @@ describe.skipIf(!process.env.DATABASE_URL)("问答与产品清单（需要数据
     expect(p2.items).toHaveLength(1);
     expect(p2.nextCursor).toBeNull();
 
+    // 语言版本随问答保存；只改语言版本不重算向量
+    expect(a.qa.answerVariants).toEqual([{ lang: "en", text: "Tail 2 has no built-in mic." }]);
     const [before] = await db().select({ e: schema.knowledgeQa.embedding }).from(schema.knowledgeQa).where(eq(schema.knowledgeQa.id, a.qa.id));
-    const edited = await qaSvc.updateQa(ctx, a.qa.id, { version: 1, questions: ["Tail 2 有麦克风吗"] });
-    expect(edited.qa.version).toBe(2);
+    const langs = await qaSvc.updateQa(ctx, a.qa.id, { version: 1, answerVariants: [{ lang: "th", text: "Tail 2 ไม่มีไมค์ในตัว" }] });
+    expect(langs.qa).toMatchObject({ version: 2, answerVariants: [{ lang: "th", text: "Tail 2 ไม่มีไมค์ในตัว" }] });
+    const [same] = await db().select({ e: schema.knowledgeQa.embedding }).from(schema.knowledgeQa).where(eq(schema.knowledgeQa.id, a.qa.id));
+    expect(same.e).toEqual(before.e);
+    const edited = await qaSvc.updateQa(ctx, a.qa.id, { version: 2, questions: ["Tail 2 有麦克风吗"] });
+    expect(edited.qa.version).toBe(3);
     const [after] = await db().select({ e: schema.knowledgeQa.embedding }).from(schema.knowledgeQa).where(eq(schema.knowledgeQa.id, a.qa.id));
     expect(after.e).not.toEqual(before.e);
     expect((await problemOf(qaSvc.updateQa(ctx, a.qa.id, { version: 1, answer: "x" }))).status).toBe(409);
-    expect((await problemOf(qaSvc.createQa(ctx, { questions: ["x"], answer: "y", productIds: [randomUUID()], stage: "any", markets: ["ALL"], tags: [] }))).status).toBe(422);
+    expect((await problemOf(qaSvc.createQa(ctx, { questions: ["x"], answer: "y", answerVariants: [], productIds: [randomUUID()], stage: "any", markets: ["ALL"], tags: [] }))).status).toBe(422);
   });
 
   it("问答检索：只取已发布、站点与阶段对得上、产品重叠或通用的问答，距离超过阈值的不算；没有资料也会检索", async () => {
@@ -323,7 +335,7 @@ describe.skipIf(!process.env.DATABASE_URL)("问答与产品清单（需要数据
     expect((await problemOf(startQaExtract(ctx, doc.id))).status).toBe(409);
     await ingestDocument({ documentId: doc.id }, svc);
     // 已发布一条和第三句候选问法完全一样的问答，用来验证疑似重复
-    const dupTarget = await qaSvc.createQa(ctx, { questions: ["关于「退货要几天这个问题，请看退货政策说明文档」？"], answer: "见退货政策。", productIds: [], stage: "any", markets: ["ALL"], tags: [] });
+    const dupTarget = await qaSvc.createQa(ctx, { questions: ["关于「退货要几天这个问题，请看退货政策说明文档」？"], answer: "见退货政策。", answerVariants: [], productIds: [], stage: "any", markets: ["ALL"], tags: [] });
 
     enqueue.mockClear();
     const started = await startQaExtract(ctx, doc.id);
@@ -370,7 +382,7 @@ describe.skipIf(!process.env.DATABASE_URL)("问答与产品清单（需要数据
     await dict.deleteProduct(ctx, products["TL2-W"]);
     expect((await dict.listProducts(ctx, {})).items.map((p) => p.code)).not.toContain("TL2-W");
 
-    const target = await qaSvc.createQa(ctx, { questions: ["要删除的问答"], answer: "a", productIds: [], stage: "any", markets: ["ALL"], tags: [] });
+    const target = await qaSvc.createQa(ctx, { questions: ["要删除的问答"], answer: "a", answerVariants: [], productIds: [], stage: "any", markets: ["ALL"], tags: [] });
     const [cand] = await db()
       .insert(schema.knowledgeQa)
       .values({ merchantId: ctx.merchant.id, questions: ["要删除的问答？"], answer: "b", stage: "any", status: "pending", source: "import", duplicateOf: target.qa.id })
@@ -420,6 +432,16 @@ describe.skipIf(!process.env.DATABASE_URL)("问答与产品清单（需要数据
     expect(test.qa?.merged[0]).toMatchObject({ n: 1, qaId: qa.id });
     expect(test.qa?.hits[0]).toMatchObject({ qaId: qa.id, question: "Tail 2 有麦克风吗", distance: expect.any(Number) });
     expect(test.qaSources).toEqual([{ n: 1, qaId: qa.id, question: "Tail 2 有麦克风吗", answer: expect.any(String) }]);
+
+    // 买家用英语问、问答有英语版：载荷与引用都用英语版
+    const [now] = await db().select().from(schema.knowledgeQa).where(eq(schema.knowledgeQa.id, qa.id));
+    await qaSvc.updateQa(ctx, qa.id, { version: now.version, questions: ["does tail 2 have a microphone"], answerVariants: [{ lang: "en", text: "No, Tail 2 has no built-in mic." }] });
+    const en = await askKnowledge(ctx, { question: "does tail 2 have a microphone", productId: products["TL2-B"], stage: "presale" });
+    expect(en.qaSources).toEqual([{ n: 1, qaId: qa.id, question: "does tail 2 have a microphone", answer: "No, Tail 2 has no built-in mic." }]);
+    const [ai2] = await db().select().from(schema.devAiStub).where(eq(schema.devAiStub.id, 1));
+    const payload2 = JSON.parse(ai2.lastRequest?.messages.find((m) => m.role === "user")?.content ?? "{}");
+    expect(payload2.knowledge[0].text).toBe("问：does tail 2 have a microphone\n答：No, Tail 2 has no built-in mic.");
+    expect(payload.knowledge[0].text).toContain("答：Tail 2 没有内置麦克风，需要外接。");
   });
 
   it("knowledge.qa_embed 补空向量；卡住超过 30 分钟的「整理中」标失败", async () => {

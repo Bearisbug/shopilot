@@ -1,0 +1,2 @@
+# TC-KB-024 后置 kbclear（bash）  2026-12-02 13:24:51 UTC+8
+资料数：{"total":0,"limit":500}

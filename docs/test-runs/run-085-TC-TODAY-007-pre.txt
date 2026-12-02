@@ -1,0 +1,6 @@
+## 前置：组长设 Shopee 12 小时回复率下限 90%（01:14:18）
+$ login lead@demo.test
+200
+$ api lead@demo.test -X PUT $B/api/v1/assessment-targets -d '{"targets":[{"platform":"shopee","metric":"replied_12h_rate","targetValue":0.9}]}'
+{"targets":[{"platform":"shopee","metric":"first_reply_avg_sec","targetValue":null,"suggestedValue":null,"updatedByName":null,"updatedAt":null},{"platform":"shopee","metric":"replied_12h_rate","targetValue":0.9,"suggestedValue":null,"updatedByName":"Arif Rahman","updatedAt":"2026-11-30T17:14:19.000Z"},{"platform":"tiktok","metric":"first_reply_avg_sec","targetValue":null,"suggestedValue":null,"updatedByName":null,"updatedAt":null},{"platform":"tiktok","metric":"replied_12h_rate","targetValue":null,"suggestedValue":null,"updatedByName":null,"updatedAt":null}]}
+HTTP 200

@@ -42,12 +42,15 @@ export function detectLanguage(text: string, market: string | null): ReplyLang |
   return null;
 }
 
-/** 给模型的回复语言名：买家文字消息从新到旧找第一条判得出的，都判不出用站点默认 */
-export function replyLanguage(buyerTexts: string[], market: string | null): string {
-  let lang: ReplyLang | null = null;
+/** 回复语言：买家文字消息从新到旧找第一条判得出的，都判不出用站点默认 */
+export function replyLang(buyerTexts: string[], market: string | null): ReplyLang {
   for (const t of buyerTexts) {
-    lang = detectLanguage(t, market);
-    if (lang) break;
+    const lang = detectLanguage(t, market);
+    if (lang) return lang;
   }
-  return LANG_NAME[lang ?? MARKET_LANG[market?.toUpperCase() ?? ""] ?? "en"];
+  return MARKET_LANG[market?.toUpperCase() ?? ""] ?? "en";
 }
+
+/** 给模型的回复语言名 */
+export const replyLanguageName = (lang: ReplyLang): string => LANG_NAME[lang];
+

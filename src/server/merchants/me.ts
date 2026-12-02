@@ -43,6 +43,11 @@ export async function buildMe(ctx: MemberContext): Promise<Me> {
   const [prefs] = await db().select({ p: schema.membership.preferences }).from(schema.membership).where(eq(schema.membership.id, ctx.membership.id));
   const shops = await visibleShops(ctx);
   const disconnectedShops = await visibleShops(ctx, true);
+  const markets = await db()
+    .selectDistinct({ market: schema.shop.market })
+    .from(schema.shop)
+    .where(and(eq(schema.shop.merchantId, ctx.merchant.id), ne(schema.shop.status, "disconnected")))
+    .orderBy(schema.shop.market);
   return {
     user: ctx.user,
     memberships: memberships.map((m) => ({
@@ -62,6 +67,7 @@ export async function buildMe(ctx: MemberContext): Promise<Me> {
       shopIds: ctx.shopIds,
       shops,
       disconnectedShops: disconnectedShops.map(({ id, name, platform, market }) => ({ id, name, platform, market })),
+      markets: markets.map((m) => m.market),
       permissions: ctx.permissions,
       merchantStatus: ctx.merchant.status,
     },

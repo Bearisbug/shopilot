@@ -1,0 +1,145 @@
+{
+ "tc": "TC-KB-001",
+ "start": "00:32:00",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "00:32:03",
+   "subnavSelected": [
+    "知识库"
+   ],
+   "tabs": [
+    {
+     "name": "问答",
+     "selected": "true"
+    },
+    {
+     "name": "经验卡",
+     "selected": "false"
+    },
+    {
+     "name": "待审核",
+     "selected": "false"
+    },
+    {
+     "name": "学习",
+     "selected": "false"
+    },
+    {
+     "name": "资料",
+     "selected": "false"
+    },
+    {
+     "name": "产品",
+     "selected": "false"
+    },
+    {
+     "name": "测试问答",
+     "selected": "false"
+    }
+   ],
+   "url": "/reception/knowledge?tab=docs",
+   "title": "资料 0 / 500",
+   "emptyText": true
+  },
+  "2": {
+   "ok": true,
+   "at": "00:32:04",
+   "files": [
+    "保修政策.pdf 3.0 MB 等待上传",
+    "型号对照.xlsx 1.0 MB 等待上传"
+   ],
+   "limitsText": [
+    "支持 PDF、Word（docx）、Excel（xlsx、xls）、CSV、图片（JPG、PNG、WebP、GIF、BMP、TIFF、HEIC）、Markdown、TXT、HTML、ODT、ODS。",
+    "单个文件不超过 20 MB，PDF 以外的文件不超过 4 MB；PPT 请先导出为 PDF 再上传"
+   ],
+   "button": [
+    "上传 2 个文件"
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "00:32:05",
+   "files": [
+    "保修政策.pdf 3.0 MB 已上传，排队解析",
+    "型号对照.xlsx 1.0 MB 已上传，排队解析"
+   ],
+   "marketsField": "适用站点；上传后在后台解析，解析完成才会被",
+   "footer": "已上传 2 个"
+  },
+  "4": {
+   "ok": true,
+   "at": "00:32:10",
+   "readyMs": 4615,
+   "rows": [
+    "型号对照.xlsx 整理成问答 售后政策 全部站点 可用 12-01 00:32",
+    "保修政策.pdf 整理成问答 售后政策 全部站点 可用 12-01 00:32"
+   ],
+   "aiSwitches": [
+    "true",
+    "true"
+   ],
+   "title": "资料 2 / 500"
+  },
+  "5": {
+   "ok": true,
+   "at": "00:32:13",
+   "url": "/reception/knowledge?tab=docs&doc=01a22d4c-9a74-76c0-a779-22bc05a09ecf",
+   "docId": "01a22d4c-9a74-76c0-a779-22bc05a09ecf",
+   "excerpt": "保修政策.pdf 可用 3.0 MB 1 段分块 分类 售后政策 适用站点 全部站点 MY TH VN PH SG ID AI 可用 解析完成后出稿与测试问答会引用 上传 2026-12-01 00:32 · 林晓 解析完成 2026-12-01 00:32 重新解析 下载原文件 删除 原文件 解析内容（1 段） 关闭",
+   "iframe": "保修政策.pdf 预览"
+  },
+  "6": {
+   "ok": true,
+   "at": "00:32:16",
+   "url": "/reception/knowledge?tab=docs&doc=01a22d4c-9a74-76c0-a779-22bc05a09ecf&docTab=parsed",
+   "selectedAfterReload": [
+    "解析内容（1 段）"
+   ],
+   "parsedExcerpt": "#1 替身解析：保修政策.pdf 已显示 1 / 1 段 关闭"
+  },
+  "7": {
+   "ok": true,
+   "at": "00:32:18",
+   "url": "/reception/knowledge?tab=docs&doc=01a22d4c-9a9c-718f-b89d-28c456f0ef82",
+   "text": "这种格式不能在页面里预览，点上方「下载原文件」查看；AI 用的是「解析内容」里的文字。 关闭"
+  },
+  "8": {
+   "ok": true,
+   "at": "00:32:18",
+   "status": 200,
+   "items": [
+    {
+     "name": "型号对照.xlsx",
+     "status": "ready",
+     "aiEnabled": true,
+     "markets": [
+      "ALL"
+     ],
+     "partsCount": 1,
+     "chunksCount": 1
+    },
+    {
+     "name": "保修政策.pdf",
+     "status": "ready",
+     "aiEnabled": true,
+     "markets": [
+      "ALL"
+     ],
+     "partsCount": 1,
+     "chunksCount": 1
+    }
+   ],
+   "counts": {
+    "total": 2,
+    "limit": 500
+   }
+  }
+ },
+ "consoleErrors": [],
+ "browser": {
+  "version": "158.0.8127.37",
+  "pdfViewerEnabled": true
+ },
+ "end": "00:32:18"
+}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zUuid } from "./common";
 import type { SimCard } from "./cards";
+import { TRANSLATE_TARGETS } from "./conversations";
 import { charCount } from "./reception";
 
 // 知识库（DESIGN §8.8 API-KB-001 至 API-KB-028、§9.6、§12.7、§12.8）：资料（文件，过渡期照常被检索）与问答（Postgres 向量检索）
@@ -240,10 +241,27 @@ const zQaTags = z
   .max(QA_TAGS_MAX, `最多 ${QA_TAGS_MAX} 个标签`)
   .refine((a) => new Set(a).size === a.length, "标签不能重复");
 
+/** 回复的其他语言版本：每种语言一版，每版 1..2000 字；不参与检索，出稿时按本次回复语言替换主回复 */
+export type QaVariant = { lang: (typeof TRANSLATE_TARGETS)[number]; text: string };
+const zQaVariants = z
+  .array(
+    z.object({
+      lang: z.enum(TRANSLATE_TARGETS),
+      text: z
+        .string()
+        .trim()
+        .refine((s) => charCount(s) >= 1, "请填写这个语言版本的回复，不需要就删掉这个版本")
+        .refine((s) => charCount(s) <= QA_ANSWER_MAX, `回复最多 ${QA_ANSWER_MAX.toLocaleString("en-US")} 个字`),
+    }),
+  )
+  .max(TRANSLATE_TARGETS.length)
+  .refine((list) => new Set(list.map((v) => v.lang)).size === list.length, "同一种语言只能有一个版本");
+
 /** API-KB-014：手写问答，保存即发布；productIds 为空 = 通用 */
 export const qaBody = z.object({
   questions: zQaQuestions,
   answer: zQaAnswer,
+  answerVariants: zQaVariants.default([]),
   productIds: zQaProducts.default([]),
   stage: z.enum(QA_STAGES),
   markets: zMarkets.default(["ALL"]),
@@ -254,6 +272,7 @@ export type QaBody = z.infer<typeof qaBody>;
 const qaFields = z.object({
   questions: zQaQuestions.optional(),
   answer: zQaAnswer.optional(),
+  answerVariants: zQaVariants.optional(),
   productIds: zQaProducts.optional(),
   stage: z.enum(QA_STAGES).optional(),
   markets: zMarkets.optional(),
@@ -295,6 +314,8 @@ export type KnowledgeQa = {
   id: string;
   questions: string[];
   answer: string;
+  /** 其他语言版本的回复 */
+  answerVariants: QaVariant[];
   /** 关联的产品；空 = 通用。产品被删了就不再列出 */
   products: Array<{ id: string; code: string; name: string }>;
   stage: QaStage;

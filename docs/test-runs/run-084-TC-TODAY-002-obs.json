@@ -1,0 +1,179 @@
+{
+  "tc": "TC-TODAY-002",
+  "start": "00:54:54",
+  "steps": {
+    "1": {
+      "ok": true,
+      "at": "00:54:56",
+      "shopCards": [
+        "Demo Shopee MY Shopee · MY 会话段 15 等待回复 6 AI 独立解决 0 转人工 1 人工首响平均 — 今天还没有人工首响 12 小时回复率 100% 样本 12",
+        "Demo TikTok MY TikTok · MY 会话段 7 等待回复 4 AI 独立解决 4 转人工 2 人工首响平均 — 今天还没有人工首响 12 小时回复率 数据不足 样本 4，满 10 才计算"
+      ],
+      "todos": [
+        "待认领与超时未回 4 待认领 4 · 处理中超过 15 分钟未回 0",
+        "知识审核积压 3 问答待审核 2 · 学习任务待审核 1（待确认产品 1） · 最久等了 2 天",
+        "即将超时与已超时工单 1 6 小时内到期 1 · 已超时 0"
+      ],
+      "aiTitle": "AI 做了什么",
+      "aiCount": 10,
+      "aiRows": [
+        {
+          "text": "00:53 AI 回复 AI 回复了 today.f86e74d7 · Demo TikTok MY",
+          "links": 1
+        },
+        {
+          "text": "00:53 AI 回复 AI 回复了 today.5e2f95df · Demo TikTok MY",
+          "links": 1
+        },
+        {
+          "text": "00:53 AI 回复 AI 回复了 today.d522aece · Demo TikTok MY",
+          "links": 1
+        },
+        {
+          "text": "00:53 AI 回复 AI 回复了 today.8a815752 · Demo TikTok MY",
+          "links": 1
+        },
+        {
+          "text": "00:52 Agent Agent 分析完一条学习任务 · Demo Shopee MY",
+          "links": 1
+        },
+        {
+          "text": "00:52 建工单 AI 按经验卡建了工单 T-1006 · Demo TikTok MY",
+          "links": 1
+        },
+        {
+          "text": "00:50 辅助草稿 AI 给 Farah Hanim 起草了回复 · Demo TikTok MY",
+          "links": 1
+        },
+        {
+          "text": "00:50 辅助草稿 AI 给 nurul.aisyah92 起草了回复 · Demo Shopee MY",
+          "links": 1
+        },
+        {
+          "text": "00:45 辅助草稿 AI 给 today.2ab5ee0d 起草了回复 · Demo Shopee MY",
+          "links": 1
+        },
+        {
+          "text": "00:24 转人工 today.a52baa45 转人工：置信度低于阈值 · Demo TikTok MY",
+          "links": 1
+        }
+      ]
+    },
+    "2": {
+      "ok": false,
+      "at": "00:54:57",
+      "legends": [
+        "Shopee",
+        "TikTok Shop"
+      ],
+      "labels": [
+        "人工首响上限",
+        "12 小时回复率下限",
+        "人工首响上限",
+        "12 小时回复率下限"
+      ],
+      "fields": {
+        "target-shopee-first_reply_avg_sec": {
+          "value": "300",
+          "placeholder": "未设目标",
+          "hint": "即 5 分 00 秒"
+        },
+        "target-shopee-replied_12h_rate": {
+          "value": "",
+          "placeholder": "未设目标",
+          "hint": "留空表示不设目标"
+        },
+        "target-tiktok-first_reply_avg_sec": {
+          "value": "",
+          "placeholder": "未设目标",
+          "hint": "留空表示不设目标"
+        },
+        "target-tiktok-replied_12h_rate": {
+          "value": "",
+          "placeholder": "未设目标",
+          "hint": "留空表示不设目标"
+        }
+      },
+      "footer": "最近由 Arif Rahman 于 2026-12-01 00:53 修改",
+      "note": "Shopee 人工首响上限已有值 300（today-board 场景以组长身份写入，页脚「最近由 Arif Rahman 于 00:53 修改」），Shopee 12 小时回复率下限为空、无建议值提示（店铺 shop.metrics 全为空，建议值无来源；shop.metrics 任务每小时第 7 分钟跑，基线 00:53 重置后尚未跑过）"
+    },
+    "3": {
+      "ok": true,
+      "at": "00:55:29",
+      "putStatus": 200,
+      "dialogClosedAfterSave": true,
+      "toasts": [
+        "考核目标线已保存"
+      ],
+      "reopened": {
+        "firstReply": "300",
+        "rate": "95"
+      },
+      "hints": {
+        "target-shopee-first_reply_avg_sec": "即 5 分 00 秒",
+        "target-shopee-replied_12h_rate": null,
+        "target-tiktok-first_reply_avg_sec": "留空表示不设目标",
+        "target-tiktok-replied_12h_rate": "留空表示不设目标"
+      },
+      "footer": "最近由 Arif Rahman 于 2026-12-01 00:54 修改"
+    },
+    "5": {
+      "ok": true,
+      "at": "00:56:21",
+      "shopeeRows": [
+        [
+          "Shopee",
+          "人工首响平均",
+          "不超过 5 分 00 秒",
+          "数据不足",
+          "0",
+          "数据不足（满 10 才判定）"
+        ],
+        [
+          "Shopee",
+          "12 小时回复率",
+          "不低于 95%",
+          "100%",
+          "12",
+          "达标"
+        ]
+      ],
+      "allRows": [
+        [
+          "Shopee",
+          "人工首响平均",
+          "不超过 5 分 00 秒",
+          "数据不足",
+          "0",
+          "数据不足（满 10 才判定）"
+        ],
+        [
+          "Shopee",
+          "12 小时回复率",
+          "不低于 95%",
+          "100%",
+          "12",
+          "达标"
+        ]
+      ],
+      "review": "复核：脚本只认「5 分钟」或「300 秒」写法，页面写「不超过 5 分 00 秒」即 300 秒；两项目标线 300 秒、95% 已显示，结果分别为 数据不足（样本 0）与 达标（样本 12），无「未设目标」"
+    },
+    "4": {
+      "ok": true,
+      "at": "00:56",
+      "http": 200,
+      "shopee": {
+        "first_reply_avg_sec": 300,
+        "replied_12h_rate": 0.95,
+        "suggestedValue": [
+          null,
+          null
+        ],
+        "updatedByName": "Arif Rahman"
+      },
+      "note": "TikTok 两行 targetValue null，但 updatedByName 也是 Arif Rahman（弹窗保存时四项一起提交）"
+    }
+  },
+  "consoleErrors": [],
+  "end": "00:56:21"
+}

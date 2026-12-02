@@ -1,0 +1,36 @@
+RUN-090 浏览器检查（vn-mini 无头 Chromium，1440×900 与 390×844，脚本 .shot/verify-qa-lang.mjs；演示商户店铺站点 MY、MY、SG、TH，lead@demo.test 只管 MY 的店）
+前置：knowledge_qa「破损要拍哪些照片？」answer_variants 设为 en、id 两版
+PASS 可加语言 = 中文、英语、马来语、泰语（店铺在 MY、SG、TH） — 中文、英语、马来语、泰语
+PASS 加英语后停在英语页签
+PASS 英语版空着发布：切到英语页签并报错
+PASS 字数按当前页签计
+PASS 已加的语言不再出现在下拉里 — 中文、马来语
+PASS 列表行写「另有英语、泰语版回复」
+PASS 重开有英语、泰语页签
+PASS 泰语版内容回填
+PASS 删掉后回到默认页签、泰语页签没了
+PASS 保存后列表行只写英语版
+PASS 接口返回 answerVariants 只剩英语版 — [{"lang":"en","text":"One-year warranty for the whole unit."}]
+PASS 步骤弹层写「另有英语、印尼语版回复」
+PASS 没有印尼店也照样列出印尼语页签
+PASS 印尼语版能改
+PASS 下拉里没有印尼语 — 中文、马来语、泰语
+PASS 快捷回复可加语言 = 中文、英语、马来语、泰语 — 中文、英语、马来语、泰语
+PASS 快捷回复加马来语页签，说明照旧
+PASS 手机宽度无横向溢出，页签条在弹窗内 — scrollWidth=390
+PASS 组长：/me 的 markets 是商户全部站点 — shops=MY,MY markets=MY,SG,TH
+PASS 组长新建问答可加语言 = 中文、英语、马来语、泰语 — 中文、英语、马来语、泰语
+20/20 passed；控制台无报错
+
+TC-CONV-067（脚本 .shot/verify-qr-lang.mjs，owner@demo.test）
+PASS 下拉列中文、英语、马来语、泰语 — 中文、英语、马来语、泰语
+PASS 列表写「另有泰语版」
+PASS 不保存，切到泰语页签并提示
+PASS 同一语言两版 HTTP 422 — 422 提交的内容有误，请检查标红的字段。
+PASS variants 为泰语一版 — [{"lang":"th","text":"กรุณารอสักครู่"}]
+后置：删除「语言版本测试」HTTP 204
+5/5 passed
+
+TC-KB-092 与单元测试（spr，vn-mini 开发库）
+tsc --noEmit 通过；eslint 0 错误（src/lib/api.ts 两条既有警告）
+vitest：src/lib/qa-form.test.ts、src/server/ai/language.test.ts、src/server/knowledge/qa.test.ts、src/server/knowledge/cards.test.ts、src/server/knowledge/card-core.test.ts，5 个文件 48 条通过

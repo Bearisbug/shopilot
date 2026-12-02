@@ -1,0 +1,237 @@
+{
+  "TC-CONV-090": [
+    {
+      "step": 1,
+      "pass": true,
+      "actual": {
+        "title": "聚合客服 · 待认领",
+        "tabs": [
+          {
+            "label": "待认领",
+            "text": "待认领 4",
+            "current": "page"
+          },
+          {
+            "label": "AI 草稿",
+            "text": "AI 草稿 3",
+            "current": null
+          },
+          {
+            "label": "我处理中",
+            "text": "我处理中 1",
+            "current": null
+          },
+          {
+            "label": "他人处理中",
+            "text": "他人处理中 6",
+            "current": null
+          },
+          {
+            "label": "已结束",
+            "text": "已结束 17",
+            "current": null
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "pass": true,
+      "actual": {
+        "url": "/wb?view=mine",
+        "title": "聚合客服 · 我处理中",
+        "current": "page",
+        "rows": 1,
+        "apiMine": 1
+      }
+    },
+    {
+      "step": 3,
+      "pass": true,
+      "actual": {
+        "current": "page",
+        "box": {
+          "x": 286.515625,
+          "y": 140,
+          "width": 75.25,
+          "height": 36
+        },
+        "bar": {
+          "scrollbarWidth": "none",
+          "barPx": 0,
+          "scrollable": true
+        },
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 4,
+      "pass": true,
+      "actual": {
+        "url": "/wb?view=queue&platform=tiktok",
+        "rows": 3,
+        "allTiktok": true,
+        "tabText": "待认领 3"
+      }
+    },
+    {
+      "step": 5,
+      "pass": true,
+      "actual": {
+        "title": "聚合客服 · 待认领",
+        "visibleTabs": 0,
+        "sidebarGroups": true
+      }
+    }
+  ],
+  "TC-CONV-091": [
+    {
+      "step": 1,
+      "pass": true,
+      "actual": {
+        "url": "/wb/01a22fd2-cce8-7451-9dbc-e92ac11b0dec?view=queue",
+        "listHidden": true
+      }
+    },
+    {
+      "step": 2,
+      "pass": true,
+      "actual": {
+        "pane": {
+          "left": 12,
+          "right": 378
+        },
+        "buyerName": "Hafiz Rahman",
+        "nameWidth": 89,
+        "nameTop": 84,
+        "buttons": [
+          {
+            "name": "认领",
+            "left": 97,
+            "right": 172,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "结束会话（同步结束 TikTok 会话）",
+            "left": 178,
+            "right": 210,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "建工单",
+            "left": 216,
+            "right": 248,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "在会话中搜索",
+            "left": 254,
+            "right": 286,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "提交学习",
+            "left": 292,
+            "right": 324,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "买家与订单",
+            "left": 330,
+            "right": 362,
+            "top": 130,
+            "inside": true
+          }
+        ],
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 3,
+      "pass": true,
+      "actual": {
+        "toast": true,
+        "pane": {
+          "left": 12,
+          "right": 378
+        },
+        "buyerName": "Hafiz Rahman",
+        "nameWidth": 89,
+        "nameTop": 84,
+        "buttons": [
+          {
+            "name": "取消认领（放回待认领）",
+            "left": 102,
+            "right": 134,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "转交给同事",
+            "left": 140,
+            "right": 172,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "结束会话（同步结束 TikTok 会话）",
+            "left": 178,
+            "right": 210,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "建工单",
+            "left": 216,
+            "right": 248,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "在会话中搜索",
+            "left": 254,
+            "right": 286,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "提交学习",
+            "left": 292,
+            "right": 324,
+            "top": 130,
+            "inside": true
+          },
+          {
+            "name": "买家与订单",
+            "left": 330,
+            "right": 362,
+            "top": 130,
+            "inside": true
+          }
+        ],
+        "noHScroll": true
+      }
+    },
+    {
+      "step": 4,
+      "pass": true,
+      "actual": {
+        "nameTop": 84,
+        "buttonTops": [
+          84,
+          84,
+          84,
+          84,
+          84,
+          84
+        ]
+      }
+    }
+  ],
+  "pageErrors": []
+}

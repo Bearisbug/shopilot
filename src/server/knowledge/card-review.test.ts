@@ -21,7 +21,7 @@ const card = (title: string, condition: string, over: Partial<CardContent> = {})
   tags: [],
   conditions: [condition],
   conditionMode: "all",
-  steps: [{ text: "问清电脑系统和连接方式", branches: [] }],
+  steps: [{ text: "问清电脑系统和连接方式", branches: [], qaIds: [] }],
   tips: null,
   qaIds: [],
   ...over,
@@ -271,7 +271,7 @@ describe.skipIf(!process.env.DATABASE_URL)("按卡定时体检（需要数据库
     expect(after).toMatchObject({ version: 2, agentUnseen: true });
     // 适用范围沿用原卡（RULE-KB-006）
     expect(after).toMatchObject({ productIds: [], stage: "aftersale", markets: ["ALL"] });
-    expect(after.steps.at(-1)).toEqual({ text: "替身补充的一步", branches: [] });
+    expect(after.steps.at(-1)).toEqual({ text: "替身补充的一步", branches: [], qaIds: [] });
     const audits = await db()
       .select()
       .from(schema.auditLog)
@@ -279,6 +279,8 @@ describe.skipIf(!process.env.DATABASE_URL)("按卡定时体检（需要数据库
     expect(audits.map((x) => x.data?.result).sort()).toEqual(["applied", "keep"]);
 
     const detail = await cards.getCard(env.ctx, fix.id);
+    expect(detail.versions[0]).toMatchObject({ version: 2, author: "agent", note: "替身：客服改写过这张卡的草稿", benefits: [{ title: "替身：补上客服常做的一步", detail: expect.any(String) }] });
+    expect(detail.versions[1].benefits).toBeNull();
     expect(detail.reviews).toEqual([{ taskId: tf.id, createdAt: expect.any(String), status: "published", result: "card_updated", reason: "替身：客服改写过这张卡的草稿", version: 2 }]);
     expect((await cards.getCard(env.ctx, keep.id)).reviews).toMatchObject([{ taskId: tk.id, status: "closed", result: "none_needed", version: null }]);
 

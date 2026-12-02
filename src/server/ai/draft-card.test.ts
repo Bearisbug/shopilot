@@ -31,9 +31,9 @@ const card = (title: string, over: Partial<CardContent> = {}): CardContent => ({
   conditions: ["买家说摄像头接上电脑后识别不到"],
   conditionMode: "all",
   steps: [
-    { text: "问清电脑系统和连接方式", branches: [{ when: "急用", action: "handoff" }] },
-    { text: "换线、换接口", branches: [] },
-    { text: "安装或更新配套软件", branches: [] },
+    { text: "问清电脑系统和连接方式", branches: [{ when: "急用", action: "handoff" }], qaIds: [] },
+    { text: "换线、换接口", branches: [], qaIds: [] },
+    { text: "安装或更新配套软件", branches: [], qaIds: [] },
   ],
   tips: null,
   qaIds: [],
@@ -172,7 +172,7 @@ describe.skipIf(!process.env.DATABASE_URL)("出稿按经验卡推进（需要数
 
   it("建工单分支：辅助模式照常出草稿；自动模式先发回复，再建「内部确认」工单并转人工", async () => {
     const ticketCard = card("摄像头识别不到：在保修期内换货", {
-      steps: [{ text: "确认在保修期内", branches: [{ when: "保修", action: "ticket" }] }, { text: "建换货工单", branches: [] }],
+      steps: [{ text: "确认在保修期内", branches: [{ when: "保修", action: "ticket" }], qaIds: [] }, { text: "建换货工单", branches: [], qaIds: [] }],
     });
     const c = await writeCard(ticketCard);
 

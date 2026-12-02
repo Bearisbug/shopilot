@@ -1,0 +1,187 @@
+{
+ "ticket": {
+  "ticket": {
+   "id": "01a2352a-2180-74c7-8dd7-fcc2ad689e54",
+   "number": "T-1006",
+   "type": "return_refund",
+   "origin": "platform",
+   "status": "resolved",
+   "waitingOn": null,
+   "phase": "退款完成",
+   "platformStatus": "RETURN_OR_REFUND_REQUEST_COMPLETE",
+   "shop": {
+    "id": "01a2352a-12a0-76c3-b1ca-76179cb61d11",
+    "name": "Demo TikTok MY",
+    "platform": "tiktok",
+    "market": "MY"
+   },
+   "buyerName": "T****1 B***r 0*1",
+   "orderId": "01a2352a-1797-75da-aa08-317a18a731af",
+   "externalOrderId": "576458300734504177",
+   "conversationId": null,
+   "description": "Wrong product was sent",
+   "assignee": {
+    "id": "01a2352a-1247-7172-a973-c552db7ed327",
+    "name": "Arif Rahman"
+   },
+   "dueAt": "2026-12-04T05:11:33.000Z",
+   "dueSource": "platform",
+   "overdue": false,
+   "remainingSec": null,
+   "platformDriven": true,
+   "version": 4,
+   "createdAt": "2026-12-02T05:11:23.258Z",
+   "updatedAt": "2026-12-02T05:11:38.884Z",
+   "resolvedAt": "2026-12-02T05:11:38.884Z",
+   "manualStatusAllowed": false,
+   "phases": [
+    {
+     "label": "待审核",
+     "state": "done"
+    },
+    {
+     "label": "等买家寄回",
+     "state": "done"
+    },
+    {
+     "label": "待验货",
+     "state": "done"
+    },
+    {
+     "label": "退款完成",
+     "state": "done"
+    }
+   ],
+   "nextActions": [],
+   "voidReason": null,
+   "closedAt": null,
+   "remind": {
+    "hoursBefore": 6
+   }
+  },
+  "events": [
+   {
+    "id": "01a2352a-2182-751f-98f8-19145ff81d0b",
+    "type": "created",
+    "source": "webhook",
+    "actorName": null,
+    "at": "2026-12-02T05:11:23.258Z",
+    "title": "平台事件建单 T-1006 · 退货退款待处理",
+    "detail": "指派 Arif Rahman · 待处理 · 待审核 · 截止 12-04 13:11"
+   },
+   {
+    "id": "01a2352a-33d9-7776-969d-32d89189020b",
+    "type": "action",
+    "source": "page",
+    "actorName": "Arif Rahman",
+    "at": "2026-12-02T05:11:27.945Z",
+    "title": "Arif Rahman 同意退货",
+    "detail": null
+   },
+   {
+    "id": "01a2352a-3494-71bb-8df7-d06cf5ff6e62",
+    "type": "platform_event",
+    "source": "webhook",
+    "actorName": null,
+    "at": "2026-12-02T05:11:27.945Z",
+    "title": "平台事件 · 等买家寄回",
+    "detail": "等待中 · 等买家 · 等买家寄回 · 无平台截止"
+   },
+   {
+    "id": "01a2352a-489c-71d4-b210-38a9b49e2865",
+    "type": "platform_event",
+    "source": "webhook",
+    "actorName": null,
+    "at": "2026-12-02T05:11:33.274Z",
+    "title": "平台事件 · 待验货",
+    "detail": "处理中 · 待验货 · 买家已寄回 · 截止 12-04 13:11"
+   },
+   {
+    "id": "01a2352a-5ddd-7071-9f0b-6aef47113e67",
+    "type": "action",
+    "source": "page",
+    "actorName": "Arif Rahman",
+    "at": "2026-12-02T05:11:38.693Z",
+    "title": "Arif Rahman 收货后同意退款",
+    "detail": null
+   },
+   {
+    "id": "01a2352a-5e84-7787-ae61-e8f8be545331",
+    "type": "platform_event",
+    "source": "webhook",
+    "actorName": null,
+    "at": "2026-12-02T05:11:38.693Z",
+    "title": "平台事件 · 退款完成",
+    "detail": "已解决 · 退款完成 · 截止 12-04 13:11"
+   }
+  ],
+  "links": {
+   "orderId": "01a2352a-1797-75da-aa08-317a18a731af",
+   "afterSaleId": "01a2352a-2172-707c-b7d3-499092d534ab"
+  },
+  "related": {
+   "conversation": null,
+   "order": {
+    "id": "01a2352a-1797-75da-aa08-317a18a731af",
+    "externalOrderId": "576458300734504177",
+    "platformStatus": "DELIVERED",
+    "total": "47.80",
+    "currency": "MYR",
+    "itemsText": "Bamboo Fibre Bath Towel Set (3 pcs) ×1"
+   },
+   "afterSale": {
+    "id": "01a2352a-2172-707c-b7d3-499092d534ab",
+    "kind": "return",
+    "externalId": "4035286832707492034",
+    "platformStatus": "RETURN_OR_REFUND_REQUEST_COMPLETE",
+    "nextAction": null,
+    "sellerDueAt": null,
+    "dueField": null,
+    "reason": "Wrong product was sent"
+   }
+  },
+  "permissions": {
+   "canChangeStatus": false,
+   "canAssign": false,
+   "canVoid": false,
+   "canChangeDue": false,
+   "canNote": true
+  },
+  "feishu": {
+   "available": false,
+   "reason": "还没有连接飞书，请管理员在「商户设置 → 通知」连接后再转发"
+  }
+ },
+ "uiEvents": [
+  {
+   "title": "平台事件建单 T-1006 · 退货退款待处理",
+   "meta": "12-02 13:11 · 指派 Arif Rahman · 待处理 · 待审核 · 截止 12-04 13:11",
+   "source": "平台"
+  },
+  {
+   "title": "Arif Rahman 同意退货",
+   "meta": "12-02 13:11",
+   "source": "页面"
+  },
+  {
+   "title": "平台事件 · 等买家寄回",
+   "meta": "12-02 13:11 · 等待中 · 等买家 · 等买家寄回 · 无平台截止",
+   "source": "平台"
+  },
+  {
+   "title": "平台事件 · 待验货",
+   "meta": "12-02 13:11 · 处理中 · 待验货 · 买家已寄回 · 截止 12-04 13:11",
+   "source": "平台"
+  },
+  {
+   "title": "Arif Rahman 收货后同意退款",
+   "meta": "12-02 13:11",
+   "source": "页面"
+  },
+  {
+   "title": "平台事件 · 退款完成",
+   "meta": "12-02 13:11 · 已解决 · 退款完成 · 截止 12-04 13:11",
+   "source": "平台"
+  }
+ ]
+}

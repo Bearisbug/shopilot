@@ -1,0 +1,13 @@
+# 第 1 步 GET
+/api/v1/conversations/01a22fdb-35df-7524-9049-eb289faaacfb → HTTP 404 type=/errors/not-found
+/api/v1/tickets/01a22fdb-3751-70e3-9286-78bc552c2615 → HTTP 404 type=/errors/not-found
+/api/v1/orders/01a22fdb-358b-7182-9a3a-0e1159d32fb0 → HTTP 404 type=/errors/not-found
+/api/v1/invoices/01a22fdb-3741-72b2-bb4e-d7aa40fac9be/pdf → HTTP 404 type=/errors/not-found
+/api/v1/shops/01a22fdb-3558-7583-ad99-b8e3859e9ebd → HTTP 404 type=/errors/not-found
+
+# 第 2 步 POST
+/api/v1/conversations/01a22fdb-35df-7524-9049-eb289faaacfb/claim → HTTP 404 type=/errors/not-found
+/api/v1/tickets/01a22fdb-3751-70e3-9286-78bc552c2615/notes → HTTP 404 type=/errors/not-found
+/api/v1/orders/01a22fdb-358b-7182-9a3a-0e1159d32fb0/cancel → HTTP 404 type=/errors/not-found
+/api/v1/invoices/01a22fdb-3741-72b2-bb4e-d7aa40fac9be/resend-email → HTTP 404 type=/errors/not-found
+/api/v1/shops/01a22fdb-3558-7583-ad99-b8e3859e9ebd/disconnect → HTTP 404 type=/errors/not-found

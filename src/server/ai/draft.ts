@@ -20,7 +20,7 @@ import { createTicket } from "@/server/tickets/engine";
 import { identifyProducts } from "@/server/products/dictionary";
 import { CARD_ACTIONS, type CardAction } from "@/contracts/cards";
 import { AiError, chat, parseJson, type ChatMessage } from "./client";
-import { replyLanguage } from "./language";
+import { replyLang, replyLanguageName } from "./language";
 import { composePrompt, DEFAULT_PROMPTS, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
 
 const MODEL_REASONS = new Set(["human_request", "policy", "keyword", "low_confidence", "card"]);
@@ -119,11 +119,12 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   // 本段正在用的经验卡：从它记下的那一步接着走
   const active = await activeCard(conv.currentSegmentId);
   const retrieval = await retrieveForDraft({ merchantId: conv.merchantId, market: shop.market, original: trigger.text ?? "", conversation: conversation.slice(-10), orderFacts: facts, stage, productIds, active });
-  const knowledge = knowledgePayload(retrieval);
-  const cards = await cardsPayload(retrieval?.cards ?? null, conv.merchantId);
-  // 回复语言按买家最近的文字消息判定，不受品牌语气、提示词与资料的语言影响（§12.8）
+  // 回复语言按买家最近的文字消息判定，不受品牌语气、提示词与资料的语言影响（§12.8）；问答有这个语言的版本就用它
   const buyerTexts = conversation.filter((m) => m.from === "buyer" && m.type === "text" && m.text).map((m) => m.text).reverse();
-  const lang = replyLanguage(buyerTexts, shop.market);
+  const replyCode = replyLang(buyerTexts, shop.market);
+  const lang = replyLanguageName(replyCode);
+  const knowledge = knowledgePayload(retrieval, replyCode);
+  const cards = await cardsPayload(retrieval?.cards ?? null, conv.merchantId);
   const system = composePrompt(body, { merchantName: merchant?.name ?? "", shopName: shop.name, platform: shop.platform === "shopee" ? "Shopee" : "TikTok Shop", market: shop.market, replyLanguage: lang });
   const userPayload = {
     reply_language: lang,

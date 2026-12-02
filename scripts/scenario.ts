@@ -519,7 +519,164 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
   },
   "knowledge-queued-11m": () => stuckKnowledge("queued", 11),
   "knowledge-processing-26m": () => stuckKnowledge("processing", 26),
+  "today-board": todayBoard,
 };
+
+/**
+ * 今日看板（API-DASH-008）演示数据：今天的会话段、等回复的会话、AI 草稿与动作、工单、知识审核积压、授权快到期与未对应商品，
+ * 管理员、组长（负责 Demo Shopee MY、Demo TikTok MY）、员工 Nur Aisyah（负责 Demo Shopee MY）登录 /today 都有数可看。
+ * 只新增对象；另把 Demo Shopee SG 授权到期改为 3 天后，Shopee 人工首响上限没设过时设为 300 秒。
+ */
+async function todayBoard() {
+  const m = await demo();
+  const agent = await member(m.id, "agent@demo.test");
+  const lead = await member(m.id, "lead@demo.test");
+  const shopeeMy = await shopByName(m.id, "Demo Shopee MY");
+  const tiktokMy = await shopByName(m.id, "Demo TikTok MY");
+  const shopeeSg = await shopByName(m.id, "Demo Shopee SG");
+  const local = new TZDate(Date.now(), m.timezone);
+  const dayStart = new TZDate(local.getFullYear(), local.getMonth(), local.getDate(), 0, 0, 0, m.timezone).getTime();
+  /** 今天（商户时区）h 点 mm 分；还没到的时刻压到 1 分钟前 */
+  const clock = (h: number, mm = 0) => new Date(Math.min(dayStart + (h * 60 + mm) * MIN, Date.now() - MIN));
+
+  type Msg = { role: "buyer" | "agent" | "ai"; at: Date };
+  type Spec = { shop: typeof shopeeMy; state: "bot" | "awaiting_human" | "human" | "closed"; openMode: "off" | "assist" | "auto"; messages: Msg[]; claimedBy?: string; handoffReason?: string; handedOffAt?: Date; aiResolved?: boolean };
+  const make = async (x: Spec) => {
+    const tag = randomUUID().slice(0, 8);
+    const ms = [...x.messages].sort((a, b) => a.at.getTime() - b.at.getTime());
+    const buyer = ms.filter((y) => y.role === "buyer");
+    const outs = ms.filter((y) => y.role !== "buyer");
+    const human = ms.find((y) => y.role === "agent");
+    const ended = x.state === "closed";
+    const [conv] = await db()
+      .insert(schema.conversation)
+      .values({
+        merchantId: m.id,
+        shopId: x.shop.id,
+        platform: x.shop.platform,
+        externalConversationId: `scenario-${tag}`,
+        buyerExternalId: `scenario-buyer-${tag}`,
+        buyerName: `today.${tag}`,
+        handlingState: x.state,
+        claimedBy: x.claimedBy ?? null,
+        claimedAt: x.claimedBy ? ms[0].at : null,
+        handoffReason: x.handoffReason ?? null,
+        lastMessageAt: ms[ms.length - 1].at,
+        lastBuyerAt: buyer[buyer.length - 1]?.at ?? null,
+        lastAgentAt: outs[outs.length - 1]?.at ?? null,
+      })
+      .returning();
+    const [seg] = await db()
+      .insert(schema.segment)
+      .values({
+        merchantId: m.id,
+        conversationId: conv.id,
+        stage: "presale",
+        stageSource: "auto",
+        stageBasis: "场景构造",
+        startedAt: ms[0].at,
+        endedAt: ended ? ms[ms.length - 1].at : null,
+        endReason: ended ? "resolved" : null,
+        firstClaimedBy: x.claimedBy ?? null,
+        firstBuyerAt: buyer[0]?.at ?? null,
+        firstHumanReplyAt: human?.at ?? null,
+        humanReplied: !!human,
+        openMode: x.openMode,
+        aiReplied: outs.some((y) => y.role === "ai"),
+        aiResolved: !!x.aiResolved,
+        handedOff: !!x.handedOffAt,
+        handedOffAt: x.handedOffAt ?? null,
+      })
+      .returning();
+    await db().update(schema.conversation).set({ currentSegmentId: seg.id }).where(eq(schema.conversation.id, conv.id));
+    await db()
+      .insert(schema.message)
+      .values(
+        ms.map((y) => ({
+          merchantId: m.id,
+          conversationId: conv.id,
+          segmentId: seg.id,
+          externalMessageId: `scenario-${randomUUID()}`,
+          direction: y.role === "buyer" ? ("in" as const) : ("out" as const),
+          senderRole: y.role,
+          sentBy: y.role === "agent" ? (x.claimedBy ?? null) : null,
+          type: "text" as const,
+          text: y.role === "buyer" ? "Is this still in stock?" : "Yes, it ships today.",
+          sendStatus: y.role === "buyer" ? null : ("sent" as const),
+          clientRequestId: y.role === "buyer" ? null : `scenario-${randomUUID()}`,
+          sentAt: y.at,
+        })),
+      );
+    // AI 自动回复同时留一份已发出的 auto 草稿（与 draft.generate 一致）
+    for (const y of outs.filter((o) => o.role === "ai")) {
+      await db().insert(schema.draft).values({ merchantId: m.id, conversationId: conv.id, segmentId: seg.id, mode: "auto", text: "Yes, it ships today.", confidence: 0.9, status: "sent", model: "scenario", latencyMs: 1200, disposedAt: y.at, createdAt: y.at });
+    }
+    if (x.handedOffAt) {
+      await db()
+        .insert(schema.auditLog)
+        .values({ merchantId: m.id, actorName: "系统", actorSource: "system", module: "workbench", action: "handoff", targetType: "conversation", targetId: conv.id, summary: `${conv.buyerName} 转人工（场景构造）`, data: { reason: x.handoffReason, mode: x.openMode }, createdAt: x.handedOffAt });
+    }
+    return { conversationId: conv.id, segmentId: seg.id };
+  };
+
+  // 员工：本人处理中、买家在等回复的 4 个会话；一条已超过 12 小时回复时限约 40 分钟，一条离时限还剩约 20 分钟
+  const queue: string[] = [];
+  for (const minutes of [760, 700, 360, 45]) queue.push((await make({ shop: shopeeMy, state: "human", openMode: "off", claimedBy: agent.id, messages: [{ role: "buyer", at: ago(minutes * MIN) }] })).conversationId);
+  // 员工：今天本人认领并回复过的 12 段（10:00 起每 25 分钟一段，3–6 分钟后回复），够 12 小时回复率的样本；
+  // 前 3 段的回复来自 AI 辅助草稿：2 份原样发送、1 份改后发送
+  for (let i = 0; i < 12; i++) {
+    const at = clock(10, i * 25);
+    const replyAt = new Date(at.getTime() + (3 + (i % 4)) * MIN);
+    const done = await make({ shop: shopeeMy, state: "closed", openMode: "off", claimedBy: agent.id, messages: [{ role: "buyer", at }, { role: "agent", at: replyAt }] });
+    if (i < 3)
+      await db().insert(schema.draft).values({ merchantId: m.id, conversationId: done.conversationId, segmentId: done.segmentId, mode: "assist", text: "Yes, it ships today.", confidence: 0.86, status: i < 2 ? "sent" : "edited_sent", disposedBy: agent.id, disposedAt: replyAt, model: "scenario", latencyMs: 1400, createdAt: at });
+  }
+  // 员工负责的店：一份等人确认的辅助草稿
+  const drafted = await make({ shop: shopeeMy, state: "bot", openMode: "assist", messages: [{ role: "buyer", at: ago(9 * MIN) }] });
+  await db().insert(schema.draft).values({ merchantId: m.id, conversationId: drafted.conversationId, segmentId: drafted.segmentId, mode: "assist", text: "Yes, it ships today.", confidence: 0.82, status: "generated", model: "scenario", latencyMs: 1500, createdAt: ago(8 * MIN) });
+
+  // 组长负责的 Demo TikTok MY：AI 自动接待 6 段，独立解决 4 段、转人工 2 段（都等人认领，其中一条离 12 小时时限不到 10 分钟）
+  const resolved: string[] = [];
+  for (const [h, mm] of [[9, 10], [11, 40], [14, 5], [16, 30]]) {
+    const at = clock(h, mm);
+    resolved.push((await make({ shop: tiktokMy, state: "closed", openMode: "auto", aiResolved: true, messages: [{ role: "buyer", at }, { role: "ai", at: new Date(at.getTime() + MIN) }] })).conversationId);
+  }
+  await make({ shop: tiktokMy, state: "awaiting_human", openMode: "auto", handoffReason: "human_request", handedOffAt: ago(712 * MIN), messages: [{ role: "buyer", at: ago(716 * MIN) }, { role: "ai", at: ago(715 * MIN) }, { role: "buyer", at: ago(712 * MIN) }] });
+  await make({ shop: tiktokMy, state: "awaiting_human", openMode: "auto", handoffReason: "low_confidence", handedOffAt: ago(29 * MIN), messages: [{ role: "buyer", at: ago(30 * MIN) }] });
+  // AI 按经验卡分支建的「内部确认」工单（今天）；员工另有一张 4 小时后到期的工单
+  const cardNo = await nextSequence(db(), m.id, "ticket", 1001);
+  await db()
+    .insert(schema.ticket)
+    .values({ merchantId: m.id, number: `T-${cardNo}`, type: "internal", origin: "rule", dedupeKey: `card:scenario-${randomUUID()}`, shopId: tiktokMy.id, platform: tiktokMy.platform, conversationId: resolved[0], buyerName: "scenario buyer", description: "经验卡要求建单（场景构造）", createdAt: clock(9, 12) });
+  const dueNo = await nextSequence(db(), m.id, "ticket", 1001);
+  await db()
+    .insert(schema.ticket)
+    .values({ merchantId: m.id, number: `T-${dueNo}`, type: "internal", origin: "manual", dedupeKey: `internal:manual:${randomUUID()}`, shopId: shopeeMy.id, platform: shopeeMy.platform, buyerName: "scenario buyer", description: "场景构造", assigneeId: agent.id, dueAt: new Date(Date.now() + 4 * 60 * MIN), dueSource: "merchant", createdBy: lead.id });
+
+  // 知识审核积压：2 条待审核问答、1 个待确认产品的学习任务（2 天前提交，今天 Agent 跑完分析）
+  await db()
+    .insert(schema.knowledgeQa)
+    .values(
+      ["Does it support 4K at 60fps?", "Can I mount it on a tripod?"].map((q) => ({ merchantId: m.id, questions: [q], answer: "场景构造的待审核回答。", stage: "any" as const, status: "pending" as const, source: "import" as const, createdAt: ago(2 * 1440 * MIN) })),
+    );
+  const [task] = await db()
+    .insert(schema.learningTask)
+    .values({ merchantId: m.id, shopId: shopeeMy.id, conversationId: queue[0], source: "member", submittedBy: agent.id, messages: [], productStatus: "multiple", stage: "presale", status: "pending_review", createdAt: ago((2 * 1440 + 60) * MIN) })
+    .returning();
+  await db().insert(schema.agentRun).values({ merchantId: m.id, learningTaskId: task.id, purpose: "learn", model: "scenario", status: "succeeded", turns: 3, startedAt: clock(8, 0), finishedAt: clock(8, 2) });
+
+  // 管理员：Demo Shopee SG 授权 3 天后到期；两条卖家 SKU 没对应到产品的平台商品
+  await db().update(schema.shop).set({ authExpiresAt: new Date(Date.now() + 3 * 1440 * MIN) }).where(eq(schema.shop.id, shopeeSg.id));
+  const sku = randomUUID().slice(0, 6).toUpperCase();
+  await db()
+    .insert(schema.productListing)
+    .values([1, 2].map((n) => ({ merchantId: m.id, shopId: shopeeSg.id, externalProductId: `scenario-${sku}-${n}`, sku: `SCN-${sku}-${n}`, productId: null })));
+
+  // 考核目标线：没设过时，组长把 Shopee 人工首响上限设为 300 秒；其余三项留空，看预填建议与「未设目标」
+  await db().insert(schema.assessmentTarget).values({ merchantId: m.id, platform: "shopee", metric: "first_reply_avg_sec", targetValue: 300, updatedBy: lead.id }).onConflictDoNothing();
+
+  out({ logins: ["owner@demo.test（管理员）", "lead@demo.test（组长）", "agent@demo.test（员工）"], agentQueue: queue, pendingDraftConversation: drafted.conversationId, cardTicket: `T-${cardNo}`, agentTicketDue4h: `T-${dueNo}`, learningTask: task.id });
+}
 
 async function main() {
   const name = process.argv[2];

@@ -1,0 +1,56 @@
+[
+ {
+  "id": "01a23057-e50f-71bd-8e17-41c67adfc5cb",
+  "type": "created",
+  "source": "webhook",
+  "actorName": null,
+  "at": "2026-12-01T06:43:16.363Z",
+  "title": "平台事件建单 T-1007 · 退货退款待处理",
+  "detail": "指派 Arif Rahman · 待处理 · 待审核 · 截止 12-03 14:43"
+ },
+ {
+  "id": "01a23057-fa71-7763-a19d-f2c15125097e",
+  "type": "action",
+  "source": "page",
+  "actorName": "Arif Rahman",
+  "at": "2026-12-01T06:43:21.829Z",
+  "title": "Arif Rahman 同意退货",
+  "detail": null
+ },
+ {
+  "id": "01a23057-fb24-7778-a74c-4f7447957a3f",
+  "type": "platform_event",
+  "source": "webhook",
+  "actorName": null,
+  "at": "2026-12-01T06:43:21.829Z",
+  "title": "平台事件 · 等买家寄回",
+  "detail": "等待中 · 等买家 · 等买家寄回 · 无平台截止"
+ },
+ {
+  "id": "01a23058-0a29-7629-b7e4-a171647d2b99",
+  "type": "platform_event",
+  "source": "webhook",
+  "actorName": null,
+  "at": "2026-12-01T06:43:25.866Z",
+  "title": "平台事件 · 待验货",
+  "detail": "处理中 · 待验货 · 买家已寄回 · 截止 12-03 14:43"
+ },
+ {
+  "id": "01a23058-1d8f-7744-bf74-b202f256aa4d",
+  "type": "action",
+  "source": "page",
+  "actorName": "Arif Rahman",
+  "at": "2026-12-01T06:43:30.816Z",
+  "title": "Arif Rahman 收货后同意退款",
+  "detail": null
+ },
+ {
+  "id": "01a23058-1e46-74ce-88f8-1a66d7aa160a",
+  "type": "platform_event",
+  "source": "webhook",
+  "actorName": null,
+  "at": "2026-12-01T06:43:30.816Z",
+  "title": "平台事件 · 退款完成",
+  "detail": "已解决 · 退款完成 · 截止 12-03 14:43"
+ }
+]

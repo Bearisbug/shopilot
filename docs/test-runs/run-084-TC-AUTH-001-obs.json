@@ -1,0 +1,120 @@
+{
+ "tc": "TC-AUTH-001",
+ "start": "00:15:39",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "00:15:40",
+   "fields": {
+    "email": true,
+    "password": true,
+    "name": true,
+    "merchantName": true
+   },
+   "timezone": "Asia/Kuala_Lumpur（UTC+8）"
+  },
+  "2": {
+   "ok": true,
+   "at": "00:15:42",
+   "signupStatus": 201,
+   "url": "/shops/connect",
+   "hasShopee": true,
+   "hasTikTok": true
+  },
+  "3": {
+   "ok": false,
+   "at": "00:15:42",
+   "nav": [
+    {
+     "text": "今日看板",
+     "href": "/today"
+    },
+    {
+     "text": "工作台",
+     "href": "/wb"
+    },
+    {
+     "text": "待认领",
+     "href": "/wb?view=queue"
+    },
+    {
+     "text": "AI 草稿",
+     "href": "/wb?view=ai"
+    },
+    {
+     "text": "我处理中",
+     "href": "/wb?view=mine"
+    },
+    {
+     "text": "他人处理中",
+     "href": "/wb?view=team"
+    },
+    {
+     "text": "已结束",
+     "href": "/wb?view=done"
+    },
+    {
+     "text": "工单",
+     "href": "/tickets"
+    },
+    {
+     "text": "订单与开票",
+     "href": "/orders"
+    },
+    {
+     "text": "数据",
+     "href": "/dashboard"
+    },
+    {
+     "text": "接待设置",
+     "href": "/reception"
+    },
+    {
+     "text": "店铺与连接",
+     "href": "/shops"
+    },
+    {
+     "text": "团队与权限",
+     "href": "/team"
+    },
+    {
+     "text": "用量与套餐",
+     "href": "/billing"
+    },
+    {
+     "text": "商户设置",
+     "href": "/settings"
+    }
+   ],
+   "missing": [
+    "看板"
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "00:15:42",
+   "status": 200,
+   "active": {
+    "merchantName": "Signup Store",
+    "role": "admin",
+    "isOwner": true
+   }
+  },
+  "5": {
+   "ok": true,
+   "at": "00:15:44",
+   "matchedRows": 2,
+   "rowText": "signup1@demo.test 2026/12/1 00:15:41 确认你的 Shopilot 邮箱 verify_email",
+   "pageHasVerify": true
+  },
+  "6": {
+   "ok": true,
+   "at": "00:15:46",
+   "rows": [
+    "测 测试店主 账号所有者 signup1@demo.test 本周处理 — 管理员 全部店铺 在线"
+   ]
+  }
+ },
+ "consoleErrors": [],
+ "end": "00:15:46"
+}

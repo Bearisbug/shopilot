@@ -1,0 +1,84 @@
+{
+ "tc": "TC-TODAY-004",
+ "start": "00:09:08",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "00:09:10",
+   "menuItems": [
+    {
+     "label": "会话段",
+     "checked": "true"
+    },
+    {
+     "label": "人工首响平均",
+     "checked": "true"
+    },
+    {
+     "label": "12 小时回复率",
+     "checked": "true"
+    },
+    {
+     "label": "工单按时解决率",
+     "checked": "true"
+    },
+    {
+     "label": "解决工单",
+     "checked": "false"
+    },
+    {
+     "label": "转交率",
+     "checked": "false"
+    },
+    {
+     "label": "AI 草稿原样发送",
+     "checked": "false"
+    },
+    {
+     "label": "AI 草稿改后发送",
+     "checked": "false"
+    }
+   ],
+   "unchecked": "会话段",
+   "shownAfter": [],
+   "localStorage": "[\"first_reply_avg_sec\",\"replied_12h_rate\",\"tickets_on_time_rate\"]"
+  },
+  "2": {
+   "ok": true,
+   "at": "00:09:11",
+   "shownAfterReload": [
+    "人工首响平均",
+    "12 小时回复率",
+    "工单按时解决率"
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "00:09:13",
+   "shownAfterRestore": [
+    "会话段",
+    "人工首响平均",
+    "12 小时回复率",
+    "工单按时解决率"
+   ],
+   "shownAfterReload": [
+    "会话段",
+    "人工首响平均",
+    "12 小时回复率",
+    "工单按时解决率"
+   ],
+   "localStorage": null
+  }
+ },
+ "consoleErrors": [],
+ "precondition": {
+  "lsBefore": null,
+  "initialShown": [
+   "会话段",
+   "人工首响平均",
+   "12 小时回复率",
+   "工单按时解决率"
+  ]
+ },
+ "end": "00:09:13"
+}

@@ -1,0 +1,18 @@
+{
+ "tc": "TC-PERM-005",
+ "start": "00:20:03",
+ "steps": {
+  "3": {
+   "ok": true,
+   "at": "00:20:05",
+   "url": "/wb/01a22d36-224a-768d-9869-fb406d9b9d50",
+   "notFoundShown": true
+  }
+ },
+ "consoleErrors": [
+  "/wb/01a22d36-224a-768d-9869-fb406d9b9d50 :: Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "/wb/01a22d36-224a-768d-9869-fb406d9b9d50 :: Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "/wb/01a22d36-224a-768d-9869-fb406d9b9d50 :: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "end": "00:20:05"
+}

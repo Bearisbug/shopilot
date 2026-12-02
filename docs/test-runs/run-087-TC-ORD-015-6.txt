@@ -1,0 +1,21 @@
+Invoice
+Invoice number INV-2026-000002
+Order number 2612018QCJ0Z01
+Date December 1, 2026
+Demo Store Bill to
+Demo Buyer Sdn Bhd
+1 Jalan Demo, Kuala Lumpur
+invoice1@demo.test
+Total MYR 50.80
+Description Qty Unit price Amount
+Bamboo Fibre Bath Towel Set (3 pcs)
+Sage Green
+1 MYR 45.90 MYR 45.90
+Subtotal MYR 45.90
+Shipping & fees MYR 4.90
+Total MYR 50.80
+Amount paid MYR 50.80
+Payment history
+Payment method Date Amount paid Order number
+ShopeePay December 1, 2026 MYR 50.80 2612018QCJ0Z01
+INV-2026-000002 · Total MYR 50.80 Page 1 of 1

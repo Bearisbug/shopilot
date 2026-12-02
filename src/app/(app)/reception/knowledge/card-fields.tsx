@@ -1,6 +1,6 @@
 "use client";
 
-// 写卡表单的字段（标题与目标、调用条件、步骤与分支、沟通提示、产品、阶段、站点、关联问答、标签）：
+// 写卡表单的字段（标题与目标、调用条件、步骤与分支及每步问答、沟通提示、产品、阶段、站点、标签）：
 // 写卡弹窗（API-KB-030、API-KB-032）与学习任务审核（API-KB-040、API-KB-041）共用；校验只用 card-form 的 cardFormSchema。
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Controller, useFieldArray, useFormState, useWatch, type Control, type UseFormReturn } from "react-hook-form";
@@ -179,30 +179,17 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
             </Field>
           )}
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Controller
-            name="qaIds"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="card-qa">关联问答（选填）</FieldLabel>
-                <QaPicker id="card-qa" value={field.value} onChange={field.onChange} max={CARD_QA_MAX} />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>出稿时作为这张卡的回答依据一起给 AI，最多 {CARD_QA_MAX} 条。</FieldDescription>}
-              </Field>
-            )}
-          />
-          <Controller
-            name="tagsText"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="card-tags">标签（选填）</FieldLabel>
-                <Input {...field} id="card-tags" placeholder="用逗号分隔，例如 连接，首次使用" aria-invalid={fieldState.invalid} />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>只用于查询和描述，不决定用不用这张卡。</FieldDescription>}
-              </Field>
-            )}
-          />
-        </div>
+        <Controller
+          name="tagsText"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="card-tags">标签（选填）</FieldLabel>
+              <Input {...field} id="card-tags" placeholder="用逗号分隔，例如 连接，首次使用" aria-invalid={fieldState.invalid} />
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>只用于查询和描述，不决定用不用这张卡。</FieldDescription>}
+            </Field>
+          )}
+        />
       </FieldGroup>
   );
 }
@@ -252,7 +239,32 @@ function StepEditor({ form, index, count, onMove, onRemove }: { form: UseFormRet
           加分支
         </Button>
       )}
+      <StepQa control={form.control} index={index} />
     </li>
+  );
+}
+
+/** 这一步调取的问答：出稿推进到这一步时引用；整张卡合计（去重）最多 CARD_QA_MAX 条 */
+function StepQa({ control, index }: { control: Control<CardFormValues>; index: number }) {
+  const steps = useWatch({ control, name: "steps" });
+  const others = new Set(steps.flatMap((st, i) => (i === index ? [] : st.qaIds)));
+  return (
+    <Controller
+      name={`steps.${index}.qaIds`}
+      control={control}
+      render={({ field, fieldState }) => {
+        const used = new Set([...others, ...field.value]).size;
+        return (
+          <Field data-invalid={fieldState.invalid} className="gap-1.5 pl-8">
+            <FieldLabel htmlFor={`card-s-${index}-qa`} className="text-xs font-normal text-muted-foreground">
+              这一步调取的问答（选填）
+            </FieldLabel>
+            <QaPicker id={`card-s-${index}-qa`} value={field.value} onChange={field.onChange} max={field.value.length + Math.max(0, CARD_QA_MAX - used)} />
+            {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+          </Field>
+        );
+      }}
+    />
   );
 }
 

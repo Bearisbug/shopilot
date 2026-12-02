@@ -1,10 +1,10 @@
 // 经验卡管理（API-KB-029 至 API-KB-037，§11 经验卡状态）：人写的保存即发布、每次内容变化写一个版本；下架不参与出稿；
 // 回退 = 用旧版本内容写新版本；Agent 改过的卡标 agent_unseen，人看过（标为已看、编辑、回退）后清掉。
-// 列表与详情带近 30 天效果：按 draft.card_id 汇总辅助模式草稿的处置、按卡转人工与建工单、影子回复与人工回复的对比；
+// 列表与详情带近 30 天效果：按 draft.card_id 汇总辅助模式草稿的处置、按卡转人工与建工单、影子回复与人工回复的对比，以及调用成功率（RULE-KB-008）；
 // 辅助、自动模式按卡转人工时不存草稿，只写 handoff 审计（data.reason = card、data.card_id），这部分也计入调用与转人工。
 import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { CardContent, CardDetail, CardList, CardListQuery, CardPatch, CardRollbackBody, CardStats, CardStatus, CardVersionView, ExperienceCard } from "@/contracts/cards";
-import { CARD_VERSIONS_SHOWN } from "@/contracts/cards";
+import { CARD_VERSIONS_SHOWN, normalizeCardContent } from "@/contracts/cards";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
@@ -18,13 +18,20 @@ const v = schema.experienceCardVersion;
 const UUID = /^[0-9a-f-]{36}$/i;
 const STATS_DAYS = 30;
 
-const EMPTY_STATS: CardStats = { calls: 0, sent: 0, edited: 0, ignored: 0, handoffs: 0, shadowSame: 0, shadowPartial: 0, shadowDifferent: 0 };
+const EMPTY_STATS: CardStats = { calls: 0, sent: 0, edited: 0, ignored: 0, handoffs: 0, shadowSame: 0, shadowPartial: 0, shadowDifferent: 0, successCount: 0, resolvedCount: 0 };
 
-/** 近 30 天每张卡的效果；没有用到过的卡全为 0 */
+/**
+ * 近 30 天每张卡的效果；没有用到过的卡全为 0。调用成功率按 RULE-KB-008 逐次判：
+ * 影子看与人工回复的对比（一致成功、不一致失败、部分一致进分母不算成功、没对比不算）；
+ * 辅助看草稿处置（原样发出成功、忽略失败、改后发出进分母不算成功、没处理不算）；
+ * 全接管按卡转人工或建工单即成功，其余看这一段：AI 独立解决成功，段里之后按这张卡转了人工也算成功，
+ * 因别的原因转人工或有人接手后结束算失败，段还没结束不算。没存草稿的按卡转人工（辅助、全接管）都算成功。
+ */
 async function statsFor(merchantId: string, cardIds: string[], ex: Executor = db()): Promise<Map<string, CardStats>> {
   if (cardIds.length === 0) return new Map();
   const d = schema.draft;
   const r = schema.draftReview;
+  const g = schema.segment;
   const a = schema.auditLog;
   const cardIdOf = sql<string>`${a.data}->>'card_id'`;
   const handoffRows = ex
@@ -43,6 +50,26 @@ async function statsFor(merchantId: string, cardIds: string[], ex: Executor = db
       ),
     )
     .groupBy(cardIdOf);
+  const byCard = sql`${d.card}->>'action' in ('handoff', 'ticket')`;
+  // 这一段里、这份草稿之后，按同一张卡转了人工（没存草稿，只有审计）
+  const laterCardHandoff = sql`exists (
+    select 1 from audit_log h
+    where h.merchant_id = ${d.merchantId} and h.target_type = 'conversation' and h.target_id = ${d.conversationId}::text
+      and h.action = 'handoff' and h.data->>'reason' = 'card' and h.data->>'card_id' = ${d.cardId}::text
+      and h.created_at >= ${d.createdAt} and (${g.endedAt} is null or h.created_at <= ${g.endedAt})
+  )`;
+  const autoDone = sql`(${byCard} or ${g.endedAt} is not null or ${g.handedOff})`;
+  const autoWin = sql`(${byCard} or ${g.aiResolved} or (${g.handedOff} and ${laterCardHandoff}))`;
+  const success = sql`(
+    (${d.mode} = 'shadow' and ${r.kind} = 'shadow' and ${r.consistency} = 'same')
+    or (${d.mode} = 'assist' and ${d.status} = 'sent')
+    or (${d.mode} = 'auto' and ${autoWin})
+  )`;
+  const resolved = sql`(
+    (${d.mode} = 'shadow' and ${r.kind} = 'shadow' and ${r.consistency} is not null)
+    or (${d.mode} = 'assist' and ${d.status} in ('sent', 'edited_sent', 'ignored'))
+    or (${d.mode} = 'auto' and ${autoDone})
+  )`;
   const draftRows = ex
     .select({
       cardId: d.cardId,
@@ -50,20 +77,23 @@ async function statsFor(merchantId: string, cardIds: string[], ex: Executor = db
       sent: sql<number>`count(*) filter (where ${d.status} = 'sent' and ${d.mode} = 'assist')::int`,
       edited: sql<number>`count(*) filter (where ${d.status} = 'edited_sent')::int`,
       ignored: sql<number>`count(*) filter (where ${d.status} = 'ignored')::int`,
-      handoffs: sql<number>`count(*) filter (where ${d.card}->>'action' in ('handoff', 'ticket'))::int`,
+      handoffs: sql<number>`count(*) filter (where ${byCard})::int`,
       shadowSame: sql<number>`count(*) filter (where ${r.kind} = 'shadow' and ${r.consistency} = 'same')::int`,
       shadowPartial: sql<number>`count(*) filter (where ${r.kind} = 'shadow' and ${r.consistency} = 'partial')::int`,
       shadowDifferent: sql<number>`count(*) filter (where ${r.kind} = 'shadow' and ${r.consistency} = 'different')::int`,
+      successCount: sql<number>`count(*) filter (where ${success})::int`,
+      resolvedCount: sql<number>`count(*) filter (where ${resolved})::int`,
     })
     .from(d)
     .leftJoin(r, eq(r.draftId, d.id))
+    .leftJoin(g, eq(g.id, d.segmentId))
     .where(and(eq(d.merchantId, merchantId), inArray(d.cardId, cardIds), sql`${d.createdAt} >= now() - make_interval(days => ${STATS_DAYS})`))
     .groupBy(d.cardId);
   const [drafts, handoffs] = await Promise.all([draftRows, handoffRows]);
   const out = new Map<string, CardStats>(drafts.map(({ cardId, ...s }) => [cardId!, s]));
   for (const h of handoffs) {
     const s = out.get(h.cardId) ?? { ...EMPTY_STATS };
-    out.set(h.cardId, { ...s, calls: s.calls + h.n, handoffs: s.handoffs + h.n });
+    out.set(h.cardId, { ...s, calls: s.calls + h.n, handoffs: s.handoffs + h.n, successCount: s.successCount + h.n, resolvedCount: s.resolvedCount + h.n });
   }
   return out;
 }
@@ -73,11 +103,11 @@ export async function cardViews(rows: CardRow[], ex: Executor = db()): Promise<E
   if (rows.length === 0) return [];
   const merchantId = rows[0].merchantId;
   const productIds = [...new Set(rows.flatMap((r) => r.productIds))];
-  const qaIds = [...new Set(rows.flatMap((r) => r.qaIds))];
+  const qaIds = [...new Set(rows.flatMap((r) => cardContentOf(r).qaIds))];
   const memberIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.updatedBy]).filter((x): x is string => !!x))];
   const [products, qa, names, latest, stats] = await Promise.all([
     productIds.length ? ex.select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(inArray(schema.product.id, productIds)) : [],
-    qaIds.length ? ex.select({ id: schema.knowledgeQa.id, questions: schema.knowledgeQa.questions, status: schema.knowledgeQa.status }).from(schema.knowledgeQa).where(inArray(schema.knowledgeQa.id, qaIds)) : [],
+    qaIds.length ? ex.select({ id: schema.knowledgeQa.id, questions: schema.knowledgeQa.questions, status: schema.knowledgeQa.status, variants: schema.knowledgeQa.answerVariants }).from(schema.knowledgeQa).where(inArray(schema.knowledgeQa.id, qaIds)) : [],
     memberIds.length ? ex.select({ id: schema.membership.id, name: schema.user.name }).from(schema.membership).innerJoin(schema.user, eq(schema.user.id, schema.membership.userId)).where(inArray(schema.membership.id, memberIds)) : [],
     ex
       .select({ cardId: v.cardId, author: v.author })
@@ -109,12 +139,13 @@ export async function cardViews(rows: CardRow[], ex: Executor = db()): Promise<E
       tags: content.tags,
       conditions: content.conditions,
       conditionMode: content.conditionMode,
-      steps: content.steps,
+      // 删掉的问答不再挂在步骤上（与整卡 qa 一致）
+      steps: content.steps.map((st) => ({ ...st, qaIds: st.qaIds.filter((id) => qaOf.has(id)) })),
       tips: content.tips,
       products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
-      qa: r.qaIds.flatMap((id) => {
+      qa: content.qaIds.flatMap((id) => {
         const q = qaOf.get(id);
-        return q ? [{ id: q.id, question: q.questions[0] ?? "", status: q.status }] : [];
+        return q ? [{ id: q.id, question: q.questions[0] ?? "", status: q.status, langs: q.variants.map((x) => x.lang) }] : [];
       }),
       status: r.status,
       source: r.source,
@@ -212,11 +243,12 @@ export async function getCard(ctx: MemberContext, id: string): Promise<CardDetai
   const nameOf = new Map(names.map((n) => [n.id, n.name]));
   const items: CardVersionView[] = versions.map((x) => ({
     version: x.version,
-    snapshot: x.snapshot,
+    snapshot: normalizeCardContent(x.snapshot),
     author: x.author,
     memberName: x.memberId ? (nameOf.get(x.memberId) ?? null) : null,
     learningTaskId: x.learningTaskId,
     note: x.note,
+    benefits: x.benefits ?? null,
     retest: x.retest,
     seenByName: x.seenBy ? (nameOf.get(x.seenBy) ?? null) : null,
     seenAt: x.seenAt?.toISOString() ?? null,
@@ -274,7 +306,7 @@ export async function rollbackCard(ctx: MemberContext, id: string, body: CardRol
     .where(and(eq(v.cardId, row.id), eq(v.version, body.toVersion)))
     .limit(1);
   if (!target) throw notFound(`第 ${body.toVersion} 版不存在。`);
-  const content = await withExistingRefs(ctx.merchant.id, target.snapshot);
+  const content = await withExistingRefs(ctx.merchant.id, normalizeCardContent(target.snapshot));
   const vec = needsEmbed(row, content) ? await tryEmbedCard(content) : undefined;
   const updated = await db().transaction(async (tx) => {
     await markSeen(tx, row, ctx.membership.id);
@@ -303,7 +335,8 @@ async function withExistingRefs(merchantId: string, snap: CardContent): Promise<
   ]);
   const p = new Set(products.map((x) => x.id));
   const q = new Set(qa.map((x) => x.id));
-  return { ...snap, productIds: snap.productIds.filter((x) => p.has(x)), qaIds: snap.qaIds.filter((x) => q.has(x)) };
+  const steps = snap.steps.map((st) => ({ ...st, qaIds: st.qaIds.filter((x) => q.has(x)) }));
+  return normalizeCardContent({ ...snap, productIds: snap.productIds.filter((x) => p.has(x)), steps, qaIds: [] });
 }
 
 /** API-KB-037：标为已看（当前版本） */

@@ -1,0 +1,296 @@
+{
+ "role": "agent",
+ "generatedAt": "2026-12-01T06:51:18.739Z",
+ "timezone": "Asia/Kuala_Lumpur",
+ "date": "2026-12-01",
+ "scopeLabel": "负责 1 家店 · 只看本人",
+ "shopCount": 1,
+ "shops": [
+  {
+   "shopId": "01a2305f-2916-7082-b9d8-6436a486d5b7",
+   "name": "Demo Shopee MY",
+   "platform": "shopee",
+   "market": "MY",
+   "status": "ok",
+   "statusDetail": null,
+   "segments": 17,
+   "waiting": 6,
+   "aiResolved": 0,
+   "handedOff": 0,
+   "firstReplyAvgSec": 270,
+   "replied12h": {
+    "num": 12,
+    "den": 13,
+    "rate": 0.9230769230769231
+   }
+  }
+ ],
+ "todos": [
+  {
+   "key": "my_waiting",
+   "label": "等我回复",
+   "count": 5,
+   "detail": "最急一条已超过 12 小时回复时限 40 分",
+   "href": "/wb?view=mine"
+  },
+  {
+   "key": "my_drafts",
+   "label": "待处置 AI 草稿",
+   "count": 2,
+   "detail": "负责店铺里等人确认的 AI 草稿，最早一份等了 8 分",
+   "href": "/wb?view=ai"
+  },
+  {
+   "key": "my_tickets",
+   "label": "我的未结工单",
+   "count": 1,
+   "detail": "6 小时内到期 1 · 已超时 0",
+   "href": "/tickets"
+  }
+ ],
+ "briefing": [
+  [
+   {
+    "text": "你名下最急的买家 "
+   },
+   {
+    "text": "today.a4f07329",
+    "strong": true
+   },
+   {
+    "text": " 已超过 12 小时回复时限 "
+   },
+   {
+    "text": "40 分",
+    "strong": true,
+    "tone": "error"
+   },
+   {
+    "text": "；你的工单 "
+   },
+   {
+    "text": "1",
+    "strong": true
+   },
+   {
+    "text": " 张 6 小时内到期"
+   },
+   {
+    "text": "。"
+   }
+  ],
+  [
+   {
+    "text": "本月你的人工首响平均 "
+   },
+   {
+    "text": "4 分",
+    "strong": true
+   },
+   {
+    "text": "、12 小时回复率 "
+   },
+   {
+    "text": "92.3%",
+    "strong": true
+   },
+   {
+    "text": "；对照考核目标线达标 "
+   },
+   {
+    "text": "1",
+    "strong": true
+   },
+   {
+    "text": " 项"
+   },
+   {
+    "text": "。"
+   }
+  ],
+  [
+   {
+    "text": "本月 AI 草稿帮你原样发送 "
+   },
+   {
+    "text": "2",
+    "strong": true
+   },
+   {
+    "text": " 条、改后发送 "
+   },
+   {
+    "text": "1",
+    "strong": true
+   },
+   {
+    "text": " 条。"
+   }
+  ]
+ ],
+ "metrics": [
+  {
+   "key": "segments",
+   "label": "会话段",
+   "unit": "count",
+   "value": 17,
+   "sample": null,
+   "previous": 0,
+   "defaultVisible": true
+  },
+  {
+   "key": "first_reply_avg_sec",
+   "label": "人工首响平均",
+   "unit": "seconds",
+   "value": 270,
+   "sample": 12,
+   "previous": null,
+   "defaultVisible": true
+  },
+  {
+   "key": "replied_12h_rate",
+   "label": "12 小时回复率",
+   "unit": "ratio",
+   "value": 0.9230769230769231,
+   "sample": 13,
+   "previous": null,
+   "defaultVisible": true
+  },
+  {
+   "key": "tickets_on_time_rate",
+   "label": "工单按时解决率",
+   "unit": "ratio",
+   "value": null,
+   "sample": 0,
+   "previous": null,
+   "defaultVisible": true
+  },
+  {
+   "key": "tickets_resolved",
+   "label": "解决工单",
+   "unit": "count",
+   "value": 0,
+   "sample": null,
+   "previous": 0,
+   "defaultVisible": false
+  },
+  {
+   "key": "transfer_rate",
+   "label": "转交率",
+   "unit": "ratio",
+   "value": 0,
+   "sample": 17,
+   "previous": null,
+   "defaultVisible": false
+  },
+  {
+   "key": "drafts_sent",
+   "label": "AI 草稿原样发送",
+   "unit": "count",
+   "value": 2,
+   "sample": null,
+   "previous": 0,
+   "defaultVisible": false
+  },
+  {
+   "key": "drafts_edited_sent",
+   "label": "AI 草稿改后发送",
+   "unit": "count",
+   "value": 1,
+   "sample": null,
+   "previous": 0,
+   "defaultVisible": false
+  }
+ ],
+ "aiSummary": {
+  "aiShare": {
+   "num": 1,
+   "den": 17,
+   "rate": 0.058823529411764705
+  },
+  "aiResolved": 0,
+  "handedOff": 0,
+  "handoffTop": [],
+  "agentRuns": 0,
+  "draftsSent": 2,
+  "draftsEditedSent": 1,
+  "recent": [],
+  "monthValue": null
+ },
+ "pendingQueue": [
+  {
+   "conversationId": "01a2305f-2e5e-70c4-bd91-ad724eb2ee4d",
+   "buyerName": "today.a4f07329",
+   "shopName": "Demo Shopee MY",
+   "platform": "shopee",
+   "oldestUnrepliedAt": "2026-11-30T18:11:13.886Z",
+   "deadlineAt": "2026-12-01T06:11:13.886Z",
+   "remainingSec": -2405,
+   "hasDraft": false,
+   "href": "/wb/01a2305f-2e5e-70c4-bd91-ad724eb2ee4d"
+  },
+  {
+   "conversationId": "01a2305f-2e66-7627-b611-f5c314bde8b1",
+   "buyerName": "today.9a28ccc1",
+   "shopName": "Demo Shopee MY",
+   "platform": "shopee",
+   "oldestUnrepliedAt": "2026-11-30T19:11:13.894Z",
+   "deadlineAt": "2026-12-01T07:11:13.894Z",
+   "remainingSec": 1195,
+   "hasDraft": false,
+   "href": "/wb/01a2305f-2e66-7627-b611-f5c314bde8b1"
+  },
+  {
+   "conversationId": "01a2305f-2e6b-71db-a606-e57fb3236b1e",
+   "buyerName": "today.4a63019c",
+   "shopName": "Demo Shopee MY",
+   "platform": "shopee",
+   "oldestUnrepliedAt": "2026-12-01T00:51:13.899Z",
+   "deadlineAt": "2026-12-01T12:51:13.899Z",
+   "remainingSec": 21595,
+   "hasDraft": false,
+   "href": "/wb/01a2305f-2e6b-71db-a606-e57fb3236b1e"
+  },
+  {
+   "conversationId": "01a2305f-294e-76a4-96b5-b88087e5adc3",
+   "buyerName": "tanweiming88",
+   "shopName": "Demo Shopee MY",
+   "platform": "shopee",
+   "oldestUnrepliedAt": "2026-12-01T04:01:12.000Z",
+   "deadlineAt": "2026-12-01T16:01:12.000Z",
+   "remainingSec": 32993,
+   "hasDraft": false,
+   "href": "/wb/01a2305f-294e-76a4-96b5-b88087e5adc3"
+  },
+  {
+   "conversationId": "01a2305f-2e6e-7321-adab-1c40617bc998",
+   "buyerName": "today.9c0de48f",
+   "shopName": "Demo Shopee MY",
+   "platform": "shopee",
+   "oldestUnrepliedAt": "2026-12-01T06:06:13.902Z",
+   "deadlineAt": "2026-12-01T18:06:13.902Z",
+   "remainingSec": 40495,
+   "hasDraft": false,
+   "href": "/wb/01a2305f-2e6e-7321-adab-1c40617bc998"
+  }
+ ],
+ "assessmentProgress": [
+  {
+   "platform": "shopee",
+   "metric": "first_reply_avg_sec",
+   "target": 300,
+   "actual": 270,
+   "sample": 12,
+   "status": "met"
+  },
+  {
+   "platform": "shopee",
+   "metric": "replied_12h_rate",
+   "target": null,
+   "actual": 0.9230769230769231,
+   "sample": 13,
+   "status": "no_target"
+  }
+ ],
+ "assessmentTargets": null
+}

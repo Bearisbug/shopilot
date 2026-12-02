@@ -1,0 +1,32 @@
+PASS 有「售前」一摞
+PASS 有「售中」一摞
+PASS 有「售后」一摞
+PASS 有「全部阶段」一摞
+PASS 售后摞写 8 张
+PASS 售后摞默认叠 6 张 — li=6
+PASS 有「还有 2 张，全部展开」
+PASS 破损卡标 AI 改过
+PASS 悬停时下面的卡让开 — 96px
+PASS 展开后 8 张
+PASS 退款卡成功率 78%
+PASS 换货卡样本不足
+PASS 展开后焦点落到第 7 张
+PASS 详情写 AI 优化了这张卡
+PASS 有 3 条好处
+PASS 改前改后两张图
+PASS 弹窗放宽到 6xl — 1152px
+PASS 步骤弹层列出问答
+PASS 步骤弹层写分支
+PASS 标为已看后只留一句
+PASS 详情写成功率 78%
+PASS 没改过的卡只有一张图
+PASS 流程说明用沟通提示
+PASS 在问答里打开：地址带 dialog=qa
+PASS 返回回到卡详情
+PASS 详情写样本不足与原始数 — 标题：经验卡
+PASS 写卡表单每步有问答选择
+PASS 已下架筛选列出下架卡
+PASS 手机宽度没有横向溢出 — 0px
+PASS 手机只显示一张图
+PASS 切到改前
+31/31 passed

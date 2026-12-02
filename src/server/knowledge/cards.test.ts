@@ -20,8 +20,8 @@ const card = (over: Partial<CardContent> = {}): CardContent => ({
   conditions: ["买家说设备已接上电脑", "电脑或配套软件找不到设备"],
   conditionMode: "all",
   steps: [
-    { text: "问清电脑系统和连接方式", branches: [{ when: "急用", action: "handoff" }] },
-    { text: "换线、换接口", branches: [] },
+    { text: "问清电脑系统和连接方式", branches: [{ when: "急用", action: "handoff" }], qaIds: [] },
+    { text: "换线、换接口", branches: [], qaIds: [] },
   ],
   tips: null,
   qaIds: [],
@@ -118,7 +118,7 @@ describe.skipIf(!process.env.DATABASE_URL)("经验卡管理（需要数据库）
     const same = await cards.updateCard(ctx, a.card.id, { version: 1, card: card() });
     expect(same.card.version).toBe(1);
     // 库里读出的分支键序（goto 在前）与请求体不同，也算内容没变
-    const jumpy = card({ title: "带跳转的卡", steps: [{ text: "一", branches: [{ when: "已经换过线", action: "goto", goto: 2 }] }, { text: "二", branches: [] }] });
+    const jumpy = card({ title: "带跳转的卡", steps: [{ text: "一", branches: [{ when: "已经换过线", action: "goto", goto: 2 }], qaIds: [] }, { text: "二", branches: [], qaIds: [] }] });
     const j = await cards.createCard(ctx, jumpy);
     expect((await cards.updateCard(ctx, j.card.id, { version: 1, card: jumpy })).card.version).toBe(1);
     await cards.deleteCard(ctx, j.card.id);
@@ -202,7 +202,41 @@ describe.skipIf(!process.env.DATABASE_URL)("经验卡管理（需要数据库）
         handoff({ reason: "card", mode: "auto", card_id: a.id, card_step: 1, card_action: "ticket" }),
       ]);
     const stats = (await cards.getCard(ctx, a.id)).card.stats;
-    expect(stats).toEqual({ calls: 7, sent: 1, edited: 1, ignored: 1, handoffs: 5, shadowSame: 1, shadowPartial: 0, shadowDifferent: 0 });
+    expect(stats).toEqual({ calls: 7, sent: 1, edited: 1, ignored: 1, handoffs: 5, shadowSame: 1, shadowPartial: 0, shadowDifferent: 0, successCount: 5, resolvedCount: 7 });
+  });
+
+  it("调用成功率（RULE-KB-008）：全接管看段的结果，影子部分一致与辅助改后发出进分母不算成功，没出结果的不算", async () => {
+    const { card: a } = await cards.createCard(ctx, card({ title: "成功率用卡", conditions: ["成功率"] }));
+    const seg = async (over: Partial<typeof schema.segment.$inferInsert>) =>
+      (await db().insert(schema.segment).values({ merchantId: ctx.merchant.id, conversationId, stage: "aftersale", startedAt: new Date(Date.now() - 3600_000), ...over }).returning())[0];
+    const resolved = await seg({ endedAt: new Date(), endReason: "resolved", aiReplied: true, aiResolved: true });
+    const byCard = await seg({ handedOff: true, handedOffAt: new Date() });
+    const other = await seg({ handedOff: true, handedOffAt: new Date() });
+    const open = await seg({});
+    const base = { merchantId: ctx.merchant.id, conversationId, confidence: 0.9, model: "stub", latencyMs: 1, text: "好", cardId: a.id };
+    const info = { version: 1, title: "成功率用卡", step: 1, action: "continue" as const, reason: "", ticketSummary: null };
+    const earlier = new Date(Date.now() - 600_000);
+    const [, , , , partial] = await db()
+      .insert(schema.draft)
+      .values([
+        { ...base, mode: "auto", status: "sent", card: info, segmentId: resolved.id },
+        { ...base, mode: "auto", status: "sent", card: info, segmentId: byCard.id, createdAt: earlier },
+        { ...base, mode: "auto", status: "sent", card: info, segmentId: other.id },
+        { ...base, mode: "auto", status: "sent", card: info, segmentId: open.id },
+        { ...base, mode: "shadow", status: "shadow", card: info },
+        { ...base, mode: "shadow", status: "shadow", card: info },
+        { ...base, mode: "assist", status: "generated", card: info },
+      ])
+      .returning();
+    await db().insert(schema.draftReview).values({ merchantId: ctx.merchant.id, draftId: partial.id, conversationId, kind: "shadow", draftStatus: "shadow", humanText: "好的", editClass: "polish", consistency: "partial", model: "stub" });
+    // byCard 段的草稿之后按这张卡转了人工（只写审计）：那份草稿算成功，这条审计本身也算一次成功的调用；
+    // 几段共用一个会话，审计时间要早于 other 段的草稿，才不会被当成那一段之后的按卡转人工
+    await db()
+      .insert(schema.auditLog)
+      .values({ merchantId: ctx.merchant.id, actorSource: "system", module: "workbench", action: "handoff", summary: "转人工", targetType: "conversation", targetId: conversationId, data: { reason: "card", mode: "auto", card_id: a.id, card_step: 2, card_action: "handoff" }, createdAt: new Date(Date.now() - 300_000) });
+    const { stats } = (await cards.getCard(ctx, a.id)).card;
+    // 成功：resolved 段、byCard 段的草稿、审计里的按卡转人工；失败：other 段；部分成功：影子部分一致；不算：open 段、没对比的影子、没处理的辅助草稿
+    expect(stats).toMatchObject({ calls: 8, successCount: 3, resolvedCount: 5 });
   });
 
   it("删除：卡与版本一起删，草稿里的卡快照保留、卡 ID 置空；再删 404", async () => {

@@ -1,0 +1,19 @@
+# pnpm scenario today-board  2026-12-02 13:07:27 UTC+8
+$ tsx --env-file=.env scripts/scenario.ts today-board
+{
+  "logins": [
+    "owner@demo.test（管理员）",
+    "lead@demo.test（组长）",
+    "agent@demo.test（员工）"
+  ],
+  "agentQueue": [
+    "01a23526-8ccd-7100-b117-1bbe3577d94f",
+    "01a23526-8cd9-701b-b79c-d0cda2787e37",
+    "01a23526-8ce0-744e-bd4a-0712c8aa7e8b",
+    "01a23526-8ce6-70cd-a265-6b49bb8a00bc"
+  ],
+  "pendingDraftConversation": "01a23526-8d20-774c-8ae9-4f11f9c20b45",
+  "cardTicket": "T-1006",
+  "agentTicketDue4h": "T-1007",
+  "learningTask": "01a23526-8d41-7352-9858-3056cf7f2107"
+}

@@ -1,0 +1,8 @@
+# TC-KB-024 前置  2026-12-02 13:23:58 UTC+8
+$ login owner@demo.test
+200
+$ kbup owner@demo.test "$KB/保修政策.md"
+{"name":"保修政策.md","status":"queued"}
+$ kbup owner@demo.test "$KB/运费说明.txt"
+{"name":"运费说明.txt","status":"queued"}
+等可用：保修政策.md:ready, 运费说明.txt:ready

@@ -1,0 +1,8 @@
+# TC-PERM-005 第 4 步（other 重新读取，与前置记录逐行比较）  2026-12-02 13:18:05 UTC+8
+会话 OC：{"handlingState":"closed","claimedBy":null,"version":1}
+工单 OT：{"status":"open","version":1,"events":["系统建单 T-1001"],"hasCross":false}
+订单 OO：{"platformStatus":"AWAITING_SHIPMENT","statusGroup":"to_ship"}
+发票 OI：{"number":"INV-2026-000001","emailStatus":"sent","emailTo":"duc@demo.test","chatStatus":"skipped"}
+店铺 OS：{"status":"connected","disconnectedAt":null}
+## diff 前置 vs 现在（空 = 相同）
+（无差异）

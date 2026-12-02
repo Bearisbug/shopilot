@@ -16,6 +16,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api } from "@/lib/api";
+import { homePath } from "@/lib/home";
 
 const schema = z.object({
   email: z.string().trim().email("请输入正确的邮箱"),
@@ -24,8 +25,8 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-function safeNext(raw: string | null): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/wb";
+function safeNext(raw: string | null): string | null {
+  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : null;
 }
 
 function lockFor(email: string, seconds: number) {
@@ -70,7 +71,7 @@ export function LoginForm() {
     // 身份变了：清掉登录前缓存的数据（如邀请页「请先登录」的预览），回跳后的页面重新取数
     qc.clear();
     const me = await api.get<Me>("/api/v1/me");
-    const next = safeNext(params.get("next"));
+    const next = safeNext(params.get("next")) ?? homePath(me.active.role);
     // 商户要求先开两步验证：带上原目标，开好后回到那里（如飞书卡片的认领链接）
     router.replace(me.twoFactorRequired ? `/account/security?next=${encodeURIComponent(next)}` : next);
   }

@@ -1,0 +1,4 @@
+TC-AI-002 阻塞（RUN-087，2026-12-01 14:51:39 UTC+8）
+前置要求 .env 中 AI_MODE=deepseek 且 DEEPSEEK_API_KEY 已填。
+vn-mini ~/shopilot/.env：grep -c "^DEEPSEEK_API_KEY=." 计数 = 0（只数行数，没读值）；AI_MODE=stub 行计数 = 1。
+本轮不往远端拷密钥、不改 AI_MODE，第 1 步起未执行。

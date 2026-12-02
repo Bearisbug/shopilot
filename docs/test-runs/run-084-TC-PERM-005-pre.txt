@@ -1,0 +1,10 @@
+## TC-PERM-005 前置 00:19:56
+200
+200
+OC=01a22d36-224a-768d-9869-fb406d9b9d50 OT=01a22d36-23a0-76e4-8efa-df32d29bedd8 OO=01a22d36-2208-7623-ac31-1cef21de7e5b OI=01a22d36-2395-7426-a575-b960e3c8a5a7 OS=01a22d36-21df-719e-b79e-7696f8edb569
+--- 前置快照（other 读取）
+{"handlingState":"closed","claimedBy":null}
+{"status":"open","timeline":0,"notes":0}
+{"status":null}
+{"number":"INV-2026-000001","chatStatus":"skipped","emailStatus":"sent"}
+{"status":"connected"}

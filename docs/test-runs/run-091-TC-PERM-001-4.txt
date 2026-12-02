@@ -1,0 +1,16 @@
+# TC-PERM-001 第 4 步  2026-12-02 13:16:07 UTC+8
+$ login owner@demo.test
+200
+$ api owner@demo.test $B/api/v1/nav-summary
+HTTP 200
+顶层键：["counts","shopsAttention","ticketsBadge","unreadNotifications"]；含 usage：false
+$ login lead@demo.test
+200
+$ api lead@demo.test $B/api/v1/nav-summary
+HTTP 200
+顶层键：["counts","shopsAttention","ticketsBadge","unreadNotifications"]；含 usage：false
+$ login agent@demo.test
+200
+$ api agent@demo.test $B/api/v1/nav-summary
+HTTP 200
+顶层键：["counts","shopsAttention","ticketsBadge","unreadNotifications"]；含 usage：false

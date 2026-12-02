@@ -1,0 +1,5 @@
+kbclear 后：{"items":[],"counts":{"total":0,"limit":500},"nextCursor":null}
+HTTP 200
+kbup 保修政策.md → HTTP 201
+kbup 运费说明.txt → HTTP 201
+可用：[{"id":"01a2305b-9c57-75d2-8809-454ccbde8a32","name":"运费说明.txt","status":"ready"},{"id":"01a2305b-9c37-753e-be65-87a97e107ab5","name":"保修政策.md","status":"ready"}]

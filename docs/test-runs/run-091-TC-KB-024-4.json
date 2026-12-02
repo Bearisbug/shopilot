@@ -1,0 +1,39 @@
+{
+ "sql": "select retrieval->'routes' from draft order by created_at desc limit 1",
+ "routes": [
+  {
+   "hits": [
+    {
+     "score": 1,
+     "chunkId": "01a23535-b024-73da-8482-f5784a367a06",
+     "documentId": "01a23535-a96d-77a9-987a-848f68bd41c7"
+    },
+    {
+     "score": 0.4919354838709677,
+     "chunkId": "01a23535-b024-73da-8482-f875648d66a6",
+     "documentId": "01a23535-a993-73c5-ae76-02ec5253cbc0"
+    }
+   ],
+   "kind": "rewritten",
+   "mode": "hybrid",
+   "latencyMs": 7
+  },
+  {
+   "hits": [
+    {
+     "score": 1,
+     "chunkId": "01a23535-b024-73da-8482-f5784a367a06",
+     "documentId": "01a23535-a96d-77a9-987a-848f68bd41c7"
+    },
+    {
+     "score": 0.4919354838709677,
+     "chunkId": "01a23535-b024-73da-8482-f875648d66a6",
+     "documentId": "01a23535-a993-73c5-ae76-02ec5253cbc0"
+    }
+   ],
+   "kind": "original",
+   "mode": "hybrid",
+   "latencyMs": 8
+  }
+ ]
+}

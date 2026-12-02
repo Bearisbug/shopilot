@@ -71,7 +71,7 @@ export function DashboardClient({ me }: { me: Me }) {
           </a>
         </Button>
       </PageActions>
-      <PageHeader title="看板" facts={facts}>
+      <PageHeader title="数据" facts={facts}>
         <DashRangePicker value={range} onChange={setRange} tz={tz} resolved={d?.range} />
       </PageHeader>
       {data.isError && !d ? (
@@ -112,7 +112,7 @@ export function DashboardClient({ me }: { me: Me }) {
 function DashboardSkeleton() {
   const block = "rounded-md bg-muted motion-safe:animate-pulse";
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="看板加载中">
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label="数据加载中">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Panel className="flex flex-col gap-4">
           <Skeleton className={`h-6 w-40 ${block}`} />

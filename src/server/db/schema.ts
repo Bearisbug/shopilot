@@ -19,8 +19,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
 import type { AgentRunStep } from "../../contracts/agent";
-import type { CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
-import type { KnowledgeMarket } from "../../contracts/knowledge";
+import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
+import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
 import type { QuickReplyVariant } from "../../contracts/reception";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -1166,6 +1166,8 @@ export const knowledgeQa = pgTable(
     merchantId: merchantRef(),
     questions: text("questions").array().notNull(),
     answer: text("answer").notNull(),
+    /** 其他语言版本的回复：不参与检索，出稿时按本次回复语言替换 answer */
+    answerVariants: jsonb("answer_variants").$type<QaVariant[]>().notNull().default([]),
     /** 空数组 = 通用，适用全部产品 */
     productIds: uuid("product_ids").array().notNull().default(sql`'{}'::uuid[]`),
     stage: text("stage", { enum: ["presale", "insale", "aftersale", "any"] }).notNull(),
@@ -1241,6 +1243,8 @@ export const experienceCardVersion = pgTable(
     memberId: uuid("member_id").references(() => membership.id, { onDelete: "set null" }),
     learningTaskId: uuid("learning_task_id").references((): AnyPgColumn => learningTask.id, { onDelete: "set null" }),
     note: text("note"),
+    /** AI 改卡写的好处（迁移 0023）；人写的版本为空 */
+    benefits: jsonb("benefits").$type<CardBenefit[]>(),
     retest: jsonb("retest").$type<{ passed: boolean; regressions: number; failReason: string | null } | null>(),
     seenBy: uuid("seen_by").references(() => membership.id, { onDelete: "set null" }),
     seenAt: ts("seen_at"),
@@ -1346,6 +1350,22 @@ export const aiQualityWeek = pgTable(
     computedAt: ts("computed_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.merchantId, t.weekStart] })],
+);
+
+/** 考核目标线（ENT-AssessmentTarget，§9.8）：商户 × 平台 × 指标一行，全商户一套，最后保存生效；target_value 为空 = 未设目标 */
+export const assessmentTarget = pgTable(
+  "assessment_target",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    platform: text("platform", { enum: ["shopee", "tiktok"] }).notNull(),
+    /** first_reply_avg_sec：人工首响上限（正整数秒）；replied_12h_rate：12 小时回复率下限（0 到 1） */
+    metric: text("metric", { enum: ["first_reply_avg_sec", "replied_12h_rate"] }).notNull(),
+    targetValue: numeric("target_value", { mode: "number" }),
+    updatedBy: uuid("updated_by").references(() => membership.id, { onDelete: "set null" }),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assessment_target_uq").on(t.merchantId, t.platform, t.metric)],
 );
 
 // ---------- 飞书推送 ----------

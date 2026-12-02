@@ -1,0 +1,200 @@
+{
+  "tc": "TC-TODAY-001",
+  "start": "01:14:46",
+  "steps": {
+    "1": {
+      "ok": true,
+      "at": "01:14:50",
+      "documentTitle": "今日看板 · Shopilot",
+      "h1": "晚上好，Nur Aisyah",
+      "targetsButton": 0,
+      "todos": [
+        "等我回复 5 最急一条已超过 12 小时回复时限 40 分",
+        "待处置 AI 草稿 2 负责店铺里等人确认的 AI 草稿，最早一份等了 8 分",
+        "我的未结工单 1 6 小时内到期 1 · 已超时 0"
+      ],
+      "briefing": [
+        {
+          "text": "你名下最急的买家 today.97e72c2f 已超过 12 小时回复时限 40 分；你的工单 1 张 6 小时内到期。",
+          "strong": [
+            {
+              "text": "today.97e72c2f",
+              "red": false,
+              "color": "rgb(47, 31, 22)"
+            },
+            {
+              "text": "40 分",
+              "red": true,
+              "color": "rgb(180, 35, 24)"
+            },
+            {
+              "text": "1",
+              "red": false,
+              "color": "rgb(47, 31, 22)"
+            }
+          ]
+        },
+        {
+          "text": "本月你的人工首响平均 暂无、12 小时回复率 100%；对照考核目标线达标 0 项，1 项样本不足。",
+          "strong": [
+            {
+              "text": "暂无",
+              "red": false,
+              "color": "rgb(47, 31, 22)"
+            },
+            {
+              "text": "100%",
+              "red": false,
+              "color": "rgb(47, 31, 22)"
+            },
+            {
+              "text": "0",
+              "red": false,
+              "color": "rgb(47, 31, 22)"
+            }
+          ]
+        },
+        {
+          "text": "本月 AI 草稿帮你原样发送 2 条、改后发送 1 条。",
+          "strong": [
+            {
+              "text": "2",
+              "red": false,
+              "color": "rgb(47, 31, 22)"
+            },
+            {
+              "text": "1",
+              "red": false,
+              "color": "rgb(47, 31, 22)"
+            }
+          ]
+        }
+      ],
+      "briefing1Overdue": true,
+      "briefing1DurationRed": true,
+      "briefing3Counts": [
+        2,
+        1
+      ],
+      "shopCards": [
+        "Demo Shopee MY Shopee · MY 会话段 13 等待回复 6 AI 独立解决 0 转人工 0 人工首响平均 — 今天还没有人工首响 12 小时回复率 100% 样本 12"
+      ],
+      "metrics": {
+        "desc": "本月本人数据，对比上月",
+        "figures": [
+          "会话段 13 较上月 +9",
+          "人工首响平均 — 样本 0 段",
+          "12 小时回复率 100% 样本 12 上月没有可比数据",
+          "工单按时解决率 数据不足 样本 0，满 10 才计算"
+        ]
+      }
+    },
+    "2": {
+      "ok": true,
+      "at": "01:14:51",
+      "url": "/today",
+      "queue": [
+        {
+          "row": "today.97e72c2f 已超时 40 分 最久等待 12 时 40 分 无 Shopee Demo Shopee MY 去回复",
+          "remaining": "已超时 40 分",
+          "red": true,
+          "color": "rgb(180, 35, 24)"
+        },
+        {
+          "row": "today.88f418ce 剩 19 分 最久等待 11 时 40 分 无 Shopee Demo Shopee MY 去回复",
+          "remaining": "剩 19 分",
+          "red": false,
+          "color": "rgb(47, 31, 22)"
+        },
+        {
+          "row": "today.17602224 剩 5 时 59 分 最久等待 6 时 无 Shopee Demo Shopee MY 去回复",
+          "remaining": "剩 5 时 59 分",
+          "red": false,
+          "color": "rgb(47, 31, 22)"
+        },
+        {
+          "row": "tanweiming88 剩 9 时 9 分 最久等待 2 时 50 分 无 Shopee Demo Shopee MY 去回复",
+          "remaining": "剩 9 时 9 分",
+          "red": false,
+          "color": "rgb(47, 31, 22)"
+        },
+        {
+          "row": "today.2f656bf1 剩 11 时 14 分 最久等待 45 分 无 Shopee Demo Shopee MY 去回复",
+          "remaining": "剩 11 时 14 分",
+          "red": false,
+          "color": "rgb(47, 31, 22)"
+        }
+      ],
+      "minutesParsed": [
+        -40,
+        19,
+        359,
+        549,
+        674
+      ],
+      "sortedAscending": true,
+      "overdueAllRed": true,
+      "overdueCount": 1,
+      "wbLink": "/wb?view=mine"
+    },
+    "3": {
+      "ok": true,
+      "at": "01:14:51",
+      "progressRows": [
+        [
+          "Shopee",
+          "人工首响平均",
+          "不超过 5 分 00 秒",
+          "数据不足",
+          "0",
+          "数据不足（满 10 才判定）"
+        ],
+        [
+          "Shopee",
+          "12 小时回复率",
+          "未设目标",
+          "100%",
+          "12",
+          "未设目标"
+        ]
+      ],
+      "aiTitle": "AI 帮我",
+      "aiFigures": [
+        {
+          "label": "发出的 AI 草稿",
+          "value": "3 张"
+        },
+        {
+          "label": "原样发送",
+          "value": "2 张"
+        },
+        {
+          "label": "改后发送",
+          "value": "1 张"
+        }
+      ],
+      "sent": 2,
+      "editedSent": 1
+    },
+    "4": {
+      "ok": true,
+      "at": "01:14:51",
+      "http": 200,
+      "role": "agent",
+      "keysPresent": [
+        "todos",
+        "briefing",
+        "shops",
+        "metrics",
+        "pendingQueue",
+        "assessmentProgress",
+        "aiSummary"
+      ],
+      "shops": [
+        "Demo Shopee MY"
+      ]
+    }
+  },
+  "consoleErrors": [],
+  "end": "01:14:51"
+}

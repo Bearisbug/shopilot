@@ -82,14 +82,14 @@ const sec = (v: unknown) => (v === null || v === undefined ? null : Math.round(N
 const dayOf = (col: PgColumn, tz: string) => sql<string>`to_char(${col} at time zone ${tz}, 'YYYY-MM-DD')`;
 
 // 段的去向按先后判定：AI 独立解决 → 转人工 → Shopilot 回复 → 平台后台回复 → 其余
-const AI = sql`${G.aiResolved}`;
+export const AI = sql`${G.aiResolved}`;
 const HANDED = sql`(${G.handedOff} and not ${G.aiResolved})`;
 const SHOPILOT = sql`(not ${G.handedOff} and not ${G.aiResolved} and ${G.firstHumanReplyAt} is not null)`;
 const PLATFORM = sql`(not ${G.handedOff} and not ${G.aiResolved} and ${G.humanReplied} and ${G.firstHumanReplyAt} is null)`;
 /** AI 接待段：开段时为辅助或自动模式；影子、未开 AI、开段模式未知的旧段都不算 */
-const AI_RECEIVED = sql`${G.openMode} in ('assist', 'auto')`;
+export const AI_RECEIVED = sql`${G.openMode} in ('assist', 'auto')`;
 
-function segmentWhere(ctx: MemberContext, b: Span): SQL {
+export function segmentWhere(ctx: MemberContext, b: Span): SQL {
   return and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), eq(G.backfilled, false), gte(G.startedAt, b.start), lt(G.startedAt, b.end))!;
 }
 
@@ -135,21 +135,22 @@ export function replyWorkSeconds(rc: Parameters<typeof workSeconds>[0], from: Da
 /**
  * 人工首响（§3 指标口径补充）：起点为首条买家消息，转人工前 AI 已回过买家的段改为转人工时刻；
  * 总体的终点是 Shopilot 成员首条回复与开段后首条平台后台回复里较早的一条，按人只取 Shopilot 成员的回复；只累计工作时段。
- * 团队页（API-TEAM-001）共用：团队页用中位，看板用平均。
+ * 团队页（API-TEAM-001）共用：团队页用中位，看板用平均；今日看板（API-DASH-008）另用按店平均与按人样本数，extra 再收窄段。
  */
-export async function firstReplyStats(ctx: MemberContext, b: Span) {
+export async function firstReplyStats(ctx: MemberContext, b: Span, extra?: SQL) {
   const tz = ctx.merchant.timezone;
   const platformAt = sql<Date | null>`(select min(${M.sentAt}) from ${M} where ${M.conversationId} = ${G.conversationId} and ${M.segmentId} = ${G.id} and ${M.senderRole} = 'platform_human' and ${M.sentAt} >= ${G.startedAt})`.mapWith(M.sentAt);
   const [rc, rows] = await Promise.all([
     receptionContext(ctx.merchant.id),
     db()
-      .select({ day: dayOf(G.startedAt, tz), claimedBy: G.firstClaimedBy, startedAt: G.startedAt, firstBuyerAt: G.firstBuyerAt, handedOffAt: G.handedOffAt, aiReplied: G.aiReplied, shopilotAt: G.firstHumanReplyAt, platformAt })
+      .select({ day: dayOf(G.startedAt, tz), shopId: C.shopId, claimedBy: G.firstClaimedBy, startedAt: G.startedAt, firstBuyerAt: G.firstBuyerAt, handedOffAt: G.handedOffAt, aiReplied: G.aiReplied, shopilotAt: G.firstHumanReplyAt, platformAt })
       .from(G)
       .innerJoin(C, eq(C.id, G.conversationId))
-      .where(and(segmentWhere(ctx, b), sql`(${G.firstHumanReplyAt} is not null or ${G.humanReplied})`)),
+      .where(and(segmentWhere(ctx, b), sql`(${G.firstHumanReplyAt} is not null or ${G.humanReplied})`, extra)),
   ]);
   const all: number[] = [];
   const byDay = new Map<string, number[]>();
+  const byShop = new Map<string, number[]>();
   const byPerson = new Map<string, number[]>();
   const push = (m: Map<string, number[]>, k: string, v: number) => (m.get(k) ?? m.set(k, []).get(k)!).push(v);
   for (const r of rows) {
@@ -160,6 +161,7 @@ export async function firstReplyStats(ctx: MemberContext, b: Span) {
     if (v !== null) {
       all.push(v);
       push(byDay, r.day, v);
+      push(byShop, r.shopId, v);
     }
     const own = r.claimedBy && r.shopilotAt ? replyWorkSeconds(rc, from, r.shopilotAt) : null;
     if (r.claimedBy && own !== null) push(byPerson, r.claimedBy, own);
@@ -170,8 +172,10 @@ export async function firstReplyStats(ctx: MemberContext, b: Span) {
     median: sec(median(all)),
     mean: sec(mean(all)),
     byDayMean: of(byDay, mean),
+    byShopMean: of(byShop, mean),
     byPerson: of(byPerson, median),
     byPersonMean: of(byPerson, mean),
+    byPersonSamples: new Map([...byPerson].map(([k, v]) => [k, v.length])),
   };
 }
 
@@ -181,22 +185,23 @@ const TWELVE_HOURS_MS = 12 * 3600_000;
  * 12 小时回复率：以会话段为单位，起点是段内首条买家消息；终点是段内之后第一条发出的回复
  * （Shopilot 成员、AI 发出、平台后台都算；转人工时的安抚句、店铺自动回复、发送失败的不算）。
  * 分母只含已有结论的段：12 小时内已回复，或首条买家消息已过去 12 小时。
- * 按人：只算本人首个认领的段，回复只算本人发出的。
+ * 按人：只算本人首个认领的段，回复只算本人发出的。extra 再收窄段（今日看板按平台、按本人）。
  */
-async function replied12hStats(ctx: MemberContext, b: Span) {
+export async function replied12hStats(ctx: MemberContext, b: Span, extra?: SQL) {
   const now = Date.now();
   const sent = sql`${M.direction} = 'out' and (${M.sendStatus} is null or ${M.sendStatus} = 'sent') and coalesce((${M.payload}->>'soothing')::boolean, false) = false and ${M.sentAt} >= ${G.firstBuyerAt}`;
   const anyReply = sql<Date | null>`(select min(${M.sentAt}) from ${M} where ${M.conversationId} = ${G.conversationId} and ${M.segmentId} = ${G.id} and ${M.senderRole} in ('agent', 'ai', 'platform_human') and ${sent})`.mapWith(M.sentAt);
   const ownReply = sql<Date | null>`(select min(${M.sentAt}) from ${M} where ${M.conversationId} = ${G.conversationId} and ${M.segmentId} = ${G.id} and ${M.senderRole} = 'agent' and ${M.sentBy} = ${G.firstClaimedBy} and ${sent})`.mapWith(M.sentAt);
   const rows = await db()
-    .select({ day: dayOf(G.startedAt, ctx.merchant.timezone), claimedBy: G.firstClaimedBy, firstBuyerAt: G.firstBuyerAt, anyReply, ownReply })
+    .select({ day: dayOf(G.startedAt, ctx.merchant.timezone), shopId: C.shopId, claimedBy: G.firstClaimedBy, firstBuyerAt: G.firstBuyerAt, anyReply, ownReply })
     .from(G)
     .innerJoin(C, eq(C.id, G.conversationId))
-    .where(and(segmentWhere(ctx, b), isNotNull(G.firstBuyerAt)));
+    .where(and(segmentWhere(ctx, b), isNotNull(G.firstBuyerAt), extra));
   const tally = () => ({ num: 0, den: 0 });
   const total = tally();
   const byPerson = new Map<string, { num: number; den: number }>();
   const byDay = new Map<string, { num: number; den: number }>();
+  const byShop = new Map<string, { num: number; den: number }>();
   const count = (t: { num: number; den: number }, from: Date, reply: Date | null) => {
     const deadline = from.getTime() + TWELVE_HOURS_MS;
     const within = !!reply && reply.getTime() <= deadline;
@@ -208,13 +213,14 @@ async function replied12hStats(ctx: MemberContext, b: Span) {
     const from = r.firstBuyerAt!;
     count(total, from, r.anyReply);
     count(byDay.get(r.day) ?? byDay.set(r.day, tally()).get(r.day)!, from, r.anyReply);
+    count(byShop.get(r.shopId) ?? byShop.set(r.shopId, tally()).get(r.shopId)!, from, r.anyReply);
     if (r.claimedBy) count(byPerson.get(r.claimedBy) ?? byPerson.set(r.claimedBy, tally()).get(r.claimedBy)!, from, r.ownReply);
   }
-  return { total, byDay, byPerson };
+  return { total, byDay, byShop, byPerson };
 }
 
 /** 转人工的 AI 接待段按原因：取段内最后一次 EVT:handoff 的 reason；没有事件时取会话当前的 handoff_reason（仅当前段） */
-async function handoffReasons(ctx: MemberContext, b: Bounds) {
+export async function handoffReasons(ctx: MemberContext, b: Span) {
   const res = await db().execute<{ reason: string | null; n: number }>(sql`
     select coalesce(ev.reason, case when ${C.currentSegmentId} = ${G.id} then ${C.handoffReason} end) as reason, count(*)::int as n
     from ${G}
@@ -299,7 +305,7 @@ export async function issueList(ctx: MemberContext, spec: DashRangeSpec, view: I
   return { categoryId: cat.id, categoryName: cat.name, total, items: items.map((r) => ({ ...r, startedAt: r.startedAt.toISOString() })) };
 }
 
-async function draftStats(ctx: MemberContext, b: Bounds) {
+export async function draftStats(ctx: MemberContext, b: Span) {
   const day = dayOf(D.createdAt, ctx.merchant.timezone);
   const st = (s: string) => sql<number>`count(*) filter (where ${D.mode} = 'assist' and ${D.status} = ${s})::int`;
   return db()
@@ -396,11 +402,11 @@ const ON_TIME = sql`(${T.dueAt} is not null and ${T.resolvedAt} <= ${T.dueAt})`;
 const NO_DUE = sql`${T.dueAt} is null`;
 const LATE = sql`(${T.dueAt} is not null and ${T.resolvedAt} > ${T.dueAt})`;
 
-function resolvedWhere(ctx: MemberContext, b: Bounds): SQL {
+function resolvedWhere(ctx: MemberContext, b: Span): SQL {
   return and(visibleTickets(ctx), RESOLVED, gte(T.resolvedAt, b.start), lt(T.resolvedAt, b.end))!;
 }
 
-async function ticketStats(ctx: MemberContext, b: Bounds) {
+export async function ticketStats(ctx: MemberContext, b: Span) {
   const now = new Date();
   const soon = new Date(now.getTime() + 6 * 3600_000);
   const OPEN = inArray(T.status, [...OPEN_STATUSES]);

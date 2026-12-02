@@ -1,0 +1,11 @@
+# 第 1 步
+HTTP 403
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/reception/modes","requestId":"req_01a22fdc890c713e9853f826ab768881","code":"reception.manage"}
+
+# 第 2 步
+HTTP 403
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/members","requestId":"req_01a22fdc89a773a6b433093a2c105189","code":"team.manage"}
+
+# 第 3 步
+HTTP 403
+{"type":"/errors/forbidden","title":"没有权限","status":403,"detail":"当前角色没有这个操作的权限。","instance":"/api/v1/dashboard","requestId":"req_01a22fdc8a38730d832a2815598147d5","code":"dashboard.view"}

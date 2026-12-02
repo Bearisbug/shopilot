@@ -2,7 +2,7 @@
 // 只取商户内已发布、有向量、适用该店站点、阶段对得上（当前阶段或「全部阶段」）、产品对得上的问答，余弦距离 < 0.55；
 // 两路交替合并去重取前 6 条，编号从 1 起，排在资料分块前面。向量化或查询失败、超时只降级（不带问答），不阻塞出稿。
 import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
-import type { QaStage } from "@/contracts/knowledge";
+import type { QaStage, QaVariant } from "@/contracts/knowledge";
 import { db, schema } from "@/server/db/client";
 import { EMBED_TIMEOUT_MS, embedTexts } from "./embed";
 
@@ -14,7 +14,7 @@ export const QA_MAX_DISTANCE = 0.55;
 const q = schema.knowledgeQa;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type QaHitRow = { route: "rewritten" | "original"; qaId: string; questions: string[]; answer: string; distance: number };
+export type QaHitRow = { route: "rewritten" | "original"; qaId: string; questions: string[]; answer: string; variants: QaVariant[]; distance: number };
 export type QaOutcome = {
   latencyMs: number;
   error: string | null;
@@ -54,12 +54,12 @@ async function nearest(where: SQL[], vec: number[], route: QaHitRow["route"]): P
   const literal = `[${vec.join(",")}]`;
   const distance = sql<number>`(${q.embedding} <=> ${literal}::vector)`;
   const rows = await db()
-    .select({ qaId: q.id, questions: q.questions, answer: q.answer, distance })
+    .select({ qaId: q.id, questions: q.questions, answer: q.answer, variants: q.answerVariants, distance })
     .from(q)
     .where(and(...where, sql`${distance} < ${QA_MAX_DISTANCE}`))
     .orderBy(distance)
     .limit(QA_ROUTE_KEEP);
-  return rows.map((r) => ({ route, qaId: r.qaId, questions: r.questions, answer: r.answer, distance: Number(r.distance) }));
+  return rows.map((r) => ({ route, qaId: r.qaId, questions: r.questions, answer: r.answer, variants: r.variants, distance: Number(r.distance) }));
 }
 
 /** 两路按名次交替取，改写路在前，按问答去重，取前 6 条，编号 1–6 */

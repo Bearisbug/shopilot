@@ -1,0 +1,1 @@
+ALTER TABLE "knowledge_qa" ADD COLUMN "answer_variants" jsonb DEFAULT '[]'::jsonb NOT NULL;

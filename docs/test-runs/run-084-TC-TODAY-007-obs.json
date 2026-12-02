@@ -1,0 +1,59 @@
+{
+  "tc": "TC-TODAY-007",
+  "start": "00:51:23",
+  "steps": {
+    "1": {
+      "ok": true,
+      "at": "00:51:27",
+      "progressRows": [
+        [
+          "Shopee",
+          "人工首响平均",
+          "未设目标",
+          "—",
+          "0",
+          "未设目标"
+        ],
+        [
+          "Shopee",
+          "12 小时回复率",
+          "不低于 90%",
+          "数据不足",
+          "0",
+          "数据不足（满 10 才判定）"
+        ]
+      ],
+      "row": [
+        "Shopee",
+        "12 小时回复率",
+        "不低于 90%",
+        "数据不足",
+        "0",
+        "数据不足（满 10 才判定）"
+      ],
+      "sampleShown": "0"
+    },
+    "2": {
+      "ok": false,
+      "at": "00:52",
+      "http": 200,
+      "role": "agent",
+      "item": {
+        "platform": "shopee",
+        "metric": "replied_12h_rate",
+        "target": 0.9,
+        "actual": null,
+        "sample": 0,
+        "status": "insufficient"
+      },
+      "sampleCountPresent": false,
+      "note": "状态 insufficient 符合；响应里没有 sampleCount 字段，样本数字段名是 sample（=0）"
+    }
+  },
+  "consoleErrors": [],
+  "end": "00:51:27",
+  "pre": {
+    "http": 200,
+    "putBody": "shopee replied_12h_rate 0.9 by lead"
+  }
+}

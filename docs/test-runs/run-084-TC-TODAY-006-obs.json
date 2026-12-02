@@ -1,0 +1,175 @@
+{
+ "tc": "TC-TODAY-006",
+ "start": "00:08:55",
+ "steps": {
+  "1": {
+   "ok": true,
+   "at": "00:08:59",
+   "url": "/today",
+   "nav": [
+    {
+     "text": "今日看板",
+     "href": "/today"
+    },
+    {
+     "text": "工作台8",
+     "href": "/wb"
+    },
+    {
+     "text": "待认领6",
+     "href": "/wb?view=queue"
+    },
+    {
+     "text": "AI 草稿2",
+     "href": "/wb?view=ai"
+    },
+    {
+     "text": "我处理中",
+     "href": "/wb?view=mine"
+    },
+    {
+     "text": "他人处理中5",
+     "href": "/wb?view=team"
+    },
+    {
+     "text": "已结束3",
+     "href": "/wb?view=done"
+    },
+    {
+     "text": "工单",
+     "href": "/tickets"
+    },
+    {
+     "text": "订单与开票",
+     "href": "/orders"
+    },
+    {
+     "text": "数据",
+     "href": "/dashboard"
+    },
+    {
+     "text": "接待设置",
+     "href": "/reception"
+    },
+    {
+     "text": "店铺与连接1",
+     "href": "/shops"
+    },
+    {
+     "text": "团队与权限",
+     "href": "/team"
+    },
+    {
+     "text": "用量与套餐",
+     "href": "/billing"
+    },
+    {
+     "text": "商户设置",
+     "href": "/settings"
+    }
+   ]
+  },
+  "2": {
+   "ok": true,
+   "at": "00:09:02",
+   "url": "/today",
+   "nav": [
+    {
+     "text": "今日看板",
+     "href": "/today"
+    },
+    {
+     "text": "工作台4",
+     "href": "/wb"
+    },
+    {
+     "text": "待认领2",
+     "href": "/wb?view=queue"
+    },
+    {
+     "text": "AI 草稿2",
+     "href": "/wb?view=ai"
+    },
+    {
+     "text": "我处理中1",
+     "href": "/wb?view=mine"
+    },
+    {
+     "text": "他人处理中2",
+     "href": "/wb?view=team"
+    },
+    {
+     "text": "已结束1",
+     "href": "/wb?view=done"
+    },
+    {
+     "text": "工单",
+     "href": "/tickets"
+    },
+    {
+     "text": "订单与开票",
+     "href": "/orders"
+    },
+    {
+     "text": "数据",
+     "href": "/dashboard"
+    },
+    {
+     "text": "接待设置",
+     "href": "/reception/knowledge"
+    }
+   ]
+  },
+  "3": {
+   "ok": true,
+   "at": "00:09:05",
+   "url": "/wb",
+   "nav": [
+    {
+     "text": "今日看板",
+     "href": "/today"
+    },
+    {
+     "text": "工作台2",
+     "href": "/wb"
+    },
+    {
+     "text": "待认领1",
+     "href": "/wb?view=queue"
+    },
+    {
+     "text": "AI 草稿1",
+     "href": "/wb?view=ai"
+    },
+    {
+     "text": "我处理中1",
+     "href": "/wb?view=mine"
+    },
+    {
+     "text": "他人处理中",
+     "href": "/wb?view=team"
+    },
+    {
+     "text": "已结束",
+     "href": "/wb?view=done"
+    },
+    {
+     "text": "工单",
+     "href": "/tickets"
+    },
+    {
+     "text": "订单与开票",
+     "href": "/orders"
+    }
+   ]
+  },
+  "4": {
+   "ok": true,
+   "at": "00:09:08",
+   "url": "/tickets"
+  }
+ },
+ "consoleErrors": [],
+ "afterLogout1": "/login",
+ "end": "00:09:08"
+}

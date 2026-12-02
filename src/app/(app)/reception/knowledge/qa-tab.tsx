@@ -16,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { LANG_LABEL } from "../../wb/wb-shared";
 import { MARKET_LABEL, marketsText, useUrlParams } from "./knowledge-ui";
 import { ProductFilter, productsText, qaKey, STAGE_OPTIONS, stageText, useProducts } from "./qa-ui";
 
@@ -271,6 +272,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
                   </button>
                   {more > 0 && <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">另 {more} 个问法</span>}
                   <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{qa.answer}</p>
+                  {qa.answerVariants.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">另有{qa.answerVariants.map((v) => LANG_LABEL[v.lang]).join("、")}版回复</p>}
                   <p className="mt-1 text-xs text-muted-foreground @3xl:hidden">
                     {productsText(qa.products)} · {stageText(qa.stage)} · {marketsText(qa.markets)}
                   </p>
