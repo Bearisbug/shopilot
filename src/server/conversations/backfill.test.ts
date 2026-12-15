@@ -6,6 +6,7 @@ import type { NormalizedMessage } from "@/server/platforms/types";
 
 vi.mock("@/server/platforms/clients", async (original) => ({
   ...await original<typeof import("@/server/platforms/clients")>(),
+  shopClient: vi.fn(),
   withShop: vi.fn(),
 }));
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn() }));
@@ -98,6 +99,53 @@ describe.skipIf(!process.env.DATABASE_URL)("Shopee 历史补抓", async () => {
     const messages = await db().select().from(M).where(eq(M.conversationId, row.id));
     expect(messages).toHaveLength(2);
     expect(messages.find((m) => m.externalMessageId === "history")?.segmentId).not.toBe(row.currentSegmentId);
+  });
+
+  it("普通店初次回补只收接入上一秒的历史，同秒和之后的买家推送各入库一次、只开一个待认领段", async () => {
+    const { backfillShop } = await import("@/server/inbound/backfill");
+    const { shopClient } = await import("@/server/platforms/clients");
+    const platform = await import("@/server/platforms/shopee");
+    const [appRow] = await db().select().from(schema.platformApp).where(eq(schema.platformApp.id, shop.platformAppId));
+    // 模拟任务排队十分钟后才启动。平台报整秒，接入时间含毫秒。
+    const second = Math.floor(Date.now() / 1000) * 1000 - 600_000;
+    const [connected] = await db().insert(schema.shop).values({
+      merchantId, platformAppId: appRow.id, externalShopId: randomUUID(), name: "刚接入的店", platform: "shopee", market: "MY",
+      capabilities: shop.capabilities, connectedAt: new Date(second + 750),
+    }).returning();
+    await db().insert(schema.shopReception).values({ merchantId, shopId: connected.id, modeInHours: "shadow", modeOffHours: "shadow" });
+    vi.mocked(shopClient).mockResolvedValueOnce({ platform: "shopee", shop: connected, appRow, app: { partnerId: "", partnerKey: "", host: "" }, auth: { shopId: connected.externalShopId, accessToken: "" } });
+    const ext = randomUUID();
+    const incoming = (id: string, offset: number) => ({ ...msg(ext, id, 0, "buyer"), sentAt: new Date(second + offset * 1000) });
+    const old = incoming("history", -1);
+    const first = incoming("same-second", 0);
+    const next = incoming("later", 3);
+    const conv = { conversationId: ext, buyerId: "buyer", buyerName: "Buyer", buyerAvatar: null, lastMessageAt: next.sentAt };
+    const orders = vi.spyOn(platform, "shopeeOrderSns").mockResolvedValue([]);
+    const returns = vi.spyOn(platform, "shopeeReturnSns").mockResolvedValue([]);
+    const list = vi.spyOn(platform, "shopeeConversations").mockResolvedValue({ items: [conv], nextCursor: null });
+    const page = vi.spyOn(platform, "shopeeMessages").mockResolvedValue({ items: [next, first, old], nextOffset: null });
+    try {
+      await backfillShop({ shopId: connected.id });
+      const [history] = await db().select().from(C).where(eq(C.shopId, connected.id));
+      expect(history).toMatchObject({ handlingState: "closed", lastBuyerAt: old.sentAt, lastMessageAt: old.sentAt });
+      const push = (m: NormalizedMessage) => db().transaction((tx) => ingestMessage(tx, connected, m, null));
+      expect(await push(old)).toMatchObject({ status: "ignored", reason: "重复消息" });
+      expect(await push(first)).toMatchObject({ status: "done", followUp: { unclaimed: true, draftMode: "shadow" } });
+      expect(await push(first)).toMatchObject({ status: "ignored", reason: "重复消息" });
+      expect(await push(next)).toMatchObject({ status: "done", followUp: { unclaimed: false } });
+      expect(await push(next)).toMatchObject({ status: "ignored", reason: "重复消息" });
+      const [row] = await db().select().from(C).where(eq(C.id, history.id));
+      expect(row).toMatchObject({ handlingState: "awaiting_human", handoffReason: "shadow", lastBuyerAt: next.sentAt });
+      const segments = await db().select().from(schema.segment).where(eq(schema.segment.conversationId, row.id)).orderBy(schema.segment.startedAt);
+      expect(segments).toMatchObject([{ backfilled: true, endReason: "backfill" }, { id: row.currentSegmentId, backfilled: false, openMode: "shadow", endedAt: null }]);
+      const rows = await db().select().from(M).where(eq(M.conversationId, row.id)).orderBy(M.sentAt);
+      expect(rows.map((m) => [m.externalMessageId, m.segmentId])).toEqual([[old.externalMessageId, history.currentSegmentId], [first.externalMessageId, row.currentSegmentId], [next.externalMessageId, row.currentSegmentId]]);
+    } finally {
+      orders.mockRestore();
+      returns.mockRestore();
+      list.mockRestore();
+      page.mockRestore();
+    }
   });
 
   it("逐页补齐离线 FAQ 与卖家消息，跳过通知和正在推送的记录，失败不推进游标", async () => {

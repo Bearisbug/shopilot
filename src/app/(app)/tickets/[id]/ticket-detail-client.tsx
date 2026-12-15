@@ -230,6 +230,12 @@ function ProgressPanel({ d, className }: { d: TicketDetail; className?: string }
       {(footer || t.voidReason || t.description) && (
         <div className="mt-4 flex flex-col gap-1 text-xs text-muted-foreground">
           {footer && <p className="break-all">{footer}</p>}
+          {t.platformStatus && (
+            <details className="break-all">
+              <summary className="focus-ring w-fit cursor-pointer rounded-sm max-md:py-3.5">查看平台状态码</summary>
+              {t.platformStatus}
+            </details>
+          )}
           {t.description && <p>说明：{ticketDescriptionText(t.description)}</p>}
           {t.voidReason && <p>作废原因：{t.voidReason}</p>}
         </div>

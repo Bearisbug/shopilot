@@ -27,6 +27,11 @@ export const WB_VIEWS = [
   { key: "done", label: "已结束" },
 ] as const;
 
+/** 底栏分组与工作台共用同一份列表数据，平台和店铺范围均须匹配。 */
+export function conversationListKey(view: string, platform: string, shop: string) {
+  return ["conversations", view, platform, shop] as const;
+}
+
 const ADMIN_PAGES = [
   { key: "shops", label: "店铺与连接", href: "/shops", perm: "shops.manage" },
   { key: "team", label: "团队与权限", href: "/team", perm: "team.manage" },

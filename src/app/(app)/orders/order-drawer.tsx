@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
+import { platformStatusText } from "@/lib/ticket-text";
 import { useUrlParams } from "./orders-frame";
 
 const TICKET_STATUS: Record<string, string> = { open: "待处理", in_progress: "处理中", waiting: "等待中", resolved: "已解决", closed: "已关闭", void: "已作废" };
@@ -94,6 +95,7 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
   const d: OrderDetail = q.data;
   const o = d.order;
   const r = o.recipient;
+  const progress = o.statusGroup === "to_ship" ? "" : progressText(o, tz);
   return (
     <>
       <SheetHeader className="border-b border-border pr-12">
@@ -111,8 +113,7 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
         <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <p className="inline-flex flex-wrap items-center gap-x-2 text-sm">
             <span className="sr-only">状态</span>
-            <StatusGroupText group={o.statusGroup} className="font-semibold" />
-            <span className="text-xs text-muted-foreground tabular-nums">{o.platformStatus}</span>
+            <StatusGroupText order={o} className="font-semibold" />
           </p>
           <p className="text-xl leading-none font-semibold tracking-tight tabular-nums">
             <span className="sr-only">金额 </span>
@@ -126,10 +127,17 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
           <KV label="商品">
             <OrderItems items={o.items} currency={o.currency} clamp={false} />
           </KV>
-          {progressText(o, tz) && o.statusGroup !== "to_ship" && <KV label="进展">{progressText(o, tz)}</KV>}
+          {progress && <KV label="进展">{progress}</KV>}
           {o.shipByAt && (o.statusGroup === "to_ship" || o.statusGroup === "unpaid" || o.statusGroup === "in_cancel") && <KV label="最晚发货">{inTz(o.shipByAt, tz, "yyyy-MM-dd HH:mm")}</KV>}
           <KV label="下单">{inTz(o.createdAt, tz, "yyyy-MM-dd HH:mm")}</KV>
           <KV label="更新">{`${inTz(o.updatedAt, tz, "yyyy-MM-dd HH:mm")} · 镜像同步于 ${inTz(d.order.syncedAt, tz)}`}</KV>
+          <KV label="平台状态码">
+            <details className="text-xs text-muted-foreground">
+              <summary className="focus-ring w-fit cursor-pointer rounded-sm max-md:py-3.5">查看原码</summary>
+              <p>订单 · {o.platformStatus}</p>
+              {d.afterSales.map((a) => <p key={a.id}>售后 {a.externalId} · {a.platformStatus}</p>)}
+            </details>
+          </KV>
           <KV label="关联工单">
             {d.tickets.length === 0 ? (
               "没有"
@@ -155,11 +163,11 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
               {d.afterSales.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0">
-                    <span className="block">
-                      {a.kind === "cancel" ? "取消申请" : "退货退款"} · <span className="tabular-nums">{a.platformStatus}</span>
+                    <span className="block [overflow-wrap:anywhere]" title={a.platformStatus}>
+                      {platformStatusText(a.platform, a.platformStatus)}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {a.externalId}
+                      {a.kind === "cancel" ? "取消单" : "退货退款单"} {a.externalId}
                       {a.open && a.sellerDueAt ? (
                         <>
                           {" · "}

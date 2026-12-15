@@ -2,15 +2,16 @@
 
 // PAGE-TICKETS（/tickets）：关键数字、筛选列表（行内进度与时限）、按类型、平台事件流水（REQ-TKT-003、API-TKT-001）。
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ClipboardListIcon, DownloadIcon, RadioTowerIcon } from "lucide-react";
+import { AlertTriangleIcon, ClipboardListIcon, RadioTowerIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Me } from "@/contracts/auth";
 import { OPEN_TICKET_STATUSES, STATUS_LABEL, TICKET_STATUSES, TICKET_TYPES, TYPE_LABEL, statusText, type TicketItem, type TicketList, type TicketStatus, type TicketType } from "@/contracts/tickets";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { PlatformBadge } from "@/components/common/platform-badge";
+import { ListTools } from "@/components/orders/list-controls";
 import { EmptyState, ErrorState, LoadingRows, PageScroll } from "@/components/shell/page";
-import { AssigneeCell, DueCell, DueStatus } from "@/components/tickets/ticket-ui";
+import { AssigneeCell, DueCell, DueStatus, TYPE_ICON } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -18,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { platformStatusText, ticketDescriptionText } from "@/lib/ticket-text";
 import { cn } from "@/lib/utils";
 import { TicketsFrame, ticketsPoll, useQueryParam } from "./tickets-shared";
 
@@ -40,6 +42,11 @@ export function TicketsClient({ me }: { me: Me }) {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const now = list.dataUpdatedAt;
   const filtered = type !== "all" || status !== "all" || platform !== "all";
+  const active = [
+    type !== "all" && TYPE_LABEL[type as TicketType],
+    status !== "all" && STATUS_LABEL[status as TicketStatus],
+    platform === "shopee" ? "Shopee" : platform === "tiktok" ? "TikTok Shop" : null,
+  ].filter((x): x is string => !!x);
   const router = useRouter();
   const params = useSearchParams();
   const clear = () => {
@@ -51,90 +58,88 @@ export function TicketsClient({ me }: { me: Me }) {
   return (
     <PageScroll>
       <TicketsFrame stats={first?.stats} loading={!first && !list.isError}>
-        {list.isError && !first ? (
-          <ErrorState error={list.error} onRetry={() => list.refetch()} />
-        ) : !first ? (
-          <LoadingRows />
-        ) : (
-          <div className="flex flex-col">
-            <section aria-label="工单列表">
-              <div className="flex flex-wrap items-center gap-2 py-3">
-                <FilterSelect label="按类型筛选" value={type} onChange={setType} allLabel="全部类型" options={TICKET_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} />
-                <FilterSelect label="按状态筛选" value={status} onChange={setStatus} allLabel="全部状态" options={TICKET_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} />
-                <FilterSelect
-                  label="按平台筛选"
-                  value={platform}
-                  onChange={setPlatform}
-                  allLabel="全部平台"
-                  options={[
-                    { value: "shopee", label: "Shopee" },
-                    { value: "tiktok", label: "TikTok Shop" },
-                  ]}
-                />
-                {!isAgent && (
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    size="sm"
-                    spacing={0}
-                    className="overflow-hidden rounded-full"
-                    value={scope}
-                    onValueChange={(v) => v && setScope(v)}
-                    aria-label="我的或全部工单"
-                  >
-                    {[
-                      { v: "mine", label: "我的" },
-                      { v: "all", label: "全部" },
-                    ].map((o) => (
-                      <ToggleGroupItem key={o.v} value={o.v} className="px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
-                        {o.label}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                )}
-                <Button asChild variant="outline" size="sm" className="ml-auto rounded-full">
-                  <a href={`/api/v1/tickets?${qs}&format=csv`} download>
-                    <DownloadIcon />
-                    导出
-                  </a>
-                </Button>
-              </div>
-              {items.length === 0 ? (
-                filtered ? (
-                  <EmptyState
-                    icon={ClipboardListIcon}
-                    title="没有符合筛选的工单"
-                    action={
-                      <Button variant="outline" onClick={clear}>
-                        清除筛选
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <EmptyState
-                    icon={ClipboardListIcon}
-                    title={first.scope === "mine" ? "没有指派给你的工单" : "还没有工单"}
-                    description="退货退款、取消申请、物流异常由平台事件自动建单；其他事项点上方「新建工单」。"
-                  />
-                )
-              ) : (
-                <>
-                  <TicketTable items={items} now={now} tz={me.active.timezone} />
-                  {list.hasNextPage && (
-                    <div className="mt-3 flex justify-center">
-                      <Button variant="outline" size="sm" className="rounded-full" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-                        {list.isFetchingNextPage && <Spinner />}
-                        加载更多
-                      </Button>
-                    </div>
-                  )}
-                </>
+        <section aria-label="工单列表" className="@container mt-3 min-w-0 rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
+          <ListTools
+            active={active}
+            clear={filtered && (!first || items.length > 0) ? clear : undefined}
+            exportHref={`/api/v1/tickets?${qs}&format=csv`}
+            primary={
+              !isAgent && (
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={scope}
+                  onValueChange={(v) => v && setScope(v)}
+                  aria-label="我的或全部工单"
+                >
+                  {[
+                    { v: "mine", label: "我的" },
+                    { v: "all", label: "全部" },
+                  ].map((o) => (
+                    <ToggleGroupItem key={o.v} value={o.v} className="min-w-11 px-3 text-xs font-normal max-md:min-h-11 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
+                      {o.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              )
+            }
+          >
+            <FilterSelect label="按类型筛选" value={type} onChange={setType} allLabel="全部类型" options={TICKET_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} />
+            <FilterSelect label="按状态筛选" value={status} onChange={setStatus} allLabel="全部状态" options={TICKET_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} />
+            <FilterSelect
+              label="按平台筛选"
+              value={platform}
+              onChange={setPlatform}
+              allLabel="全部平台"
+              options={[
+                { value: "shopee", label: "Shopee" },
+                { value: "tiktok", label: "TikTok Shop" },
+              ]}
+            />
+          </ListTools>
+          {list.isError && !first ? (
+            <ErrorState error={list.error} onRetry={() => list.refetch()} />
+          ) : !first ? (
+            <LoadingRows />
+          ) : items.length === 0 ? (
+            filtered ? (
+              <EmptyState
+                icon={ClipboardListIcon}
+                title="没有符合筛选的工单"
+                description={active.join(" · ")}
+                action={
+                  <Button variant="outline" onClick={clear}>
+                    清除筛选
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={ClipboardListIcon}
+                title={first.scope === "mine" ? "没有指派给你的工单" : "还没有工单"}
+                description="退货退款、取消申请、物流异常由平台事件自动建单；其他事项点上方「新建工单」。"
+              />
+            )
+          ) : (
+            <>
+              <TicketTable items={items} now={now} tz={me.active.timezone} />
+              {list.hasNextPage && (
+                <div className="flex justify-center py-3">
+                  <Button variant="outline" size="sm" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>
+                    {list.isFetchingNextPage && <Spinner />}
+                    加载更多
+                  </Button>
+                </div>
               )}
-            </section>
-            <div className="mt-6 grid grid-cols-1 border-t border-border lg:grid-cols-2">
-              <ByTypeSection list={first} />
-              <FeedSection list={first} tz={me.active.timezone} now={now} />
-            </div>
+            </>
+          )}
+        </section>
+        {first && (
+          <div className="mt-4 grid grid-cols-1 rounded-(--semantic-radius-lg) bg-card px-4 shadow-(--aui-shadow-card) lg:grid-cols-2">
+            <ByTypeSection list={first} />
+            <FeedSection list={first} tz={me.active.timezone} now={now} />
           </div>
         )}
       </TicketsFrame>
@@ -142,14 +147,14 @@ export function TicketsClient({ me }: { me: Me }) {
   );
 }
 
-/** 胶囊下拉筛选：选了具体值时用选中色，回到「全部」恢复描边 */
+/** 下拉筛选：选了具体值时用选中色，回到「全部」恢复描边 */
 function FilterSelect({ label, value, onChange, allLabel, options }: { label: string; value: string; onChange: (v: string) => void; allLabel: string; options: Array<{ value: string; label: string }> }) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         size="sm"
         aria-label={label}
-        className={cn("rounded-full px-3 data-[size=sm]:rounded-full", value !== "all" && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)")}
+        className={cn("max-md:min-h-11", value !== "all" && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)")}
       >
         <SelectValue />
       </SelectTrigger>
@@ -165,10 +170,6 @@ function FilterSelect({ label, value, onChange, allLabel, options }: { label: st
   );
 }
 
-function objectTitle(t: TicketItem): string {
-  return t.buyerName ?? t.description ?? TYPE_LABEL[t.type];
-}
-
 type Step = { label: string; state: "done" | "current" | "todo" };
 
 /** 行内进度：待处理 → 处理中（等待中时写等待中）→ 已解决（已关闭时写已关闭）；作废的工单不画 */
@@ -180,20 +181,20 @@ function stageSteps(status: TicketStatus): Step[] | null {
 }
 
 const STEP_STYLE = {
-  done: "border-transparent bg-(--semantic-color-surface-inverse) text-(--semantic-color-text-on-inverse)",
-  current: "border-transparent bg-primary text-primary-foreground",
+  done: "border-transparent bg-muted text-muted-foreground",
+  current: "border-transparent bg-(--semantic-color-feedback-info-soft) text-(--semantic-color-feedback-info)",
   todo: "border-input text-muted-foreground",
 } as const;
 
-function StageTrack({ status }: { status: TicketStatus }) {
+function StageTrack({ status, pendingCancel }: { status: TicketStatus; pendingCancel: boolean }) {
   const steps = stageSteps(status);
   if (!steps) return null;
   return (
     <span className="flex items-center" aria-hidden="true">
       {steps.map((s, i) => (
         <span key={s.label} className="flex items-center">
-          {i > 0 && <span className={cn("w-3 border-t", s.state === "todo" ? "border-dotted border-input" : "border-foreground")} />}
-          <span className={cn("inline-flex h-5 items-center rounded-sm border px-1.5 text-xs font-medium whitespace-nowrap", STEP_STYLE[s.state])}>{s.label}</span>
+          {i > 0 && <span className={cn("w-3 border-t", s.state === "todo" ? "border-dotted border-input" : "border-(--semantic-color-border-strong)")} />}
+          <span className={cn("inline-flex h-5 items-center rounded-sm border px-1.5 text-xs font-medium whitespace-nowrap", STEP_STYLE[s.state], pendingCancel && s.state === "current" && "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)")}>{s.label}</span>
         </span>
       ))}
     </span>
@@ -203,7 +204,10 @@ function StageTrack({ status }: { status: TicketStatus }) {
 /** 进度下面一行：阶段文字，未结带平台状态，已结带解决时间 */
 function stageNote(t: TicketItem, tz: string): string {
   const done = (t.status === "resolved" || t.status === "closed") && t.resolvedAt ? inTz(t.resolvedAt, tz, "yyyy/MM/dd HH:mm") : null;
-  return [statusText(t), done ?? t.platformStatus].filter(Boolean).join(" · ");
+  const status = statusText(t);
+  const detail = done ?? platformStatusText(t.shop.platform, t.platformStatus);
+  if (detail?.includes(status)) return detail;
+  return detail && !status.includes(detail) ? `${status} · ${detail}` : status;
 }
 
 /** 最后更新：今天只写时分，今年写月/日，跨年写完整日期 */
@@ -211,17 +215,9 @@ function UpdatedAt({ iso, tz, now }: { iso: string; tz: string; now: number }) {
   const day = inTz(iso, tz, "yyyy-MM-dd");
   const today = inTz(new Date(now), tz, "yyyy-MM-dd");
   const date = day === today ? null : day.slice(0, 4) === today.slice(0, 4) ? inTz(iso, tz, "MM/dd") : inTz(iso, tz, "yyyy/MM/dd");
-  const chip = "inline-flex h-6 min-w-6 items-center justify-center rounded-sm bg-(--semantic-color-surface-inverse) px-1 text-sm font-semibold text-(--semantic-color-text-on-inverse)";
   return (
-    <time dateTime={iso} className="inline-flex items-center gap-1 tabular-nums">
-      {date && <span className="inline-flex h-6 items-center rounded-full border border-input px-2 text-sm font-semibold">{date}</span>}
-      <span className={chip} aria-hidden="true">
-        {inTz(iso, tz, "HH")}
-      </span>
-      <span className={chip} aria-hidden="true">
-        {inTz(iso, tz, "mm")}
-      </span>
-      <span className="sr-only">{inTz(iso, tz, "HH:mm")}</span>
+    <time dateTime={iso} className="text-xs text-muted-foreground tabular-nums">
+      {date && `${date} `}{inTz(iso, tz, "HH:mm")}
     </time>
   );
 }
@@ -229,56 +225,73 @@ function UpdatedAt({ iso, tz, now }: { iso: string; tz: string; now: number }) {
 function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz: string }) {
   const router = useRouter();
   return (
-    <Table className="border-t border-border">
-      <TableHeader>
+    <Table className="border-t border-border @max-3xl:block">
+      <TableHeader className="bg-muted @max-3xl:hidden">
         <TableRow>
-          <TableHead className="w-28 pl-0">工单</TableHead>
+          <TableHead className="w-36 pl-4">工单</TableHead>
           <TableHead className="min-w-48">对象</TableHead>
-          <TableHead className="hidden w-60 lg:table-cell">进度</TableHead>
-          <TableHead className="hidden w-44 md:table-cell">时限</TableHead>
-          <TableHead className="hidden w-40 md:table-cell">负责人</TableHead>
-          <TableHead className="hidden pr-0 text-right xl:table-cell">最后更新时间</TableHead>
+          <TableHead className="hidden w-60 @5xl:table-cell">进度</TableHead>
+          <TableHead className="hidden w-44 @3xl:table-cell">时限</TableHead>
+          <TableHead className="hidden w-40 @3xl:table-cell">负责人</TableHead>
+          <TableHead className="hidden pr-4 text-right @6xl:table-cell">最后更新时间</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="@max-3xl:block">
         {items.map((t) => {
+          const pendingCancel = t.type === "cancel_request" && t.status === "open";
+          const TypeIcon = pendingCancel ? AlertTriangleIcon : TYPE_ICON[t.type];
           const dead = t.status === "void";
-          const sub = [t.externalOrderId ? `订单 ${t.externalOrderId}` : null, t.buyerName && t.description ? t.description : null].filter(Boolean).join(" · ");
+          const description = ticketDescriptionText(t.description);
+          const sub = [t.externalOrderId ? `订单 ${t.externalOrderId}` : null, t.buyerName && description].filter(Boolean).join(" · ");
           return (
-            <TableRow key={t.id} className="state-layer cursor-pointer" onClick={() => router.push(`/tickets/${t.id}`)}>
-              <TableCell className="py-3 pl-0 align-top">
-                <Link href={`/tickets/${t.id}`} onClick={(e) => e.stopPropagation()} className={cn("focus-ring rounded-sm font-medium tabular-nums", dead && "text-muted-foreground line-through")}>
+            <TableRow key={t.id} className="state-layer cursor-pointer @max-3xl:grid @max-3xl:grid-cols-1 @max-3xl:gap-y-1.5 @max-3xl:px-3 @max-3xl:py-3 @max-3xl:[&_td]:p-0" onClick={() => router.push(`/tickets/${t.id}`)}>
+              <TableCell className="py-3 pl-4 align-top @max-3xl:flex @max-3xl:flex-wrap @max-3xl:items-center @max-3xl:gap-2">
+                <Link href={`/tickets/${t.id}`} onClick={(e) => e.stopPropagation()} className={cn("focus-ring rounded-sm font-semibold tabular-nums", dead && "text-muted-foreground line-through")}>
                   {t.number}
                 </Link>
-                <p className="text-xs text-muted-foreground">{TYPE_LABEL[t.type]}</p>
+                <span className={cn("flex items-center gap-1 text-xs @3xl:mt-1", pendingCancel ? "font-semibold text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>
+                  <TypeIcon className="size-3.5" aria-hidden />
+                  {TYPE_LABEL[t.type]}
+                </span>
+                <DueStatus dueAt={OPEN_TICKET_STATUSES.includes(t.status) ? t.dueAt : null} now={now} className="ml-auto text-xs @3xl:hidden" />
               </TableCell>
-              <TableCell className="max-w-96 py-3 align-top whitespace-normal">
-                <p className="line-clamp-1 break-all">{objectTitle(t)}</p>
-                <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+              <TableCell className="min-w-0 py-3 align-top whitespace-normal @3xl:max-w-96">
+                <p className="line-clamp-1 font-medium break-all">{t.buyerName ?? description ?? TYPE_LABEL[t.type]}</p>
+                <p className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                   <PlatformBadge platform={t.shop.platform} market={t.shop.market} className="shrink-0" />
                   <span className="line-clamp-1 break-all tabular-nums">{[t.shop.name, sub].filter(Boolean).join(" · ")}</span>
                 </p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs lg:hidden">
-                  <span className={cn(dead && "text-muted-foreground")}>{statusText(t)}</span>
-                  <span className="md:hidden">
-                    <DueStatus dueAt={OPEN_TICKET_STATUSES.includes(t.status) ? t.dueAt : null} now={now} />
+                <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs @5xl:hidden">
+                  <span title={t.platformStatus ?? undefined} className={cn(
+                    "max-w-full rounded-(--semantic-radius-sm) px-1.5 py-0.5 [overflow-wrap:anywhere]",
+                    pendingCancel ? "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)"
+                      : dead ? "bg-muted text-muted-foreground"
+                      : OPEN_TICKET_STATUSES.includes(t.status) ? "bg-(--semantic-color-feedback-info-soft) text-(--semantic-color-feedback-info)"
+                      : "bg-(--semantic-color-feedback-success-soft) text-(--semantic-color-feedback-success)",
+                  )}>
+                    {statusText(t)}
                   </span>
+                  <span className="flex min-w-0 items-center gap-1 text-muted-foreground @3xl:hidden">
+                    <UserRoundIcon className="size-3.5 shrink-0" aria-hidden />
+                    <span className="truncate">{t.assignee?.name ?? "未指派"}</span>
+                  </span>
+                  <span className="ml-auto shrink-0"><UpdatedAt iso={t.updatedAt} tz={tz} now={now} /></span>
                 </p>
               </TableCell>
-              <TableCell className="hidden py-3 align-top lg:table-cell">
-                <StageTrack status={t.status} />
-                <p className={cn("mt-1 max-w-60 truncate text-xs", dead ? "inline-flex items-center gap-1.5 text-muted-foreground" : "text-muted-foreground")}>
+              <TableCell className="hidden py-3 align-top @5xl:table-cell">
+                <StageTrack status={t.status} pendingCancel={pendingCancel} />
+                <p title={t.platformStatus ?? undefined} className={cn("mt-1 max-w-60 truncate text-xs", pendingCancel ? "font-medium text-(--semantic-color-feedback-warning)" : "text-muted-foreground", dead && "inline-flex items-center gap-1.5")}>
                   {dead && <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />}
                   {stageNote(t, tz)}
                 </p>
               </TableCell>
-              <TableCell className="hidden py-3 align-top md:table-cell">
+              <TableCell className="hidden py-3 align-top @3xl:table-cell">
                 <DueCell ticket={t} now={now} inline />
               </TableCell>
-              <TableCell className="hidden py-3 align-top md:table-cell">
+              <TableCell className="hidden py-3 align-top @3xl:table-cell">
                 <AssigneeCell assignee={t.assignee} />
               </TableCell>
-              <TableCell className="hidden py-3 pr-0 text-right align-top xl:table-cell">
+              <TableCell className="hidden py-3 pr-4 text-right align-top @6xl:table-cell">
                 <UpdatedAt iso={t.updatedAt} tz={tz} now={now} />
               </TableCell>
             </TableRow>
@@ -359,6 +372,7 @@ function FeedSection({ list, tz, now }: { list: TicketList; tz: string; now: num
         <ul className="flex flex-col border-t border-border">
           {list.platformFeed.map((f) => {
             const recent = now - new Date(f.at).getTime() < 20 * 3600_000;
+            const status = platformStatusText(f.platform, f.platformStatus) ?? "状态更新";
             const tag = f.kind === "created" ? "新建" : f.phase;
             return (
               <li key={f.id} className="border-b border-border last:border-0">
@@ -368,10 +382,10 @@ function FeedSection({ list, tz, now }: { list: TicketList; tz: string; now: num
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
-                      <span className="break-all">
-                        {f.platformStatus ?? "状态更新"} → {f.number}
+                      <span className="break-all" title={f.platformStatus ?? undefined}>
+                        {status} → {f.number}
                       </span>
-                      {tag && <span className="inline-flex h-5 items-center rounded-sm bg-secondary px-1.5 text-xs text-secondary-foreground">{tag}</span>}
+                      {tag && !status.includes(tag) && <span className="inline-flex h-5 items-center rounded-sm bg-secondary px-1.5 text-xs text-secondary-foreground">{tag}</span>}
                     </span>
                     <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                       <PlatformBadge platform={f.platform} className="shrink-0" />

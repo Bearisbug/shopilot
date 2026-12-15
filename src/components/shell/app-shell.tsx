@@ -8,7 +8,7 @@ import type { NavSummary } from "@/contracts/nav";
 import { useMe } from "@/hooks/use-me";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { BottomBar } from "./bottom-bar";
+import { BottomBar, MobileGroups } from "./bottom-bar";
 import { GlobalDialogs } from "./global-dialogs";
 
 const ActionSlot = createContext<HTMLDivElement | null>(null);
@@ -98,7 +98,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           跳到主内容
         </a>
-        <div data-shopilot-app data-workbench={inWb || undefined} className="group/shell relative flex h-dvh flex-col overflow-hidden bg-background">
+        <div data-shopilot-app data-workbench={inWb || undefined} className="relative flex h-dvh flex-col overflow-hidden bg-background">
+          <MobileGroups me={me.data} permissions={permissions} summary={summary.data} />
           <div className={cn("flex min-h-0 flex-1 flex-col", !inWb && "px-3 pt-3 md:px-6 md:pt-4")}>
             <main id="content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none">
               {children}

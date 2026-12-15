@@ -22,8 +22,8 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
   const listHref = `/wb${listParams.toString() ? `?${listParams.toString()}` : ""}`;
   return (
     <>
-      <section aria-busy="true" aria-label={item ? `正在打开与 ${item.buyerName} 的会话` : "正在打开会话"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
-        <div className="@container/head shrink-0 border-b border-border px-4 pt-3 pb-2.5">
+      <section aria-busy="true" aria-label={item ? `正在打开与 ${item.buyerName} 的会话` : "正在打开会话"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        <div className="@container/head shrink-0 border-b bg-card px-4 pt-3 pb-2.5">
           {/* 与真实会话头同样的换行与收起：窄于 28rem 时收起头像，按钮骨架缩成「更多」加认领的宽度 */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3 @max-md/head:basis-32">
@@ -53,12 +53,12 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
                 )}
               </div>
             </div>
-            <Skeleton aria-hidden className={cn(bar, "ml-auto h-8 w-[16.5rem] max-w-full rounded-full @max-md/head:w-28")} />
+            <Skeleton aria-hidden className={cn(bar, "ml-auto h-8 w-[16.5rem] max-w-full rounded-md @max-md/head:w-28")} />
           </div>
           {/* 买家在等时真实会话头多一条等待条：同样的字、同样会折行，接待时限要等详情，先画骨架 */}
           {item && item.waitingSinceSec !== null && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-(--semantic-color-surface-warm) px-3 py-1.5 text-xs text-muted-foreground">
-              <span className={cn("inline-flex items-center gap-1 font-medium whitespace-nowrap text-foreground", item.overdue && "text-(--semantic-color-feedback-warning)")}>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span className={cn("inline-flex items-center gap-1 font-medium whitespace-nowrap text-foreground", item.overdue && "text-destructive")}>
                 {item.overdue ? <TriangleAlertIcon className="size-3.5" aria-hidden="true" /> : <TimerIcon className="size-3.5" aria-hidden="true" />}
                 {item.waitingSinceSec < 60 ? "买家等待不到 1 分钟" : `买家已等 ${waitText(item.waitingSinceSec)}`}
                 {item.overdue ? "，超过接待时限" : ""}

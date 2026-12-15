@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { IBM_Plex_Sans_Thai_Looped, Nunito } from "next/font/google";
+import { IBM_Plex_Sans_Thai_Looped, Inter } from "next/font/google";
 import { AppProviders } from "@/components/providers/app-providers";
 import "./globals.css";
 
-const nunito = Nunito({ subsets: ["latin", "latin-ext", "vietnamese"], weight: ["400", "500", "600"], variable: "--font-nunito", display: "swap" });
+const inter = Inter({ subsets: ["latin", "latin-ext", "vietnamese"], variable: "--font-inter", display: "swap" });
 const thai = IBM_Plex_Sans_Thai_Looped({ subsets: ["thai", "latin"], weight: ["400", "500", "600"], variable: "--font-thai", display: "swap" });
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", colorScheme: "light dark" };
 
 export const metadata: Metadata = {
   title: { default: "Shopilot", template: "%s · Shopilot" },
@@ -18,7 +20,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const path = (await headers()).get("x-shopilot-path") ?? "";
   const lang = /^\/en(\/|\?|$)/.test(path) ? "en" : "zh-CN";
   return (
-    <html lang={lang} className={`${nunito.variable} ${thai.variable}`}>
+    <html lang={lang} className={`${inter.variable} ${thai.variable}`}>
       <body className="font-sans">
         <AppProviders>{children}</AppProviders>
       </body>

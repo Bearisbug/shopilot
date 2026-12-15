@@ -62,9 +62,6 @@ export function SignupForm() {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       <div>
-        <p lang="en" className="mb-1 text-xs font-medium text-(--semantic-color-text-tertiary)">
-          Create your workspace
-        </p>
         <h1 className="text-2xl font-semibold tracking-tight">注册商户</h1>
         <p className="mt-1 text-sm text-muted-foreground">注册人成为商户的管理员和账号所有者。</p>
       </div>

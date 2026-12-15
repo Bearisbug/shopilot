@@ -13,20 +13,27 @@ import { PlatformError, type NormalizedMessage } from "@/server/platforms/types"
 import { logisticsTicket, syncAfterSaleTicket } from "@/server/tickets/platform";
 
 const DAY = 86400_000;
+const PUSH_GRACE_MS = 3 * 60_000;
 
 export async function backfillShop(data: Record<string, unknown>): Promise<void> {
+  const startedAt = Date.now();
   const shopId = String(data.shopId ?? "");
   const [shop] = await db().select().from(schema.shop).where(eq(schema.shop.id, shopId)).limit(1);
   if (!shop || shop.status !== "connected") return;
   await db().update(schema.shop).set({ backfill: { state: "running", conversations: 0, orders: 0 } }).where(eq(schema.shop.id, shopId));
   try {
     const c = await shopClient(shopId);
+    // Shopee 消息只精确到秒。普通店把接入同秒及之后的消息留给推送，避免历史回补先占用消息编号。
+    let initialBefore: Date | undefined;
+    if (c.platform === "shopee" && !c.appRow.readOnly) {
+      initialBefore = c.shop.connectedAt ? new Date(Math.floor(c.shop.connectedAt.getTime() / 1000) * 1000) : new Date(startedAt - PUSH_GRACE_MS);
+    }
     const orders = await backfillOrders(c, new Date(Date.now() - 180 * DAY));
     // 先补订单：回补期间进来的新消息要按订单镜像判阶段
     await db().update(schema.shop).set({ backfill: { state: "running", conversations: 0, orders } }).where(eq(schema.shop.id, shopId));
     // 店铺没有聊天权限（如 Shopee PH）时只跳过会话，订单照常回补
     const conversations = c.shop.capabilities.chat
-      ? await backfillConversations(c, new Date(Date.now() - 90 * DAY)).catch((e) => {
+      ? await backfillConversations(c, new Date(Date.now() - 90 * DAY), { initialBefore }).catch((e) => {
           if (e instanceof PlatformError && e.kind === "forbidden") return 0;
           throw e;
         })
@@ -59,9 +66,9 @@ export async function reconcileShopee(data: Record<string, unknown>): Promise<vo
 export async function reconcileShopeeShop(shopId: string, from?: Date): Promise<number> {
   return withShop(shopId, async (c) => {
     if (c.platform !== "shopee" || c.appRow.readOnly || !c.shop.capabilities.chat || c.shop.backfill?.state === "running") return 0;
-    const until = new Date(Date.now() - 3 * 60_000);
+    const until = new Date(Date.now() - PUSH_GRACE_MS);
     const since = from ?? new Date(c.shop.pullCursorAt ? c.shop.pullCursorAt.getTime() - 20 * 60_000 : until.getTime() - 14 * DAY);
-    const count = await backfillConversations(c, since, until);
+    const count = await backfillConversations(c, since, { until });
     // 全部页及卡片任务成功后才推进。手工指定窗口不移动自动任务游标。
     if (!from) {
       await db().update(schema.shop)
@@ -72,7 +79,8 @@ export async function reconcileShopeeShop(shopId: string, from?: Date): Promise<
   });
 }
 
-async function backfillConversations(c: ShopClient, since: Date, until?: Date): Promise<number> {
+// 初次回补不含接入秒。定期核对包含截止点，只有核对需要严格翻完所有页才可推进游标。
+async function backfillConversations(c: ShopClient, since: Date, { initialBefore, until }: { initialBefore?: Date; until?: Date }): Promise<number> {
   let count = 0;
   if (c.platform === "shopee") {
     let cursor: string | null = null;
@@ -85,7 +93,7 @@ async function backfillConversations(c: ShopClient, since: Date, until?: Date): 
           const r = await shopeeMessages(c.app, c.auth, conv.conversationId, offset);
           return { items: r.items, next: r.nextOffset };
         }, since, Boolean(until));
-        const messages = batch.filter((m) => (!until || m.sentAt <= until) && m.payload.platformType !== "notification");
+        const messages = batch.filter((m) => (!initialBefore || m.sentAt < initialBefore) && (!until || m.sentAt <= until) && m.payload.platformType !== "notification");
         if (!messages.length) continue;
         const n = await db().transaction((tx) => backfillConversation(tx, c.shop, { externalConversationId: conv.conversationId, buyerExternalId: conv.buyerId, buyerName: conv.buyerName, affiliate: false, avatarUrl: conv.buyerAvatar }, messages));
         if (n > 0) count++;

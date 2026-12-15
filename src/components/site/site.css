@@ -1,7 +1,3 @@
-/* 官网（REQ-SITE-001）的基础样式：字体与字阶取 brand/ 的 typographyDisplay（系统无衬线粗体），时长与缓动取 motion token，
-   玻璃、光晕、投影、圆角取 semantic.site（THEME-006）。中文页的字距由 tokens.css 的 [lang]:lang(zh) 覆盖归零。
-   首屏工作台示例与各区块的样式在 workbench-demo.css、site-sections.css。 */
-
 /* 官网在文档根滚动：槽位恒定、滚动条外观走 tokens（RESP-007、RESP-015）。
    只作用于官网：官网到登录、注册页和两种语言之间都是整页跳转，不会出现槽宽变化的那一帧。 */
 html:has(.site-root) {
@@ -19,88 +15,49 @@ html:has(.site-root) {
     scroll-behavior: smooth;
   }
 }
-.site-root {
-  font-family: var(--semantic-typography-display-lead-font-family);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* ---------- 字阶：窄屏到宽屏逐档放大（hero 32 → 64 → 96，区块标题 32 → 48 → 64） ---------- */
+/* 官网复用应用的字体、表面与阴影。中英文标题按两种语言中较长的一行限定字号。 */
 .site-hero,
 .site-headline {
-  font-size: var(--semantic-typography-display-title-font-size);
-  font-weight: var(--semantic-typography-display-title-font-weight);
-  line-height: var(--semantic-typography-display-title-line-height);
-  letter-spacing: var(--semantic-typography-display-title-letter-spacing);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
   text-wrap: balance;
 }
-@media (min-width: 48rem) {
-  .site-hero {
-    font-size: var(--semantic-typography-display-section-font-size);
-    line-height: var(--semantic-typography-display-section-line-height);
-    letter-spacing: var(--semantic-typography-display-section-letter-spacing);
-  }
-  .site-headline {
-    font-size: var(--semantic-typography-display-headline-font-size);
-    line-height: var(--semantic-typography-display-headline-line-height);
-    letter-spacing: var(--semantic-typography-display-headline-letter-spacing);
-  }
+.site-hero {
+  font-size: clamp(1.5rem, 7.5vw, 3.25rem);
 }
-@media (min-width: 64rem) {
-  .site-hero {
-    font-size: var(--semantic-typography-display-hero-font-size);
-    line-height: var(--semantic-typography-display-hero-line-height);
-    letter-spacing: var(--semantic-typography-display-hero-letter-spacing);
-  }
-  .site-headline:not(.site-headline-half) {
-    font-size: var(--semantic-typography-display-section-font-size);
-    line-height: var(--semantic-typography-display-section-line-height);
-    letter-spacing: var(--semantic-typography-display-section-letter-spacing);
-  }
+.site-headline {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
 }
-/* 中文标题只在标点和空格处换行，不把词拆到两行；单段超宽时仍允许断开 */
 .site-hero:lang(zh),
 .site-headline:lang(zh) {
+  line-height: 1.25;
+  letter-spacing: normal;
   word-break: keep-all;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
-.site-lead {
-  font-size: var(--semantic-typography-display-lead-sm-font-size);
-  font-weight: var(--semantic-typography-display-lead-sm-font-weight);
-  line-height: var(--semantic-typography-display-lead-sm-line-height);
-  text-wrap: pretty;
-}
-@media (min-width: 48rem) {
-  .site-lead {
-    font-size: var(--semantic-typography-display-lead-font-size);
-    line-height: var(--semantic-typography-display-lead-line-height);
-  }
-}
-
-/* 首屏大标题的强调词：焦糖到琥珀的渐变字（琥珀在奶油底上 3.2:1，只用于 32px 以上粗体）；高对比与强制配色时退回焦糖实色 */
-.site-gradient {
-  background: linear-gradient(100deg, var(--semantic-color-text-link) 10%, var(--semantic-site-color-aura3) 45%, var(--semantic-color-text-link) 80%) 0 0 / 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-@media (prefers-contrast: more), (forced-colors: active) {
-  .site-gradient {
-    background: none;
-    color: var(--semantic-color-text-link);
-  }
-}
-
-.site-section {
-  padding-block: var(--primitive-dimension-space-16);
-  scroll-margin-top: var(--primitive-dimension-space-16);
+.site-hero:lang(zh) {
+  font-size: clamp(1.6875rem, 8.6vw, 3.5rem);
 }
 @media (min-width: 64rem) {
-  .site-section {
-    padding-block: var(--semantic-space-site-section);
+  .site-hero {
+    font-size: min(4.2vw, 3.125rem);
   }
+  .site-hero:lang(zh) {
+    font-size: min(4.6vw, 3.5rem);
+  }
+  .site-headline-half {
+    font-size: 2rem;
+  }
+}
+.site-lead {
+  font-size: 1rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.site-section {
+  padding-block: clamp(3rem, 6vw, 5rem);
+  scroll-margin-top: var(--primitive-dimension-space-16);
 }
 
 /* ---------- 线与面 ---------- */
@@ -111,119 +68,13 @@ html:has(.site-root) {
 .site-rule-b {
   box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--semantic-color-border-subtle);
 }
-/* 产品界面示意的白底面板：细线外环 + 官网轻投影（brand 官网例外） */
 .site-panel {
   border-radius: var(--semantic-radius-lg);
   background: var(--semantic-color-surface-raised);
-  box-shadow:
-    0 0 0 var(--semantic-layout-hairline) var(--semantic-color-border-subtle),
-    var(--semantic-site-shadow-raised);
+  box-shadow: var(--aui-shadow-card);
 }
 @media (forced-colors: active) {
   .site-panel {
     outline: 1px solid CanvasText;
-  }
-}
-
-/* 顶栏：浮在页面上的玻璃胶囊（官网例外，见 brand/DESIGN.md） */
-.site-glass {
-  background: var(--semantic-site-color-glass);
-  -webkit-backdrop-filter: blur(var(--semantic-site-blur-glass));
-  backdrop-filter: blur(var(--semantic-site-blur-glass));
-  box-shadow:
-    0 0 0 var(--semantic-layout-hairline) var(--semantic-site-color-glass-edge),
-    var(--semantic-site-shadow-floating);
-}
-/* VIS-011：减少透明度时换实底，提高对比度时换白底加清楚的边 */
-@media (prefers-reduced-transparency: reduce) {
-  .site-glass {
-    background: var(--semantic-color-surface-background);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-@media (prefers-contrast: more) {
-  .site-glass {
-    background: var(--semantic-color-surface-raised);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: 0 0 0 1px var(--semantic-color-border-control);
-  }
-}
-
-/* 光晕：静止的径向渐变，铺在首屏与收尾背后，不动 */
-[aria-labelledby="site-hero-title"] {
-  background:
-    radial-gradient(circle min(28rem, 80vw) at max(5%, calc(50% - 28rem)) 2rem, var(--semantic-site-color-glow-mango), transparent),
-    radial-gradient(circle min(28rem, 80vw) at calc(100% - 8rem) 22rem, var(--semantic-site-color-glow-caramel), transparent);
-}
-[aria-labelledby="site-closing"] {
-  background: radial-gradient(circle min(28rem, 80vw) at 50% 28rem, var(--semantic-site-color-glow-mango), transparent);
-}
-
-/* 首屏工作台示例背后的三色模糊光晕（官网例外，静止）。挂在示例外面一层包裹上：
-   负 z-index 的层画在所在层叠上下文根的背景之上，挂在面板自己身上会把整块面板染色 */
-.site-aura {
-  position: relative;
-  isolation: isolate;
-}
-.site-aura::before {
-  content: "";
-  position: absolute;
-  inset: 4% 2% -2%;
-  z-index: -1;
-  border-radius: var(--semantic-site-radius-tile);
-  background: linear-gradient(120deg, var(--semantic-site-color-aura1), var(--semantic-site-color-aura2) 45%, var(--semantic-site-color-aura3));
-  filter: blur(var(--semantic-site-blur-aura));
-  opacity: 0.55;
-  pointer-events: none;
-}
-@media (prefers-contrast: more), (forced-colors: active) {
-  .site-aura::before {
-    display: none;
-  }
-}
-
-/* ---------- 动效（MOTION-004）：默认样式就是终态，只在允许动效时从初始帧进入 ----------
-   .site-enter 首屏依次出现，属营销叙事，用 slow 档（320ms）；.site-rise 首屏标题两行带模糊浮起，用两倍 slow；
-   .site-gradient 的光泽在标题浮起后扫过一次；.site-reveal 随滚动进入视口出现，不支持滚动驱动动画的浏览器直接显示终态。
-   没有循环动画，所以页面上不需要暂停按钮。 */
-@media (prefers-reduced-motion: no-preference) {
-  .site-enter {
-    animation: site-enter var(--semantic-motion-duration-slow) var(--semantic-motion-easing-standard) both;
-    animation-delay: var(--site-delay, 0ms);
-  }
-  .site-rise {
-    animation: site-rise calc(var(--semantic-motion-duration-slow) * 2) var(--semantic-motion-easing-standard) both;
-    animation-delay: var(--site-delay, 0ms);
-  }
-  .site-gradient {
-    animation: site-shine calc(var(--semantic-motion-duration-slow) * 5) var(--semantic-motion-easing-standard) both;
-    animation-delay: calc(var(--semantic-motion-duration-slow) * 2);
-  }
-  @supports (animation-timeline: view()) {
-    .site-reveal {
-      animation: site-enter var(--semantic-motion-easing-standard) both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 50%;
-    }
-  }
-}
-@keyframes site-enter {
-  from {
-    opacity: 0;
-    translate: 0 0.75rem;
-  }
-}
-@keyframes site-rise {
-  from {
-    opacity: 0;
-    translate: 0 0.4em;
-    filter: blur(8px);
-  }
-}
-@keyframes site-shine {
-  from {
-    background-position: 100% 0;
   }
 }

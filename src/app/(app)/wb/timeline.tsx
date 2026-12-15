@@ -14,6 +14,7 @@ import { OrderItems, Thumb, useClamped } from "@/components/orders/order-items";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { inTz, money, PLATFORM_LABEL } from "@/lib/format";
 import { platformNoticeText } from "@/lib/platform-notice";
+import { platformStatusText } from "@/lib/ticket-text";
 import { dayLabel, linkParts, sameRun } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import { MediaViewer, type ViewerItem } from "./media-viewer";
@@ -328,7 +329,7 @@ export function Timeline({
             return (
               <div key={m.id} className={cn("flex flex-col gap-3", joined[i] && i !== unreadAt ? "mt-1" : "mt-4 first:mt-0")}>
                 {sep && (
-                  <p className="my-1 self-center rounded-(--semantic-radius-pill) border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground tabular-nums">
+                  <p className="my-1 self-center px-2.5 py-0.5 text-xs text-muted-foreground tabular-nums">
                     {dayLabel(m.sentAt, tz, now)}
                   </p>
                 )}
@@ -510,8 +511,8 @@ function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; class
   return (
     <div
       className={cn(
-        "max-w-full min-w-0 rounded-2xl border bg-card px-3.5 py-2.5 text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]",
-        ours ? "rounded-tr-md border-primary/25" : "rounded-tl-md border-border",
+        "max-w-full min-w-0 rounded-lg border px-3.5 py-2.5 shadow-field text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]",
+        ours ? "rounded-tr-sm border-(--aui-info)/15 bg-accent" : "rounded-tl-sm border-border bg-card",
         joinedBelow && (ours ? "rounded-br-md" : "rounded-bl-md"),
         className,
       )}
@@ -531,11 +532,11 @@ function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; class
   );
 }
 
-/** 双语气泡点线下的中文：来源标签在前，正文用主色字 */
+/** 双语气泡分隔线下的中文：来源标签在前，正文用主色字 */
 function ZhLine({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string }>; label: string; children: string }) {
   return (
-    <p lang="zh-CN" className="mt-2 border-t border-dotted border-(--semantic-color-border-control) pt-2 leading-relaxed whitespace-pre-wrap">
-      <Badge variant="secondary" className="mr-1.5 gap-1 align-[0.0625rem] font-normal">
+    <p lang="zh-CN" className="mt-2 border-t border-(--aui-border-strong) pt-2 leading-relaxed whitespace-pre-wrap">
+      <Badge variant="secondary" className="mr-1.5 gap-1 bg-(--aui-subtle) align-[0.0625rem] font-medium text-muted-foreground">
         <Icon className="size-3" aria-hidden="true" />
         {label}
       </Badge>
@@ -683,11 +684,11 @@ function StackCard({ icon: Icon, title, link, children }: { icon: React.Componen
 }
 
 /** 底部补充信息：每个非空行一行，与商品明细之间用细线隔开 */
-function CardFoot({ lines }: { lines: Array<string | null | undefined> }) {
+function CardFoot({ lines, title }: { lines: Array<string | null | undefined>; title?: string }) {
   const shown = lines.filter(Boolean);
   if (!shown.length) return null;
   return (
-    <span className="border-t border-border pt-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+    <span title={title} className="border-t border-border pt-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
       {shown.map((line, i) => (
         <span key={i} className="block tabular-nums">
           {line}
@@ -697,18 +698,15 @@ function CardFoot({ lines }: { lines: Array<string | null | undefined> }) {
   );
 }
 
-/** 订单卡底部：合计金额与当前状态（中文在前、平台原值在后） */
-function orderFoot(o: BuyerOrder): string[] {
-  const label = STATUS_GROUP_LABEL[o.statusGroup as StatusGroup];
-  return [`合计 ${money(o.total, o.currency)}`, label ? `当前：${label}（${o.status}）` : `当前：${o.status}`];
-}
-
-function OrderCard({ orderId, order, link }: { orderId: string; order: BuyerOrder | undefined; link: CardLink | null }) {
+function OrderCard({ orderId, order, link, platform }: { orderId: string; order: BuyerOrder | undefined; link: CardLink | null; platform: Ctx["platform"] }) {
   if (!order) return <CardBox icon={PackageIcon} title={`订单 ${orderId}`} link={link} />;
+  const group = STATUS_GROUP_LABEL[order.statusGroup as StatusGroup];
+  const status = platformStatusText(platform, order.status);
+  const label = group && status && status !== group ? `${group} · ${status}` : group ?? status;
   return (
     <StackCard icon={PackageIcon} title={`订单 ${orderId}`} link={link}>
       <OrderItems items={order.items} currency={order.currency} />
-      <CardFoot lines={orderFoot(order)} />
+      <CardFoot title={order.status} lines={[`合计 ${money(order.total, order.currency)}`, `当前：${label}`]} />
     </StackCard>
   );
 }
@@ -933,7 +931,7 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
       );
     }
     case "order_card":
-      return <OrderCard orderId={orderId} order={ordersById.get(orderId)} link={ctx.orderLink(orderId)} />;
+      return <OrderCard platform={ctx.platform} orderId={orderId} order={ordersById.get(orderId)} link={ctx.orderLink(orderId)} />;
     case "logistics_card":
       return <LogisticsCard orderId={orderId} order={ordersById.get(orderId)} tz={tz} link={ctx.orderLink(orderId)} />;
     case "return_card":

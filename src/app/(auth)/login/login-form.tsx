@@ -151,9 +151,6 @@ export function LoginForm() {
     return (
       <form onSubmit={verifySecondFactor} noValidate className="flex flex-col gap-5">
         <div>
-          <p lang="en" className="mb-1 text-xs font-medium text-(--semantic-color-text-tertiary)">
-            Two-step verification
-          </p>
           <h1 className="text-2xl font-semibold tracking-tight">两步验证</h1>
           <p className="mt-1 text-sm text-muted-foreground">{backup ? "输入开启两步验证时保存的备用码，每个备用码只能用一次。" : "打开验证器 App，输入 6 位验证码。"}</p>
         </div>
@@ -184,9 +181,6 @@ export function LoginForm() {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       <div>
-        <p lang="en" className="mb-1 text-xs font-medium text-(--semantic-color-text-tertiary)">
-          Sign in
-        </p>
         <h1 className="text-2xl font-semibold tracking-tight">登录 Shopilot</h1>
         <p className="mt-1 text-sm text-muted-foreground">用工作邮箱进入你的店铺与会话</p>
       </div>

@@ -1,15 +1,16 @@
 "use client";
 
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
-import { AlertTriangleIcon, DownloadIcon, FilePlusIcon, PackageXIcon, RefreshCwIcon, SearchIcon, Undo2Icon, XCircleIcon } from "lucide-react";
+import { AlertTriangleIcon, FilePlusIcon, PackageIcon, PackageXIcon, RefreshCwIcon, SearchIcon, ShoppingBagIcon, TruckIcon, Undo2Icon, XCircleIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
-import type { AfterSalePending, OrdersResponse, StatusGroup, SyncResult } from "@/contracts/orders";
+import type { AfterSalePending, OrdersResponse, SyncResult } from "@/contracts/orders";
 import { STATUS_GROUP_LABEL, STATUS_GROUPS } from "@/contracts/orders";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ShopFilter } from "@/components/common/shop-filter";
+import { ListSummary, ListTools } from "@/components/orders/list-controls";
 import { DueText, itemsText, progressText, StatusGroupText, TICKET_TYPE_LABEL } from "@/components/orders/order-ui";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll } from "@/components/shell/page";
@@ -24,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { OrderDrawer } from "./order-drawer";
 import { filterScope } from "./filter-scope";
 import { OrdersDialogs } from "./orders-dialogs";
-import { OrdersTabs, pillClass, useUrlParams } from "./orders-frame";
+import { pillClass, useUrlParams } from "./orders-frame";
 
 const PLATFORMS = ["shopee", "tiktok"] as const;
 const SYNC_COOLDOWN_SEC = 60;
@@ -61,12 +62,13 @@ export function OrdersClient({ me }: { me: Me }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在地址里的筛选变化时校验
   }, [rawPlatform, rawStatus, rawShop]);
 
-  // 搜索框输入停 400ms 后写进 URL
+  // 输入停 400ms 后再用最新的筛选写地址，避免「清除筛选」后旧的查询参数回流。
+  const applySearch = useEffectEvent(() => {
+    if (search.trim() !== qParam) update({ q: search.trim() || null });
+  });
   useEffect(() => {
-    if (search.trim() === qParam) return;
-    const t = setTimeout(() => update({ q: search.trim() || null }), 400);
+    const t = setTimeout(() => applySearch(), 400);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只跟随输入变化
   }, [search]);
 
   const filters = new URLSearchParams();
@@ -152,36 +154,55 @@ export function OrdersClient({ me }: { me: Me }) {
   return (
     <PageScroll>
       <PageActions>
-        <Button variant="outline" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
+        <Button size="sm" className="max-md:min-h-11" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
           <FilePlusIcon />
           新建发票
         </Button>
       </PageActions>
       <PageHeader
         title="订单与开票"
-        facts={head ? `${head.syncState.length} 家店 · 订单镜像${lastSync ? ` ${relative(lastSync)}同步` : "尚未同步"}` : " "}
-        className="sticky top-0 z-10 bg-background pb-3"
-      >
-        <OrdersTabs />
-      </PageHeader>
+        facts={head ? `${head.syncState.length} 家店 · ${lastSync ? `${relative(lastSync)}同步` : "尚未同步"}` : " "}
+        className="sticky top-0 z-10 bg-background pb-2"
+      />
 
       {!head && !list.isError ? (
         <LoadingRows rows={8} />
       ) : (
         <div className="flex flex-col">
           {head && (
-            <section aria-label="订单关键数字" className="grid grid-cols-2 gap-px border-y border-border bg-border xl:grid-cols-4">
-              <Figure label="待发货" value={head.stats.toShip} note={head.stats.toShipDueToday ? `其中 ${head.stats.toShipDueToday} 单今天到发货时限` : "今天没有到发货时限的订单"} tone={head.stats.toShipDueToday ? "warn" : undefined} />
-              <Figure label="运输中" value={head.stats.shipped} note="两个平台合计" />
-              <Link href="/tickets" aria-label={`售后待处理 ${pending.length} 单，查看工单`} className="state-layer focus-ring flex">
-                <Figure label="售后待处理" value={pending.length} note={overdue ? `工单 ${pending.length} · 已超时 ${overdue}` : `退货退款与取消申请工单 ${pending.length} 张`} tone={overdue ? "error" : undefined} />
-              </Link>
-              <Figure label="今日新订单" value={head.stats.newToday} note={`Shopee ${head.stats.newTodayByPlatform.shopee} · TikTok ${head.stats.newTodayByPlatform.tiktok}`} />
-            </section>
+            <ListSummary
+              label="订单关键数字"
+              unit="单"
+              figures={[
+                {
+                  label: "待发货",
+                  icon: PackageIcon,
+                  value: head.stats.toShip,
+                  note: head.stats.toShipDueToday ? `其中 ${head.stats.toShipDueToday} 单今天到发货时限` : "今天没有到发货时限的订单",
+                  tone: head.stats.toShipDueToday ? "warn" : undefined,
+                },
+                { label: "运输中", icon: TruckIcon, value: head.stats.shipped, note: "两个平台合计" },
+                {
+                  label: "售后待处理",
+                  icon: Undo2Icon,
+                  value: pending.length,
+                  href: "/tickets",
+                  linkLabel: `售后待处理 ${pending.length} 单，查看工单`,
+                  note: overdue ? `工单 ${pending.length} · 已超时 ${overdue}` : `退货退款与取消申请工单 ${pending.length} 张`,
+                  tone: overdue ? "error" : undefined,
+                },
+                {
+                  label: "今日新订单",
+                  icon: ShoppingBagIcon,
+                  value: head.stats.newToday,
+                  note: `Shopee ${head.stats.newTodayByPlatform.shopee} · TikTok ${head.stats.newTodayByPlatform.tiktok}`,
+                },
+              ]}
+            />
           )}
 
           {pushBad.length > 0 && (
-            <div role="status" className="mt-4 flex items-start gap-2 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-warm) px-4 py-3 text-sm">
+            <div role="status" className="mt-3 flex items-start gap-2 rounded-(--semantic-radius-lg) bg-(--semantic-color-feedback-warning-soft) px-3 py-2 text-sm">
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
               <p>
                 {pushBad.map((s) => s.name).join("、")} 的平台推送没有订阅到 Shopilot，订单状态与售后工单会延迟到每小时同步时才更新。
@@ -206,17 +227,23 @@ export function OrdersClient({ me }: { me: Me }) {
             </div>
           )}
 
-          <section aria-labelledby="orders-list-title" className="@container mt-4">
+          <section aria-labelledby="orders-list-title" className="@container mt-3 min-w-0 rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
             <h2 id="orders-list-title" className="sr-only">
               订单
             </h2>
-            <div className="flex flex-wrap items-center gap-2 py-3">
-              <InputGroup className="h-8 w-full rounded-full sm:w-56">
-                <InputGroupAddon>
-                  <SearchIcon />
-                </InputGroupAddon>
-                <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="订单号或买家" aria-label="搜索订单号或买家" />
-              </InputGroup>
+            <ListTools
+              active={scope}
+              clear={filtered && items.length > 0 ? clearFilters : undefined}
+              exportHref={`/api/v1/orders?${qs}${qs ? "&" : ""}format=csv`}
+              primary={
+                <InputGroup className="h-11 flex-1 md:h-8 md:w-56 md:flex-none">
+                  <InputGroupAddon>
+                    <SearchIcon />
+                  </InputGroupAddon>
+                  <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="订单号或买家" aria-label="搜索订单号或买家" />
+                </InputGroup>
+              }
+            >
               <Select value={platform} onValueChange={(v) => update({ platform: v === "all" ? null : v })}>
                 <SelectTrigger size="sm" aria-label="按平台筛选" className={pillClass(platform !== "all")}>
                   <SelectValue />
@@ -242,18 +269,7 @@ export function OrdersClient({ me }: { me: Me }) {
                 </SelectContent>
               </Select>
               {allShops.length > 1 && <ShopFilter shops={shops} disconnected={me.active.disconnectedShops} value={shop} onChange={(v) => update({ shop: v === "all" ? null : v })} className={cn("max-w-48", pillClass(shop !== "all"))} />}
-              {filtered && items.length > 0 && (
-                <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={clearFilters}>
-                  清除筛选
-                </Button>
-              )}
-              <Button asChild variant="outline" size="sm" className="ml-auto rounded-full">
-                <a href={`/api/v1/orders?${qs}${qs ? "&" : ""}format=csv`} download>
-                  <DownloadIcon />
-                  导出
-                </a>
-              </Button>
-            </div>
+            </ListTools>
             {list.isError && !first ? (
               <div className="border-t border-border">
                 <ErrorState error={list.error} onRetry={() => list.refetch()} />
@@ -287,58 +303,64 @@ export function OrdersClient({ me }: { me: Me }) {
             ) : (
               <>
                 <Table className="border-t border-border @max-3xl:block">
-                  <TableHeader className="@max-3xl:hidden">
+                  <TableHeader className="bg-muted @max-3xl:hidden">
                     <TableRow>
-                      <TableHead className="pl-0">订单</TableHead>
+                      <TableHead className="pl-4">订单</TableHead>
                       <TableHead>买家</TableHead>
                       <TableHead className="hidden @5xl:table-cell">商品</TableHead>
                       <TableHead className="text-right">金额</TableHead>
-                      <TableHead className="pr-0 @5xl:pr-2">状态</TableHead>
-                      <TableHead className="hidden pr-0 text-right @5xl:table-cell">更新</TableHead>
+                      <TableHead className="pr-4 @5xl:pr-2">状态</TableHead>
+                      <TableHead className="hidden pr-4 text-right @5xl:table-cell">更新</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="@max-3xl:block">
-                    {items.map((o) => (
-                      <TableRow
-                        key={o.id}
-                        className="state-layer cursor-pointer @max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_fit-content(44%)] @max-3xl:gap-x-2 @max-3xl:gap-y-1.5 @max-3xl:py-3 @max-3xl:[&_td]:p-0"
-                        onClick={() => update({ order: o.id }, "push")}
-                      >
-                        <TableCell className="py-3 pl-0 align-top @max-3xl:min-w-0 @max-3xl:whitespace-normal">
-                          <button
-                            type="button"
-                            className="focus-ring max-w-full rounded-sm text-left font-medium tabular-nums [overflow-wrap:anywhere]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              update({ order: o.id }, "push");
-                            }}
-                          >
-                            {o.externalOrderId}
-                          </button>
-                          <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <PlatformBadge platform={o.shop.platform} market={o.shop.market} />
-                            <span className="max-w-28 truncate">{o.shop.name}</span>
-                          </span>
-                          <span className="mt-0.5 block truncate text-xs @3xl:hidden">{o.buyerName ?? "—"}</span>
-                        </TableCell>
-                        <TableCell className="hidden max-w-36 truncate py-3 align-top @3xl:table-cell">{o.buyerName ?? "—"}</TableCell>
-                        <TableCell className="hidden max-w-48 truncate py-3 align-top text-xs @5xl:table-cell" title={itemsText(o.items)}>
-                          {itemsText(o.items)}
-                        </TableCell>
-                        <TableCell className="py-3 text-right align-top font-medium tabular-nums @max-3xl:whitespace-normal @max-3xl:[overflow-wrap:anywhere]">{money(o.total, o.currency)}</TableCell>
-                        <TableCell className="max-w-56 py-3 pr-0 align-top @max-3xl:col-span-full @max-3xl:flex @max-3xl:max-w-none @max-3xl:flex-wrap @max-3xl:items-center @max-3xl:gap-x-2 @5xl:pr-2">
-                          <StatusGroupText group={o.statusGroup as StatusGroup} className="text-xs" />
-                          {progressText(o, tz) && <span className="mt-0.5 block text-xs text-muted-foreground @max-3xl:order-last @max-3xl:basis-full @max-3xl:whitespace-normal @max-3xl:[overflow-wrap:anywhere] @3xl:truncate">{progressText(o, tz)}</span>}
-                          <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-3xl:ml-auto @5xl:hidden">更新 {inTz(o.updatedAt, tz)}</span>
-                        </TableCell>
-                        <TableCell className="hidden py-3 pr-0 text-right align-top text-xs whitespace-nowrap text-muted-foreground tabular-nums @5xl:table-cell">{inTz(o.updatedAt, tz)}</TableCell>
-                      </TableRow>
-                    ))}
+                    {items.map((o) => {
+                      const progress = progressText(o, tz);
+                      return (
+                        <TableRow
+                          key={o.id}
+                          className="state-layer cursor-pointer @max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_fit-content(44%)] @max-3xl:gap-x-2 @max-3xl:gap-y-1 @max-3xl:px-3 @max-3xl:py-2.5 @max-3xl:[&_td]:p-0"
+                          onClick={() => update({ order: o.id }, "push")}
+                        >
+                          <TableCell className="py-3 pl-4 align-top @max-3xl:min-w-0 @max-3xl:whitespace-normal">
+                            <button
+                              type="button"
+                              className="focus-ring max-w-full rounded-sm text-left font-semibold tabular-nums [overflow-wrap:anywhere]"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                update({ order: o.id }, "push");
+                              }}
+                            >
+                              {o.externalOrderId}
+                            </button>
+                            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <PlatformBadge platform={o.shop.platform} market={o.shop.market} />
+                              <span className="truncate @3xl:max-w-28">{o.shop.name}</span>
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs @3xl:hidden">{o.buyerName ?? "—"}</span>
+                          </TableCell>
+                          <TableCell className="hidden max-w-36 truncate py-3 align-top @3xl:table-cell">{o.buyerName ?? "—"}</TableCell>
+                          <TableCell className="hidden max-w-48 truncate py-3 align-top text-xs @5xl:table-cell" title={itemsText(o.items)}>
+                            {itemsText(o.items)}
+                          </TableCell>
+                          <TableCell className="py-3 text-right align-top font-medium tabular-nums @max-3xl:whitespace-normal @max-3xl:[overflow-wrap:anywhere]">
+                            {money(o.total, o.currency)}
+                            <span className="mt-1 block text-xs font-normal text-muted-foreground @3xl:hidden">更新 {inTz(o.updatedAt, tz)}</span>
+                          </TableCell>
+                          <TableCell className="max-w-56 py-3 pr-4 align-top @max-3xl:col-span-full @max-3xl:flex @max-3xl:max-w-none @max-3xl:items-center @max-3xl:gap-x-2 @5xl:pr-2">
+                            <StatusGroupText order={o} className="text-xs" />
+                            {progress && <span className="block truncate text-xs text-muted-foreground @3xl:mt-1" title={o.statusGroup === "returning" && o.afterSale ? o.afterSale.platformStatus : progress}>{progress}</span>}
+                            <span className="mt-0.5 hidden text-xs whitespace-nowrap text-muted-foreground tabular-nums @3xl:block @5xl:hidden">更新 {inTz(o.updatedAt, tz)}</span>
+                          </TableCell>
+                          <TableCell className="hidden py-3 pr-4 text-right align-top text-xs whitespace-nowrap text-muted-foreground tabular-nums @5xl:table-cell">{inTz(o.updatedAt, tz)}</TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
                 {list.hasNextPage && (
-                  <div className="mt-3 flex justify-center">
-                    <Button variant="outline" size="sm" className="rounded-full" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+                  <div className="flex justify-center py-3">
+                    <Button variant="outline" size="sm" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
                       {list.isFetchingNextPage && <Spinner />}
                       加载更多
                     </Button>
@@ -349,7 +371,7 @@ export function OrdersClient({ me }: { me: Me }) {
           </section>
 
           {head && (
-            <div className="mt-6 grid grid-cols-1 border-t border-border xl:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 rounded-(--semantic-radius-lg) bg-card px-4 shadow-(--aui-shadow-card) xl:grid-cols-2">
               <section aria-labelledby="orders-pending-title" className="min-w-0 py-5 xl:pr-6">
                 <SectionHead id="orders-pending-title" title="售后待处理" description="退货退款、取消申请工单，按剩余时限排序" />
                 {pending.length === 0 ? (
@@ -364,7 +386,7 @@ export function OrdersClient({ me }: { me: Me }) {
               </section>
               <section aria-labelledby="orders-sync-title" className="min-w-0 border-t border-border py-5 xl:border-t-0 xl:border-l xl:pl-6">
                 <SectionHead id="orders-sync-title" title="订单同步" description="订单靠平台推送实时更新，每小时再补拉一次兜底">
-                  <Button variant="outline" size="sm" className="rounded-full" disabled={sync.isPending || cooldown > 0} onClick={() => sync.mutate()}>
+                  <Button variant="outline" size="sm" disabled={sync.isPending || cooldown > 0} onClick={() => sync.mutate()}>
                     {sync.isPending ? <Spinner /> : <RefreshCwIcon />}
                     {cooldown > 0 ? <span className="tabular-nums">{cooldown} 秒后可再同步</span> : "立即同步"}
                   </Button>
@@ -413,24 +435,6 @@ export function OrdersClient({ me }: { me: Me }) {
   );
 }
 
-const FIGURE_TONE = { warn: "text-(--semantic-color-feedback-warning)", error: "text-destructive" } as const;
-
-/** 关键数字一格（与工单页同款）：大数字在上，名称与补充说明在底行；DOM 里名称在前，读屏先读名称 */
-function Figure({ label, value, note, tone }: { label: string; value: number; note: string; tone?: "warn" | "error" }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 bg-background px-4 py-4 lg:min-h-28">
-      <div className="order-2 flex flex-wrap items-end justify-between gap-x-3 gap-y-0.5 text-xs">
-        <p className="font-medium">{label}</p>
-        <p className={cn("min-w-0 text-pretty", tone ? FIGURE_TONE[tone] : "text-muted-foreground")}>{note}</p>
-      </div>
-      <p className={cn("order-1 flex items-baseline gap-1 tabular-nums", value > 0 && tone && FIGURE_TONE[tone])}>
-        <span className="text-(length:--semantic-typography-figure-font-size) leading-none font-semibold tracking-tight">{value}</span>
-        <span className="text-xs text-muted-foreground">单</span>
-      </p>
-    </div>
-  );
-}
-
 /** 分区标题：与工单页下方两栏同款，标题、说明在左，操作在右 */
 function SectionHead({ id, title, description, children }: { id: string; title: string; description: string; children?: React.ReactNode }) {
   return (
@@ -447,16 +451,19 @@ function SectionHead({ id, title, description, children }: { id: string; title: 
 }
 
 function PendingRow({ p, onOpen }: { p: AfterSalePending; onOpen: () => void }) {
-  const Icon = p.type === "cancel_request" ? XCircleIcon : Undo2Icon;
+  const pendingCancel = p.type === "cancel_request" && p.actionable;
+  const Icon = pendingCancel ? AlertTriangleIcon : p.type === "cancel_request" ? XCircleIcon : Undo2Icon;
   return (
     <li className="flex items-start gap-3 py-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-hidden>
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", pendingCancel ? "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)" : "bg-muted")} aria-hidden>
         <Icon className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
-          {p.buyerName ?? "买家"} · {TICKET_TYPE_LABEL[p.type]}
-          {p.phase ? ` · ${p.phase}` : ""}
+        <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+          <span className="truncate">{p.buyerName ?? "买家"}</span>
+          <span className={cn(pendingCancel && "text-(--semantic-color-feedback-warning)")} title={p.platformStatus ?? undefined}>
+            {TICKET_TYPE_LABEL[p.type]}{p.phase ? ` · ${p.phase}` : ""}
+          </span>
         </p>
         <p className="truncate text-xs text-muted-foreground">
           {[p.number, p.shop.platform === "shopee" ? "Shopee" : "TikTok", p.shop.name, p.itemsText, p.amount && p.currency ? money(p.amount, p.currency) : null].filter(Boolean).join(" · ")}

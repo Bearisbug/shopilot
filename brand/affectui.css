@@ -1,0 +1,39 @@
+/* affectUI Clean 的组件接口。只绑定 brand/tokens.json 生成的值，两种模式共用。 */
+:root {
+  --aui-font: var(--font-inter), var(--font-thai), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --aui-font-mono: var(--primitive-font-family-mono);
+  --aui-radius: var(--semantic-radius-md);
+  --aui-radius-sm: var(--semantic-radius-sm);
+  --aui-radius-lg: var(--semantic-radius-lg);
+  --aui-ink: var(--semantic-color-clean-ink);
+  --aui-muted: var(--semantic-color-clean-muted);
+  --aui-placeholder: var(--semantic-color-clean-placeholder);
+  --aui-surface: var(--semantic-color-clean-surface);
+  --aui-subtle: var(--semantic-color-clean-subtle);
+  --aui-overlay: var(--semantic-color-clean-overlay);
+  --aui-border: var(--semantic-color-clean-border);
+  --aui-border-strong: var(--semantic-color-clean-border-strong);
+  --aui-primary: var(--semantic-color-clean-primary);
+  --aui-on-primary: var(--semantic-color-clean-on-primary);
+  --aui-focus: var(--semantic-color-clean-focus);
+  --aui-danger: var(--semantic-color-clean-danger);
+  --aui-danger-soft: var(--semantic-color-clean-danger-soft);
+  --aui-warning: var(--semantic-color-clean-warning);
+  --aui-warning-soft: var(--semantic-color-clean-warning-soft);
+  --aui-success: var(--semantic-color-clean-success);
+  --aui-success-soft: var(--semantic-color-clean-success-soft);
+  --aui-info: var(--semantic-color-clean-info);
+  --aui-info-soft: var(--semantic-color-clean-info-soft);
+  --aui-blue: var(--semantic-color-palette-blue);
+  --aui-green: var(--semantic-color-palette-green);
+  --aui-amber: var(--semantic-color-palette-amber);
+  --aui-orange: var(--semantic-color-palette-orange);
+  --aui-red: var(--semantic-color-palette-red);
+  --aui-pink: var(--semantic-color-palette-pink);
+  --aui-purple: var(--semantic-color-palette-purple);
+  --aui-teal: var(--semantic-color-palette-teal);
+  --aui-cyan: var(--semantic-color-palette-cyan);
+  --aui-shadow-card: var(--semantic-elevation-card), var(--semantic-elevation-card-lift), var(--semantic-elevation-card-blur);
+  --aui-shadow-popover: var(--semantic-elevation-popover), var(--semantic-elevation-popover-lift), var(--semantic-elevation-popover-blur);
+  --aui-ease: var(--semantic-motion-easing-standard);
+}

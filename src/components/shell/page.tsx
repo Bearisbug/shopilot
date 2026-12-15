@@ -18,10 +18,10 @@ export function PageScroll({ children, className }: { children: React.ReactNode;
 
 export function PageHeader({ title, facts, children, className }: { title: string; facts?: React.ReactNode; children?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4 pt-2 pb-5", className)}>
+    <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3 md:pb-4", className)}>
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
-        {facts && <p className="mt-1 text-sm text-muted-foreground tabular-nums">{facts}</p>}
+        <h1 className="text-xl font-semibold md:text-2xl tracking-tight text-balance">{title}</h1>
+        {facts && <p className="mt-1 text-xs text-muted-foreground tabular-nums md:text-sm">{facts}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2 has-[>div:only-child:empty]:hidden">
         {children}

@@ -2,12 +2,13 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { AlertTriangleIcon, CheckIcon, LoaderCircleIcon, MinusIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, CircleCheckIcon, CircleXIcon, ClockIcon, LoaderCircleIcon, MinusIcon, PackageIcon, TruckIcon, XIcon } from "lucide-react";
 import type { AfterSaleDetail, InvoiceSummary, OrderDetail, OrderListItem } from "@/contracts/orders";
 import { STATUS_GROUP_LABEL } from "@/contracts/orders";
 import { DueStatus } from "@/components/tickets/ticket-ui";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { platformStatusText } from "@/lib/ticket-text";
 import { cn } from "@/lib/utils";
 
 export const TICKET_TYPE_LABEL: Record<string, string> = {
@@ -51,26 +52,55 @@ export function useAfterSale(afterSaleId: string | null | undefined) {
   return useQuery({ queryKey: ["after-sale", afterSaleId], queryFn: () => api.get<AfterSaleDetail>(`/api/v1/after-sales/${afterSaleId}`), enabled: !!afterSaleId });
 }
 
-/** 列表与抽屉里的「进展」一行 */
+/** 取消可能是订单状态，也可能是独立的售后申请。 */
+function cancelPending(o: OrderListItem) {
+  return o.statusGroup === "in_cancel" || (o.afterSale?.kind === "cancel" && o.afterSale.open);
+}
+
+/** 取消申请由状态栏提示，进展不重复显示。 */
 export function progressText(o: OrderListItem, tz: string): string {
+  if (cancelPending(o)) return "";
+  if (o.statusGroup === "returning" && o.afterSale) return platformStatusText(o.shop.platform, o.afterSale.platformStatus) ?? "";
   const ev = o.tracking?.lastEvent;
   const track = [o.tracking?.carrier, ev ? `${inTz(ev.at, tz)} ${ev.text}` : null].filter(Boolean).join(" · ");
-  if (o.statusGroup === "in_cancel" || (o.afterSale?.kind === "cancel" && o.afterSale.open)) return "买家申请取消，待卖家处理";
-  if (o.statusGroup === "returning" && o.afterSale) return `售后：${o.afterSale.kind === "return" ? "退货退款" : "取消"} ${o.afterSale.platformStatus}`;
   if (o.statusGroup === "unpaid") return "买家还没付款";
   if (o.statusGroup === "to_ship") return o.shipByAt ? `最晚 ${inTz(o.shipByAt, tz)} 发货` : "等待发货";
   if (o.statusGroup === "cancelled") return "";
   return track;
 }
 
-/** 状态组：文字 + 圆点；退货与取消申请中用警示三角 */
-export function StatusGroupText({ group, className }: { group: OrderListItem["statusGroup"]; className?: string }) {
-  const warn = group === "returning" || group === "in_cancel";
-  const ok = group === "completed" || group === "delivered";
+const STATUS_ICON = {
+  unpaid: ClockIcon,
+  to_ship: PackageIcon,
+  shipped: TruckIcon,
+  completed: CircleCheckIcon,
+  delivered: CircleCheckIcon,
+  cancelled: CircleXIcon,
+  returning: AlertTriangleIcon,
+  in_cancel: AlertTriangleIcon,
+};
+
+export function StatusGroupText({ order, className }: { order: OrderListItem; className?: string }) {
+  const pending = cancelPending(order);
+  const group = pending ? "in_cancel" : order.statusGroup;
+  const fulfillment = pending && order.platformStatus !== "IN_CANCEL" && order.platformStatus !== "CANCELLATION_REQUEST_PENDING"
+    ? platformStatusText(order.shop.platform, order.platformStatus)
+    : null;
+  const Icon = STATUS_ICON[group];
+  const tone = group === "returning" || group === "in_cancel"
+    ? "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)"
+    : group === "completed" || group === "delivered"
+      ? "bg-(--semantic-color-feedback-success-soft) text-(--semantic-color-feedback-success)"
+      : group === "to_ship" || group === "shipped"
+        ? "bg-(--semantic-color-feedback-info-soft) text-(--semantic-color-feedback-info)"
+        : "bg-muted text-muted-foreground";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", warn ? "text-(--semantic-color-feedback-warning)" : ok ? "text-(--semantic-color-feedback-success)" : "text-foreground", className)}>
-      {warn ? <AlertTriangleIcon className="size-3.5" aria-hidden /> : <span className={cn("size-1.5 rounded-full", ok ? "bg-current" : "bg-muted-foreground")} aria-hidden />}
-      {STATUS_GROUP_LABEL[group]}
+    <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)} title={order.platformStatus}>
+      <span className={cn("inline-flex items-center gap-1 rounded-(--semantic-radius-sm) px-1.5 py-0.5 whitespace-nowrap", tone, pending && "font-semibold")}>
+        <Icon className="size-3.5" aria-hidden />
+        {pending ? "买家申请取消，待处理" : STATUS_GROUP_LABEL[group]}
+      </span>
+      {fulfillment && <span className="font-normal whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">{fulfillment}</span>}
     </span>
   );
 }

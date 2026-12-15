@@ -127,17 +127,11 @@ export function useWbParams() {
   return { params, set, hrefFor };
 }
 
-export function PlatformTag({ platform, market, className }: { platform: "shopee" | "tiktok"; market: string; className?: string }) {
-  return (
-    <span className={cn("inline-flex h-5 items-center rounded-sm border border-border px-1.5 text-xs whitespace-nowrap text-muted-foreground", className)}>
-      {platform === "shopee" ? "Shopee" : "TikTok"} · {market}
-    </span>
-  );
-}
+export { PlatformBadge as PlatformTag } from "@/components/common/platform-badge";
 
-/** 「AI」小标：可可底 + 反白字（brand/DESIGN.md 角色用法） */
+/** AI 辅助信息在深浅底上都使用同一组信息色。 */
 export function AiTag({ className }: { className?: string }) {
-  return <span className={cn("inline-flex h-5 items-center rounded-sm bg-(--semantic-color-surface-inverse) px-1.5 text-xs font-semibold text-(--semantic-color-text-on-inverse)", className)}>AI</span>;
+  return <span className={cn("inline-flex h-5 items-center rounded-sm bg-(--aui-info-soft) px-1.5 text-xs font-semibold text-(--semantic-color-text-link)", className)}>AI</span>;
 }
 
 /**
@@ -222,10 +216,12 @@ export function DraftCardLine({ card, className }: { card: DraftCardItem | null;
 /** 买家头像：平台给了地址就显示图片，没有、加载中或加载失败（TikTok 的 CDN 链接会过期）时显示名字首字。名字已在旁边写出，头像本身对读屏隐藏 */
 export function Avatar({ name, src, className }: { name: string; src?: string | null; className?: string }) {
   const ch = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
+  const tones = ["bg-(--aui-blue)/15", "bg-(--aui-purple)/15", "bg-(--aui-teal)/15", "bg-(--aui-orange)/15", "bg-(--aui-pink)/15"];
+  const tone = tones[(ch.charCodeAt(0) + name.length) % tones.length];
   return (
     <AvatarRoot aria-hidden="true" className={cn("size-8 after:hidden", className)}>
       {src && <AvatarImage src={src} alt="" referrerPolicy="no-referrer" />}
-      <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{ch}</AvatarFallback>
+      <AvatarFallback className={cn("text-xs font-semibold text-foreground", tone)}>{ch}</AvatarFallback>
     </AvatarRoot>
   );
 }

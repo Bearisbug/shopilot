@@ -3,13 +3,16 @@
    本文件不在层里，会盖过 Tailwind 工具类：同一元素上不要让两边写同一个属性。 */
 
 /* ---------- 布局：窄于 48rem 只有对话栏、高度随内容；48rem 起列表 + 对话，64rem 起加右栏 ---------- */
+.wbd .wbd-window {
+  box-shadow: var(--aui-shadow-popover);
+}
 .wbd-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 @container (min-width: 48rem) {
   .wbd-body {
-    height: clamp(34rem, 72svh, 42rem);
+    height: clamp(35rem, 62svh, 39rem);
     grid-template-columns: 17rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
@@ -37,50 +40,16 @@
   scrollbar-gutter: stable;
 }
 
-/* 窄屏的会话切换条（RESP-016）：横向可滚、不露滚动条；两端只在还有内容的一侧渐隐（RESP-021） */
+/* 窄屏的会话切换条，选中项滚入视口时两侧各留一个内边距 */
 .wbd-switcher {
   position: relative;
   overflow-x: auto;
   scrollbar-width: none;
-  --wbd-fade-size: var(--primitive-dimension-space-6);
-  scroll-padding-inline: var(--wbd-fade-size);
+  scroll-padding-inline: var(--primitive-dimension-space-3);
 }
 .wbd-switcher::-webkit-scrollbar {
   display: none;
 }
-@property --wbd-fade-start {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --wbd-fade-end {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@keyframes wbd-fade-start {
-  to {
-    --wbd-fade-start: var(--wbd-fade-size);
-  }
-}
-@keyframes wbd-fade-end {
-  from {
-    --wbd-fade-end: var(--wbd-fade-size);
-  }
-}
-@supports (animation-timeline: scroll()) {
-  .wbd-switcher {
-    mask:
-      linear-gradient(currentColor, currentColor) no-clip subtract,
-      linear-gradient(to right, currentColor, transparent) 0 0 / var(--wbd-fade-start) 100% no-repeat no-clip,
-      linear-gradient(to right, transparent, currentColor) 100% 0 / var(--wbd-fade-end) 100% no-repeat no-clip;
-    animation:
-      wbd-fade-start linear both,
-      wbd-fade-end linear both;
-    animation-timeline: scroll(self inline);
-  }
-}
-
 /* ---------- 细线（VIS-020）：inset 阴影，宽度取 brand 的 hairline ---------- */
 .wbd-rule-r {
   box-shadow: inset calc(-1 * var(--semantic-layout-hairline)) 0 0 0 var(--semantic-color-border-subtle);
@@ -94,11 +63,11 @@
 .wbd-control {
   box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--semantic-color-border-control);
 }
-/* 深色底栏里分组之间的细竖线（I18N-011） */
+/* 底栏里分组之间的细竖线（I18N-011） */
 .wbd-vsep {
   width: var(--semantic-layout-hairline);
   height: var(--primitive-dimension-space-4);
-  box-shadow: inset var(--semantic-layout-hairline) 0 0 0 color-mix(in srgb, var(--semantic-color-text-on-inverse) 30%, transparent);
+  background: var(--semantic-color-border-strong);
 }
 @media (forced-colors: active) {
   .wbd-ring,
@@ -113,11 +82,6 @@
 .wbd .wbd-inset:focus-visible {
   outline-offset: calc(-1 * var(--semantic-state-focus-ring-width));
 }
-/* 深色底栏上焦糖焦点环看不清，换成底栏的浅色字色 */
-.wbd-bar {
-  --focus-ring-color: var(--semantic-color-text-on-inverse);
-}
-
 /* ---------- 输入框（INT-078、INT-092、RESP-022）：有 field-sizing 时随内容在 2 到 8 行之间增高；
    不支持时固定 2 行、可竖向拖高。到上限后在框内滚动，滚动条不显示 ---------- */
 .wbd-input {
@@ -142,7 +106,7 @@
   }
 }
 
-/* ---------- 会话阶段步进条：之前实心、当前焦糖实心带一圈浅底、之后空心 ---------- */
+/* ---------- 会话阶段步进条：之前实心、当前实心带一圈浅底、之后空心 ---------- */
 .wbd-stages {
   position: relative;
   display: grid;
@@ -161,7 +125,7 @@
   position: relative;
   width: var(--wbd-dot);
   height: var(--wbd-dot);
-  border-radius: var(--semantic-radius-pill);
+  border-radius: 50%;
   background: var(--semantic-color-surface-raised);
   box-shadow: inset 0 0 0 calc(var(--semantic-layout-hairline) * 2) var(--semantic-color-border-control);
 }
@@ -179,7 +143,7 @@
   }
 }
 
-/* ---------- 引导高亮：一次性的焦糖描边脉冲，放完由组件在 animationend 里去掉 data-spot ----------
+/* ---------- 引导高亮：一次性的描边脉冲，放完由组件在 animationend 里去掉 data-spot ----------
    a / b 两套同样的关键帧轮流用，连点同一个引导时换动画名，动画能重新开始。
    减少动效时不扩散，只把静态描边保持同样长的时间，照样触发 animationend。 */
 .wbd [data-spot] {

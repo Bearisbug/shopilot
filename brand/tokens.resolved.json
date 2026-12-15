@@ -1,6 +1,6 @@
 {
   "$schema": "./tokens-schema.md",
-  "$comment": "Shopilot 产品界面 tokens（profile-2，最小深度 + 图表配色，仅浅色模式）。品牌值来自 Quilt 设计系统 v5 快照 brand/upstream/quilt-ds-v5。",
+  "$comment": "Shopilot · affectUI Clean。主题模板默认值保存在 primitive.color.clean 与 dark，文字、图表与不透明表面见各模式下的派生值。",
   "meta": {
     "app": "Shopilot",
     "source": "visual-system",
@@ -12,10 +12,11 @@
     ],
     "extensions": "com.design-extract",
     "modes": [
-      "light"
+      "light",
+      "dark"
     ],
     "defaultMode": "light",
-    "modeModel": "light-only",
+    "modeModel": "light-dark",
     "themes": [],
     "medium": "desktop",
     "platform": "web",
@@ -56,20 +57,14 @@
       "feedback.error": "semantic.color.feedback.error",
       "elevation.sunken": {
         "status": "notApplicable",
-        "reason": "设计系统 v5 禁止投影：内嵌区只靠 surface-variant 填充区分"
+        "reason": "内嵌区使用低对比度底色"
       },
       "elevation.default": {
         "status": "notApplicable",
         "reason": "页面底不投影"
       },
-      "elevation.raised": {
-        "status": "notApplicable",
-        "reason": "设计系统 v5 禁止投影：面板靠白底与奶油底的明度差和发丝线区分"
-      },
-      "elevation.overlay": {
-        "status": "notApplicable",
-        "reason": "设计系统 v5 禁止投影：对话框与抽屉靠遮罩与白底区分"
-      },
+      "elevation.raised": "semantic.elevation.card",
+      "elevation.overlay": "semantic.elevation.popover",
       "state.hover": "semantic.state.hover.opacity",
       "state.focus": "semantic.state.focus.opacity",
       "state.pressed": "semantic.state.pressed.opacity",
@@ -88,16 +83,9 @@
     "notUsed": [
       {
         "id": "gradient",
-        "note": "设计系统 v5：产品界面无渐变；官网 /、/en 的光晕例外，只经 semantic.site（2026-10-22 用户定）",
+        "note": "表面和文字用实色。横向滚动边缘允许蒙版。",
         "css": {
           "valuePattern": "gradient\\("
-        }
-      },
-      {
-        "id": "shadow",
-        "note": "设计系统 v5：产品界面无投影，面板靠底色与发丝线分层；官网 /、/en 例外，只用 semantic.site.shadow（2026-10-22 用户定）",
-        "css": {
-          "property": "box-shadow"
         }
       },
       {
@@ -109,14 +97,10 @@
       },
       {
         "id": "backdrop-filter",
-        "note": "产品界面无玻璃效果；官网 /、/en 顶栏与插图面板例外，只用 semantic.site 的玻璃色与模糊（2026-10-22 用户定）",
+        "note": "浮层用不透明底色和投影。",
         "css": {
           "property": "backdrop-filter"
         }
-      },
-      {
-        "id": "mango-as-text",
-        "note": "芒果色在白底只有 1.93:1，只做填充，不做文字、链接、图标或细线；链接用焦糖 text.link"
       },
       {
         "id": "nested-cards",
@@ -128,120 +112,308 @@
   "primitive": {
     "color": {
       "$type": "color",
-      "cocoa": {
-        "900": {
-          "$value": "#2F1F16",
-          "$description": "可可：正文、mango 上的文字、深色强调块"
+      "clean": {
+        "ink": {
+          "$value": "rgba(0, 0, 0, 0.88)"
         },
-        "600": {
-          "$value": "#6B5B51",
-          "$description": "次级文字"
+        "muted": {
+          "$value": "rgba(0, 0, 0, 0.45)"
         },
-        "400": {
-          "$value": "#9A887B",
-          "$description": "控件边框"
-        }
-      },
-      "cream": {
-        "0": {
-          "$value": "#FFFFFF"
+        "placeholder": {
+          "$value": "rgba(0, 0, 0, 0.3)"
         },
-        "50": {
-          "$value": "#FFF8F1",
-          "$description": "奶油页面底"
+        "surface": {
+          "$value": "#ffffff"
         },
-        "100": {
-          "$value": "#F7EEE6",
-          "$description": "内嵌区、表头、买家气泡"
+        "subtle": {
+          "$value": "rgba(0, 0, 0, 0.03)"
         },
-        "150": {
-          "$value": "#F5EBE2",
-          "$description": "中性 Chip、标签底"
+        "border": {
+          "$value": "rgba(0, 0, 0, 0.08)"
         },
-        "200": {
-          "$value": "#F0E2D4",
-          "$description": "发丝线"
-        }
-      },
-      "brand": {
-        "mango": {
-          "$value": "#FFA748",
-          "$description": "芒果：只做填充"
+        "borderStrong": {
+          "$value": "rgba(0, 0, 0, 0.13)"
         },
-        "mangoLight": {
-          "$value": "#FFC98F",
-          "$description": "浅芒果：标志叠层与插画"
+        "focus": {
+          "$value": "rgba(0, 96, 226, 0.7)"
         },
-        "mangoTint": {
-          "$value": "#FFECD8",
-          "$description": "当前导航底、选中行底、我方气泡"
+        "danger": {
+          "$value": "#c4320a"
         },
-        "warmTint": {
-          "$value": "#FFF3E6",
-          "$description": "AI 草稿区、提示块"
-        },
-        "caramel": {
-          "$value": "#8A4F00",
-          "$description": "焦糖：链接、当前导航文字、选中指示、焦点环"
-        }
-      },
-      "site": {
-        "glass": {
-          "$value": "#FFF8F1B8",
-          "$description": "官网玻璃面：奶油底 72% 不透明"
-        },
-        "glassEdge": {
-          "$value": "#FFFFFFB3",
-          "$description": "官网玻璃边缘高光：白 70%"
-        },
-        "glowMango": {
-          "$value": "#FFA74866",
-          "$description": "官网光晕：芒果 40%"
-        },
-        "glowCaramel": {
-          "$value": "#8A4F0024",
-          "$description": "官网光晕：焦糖 14%"
-        },
-        "amber": {
-          "$value": "#C47A24",
-          "$description": "官网光晕与标题渐变的中间色：焦糖与芒果各半，在奶油底上 3.2:1，只用于 32px 以上的粗体字"
-        },
-        "shadow": {
-          "$value": "#2F1F1629",
-          "$description": "官网投影色：可可 16%"
-        }
-      },
-      "feedback": {
-        "success": {
-          "$value": "#17704A"
+        "dangerSoft": {
+          "$value": "rgba(240, 68, 56, 0.1)"
         },
         "warning": {
-          "$value": "#7A5E00"
+          "$value": "#b25e00"
         },
-        "error": {
-          "$value": "#B42318"
+        "warningSoft": {
+          "$value": "rgba(242, 138, 46, 0.12)"
+        },
+        "success": {
+          "$value": "#1e8a4f"
+        },
+        "successSoft": {
+          "$value": "rgba(95, 200, 138, 0.14)"
+        },
+        "info": {
+          "$value": "#0070d6"
+        },
+        "infoSoft": {
+          "$value": "rgba(1, 144, 254, 0.1)"
+        },
+        "blue": {
+          "$value": "#0190fe"
+        },
+        "green": {
+          "$value": "#5fc88a"
+        },
+        "amber": {
+          "$value": "#e8b000"
+        },
+        "orange": {
+          "$value": "#f28a2e"
+        },
+        "red": {
+          "$value": "#f04438"
+        },
+        "pink": {
+          "$value": "#ee3e9e"
+        },
+        "purple": {
+          "$value": "#a651f0"
+        },
+        "teal": {
+          "$value": "#13b3a0"
+        },
+        "cyan": {
+          "$value": "#14b3f0"
+        },
+        "shade": {
+          "$value": "#161618"
+        },
+        "canvas": {
+          "$value": "#f7f7f8"
+        },
+        "sunken": {
+          "$value": "#f3f3f4"
+        },
+        "neutral": {
+          "$value": "#eeeeef"
+        },
+        "selected": {
+          "$value": "#e6f4ff"
+        },
+        "assist": {
+          "$value": "#f0f6fc"
+        },
+        "accent": {
+          "$value": "#cdeaff"
+        },
+        "secondary": {
+          "$value": "#555559"
+        },
+        "tertiary": {
+          "$value": "#606065"
+        },
+        "control": {
+          "$value": "#858589"
+        },
+        "link": {
+          "$value": "#005cb3"
+        },
+        "successText": {
+          "$value": "#126839"
+        },
+        "warningText": {
+          "$value": "#934900"
+        },
+        "dangerText": {
+          "$value": "#b32c0a"
+        },
+        "fill1": {
+          "$value": "#3B82F6"
+        },
+        "fill2": {
+          "$value": "#EC4899"
+        },
+        "fill3": {
+          "$value": "#F59E0B"
+        },
+        "fill4": {
+          "$value": "#0EA5E9"
+        },
+        "fill5": {
+          "$value": "#8B5CF6"
+        },
+        "fill6": {
+          "$value": "#10B981"
+        },
+        "chart1": {
+          "$value": "#2563EB"
+        },
+        "chart2": {
+          "$value": "#DB2777"
+        },
+        "chart3": {
+          "$value": "#B45309"
+        },
+        "chart4": {
+          "$value": "#0369A1"
+        },
+        "chart5": {
+          "$value": "#7C3AED"
+        },
+        "chart6": {
+          "$value": "#047857"
+        },
+        "cardShadow": {
+          "$value": "rgba(0, 0, 0, 0.06)"
+        },
+        "cardLiftShadow": {
+          "$value": "rgba(0, 0, 0, 0.1)"
+        },
+        "cardBlurShadow": {
+          "$value": "rgba(0, 0, 0, 0.05)"
+        },
+        "popoverLiftShadow": {
+          "$value": "rgba(0, 0, 0, 0.14)"
         }
       },
-      "dataViz": {
-        "series": {
-          "1": {
-            "$value": "#BC6A78"
-          },
-          "2": {
-            "$value": "#3A86F3"
-          },
-          "3": {
-            "$value": "#754A82"
-          },
-          "4": {
-            "$value": "#323FE1"
-          },
-          "5": {
-            "$value": "#F71E61"
-          },
-          "6": {
-            "$value": "#8836E1"
-          }
+      "dark": {
+        "ink": {
+          "$value": "rgba(255, 255, 255, 0.9)"
+        },
+        "muted": {
+          "$value": "rgba(255, 255, 255, 0.46)"
+        },
+        "placeholder": {
+          "$value": "rgba(255, 255, 255, 0.3)"
+        },
+        "surface": {
+          "$value": "#1c1c1e"
+        },
+        "subtle": {
+          "$value": "rgba(255, 255, 255, 0.04)"
+        },
+        "overlay": {
+          "$value": "#1f1f22"
+        },
+        "border": {
+          "$value": "rgba(255, 255, 255, 0.14)"
+        },
+        "borderStrong": {
+          "$value": "rgba(255, 255, 255, 0.2)"
+        },
+        "focus": {
+          "$value": "rgba(77, 141, 255, 0.8)"
+        },
+        "danger": {
+          "$value": "#ff8a7a"
+        },
+        "dangerSoft": {
+          "$value": "rgba(255, 107, 95, 0.14)"
+        },
+        "warning": {
+          "$value": "#ffb35c"
+        },
+        "warningSoft": {
+          "$value": "rgba(242, 161, 92, 0.14)"
+        },
+        "success": {
+          "$value": "#7dcf9f"
+        },
+        "successSoft": {
+          "$value": "rgba(125, 207, 159, 0.14)"
+        },
+        "info": {
+          "$value": "#4fb0fe"
+        },
+        "infoSoft": {
+          "$value": "rgba(79, 176, 254, 0.14)"
+        },
+        "amber": {
+          "$value": "#e6c24d"
+        },
+        "orange": {
+          "$value": "#f2a15c"
+        },
+        "red": {
+          "$value": "#ff6b5f"
+        },
+        "pink": {
+          "$value": "#f06db5"
+        },
+        "purple": {
+          "$value": "#b98af0"
+        },
+        "teal": {
+          "$value": "#4fc3b4"
+        },
+        "cyan": {
+          "$value": "#5cc6ee"
+        },
+        "canvas": {
+          "$value": "#141416"
+        },
+        "sunken": {
+          "$value": "#101012"
+        },
+        "neutral": {
+          "$value": "#2c2c2f"
+        },
+        "selected": {
+          "$value": "#19364e"
+        },
+        "assist": {
+          "$value": "#1b2b3b"
+        },
+        "accent": {
+          "$value": "#1b4870"
+        },
+        "secondary": {
+          "$value": "#bebec4"
+        },
+        "tertiary": {
+          "$value": "#b1b1b8"
+        },
+        "control": {
+          "$value": "#75757b"
+        },
+        "link": {
+          "$value": "#67baff"
+        },
+        "fill1": {
+          "$value": "#60A5FA"
+        },
+        "fill2": {
+          "$value": "#F472B6"
+        },
+        "fill3": {
+          "$value": "#FBBF24"
+        },
+        "fill4": {
+          "$value": "#5CC9FE"
+        },
+        "fill5": {
+          "$value": "#A78BFA"
+        },
+        "fill6": {
+          "$value": "#34D399"
+        },
+        "cardShadow": {
+          "$value": "rgba(255, 255, 255, 0.1)"
+        },
+        "cardLiftShadow": {
+          "$value": "rgba(0, 0, 0, 0.4)"
+        },
+        "cardBlurShadow": {
+          "$value": "rgba(0, 0, 0, 0)"
+        },
+        "popoverShadow": {
+          "$value": "rgba(255, 255, 255, 0.12)"
+        },
+        "popoverLiftShadow": {
+          "$value": "rgba(0, 0, 0, 0.6)"
         }
       }
     },
@@ -298,25 +470,16 @@
           "$value": 4
         },
         "sm": {
-          "$value": 6
+          "$value": 5
         },
         "md": {
-          "$value": 12
+          "$value": 7
         },
         "lg": {
-          "$value": 20
+          "$value": 10
         },
         "pill": {
           "$value": 9999
-        },
-        "xl": {
-          "$value": 28,
-          "$extensions": {
-            "com.design-extract": {
-              "confidence": "derived"
-            }
-          },
-          "$description": "官网功能格圆角（2026-10-22 补）"
         }
       },
       "fontSize": {
@@ -437,7 +600,8 @@
       "$type": "fontFamily",
       "sans": {
         "$value": [
-          "Nunito",
+          "Inter",
+          "InterVariable",
           "IBM Plex Sans Thai Looped",
           "PingFang SC",
           "Microsoft YaHei",
@@ -449,7 +613,7 @@
         "$value": [
           "PingFang SC",
           "Microsoft YaHei",
-          "Nunito",
+          "Inter",
           "system-ui",
           "sans-serif"
         ]
@@ -457,23 +621,22 @@
       "mono": {
         "$value": [
           "ui-monospace",
-          "SFMono-Regular",
+          "SF Mono",
           "Menlo",
+          "Consolas",
           "monospace"
         ]
       },
       "display": {
         "$value": [
-          "-apple-system",
-          "BlinkMacSystemFont",
+          "Inter",
+          "InterVariable",
+          "IBM Plex Sans Thai Looped",
           "PingFang SC",
-          "Segoe UI",
-          "Helvetica Neue",
           "Microsoft YaHei",
           "system-ui",
           "sans-serif"
-        ],
-        "$description": "官网字体（2026-10-22 用户定）：系统无衬线，苹果设备上是 SF Pro 与苹方；产品界面仍用 sans"
+        ]
       }
     },
     "fontWeight": {
@@ -550,9 +713,9 @@
       "$type": "cubicBezier",
       "standard": {
         "$value": [
-          0.2,
-          0,
-          0,
+          0.22,
+          1,
+          0.36,
           1
         ]
       },
@@ -576,16 +739,16 @@
         }
       },
       "hover": {
-        "$value": 0.08
+        "$value": 0.055
       },
       "focus": {
-        "$value": 0.1
+        "$value": 0.08
       },
       "pressed": {
-        "$value": 0.18
+        "$value": 0.13
       },
       "dragged": {
-        "$value": 0.16
+        "$value": 0.12
       },
       "disabled": {
         "$value": 0.38
@@ -595,108 +758,228 @@
   "semantic": {
     "color": {
       "$type": "color",
+      "clean": {
+        "ink": {
+          "$value": "rgba(0, 0, 0, 0.88)"
+        },
+        "muted": {
+          "$value": "rgba(0, 0, 0, 0.45)"
+        },
+        "placeholder": {
+          "$value": "rgba(0, 0, 0, 0.3)"
+        },
+        "surface": {
+          "$value": "#ffffff"
+        },
+        "subtle": {
+          "$value": "rgba(0, 0, 0, 0.03)"
+        },
+        "overlay": {
+          "$value": "#ffffff"
+        },
+        "border": {
+          "$value": "rgba(0, 0, 0, 0.08)"
+        },
+        "borderStrong": {
+          "$value": "rgba(0, 0, 0, 0.13)"
+        },
+        "primary": {
+          "$value": "rgba(0, 0, 0, 0.88)"
+        },
+        "onPrimary": {
+          "$value": "#ffffff"
+        },
+        "focus": {
+          "$value": "rgba(0, 96, 226, 0.7)"
+        },
+        "danger": {
+          "$value": "#c4320a"
+        },
+        "dangerSoft": {
+          "$value": "rgba(240, 68, 56, 0.1)"
+        },
+        "warning": {
+          "$value": "#b25e00"
+        },
+        "warningSoft": {
+          "$value": "rgba(242, 138, 46, 0.12)"
+        },
+        "success": {
+          "$value": "#1e8a4f"
+        },
+        "successSoft": {
+          "$value": "rgba(95, 200, 138, 0.14)"
+        },
+        "info": {
+          "$value": "#0070d6"
+        },
+        "infoSoft": {
+          "$value": "rgba(1, 144, 254, 0.1)"
+        }
+      },
       "text": {
         "primary": {
-          "$value": "#2F1F16"
+          "$value": "rgba(0, 0, 0, 0.88)"
         },
         "secondary": {
-          "$value": "#6B5B51"
+          "$value": "#555559"
         },
         "tertiary": {
-          "$value": "#6B5B51",
-          "$description": "设计系统 v5 只有一档次级文字；弱文字与次级文字同值以保住 4.5:1"
+          "$value": "#606065"
         },
         "onAction": {
-          "$value": "#2F1F16"
+          "$value": "#ffffff"
         },
         "link": {
-          "$value": "#8A4F00"
+          "$value": "#005cb3"
         },
         "onInverse": {
-          "$value": "#FFF8F1"
+          "$value": "#ffffff"
         }
       },
       "surface": {
-        "sunken": {
-          "$value": "#F7EEE6"
-        },
         "background": {
-          "$value": "#FFF8F1"
+          "$value": "#f7f7f8"
+        },
+        "sunken": {
+          "$value": "#f3f3f4"
         },
         "raised": {
-          "$value": "#FFFFFF"
+          "$value": "#ffffff"
         },
         "overlay": {
-          "$value": "#FFFFFF"
-        },
-        "selected": {
-          "$value": "#FFECD8"
+          "$value": "#ffffff"
         },
         "neutral": {
-          "$value": "#F5EBE2"
+          "$value": "#eeeeef"
+        },
+        "selected": {
+          "$value": "#e6f4ff"
         },
         "warm": {
-          "$value": "#FFF3E6"
-        },
-        "inverse": {
-          "$value": "#2F1F16"
+          "$value": "#f0f6fc"
         },
         "decorative": {
-          "$value": "#FFC98F"
-        }
-      },
-      "border": {
-        "subtle": {
-          "$value": "#F0E2D4"
+          "$value": "#cdeaff"
         },
-        "control": {
-          "$value": "#9A887B"
+        "inverse": {
+          "$value": "#161618"
         }
       },
       "action": {
         "primary": {
-          "$value": "#FFA748"
+          "$value": "rgba(0, 0, 0, 0.88)"
         },
         "secondary": {
-          "$value": "#F5EBE2"
+          "$value": "#eeeeef"
+        }
+      },
+      "border": {
+        "subtle": {
+          "$value": "rgba(0, 0, 0, 0.08)"
+        },
+        "strong": {
+          "$value": "rgba(0, 0, 0, 0.13)"
+        },
+        "control": {
+          "$value": "#858589"
         }
       },
       "feedback": {
-        "success": {
-          "$value": "#17704A"
+        "info": {
+          "$value": "#005cb3"
         },
-        "warning": {
-          "$value": "#7A5E00"
+        "success": {
+          "$value": "#126839"
         },
         "error": {
-          "$value": "#B42318"
+          "$value": "#b32c0a"
+        },
+        "warning": {
+          "$value": "#934900"
+        },
+        "infoSoft": {
+          "$value": "rgba(1, 144, 254, 0.1)"
+        },
+        "successSoft": {
+          "$value": "rgba(95, 200, 138, 0.14)"
+        },
+        "warningSoft": {
+          "$value": "rgba(242, 138, 46, 0.12)"
+        },
+        "errorSoft": {
+          "$value": "rgba(240, 68, 56, 0.1)"
+        }
+      },
+      "palette": {
+        "blue": {
+          "$value": "#0190fe"
+        },
+        "green": {
+          "$value": "#5fc88a"
+        },
+        "amber": {
+          "$value": "#e8b000"
+        },
+        "orange": {
+          "$value": "#f28a2e"
+        },
+        "red": {
+          "$value": "#f04438"
+        },
+        "pink": {
+          "$value": "#ee3e9e"
+        },
+        "purple": {
+          "$value": "#a651f0"
+        },
+        "teal": {
+          "$value": "#13b3a0"
+        },
+        "cyan": {
+          "$value": "#14b3f0"
         }
       },
       "dataViz": {
-        "$description": "Derived (light mode only). Exclusion: with the four surfaces (#F7EEE6, #FFF8F1, #FFFFFF x2) requiring >= 3:1, every OKLCH hue from about 15 to 150 deg comes within dE 15 of a feedback color (error H 29.5, warning H 88.3, success H 159.6, all at L about 0.49), so the accent hue (mango H 64.4, L 0.799 above the 0.43-0.77 band) has no in-band variant. series.1 is the nearest feasible hue to the accent: H 9.7 L 0.620 C 0.105 (#BC6A78). Others chosen by random search over a pool of H step 6, L 0.45-0.66, C 0.10-0.24 that pass band, chroma, 3:1 and feedback >= 15, maximizing the worst adjacent CVD dE: 2 #3A86F3 (H 258.0 L 0.629 C 0.180), 3 #754A82 (H 318.1 L 0.480 C 0.100), 4 #323FE1 (H 270.0 L 0.480 C 0.239), 5 #F71E61 (H 12.2 L 0.631 C 0.240), 6 #8836E1 (H 300.0 L 0.540 C 0.239). Result: worst adjacent CVD dE 15.5, worst adjacent normal-vision dE 18.8, lowest contrast against surfaces 3.11 (series 2), nearest feedback dE 15.0 (series 1). Single-series charts that follow design system v5 ('main series = caramel') use text.link instead of the series palette.",
-        "$extensions": {
-          "com.design-extract": {
-            "confidence": "derived"
+        "$description": "Vivid 六色描边区分系列，数据点配直接标注或间隔，浅色填充另配描边。",
+        "seriesFill": {
+          "1": {
+            "$value": "#3B82F6"
+          },
+          "2": {
+            "$value": "#EC4899"
+          },
+          "3": {
+            "$value": "#F59E0B"
+          },
+          "4": {
+            "$value": "#0EA5E9"
+          },
+          "5": {
+            "$value": "#8B5CF6"
+          },
+          "6": {
+            "$value": "#10B981"
           }
         },
         "series": {
           "1": {
-            "$value": "#BC6A78"
+            "$value": "#2563EB"
           },
           "2": {
-            "$value": "#3A86F3"
+            "$value": "#DB2777"
           },
           "3": {
-            "$value": "#754A82"
+            "$value": "#B45309"
           },
           "4": {
-            "$value": "#323FE1"
+            "$value": "#0369A1"
           },
           "5": {
-            "$value": "#F71E61"
+            "$value": "#7C3AED"
           },
           "6": {
-            "$value": "#8836E1"
+            "$value": "#047857"
           }
         }
       }
@@ -730,13 +1013,13 @@
         }
       },
       "sm": {
-        "$value": 6
+        "$value": 5
       },
       "md": {
-        "$value": 12
+        "$value": 7
       },
       "lg": {
-        "$value": 20
+        "$value": 10
       },
       "pill": {
         "$value": 9999
@@ -761,7 +1044,8 @@
       "caption": {
         "$value": {
           "fontFamily": [
-            "Nunito",
+            "Inter",
+            "InterVariable",
             "IBM Plex Sans Thai Looped",
             "PingFang SC",
             "Microsoft YaHei",
@@ -780,7 +1064,7 @@
                 "fontFamily": [
                   "PingFang SC",
                   "Microsoft YaHei",
-                  "Nunito",
+                  "Inter",
                   "system-ui",
                   "sans-serif"
                 ],
@@ -793,7 +1077,8 @@
       "body": {
         "$value": {
           "fontFamily": [
-            "Nunito",
+            "Inter",
+            "InterVariable",
             "IBM Plex Sans Thai Looped",
             "PingFang SC",
             "Microsoft YaHei",
@@ -812,7 +1097,7 @@
                 "fontFamily": [
                   "PingFang SC",
                   "Microsoft YaHei",
-                  "Nunito",
+                  "Inter",
                   "system-ui",
                   "sans-serif"
                 ],
@@ -825,7 +1110,8 @@
       "label": {
         "$value": {
           "fontFamily": [
-            "Nunito",
+            "Inter",
+            "InterVariable",
             "IBM Plex Sans Thai Looped",
             "PingFang SC",
             "Microsoft YaHei",
@@ -844,7 +1130,7 @@
                 "fontFamily": [
                   "PingFang SC",
                   "Microsoft YaHei",
-                  "Nunito",
+                  "Inter",
                   "system-ui",
                   "sans-serif"
                 ],
@@ -857,7 +1143,8 @@
       "bodyStrong": {
         "$value": {
           "fontFamily": [
-            "Nunito",
+            "Inter",
+            "InterVariable",
             "IBM Plex Sans Thai Looped",
             "PingFang SC",
             "Microsoft YaHei",
@@ -876,7 +1163,7 @@
                 "fontFamily": [
                   "PingFang SC",
                   "Microsoft YaHei",
-                  "Nunito",
+                  "Inter",
                   "system-ui",
                   "sans-serif"
                 ],
@@ -889,7 +1176,8 @@
       "heading3": {
         "$value": {
           "fontFamily": [
-            "Nunito",
+            "Inter",
+            "InterVariable",
             "IBM Plex Sans Thai Looped",
             "PingFang SC",
             "Microsoft YaHei",
@@ -908,7 +1196,7 @@
                 "fontFamily": [
                   "PingFang SC",
                   "Microsoft YaHei",
-                  "Nunito",
+                  "Inter",
                   "system-ui",
                   "sans-serif"
                 ],
@@ -921,7 +1209,8 @@
       "heading2": {
         "$value": {
           "fontFamily": [
-            "Nunito",
+            "Inter",
+            "InterVariable",
             "IBM Plex Sans Thai Looped",
             "PingFang SC",
             "Microsoft YaHei",
@@ -940,7 +1229,7 @@
                 "fontFamily": [
                   "PingFang SC",
                   "Microsoft YaHei",
-                  "Nunito",
+                  "Inter",
                   "system-ui",
                   "sans-serif"
                 ],
@@ -953,7 +1242,8 @@
       "figure": {
         "$value": {
           "fontFamily": [
-            "Nunito",
+            "Inter",
+            "InterVariable",
             "IBM Plex Sans Thai Looped",
             "PingFang SC",
             "Microsoft YaHei",
@@ -972,7 +1262,7 @@
                 "fontFamily": [
                   "PingFang SC",
                   "Microsoft YaHei",
-                  "Nunito",
+                  "Inter",
                   "system-ui",
                   "sans-serif"
                 ],
@@ -986,8 +1276,9 @@
         "$value": {
           "fontFamily": [
             "ui-monospace",
-            "SFMono-Regular",
+            "SF Mono",
             "Menlo",
+            "Consolas",
             "monospace"
           ],
           "fontSize": 12,
@@ -1001,8 +1292,9 @@
               "zh": {
                 "fontFamily": [
                   "ui-monospace",
-                  "SFMono-Regular",
+                  "SF Mono",
                   "Menlo",
+                  "Consolas",
                   "monospace"
                 ]
               }
@@ -1013,7 +1305,7 @@
     },
     "typographyDisplay": {
       "$type": "typography",
-      "$description": "官网展示字阶（2026-10-22 补，同日按用户要求改为系统无衬线粗体）：只用于官网，产品界面仍用 typography 五档。窄屏逐档降级：hero 96 → 64 → 32，section 64 → 48 → 32。",
+      "$description": "中英文官网标题和导语，按视口降级。",
       "$extensions": {
         "com.design-extract": {
           "scaling": "scalable",
@@ -1029,11 +1321,10 @@
       "hero": {
         "$value": {
           "fontFamily": [
-            "-apple-system",
-            "BlinkMacSystemFont",
+            "Inter",
+            "InterVariable",
+            "IBM Plex Sans Thai Looped",
             "PingFang SC",
-            "Segoe UI",
-            "Helvetica Neue",
             "Microsoft YaHei",
             "system-ui",
             "sans-serif"
@@ -1048,11 +1339,10 @@
             "langOverrides": {
               "zh": {
                 "fontFamily": [
-                  "-apple-system",
-                  "BlinkMacSystemFont",
+                  "Inter",
+                  "InterVariable",
+                  "IBM Plex Sans Thai Looped",
                   "PingFang SC",
-                  "Segoe UI",
-                  "Helvetica Neue",
                   "Microsoft YaHei",
                   "system-ui",
                   "sans-serif"
@@ -1066,11 +1356,10 @@
       "section": {
         "$value": {
           "fontFamily": [
-            "-apple-system",
-            "BlinkMacSystemFont",
+            "Inter",
+            "InterVariable",
+            "IBM Plex Sans Thai Looped",
             "PingFang SC",
-            "Segoe UI",
-            "Helvetica Neue",
             "Microsoft YaHei",
             "system-ui",
             "sans-serif"
@@ -1085,11 +1374,10 @@
             "langOverrides": {
               "zh": {
                 "fontFamily": [
-                  "-apple-system",
-                  "BlinkMacSystemFont",
+                  "Inter",
+                  "InterVariable",
+                  "IBM Plex Sans Thai Looped",
                   "PingFang SC",
-                  "Segoe UI",
-                  "Helvetica Neue",
                   "Microsoft YaHei",
                   "system-ui",
                   "sans-serif"
@@ -1103,11 +1391,10 @@
       "headline": {
         "$value": {
           "fontFamily": [
-            "-apple-system",
-            "BlinkMacSystemFont",
+            "Inter",
+            "InterVariable",
+            "IBM Plex Sans Thai Looped",
             "PingFang SC",
-            "Segoe UI",
-            "Helvetica Neue",
             "Microsoft YaHei",
             "system-ui",
             "sans-serif"
@@ -1122,11 +1409,10 @@
             "langOverrides": {
               "zh": {
                 "fontFamily": [
-                  "-apple-system",
-                  "BlinkMacSystemFont",
+                  "Inter",
+                  "InterVariable",
+                  "IBM Plex Sans Thai Looped",
                   "PingFang SC",
-                  "Segoe UI",
-                  "Helvetica Neue",
                   "Microsoft YaHei",
                   "system-ui",
                   "sans-serif"
@@ -1140,11 +1426,10 @@
       "title": {
         "$value": {
           "fontFamily": [
-            "-apple-system",
-            "BlinkMacSystemFont",
+            "Inter",
+            "InterVariable",
+            "IBM Plex Sans Thai Looped",
             "PingFang SC",
-            "Segoe UI",
-            "Helvetica Neue",
             "Microsoft YaHei",
             "system-ui",
             "sans-serif"
@@ -1159,11 +1444,10 @@
             "langOverrides": {
               "zh": {
                 "fontFamily": [
-                  "-apple-system",
-                  "BlinkMacSystemFont",
+                  "Inter",
+                  "InterVariable",
+                  "IBM Plex Sans Thai Looped",
                   "PingFang SC",
-                  "Segoe UI",
-                  "Helvetica Neue",
                   "Microsoft YaHei",
                   "system-ui",
                   "sans-serif"
@@ -1177,11 +1461,10 @@
       "lead": {
         "$value": {
           "fontFamily": [
-            "-apple-system",
-            "BlinkMacSystemFont",
+            "Inter",
+            "InterVariable",
+            "IBM Plex Sans Thai Looped",
             "PingFang SC",
-            "Segoe UI",
-            "Helvetica Neue",
             "Microsoft YaHei",
             "system-ui",
             "sans-serif"
@@ -1196,11 +1479,10 @@
             "langOverrides": {
               "zh": {
                 "fontFamily": [
-                  "-apple-system",
-                  "BlinkMacSystemFont",
+                  "Inter",
+                  "InterVariable",
+                  "IBM Plex Sans Thai Looped",
                   "PingFang SC",
-                  "Segoe UI",
-                  "Helvetica Neue",
                   "Microsoft YaHei",
                   "system-ui",
                   "sans-serif"
@@ -1214,11 +1496,10 @@
       "leadSm": {
         "$value": {
           "fontFamily": [
-            "-apple-system",
-            "BlinkMacSystemFont",
+            "Inter",
+            "InterVariable",
+            "IBM Plex Sans Thai Looped",
             "PingFang SC",
-            "Segoe UI",
-            "Helvetica Neue",
             "Microsoft YaHei",
             "system-ui",
             "sans-serif"
@@ -1233,11 +1514,10 @@
             "langOverrides": {
               "zh": {
                 "fontFamily": [
-                  "-apple-system",
-                  "BlinkMacSystemFont",
+                  "Inter",
+                  "InterVariable",
+                  "IBM Plex Sans Thai Looped",
                   "PingFang SC",
-                  "Segoe UI",
-                  "Helvetica Neue",
                   "Microsoft YaHei",
                   "system-ui",
                   "sans-serif"
@@ -1250,97 +1530,11 @@
       }
     },
     "site": {
-      "$description": "官网 / 与 /en 专用（2026-10-22 用户定）：玻璃顶栏、流动光晕、轻投影、功能格圆角与动效时长。产品界面不用这一组。",
-      "$extensions": {
-        "com.design-extract": {
-          "scope": "inferred",
-          "confidence": "derived"
-        }
-      },
-      "color": {
-        "$type": "color",
-        "glass": {
-          "$value": "#FFF8F1B8"
-        },
-        "glassEdge": {
-          "$value": "#FFFFFFB3"
-        },
-        "glowMango": {
-          "$value": "#FFA74866"
-        },
-        "glowCaramel": {
-          "$value": "#8A4F0024"
-        },
-        "aura1": {
-          "$value": "#FFA748"
-        },
-        "aura2": {
-          "$value": "#FFC98F"
-        },
-        "aura3": {
-          "$value": "#C47A24",
-          "$description": "光晕第三色，也是标题渐变的中间色"
-        }
-      },
-      "blur": {
-        "$type": "dimension",
-        "$extensions": {
-          "com.design-extract": {
-            "scaling": "absolute"
-          }
-        },
-        "glass": {
-          "$value": 20,
-          "$description": "玻璃面的背景模糊半径"
-        },
-        "aura": {
-          "$value": 40,
-          "$description": "插图面板外圈光晕的模糊半径"
-        }
-      },
-      "shadow": {
-        "$type": "shadow",
-        "raised": {
-          "$value": {
-            "offsetX": 0,
-            "offsetY": 16,
-            "blur": 40,
-            "spread": -16,
-            "color": "#2F1F1629"
-          },
-          "$description": "概念插图面板、玻璃顶栏"
-        },
-        "floating": {
-          "$value": {
-            "offsetX": 0,
-            "offsetY": 8,
-            "blur": 20,
-            "spread": -8,
-            "color": "#2F1F1629"
-          },
-          "$description": "插图里浮起的小卡片"
-        }
-      },
-      "radius": {
-        "$type": "dimension",
-        "tile": {
-          "$value": 28,
-          "$description": "功能格与大插图卡片"
-        }
-      },
       "duration": {
         "$type": "duration",
         "loop": {
           "$value": 9600,
           "$description": "功能格概念动效一轮的时长"
-        },
-        "aura": {
-          "$value": 8000,
-          "$description": "插图面板外圈光晕转一圈的时长"
-        },
-        "drift": {
-          "$value": 24000,
-          "$description": "首屏与收尾背景光晕漂移一轮的时长（远慢于 5 秒一轮，MOTION-004）"
         }
       }
     },
@@ -1355,17 +1549,17 @@
       "hover": {
         "opacity": {
           "$type": "number",
-          "$value": 0.08
+          "$value": 0.055
         }
       },
       "focus": {
         "opacity": {
           "$type": "number",
-          "$value": 0.1
+          "$value": 0.08
         },
         "ring": {
           "$type": "color",
-          "$value": "#8A4F00"
+          "$value": "rgba(0, 96, 226, 0.7)"
         },
         "ringWidth": {
           "$type": "dimension",
@@ -1389,13 +1583,13 @@
       "pressed": {
         "opacity": {
           "$type": "number",
-          "$value": 0.18
+          "$value": 0.13
         }
       },
       "dragged": {
         "opacity": {
           "$type": "number",
-          "$value": 0.16
+          "$value": 0.12
         }
       },
       "disabled": {
@@ -1428,9 +1622,9 @@
         "$type": "cubicBezier",
         "standard": {
           "$value": [
-            0.2,
-            0,
-            0,
+            0.22,
+            1,
+            0.36,
             1
           ]
         },
@@ -1463,6 +1657,81 @@
       "hairline": {
         "$type": "dimension",
         "$value": 1
+      }
+    },
+    "icon": {
+      "size": {
+        "$type": "dimension",
+        "sm": {
+          "$value": 16
+        },
+        "md": {
+          "$value": 20
+        },
+        "lg": {
+          "$value": 24
+        }
+      },
+      "stroke": {
+        "$type": "number",
+        "$value": 1.75
+      }
+    },
+    "elevation": {
+      "$type": "shadow",
+      "card": {
+        "$value": {
+          "offsetX": 0.0,
+          "offsetY": 0.0,
+          "blur": 0.0,
+          "spread": 0.5,
+          "color": "rgba(0, 0, 0, 0.06)"
+        }
+      },
+      "cardLift": {
+        "$value": {
+          "offsetX": 0.0,
+          "offsetY": 1.0,
+          "blur": 1.0,
+          "spread": -1.0,
+          "color": "rgba(0, 0, 0, 0.1)"
+        }
+      },
+      "cardBlur": {
+        "$value": {
+          "offsetX": 0.0,
+          "offsetY": 1.0,
+          "blur": 2.0,
+          "spread": 0.0,
+          "color": "rgba(0, 0, 0, 0.05)"
+        }
+      },
+      "popover": {
+        "$value": {
+          "offsetX": 0.0,
+          "offsetY": 0.0,
+          "blur": 0.0,
+          "spread": 0.5,
+          "color": "rgba(0, 0, 0, 0.08)"
+        }
+      },
+      "popoverLift": {
+        "$value": {
+          "offsetX": 0.0,
+          "offsetY": 8.0,
+          "blur": 24.0,
+          "spread": -6.0,
+          "color": "rgba(0, 0, 0, 0.14)"
+        }
+      },
+      "popoverBlur": {
+        "$value": {
+          "offsetX": 0.0,
+          "offsetY": 2.0,
+          "blur": 6.0,
+          "spread": -2.0,
+          "color": "rgba(0, 0, 0, 0.06)"
+        }
       }
     }
   },

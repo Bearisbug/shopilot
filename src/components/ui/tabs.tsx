@@ -64,7 +64,7 @@ function TabsTrigger({
       className={cn(
         "state-layer focus-ring relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-foreground/60 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start disabled:pointer-events-none has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
-        "data-[state=active]:bg-background data-[state=active]:text-foreground",
+        "data-[state=active]:bg-card data-[state=active]:shadow-field group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none data-[state=active]:text-foreground",
         "before:absolute before:bg-foreground before:opacity-0 before:transition-opacity group-data-[orientation=horizontal]/tabs:before:inset-x-0 group-data-[orientation=horizontal]/tabs:before:bottom-[-5px] group-data-[orientation=horizontal]/tabs:before:h-0.5 group-data-[orientation=vertical]/tabs:before:inset-y-0 group-data-[orientation=vertical]/tabs:before:-right-1 group-data-[orientation=vertical]/tabs:before:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:before:opacity-100",
         className
       )}

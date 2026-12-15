@@ -1,0 +1,124 @@
+{
+  "semantic": {
+    "color": {
+      "$type": "color",
+      "clean": {
+        "ink": {"$value": "{primitive.color.dark.ink}"},
+        "muted": {"$value": "{primitive.color.dark.muted}"},
+        "placeholder": {"$value": "{primitive.color.dark.placeholder}"},
+        "surface": {"$value": "{primitive.color.dark.surface}"},
+        "subtle": {"$value": "{primitive.color.dark.subtle}"},
+        "overlay": {"$value": "{primitive.color.dark.overlay}"},
+        "border": {"$value": "{primitive.color.dark.border}"},
+        "borderStrong": {"$value": "{primitive.color.dark.borderStrong}"},
+        "primary": {"$value": "{primitive.color.dark.ink}"},
+        "onPrimary": {"$value": "{primitive.color.clean.shade}"},
+        "focus": {"$value": "{primitive.color.dark.focus}"},
+        "danger": {"$value": "{primitive.color.dark.danger}"},
+        "dangerSoft": {"$value": "{primitive.color.dark.dangerSoft}"},
+        "warning": {"$value": "{primitive.color.dark.warning}"},
+        "warningSoft": {"$value": "{primitive.color.dark.warningSoft}"},
+        "success": {"$value": "{primitive.color.dark.success}"},
+        "successSoft": {"$value": "{primitive.color.dark.successSoft}"},
+        "info": {"$value": "{primitive.color.dark.info}"},
+        "infoSoft": {"$value": "{primitive.color.dark.infoSoft}"}
+      },
+      "text": {
+        "primary": {"$value": "{primitive.color.dark.ink}"},
+        "secondary": {"$value": "{primitive.color.dark.secondary}"},
+        "tertiary": {"$value": "{primitive.color.dark.tertiary}"},
+        "onAction": {"$value": "{primitive.color.clean.shade}"},
+        "link": {"$value": "{primitive.color.dark.link}"},
+        "onInverse": {"$value": "{primitive.color.clean.surface}"}
+      },
+      "surface": {
+        "background": {"$value": "{primitive.color.dark.canvas}"},
+        "sunken": {"$value": "{primitive.color.dark.sunken}"},
+        "raised": {"$value": "{primitive.color.dark.surface}"},
+        "overlay": {"$value": "{primitive.color.dark.overlay}"},
+        "neutral": {"$value": "{primitive.color.dark.neutral}"},
+        "selected": {"$value": "{primitive.color.dark.selected}"},
+        "warm": {"$value": "{primitive.color.dark.assist}"},
+        "decorative": {"$value": "{primitive.color.dark.accent}"},
+        "inverse": {"$value": "{primitive.color.clean.shade}"}
+      },
+      "action": {
+        "primary": {"$value": "{primitive.color.dark.ink}"},
+        "secondary": {"$value": "{primitive.color.dark.neutral}"}
+      },
+      "border": {
+        "subtle": {"$value": "{primitive.color.dark.border}"},
+        "strong": {"$value": "{primitive.color.dark.borderStrong}"},
+        "control": {"$value": "{primitive.color.dark.control}"}
+      },
+      "feedback": {
+        "info": {"$value": "{primitive.color.dark.link}"},
+        "success": {"$value": "{primitive.color.dark.success}"},
+        "error": {"$value": "{primitive.color.dark.danger}"},
+        "warning": {"$value": "{primitive.color.dark.warning}"},
+        "infoSoft": {"$value": "{primitive.color.dark.infoSoft}"},
+        "successSoft": {"$value": "{primitive.color.dark.successSoft}"},
+        "warningSoft": {"$value": "{primitive.color.dark.warningSoft}"},
+        "errorSoft": {"$value": "{primitive.color.dark.dangerSoft}"}
+      },
+      "palette": {
+        "blue": {"$value": "{primitive.color.dark.info}"},
+        "green": {"$value": "{primitive.color.dark.success}"},
+        "amber": {"$value": "{primitive.color.dark.amber}"},
+        "orange": {"$value": "{primitive.color.dark.orange}"},
+        "red": {"$value": "{primitive.color.dark.red}"},
+        "pink": {"$value": "{primitive.color.dark.pink}"},
+        "purple": {"$value": "{primitive.color.dark.purple}"},
+        "teal": {"$value": "{primitive.color.dark.teal}"},
+        "cyan": {"$value": "{primitive.color.dark.cyan}"}
+      },
+      "dataViz": {
+        "$description": "Vivid 六色描边区分系列，数据点配直接标注或间隔，浅色填充另配描边。",
+        "seriesFill": {
+          "1": {"$value": "{primitive.color.dark.fill1}"},
+          "2": {"$value": "{primitive.color.dark.fill2}"},
+          "3": {"$value": "{primitive.color.dark.fill3}"},
+          "4": {"$value": "{primitive.color.dark.fill4}"},
+          "5": {"$value": "{primitive.color.dark.fill5}"},
+          "6": {"$value": "{primitive.color.dark.fill6}"}
+        },
+        "series": {
+          "1": {"$value": "{primitive.color.dark.fill1}"},
+          "2": {"$value": "{primitive.color.dark.fill2}"},
+          "3": {"$value": "{primitive.color.dark.fill3}"},
+          "4": {"$value": "{primitive.color.dark.fill4}"},
+          "5": {"$value": "{primitive.color.dark.fill5}"},
+          "6": {"$value": "{primitive.color.dark.fill6}"}
+        }
+      }
+    },
+    "elevation": {
+      "$type": "shadow",
+      "card": {
+        "$value": {"offsetX": 0.0, "offsetY": 0.0, "blur": 0.0, "spread": 0.5, "color": "{primitive.color.dark.cardShadow}"}
+      },
+      "cardLift": {
+        "$value": {"offsetX": 0.0, "offsetY": 1.0, "blur": 2.0, "spread": 0.0, "color": "{primitive.color.dark.cardLiftShadow}"}
+      },
+      "cardBlur": {
+        "$value": {"offsetX": 0.0, "offsetY": 0.0, "blur": 0.0, "spread": 0, "color": "{primitive.color.dark.cardBlurShadow}"}
+      },
+      "popover": {
+        "$value": {"offsetX": 0.0, "offsetY": 0.0, "blur": 0.0, "spread": 0.5, "color": "{primitive.color.dark.popoverShadow}"}
+      },
+      "popoverLift": {
+        "$value": {
+          "offsetX": 0.0,
+          "offsetY": 12.0,
+          "blur": 32.0,
+          "spread": -8.0,
+          "color": "{primitive.color.dark.popoverLiftShadow}"
+        }
+      },
+      "popoverBlur": {
+        "$value": {"offsetX": 0.0, "offsetY": 0.0, "blur": 0.0, "spread": 0, "color": "{primitive.color.dark.cardBlurShadow}"}
+      }
+    },
+    "state": {"focus": {"ring": {"$value": "{primitive.color.dark.focus}"}}}
+  }
+}

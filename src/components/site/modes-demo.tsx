@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Info } from "lucide-react";
+import { Clock3, Info, Moon } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import type { SiteCopy } from "./content";
@@ -22,7 +22,7 @@ export function ModesDemo({ copy }: { copy: SiteCopy["modes"] }) {
   ];
 
   return (
-    <div role="group" aria-labelledby={`${id}-title`} className="site-reveal site-panel @container p-5 sm:p-6">
+    <div role="group" aria-labelledby={`${id}-title`} className="site-panel @container p-4 sm:p-6">
       <p id={`${id}-title`} className="text-sm font-semibold">
         {copy.demo.label}
       </p>
@@ -54,9 +54,11 @@ export function ModesDemo({ copy }: { copy: SiteCopy["modes"] }) {
       <div className="site-divided mt-6">
         {slots.map(({ slot, label }) => {
           const current = shop.tiers[slot];
+          const Icon = slot === "inHours" ? Clock3 : Moon;
           return (
             <div key={slot} className="py-4 first:pt-0 last:pb-0">
-              <p id={`${id}-${slot}`} className="text-sm font-semibold">
+              <p id={`${id}-${slot}`} className="flex items-center gap-2 text-sm font-semibold">
+                <Icon aria-hidden className="size-4" />
                 {label}
               </p>
               <ToggleGroup
@@ -105,7 +107,7 @@ export function ModesDemo({ copy }: { copy: SiteCopy["modes"] }) {
 
       {/* 只对 Shopee 店铺显示；TikTok Shop 店铺时留着位置不显示，换店铺时面板高度不变 */}
       <p id={`${id}-locked`} className={cn("site-rule-t mt-5 flex gap-2 pt-4 text-xs leading-relaxed text-muted-foreground", !locked && "invisible")}>
-        <span className="flex h-lh shrink-0 items-center text-(--semantic-color-text-link)">
+        <span className="flex h-lh shrink-0 items-center">
           <Info aria-hidden="true" className="size-4" />
         </span>
         <span>{copy.demo.autoLocked}</span>

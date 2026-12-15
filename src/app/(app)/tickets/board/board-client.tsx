@@ -2,7 +2,7 @@
 
 // PAGE-TICKETS-BOARD（/tickets/board）：四列看板；平台驱动卡片带锁、没有改状态菜单（REQ-TKT-003、API-TKT-001 view=board、API-TKT-004）。
 import { useQuery } from "@tanstack/react-query";
-import { LockIcon, MoreHorizontalIcon } from "lucide-react";
+import { AlertTriangleIcon, LockIcon, MoreHorizontalIcon } from "lucide-react";
 import Link from "next/link";
 import type { Me } from "@/contracts/auth";
 import { TYPE_LABEL, WAITING_LABEL, type BoardColumn, type TicketBoard, type TicketItem } from "@/contracts/tickets";
@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { ticketDescriptionText } from "@/lib/ticket-text";
 import { STATUS_OPTIONS, TicketsFrame, ticketsPoll, useChangeStatus } from "../tickets-shared";
 
 type ColKey = keyof TicketBoard["columns"];
@@ -95,7 +96,14 @@ function Card({ t, resolved, now, tz }: { t: TicketItem; resolved: boolean; now:
           <Link href={`/tickets/${t.id}`} className="focus-ring rounded-sm text-sm font-medium tabular-nums">
             {t.number}
           </Link>
-          <p className="text-xs text-muted-foreground">{TYPE_LABEL[t.type]}</p>
+          {t.type === "cancel_request" && t.status === "open" ? (
+            <p className="flex items-center gap-1 text-xs font-medium text-(--semantic-color-feedback-warning)" title={t.platformStatus ?? undefined}>
+              <AlertTriangleIcon className="size-3.5" aria-hidden />
+              取消申请待处理
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">{TYPE_LABEL[t.type]}</p>
+          )}
         </div>
         {resolved ? null : t.platformDriven ? (
           <Tooltip>
@@ -124,7 +132,7 @@ function Card({ t, resolved, now, tz }: { t: TicketItem; resolved: boolean; now:
           </DropdownMenu>
         )}
       </div>
-      <p className="truncate text-sm">{t.buyerName ?? t.description ?? TYPE_LABEL[t.type]}</p>
+      <p className="truncate text-sm">{t.buyerName ?? ticketDescriptionText(t.description) ?? TYPE_LABEL[t.type]}</p>
       <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <PlatformBadge platform={t.shop.platform} market={t.shop.market} />
         <span className="truncate">{t.shop.name}</span>

@@ -1,12 +1,14 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardListIcon, CornerDownLeftIcon, FilterXIcon, InboxIcon, PinIcon, SearchIcon, SearchXIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ClipboardListIcon, FilterXIcon, InboxIcon, PinIcon, SearchIcon, SearchXIcon, TimerIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ConversationList, ConversationListItem, ConvView } from "@/contracts/conversations";
+import { PlatformBadge } from "@/components/common/platform-badge";
 import { ShopFilter } from "@/components/common/shop-filter";
+import { conversationListKey } from "@/components/shell/nav-modules";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +17,7 @@ import { useMe } from "@/hooks/use-me";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AiTag, Avatar, listPoll, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
+import { Avatar, listPoll, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
 
 const VIEWS: ConvView[] = ["queue", "ai", "mine", "team", "done"];
 
@@ -62,7 +64,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   if (platform !== "all") qs.set("platform", platform);
   if (shopId !== "all") qs.set("shopId", shopId);
   const list = useInfiniteQuery({
-    queryKey: ["conversations", view, platform, shopId],
+    queryKey: conversationListKey(view, platform, shopId),
     queryFn: ({ pageParam }) => api.get<ConversationList>(`/api/v1/conversations?${qs.toString()}${pageParam ? `&cursor=${pageParam}` : ""}`),
     initialPageParam: "",
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -82,36 +84,35 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   const items = q ? loaded.filter((x) => [x.buyerName, x.shop.name, x.preview].some((t) => t.toLowerCase().includes(q))) : loaded;
 
   return (
-    <section aria-label="会话列表" className={cn("flex min-h-0 flex-col", className)}>
-      <div className="shrink-0 space-y-2 px-3 pt-3 pb-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <h1 className="truncate text-base font-semibold">{VIEW_LABEL[view]}</h1>
-          <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {me.data ? `${me.data.active.shops.length} 家店` : " "}
-            {counts ? ` · 待认领 ${counts.queue} · AI ${counts.ai}` : ""}
-          </p>
-        </div>
-        <div role="search" className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && query) {
-                e.preventDefault();
-                setQuery("");
-              }
-            }}
-            placeholder="搜索已载入的买家、店铺、消息"
-            aria-label="在已载入的会话里搜索买家、店铺或最新消息"
-            className="h-8 bg-card pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query && (
-            <button type="button" aria-label="清除搜索" onClick={() => setQuery("")} className="state-layer focus-ring absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground">
-              <XIcon className="size-3.5" aria-hidden="true" />
-            </button>
-          )}
+    <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-card", className)}>
+      <div className="shrink-0 space-y-2 border-b px-3 py-2.5">
+        <div className="flex items-center gap-2">
+          <h1 className="flex shrink-0 items-center gap-1.5 text-sm font-semibold max-md:sr-only">
+            {VIEW_LABEL[view]}
+            {counts?.[view] ? <span className="text-xs font-medium text-muted-foreground tabular-nums">{counts[view]}</span> : null}
+          </h1>
+          <div role="search" className="relative min-w-0 flex-1">
+            <SearchIcon className="pointer-events-none absolute top-1/2 z-10 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.preventDefault();
+                  setQuery("");
+                }
+              }}
+              placeholder="搜索会话"
+              aria-label="在已载入的会话里搜索买家、店铺或最新消息"
+              className="h-8 border-transparent bg-muted pr-8 pl-8 shadow-none md:text-xs [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button type="button" aria-label="清除搜索" onClick={() => setQuery("")} className="state-layer focus-ring absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground">
+                <XIcon className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
         <div className="flex gap-1.5">
           <Select
@@ -121,7 +122,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
               set({ platform: v === "all" ? null : v, ...(keepShop ? {} : { shop: null }) });
             }}
           >
-            <SelectTrigger size="sm" aria-label="按平台筛选" className="min-w-0 flex-1 text-xs data-[size=sm]:h-7">
+            <SelectTrigger size="sm" aria-label="按平台筛选" className="min-w-0 flex-1 text-xs data-[size=sm]:h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -131,7 +132,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
               {allShops.some((x) => x.platform === "tiktok") && <SelectItem value="tiktok">TikTok</SelectItem>}
             </SelectContent>
           </Select>
-          <ShopFilter shops={shops} disconnected={disconnectedShops} value={shopId} onChange={(v) => set({ shop: v === "all" ? null : v })} className="flex-[1.4] text-xs data-[size=sm]:h-7" />
+          <ShopFilter shops={shops} disconnected={disconnectedShops} value={shopId} onChange={(v) => set({ shop: v === "all" ? null : v })} className="flex-[1.4] text-xs data-[size=sm]:h-8" />
         </div>
         {q && loaded.length > 0 && (
           <p className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
@@ -180,7 +181,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
             </div>
           )
         ) : (
-          <ul className="space-y-0.5 px-2 pb-2">
+          <ul className="px-1.5 py-1">
             {items.map((item) => (
               <li key={item.id}>
                 <Row item={item} href={hrefFor(item.id)} selected={item.id === selectedId} tz={tz} view={view} now={list.dataUpdatedAt} />
@@ -229,107 +230,62 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
       }}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        // 圆角行左右内缩；当前会话白底，悬停由 state-layer 叠浅色。焦点环画在行内侧，滚动容器不会裁掉它的边
-        "state-layer focus-ring relative block rounded-lg px-2.5 py-2 [--focus-ring-offset:calc(var(--focus-ring-width)*-1)]",
-        selected && "bg-card shadow-xs ring-1 ring-border",
+        "state-layer focus-ring group/row flex min-h-[5.125rem] items-start gap-2.5 rounded-md px-2.5 py-3 [--focus-ring-offset:-2px]",
+        selected && "bg-accent",
       )}
     >
-      <span className="flex gap-2.5">
-        <Avatar name={item.buyerName} src={item.buyerAvatarUrl} className="mt-0.5 size-9" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.buyerName}</span>
-            {item.pinned && <PinIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="置顶" />}
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{time}</span>
+      <span className="relative mt-0.5 shrink-0">
+        <Avatar name={item.buyerName} src={item.buyerAvatarUrl} />
+        {item.pinned && (
+          <span className={cn("absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-card text-muted-foreground shadow-field", !selected && "pointer-fine:opacity-0 group-focus-visible/row:opacity-100 group-hover/row:opacity-100")}>
+            <PinIcon className="size-3" aria-label="置顶" />
           </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {item.shop.platform === "shopee" ? "Shopee" : "TikTok"} · {item.shop.market} · {item.shop.name}
-          </span>
-        </span>
-      </span>
-      <span className="mt-1 line-clamp-2 text-xs leading-relaxed [overflow-wrap:anywhere]">
-        {draft ? (
-          <>
-            <span className="font-semibold">草稿：</span>
-            {draft}
-          </>
-        ) : (
-          item.preview
         )}
       </span>
-      <StatusLine item={item} view={view} />
-      {ticket && (
-        <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-          {ticket.overdue ? <TriangleAlertIcon className="size-3.5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden="true" /> : <ClipboardListIcon className="size-3.5 shrink-0" aria-hidden="true" />}
-          <span className="truncate">
-            工单 {ticket.number}
-            {ticket.dueAt ? ` · ${remainText(ticket.dueAt, now)}` : ""}
-            {item.openTickets.length > 1 ? ` 等 ${item.openTickets.length} 张` : ""}
-          </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={item.buyerName}>{item.buyerName}</span>
+          {item.waitingSinceSec !== null ? (
+            <span
+              className={cn("inline-flex shrink-0 items-center gap-1 text-xs tabular-nums", item.overdue ? "font-medium text-destructive" : "text-muted-foreground")}
+              title={`${item.overdue ? "超过接待时限 · " : ""}最近消息 ${time}`}
+            >
+              {item.overdue ? <TriangleAlertIcon className="size-3.5" aria-label="超过接待时限" /> : <TimerIcon className="size-3.5" />}
+              {waitedText(item.waitingSinceSec)}
+            </span>
+          ) : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{time}</span>}
         </span>
-      )}
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <PlatformBadge platform={item.shop.platform} market={item.shop.market} className="h-auto border-0 px-0" />
+          <span className="min-w-0 truncate" title={item.shop.name}>{item.shop.name}</span>
+          <RowState item={item} view={view} />
+        </span>
+        <span className="block truncate text-[13px] leading-5">
+          {draft ? <><span className="font-medium text-(--semantic-color-text-link)">草稿 · </span>{draft}</> : item.preview || "暂无消息"}
+        </span>
+        {ticket && (
+          <span className={cn("mt-0.5 flex items-center gap-1 text-xs", ticket.overdue ? "text-destructive" : "text-muted-foreground")}>
+            {ticket.overdue ? <TriangleAlertIcon className="size-3.5 shrink-0" /> : <ClipboardListIcon className="size-3.5 shrink-0" />}
+            <span className="truncate">
+              工单 {ticket.number}
+              {ticket.dueAt ? ` · ${remainText(ticket.dueAt, now)}` : ""}
+              {item.openTickets.length > 1 ? ` 等 ${item.openTickets.length} 张` : ""}
+            </span>
+          </span>
+        )}
+      </span>
     </Link>
   );
 }
 
-/** 平台后台有人回复过、Shopilot 里没有处理人的会话（DESIGN §13 PAGE-WB 会话列表） */
-function BackendTag() {
-  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm border border-border px-1.5 text-xs whitespace-nowrap text-muted-foreground">平台后台</span>;
-}
-
-function StatusLine({ item, view }: { item: ConversationListItem; view: ConvView }) {
-  // 他人处理中：等待提示前也要标出处理人；没有处理人的是平台后台在处理，标「平台后台」
-  const backend = item.handlingState === "human" && !item.claimedBy;
-  const tag = backend ? <BackendTag /> : null;
-  const who = view === "team" && item.claimedBy && <span className="min-w-0 truncate">{item.claimedBy.name}</span>;
-  if (item.overdue && item.waitingSinceSec !== null) {
-    return (
-      <span className="mt-1 flex items-center gap-1 rounded-md bg-(--semantic-color-surface-warm) px-1.5 py-1 text-xs font-medium text-(--semantic-color-feedback-warning)">
-        {tag}
-        <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        {who}
-        <span className={cn("flex min-w-0 flex-wrap items-center gap-x-1", who && "shrink-0")}>
-          <span className="whitespace-nowrap">{waitedText(item.waitingSinceSec)}</span>
-          <span className="whitespace-nowrap">· 超过接待时限</span>
-        </span>
-      </span>
-    );
-  }
-  if (item.handlingState === "bot") {
-    return (
-      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <AiTag />
-        {item.draftPending ? "草稿待审" : "AI 接待中"} · {STAGE_LABEL[item.stage]}
-      </span>
-    );
-  }
-  if (item.pinned && item.waitingSinceSec !== null) {
-    return (
-      <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-        {tag}
-        <CornerDownLeftIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        {who}
-        <span className={who ? "shrink-0" : undefined}>
-          {item.handlingState === "awaiting_human" ? "待认领" : "买家再回复"} · {waitedText(item.waitingSinceSec)}
-        </span>
-      </span>
-    );
-  }
-  if (backend) {
-    return (
-      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-        {tag}
-        <span className="truncate">有人回复过 · 可认领接手</span>
-      </span>
-    );
-  }
-  if (view === "team" || (item.handlingState === "human" && item.claimedBy)) {
-    return (
-      <span className="mt-0.5 flex gap-1 text-xs text-muted-foreground">
-        <span className="truncate">{item.claimedBy?.name ?? "平台后台"}</span>
-        <span className="shrink-0">处理中</span>
-      </span>
-    );
-  }
-  return <span className="mt-0.5 block text-xs text-muted-foreground">{STAGE_LABEL[item.stage]}</span>;
+function RowState({ item, view }: { item: ConversationListItem; view: ConvView }) {
+  if (item.handlingState === "bot")
+    return <span className="shrink-0 font-medium text-(--semantic-color-text-link)">{item.draftPending ? "草稿待审" : "AI 接待中"}</span>;
+  if (item.handlingState === "human" && !item.claimedBy)
+    return <span className="shrink-0 font-medium text-foreground" title="平台后台有人回复过，可认领接手">平台后台</span>;
+  if (view === "team" && item.claimedBy)
+    return <span className="max-w-[35%] shrink-0 truncate font-medium text-foreground" title={item.claimedBy.name}>{item.claimedBy.name}</span>;
+  if (view === "mine" && item.pinned) return <span className="shrink-0 text-(--semantic-color-text-link)">买家再回复</span>;
+  if (view === "done" || view === "mine") return <span className="shrink-0">{STAGE_LABEL[item.stage]}</span>;
+  return null;
 }

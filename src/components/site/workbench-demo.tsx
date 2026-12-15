@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import { ChartColumn, Check, CheckCheck, ClipboardCheck, Inbox, Info, Languages, MessagesSquare, RotateCcw, Send, TriangleAlert, Truck } from "lucide-react";
+import { BookOpenCheck, ChartColumn, Check, CheckCheck, ClipboardCheck, Inbox, Info, Languages, MessagesSquare, Package, RotateCcw, Send, Ticket, TriangleAlert, Truck, UserRoundCheck } from "lucide-react";
+import { Lockup } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SiteCopy } from "./content";
@@ -29,6 +30,8 @@ import {
 import "./workbench-demo.css";
 
 type Copy = SiteCopy["demo"];
+
+const GUIDE_ICONS = { translation: Languages, citation: BookOpenCheck, claim: UserRoundCheck };
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -119,20 +122,24 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
         if (e.animationName.startsWith("wbd-spot")) dispatch({ type: "spotDone" });
       }}
     >
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-sm font-medium">{copy.tryLabel}</span>
-        {DEMO_GUIDES.map((g) => (
-          <Button key={g} type="button" variant="outline" size="sm" className="rounded-full" onClick={() => dispatch({ type: "guide", guide: g })}>
-            {copy.guides[g]}
-          </Button>
-        ))}
-        <Button type="button" variant="ghost" size="sm" className="ml-auto rounded-full" onClick={() => dispatch({ type: "reset" })}>
+      <div className="mb-3 grid grid-cols-2 gap-2 @3xl:flex @3xl:flex-wrap @3xl:items-center">
+        <span className="sr-only text-sm font-medium @3xl:not-sr-only">{copy.tryLabel}</span>
+        {DEMO_GUIDES.map((g) => {
+          const Icon = GUIDE_ICONS[g];
+          return (
+            <Button key={g} type="button" variant="outline" size="sm" className="h-auto min-h-8 gap-1.5 px-2 py-1.5 text-xs text-balance whitespace-normal @3xl:px-3 @5xl:text-sm" onClick={() => dispatch({ type: "guide", guide: g })}>
+              <Icon aria-hidden />
+              {copy.guides[g]}
+            </Button>
+          );
+        })}
+        <Button type="button" variant="ghost" size="sm" className="h-auto min-h-8 gap-1.5 px-2 py-1.5 text-xs whitespace-normal text-muted-foreground @3xl:ml-auto @5xl:text-sm" onClick={() => dispatch({ type: "reset" })}>
           <RotateCcw aria-hidden />
           {copy.reset}
         </Button>
       </div>
 
-      <div className="site-panel overflow-clip font-sans text-foreground">
+      <div className="wbd-window site-panel overflow-clip text-foreground">
         <div className="wbd-body">
           {/* 会话列表（≥48rem） */}
           <div className="wbd-rule-r hidden min-h-0 flex-col @3xl:flex">
@@ -151,7 +158,7 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
           <div className="flex min-w-0 flex-col @3xl:min-h-0">
             {list.length > 0 && (
               <div className="site-rule-b @3xl:hidden">
-                <ul ref={switcherRef} data-hscroll="intended" aria-label={copy.switcherLabel} className="wbd-switcher flex gap-2 px-4 py-3">
+                <ul ref={switcherRef} data-hscroll="intended" aria-label={copy.switcherLabel} className="wbd-switcher flex gap-1.5 px-3 py-2">
                   {list.map((c) => {
                     const selected = c.id === state.selectedId;
                     return (
@@ -160,7 +167,7 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
                           type="button"
                           aria-current={selected ? "true" : undefined}
                           onClick={() => select(c.id)}
-                          className={cn("state-layer focus-ring inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm whitespace-nowrap", selected ? "bg-accent font-semibold text-(--semantic-color-text-link)" : "wbd-control bg-card")}
+                          className={cn("state-layer focus-ring inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm whitespace-nowrap", selected ? "bg-accent font-semibold text-(--semantic-color-text-link)" : "wbd-control bg-card")}
                         >
                           <span>{c.buyer}</span>
                           <span className="text-xs font-normal text-muted-foreground">{c.market}</span>
@@ -177,7 +184,7 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
                 <div className="site-rule-b flex items-start gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="truncate font-semibold">{current.buyer}</span>
+                      <span className="truncate text-sm font-semibold">{current.buyer}</span>
                       <PlatformTag c={current} />
                       <span className="truncate text-sm text-muted-foreground">{current.shop}</span>
                     </div>
@@ -197,7 +204,7 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
                 </div>
 
                 {current.view === "queue" && current.waited && (
-                  <p className="flex items-start gap-2 bg-(--semantic-color-surface-warm) px-4 py-2 text-xs text-(--semantic-color-feedback-warning)">
+                  <p className="flex items-start gap-2 bg-(--semantic-color-feedback-warning-soft) px-4 py-2 text-xs text-(--semantic-color-feedback-warning)">
                     <TriangleAlert className="size-4 shrink-0" aria-hidden />
                     <span className="tabular-nums">{current.waited}</span>
                   </p>
@@ -210,7 +217,7 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
                 </div>
 
                 {draft && (
-                  <div role="group" aria-label={copy.aiDraft} className="mx-4 mt-1 rounded-lg bg-(--semantic-color-surface-warm) px-4 py-3">
+                  <div role="group" aria-label={copy.aiDraft} className="wbd-ring mx-3 mt-1 rounded-lg bg-background px-3 py-3 sm:mx-4 sm:px-4">
                     <p className="flex items-center gap-2 text-xs">
                       <AiTag label={copy.aiTag} />
                       <span className="font-semibold">{copy.aiDraft}</span>
@@ -239,7 +246,7 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
                         <span className="tabular-nums">{copy.step.replace("{n}", String(draft.card.step))}</span>
                       </p>
                     )}
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-1.5">
                       <Button type="button" size="sm" onClick={() => dispatch({ type: "sendDraft" })}>
                         <Send aria-hidden />
                         {copy.sendDraft}
@@ -338,8 +345,8 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
           <BuyerPanel c={current} copy={copy} />
         </div>
 
-        {/* 深色底栏：工作台三个筛选可点；工单、看板只是标签 */}
-        <div className="wbd-bar flex items-center gap-3 bg-(--semantic-color-surface-inverse) px-3 py-2 text-sm text-(--semantic-color-text-on-inverse)">
+        {/* 底栏：工作台三个筛选可点；工单、看板只是标签 */}
+        <div className="site-rule-t flex items-center gap-3 bg-background px-2 py-2 text-xs @3xl:px-3 @3xl:text-sm">
           <div role="group" aria-label={copy.workbench} className="flex min-w-0 flex-1 items-center gap-1 @3xl:flex-none">
             <span aria-hidden className="hidden items-center gap-2 px-2 font-semibold @3xl:inline-flex">
               <MessagesSquare className="size-4" />
@@ -354,8 +361,8 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
                   aria-pressed={on}
                   onClick={() => dispatch({ type: "view", view: v })}
                   className={cn(
-                    "state-layer focus-ring inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 whitespace-nowrap @3xl:flex-none @3xl:px-3",
-                    on ? "bg-(--semantic-color-text-on-inverse) font-semibold text-foreground" : "text-(--semantic-color-text-on-inverse)/75",
+                    "state-layer focus-ring inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 whitespace-nowrap @3xl:flex-none @3xl:gap-1.5 @3xl:px-3",
+                    on ? "bg-card font-semibold text-foreground shadow-field" : "text-muted-foreground",
                   )}
                 >
                   <span>{copy.views[v]}</span>{" "}
@@ -368,20 +375,19 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
             })}
           </div>
           <span aria-hidden className="wbd-vsep hidden shrink-0 @3xl:block" />
-          <span className="hidden items-center gap-2 text-(--semantic-color-text-on-inverse)/60 @3xl:inline-flex">
+          <span className="hidden items-center gap-2 text-muted-foreground @3xl:inline-flex">
             <ClipboardCheck className="size-4" aria-hidden />
             {copy.tickets}
           </span>
-          <span className="hidden items-center gap-2 text-(--semantic-color-text-on-inverse)/60 @3xl:inline-flex">
+          <span className="hidden items-center gap-2 text-muted-foreground @3xl:inline-flex">
             <ChartColumn className="size-4" aria-hidden />
             {copy.dashboard}
           </span>
-          {/* eslint-disable-next-line @next/next/no-img-element -- 本地 SVG 字标，原样显示 */}
-          <img src="/brand/wordmark-reverse.svg" alt="" width={272} height={64} className="ml-auto hidden h-4 w-auto @3xl:block" />
+          <Lockup className="ml-auto hidden h-4 @3xl:block" />
         </div>
       </div>
 
-      <p className="mt-3 text-xs text-foreground">{copy.sample}</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{copy.sample}</p>
     </section>
   );
 }
@@ -397,8 +403,8 @@ function ListRow({ c, copy, selected, onSelect }: { c: DemoConversation; copy: C
   return (
     <li className="site-rule-b">
       <button type="button" aria-current={selected ? "true" : undefined} onClick={onSelect} className={cn("wbd-inset state-layer focus-ring relative flex w-full items-start gap-3 px-4 py-3 text-left", selected && "bg-accent")}>
-        {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-(--semantic-color-text-link)" />}
-        <Avatar name={c.buyer} className="size-10 text-sm" />
+        {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-(--semantic-color-text-link)" />}
+        <Avatar name={c.buyer} className="size-8 text-sm" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex min-w-0 items-baseline gap-2">
             <span className="min-w-0 truncate text-sm font-semibold">{c.buyer}</span>
@@ -503,7 +509,7 @@ function BuyerPanel({ c, copy }: { c: DemoConversation | undefined; copy: Copy }
       {c && (
         <>
           <div className="flex flex-col items-start gap-2 px-4 py-4">
-            <Avatar name={c.buyer} className="size-12 text-base" />
+            <Avatar name={c.buyer} className="size-10 text-base" />
             <p className="font-semibold">{c.buyer}</p>
             <div className="flex flex-wrap items-center gap-2">
               <PlatformTag c={c} />
@@ -523,7 +529,10 @@ function BuyerPanel({ c, copy }: { c: DemoConversation | undefined; copy: Copy }
             </ol>
           </div>
           <div className="site-rule-t px-4 py-4">
-            <p className="text-xs font-semibold text-muted-foreground">{p.order}</p>
+            <p className="flex items-center gap-2 text-xs font-semibold">
+              <Package aria-hidden className="size-4" />
+              {p.order}
+            </p>
             {c.order ? (
               <div className="mt-2 flex flex-col gap-1.5 text-sm">
                 <p className="flex flex-wrap items-center justify-between gap-x-2">
@@ -542,7 +551,10 @@ function BuyerPanel({ c, copy }: { c: DemoConversation | undefined; copy: Copy }
             )}
           </div>
           <div className="site-rule-t px-4 py-4">
-            <p className="text-xs font-semibold text-muted-foreground">{p.tickets}</p>
+            <p className="flex items-center gap-2 text-xs font-semibold">
+              <Ticket aria-hidden className="size-4" />
+              {p.tickets}
+            </p>
             <p className="mt-2 text-sm text-muted-foreground">{p.noTicket}</p>
           </div>
         </>
@@ -553,7 +565,7 @@ function BuyerPanel({ c, copy }: { c: DemoConversation | undefined; copy: Copy }
 
 function Avatar({ name, className }: { name: string; className?: string }) {
   return (
-    <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-full bg-(--semantic-color-surface-decorative) font-semibold text-foreground", className)}>
+    <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-full bg-muted font-semibold text-foreground", className)}>
       {buyerInitial(name)}
     </span>
   );
@@ -574,7 +586,7 @@ function Tag({ children }: { children: ReactNode }) {
   return <span className="wbd-ring inline-flex h-5 shrink-0 items-center rounded-sm bg-card px-1.5 text-xs whitespace-nowrap text-muted-foreground">{children}</span>;
 }
 
-/** 「AI」小标：可可底、浅色字 */
+/** 「AI」小标 */
 function AiTag({ label }: { label: string }) {
-  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-(--semantic-color-surface-inverse) px-1.5 text-xs font-semibold text-(--semantic-color-text-on-inverse)">{label}</span>;
+  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-primary px-1.5 text-xs font-semibold text-primary-foreground">{label}</span>;
 }

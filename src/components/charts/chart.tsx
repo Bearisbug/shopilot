@@ -24,7 +24,7 @@ import { Chart } from "react-chartjs-2";
 // 通用 <Chart type> 不会自带控制器，用到的图表类型都要在这里注册；漏注册时直接打开该页会报「is not a registered controller」
 ChartJS.register(BarController, DoughnutController, LineController, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend, Filler);
 
-/** 图表配色只取 brand/ 的 tokens（VIS-014）：单系列主数据用焦糖 text.link + 斜纹；多系列用 dataViz.series */
+/** 图表配色只取 brand/ 的 tokens（VIS-014）：单系列主数据用 text.link + 斜纹；多系列用 dataViz.series */
 export type BrandColors = { link: string; muted: string; text: string; border: string; surface: string; raised: string; series: string[]; success: string; warning: string; error: string; decorative: string };
 
 function read(): BrandColors | null {
@@ -46,7 +46,7 @@ function read(): BrandColors | null {
   };
 }
 
-/** 全局默认：字体与正文同一套，tooltip 白底细边框圆角 8（与原型一致）。各页传入的 options 覆盖不到这里，不会退回 Chart.js 的默认黑底 */
+/** 全局默认：字体与正文同一套，tooltip 与面板同色。各页传入的 options 覆盖不到这里，不会退回 Chart.js 的默认黑底 */
 function applyDefaults(c: BrandColors | null): BrandColors | null {
   if (!c) return c;
   ChartJS.defaults.font.family = getComputedStyle(document.body).fontFamily;
@@ -59,7 +59,7 @@ function applyDefaults(c: BrandColors | null): BrandColors | null {
     footerColor: c.muted,
     borderColor: c.border,
     borderWidth: 1,
-    cornerRadius: 8,
+    cornerRadius: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--aui-radius")),
     padding: 8,
     titleFont: { size: 12, weight: 600 },
     bodyFont: { size: 12 },
@@ -68,17 +68,23 @@ function applyDefaults(c: BrandColors | null): BrandColors | null {
   return c;
 }
 
-let cached: BrandColors | null = null;
-const subscribe = () => () => {};
+const darkMode = "(prefers-color-scheme: dark)";
+let cached: { dark: boolean; colors: BrandColors | null } | undefined;
+function snapshot() {
+  const dark = window.matchMedia(darkMode).matches;
+  if (cached?.dark !== dark) cached = { dark, colors: applyDefaults(read()) };
+  return cached.colors;
+}
+function subscribe(notify: () => void) {
+  const query = window.matchMedia(darkMode);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
 export function useBrandColors(): BrandColors | null {
-  return useSyncExternalStore(
-    subscribe,
-    () => (cached ??= applyDefaults(read())),
-    () => null,
-  );
+  return useSyncExternalStore(subscribe, snapshot, () => null);
 }
 
-/** 斜纹填充：设计系统 v5「斜纹填充用于主数据」 */
+/** 用斜纹区分主数据，颜色之外再给出纹理线索。 */
 export function stripes(color: string, bg?: string): CanvasPattern | string {
   if (typeof document === "undefined") return color;
   const c = document.createElement("canvas");

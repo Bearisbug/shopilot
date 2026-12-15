@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api, errorText, newKey } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
 import { OrdersDialogs } from "../orders-dialogs";
-import { OrdersTabs, pillClass, useUrlParams } from "../orders-frame";
+import { pillClass, useUrlParams } from "../orders-frame";
 
 const RESENDABLE = new Set(["failed", "bounced", "skipped"]);
 
@@ -48,7 +48,7 @@ export function InvoicesClient({ me }: { me: Me }) {
   return (
     <PageScroll>
       <PageActions>
-        <Button variant="outline" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
+        <Button size="sm" className="max-md:min-h-11" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
           <FilePlusIcon />
           新建发票
         </Button>
@@ -57,9 +57,7 @@ export function InvoicesClient({ me }: { me: Me }) {
         title="订单与开票"
         facts={first ? `本月开票 ${first.stats.thisMonth} 张 · 累计 ${first.stats.total} 张 · 编号 INV / RCT-年份-6 位序号` : " "}
         className="sticky top-0 z-10 bg-background pb-3"
-      >
-        <OrdersTabs />
-      </PageHeader>
+      />
       <section aria-labelledby="invoices-title">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border py-3">
           <div className="min-w-0 flex-1">
@@ -92,7 +90,7 @@ export function InvoicesClient({ me }: { me: Me }) {
             title={kind === "all" ? "还没有开过发票" : "没有这个类型的发票"}
               description="在会话右栏或订单详情里点「开票」，生成的发票会记在这里。"
               action={
-                <Button variant="outline" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
+                <Button size="sm" className="max-md:min-h-11" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
                   新建发票
                 </Button>
               }

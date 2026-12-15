@@ -1,18 +1,12 @@
 /* 官网首屏之后各区块（site-sections.tsx、modes-demo.tsx）自己的样式。基础类（.site-section、.site-panel、.site-rule-t 等）在 site.css。
    数值只取 brand/tokens.css 的变量；细线用 inset 阴影画（VIS-020）。 */
 
-/* ---------- 细线 ----------
-   border-subtle 在浅暖灰（muted）底上和背景几乎一样，muted 区块与小标签改用它与控件边框的混色 */
-.site-on-muted,
-.site-chip {
-  --site-line: color-mix(in oklab, var(--semantic-color-border-control) 40%, var(--semantic-color-border-subtle));
-}
 .site-divided > * + *,
 .site-topline {
-  box-shadow: inset 0 var(--semantic-layout-hairline) 0 var(--site-line, var(--semantic-color-border-subtle));
+  box-shadow: inset 0 var(--semantic-layout-hairline) 0 var(--semantic-color-border-subtle);
 }
 .site-chip {
-  box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--site-line);
+  box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--semantic-color-border-strong);
 }
 
 /* 示意图里的按钮外观：不是按钮，不接指针（也就没有悬停态），不进 Tab 序 */
@@ -96,7 +90,7 @@
   box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--semantic-color-border-control);
 }
 .site-modes-table tbody > tr > * {
-  box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--site-line, var(--semantic-color-border-subtle));
+  box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--semantic-color-border-subtle);
 }
 .site-modes-table tbody th {
   inline-size: 20%;
@@ -111,7 +105,7 @@
   }
   .site-modes-table tbody > tr {
     padding-block: var(--primitive-dimension-space-4);
-    box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--site-line, var(--semantic-color-border-subtle));
+    box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--semantic-color-border-subtle);
   }
   .site-modes-table tbody > tr > * {
     inline-size: auto;
@@ -142,14 +136,8 @@
 .site-faq summary::-webkit-details-marker {
   display: none;
 }
-.site-faq-icon {
-  rotate: -90deg;
-}
-.site-faq-icon:dir(rtl) {
-  rotate: 90deg;
-}
 .site-faq details[open] > summary .site-faq-icon {
-  rotate: 0deg;
+  rotate: 180deg;
 }
 @media (prefers-reduced-motion: no-preference) {
   .site-faq-icon {

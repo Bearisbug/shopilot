@@ -7,7 +7,7 @@ import { zhCN } from "react-day-picker/locale"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 
-// shadcn/ui Calendar（react-day-picker v9）；默认中文、周一开头。区间两端用主色填充，中间用选中底色（设计系统 v5：芒果只做填充）。
+// shadcn/ui Calendar（react-day-picker v9）；默认中文、周一开头。区间两端用主色填充，中间用选中底色。
 function Calendar({
   className,
   classNames,

@@ -111,7 +111,7 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
     <div role="group" aria-label="AI 草稿" className="mx-4 mb-2 flex min-h-0 flex-col rounded-xl border border-border bg-(--semantic-color-surface-warm) px-3.5 py-3">
       <p className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <AiTag />
-        <span className="font-medium text-foreground">AI 草稿</span>
+        <span className="font-medium text-foreground">草稿</span>
         <span aria-hidden>·</span>
         <span>{STAGE_LABEL[detail.segment?.stage ?? "unknown"]}</span>
         <span aria-hidden>·</span>
@@ -125,7 +125,7 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
         <Citations items={draft.citations} className="mt-2" />
         <DraftCardLine card={draft.card} className="mt-1" />
       </div>
-      <div className="mt-2.5 flex shrink-0 flex-wrap items-center gap-2">
+      <div className="mt-2.5 flex shrink-0 flex-wrap items-center gap-2 max-md:gap-1 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2">
         <Button size="sm" disabled={!can || send.isPending} onClick={() => send.mutate({ type: "text", text: draft.text, draftId: draft.id, disposition: "sent" })}>
           {send.isPending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
           {claimed ? "发送草稿" : "认领并发送"}
@@ -294,12 +294,12 @@ export function Composer({
   };
 
   return (
-    <div className="@container/composer shrink-0 px-4 pt-1 pb-4">
+    <div className="@container/composer mx-3 mt-1 mb-3 shrink-0 rounded-lg border border-(--aui-border-strong) bg-card shadow-field has-[[aria-invalid=true]]:border-destructive has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-1 has-[textarea:focus]:outline-ring md:mx-4 md:mb-4">
       <label htmlFor="wb-reply" className="sr-only">
         回复 {c.buyerName}
       </label>
       {/* 工具条在输入盒子上方（REQ-OPS-003）。窄屏有译文时，预览和发送一起换行，发送始终靠输入框右上角。 */}
-      <div className={cn("flex items-center gap-1 px-3 pb-1.5 @max-xs/composer:gap-0 @max-xs/composer:px-1", pre.state.status !== "idle" && "@max-lg/composer:flex-wrap")}>
+      <div className={cn("flex items-center gap-1 border-b px-3 py-1.5 max-md:py-1 @max-sm/composer:gap-0 @max-sm/composer:px-1", pre.state.status !== "idle" && "@max-lg/composer:flex-wrap")}>
         <Select
           value={sendLang}
           onValueChange={(v) => {
@@ -307,8 +307,14 @@ export function Composer({
             setTranslateTo(v);
           }}
         >
-          <SelectTrigger size="sm" aria-label="发送前翻译" className="-ml-2.5 min-w-0 border-0 bg-transparent shadow-none @max-xs/composer:ml-0 @max-xs/composer:gap-1 @max-xs/composer:px-1">
-            <SelectValue />
+          <SelectTrigger size="sm" aria-label="发送前翻译" className="-ml-2.5 min-w-0 border-0 bg-transparent shadow-none max-md:data-[size=sm]:h-11 @max-sm/composer:ml-0 @max-sm/composer:gap-1 @max-sm/composer:px-1 @max-xs/composer:gap-0.5 @max-xs/composer:px-0 @max-xs/composer:text-xs @max-xs/composer:[&>svg]:size-3">
+            <SelectValue>
+              {sendLang === "none" ? (
+                <>不翻译{draftLang && <span className="@max-sm/composer:hidden"> · 已插入{LANG_LABEL[draftLang]}版</span>}</>
+              ) : (
+                <><span className="@max-xs/composer:hidden">译成</span>{LANG_LABEL[sendLang]}</>
+              )}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">{draftLang ? `不翻译 · 已插入${LANG_LABEL[draftLang]}版` : "不翻译"}</SelectItem>
@@ -319,28 +325,28 @@ export function Composer({
             ))}
           </SelectContent>
         </Select>
-        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border @max-xs/composer:hidden" />
+        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border @max-sm/composer:hidden" />
         <Tip label={`添加图片或视频（${rule}；也可直接粘贴），和文字一起发`}>
-          <Button variant="ghost" size="icon-sm" aria-label={`添加图片或视频（${rule}）`} onClick={() => fileRef.current?.click()} className="shrink-0">
+          <Button variant="ghost" size="icon-sm" aria-label={`添加图片或视频（${rule}）`} onClick={() => fileRef.current?.click()} className="shrink-0 max-md:size-11">
             <ImageIcon />
           </Button>
         </Tip>
         {tiktok && (
           <Tip label="发卡片：订单、物流、退货退款">
-            <Button variant="ghost" size="icon-sm" aria-label="发卡片" onClick={() => set({ dialog: "cards" }, "push")} className="shrink-0">
+            <Button variant="ghost" size="icon-sm" aria-label="发卡片" onClick={() => set({ dialog: "cards" }, "push")} className="shrink-0 max-md:size-11">
               <LayoutGridIcon />
             </Button>
           </Tip>
         )}
         {tiktok && detail.capabilities.coupons && (
           <Tip label="发优惠券">
-            <Button variant="ghost" size="icon-sm" aria-label="发优惠券" onClick={() => set({ dialog: "coupons" }, "push")} className="shrink-0">
+            <Button variant="ghost" size="icon-sm" aria-label="发优惠券" onClick={() => set({ dialog: "coupons" }, "push")} className="shrink-0 max-md:size-11">
               <TicketPercentIcon />
             </Button>
           </Tip>
         )}
         <Tip label="快捷回复（也可在输入框输入 / 唤起）">
-          <Button variant="ghost" size="icon-sm" aria-label="快捷回复（也可在输入框输入 / 唤起）" onClick={() => set({ dialog: "replies" }, "push")} className="shrink-0">
+          <Button variant="ghost" size="icon-sm" aria-label="快捷回复（也可在输入框输入 / 唤起）" onClick={() => set({ dialog: "replies" }, "push")} className="shrink-0 max-md:size-11">
             <ZapIcon />
           </Button>
         </Tip>
@@ -350,18 +356,17 @@ export function Composer({
             {length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
           </span>
           <Tip label="发送（⌘ / Ctrl + Enter）">
-            <Button size="icon-sm" aria-label={sending ? "发送中" : "发送"} disabled={!canSubmit} onClick={submit} className="-mr-1 shrink-0 rounded-full">
+            <Button size="icon-sm" aria-label={sending ? "发送中" : "发送"} disabled={!canSubmit} onClick={submit} className="-mr-1 shrink-0 max-md:mr-0 max-md:size-11">
               {sending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
             </Button>
           </Tip>
         </div>
       </div>
       <Popover open={slash.open} onOpenChange={(o) => !o && slash.dismiss()}>
-        {/* 白色圆角输入盒子：提示、文字区、附件、超限说明共用 px-3 这一条左右缘；聚焦态只挂在盒子上（描边换焦点色加一圈淡焦点环），文字区自身不出焦点环。
-            焦点期间的透明 outline 只在强制颜色模式下被系统着色，兜住描边换色在该模式下失效（A11Y-008） */}
+        {/* 浮层锚在文字区，工具栏和文字区共享外框。 */}
         <PopoverAnchor asChild>
           <div
-            className="flex flex-col rounded-xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 focus-within:outline focus-within:outline-transparent has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-destructive/20 motion-reduce:transition-none"
+            className="flex flex-col"
             // 文字区上下的留白属于盒子本身：点在这里也聚焦输入框
             onMouseDown={(e) => {
               if (e.target !== e.currentTarget) return;
@@ -402,12 +407,12 @@ export function Composer({
                   submit();
                 }
               }}
-              placeholder={translateTo === "none" ? `回复 ${c.buyerName}，输入 / 选快捷回复` : `回复 ${c.buyerName}，可写中文，发送前译成${LANG_LABEL[translateTo]}`}
+              placeholder={sendLang === "none" ? "回复…（输入 / 选快捷回复）" : "回复…（可写中文）"}
               aria-invalid={over > 0 || undefined}
               aria-describedby={over > 0 ? "wb-reply-over" : undefined}
               // 写满 max-h（最多 10rem，矮屏不超过视口 22%）后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
               // 上下留白用外边距而不是内边距：内边距会随内容一起滚走，滚动时文字贴到盒子描边上。窄屏最矮一行半，宽屏留出三行
-              className="scroll-nav my-2.5 max-h-[min(10rem,22dvh)] min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-relaxed shadow-none focus-visible:ring-0 focus-visible:outline-none @sm/composer:min-h-16"
+              className="scroll-nav my-2.5 max-h-[min(10rem,22dvh)] min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-relaxed shadow-none focus-visible:outline-none @sm/composer:min-h-16"
             />
             {/* 粘贴或选择的图片、视频先放这里，和文字一起发：先文字，再按这里的顺序 */}
             <AttachmentStrip list={atts.list} locked={sending} onRemove={atts.remove} onRetryUpload={atts.retryUpload} />

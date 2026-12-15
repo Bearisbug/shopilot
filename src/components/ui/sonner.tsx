@@ -6,7 +6,7 @@ import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="light"
+      theme="system"
       className="toaster group"
       icons={{
         success: (
@@ -33,13 +33,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
-      // 顶部居中时让出 72px 顶栏，不盖住搜索框与通知铃
-      offset={{ top: 80 }}
-      mobileOffset={{ top: 80 }}
+      offset={{ top: 16 }}
+      mobileOffset={{ top: 16 }}
       toastOptions={{
         classNames: {
-          // 品牌不用投影（brand/DESIGN.md）；sonner 的样式不在层里，要用 important 才盖得住
-          toast: "cn-toast shadow-none!",
+          toast: "cn-toast shadow-float!",
         },
       }}
       {...props}

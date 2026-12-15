@@ -32,8 +32,7 @@ import type { SiteCopy } from "./content";
 import { ModesDemo } from "./modes-demo";
 import "./site-sections.css";
 
-/* 官网首屏之后的区块（REQ-SITE-001、PAGE-SITE）。界面文字全部来自 copy；区块 id 是顶栏导航的锚点。
-   背景按 PlatformsStrip → FAQ 交替 background / muted；muted 底上的细线由 .site-on-muted 换成看得见的颜色。 */
+/* 官网首屏之后的区块（REQ-SITE-001、PAGE-SITE）。界面文字全部来自 copy；区块 id 是顶栏导航的锚点。 */
 
 const FEATURE_ICONS: Record<string, LucideIcon> = {
   inbox: Inbox,
@@ -54,16 +53,14 @@ const SECURITY_ICONS: Record<string, LucideIcon> = {
   retention: DatabaseBackup,
 };
 
-const LINK = "text-(--semantic-color-text-link)";
-
-/** 区块标题与导语：左对齐；half 用在左右分栏里，标题宽屏停在 48px */
+/** 区块标题与导语：左对齐；half 用在左右分栏里，标题宽屏停在 32px */
 function Heading({ id, title, lead, half }: { id: string; title: string; lead?: string; half?: boolean }) {
   return (
-    <div className={cn("site-reveal", !half && "max-w-4xl")}>
+    <div className={cn(!half && "max-w-4xl")}>
       <h2 id={id} className={cn("site-headline", half && "site-headline-half")}>
         {title}
       </h2>
-      {lead && <p className={cn("site-lead mt-5 text-muted-foreground", !half && "max-w-2xl")}>{lead}</p>}
+      {lead && <p className={cn("site-lead mt-3 text-muted-foreground", !half && "max-w-2xl")}>{lead}</p>}
     </div>
   );
 }
@@ -71,12 +68,12 @@ function Heading({ id, title, lead, half }: { id: string; title: string; lead?: 
 /** 图标在左、标题与正文在右的一行；图标与标题首行垂直居中 */
 function IconItem({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 py-6 first:pt-0 last:pb-0">
-      <span className={cn("flex h-lh items-center text-lg", LINK)}>
-        <Icon aria-hidden="true" className="size-4" />
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 py-5 first:pt-0 last:pb-0">
+      <span className="flex h-lh items-center">
+        <Icon aria-hidden="true" className="size-5" />
       </span>
       <div>
-        <h3 className="text-lg font-semibold">{title}</h3>
+        <h3 className="text-base font-semibold">{title}</h3>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
       </div>
     </li>
@@ -85,7 +82,7 @@ function IconItem({ icon: Icon, title, body }: { icon: LucideIcon; title: string
 
 function IconList({ items, icons, className }: { items: { key: string; title: string; body: string }[]; icons: Record<string, LucideIcon>; className?: string }) {
   return (
-    <ul className={cn("site-reveal site-divided", className)}>
+    <ul className={cn("site-divided", className)}>
       {items.map((item) => (
         <IconItem key={item.key} icon={icons[item.key] ?? Info} title={item.title} body={item.body} />
       ))}
@@ -96,29 +93,29 @@ function IconList({ items, icons, className }: { items: { key: string; title: st
 export function PlatformsStrip({ copy }: { copy: SiteCopy }) {
   const p = copy.platforms;
   return (
-    <section aria-labelledby="platforms-title" className="bg-background">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="site-rule-t grid gap-8 py-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16 lg:py-12">
+    <section aria-labelledby="platforms-title" className="site-rule-t bg-background">
+      <div className="mx-auto max-w-[75rem] px-4 sm:px-6">
+        <div className="grid gap-5 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12 lg:py-10">
           <div>
             <h2 id="platforms-title" className="text-sm font-semibold text-muted-foreground">
               {p.title}
             </h2>
-            <ul className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-3xl font-bold tracking-tight">
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xl font-semibold tracking-tight">
               {p.names.map((name) => (
                 <li key={name}>{name}</li>
               ))}
             </ul>
           </div>
           <div>
-            <ul className="flex flex-wrap gap-2">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2">
               {p.markets.map(([code, name]) => (
-                <li key={code} className="site-chip inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm">
-                  <span className="font-semibold">{code}</span>
+                <li key={code} className="inline-flex items-center gap-1.5 text-sm">
+                  <span className="font-mono text-xs font-semibold">{code}</span>
                   <span className="text-muted-foreground">{name}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">{p.note}</p>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">{p.note}</p>
           </div>
         </div>
       </div>
@@ -129,10 +126,10 @@ export function PlatformsStrip({ copy }: { copy: SiteCopy }) {
 export function FeaturesSection({ copy }: { copy: SiteCopy }) {
   const f = copy.features;
   return (
-    <section id="features" aria-labelledby="features-title" className="site-section site-on-muted bg-muted">
-      <div className="mx-auto grid max-w-6xl gap-12 px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+    <section id="features" aria-labelledby="features-title" className="site-section site-rule-t">
+      <div className="mx-auto grid max-w-[75rem] gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
         {/* 宽屏标题吸在顶栏下方，右栏六项滚过它 */}
-        <div className="lg:sticky lg:top-28 lg:self-start">
+        <div className="lg:sticky lg:top-24 lg:self-start">
           <Heading id="features-title" title={f.title} lead={f.lead} half />
         </div>
         <IconList items={f.items} icons={FEATURE_ICONS} />
@@ -146,13 +143,13 @@ export function ModesSection({ copy }: { copy: SiteCopy }) {
   // 窄容器里表格改成每档一组，列名经自定义属性注入到每格前面（RESP-034）
   const labels = { "--site-col-ai": JSON.stringify(m.table.ai), "--site-col-agent": JSON.stringify(m.table.agent) } as CSSProperties;
   return (
-    <section id="modes" aria-labelledby="modes-title" className="site-section bg-background">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="grid gap-12 lg:grid-cols-2 lg:items-start lg:gap-16">
+    <section id="modes" aria-labelledby="modes-title" className="site-section site-rule-t bg-background">
+      <div className="mx-auto max-w-[75rem] px-4 sm:px-6">
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-12">
           <div>
             <Heading id="modes-title" title={m.title} lead={m.lead} half />
-            <p className="site-reveal mt-6 flex gap-2 text-sm leading-relaxed text-muted-foreground">
-              <span className={cn("flex h-lh shrink-0 items-center", LINK)}>
+            <p className="mt-6 flex gap-2 text-sm leading-relaxed text-muted-foreground">
+              <span className="flex h-lh shrink-0 items-center">
                 <Info aria-hidden="true" className="size-4" />
               </span>
               <span>{m.note}</span>
@@ -160,7 +157,7 @@ export function ModesSection({ copy }: { copy: SiteCopy }) {
           </div>
           <ModesDemo copy={m} />
         </div>
-        <div className="site-reveal site-modes-table mt-16 lg:mt-20">
+        <div className="site-modes-table mt-10 lg:mt-12">
           <table style={labels} className="text-sm">
             <caption>{m.table.caption}</caption>
             <thead>
@@ -192,14 +189,14 @@ function OrdersFigure({ copy }: { copy: SiteCopy }) {
   const stages = copy.demo.panel.stages;
   const at = stages.indexOf(f.stage);
   return (
-    <figure role="img" aria-label={f.label} className="site-reveal site-panel p-5 sm:p-6">
+    <figure role="img" aria-label={f.label} className="site-panel p-4 sm:p-6">
       <div aria-hidden="true" className="flex flex-col gap-5 text-sm">
         <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <UserRound className="size-5" />
           </span>
           <div className="min-w-0">
-            <p className="text-lg font-semibold">{f.buyer}</p>
+            <p className="text-base font-semibold">{f.buyer}</p>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="site-chip inline-flex h-5 items-center gap-1 rounded-sm px-1.5">
                 <span>{f.platform}</span>
@@ -214,7 +211,7 @@ function OrdersFigure({ copy }: { copy: SiteCopy }) {
           <p className="text-xs text-muted-foreground">{copy.demo.panel.stage}</p>
           <ol className="site-stages mt-2 grid grid-cols-4 gap-1.5 text-xs">
             {stages.map((s, i) => (
-              <li key={s} data-done={i <= at ? "" : undefined} className={cn("pt-2", i === at ? cn("font-semibold", LINK) : "text-muted-foreground")}>
+              <li key={s} data-done={i <= at ? "" : undefined} className={cn("pt-2", i === at ? "font-semibold text-(--semantic-color-text-link)" : "text-muted-foreground")}>
                 {s}
               </li>
             ))}
@@ -231,7 +228,7 @@ function OrdersFigure({ copy }: { copy: SiteCopy }) {
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {f.actions.map((a, i) => (
-              <span key={a} className={cn(buttonVariants({ variant: i === 0 ? "default" : "outline", size: "sm" }), "site-fake")}>
+              <span key={a} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "site-fake", i === 0 && "border-transparent bg-accent text-(--semantic-color-text-link)")}>
                 {a}
               </span>
             ))}
@@ -270,11 +267,11 @@ function OrdersFigure({ copy }: { copy: SiteCopy }) {
 export function OrdersSection({ copy }: { copy: SiteCopy }) {
   const o = copy.orders;
   return (
-    <section id="orders" aria-labelledby="orders-title" className="site-section site-on-muted bg-muted">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 lg:grid-cols-2 lg:gap-16">
+    <section id="orders" aria-labelledby="orders-title" className="site-section site-rule-t">
+      <div className="mx-auto grid max-w-[75rem] items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12">
         <div>
           <Heading id="orders-title" title={o.title} lead={o.lead} half />
-          <IconList items={o.items} icons={ORDER_ICONS} className="mt-10" />
+          <IconList items={o.items} icons={ORDER_ICONS} className="mt-7" />
         </div>
         <OrdersFigure copy={copy} />
       </div>
@@ -286,17 +283,17 @@ export function OrdersSection({ copy }: { copy: SiteCopy }) {
 function KnowledgeCard({ copy }: { copy: SiteCopy }) {
   const c = copy.knowledge.card;
   return (
-    <figure className="site-reveal site-panel p-5 sm:p-6 lg:order-first">
+    <figure className="site-panel p-4 sm:p-6 lg:order-first">
       <figcaption>
         <span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-          <ListChecks aria-hidden="true" className={cn("size-4", LINK)} />
+          <ListChecks aria-hidden="true" className="size-4" />
           <span>{c.label}</span>
         </span>
-        <span className="mt-2 block text-lg font-semibold">{c.title}</span>
+        <span className="mt-2 block text-base font-semibold">{c.title}</span>
       </figcaption>
       <ul className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
         {c.scope.map((s) => (
-          <li key={s} className="site-chip inline-flex h-6 items-center rounded-full px-2.5">
+          <li key={s} className="site-chip inline-flex h-6 items-center rounded-sm px-2">
             {s}
           </li>
         ))}
@@ -304,7 +301,7 @@ function KnowledgeCard({ copy }: { copy: SiteCopy }) {
       <ol className="site-steps site-rule-t mt-5 pt-5 text-sm">
         {c.steps.map((step, i) => (
           <li key={step.when} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold", i === 0 ? cn("bg-accent", LINK) : "bg-muted text-muted-foreground")}>
+            <span className={cn("inline-flex h-6 shrink-0 items-center rounded-sm px-2 text-xs font-semibold", i === 0 ? "bg-accent text-(--semantic-color-text-link)" : "bg-muted text-muted-foreground")}>
               {step.when}
             </span>
             <span className={cn(i === 0 && "font-semibold")}>{step.then}</span>
@@ -318,11 +315,11 @@ function KnowledgeCard({ copy }: { copy: SiteCopy }) {
 export function KnowledgeSection({ copy }: { copy: SiteCopy }) {
   const k = copy.knowledge;
   return (
-    <section id="knowledge" aria-labelledby="knowledge-title" className="site-section bg-background">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 lg:grid-cols-2 lg:gap-16">
+    <section id="knowledge" aria-labelledby="knowledge-title" className="site-section site-rule-t bg-background">
+      <div className="mx-auto grid max-w-[75rem] items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12">
         <div>
           <Heading id="knowledge-title" title={k.title} lead={k.lead} half />
-          <IconList items={k.items} icons={KNOWLEDGE_ICONS} className="mt-10" />
+          <IconList items={k.items} icons={KNOWLEDGE_ICONS} className="mt-7" />
         </div>
         {/* 正文在前、图在后；宽屏把图排到左栏（图里没有可聚焦元素，A11Y-019） */}
         <KnowledgeCard copy={copy} />
@@ -334,16 +331,16 @@ export function KnowledgeSection({ copy }: { copy: SiteCopy }) {
 export function SecuritySection({ copy }: { copy: SiteCopy }) {
   const s = copy.security;
   return (
-    <section id="security" aria-labelledby="security-title" className="site-section site-on-muted bg-muted">
-      <div className="mx-auto max-w-6xl px-6">
+    <section id="security" aria-labelledby="security-title" className="site-section site-rule-t">
+      <div className="mx-auto max-w-[75rem] px-4 sm:px-6">
         <Heading id="security-title" title={s.title} lead={s.lead} />
-        <dl className="site-reveal mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:mt-16 lg:grid-cols-3">
+        <dl className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3">
           {s.items.map((item) => {
             const Icon = SECURITY_ICONS[item.key] ?? Info;
             return (
-              <div key={item.key} className="site-topline pt-6">
-                <dt className="flex items-center gap-3 text-lg font-semibold">
-                  <Icon aria-hidden="true" className={cn("size-4 shrink-0", LINK)} />
+              <div key={item.key} className="site-topline pt-5">
+                <dt className="flex items-center gap-3 text-base font-semibold">
+                  <Icon aria-hidden="true" className="size-5 shrink-0" />
                   <span>{item.title}</span>
                 </dt>
                 <dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.body}</dd>
@@ -360,19 +357,17 @@ export function SecuritySection({ copy }: { copy: SiteCopy }) {
 export function FaqSection({ copy }: { copy: SiteCopy }) {
   const q = copy.faq;
   return (
-    <section id="faq" aria-labelledby="faq-title" className="site-section bg-background">
-      <div className="mx-auto grid max-w-6xl gap-10 px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+    <section id="faq" aria-labelledby="faq-title" className="site-section site-rule-t bg-background">
+      <div className="mx-auto grid max-w-[75rem] gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
         <Heading id="faq-title" title={q.title} half />
-        <div className="site-reveal site-divided site-faq">
+        <div className="site-divided site-faq">
           {q.items.map((item) => (
-            <details key={item.q} className="py-2">
-              <summary className="state-layer focus-ring -mx-3 flex cursor-pointer items-start gap-3 rounded-lg px-3 py-4 text-lg font-semibold">
-                <span className="flex h-lh shrink-0 items-center">
-                  <ChevronDown aria-hidden="true" className="site-faq-icon size-4" />
-                </span>
+            <details key={item.q} className="py-1">
+              <summary className="state-layer focus-ring -mx-2 flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-3 text-base font-medium">
                 <span>{item.q}</span>
+                <ChevronDown aria-hidden="true" className="site-faq-icon size-4 shrink-0 text-muted-foreground" />
               </summary>
-              <p className="pb-4 pl-7 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
+              <p className="pr-7 pb-4 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
             </details>
           ))}
         </div>
