@@ -5,11 +5,12 @@
 import { ActivityIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { BrandChart, useBrandColors } from "@/components/charts/chart";
-import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { ErrorState, LoadingRows } from "@/components/shell/page";
 import type { AgentStatus } from "@/contracts/cards";
 import { MIN_SAMPLE } from "@/contracts/dashboard";
 import { inTz } from "@/lib/format";
 import { useAgentStatus } from "../reception/knowledge/cards-ui";
+import { Block, Insufficient, Vacant } from "./board-parts";
 import { num } from "./dashboard-lib";
 import { Metric } from "./dashboard-panels";
 
@@ -45,8 +46,7 @@ export function AiQualityPanel({ tz }: { tz: string }) {
   const weeks = s?.weeks ?? [];
   const last = weeks.at(-1);
   return (
-    <Panel className="min-w-0">
-      <PanelHeader title="AI 质量" description="最近 12 周，按 UTC 自然周（周一到周日）、全商户口径，不随上方的时间范围变；每周一算上一周，样本不到 10 的周不画点" />
+    <Block level={3} icon={ActivityIcon} title="AI 质量" description="最近 12 周，按 UTC 自然周（周一到周日）、全商户口径，不随上方的时间范围变；每周一算上一周，样本不到 10 的周不画点">
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !s ? (
@@ -54,7 +54,7 @@ export function AiQualityPanel({ tz }: { tz: string }) {
       ) : (
         <div className="flex flex-col gap-4">
           {s.paused ? (
-            <div role="status" className="flex items-start gap-2 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2.5 text-sm">
+            <div role="status" className="flex items-start gap-2 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2.5 text-sm leading-6">
               <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
               <p className="min-w-0 [overflow-wrap:anywhere]">
                 Agent 自动改卡已暂停：{s.paused.reason ?? "AI 质量周指标连续回落"}（{inTz(s.paused.at, tz, "M 月 d 日")}起）。改卡改为先审，管理员在
@@ -65,12 +65,12 @@ export function AiQualityPanel({ tz }: { tz: string }) {
               </p>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground tabular-nums">
+            <p className="max-w-prose text-[13px] leading-5 text-balance text-muted-foreground tabular-nums">
               Agent 改卡复测通过即生效 · 今天已直接改卡 {s.todayApplied} / {s.dailyLimit} 次。采纳率或一致率连续两周各降 5 个百分点以上（三周样本都满 20）时自动暂停。
             </p>
           )}
           {weeks.length === 0 ? (
-            <EmptyState icon={ActivityIcon} title="还没有周指标" description="每周一 00:30（UTC）算上一周；有辅助草稿、影子回复或 AI 接待的会话后开始有数。" />
+            <Vacant icon={ActivityIcon} title="还没有周指标" description="每周一 00:30（UTC）算上一周；有辅助草稿、影子回复或 AI 接待的会话后开始有数。" />
           ) : (
             <>
               {last && (
@@ -85,7 +85,7 @@ export function AiQualityPanel({ tz }: { tz: string }) {
                           {x.label}
                         </span>
                       }
-                      value={rate(last[x.key]) === null ? <span className="text-muted-foreground">数据不足</span> : `${rate(last[x.key])}%`}
+                      value={rate(last[x.key]) === null ? <Insufficient /> : `${rate(last[x.key])}%`}
                       note={`${weekText(last)} · 样本 ${num(last[x.key].den)}`}
                     />
                   ))}
@@ -134,13 +134,13 @@ export function AiQualityPanel({ tz }: { tz: string }) {
                   }}
                 />
               )}
-              <p className="text-xs text-muted-foreground">
+              <p className="max-w-prose text-xs leading-5 text-pretty text-muted-foreground">
                 采纳率 =（原样发送 + 改后发送）/ 处置过的辅助草稿；一致率 = 一致 / 对比过的影子回复；转人工率 = 转人工的 AI 接待段 / AI 接待段（开段时店铺为辅助或自动模式）。
               </p>
             </>
           )}
         </div>
       )}
-    </Panel>
+    </Block>
   );
 }

@@ -1,0 +1,50 @@
+{
+  "case": "TC-OPS-031",
+  "phase": "before",
+  "observations": [
+    {
+      "vp": "390x844",
+      "scheme": "light",
+      "scrollers": [
+        {
+          "el": "main.scroll-y.flex",
+          "over": 68
+        }
+      ],
+      "pageOverflow": 0
+    },
+    {
+      "vp": "320x568",
+      "scheme": "light",
+      "scrollers": [
+        {
+          "el": "main.scroll-y.flex",
+          "over": 138
+        }
+      ],
+      "pageOverflow": 0
+    },
+    {
+      "vp": "390x844",
+      "scheme": "dark",
+      "scrollers": [
+        {
+          "el": "main.scroll-y.flex",
+          "over": 68
+        }
+      ],
+      "pageOverflow": 0
+    },
+    {
+      "vp": "320x568",
+      "scheme": "dark",
+      "scrollers": [
+        {
+          "el": "main.scroll-y.flex",
+          "over": 138
+        }
+      ],
+      "pageOverflow": 0
+    }
+  ]
+}

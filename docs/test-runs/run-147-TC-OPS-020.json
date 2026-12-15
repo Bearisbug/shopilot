@@ -1,0 +1,84 @@
+{
+  "case": "TC-OPS-020",
+  "phase": "before",
+  "observations": {
+    "billing": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "1440x900",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        },
+        {
+          "viewport": "768x1024",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        },
+        {
+          "viewport": "390x844",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        }
+      ]
+    },
+    "tickets-detail": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "320x568",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        }
+      ]
+    },
+    "settings-invoice": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "1440x900",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        },
+        {
+          "viewport": "768x1024",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        },
+        {
+          "viewport": "390x844",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "dark",
+          "lightBlocks": [
+            1
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -2,11 +2,11 @@
 
 // 质检页外壳（FLOW-QUALITY、REQ-OPS-001）：页头写范围与口径；管理员、组长有「复核 / 概览 / 我的质检 / 规则与抽样」四个页签，
 // 员工只有「我的质检」、不显示页签。当前页签进地址栏（?tab=），刷新与前进后退保持一致。
-import { Tabs as TabsPrimitive } from "radix-ui";
 import type { Me } from "@/contracts/auth";
 import { QUALITY_PER_PERSON, QUALITY_TEAM_CAP } from "@/contracts/quality";
+import { KbTabList } from "@/components/knowledge/kb-tab-list";
 import { PageHeader, PageScroll } from "@/components/shell/page";
-import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { MineTab } from "./mine-tab";
 import { OverviewTab } from "./overview-tab";
 import { useQualityParams, type QualityTab } from "./quality-parts";
@@ -36,23 +36,14 @@ export function QualityClient({ me }: { me: Me }) {
   );
 
   return (
-    <PageScroll>
+    // 滚动容器向左多让 4px：贴左边的卡片投影不被它裁掉（VIS-022）
+    // 员工没有页签，还没有复核记录时整页没有可聚焦内容，滚动容器自己要能用键盘聚焦（A11Y-018）
+    <PageScroll className="-ml-1 pl-1" scrollLabel={reviewer ? undefined : TAB_LABEL.mine}>
       <PageHeader title="质检" facts={facts} />
       {reviewer ? (
         // 手动激活：方向键只移焦点，回车或空格才切页签并写一条历史（INT-020）
-        <Tabs value={tab} activationMode="manual" onValueChange={(v) => update({ tab: v === "review" ? null : v, sample: null }, "push")} className="gap-5">
-          {/* 共享 TabsTrigger 的 line 变体与 state-layer 的 ::after 冲突，直接用 Radix 触发器画底边线；页签条横滚时不露滚动条（RESP-016） */}
-          <TabsList variant="line" aria-label="质检" className="scroll-nav w-full justify-start gap-5 overflow-x-auto rounded-none border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-auto">
-            {(Object.keys(TAB_LABEL) as QualityTab[]).map((t) => (
-              <TabsPrimitive.Trigger
-                key={t}
-                value={t}
-                className="state-layer focus-ring -mb-px inline-flex h-10 items-center rounded-t-sm border-b-2 border-transparent px-1 text-sm whitespace-nowrap text-muted-foreground data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link)"
-              >
-                {TAB_LABEL[t]}
-              </TabsPrimitive.Trigger>
-            ))}
-          </TabsList>
+        <Tabs value={tab} activationMode="manual" onValueChange={(v) => update({ tab: v === "review" ? null : v, sample: null }, "push")} className="gap-4">
+          <KbTabList label="质检" value={tab} tabs={(Object.keys(TAB_LABEL) as QualityTab[]).map((value) => ({ value, label: TAB_LABEL[value] }))} />
           <TabsContent value="review">
             <ReviewTab tz={tz} />
           </TabsContent>

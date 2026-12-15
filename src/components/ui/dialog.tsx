@@ -5,13 +5,33 @@ import { cn } from "@/lib/utils"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
-import { OpenerProbe, useReturnFocus } from "@/hooks/use-return-focus"
+import {
+  OverlayBody,
+  OverlayContext,
+  keepFocus,
+  useOverlayContent,
+  useOverlayRoot,
+} from "@/components/ui/overlay-lifecycle"
+import "./overlay.css"
 import { XIcon } from "lucide-react"
 
 function Dialog({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  const overlay = useOverlayRoot({ open, defaultOpen, onOpenChange })
+  return (
+    <OverlayContext value={overlay.state}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        {...props}
+        open={overlay.state.open}
+        onOpenChange={overlay.onOpenChange}
+      />
+    </OverlayContext>
+  )
 }
 
 function DialogTrigger({
@@ -34,16 +54,21 @@ function DialogClose({
 
 function DialogOverlay({
   className,
+  onMouseDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-(--semantic-color-surface-inverse)/40 duration-(--semantic-motion-duration-fast) data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-(--semantic-color-surface-inverse)/40",
         className
       )}
       {...props}
+      onMouseDown={(event) => {
+        onMouseDown?.(event)
+        keepFocus(event)
+      }}
     />
   )
 }
@@ -57,27 +82,27 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
-  const returnFocus = useReturnFocus(onCloseAutoFocus)
+  const overlay = useOverlayContent({ className, onCloseAutoFocus })
   return (
-    <DialogPortal>
+    <DialogPortal key={overlay.round}>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-full max-w-[calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right)))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-float p-4 text-sm text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] duration-(--semantic-motion-duration-fast) sm:max-w-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
-          className
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-full max-w-[calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right)))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-float p-4 text-sm text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] sm:max-w-sm",
+          overlay.className
         )}
         {...props}
-        onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+        {...overlay.props}
       >
-        <OpenerProbe openerRef={returnFocus.openerRef} />
-        {children}
+        <OverlayBody>{children}</OverlayBody>
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
               className="absolute top-2 right-2"
               size="icon-sm"
+              onMouseDown={keepFocus}
             >
               <XIcon
               />
@@ -112,7 +137,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted p-4 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -120,7 +145,9 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">关闭</Button>
+          <Button variant="outline" onMouseDown={keepFocus}>
+            关闭
+          </Button>
         </DialogPrimitive.Close>
       )}
     </div>

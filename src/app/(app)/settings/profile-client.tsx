@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRightIcon, CheckIcon, CopyIcon, ScrollTextIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -18,6 +18,7 @@ import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -104,7 +105,7 @@ function ProfileEditor({ me, merchant, facts }: { me: Me; merchant: MerchantView
         <>
           <Panel>
             <PanelHeader title="未保存的修改" />
-            <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">{changes.length} 项</p>
+            <p className="text-2xl font-semibold tracking-tight tabular-nums">{changes.length} 项</p>
             {changes.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">表单与已保存的内容一致。</p>
             ) : (
@@ -113,11 +114,22 @@ function ProfileEditor({ me, merchant, facts }: { me: Me; merchant: MerchantView
                   {changes.map((c) => (
                     <li key={c.key} className="flex gap-2">
                       <span aria-hidden className={c.error ? "mt-2 size-1.5 shrink-0 rounded-full bg-destructive" : "mt-2 size-1.5 shrink-0 rounded-full bg-foreground"} />
-                      <span className={c.error ? "text-destructive" : undefined}>{c.text}</span>
+                      <span className={c.error ? "min-w-0 text-destructive [overflow-wrap:anywhere]" : "min-w-0 [overflow-wrap:anywhere]"}>{c.text}</span>
                     </li>
                   ))}
                 </ul>
-                <Button variant="outline" className="mt-4 w-full" onClick={() => form.reset(saved, { keepDirtyValues: false })}>
+                <Button
+                  variant="outline"
+                  className="mt-4 w-full"
+                  onMouseDown={keepFocus}
+                  onClick={(event) => {
+                    // 修改清零后这颗按钮随即卸载。键盘操作时焦点在它身上，交给表单第一项，不让焦点掉到 body；
+                    // 鼠标点按时焦点留在正在编辑的字段，不挪动。
+                    // 要在 reset 之前交：reset 会清空字段登记，到下一次渲染才补回，这之间 setFocus 找不到字段
+                    if (document.activeElement === event.currentTarget) form.setFocus("name");
+                    form.reset(saved, { keepDirtyValues: false });
+                  }}
+                >
                   放弃修改
                 </Button>
               </>
@@ -166,7 +178,7 @@ function ProfileEditor({ me, merchant, facts }: { me: Me; merchant: MerchantView
                     ))}
                   </SelectContent>
                 </Select>
-                <FieldDescription>看板与接待时间按这个时区切日，保存后立即生效</FieldDescription>
+                <FieldDescription className="text-balance">看板与接待时间按这个时区切日，保存后立即生效</FieldDescription>
               </Field>
             )}
           />
@@ -190,8 +202,8 @@ function ProfileEditor({ me, merchant, facts }: { me: Me; merchant: MerchantView
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="min-w-0">
             <p className="text-sm font-medium">商户 ID</p>
-            <p className="truncate text-xs text-muted-foreground tabular-nums">
-              {merchant.id} · 创建于 {inTz(merchant.createdAt, me.active.timezone, "yyyy-MM-dd")}
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+              {merchant.id} · <span className="whitespace-nowrap">创建于 {inTz(merchant.createdAt, me.active.timezone, "yyyy-MM-dd")}</span>
             </p>
           </div>
           <Button
@@ -251,17 +263,66 @@ function RecentChanges({ me }: { me: Me }) {
 
 /** 只给所有者的操作：非所有者看到置灰与原因（TC-SET-016） */
 function OwnerGate({ me, owner, children }: { me: Me; owner: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLSpanElement>(null);
+  const held = useRef(false);
+  const pointer = useRef<string | null>(null);
   if (me.active.isOwner) return <>{children}</>;
+  const release = () => {
+    held.current = false;
+    setOpen(false);
+  };
+  // 气泡只重复 aria-label、里面没有可点内容，不必让指针移进去：指针离开入口即收起。保留可悬停时 Radix 会留一块「入口到气泡」的过渡区，
+  // 指针一步跳到另一个入口时它还没清掉，那边的第一次移动打不开提示。
+  // 键盘或触屏聚焦时由这里持有打开状态，到失焦、Esc 或点按别处才放手：聚焦会让浏览器把入口滚进视口，Radix 遇到滚动就收起气泡，
+  // 触屏点按后紧跟的 click 也会收起，焦点还在入口上却读不到原因。鼠标点按带来的聚焦不持有，悬停的开合仍由 Radix 驱动。
+  // 入口用 group 角色带上名称与禁用态：裸 span 的 aria-label 读屏不保证会读
   return (
-    <Tooltip>
+    <Tooltip
+      disableHoverableContent
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !held.current) setOpen(next);
+      }}
+    >
       <TooltipTrigger asChild>
-        <span tabIndex={0} className="focus-ring inline-flex cursor-not-allowed rounded-lg" aria-label={`只有账号所有者 ${owner} 能操作`}>
+        <span
+          ref={trigger}
+          role="group"
+          aria-disabled="true"
+          tabIndex={0}
+          className="focus-ring inline-flex cursor-not-allowed rounded-lg"
+          aria-label={`只有账号所有者 ${owner} 能操作`}
+          onPointerDown={(e) => {
+            pointer.current = e.pointerType;
+          }}
+          onFocus={() => {
+            if (pointer.current === "mouse") return;
+            held.current = true;
+            setOpen(true);
+          }}
+          onBlur={() => {
+            pointer.current = null;
+            release();
+          }}
+          // Esc 在入口上处理：Radix 只把 Esc 交给最后打开的那个气泡，鼠标正悬停另一个入口时轮不到这一个
+          onKeyDown={(e) => {
+            if (e.key === "Escape") release();
+          }}
+        >
           <span className="pointer-events-none inline-flex items-center gap-2" aria-hidden>
             {children}
           </span>
         </span>
       </TooltipTrigger>
-      <TooltipContent>只有账号所有者 {owner} 能操作</TooltipContent>
+      <TooltipContent
+        // 触屏点别处不一定失焦，要在这里放手；再点入口自己不放手：焦点没动，放手后没有新的 focus 把它重新打开
+        onPointerDownOutside={(e) => {
+          if (!trigger.current?.contains(e.target as Node)) release();
+        }}
+      >
+        只有账号所有者 {owner} 能操作
+      </TooltipContent>
     </Tooltip>
   );
 }
@@ -320,7 +381,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">转让所有权</p>
-          <p className="text-xs text-muted-foreground">转给已开两步验证的启用管理员，对方确认后生效</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-balance text-muted-foreground">转给已开两步验证的启用管理员，对方确认后生效</p>
         </div>
         <OwnerGate me={me} owner={merchant.owner.name}>
           {candidates.length === 0 && me.active.isOwner && !members.isPending ? (
@@ -358,7 +419,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">删除商户</p>
-          <p className="text-xs text-muted-foreground">{pending ? "已申请删除，见页面顶部的清除日期" : `解绑全部 ${shopCount} 家店并停用其他成员，30 天后清除数据`}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-balance text-muted-foreground">{pending ? "已申请删除，见页面顶部的清除日期" : `解绑全部 ${shopCount} 家店并停用其他成员，30 天后清除数据`}</p>
         </div>
         {!pending && !deleting && (
           <OwnerGate me={me} owner={merchant.owner.name}>
@@ -372,7 +433,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
       {deleting && !pending && (
         <form
           noValidate
-          className="flex flex-col gap-3 border-t border-border pt-4"
+          className="flex flex-col gap-3 rounded-md bg-(--semantic-color-feedback-error-soft) p-4"
           onSubmit={(e) => {
             e.preventDefault();
             setNameError(null);
@@ -391,6 +452,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
               }}
               aria-invalid={Boolean(nameError)}
               aria-describedby="confirm-name-desc"
+              className="bg-card"
               autoFocus
             />
             {nameError ? (

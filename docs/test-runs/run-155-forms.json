@@ -1,0 +1,446 @@
+{
+  "quick": {
+    "exits": [
+      {
+        "n": "067-edit-save",
+        "ok": false,
+        "data": {
+          "closed": 10,
+          "visibleMutation": [
+            "heading",
+            "input",
+            "text",
+            "language"
+          ],
+          "frames": 18,
+          "durationFromClose": 154
+        }
+      },
+      {
+        "n": "067-edit-320",
+        "ok": false,
+        "data": {
+          "closed": 9,
+          "visibleMutation": [
+            "heading",
+            "input",
+            "text",
+            "language"
+          ],
+          "frames": 18,
+          "durationFromClose": 150
+        }
+      },
+      {
+        "n": "067-edit-390",
+        "ok": false,
+        "data": {
+          "closed": 9,
+          "visibleMutation": [
+            "heading",
+            "input",
+            "text",
+            "language"
+          ],
+          "frames": 14,
+          "durationFromClose": 149
+        }
+      },
+      {
+        "n": "067-edit-1440",
+        "ok": false,
+        "data": {
+          "closed": 9,
+          "visibleMutation": [
+            "heading",
+            "input",
+            "text",
+            "language"
+          ],
+          "frames": 12,
+          "durationFromClose": 150
+        }
+      },
+      {
+        "n": "067-reduced",
+        "ok": false,
+        "data": {
+          "closed": 10,
+          "visibleMutation": [
+            "heading",
+            "input",
+            "text",
+            "language"
+          ],
+          "frames": 18,
+          "durationFromClose": 148
+        }
+      }
+    ],
+    "tabY": [
+      [
+        1440,
+        [
+          [
+            "默认",
+            590.125
+          ],
+          [
+            "泰语",
+            584.625
+          ],
+          [
+            "英语",
+            472.625
+          ],
+          [
+            "马来语",
+            584.625
+          ],
+          [
+            "中文",
+            584.625
+          ]
+        ]
+      ],
+      [
+        390,
+        [
+          [
+            "默认",
+            419.25
+          ],
+          [
+            "泰语",
+            410.75
+          ],
+          [
+            "英语",
+            298.75
+          ],
+          [
+            "马来语",
+            410.75
+          ],
+          [
+            "中文",
+            410.75
+          ]
+        ]
+      ],
+      [
+        320,
+        [
+          [
+            "默认",
+            315
+          ],
+          [
+            "泰语",
+            315
+          ],
+          [
+            "英语",
+            315
+          ],
+          [
+            "马来语",
+            315
+          ],
+          [
+            "中文",
+            315
+          ]
+        ]
+      ]
+    ]
+  },
+  "permissions": [
+    {
+      "name": "权限表 390",
+      "ok": false,
+      "metric": {
+        "entries": 19,
+        "full": true,
+        "lines": 15,
+        "cut": 5,
+        "cols": [
+          {
+            "w": 87,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 45,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 73,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 87,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 45,
+            "visible": false,
+            "h": 317
+          }
+        ],
+        "width": 44.5625,
+        "dialogWidth": 358,
+        "rowHeight": 317,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "权限表 320",
+      "ok": false,
+      "metric": {
+        "entries": 19,
+        "full": true,
+        "lines": 15,
+        "cut": 5,
+        "cols": [
+          {
+            "w": 87,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 45,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 73,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 87,
+            "visible": false,
+            "h": 317
+          },
+          {
+            "w": 45,
+            "visible": false,
+            "h": 317
+          }
+        ],
+        "width": 44.5625,
+        "dialogWidth": 288,
+        "rowHeight": 317,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "权限表 768",
+      "ok": true,
+      "metric": {
+        "entries": 19,
+        "full": true,
+        "lines": 1,
+        "cut": 0,
+        "cols": [
+          {
+            "w": 87,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 442,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 73,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 87,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 45,
+            "visible": true,
+            "h": 37
+          }
+        ],
+        "width": 441.5,
+        "dialogWidth": 768,
+        "rowHeight": 37,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "权限表 1440",
+      "ok": true,
+      "metric": {
+        "entries": 19,
+        "full": true,
+        "lines": 1,
+        "cut": 0,
+        "cols": [
+          {
+            "w": 87,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 442,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 73,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 87,
+            "visible": true,
+            "h": 37
+          },
+          {
+            "w": 45,
+            "visible": true,
+            "h": 37
+          }
+        ],
+        "width": 441.5,
+        "dialogWidth": 768,
+        "rowHeight": 37,
+        "overflow": 0
+      }
+    }
+  ],
+  "billing": {
+    "011": [
+      {
+        "code": "only-brand-last4-expiry",
+        "pass": false,
+        "keys": [
+          "brand",
+          "expiry",
+          "last4",
+          "mockFail"
+        ]
+      }
+    ],
+    "ui320": [
+      {
+        "code": "before-cancel",
+        "invalid": 0
+      },
+      {
+        "code": "invalid-cancel",
+        "pass": false,
+        "frames": 32,
+        "closing": 0,
+        "invalid": true,
+        "submitted": false,
+        "empty": false,
+        "overlap": false,
+        "dialogs": 1,
+        "focused": "BUTTON",
+        "urlDialog": "invoice-info"
+      },
+      {
+        "code": "card-cancel",
+        "pass": false,
+        "frames": 32,
+        "closing": 0,
+        "invalid": true,
+        "submitted": false,
+        "empty": false,
+        "overlap": false,
+        "dialogs": 1,
+        "focused": "BUTTON",
+        "urlDialog": "payment"
+      },
+      {
+        "code": "edit-closed",
+        "pass": false
+      }
+    ],
+    "ui390": [
+      {
+        "code": "before-cancel",
+        "invalid": 0
+      },
+      {
+        "code": "invalid-cancel",
+        "pass": false,
+        "frames": 32,
+        "closing": 9,
+        "invalid": true,
+        "submitted": false,
+        "empty": false,
+        "overlap": false,
+        "dialogs": 0,
+        "focused": "BUTTON",
+        "urlDialog": null
+      },
+      {
+        "code": "card-cancel",
+        "pass": true,
+        "frames": 32,
+        "closing": 0,
+        "invalid": false,
+        "submitted": false,
+        "empty": false,
+        "overlap": false,
+        "dialogs": 1,
+        "focused": "DIV",
+        "urlDialog": "payment"
+      },
+      {
+        "code": "edit-closed",
+        "pass": true
+      }
+    ],
+    "ui1440": [
+      {
+        "code": "before-cancel",
+        "invalid": 0
+      },
+      {
+        "code": "invalid-cancel",
+        "pass": false,
+        "frames": 31,
+        "closing": 9,
+        "invalid": true,
+        "submitted": false,
+        "empty": false,
+        "overlap": false,
+        "dialogs": 0,
+        "focused": "BUTTON",
+        "urlDialog": null
+      },
+      {
+        "code": "card-cancel",
+        "pass": false,
+        "frames": 31,
+        "closing": 0,
+        "invalid": true,
+        "submitted": false,
+        "empty": false,
+        "overlap": false,
+        "dialogs": 1,
+        "focused": "BUTTON",
+        "urlDialog": "payment"
+      },
+      {
+        "code": "edit-closed",
+        "pass": false
+      }
+    ]
+  }
+}

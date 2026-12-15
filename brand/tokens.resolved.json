@@ -82,24 +82,10 @@
     },
     "notUsed": [
       {
-        "id": "gradient",
-        "note": "表面和文字用实色。横向滚动边缘允许蒙版。",
-        "css": {
-          "valuePattern": "gradient\\("
-        }
-      },
-      {
         "id": "text-shadow",
         "note": "无文字阴影与发光",
         "css": {
           "property": "text-shadow"
-        }
-      },
-      {
-        "id": "backdrop-filter",
-        "note": "浮层用不透明底色和投影。",
-        "css": {
-          "property": "backdrop-filter"
         }
       },
       {
@@ -112,6 +98,39 @@
   "primitive": {
     "color": {
       "$type": "color",
+      "signal": {
+        "$description": "叠信标志的深咖、杏橙、浅杏和反白色，及官网使用的明暗配色。",
+        "cacao": {
+          "$value": "#2F1F16"
+        },
+        "orange": {
+          "$value": "#FFA748"
+        },
+        "apricot": {
+          "$value": "#FFC98F"
+        },
+        "cream": {
+          "$value": "#FFF8F1"
+        },
+        "paper": {
+          "$value": "#FFFCF8"
+        },
+        "umber": {
+          "$value": "#674D3D"
+        },
+        "spice": {
+          "$value": "#9B420B"
+        },
+        "night": {
+          "$value": "#191410"
+        },
+        "toffee": {
+          "$value": "#D8C0AB"
+        },
+        "roast": {
+          "$value": "#271D16"
+        }
+      },
       "consoleLight": {
         "blue": {
           "solid": {
@@ -1218,6 +1237,29 @@
         },
         "cyan": {
           "$value": "#14b3f0"
+        }
+      },
+      "site": {
+        "paper": {
+          "$value": "#FFFCF8"
+        },
+        "ink": {
+          "$value": "#2F1F16"
+        },
+        "softInk": {
+          "$value": "#674D3D"
+        },
+        "accent": {
+          "$value": "#FFA748"
+        },
+        "onAccent": {
+          "$value": "#2F1F16"
+        },
+        "link": {
+          "$value": "#9B420B"
+        },
+        "tint": {
+          "$value": "#FFF8F1"
         }
       },
       "dashboard": {

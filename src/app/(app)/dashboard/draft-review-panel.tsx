@@ -5,8 +5,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon, GitCompareArrowsIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { usePathname, useSearchParams } from "next/navigation";
+import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -25,6 +25,7 @@ import {
 } from "@/contracts/dashboard";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { Block, Insufficient, Vacant } from "./board-parts";
 import { num, pct } from "./dashboard-lib";
 import { Metric } from "./dashboard-panels";
 
@@ -32,10 +33,12 @@ const KIND_LABEL: Record<DraftReviewKind, string> = { shadow: "影子回复", as
 const CONSISTENCY_LABEL: Record<DraftConsistency, string> = { same: "一致", partial: "部分一致", different: "不一致" };
 const STATUS_LABEL: Record<string, string> = { sent: "原样发送", edited_sent: "修改后发送", ignored: "弃用后人工另回", shadow: "影子回复" };
 
-/** 视图与打开的分类写进 URL（?reviews=assist、?review=<分类>）：切视图、打开分类是导航（push），关闭抽屉回到原地址（replace） */
+/**
+ * 视图与打开的分类写进 URL（?reviews=assist、?review=<分类>）：切视图、打开分类进历史（push），关闭抽屉回到原地址（replace）。
+ * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，点下去立刻切换。
+ */
 function useReviewParams() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const raw = params.get("reviews");
   const kind: DraftReviewKind = (DRAFT_REVIEW_KINDS as readonly string[]).includes(raw ?? "") ? (raw as DraftReviewKind) : "shadow";
@@ -48,7 +51,7 @@ function useReviewParams() {
       else next.set(k, v);
     }
     const qs = next.toString();
-    router[mode](qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    window.history[`${mode}State`](null, "", qs ? `${pathname}?${qs}` : pathname);
   };
   return {
     kind,
@@ -64,8 +67,12 @@ export function DraftReviewPanel({ d, tz, rangeQs }: { d: DashboardResponse; tz:
   const r = d.draftReview;
   const compared = kind === "shadow" ? r.shadow.compared : r.assist.compared;
   return (
-    <Panel className="min-w-0">
-      <PanelHeader title="AI 草稿与人工回复" description="按草稿生成日期统计 · 草稿生成满 15 分钟、有人工回复后，AI 先把两者转成中文再比较语义，约 10 分钟一轮">
+    <Block
+      level={3}
+      icon={GitCompareArrowsIcon}
+      title="AI 草稿与人工回复"
+      description="按草稿生成日期统计 · 草稿生成满 15 分钟、有人工回复后，AI 先把两者转成中文再比较语义，约 10 分钟一轮"
+      actions={
         <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={kind} onValueChange={(x) => x && setKind(x as DraftReviewKind)} aria-label="对比哪类草稿">
           {DRAFT_REVIEW_KINDS.map((x) => (
             <ToggleGroupItem key={x} value={x} className="px-3">
@@ -73,10 +80,10 @@ export function DraftReviewPanel({ d, tz, rangeQs }: { d: DashboardResponse; tz:
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-      </PanelHeader>
-
+      }
+    >
       {compared === 0 ? (
-        <EmptyState
+        <Vacant
           icon={GitCompareArrowsIcon}
           title={kind === "shadow" ? "这个范围内还没有对比过的影子回复" : "这个范围内还没有对比过的辅助草稿"}
           description={
@@ -93,7 +100,7 @@ export function DraftReviewPanel({ d, tz, rangeQs }: { d: DashboardResponse; tz:
       )}
 
       <ReviewSheet kind={kind} editClass={openClass} rangeQs={rangeQs} tz={tz} onClose={close} />
-    </Panel>
+    </Block>
   );
 }
 
@@ -109,7 +116,7 @@ function ShadowSummary({ s }: { s: DashboardResponse["draftReview"]["shadow"] })
       <dl>
         <Metric
           label="影子回复一致率"
-          value={rate === null ? <span className="text-muted-foreground">数据不足</span> : `${rate}%`}
+          value={rate === null ? <Insufficient /> : `${rate}%`}
           note={
             <>
               一致 / 已对比 = {num(s.same)} / {num(s.compared)}
@@ -142,11 +149,11 @@ function AssistSummary({ s }: { s: DashboardResponse["draftReview"]["assist"] })
 /** 摘要下方的分项：细线分隔的「名称 — 份数」行 */
 function SummaryRows({ rows }: { rows: Array<[string, number]> }) {
   return (
-    <dl className="mt-4 divide-y divide-border text-sm">
+    <dl className="mt-3 divide-y divide-border text-sm">
       {rows.map(([label, n]) => (
         <div key={label} className="flex items-center justify-between gap-2 py-2">
           <dt>{label}</dt>
-          <dd className="tabular-nums">{num(n)}</dd>
+          <dd className="font-medium tabular-nums">{num(n)}</dd>
         </div>
       ))}
     </dl>
@@ -158,7 +165,7 @@ function ClassTable({ rows, onOpen }: { rows: Array<{ editClass: DraftEditClass;
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <div className="min-w-0 lg:border-l lg:border-border lg:pl-6">
-      <h3 className="sr-only">修改分类</h3>
+      <h4 className="sr-only">修改分类</h4>
       <div className="-mx-2">
         <Table>
           <TableHeader>
@@ -191,7 +198,7 @@ function ClassTable({ rows, onOpen }: { rows: Array<{ editClass: DraftEditClass;
           </TableBody>
         </Table>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">补充信息、事实更正、流程改变三类最可能说明知识缺了或错了；点分类名查看样例。</p>
+      <p className="mt-2 max-w-prose text-xs leading-5 text-balance text-muted-foreground">补充信息、事实更正、流程改变三类最可能说明知识缺了或错了；点分类名查看样例。</p>
     </div>
   );
 }
@@ -211,6 +218,11 @@ function ReviewSheet({ kind, editClass, rangeQs, tz, onClose }: { kind: DraftRev
     </Sheet>
   );
 }
+
+// 样例元信息里的一项：整项换行；只有比一整行还长（长店名、长买家名）时才在项内断开
+const META_ITEM = "inline-block max-w-full [overflow-wrap:anywhere]";
+// 分隔点跟在前一项末尾，和它前面的空格不分开，换行后不会落到行首
+const META_DOT = <span className="whitespace-nowrap">{" ·"}</span>;
 
 function ReviewList({ kind, editClass, rangeQs, tz }: { kind: DraftReviewKind; editClass: DraftEditClass; rangeQs: string; tz: string }) {
   const q = useQuery({
@@ -233,13 +245,24 @@ function ReviewList({ kind, editClass, rangeQs, tz }: { kind: DraftReviewKind; e
       </p>
       <ul className="flex flex-col px-4 pb-4" aria-label={`「${DRAFT_EDIT_LABEL[editClass]}」的对比样例`}>
         {r.items.map((it) => (
-          <li key={it.draftId} className="flex flex-col gap-2 border-b border-border py-4 last:border-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="min-w-0 flex-1 text-xs text-muted-foreground tabular-nums">
-                {inTz(it.createdAt, tz)} · {it.shopName} · {it.buyerName}
+          <li key={it.draftId} className="flex flex-col gap-3 border-b border-border py-4 last:border-0">
+            {/* 元信息独占一行、用满宽度；状态徽标固定在它下面一行，各条样例节奏一致 */}
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs leading-5 text-muted-foreground tabular-nums">
+                <span className={META_ITEM}>
+                  {inTz(it.createdAt, tz)}
+                  {META_DOT}
+                </span>{" "}
+                <span className={META_ITEM}>
+                  {it.shopName}
+                  {META_DOT}
+                </span>{" "}
+                <span className={META_ITEM}>{it.buyerName}</span>
               </p>
-              <Badge variant="outline">{CONSISTENCY_LABEL[it.consistency]}</Badge>
-              {kind === "assist" && <Badge variant="outline">{STATUS_LABEL[it.draftStatus] ?? it.draftStatus}</Badge>}
+              <div className="flex flex-wrap gap-1.5">
+                <Badge variant="outline">{CONSISTENCY_LABEL[it.consistency]}</Badge>
+                {kind === "assist" && <Badge variant="outline">{STATUS_LABEL[it.draftStatus] ?? it.draftStatus}</Badge>}
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <TextBlock label="AI 草稿" text={it.draftText} />
@@ -251,7 +274,8 @@ function ReviewList({ kind, editClass, rangeQs, tz }: { kind: DraftReviewKind; e
                 {it.evidence && <span className="text-muted-foreground">{it.reason ? " · " : ""}「{it.evidence}」</span>}
               </p>
             )}
-            <div>
+            {/* 幽灵按钮自带上下内边距，上提 4px，文字到上一块的距离与其余各块之间相近 */}
+            <div className="-mt-1">
               <Button asChild variant="ghost" size="sm" className="-ml-2">
                 <Link href={`/wb/${it.conversationId}`} target="_blank" rel="noopener">
                   <ExternalLinkIcon />

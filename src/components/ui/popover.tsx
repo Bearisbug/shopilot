@@ -4,6 +4,9 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
+import { useOpenedByPointer } from "@/components/ui/input-modality"
+import "./overlay.css"
+
 function Popover({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
@@ -17,24 +20,33 @@ function PopoverTrigger({
 }
 
 function PopoverContent({
-  className,
   align = "center",
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 flex w-72 origin-(--radix-popover-content-transform-origin) flex-col gap-2.5 rounded-lg bg-popover shadow-float p-2.5 text-sm text-popover-foreground border border-border outline-hidden duration-(--semantic-motion-duration-fast) data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
-          className
-        )}
-        {...props}
-      />
+      <PopoverPanel align={align} sideOffset={sideOffset} {...props} />
     </PopoverPrimitive.Portal>
+  )
+}
+
+/** 在 Portal 里面，随每次打开挂载：挂载时判断这次是不是指针打开的，是才淡入 */
+function PopoverPanel({
+  className,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  const pointer = useOpenedByPointer()
+  return (
+    <PopoverPrimitive.Content
+      data-slot="popover-content"
+      data-pointer={pointer || undefined}
+      className={cn(
+        "z-50 flex w-72 flex-col gap-2.5 rounded-lg bg-popover shadow-float p-2.5 text-sm text-popover-foreground border border-border outline-hidden",
+        className
+      )}
+      {...props}
+    />
   )
 }
 

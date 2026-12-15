@@ -16,11 +16,18 @@ import {
 } from "@/contracts/knowledge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
+import { closeDialog, opensDialog, pushDialog } from "@/lib/dialog-history";
 import { cn } from "@/lib/utils";
+
+/** 页签的参数：页面的 tab、文档抽屉里的 docTab。push 改到它们是换视图，不是开弹层 */
+const VIEW_KEYS = ["tab", "docTab"];
 
 /**
  * 改地址参数。以浏览器当前地址为底、叠上还没生效的上一次改动：搜索框的延时写入可能晚于筛选的改动，
- * 用渲染时拿到的参数为底会把刚选的筛选改回去
+ * 用渲染时拿到的参数为底会把刚选的筛选改回去。
+ * push 只新增参数、页签和原有参数都没动时，是在本页打开弹窗或抽屉（含抽屉里再开编辑弹窗）：压一条带来源标记的历史；
+ * 换页签、换到另一个对象照常 push。replace 只有正好回到打开前的地址（关弹窗、关抽屉）才后退一步，
+ * 筛选等其余改动换地址（见 lib/dialog-history）
  */
 export function useUrlParams() {
   const params = useSearchParams();
@@ -31,7 +38,8 @@ export function useUrlParams() {
     if (params.toString() === pending.current) pending.current = null;
   }, [params]);
   const update = (patch: Record<string, string | null>, mode: "push" | "replace" = "replace") => {
-    const next = new URLSearchParams(pending.current ?? window.location.search);
+    const cur = new URLSearchParams(pending.current ?? window.location.search);
+    const next = new URLSearchParams(cur);
     for (const [k, v] of Object.entries(patch)) {
       if (v === null || v === "") next.delete(k);
       else next.set(k, v);
@@ -39,8 +47,9 @@ export function useUrlParams() {
     const qs = next.toString();
     pending.current = qs;
     const url = qs ? `${pathname}?${qs}` : pathname;
-    if (mode === "push") router.push(url, { scroll: false });
-    else router.replace(url, { scroll: false });
+    if (mode === "replace") closeDialog(url, (u) => router.replace(u, { scroll: false }));
+    else if (opensDialog(cur, next, VIEW_KEYS)) pushDialog(url);
+    else router.push(url, { scroll: false });
   };
   return { params, update };
 }

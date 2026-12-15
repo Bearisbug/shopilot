@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, StoreIcon } from "lucide-react";
+import { CheckIcon, LockIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -15,7 +15,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { ReceptionFrame } from "./reception-frame";
+import { ReceptionFrame, UnsavedMark } from "./reception-frame";
+
+/** 表头与每一行共用同一组列：窄屏店名一行、两组模式上下排，sm 起两组并排，lg 起三列 */
+const ROW_GRID = "grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_17rem_17rem]";
 
 const MODE_HELP: Record<ReceptionMode, string> = {
   off: "不接待，只收消息；会话直接进待认领",
@@ -109,7 +112,6 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
     <ReceptionFrame facts={facts} dirty={dirtyShops.length > 0}>
       {shops.length > 0 && (
         <PageActions>
-          {dirtyShops.length > 0 && <span className="text-sm text-(--semantic-color-text-link) tabular-nums">{dirtyShops.length} 家未保存</span>}
           <Button onClick={() => save.mutate()} disabled={dirtyShops.length === 0 || save.isPending}>
             {save.isPending ? <Spinner /> : <CheckIcon />}
             保存
@@ -120,36 +122,39 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
       {shops.length > 0 && (
         <Panel>
           <PanelHeader title="放量阶梯" description={`${shops.length} 家店当前所处的阶段；按「影子 → 辅助 → 部分时段自动 → 全店自动」逐步放开，升档由管理员在下方手动保存`} />
-          {/* 四档排成一条阶梯：细分隔代替四张小卡；有店的档位数字用强调色 */}
-          <ol className="grid grid-cols-2 gap-y-4 md:grid-cols-4">
-            {LADDER.map((l, i) => {
+          {/* 四档：窄屏一档一行，md 起四列，档与档之间一条细线。每档数字一列、文字一列，店名再长也在文字列里换行 */}
+          <ol className="grid grid-cols-1 divide-y divide-border md:grid-cols-4 md:divide-x md:divide-y-0">
+            {LADDER.map((l) => {
               const names = stages.get(l.key) ?? [];
               return (
-                <li key={l.key} className={cn("min-w-0 px-4 border-border", i === 0 && "pl-0", i % 2 === 1 && "border-l", i === 2 && "pl-0 md:border-l md:pl-4")}>
-                  <p className="flex items-baseline gap-2">
-                    <span className={cn("text-2xl font-semibold tabular-nums", names.length ? "text-(--semantic-color-text-link)" : "text-muted-foreground")}>{names.length}</span>
-                    <span className="text-sm font-medium">{l.label}</span>
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{l.desc}</p>
-                  <p className={cn("mt-1.5 text-xs text-balance", !names.length && "text-muted-foreground")}>{namesText(names)}</p>
+                <li key={l.key} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-3 first:pt-0 last:pb-0 md:px-4 md:py-0 md:first:ps-0 md:last:pe-0">
+                  <span className={cn("min-w-8 text-2xl leading-8 font-semibold tabular-nums", !names.length && "text-muted-foreground")}>{names.length}</span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{l.label}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-balance text-muted-foreground">{l.desc}</p>
+                    <p className={cn("mt-1.5 text-sm leading-snug text-balance [overflow-wrap:anywhere]", !names.length && "text-muted-foreground")}>{namesText(names)}</p>
+                  </div>
                 </li>
               );
             })}
           </ol>
-          <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
-            {offCount ? `另有 ${offCount} 家未接待（工作时间内外都是 off）。` : ""}Shopee 店最高到辅助：平台规则禁止 chatbot 回复，评审前不开放 auto。
+          <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-pretty text-muted-foreground">
+            {offCount > 0 && <span className="text-foreground">另有 {offCount} 家未接待（工作时间内外都是 off）。</span>}
+            Shopee 店最高到辅助：平台规则禁止 chatbot 回复，评审前不开放 auto。
           </p>
         </Panel>
       )}
 
       <Panel>
         <PanelHeader title="店铺模式" description="每家店的工作时间内、外各选一种模式；工作时间在「工作时间与转人工」里设" />
-        {/* 四种模式的说明：一行一种，细分隔，不再套浅色小卡 */}
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 border-y border-border py-3 sm:grid-cols-2">
+        {/* 四种模式的说明：模式名一列、说明一列，两列各自左对齐；lg 起两两并排 */}
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 border-y border-border py-3.5 lg:grid-cols-2">
           {RECEPTION_MODES.map((m) => (
-            <div key={m} className="flex min-w-0 items-baseline gap-3">
-              <dt className="w-14 shrink-0 font-mono text-sm font-semibold">{m}</dt>
-              <dd className="min-w-0 text-xs text-muted-foreground">{MODE_HELP[m]}</dd>
+            <div key={m} className="grid min-w-0 grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-3">
+              <dt>
+                <span className="inline-block rounded-sm bg-(--semantic-color-dashboard-cyan-soft) px-1.5 font-mono text-xs leading-5 font-medium text-(--semantic-color-dashboard-cyan-text)">{m}</span>
+              </dt>
+              <dd className="text-sm leading-snug text-balance">{MODE_HELP[m]}</dd>
             </div>
           ))}
         </dl>
@@ -166,13 +171,12 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
           />
         ) : (
           <>
-            {/* 宽屏是三列表格；窄屏每家店一块，店名在上，两组模式各带小标题竖排，不再横向溢出 */}
             <div role="table" aria-label="店铺接待模式" className="mt-2">
               <div role="rowgroup" className="hidden lg:block">
-                <div role="row" className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-6 border-b border-border py-2 text-sm font-medium text-muted-foreground">
+                <div role="row" className={cn(ROW_GRID, "border-b border-border py-2 text-sm font-medium text-muted-foreground")}>
                   <span role="columnheader">店铺</span>
-                  <span role="columnheader" className="w-[17rem]">工作时间内</span>
-                  <span role="columnheader" className="w-[17rem]">工作时间外</span>
+                  <span role="columnheader">工作时间内</span>
+                  <span role="columnheader">工作时间外</span>
                 </div>
               </div>
               <ul role="rowgroup">
@@ -180,24 +184,20 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
                   const m = mode(s);
                   const dirty = dirtyShops.includes(s);
                   return (
-                    <li
-                      key={s.shopId}
-                      role="row"
-                      className="grid grid-cols-1 gap-x-6 gap-y-3 border-b border-border py-3 last:border-0 lg:min-h-16 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center"
-                    >
-                      <div role="cell" className="min-w-0">
-                        <p className="truncate font-medium">{s.name}</p>
+                    <li key={s.shopId} role="row" className={cn(ROW_GRID, "gap-y-3 border-b border-border py-4 last:border-0 lg:min-h-16 lg:items-center lg:py-3")}>
+                      <div role="cell" className="min-w-0 sm:col-span-2 lg:col-span-1">
+                        <p className="font-medium [overflow-wrap:anywhere]">{s.name}</p>
                         <p className="mt-1 flex items-center gap-2">
                           <PlatformBadge platform={s.platform} market={s.market} />
-                          <span className={cn("text-xs text-(--semantic-color-text-link)", !dirty && "invisible")}>未保存</span>
+                          <UnsavedMark show={dirty} />
                         </p>
                       </div>
-                      <div role="cell" className="flex flex-col gap-1 lg:w-[17rem]">
-                        <span className="text-xs text-muted-foreground lg:hidden">工作时间内</span>
+                      <div role="cell" className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-xs font-medium lg:hidden">工作时间内</span>
                         <ModeSegments shop={s} value={m.in} label="工作时间内" onChange={(v) => setMode(s, "in", v)} />
                       </div>
-                      <div role="cell" className="flex flex-col gap-1 lg:w-[17rem]">
-                        <span className="text-xs text-muted-foreground lg:hidden">工作时间外</span>
+                      <div role="cell" className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-xs font-medium lg:hidden">工作时间外</span>
                         <ModeSegments shop={s} value={m.off} label="工作时间外" onChange={(v) => setMode(s, "off", v)} />
                       </div>
                     </li>
@@ -205,7 +205,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
                 })}
               </ul>
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-3 text-xs leading-relaxed text-pretty text-muted-foreground">
               保存后从下一条入站消息起生效。TikTok 店改为工作时间内外都是 off 时同步关闭坐席接单，从全 off 改为接待时同步开启。
             </p>
           </>
@@ -218,22 +218,36 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
 /** auto 受平台规则限制；只读接入的店也不开放 auto（原因同样写在 autoBlockedReason） */
 const modeBlocked = (shop: ReceptionShop, m: ReceptionMode) => m === "auto" && !shop.autoAllowed;
 
+/**
+ * 四档等宽，排在接待模块浅色的槽里（配色同底栏的当前模块）。当前档是抬起的白底加粗，不靠颜色也能认；
+ * 不可用的档由状态层变淡，另带锁形。选中即时切换，不加过渡。
+ */
+const SEGMENT = "min-w-0 px-1 font-normal data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:shadow-field pointer-coarse:min-h-11";
+
 function ModeSegments({ shop, value, label, onChange }: { shop: ReceptionShop; value: ReceptionMode; label: string; onChange: (v: string) => void }) {
-  const itemClass = "flex-1 px-3 font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="w-full overflow-hidden rounded-md" value={value} onValueChange={onChange} aria-label={`${shop.name} ${label}的接待模式`}>
+    <ToggleGroup
+      type="single"
+      size="sm"
+      spacing={0.5}
+      className="grid w-full grid-cols-4 border border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-soft) p-0.5"
+      value={value}
+      onValueChange={onChange}
+      aria-label={`${shop.name} ${label}的接待模式`}
+    >
       {RECEPTION_MODES.map((m) =>
         modeBlocked(shop, m) ? (
           <Tooltip key={m}>
             <TooltipTrigger asChild>
-              <ToggleGroupItem value={m} aria-disabled="true" aria-label={`${m}（不可用：${shop.autoBlockedReason}）`} className={itemClass}>
+              <ToggleGroupItem value={m} aria-disabled="true" aria-label={`${m}（不可用：${shop.autoBlockedReason}）`} className={SEGMENT}>
+                <LockIcon className="size-3" aria-hidden="true" />
                 {m}
               </ToggleGroupItem>
             </TooltipTrigger>
             <TooltipContent>{shop.autoBlockedReason}</TooltipContent>
           </Tooltip>
         ) : (
-          <ToggleGroupItem key={m} value={m} className={itemClass}>
+          <ToggleGroupItem key={m} value={m} className={SEGMENT}>
             {m}
           </ToggleGroupItem>
         ),

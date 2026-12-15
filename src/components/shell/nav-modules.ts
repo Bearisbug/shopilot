@@ -101,6 +101,11 @@ export function navModules({ permissions, role, summary }: NavContext): NavModul
   return out;
 }
 
+/** 成员从导航能进入的工作区地址：各模块的落地页；「管理」把几个页面合成一个入口，逐页列出 */
+export function workspaceHrefs(mods: readonly NavModule[]): string[] {
+  return [...new Set(mods.flatMap((m) => (m.id === "admin" ? m.groups.map((g) => g.href) : [m.href])))];
+}
+
 /** 地址属于哪个模块；搜索页、账号页不属于任何模块 */
 export function moduleOf(pathname: string): NavModuleId | null {
   if (under(pathname, "/today")) return "today";

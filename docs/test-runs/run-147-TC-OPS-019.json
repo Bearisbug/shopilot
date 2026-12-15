@@ -1,0 +1,33 @@
+{
+  "case": "TC-OPS-019",
+  "phase": "before",
+  "observations": {
+    "settings-invoice": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "1440x900",
+          "scheme": "light",
+          "clipped": [
+            125
+          ],
+          "textOver": [
+            3.3,
+            3.3
+          ]
+        },
+        {
+          "viewport": "1440x900",
+          "scheme": "dark",
+          "clipped": [
+            125
+          ],
+          "textOver": [
+            3.3,
+            3.3
+          ]
+        }
+      ]
+    }
+  }
+}

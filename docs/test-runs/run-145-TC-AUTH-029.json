@@ -1,0 +1,322 @@
+{
+  "case": "TC-AUTH-029",
+  "phase": "before",
+  "observations": [
+    {
+      "viewport": "1023-720-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 563,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 645,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 563,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 645,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "pass": true,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "1024-720-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 763,
+          "visible": false,
+          "centerClickable": false
+        },
+        "link": {
+          "y": 845,
+          "visible": false,
+          "centerClickable": false
+        }
+      },
+      "afterValidation": null,
+      "pass": false,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "1280-640-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 752,
+          "visible": false,
+          "centerClickable": false
+        },
+        "link": {
+          "y": 834,
+          "visible": false,
+          "centerClickable": false
+        }
+      },
+      "afterValidation": null,
+      "pass": false,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "1280-800-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 763,
+          "visible": false,
+          "centerClickable": false
+        },
+        "link": {
+          "y": 845,
+          "visible": false,
+          "centerClickable": false
+        }
+      },
+      "afterValidation": null,
+      "pass": false,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "1366-768-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 763,
+          "visible": false,
+          "centerClickable": false
+        },
+        "link": {
+          "y": 845,
+          "visible": false,
+          "centerClickable": false
+        }
+      },
+      "afterValidation": null,
+      "pass": false,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "1440-900-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 763,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 845,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 846,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 928,
+          "visible": false,
+          "centerClickable": false
+        }
+      },
+      "pass": false,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "1440-980-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 789,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 871,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 846,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 928,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "pass": true,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "320-568-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 419,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 501,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 419,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 501,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "pass": true,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "390-844-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 695,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 777,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 695,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 777,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "pass": true,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "568-320-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 171,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 253,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 171,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 253,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "pass": true,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "768-1024-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 851,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 933,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 867,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 949,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "pass": true,
+      "writes": 0,
+      "errors": 0
+    },
+    {
+      "viewport": "844-390-light-no-preference",
+      "scrolled": {
+        "button": {
+          "y": 233,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 315,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "afterValidation": {
+        "button": {
+          "y": 233,
+          "visible": true,
+          "centerClickable": true
+        },
+        "link": {
+          "y": 315,
+          "visible": true,
+          "centerClickable": true
+        }
+      },
+      "pass": true,
+      "writes": 0,
+      "errors": 0
+    }
+  ]
+}

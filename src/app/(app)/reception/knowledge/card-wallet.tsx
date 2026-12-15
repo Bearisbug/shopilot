@@ -1,10 +1,11 @@
 "use client";
 
-// 经验卡卡包（PAGE-RECEPTION-KB 经验卡页签，API-KB-029）：按售前、售中、售后、全部阶段各叠一摞，像手机钱包，叠着时只露卡头，
-// 悬停或键盘聚焦一张，压在上面的卡往下让开；每摞默认最多叠 6 张。卡面：色带卡头（阶段图标、标题、产品、AI 改过、成功率环）→
-// 调用条件 → 流程缩略（步骤圆点与分支去向）→ 底部三项（步骤数、问答数、30 天调用）
-import { ChevronsDownUpIcon, ChevronsUpDownIcon, HeadsetIcon, LayersIcon, ShoppingBagIcon, TicketIcon, TruckIcon, Undo2Icon, WrenchIcon } from "lucide-react";
-import { useRef, useState } from "react";
+// 经验卡卡包（PAGE-RECEPTION-KB 经验卡页签，API-KB-029）：按售前、售中、售后、全部阶段分组，列数跟着容器宽度走。
+// 一个阶段的卡在分到的列里一行摆得下就摊开；摆不下就像手机钱包那样叠成摞，只露卡头，悬停或键盘聚焦一张，同一摞里压在它上面的卡
+// 往下让开；每摞默认最多叠 6 张。卡面：浅色卡头（阶段图标、标题、AI 改过、产品、成功率环）→ 调用条件 →
+// 流程缩略（步骤圆点与分支去向）→ 底部三项（步骤数、问答数、30 天调用）
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, HeadsetIcon, LayersIcon, ShoppingBagIcon, SparklesIcon, TicketIcon, TruckIcon, Undo2Icon, WrenchIcon } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CARD_SUCCESS_MIN_SAMPLE, cardSuccessRate, type CardStats, type ExperienceCard } from "@/contracts/cards";
 import type { QaStage } from "@/contracts/knowledge";
@@ -14,12 +15,26 @@ import { productsText } from "./qa-ui";
 
 export const STAGE_ORDER: QaStage[] = ["presale", "insale", "aftersale", "any"];
 export const STAGE_NAME: Record<QaStage, string> = { presale: "售前", insale: "售中", aftersale: "售后", any: "全部阶段" };
-/** 每个阶段一种卡头颜色（取图表色与装饰色，不用主色） */
+/** 每个阶段一种色相（后台色板）：图标与文字用这一档；「全部阶段」不属于哪个阶段，用中性色 */
 export const STAGE_TONE: Record<QaStage, string> = {
-  presale: "var(--semantic-color-data-viz-series-2)",
-  insale: "var(--semantic-color-data-viz-series-3)",
-  aftersale: "var(--semantic-color-data-viz-series-1)",
-  any: "var(--semantic-color-surface-decorative)",
+  presale: "var(--semantic-color-dashboard-blue-text)",
+  insale: "var(--semantic-color-dashboard-amber-text)",
+  aftersale: "var(--semantic-color-dashboard-green-text)",
+  any: "var(--semantic-color-text-secondary)",
+};
+/** 阶段的浅色底：卡头、详情卡头共用 */
+export const STAGE_SOFT: Record<QaStage, string> = {
+  presale: "var(--semantic-color-dashboard-blue-soft)",
+  insale: "var(--semantic-color-dashboard-amber-soft)",
+  aftersale: "var(--semantic-color-dashboard-green-soft)",
+  any: "var(--semantic-color-surface-sunken)",
+};
+/** 阶段图标的衬底，比卡头深一档 */
+const STAGE_STRONG: Record<QaStage, string> = {
+  presale: "var(--semantic-color-dashboard-blue-strong)",
+  insale: "var(--semantic-color-dashboard-amber-strong)",
+  aftersale: "var(--semantic-color-dashboard-green-strong)",
+  any: "var(--semantic-color-surface-raised)",
 };
 export const STAGE_ICON: Record<QaStage, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
   presale: ShoppingBagIcon,
@@ -27,10 +42,48 @@ export const STAGE_ICON: Record<QaStage, React.ComponentType<{ className?: strin
   aftersale: WrenchIcon,
   any: LayersIcon,
 };
-/** 阶段色调成浅底：卡头色带、详情卡头共用 */
-export const tint = (stage: QaStage, pct: number) => `color-mix(in srgb, ${STAGE_TONE[stage]} ${pct}%, var(--semantic-color-surface-raised))`;
-/** 一叠最多先叠几张，其余点「全部展开」再看 */
+/** 一摞最多先叠几张，其余点「全部展开」再看 */
 const STACK_PEEK = 6;
+/** 一列最窄多宽、列间距（与 gap-x-6 一致）、最多几列 */
+const COL_MIN_REM = 18;
+const COL_GAP_REM = 1.5;
+const MAX_COLS = 4;
+/** 叠着时按摞区分悬停与聚焦：只有同一摞里排在后面的卡让开（下标 = 第几摞，最多 MAX_COLS 摞） */
+const STACK_PEER = [
+  "peer/s0 motion-safe:peer-hover/s0:translate-y-24 peer-has-[:focus-visible]/s0:translate-y-24",
+  "peer/s1 motion-safe:peer-hover/s1:translate-y-24 peer-has-[:focus-visible]/s1:translate-y-24",
+  "peer/s2 motion-safe:peer-hover/s2:translate-y-24 peer-has-[:focus-visible]/s2:translate-y-24",
+  "peer/s3 motion-safe:peer-hover/s3:translate-y-24 peer-has-[:focus-visible]/s3:translate-y-24",
+];
+
+/** 容器里摆得下几列；挂上时当场量一次，首帧就是对的列数 */
+function useDeckColumns() {
+  const [cols, setCols] = useState(1);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const measure = (width: number) => setCols(Math.max(1, Math.min(MAX_COLS, Math.floor((width + COL_GAP_REM * rem) / ((COL_MIN_REM + COL_GAP_REM) * rem)))));
+    measure(el.clientWidth);
+    const ro = new ResizeObserver(([entry]) => measure(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [cols, ref] as const;
+}
+
+/** 把一行的列分给各阶段：每个阶段先占一列，这一行余下的列逐个给每列压得最多的阶段，直到它一列一张 */
+function allotColumns(counts: number[], cols: number) {
+  const spans = counts.map(() => 1);
+  for (let start = 0; start < counts.length; start += cols) {
+    const row = counts.slice(start, start + cols).map((_, k) => start + k);
+    for (let free = cols - row.length; free > 0; free--) {
+      const i = row.reduce((a, b) => (counts[b] / spans[b] > counts[a] / spans[a] ? b : a));
+      if (counts[i] <= spans[i]) break;
+      spans[i]++;
+    }
+  }
+  return spans;
+}
 
 /** 展开、叠起时让浏览器补间各张卡的位置（只在这一叠的范围里做视图过渡，MOTION-072）；不支持时直接切换 */
 type ScopedTransition = { ready: Promise<void> };
@@ -66,10 +119,15 @@ export function successOf(s: CardStats) {
 export const qaCount = (c: Pick<ExperienceCard, "steps">) => new Set(c.steps.flatMap((s) => s.qaIds)).size;
 
 export function AiBadge() {
-  return <span className="shrink-0 rounded-(--semantic-radius-sm) bg-(--semantic-color-surface-inverse) px-1.5 py-px text-xs font-semibold text-(--semantic-color-text-on-inverse)">AI 改过</span>;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-(--semantic-radius-sm) bg-(--semantic-color-dashboard-purple-soft) px-1.5 py-px text-xs font-semibold whitespace-nowrap text-(--semantic-color-dashboard-purple-text)">
+      <SparklesIcon className="size-3" aria-hidden />
+      AI 改过
+    </span>
+  );
 }
 
-/** 成功率环：环内写百分数，外圈按同比例画满；样本不足时只写字。悬停看原始数（读屏从卡的名字里读到同一句） */
+/** 成功率环：环内写百分数，外圈按同比例画满；样本不足时只写字。悬停看原始数（读屏从卡的描述里读到同一句） */
 function SuccessRing({ stats }: { stats: CardStats }) {
   const s = successOf(stats);
   const r = 15;
@@ -78,16 +136,17 @@ function SuccessRing({ stats }: { stats: CardStats }) {
     <Tooltip>
       <TooltipTrigger asChild>
         {s.rate === null ? (
-          <span className="shrink-0 text-xs text-(--semantic-color-text-secondary)" aria-hidden>
-            样本不足
-          </span>
+          <span className="shrink-0 text-xs text-muted-foreground">样本不足</span>
         ) : (
-          <span className="relative grid size-10 shrink-0 place-items-center" aria-hidden>
-            <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
+          <span className="relative grid size-10 shrink-0 place-items-center">
+            <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden>
               <circle cx="18" cy="18" r={r} fill="none" stroke="var(--semantic-color-border-subtle)" strokeWidth="3" />
               <circle cx="18" cy="18" r={r} fill="none" stroke="var(--semantic-color-text-link)" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${len * s.rate} ${len}`} />
             </svg>
-            <span className="text-[0.6875rem] font-semibold tabular-nums">{s.text}</span>
+            <span className="text-[0.6875rem] font-semibold tabular-nums">
+              <span className="sr-only">成功率 </span>
+              {s.text}
+            </span>
           </span>
         )}
       </TooltipTrigger>
@@ -106,8 +165,8 @@ const OUTCOMES = [
 function MiniFlow({ card }: { card: ExperienceCard }) {
   const actions = new Set(card.steps.flatMap((s) => s.branches.map((b) => b.action)));
   return (
-    <span className="grid gap-1.5" aria-hidden>
-      <span className="flex items-center">
+    <span className="grid gap-1.5">
+      <span className="flex items-center" aria-hidden>
         <span className="size-2 shrink-0 rounded-full bg-(--semantic-color-text-primary)" />
         {card.steps.map((st, i) => (
           <span key={i} className="flex min-w-0 flex-1 items-center">
@@ -130,8 +189,8 @@ function MiniFlow({ card }: { card: ExperienceCard }) {
       {actions.size > 0 && (
         <span className="flex flex-wrap gap-1.5">
           {OUTCOMES.filter((o) => actions.has(o.key)).map((o) => (
-            <span key={o.key} className="inline-flex items-center gap-1 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-sunken) px-2 py-px text-xs text-(--semantic-color-text-secondary)">
-              <o.icon className="size-3" />
+            <span key={o.key} className="inline-flex items-center gap-1 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-sunken) px-2 py-px text-xs text-muted-foreground">
+              <o.icon className="size-3" aria-hidden />
               {o.label}
             </span>
           ))}
@@ -147,7 +206,7 @@ function PassFields({ fields, className }: { fields: Array<[string, string]>; cl
     <span className={cn("grid gap-x-4 gap-y-2", className)} role="list">
       {fields.map(([k, v]) => (
         <span key={k} className="grid min-w-0 gap-0.5" role="listitem">
-          <span className="text-xs text-(--semantic-color-text-secondary)">{k}</span>
+          <span className="text-xs text-muted-foreground">{k}</span>
           <span className="truncate text-sm font-semibold tabular-nums">{v}</span>
         </span>
       ))}
@@ -156,17 +215,18 @@ function PassFields({ fields, className }: { fields: Array<[string, string]>; cl
 }
 
 function GroupHeader({ stage, count, toggle }: { stage: QaStage; count: number; toggle?: { expanded: boolean; onToggle: () => void } }) {
+  const Icon = STAGE_ICON[stage];
   return (
-    <div className="flex items-center gap-2">
-      <span className="size-2.5 rounded-full" style={{ background: STAGE_TONE[stage] }} aria-hidden />
+    <div className="flex min-h-6 items-center gap-2">
+      <Icon className="size-4 shrink-0" style={{ color: STAGE_TONE[stage] }} aria-hidden />
       <h3 className="font-semibold">{STAGE_NAME[stage]}</h3>
-      <span className="text-sm text-(--semantic-color-text-secondary) tabular-nums">{count} 张</span>
+      <span className="text-sm text-muted-foreground tabular-nums">{count} 张</span>
       {toggle && (
         <button
           type="button"
           onClick={toggle.onToggle}
           aria-expanded={toggle.expanded}
-          className="focus-ring ml-auto inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline"
+          className="focus-ring ml-2 inline-flex min-h-6 items-center gap-1 rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline"
         >
           {toggle.expanded ? <ChevronsDownUpIcon className="size-3.5" aria-hidden /> : <ChevronsUpDownIcon className="size-3.5" aria-hidden />}
           {toggle.expanded ? "叠起来" : "全部展开"}
@@ -176,29 +236,57 @@ function GroupHeader({ stage, count, toggle }: { stage: QaStage; count: number; 
   );
 }
 
-/** 一个阶段的一摞卡 */
-export function WalletGroup({ stage, cards, onOpen }: { stage: QaStage; cards: ExperienceCard[]; onOpen: (id: string) => void }) {
-  const [expanded, setExpanded] = useState(false);
-  const scope = useRef<HTMLUListElement>(null);
-  const shown = expanded ? cards : cards.slice(0, STACK_PEEK);
-  const rest = cards.length - shown.length;
-  const toggle = (next: boolean, after?: () => void) => withViewTransition(scope.current, () => setExpanded(next), after);
+/** 整个卡包：量出列数，把列分给有卡的阶段 */
+export function WalletDeck({ cards, onOpen }: { cards: ExperienceCard[]; onOpen: (id: string) => void }) {
+  const [cols, ref] = useDeckColumns();
+  const groups = STAGE_ORDER.map((stage) => ({ stage, cards: cards.filter((c) => c.stage === stage) })).filter((g) => g.cards.length > 0);
+  const spans = allotColumns(
+    groups.map((g) => g.cards.length),
+    cols,
+  );
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={`${STAGE_NAME[stage]}的经验卡`}>
+    <div ref={ref} className="grid items-start gap-x-6 gap-y-8" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       <style>{`::view-transition-group(.kb-card){animation-duration:var(--semantic-motion-duration-base);animation-timing-function:var(--semantic-motion-easing-standard)}@media (prefers-reduced-motion: reduce){::view-transition-group(*){animation-name:none}}`}</style>
+      {groups.map((g, i) => (
+        <WalletGroup key={g.stage} stage={g.stage} cards={g.cards} columns={spans[i]} onOpen={onOpen} />
+      ))}
+    </div>
+  );
+}
+
+/** 一个阶段的卡，占 columns 列（不传时一列） */
+export function WalletGroup({ stage, cards, columns = 1, onOpen }: { stage: QaStage; cards: ExperienceCard[]; columns?: number; onOpen: (id: string) => void }) {
+  // 没点过开关时：一行摆得下就摊开，摆不下叠着；点过以后按用户选的来
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const expanded = choice ?? cards.length <= columns;
+  const scope = useRef<HTMLUListElement>(null);
+  // 叠着时分几摞：每摞至少两张，不超过分到的列数
+  const stacks = Math.max(1, Math.min(columns, Math.floor(cards.length / 2)));
+  const peek = STACK_PEEK * stacks;
+  const shown = expanded ? cards : cards.slice(0, peek);
+  const depth = Math.ceil(shown.length / stacks);
+  const rest = cards.length - shown.length;
+  const toggle = (next: boolean, after?: () => void) => withViewTransition(scope.current, () => setChoice(next), after);
+  return (
+    <section className="flex min-w-0 flex-col gap-3" style={{ gridColumn: `span ${columns}` }} aria-label={`${STAGE_NAME[stage]}的经验卡`}>
       <GroupHeader stage={stage} count={cards.length} toggle={cards.length > 1 ? { expanded, onToggle: () => toggle(!expanded) } : undefined} />
-      <ul ref={scope} className={cn("flex flex-col", !expanded && cards.length > 1 && "pb-24")}>
+      {/* 摊开按行排；叠着按列排，一列一摞，DOM 顺序不变，开关前后是同一批节点（MOTION-072） */}
+      <ul
+        ref={scope}
+        className={cn("grid gap-x-6", expanded ? "gap-y-3" : "grid-flow-col pb-24")}
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: expanded ? undefined : `repeat(${depth}, auto)` }}
+      >
         {shown.map((c, i) => (
           <li
             key={c.id}
-            // 叠着时后一张压住前一张的下半截，只露卡头；悬停或键盘聚焦一张，压在它上面的卡整体往下让开，露出整张。
-            // li 是悬停的承载者，自己不动；动的是里面的卡面（INT-018）
+            // 叠着时后一张压住前一张的下半截，只露卡头；悬停或键盘聚焦一张，同一摞里压在它上面的卡整体往下让开。
+            // 减少动态效果时悬停不让位，键盘聚焦直接到位。li 是悬停的承载者，自己不动；动的是里面的卡面（INT-018）
             className={cn(
-              "peer group/item relative transition-[translate] duration-(--semantic-motion-duration-base) ease-(--semantic-motion-easing-standard) motion-reduce:transition-none",
-              i > 0 && (expanded ? "mt-3" : "-mt-[11.25rem]"),
-              !expanded && "peer-hover:translate-y-24 peer-has-[:focus-visible]:translate-y-24",
+              "group/item relative transition-[translate] duration-(--semantic-motion-duration-base) ease-(--semantic-motion-easing-standard) motion-reduce:transition-none",
+              !expanded && STACK_PEER[Math.floor(i / depth)],
+              !expanded && i % depth > 0 && "-mt-[11.25rem]",
             )}
-            style={{ zIndex: i + 1, viewTransitionName: "match-element", viewTransitionClass: "kb-card" }}
+            style={{ zIndex: (i % depth) + 1, viewTransitionName: "match-element", viewTransitionClass: "kb-card" }}
           >
             <WalletCard card={c} onOpen={() => onOpen(c.id)} />
           </li>
@@ -207,8 +295,8 @@ export function WalletGroup({ stage, cards, onOpen }: { stage: QaStage; cards: E
       {rest > 0 && (
         <button
           type="button"
-          onClick={() => toggle(true, focusCard(cards[STACK_PEEK]?.id))}
-          className="focus-ring self-start rounded-sm text-sm font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline"
+          onClick={() => toggle(true, focusCard(cards[peek]?.id))}
+          className="focus-ring min-h-6 self-start rounded-sm text-sm font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline"
         >
           还有 {rest} 张，全部展开
         </button>
@@ -221,26 +309,38 @@ function WalletCard({ card, onOpen }: { card: ExperienceCard; onOpen: () => void
   const Icon = STAGE_ICON[card.stage];
   const s = successOf(card.stats);
   const products = productsText(card.products);
-  const label = [card.title, card.agentUnseen ? "AI 改过，还没人看过" : null, card.status === "archived" ? "已下架" : null, s.hint].filter(Boolean).join("，");
+  // 名字取卡面上的字，标题排最前，照着屏幕说标题就能选中这张卡；未看标记在名字里读成整句「AI 改过，还没人看过」，按名字能找到这张卡；
+  // 卡面上没有的（已下架、成功率的原始数）放进描述
+  const note = [card.status === "archived" ? "已下架" : null, s.hint].filter(Boolean).join("，");
   return (
-    <button id={`card-btn-${card.id}`} type="button" onClick={onOpen} aria-label={label} className="focus-ring block w-full rounded-(--semantic-radius-lg) text-left">
+    <button id={`card-btn-${card.id}`} type="button" onClick={onOpen} aria-describedby={`card-desc-${card.id}`} className="focus-ring block w-full rounded-(--semantic-radius-lg) text-left">
       <span className="flex h-60 flex-col overflow-hidden rounded-(--semantic-radius-lg) border border-(--semantic-color-border-control) bg-(--semantic-color-surface-raised) transition-[translate,border-color] duration-(--semantic-motion-duration-fast) ease-(--semantic-motion-easing-standard) group-hover/item:-translate-y-1 group-hover/item:border-(--semantic-color-text-link) motion-reduce:transition-none motion-reduce:group-hover/item:translate-y-0">
         {/* 卡头：叠起来时只露这一条，所以标题、阶段和成功率都在这里 */}
-        <span className="flex h-15 shrink-0 items-center gap-3 px-4" style={{ background: tint(card.stage, 16) }}>
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-(--semantic-color-surface-raised)">
+        <span className="flex h-15 shrink-0 items-center gap-3 px-4" style={{ background: STAGE_SOFT[card.stage] }}>
+          <span className="grid size-8 shrink-0 place-items-center rounded-full" style={{ background: STAGE_STRONG[card.stage] }}>
             <Icon className="size-4" style={{ color: STAGE_TONE[card.stage] }} aria-hidden />
           </span>
-          <span className="grid min-w-0 flex-1">
-            <span className="truncate font-semibold">{card.title}</span>
-            <span className="truncate text-xs text-(--semantic-color-text-secondary)">
-              {STAGE_NAME[card.stage]} · {products}
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="truncate leading-5 font-semibold">{card.title}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              {card.agentUnseen && (
+                <>
+                  {/* 徽章只给眼睛看；名字里的整句由紧邻的 sr-only 提供，不能拆成两个节点，否则名字里会被空格断开 */}
+                  <span className="flex shrink-0" aria-hidden>
+                    <AiBadge />
+                  </span>
+                  <span className="sr-only">AI 改过，还没人看过</span>
+                </>
+              )}
+              <span className="truncate text-xs text-muted-foreground">
+                {STAGE_NAME[card.stage]} · {products}
+              </span>
             </span>
           </span>
-          {card.agentUnseen && <AiBadge />}
           <SuccessRing stats={card.stats} />
         </span>
         <span className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-3 *:shrink-0">
-          <span className="line-clamp-2 text-sm text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">
+          <span className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {card.conditionMode === "all" ? "全部满足：" : "满足任一："}
             {card.conditions.join("；")}
           </span>
@@ -254,6 +354,9 @@ function WalletCard({ card, onOpen }: { card: ExperienceCard; onOpen: () => void
             ]}
           />
         </span>
+      </span>
+      <span id={`card-desc-${card.id}`} hidden>
+        {note}
       </span>
     </button>
   );

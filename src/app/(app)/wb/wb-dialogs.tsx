@@ -24,6 +24,7 @@ import { useMe } from "@/hooks/use-me";
 import { api, errorText } from "@/lib/api";
 import { money } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/permissions";
+import { platformStatusText } from "@/lib/ticket-text";
 import { focusReply, LANG_LABEL, STAGE_LABEL, useSend, useWbParams } from "./wb-shared";
 
 function useAfterChange(id: string) {
@@ -37,11 +38,15 @@ function useAfterChange(id: string) {
 
 // ── 转交 / 改派（API-CONV-005） ──
 
+// 本文件各弹层的表单直接放在 DialogContent 里，不要按 open 条件渲染：关闭时内容要留到退场动画结束，
+// 按 open 卸载的话弹层会先缩成一条空白再消失（TC-OPS-030）。DialogContent 关闭后整体卸载，每次打开表单状态都是新的
 export function TransferDialog({ detail }: { detail: ConversationDetail }) {
   const { open, close } = useDialogParam("transfer");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-md">{open && <TransferForm detail={detail} onDone={close} />}</DialogContent>
+      <DialogContent className="sm:max-w-md">
+        <TransferForm detail={detail} onDone={close} />
+      </DialogContent>
     </Dialog>
   );
 }
@@ -146,7 +151,9 @@ export function EndDialog({ detail }: { detail: ConversationDetail }) {
   const { open, close } = useDialogParam("end");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-md">{open && <EndForm detail={detail} onDone={close} />}</DialogContent>
+      <DialogContent className="sm:max-w-md">
+        <EndForm detail={detail} onDone={close} />
+      </DialogContent>
     </Dialog>
   );
 }
@@ -256,7 +263,9 @@ export function CardsDialog({ detail, orders }: { detail: ConversationDetail; or
   const { open, close } = useDialogParam("cards");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-lg">{open && <CardsForm detail={detail} orders={orders} onDone={close} />}</DialogContent>
+      <DialogContent className="sm:max-w-lg">
+        <CardsForm detail={detail} orders={orders} onDone={close} />
+      </DialogContent>
     </Dialog>
   );
 }
@@ -326,12 +335,12 @@ function CardsForm({ detail, orders, onDone }: { detail: ConversationDetail; ord
             ) : (
               <RadioGroup value={orderId} onValueChange={(v) => { setOrderId(v); setSkuId(""); }} aria-label="订单">
                 {eligible.map((o) => (
-                  <label key={o.id} className="state-layer flex cursor-pointer items-start gap-2 rounded-md border border-border p-2">
+                  <label key={o.id} className="state-layer flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5 has-[[data-state=checked]]:border-(--semantic-color-dashboard-blue-solid) has-[[data-state=checked]]:bg-(--semantic-color-dashboard-blue-tint)">
                     <RadioGroupItem value={o.externalOrderId} className="mt-0.5" />
                     <span className="min-w-0 text-sm">
-                      <span className="block font-medium tabular-nums">{o.externalOrderId}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {o.items.map((i) => `${i.name} ×${i.qty}`).join("、")} · {money(o.total, o.currency)} · {o.status}
+                      <span className="block font-medium tabular-nums [overflow-wrap:anywhere]">{o.externalOrderId}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-foreground/65 [overflow-wrap:anywhere]" title={o.status}>
+                        {o.items.map((i) => `${i.name} ×${i.qty}`).join("、")} · {money(o.total, o.currency)} · {platformStatusText(detail.conversation.shop.platform, o.status) || o.status}
                       </span>
                     </span>
                   </label>
@@ -378,7 +387,9 @@ export function CouponsDialog({ detail }: { detail: ConversationDetail }) {
   const { open, close } = useDialogParam("coupons");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-md">{open && <CouponsForm detail={detail} onDone={close} />}</DialogContent>
+      <DialogContent className="sm:max-w-md">
+        <CouponsForm detail={detail} onDone={close} />
+      </DialogContent>
     </Dialog>
   );
 }
@@ -449,18 +460,16 @@ export function RepliesDialog({ stage, resolve, onPick, canManage }: { stage: st
           focusReply();
         }}
       >
-        {open && (
-          <RepliesList
-            stage={stage}
-            canManage={canManage}
-            resolve={resolve}
-            onPick={(r) => {
-              picked.current = true;
-              onPick(r);
-              close();
-            }}
-          />
-        )}
+        <RepliesList
+          stage={stage}
+          canManage={canManage}
+          resolve={resolve}
+          onPick={(r) => {
+            picked.current = true;
+            onPick(r);
+            close();
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -496,7 +505,8 @@ function RepliesList({
           ))}
         </TabsList>
       </Tabs>
-      <div className="scroll-y -mx-2 max-h-[50dvh] px-2">
+      {/* 列表区定高：切换分类、加载完成时弹层高度不变 */}
+      <div className="scroll-y -mx-2 h-[min(50dvh,22rem)] px-2">
         {replies.isPending ? (
           <LoadingRows rows={4} />
         ) : replies.isError ? (
@@ -522,10 +532,10 @@ function RepliesList({
                 <li key={r.id}>
                   <button type="button" onClick={() => onPick(r)} className="state-layer focus-ring w-full rounded-md px-3 py-2 text-left">
                     <span className="flex items-baseline gap-3">
-                      <span className="min-w-0 flex-1 text-sm font-medium">{r.title}</span>
+                      <span className="min-w-0 flex-1 text-sm leading-5 font-medium [overflow-wrap:anywhere]">{r.title}</span>
                       {r.variants.length > 0 && <span className="shrink-0 text-xs text-muted-foreground">{r.variants.length + 1} 个版本</span>}
                     </span>
-                    <span className="line-clamp-2 block text-xs text-muted-foreground">
+                    <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-foreground/65">
                       {v.draftLang && <span className="text-foreground">{LANG_LABEL[v.draftLang]}版 · </span>}
                       {v.text}
                     </span>

@@ -133,17 +133,21 @@ function DetailBody({ invoiceId, givenOrderId, close }: { invoiceId: string | nu
     <>
       <DialogHeader>
         <DialogTitle className="tabular-nums">{inv.number}</DialogTitle>
-        <DialogDescription>
-          {inv.kind === "invoice" ? "Invoice" : "Receipt"} · {inTz(inv.createdAt, tz, "yyyy-MM-dd HH:mm")} 开具
+        <DialogDescription className="flex flex-wrap gap-x-2 tabular-nums">
+          <span>{inv.kind === "invoice" ? "Invoice" : "Receipt"}</span>
+          <span>{inTz(inv.createdAt, tz, "yyyy-MM-dd HH:mm")} 开具</span>
         </DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
         <dl>
           <KV label="抬头">{inv.buyerName}</KV>
           <KV label="订单">
-            <span className="tabular-nums">{o.externalOrderId}</span> · {o.shop.name}
+            <span className="block tabular-nums">{o.externalOrderId}</span>
+            <span className="block text-xs text-muted-foreground">{o.shop.name}</span>
           </KV>
-          <KV label="金额">{money(inv.amount, inv.currency)}</KV>
+          <KV label="金额">
+            <span className="font-medium tabular-nums">{money(inv.amount, inv.currency)}</span>
+          </KV>
           <KV label="聊天">
             <SendStatus channel="" status={inv.chatStatus} error={inv.chatError} />
           </KV>
@@ -177,27 +181,35 @@ function DetailBody({ invoiceId, givenOrderId, close }: { invoiceId: string | nu
       >
         <Field data-invalid={!!emailError}>
           <FieldLabel htmlFor="inv-resend-email">重发邮件</FieldLabel>
-          <Input
-            ref={emailRef}
-            id="inv-resend-email"
-            type="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setEmailError(null);
-            }}
-            placeholder={inv.emailTo ?? "填写接收邮箱"}
-            aria-invalid={!!emailError}
-            aria-describedby="inv-resend-email-desc"
-          />
+          {/* 重发按钮挨着它要用的邮箱，不放在底部和预览、下载混在一起 */}
+          <div className="flex gap-2">
+            <Input
+              ref={emailRef}
+              id="inv-resend-email"
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailError(null);
+              }}
+              placeholder={inv.emailTo ?? "填写接收邮箱"}
+              aria-invalid={!!emailError}
+              aria-describedby="inv-resend-email-desc"
+              className="min-w-0 flex-1"
+            />
+            <Button type="submit" variant="outline" className="shrink-0" disabled={!canResend || resend.isPending}>
+              {resend.isPending ? <LoaderCircleIcon className="motion-safe:animate-spin" /> : <SendIcon />}
+              重发
+            </Button>
+          </div>
           {emailError ? <FieldError id="inv-resend-email-desc">{emailError}</FieldError> : <FieldDescription id="inv-resend-email-desc">{inv.emailTo ? "留空时发到原邮箱" : "这张发票没有接收邮箱，填写后再重发"}</FieldDescription>}
         </Field>
       </form>
-      <DialogFooter className="sm:justify-between">
-        <Button asChild variant="link" className="px-0">
+      <DialogFooter className="max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:justify-between sm:justify-between">
+        <Button asChild variant="link" className="max-sm:min-h-11">
           <Link href={`/orders?order=${o.id}`}>查看订单</Link>
         </Button>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 max-sm:[&_[data-slot=button]]:min-h-11">
           <PdfPreview url={inv.pdfUrl} title={inv.number}>
             <Button variant="outline">
               <EyeIcon />
@@ -209,10 +221,6 @@ function DetailBody({ invoiceId, givenOrderId, close }: { invoiceId: string | nu
               <DownloadIcon />
               PDF
             </a>
-          </Button>
-          <Button type="submit" form="invoice-resend" variant="outline" disabled={!canResend || resend.isPending}>
-            {resend.isPending ? <LoaderCircleIcon className="motion-safe:animate-spin" /> : <SendIcon />}
-            重发
           </Button>
         </div>
       </DialogFooter>

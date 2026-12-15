@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { ExternalLinkIcon, LoaderCircleIcon, MessageSquareIcon, SendIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -19,7 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
@@ -52,18 +52,34 @@ type Props = {
 
 /** 开 Invoice / Receipt（REQ-ORD-006、REQ-AI-006，PAGE-WB-INVOICE）：订单预填商品，生成 PDF 与图片，经聊天与邮件两路发出 */
 export function InvoiceSheet({ open, onOpenChange, orderId, conversation, onIssued }: Props) {
+  // 取消开票不新增校验错误：字段在失焦时校验，关闭已经开始（取消、关闭按钮、Esc、点遮罩）之后的失焦不再触发
+  const closing = useRef(false);
+  useEffect(() => {
+    if (open) closing.current = false;
+  }, [open]);
+  const change = (next: boolean) => {
+    closing.current = !next;
+    onOpenChange(next);
+  };
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={change}>
       <SheetContent
         className="w-full overscroll-contain outline-none data-[side=right]:sm:max-w-lg"
         aria-describedby={undefined}
+        // 按下取消或关闭按钮时焦点留在原输入框：这一下不失焦，就不会在面板关掉前闪出必填错误；按下后移开不松手，之后的失焦照常校验
+        onMouseDownCapture={(e) => {
+          if (e.target instanceof Element && e.target.closest("[data-slot=sheet-close]")) e.preventDefault();
+        }}
+        onBlurCapture={(e) => {
+          if (closing.current) e.stopPropagation();
+        }}
         // 订单还在加载时先把焦点放在侧栏本身（不画焦点框），表单出现后再落到第一个输入项
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
         }}
       >
-        {open && <InvoiceBody initialOrderId={orderId ?? null} conv={conversation ?? null} close={() => onOpenChange(false)} onIssued={onIssued} />}
+        {open && <InvoiceBody initialOrderId={orderId ?? null} conv={conversation ?? null} close={() => change(false)} onIssued={onIssued} />}
       </SheetContent>
     </Sheet>
   );
@@ -97,21 +113,21 @@ function InvoiceBody({ initialOrderId, conv, close, onIssued }: { initialOrderId
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4">
             <OrderPicker buyerOrders={conv?.buyerOrders ?? null} onPick={setOrderId} />
           </div>
-          <Footer close={close} />
+          <Footer />
         </>
       ) : order.isPending ? (
         <>
           <div className="flex-1 px-4">
             <LoadingRows rows={6} />
           </div>
-          <Footer close={close} />
+          <Footer />
         </>
       ) : order.isError ? (
         <>
           <div className="flex-1 px-4">
             <ErrorState error={order.error} onRetry={() => order.refetch()} />
           </div>
-          <Footer close={close} />
+          <Footer />
         </>
       ) : (
         <InvoiceForm key={orderId} detail={order.data} conv={conv} onChangeOrder={initialOrderId ? undefined : () => setOrderId(null)} close={close} onIssued={onIssued} />
@@ -120,12 +136,12 @@ function InvoiceBody({ initialOrderId, conv, close, onIssued }: { initialOrderId
   );
 }
 
-function Footer({ close, pending = false, ready = false }: { close: () => void; pending?: boolean; ready?: boolean }) {
+function Footer({ pending = false, ready = false }: { pending?: boolean; ready?: boolean }) {
   return (
-    <SheetFooter className="flex-row justify-end border-t border-border">
-      <Button variant="outline" onClick={close}>
-        取消
-      </Button>
+    <SheetFooter className="flex-row justify-end border-t border-border max-sm:[&_button]:min-h-11 max-sm:[&_button]:flex-1">
+      <SheetClose asChild>
+        <Button variant="outline">取消</Button>
+      </SheetClose>
       <Button type="submit" form="invoice-form" disabled={!ready || pending}>
         {pending ? <LoaderCircleIcon className="motion-safe:animate-spin" /> : <SendIcon />}
         生成并发送
@@ -284,12 +300,14 @@ function InvoiceForm({
           issue.mutate(v);
         })}
       >
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="min-w-0">
-            订单 <span className="font-medium tabular-nums">{o.externalOrderId}</span> · {o.shop.name}
-          </span>
+        <div className="flex items-start justify-between gap-3 text-sm">
+          <p className="flex min-w-0 flex-wrap gap-x-2">
+            <span className="text-muted-foreground">订单</span>
+            <span className="font-medium tabular-nums [overflow-wrap:anywhere]">{o.externalOrderId}</span>
+            <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{o.shop.name}</span>
+          </p>
           {onChangeOrder && (
-            <Button type="button" variant="link" size="sm" onClick={onChangeOrder}>
+            <Button type="button" variant="link" size="sm" className="shrink-0" onClick={onChangeOrder}>
               换订单
             </Button>
           )}
@@ -320,10 +338,10 @@ function InvoiceForm({
             <Field orientation="horizontal" className="justify-between">
               <FieldLabel>类型</FieldLabel>
               <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={field.value} onValueChange={(v) => v && field.onChange(v)} aria-label="发票类型">
-                <ToggleGroupItem value="invoice" className="px-3">
+                <ToggleGroupItem value="invoice" className="px-3 max-sm:min-h-11">
                   Invoice
                 </ToggleGroupItem>
-                <ToggleGroupItem value="receipt" className="px-3">
+                <ToggleGroupItem value="receipt" className="px-3 max-sm:min-h-11">
                   Receipt
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -331,9 +349,9 @@ function InvoiceForm({
           )}
         />
         {chat.id && (
-          <div className="flex items-center justify-between gap-3 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2.5">
-            <p className="text-sm text-muted-foreground">从对话里提取买家给的公司名、税号、地址、邮箱，只填空着的项</p>
-            <Button type="button" variant="outline" size="sm" disabled={extract.isPending} onClick={() => extract.mutate()}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md bg-(--semantic-color-feedback-info-soft) px-3 py-2.5">
+            <p className="min-w-0 flex-1 basis-48 text-[13px] text-pretty">从对话里提取买家给的公司名、税号、地址、邮箱，只填空着的项</p>
+            <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" disabled={extract.isPending} onClick={() => extract.mutate()}>
               {extract.isPending ? <LoaderCircleIcon className="motion-safe:animate-spin" /> : <SparklesIcon />}
               从对话提取
             </Button>
@@ -351,18 +369,23 @@ function InvoiceForm({
           <h3 id="inv-items" className="mb-2 text-sm font-medium">
             商品
           </h3>
-          <ul className="flex flex-col gap-1">
-            {o.items.map((i, idx) => (
-              <li key={idx} className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-sm">
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {i.name} ×{i.qty}
-                </span>
-                <span className="shrink-0 tabular-nums">{money(Number(i.unitPrice) * i.qty, o.currency)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-xs text-muted-foreground">商品名与单价取自订单，运费、折扣按订单实付金额拆出，税按开票资料算。</p>
-          <TotalsSummary q={preview} />
+          {/* 商品行与合计放在同一个框里，金额共用一条右边缘 */}
+          <div className="overflow-hidden rounded-md border border-border">
+            <ul className="divide-y divide-border">
+              {o.items.map((i, idx) => (
+                <li key={idx} className="flex items-start justify-between gap-3 px-3 py-2 text-sm">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {i.name} <span className="whitespace-nowrap text-muted-foreground tabular-nums">×{i.qty}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">{money(Number(i.unitPrice) * i.qty, o.currency)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-border bg-muted px-3 py-2.5">
+              <TotalsSummary q={preview} />
+            </div>
+          </div>
+          <p className="mt-1.5 text-xs text-pretty text-muted-foreground">商品名与单价取自订单，运费、折扣按订单实付金额拆出，税按开票资料算。</p>
         </section>
         <Controller
           name="notes"
@@ -394,15 +417,15 @@ function InvoiceForm({
           <Notice tone="error">{failure}</Notice>
         </div>
       )}
-      <Footer close={close} pending={issue.isPending} ready />
+      <Footer pending={issue.isPending} ready />
     </>
   );
 }
 
 /** 发票上的金额拆分（与开具时同一算法，服务端按开票资料与订单实付计算） */
 function TotalsSummary({ q }: { q: UseQueryResult<InvoicePreviewResponse> }) {
-  if (q.isPending) return <p className="mt-2 text-xs text-muted-foreground">正在按开票资料计算合计…</p>;
-  if (q.isError) return <p className="mt-2 text-xs text-destructive">合计没有算出来：{errorText(q.error)}。开具时仍按开票资料计算。</p>;
+  if (q.isPending) return <p className="text-xs text-muted-foreground">正在按开票资料计算合计…</p>;
+  if (q.isError) return <p className="text-xs text-destructive">合计没有算出来：{errorText(q.error)}。开具时仍按开票资料计算。</p>;
   const { totals: t, currency, taxName, taxInclusive } = q.data;
   const m = (c: number) => money(c / 100, currency);
   const rows: Array<{ label: string; value: string; strong?: boolean }> = [{ label: "商品小计", value: m(t.subtotal) }];
@@ -415,11 +438,11 @@ function TotalsSummary({ q }: { q: UseQueryResult<InvoicePreviewResponse> }) {
   if (t.due) rows.push({ label: "待付", value: m(t.due), strong: true });
   return (
     <>
-      <dl className="mt-2 flex flex-col gap-1 text-sm tabular-nums">
+      <dl className="flex flex-col gap-1 text-sm tabular-nums">
         {rows.map((r) => (
           <div key={r.label} className={cn("flex justify-between gap-3", r.strong && "font-semibold")}>
-            <dt className={r.strong ? undefined : "text-muted-foreground"}>{r.label}</dt>
-            <dd>{r.value}</dd>
+            <dt className={cn("min-w-0", !r.strong && "text-muted-foreground")}>{r.label}</dt>
+            <dd className="shrink-0">{r.value}</dd>
           </div>
         ))}
       </dl>
@@ -459,7 +482,7 @@ function TextField({
           <Input {...field} id={`inv-${name}`} type={type} placeholder={placeholder} aria-invalid={fieldState.invalid} autoComplete="off" />
           {suggestion !== undefined && (
             <FieldDescription className="[overflow-wrap:anywhere]">
-              提取到：{suggestion} ·{" "}
+              提取到：{suggestion}{" "}
               <Button type="button" variant="link" size="sm" className="h-auto p-0 align-baseline font-semibold" onClick={() => onReplace(name)} aria-label={`用提取到的「${suggestion}」替换${label}`}>
                 替换
               </Button>

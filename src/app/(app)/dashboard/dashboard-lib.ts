@@ -17,6 +17,9 @@ export function replyTime(sec: number | null): string {
   return m ? `${m} 分 ${String(s % 60).padStart(2, "0")} 秒` : `${s} 秒`;
 }
 
+/** 把格式化好的时长、数量按「数值 单位」切成组（「50 分 00 秒」→「50 分」「00 秒」），排版时每组不拆行 */
+export const unitGroups = (text: string) => text.split(/\s+(?=\d)/);
+
 /** 柱状图坐标轴：横向条形图把网格线放在 x 轴；堆叠时两轴都堆叠 */
 export function axes(colors: BrandColors, opts: { horizontal?: boolean; stacked?: boolean } = {}) {
   const tick = { color: colors.muted, font: { size: 12 } };

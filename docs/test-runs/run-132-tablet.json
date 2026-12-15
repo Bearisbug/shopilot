@@ -1,0 +1,370 @@
+{
+  "checks": 84,
+  "failedTargets": [
+    [
+      "zh",
+      640,
+      "/signup",
+      true
+    ],
+    [
+      "zh",
+      640,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      660,
+      "/signup",
+      true
+    ],
+    [
+      "zh",
+      660,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      680,
+      "/signup",
+      true
+    ],
+    [
+      "zh",
+      680,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      704,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      720,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      744,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      750,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      768,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      784,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      800,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      810,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      820,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      834,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      850,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "zh",
+      875,
+      "#demo",
+      true
+    ],
+    [
+      "zh",
+      896,
+      "#demo",
+      true
+    ],
+    [
+      "zh",
+      912,
+      "#demo",
+      true
+    ],
+    [
+      "en",
+      640,
+      "/signup",
+      true
+    ],
+    [
+      "en",
+      640,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      660,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      680,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      704,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      720,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      744,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      750,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      768,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      784,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      800,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      810,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      820,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      834,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      850,
+      "#demo",
+      "IMG size-full"
+    ],
+    [
+      "en",
+      875,
+      "#demo",
+      true
+    ],
+    [
+      "en",
+      896,
+      "#demo",
+      true
+    ],
+    [
+      "en",
+      912,
+      "#demo",
+      true
+    ],
+    [
+      "en",
+      940,
+      "#demo",
+      true
+    ]
+  ],
+  "actions": [
+    {
+      "lang": "zh",
+      "width": 320,
+      "translated": true,
+      "clicked": true
+    },
+    {
+      "lang": "zh",
+      "width": 640,
+      "translated": true,
+      "clicked": false
+    },
+    {
+      "lang": "zh",
+      "width": 768,
+      "translated": true,
+      "clicked": false
+    },
+    {
+      "lang": "zh",
+      "width": 820,
+      "translated": true,
+      "clicked": false
+    },
+    {
+      "lang": "zh",
+      "width": 1024,
+      "translated": true,
+      "clicked": true
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "translated": true,
+      "clicked": true
+    },
+    {
+      "lang": "en",
+      "width": 320,
+      "translated": true,
+      "clicked": true
+    },
+    {
+      "lang": "en",
+      "width": 640,
+      "translated": true,
+      "clicked": false
+    },
+    {
+      "lang": "en",
+      "width": 768,
+      "translated": true,
+      "clicked": false
+    },
+    {
+      "lang": "en",
+      "width": 820,
+      "translated": true,
+      "clicked": false
+    },
+    {
+      "lang": "en",
+      "width": 1024,
+      "translated": true,
+      "clicked": true
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "translated": true,
+      "clicked": true
+    }
+  ],
+  "errors": [],
+  "navGap": [
+    [
+      "zh",
+      1280,
+      801,
+      -21
+    ],
+    [
+      "zh",
+      1280,
+      812,
+      -13
+    ],
+    [
+      "zh",
+      1280,
+      825,
+      -4
+    ],
+    [
+      "zh",
+      1366,
+      801,
+      -23
+    ],
+    [
+      "zh",
+      1440,
+      810,
+      -16
+    ],
+    [
+      "en",
+      1280,
+      801,
+      -15
+    ],
+    [
+      "en",
+      1280,
+      812,
+      -7
+    ],
+    [
+      "en",
+      1366,
+      801,
+      -16
+    ],
+    [
+      "en",
+      1440,
+      810,
+      -9
+    ]
+  ]
+}

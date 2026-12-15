@@ -1,0 +1,157 @@
+{
+  "focus": [
+    {
+      "route": "/quality",
+      "w": 390,
+      "key": true,
+      "line": "2px",
+      "offset": "2px",
+      "listOverflow": "auto",
+      "under": 4,
+      "above": 4,
+      "tabHeight": 40,
+      "listHeight": 40
+    },
+    {
+      "route": "/quality",
+      "w": 1440,
+      "key": true,
+      "line": "2px",
+      "offset": "2px",
+      "listOverflow": "auto",
+      "under": 4,
+      "above": 4,
+      "tabHeight": 40,
+      "listHeight": 40
+    },
+    {
+      "route": "/voc",
+      "w": 390,
+      "key": true,
+      "line": "2px",
+      "offset": "2px",
+      "listOverflow": "auto",
+      "under": 4,
+      "above": 4,
+      "tabHeight": 40,
+      "listHeight": 40
+    },
+    {
+      "route": "/voc",
+      "w": 1440,
+      "key": true,
+      "line": "2px",
+      "offset": "2px",
+      "listOverflow": "auto",
+      "under": 4,
+      "above": 4,
+      "tabHeight": 40,
+      "listHeight": 40
+    }
+  ],
+  "metrics": [
+    {
+      "code": "008.1.right.light",
+      "pass": false,
+      "chart": {
+        "x": 24,
+        "y": 240,
+        "width": 1392,
+        "height": 446
+      },
+      "box": {
+        "x": 24,
+        "y": 88,
+        "width": 1392,
+        "height": 136
+      }
+    },
+    {
+      "code": "008.1.right.dark",
+      "pass": false,
+      "chart": {
+        "x": 24,
+        "y": 240,
+        "width": 1392,
+        "height": 446
+      },
+      "box": {
+        "x": 24,
+        "y": 88,
+        "width": 1392,
+        "height": 136
+      }
+    }
+  ],
+  "samples": [
+    {
+      "code": "023.390",
+      "pass": false,
+      "lines": 6,
+      "full": true,
+      "vw": 390,
+      "width": 72.71875,
+      "available": 259.5,
+      "y": 147,
+      "clip": false
+    },
+    {
+      "code": "023.320",
+      "pass": false,
+      "lines": 10,
+      "full": true,
+      "vw": 320,
+      "width": 20.21875,
+      "available": 207,
+      "y": 147,
+      "clip": true
+    },
+    {
+      "code": "023.768",
+      "pass": true,
+      "lines": 1,
+      "full": true,
+      "vw": 768,
+      "width": 356.21875,
+      "available": 543,
+      "y": 129,
+      "clip": false
+    },
+    {
+      "code": "023.1440",
+      "pass": true,
+      "lines": 1,
+      "full": true,
+      "vw": 1440,
+      "width": 356.21875,
+      "available": 543,
+      "y": 129,
+      "clip": false
+    },
+    {
+      "code": "023.close",
+      "pass": false,
+      "frames": 16,
+      "bad": [
+        {
+          "ms": 45,
+          "state": "closed",
+          "title": false,
+          "sample": false
+        },
+        {
+          "ms": 51,
+          "state": "closed",
+          "title": false,
+          "sample": false
+        },
+        {
+          "ms": 69,
+          "state": "closed",
+          "title": false,
+          "sample": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "navigation": {
+    "steps": [
+      {
+        "code": "billing",
+        "ok": true,
+        "k": "overage",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "/billing",
+        "goal": "/settings/audit",
+        "pass": false
+      },
+      {
+        "code": "plans",
+        "ok": true,
+        "k": "contact-sales",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "/billing/plans",
+        "goal": "/settings/audit",
+        "pass": false
+      },
+      {
+        "code": "qa",
+        "ok": true,
+        "k": "qa",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "/knowledge",
+        "goal": "/settings/audit",
+        "pass": false
+      },
+      {
+        "code": "cards",
+        "ok": true,
+        "k": "card",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "/knowledge",
+        "goal": "/settings/audit",
+        "pass": false
+      },
+      {
+        "code": "invoice",
+        "ok": true,
+        "k": "invoice",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "/orders",
+        "goal": "/settings/audit",
+        "pass": false
+      },
+      {
+        "code": "tickets",
+        "ok": true,
+        "k": "ticket",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "/settings/audit",
+        "goal": "/settings/audit",
+        "pass": true
+      },
+      {
+        "code": "team",
+        "ok": true,
+        "k": "invite",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "/settings/audit",
+        "goal": "/settings/audit",
+        "pass": true
+      },
+      {
+        "code": "chat",
+        "ok": true,
+        "k": "ticket",
+        "closed": true,
+        "same": true,
+        "focus": true,
+        "dest": "chat",
+        "goal": "/wb",
+        "pass": false
+      },
+      {
+        "code": "help-follow",
+        "w": 1440,
+        "expected": "/shops/connect",
+        "u": "/shops/connect",
+        "shown": false,
+        "pass": true,
+        "title": "店铺与连接 · Shopilot"
+      },
+      {
+        "code": "help-dest-back",
+        "w": 1440,
+        "expected": "/settings",
+        "u": "/settings",
+        "shown": false,
+        "pass": true,
+        "title": "商户设置 · Shopilot"
+      },
+      {
+        "code": "help-dest-backtwice",
+        "w": 1440,
+        "expected": "/orders",
+        "u": "/orders",
+        "shown": false,
+        "pass": true,
+        "title": "订单与开票 · Shopilot"
+      },
+      {
+        "code": "account-follow",
+        "w": 1440,
+        "expected": "/account/security",
+        "u": "/account/security",
+        "shown": false,
+        "pass": true,
+        "title": "账号安全 · Shopilot"
+      },
+      {
+        "code": "account-dest-back",
+        "w": 1440,
+        "expected": "/settings",
+        "u": "/settings",
+        "shown": false,
+        "pass": true,
+        "title": "商户设置 · Shopilot"
+      },
+      {
+        "code": "account-dest-backtwice",
+        "w": 1440,
+        "expected": "/orders",
+        "u": "/orders",
+        "shown": false,
+        "pass": true,
+        "title": "订单与开票 · Shopilot"
+      }
+    ],
+    "failed": 6,
+    "writes": 0,
+    "errors": 0,
+    "blocked": 0
+  },
+  "lines": [
+    {
+      "id": "agent",
+      "key": "dashboard",
+      "width": 320,
+      "phrase": "改卡复测通过即生效",
+      "line": [
+        "Agent 改卡复测通过即生效 · 今天已直接改",
+        "卡 0 / 5 次。采纳率或一致率连续两周各降",
+        "5 个百分点以上（三周样本都满 20）时自动",
+        "暂停。"
+      ]
+    },
+    {
+      "id": "assist",
+      "key": "reception",
+      "width": 768,
+      "phrase": "AI 出草稿，人工确认",
+      "line": [
+        "AI 出草稿，人工",
+        "确认"
+      ]
+    },
+    {
+      "id": "event",
+      "key": "ticket",
+      "width": 390,
+      "phrase": "平台事件建单",
+      "line": [
+        "平台事件建单 T-1005 · 退货退款待处",
+        "理"
+      ]
+    },
+    {
+      "id": "merchant",
+      "key": "settings",
+      "width": 360,
+      "phrase": "创建于",
+      "line": [
+        "[商户编号] · 创",
+        "建于 2026-12-15"
+      ]
+    },
+    {
+      "id": "off",
+      "key": "reception",
+      "width": 360,
+      "phrase": "不接待，只收消息",
+      "line": [
+        "不接待，只收消息；会话直接进待",
+        "认领"
+      ]
+    },
+    {
+      "id": "partial",
+      "key": "reception",
+      "width": 1024,
+      "phrase": "工作时间内或外有一段",
+      "line": [
+        "工作时间内或外有一段 AI 直",
+        "接发"
+      ]
+    },
+    {
+      "id": "period",
+      "key": "voc",
+      "width": 440,
+      "phrase": "个完整周",
+      "line": [
+        "2026-10-19 至 12-13（最近 8 个完整周）· 全部店铺 · 12-15 23:21 生",
+        "成"
+      ]
+    },
+    {
+      "id": "reply",
+      "key": "dashboard",
+      "width": 390,
+      "phrase": "人工、AI 与平台后台回复都算",
+      "line": [
+        "样本 7，满 10 才计算",
+        "人工、AI 与平台后台回复都",
+        "算"
+      ]
+    },
+    {
+      "id": "shops",
+      "key": "shops",
+      "width": 375,
+      "phrase": "个平台应用",
+      "line": [
+        "Demo Store · 2 个平台应用 · 4 家店（Shopee 2 · TikTok Shop",
+        "2）"
+      ]
+    },
+    {
+      "id": "whole",
+      "key": "reception",
+      "width": 880,
+      "phrase": "工作时间内外都由 AI 直接发",
+      "line": [
+        "工作时间内外都由 AI 直",
+        "接发"
+      ]
+    }
+  ]
+}

@@ -1,11 +1,10 @@
 "use client";
 
 // 今日看板「我的指标」与员工「我的考核进度」。显示项存浏览器本地（REQ-DASH-004，FLOW-TODAY S4），不进服务端。
-import { CircleCheckIcon, RotateCcwIcon, Settings2Icon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, GaugeIcon, RotateCcwIcon, Settings2Icon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { MIN_SAMPLE } from "@/contracts/dashboard";
 import { todayMetricsStorageKey, type AssessmentMetric, type AssessmentPlatform, type AssessmentProgress, type TodayMetric, type TodayMetricKey, type TodayResponse } from "@/contracts/today";
-import { Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Role } from "@/lib/permissions";
+import { Block, Insufficient, STACK_BELOW_LG, UnitValue, stackLabels } from "../dashboard/board-parts";
 import { num, replyTime } from "../dashboard/dashboard-lib";
 import { Figure } from "./today-panels";
 
@@ -45,7 +45,7 @@ function writeChoice(role: Role, keys: string[] | null) {
 const percent = (v: number) => `${Math.round(v * 1000) / 10}%`;
 
 function metricValue(m: TodayMetric): React.ReactNode {
-  if (m.value === null) return m.unit === "ratio" ? <span className="text-muted-foreground">数据不足</span> : "—";
+  if (m.value === null) return m.unit === "ratio" ? <Insufficient /> : "—";
   if (m.unit === "ratio") return percent(m.value);
   if (m.unit === "seconds") return replyTime(m.value);
   return num(m.value);
@@ -86,8 +86,13 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
   const toggle = (key: TodayMetricKey, on: boolean) => update(d.metrics.filter((m) => (m.key === key ? on : shownKeys.has(m.key))).map((m) => m.key));
 
   return (
-    <Panel>
-      <PanelHeader title="我的指标" description={staff ? "本月本人数据，对比上月" : "今天 0 点到现在，对比昨天"}>
+    <Block
+      icon={GaugeIcon}
+      hue="amber"
+      title="我的指标"
+      description={staff ? "本月本人数据，对比上月" : "今天 0 点到现在，对比昨天"}
+      className="@container"
+      actions={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
@@ -109,16 +114,17 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </PanelHeader>
+      }
+    >
       {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm leading-6 text-muted-foreground">
           没有选择要显示的指标。
           <Button variant="link" className="h-auto p-0 align-baseline" onClick={() => update(null)}>
             恢复默认
           </Button>
         </p>
       ) : (
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3 xl:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @xl:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
           {shown.map((m) => {
             const sample = metricSample(m);
             const delta = metricDelta(m, prev);
@@ -143,7 +149,7 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
         </dl>
       )}
       {d.assessmentProgress && <AssessmentProgressTable items={d.assessmentProgress} />}
-    </Panel>
+    </Block>
   );
 }
 
@@ -154,12 +160,12 @@ const PROGRESS_LABEL: Record<AssessmentMetric, string> = { first_reply_avg_sec: 
 
 function targetText(p: AssessmentProgress) {
   if (p.target === null) return <span className="text-muted-foreground">未设目标</span>;
-  return p.metric === "first_reply_avg_sec" ? `不超过 ${replyTime(p.target)}` : `不低于 ${percent(p.target)}`;
+  return <UnitValue text={p.metric === "first_reply_avg_sec" ? `不超过 ${replyTime(p.target)}` : `不低于 ${percent(p.target)}`} />;
 }
 
 function actualText(p: AssessmentProgress) {
   if (p.actual === null) return <span className="text-muted-foreground">{p.status === "insufficient" ? "数据不足" : "—"}</span>;
-  return p.metric === "first_reply_avg_sec" ? replyTime(p.actual) : percent(p.actual);
+  return p.metric === "first_reply_avg_sec" ? <UnitValue text={replyTime(p.actual)} /> : percent(p.actual);
 }
 
 function ProgressStatus({ status }: { status: AssessmentProgress["status"] }) {
@@ -180,44 +186,48 @@ function ProgressStatus({ status }: { status: AssessmentProgress["status"] }) {
   return <span className="text-muted-foreground">{status === "no_target" ? "未设目标" : `数据不足（满 ${MIN_SAMPLE} 才判定）`}</span>;
 }
 
+const PROGRESS_COLS = ["考核项", "目标线", "本月实际", "样本", "结果"] as const;
+
 function AssessmentProgressTable({ items }: { items: AssessmentProgress[] }) {
   return (
-    <div className="mt-6 border-t border-border pt-5">
-      <h3 className="text-base font-semibold">我的考核进度</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">本月本人数据，对照组长设的考核目标线</p>
-      <Table className="mt-3">
-        <TableCaption className="sr-only">我的考核进度：按平台对照考核目标线</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">平台</TableHead>
-            <TableHead scope="col">考核项</TableHead>
-            <TableHead scope="col" className="text-right">
-              目标线
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              本月实际
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              样本
-            </TableHead>
-            <TableHead scope="col">结果</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((p) => (
-            <TableRow key={`${p.platform}-${p.metric}`}>
-              <TableCell>{PLATFORM_NAME[p.platform]}</TableCell>
-              <TableCell>{PROGRESS_LABEL[p.metric]}</TableCell>
-              <TableCell className="text-right tabular-nums">{targetText(p)}</TableCell>
-              <TableCell className="text-right tabular-nums">{actualText(p)}</TableCell>
-              <TableCell className="text-right tabular-nums">{num(p.sample)}</TableCell>
-              <TableCell>
-                <ProgressStatus status={p.status} />
-              </TableCell>
+    <div className="mt-5 border-t border-border pt-4">
+      <h3 className="text-sm leading-6 font-semibold">我的考核进度</h3>
+      <p className="text-xs leading-5 text-balance text-muted-foreground">本月本人数据，对照组长设的考核目标线</p>
+      <div className="@container -mx-2 mt-2">
+        <Table className={STACK_BELOW_LG} style={stackLabels(PROGRESS_COLS)}>
+          <TableCaption className="sr-only">我的考核进度：按平台对照考核目标线</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">平台</TableHead>
+              <TableHead scope="col">考核项</TableHead>
+              <TableHead scope="col" className="text-right">
+                目标线
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                本月实际
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                样本
+              </TableHead>
+              <TableHead scope="col">结果</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {items.map((p) => (
+              <TableRow key={`${p.platform}-${p.metric}`}>
+                <TableCell>{PLATFORM_NAME[p.platform]}</TableCell>
+                <TableCell>{PROGRESS_LABEL[p.metric]}</TableCell>
+                <TableCell className="text-right tabular-nums">{targetText(p)}</TableCell>
+                <TableCell className="text-right tabular-nums">{actualText(p)}</TableCell>
+                <TableCell className="text-right tabular-nums">{num(p.sample)}</TableCell>
+                <TableCell className="whitespace-normal">
+                  <ProgressStatus status={p.status} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

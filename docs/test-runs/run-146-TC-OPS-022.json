@@ -1,0 +1,90 @@
+{
+  "case": "TC-OPS-022",
+  "phase": "before",
+  "observations": [
+    {
+      "test": "dashboard-dark-reduce",
+      "charts": [
+        {
+          "frames": 3,
+          "changes": 1,
+          "duration": 14,
+          "aria": true
+        },
+        {
+          "frames": 14,
+          "changes": 13,
+          "duration": 214,
+          "aria": true
+        }
+      ],
+      "pass": false
+    },
+    {
+      "test": "dashboard-light-no-preference",
+      "charts": [
+        {
+          "frames": 3,
+          "changes": 1,
+          "duration": 17,
+          "aria": true
+        },
+        {
+          "frames": 15,
+          "changes": 14,
+          "duration": 213,
+          "aria": true
+        }
+      ],
+      "pass": false
+    },
+    {
+      "test": "team-dark-reduce",
+      "charts": [
+        {
+          "frames": 14,
+          "changes": 13,
+          "duration": 203,
+          "aria": true
+        }
+      ],
+      "pass": false
+    },
+    {
+      "test": "team-light-no-preference",
+      "charts": [
+        {
+          "frames": 14,
+          "changes": 14,
+          "duration": 195,
+          "aria": true
+        }
+      ],
+      "pass": false
+    },
+    {
+      "test": "tickets-dark-reduce",
+      "charts": [
+        {
+          "frames": 14,
+          "changes": 13,
+          "duration": 202,
+          "aria": true
+        }
+      ],
+      "pass": false
+    },
+    {
+      "test": "tickets-light-no-preference",
+      "charts": [
+        {
+          "frames": 14,
+          "changes": 13,
+          "duration": 208,
+          "aria": true
+        }
+      ],
+      "pass": false
+    }
+  ]
+}

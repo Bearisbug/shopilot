@@ -1,0 +1,51 @@
+{
+  "phase": "before",
+  "cases": [
+    "TC-PERM-008",
+    "TC-PERM-011"
+  ],
+  "prefetch": {
+    "/tickets": 200,
+    "/orders": 200,
+    "/dashboard": 200,
+    "/reception": 200,
+    "/shops": 200
+  },
+  "missing": [
+    "/team",
+    "/billing",
+    "/settings"
+  ],
+  "pages": [
+    {
+      "path": "/orders",
+      "placeholder": {
+        "x": 24,
+        "y": 24,
+        "height": 32
+      },
+      "title": {
+        "x": 24,
+        "y": 16,
+        "height": 32
+      }
+    },
+    {
+      "path": "/reception",
+      "placeholder": {
+        "x": 24,
+        "y": 24,
+        "height": 32
+      },
+      "title": {
+        "x": 24,
+        "y": 16,
+        "height": 32
+      },
+      "leftColumn": {
+        "placeholder": 200,
+        "rendered": 224
+      }
+    }
+  ]
+}

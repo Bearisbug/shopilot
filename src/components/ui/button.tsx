@@ -14,7 +14,7 @@ const buttonVariants = cva(
         outline: "border-(--aui-border-strong) bg-card text-foreground shadow-field",
         secondary: "bg-secondary text-secondary-foreground",
         ghost: "text-foreground",
-        destructive: "border-(--aui-border-strong) bg-card text-destructive",
+        destructive: "border-(--aui-border-strong) bg-card text-destructive shadow-field",
         link: "h-auto! px-0! text-(--semantic-color-text-link) underline-offset-4 hover:underline",
       },
       size: {

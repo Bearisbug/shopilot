@@ -13,7 +13,7 @@ import { shortTime } from "./client";
 import { ActButton, Code, Hint, SectionTitle, useAct } from "./ui";
 
 export function OrdersPanel({ shop, thread, data }: { shop: SimShop | null; thread: SimThread | null; data: SimState | undefined }) {
-  if (!data) return <Skeleton className="h-40" />;
+  if (!data) return <Skeleton className="h-40 animate-none motion-safe:animate-pulse" />;
   if (!shop || !thread) return <Hint>选中一个买家后，在这里替他下单、推进订单、申请取消或退货。</Hint>;
   return (
     <div className="flex flex-col gap-5">

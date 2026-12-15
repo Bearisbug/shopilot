@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, CheckCircle2Icon, MessageSquareIcon, RefreshCwIcon, SlidersHorizontalIcon, StethoscopeIcon, UnplugIcon, XCircleIcon } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { ShopDetail } from "@/contracts/shops";
@@ -60,10 +61,13 @@ function backfillText(b: ShopDetail["backfill"]) {
 }
 
 export function ShopDrawer({ me, shopId, period, onClose }: { me: Me; shopId: string | null; period: string; onClose: () => void }) {
+  // 关闭时地址里的 shop 先清空；面板滑出期间仍渲染最后打开的那家店，标题和内容不提前消失
+  const [shown, setShown] = useState(shopId);
+  if (shopId && shopId !== shown) setShown(shopId);
   return (
     <Sheet open={Boolean(shopId)} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overscroll-contain data-[side=right]:sm:max-w-xl" aria-describedby={undefined}>
-        {shopId && <DrawerBody key={shopId} me={me} shopId={shopId} period={period} />}
+        {shown && <DrawerBody key={shown} me={me} shopId={shown} period={period} />}
       </SheetContent>
     </Sheet>
   );
@@ -102,19 +106,19 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
   return (
     <>
       <SheetHeader className="border-b border-border pr-12">
-        <SheetTitle className="text-lg">{s.name}</SheetTitle>
+        <SheetTitle className="text-lg [overflow-wrap:anywhere]">{s.name}</SheetTitle>
         <SheetDescription className="flex flex-wrap items-center gap-2">
           <PlatformBadge platform={s.platform} market={s.market} />
-          <span className="tabular-nums">店铺 ID {s.externalShopId}</span>
+          <span className="min-w-0 tabular-nums [overflow-wrap:anywhere]">店铺 ID {s.externalShopId}</span>
         </SheetDescription>
       </SheetHeader>
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 px-4 pb-4">
         {s.issues.length > 0 && (
-          <div role="status" className="flex flex-col gap-1 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2.5">
+          <div role="status" className="flex flex-col gap-1 rounded-md bg-(--semantic-color-feedback-warning-soft) px-3 py-2.5">
             {s.issues.map((i) => (
               <p key={i.key} className="flex items-start gap-2 text-sm">
                 <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
-                <span>
+                <span className="min-w-0 text-pretty">
                   {i.text}
                   {i.key === "push_unsubscribed" && (
                     <Link href={`/shops/connect/${s.platform}`} className="focus-ring mt-0.5 block w-fit rounded-sm font-medium text-(--semantic-color-text-link)">
@@ -230,9 +234,10 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
           )}
         </section>
       </div>
-      <SheetFooter className="flex-row flex-wrap justify-between gap-2 border-t border-border">
+      {/* 窄屏两列等宽；sm 起「断开」单独靠左，其余操作靠右 */}
+      <SheetFooter className="grid grid-cols-2 border-t border-border sm:flex sm:flex-row sm:flex-wrap sm:justify-between">
         {s.status === "disconnected" ? (
-          <Button asChild variant="outline" className="ml-auto">
+          <Button asChild variant="outline" className="col-span-2 sm:ml-auto">
             <Link href={`/shops/connect/${s.platform}/auth`}>
               <RefreshCwIcon />
               重新接入
@@ -244,7 +249,7 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
               <UnplugIcon />
               断开
             </Button>
-            <div className="flex flex-wrap gap-2">
+            <div className="contents sm:flex sm:flex-wrap sm:gap-2">
               <Button asChild variant="outline">
                 <Link href="/wb">
                   <MessageSquareIcon />

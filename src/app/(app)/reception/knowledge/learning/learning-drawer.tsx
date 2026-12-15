@@ -246,10 +246,11 @@ function Transcript({ t, tz }: { t: LearningTask; tz: string }) {
   return (
     <ol className="flex flex-col gap-1 rounded-md border border-border p-2">
       {t.messages.map((m) => (
-        <li key={m.id} className={cn("flex gap-2 rounded-sm px-2 py-1 text-sm", m.selected && "bg-(--semantic-color-surface-selected)")}>
+        // 窄屏：角色与时间一行、正文另起一行用满宽度；sm 起三项同一行
+        <li key={m.id} className={cn("flex flex-wrap gap-x-2 rounded-sm px-2 py-1 text-sm sm:flex-nowrap", m.selected && "bg-(--semantic-color-surface-selected)")}>
           <span className="w-10 shrink-0 text-xs leading-5 text-muted-foreground">{FROM_LABEL[m.from]}</span>
-          <span className="min-w-0 flex-1 leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text}</span>
-          <span className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">{inTz(m.at, tz, "MM-dd HH:mm")}</span>
+          <span className="order-last min-w-0 basis-full leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] sm:order-none sm:flex-1 sm:basis-0">{m.text}</span>
+          <span className="ml-auto shrink-0 text-xs leading-5 text-muted-foreground tabular-nums sm:ml-0">{inTz(m.at, tz, "MM-dd HH:mm")}</span>
           {m.selected && <span className="sr-only">（已勾选）</span>}
         </li>
       ))}

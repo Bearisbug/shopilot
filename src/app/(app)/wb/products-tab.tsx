@@ -77,11 +77,11 @@ export function ProductsTab({ d }: { d: ConversationDetail }) {
         </Tooltip>
       </div>
       {list.data && (
-        <p className="text-xs text-muted-foreground tabular-nums">
+        <p className="text-xs text-foreground/65 tabular-nums">
           {q.trim() ? `匹配 ${items.length} 件 · ` : ""}在售 {list.data.items.length} 件{list.data.truncated ? "（只列出前面这些，其余请搜索）" : ""} · {inTz(list.data.fetchedAt, tz, "HH:mm")} 获取
         </p>
       )}
-      {blocked && <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">{blocked}</p>}
+      {blocked && <p className="rounded-md bg-muted px-3 py-2 text-xs leading-5 text-foreground/70">{blocked}</p>}
       {list.isPending ? (
         <ProductSkeleton />
       ) : list.isError ? (
@@ -91,9 +91,9 @@ export function ProductsTab({ d }: { d: ConversationDetail }) {
       ) : items.length === 0 ? (
         <EmptyState icon={SearchIcon} title={`没有匹配「${q.trim()}」的商品`} description="可以按商品名称、商品 ID 或卖家 SKU 搜索，多个词用空格分开。" />
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-xl bg-card px-4">
+        <ul className="flex flex-col divide-y divide-border">
           {items.map((p) => (
-            <li key={p.productId} className="py-3">
+            <li key={p.productId} className="py-3 first:pt-0 last:pb-0">
               <ProductRow p={p} d={d} canSend={!blocked} />
             </li>
           ))}
@@ -146,12 +146,12 @@ function ProductRow({ p, d, canSend }: { p: ShopProduct; d: ConversationDetail; 
             </Tooltip>
           )}
         </div>
-        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+        <p className="mt-1 text-xs font-medium text-foreground/80 tabular-nums">
           {price ?? "价格未知"}
           {p.stock !== null && <> · 库存 {p.stock.toLocaleString("en-US")}</>}
         </p>
         {p.skus.length > 0 && (
-          <p className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+          <p className="mt-0.5 text-xs text-foreground/65 tabular-nums [overflow-wrap:anywhere]">
             SKU {p.skus[0]}
             {p.skus.length > 1 ? ` 等 ${p.skus.length} 个` : ""}
           </p>

@@ -1,0 +1,16 @@
+{
+  "case": "TC-OPS-030",
+  "phase": "before",
+  "observations": [
+    {
+      "source": "overlays-dialog-wb-replies",
+      "initialHeight": 382.8,
+      "minimumHeightWhileVisible": 32.4
+    },
+    {
+      "source": "overlays-dialog-wb-replies.reduce",
+      "initialHeight": 382.8,
+      "minimumHeightWhileVisible": 34
+    }
+  ]
+}

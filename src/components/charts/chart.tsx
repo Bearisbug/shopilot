@@ -84,9 +84,15 @@ export function useBrandColors(): BrandColors | null {
   return useSyncExternalStore(subscribe, snapshot, () => null);
 }
 
+/** 同一组颜色只生成一次图案：每次渲染拿到同一个对象，图表不会因为图案换了引用而整张重画 */
+const patterns = new Map<string, CanvasPattern>();
+
 /** 用斜纹区分主数据，颜色之外再给出纹理线索。 */
 export function stripes(color: string, bg?: string): CanvasPattern | string {
   if (typeof document === "undefined") return color;
+  const key = `${color}|${bg ?? ""}`;
+  const cached = patterns.get(key);
+  if (cached) return cached;
   const c = document.createElement("canvas");
   c.width = 8;
   c.height = 8;
@@ -106,7 +112,10 @@ export function stripes(color: string, bg?: string): CanvasPattern | string {
   g.moveTo(6, 10);
   g.lineTo(10, 6);
   g.stroke();
-  return g.createPattern(c, "repeat") ?? color;
+  const pattern = g.createPattern(c, "repeat");
+  if (!pattern) return color;
+  patterns.set(key, pattern);
+  return pattern;
 }
 
 export function BrandChart<T extends ChartType>({ type, data, options, label, height = 240 }: { type: T; data: ChartData<T>; options?: ChartOptions<T>; label: string; height?: number }) {
@@ -115,7 +124,6 @@ export function BrandChart<T extends ChartType>({ type, data, options, label, he
     const base = {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 200 },
       plugins: {
         legend: { display: false, labels: { color: colors?.muted, boxWidth: 10, boxHeight: 10, font: { size: 12 } } },
       },
@@ -127,9 +135,12 @@ export function BrandChart<T extends ChartType>({ type, data, options, label, he
               y: { grid: { color: colors?.border }, border: { display: false }, ticks: { color: colors?.muted, font: { size: 12 }, precision: 0 }, beginAtZero: true },
             },
     };
-    return { ...base, ...options, plugins: { ...base.plugins, ...(options as { plugins?: object })?.plugins } } as ChartOptions<T>;
+    // 统计图直接画出当前数值（MOTION-043）：首次绘制、数据刷新、容器改宽、明暗切换和悬停都不经过中间帧。
+    // Chart.js 不读系统的「减少动态效果」，这里对所有人关闭，放在各页 options 之后，页面传入的配置改不回去。
+    return { ...base, ...options, animation: false, plugins: { ...base.plugins, ...(options as { plugins?: object })?.plugins } } as ChartOptions<T>;
   }, [colors, options, type]);
-  if (!colors) return <div style={{ height }} className="rounded-md bg-muted motion-safe:animate-pulse" aria-busy="true" />;
+  // 颜色在首次提交前读不到（服务端渲染与水合的那一帧）：只留出高度，不画占位块，图表出现时不闪
+  if (!colors) return <div style={{ height }} aria-busy="true" />;
   return (
     <div style={{ height }} className="relative">
       <Chart type={type} data={data} options={merged} aria-label={label} role="img" />

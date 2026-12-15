@@ -1,0 +1,138 @@
+{
+  "case": "TC-OPS-018",
+  "phase": "before",
+  "observations": {
+    "reception-prompts": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "390x844",
+          "scheme": "light",
+          "scrollers": [
+            79
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "light",
+          "scrollers": [
+            149
+          ]
+        },
+        {
+          "viewport": "390x844",
+          "scheme": "dark",
+          "scrollers": [
+            79
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "dark",
+          "scrollers": [
+            149
+          ]
+        }
+      ]
+    },
+    "knowledge-tab-learning": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "390x844",
+          "scheme": "light",
+          "scrollers": [
+            175
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "light",
+          "scrollers": [
+            245
+          ]
+        },
+        {
+          "viewport": "390x844",
+          "scheme": "dark",
+          "scrollers": [
+            175
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "dark",
+          "scrollers": [
+            245
+          ]
+        }
+      ]
+    },
+    "quality-tab-overview": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "390x844",
+          "scheme": "light",
+          "scrollers": [
+            99
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "light",
+          "scrollers": [
+            169
+          ]
+        },
+        {
+          "viewport": "390x844",
+          "scheme": "dark",
+          "scrollers": [
+            99
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "dark",
+          "scrollers": [
+            169
+          ]
+        }
+      ]
+    },
+    "quality-tab-rules": {
+      "tested": 8,
+      "findings": [
+        {
+          "viewport": "390x844",
+          "scheme": "light",
+          "scrollers": [
+            366
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "light",
+          "scrollers": [
+            436
+          ]
+        },
+        {
+          "viewport": "390x844",
+          "scheme": "dark",
+          "scrollers": [
+            366
+          ]
+        },
+        {
+          "viewport": "320x568",
+          "scheme": "dark",
+          "scrollers": [
+            436
+          ]
+        }
+      ]
+    }
+  }
+}

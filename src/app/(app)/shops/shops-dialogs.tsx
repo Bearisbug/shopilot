@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -71,11 +72,13 @@ function RotateForm({ apps, close }: { apps: PlatformAppCard[]; close: () => voi
   const label = app.platform === "shopee" ? "新的 Partner Key" : "新的 App Secret";
   return (
     <form noValidate onSubmit={form.handleSubmit((v) => rotate.mutate(v))} className="flex flex-col gap-4">
+      {/* 两项放不下一行时各占一行并撑满；App Key 最长 40 位，单项仍超宽时在项内换行，弹层不被撑宽 */}
       {apps.length > 1 && (
         <ToggleGroup
           type="single"
           variant="outline"
-          spacing={0}
+          spacing={1}
+          className="flex-wrap"
           value={platform}
           onValueChange={(v) => {
             if (!v) return;
@@ -85,7 +88,7 @@ function RotateForm({ apps, close }: { apps: PlatformAppCard[]; close: () => voi
           aria-label="选择应用"
         >
           {apps.map((a) => (
-            <ToggleGroupItem key={a.id} value={a.platform}>
+            <ToggleGroupItem key={a.id} value={a.platform} className="h-auto min-h-8 shrink grow py-1 whitespace-normal [overflow-wrap:anywhere] pointer-coarse:min-h-11">
               {PLATFORM_LABEL[a.platform]} · {a.appKey}
             </ToggleGroupItem>
           ))}
@@ -125,7 +128,7 @@ function RotateForm({ apps, close }: { apps: PlatformAppCard[]; close: () => voi
         保存前先用新密钥试连一次平台，通过才替换；没通过就保留旧密钥，店铺不断线。
       </p>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>
+        <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={close}>
           取消
         </Button>
         <Button type="submit" disabled={rotate.isPending}>
@@ -219,7 +222,7 @@ export function ReauthDialog({ me, shops }: { me: Me; shops: ShopRow[] }) {
                   <span className="w-8 text-sm font-medium">{s.market}</span>
                   {/* 到期日放在店名下面：窄屏时一行放得下「复制链接」和新标签按钮 */}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{s.name}</span>
+                    <span className="block text-sm [overflow-wrap:anywhere]">{s.name}</span>
                     <span className="block text-xs text-muted-foreground tabular-nums">{s.status === "auth_expired" ? "授权失效" : `至 ${inTz(s.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`}</span>
                   </span>
                   <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => go("tiktok", s.id, "copy")}>
@@ -254,11 +257,14 @@ export function ReauthDialog({ me, shops }: { me: Me; shops: ShopRow[] }) {
 export function DisconnectDialog({ shops }: { shops: ShopRow[] }) {
   const { open, close } = useDialogParam("disconnect");
   const params = useSearchParams();
-  const shop = shops.find((s) => s.id === params.get("shop"));
-  if (!open) return null;
-  if (!shop) {
-    return (
-      <Dialog open onOpenChange={(o) => !o && close()}>
+  const shopId = params.get("shop");
+  // 关闭后保留最后一次的店铺，确认框带着原内容退场；每次打开算一次新会话，勾选与幂等键随 key 重置
+  const [last, setLast] = useState({ open, shopId: open ? shopId : null, session: 0 });
+  if (open !== last.open || (open && shopId !== last.shopId)) setLast({ open, shopId: open ? shopId : last.shopId, session: last.session + (open && !last.open ? 1 : 0) });
+  const shop = shops.find((s) => s.id === last.shopId);
+  return (
+    <>
+      <Dialog open={open && !shop} onOpenChange={(o) => !o && close()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>断开店铺</DialogTitle>
@@ -271,12 +277,12 @@ export function DisconnectDialog({ shops }: { shops: ShopRow[] }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    );
-  }
-  return <DisconnectBody key={shop.id} shop={shop} close={close} />;
+      {shop && <DisconnectBody key={`${shop.id}:${last.session}`} shop={shop} open={open} close={close} />}
+    </>
+  );
 }
 
-function DisconnectBody({ shop, close }: { shop: ShopRow; close: () => void }) {
+function DisconnectBody({ shop, open, close }: { shop: ShopRow; open: boolean; close: () => void }) {
   const qc = useQueryClient();
   const [deleteHistory, setDeleteHistory] = useState(false);
   const [key] = useState(newKey);
@@ -312,13 +318,13 @@ function DisconnectBody({ shop, close }: { shop: ShopRow; close: () => void }) {
   };
   return (
     <ConfirmDialog
-      open
+      open={open}
       onOpenChange={(o) => !o && close()}
       title="断开店铺"
       destructive
       confirmText="断开"
       pending={disconnect.isPending}
-      onConfirm={() => disconnect.mutate()}
+      onConfirm={() => open && disconnect.mutate()}
       desc={
         <div className="flex flex-col gap-2 text-sm">
           <p className="flex flex-wrap items-center gap-1.5 text-foreground">

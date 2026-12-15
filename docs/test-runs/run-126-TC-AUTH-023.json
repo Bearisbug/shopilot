@@ -1,0 +1,48 @@
+{
+  "test": "TC-AUTH-023",
+  "http": "intercepted 423",
+  "seconds": 5,
+  "states": [
+    {
+      "step": 1,
+      "expectedLocked": true,
+      "actual": {
+        "alert": true,
+        "disabled": true,
+        "clock": true
+      },
+      "pass": true
+    },
+    {
+      "step": 2,
+      "expectedLocked": false,
+      "actual": {
+        "alert": true,
+        "disabled": false,
+        "clock": false
+      },
+      "pass": false
+    },
+    {
+      "step": 3,
+      "expectedLocked": true,
+      "actual": {
+        "alert": true,
+        "disabled": true,
+        "clock": true
+      },
+      "pass": true
+    },
+    {
+      "step": 4,
+      "expectedLocked": false,
+      "actual": {
+        "alert": true,
+        "disabled": false,
+        "clock": false
+      },
+      "pass": false
+    }
+  ],
+  "errors": []
+}

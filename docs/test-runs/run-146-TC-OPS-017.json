@@ -1,0 +1,201 @@
+{
+  "case": "TC-OPS-017",
+  "phase": "before",
+  "observations": [
+    {
+      "test": "knowledge-normal",
+      "methods": [
+        "Escape",
+        "button"
+      ],
+      "result": [
+        {
+          "exitFrames": 6,
+          "empty": 0,
+          "titleChanged": 6,
+          "shrink": 0,
+          "gap": 6,
+          "end": 194.1,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        },
+        {
+          "exitFrames": 6,
+          "empty": 0,
+          "titleChanged": 6,
+          "shrink": 0,
+          "gap": 6,
+          "end": 224.7,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "test": "new-ticket-normal",
+      "methods": [
+        "Escape",
+        "button"
+      ],
+      "result": [
+        {
+          "exitFrames": 6,
+          "empty": 0,
+          "titleChanged": 0,
+          "shrink": 0,
+          "gap": 0,
+          "end": 174.8,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        },
+        {
+          "exitFrames": 6,
+          "empty": 0,
+          "titleChanged": 0,
+          "shrink": 0,
+          "gap": 0,
+          "end": 227.3,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "test": "order-normal",
+      "methods": [
+        "Escape",
+        "button"
+      ],
+      "result": [
+        {
+          "exitFrames": 9,
+          "empty": 9,
+          "titleChanged": 9,
+          "shrink": 0,
+          "gap": 9,
+          "end": 254.6,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        },
+        {
+          "exitFrames": 9,
+          "empty": 9,
+          "titleChanged": 9,
+          "shrink": 0,
+          "gap": 9,
+          "end": 311.5,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "test": "prompt-normal",
+      "methods": [
+        "Escape",
+        "button"
+      ],
+      "result": [
+        {
+          "exitFrames": 6,
+          "empty": 0,
+          "titleChanged": 0,
+          "shrink": 0,
+          "gap": 0,
+          "end": 191.4,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        },
+        {
+          "exitFrames": 6,
+          "empty": 0,
+          "titleChanged": 0,
+          "shrink": 0,
+          "gap": 0,
+          "end": 227.6,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "test": "shop-normal",
+      "methods": [
+        "Escape",
+        "button"
+      ],
+      "result": [
+        {
+          "exitFrames": 9,
+          "empty": 9,
+          "titleChanged": 9,
+          "shrink": 0,
+          "gap": 9,
+          "end": 262.9,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        },
+        {
+          "exitFrames": 9,
+          "empty": 9,
+          "titleChanged": 9,
+          "shrink": 0,
+          "gap": 9,
+          "end": 284.5,
+          "focusReturn": true,
+          "closeComplete": true,
+          "body": "auto",
+          "scroll": [
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

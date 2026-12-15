@@ -1,0 +1,20 @@
+{
+  "case": "TC-OPS-026",
+  "phase": "before",
+  "observations": [
+    {
+      "test": "invoice-light-no-preference",
+      "checks": [
+        {
+          "invGone": true,
+          "err": 4,
+          "flash": true,
+          "blank": 0
+        }
+      ],
+      "shortcut": null,
+      "writes": 0,
+      "pass": false
+    }
+  ]
+}

@@ -1,0 +1,315 @@
+{
+  "case": "TC-SITE-009",
+  "anchor": [
+    {
+      "lang": "zh",
+      "width": 1440,
+      "height": 900,
+      "navGap": -38,
+      "navVisible": 10,
+      "inputVisible": 46,
+      "overflow": 0
+    },
+    {
+      "lang": "zh",
+      "width": 1366,
+      "height": 768,
+      "navGap": -170,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "zh",
+      "width": 1280,
+      "height": 800,
+      "navGap": -133,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "zh",
+      "width": 1536,
+      "height": 864,
+      "navGap": -74,
+      "navVisible": 0,
+      "inputVisible": 44,
+      "overflow": 0
+    },
+    {
+      "lang": "zh",
+      "width": 1280,
+      "height": 720,
+      "navGap": -213,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "zh",
+      "width": 1024,
+      "height": 768,
+      "navGap": -131,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "height": 568,
+      "navGap": -595,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "height": 844,
+      "navGap": -216,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "height": 900,
+      "navGap": -31,
+      "navVisible": 17,
+      "inputVisible": 45,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 1366,
+      "height": 768,
+      "navGap": -163,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "height": 800,
+      "navGap": -127,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 1536,
+      "height": 864,
+      "navGap": -67,
+      "navVisible": 0,
+      "inputVisible": 45,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "height": 720,
+      "navGap": -207,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 1024,
+      "height": 768,
+      "navGap": -134,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 320,
+      "height": 568,
+      "navGap": -745,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "height": 844,
+      "navGap": -305,
+      "navVisible": 0,
+      "inputVisible": 0,
+      "overflow": 0
+    }
+  ],
+  "animation": {
+    "home": [
+      {
+        "vp": "1440x900",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "768x1024",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "390x844",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 201
+          }
+        ]
+      },
+      {
+        "vp": "320x568",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 135
+          }
+        ]
+      },
+      {
+        "vp": "1440x900",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "768x1024",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "390x844",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 201
+          }
+        ]
+      },
+      {
+        "vp": "320x568",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 135
+          }
+        ]
+      }
+    ],
+    "en": [
+      {
+        "vp": "1440x900",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "768x1024",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "390x844",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 201
+          }
+        ]
+      },
+      {
+        "vp": "320x568",
+        "scheme": "light",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 135
+          }
+        ]
+      },
+      {
+        "vp": "1440x900",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "768x1024",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 335
+          }
+        ]
+      },
+      {
+        "vp": "390x844",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 201
+          }
+        ]
+      },
+      {
+        "vp": "320x568",
+        "scheme": "dark",
+        "clipped": [
+          {
+            "el": "div.site-lanes-figure > div.site-lanes-wires > div.site-lanes-signal",
+            "over": 135
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,243 @@
+/*
+ * 买家之声公开分享页的三张表（share-view.tsx）。
+ * 这里的规则不在 Tailwind 的层里，会压过工具类：表格元素上的对齐、内边距、换行只在这里写，不要再加同属性的工具类。
+ *
+ * .voc-table          三张表共用：数字列右对齐、等宽数字，首尾两列贴齐面板标题的左右边
+ * .voc-weeks-*        逐周表：容器够宽时是普通表格，名称列钉在左边；不到 30rem 时名称单占一行、各周等宽排在下面。
+ *                     周数多到放不下时只有 .voc-weeks 这一层横向滚动，还有内容的一侧显示渐隐
+ * .voc-stack-*        列数固定的表（市场）：容器不到 26rem 时每行改成一块，每格自带列名
+ */
+
+.voc-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  line-height: 1.43;
+  font-variant-numeric: tabular-nums;
+}
+.voc-table :is(th, td) {
+  padding: 0.5rem;
+  text-align: end;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-weight: 400;
+  box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--border);
+}
+.voc-table tbody tr:last-child :is(th, td) { box-shadow: none; }
+.voc-table :is(th, td):first-child { padding-inline-start: 0; text-align: start; }
+.voc-table :is(th, td):last-child { padding-inline-end: 0; }
+.voc-table thead th { color: var(--muted-foreground); font-size: 0.8125rem; }
+.voc-table tbody th { font-weight: 500; white-space: normal; }
+.voc-table .voc-total { font-weight: 600; }
+.voc-table .voc-none { color: var(--muted-foreground); }
+
+/* 名称可换行，长串不撑宽表格 */
+.voc-name {
+  display: block;
+  min-inline-size: 6rem;
+  max-inline-size: 15rem;
+  overflow-wrap: anywhere;
+}
+
+/* ── 逐周表 ───────────────────────────────────────────── */
+
+.voc-weeks-wrap { container-type: inline-size; }
+.voc-weeks-frame { position: relative; }
+.voc-weeks {
+  --focus-ring-offset: -2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--semantic-color-border-control) transparent;
+  border-radius: var(--semantic-radius-sm);
+}
+.voc-weeks .voc-name { min-inline-size: clamp(6rem, 22cqi, 12rem); }
+/* 内容层：放得下时和容器等宽，放不下时按表格的最小宽度撑开；首尾各一条哨兵给脚本判断滚没滚到头 */
+.voc-weeks-inner {
+  position: relative;
+  inline-size: fit-content;
+  min-inline-size: 100%;
+}
+.voc-edge {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  pointer-events: none;
+}
+.voc-edge[data-edge="start"] { inset-inline-start: 0; }
+.voc-edge[data-edge="end"] { inset-inline-end: 0; }
+
+/* 还有内容的一侧渐隐，滚到头就没有 */
+.voc-weeks-frame::before,
+.voc-weeks-frame::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  z-index: 2;
+  inline-size: 1.5rem;
+  pointer-events: none;
+  opacity: 0;
+}
+.voc-weeks-frame::after {
+  inset-inline-end: 0;
+  background: linear-gradient(to right, transparent, var(--card));
+}
+.voc-weeks-wrap[data-more-end] .voc-weeks-frame::after { opacity: 1; }
+
+@container (min-width: 30rem) {
+  .voc-weeks .voc-table th:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+    background: var(--card);
+  }
+  /* 左边滚走了内容时，钉住的名称列右缘加一条细线 */
+  .voc-weeks .voc-table th:first-child::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: var(--semantic-layout-hairline);
+    background: var(--border);
+    opacity: 0;
+  }
+  .voc-weeks-wrap[data-more-start] .voc-table th:first-child::after { opacity: 1; }
+}
+
+@container (max-width: 29.99rem) {
+  .voc-weeks .voc-table,
+  .voc-weeks .voc-table :is(thead, tbody) { display: block; }
+  /* 每列至少 3rem：四周加合计共五列，在 320 宽的手机上不用滚动 */
+  .voc-weeks .voc-table { min-inline-size: calc(var(--voc-cols) * 3rem); font-size: 0.8125rem; }
+  .voc-weeks .voc-table tr {
+    display: grid;
+    grid-template-columns: repeat(var(--voc-cols), minmax(0, 1fr));
+    box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--border);
+  }
+  .voc-weeks .voc-table tbody tr:last-child { box-shadow: none; }
+  .voc-weeks .voc-table :is(th, td) {
+    display: block;
+    min-inline-size: 0;
+    padding: 0.375rem 0.25rem;
+    box-shadow: none;
+  }
+  .voc-weeks .voc-table :is(th, td):first-child { padding-inline-start: 0; }
+  .voc-weeks .voc-table :is(th, td):last-child { padding-inline-end: 0; }
+  /* 名称单占一行，横向滚动时留在左边 */
+  .voc-weeks .voc-table tbody th {
+    grid-column: 1 / -1;
+    padding: 0.625rem 0 0;
+    font-size: 0.875rem;
+  }
+  .voc-weeks .voc-name {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+    display: inline-block;
+    min-inline-size: 0;
+    max-inline-size: 100cqi;
+  }
+  /* 「类别」列头不占格，只留给读屏，各周日期与下面的数字同列 */
+  .voc-weeks .voc-table thead th:first-child {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .voc-weeks-frame::before {
+    inset-inline-start: 0;
+    background: linear-gradient(to left, transparent, var(--card));
+  }
+  .voc-weeks-wrap[data-more-start] .voc-weeks-frame::before { opacity: 1; }
+}
+
+/* ── 列数固定的表：窄容器里每行一块 ─────────────────────── */
+
+.voc-stack-wrap { container-type: inline-size; }
+
+@container (max-width: 26rem) {
+  .voc-stack,
+  .voc-stack tbody { display: block; }
+  .voc-stack thead { display: none; }
+  .voc-stack tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+    padding-block: 0.75rem;
+    box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--border);
+  }
+  .voc-stack tbody tr:first-child { padding-block-start: 0; }
+  .voc-stack tbody tr:last-child { padding-block-end: 0; box-shadow: none; }
+  .voc-stack.voc-table :is(th, td) {
+    display: block;
+    min-inline-size: 0;
+    padding: 0;
+    text-align: start;
+    white-space: normal;
+    box-shadow: none;
+  }
+  .voc-stack tbody th { grid-column: 1 / -1; }
+  .voc-stack .voc-name { max-inline-size: none; }
+  .voc-stack td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.33;
+  }
+}
+@container (max-width: 22rem) {
+  .voc-stack tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── 打印与导出 PDF：内容全部展开，不裁切 ───────────────── */
+
+@media print {
+  .voc-table { font-size: 0.75rem; }
+  /* 行线改用边框：阴影画的线不一定印得出来 */
+  .voc-table :is(th, td) {
+    box-shadow: none;
+    border-block-end: var(--semantic-layout-hairline) solid var(--border);
+  }
+  .voc-table tbody tr:last-child :is(th, td) { border-block-end: 0; }
+  .voc-weeks-wrap .voc-weeks { overflow: visible; }
+  .voc-weeks-wrap .voc-weeks-inner { inline-size: auto; }
+  .voc-weeks-wrap .voc-weeks-frame::before,
+  .voc-weeks-wrap .voc-weeks-frame::after { display: none; }
+  .voc-weeks-wrap .voc-weeks .voc-table { min-inline-size: 0; }
+  .voc-weeks-wrap .voc-weeks .voc-table th:first-child { position: static; background: none; }
+  .voc-weeks-wrap .voc-weeks .voc-table th:first-child::after { display: none; }
+  .voc-weeks-wrap .voc-weeks .voc-name { position: static; }
+
+  /* 周数多、一页横向放不下的逐周表：每类一块，各周带日期换行排开 */
+  .voc-weeks-wrap[data-wrap-print] .voc-table,
+  .voc-weeks-wrap[data-wrap-print] .voc-table tbody { display: block; }
+  .voc-weeks-wrap[data-wrap-print] .voc-table thead { display: none; }
+  .voc-weeks-wrap[data-wrap-print] .voc-table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+    padding-block: 0.375rem;
+    break-inside: avoid;
+    border-block-end: var(--semantic-layout-hairline) solid var(--border);
+  }
+  .voc-weeks-wrap[data-wrap-print] .voc-table tbody tr:last-child { border-block-end: 0; }
+  .voc-weeks-wrap[data-wrap-print] .voc-table tbody :is(th, td) {
+    display: block;
+    min-inline-size: 0;
+    padding: 0.125rem 0.5rem 0.125rem 0;
+    border: 0;
+    text-align: start;
+  }
+  .voc-weeks-wrap[data-wrap-print] .voc-table tbody th { grid-column: 1 / -1; }
+  .voc-weeks-wrap[data-wrap-print] .voc-name { display: block; max-inline-size: none; }
+  .voc-weeks-wrap[data-wrap-print] .voc-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.33;
+  }
+}

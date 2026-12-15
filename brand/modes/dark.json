@@ -72,6 +72,15 @@
         "teal": {"$value": "{primitive.color.dark.teal}"},
         "cyan": {"$value": "{primitive.color.dark.cyan}"}
       },
+      "site": {
+        "paper": {"$value": "{primitive.color.signal.night}"},
+        "ink": {"$value": "{primitive.color.signal.cream}"},
+        "softInk": {"$value": "{primitive.color.signal.toffee}"},
+        "accent": {"$value": "{primitive.color.signal.orange}"},
+        "onAccent": {"$value": "{primitive.color.signal.cacao}"},
+        "link": {"$value": "{primitive.color.signal.apricot}"},
+        "tint": {"$value": "{primitive.color.signal.roast}"}
+      },
       "dashboard": {
         "blue": {
           "solid": {"$value": "{primitive.color.consoleDark.blue.solid}"},

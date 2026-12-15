@@ -31,7 +31,7 @@ import { diffCards } from "@/lib/card-form";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FlowChart, type FlowQa } from "./card-flow";
-import { AiBadge, STAGE_ICON, STAGE_NAME, STAGE_TONE, qaCount, successOf, tint } from "./card-wallet";
+import { AiBadge, STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE, qaCount, successOf } from "./card-wallet";
 import { adoptionRate, cardItemKey, cardsKey, editRate, handoffRate, modeText, shadowSameRate, usePublishedQa, useCardParams } from "./cards-ui";
 import { marketsText, useUrlParams } from "./knowledge-ui";
 import { productsText, stageText, useProducts } from "./qa-ui";
@@ -161,7 +161,7 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
   const author = c.lastAuthor === "agent" ? "Agent" : (c.updatedByName ?? c.createdByName ?? "—");
   return (
     <article className="min-w-0" data-compare={rev ? "" : undefined}>
-      <header className="grid gap-3 px-5 pt-5 pb-4 sm:px-6" style={{ background: tint(c.stage, 12) }}>
+      <header className="grid gap-3 px-5 pt-5 pb-4 sm:px-6" style={{ background: STAGE_SOFT[c.stage] }}>
         <div className="flex flex-wrap items-center gap-2 pr-8">
           <span className="inline-flex items-center gap-1.5 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs font-semibold">
             <Icon className="size-3.5" style={{ color: STAGE_TONE[c.stage] }} aria-hidden />
@@ -169,12 +169,12 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
           </span>
           {c.agentUnseen && <AiBadge />}
           {c.status === "archived" && (
-            <span className="rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs text-(--semantic-color-text-secondary)">{CARD_STATUS_LABEL[c.status]}</span>
+            <span className="rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs text-muted-foreground">{CARD_STATUS_LABEL[c.status]}</span>
           )}
         </div>
-        <DialogTitle className="text-2xl font-semibold [overflow-wrap:anywhere]">{c.title}</DialogTitle>
+        <DialogTitle className="text-xl leading-snug font-semibold [overflow-wrap:anywhere] sm:text-2xl">{c.title}</DialogTitle>
         <DialogDescription asChild>
-          <p className="text-sm text-(--semantic-color-text-secondary)">
+          <p className="text-sm text-muted-foreground">
             第 {c.version} 版 · {author} · {inTz(c.updatedAt ?? c.createdAt, tz)}
           </p>
         </DialogDescription>
@@ -185,7 +185,7 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
           <Fact label="调用成功率" value={success.rate === null ? `样本不足 · ${s.successCount}/${s.resolvedCount}` : success.text} hint={success.hint} />
           <Fact label="问答" value={`${qaCount(c)} 条`} />
         </dl>
-        {c.tags.length > 0 && <p className="text-xs text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">标签：{c.tags.join("，")}</p>}
+        {c.tags.length > 0 && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">标签：{c.tags.join("，")}</p>}
         {c.status === "published" && !c.embedded && <p className="text-xs text-(--semantic-color-feedback-warning)">检索向量生成中，最多 5 分钟后 AI 出稿才找得到这张卡</p>}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" onClick={onEdit}>
@@ -265,7 +265,7 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
 export function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="grid min-w-0 content-start gap-0.5">
-      <dt className="text-xs text-(--semantic-color-text-secondary)">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="line-clamp-2 font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</dd>
       {hint && <dd className="sr-only">{hint}</dd>}
     </div>
@@ -278,7 +278,7 @@ export function FlowHeading({ id, children }: { id: string; children?: React.Rea
       <h3 id={id} className="font-semibold">
         {children ?? "处理流程"}
       </h3>
-      <span className="text-xs text-(--semantic-color-text-tertiary)">点方框看这一步的全文、分支和调取的问答</span>
+      <span className="text-xs text-muted-foreground">点方框看这一步的全文、分支和调取的问答</span>
     </div>
   );
 }
@@ -288,7 +288,7 @@ export function Conditions({ card }: { card: Pick<CardContent, "conditions" | "c
     <section className="grid gap-2" aria-labelledby="card-cond-title">
       <h3 id="card-cond-title" className="font-semibold">
         什么时候用这张卡
-        <span className="ml-2 text-sm font-normal text-(--semantic-color-text-secondary)">{modeText(card.conditionMode)}</span>
+        <span className="ml-2 text-sm font-normal text-muted-foreground">{modeText(card.conditionMode)}</span>
       </h3>
       <ConditionList items={card.conditions} />
     </section>
@@ -312,7 +312,7 @@ export function Notes({ text, compact }: { text: string | null; compact?: boolea
   return (
     <section className={cn("grid gap-1.5 border-t border-border pt-4", compact && "text-sm")} aria-label="流程说明">
       <h3 className={cn("font-semibold", compact && "text-sm")}>流程说明</h3>
-      {text ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p> : <p className="text-(--semantic-color-text-secondary)">这张卡还没有写流程说明。</p>}
+      {text ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p> : <p className="text-muted-foreground">这张卡还没有写流程说明。</p>}
     </section>
   );
 }
@@ -347,7 +347,7 @@ function RevisionNote({
           <h3 id="card-rev-title" className="font-semibold">
             AI 优化了这张卡：第 {prev.version} 版 → 第 {cur.version} 版
           </h3>
-          <p className="text-sm text-(--semantic-color-text-secondary)">
+          <p className="text-sm text-muted-foreground">
             {fromReview ? "按卡体检" : "从客服会话学习"}，{inTz(cur.createdAt, me.active.timezone)}
             {cur.retest && `；复测${cur.retest.passed ? "通过" : "没通过"}，回归用例 ${cur.retest.regressions} 个`}
             {cur.learningTaskId && (
@@ -377,7 +377,7 @@ function RevisionNote({
               {benefits.map((b, i) => (
                 <li key={i} className="grid content-start gap-1 rounded-(--semantic-radius-md) bg-(--semantic-color-surface-raised) p-3">
                   <p className="font-semibold [overflow-wrap:anywhere]">{b.title}</p>
-                  <p className="text-sm text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">{b.detail}</p>
+                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{b.detail}</p>
                 </li>
               ))}
             </ul>
@@ -396,7 +396,7 @@ function RevisionNote({
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-(--semantic-color-text-secondary)">{seenBy}</p>
+        <p className="text-sm text-muted-foreground">{seenBy}</p>
       )}
       <ConfirmDialog
         open={confirmBack}
@@ -445,12 +445,12 @@ function RevisionFlows({ card, prev, qa, onOpenQa }: { card: ExperienceCard; pre
             <h4 className="flex items-center gap-2 font-semibold">
               <span className={cn("size-2 rounded-full", v.side === "after" ? "bg-(--semantic-color-text-link)" : "bg-(--semantic-color-text-tertiary)")} aria-hidden />
               {v.title}
-              <span className="text-sm font-normal text-(--semantic-color-text-secondary) tabular-nums">{v.flow.steps.length} 步</span>
+              <span className="text-sm font-normal text-muted-foreground tabular-nums">{v.flow.steps.length} 步</span>
             </h4>
             {condChanged && (
               <div className="grid gap-1.5">
                 <p className="text-sm font-semibold">
-                  调用条件<span className="ml-2 font-normal text-(--semantic-color-text-secondary)">{modeText(v.flow.conditionMode)}</span>
+                  调用条件<span className="ml-2 font-normal text-muted-foreground">{modeText(v.flow.conditionMode)}</span>
                 </p>
                 <ConditionList items={v.flow.conditions} compact />
               </div>

@@ -44,15 +44,15 @@ export function AccountSecurityClient({ me }: { me: Me }) {
     <PageScroll>
       <PageHeader title="账号安全" facts={`${me.user.name} · ${me.user.email} · 两步验证${me.user.twoFactorEnabled ? "已开启" : "未开启"}`} />
       {me.twoFactorRequired && (
-        <div role="status" className="mb-4 flex items-start gap-3 rounded-(--semantic-radius-lg) border border-border bg-card px-5 py-4">
+        <div role="status" className="mb-4 flex items-start gap-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-feedback-warning-soft) px-4 py-3.5 md:px-5">
           <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
-          <div>
-            <p className="font-medium">「{me.active.merchantName}」要求开启两步验证</p>
-            <p className="text-sm text-muted-foreground">开启前其他页面暂时不能使用。按下面的步骤用验证器 App 绑定后即可继续。</p>
+          <div className="min-w-0">
+            <p className="font-medium text-pretty">「{me.active.merchantName}」要求开启两步验证</p>
+            <p className="mt-0.5 text-sm text-pretty text-foreground/80">开启前其他页面暂时不能使用。按下面的步骤用验证器 App 绑定后即可继续。</p>
           </div>
         </div>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,56rem)_minmax(0,22rem)] xl:gap-x-6">
         <div className="flex min-w-0 flex-col gap-4">
           <TwoFactorPanel me={me} />
           <SessionsPanel me={me} />
@@ -80,12 +80,12 @@ function TwoFactorPanel({ me }: { me: Me }) {
             已开启
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground">未开启</span>
+          <span className="text-sm text-foreground/70">未开启</span>
         )}
       </PanelHeader>
       {enabled ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">手机丢失时，用开启时保存的备用码登录，每个备用码只能用一次。</p>
+          <p className="min-w-0 flex-1 basis-60 text-sm text-pretty text-muted-foreground">手机丢失时，用开启时保存的备用码登录，每个备用码只能用一次。</p>
           <Button variant="outline" onClick={() => setDisabling(true)}>
             关闭两步验证
           </Button>
@@ -360,12 +360,12 @@ function SessionRow({ s, tz, pending, onRevoke }: { s: SessionItem; tz: string; 
         <Icon className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-sm font-medium">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
           {d.label}
           {s.current && <Badge className="bg-accent text-(--semantic-color-text-link)">当前设备</Badge>}
         </p>
         {/* 窄屏拆成两行，不截断登录时间与最近活动 */}
-        <p className="text-xs text-muted-foreground tabular-nums">
+        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
           <span>
             {s.ipAddress ?? "IP 未知"} · 登录于 {inTz(s.createdAt, tz, "yyyy-MM-dd HH:mm")}
           </span>
@@ -416,17 +416,17 @@ function PreferencesPanel({ me }: { me: Me }) {
     <Panel>
       <PanelHeader title="个人偏好" description={`只对你在「${me.active.merchantName}」生效`} />
       <div className="flex items-center justify-between gap-4 py-2">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium">浏览器桌面通知</p>
-          <p className="text-xs text-muted-foreground">新的待认领、转给我的会话弹出桌面通知</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">新的待认领、转给我的会话弹出桌面通知</p>
         </div>
         <Switch checked={prefs.desktopNotify} disabled={save.isPending} onCheckedChange={toggleDesktop} aria-label="浏览器桌面通知" />
       </div>
       <Separator className="my-2" />
       <div className="flex items-center justify-between gap-4 py-2">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium">提示音</p>
-          <p className="text-xs text-muted-foreground">工作台有新消息时播放提示音</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">工作台有新消息时播放提示音</p>
         </div>
         <Switch checked={prefs.sound} disabled={save.isPending} onCheckedChange={(v) => save.mutate({ ...prefs, sound: v })} aria-label="提示音" />
       </div>

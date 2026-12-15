@@ -1,0 +1,53 @@
+[
+  {
+    "name": "008-reset",
+    "closed": 9,
+    "visibleMutation": [
+      "heading"
+    ],
+    "frames": 23,
+    "durationFromClose": 157
+  },
+  {
+    "name": "008-insale",
+    "closed": 9,
+    "visibleMutation": [
+      "heading",
+      "list",
+      "description",
+      "buttons"
+    ],
+    "frames": 20,
+    "durationFromClose": 142
+  },
+  {
+    "name": "008-insale-cancel",
+    "closed": 10,
+    "visibleMutation": [
+      "heading"
+    ],
+    "frames": 20,
+    "durationFromClose": 155
+  },
+  {
+    "name": "008-insale-success",
+    "closed": 9,
+    "visibleMutation": [
+      "heading"
+    ],
+    "frames": 23,
+    "durationFromClose": 144
+  },
+  {
+    "name": "008-reopen-1",
+    "closed": 9,
+    "visibleMutation": [
+      "heading",
+      "list",
+      "description",
+      "buttons"
+    ],
+    "frames": 24,
+    "durationFromClose": 148
+  }
+]

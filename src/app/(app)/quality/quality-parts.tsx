@@ -3,8 +3,8 @@
 // 质检页（/quality，FLOW-QUALITY、REQ-OPS-001）共用的部件：地址栏参数、查询键与取数、标签、会话原文、骨架。
 // 首版用于辅导，不计入考核；没初判、没有依据的样本只标状态，不显示成合格。
 import { useQuery } from "@tanstack/react-query";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { CircleAlertIcon, CircleCheckIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   FACT_VERDICT_LABEL,
   REPLY_SOURCE_LABEL,
@@ -16,7 +16,6 @@ import {
   type QualityReview,
   type QualitySampleDetail,
 } from "@/contracts/quality";
-import { Panel } from "@/components/shell/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
@@ -29,27 +28,22 @@ export type QualityDays = 7 | 30;
 
 const TABS: QualityTab[] = ["review", "overview", "mine", "rules"];
 
-/** 页签、待复核/已复核、时间范围、打开的样本都进地址栏（INT-020）：刷新、分享、前进后退一致 */
+/** 页签、待复核/已复核、时间范围、打开的样本都进地址栏（INT-020）：刷新、分享、前进后退一致。
+ *  这一页只在浏览器里取数，改的又只是查询参数，所以直接写 history：Next 会同步 useSearchParams，
+ *  不向服务端要页面载荷，页签和选中项在点下的那一帧就换。 */
 export function useQualityParams() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
-  // 连续两次改参数时，第二次要叠在第一次之上，不能读还没更新的地址栏
-  const pending = useRef<string | null>(null);
-  useEffect(() => {
-    if (params.toString() === pending.current) pending.current = null;
-  }, [params]);
   const update = (patch: Record<string, string | null>, mode: "push" | "replace" = "replace") => {
-    const next = new URLSearchParams(pending.current ?? window.location.search);
+    const next = new URLSearchParams(window.location.search);
     for (const [k, v] of Object.entries(patch)) {
       if (v === null || v === "") next.delete(k);
       else next.set(k, v);
     }
     const qs = next.toString();
-    pending.current = qs;
     const url = qs ? `${pathname}?${qs}` : pathname;
-    if (mode === "push") router.push(url, { scroll: false });
-    else router.replace(url, { scroll: false });
+    if (mode === "push") window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
   };
   const rawTab = params.get("tab");
   const tab: QualityTab = TABS.includes(rawTab as QualityTab) ? (rawTab as QualityTab) : "review";
@@ -67,19 +61,95 @@ export function useSampleDetail(id: string) {
 
 export const pct = (r: number) => `${Math.round(r * 100)}%`;
 
-/** 小标签：规则命中、初判状态、复核结论 */
+/** 面板表面：白底、大圆角、Clean 的卡片投影 */
+export const SURFACE = "rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)";
+
+export type Hue = "green" | "orange" | "red" | "blue" | "purple";
+
+/** 线形图标配同色相浅底；不给色相时用中性底 */
+export function IconChip({ icon: Icon, hue }: { icon: LucideIcon; hue?: Hue }) {
+  return (
+    <Icon
+      aria-hidden
+      className={cn("size-6 shrink-0 rounded-sm p-1", !hue && "bg-muted text-muted-foreground")}
+      style={hue && { color: `var(--semantic-color-dashboard-${hue}-text)`, backgroundColor: `var(--semantic-color-dashboard-${hue}-soft)` }}
+    />
+  );
+}
+
+/** 区块标题：图标、标题、一行说明，右侧放这一块的操作或状态 */
+export function SectionHeader({
+  icon,
+  hue,
+  title,
+  description,
+  level = 2,
+  children,
+}: {
+  icon?: LucideIcon;
+  hue?: Hue;
+  title: string;
+  description?: string;
+  level?: 2 | 3;
+  children?: React.ReactNode;
+}) {
+  const Heading = level === 2 ? "h2" : "h3";
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div className="flex min-w-0 items-start gap-2.5">
+        {icon && <IconChip icon={icon} hue={hue} />}
+        <div className="min-w-0">
+          <Heading className="text-base leading-6 font-semibold">{title}</Heading>
+          {description && <p className="mt-0.5 text-xs text-pretty text-muted-foreground">{description}</p>}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export type StatItem = { label: string; value: React.ReactNode; note: React.ReactNode; tone?: "warn" | "error"; icon: LucideIcon; hue?: Hue };
+
+const STAT_CELL = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 bg-card px-4 py-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:gap-y-1 sm:py-4 md:px-5";
+
+/** 同一组数字放在一块面板里，格子之间只留一条细线。手机上每项一行：名称和说明在左，数字在右；宽屏按列排。
+ *  细线是容器底色从 1px 间隙里透出来的，className 给的列数要能被项数整除，否则空格子会露出底色。 */
+export function StatStrip({ label, items, className }: { label: string; items: StatItem[]; className?: string }) {
+  return (
+    <div role="group" aria-label={label}>
+      <dl className={cn(SURFACE, "grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden bg-border", className)}>
+        {items.map(({ label, value, note, tone, icon, hue }) => (
+          <div key={label} className={STAT_CELL}>
+            <dt className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+              <IconChip icon={icon} hue={hue} />
+              {label}
+            </dt>
+            <dd className="col-start-2 row-span-2 row-start-1 self-center text-2xl font-semibold tabular-nums sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto">{value}</dd>
+            <dd className={cn("text-xs text-pretty", tone === "warn" ? "text-(--semantic-color-feedback-warning)" : tone === "error" ? "text-destructive" : "text-muted-foreground")}>{note}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+const TAG_ICON = { error: CircleAlertIcon, warn: TriangleAlertIcon, success: CircleCheckIcon } as const;
+
+/** 小标签：规则命中、初判状态、复核结论。有问题、待留意、通过三类除了底色还各带一个图形 */
 export function Tag({ children, tone = "neutral", className }: { children: React.ReactNode; tone?: "neutral" | "error" | "warn" | "success"; className?: string }) {
+  const Icon = tone === "neutral" ? null : TAG_ICON[tone];
   return (
     <span
       className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-1 rounded-(--semantic-radius-pill) border px-2 text-xs font-medium whitespace-nowrap",
-        tone === "neutral" && "border-border text-(--semantic-color-text-secondary)",
-        tone === "error" && "border-transparent bg-destructive/10 text-destructive",
-        tone === "warn" && "border-transparent bg-(--semantic-color-feedback-warning)/12 text-(--semantic-color-feedback-warning)",
-        tone === "success" && "border-transparent bg-(--semantic-color-feedback-success)/12 text-(--semantic-color-feedback-success)",
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs font-medium whitespace-nowrap",
+        tone === "neutral" && "inset-ring inset-ring-border",
+        tone === "error" && "bg-(--semantic-color-feedback-error-soft) text-destructive",
+        tone === "warn" && "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)",
+        tone === "success" && "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)",
         className,
       )}
     >
+      {Icon && <Icon aria-hidden className="size-3" />}
       {children}
     </span>
   );
@@ -106,12 +176,19 @@ export function ReviewTags({ review }: { review: QualityReview }) {
   );
 }
 
+/** 触屏上切换钮加高到 44px，鼠标下保持紧凑 */
+export const TOUCH_TOGGLE = "pointer-coarse:min-h-11 pointer-coarse:px-3";
+
 /** 近 7 天 / 近 30 天 */
 export function DaysToggle({ days, onChange }: { days: QualityDays; onChange: (d: QualityDays) => void }) {
   return (
     <ToggleGroup type="single" variant="outline" size="sm" value={String(days)} onValueChange={(v) => v && onChange(v === "30" ? 30 : 7)} aria-label="时间范围">
-      <ToggleGroupItem value="7">近 7 天</ToggleGroupItem>
-      <ToggleGroupItem value="30">近 30 天</ToggleGroupItem>
+      <ToggleGroupItem value="7" className={TOUCH_TOGGLE}>
+        近 7 天
+      </ToggleGroupItem>
+      <ToggleGroupItem value="30" className={TOUCH_TOGGLE}>
+        近 30 天
+      </ToggleGroupItem>
     </ToggleGroup>
   );
 }
@@ -174,12 +251,13 @@ export function Transcript({ messages, buyerName, tz, marks }: { messages: Quali
             <div
               className={cn(
                 "max-w-[min(32rem,90%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
-                ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-muted",
+                // 原文放在凹陷底上：买家气泡用面板白底加细投影才看得出边界
+                ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-card shadow-field",
                 mark && "outline-2 outline-offset-2 outline-(--semantic-color-text-link)",
               )}
             >
               <p>{msgText(m)}</p>
-              {m.translation && <p className="mt-1 text-xs text-(--semantic-color-text-secondary)">{m.translation}</p>}
+              {m.translation && <p className="mt-1 text-xs text-muted-foreground">{m.translation}</p>}
             </div>
           </li>
         );
@@ -204,15 +282,19 @@ export function TranscriptSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-/** 一屏 Stat 格的骨架，和 Stat 的版面对位 */
-export function StatSkeletons({ n }: { n: number }) {
-  return Array.from({ length: n }, (_, i) => (
-    <Panel as="div" key={i} className="flex flex-col gap-2">
-      <Skeleton className={cn(bar, "h-5 w-24")} />
-      <Skeleton className={cn(bar, "h-9 w-20")} />
-      <Skeleton className={cn(bar, "h-4 w-36")} />
-    </Panel>
-  ));
+/** 数字面板的骨架：格子、列数与 StatStrip 对位 */
+export function StatStripSkeleton({ n, className }: { n: number; className?: string }) {
+  return (
+    <div className={cn(SURFACE, "grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden bg-border", className)} aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className={STAT_CELL}>
+          <Skeleton className={cn(bar, "h-6 w-28")} />
+          <Skeleton className={cn(bar, "col-start-2 row-span-2 row-start-1 h-8 w-12 self-center sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto")} />
+          <Skeleton className={cn(bar, "h-4 w-36 max-w-full")} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export const skeletonBar = bar;

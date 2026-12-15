@@ -3,7 +3,7 @@
 import { ClipboardListIcon, ClockIcon, LibraryBigIcon, MessageSquareQuoteIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader, PageScroll } from "@/components/shell/page";
 import { useCan } from "@/hooks/use-me";
 import type { Permission } from "@/lib/permissions";
@@ -19,14 +19,37 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** 按权限显示：组长只有 knowledge.manage，只看到「知识库」 */
+/**
+ * 按权限显示：组长只有 knowledge.manage，只看到「知识库」。
+ * hint 不超过 13 个全角字：224px 的侧栏里 12px 的说明一行最多放 14 个。
+ */
 const SUB_NAV: Array<{ href: string; label: string; hint: string; icon: React.ComponentType<{ className?: string }>; perm: Permission }> = [
-  { href: "/reception", label: "店铺模式", hint: "每家店工作时间内外的接待方式", icon: StoreIcon, perm: "reception.manage" },
-  { href: "/reception/hours", label: "工作时间与转人工", hint: "排班、节假日、转人工条件、接待时限", icon: ClockIcon, perm: "reception.manage" },
-  { href: "/reception/prompts", label: "语气与提示词", hint: "品牌语气、阶段提示词、快捷回复", icon: MessageSquareQuoteIcon, perm: "reception.manage" },
-  { href: "/reception/tickets", label: "工单类型与时限", hint: "自动建单、商户时限、负责人、提醒", icon: ClipboardListIcon, perm: "reception.manage" },
+  { href: "/reception", label: "店铺模式", hint: "各店工作时间内外的模式", icon: StoreIcon, perm: "reception.manage" },
+  { href: "/reception/hours", label: "工作时间与转人工", hint: "排班、节假日、转人工、时限", icon: ClockIcon, perm: "reception.manage" },
+  { href: "/reception/prompts", label: "语气与提示词", hint: "语气、阶段提示词、快捷回复", icon: MessageSquareQuoteIcon, perm: "reception.manage" },
+  { href: "/reception/tickets", label: "工单类型与时限", hint: "建单、时限、负责人、提醒", icon: ClipboardListIcon, perm: "reception.manage" },
   { href: "/reception/knowledge", label: "知识库", hint: "问答与经验卡", icon: LibraryBigIcon, perm: "knowledge.manage" },
 ];
+
+/**
+ * 页头在 md 以下改成两行：第一行标题和操作，第二行摘要占整行，摘要再长也不把「保存」挤到下一行；
+ * md 及以上标题块可收缩。选择器按 PageHeader 的结构写：第一个 div 是标题块（h1 + p），最后一个 div 是操作区。
+ */
+const HEADER_LAYOUT =
+  "max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-y-1 max-md:[&>div:first-child]:contents max-md:[&>div:first-child>p]:col-span-2 max-md:[&>div:first-child>p]:row-start-2 max-md:[&>div:first-child>p]:mt-0 md:[&>div:first-child]:flex-1 [&>div:last-child]:min-h-9";
+
+/** 没有摘要时用不换行空格（U+00A0）撑住摘要那一行：普通空格不产生行盒，加载态的正文起点会比就绪态高一行 */
+const EMPTY_FACTS = String.fromCharCode(0xa0);
+
+/** 未保存标记，页头和行内共用。show 为 false 时照样占位，出现时不挤动旁边的内容 */
+export function UnsavedMark({ show, className }: { show: boolean; className?: string }) {
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-xs font-medium whitespace-nowrap", !show && "invisible", className)}>
+      <span className="size-1.5 rounded-full bg-(--semantic-color-feedback-warning)" />
+      未保存
+    </span>
+  );
+}
 
 /**
  * 有未保存修改时拦住离开：刷新、关页走浏览器原生确认；站内链接（侧栏、子导航、顶栏）先弹确认。
@@ -83,41 +106,38 @@ function useLeaveGuard(dirty: boolean) {
   };
 }
 
-/** 接待设置各子页共用：页头 + 分组导航（宽屏在左、窄屏在页头下横排）；dirty 为子页是否有未保存的修改 */
+/**
+ * 接待设置各子页共用：页头 + 分组导航 + 未保存标记；dirty 为子页是否有未保存的修改。
+ * 分组导航只在 xl 显示为左侧列表；xl 以下同一组入口由外壳提供（手机在内容上方，md 起在底栏当前模块里）。
+ */
 export function ReceptionFrame({ facts, dirty = false, children }: { facts?: React.ReactNode; dirty?: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
-  const list = useRef<HTMLUListElement>(null);
-  useEffect(() => {
-    const el = list.current;
-    if (el && el.scrollWidth > el.clientWidth) {
-      el.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-  }, [pathname]);
   const guard = useLeaveGuard(dirty);
   const can = useCan();
   return (
     <PageScroll>
-      <PageHeader title="接待设置" facts={facts ?? " "} />
+      <PageHeader title="接待设置" facts={facts ?? EMPTY_FACTS} className={HEADER_LAYOUT}>
+        <UnsavedMark show={dirty} />
+      </PageHeader>
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)] xl:gap-6">
-        {/* 窄屏是横向页签条（可滑动、不露滚动条，RESP-016）；宽屏是贴顶的分组列表，直接放在画布上，不再套一层面板 */}
-        <nav aria-label="接待设置分组" className="-mx-1 min-w-0 xl:sticky xl:top-0 xl:mx-0">
-          <ul ref={list} data-hscroll="intended" className="scroll-nav flex gap-1 overflow-x-auto px-1 xl:flex-col xl:overflow-visible xl:px-0">
+        <nav aria-label="接待设置分组" className="hidden min-w-0 xl:sticky xl:top-0 xl:block">
+          <ul className="flex flex-col gap-1">
             {SUB_NAV.filter((item) => can(item.perm)).map((item) => {
               const active = pathname === item.href;
               return (
-                <li key={item.href} className="shrink-0">
+                <li key={item.href}>
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "state-layer focus-ring flex items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap text-muted-foreground xl:items-start xl:gap-3 xl:whitespace-normal",
-                      active ? "bg-card font-semibold text-foreground xl:bg-accent" : "hover:text-foreground",
+                      "state-layer focus-ring flex items-start gap-3 rounded-md border border-transparent px-3 py-2 text-sm",
+                      active && "border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-soft) font-semibold",
                     )}
                   >
-                    <item.icon className={cn("size-4 shrink-0 xl:mt-0.5", active && "text-(--semantic-color-text-link)")} />
+                    <item.icon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-dashboard-cyan-text)" />
                     <span className="min-w-0">
                       <span className="block">{item.label}</span>
-                      <span className="mt-0.5 hidden text-xs font-normal text-muted-foreground xl:block">{item.hint}</span>
+                      <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{item.hint}</span>
                     </span>
                   </Link>
                 </li>

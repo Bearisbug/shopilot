@@ -1,0 +1,141 @@
+/* 全部认证页共用的外壳（login-stage.tsx）。卡片和衬底用叠信的暖色，和官网衔接。 */
+.login-stage {
+  --semantic-color-text-link: var(--semantic-color-site-link);
+  --semantic-color-text-on-inverse: var(--semantic-color-site-paper);
+  --focus-ring-color: var(--semantic-color-site-link);
+  --primary: var(--semantic-color-site-ink);
+  --primary-foreground: var(--semantic-color-site-paper);
+  --foreground: var(--semantic-color-site-ink);
+  --popover-foreground: var(--semantic-color-site-ink);
+  /* 说明、提示这些第二层文字用暖色的次墨，在卡片上读得清 */
+  --muted-foreground: var(--semantic-color-site-soft-ink);
+  /* 页面出现纵向滚动条时（注册表单比视口高），占位式滚动条会把版心挤窄，卡片跟着左移半个滚动条宽。
+     左边补上同样的宽度，卡片在有滚动条和没有滚动条的页面之间切换时中线不动。
+     这里不能改用 html 的 scrollbar-gutter: stable：钉在视口上的衬底盖不到预留的槽位，没有滚动条时右边会露出一条没有光的底色。 */
+  padding-inline-start: calc(100vw - 100%);
+}
+
+/* 滚动的是文档本身，滚动条外观（RESP-015）声明在 html 上，只在认证页生效 */
+html:has(.login-stage) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--semantic-color-border-control) transparent;
+}
+
+/* 输入框、密码框、下拉统一 40px 高，和主按钮同高。各认证页共用这一条，同名控件的宽、高、中线一致 */
+.login-stage :is([data-slot="input-group"], input[data-slot="input"], [data-slot="select-trigger"]) {
+  min-height: 2.5rem;
+}
+.login-stage [data-slot="input-group-control"] {
+  align-self: stretch;
+  height: auto;
+}
+.login-stage ::placeholder {
+  color: var(--semantic-color-text-secondary);
+}
+
+/* 触屏：输入、下拉、主按钮加高到 44px；输入的字不小于 16px，iOS 聚焦时不放大页面 */
+@media (pointer: coarse) {
+  .login-stage :is([data-slot="input-group"], input[data-slot="input"], [data-slot="select-trigger"], [data-slot="button"][data-size="lg"]) {
+    min-height: 2.75rem;
+  }
+  .login-stage :is(input, textarea) {
+    font-size: max(1rem, 16px);
+  }
+}
+
+/* 换页、换步骤时新内容的衔接：只淡入，不位移、不模糊，卡片本身不动。
+   起点不是全透明，过程中每一帧都看得到表单，不会出现只有标志的空卡。减少动态效果时直接是终态。 */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-swap {
+    animation: auth-swap var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard);
+  }
+}
+
+@keyframes auth-swap {
+  from {
+    opacity: 0.4;
+  }
+}
+
+/* 两片光都从视口的右边缘向内伸展。衬底钉在视口上，页面滚动时不跟着走。 */
+.login-backdrop {
+  /* 暖杏焦糖：品牌色板的橙与琥珀对半，色相落在标志那两片橙之间；两个 token 自带明暗两套值 */
+  --login-warm: color-mix(in oklab, var(--semantic-color-dashboard-orange-solid), var(--semantic-color-dashboard-amber-solid));
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: clip;
+  pointer-events: none;
+  background: var(--background);
+}
+
+.login-backdrop::before,
+.login-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    var(--login-ellipse),
+    var(--login-tone),
+    color-mix(in oklab, var(--login-tone) 74%, transparent) 32%,
+    color-mix(in oklab, var(--login-tone) 24%, transparent) 65%,
+    transparent
+  );
+}
+
+/* 右上：暖杏焦糖的雾 */
+.login-backdrop::before {
+  --login-ellipse: ellipse 40% 69% at 92% 8%;
+  --login-tone: color-mix(in oklab, var(--login-warm) 32%, transparent);
+  transform-origin: right top;
+}
+
+/* 左下：淡蜜色的光，比页面底色亮一点、暖一点 */
+.login-backdrop::after {
+  --login-ellipse: ellipse 76% 86% at 27% 81%;
+  --login-tone: color-mix(in oklab, var(--semantic-color-dashboard-amber-strong) 60%, var(--card));
+  transform-origin: right bottom;
+}
+
+/* 深色底上两片光都是提亮的：浓度压到最亮处和卡片面差不多亮，卡片四周仍是深底，卡片的层级不变 */
+@media (prefers-color-scheme: dark) {
+  .login-backdrop::before {
+    --login-tone: color-mix(in oklab, var(--login-warm) 7%, transparent);
+  }
+  .login-backdrop::after {
+    --login-tone: color-mix(in oklab, var(--semantic-color-dashboard-amber-solid) 6%, transparent);
+  }
+}
+
+/* 细颗粒：一张中灰、透明度随机的噪点平铺，浅色底上压暗、深色底上提亮，两种模式共用 */
+.login-grain {
+  z-index: 1;
+  position: absolute;
+  inset: 0;
+  opacity: 0.04;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 2 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")
+    0 0 / 160px 160px repeat;
+}
+
+/* 光影缓慢变化，在后台停留几分钟后回到静态构图。 */
+@media (prefers-reduced-motion: no-preference) {
+  .login-backdrop::before {
+    animation: login-drift 28s ease-in-out 8 alternate;
+  }
+  .login-backdrop::after {
+    animation: login-drift 36s ease-in-out 6 alternate-reverse;
+  }
+}
+
+@keyframes login-drift {
+  to {
+    scale: 1.2;
+    opacity: 0.68;
+  }
+}
+
+@media (forced-colors: active) {
+  .login-backdrop {
+    display: none;
+  }
+}

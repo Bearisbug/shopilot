@@ -3,7 +3,7 @@
 // 问答编辑弹窗（API-KB-014、016、018）：新建、编辑已发布或已下架的问答、审核待审核的候选共用一张表单
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeftIcon, PlusIcon, XIcon } from "lucide-react";
+import { ArrowRightLeftIcon, CircleAlertIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Control, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,8 +15,9 @@ import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +25,7 @@ import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { qaFormPath, qaFormSchema, qaToForm, toQaBody, type QaFormValues } from "@/lib/qa-form";
 import { cn } from "@/lib/utils";
 import { LANG_LABEL } from "../../wb/wb-shared";
-import { LangVersionTabs } from "../lang-versions";
+import { LANG_DIALOG_ANCHOR, LangVersionTabs } from "../lang-versions";
 import { MarketsPicker, marketsText } from "./knowledge-ui";
 import { ProductPicker, qaItemKey, qaKey, STAGE_OPTIONS, stageText, useProducts } from "./qa-ui";
 
@@ -46,11 +47,17 @@ export function QaDialog({ open, qaId, onClose, onReject }: { open: boolean; qaI
   const review = qa?.status === "pending";
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      {/* 视口高度够 30rem 时弹窗自己不滚：标题和语言栏留在原位，语言栏以下的表单在自己的区域里滚（见 QaForm 的滚动区）。
+          更矮的视口（手机横屏、放大到 200% 的窗口）整张弹窗一起滚，标题和语言栏不常驻（IA-018）。
+          grid-cols-1：矮视口下弹窗是 grid，唯一一列的下限要归零（minmax(0,1fr)）。隐式的 auto 列会被语言栏全部页签的最小内容宽撑开，
+          320 宽时比弹窗还宽，整张弹窗跟着横向滚；归零后放不下的页签留在语言栏自己的横向滚动里（RESP-004） */}
+      <DialogContent
+        className={cn("grid-cols-1 sm:max-w-2xl [@media(min-height:30rem)]:flex [@media(min-height:30rem)]:flex-col [@media(min-height:30rem)]:overflow-clip", LANG_DIALOG_ANCHOR)}
+      >
         <DialogHeader>
           <DialogTitle>{!qaId ? "新建问答" : review ? "审核候选问答" : "编辑问答"}</DialogTitle>
-          <DialogDescription>
-            {!qaId ? "保存即发布，AI 出稿时按问法检索，按回复作答。" : review ? "核对 AI 从资料里整理出的内容，可以先改再通过；通过后立即发布。" : "保存后立即生效，AI 之后的出稿用新内容。"}
+          <DialogDescription className="text-pretty">
+            {!qaId ? "保存即发布，AI 出稿时按问法检索，按回复作答。" : review ? "核对 AI 从资料里整理出的内容，可以先改再通过；通过后立即发布。" : "保存后立即生效，AI 按新内容出稿。"}
           </DialogDescription>
         </DialogHeader>
         {qaId && item.isError ? (
@@ -77,6 +84,19 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
   const [tab, setTab] = useState("default");
   const errors = form.formState.errors;
   const tabError = (t: string) => (t === "default" ? !!(errors.questions || errors.answer) : !!errors.answerVariants?.[langs.findIndex((lang) => lang === t)]);
+  const tabName = (t: string) => (t === "default" ? "默认" : LANG_LABEL[t]);
+  // 报错不在当前版本时点名是哪个版本，页签上的红点之外再给一句文字（A11Y-001）
+  const invalidElsewhere = ["default", ...langs].filter((t) => t !== tab && tabError(t));
+  // 放在当前版本内容的最前面：语言栏上方不放随页签变化的内容，换页签时页签不上下移动
+  const elsewhereNotice = invalidElsewhere.length > 0 && (
+    <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-destructive">
+      <CircleAlertIcon className="size-4 shrink-0" aria-hidden />
+      <span>{invalidElsewhere.map(tabName).join("、")}版本还有内容没填对</span>
+      <button type="button" className="focus-ring rounded-sm font-semibold underline underline-offset-4" onClick={() => setTab(invalidElsewhere[0])}>
+        去{tabName(invalidElsewhere[0])}版本
+      </button>
+    </p>
+  );
   const onInvalid = (errs: typeof errors) => {
     if (errs.questions || errs.answer) return setTab("default");
     const lang = langs.find((_, i) => errs.answerVariants?.[i]);
@@ -126,104 +146,128 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
   });
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((v) => !save.isPending && save.mutate(v), onInvalid)} className="flex flex-col gap-4">
-      {qa && qa.status !== "published" && qa.status !== "pending" && (
-        <Notice tone="info">这条问答目前「{QA_STATUS_LABEL[qa.status]}」，AI 出稿不会引用；保存只改内容，不改状态。</Notice>
-      )}
-      {review && qa?.sourceDocument && (
-        <details className="group rounded-md border border-border">
-          <summary className="state-layer focus-ring cursor-pointer list-none rounded-md px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
-            来源：《{qa.sourceDocument.name}》<span className="text-muted-foreground"> · 点开看原文片段</span>
-          </summary>
-          <p className="border-t border-border px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{qa.sourceExcerpt || "没有保存原文片段。"}</p>
-        </details>
-      )}
-      <FieldGroup>
-        <LangVersionTabs
-          tab={tab}
-          onTabChange={setTab}
-          langs={langs}
-          onAdd={addLang}
-          onRemove={removeLang}
-          hasError={tabError}
-          defaultContent={<VersionFields form={form} langs={langs} />}
-          renderVariant={(_, i) => <VersionFields key={variants.fields[i].id} form={form} langs={langs} index={i} />}
-          variantNote={(lang) => `AI 用${LANG_LABEL[lang]}回复时依据这一版作答。`}
-        />
-        {(errors.answerVariants?.root?.message || errors.answerVariants?.message) && <FieldError>{errors.answerVariants.root?.message ?? errors.answerVariants.message}</FieldError>}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
-          <Controller
-            name="productIds"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="qa-products">产品</FieldLabel>
-                <ProductPicker id="qa-products" value={field.value} onChange={field.onChange} products={products.data?.items ?? []} invalid={fieldState.invalid} />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>不选 = 通用，所有产品的买家问到都可能用上。</FieldDescription>}
-              </Field>
-            )}
-          />
-          <Controller
-            name="stage"
-            control={form.control}
-            render={({ field }) => (
-              <Field>
-                <FieldLabel htmlFor="qa-stage">服务阶段</FieldLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="qa-stage" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STAGE_OPTIONS.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {stageText(s)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-        </div>
-        <Controller
-          name="markets"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel>适用站点</FieldLabel>
-              <MarketsPicker value={field.value} onChange={field.onChange} label="适用站点" invalid={fieldState.invalid} />
-              {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-            </Field>
-          )}
-        />
-        <Controller
-          name="tagsText"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="qa-tags">标签（选填）</FieldLabel>
-              <Input {...field} id="qa-tags" placeholder="用逗号分隔，例如 连接，macOS" aria-invalid={fieldState.invalid} />
-              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>标签只用于查询和描述，不决定 AI 用不用这条问答。</FieldDescription>}
-            </Field>
-          )}
-        />
-      </FieldGroup>
-      {(!qa || review) && <PublishSummary control={form.control} products={products.data?.items ?? []} />}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          取消
-        </Button>
-        {review && qa && (
-          <Button type="button" variant="outline" disabled={save.isPending} onClick={() => onReject(qa)}>
-            驳回
-          </Button>
+    <form noValidate onSubmit={form.handleSubmit((v) => !save.isPending && save.mutate(v), onInvalid)} className="flex flex-col [@media(min-height:30rem)]:min-h-0">
+      {/* 语言栏在滚动区外面，底线铺满弹窗内宽：语言栏上方没有会滚动、会变高的内容，换语言、聚焦页签、内容变短时页签都不动。
+          这里不能改回吸顶：吸顶的栏跟着滚动区的 scrollTop 走，内容变短或聚焦让位时会被带着上下移动 */}
+      <LangVersionTabs
+        tab={tab}
+        onTabChange={setTab}
+        langs={langs}
+        onAdd={addLang}
+        onRemove={removeLang}
+        hasError={tabError}
+        className="gap-0 [@media(min-height:30rem)]:min-h-0"
+        barClassName="-mx-4 shrink-0 px-4"
+        defaultContent={
+          <>
+            {elsewhereNotice}
+            <VersionFields form={form} langs={langs} />
+          </>
+        }
+        renderVariant={(_, i) => (
+          <>
+            {elsewhereNotice}
+            <VersionFields key={variants.fields[i].id} form={form} langs={langs} index={i} />
+          </>
         )}
-        {/* aria-disabled：按下后不失焦，提交中仍可被读屏发现（A11Y-013） */}
-        <Button type="submit" aria-disabled={save.isPending || undefined}>
-          {save.isPending && <Spinner />}
-          {review ? "通过并发布" : qa ? "保存" : "发布"}
-        </Button>
-      </DialogFooter>
+        variantNote={(lang) => `AI 用${LANG_LABEL[lang]}回复时依据这一版作答。`}
+        wrapPanels={(panels) => (
+          // 滚动区：抵掉弹窗的左右和下内边距，滚动条贴弹窗边缘，底部按钮栏照旧铺到弹窗底。
+          // 弹窗整体滚动的矮视口下它不是滚动容器，不截留滚轮和触摸。scroll-py-3：键盘聚焦的控件连同焦点线完整露出。
+          // 预留滚动条槽位：换语言时内容长短变化、滚动条出没，输入框宽度不变（RESP-007）
+          <div data-slot="qa-dialog-body" className="relative -mx-4 -mb-4 flex flex-col gap-4 scroll-py-3 px-4 pt-3 pb-4 [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] *:shrink-0 [@media(min-height:30rem)]:overflow-y-auto [@media(min-height:30rem)]:overscroll-contain [@media(min-height:30rem)]:[scrollbar-gutter:stable]">
+            {qa && qa.status !== "published" && qa.status !== "pending" && (
+              <Notice tone="info">这条问答目前「{QA_STATUS_LABEL[qa.status]}」，AI 出稿不会引用；保存只改内容，不改状态。</Notice>
+            )}
+            {review && qa?.sourceDocument && (
+              <details className="group rounded-md border border-border">
+                <summary className="state-layer focus-ring cursor-pointer list-none rounded-md px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                  来源：《{qa.sourceDocument.name}》<span className="text-muted-foreground"> · 点开看原文片段</span>
+                </summary>
+                <p className="border-t border-border px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{qa.sourceExcerpt || "没有保存原文片段。"}</p>
+              </details>
+            )}
+            <FieldGroup>
+              {panels}
+              {(errors.answerVariants?.root?.message || errors.answerVariants?.message) && <FieldError>{errors.answerVariants.root?.message ?? errors.answerVariants.message}</FieldError>}
+              {/* 以上随语言版本切换，以下各版本共用 */}
+              <FieldSeparator />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
+                <Controller
+                  name="productIds"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="qa-products">产品</FieldLabel>
+                      <ProductPicker id="qa-products" value={field.value} onChange={field.onChange} products={products.data?.items ?? []} invalid={fieldState.invalid} />
+                      {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription className="text-pretty">不选 = 通用，所有产品的买家问到都可能用上。</FieldDescription>}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="stage"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel htmlFor="qa-stage">服务阶段</FieldLabel>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger id="qa-stage" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STAGE_OPTIONS.map((s) => (
+                            <SelectItem key={s} value={s}>
+                              {stageText(s)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                />
+              </div>
+              <Controller
+                name="markets"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel>适用站点</FieldLabel>
+                    <MarketsPicker value={field.value} onChange={field.onChange} label="适用站点" invalid={fieldState.invalid} />
+                    {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+                  </Field>
+                )}
+              />
+              <Controller
+                name="tagsText"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="qa-tags">标签（选填）</FieldLabel>
+                    <Input {...field} id="qa-tags" placeholder="用逗号分隔，例如 连接，macOS" aria-invalid={fieldState.invalid} />
+                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription className="text-pretty">标签只用于查询和描述，不决定 AI 用不用这条问答。</FieldDescription>}
+                  </Field>
+                )}
+              />
+            </FieldGroup>
+            {(!qa || review) && <PublishSummary control={form.control} products={products.data?.items ?? []} />}
+            <DialogFooter>
+              <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={onClose}>
+                取消
+              </Button>
+              {review && qa && (
+                <Button type="button" variant="outline" disabled={save.isPending} onClick={() => onReject(qa)}>
+                  驳回
+                </Button>
+              )}
+              {/* aria-disabled：按下后不失焦，提交中仍可被读屏发现（A11Y-013） */}
+              <Button type="submit" aria-disabled={save.isPending || undefined}>
+                {save.isPending && <Spinner />}
+                {review ? "通过并发布" : qa ? "保存" : "发布"}
+              </Button>
+            </DialogFooter>
+          </div>
+        )}
+      />
     </form>
   );
 }
@@ -259,7 +303,7 @@ function VersionFields({ form, langs, index }: { form: UseFormReturn<QaFormValue
       <Field data-invalid={!!questionError || undefined}>
         <div className="flex items-center justify-between gap-3">
           <FieldLabel htmlFor={questions.fields.length ? "qa-q-0" : undefined}>{lang ? "问法（选填）" : "问法"}</FieldLabel>
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
             {questions.fields.length} / {QA_QUESTIONS_MAX}
           </span>
         </div>
@@ -310,21 +354,24 @@ function VersionFields({ form, langs, index }: { form: UseFormReturn<QaFormValue
             ))}
           </ol>
         )}
-        {message && <FieldError>{message}</FieldError>}
-        <div className="flex items-start justify-between gap-3">
-          <FieldDescription className="min-w-0 flex-1">{lang ? `可以补充${LANG_LABEL[lang]}问法，也可以只写回复。` : "至少保留一个默认问法。其他语言的问法可在对应版本填写。"}</FieldDescription>
-          {questions.fields.length < QA_QUESTIONS_MAX && (
-            <Button id="qa-add-question" type="button" variant="ghost" size="sm" className="-mr-2 shrink-0" onClick={() => questions.append({ value: "" })}>
+        {/* 按钮跟在列表正下方；Field 会把直接子元素拉成整宽，包一层让按钮按内容宽。到上限时这一行改写状态，高度不变 */}
+        <div className="flex min-h-8 items-center">
+          {questions.fields.length < QA_QUESTIONS_MAX ? (
+            <Button id="qa-add-question" type="button" variant="ghost" size="sm" onClick={() => questions.append({ value: "" })}>
               <PlusIcon />
               加一个问法
             </Button>
+          ) : (
+            <p className="text-sm text-muted-foreground">已到 {QA_QUESTIONS_MAX} 个上限</p>
           )}
         </div>
+        {message && <FieldError>{message}</FieldError>}
+        <FieldDescription className="text-pretty">{lang ? `可以补充${LANG_LABEL[lang]}问法，也可以只写回复。` : "至少保留一个默认问法。其他语言的问法可在对应版本填写。"}</FieldDescription>
       </Field>
       <Field>
         <div className="flex items-center justify-between gap-3">
           <FieldLabel htmlFor={answerId}>回复</FieldLabel>
-          <span className={cn("text-xs tabular-nums", n > QA_ANSWER_MAX ? "text-destructive" : "text-muted-foreground")}>
+          <span className={cn("shrink-0 text-xs tabular-nums", n > QA_ANSWER_MAX ? "text-destructive" : "text-muted-foreground")}>
             {n.toLocaleString("en-US")} / {QA_ANSWER_MAX.toLocaleString("en-US")}
           </span>
         </div>
@@ -346,7 +393,7 @@ function VersionFields({ form, langs, index }: { form: UseFormReturn<QaFormValue
             </>
           )}
         />
-        {!lang && <FieldDescription>没有对应语言版本时，AI 依据默认回复作答。</FieldDescription>}
+        {!lang && <FieldDescription className="text-pretty">没有对应语言版本时，AI 依据默认回复作答。</FieldDescription>}
       </Field>
     </div>
   );
@@ -357,7 +404,7 @@ function PublishSummary({ control, products }: { control: Control<QaFormValues>;
   const [ids, stage, markets] = useWatch({ control, name: ["productIds", "stage", "markets"] });
   const names = products.filter((p) => ids.includes(p.id)).map((p) => p.name);
   return (
-    <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+    <p className="rounded-md bg-muted px-3 py-2 text-xs [overflow-wrap:anywhere]">
       发布后 AI 出稿立即可用：{names.length ? names.join("、") : "通用（全部产品）"} · {stageText(stage)} · {markets.length ? marketsText(markets) : "未选站点"}
     </p>
   );

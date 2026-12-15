@@ -1,0 +1,50 @@
+{
+  "case": "TC-OPS-028",
+  "phase": "before",
+  "observations": [
+    {
+      "source": "flows-app-orders-mobile",
+      "closed": [
+        356.0,
+        148.5
+      ],
+      "open": [
+        356.0,
+        209.0
+      ]
+    },
+    {
+      "source": "flows-app-orders-mobile.reduce",
+      "closed": [
+        356.0,
+        148.5
+      ],
+      "open": [
+        356.0,
+        209.0
+      ]
+    },
+    {
+      "source": "flows-app-tickets-mobile",
+      "closed": [
+        356.0,
+        144.5
+      ],
+      "open": [
+        356.0,
+        197.0
+      ]
+    },
+    {
+      "source": "flows-app-tickets-mobile.reduce",
+      "closed": [
+        356.0,
+        144.5
+      ],
+      "open": [
+        356.0,
+        197.0
+      ]
+    }
+  ]
+}

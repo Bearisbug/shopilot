@@ -1,0 +1,11 @@
+{
+  "case": "TC-OPS-029",
+  "phase": "before",
+  "observations": [
+    {
+      "source": "flows-app-kb-wallet.reduce",
+      "topAtRest": 386,
+      "topOnHover": 482
+    }
+  ]
+}

@@ -196,6 +196,17 @@ function DuplicateBlock({ id, fallback, status }: { id: string; fallback: string
 
 /** 驳回弹窗：?dialog=qa-reject&qa=<id>，原因选填 */
 export function RejectDialog({ open, qaId, onClose }: { open: boolean; qaId: string | null; onClose: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        {/* key：原因跟着这一次打开走。取消或关闭时不清空，面板退场时还是刚才填的；下次打开另一条才从空白开始 */}
+        <RejectBody key={qaId ?? ""} open={open} qaId={qaId} onClose={onClose} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RejectBody({ open, qaId, onClose }: { open: boolean; qaId: string | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [reason, setReason] = useState("");
   const item = useQuery({ queryKey: qaItemKey(qaId ?? ""), queryFn: () => api.get<KnowledgeQaResult>(`/api/v1/knowledge/qa/${qaId}`), enabled: open && Boolean(qaId) });
@@ -205,7 +216,6 @@ export function RejectDialog({ open, qaId, onClose }: { open: boolean; qaId: str
     mutationFn: () => api.post<KnowledgeQaResult>(`/api/v1/knowledge/qa/${qaId}/reject`, { version: item.data!.qa.version, reason: reason.trim() || undefined }),
     onSuccess: () => {
       toast.success("已驳回，AI 不会引用这条候选");
-      setReason("");
       qc.invalidateQueries({ queryKey: qaKey });
       onClose();
     },
@@ -216,54 +226,44 @@ export function RejectDialog({ open, qaId, onClose }: { open: boolean; qaId: str
   });
   const ready = Boolean(item.data);
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) {
-          setReason("");
-          onClose();
-        }
-      }}
-    >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>驳回这条候选？</DialogTitle>
-          <DialogDescription className="[overflow-wrap:anywhere]">{item.data ? `「${item.data.qa.questions[0]}」驳回后不会发布，可以在「已驳回」里回看。` : "驳回后不会发布，可以在「已驳回」里回看。"}</DialogDescription>
-        </DialogHeader>
-        {item.isError ? (
-          <ErrorState error={item.error} onRetry={() => item.refetch()} />
-        ) : (
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!ready || tooLong || reject.isPending) return;
-              reject.mutate();
-            }}
-          >
-            <Field data-invalid={tooLong || undefined}>
-              <div className="flex items-end justify-between gap-3">
-                <FieldLabel htmlFor="qa-reject-reason">原因（选填）</FieldLabel>
-                <span className={cn("text-xs tabular-nums", tooLong ? "text-destructive" : "text-muted-foreground")}>
-                  {n} / {QA_REJECT_REASON_MAX}
-                </span>
-              </div>
-              <Textarea id="qa-reject-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如 与已有问答重复、资料已过期" aria-invalid={tooLong || undefined} aria-describedby={tooLong ? "qa-reject-error" : undefined} />
-              {tooLong && <FieldError id="qa-reject-error">原因最多 {QA_REJECT_REASON_MAX} 个字</FieldError>}
-            </Field>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
-                取消
-              </Button>
-              <Button type="submit" variant="destructive" aria-disabled={!ready || reject.isPending || undefined}>
-                {reject.isPending && <Spinner />}
-                驳回
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle>驳回这条候选？</DialogTitle>
+        <DialogDescription className="[overflow-wrap:anywhere]">{item.data ? `「${item.data.qa.questions[0]}」驳回后不会发布，可以在「已驳回」里回看。` : "驳回后不会发布，可以在「已驳回」里回看。"}</DialogDescription>
+      </DialogHeader>
+      {item.isError ? (
+        <ErrorState error={item.error} onRetry={() => item.refetch()} />
+      ) : (
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!ready || tooLong || reject.isPending) return;
+            reject.mutate();
+          }}
+        >
+          <Field data-invalid={tooLong || undefined}>
+            <div className="flex items-end justify-between gap-3">
+              <FieldLabel htmlFor="qa-reject-reason">原因（选填）</FieldLabel>
+              <span className={cn("text-xs tabular-nums", tooLong ? "text-destructive" : "text-muted-foreground")}>
+                {n} / {QA_REJECT_REASON_MAX}
+              </span>
+            </div>
+            <Textarea id="qa-reject-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如 与已有问答重复、资料已过期" aria-invalid={tooLong || undefined} aria-describedby={tooLong ? "qa-reject-error" : undefined} />
+            {tooLong && <FieldError id="qa-reject-error">原因最多 {QA_REJECT_REASON_MAX} 个字</FieldError>}
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              取消
+            </Button>
+            <Button type="submit" variant="destructive" aria-disabled={!ready || reject.isPending || undefined}>
+              {reject.isPending && <Spinner />}
+              驳回
+            </Button>
+          </DialogFooter>
+        </form>
+      )}
+    </>
   );
 }

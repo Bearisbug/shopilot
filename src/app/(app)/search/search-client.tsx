@@ -14,6 +14,10 @@ import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { useMe } from "@/hooks/use-me";
 import { api } from "@/lib/api";
 import { PLATFORM_LABEL, inTz, money } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+// 结果是一行一条的列表：面板再宽，行尾的「查看会话」离标题也太远，所以限到 64rem
+const PANEL = "max-w-5xl";
 
 const TABS = [
   { value: "all", label: "全部" },
@@ -47,7 +51,7 @@ function Hit({ text, q }: { text: string; q: string }) {
   return (
     <>
       {text.slice(0, at)}
-      <mark className="rounded-sm bg-accent text-foreground">{text.slice(at, at + q.length)}</mark>
+      <mark className="rounded-sm bg-(--semantic-color-dashboard-amber-strong) text-foreground">{text.slice(at, at + q.length)}</mark>
       {text.slice(at + q.length)}
     </>
   );
@@ -61,18 +65,39 @@ const RESULT_STYLE = {
   ticket: { icon: ClipboardListIcon, hue: "orange" },
 };
 
+/**
+ * 结果行第二行的补充信息：一项一个词组，词组内不拆行；一行放不下时整项换到下一行。
+ * 每项前面留 1em 放分隔点，整排向行首外移 1em 并裁掉这一截，所以各行的首项前面都看不到点。
+ * tail 是不带分隔点的收尾信息：窄屏独占一行，宽屏接在同一行
+ */
+function Facts({ items, tail }: { items: React.ReactNode[]; tail?: React.ReactNode }) {
+  return (
+    <span className="block overflow-x-clip">
+      <span className="-ms-[1em] flex flex-wrap">
+        {items.filter(Boolean).map((x, i) => (
+          <span key={i} className="flex max-w-full min-w-0">
+            <span className="w-[1em] shrink-0 text-center">{i > 0 && " · "}</span>
+            <span className="min-w-0">{x}</span>
+          </span>
+        ))}
+        {tail && <span className="mt-0.5 min-w-0 basis-full ps-[1em] @md:mt-0 @md:basis-auto">{tail}</span>}
+      </span>
+    </span>
+  );
+}
+
 function Row({ href, kind, title, meta, action }: { href: string; kind: keyof typeof RESULT_STYLE; title: React.ReactNode; meta: React.ReactNode; action?: string }) {
   const { icon: Icon, hue } = RESULT_STYLE[kind];
   const tone = `--semantic-color-dashboard-${hue}`;
   return (
     <li className="border-b border-border last:border-0">
-      <Link href={href} prefetch={false} className="state-layer focus-ring -mx-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-md px-2 py-3 [overflow-wrap:anywhere] @md:gap-x-3">
-        <span className="row-span-2 grid size-7 place-items-center rounded-md @md:size-9" style={{ color: `var(${tone}-text)`, backgroundColor: `var(${tone}-tint)` }} aria-hidden="true">
+      <Link href={href} prefetch={false} className="state-layer focus-ring -mx-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg px-2 py-3 [overflow-wrap:anywhere] @md:gap-x-3">
+        <span className="row-span-2 grid size-8 place-items-center self-start rounded-lg @md:size-9 @md:self-center" style={{ color: `var(${tone}-text)`, backgroundColor: `var(${tone}-tint)` }} aria-hidden="true">
           <Icon className="size-4" />
         </span>
-        <span className="text-sm font-medium">{title}</span>
-        <span className="col-span-2 col-start-2 row-start-2 text-xs text-muted-foreground tabular-nums @md:col-span-1 @md:col-start-2">{meta}</span>
-        <span className="col-start-3 row-start-1 flex items-center gap-0.5 text-xs text-muted-foreground @md:row-span-2 @md:row-start-1">
+        <span className="text-sm leading-5 font-medium">{title}</span>
+        <span className="col-span-2 col-start-2 row-start-2 text-xs leading-5 text-foreground/65 tabular-nums @md:col-span-1 @md:col-start-2">{meta}</span>
+        <span className="col-start-3 row-start-1 flex items-center gap-0.5 text-xs whitespace-nowrap text-foreground/50 @md:row-span-2 @md:row-start-1">
           {action && <span className="font-medium text-(--semantic-color-text-link)">{action}</span>}
           <ChevronRightIcon className="size-4" aria-hidden="true" />
         </span>
@@ -90,20 +115,17 @@ function BuyerRow({ h, q, tz }: { h: SearchConversationHit; q: string; tz: strin
       action="查看会话"
       title={<Hit text={h.buyerName} q={q} />}
       meta={
-        <>
-          {PLATFORM_LABEL[h.platform]} · {h.market} · {h.shopName}
-          {h.orderCount !== null && ` · ${h.orderCount} 单`}
-          {h.matchedOrder && <> · 订单 <Hit text={h.matchedOrder.externalOrderId} q={q} /></>}
-          {byId && (
-            <>
-              {" · 买家 ID "}
-              <Hit text={h.buyerExternalId} q={q} />
-            </>
-          )}
-          <span className="mt-0.5 block @md:mt-0 @md:ml-3 @md:inline-block">
-            最近消息 {h.lastMessageAt ? <time dateTime={h.lastMessageAt}>{inTz(h.lastMessageAt, tz)}</time> : "—"}
-          </span>
-        </>
+        <Facts
+          items={[
+            PLATFORM_LABEL[h.platform],
+            h.market,
+            h.shopName,
+            h.orderCount !== null && `${h.orderCount} 单`,
+            h.matchedOrder && <>订单 <Hit text={h.matchedOrder.externalOrderId} q={q} /></>,
+            byId && <>买家 ID <Hit text={h.buyerExternalId} q={q} /></>,
+          ]}
+          tail={<>最近消息 {h.lastMessageAt ? <time dateTime={h.lastMessageAt}>{inTz(h.lastMessageAt, tz)}</time> : "—"}</>}
+        />
       }
     />
   );
@@ -116,7 +138,7 @@ function OrderBuyerRow({ h, q }: { h: SearchOrderBuyerHit; q: string }) {
       kind="orderBuyer"
       action="查看订单"
       title={<Hit text={h.buyerName || "买家未提供昵称"} q={q} />}
-      meta={<>{PLATFORM_LABEL[h.platform]} · {h.market} · {h.shopName}<span className="block @md:ml-3 @md:inline-block">订单 <Hit text={h.externalOrderId} q={q} /></span></>}
+      meta={<Facts items={[PLATFORM_LABEL[h.platform], h.market, h.shopName]} tail={<>订单 <Hit text={h.externalOrderId} q={q} /></>} />}
     />
   );
 }
@@ -131,7 +153,7 @@ function MessageRow({ h, q, tz }: { h: SearchConversationHit; q: string; tz: str
           「<Hit text={h.message?.snippet ?? ""} q={q} />」
         </>
       }
-      meta={`${h.buyerName} · ${h.message?.fromBuyer ? "买家发" : "本方发"} · ${inTz(h.message?.sentAt, tz)}`}
+      meta={<Facts items={[h.buyerName, h.message?.fromBuyer ? "买家发" : "本方发", inTz(h.message?.sentAt, tz)]} />}
     />
   );
 }
@@ -148,15 +170,15 @@ function OrderRow({ h, q }: { h: SearchOrderHit; q: string }) {
         </span>
       }
       meta={
-        <>
-          {PLATFORM_LABEL[h.platform]} · {h.shopName} · {STATUS_GROUP_LABEL[h.statusGroup] ?? `未知（${h.statusGroup}）`} · {money(h.total, h.currency)}
-          {h.buyerName && (
-            <>
-              {" · "}
-              <Hit text={h.buyerName} q={q} />
-            </>
-          )}
-        </>
+        <Facts
+          items={[
+            PLATFORM_LABEL[h.platform],
+            h.shopName,
+            STATUS_GROUP_LABEL[h.statusGroup] ?? `未知（${h.statusGroup}）`,
+            money(h.total, h.currency),
+            h.buyerName && <Hit text={h.buyerName} q={q} />,
+          ]}
+        />
       }
     />
   );
@@ -180,16 +202,16 @@ function TicketRow({ h, q, tz }: { h: SearchTicketHit; q: string; tz: string }) 
         </>
       }
       meta={
-        <>
-          {PLATFORM_LABEL[h.platform]} · {h.market} · {h.shopName} · {statusText(h)}
-          {open && h.dueAt && ` · 截止 ${inTz(h.dueAt, tz)}`}
-          {h.externalOrderId && (
-            <>
-              {" · 订单 "}
-              <Hit text={h.externalOrderId} q={q} />
-            </>
-          )}
-        </>
+        <Facts
+          items={[
+            PLATFORM_LABEL[h.platform],
+            h.market,
+            h.shopName,
+            statusText(h),
+            open && h.dueAt && `截止 ${inTz(h.dueAt, tz)}`,
+            h.externalOrderId && <>订单 <Hit text={h.externalOrderId} q={q} /></>,
+          ]}
+        />
       }
     />
   );
@@ -220,25 +242,25 @@ export function SearchClient() {
     <PageScroll>
       <PageHeader title="搜索结果" facts={facts} />
       {!ok ? (
-        <Panel>
+        <Panel className={PANEL}>
           <EmptyState icon={SearchIcon} title={length > SEARCH_MAX_CHARS ? `关键词最多 ${SEARCH_MAX_CHARS} 个字` : q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="点底栏的搜索图标，输入买家名、订单号、工单号或消息里的词。" />
         </Panel>
       ) : res.isError ? (
-        <Panel>
+        <Panel className={PANEL}>
           <ErrorState error={res.error} onRetry={() => res.refetch()} />
         </Panel>
       ) : !d ? (
-        <Panel>
+        <Panel className={PANEL}>
           <LoadingRows rows={5} />
         </Panel>
       ) : d.counts.all === 0 ? (
-        <Panel>
+        <Panel className={PANEL}>
           <EmptyState icon={SearchXIcon} title="没有匹配的结果" description="换个关键词，或确认店铺在你的可见范围内。" />
         </Panel>
       ) : (
-        <Panel className="@container px-3 sm:px-5">
+        <Panel className={cn(PANEL, "@container px-3 sm:px-5")}>
           <Results d={d} q={q} tz={tz} tab={tab} setTab={setTab} />
-          <p className="mt-3 text-xs text-muted-foreground">仅搜索 Shopilot 已保存的内容，每类最多显示 {SEARCH_LIMIT} 条。</p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">仅搜索 Shopilot 已保存的内容，每类最多显示 {SEARCH_LIMIT} 条。</p>
         </Panel>
       )}
     </PageScroll>
@@ -250,18 +272,33 @@ function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: 
   const messages = d.conversations.filter((h) => h.match === "message");
   const count: Record<Tab, number> = { all: d.counts.all, buyer: d.counts.buyers, order: d.counts.orders, ticket: d.counts.tickets, message: d.counts.messages };
   const shown: Record<Tab, number> = { all: buyers.length + messages.length + d.orders.length + d.tickets.length, buyer: buyers.length, order: d.orders.length, ticket: d.tickets.length, message: messages.length };
-  const rows = (t: Tab) => (
-    <>
-      {(t === "all" || t === "buyer") && buyers.map((h) =>
-        "conversationId" in h
-          ? <BuyerRow key={`b${h.conversationId}`} h={h} q={q} tz={tz} />
-          : <OrderBuyerRow key={`ob${h.orderId}`} h={h} q={q} />
-      )}
-      {(t === "all" || t === "order") && d.orders.map((h) => <OrderRow key={h.id} h={h} q={q} />)}
-      {(t === "all" || t === "ticket") && d.tickets.map((h) => <TicketRow key={h.id} h={h} q={q} tz={tz} />)}
-      {(t === "all" || t === "message") && messages.map((h) => <MessageRow key={`m${h.message?.id}`} h={h} q={q} tz={tz} />)}
-    </>
-  );
+  // 四类结果各成一组；「全部」里每组带小标题和条数，单类页签只显示自己那一组、不重复标题
+  const groups: Array<{ key: Exclude<Tab, "all">; label: string; rows: React.ReactNode[] }> = [
+    {
+      key: "buyer",
+      label: "买家",
+      rows: buyers.map((h) => ("conversationId" in h ? <BuyerRow key={`b${h.conversationId}`} h={h} q={q} tz={tz} /> : <OrderBuyerRow key={`ob${h.orderId}`} h={h} q={q} />)),
+    },
+    { key: "order", label: "订单", rows: d.orders.map((h) => <OrderRow key={h.id} h={h} q={q} />) },
+    { key: "ticket", label: "工单", rows: d.tickets.map((h) => <TicketRow key={h.id} h={h} q={q} tz={tz} />) },
+    { key: "message", label: "消息正文命中", rows: messages.map((h) => <MessageRow key={`m${h.message?.id}`} h={h} q={q} tz={tz} />) },
+  ];
+  const rows = (t: Tab) =>
+    t === "all" ? (
+      groups
+        .filter((g) => g.rows.length > 0)
+        .map((g) => (
+          <div key={g.key} className="mt-4 first:mt-3">
+            <h2 className="flex items-baseline gap-1.5 text-xs font-medium text-foreground/70">
+              {g.label}
+              <span className="font-normal tabular-nums">{count[g.key]}</span>
+            </h2>
+            <ul>{g.rows}</ul>
+          </div>
+        ))
+    ) : (
+      <ul>{groups.find((g) => g.key === t)?.rows}</ul>
+    );
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
       {/* 共享 TabsTrigger 的 line 变体用 ::after 画指示线，会与 state-layer 的 ::after 冲突，所以这里直接用 Radix 触发器画底边线 */}
@@ -270,7 +307,7 @@ function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: 
           <TabsPrimitive.Trigger
             key={t.value}
             value={t.value}
-            className="state-layer focus-ring flex shrink-0 flex-col items-center rounded-t-sm border-b-2 border-transparent px-1 py-1.5 text-xs whitespace-nowrap text-muted-foreground focus-visible:-outline-offset-2 data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) @md:h-9 @md:flex-row @md:gap-1"
+            className="state-layer focus-ring flex shrink-0 flex-col items-center rounded-t-sm border-b-2 border-transparent px-1 py-1.5 text-xs whitespace-nowrap text-foreground/65 focus-visible:-outline-offset-2 data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) @md:h-9 @md:flex-row @md:gap-1"
           >
             {t.label} <span className="tabular-nums">{count[t.value]}</span>
           </TabsPrimitive.Trigger>
@@ -286,9 +323,9 @@ function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: 
             />
           ) : (
             <>
-              <ul>{rows(t.value)}</ul>
+              {rows(t.value)}
               {count[t.value] > shown[t.value] && (
-                <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                <p className="mt-2 text-xs leading-5 text-foreground/65 tabular-nums">
                   共 {count[t.value]} 条，只显示了 {shown[t.value]} 条；加长关键词可以缩小范围。
                 </p>
               )}

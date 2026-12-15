@@ -38,7 +38,7 @@ function prefersReducedMotion() {
 }
 
 /**
- * 官网首屏的多店铺工作台示例（PAGE-SITE）：HTML/CSS 自绘，可以切换筛选与会话、发送或改写 AI 草稿、认领转来的会话。
+ * 官网可操作的多店铺工作台示例（PAGE-SITE）：HTML/CSS 自绘，可以切换筛选与会话、发送或改写 AI 草稿、认领转来的会话。
  * 数据来自 demo-data.ts（虚构），行为全部走 demo-state.ts 的 reducer，不连接任何商户。
  * 布局按自身宽度（容器查询）：≥64rem 三栏，48–64rem 列表 + 对话，更窄只有对话栏和顶部的会话切换条。
  */
@@ -65,10 +65,11 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
   const messageCount = current?.messages.length ?? 0;
   const draftShown = Boolean(draft);
 
-  // 换会话、出现新消息、草稿区收起时，时间线滚到底；只在时间线自己能滚时（≥48rem）生效，窄屏不动页面
+  // 换会话、出现新消息、草稿区收起时，时间线滚到底；只有一条消息时停在顶部，原文和译文先露出来。
+  // 只在时间线自己能滚时（≥48rem）生效，窄屏不动页面
   useEffect(() => {
     const el = timelineRef.current;
-    if (el && el.scrollHeight > el.clientHeight) el.scrollTo({ top: el.scrollHeight });
+    if (el && el.scrollHeight > el.clientHeight) el.scrollTo({ top: messageCount > 1 ? el.scrollHeight : 0 });
   }, [currentId, messageCount, draftShown]);
 
   // 窄屏切换条：选中的会话不在视野里时只横向滚动切换条本身，不带动页面
@@ -122,18 +123,18 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
         if (e.animationName.startsWith("wbd-spot")) dispatch({ type: "spotDone" });
       }}
     >
-      <div className="mb-3 grid grid-cols-2 gap-2 @3xl:flex @3xl:flex-wrap @3xl:items-center">
+      <div className="mb-4 grid grid-cols-2 gap-2 @3xl:flex @3xl:flex-wrap @3xl:items-center">
         <span className="sr-only text-sm font-medium @3xl:not-sr-only">{copy.tryLabel}</span>
         {DEMO_GUIDES.map((g) => {
           const Icon = GUIDE_ICONS[g];
           return (
-            <Button key={g} type="button" variant="outline" size="sm" className="h-auto min-h-8 gap-1.5 px-2 py-1.5 text-xs text-balance whitespace-normal @3xl:px-3 @5xl:text-sm" onClick={() => dispatch({ type: "guide", guide: g })}>
+            <Button key={g} type="button" variant="outline" size="sm" className="h-auto min-h-10 gap-1.5 px-2 py-2 text-xs text-balance whitespace-normal @3xl:px-3 @5xl:text-sm" onClick={() => dispatch({ type: "guide", guide: g })}>
               <Icon aria-hidden />
               {copy.guides[g]}
             </Button>
           );
         })}
-        <Button type="button" variant="ghost" size="sm" className="h-auto min-h-8 gap-1.5 px-2 py-1.5 text-xs whitespace-normal text-muted-foreground @3xl:ml-auto @5xl:text-sm" onClick={() => dispatch({ type: "reset" })}>
+        <Button type="button" variant="ghost" size="sm" className="h-auto min-h-10 gap-1.5 px-2 py-2 text-xs whitespace-normal text-muted-foreground @3xl:ml-auto @5xl:text-sm" onClick={() => dispatch({ type: "reset" })}>
           <RotateCcw aria-hidden />
           {copy.reset}
         </Button>
@@ -387,7 +388,6 @@ export function WorkbenchDemo({ copy, conversations }: { copy: Copy; conversatio
         </div>
       </div>
 
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{copy.sample}</p>
     </section>
   );
 }
@@ -461,7 +461,7 @@ function Message({ c, m, copy, fresh, spot }: { c: DemoConversation; m: DemoMess
   }
   const ours = m.from === "agent";
   return (
-    <div className={cn("flex max-w-[85%] min-w-0 flex-col", ours ? "items-end self-end" : "items-start self-start", fresh && "wbd-fresh")}>
+    <div className={cn("flex max-w-[85%] min-w-0 flex-col @3xl:max-w-[min(100%,max(85%,28rem))]", ours ? "items-end self-end" : "items-start self-start", fresh && "wbd-fresh")}>
       <div className={cn("max-w-full rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-muted")}>
         <p lang={messageLang(c, m)} className="whitespace-pre-wrap">
           {m.text}

@@ -207,9 +207,9 @@ export function ProbeClient({ me, platform }: { me: Me; platform: PlatformKey })
                 </div>
                 <ul className="mt-3">
                   {shops.map((s) => (
-                    <li key={s.shopId} className="flex items-center justify-between gap-4 border-b border-border py-3 last:border-0">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-sm">{s.name}</span>
+                    <li key={s.shopId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border py-3 last:border-0">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="min-w-0 text-sm [overflow-wrap:anywhere]">{s.name}</span>
                         <PlatformBadge platform={platform} market={s.market} />
                       </span>
                       <span className={cn("text-sm tabular-nums", s.backfill.state === "failed" ? "text-destructive" : "text-muted-foreground")}>{backfillText(s.backfill)}</span>

@@ -1,0 +1,71 @@
+{
+ "conversation": {
+  "k": "conversation",
+  "err": [],
+  "blocked": 0,
+  "pass": false,
+  "linkKeys": [
+   "platform",
+   "order",
+   "afterSale",
+   "invoice"
+  ],
+  "filter": true,
+  "list": true,
+  "keys": [
+   "platform",
+   "order",
+   "afterSale",
+   "invoice"
+  ]
+ },
+ "placeholder": {
+  "k": "placeholder",
+  "err": [],
+  "blocked": 0,
+  "pass": false,
+  "linkKeys": [
+   "platform",
+   "order",
+   "afterSale",
+   "invoice"
+  ],
+  "filter": true,
+  "list": true,
+  "keys": [
+   "platform",
+   "order",
+   "afterSale",
+   "invoice"
+  ]
+ },
+ "team": {
+  "k": "team",
+  "err": [],
+  "blocked": 0,
+  "pass": false,
+  "old": true,
+  "chosen": true,
+  "clean": true
+ },
+ "removed": {
+  "k": "removed",
+  "err": [],
+  "blocked": 0,
+  "pass": false,
+  "linkKeys": [
+   "platform",
+   "order",
+   "afterSale",
+   "invoice"
+  ],
+  "filter": true,
+  "list": true,
+  "keys": [
+   "platform",
+   "order",
+   "afterSale",
+   "invoice"
+  ]
+ }
+}

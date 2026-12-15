@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, LogInIcon, PlusIcon, ShieldCheckIcon } from "lucide-react";
+import { CheckIcon, LogInIcon, PlusIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, errorText } from "@/lib/api";
 import { setFlash } from "@/lib/flash";
 import { ROLE_LABEL } from "@/lib/permissions";
-import { SettingsFrame } from "../settings-frame";
+import { SettingRow, SettingsFrame } from "../settings-frame";
 
 const HOURS = [
   { value: 8, label: "8 小时" },
@@ -105,11 +105,11 @@ function TwoFactorOverview() {
           <ul className="flex flex-col">
             {missing.map((m) => (
               <li key={m.membershipId} className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-0">
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{m.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{m.email}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="block text-sm font-medium">{m.name}</span>
+                  <span className="block text-xs text-muted-foreground">{m.email}</span>
                 </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
+                <span className="shrink-0 text-xs text-foreground/70">
                   {ROLE_LABEL[m.role]}
                   {m.isOwner ? " · 账号所有者" : ""}
                 </span>
@@ -119,18 +119,6 @@ function TwoFactorOverview() {
         )}
       </div>
     </Panel>
-  );
-}
-
-function SettingRow({ title, desc, children }: { title: string; desc: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-60">
-        <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-pretty text-muted-foreground">{desc}</p>
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
   );
 }
 
@@ -195,7 +183,15 @@ function PolicyEditor({ me, saved }: { me: Me; saved: SecurityPolicyView }) {
             desc={
               <>
                 含账号所有者；未开启的管理员登录后只能先去开启
-                {selfAffected && next.requireTwoFactorAdmins ? "。你自己还没开启，保存后会先被带到账号安全页" : ""}
+                {selfAffected && next.requireTwoFactorAdmins && (
+                  <>
+                    。
+                    <span className="mt-1 flex items-start gap-1.5 font-medium text-foreground">
+                      <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
+                      你自己还没开启，保存后会先被带到账号安全页
+                    </span>
+                  </>
+                )}
               </>
             }
           >
@@ -219,7 +215,7 @@ function PolicyEditor({ me, saved }: { me: Me; saved: SecurityPolicyView }) {
             </Select>
           </SettingRow>
           <SettingRow title="连续输错密码锁定" desc="同一邮箱 15 分钟内输错 10 次，锁定 15 分钟">
-            <span className="text-sm text-muted-foreground">固定</span>
+            <span className="text-foreground/70">固定</span>
           </SettingRow>
         </div>
       </Panel>

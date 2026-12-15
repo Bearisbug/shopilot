@@ -1,0 +1,43 @@
+{
+  "test": "TC-AUTH-024",
+  "events": [
+    {
+      "kind": "plain",
+      "length": 6,
+      "enabled": true,
+      "ok": true
+    },
+    {
+      "kind": "space",
+      "length": 5,
+      "enabled": false,
+      "ok": false
+    },
+    {
+      "kind": "nbsp",
+      "length": 5,
+      "enabled": false,
+      "ok": false
+    },
+    {
+      "kind": "hyphen",
+      "length": 5,
+      "enabled": false,
+      "ok": false
+    },
+    {
+      "kind": "overlength",
+      "length": 6,
+      "enabled": true,
+      "ok": false
+    },
+    {
+      "kind": "backup",
+      "length": 11,
+      "enabled": true,
+      "ok": true
+    }
+  ],
+  "verificationRequests": 0,
+  "errors": []
+}

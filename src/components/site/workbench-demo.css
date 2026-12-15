@@ -2,7 +2,12 @@
    颜色、圆角、时长、缓动只取 brand/ 变量；hover、按下、禁用与键盘焦点走 brand/state-layer.css，这里只调焦点环的位置与颜色。
    本文件不在层里，会盖过 Tailwind 工具类：同一元素上不要让两边写同一个属性。 */
 
-/* ---------- 布局：窄于 48rem 只有对话栏、高度随内容；48rem 起列表 + 对话，64rem 起加右栏 ---------- */
+/* ---------- 布局：窄于 48rem 只有对话栏、高度随内容；48rem 起列表 + 对话，64rem 起加右栏 ----------
+   会话区的高度：宿主给了 --wbd-fit（整个示例在一屏里能占的高度）时，减去引导行与底栏共 6.5rem；没给时取视口高的 62%。
+   下限 --wbd-body-min 由宿主按场合给，没给时是 35rem。
+   右栏刚出现时（容器 64–68rem）列表栏让出最多 2rem：对话栏在 64rem 处有 33rem，66rem 起不窄于 35rem，
+   首条买家原文和触屏上 16px 的输入框占位各排一行；容器到 68rem 列表栏回到 17rem。
+   右栏保持 16rem：里面四等分的阶段名在英文下没有余量。 */
 .wbd .wbd-window {
   box-shadow: var(--aui-shadow-popover);
 }
@@ -12,7 +17,7 @@
 }
 @container (min-width: 48rem) {
   .wbd-body {
-    height: clamp(35rem, 62svh, 39rem);
+    height: clamp(var(--wbd-body-min, 35rem), calc(var(--wbd-fit, 62svh + 6.5rem) - 6.5rem), 39rem);
     grid-template-columns: 17rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
@@ -23,7 +28,7 @@
 }
 @container (min-width: 64rem) {
   .wbd-body {
-    grid-template-columns: 17rem minmax(0, 1fr) 16rem;
+    grid-template-columns: clamp(15rem, 100cqi - 51rem, 17rem) minmax(0, 1fr) 16rem;
   }
 }
 
@@ -91,10 +96,14 @@
 .wbd-input::-webkit-scrollbar {
   display: none;
 }
-/* 触屏上字号不小于 16px，iOS 聚焦时不放大页面（RESP-024） */
+/* 触屏上字号不小于 16px，iOS 聚焦时不放大页面（RESP-024）；发送按钮不小于 44×44（A11Y-009），各档布局都生效 */
 @media (pointer: coarse) {
   .wbd-input {
     font-size: max(1rem, 1em);
+  }
+  .wbd-body form [type="submit"] {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
   }
 }
 @supports (field-sizing: content) {
@@ -103,6 +112,14 @@
     resize: none;
     min-block-size: 2lh;
     max-block-size: 8lh;
+  }
+}
+/* 多栏（≥48rem）时会话区定高，对话栏里只有时间线能让出高度。AI 草稿还在时输入框最多 2 行，
+   更长的回复在框内滚动，表单不会被挤到底栏下面，时间线也留得住；草稿发出、忽略或改写后回到 8 行上限。
+   选择器靠结构定位：草稿块（.wbd-ring）排在时间线之后、表单之前。 */
+@container (min-width: 48rem) {
+  .wbd-timeline ~ .wbd-ring ~ form .wbd-input {
+    max-block-size: calc(2lh + var(--primitive-dimension-space-3));
   }
 }
 
@@ -232,5 +249,79 @@
 @keyframes wbd-fade {
   from {
     opacity: 0;
+  }
+}
+
+/* ---------- 矮桌面紧凑间距：视口宽 ≥64rem 且高 ≤56rem（896px；1024×768、1280×720、1366×768、1280×800 这类矮横屏）----------
+   条件与 site.css 里降低会话区下限的那一条相同，宽度下限就是宿主按一屏排的起点，两处要一起改。
+   高度上限 56rem：默认间距要 36rem 上下的会话区才放得下首条买家消息（原文、译文各一行，连时间），
+   视口高 56rem 起一屏预算差的不超过时间线的下留白；再矮就用紧凑间距。
+   这类屏幕上工作台比默认矮，对话栏里不滚动的标题、AI 草稿、操作结果行、输入区把高度让给时间线（flex: 1）。
+   只收上下留白：字号、行高、按钮高度、左右内边距都不变，不新增滚动区。更窄或更高的视口不进这个条件。
+   这些间距原本写在 tsx 的工具类上，本节是文件头「同一属性不写两边」的例外；选择器靠结构定位
+   （.site-rule-b、.wbd-ring、role="status"、form），改 tsx 里对应的 py-* / mt-* / min-h-* 或层级时回头核对本节。 */
+@media (min-width: 64rem) and (max-height: 56rem) {
+  /* 对话栏标题与左栏列表行用同一个上下内边距，两栏第一行文字保持在同一条基线上 */
+  .wbd-body > div > .site-rule-b:not(:has(> .wbd-switcher)),
+  .wbd-scroll > li > .wbd-inset {
+    padding-block: var(--primitive-dimension-space-2);
+  }
+
+  /* 时间线：下内边距加草稿块自己的上外边距，正好是一档间隔 */
+  .wbd-timeline {
+    padding-block: var(--primitive-dimension-space-2) var(--primitive-dimension-space-1);
+  }
+  /* 气泡的上下内边距，以及气泡里译文、原文、说明行与上一行的间隔 */
+  .wbd-timeline > div > div {
+    padding-block: var(--primitive-dimension-space-1);
+  }
+  .wbd-timeline > div > div > .site-rule-t {
+    margin-block-start: var(--primitive-dimension-space-1);
+    padding-block-start: var(--primitive-dimension-space-1);
+  }
+
+  /* AI 草稿：块的上下内边距、各行之间的间隔，按钮行上方多留一档 */
+  .wbd-timeline ~ .wbd-ring {
+    padding-block: var(--primitive-dimension-space-2);
+  }
+  .wbd-timeline ~ .wbd-ring > p + p {
+    margin-block-start: var(--primitive-dimension-space-1);
+  }
+  .wbd-timeline ~ .wbd-ring > div {
+    margin-block-start: var(--primitive-dimension-space-2);
+  }
+
+  /* 操作结果行：有提示时照常一行小字，没有提示时只剩上内边距，不预留整行 */
+  .wbd-body [role="status"] {
+    min-block-size: 0;
+  }
+
+  /* 输入区：表单下边距；框内提示行的最小高度；输入框空着时一行字加自身上下内边距，照旧随内容增高，上限见「输入框」一节 */
+  .wbd-body form {
+    padding-block-end: var(--primitive-dimension-space-2);
+  }
+  .wbd-body form > .wbd-control > :first-child {
+    min-block-size: var(--primitive-dimension-space-6);
+    padding-block-start: var(--primitive-dimension-space-1);
+  }
+  .wbd-input {
+    min-block-size: calc(1lh + var(--primitive-dimension-space-3));
+  }
+  /* 触屏：空输入框不低于 44px（A11Y-009）。多出的高度从框内提示行和输入行的下内边距收回，时间线不比改前矮 */
+  @media (pointer: coarse) {
+    .wbd-input {
+      min-block-size: 2.75rem;
+    }
+    .wbd-body form > .wbd-control > :first-child {
+      min-block-size: var(--primitive-dimension-space-5);
+    }
+    .wbd-body form > .wbd-control > :last-child {
+      padding-block-end: var(--primitive-dimension-space-1);
+    }
+  }
+
+  /* 底栏：上下内边距正好放下按钮的焦点环，按钮高度不变 */
+  .wbd-window > .site-rule-t {
+    padding-block: var(--primitive-dimension-space-1);
   }
 }

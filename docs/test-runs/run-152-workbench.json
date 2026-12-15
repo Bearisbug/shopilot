@@ -1,0 +1,358 @@
+{
+  "CONV-075.4-5": [
+    {
+      "frameDelta": -45,
+      "deltaY": [
+        0,
+        0,
+        -3
+      ]
+    }
+  ],
+  "CONV-075.6": [
+    {
+      "frameDelta": -49,
+      "deltaY": [
+        -3.203125,
+        15.609375,
+        -7
+      ]
+    }
+  ],
+  "drafts": [
+    [
+      {
+        "viewport": [
+          390,
+          440
+        ],
+        "input": "plain",
+        "cardBottom": 297,
+        "actionBottom": 335.1875,
+        "actionHit": [
+          false,
+          false,
+          true
+        ],
+        "sendTop": 314
+      },
+      {
+        "viewport": [
+          390,
+          440
+        ],
+        "input": "input",
+        "cardBottom": 226.1875,
+        "actionBottom": 335.1875,
+        "actionHit": [
+          true,
+          true,
+          false
+        ],
+        "sendTop": 287.1875
+      },
+      {
+        "viewport": [
+          320,
+          568
+        ],
+        "input": "plain",
+        "cardBottom": 368,
+        "actionBottom": 371.03125,
+        "actionHit": [
+          true,
+          true,
+          true
+        ],
+        "sendTop": 385
+      },
+      {
+        "viewport": [
+          320,
+          568
+        ],
+        "input": "input",
+        "cardBottom": 290,
+        "actionBottom": 371.03125,
+        "actionHit": [
+          false,
+          true,
+          true
+        ],
+        "sendTop": 351
+      },
+      {
+        "viewport": [
+          375,
+          620
+        ],
+        "input": "input",
+        "cardBottom": 342,
+        "actionBottom": 372,
+        "actionHit": [
+          true,
+          true,
+          true
+        ],
+        "sendTop": 403
+      },
+      {
+        "viewport": [
+          393,
+          390
+        ],
+        "input": "plain",
+        "cardBottom": 247,
+        "actionBottom": 321.1875,
+        "actionHit": [
+          false,
+          false,
+          true
+        ],
+        "sendTop": 264
+      },
+      {
+        "viewport": [
+          393,
+          390
+        ],
+        "input": "input",
+        "cardBottom": 212.1875,
+        "actionBottom": 321.1875,
+        "actionHit": [
+          true,
+          true,
+          false
+        ],
+        "sendTop": 273.1875
+      },
+      {
+        "viewport": [
+          568,
+          320
+        ],
+        "input": "plain",
+        "cardBottom": 192.59375,
+        "actionBottom": 301.59375,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 209.59375
+      },
+      {
+        "viewport": [
+          568,
+          320
+        ],
+        "input": "input",
+        "cardBottom": 173.59375,
+        "actionBottom": 282.59375,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 190.59375
+      },
+      {
+        "viewport": [
+          844,
+          390
+        ],
+        "input": "plain",
+        "cardBottom": 218.1875,
+        "actionBottom": 315.1875,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 237.1875
+      },
+      {
+        "viewport": [
+          844,
+          390
+        ],
+        "input": "input",
+        "cardBottom": 218.1875,
+        "actionBottom": 315.1875,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 237.1875
+      }
+    ],
+    [
+      {
+        "viewport": [
+          390,
+          440
+        ],
+        "input": "plain",
+        "cardBottom": 297,
+        "actionBottom": 335.1875,
+        "actionHit": [
+          false,
+          false,
+          true
+        ],
+        "sendTop": 314
+      },
+      {
+        "viewport": [
+          390,
+          440
+        ],
+        "input": "input",
+        "cardBottom": 226.1875,
+        "actionBottom": 335.1875,
+        "actionHit": [
+          true,
+          true,
+          false
+        ],
+        "sendTop": 287.1875
+      },
+      {
+        "viewport": [
+          320,
+          568
+        ],
+        "input": "plain",
+        "cardBottom": 368,
+        "actionBottom": 371.03125,
+        "actionHit": [
+          true,
+          true,
+          true
+        ],
+        "sendTop": 385
+      },
+      {
+        "viewport": [
+          320,
+          568
+        ],
+        "input": "input",
+        "cardBottom": 290,
+        "actionBottom": 371.03125,
+        "actionHit": [
+          false,
+          false,
+          true
+        ],
+        "sendTop": 351
+      },
+      {
+        "viewport": [
+          375,
+          620
+        ],
+        "input": "input",
+        "cardBottom": 342,
+        "actionBottom": 372,
+        "actionHit": [
+          true,
+          true,
+          true
+        ],
+        "sendTop": 403
+      },
+      {
+        "viewport": [
+          393,
+          390
+        ],
+        "input": "plain",
+        "cardBottom": 247,
+        "actionBottom": 321.1875,
+        "actionHit": [
+          false,
+          false,
+          true
+        ],
+        "sendTop": 264
+      },
+      {
+        "viewport": [
+          393,
+          390
+        ],
+        "input": "input",
+        "cardBottom": 212.1875,
+        "actionBottom": 321.1875,
+        "actionHit": [
+          true,
+          true,
+          false
+        ],
+        "sendTop": 273.1875
+      },
+      {
+        "viewport": [
+          568,
+          320
+        ],
+        "input": "plain",
+        "cardBottom": 192.59375,
+        "actionBottom": 301.59375,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 209.59375
+      },
+      {
+        "viewport": [
+          568,
+          320
+        ],
+        "input": "input",
+        "cardBottom": 173.59375,
+        "actionBottom": 282.59375,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 190.59375
+      },
+      {
+        "viewport": [
+          844,
+          390
+        ],
+        "input": "plain",
+        "cardBottom": 218.1875,
+        "actionBottom": 315.1875,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 237.1875
+      },
+      {
+        "viewport": [
+          844,
+          390
+        ],
+        "input": "input",
+        "cardBottom": 218.1875,
+        "actionBottom": 315.1875,
+        "actionHit": [
+          false,
+          false,
+          false
+        ],
+        "sendTop": 237.1875
+      }
+    ]
+  ]
+}

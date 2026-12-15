@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FlowChart, type FlowQa } from "../reception/knowledge/card-flow";
 import { Conditions, Fact, FlowHeading, Notes } from "../reception/knowledge/card-drawer";
-import { STAGE_ICON, STAGE_NAME, STAGE_TONE, tint } from "../reception/knowledge/card-wallet";
+import { STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE } from "../reception/knowledge/card-wallet";
 import { marketsText, useUrlParams } from "../reception/knowledge/knowledge-ui";
 import { stageText } from "../reception/knowledge/qa-ui";
 import { LibraryFilters, LoadMore, Meta, productsText, scopeText, useLibraryFilters, useLibraryItem, useLibraryList } from "./library-ui";
@@ -67,16 +67,18 @@ export function LibraryCardsTab() {
                 return (
                   <TableRow key={c.id} className="state-layer cursor-pointer align-top" onClick={open}>
                     <TableCell className="py-3 whitespace-normal">
-                      <button type="button" className="focus-ring rounded-sm text-left font-medium [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), open())}>
-                        {c.title}
-                      </button>
-                      <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{c.steps.length} 步</span>
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <button type="button" className="focus-ring min-w-0 rounded-sm text-left font-medium text-balance [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), open())}>
+                          {c.title}
+                        </button>
+                        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{c.steps.length} 步</span>
+                      </div>
                       <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{c.conditions.join("；")}</p>
                       <Meta className="mt-1 text-xs @3xl:hidden" items={[productsText(c.products), stageText(c.stage), marketsText(c.markets)]} />
                     </TableCell>
-                    <TableCell className="hidden py-3 whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @3xl:table-cell">{productsText(c.products)}</TableCell>
-                    <TableCell className="hidden py-3 text-muted-foreground @3xl:table-cell">{stageText(c.stage)}</TableCell>
-                    <TableCell className="hidden py-3 whitespace-normal text-muted-foreground @4xl:table-cell">{marketsText(c.markets)}</TableCell>
+                    <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{productsText(c.products)}</TableCell>
+                    <TableCell className="hidden py-3 @3xl:table-cell">{stageText(c.stage)}</TableCell>
+                    <TableCell className="hidden py-3 whitespace-normal @4xl:table-cell">{marketsText(c.markets)}</TableCell>
                   </TableRow>
                 );
               })}
@@ -129,14 +131,14 @@ function CardDetail({ card: c, onOpenQa }: { card: LibraryCard; onOpenQa: (id: s
   };
   return (
     <article className="min-w-0">
-      <header className="grid gap-3 px-5 pt-5 pb-4 sm:px-6" style={{ background: tint(c.stage, 12) }}>
+      <header className="grid gap-3 px-5 pt-5 pb-4 sm:px-6" style={{ background: STAGE_SOFT[c.stage] }}>
         <div className="flex flex-wrap items-center gap-2 pr-8">
           <span className="inline-flex items-center gap-1.5 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs font-semibold">
             <Icon className="size-3.5" style={{ color: STAGE_TONE[c.stage] }} aria-hidden />
             {STAGE_NAME[c.stage]}
           </span>
         </div>
-        <DialogTitle className="text-2xl font-semibold [overflow-wrap:anywhere]">{c.title}</DialogTitle>
+        <DialogTitle className="text-xl leading-snug font-semibold [overflow-wrap:anywhere] sm:text-2xl">{c.title}</DialogTitle>
         <DialogDescription className="sr-only">只能查看，内容由组长和管理员维护</DialogDescription>
         <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
           <Fact label="适用产品" value={productsText(c.products)} />

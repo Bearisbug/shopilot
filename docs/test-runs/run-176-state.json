@@ -1,0 +1,597 @@
+{
+ "recordings": {
+  "assist-1440": {
+   "width": 1440,
+   "height": 900,
+   "durationMs": 9579,
+   "counts": {
+    "mockedWrites": 0,
+    "mockedByMethod": {},
+    "assistWrites": 0,
+    "pressCount": 1,
+    "frames": 90,
+    "pressFrames": 7,
+    "measuredPressFrames": 7,
+    "errorVisibleFrames": 14,
+    "errorVisibleFramesDuringPress": 7,
+    "errorAppearances": 1,
+    "clicksOnCancel": 1,
+    "downSeen": true,
+    "upSeen": true,
+    "holdMs": 116,
+    "cancelMaxEdgeShiftPx": 14.4,
+    "cancelMaxCenterShiftPx": 14,
+    "closeMsAfterRelease": 129
+   },
+   "checks": {
+    "dialogOpened": true,
+    "hasDialogParamWhenOpen": true,
+    "errorVisibleBeforePress": false,
+    "emailFocusedBeforePress": true,
+    "samplerValid": true,
+    "errorFlashed": true,
+    "cancelShifted": true,
+    "closedByOneClick": true,
+    "hasDialogParamAfterClose": false,
+    "focusReturned": true,
+    "fallbackCloseUsed": false,
+    "blurValidationShown": true,
+    "noAssistWrite": true
+   },
+   "pass": false,
+   "mockedRequests": 0
+  },
+  "assist-320": {
+   "width": 320,
+   "height": 640,
+   "durationMs": 10769,
+   "counts": {
+    "mockedWrites": 0,
+    "mockedByMethod": {},
+    "assistWrites": 0,
+    "pressCount": 1,
+    "frames": 169,
+    "pressFrames": 7,
+    "measuredPressFrames": 7,
+    "errorVisibleFrames": 133,
+    "errorVisibleFramesDuringPress": 7,
+    "errorAppearances": 1,
+    "clicksOnCancel": 0,
+    "downSeen": true,
+    "upSeen": true,
+    "holdMs": 117,
+    "cancelMaxEdgeShiftPx": 28.4,
+    "cancelMaxCenterShiftPx": 28,
+    "closeMsAfterRelease": null
+   },
+   "checks": {
+    "dialogOpened": true,
+    "hasDialogParamWhenOpen": true,
+    "errorVisibleBeforePress": false,
+    "emailFocusedBeforePress": true,
+    "samplerValid": true,
+    "errorFlashed": true,
+    "cancelShifted": true,
+    "closedByOneClick": false,
+    "hasDialogParamAfterClose": true,
+    "focusReturned": false,
+    "fallbackCloseUsed": true,
+    "blurValidationShown": true,
+    "noAssistWrite": true
+   },
+   "pass": false,
+   "mockedRequests": 0
+  },
+  "focus-1440": {
+   "width": 1440,
+   "height": 900,
+   "durationMs": 6500,
+   "counts": {
+    "enter": 2,
+    "escClose": 1,
+    "mouseClose": 1
+   },
+   "requests": {
+    "sameOriginRead": 114,
+    "blockedExternal": 0,
+    "mocked": 1
+   },
+   "criteria": {
+    "escClosedSearch": true,
+    "escFocusNotOnBody": true,
+    "escFocusOnEntryButton": true,
+    "escFocusVisible": true,
+    "clickClosedSearch": true,
+    "clickFocusNotOnBody": true,
+    "clickFocusOnEntryButton": true,
+    "clickFocusVisible": true
+   },
+   "pass": true,
+   "mockedRequests": 1
+  },
+  "focus-320": {
+   "width": 320,
+   "height": 650,
+   "durationMs": 6797,
+   "counts": {
+    "enter": 2,
+    "escClose": 1,
+    "mouseClose": 1
+   },
+   "requests": {
+    "sameOriginRead": 87,
+    "blockedExternal": 0,
+    "mocked": 1
+   },
+   "criteria": {
+    "escClosedSearch": true,
+    "escFocusNotOnBody": false,
+    "escFocusOnEntryButton": false,
+    "escFocusVisible": false,
+    "clickClosedSearch": true,
+    "clickFocusNotOnBody": false,
+    "clickFocusOnEntryButton": false,
+    "clickFocusVisible": false
+   },
+   "pass": false,
+   "mockedRequests": 1
+  },
+  "focus-390": {
+   "width": 390,
+   "height": 844,
+   "durationMs": 6618,
+   "counts": {
+    "enter": 2,
+    "escClose": 1,
+    "mouseClose": 1
+   },
+   "requests": {
+    "sameOriginRead": 86,
+    "blockedExternal": 0,
+    "mocked": 1
+   },
+   "criteria": {
+    "escClosedSearch": true,
+    "escFocusNotOnBody": false,
+    "escFocusOnEntryButton": false,
+    "escFocusVisible": false,
+    "clickClosedSearch": true,
+    "clickFocusNotOnBody": false,
+    "clickFocusOnEntryButton": false,
+    "clickFocusVisible": false
+   },
+   "pass": false,
+   "mockedRequests": 1
+  },
+  "member-cancel-back": {
+   "width": 1440,
+   "height": 900,
+   "counts": {
+    "dialogOpen": 1,
+    "dialogClose": 1,
+    "back": 1
+   },
+   "checks": {
+    "startOnOrders": true,
+    "viaMainNav": false,
+    "viaGoto": true,
+    "onTeam": true,
+    "openDialogKey": true,
+    "openMemberKey": true,
+    "rowPreselected": true,
+    "cancelClosedOnce": true,
+    "afterCancelDialogKey": false,
+    "afterCancelMemberKey": true,
+    "afterCancelOnTeam": true,
+    "focusBackOnRowTrigger": true,
+    "backOnOrders": false,
+    "backOnTeam": true,
+    "backDialogKey": false,
+    "backMemberKey": false,
+    "backDialogVisible": false
+   },
+   "mock": {
+    "total": 0,
+    "byMethod": {}
+   },
+   "pass": false,
+   "durationMs": 7695
+  },
+  "member-header-open": {
+   "width": 1440,
+   "height": 900,
+   "counts": {
+    "dialogOpen": 2,
+    "dialogClose": 2,
+    "back": 0
+   },
+   "checks": {
+    "startOnOrders": true,
+    "viaMainNav": false,
+    "viaGoto": true,
+    "onTeam": true,
+    "rowOpenDialogKey": true,
+    "rowOpenMemberKey": true,
+    "rowPreselected": true,
+    "rowCancelClosedOnce": true,
+    "afterCancelDialogKey": false,
+    "afterCancelMemberKey": true,
+    "headerDialogKey": true,
+    "headerMemberKey": true,
+    "headerPreselected": true,
+    "headerCancelClosedOnce": true,
+    "endDialogKey": false,
+    "endMemberKey": true,
+    "endOnTeam": true
+   },
+   "mock": {
+    "total": 0,
+    "byMethod": {}
+   },
+   "pass": false,
+   "durationMs": 7325
+  },
+  "pending-desktop-success-control": {
+   "width": 1440,
+   "height": 900,
+   "durationMs": 6922,
+   "criteria": {
+    "composerFound": true,
+    "sendButtonFound": true,
+    "pretranslateRequestedBeforeSend": true,
+    "sendSettled": true,
+    "messagesOnce": true,
+    "messageIsA": true,
+    "messageNotB": true,
+    "textCleared": true,
+    "draftCleared": true
+   },
+   "pass": true,
+   "mockedRequests": 3
+  },
+  "pending-desktop-success-edit": {
+   "width": 1440,
+   "height": 900,
+   "durationMs": 7081,
+   "criteria": {
+    "composerFound": true,
+    "sendButtonFound": true,
+    "pretranslateRequestedBeforeSend": true,
+    "sendSettled": true,
+    "messagesOnce": true,
+    "messageIsA": true,
+    "messageNotB": true,
+    "textKeepsB": false,
+    "draftKeepsB": false
+   },
+   "pass": false,
+   "mockedRequests": 4
+  },
+  "pending-mobile-fail-edit": {
+   "width": 390,
+   "height": 844,
+   "durationMs": 8469,
+   "criteria": {
+    "composerFound": true,
+    "sendButtonFound": true,
+    "pretranslateRequestedBeforeSend": true,
+    "sendSettled": true,
+    "messagesOnce": true,
+    "messageIsA": true,
+    "messageNotB": true,
+    "textKeepsB": false,
+    "draftKeepsB": false
+   },
+   "pass": false,
+   "mockedRequests": 4
+  },
+  "retry-space-1440": {
+   "width": 1440,
+   "height": 900,
+   "durationMs": 8491,
+   "requests": {
+    "translate": 3,
+    "translateBeforeSpace": 1,
+    "translateAfterSpace": 2,
+    "messages": 0,
+    "otherWrites": 1
+   },
+   "criteria": {
+    "spaceNoDuplicateRequest": false,
+    "totalTranslateIsTwo": false,
+    "textPreserved": true,
+    "noMessagesRequest": true,
+    "retryVisibleAfterSpace": true,
+    "translationShown": true,
+    "trailingSpaceKept": true,
+    "translateBodiesMatchInput": true
+   },
+   "pass": false,
+   "mockedRequests": 4
+  },
+  "ticket-order-detail": {
+   "counts": {
+    "dialogOpens": 2,
+    "dialogCloses": 2,
+    "conversationSwitches": 0
+   },
+   "checks": {
+    "detailOpenHasOrderDetail": true,
+    "detailLoaded": true,
+    "detailCloseParamsClean": true,
+    "detailCloseFocusReturned": true,
+    "topOpenHasDialog": true,
+    "topOpenHasOrder": false,
+    "topOpenHasOrderDetail": false,
+    "topSelectionDefault": true,
+    "topCancelParamsClean": true,
+    "topCancelFocusReturned": true
+   },
+   "pass": true,
+   "durationMs": 6500
+  },
+  "ticket-switch": {
+   "counts": {
+    "dialogOpens": 2,
+    "dialogCloses": 2,
+    "conversationSwitches": 1,
+    "listRows": 6
+   },
+   "checks": {
+    "cardOpenHasDialogAndOrder": true,
+    "cardOrderPreselected": true,
+    "cardCancelParamsClean": false,
+    "cardCancelFocusReturned": true,
+    "currentRowInList": true,
+    "sameShopConfirmed": true,
+    "noOrdersConfirmed": false,
+    "switchKeepsOrderParam": true,
+    "switchCarriesPrevOrder": true,
+    "topOpenHasDialog": true,
+    "topOpenHasOrder": true,
+    "topCarriesPrevOrder": true,
+    "topPreselectsPrevOrder": false,
+    "topSelectionDefault": false,
+    "topCancelParamsClean": false,
+    "topCancelFocusReturned": true
+   },
+   "pass": false,
+   "durationMs": 8480
+  }
+ },
+ "ticketRequests": {
+  "full": {
+   "errors": [],
+   "external": 0,
+   "writes": [
+    {
+     "mock": true,
+     "type": true,
+     "sameShop": true,
+     "other": true,
+     "hasOrder": true,
+     "firstOrder": true,
+     "currentOrder": false
+    }
+   ],
+   "step": "",
+   "launchers": 2,
+   "orderSet": true,
+   "orderSelected": true,
+   "orderRetained": true,
+   "links": 6,
+   "carry": 6,
+   "buyerOrderCount": 1,
+   "differentBuyer": true,
+   "emptySimulated": false,
+   "differentOrder": true,
+   "carriesAfterSwitch": true,
+   "ordersVisible": 1,
+   "hasPrevious": true,
+   "pass": false
+  },
+  "empty": {
+   "errors": [],
+   "external": 0,
+   "writes": [
+    {
+     "mock": true,
+     "type": true,
+     "sameShop": true,
+     "other": true,
+     "hasOrder": true,
+     "firstOrder": true,
+     "currentOrder": false
+    }
+   ],
+   "step": "",
+   "launchers": 2,
+   "orderSet": true,
+   "orderSelected": true,
+   "orderRetained": true,
+   "links": 6,
+   "carry": 6,
+   "buyerOrderCount": 0,
+   "differentBuyer": true,
+   "emptySimulated": true,
+   "differentOrder": true,
+   "carriesAfterSwitch": true,
+   "ordersVisible": 0,
+   "hasPrevious": true,
+   "pass": false
+  }
+ },
+ "inputGuard": {
+  "200-focus-1440": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 0,
+   "step": "",
+   "code": 200,
+   "change": "focus",
+   "wait": false,
+   "width": 1440,
+   "original": true,
+   "translation": false,
+   "newBefore": true,
+   "focusSet": true,
+   "focusKept": false,
+   "input": false,
+   "storage": false,
+   "pass": false
+  },
+  "200-new-390": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 1,
+   "step": "",
+   "code": 200,
+   "change": "new",
+   "wait": true,
+   "width": 390,
+   "newBefore": true,
+   "focusSet": true,
+   "original": true,
+   "translation": true,
+   "focusKept": true,
+   "input": false,
+   "storage": false,
+   "pass": false
+  },
+  "200-unchanged-1440": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 0,
+   "step": "",
+   "code": 200,
+   "change": "unchanged",
+   "wait": false,
+   "width": 1440,
+   "original": true,
+   "translation": false,
+   "newBefore": true,
+   "focusSet": true,
+   "focusKept": true,
+   "input": true,
+   "storage": true,
+   "pass": true
+  },
+  "502-focus-1440": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 0,
+   "step": "",
+   "code": 502,
+   "change": "focus",
+   "wait": false,
+   "width": 1440,
+   "original": true,
+   "translation": false,
+   "newBefore": true,
+   "focusSet": true,
+   "focusKept": false,
+   "input": false,
+   "storage": false,
+   "pass": false
+  },
+  "502-new-390": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 1,
+   "step": "",
+   "code": 502,
+   "change": "new",
+   "wait": true,
+   "width": 390,
+   "newBefore": true,
+   "focusSet": true,
+   "original": true,
+   "translation": true,
+   "focusKept": true,
+   "input": false,
+   "storage": false,
+   "pass": false
+  },
+  "502-unchanged-1440": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 0,
+   "step": "",
+   "code": 502,
+   "change": "unchanged",
+   "wait": false,
+   "width": 1440,
+   "original": true,
+   "translation": false,
+   "newBefore": true,
+   "focusSet": true,
+   "focusKept": true,
+   "input": true,
+   "storage": true,
+   "pass": true
+  },
+  "504-focus-1440": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 0,
+   "step": "",
+   "code": 504,
+   "change": "focus",
+   "wait": false,
+   "width": 1440,
+   "original": true,
+   "translation": false,
+   "newBefore": true,
+   "focusSet": true,
+   "focusKept": false,
+   "input": true,
+   "storage": true,
+   "pass": false
+  },
+  "504-new-390": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 1,
+   "step": "",
+   "code": 504,
+   "change": "new",
+   "wait": true,
+   "width": 390,
+   "newBefore": true,
+   "focusSet": true,
+   "original": true,
+   "translation": true,
+   "focusKept": true,
+   "input": true,
+   "storage": true,
+   "pass": true
+  },
+  "504-unchanged-1440": {
+   "errors": [],
+   "blocked": 0,
+   "sends": 1,
+   "previews": 0,
+   "step": "",
+   "code": 504,
+   "change": "unchanged",
+   "wait": false,
+   "width": 1440,
+   "original": true,
+   "translation": false,
+   "newBefore": true,
+   "focusSet": true,
+   "focusKept": true,
+   "input": true,
+   "storage": true,
+   "pass": true
+  }
+ }
+}

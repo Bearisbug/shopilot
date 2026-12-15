@@ -76,113 +76,116 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
   const shops = me.active.shops;
 
   return (
-    <Panel className="flex min-w-0 flex-col gap-4" aria-labelledby="kb-test-title">
+    <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-test-title">
       <div>
         <h2 id="kb-test-title" className="text-lg font-semibold">
           测试问答
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">用 AI 出稿同一条链路回答，看它命中了哪些问答、引用了哪些资料；不存草稿、不计出稿用量</p>
       </div>
-      <form noValidate onSubmit={(e) => (e.preventDefault(), run())} className="flex flex-col gap-3">
-        <Field data-invalid={Boolean(error) || undefined}>
-          <FieldLabel htmlFor="kb-question">问题（任意语言）</FieldLabel>
-          <Textarea
-            id="kb-question"
-            value={question}
-            rows={3}
-            className="max-h-48 resize-none"
-            spellCheck={false}
-            placeholder="如：Berapa lama waranti?"
-            aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? "kb-question-error" : "kb-question-count"}
-            onChange={(e) => {
-              setQuestion(e.target.value);
-              if (error) setError(check(e.target.value));
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run();
-            }}
-          />
-          <div className="flex items-start justify-between gap-3 text-xs">
-            {error ? <FieldError id="kb-question-error">{error}</FieldError> : <span />}
-            <span id="kb-question-count" className={cn("shrink-0 tabular-nums", count > KNOWLEDGE_TEST_QUESTION_MAX ? "text-destructive" : "text-muted-foreground")}>
-              {count} / {KNOWLEDGE_TEST_QUESTION_MAX}
-            </span>
+      {/* 宽屏左边提问、右边看回答；窄屏上下排 */}
+      <div className="flex flex-col gap-4 @4xl:grid @4xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] @4xl:gap-6">
+        <form noValidate onSubmit={(e) => (e.preventDefault(), run())} className="flex flex-col gap-3">
+          <Field data-invalid={Boolean(error) || undefined}>
+            <FieldLabel htmlFor="kb-question">问题（任意语言）</FieldLabel>
+            <Textarea
+              id="kb-question"
+              value={question}
+              rows={3}
+              className="max-h-48 resize-none"
+              spellCheck={false}
+              placeholder="如：Berapa lama waranti?"
+              aria-invalid={Boolean(error) || undefined}
+              aria-describedby={error ? "kb-question-error" : "kb-question-count"}
+              onChange={(e) => {
+                setQuestion(e.target.value);
+                if (error) setError(check(e.target.value));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run();
+              }}
+            />
+            <div className="flex items-start justify-between gap-3 text-xs">
+              {error ? <FieldError id="kb-question-error">{error}</FieldError> : <span />}
+              <span id="kb-question-count" className={cn("shrink-0 tabular-nums", count > KNOWLEDGE_TEST_QUESTION_MAX ? "text-destructive" : "text-muted-foreground")}>
+                {count} / {KNOWLEDGE_TEST_QUESTION_MAX}
+              </span>
+            </div>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kb-shop">店铺（可不选）</FieldLabel>
+            <Select value={shopId} onValueChange={setShopId}>
+              <SelectTrigger id="kb-shop" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_SHOP}>不选店铺：不按站点过滤</SelectItem>
+                {shops.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name} · {PLATFORM_LABEL[s.platform]} {s.market}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">选了店铺时只查适用该店站点的问答与资料，用该店的提示词变量</p>
+          </Field>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="kb-stage">服务阶段（可不选）</FieldLabel>
+              <Select value={stage} onValueChange={setStage}>
+                <SelectTrigger id="kb-stage" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ANY}>不按阶段过滤</SelectItem>
+                  {TEST_STAGES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {QA_STAGE_LABEL[s]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="kb-product">买家问的产品（可不选）</FieldLabel>
+              <Select value={productId} onValueChange={setProductId}>
+                <SelectTrigger id="kb-product" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ANY}>没识别出产品</SelectItem>
+                  {products.data?.items.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {productLabel(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
           </div>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="kb-shop">店铺（可不选）</FieldLabel>
-          <Select value={shopId} onValueChange={setShopId}>
-            <SelectTrigger id="kb-shop" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_SHOP}>不选店铺：不按站点过滤</SelectItem>
-              {shops.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name} · {PLATFORM_LABEL[s.platform]} {s.market}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">选了店铺时只查适用该店站点的问答与资料，用该店的提示词变量</p>
-        </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="kb-stage">服务阶段（可不选）</FieldLabel>
-            <Select value={stage} onValueChange={setStage}>
-              <SelectTrigger id="kb-stage" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>不按阶段过滤</SelectItem>
-                {TEST_STAGES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {QA_STAGE_LABEL[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="kb-product">买家问的产品（可不选）</FieldLabel>
-            <Select value={productId} onValueChange={setProductId}>
-              <SelectTrigger id="kb-product" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>没识别出产品</SelectItem>
-                {products.data?.items.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {productLabel(p)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
-        <Button type="submit" variant="outline" className="self-start" aria-disabled={ask.isPending || undefined}>
-          {ask.isPending ? <Spinner /> : <SendIcon />}
-          {ask.isPending ? "正在回答" : "提问"}
-        </Button>
-      </form>
+          <Button type="submit" className="self-start" aria-disabled={ask.isPending || undefined}>
+            {ask.isPending ? <Spinner /> : <SendIcon />}
+            {ask.isPending ? "正在回答" : "提问"}
+          </Button>
+        </form>
 
-      <div aria-live="polite" className="flex flex-col gap-4 border-t border-border pt-4">
-        {ask.isPending ? (
-          <AnswerSkeleton />
-        ) : ask.isError ? (
-          <Notice tone="error">
-            <p className="font-medium">{askError(ask.error).title}</p>
-            <p>{askError(ask.error).detail}</p>
-          </Notice>
-        ) : ask.data ? (
-          <Result r={ask.data} onOpenDoc={onOpenDoc} onOpenQa={onOpenQa} />
-        ) : (
-          <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <MessageCircleQuestionIcon className="size-8 text-muted-foreground" aria-hidden />
-            <p className="max-w-xs text-sm text-muted-foreground">问一个买家常问的问题，看看 AI 会怎么答、命中了哪条问答、引用了哪份资料。</p>
-          </div>
-        )}
+        <div aria-live="polite" className="flex min-w-0 flex-col gap-4 border-t border-border pt-4 @4xl:border-t-0 @4xl:border-l @4xl:pt-0 @4xl:pl-6">
+          {ask.isPending ? (
+            <AnswerSkeleton />
+          ) : ask.isError ? (
+            <Notice tone="error">
+              <p className="font-medium">{askError(ask.error).title}</p>
+              <p>{askError(ask.error).detail}</p>
+            </Notice>
+          ) : ask.data ? (
+            <Result r={ask.data} onOpenDoc={onOpenDoc} onOpenQa={onOpenQa} />
+          ) : (
+            <div className="flex flex-col items-center gap-2 py-6 text-center @4xl:py-12">
+              <MessageCircleQuestionIcon className="size-8 text-muted-foreground" aria-hidden />
+              <p className="max-w-xs text-sm text-muted-foreground">问一个买家常问的问题，看看 AI 会怎么答、命中了哪条问答、引用了哪份资料。</p>
+            </div>
+          )}
+        </div>
       </div>
     </Panel>
   );

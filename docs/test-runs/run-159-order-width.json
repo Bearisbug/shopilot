@@ -1,0 +1,29 @@
+{
+  "title 320": {
+    "titleWidth": 175,
+    "titleExcess": 35,
+    "contentExcess": 0,
+    "textRight": 306.640625,
+    "closeLeft": 276,
+    "gap": -30.640625,
+    "lines": 1
+  },
+  "title 360": {
+    "titleWidth": 205,
+    "titleExcess": 5,
+    "contentExcess": 0,
+    "textRight": 316.640625,
+    "closeLeft": 316,
+    "gap": -0.640625,
+    "lines": 1
+  },
+  "title 390": {
+    "titleWidth": 227.5,
+    "titleExcess": 0,
+    "contentExcess": 0,
+    "textRight": 324.140625,
+    "closeLeft": 346,
+    "gap": 21.859375,
+    "lines": 1
+  }
+}

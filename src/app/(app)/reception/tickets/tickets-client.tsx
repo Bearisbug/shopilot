@@ -33,7 +33,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { ReceptionFrame } from "../reception-frame";
+import { ReceptionFrame, UnsavedMark } from "../reception-frame";
 
 const DUE_NOTE: Partial<Record<TicketTypeKey, string>> = {
   cancel_request: "仅 Shopee，且不晚于最晚发货",
@@ -42,11 +42,19 @@ const DUE_NOTE: Partial<Record<TicketTypeKey, string>> = {
   handover: "下个工作时段开始后",
 };
 const PLATFORM_DUE_REASON = "平台给了截止时间，以平台为准；只能改提醒阈值";
-const ROW_GRID = "grid gap-x-4 lg:grid-cols-[minmax(0,1fr)_10rem_10rem_9rem_5rem] lg:items-start";
+/**
+ * 表头与每一行共用同一组列。lg 起五列；以下每类一块，类型说明占整行，四项设置按宽度排：
+ * 360px 以下一列（两列时「截止前 12 小时」放不下），360px 起两列，md 起四项一行。
+ */
+const ROW_GRID = "grid grid-cols-1 gap-x-4 min-[360px]:grid-cols-2 md:grid-cols-4 lg:grid-cols-[minmax(0,1fr)_10rem_10rem_9rem_5rem]";
+/** 每格第一行与下拉同高，开关、「以平台为准」「仅手动」和类型名都在这一行里垂直居中 */
+const CONTROL_LINE = "flex min-h-8 items-center pointer-coarse:min-h-11";
+const ROW_SELECT = "w-full pointer-coarse:min-h-11";
+const CELL_NOTE = "mt-1 text-xs leading-snug text-pretty text-muted-foreground";
 
 /** 窄屏时给每个设置项一个小标题；宽屏由表头说明，隐藏 */
 function CellLabel({ children }: { children: React.ReactNode }) {
-  return <span className="mb-1 block text-xs text-muted-foreground lg:hidden">{children}</span>;
+  return <span className="mb-1 block text-xs font-medium lg:hidden">{children}</span>;
 }
 
 export function TicketsConfigClient() {
@@ -110,7 +118,6 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
 
       <Panel>
         <PanelHeader title="工单类型" description="平台给了截止时间的以平台为准，只能改提醒；没有平台时限的类型用商户时限" />
-        {/* 宽屏五列表格；窄屏每类一块：类型说明在上，四项设置两两并排、各带小标题 */}
         <div role="table" aria-label="工单类型设置">
           <div role="rowgroup" className="hidden lg:block">
             <div role="row" className={cn(ROW_GRID, "border-b border-border py-2 text-sm font-medium text-muted-foreground")}>
@@ -129,35 +136,43 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
               const kind = REMIND_KIND[r.type];
               const changed = changedTypes.includes(saved);
               return (
-                <li key={r.type} role="row" className={cn(ROW_GRID, "grid-cols-2 gap-y-3 border-b border-border py-3 last:border-0")}>
-                  <div role="cell" className="col-span-2 min-w-0 lg:col-span-1">
-                    <p className="font-medium">
+                <li key={r.type} role="row" className={cn(ROW_GRID, "gap-y-3 border-b border-border py-4 last:border-0 lg:items-start")}>
+                  <div role="cell" className="col-span-full min-w-0 lg:col-span-1">
+                    <p className={cn(CONTROL_LINE, "flex-wrap gap-x-2 font-medium")}>
                       {label}
-                      <span className={cn("ml-2 text-xs font-normal text-(--semantic-color-text-link)", !changed && "invisible")}>未保存</span>
+                      <UnsavedMark show={changed} />
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      <span className="text-foreground">触发</span> {r.trigger}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      <span className="text-foreground">时限来源</span> {r.dueSourceLabel}
-                    </p>
+                    {/* 小标题一列、内容一列；sm 以下小标题排进行内，把宽度留给内容。平台字段名这类长串可在任意处断行 */}
+                    <dl className="mt-0.5 flex flex-col gap-1 text-xs leading-relaxed">
+                      {[
+                        ["触发", r.trigger],
+                        ["时限来源", r.dueSourceLabel],
+                      ].map(([term, text]) => (
+                        <div key={term} className="text-pretty [overflow-wrap:anywhere] sm:grid sm:grid-cols-[3.5rem_minmax(0,1fr)] sm:gap-x-2">
+                          <dt className="me-1.5 inline text-muted-foreground sm:me-0">{term}</dt>
+                          <dd className="inline">{text}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
                   <div role="cell" className="min-w-0">
                     <CellLabel>商户时限</CellLabel>
                     {dueOptions === null ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span tabIndex={0} className="focus-ring inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground">
-                            <LockIcon className="size-3.5" />
-                            以平台为准
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>{PLATFORM_DUE_REASON}</TooltipContent>
-                      </Tooltip>
+                      <div className={CONTROL_LINE}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span tabIndex={0} className="focus-ring inline-flex items-center gap-1.5 rounded-sm text-sm">
+                              <LockIcon className="size-3.5 text-muted-foreground" />
+                              以平台为准
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{PLATFORM_DUE_REASON}</TooltipContent>
+                        </Tooltip>
+                      </div>
                     ) : (
                       <>
                         <Select value={r.merchantDue ? dueKey(r.merchantDue) : undefined} onValueChange={(v) => patch(r.type, { merchantDue: dueOptions.find((o) => dueKey(o) === v) as MerchantDue })}>
-                          <SelectTrigger size="sm" className="w-full" aria-label={`${label}的商户时限`}>
+                          <SelectTrigger size="sm" className={ROW_SELECT} aria-label={`${label}的商户时限`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -168,14 +183,14 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                             ))}
                           </SelectContent>
                         </Select>
-                        {DUE_NOTE[r.type] && <p className="mt-1 text-xs text-muted-foreground">{DUE_NOTE[r.type]}</p>}
+                        {DUE_NOTE[r.type] && <p className={CELL_NOTE}>{DUE_NOTE[r.type]}</p>}
                       </>
                     )}
                   </div>
                   <div role="cell" className="min-w-0">
                     <CellLabel>默认负责人</CellLabel>
                     <Select value={r.defaultAssignee} onValueChange={(v) => patch(r.type, { defaultAssignee: v as Assignee })}>
-                      <SelectTrigger size="sm" className="w-full" aria-label={`${label}的默认负责人`}>
+                      <SelectTrigger size="sm" className={ROW_SELECT} aria-label={`${label}的默认负责人`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -186,12 +201,12 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                         ))}
                       </SelectContent>
                     </Select>
-                    {r.defaultAssignee === "claimer" && <p className="mt-1 text-xs text-muted-foreground">没有会话时为店铺组长</p>}
+                    {r.defaultAssignee === "claimer" && <p className={CELL_NOTE}>没有会话时为店铺组长</p>}
                   </div>
                   <div role="cell" className="min-w-0">
                     <CellLabel>提醒</CellLabel>
                     <Select value={String(r.remind[kind] ?? "")} onValueChange={(v) => patch(r.type, { remind: { [kind]: Number(v) } as Remind })}>
-                      <SelectTrigger size="sm" className="w-full" aria-label={`${label}的提醒阈值`}>
+                      <SelectTrigger size="sm" className={ROW_SELECT} aria-label={`${label}的提醒阈值`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -205,11 +220,13 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                   </div>
                   <div role="cell" className="min-w-0">
                     <CellLabel>自动建单</CellLabel>
-                    {MANUAL_ONLY_TYPES.includes(r.type) ? (
-                      <span className="text-sm text-muted-foreground">仅手动</span>
-                    ) : (
-                      <Switch checked={r.autoCreate} onCheckedChange={(on) => patch(r.type, { autoCreate: on })} aria-label={`${label} 自动建单`} />
-                    )}
+                    <div className={CONTROL_LINE}>
+                      {MANUAL_ONLY_TYPES.includes(r.type) ? (
+                        <span className="text-sm">仅手动</span>
+                      ) : (
+                        <Switch checked={r.autoCreate} onCheckedChange={(on) => patch(r.type, { autoCreate: on })} aria-label={`${label} 自动建单`} />
+                      )}
+                    </div>
                   </div>
                 </li>
               );
@@ -220,11 +237,12 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
 
       <Panel>
         <PanelHeader title="全局设置" description="对所有工单类型生效" />
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        {/* 两项都是「名称、取值、说明」三行，并排时逐行对齐；编号前缀只读，取值画成凹下的一格，和下拉同高 */}
+        <div className="grid grid-cols-1 items-start gap-x-10 gap-y-6 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <Field>
             <FieldLabel htmlFor="rcp-autoclose">已解决后自动关闭</FieldLabel>
             <Select value={autoCloseValue === null ? "never" : String(autoCloseValue)} onValueChange={(v) => setAutoClose(v === "never" ? null : Number(v))}>
-              <SelectTrigger id="rcp-autoclose" className="w-full">
+              <SelectTrigger id="rcp-autoclose" className="w-full max-w-56">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -236,15 +254,15 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                 <SelectItem value="never">不自动关闭</SelectItem>
               </SelectContent>
             </Select>
-            <FieldDescription>已解决的工单过了这个天数自动变为已关闭</FieldDescription>
+            <FieldDescription className="text-pretty">已解决的工单过了这个天数自动变为已关闭</FieldDescription>
           </Field>
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">编号前缀</p>
-            <p className="text-sm tabular-nums">{config.numberPrefix}</p>
-            <p className="text-sm text-muted-foreground">例如 {config.numberPrefix}1024，商户内连续编号</p>
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="text-sm leading-none font-medium">编号前缀</p>
+            <p className="flex h-9 w-fit max-w-full items-center rounded-md bg-muted px-2.5 font-mono text-sm">{config.numberPrefix}</p>
+            <p className="text-sm leading-normal text-pretty text-muted-foreground">例如 {config.numberPrefix}1024，商户内连续编号</p>
           </div>
         </div>
-        <p className="mt-4 text-xs text-muted-foreground">保存只影响之后新建的工单，已建工单的截止时间不回改；改动写入审计日志。</p>
+        <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-pretty text-muted-foreground">保存只影响之后新建的工单，已建工单的截止时间不回改；改动写入审计日志。</p>
       </Panel>
     </ReceptionFrame>
   );

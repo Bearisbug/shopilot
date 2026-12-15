@@ -24,6 +24,10 @@ import { ActProvider, Dot, Hint, useAct } from "./ui";
 const TABS = ["orders", "shop", "push", "ai"] as const;
 type Tab = (typeof TABS)[number];
 
+// 右栏页签内容：宽屏在栏内滚动；窄屏按内容高度排、由整页滚动，这里不做滚动容器，
+// 这样不带 .scroll-y 的滚动条槽位，它的 overscroll-behavior: contain 也不会挡住从这块区域发起的页面滚动
+const TAB_PANE = "scroll-y min-h-0 px-4 py-4 max-lg:overflow-visible!";
+
 /** 选中项写进 URL（INT-020）：刷新、分享、后退都回到同一视图。 */
 function useSelection() {
   const sp = useSearchParams();
@@ -65,9 +69,10 @@ export function Simulator() {
     <ActProvider>
       <div className="flex min-h-dvh flex-col bg-background lg:h-dvh">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2.5">
-          <h1 className="text-lg font-semibold">Shopilot 模拟器</h1>
+          {/* 标题用右侧自动外边距把读数状态推到行尾；窄屏状态折到第二行时靠左，与标题对齐 */}
+          <h1 className="mr-auto text-lg font-semibold">Shopilot 模拟器</h1>
           <Hint className="hidden min-w-0 flex-1 md:block">扮演买家与平台；每个动作按平台格式签名后推送到 Shopilot 回调地址。</Hint>
-          <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground tabular-nums" aria-live="polite">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums" aria-live="polite">
             {state.isError ? (
               <>
                 <Dot tone="error" />
@@ -92,41 +97,43 @@ export function Simulator() {
         </header>
 
         {state.isError && !data ? (
-          <div role="alert" className="m-6 max-w-xl rounded-lg bg-muted p-4 text-sm">
+          <div role="alert" className="m-4 max-w-xl rounded-lg bg-muted p-4 text-sm md:m-6">
             <p className="font-medium text-destructive">模拟器读数没有拿到</p>
-            <p className="mt-1 text-muted-foreground">{(state.error as Error).message}。确认 .env 里 MOCK_PLATFORM=1、数据库已迁移并跑过种子，然后点右上角重试。</p>
+            <p className="mt-1 leading-6 text-muted-foreground [overflow-wrap:anywhere]">{(state.error as Error).message}。确认 .env 里 MOCK_PLATFORM=1、数据库已迁移并跑过种子，然后点右上角重试。</p>
           </div>
         ) : (
-          <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[minmax(15rem,18rem)_minmax(24rem,1fr)_minmax(20rem,26rem)]">
+          // 宽屏三栏各自滚动；窄屏三个分区按内容高度从上往下排、由整页滚动，多出的高度留在页面底部
+          <div className="grid flex-1 grid-cols-1 max-lg:content-start lg:min-h-0 lg:grid-cols-[minmax(15rem,18rem)_minmax(24rem,1fr)_minmax(20rem,26rem)]">
             <aside aria-label="平台、店铺与买家" className="flex flex-col border-b border-border lg:min-h-0 lg:border-r lg:border-b-0">
               <LeftColumn data={data} sel={sel} badShop={badShop} />
             </aside>
-            <section aria-label="买家聊天" className="flex min-h-[32rem] flex-col bg-card lg:min-h-0">
+            {/* 打开会话后才是白色聊天面；没选店铺或买家时只放一条说明，不撑出整块空面板 */}
+            <section aria-label="买家聊天" className={cn("flex flex-col lg:min-h-0", shop && thread && "bg-card max-lg:min-h-[32rem]")}>
               <ChatColumn shop={shop} thread={thread} data={data} hasShopSelection={!!sel.shopKey} />
             </section>
             <section aria-label="订单、店铺与推送" className="flex flex-col border-t border-border lg:min-h-0 lg:border-t-0 lg:border-l">
               <Tabs value={sel.tab} onValueChange={(v) => sel.set({ tab: v })} className="flex min-h-0 flex-1 flex-col gap-0">
-                <div className="px-3 pt-3">
-                  <TabsList className="w-full">
-                    <TabsTrigger value="orders" className="data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">订单售后</TabsTrigger>
-                    <TabsTrigger value="shop" className="data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">店铺</TabsTrigger>
-                    <TabsTrigger value="push" className="data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">
+                <div className="px-4 pt-3">
+                  <TabsList className="w-full max-md:group-data-[orientation=horizontal]/tabs:h-11">
+                    <TabsTrigger value="orders" className="text-muted-foreground data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">订单售后</TabsTrigger>
+                    <TabsTrigger value="shop" className="text-muted-foreground data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">店铺</TabsTrigger>
+                    <TabsTrigger value="push" className="text-muted-foreground data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">
                       推送
                       {failedPushes > 0 && <span className="rounded-full bg-destructive px-1.5 text-xs text-white tabular-nums">{failedPushes}</span>}
                     </TabsTrigger>
-                    <TabsTrigger value="ai" className="data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">AI 替身</TabsTrigger>
+                    <TabsTrigger value="ai" className="text-muted-foreground data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground">AI 替身</TabsTrigger>
                   </TabsList>
                 </div>
-                <TabsContent value="orders" className="scroll-y min-h-0 px-4 py-3">
+                <TabsContent value="orders" className={TAB_PANE}>
                   <OrdersPanel shop={shop} thread={thread} data={data} />
                 </TabsContent>
-                <TabsContent value="shop" className="scroll-y min-h-0 px-4 py-3">
+                <TabsContent value="shop" className={TAB_PANE}>
                   <ShopPanel shop={shop} data={data} />
                 </TabsContent>
-                <TabsContent value="push" className="scroll-y min-h-0 px-4 py-3">
+                <TabsContent value="push" className={TAB_PANE}>
                   <PushLog data={data} shops={data?.shops ?? []} />
                 </TabsContent>
-                <TabsContent value="ai" className="scroll-y min-h-0 px-4 py-3">
+                <TabsContent value="ai" className={TAB_PANE}>
                   <AiStubPanel />
                 </TabsContent>
               </Tabs>
@@ -147,26 +154,26 @@ function LeftColumn({ data, sel, badShop }: { data: SimState | undefined; sel: S
     sel.set({ platform: p, shop: null, conv: null });
   };
   return (
-    <div className="flex flex-col gap-4 p-3 lg:min-h-0 lg:flex-1">
+    <div className="flex flex-col gap-4 p-4 lg:min-h-0 lg:flex-1">
       <ToggleGroup type="single" variant="outline" spacing={0} value={sel.platform} onValueChange={pickPlatform} className="w-full" aria-label="平台">
-        <ToggleGroupItem value="shopee" className="flex-1 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
+        <ToggleGroupItem value="shopee" className="flex-1 max-md:min-h-11 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
           Shopee
         </ToggleGroupItem>
-        <ToggleGroupItem value="tiktok" className="flex-1 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
+        <ToggleGroupItem value="tiktok" className="flex-1 max-md:min-h-11 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
           TikTok Shop
         </ToggleGroupItem>
       </ToggleGroup>
 
       <div>
-        <h2 className="flex items-center gap-1.5 pb-1.5 text-sm font-semibold">
+        <h2 className="flex items-center gap-1.5 pb-2 text-sm font-semibold">
           <StoreIcon className="size-4 text-muted-foreground" />
           店铺
         </h2>
-        {badShop && <Hint className="pb-1.5 text-destructive">链接里的店铺不存在，请重新选择。</Hint>}
+        {badShop && <Hint className="pb-2 text-destructive">链接里的店铺不存在，请重新选择。</Hint>}
         {!data ? (
           <div className="flex flex-col gap-1.5">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-12" />
+              <Skeleton key={i} className="h-12 animate-none motion-safe:animate-pulse" />
             ))}
           </div>
         ) : shops.length === 0 ? (
@@ -182,18 +189,19 @@ function LeftColumn({ data, sel, badShop }: { data: SimState | undefined; sel: S
         )}
       </div>
 
-      <div className="flex flex-col lg:min-h-0 lg:flex-1">
-        <h2 className="flex items-center gap-1.5 pb-1.5 text-sm font-semibold">
+      <div className="flex flex-col border-t border-border pt-4 lg:min-h-0 lg:flex-1">
+        <h2 className="flex items-center gap-1.5 pb-2 text-sm font-semibold">
           <UsersIcon className="size-4 text-muted-foreground" />
           买家
         </h2>
         {!sel.shopKey || badShop ? (
           <Hint>选一家店后显示它的买家会话。</Hint>
         ) : !data ? (
-          <Skeleton className="h-14" />
+          <Skeleton className="h-14 animate-none motion-safe:animate-pulse" />
         ) : (
           <>
-            <div className="scroll-y -mr-3 pr-3 lg:min-h-0 lg:flex-1">
+            {/* 宽屏买家列表在栏内滚动；窄屏随整页滚动，不做滚动容器 */}
+            <div className="scroll-y -mr-4 pr-4 max-lg:overflow-visible! lg:min-h-0 lg:flex-1">
               {data.threads.length === 0 ? (
                 <Hint>这家店还没有买家，用下面的表单新建一个。</Hint>
               ) : (

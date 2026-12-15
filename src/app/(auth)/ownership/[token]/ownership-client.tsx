@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { AuthHeader, AuthNotice, authAction } from "../../auth-parts";
 
 const GONE_TEXT: Record<Exclude<OwnershipPreview["state"], "ok" | "not_recipient">, string> = {
   expired: "转让链接已过期（7 天有效）。请联系账号所有者重新发起转让。",
@@ -44,68 +45,59 @@ export function OwnershipClient({ token, preview, account }: { token: string; pr
 
   if (preview.state === "ok") {
     return (
-      <div className="flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">接受账号所有权</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {preview.fromName} 想把「{preview.merchantName}」的账号所有权转给你。
-          </p>
-        </div>
-        <ul className="flex flex-col gap-2 text-sm">
+      <>
+        <AuthHeader title="接受账号所有权">
+          {preview.fromName} 想把「{preview.merchantName}」的账号所有权转给你。
+        </AuthHeader>
+        <ul className="mt-7 list-disc space-y-2 ps-5 text-sm wrap-anywhere marker:text-(--semantic-color-site-accent)">
           <li>确认后你可以改套餐、改付款方式、转让所有权、删除商户。</li>
           <li>{preview.fromName} 保留管理员身份，你的角色仍是管理员。</li>
-          <li className="text-muted-foreground tabular-nums">链接有效期至 {inTz(preview.expiresAt, preview.timezone, "yyyy-MM-dd HH:mm")}（{preview.timezone}）</li>
         </ul>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <div className="flex flex-col gap-2">
-          <Button size="lg" disabled={accept.isPending} onClick={() => accept.mutate()}>
-            {accept.isPending && <Spinner />}
+        <p className="mt-3 text-sm text-muted-foreground tabular-nums">
+          链接有效期至 {inTz(preview.expiresAt, preview.timezone, "yyyy-MM-dd HH:mm")}（{preview.timezone}）
+        </p>
+        <div className="mt-7 flex flex-col gap-2">
+          {error && <AuthNotice tone="error">{error}</AuthNotice>}
+          <Button size="lg" className={authAction} disabled={accept.isPending} onClick={() => accept.mutate()}>
+            {accept.isPending && <Spinner aria-hidden="true" />}
             确认接受
           </Button>
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" size="lg" className={authAction}>
             <Link href="/wb">暂不处理</Link>
           </Button>
         </div>
-      </div>
+      </>
     );
   }
 
   if (preview.state === "not_recipient") {
     return (
-      <div className="flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">登录账号不是受让人</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            这个链接是发给 {preview.toName} 的，当前登录的是 {account.name}（{account.email}）。请退出后用受让人的账号登录，再打开这个链接。
-          </p>
+      <>
+        <AuthHeader title="登录账号不是受让人">
+          这个链接是发给 {preview.toName} 的，当前登录的是 {account.name}（{account.email}）。请退出后用受让人的账号登录，再打开这个链接。
+        </AuthHeader>
+        <div className="mt-7 flex flex-col gap-2">
+          <Button size="lg" className={authAction} disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+            {signOut.isPending ? <Spinner aria-hidden="true" /> : <LogOutIcon aria-hidden="true" />}
+            退出并换账号登录
+          </Button>
+          <Button asChild variant="ghost" size="lg" className={authAction}>
+            <Link href="/wb">回工作台</Link>
+          </Button>
         </div>
-        <Button size="lg" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-          {signOut.isPending ? <Spinner /> : <LogOutIcon />}
-          退出并换账号登录
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href="/wb">回工作台</Link>
-        </Button>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">链接已失效</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {preview.merchantName ? `「${preview.merchantName}」的所有权转让：` : ""}
-          {GONE_TEXT[preview.state]}
-        </p>
-      </div>
-      <Button asChild variant="outline" size="lg">
+    <>
+      <AuthHeader title="链接已失效">
+        {preview.merchantName ? `「${preview.merchantName}」的所有权转让：` : ""}
+        {GONE_TEXT[preview.state]}
+      </AuthHeader>
+      <Button asChild size="lg" className={`${authAction} mt-7`}>
         <Link href="/wb">回工作台</Link>
       </Button>
-    </div>
+    </>
   );
 }

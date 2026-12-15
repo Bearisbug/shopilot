@@ -1,0 +1,43 @@
+{
+  "http": "intercepted 423 + 401",
+  "seconds": 5,
+  "results": [
+    {
+      "step": 1,
+      "expected": "A",
+      "actual": [
+        "A"
+      ],
+      "disabled": true,
+      "pass": true
+    },
+    {
+      "step": 2,
+      "expected": "B",
+      "actual": [
+        "B"
+      ],
+      "disabled": false,
+      "pass": true
+    },
+    {
+      "step": 3,
+      "expected": "A",
+      "actual": [
+        "A"
+      ],
+      "disabled": true,
+      "pass": true
+    },
+    {
+      "step": 4,
+      "expected": "",
+      "actual": [
+        "B"
+      ],
+      "disabled": false,
+      "pass": false
+    }
+  ],
+  "errors": []
+}

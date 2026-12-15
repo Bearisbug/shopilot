@@ -30,6 +30,8 @@ export function ConversationScreen({ id }: { id: string }) {
   const orderDetail = useOrderDetail(orderDetailId);
   // 深链同时带侧栏与弹层时，订单读到后再开弹层：两层同时挂载时，先开的一层会把后开的一层整个标成 aria-hidden
   const ready = !orderDetailId || !orderDetail.isPending;
+  // 建工单的关联订单在表单挂载时按买家订单定（预选要在列表里、只有一笔时默认选它）：买家订单到了再挂弹层
+  const ticketReady = ready && !buyer.isPending;
   // 只有本人处理中的会话才把取消、发票写进会话（API-ORD-004、API-INV-002）
   const myConversation = q.data?.conversation.handlingState === "human" && q.data.conversation.claimedBy?.id === me.data?.active.membershipId ? id : null;
   const claimer = q.data?.conversation.handlingState === "human" && !myConversation ? (q.data.conversation.claimedBy?.name ?? null) : null;
@@ -56,7 +58,7 @@ export function ConversationScreen({ id }: { id: string }) {
       {q.data && <TransferDialog detail={q.data} />}
       {q.data && <EndDialog detail={q.data} />}
       {q.data && <UnclaimDialog detail={q.data} />}
-      {q.data && ready && (
+      {q.data && ticketReady && (
         <NewTicketDialog
           shopId={q.data.conversation.shop.id}
           conversationId={id}
@@ -67,7 +69,7 @@ export function ConversationScreen({ id }: { id: string }) {
         />
       )}
       {/* 草稿用的经验卡要求建工单（REQ-KB-012）：同一个建工单弹层，类型预选「内部确认」，说明预填卡标题与要跟进的事 */}
-      {q.data?.draft?.card?.action === "ticket" && ready && (
+      {q.data?.draft?.card?.action === "ticket" && ticketReady && (
         <NewTicketDialog
           dialog="card-ticket"
           shopId={q.data.conversation.shop.id}

@@ -14,7 +14,6 @@ import { dueDuration } from "@/components/tickets/ticket-ui";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { PageHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, api, errorText } from "@/lib/api";
 import { duration } from "@/lib/format";
 
@@ -47,7 +46,7 @@ function dueBreakdown(s: TicketStats): string[] {
   return parts;
 }
 
-/** 页头吸顶（滚动时关键数字条从它下面滑过）；loading 为真时数字条显示骨架 */
+/** 页头吸顶（滚动时关键数字条从它下面滑过）；loading 为真时数字条保留标签，数字位显示占位 */
 export function TicketsFrame({ stats, loading, children }: { stats: TicketStats | undefined; loading?: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -65,7 +64,8 @@ export function TicketsFrame({ stats, loading, children }: { stats: TicketStats 
   return (
     <>
       <PageHeader title="工单" className="sticky top-0 z-10 items-center bg-background pb-2">
-        {stats && (
+        {/* 加载中就占位，统计返回后页头高度不变 */}
+        {(stats || loading) && (
           <Button size="sm" className="max-md:min-h-11" onClick={dialog.openIt}>
             <PlusIcon />
             新建工单
@@ -80,35 +80,35 @@ export function TicketsFrame({ stats, loading, children }: { stats: TicketStats 
 }
 
 function KeyFigures({ stats: s, loading }: { stats: TicketStats | undefined; loading?: boolean }) {
-  if (!s) return loading ? <Skeleton className="h-16 md:h-24" aria-busy="true" aria-label="正在加载工单统计" /> : null;
+  if (!s && !loading) return null;
   return (
     <ListSummary
       label="工单关键数字"
       unit="张"
       figures={[
-        { label: "未结", icon: InboxIcon, hue: "blue", value: s.open, note: dueBreakdown(s).join(" · ") },
+        { label: "未结", icon: InboxIcon, hue: "blue", value: s?.open, note: s && dueBreakdown(s).join(" · ") },
         {
           label: "6 小时内到期",
           icon: ClockIcon,
           hue: "orange",
-          value: s.due6h,
-          tone: s.due6h ? "warn" : undefined,
-          note: s.due6h ? s.due6hNumbers.join(" · ") : "没有临近到期的工单",
+          value: s?.due6h,
+          tone: s?.due6h ? "warn" : undefined,
+          note: s && (s.due6h ? s.due6hNumbers.join(" · ") : "没有临近到期的工单"),
         },
         {
           label: "已超时",
           icon: TriangleAlertIcon,
           hue: "pink",
-          value: s.overdue,
-          tone: s.overdue ? "error" : undefined,
-          note: s.overdueOldest ? `${s.overdueOldest.number} · 已超时 ${dueDuration(s.overdueOldest.overdueSec)}` : "没有超时工单",
+          value: s?.overdue,
+          tone: s?.overdue ? "error" : undefined,
+          note: s && (s.overdueOldest ? `${s.overdueOldest.number} · 已超时 ${dueDuration(s.overdueOldest.overdueSec)}` : "没有超时工单"),
         },
         {
           label: "本周已解决",
           icon: CircleCheckIcon,
           hue: "green",
-          value: s.resolvedThisWeek,
-          note: s.resolveMedianSec === null ? "本周还没有解决的工单" : `解决时长中位 ${duration(s.resolveMedianSec)}`,
+          value: s?.resolvedThisWeek,
+          note: s && (s.resolveMedianSec === null ? "本周还没有解决的工单" : `解决时长中位 ${duration(s.resolveMedianSec)}`),
         },
       ]}
     />

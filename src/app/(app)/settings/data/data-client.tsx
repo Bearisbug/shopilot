@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, DownloadIcon, FileArchiveIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, DownloadIcon, FileArchiveIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { inTz, PLATFORM_LABEL, relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { SettingsFrame } from "../settings-frame";
+import { SettingRow, SettingsFrame } from "../settings-frame";
 
 const RETENTION = [
   { value: 180, label: "180 天" },
@@ -64,18 +64,6 @@ export function DataClient({ me }: { me: Me }) {
   );
 }
 
-function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-60">
-        <p className="text-sm font-medium">{title}</p>
-        {desc && <p className="text-xs text-muted-foreground">{desc}</p>}
-      </div>
-      <div className="shrink-0 text-sm">{children}</div>
-    </div>
-  );
-}
-
 function RetentionEditor({ me, saved }: { me: Me; saved: DataPolicyView }) {
   const qc = useQueryClient();
   const [days, setDays] = useState(saved.retentionDays);
@@ -99,7 +87,7 @@ function RetentionEditor({ me, saved }: { me: Me; saved: DataPolicyView }) {
       </PageActions>
       <PanelHeader title="数据保存期限" description="每天商户当地时间 03:00 清理超过期限的数据，删除后不能恢复" />
       <div className="divide-y divide-border border-t border-border">
-        <Row title="会话与消息" desc="已结束超过期限的会话段，连同消息、AI 草稿与聊天图片">
+        <SettingRow title="会话与消息" desc="已结束超过期限的会话段，连同消息、AI 草稿与聊天图片">
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
             <SelectTrigger className="w-28" aria-label="会话与消息保存期限">
               <SelectValue />
@@ -112,16 +100,16 @@ function RetentionEditor({ me, saved }: { me: Me; saved: DataPolicyView }) {
               ))}
             </SelectContent>
           </Select>
-        </Row>
-        <Row title="订单镜像" desc="平台订单在 Shopilot 的本地副本，按最后更新时间计">
+        </SettingRow>
+        <SettingRow title="订单镜像" desc="平台订单在 Shopilot 的本地副本，按最后更新时间计">
           <span className="tabular-nums">{label}</span>
-        </Row>
-        <Row title="审计日志与登录记录" desc="用于安全追溯，不随保存期限删除">
-          <span className="text-muted-foreground">不删除</span>
-        </Row>
-        <Row title="上次清理">
-          <span className="text-muted-foreground tabular-nums">{saved.lastPurgeAt ? inTz(saved.lastPurgeAt, me.active.timezone, "yyyy-MM-dd HH:mm") : "还没有清理过"}</span>
-        </Row>
+        </SettingRow>
+        <SettingRow title="审计日志与登录记录" desc="用于安全追溯，不随保存期限删除">
+          <span className="text-foreground/70">不删除</span>
+        </SettingRow>
+        <SettingRow title="上次清理">
+          <span className="text-foreground/70 tabular-nums">{saved.lastPurgeAt ? inTz(saved.lastPurgeAt, me.active.timezone, "yyyy-MM-dd HH:mm") : "还没有清理过"}</span>
+        </SettingRow>
       </div>
     </Panel>
   );
@@ -154,7 +142,11 @@ function Erasure() {
   });
   return (
     <Panel>
-      <PanelHeader title="删除某位买家的数据" description="删除 Shopilot 里这位买家的会话、消息、草稿与相关发票，订单镜像去掉买家信息，不能恢复；平台上的数据不受影响" />
+      <PanelHeader title="删除某位买家的数据" description="删除 Shopilot 里这位买家的会话、消息、草稿与相关发票，订单镜像去掉买家信息" />
+      <p className="mb-4 flex items-start gap-2 rounded-md bg-(--semantic-color-feedback-error-soft) px-3 py-2.5 text-sm text-pretty">
+        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+        删除后不能恢复；平台上的数据不受影响。
+      </p>
       <form
         noValidate
         className="flex flex-wrap items-start gap-3 border-t border-border pt-4"
@@ -264,11 +256,11 @@ function Exports({ me, items }: { me: Me; items: ExportItem[] }) {
               const s = EXPORT_STATUS[x.status] ?? { label: `未知（${x.status}）` };
               return (
                 <TableRow key={x.id}>
-                  <TableCell className="pl-0 tabular-nums">
+                  <TableCell className="pl-0 whitespace-normal tabular-nums">
                     {inTz(x.createdAt, me.active.timezone, "yyyy-MM-dd HH:mm")}
                     {x.status === "done" && x.expiresAt && <span className="block text-xs text-muted-foreground md:hidden">有效期至 {inTz(x.expiresAt, me.active.timezone, "MM-dd HH:mm")}（{relative(x.expiresAt)}）</span>}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-normal">
                     <span
                       className={cn(
                         s.tone === "success" && "text-(--semantic-color-feedback-success)",
@@ -278,7 +270,7 @@ function Exports({ me, items }: { me: Me; items: ExportItem[] }) {
                     >
                       {s.label}
                     </span>
-                    {x.error && <span className="ml-2 text-xs text-muted-foreground">{x.error}</span>}
+                    {x.error && <span className="block text-xs text-pretty text-muted-foreground">{x.error}</span>}
                   </TableCell>
                   <TableCell className="hidden tabular-nums md:table-cell">{x.status === "done" && x.expiresAt ? `${inTz(x.expiresAt, me.active.timezone, "MM-dd HH:mm")}（${relative(x.expiresAt)}）` : "—"}</TableCell>
                   <TableCell className="pr-0 text-right">

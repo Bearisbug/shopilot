@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRingIcon, Building2Icon, DatabaseIcon, ReceiptTextIcon, ScrollTextIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { MerchantView } from "@/contracts/settings";
@@ -61,11 +61,13 @@ function DeletionBanner({ me }: { me: Me }) {
   const deletion = merchant.data?.deletion;
   if (!deletion) return null;
   return (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-(--semantic-radius-lg) border border-border bg-card px-5 py-4">
-      <TriangleAlertIcon className="size-5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">商户待删除，{inTz(deletion.purgeAt, me.active.timezone, "yyyy-MM-dd HH:mm")} 清除全部业务数据</p>
-        <p className="text-sm text-muted-foreground">店铺已断开，除所有者外的成员已停用。清除前所有者可以撤销；撤销后成员保持停用，店铺需要重新授权。</p>
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-feedback-warning-soft) px-4 py-3.5 md:px-5">
+      <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+        <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
+        <div className="min-w-0">
+          <p className="font-medium text-pretty">商户待删除，{inTz(deletion.purgeAt, me.active.timezone, "yyyy-MM-dd HH:mm")} 清除全部业务数据</p>
+          <p className="mt-0.5 text-sm text-pretty text-foreground/80">店铺已断开，除所有者外的成员已停用。清除前所有者可以撤销；撤销后成员保持停用，店铺需要重新授权。</p>
+        </div>
       </div>
       {me.active.isOwner && (
         <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
@@ -77,10 +79,56 @@ function DeletionBanner({ me }: { me: Me }) {
   );
 }
 
-/** 商户设置的公共骨架：标题、待删除横幅、分组导航（宽屏左侧 200px 列，窄屏顶部横向条），可选右侧栏 */
-export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode }) {
+/** 设置行：左边是名称与说明，右边是控件或当前取值。放不下时控件整体换到说明下方，不挤压文字 */
+export function SettingRow({ title, desc, htmlFor, children }: { title: string; desc?: React.ReactNode; htmlFor?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5">
+      <div className="min-w-0 flex-1 basis-44">
+        {htmlFor ? (
+          <label htmlFor={htmlFor} className="block text-sm font-medium">
+            {title}
+          </label>
+        ) : (
+          <p className="text-sm font-medium">{title}</p>
+        )}
+        {desc && <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">{desc}</p>}
+      </div>
+      <div className="shrink-0 text-sm">{children}</div>
+    </div>
+  );
+}
+
+/** 横向分组条哪一侧还有没露出的分组，就在哪一侧渐隐（RESP-016）；取值写进 .group-strip 的 data-fade */
+function useStripFade(ref: React.RefObject<HTMLElement | null>) {
+  const [fade, setFade] = useState<"start" | "end" | "both">();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const start = el.scrollLeft > 1;
+      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setFade(start && end ? "both" : start ? "start" : end ? "end" : undefined);
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [ref]);
+  return fade;
+}
+
+/**
+ * 商户设置的公共骨架：标题、待删除横幅、分组导航（宽屏左侧 200px 列，窄屏顶部横向条）。
+ * 正文列最宽 56rem，表单行不被拉散；wide 给需要整行宽度的表格和并排预览；aside 是宽屏右侧 20rem 的辅助栏，窄一些时排到正文下方
+ */
+export function SettingsFrame({ me, facts, aside, wide, children }: { me: Me; facts?: React.ReactNode; aside?: React.ReactNode; wide?: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
   const listRef = useRef<HTMLUListElement>(null);
+  const fade = useStripFade(listRef);
   // 窄屏横向条放不下全部分组时，把当前分组滚进可见区域
   useEffect(() => {
     const ul = listRef.current;
@@ -92,9 +140,14 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
     <PageScroll>
       <PageHeader title="商户设置" facts={facts ?? " "} />
       <DeletionBanner me={me} />
-      <div className={cn("grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-6", aside && "xl:grid-cols-[200px_minmax(0,1fr)_300px]")}>
-        <nav aria-label="商户设置分组" className="min-w-0 border-b border-border lg:sticky lg:top-0 lg:border-b-0">
-          <ul ref={listRef} data-hscroll="intended" className="scroll-nav -mx-1 flex gap-1 overflow-x-auto px-1 pb-2 lg:mx-0 lg:flex-col lg:overflow-x-visible lg:px-0 lg:pb-0">
+      <div
+        className={cn(
+          "grid grid-cols-1 items-start gap-4 lg:gap-x-6",
+          aside ? "lg:grid-cols-[200px_minmax(0,56rem)] xl:grid-cols-[200px_minmax(0,56rem)_minmax(0,20rem)]" : wide ? "lg:grid-cols-[200px_minmax(0,1fr)]" : "lg:grid-cols-[200px_minmax(0,56rem)]",
+        )}
+      >
+        <nav aria-label="商户设置分组" className="min-w-0 lg:sticky lg:top-0">
+          <ul ref={listRef} data-hscroll="intended" data-fade={fade} className={cn("scroll-nav -m-1 flex gap-1 overflow-x-auto p-1 lg:m-0 lg:flex-col lg:overflow-x-visible lg:p-0", fade && "group-strip")}>
             {NAV.map((item) => {
               const active = pathname === item.href;
               const Icon = item.icon;
@@ -104,11 +157,11 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "state-layer focus-ring flex h-9 items-center gap-2.5 rounded-full px-3 text-sm whitespace-nowrap lg:rounded-md",
-                      active ? "bg-accent font-semibold text-(--semantic-color-text-link)" : "text-muted-foreground hover:text-foreground",
+                      "state-layer focus-ring flex h-10 items-center gap-2.5 rounded-md px-3 text-sm whitespace-nowrap lg:h-9",
+                      active ? "bg-accent font-semibold text-foreground" : "text-foreground/70",
                     )}
                   >
-                    <Icon className="size-4 shrink-0" aria-hidden />
+                    <Icon className={cn("size-4 shrink-0", active && "text-(--semantic-color-dashboard-blue-text)")} aria-hidden />
                     {item.label}
                   </Link>
                 </li>

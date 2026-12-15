@@ -92,7 +92,7 @@ export function SearchForm({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onLeave?.();
       }}
     >
-      <SearchIcon className="size-4 shrink-0" />
+      <SearchIcon className="size-4 shrink-0 text-(--semantic-color-text-secondary)" />
       <input
         ref={inputRef}
         type="search"
@@ -110,7 +110,7 @@ export function SearchForm({
             setQ("");
             inputRef.current?.focus();
           }}
-          className="state-layer focus-ring -mr-1.5 flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground"
+          className="state-layer focus-ring -mr-1.5 flex size-7 shrink-0 items-center justify-center rounded-sm text-(--semantic-color-text-secondary)"
         >
           <XIcon className="size-4" />
         </button>

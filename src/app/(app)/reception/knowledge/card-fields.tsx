@@ -82,10 +82,10 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
             ))}
           </ol>
           {(errors.conditions?.message || errors.conditions?.root?.message) && <FieldError>{errors.conditions?.message ?? errors.conditions?.root?.message}</FieldError>}
-          <div className="flex items-start justify-between gap-3">
-            <FieldDescription className="min-w-0 flex-1">AI 逐条判断这些条件对眼前的买家成不成立；标签相似不会触发这张卡。</FieldDescription>
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <FieldDescription className="min-w-0 flex-1 basis-56">AI 逐条判断这些条件对眼前的买家成不成立；标签相似不会触发这张卡。</FieldDescription>
             {conditions.fields.length < CARD_CONDITIONS_MAX && (
-              <Button type="button" variant="ghost" size="sm" className="-mr-2 shrink-0" onClick={() => conditions.append({ value: "" })}>
+              <Button type="button" variant="ghost" size="sm" className="-mr-2 ml-auto shrink-0" onClick={() => conditions.append({ value: "" })}>
                 <PlusIcon />
                 加一条
               </Button>
@@ -106,10 +106,10 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
             ))}
           </ol>
           {(errors.steps?.message || errors.steps?.root?.message) && <FieldError>{errors.steps?.message ?? errors.steps?.root?.message}</FieldError>}
-          <div className="flex items-start justify-between gap-3">
-            <FieldDescription className="min-w-0 flex-1">AI 每次回复只推进一步，下一条消息从这一步接着走。调整顺序后，记得核对分支里「跳到第几步」。</FieldDescription>
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <FieldDescription className="min-w-0 flex-1 basis-56">AI 每次回复只推进一步，下一条消息从这一步接着走。调整顺序后，记得核对分支里「跳到第几步」。</FieldDescription>
             {steps.fields.length < CARD_STEPS_MAX && (
-              <Button type="button" variant="ghost" size="sm" className="-mr-2 shrink-0" onClick={() => steps.append(emptyStep())}>
+              <Button type="button" variant="ghost" size="sm" className="-mr-2 ml-auto shrink-0" onClick={() => steps.append(emptyStep())}>
                 <PlusIcon />
                 加一步
               </Button>

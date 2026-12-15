@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { FolderCogIcon, LibraryBigIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
+import { FolderCogIcon, InfoIcon, LibraryBigIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
@@ -13,6 +13,7 @@ import { useDialogParam } from "@/components/shell/global-dialogs";
 import { EmptyState, ErrorState, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -169,9 +170,7 @@ export function KnowledgePage({ me }: { me: Me }) {
           <ProductsTab />
         </TabsContent>
         <TabsContent value="test">
-          <div className="max-w-3xl">
-            <TestPanel me={me} onOpenDoc={(id) => update({ tab: "docs", doc: id, docTab: null }, "push")} onOpenQa={qaDialog.openFor} />
-          </div>
+          <TestPanel me={me} onOpenDoc={(id) => update({ tab: "docs", doc: id, docTab: null }, "push")} onOpenQa={qaDialog.openFor} />
         </TabsContent>
         <TabsContent value="quick">
           <QuickRepliesPanel readOnly={!me.active.permissions.includes("reception.manage")} />
@@ -285,7 +284,7 @@ function DocsTab({ me, onGoReview }: { me: Me; onGoReview: () => void }) {
                       <Skeleton className="h-4 w-14 self-center bg-muted" />
                     )}
                   </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground" aria-live="polite">
+                  <p className="mt-0.5 max-w-prose text-xs text-muted-foreground" aria-live="polite">
                     {processing + extractingCount > 0
                       ? `${processing > 0 ? `${processing} 份在排队或解析` : ""}${processing > 0 && extractingCount > 0 ? "，" : ""}${extractingCount > 0 ? `${extractingCount} 份在整理成问答` : ""}，列表每 5 秒刷新`
                       : items.length > 0
@@ -308,56 +307,54 @@ function DocsTab({ me, onGoReview }: { me: Me; onGoReview: () => void }) {
                 资料已满（{counts?.total} / {counts?.limit}），请先删除不用的资料再上传。
               </Notice>
             )}
-            {(items.length > 0 || filtered) && (
-              <div className="flex flex-wrap items-center gap-2">
-                <InputGroup className="h-8 w-full @lg:w-52">
-                  <InputGroupAddon>
-                    <SearchIcon />
-                  </InputGroupAddon>
-                  <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜文件名" aria-label="按文件名搜索" />
-                </InputGroup>
-                <Select value={category} onValueChange={(v) => update({ category: v === "all" ? null : v })}>
-                  <SelectTrigger size="sm" className="max-w-40" aria-label="按分类筛选">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">全部分类</SelectItem>
-                    {categories.data?.items.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={market} onValueChange={(v) => update({ market: v === "all" ? null : v })}>
-                  <SelectTrigger size="sm" aria-label="按站点筛选">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">不限站点</SelectItem>
-                    <SelectItem value="ALL">只看全部站点</SelectItem>
-                    {KNOWLEDGE_MARKETS.filter((m) => m !== "ALL").map((m) => (
-                      <SelectItem key={m} value={m}>
-                        {MARKET_LABEL[m]} 可用
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={state} onValueChange={(v) => update({ state: v === "all" ? null : v })}>
-                  <SelectTrigger size="sm" aria-label="按状态筛选">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">全部状态</SelectItem>
-                    {DOC_STATES.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {DOC_STATE_LABEL[s]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <InputGroup className="h-8 w-full @lg:w-60">
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜文件名" aria-label="按文件名搜索" />
+              </InputGroup>
+              <Select value={category} onValueChange={(v) => update({ category: v === "all" ? null : v })}>
+                <SelectTrigger size="sm" className="max-w-40" aria-label="按分类筛选">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部分类</SelectItem>
+                  {categories.data?.items.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={market} onValueChange={(v) => update({ market: v === "all" ? null : v })}>
+                <SelectTrigger size="sm" aria-label="按站点筛选">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">不限站点</SelectItem>
+                  <SelectItem value="ALL">只看全部站点</SelectItem>
+                  {KNOWLEDGE_MARKETS.filter((m) => m !== "ALL").map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {MARKET_LABEL[m]} 可用
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={state} onValueChange={(v) => update({ state: v === "all" ? null : v })}>
+                <SelectTrigger size="sm" aria-label="按状态筛选">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部状态</SelectItem>
+                  {DOC_STATES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {DOC_STATE_LABEL[s]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             {list.isError ? (
               <ErrorState error={list.error} onRetry={() => list.refetch()} />
             ) : !list.data ? (
@@ -460,16 +457,38 @@ function DocumentsPanel({ header, children, onFiles }: { me: Me; header: React.R
 function FirstUpload({ onFiles }: { onFiles: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex flex-col items-center gap-2 rounded-md border-2 border-dashed border-border px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-md border-2 border-dashed border-border px-4 py-10 text-center @lg:px-6">
       <LibraryBigIcon className="size-8 text-muted-foreground" aria-hidden />
-      <p className="font-medium">还没有资料。把产品手册、保修与退换政策拖到这里</p>
-      <p className="max-w-md text-sm text-pretty text-muted-foreground">
-        AI 出稿前会先查这里的资料，回答产品参数、保修与政策问题。支持 {UPLOAD_FORMATS}；{UPLOAD_LIMITS}。
-      </p>
-      <Button variant="outline" className="mt-2" onClick={() => input.current?.click()}>
-        <UploadIcon />
-        选择文件
-      </Button>
+      <p className="font-medium text-balance">还没有资料。把产品手册、保修与退换政策拖到这里</p>
+      <p className="max-w-md text-sm text-pretty text-muted-foreground">AI 出稿前会先查这里的资料，回答产品参数、保修与政策问题。</p>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <Button variant="outline" onClick={() => input.current?.click()}>
+          <UploadIcon />
+          选择文件
+        </Button>
+        {/* 格式、大小上限和「没有资料也能测试」收进一处，点开才看 */}
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="ghost">
+              <InfoIcon />
+              格式与大小上限
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="grid w-[min(24rem,calc(100vw-2rem))] gap-3 text-left text-sm">
+            <dl className="grid gap-3">
+              <div className="grid gap-0.5">
+                <dt className="text-xs text-muted-foreground">支持的格式</dt>
+                <dd className="text-pretty">{UPLOAD_FORMATS}</dd>
+              </div>
+              <div className="grid gap-0.5">
+                <dt className="text-xs text-muted-foreground">大小上限</dt>
+                <dd className="text-pretty">{UPLOAD_LIMITS}</dd>
+              </div>
+            </dl>
+            <p className="border-t border-border pt-3 text-xs text-muted-foreground">没有资料时也能用测试问答提问，回答会标「资料不足」。</p>
+          </PopoverContent>
+        </Popover>
+      </div>
       <input
         ref={input}
         type="file"
@@ -484,7 +503,6 @@ function FirstUpload({ onFiles }: { onFiles: (files: File[]) => void }) {
           if (files.length) onFiles(files);
         }}
       />
-      <p className="mt-2 text-xs text-muted-foreground">没有资料时也能用测试问答提问，回答会标「资料不足」。</p>
     </div>
   );
 }
@@ -565,10 +583,10 @@ function DocumentsTable({ me, items, categoryName, onOpen, onGoReview }: { me: M
                 )}
                 {d.status === "ready" && <QaExtractLine doc={d} busy={extractBusy} onExtract={() => extract.mutate(d.id)} onGoReview={onGoReview} />}
               </TableCell>
-              <TableCell className="hidden py-3 whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @3xl:table-cell">
+              <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">
                 {cat}
               </TableCell>
-              <TableCell className="hidden py-3 whitespace-normal text-muted-foreground @3xl:table-cell">{marketsText(d.markets)}</TableCell>
+              <TableCell className="hidden py-3 whitespace-normal @3xl:table-cell">{marketsText(d.markets)}</TableCell>
               <TableCell className="py-3">
                 <DocStatus doc={d} />
               </TableCell>
@@ -578,7 +596,7 @@ function DocumentsTable({ me, items, categoryName, onOpen, onGoReview }: { me: M
                   <Switch checked={d.aiEnabled} onCheckedChange={(v) => toggle.mutate({ doc: d, aiEnabled: v })} aria-label={`${d.name} AI 可用`} />
                 </div>
               </TableCell>
-              <TableCell className="hidden py-3 text-muted-foreground tabular-nums @xl:table-cell">{inTz(d.createdAt, tz)}</TableCell>
+              <TableCell className="hidden py-3 tabular-nums @xl:table-cell">{inTz(d.createdAt, tz)}</TableCell>
             </TableRow>
           );
         })}

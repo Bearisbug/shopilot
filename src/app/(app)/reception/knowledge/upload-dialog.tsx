@@ -284,7 +284,8 @@ function FileRow({ item, removable, onRemove, onOpenDoc }: { item: Item; removab
         {item.state === "uploading" && (
           <div className="mt-1.5 flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${item.file.name} 上传进度`}>
-              <div className="h-full rounded-full bg-primary transition-[width] duration-(--semantic-motion-duration-fast)" style={{ width: `${Math.max(pct, 2)}%` }} />
+              {/* 进度按真实比例画：只变 transform，不触发重排（MOTION-004） */}
+              <div className="h-full origin-left rounded-full bg-primary transition-transform duration-(--semantic-motion-duration-fast) ease-linear motion-reduce:transition-none rtl:origin-right" style={{ transform: `scaleX(${item.progress})` }} />
             </div>
             <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">{pct}%</span>
           </div>

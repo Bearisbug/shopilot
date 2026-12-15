@@ -17,7 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
-import { STAGE_ORDER, WalletGroup } from "./card-wallet";
+import { WalletDeck } from "./card-wallet";
 import { agentStatusKey, cardsKey, useAgentStatus } from "./cards-ui";
 import { MARKET_LABEL, useUrlParams } from "./knowledge-ui";
 import { ProductFilter, useProducts } from "./qa-ui";
@@ -90,7 +90,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
             经验卡
             {first && <span className="text-sm font-normal text-muted-foreground tabular-nums">已发布 {first.counts.published}</span>}
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">写遇到什么情况、按什么步骤处理；买家情况满足调用条件时，AI 按卡上的步骤出稿。按服务阶段叠放，悬停或聚焦一张展开，点开看流程图</p>
+          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">写遇到什么情况、按什么步骤处理；买家情况满足调用条件时，AI 按卡上的步骤出稿。按服务阶段分组，一行摆不下时叠成摞；悬停或聚焦一张看卡面，点开看流程图。</p>
           <AgentTodayLine />
         </div>
         <Button onClick={onNew}>
@@ -100,6 +100,12 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
       </div>
       <AgentPausedBanner me={me} />
       <div className="flex flex-wrap items-center gap-2">
+        <InputGroup className="h-8 w-full @lg:w-60">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜标题或调用条件" aria-label="按标题或调用条件搜索" />
+        </InputGroup>
         <Select value={status} onValueChange={(v) => update({ cStatus: v === "published" ? null : v })}>
           <SelectTrigger size="sm" aria-label="按状态筛选">
             <SelectValue />
@@ -113,12 +119,6 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
             ))}
           </SelectContent>
         </Select>
-        <InputGroup className="h-8 w-full @lg:w-52">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜标题或调用条件" aria-label="按标题或调用条件搜索" />
-        </InputGroup>
         <ProductFilter value={product} onChange={(v) => update({ cProduct: v === "all" ? null : v })} products={products.data?.items ?? []} />
         <Select value={market} onValueChange={(v) => update({ cMarket: v === "all" ? null : v })}>
           <SelectTrigger size="sm" aria-label="按站点筛选">
@@ -134,7 +134,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
             ))}
           </SelectContent>
         </Select>
-        <label className="flex h-8 items-center gap-2 rounded-md px-1 text-sm">
+        <label className="flex h-8 items-center gap-2 rounded-md px-1 text-sm whitespace-nowrap @3xl:ml-auto">
           <Switch checked={unseen} onCheckedChange={(on) => update({ cUnseen: on ? "1" : null })} aria-label="只看 Agent 改过、还没人看过的卡" />
           <span>Agent 改过未看</span>
           {first ? <span className="rounded-full bg-accent px-1.5 text-xs text-(--semantic-color-text-link) tabular-nums">{first.unseenCount}</span> : null}
@@ -173,12 +173,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
         )
       ) : (
         <>
-          <div className="grid items-start gap-x-6 gap-y-8 @2xl:grid-cols-2 @6xl:grid-cols-4">
-            {STAGE_ORDER.map((st) => {
-              const group = items.filter((c) => c.stage === st);
-              return group.length > 0 && <WalletGroup key={st} stage={st} cards={group} onOpen={onOpen} />;
-            })}
-          </div>
+          <WalletDeck cards={items} onOpen={onOpen} />
           <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
             <span className="tabular-nums">
               已显示 {items.length} 张{filtered ? "（筛选后）" : ""}

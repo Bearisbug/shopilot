@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-15",
+  "version": "ed714b4",
+  "environment": "vn-mini 3391，隔离数据与平台替身",
+  "cases": [
+    {
+      "test": "TC-KB-047",
+      "step": 4,
+      "previous": "问答行内写出已发布",
+      "observed": "状态筛选器显示已发布 1、已下架 0。首行有问答、通用、售后、全部站点。接口状态为 published。",
+      "retest": {
+        "stepsPassed": 4,
+        "defaultFilter": "已发布 1",
+        "archived": 0,
+        "published": 1
+      }
+    },
+    {
+      "test": "TC-KB-058",
+      "step": [
+        2,
+        5
+      ],
+      "previous": "整张卡关联问答，列表行直接显示第 1 版",
+      "observed": "每步独立调取问答。卡面有条件、3 步和两个分支，居中详情显示第 1 版及作者。",
+      "retest": {
+        "stepsPassed": 8,
+        "independentQaSelectors": 3,
+        "branches": [
+          "转人工",
+          "建工单"
+        ],
+        "cardSteps": 3,
+        "qaCount": 0,
+        "uses30d": 0,
+        "version": 1,
+        "author": "林晓"
+      }
+    },
+    {
+      "test": "TC-KB-068",
+      "step": [
+        3,
+        4,
+        5
+      ],
+      "previous": "列表行显示 Agent 改过，未看及最近改动人，抽屉中标为已看",
+      "observed": "卡面显示 AI 改过。无障碍名称含还没人看过，未看筛选器有计数。居中详情显示修改人、复测记录和已看按钮。",
+      "retest": {
+        "stepsPassed": 6,
+        "version": 2,
+        "author": "Agent",
+        "cards": 2,
+        "unreadBefore": 1,
+        "filteredBefore": 1,
+        "unreadAfter": 0,
+        "filteredAfter": 0,
+        "unfilteredAfter": 2,
+        "seenByName": "林晓",
+        "agentUnseen": false
+      }
+    }
+  ]
+}

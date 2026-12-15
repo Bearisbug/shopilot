@@ -5,18 +5,35 @@
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { zhCN } from "date-fns/locale";
-import { ChevronDownIcon, TargetIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  BookOpenCheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  ClockIcon,
+  InboxIcon,
+  ListTodoIcon,
+  MessageCircleIcon,
+  PackageSearchIcon,
+  PencilLineIcon,
+  StoreIcon,
+  TargetIcon,
+  TicketIcon,
+  TriangleAlertIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import type { Me } from "@/contracts/auth";
-import type { TodayBriefLine, TodayResponse, TodayTodo } from "@/contracts/today";
-import { ErrorState, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
+import type { TodayBriefLine, TodayResponse, TodayTodo, TodayTodoKey } from "@/contracts/today";
+import { ErrorState, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { Block, Facts, IconChip } from "../dashboard/board-parts";
 import { num } from "../dashboard/dashboard-lib";
 import { AssessmentTargetsDialog } from "./targets-dialog";
 import { MetricsPanel } from "./today-metrics";
@@ -38,10 +55,11 @@ export function TodayClient({ me }: { me: Me }) {
   const tz = me.active.timezone;
   const canSetTargets = me.active.permissions.includes("assessment.manage");
   const title = `${greeting(Number(inTz(new Date(), tz, "H")))}，${me.user.name}`;
-  const facts = d ? `${format(parseISO(d.date), "M 月 d 日 EEEE", { locale: zhCN })} · ${ROLE_LABEL[d.role]} · ${d.scopeLabel} · ${inTz(d.generatedAt, tz, "HH:mm")} 更新` : " ";
+  const facts = d ? <Facts items={[format(parseISO(d.date), "M 月 d 日 EEEE", { locale: zhCN }), ROLE_LABEL[d.role], d.scopeLabel, `${inTz(d.generatedAt, tz, "HH:mm")} 更新`]} /> : " ";
 
   return (
-    <PageScroll>
+    // 滚动容器向左多让 4px：贴左边的卡片投影不被它裁掉（VIS-022）
+    <PageScroll className="-ml-1 pl-1">
       <PageHeader title={title} facts={facts}>
         {canSetTargets && (
           <Button variant="outline" onClick={() => setTargetsOpen(true)}>
@@ -73,17 +91,36 @@ export function TodayClient({ me }: { me: Me }) {
   );
 }
 
-const tileClass = "state-layer focus-ring flex h-full w-full flex-col gap-1 rounded-md bg-muted p-4 text-left";
+const TODO_ICON: Record<TodayTodoKey, LucideIcon> = {
+  my_waiting: MessageCircleIcon,
+  my_drafts: PencilLineIcon,
+  my_tickets: TicketIcon,
+  unclaimed_overdue: InboxIcon,
+  review_backlog: BookOpenCheckIcon,
+  tickets_due: ClockIcon,
+  shop_health: StoreIcon,
+  unmapped_products: PackageSearchIcon,
+  knowledge_backlog: BookOpenCheckIcon,
+};
 
-function TileBody({ todo, chevron }: { todo: TodayTodo; chevron?: boolean }) {
+/**
+ * 待办一格。面板够宽（三格并排）时上下排：名称、数字、说明；窄时一格一行：名称与说明在左，数字在右。
+ * 整格是一个链接或按钮，名称行末的箭头说明点了会去别处（向右）还是就地展开（向下）。
+ */
+const tileClass =
+  "state-layer focus-ring grid h-full w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-md p-3 text-left @2xl:flex @2xl:flex-col @2xl:items-stretch @2xl:gap-1";
+
+function TileBody({ todo, expanded }: { todo: TodayTodo; expanded?: boolean }) {
+  const Arrow = expanded === undefined ? ChevronRightIcon : ChevronDownIcon;
   return (
     <>
-      <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-        {todo.label}
-        {chevron !== undefined && <ChevronDownIcon className={cn("size-4 shrink-0 transition-transform duration-(--semantic-motion-duration-fast)", chevron && "rotate-180")} aria-hidden />}
+      <span className="flex min-w-0 items-center gap-2 text-[13px] leading-6 font-medium text-muted-foreground">
+        <IconChip icon={TODO_ICON[todo.key]} hue="amber" />
+        <span className="min-w-0">{todo.label}</span>
+        <Arrow className={cn("size-4 shrink-0", expanded && "rotate-180")} aria-hidden />
       </span>
-      <span className="text-[1.875rem] leading-tight font-semibold tracking-tight tabular-nums">{num(todo.count)}</span>
-      <span className="text-xs text-muted-foreground">{todo.detail}</span>
+      <span className={cn("col-start-2 row-span-2 row-start-1 text-3xl leading-9 font-semibold tracking-tight tabular-nums", todo.count === 0 && "text-muted-foreground")}>{num(todo.count)}</span>
+      <span className="col-start-1 text-xs leading-5 text-balance text-muted-foreground tabular-nums">{todo.detail}</span>
     </>
   );
 }
@@ -91,14 +128,13 @@ function TileBody({ todo, chevron }: { todo: TodayTodo; chevron?: boolean }) {
 /** 待办三格：整格是链接；员工的「等我回复」就地展开待处理队列（FLOW-TODAY S3），它的链接放在队列右上角 */
 function TodosPanel({ todos, queue }: { todos: TodayTodo[]; queue: { open: boolean; toggle: () => void } | null }) {
   return (
-    <Panel>
-      <PanelHeader title="待办" />
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <Block icon={ListTodoIcon} hue="amber" title="待办" className="@container">
+      <ul className="-mx-3 -mb-2 grid grid-cols-1 divide-y divide-border @2xl:-mx-4 @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0">
         {todos.map((t) => (
-          <li key={t.key}>
+          <li key={t.key} className="py-1 @2xl:px-1 @2xl:py-0">
             {queue && t.key === "my_waiting" ? (
               <button type="button" className={tileClass} aria-expanded={queue.open} aria-controls={queue.open ? QUEUE_ID : undefined} onClick={queue.toggle}>
-                <TileBody todo={t} chevron={queue.open} />
+                <TileBody todo={t} expanded={queue.open} />
               </button>
             ) : (
               <Link href={t.href} className={tileClass}>
@@ -108,7 +144,7 @@ function TodosPanel({ todos, queue }: { todos: TodayTodo[]; queue: { open: boole
           </li>
         ))}
       </ul>
-    </Panel>
+    </Block>
   );
 }
 
@@ -118,7 +154,7 @@ function BriefText({ line }: { line: TodayBriefLine }) {
     const tone = p.tone === "error" ? "text-destructive" : p.tone === "warning" ? "text-(--semantic-color-feedback-warning)" : undefined;
     const content = (
       <>
-        {p.tone === "warning" && <TriangleAlertIcon className="mr-0.5 inline size-3.5 align-[-0.125em]" aria-hidden />}
+        {p.tone === "warning" && <TriangleAlertIcon className="me-0.5 inline size-3.5 align-[-0.125em]" aria-hidden />}
         {p.text}
       </>
     );
@@ -130,11 +166,10 @@ function BriefText({ line }: { line: TodayBriefLine }) {
 
 function BriefPanel({ lines, queue }: { lines: TodayBriefLine[]; queue: { open: boolean; count: number; toggle: () => void } | null }) {
   return (
-    <Panel className="flex flex-col">
-      <PanelHeader title="简报" />
-      <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm marker:text-muted-foreground">
+    <Block icon={ClipboardListIcon} hue="amber" title="简报" className="flex flex-col">
+      <ol className="flex list-decimal flex-col gap-2.5 ps-5 text-sm leading-6 marker:text-muted-foreground marker:tabular-nums">
         {lines.map((line, i) => (
-          <li key={i} className="pl-1">
+          <li key={i} className="ps-1 text-pretty [overflow-wrap:anywhere]">
             <BriefText line={line} />
           </li>
         ))}
@@ -142,53 +177,51 @@ function BriefPanel({ lines, queue }: { lines: TodayBriefLine[]; queue: { open: 
       {queue && (
         <div className="mt-auto pt-4">
           <Button variant="outline" size="sm" aria-expanded={queue.open} aria-controls={queue.open ? QUEUE_ID : undefined} onClick={queue.toggle}>
-            <ChevronDownIcon className={cn("transition-transform duration-(--semantic-motion-duration-fast)", queue.open && "rotate-180")} />
+            <ChevronDownIcon className={cn(queue.open && "rotate-180")} />
             {queue.open ? "收起待处理队列" : queue.count ? `逐件看 ${queue.count} 条待处理队列` : "查看待处理队列"}
           </Button>
         </div>
       )}
-    </Panel>
+    </Block>
   );
 }
 
-/** 加载态按真实版面占位（IA-006） */
+/** 加载态按真实版面占位（IA-006）：待办与简报、店铺行、我的指标 */
 function TodaySkeleton() {
-  const bar = "animate-none bg-muted motion-safe:animate-pulse";
+  const card = "rounded-(--semantic-radius-lg) bg-card p-4 shadow-field md:p-5";
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="今日看板加载中">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel as="div" className="flex flex-col gap-4">
-          <Skeleton className={cn(bar, "h-6 w-20")} />
+        <div className={cn(card, "flex flex-col gap-4")}>
+          <Skeleton className="h-6 w-20" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className={cn(bar, "h-28")} />
+              <Skeleton key={i} className="h-16 sm:h-24" />
             ))}
           </div>
-        </Panel>
-        <Panel as="div" className="flex flex-col gap-3">
-          <Skeleton className={cn(bar, "h-6 w-20")} />
-          <Skeleton className={cn(bar, "h-5 w-full")} />
-          <Skeleton className={cn(bar, "h-5 w-full")} />
-          <Skeleton className={cn(bar, "h-5 w-4/5")} />
-        </Panel>
+        </div>
+        <div className={cn(card, "flex flex-col gap-3")}>
+          <Skeleton className="h-6 w-20" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-4/5" />
+        </div>
       </div>
-      <Skeleton className={cn(bar, "mt-2 h-6 w-24")} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {[0, 1].map((i) => (
-          <Panel as="div" key={i} className="flex flex-col gap-4">
-            <Skeleton className={cn(bar, "h-6 w-2/5")} />
-            <Skeleton className={cn(bar, "h-28 w-full")} />
-          </Panel>
-        ))}
-      </div>
-      <Panel as="div" className="flex flex-col gap-4">
-        <Skeleton className={cn(bar, "h-6 w-28")} />
+      <Skeleton className="mx-1 mt-4 h-6 w-24" />
+      {[0, 1].map((i) => (
+        <div key={i} className={cn(card, "flex flex-col gap-4")}>
+          <Skeleton className="h-6 w-2/5 max-w-60" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      ))}
+      <div className={cn(card, "flex flex-col gap-4")}>
+        <Skeleton className="h-6 w-28" />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className={cn(bar, "h-20")} />
+            <Skeleton key={i} className="h-20" />
           ))}
         </div>
-      </Panel>
+      </div>
     </div>
   );
 }

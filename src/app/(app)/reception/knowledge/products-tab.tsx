@@ -3,7 +3,7 @@
 // 「产品」页签（PAGE-RECEPTION-KB，API-KB-020 至 API-KB-025）：官方产品名称与物料编码；平台商品按卖家 SKU 对应到产品。
 // 管理员（products.manage）可导入、改、删、同步；组长只读
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRightIcon, FileUpIcon, PackageIcon, PencilIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, CircleCheckIcon, FileUpIcon, PackageIcon, PencilIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -93,7 +93,7 @@ export function ProductsTab() {
                 </span>
               )}
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">官方产品名称与物料编码一一对应；平台商品的卖家 SKU 等于物料编码时自动对应到产品，AI 据此识别买家问的是哪个产品</p>
+            <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">官方产品名称与物料编码一一对应；平台商品的卖家 SKU 等于物料编码时自动对应到产品，AI 据此识别买家问的是哪个产品</p>
           </div>
           {admin && (
             <div className="flex flex-wrap items-center gap-2">
@@ -150,12 +150,12 @@ export function ProductsTab() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-36">物料编码</TableHead>
+                <TableHead className="hidden w-36 @xl:table-cell">物料编码</TableHead>
                 <TableHead>官方产品名称</TableHead>
                 <TableHead className="hidden @3xl:table-cell">别名</TableHead>
-                <TableHead className="w-24 text-right">平台商品</TableHead>
+                <TableHead className="hidden w-24 text-right @xl:table-cell">平台商品</TableHead>
                 {admin && (
-                  <TableHead className="w-20">
+                  <TableHead className="w-10 @xl:w-20">
                     <span className="sr-only">操作</span>
                   </TableHead>
                 )}
@@ -164,16 +164,21 @@ export function ProductsTab() {
             <TableBody>
               {shown.map((p) => (
                 <TableRow key={p.id} className="align-top">
-                  <TableCell className="py-3 font-mono text-xs [overflow-wrap:anywhere] whitespace-normal">{p.code}</TableCell>
+                  <TableCell className="hidden py-3 font-mono text-xs [overflow-wrap:anywhere] whitespace-normal @xl:table-cell">{p.code}</TableCell>
                   <TableCell className="py-3 whitespace-normal">
                     <span className="font-medium [overflow-wrap:anywhere]">{p.name}</span>
+                    {/* 窄屏不留编码列和平台商品列，两项写在名称下面，名称用满整行 */}
+                    <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs @xl:hidden">
+                      <span className="font-mono [overflow-wrap:anywhere]">{p.code}</span>
+                      <span className="whitespace-nowrap text-muted-foreground tabular-nums">平台商品 {p.listingCount}</span>
+                    </p>
                     {p.aliases.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere] @3xl:hidden">别名：{p.aliases.join("、")}</p>}
                   </TableCell>
-                  <TableCell className="hidden py-3 whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @3xl:table-cell">{p.aliases.join("、") || "—"}</TableCell>
-                  <TableCell className="py-3 text-right tabular-nums">{p.listingCount}</TableCell>
+                  <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{p.aliases.join("、") || "—"}</TableCell>
+                  <TableCell className="hidden py-3 text-right tabular-nums @xl:table-cell">{p.listingCount}</TableCell>
                   {admin && (
                     <TableCell className="py-2">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex flex-col items-end gap-1 @xl:flex-row @xl:justify-end">
                         <Button variant="ghost" size="icon-sm" aria-label={`修改「${p.name}」`} onClick={() => setEditing(p)}>
                           <PencilIcon />
                         </Button>
@@ -210,20 +215,25 @@ export function ProductsTab() {
 function UnmappedPanel() {
   const q = useQuery({ queryKey: unmappedKey, queryFn: () => api.get<UnmappedListings>("/api/v1/products/unmapped") });
   return (
-    <Panel className="flex min-w-0 flex-col gap-3" aria-labelledby="kb-unmapped-title">
+    <Panel className="@container flex min-w-0 flex-col gap-3" aria-labelledby="kb-unmapped-title">
       <div>
         <h2 id="kb-unmapped-title" className="flex items-baseline gap-2 text-lg font-semibold">
           未对应的平台商品
           {q.data && <span className="text-sm font-normal text-muted-foreground tabular-nums">{q.data.total}</span>}
         </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
+        <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
       </div>
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data ? (
         <LoadingRows rows={3} />
       ) : q.data.shops.length === 0 ? (
-        <p className="py-4 text-sm text-muted-foreground">没有未对应的平台商品。新上架的商品在下次同步后出现在这里。</p>
+        <p className="flex items-start gap-2 text-sm">
+          <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-success)" aria-hidden />
+          <span>
+            没有未对应的平台商品。<span className="text-muted-foreground">新上架的商品在下次同步后出现在这里。</span>
+          </span>
+        </p>
       ) : (
         <ul className="flex flex-col">
           {q.data.shops.map((g) => (
@@ -239,7 +249,7 @@ function UnmappedPanel() {
                 <Table className="mb-2">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-48">卖家 SKU</TableHead>
+                      <TableHead className="w-28 @xl:w-48">卖家 SKU</TableHead>
                       <TableHead>商品</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -266,6 +276,21 @@ function UnmappedPanel() {
 
 /** 导入：粘贴 CSV / TSV，提交后在弹窗里给出新增、更新、跳过与逐行错误；关掉才算完成 */
 function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>导入产品</DialogTitle>
+          <DialogDescription>从 ERP 或表格复制粘贴：每行「物料编码,官方产品名称[,别名;别名]」，逗号或制表符分隔都可以，首行表头会跳过。按物料编码新增或更新，别名列为空时不改原有别名。</DialogDescription>
+        </DialogHeader>
+        {/* 粘贴内容与结果只在打开期间存在：关闭时不先清空，下次打开从空白开始 */}
+        {open && <ImportBody onClose={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ImportBody({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
   const [result, setResult] = useState<ProductImportResult | null>(null);
@@ -280,97 +305,86 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
     },
     onError: (e) => toast.error(errorText(e)),
   });
-  const close = () => {
-    setText("");
-    setResult(null);
-    onClose();
-  };
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>导入产品</DialogTitle>
-          <DialogDescription>从 ERP 或表格复制粘贴：每行「物料编码,官方产品名称[,别名;别名]」，逗号或制表符分隔都可以，首行表头会跳过。按物料编码新增或更新，别名列为空时不改原有别名。</DialogDescription>
-        </DialogHeader>
-        {result ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm">
-              新增 <span className="font-semibold tabular-nums">{result.created}</span> 个，更新 <span className="font-semibold tabular-nums">{result.updated}</span> 个，跳过{" "}
-              <span className="font-semibold tabular-nums">{result.skipped}</span> 行
-              {result.errors.length > 0 && (
-                <>
-                  ，<span className="font-semibold text-destructive tabular-nums">{result.errors.length}</span> 行有问题没有导入
-                </>
-              )}
-              。
-            </p>
+    <>
+      {result ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">
+            新增 <span className="font-semibold tabular-nums">{result.created}</span> 个，更新 <span className="font-semibold tabular-nums">{result.updated}</span> 个，跳过{" "}
+            <span className="font-semibold tabular-nums">{result.skipped}</span> 行
             {result.errors.length > 0 && (
-              <ol className="scroll-y max-h-60 overscroll-contain rounded-md border border-border text-sm">
-                {result.errors.map((e) => (
-                  <li key={e.line} className="flex gap-3 border-b border-border px-3 py-1.5 last:border-0">
-                    <span className="w-14 shrink-0 text-muted-foreground tabular-nums">第 {e.line} 行</span>
-                    <span className="min-w-0 text-destructive [overflow-wrap:anywhere]">{e.message}</span>
-                  </li>
-                ))}
-              </ol>
+              <>
+                ，<span className="font-semibold text-destructive tabular-nums">{result.errors.length}</span> 行有问题没有导入
+              </>
             )}
-            {result.created + result.updated > 0 && <p className="text-xs text-muted-foreground">已排队按卖家 SKU 重新对应平台商品，几分钟后「平台商品」列会更新。</p>}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setResult(null)}>
-                继续导入
-              </Button>
-              <Button type="button" onClick={close}>
-                完成
-              </Button>
-            </DialogFooter>
-          </div>
-        ) : (
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!text.trim() || tooLong || run.isPending) return;
-              run.mutate();
-            }}
-          >
-            <Field data-invalid={tooLong || undefined}>
-              <div className="flex items-end justify-between gap-3">
-                <FieldLabel htmlFor="product-import-text">粘贴内容</FieldLabel>
-                <span className={tooLong ? "text-xs text-destructive tabular-nums" : "text-xs text-muted-foreground tabular-nums"}>{rows} 行</span>
-              </div>
-              <Textarea
-                id="product-import-text"
-                rows={10}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder={IMPORT_EXAMPLE}
-                spellCheck={false}
-                className="scroll-y max-h-96 font-mono text-xs"
-                aria-invalid={tooLong || undefined}
-                aria-describedby={tooLong ? "product-import-error" : "product-import-hint"}
-              />
-              {tooLong ? (
-                <FieldError id="product-import-error">
-                  一次最多导入 {PRODUCT_IMPORT_ROWS_MAX.toLocaleString("en-US")} 行、{PRODUCT_IMPORT_TEXT_MAX.toLocaleString("en-US")} 个字符，请分批导入。
-                </FieldError>
-              ) : (
-                <FieldDescription id="product-import-hint">一次最多 {PRODUCT_IMPORT_ROWS_MAX.toLocaleString("en-US")} 行；物料编码要和平台商品「卖家 SKU」里填的一致，才能自动对应。</FieldDescription>
-              )}
-            </Field>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={close}>
-                取消
-              </Button>
-              <Button type="submit" aria-disabled={!text.trim() || tooLong || run.isPending || undefined}>
-                {run.isPending && <Spinner />}
-                导入
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+            。
+          </p>
+          {result.errors.length > 0 && (
+            <ol className="scroll-y max-h-60 overscroll-contain rounded-md border border-border text-sm">
+              {result.errors.map((e) => (
+                <li key={e.line} className="flex gap-3 border-b border-border px-3 py-1.5 last:border-0">
+                  <span className="w-14 shrink-0 text-muted-foreground tabular-nums">第 {e.line} 行</span>
+                  <span className="min-w-0 text-destructive [overflow-wrap:anywhere]">{e.message}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {result.created + result.updated > 0 && <p className="text-xs text-muted-foreground">已排队按卖家 SKU 重新对应平台商品，几分钟后「平台商品」列会更新。</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setResult(null)}>
+              继续导入
+            </Button>
+            <Button type="button" onClick={onClose}>
+              完成
+            </Button>
+          </DialogFooter>
+        </div>
+      ) : (
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!text.trim() || tooLong || run.isPending) return;
+            run.mutate();
+          }}
+        >
+          <Field data-invalid={tooLong || undefined}>
+            <div className="flex items-end justify-between gap-3">
+              <FieldLabel htmlFor="product-import-text">粘贴内容</FieldLabel>
+              <span className={tooLong ? "text-xs text-destructive tabular-nums" : "text-xs text-muted-foreground tabular-nums"}>{rows} 行</span>
+            </div>
+            <Textarea
+              id="product-import-text"
+              rows={10}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={IMPORT_EXAMPLE}
+              spellCheck={false}
+              className="scroll-y max-h-96 font-mono text-xs"
+              aria-invalid={tooLong || undefined}
+              aria-describedby={tooLong ? "product-import-error" : "product-import-hint"}
+            />
+            {tooLong ? (
+              <FieldError id="product-import-error">
+                一次最多导入 {PRODUCT_IMPORT_ROWS_MAX.toLocaleString("en-US")} 行、{PRODUCT_IMPORT_TEXT_MAX.toLocaleString("en-US")} 个字符，请分批导入。
+              </FieldError>
+            ) : (
+              <FieldDescription id="product-import-hint">一次最多 {PRODUCT_IMPORT_ROWS_MAX.toLocaleString("en-US")} 行；物料编码要和平台商品「卖家 SKU」里填的一致，才能自动对应。</FieldDescription>
+            )}
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              取消
+            </Button>
+            <Button type="submit" aria-disabled={!text.trim() || tooLong || run.isPending || undefined}>
+              {run.isPending && <Spinner />}
+              导入
+            </Button>
+          </DialogFooter>
+        </form>
+      )}
+    </>
   );
 }
 

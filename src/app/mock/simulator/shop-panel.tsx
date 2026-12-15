@@ -12,7 +12,7 @@ import { AUTH_LABEL, FAULT_LABEL, putFault, shortTime } from "./client";
 import { ActButton, Dot, Facts, Hint, SectionTitle, useAct } from "./ui";
 
 export function ShopPanel({ shop, data }: { shop: SimShop | null; data: SimState | undefined }) {
-  if (!data) return <Skeleton className="h-40" />;
+  if (!data) return <Skeleton className="h-40 animate-none motion-safe:animate-pulse" />;
   if (!shop) return <Hint>先在左栏选一家店，这里显示它的授权、回调、坐席接单状态与故障注入。</Hint>;
   return (
     <div className="flex flex-col gap-6">

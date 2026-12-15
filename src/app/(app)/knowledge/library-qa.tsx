@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import { LANG_LABEL } from "../wb/wb-shared";
+import { LANG_DIALOG_ANCHOR } from "../reception/lang-versions";
 import { marketsText, useUrlParams } from "../reception/knowledge/knowledge-ui";
 import { stageText } from "../reception/knowledge/qa-ui";
 import { LibraryFilters, LoadMore, Meta, productsText, scopeText, useLibraryFilters, useLibraryItem, useLibraryList } from "./library-ui";
@@ -68,17 +70,20 @@ export function LibraryQaTab() {
                 return (
                   <TableRow key={qa.id} className="state-layer cursor-pointer align-top" onClick={open}>
                     <TableCell className="py-3 whitespace-normal">
-                      <button type="button" className="focus-ring rounded-sm text-left font-medium [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), open())}>
-                        {qa.questions[0]}
-                      </button>
-                      {more > 0 && <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">另 {more} 个问法</span>}
+                      {/* 标题放得下时「另 N 个问法」跟在同一行，放不下时整块落到标题下一行，不夹在折行中间 */}
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <button type="button" className="focus-ring min-w-0 rounded-sm text-left font-medium text-balance [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), open())}>
+                          {qa.questions[0]}
+                        </button>
+                        {more > 0 && <span className="text-xs whitespace-nowrap text-muted-foreground">另 {more} 个问法</span>}
+                      </div>
                       <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{qa.answer}</p>
-                      {qa.answerVariants.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">其他版本 · {qa.answerVariants.map((v) => LANG_LABEL[v.lang]).join("、")}</p>}
+                      {qa.answerVariants.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">另有{qa.answerVariants.map((v) => LANG_LABEL[v.lang]).join("、")}版回复</p>}
                       <Meta className="mt-1 text-xs @3xl:hidden" items={[productsText(qa.products), stageText(qa.stage), marketsText(qa.markets)]} />
                     </TableCell>
-                    <TableCell className="hidden py-3 whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @3xl:table-cell">{productsText(qa.products)}</TableCell>
-                    <TableCell className="hidden py-3 text-muted-foreground @3xl:table-cell">{stageText(qa.stage)}</TableCell>
-                    <TableCell className="hidden py-3 whitespace-normal text-muted-foreground @4xl:table-cell">{marketsText(qa.markets)}</TableCell>
+                    <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{productsText(qa.products)}</TableCell>
+                    <TableCell className="hidden py-3 @3xl:table-cell">{stageText(qa.stage)}</TableCell>
+                    <TableCell className="hidden py-3 whitespace-normal @4xl:table-cell">{marketsText(qa.markets)}</TableCell>
                   </TableRow>
                 );
               })}
@@ -98,7 +103,7 @@ export function LibraryQaDialog() {
   const item = useLibraryItem("qa", raw);
   return (
     <Dialog open={raw !== null} onOpenChange={(o) => !o && update({ qa: null }, "replace")}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className={cn("sm:max-w-2xl", LANG_DIALOG_ANCHOR)}>
         {item.isError ? (
           <>
             <DialogTitle className="sr-only">问答详情</DialogTitle>
@@ -149,7 +154,7 @@ function QaDetail({ qa }: { qa: LibraryQa }) {
         </ToggleGroup>
       )}
       <DialogHeader className="pr-8">
-        <DialogTitle lang={questionLang} className="[overflow-wrap:anywhere]">{questions[0]}</DialogTitle>
+        <DialogTitle lang={questionLang} className="text-balance [overflow-wrap:anywhere]">{questions[0]}</DialogTitle>
         <DialogDescription asChild>
           <Meta items={[productsText(qa.products), stageText(qa.stage), marketsText(qa.markets), ...(variant && !questionLang ? ["沿用默认问法"] : [])]} />
         </DialogDescription>

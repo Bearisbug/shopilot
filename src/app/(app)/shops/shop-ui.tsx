@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { DiagnoseResult, ShopMetric, ShopRow } from "@/contracts/shops";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { api } from "@/lib/api";
+import { closeDialog, pushDialog } from "@/lib/dialog-history";
 
 export const PERIODS = [
   { value: "7d", label: "近 7 天" },
@@ -15,7 +16,10 @@ export const PERIODS = [
   { value: "last_month", label: "上月" },
 ] as const;
 
-/** 页内筛选与抽屉写进 URL（INT-020）：参数微调用 replace，打开对象用 push */
+/**
+ * 页内筛选与抽屉写进 URL（INT-020）：打开对象用 push，压一条带来源标记的历史；
+ * 其余改动换地址，只有正好回到打开前的地址（关抽屉）才后退一步（见 lib/dialog-history）
+ */
 export function useQueryParam(name: string, fallback: string) {
   const params = useSearchParams();
   const router = useRouter();
@@ -26,8 +30,8 @@ export function useQueryParam(name: string, fallback: string) {
     if (v === null || v === fallback) next.delete(name);
     else next.set(name, v);
     const url = next.toString() ? `${pathname}?${next.toString()}` : pathname;
-    if (mode === "push") router.push(url, { scroll: false });
-    else router.replace(url, { scroll: false });
+    if (mode === "push") pushDialog(url);
+    else closeDialog(url, (u) => router.replace(u, { scroll: false }));
   };
   return [value, set] as const;
 }
@@ -35,13 +39,12 @@ export function useQueryParam(name: string, fallback: string) {
 /** 打开某个对话框并带上参数（如 shop） */
 export function useOpenDialog() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   return (dialog: string, extra: Record<string, string> = {}) => {
     const next = new URLSearchParams(params.toString());
     next.set("dialog", dialog);
     for (const [k, v] of Object.entries(extra)) next.set(k, v);
-    router.push(`${pathname}?${next.toString()}`, { scroll: false });
+    pushDialog(`${pathname}?${next.toString()}`);
   };
 }
 
@@ -64,14 +67,14 @@ export function StatusText({ row }: { row: Pick<ShopRow, "status" | "issues" | "
     const first = row.issues[0];
     const reason = first.key === "zero_inbound" ? "7 天零入站" : first.key === "chat_unavailable" ? "聊天不可用" : first.key === "push_unsubscribed" ? "推送未订阅" : first.key === "metric_low" ? "指标不达标" : first.key === "auth_expiring" ? "授权快到期" : null;
     return (
-      <span className="inline-flex items-center gap-1.5 text-sm text-(--semantic-color-feedback-warning)">
+      <span className="inline-flex items-center gap-1.5 text-sm text-(--console-text-warning)">
         <AlertTriangleIcon className="size-3.5 shrink-0" aria-hidden />
         需处理{reason ? ` · ${reason}` : ""}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-(--semantic-color-feedback-success)">
+    <span className="inline-flex items-center gap-1.5 text-sm text-(--console-text-success)">
       <span className="size-1.5 rounded-full bg-current" aria-hidden />
       正常
     </span>

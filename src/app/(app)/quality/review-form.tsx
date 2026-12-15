@@ -3,6 +3,7 @@
 // 质检复核表单（FLOW-QUALITY、REQ-OPS-001）：有规则命中时先定「确认违规 / 规则误判」，再定事实「答对 / 答错 / 判不了」；
 // 答错要选这个错该谁来改（默认取建议归属），答错或确认违规要写一句说明，客服会看到。提交前按契约的同一份 zod 校验，带版本号防覆盖。
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ClipboardCheckIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -27,7 +28,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Tag, qualityKey, sampleKey } from "./quality-parts";
+import { SectionHeader, Tag, qualityKey, sampleKey } from "./quality-parts";
 
 type FieldKey = "rule" | "fact" | "attribution" | "note";
 type Draft = { rule: QualityReviewRule | null; fact: QualityReviewFact | null; attribution: QualityAttribution | null; note: string };
@@ -48,7 +49,7 @@ function validate(d: Draft, hasHits: boolean): Partial<Record<FieldKey, string>>
   return errors;
 }
 
-/** 单选组：每项一整行可点，选中项底色标出 */
+/** 单选组：每项一整行可点，选中项底色标出。行距按鼠标收紧，触屏上每行加高 */
 function Choice<T extends string>({
   name,
   legend,
@@ -68,8 +69,8 @@ function Choice<T extends string>({
 }) {
   const id = useId();
   return (
-    <FieldSet data-invalid={error ? true : undefined}>
-      <FieldLegend id={`${id}-legend`} variant="label" className="mb-0">
+    <FieldSet data-invalid={error ? true : undefined} className="gap-2 has-[>[data-slot=radio-group]]:gap-2">
+      <FieldLegend id={`${id}-legend`} variant="label" className="mb-1">
         {legend}
       </FieldLegend>
       <RadioGroup
@@ -80,21 +81,24 @@ function Choice<T extends string>({
         aria-labelledby={`${id}-legend`}
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
-        className="gap-1"
+        className="gap-0.5"
       >
         {options.map((o) => (
           <Label
             key={o.value}
             htmlFor={`${id}-${o.value}`}
-            className={cn("state-layer flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 font-normal", value === o.value && "bg-(--semantic-color-surface-selected)")}
+            className={cn(
+              "state-layer flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 leading-5 font-normal pointer-coarse:py-3",
+              value === o.value && "bg-(--semantic-color-surface-selected)",
+            )}
           >
             <RadioGroupItem id={`${id}-${o.value}`} value={o.value} className="mt-0.5" />
-            <span className="grid gap-0.5">
+            <span className="grid min-w-0 gap-0.5">
               <span className="flex flex-wrap items-center gap-2 font-medium">
                 {o.label}
                 {extra?.(o.value)}
               </span>
-              {o.hint && <span className="text-xs leading-relaxed text-(--semantic-color-text-secondary)">{o.hint}</span>}
+              {o.hint && <span className="text-xs leading-relaxed text-pretty text-muted-foreground">{o.hint}</span>}
             </span>
           </Label>
         ))}
@@ -197,8 +201,8 @@ export function ReviewForm({
   };
 
   return (
-    <form ref={formRef} noValidate onSubmit={submit} className="grid gap-5 rounded-(--semantic-radius-md) border border-border p-4" aria-label={prev ? "改判" : "复核"}>
-      <h3 className="font-semibold">{prev ? "改判" : "复核"}</h3>
+    <form ref={formRef} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-4" aria-label={prev ? "改判" : "复核"}>
+      <SectionHeader level={3} icon={ClipboardCheckIcon} hue="green" title={prev ? "改判" : "复核"} />
       {hasHits && (
         <Choice
           name="rule"
@@ -258,7 +262,7 @@ export function ReviewForm({
           {server.detail}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button type="submit" aria-disabled={save.isPending || undefined}>
           {save.isPending && <Spinner />}
           保存复核

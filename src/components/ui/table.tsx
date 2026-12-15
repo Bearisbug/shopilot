@@ -3,13 +3,20 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-/** 表格可横滚且右侧还有列时，右缘渐隐提示还能滚（RESP-016），滚到头去掉 */
-function useOverflowEnd(ref: React.RefObject<HTMLDivElement | null>) {
+/**
+ * 表格横向溢出的两个状态：scrollable 是内容比容器宽；more 是右侧还有列，右缘渐隐提示还能滚（RESP-016），滚到头去掉。
+ * 滚到头时 more 变回 false 而 scrollable 不变，判断「能不能滚」只看 scrollable
+ */
+function useOverflow(ref: React.RefObject<HTMLDivElement | null>) {
   const [more, setMore] = React.useState(false)
+  const [scrollable, setScrollable] = React.useState(false)
   React.useEffect(() => {
     const el = ref.current
     if (!el) return
-    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    const update = () => {
+      setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+      setScrollable(el.clientWidth < el.scrollWidth - 1)
+    }
     update()
     el.addEventListener("scroll", update, { passive: true })
     const ro = new ResizeObserver(update)
@@ -20,19 +27,31 @@ function useOverflowEnd(ref: React.RefObject<HTMLDivElement | null>) {
       ro.disconnect()
     }
   }, [ref])
-  return more
+  return { more, scrollable }
 }
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/**
+ * scrollLabel：表格里没有链接、按钮等可聚焦内容时传。横向溢出时容器自己进 Tab 序列并带这个名字，
+ * 键盘聚焦后用方向键横滚（A11Y-018）；放得下时不占 Tab 停靠点。表格里有可聚焦内容时不要传。
+ */
+function Table({ className, scrollLabel, ...props }: React.ComponentProps<"table"> & { scrollLabel?: string }) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const overflowEnd = useOverflowEnd(ref)
+  const { more, scrollable } = useOverflow(ref)
+  const region = !!scrollLabel && scrollable
   return (
     <div
       ref={ref}
       data-slot="table-container"
       data-hscroll="intended"
-      data-overflow-end={overflowEnd || undefined}
-      className="relative w-full overflow-x-auto data-[overflow-end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]"
+      data-overflow-end={more || undefined}
+      role={region ? "region" : undefined}
+      aria-label={region ? scrollLabel : undefined}
+      tabIndex={region ? 0 : undefined}
+      className={cn(
+        "relative w-full overflow-x-auto data-[overflow-end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]",
+        // 焦点环内缩，不被祖先的 overflow 裁掉；遮罩会连焦点环一起裁（A11Y-045），键盘聚焦期间去掉右缘渐隐
+        region && "focus-ring focus-visible:-outline-offset-2 data-[overflow-end]:focus-visible:[mask-image:none]"
+      )}
     >
       <table
         data-slot="table"
@@ -68,7 +87,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
+        "border-t bg-muted font-medium [&>tr]:last:border-b-0",
         className
       )}
       {...props}

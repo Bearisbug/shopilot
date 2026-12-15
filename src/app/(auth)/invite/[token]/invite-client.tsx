@@ -10,13 +10,14 @@ import { z } from "zod";
 import { zPassword } from "@/contracts/common";
 import type { InvitationPreview } from "@/contracts/team";
 import { PasswordInput } from "@/components/forms/password-input";
-import { LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { FieldDescription, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api } from "@/lib/api";
 import { ROLE_LABEL } from "@/lib/permissions";
+import { AuthField, AuthHeader, AuthNotice, AuthPending, authAction } from "../../auth-parts";
 
 const EXPIRED_TEXT: Record<string, string> = {
   expired: "邀请已过期（7 天有效）。请联系邀请你的管理员重新发送。",
@@ -69,103 +70,92 @@ export function InviteClient({ token }: { token: string }) {
     }
   }
 
-  if (preview.isPending) return <LoadingRows rows={3} />;
+  if (preview.isPending) return <AuthPending />;
   if (preview.isError) {
     const code = preview.error instanceof ApiError ? (preview.error.problem.code ?? "invalid") : "invalid";
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">邀请不可用</h1>
-        <p className="text-sm text-muted-foreground">{EXPIRED_TEXT[code] ?? EXPIRED_TEXT.invalid}</p>
-        {session.isPending ? null : (
-          <Button asChild variant="outline">
+      <>
+        <AuthHeader title="邀请不可用">{EXPIRED_TEXT[code] ?? EXPIRED_TEXT.invalid}</AuthHeader>
+        {/* 登录状态还没取到时先占住按钮的位置，取到后卡片高度不变 */}
+        {session.isPending ? (
+          <Skeleton aria-hidden="true" className="mt-7 h-10 w-full animate-none bg-muted motion-safe:animate-pulse" />
+        ) : (
+          <Button asChild size="lg" className={`${authAction} mt-7`}>
             {session.data ? <Link href="/wb">进入工作台</Link> : <Link href="/login">去登录</Link>}
           </Button>
         )}
-      </div>
+      </>
     );
   }
   const p = preview.data;
   const facts = (
-    <div>
-      <h1 className="text-2xl font-semibold tracking-tight">加入「{p.merchantName}」</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {p.inviterName ? `${p.inviterName} 邀请你` : "你被邀请"}以{ROLE_LABEL[p.role]}身份加入
-        {p.shopNames.length ? `，负责 ${p.shopNames.join("、")}` : ""}。邀请邮箱 {p.email}。
-      </p>
-    </div>
+    <AuthHeader title={`加入「${p.merchantName}」`}>
+      {p.inviterName ? `${p.inviterName} 邀请你` : "你被邀请"}以{ROLE_LABEL[p.role]}身份加入
+      {p.shopNames.length ? `，负责 ${p.shopNames.join("、")}` : ""}。邀请邮箱 {p.email}。
+    </AuthHeader>
   );
 
   if (p.accountExists) {
     const sameUser = p.loggedInEmail?.toLowerCase() === p.email.toLowerCase();
     return (
-      <div className="flex flex-col gap-5">
+      <>
         {facts}
-        {sameUser ? (
-          <Button disabled={busy} onClick={() => accept({})}>
-            {busy && <Spinner />}
-            接受邀请
-          </Button>
-        ) : (
-          <>
-            <p className="text-sm text-muted-foreground">
+        <div className="mt-7 flex flex-col gap-5">
+          {!sameUser && (
+            <p className="text-center text-sm text-pretty wrap-anywhere">
               {p.loggedInEmail ? `当前登录的是 ${p.loggedInEmail}，与邀请邮箱不一致。需要先退出，再用 ${p.email} 登录，登录后会回到这里。` : `这个邮箱已有 Shopilot 账号，请先用 ${p.email} 登录，登录后会回到这里。`}
             </p>
-            <Button disabled={busy} onClick={() => loginAs(p.email, Boolean(p.loggedInEmail))}>
-              {busy && <Spinner />}
+          )}
+          {error && <AuthNotice tone="error">{error}</AuthNotice>}
+          {sameUser ? (
+            <Button size="lg" className={authAction} disabled={busy} onClick={() => accept({})}>
+              {busy && <Spinner aria-hidden="true" />}
+              接受邀请
+            </Button>
+          ) : (
+            <Button size="lg" className={authAction} disabled={busy} onClick={() => loginAs(p.email, Boolean(p.loggedInEmail))}>
+              {busy && <Spinner aria-hidden="true" />}
               {p.loggedInEmail ? `退出并用 ${p.email} 登录` : `用 ${p.email} 登录`}
             </Button>
-          </>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </div>
+          )}
+        </div>
+      </>
     );
   }
 
   return (
-    <form onSubmit={form.handleSubmit((v) => accept(v))} noValidate className="flex flex-col gap-5">
+    <>
       {facts}
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="email">邮箱</FieldLabel>
-          <Input id="email" value={p.email} readOnly autoComplete="email" className="bg-muted text-muted-foreground" />
-          <FieldDescription>账号邮箱就是邀请邮箱，不能修改。</FieldDescription>
-        </Field>
-        <Controller
-          name="name"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="name">你的姓名</FieldLabel>
-              <Input {...field} id="name" autoComplete="name" aria-invalid={fieldState.invalid} />
-              {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-            </Field>
-          )}
-        />
-        <Controller
-          name="password"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="password">设置密码</FieldLabel>
-              <PasswordInput {...field} id="password" autoComplete="new-password" aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? "password-error" : "password-hint"} />
-              {fieldState.error ? <FieldError id="password-error">{fieldState.error.message}</FieldError> : <FieldDescription id="password-hint">至少 10 位</FieldDescription>}
-            </Field>
-          )}
-        />
-      </FieldGroup>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <Button type="submit" disabled={busy}>
-        {busy && <Spinner />}
-        创建账号并加入
-      </Button>
-    </form>
+      <form onSubmit={form.handleSubmit((v) => accept(v))} noValidate className="mt-7 flex flex-col gap-5">
+        <FieldGroup className="gap-4 min-[30rem]:gap-5">
+          <AuthField id="email" label="邮箱" hint="账号邮箱就是邀请邮箱，不能修改。">
+            <Input id="email" value={p.email} readOnly autoComplete="email" aria-describedby="email-hint" className="bg-muted text-muted-foreground" />
+          </AuthField>
+          <Controller
+            name="name"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <AuthField id="name" label="你的姓名" error={fieldState.error?.message}>
+                <Input {...field} id="name" autoComplete="name" aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? "name-error" : undefined} />
+              </AuthField>
+            )}
+          />
+          <Controller
+            name="password"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <AuthField id="password" label="设置密码" aside={<FieldDescription id="password-hint">至少 10 位</FieldDescription>} error={fieldState.error?.message}>
+                <PasswordInput {...field} id="password" autoComplete="new-password" aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? "password-hint password-error" : "password-hint"} />
+              </AuthField>
+            )}
+          />
+        </FieldGroup>
+        {error && <AuthNotice tone="error">{error}</AuthNotice>}
+        <Button type="submit" size="lg" className={authAction} disabled={busy}>
+          {busy && <Spinner aria-hidden="true" />}
+          创建账号并加入
+        </Button>
+      </form>
+    </>
   );
 }

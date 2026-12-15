@@ -476,12 +476,17 @@ function TargetRow({ row, app, chats, chatsLoading, defaultTarget }: { row: Row;
           </Button>
         )}
       </div>
-      {editing && <WebhookDialog shopId={row.shopId} target={t} onClose={() => setEditing(false)} />}
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="sm:max-w-lg">
+          <WebhookForm shopId={row.shopId} target={t} onClose={() => setEditing(false)} />
+        </DialogContent>
+      </Dialog>
     </li>
   );
 }
 
-function WebhookDialog({ shopId, target, onClose }: { shopId: string | null; target: FeishuTargetView | null; onClose: () => void }) {
+/** 只在弹窗内容里挂载：填的内容和报错随弹窗内容一起卸载，再次打开是一张干净的表单 */
+function WebhookForm({ shopId, target, onClose }: { shopId: string | null; target: FeishuTargetView | null; onClose: () => void }) {
   const { save } = useTargetMutations();
   const [name, setName] = useState(target?.name ?? "");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -511,48 +516,46 @@ function WebhookDialog({ shopId, target, onClose }: { shopId: string | null; tar
     );
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{shopId ? "这家店的群机器人" : "默认群的机器人"}</DialogTitle>
-          <DialogDescription>在飞书群「设置 → 群机器人 → 添加机器人 → 自定义机器人」创建，安全设置勾选「签名校验」。</DialogDescription>
-        </DialogHeader>
-        <form
-          id="feishu-webhook-form"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <FieldGroup>
-            <Field data-invalid={Boolean(errors.name)}>
-              <FieldLabel htmlFor="feishu-hook-name">群名</FieldLabel>
-              <Input id="feishu-hook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如 售后处理群" aria-invalid={Boolean(errors.name)} aria-describedby="feishu-hook-name-msg" />
-              {errors.name ? <FieldError id="feishu-hook-name-msg">{errors.name}</FieldError> : <FieldDescription id="feishu-hook-name-msg">只在 Shopilot 里显示，方便区分</FieldDescription>}
-            </Field>
-            <Field data-invalid={Boolean(errors.webhookUrl)}>
-              <FieldLabel htmlFor="feishu-hook-url">Webhook 地址</FieldLabel>
-              <PasswordInput id="feishu-hook-url" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} autoComplete="off" placeholder={target ? `已保存（…${target.webhookHint ?? ""}），重新填写可替换` : "https://open.feishu.cn/open-apis/bot/v2/hook/…"} aria-invalid={Boolean(errors.webhookUrl)} aria-describedby="feishu-hook-url-msg" />
-              {errors.webhookUrl ? <FieldError id="feishu-hook-url-msg">{errors.webhookUrl}</FieldError> : <FieldDescription id="feishu-hook-url-msg">拿到这个地址就能往群里发消息，Shopilot 加密保存</FieldDescription>}
-            </Field>
-            <Field data-invalid={Boolean(errors.secret)}>
-              <FieldLabel htmlFor="feishu-hook-secret">签名密钥</FieldLabel>
-              <PasswordInput id="feishu-hook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" placeholder={target ? "已保存，重新填写可替换" : "勾选签名校验后显示"} aria-invalid={Boolean(errors.secret)} aria-describedby={errors.secret ? "feishu-hook-secret-msg" : undefined} />
-              {errors.secret && <FieldError id="feishu-hook-secret-msg">{errors.secret}</FieldError>}
-            </Field>
-          </FieldGroup>
-        </form>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={save.isPending}>
-            取消
-          </Button>
-          <Button type="submit" form="feishu-webhook-form" disabled={save.isPending}>
-            {save.isPending && <Spinner />}
-            保存
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle>{shopId ? "这家店的群机器人" : "默认群的机器人"}</DialogTitle>
+        <DialogDescription>在飞书群「设置 → 群机器人 → 添加机器人 → 自定义机器人」创建，安全设置勾选「签名校验」。</DialogDescription>
+      </DialogHeader>
+      <form
+        id="feishu-webhook-form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <FieldGroup>
+          <Field data-invalid={Boolean(errors.name)}>
+            <FieldLabel htmlFor="feishu-hook-name">群名</FieldLabel>
+            <Input id="feishu-hook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如 售后处理群" aria-invalid={Boolean(errors.name)} aria-describedby="feishu-hook-name-msg" />
+            {errors.name ? <FieldError id="feishu-hook-name-msg">{errors.name}</FieldError> : <FieldDescription id="feishu-hook-name-msg">只在 Shopilot 里显示，方便区分</FieldDescription>}
+          </Field>
+          <Field data-invalid={Boolean(errors.webhookUrl)}>
+            <FieldLabel htmlFor="feishu-hook-url">Webhook 地址</FieldLabel>
+            <PasswordInput id="feishu-hook-url" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} autoComplete="off" placeholder={target ? `已保存（…${target.webhookHint ?? ""}），重新填写可替换` : "https://open.feishu.cn/open-apis/bot/v2/hook/…"} aria-invalid={Boolean(errors.webhookUrl)} aria-describedby="feishu-hook-url-msg" />
+            {errors.webhookUrl ? <FieldError id="feishu-hook-url-msg">{errors.webhookUrl}</FieldError> : <FieldDescription id="feishu-hook-url-msg">拿到这个地址就能往群里发消息，Shopilot 加密保存</FieldDescription>}
+          </Field>
+          <Field data-invalid={Boolean(errors.secret)}>
+            <FieldLabel htmlFor="feishu-hook-secret">签名密钥</FieldLabel>
+            <PasswordInput id="feishu-hook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" placeholder={target ? "已保存，重新填写可替换" : "勾选签名校验后显示"} aria-invalid={Boolean(errors.secret)} aria-describedby={errors.secret ? "feishu-hook-secret-msg" : undefined} />
+            {errors.secret && <FieldError id="feishu-hook-secret-msg">{errors.secret}</FieldError>}
+          </Field>
+        </FieldGroup>
+      </form>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose} disabled={save.isPending}>
+          取消
+        </Button>
+        <Button type="submit" form="feishu-webhook-form" disabled={save.isPending}>
+          {save.isPending && <Spinner />}
+          保存
+        </Button>
+      </DialogFooter>
+    </>
   );
 }

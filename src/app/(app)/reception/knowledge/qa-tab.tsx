@@ -127,6 +127,12 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <InputGroup className="h-8 w-full @lg:w-60">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜各语言的问法或回复" aria-label="搜各语言的问法或回复" />
+        </InputGroup>
         <Select value={status} onValueChange={(v) => update({ qaStatus: v === "published" ? null : v })}>
           <SelectTrigger size="sm" aria-label="按状态筛选">
             <SelectValue />
@@ -140,12 +146,6 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
             ))}
           </SelectContent>
         </Select>
-        <InputGroup className="h-8 w-full @lg:w-52">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜各语言的问法或回复" aria-label="搜各语言的问法或回复" />
-        </InputGroup>
         <ProductFilter value={product} onChange={(v) => update({ qaProduct: v === "all" ? null : v })} products={products.data?.items ?? []} />
         <Select value={stage} onValueChange={(v) => update({ qaStage: v === "all" ? null : v })}>
           <SelectTrigger size="sm" aria-label="按服务阶段筛选">
@@ -252,7 +252,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
             <TableHead className="hidden w-24 @3xl:table-cell">阶段</TableHead>
             <TableHead className="hidden w-28 @4xl:table-cell">站点</TableHead>
             <TableHead className="hidden w-28 @xl:table-cell">更新时间</TableHead>
-            <TableHead className="w-28">
+            <TableHead className="w-10 @xl:w-28">
               <span className="sr-only">操作</span>
             </TableHead>
           </TableRow>
@@ -264,23 +264,27 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
             return (
               <TableRow key={qa.id} className="state-layer cursor-pointer align-top" onClick={() => onOpen(qa.id)}>
                 <TableCell className="py-3 whitespace-normal">
-                  <button type="button" className="focus-ring rounded-sm text-left font-medium [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), onOpen(qa.id))}>
-                    {qa.questions[0]}
-                  </button>
-                  {more > 0 && <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">另 {more} 个问法</span>}
+                  {/* 标题放得下时「另 N 个问法」跟在同一行，放不下时整块落到标题下一行，不夹在折行中间 */}
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <button type="button" className="focus-ring min-w-0 rounded-sm text-left font-medium text-balance [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), onOpen(qa.id))}>
+                      {qa.questions[0]}
+                    </button>
+                    {more > 0 && <span className="text-xs whitespace-nowrap text-muted-foreground">另 {more} 个问法</span>}
+                  </div>
                   <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{qa.answer}</p>
-                  {qa.answerVariants.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">其他版本 · {qa.answerVariants.map((v) => LANG_LABEL[v.lang]).join("、")}</p>}
+                  {qa.answerVariants.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">另有{qa.answerVariants.map((v) => LANG_LABEL[v.lang]).join("、")}版回复</p>}
                   <p className="mt-1 text-xs text-muted-foreground @3xl:hidden">
                     {productsText(qa.products)} · {stageText(qa.stage)} · {marketsText(qa.markets)}
                   </p>
                   {qa.status === "published" && !qa.embedded && <p className="mt-1 text-xs text-(--semantic-color-feedback-warning)">检索向量生成中，最多 5 分钟后 AI 才能检索到</p>}
                 </TableCell>
-                <TableCell className="hidden py-3 whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @3xl:table-cell">{productsText(qa.products)}</TableCell>
-                <TableCell className="hidden py-3 text-muted-foreground @3xl:table-cell">{stageText(qa.stage)}</TableCell>
-                <TableCell className="hidden py-3 whitespace-normal text-muted-foreground @4xl:table-cell">{marketsText(qa.markets)}</TableCell>
-                <TableCell className="hidden py-3 text-muted-foreground tabular-nums @xl:table-cell">{inTz(qa.updatedAt ?? qa.createdAt, tz)}</TableCell>
+                <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{productsText(qa.products)}</TableCell>
+                <TableCell className="hidden py-3 @3xl:table-cell">{stageText(qa.stage)}</TableCell>
+                <TableCell className="hidden py-3 whitespace-normal @4xl:table-cell">{marketsText(qa.markets)}</TableCell>
+                <TableCell className="hidden py-3 tabular-nums @xl:table-cell">{inTz(qa.updatedAt ?? qa.createdAt, tz)}</TableCell>
                 <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex justify-end gap-1">
+                  {/* 窄屏三个按钮竖排，把横向宽度让给问法与回复 */}
+                  <div className="flex flex-col items-end gap-1 @xl:flex-row @xl:justify-end">
                     <Button variant="ghost" size="icon-sm" aria-label={`编辑「${qa.questions[0]}」`} onClick={() => onOpen(qa.id)}>
                       <PencilIcon />
                     </Button>

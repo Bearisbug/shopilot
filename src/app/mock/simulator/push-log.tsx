@@ -7,7 +7,7 @@ import { eventLabel, shortTime } from "./client";
 import { ActButton, Dot, Hint, SectionTitle } from "./ui";
 
 export function PushLog({ data, shops }: { data: SimState | undefined; shops: SimShop[] }) {
-  if (!data) return <Skeleton className="h-40" />;
+  if (!data) return <Skeleton className="h-40 animate-none motion-safe:animate-pulse" />;
   const names = new Map(shops.map((s) => [`${s.platform}:${s.shopId}`, s.name]));
   return (
     <div>

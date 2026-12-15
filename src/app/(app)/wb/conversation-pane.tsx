@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, ClipboardListIcon, CopyIcon, EllipsisIcon, GraduationCapIcon, HandIcon, ImagePlusIcon, LoaderCircleIcon, PanelRightIcon, SearchIcon, TimerIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, ClipboardListIcon, CopyIcon, EllipsisIcon, GraduationCapIcon, HandIcon, ImagePlusIcon, LoaderCircleIcon, PanelRightIcon, SearchIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
 import type { BuyerOrder, ConversationDetail, DraftItem, MessageItem, ProductCardInfo } from "@/contracts/conversations";
@@ -23,7 +23,7 @@ import { ConversationSearch } from "./conversation-search";
 import { LearningBar, useLearnedMessages } from "./learning-bar";
 import { Timeline } from "./timeline";
 import { useHistoryTranslations } from "./use-history-translations";
-import { Avatar, focusReply, HANDOFF_LABEL, listItemFor, PlatformTag, PollErrorBar, readReply, rememberClaimLost, useBuyer, useConversation, useProductProgress, useReplyText, useWbParams, waitText, writeReply } from "./wb-shared";
+import { Avatar, focusReply, HANDOFF_LABEL, listItemFor, PANE_MEASURE, PlatformTag, PollErrorBar, readReply, rememberClaimLost, Tag, type Tone, useBuyer, useConversation, useProductProgress, useReplyText, useWbParams, WaitNote, writeReply } from "./wb-shared";
 
 export function ConversationPane({ id }: { id: string }) {
   const q = useConversation(id);
@@ -47,6 +47,7 @@ export function ConversationPane({ id }: { id: string }) {
   const [focusMsg, setFocusMsg] = useState<{ id: string; seq: number } | null>(null);
   const [revealing, setRevealing] = useState(false);
   const jumpSeq = useRef(0);
+  const moreActions = useRef<HTMLButtonElement>(null);
   // 拖文件进对话栏：输入框在时由它登记接收函数；不能发送时为 null，不接收
   const dropTarget = useRef<((files: File[]) => void) | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -99,7 +100,7 @@ export function ConversationPane({ id }: { id: string }) {
   const gone = q.error instanceof ApiError && q.error.status === 404;
   if (gone || !q.data) {
     return (
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center bg-card p-6">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center bg-background p-6">
         {gone ? <Gone id={id} lostTo={qc.getQueryData<string>(["claim-lost", id])} wasMine={!!q.data && q.data.conversation.claimedBy?.id === me.data?.active.membershipId} /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       </section>
     );
@@ -138,7 +139,13 @@ export function ConversationPane({ id }: { id: string }) {
     setSearching(false);
     setHighlight("");
     setRevealing(false);
-    requestAnimationFrame(() => document.getElementById("wb-search-toggle")?.focus());
+    // 搜索栏卸下后焦点掉到页面上，交回当前看得见的入口：宽栏是「在会话中搜索」；窄栏它收进了菜单，回到「更多操作」。
+    // 焦点已经在别的控件上（点的就是入口本身、菜单关闭后已回到触发按钮）就不动
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      [document.getElementById("wb-search-toggle"), moreActions.current].find((el) => el?.getClientRects().length)?.focus();
+    });
   };
 
   // 拖进来的是文件、输入框也在时才显示遮罩；进出子元素会成对触发 enter / leave，按层数计
@@ -176,11 +183,11 @@ export function ConversationPane({ id }: { id: string }) {
 
   return (
     <section aria-label={`与 ${d.conversation.buyerName} 的会话`} className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background" {...drop}>
-      <Header d={d} tz={tz} canSendDraft={!!reviewDraft && d.permissions.canSend && d.conversation.canReply} learning={learnPicked !== null} onLearn={() => setLearnPicked(learnPicked ? null : new Set())} searching={searching} onSearch={() => (searching ? closeSearch() : setSearching(true))} />
+      <Header d={d} tz={tz} canSendDraft={!!reviewDraft && d.permissions.canSend && d.conversation.canReply} learning={learnPicked !== null} onLearn={() => setLearnPicked(learnPicked ? null : new Set())} searching={searching} onSearch={() => (searching ? closeSearch() : setSearching(true))} moreRef={moreActions} />
       {searching && <ConversationSearch conversationId={id} revealing={revealing} onJump={jumpTo} onQuery={setHighlight} onClose={closeSearch} />}
-      {q.isError && <PollErrorBar className="mx-4 mt-2 shrink-0" onRetry={() => q.refetch()} />}
-      {/* 时间线至少留 min(10rem, 28dvh)：长草稿、附件、输入区再高也不把会话挤没（320×568 验收），多出的高度由草稿卡在卡内滚动让出 */}
-      <div className="flex min-h-[min(10rem,28dvh)] flex-1 flex-col">
+      {q.isError && <PollErrorBar className={cn(PANE_MEASURE, "mt-2 shrink-0")} onRetry={() => q.refetch()} />}
+      {/* 时间线至少留视口高度的 22%（4.5rem 到 10rem 之间）：草稿、附件、输入区再高也不把会话挤没，放不下的部分在下面的回复区里滚动 */}
+      <div className="flex min-h-[clamp(4.5rem,22dvh,10rem)] flex-1 flex-col">
         <Timeline
           key={id}
           conversationId={id}
@@ -218,27 +225,33 @@ export function ConversationPane({ id }: { id: string }) {
           }
         />
       </div>
-      {learnPicked ? (
-        <LearningBar conversationId={id} picked={learnPicked} onCancel={() => setLearnPicked(null)} onDone={() => setLearnPicked(null)} />
-      ) : (
-        <>
-          {reviewDraft && <DraftCard detail={d} draft={reviewDraft} onEdit={startEdit} />}
-          <Footer
-            d={d}
-            dropTargetRef={dropTarget}
-            editing={editing}
-            onDoneEditing={() => setEditing(null)}
-            onCancelEditing={() => {
-              if (editing) writeReply(id, editing.before);
-              setEditing(null);
-              focusReply();
-            }}
-          />
-        </>
-      )}
+      {/* 回复区：草稿卡与输入区各占一块、按内容定高，谁也不压缩谁。会话头和时间线的最小高度之外放不下时（手机键盘弹起、横屏）在本区内滚动。
+          外层倒序排列，滚动位置贴底：视口高度变化时输入框和发送留在原处，草稿往上滚着看（TC-CONV-095） */}
+      <div className="flex min-h-0 flex-col-reverse overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin]">
+        <div className="flex shrink-0 flex-col">
+          {learnPicked ? (
+            <LearningBar conversationId={id} picked={learnPicked} onCancel={() => setLearnPicked(null)} onDone={() => setLearnPicked(null)} />
+          ) : (
+            <>
+              {reviewDraft && <DraftCard detail={d} draft={reviewDraft} onEdit={startEdit} />}
+              <Footer
+                d={d}
+                dropTargetRef={dropTarget}
+                editing={editing}
+                onDoneEditing={() => setEditing(null)}
+                onCancelEditing={() => {
+                  if (editing) writeReply(id, editing.before);
+                  setEditing(null);
+                  focusReply();
+                }}
+              />
+            </>
+          )}
+        </div>
+      </div>
       {dragging && (
-        <div aria-hidden className="pointer-events-none absolute inset-2 z-10 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-(--semantic-color-text-link) bg-card/90 text-sm font-medium animate-in fade-in">
-          <ImagePlusIcon className="size-6 text-(--semantic-color-text-link)" />
+        <div aria-hidden className="pointer-events-none absolute inset-2 z-10 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-(--semantic-color-dashboard-blue-solid) bg-(--semantic-color-dashboard-blue-tint)/95 text-sm font-medium animate-in fade-in">
+          <ImagePlusIcon className="size-6 text-(--semantic-color-dashboard-blue-text)" />
           松开添加到附件
         </div>
       )}
@@ -275,14 +288,11 @@ export function ConversationPane({ id }: { id: string }) {
 
 /** 会话看不到了（404）：并发认领输给同事（员工看不到同事处理中的会话），或已删除、不在可见范围 */
 function Gone({ id, lostTo, wasMine }: { id: string; lostTo?: string; wasMine: boolean }) {
-  const { params } = useWbParams();
-  const listParams = new URLSearchParams(params.toString());
-  listParams.delete("dialog");
-  listParams.delete("panel");
+  const { hrefFor } = useWbParams();
   return (
     <div className="flex max-w-sm flex-col items-center gap-2 text-center">
-      <p className="text-sm font-medium">{lostTo ? `${lostTo} 已认领这个会话` : wasMine ? "这个会话已不在你名下" : "找不到或已删除"}</p>
-      <p className="text-sm text-muted-foreground">
+      <p className="font-medium">{lostTo ? `${lostTo} 已认领这个会话` : wasMine ? "这个会话已不在你名下" : "找不到或已删除"}</p>
+      <p className="text-sm leading-6 text-foreground/70">
         {lostTo
           ? "同事处理中的会话只有组长和管理员能查看，回到列表接待其他买家。"
           : wasMine
@@ -290,7 +300,7 @@ function Gone({ id, lostTo, wasMine }: { id: string; lostTo?: string; wasMine: b
             : "会话可能已被删除，或不在你负责的店铺与可见范围内。"}
       </p>
       <Button asChild variant="outline" size="sm" className="mt-2">
-        <Link href={`/wb${listParams.toString() ? `?${listParams.toString()}` : ""}`}>回到会话列表</Link>
+        <Link href={hrefFor()}>回到会话列表</Link>
       </Button>
       <UnsentReply id={id} className="mt-4 w-full text-left" />
     </div>
@@ -302,8 +312,8 @@ function UnsentReply({ id, className }: { id: string; className?: string }) {
   const [text, setText] = useReplyText(id);
   if (!text.trim()) return null;
   return (
-    <div className={cn("rounded-md border border-border px-3 py-2", className)}>
-      <p className="text-xs text-muted-foreground">你未发出的回复</p>
+    <div className={cn("rounded-lg border border-border bg-card px-3 py-2.5", className)}>
+      <p className="text-xs font-medium text-foreground/65">你未发出的回复</p>
       <p className="mt-1 line-clamp-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
       <div className="mt-2 flex gap-2">
         <Button
@@ -327,19 +337,27 @@ function UnsentReply({ id, className }: { id: string; className?: string }) {
   );
 }
 
-function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch }: { d: ConversationDetail; tz: string; canSendDraft: boolean; learning: boolean; onLearn: () => void; searching: boolean; onSearch: () => void }) {
+/** 「已认领」提示的停留时长，与全局通知的默认时长一致 */
+const CLAIMED_NOTE_MS = 4000;
+
+function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, moreRef }: { d: ConversationDetail; tz: string; canSendDraft: boolean; learning: boolean; onLearn: () => void; searching: boolean; onSearch: () => void; moreRef: React.Ref<HTMLButtonElement> }) {
   const c = d.conversation;
-  const { set, params } = useWbParams();
-  const listParams = new URLSearchParams(params.toString());
-  listParams.delete("dialog");
-  listParams.delete("panel");
-  const listHref = `/wb${listParams.toString() ? `?${listParams.toString()}` : ""}`;
+  const buyerHintId = useId();
+  const { set, hrefFor } = useWbParams();
+  const listHref = hrefFor();
   const qc = useQueryClient();
   const me = useMe();
+  // 刚认领成功的会话 id：提示只显示在这个会话的会话头下沿
+  const [claimedId, setClaimedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!claimedId) return;
+    const timer = setTimeout(() => setClaimedId(null), CLAIMED_NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [claimedId]);
   const claim = useMutation({
     mutationFn: () => api.post(`/api/v1/conversations/${c.id}/claim`, { version: c.version }),
     onSuccess: () => {
-      toast.success("已认领");
+      setClaimedId(c.id);
       // 认领按钮随即消失，焦点交给输入框，接着就能回复
       focusReply();
     },
@@ -354,76 +372,84 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch }:
     },
   });
   const mine = c.claimedBy?.id === me.data?.active.membershipId;
-  const stateText =
-    c.handlingState === "human"
-      ? c.claimedBy
-        ? mine
-          ? "我处理中"
-          : (
-              <span className="flex min-w-0 gap-1">
-                <span className="truncate">{c.claimedBy.name}</span>
-                <span className="shrink-0">处理中</span>
-              </span>
-            )
-        : "平台后台已有人回复"
-      : c.handlingState === "bot"
-        ? d.draft
-          ? "AI 草稿待审"
-          : "AI 接待中"
-        : c.handlingState === "awaiting_human"
-          ? `待认领${c.handoffReason ? ` · ${HANDOFF_LABEL[c.handoffReason] ?? c.handoffReason}` : ""}`
-          : "已结束";
+  // 状态签的颜色与列表行一致：蓝 = 我处理中，青 = AI，琥珀 = 待认领，其余中性
+  let stateTone: Tone = "neutral";
+  let stateText: React.ReactNode = "已结束";
+  if (c.handlingState === "human") {
+    if (!c.claimedBy) stateText = "平台后台已有人回复";
+    else if (mine) {
+      stateTone = "blue";
+      stateText = "我处理中";
+    } else
+      stateText = (
+        <>
+          <span className="truncate">{c.claimedBy.name}</span>
+          <span className="shrink-0">处理中</span>
+        </>
+      );
+  } else if (c.handlingState === "bot") {
+    stateTone = "cyan";
+    stateText = d.draft ? "AI 草稿待审" : "AI 接待中";
+  } else if (c.handlingState === "awaiting_human") {
+    stateTone = "amber";
+    stateText = <span className="truncate">{`待认领${c.handoffReason ? ` · ${HANDOFF_LABEL[c.handoffReason] ?? c.handoffReason}` : ""}`}</span>;
+  }
 
   const endLabel = c.shop.readOnly ? "结束会话（只读接入，只在 Shopilot 内结束）" : c.shop.platform === "tiktok" ? "结束会话（同步结束 TikTok 会话）" : "结束会话（Shopee 没有结束会话接口，只在 Shopilot 内结束）";
   const transferLabel = c.claimedBy && !mine ? "改派给其他同事" : "转交给同事";
 
   return (
-    <div className="@container/head shrink-0 border-b bg-card px-2 py-2 md:px-4 md:pt-3 md:pb-2.5">
-      {/* 买家名至少留 12rem；按钮和它并排放不下时整排换到下一行（RESP-036）。
-          头部窄于 28rem（手机）时收起头像，只留认领，其余操作收进「更多操作」菜单，买家名与按钮保持一行 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 @max-md/head:gap-x-1">
-        <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3 @max-md/head:basis-32 @max-md/head:gap-1">
+    // relative z-1：下沿的认领提示以会话头为定位基准，并随会话头盖在后面的搜索条和时间线之上；拖拽遮罩是 z-10，仍在最上
+    <div className="@container/head relative z-1 shrink-0 border-b bg-card px-2 pt-1.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
+      {/* 身份信息和操作并排，按会话头自身的宽度分三档（占位 ConversationPlaceholder 用同一组阈值）：
+          34rem 起放头像、间距宽松；28rem 到 34rem 收起头像、收紧间距，图标仍直接可点（双栏 768 到 847、三栏 1075 到 1211 的视口落在这一档）；
+          窄于 28rem 只留认领，其余操作收进「更多操作」菜单。
+          手机单栏（md 以下）整行图标要到 36rem 才放：五个图标加认领之外还留得下约 12rem 的买家名与店铺名，再窄就用「更多操作」；
+          头像不放（列表里刚看过），「买家与订单」由买家名按钮打开，不另放图标（TC-CONV-108）。
+          名称放不下时截断；连 8rem（宽档 12rem）都留不出时操作才整排换到下一行（RESP-036） */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 @max-[34rem]/head:gap-x-1">
+        <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3 max-md:gap-1 @max-[34rem]/head:basis-32 @max-[34rem]/head:gap-1">
           <Button asChild variant="ghost" size="icon-sm" className="-ml-1 size-11 md:hidden">
             <Link href={listHref} aria-label="返回会话列表">
               <ChevronLeftIcon />
             </Link>
           </Button>
-          <Avatar name={c.buyerName} src={c.buyerAvatarUrl} className="@max-md/head:hidden" />
+          <Avatar name={c.buyerName} src={c.buyerAvatarUrl} className="size-9 max-md:hidden @max-[34rem]/head:hidden" />
           <div className="min-w-0 flex-1">
+            {/* 名称由买家名、平台站点、店铺名读出，与屏幕上的字一致；点开后的去向放在描述里 */}
             <button
               type="button"
-              aria-label={`查看 ${c.buyerName} 的买家与订单`}
+              aria-describedby={buyerHintId}
               aria-haspopup="dialog"
               onClick={() => set({ panel: "buyer" }, "push")}
               className="state-layer focus-ring flex min-h-11 w-full flex-col items-start justify-center rounded-sm text-left @min-[60rem]/wb:hidden"
             >
               <span className="flex w-full items-center gap-1">
-                <span className="min-w-0 truncate font-semibold">{c.buyerName}</span>
-                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 truncate leading-5 font-semibold">{c.buyerName}</span>
+                <ChevronRightIcon className="size-4 shrink-0 text-foreground/60" aria-hidden="true" />
               </span>
-              <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground">
-                <PlatformTag platform={c.shop.platform} market={c.shop.market} className="border-0 px-0" />
+              <span className="flex w-full items-center gap-1.5 text-xs leading-5 text-foreground/65">
+                <PlatformTag platform={c.shop.platform} market={c.shop.market} className="border-0 px-0 text-foreground/65" />
                 <span className="min-w-0 truncate" title={c.shop.name}>{c.shop.name}</span>
               </span>
             </button>
+            <span id={buyerHintId} hidden>查看买家与订单</span>
             <p className="hidden min-w-0 items-center gap-2 @min-[60rem]/wb:flex">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="min-w-0 truncate font-semibold">{c.buyerName}</span>
+                  <span className="min-w-0 truncate leading-5 font-semibold">{c.buyerName}</span>
                 </TooltipTrigger>
                 <TooltipContent>{c.buyerName}</TooltipContent>
               </Tooltip>
               <PlatformTag platform={c.shop.platform} market={c.shop.market} />
             </p>
-            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              {c.buyerKind === "affiliate" && <span>达人会话</span>}
-              <span className="hidden truncate @min-[60rem]/wb:inline" title={c.shop.name}>{c.shop.name}</span>
-              <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{stateText}</span>
-            </p>
+            <p className="mt-0.5 hidden truncate text-xs leading-5 text-foreground/65 @min-[60rem]/wb:block" title={c.shop.name}>{c.shop.name}</p>
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-1.5 @max-md/head:gap-0.5">
-          <div className="flex items-center gap-1.5 @max-md/head:hidden">
+        <div className="ml-auto flex items-center gap-1 @max-[34rem]/head:gap-0.5">
+          {/* 触屏宽度（md 以下）图标按钮与「认领」同为 44px，按钮之间不再另留缝，买家名和这组按钮仍在同一行；紧凑档同样不留缝，按钮尺寸不变 */}
+          {/* 这排图标与下面的「更多操作」任何宽度都只显示其一：md 起以 28rem 为界，md 以下以 36rem 为界，两边的条件互补 */}
+          <div className="flex items-center gap-1 max-md:gap-0 @max-[34rem]/head:gap-0 @max-md/head:hidden max-md:@max-[36rem]/head:hidden">
             {d.permissions.canUnclaim && (
               <IconAction label="取消认领（放回待认领）" onClick={() => set({ dialog: "unclaim" }, "push")}>
                 <UserMinusIcon />
@@ -453,7 +479,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch }:
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label="更多操作" className="max-md:size-11 @md/head:hidden">
+                  <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="更多操作" className="text-foreground/70 max-md:size-11 md:@md/head:hidden max-md:@min-[36rem]/head:hidden">
                     <EllipsisIcon />
                   </Button>
                 </DropdownMenuTrigger>
@@ -497,13 +523,13 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch }:
             </DropdownMenuContent>
           </DropdownMenu>
           {/* 右栏并排时（工作台宽度够放三栏，见 BuyerColumn）不需要抽屉入口 */}
-          <IconAction label="买家与订单" className="@max-md/head:hidden @min-[60rem]/wb:hidden" onClick={() => set({ panel: "buyer" }, "push")}>
+          <IconAction label="买家与订单" className="max-md:hidden @max-md/head:hidden @min-[60rem]/wb:hidden" onClick={() => set({ panel: "buyer" }, "push")}>
             <PanelRightIcon />
           </IconAction>
           {/* 草稿可直接发送时，实心按钮留给「认领并发送」。 */}
           {d.permissions.canClaim && (
             <>
-              <span aria-hidden className="mx-0.5 h-5 w-px bg-border @max-md/head:hidden" />
+              <span aria-hidden className="mx-1 h-5 w-px bg-border @max-[34rem]/head:hidden max-md:@max-[36rem]/head:hidden" />
               <Button size="sm" variant={canSendDraft ? "outline" : "default"} disabled={claim.isPending} onClick={() => claim.mutate()} className="px-3.5 max-md:h-11 max-md:px-2.5">
                 {claim.isPending ? <LoaderCircleIcon className="animate-spin" /> : <HandIcon />}
                 认领
@@ -512,25 +538,31 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch }:
           )}
         </div>
       </div>
-      {(c.waitingSinceSec !== null || c.shop.status !== "connected") && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {c.waitingSinceSec !== null && (
-            <span className={cn("inline-flex items-center gap-1 font-medium", c.overdue ? "text-destructive" : c.waitingSinceSec >= c.responseSlaMinutes * 30 && "text-(--semantic-color-feedback-warning)")}>
-              {c.overdue ? <TriangleAlertIcon className="size-3.5" aria-hidden="true" /> : <TimerIcon className="size-3.5" aria-hidden="true" />}
-              {c.waitingSinceSec < 60 ? "买家等待不到 1 分钟" : `买家已等 ${waitText(c.waitingSinceSec)}`}
-              {c.overdue ? "，超过接待时限" : ""}
-            </span>
-          )}
-          {c.waitingSinceSec !== null && <span className="whitespace-nowrap">接待时限 {c.responseSlaMinutes} 分钟</span>}
-          {c.shop.status !== "connected" && (
-            <span className="inline-flex items-center gap-1 font-medium text-destructive">
-              <TriangleAlertIcon className="size-3.5" aria-hidden="true" />
-              {c.shop.status === "disconnected" ? "店铺已断开，暂时不能发送" : "店铺授权已失效，暂时不能发送"}
-            </span>
-          )}
-          {c.lastBuyerAt && c.waitingSinceSec === null && <span>买家最后发言 {inTz(c.lastBuyerAt, tz, "MM-dd HH:mm")}</span>}
-        </div>
-      )}
+      {/* 状态行每个会话都有：处理状态在前，买家在等时接等待时长与接待时限，没在等时写买家最后发言的时间。切会话时会话头的高度不变 */}
+      <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-foreground/70 max-md:px-2 md:mt-2">
+        <Tag tone={stateTone}>{stateText}</Tag>
+        {c.buyerKind === "affiliate" && <Tag>达人会话</Tag>}
+        {c.waitingSinceSec !== null && (
+          <WaitNote sec={c.waitingSinceSec} overdue={c.overdue} late={c.waitingSinceSec >= c.responseSlaMinutes * 30} />
+        )}
+        {c.waitingSinceSec !== null && <span className="whitespace-nowrap tabular-nums">接待时限 {c.responseSlaMinutes} 分钟</span>}
+        {c.waitingSinceSec === null && c.lastBuyerAt && <span className="whitespace-nowrap tabular-nums">买家最后发言 {inTz(c.lastBuyerAt, tz, "MM-dd HH:mm")}</span>}
+        {c.shop.status !== "connected" && (
+          <span className="inline-flex items-center gap-1 font-medium text-destructive">
+            <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            {c.shop.status === "disconnected" ? "店铺已断开，暂时不能发送" : "店铺授权已失效，暂时不能发送"}
+          </span>
+        )}
+      </div>
+      {/* 认领成功的提示：悬在会话头下沿，不占高度、不接点击，买家名和「更多操作」菜单不被挡住。容器常驻，文字填进来时读屏才会播报 */}
+      <div role="status" className="pointer-events-none absolute inset-x-0 top-full flex justify-center pt-2">
+        {claimedId === c.id && (
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-popover ps-2.5 pe-3.5 text-sm font-medium text-popover-foreground shadow-float duration-(--semantic-motion-duration-fast) motion-safe:animate-in motion-safe:fade-in">
+            <CircleCheckIcon className="size-4 shrink-0 text-(--semantic-color-feedback-success)" aria-hidden="true" />
+            已认领
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -539,7 +571,7 @@ function IconAction({ id, label, onClick, children, className, pressed }: { id?:
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button id={id} variant="ghost" size="icon-sm" aria-label={label} aria-pressed={pressed} onClick={onClick} className={cn("text-muted-foreground", pressed && "bg-accent text-(--semantic-color-text-link)", className)}>
+        <Button id={id} variant="ghost" size="icon-sm" aria-label={label} aria-pressed={pressed} onClick={onClick} className={cn("text-foreground/70 max-md:size-11", pressed && "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)", className)}>
           {children}
         </Button>
       </TooltipTrigger>
@@ -565,9 +597,11 @@ function Footer({ d, dropTargetRef, editing, onDoneEditing, onCancelEditing }: {
         : "当前角色不能在这个会话里发送。");
   if (reason) {
     return (
-      <div className="shrink-0 border-t border-border px-4 py-3">
-        <p className="text-sm text-muted-foreground">{reason}</p>
-        <UnsentReply id={c.id} className="mt-2" />
+      <div className="shrink-0 border-t border-border bg-card py-3">
+        <div className={PANE_MEASURE}>
+          <p className="text-sm leading-6 text-foreground/70">{reason}</p>
+          <UnsentReply id={c.id} className="mt-2 bg-background" />
+        </div>
       </div>
     );
   }

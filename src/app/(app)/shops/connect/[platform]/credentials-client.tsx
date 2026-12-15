@@ -248,7 +248,7 @@ function ShopeeCredentials({ draft }: { draft: ConnectDraft }) {
         </ul>
 
         {sandbox && (
-          <div role="alert" className="mt-3 rounded-md bg-(--semantic-color-surface-warm) p-3 text-sm">
+          <div role="alert" className="mt-3 rounded-md bg-(--semantic-color-feedback-warning-soft) p-3 text-sm">
             <p className="flex items-center gap-2 font-medium">
               <AlertTriangleIcon className="size-4 text-(--semantic-color-feedback-warning)" aria-hidden />
               这是沙箱凭证，请换成 Live
@@ -263,7 +263,7 @@ function ShopeeCredentials({ draft }: { draft: ConnectDraft }) {
           </div>
         )}
         {failure?.kind === "occupied" && (
-          <div role="alert" className="mt-3 rounded-md bg-(--semantic-color-surface-warm) p-3 text-sm">
+          <div role="alert" className="mt-3 rounded-md bg-(--semantic-color-feedback-warning-soft) p-3 text-sm">
             <p className="flex items-start gap-2 font-medium">
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
               这个应用的推送现在发往另一个系统
@@ -284,7 +284,7 @@ function ShopeeCredentials({ draft }: { draft: ConnectDraft }) {
           </div>
         )}
         {failure?.kind === "other" && (
-          <p role="alert" className="mt-3 rounded-md bg-muted p-3 text-sm [overflow-wrap:anywhere] text-destructive">
+          <p role="alert" className="mt-3 rounded-md bg-(--semantic-color-feedback-error-soft) p-3 text-sm [overflow-wrap:anywhere] text-destructive">
             {failure.text}
           </p>
         )}

@@ -1,0 +1,166 @@
+{
+ "new": [
+  {
+   "kind": "new",
+   "visible": true,
+   "titleFirst": true,
+   "pending": false,
+   "described": true,
+   "roleQuery": false,
+   "count": 1,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    320,
+    240
+   ],
+   "other": 2,
+   "pass": false,
+   "width": 1440,
+   "colorScheme": "light"
+  },
+  {
+   "kind": "new",
+   "visible": true,
+   "titleFirst": true,
+   "pending": false,
+   "described": true,
+   "roleQuery": false,
+   "count": 1,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    320,
+    240
+   ],
+   "other": 2,
+   "pass": false,
+   "width": 1440,
+   "colorScheme": "dark"
+  },
+  {
+   "kind": "new",
+   "visible": true,
+   "titleFirst": true,
+   "pending": false,
+   "described": true,
+   "roleQuery": false,
+   "count": 1,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    256,
+    240
+   ],
+   "other": 2,
+   "pass": false,
+   "width": 320,
+   "colorScheme": "light"
+  },
+  {
+   "kind": "new",
+   "visible": true,
+   "titleFirst": true,
+   "pending": false,
+   "described": true,
+   "roleQuery": false,
+   "count": 1,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    256,
+    240
+   ],
+   "other": 2,
+   "pass": false,
+   "width": 320,
+   "colorScheme": "dark"
+  }
+ ],
+ "seen": [
+  {
+   "kind": "seen",
+   "visible": false,
+   "titleFirst": true,
+   "pending": false,
+   "described": false,
+   "roleQuery": false,
+   "count": 0,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    320,
+    240
+   ],
+   "other": 2,
+   "pass": true,
+   "width": 1440,
+   "colorScheme": "light"
+  },
+  {
+   "kind": "seen",
+   "visible": false,
+   "titleFirst": true,
+   "pending": false,
+   "described": false,
+   "roleQuery": false,
+   "count": 0,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    320,
+    240
+   ],
+   "other": 2,
+   "pass": true,
+   "width": 1440,
+   "colorScheme": "dark"
+  },
+  {
+   "kind": "seen",
+   "visible": false,
+   "titleFirst": true,
+   "pending": false,
+   "described": false,
+   "roleQuery": false,
+   "count": 0,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    256,
+    240
+   ],
+   "other": 2,
+   "pass": true,
+   "width": 320,
+   "colorScheme": "light"
+  },
+  {
+   "kind": "seen",
+   "visible": false,
+   "titleFirst": true,
+   "pending": false,
+   "described": false,
+   "roleQuery": false,
+   "count": 0,
+   "labelSource": "contents",
+   "fullText": false,
+   "controlMatch": 0,
+   "size": [
+    256,
+    240
+   ],
+   "other": 2,
+   "pass": true,
+   "width": 320,
+   "colorScheme": "dark"
+  }
+ ]
+}

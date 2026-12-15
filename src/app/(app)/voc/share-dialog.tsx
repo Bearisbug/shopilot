@@ -86,8 +86,8 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="voc-share-link">分享链接</FieldLabel>
-          <div className="flex gap-2">
-            <Input id="voc-share-link" readOnly value={made.url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1" />
+          <div className="flex flex-wrap gap-2">
+            <Input id="voc-share-link" readOnly value={made.url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 basis-48" />
             <Button variant="outline" onClick={() => copyLink(made.url)}>
               <CopyIcon />
               复制
@@ -138,7 +138,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
             </FieldDescription>
           )}
         </Field>
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-(--semantic-color-text-secondary)">
+        <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-pretty text-muted-foreground marker:text-(--semantic-color-dashboard-pink-solid)">
           <li>分享网页只有脱敏汇总：时段、各周段数，以及问题类别、产品、市场的名称和数字。</li>
           <li>不含买家、店铺、订单号、会话原文、任何内部链接，也不含这里填的名称和专题标题。</li>
           <li>拿到链接的人免登录就能打开；你可以随时停止分享，停止后链接打不开。</li>

@@ -7,7 +7,7 @@ import { ArrowLeftIcon, BotIcon, ExternalLinkIcon, QuoteIcon, ThumbsDownIcon, Un
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
+import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -18,6 +18,7 @@ import { PLATFORM_LABEL, inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { CorrectionDialog } from "./correction-dialog";
+import { VocEmpty } from "./voc-parts";
 import { STAGE_LABEL, periodLabel, segmentsQs, type Evidence, type VocNames, type VocParams } from "./voc-lib";
 
 const ROLE_LABEL: Record<VocMessage["role"], string> = { buyer: "买家", agent: "客服", ai: "AI", platform_human: "平台后台客服" };
@@ -61,14 +62,14 @@ function scopeTitle(e: Evidence, d: VocOverview, names: VocNames): string {
 function Labels({ it, names }: { it: VocSegmentItem; names: VocNames }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      <Badge variant="outline" className="max-w-full">
+      <Badge className="max-w-full bg-(--semantic-color-dashboard-pink-soft) text-(--semantic-color-dashboard-pink-text)">
         <span className="truncate">{names.category(it.categoryId)}</span>
       </Badge>
       <Badge variant="outline" className="max-w-full">
         <span className="truncate">{names.product(it.productId)}</span>
       </Badge>
       {it.correction?.notBuyer ? (
-        <Badge className="bg-(--semantic-color-feedback-warning)/12 text-(--semantic-color-feedback-warning)">已剔除</Badge>
+        <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)">已剔除</Badge>
       ) : (
         it.correction && <Badge variant="secondary">已纠错</Badge>
       )}
@@ -103,7 +104,7 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
           <LoadingRows rows={5} />
         </div>
       ) : items.length === 0 ? (
-        <EmptyState icon={QuoteIcon} title="这里没有会话段" description="可能刚被纠错挪到了别的格子，或这段时间里还没有提取出问题的段。" />
+        <VocEmpty className="p-4" icon={QuoteIcon} title="这里没有会话段" description="可能刚被纠错挪到了别的格子，或这段时间里还没有提取出问题的段。" />
       ) : (
         <div className="scroll-y min-h-0 flex-1">
           <p className="px-4 pt-3 text-xs text-muted-foreground tabular-nums">
@@ -113,7 +114,7 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
             {items.map((it) => (
               <li key={it.segmentId} className="border-b border-border last:border-0">
                 <button type="button" onClick={() => onOpen(it.segmentId)} className="state-layer focus-ring flex w-full flex-col gap-1.5 rounded-md px-2 py-3 text-left">
-                  <span className="text-sm [overflow-wrap:anywhere]">{it.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</span>
+                  <span className="text-sm text-pretty [overflow-wrap:anywhere]">{it.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</span>
                   <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
                     {inTz(it.startedAt, tz)} · {it.shopName} · {it.buyerName} · {STAGE_LABEL[it.stage]}
                   </span>
@@ -174,7 +175,7 @@ function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () =>
           <section className="flex flex-col gap-2" aria-label="标签">
             <p className="text-sm [overflow-wrap:anywhere]">{s.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</p>
             <Labels it={s} names={names} />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-pretty text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
               {STAGE_LABEL[s.stage]}
               {s.correction
                 ? ` · AI 原标签「${names.category(s.auto.categoryId)} · ${names.product(s.auto.productId)}」，${s.correction.by ?? "已移除的成员"} 于 ${inTz(s.correction.at, tz)} 纠错${s.correction.notBuyer ? "，标为不是买家的问题，已从统计里剔除" : ""}`
@@ -230,7 +231,7 @@ function Message({ m, tz }: { m: VocMessage; tz: string }) {
       </span>
       <div className={cn("max-w-[min(32rem,90%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-card")}>
         <p className="whitespace-pre-wrap">{m.text ?? <span className="text-muted-foreground">[{TYPE_LABEL[m.type] ?? "非文字消息"}]</span>}</p>
-        {m.translation && <p className="mt-1 border-t border-border pt-1 whitespace-pre-wrap text-(--semantic-color-text-secondary)">{m.translation}</p>}
+        {m.translation && <p className="mt-1 border-t border-border pt-1 whitespace-pre-wrap text-muted-foreground">{m.translation}</p>}
       </div>
     </li>
   );

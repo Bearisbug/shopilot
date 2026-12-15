@@ -31,6 +31,8 @@ const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 export function DocumentDrawer({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
   const docId = params.get("doc");
+  // 当前标签在这里读了传下去：关抽屉会一并清掉 docTab，面板内容不自己读地址，退场时停在关之前的标签
+  const docTab = params.get("docTab");
   return (
     <Sheet open={Boolean(docId)} onOpenChange={(o) => !o && update({ doc: null, docTab: null })}>
       <SheetContent
@@ -43,13 +45,13 @@ export function DocumentDrawer({ me }: { me: Me }) {
           })
         }
       >
-        {docId && <DrawerBody key={docId} me={me} docId={docId} onClose={() => update({ doc: null, docTab: null })} />}
+        {docId && <DrawerBody key={docId} me={me} docId={docId} docTab={docTab} onClose={() => update({ doc: null, docTab: null })} />}
       </SheetContent>
     </Sheet>
   );
 }
 
-function DrawerBody({ me, docId, onClose }: { me: Me; docId: string; onClose: () => void }) {
+function DrawerBody({ me, docId, docTab, onClose }: { me: Me; docId: string; docTab: string | null; onClose: () => void }) {
   const valid = isUuid(docId);
   const q = useQuery({
     queryKey: ["knowledge-doc", docId],
@@ -93,15 +95,14 @@ function DrawerBody({ me, docId, onClose }: { me: Me; docId: string; onClose: ()
         </div>
       </>
     );
-  return <DrawerContent me={me} detail={q.data} onClose={onClose} />;
+  return <DrawerContent me={me} detail={q.data} rawTab={docTab} onClose={onClose} />;
 }
 
-function DrawerContent({ me, detail, onClose }: { me: Me; detail: KnowledgeDocumentDetail; onClose: () => void }) {
+function DrawerContent({ me, detail, rawTab, onClose }: { me: Me; detail: KnowledgeDocumentDetail; rawTab: string | null; onClose: () => void }) {
   const d = detail.document;
   const tz = me.active.timezone;
   const qc = useQueryClient();
-  const { params, update } = useUrlParams();
-  const rawTab = params.get("docTab");
+  const { update } = useUrlParams();
   const tab: Tab = (TABS as readonly string[]).includes(rawTab ?? "") ? (rawTab as Tab) : "file";
   const categories = useCategories();
   const toggle = useToggleAi();

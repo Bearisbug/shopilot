@@ -24,7 +24,7 @@ import { inTz, PLATFORM_LABEL } from "@/lib/format";
 import { EMPTY_PROFILE, MARKET_TAX, mergeProfile, missingProfile, type ProfileFields } from "@/lib/invoice";
 import { cn } from "@/lib/utils";
 import { SettingsFrame, useQueryParam } from "../settings-frame";
-import { InvoicePreview } from "./invoice-preview";
+import { InvoicePreview, PAPER, type InvoiceView } from "./invoice-preview";
 
 type Shop = Me["active"]["shops"][number];
 type Kind = "invoice" | "receipt";
@@ -34,7 +34,7 @@ export function InvoiceProfileClient({ me }: { me: Me }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<InvoiceProfilesResponse>("/api/v1/invoice-profile") });
   if (q.isError || !q.data) {
     return (
-      <SettingsFrame me={me}>
+      <SettingsFrame me={me} wide>
         <Panel>{q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : <LoadingRows rows={8} />}</Panel>
       </SettingsFrame>
     );
@@ -84,9 +84,9 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
   const facts = `${missing.length ? `商户默认还缺${missing.join("、")}` : "商户默认已填好"} · ${data.shops.length} 家店单独设置`;
 
   return (
-    <SettingsFrame me={me} facts={facts}>
+    <SettingsFrame me={me} facts={facts} wide>
       <div className="@container">
-        <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] @6xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
+        <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] @6xl:grid-cols-[minmax(0,56rem)_minmax(0,32rem)]">
           <div className="flex min-w-0 flex-col gap-4">
             <Panel>
               <PanelHeader title="商户默认" description="所有店铺开票都用这份；主体、地址或税率不同的店在下方单独设置">
@@ -131,9 +131,28 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
             </Panel>
           </div>
 
+          {/* 右栏跟着页面停在顶部；预览比窗口高时在栏内滚动，底部的合计与付款记录不用翻到页尾才看得到 */}
           <aside aria-label="发票预览" className="hidden min-w-0 @4xl:sticky @4xl:top-0 @4xl:block">
-            <Panel>
-              <PreviewBody {...preview} zoom={<PreviewDialog {...preview} wide />} />
+            <Panel className="flex max-h-[calc(100dvh-6rem)] flex-col">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div className="min-w-0 flex-1 basis-48">
+                  <h2 className="text-lg font-semibold">发票预览</h2>
+                  <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">按「{preview.label}」的资料实时显示，订单是示例。这里按栏宽排版，下载和打印的 A4 版面点放大查看</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <KindToggle kind={kind} setKind={setKind} />
+                  <PreviewDialog {...preview} wide />
+                </div>
+              </div>
+              {/* 不写 overscroll-behavior: contain：指针停在预览上滚到头时要能接着滚页面 */}
+              <div
+                role="region"
+                aria-label="发票预览内容"
+                tabIndex={0}
+                className="focus-ring relative -mr-3 min-h-0 overflow-y-auto rounded-md pr-3 [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin]"
+              >
+                <InvoicePreview seller={preview.seller} logoUrl={preview.logoUrl} market={preview.market} platform={preview.platform} kind={kind} />
+              </div>
             </Panel>
           </aside>
         </div>
@@ -144,33 +163,28 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
 
 type PreviewProps = { seller: ProfileFields & { logo: InvoiceLogo | null }; logoUrl: string | null; market: string; platform: "shopee" | "tiktok"; kind: Kind; setKind: (k: Kind) => void; label: string };
 
-function PreviewBody({ seller, logoUrl, market, platform, kind, setKind, label, zoom }: PreviewProps & { zoom?: React.ReactNode }) {
+const SEGMENT = "overflow-hidden rounded-full";
+const SEGMENT_ITEM = "px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
+
+function KindToggle({ kind, setKind }: Pick<PreviewProps, "kind" | "setKind">) {
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">发票预览</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">买家收到的样子，按「{label}」的资料实时显示；订单是示例</p>
-        </div>
-        <div className="flex items-center gap-1">
-          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-full" value={kind} onValueChange={(v) => v && setKind(v as Kind)} aria-label="预览类型">
-            <ToggleGroupItem value="invoice" className="px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
-              Invoice
-            </ToggleGroupItem>
-            <ToggleGroupItem value="receipt" className="px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
-              Receipt
-            </ToggleGroupItem>
-          </ToggleGroup>
-          {zoom}
-        </div>
-      </div>
-      <InvoicePreview seller={seller} logoUrl={logoUrl} market={market} platform={platform} kind={kind} />
-    </>
+    <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className={SEGMENT} value={kind} onValueChange={(v) => v && setKind(v as Kind)} aria-label="预览类型">
+      <ToggleGroupItem value="invoice" className={SEGMENT_ITEM}>
+        Invoice
+      </ToggleGroupItem>
+      <ToggleGroupItem value="receipt" className={SEGMENT_ITEM}>
+        Receipt
+      </ToggleGroupItem>
+    </ToggleGroup>
   );
 }
 
-/** 窄屏没有右栏时由表单旁的按钮打开预览；宽屏右栏的放大按钮也用它。关闭后焦点回到按钮 */
-function PreviewDialog({ wide, ...p }: PreviewProps & { wide?: boolean }) {
+/**
+ * 窄屏没有右栏时由表单旁的按钮打开预览，默认按屏幕宽度排版；宽屏右栏的放大按钮也用它，默认看 A4 纸张版面。
+ * 两种版面在对话框里随时可换。关闭后焦点回到按钮
+ */
+function PreviewDialog({ wide, seller, logoUrl, market, platform, kind, setKind, label }: PreviewProps & { wide?: boolean }) {
+  const [view, setView] = useState<InvoiceView>(wide ? "paper" : "screen");
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -185,12 +199,25 @@ function PreviewDialog({ wide, ...p }: PreviewProps & { wide?: boolean }) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-3xl">
-        <DialogHeader className="sr-only">
+      <DialogContent className="sm:max-w-4xl">
+        <DialogHeader>
           <DialogTitle>发票预览</DialogTitle>
-          <DialogDescription>按「{p.label}」的资料显示示例订单</DialogDescription>
+          <DialogDescription>按「{label}」的资料显示示例订单</DialogDescription>
         </DialogHeader>
-        <PreviewBody {...p} />
+        <div className="flex flex-wrap items-center gap-2">
+          <KindToggle kind={kind} setKind={setKind} />
+          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className={SEGMENT} value={view} onValueChange={(v) => v && setView(v as InvoiceView)} aria-label="预览版面">
+            <ToggleGroupItem value="screen" className={SEGMENT_ITEM}>
+              适应宽度
+            </ToggleGroupItem>
+            <ToggleGroupItem value="paper" className={SEGMENT_ITEM}>
+              A4 纸张
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        <div className={cn("min-w-0", view === "screen" && "mx-auto w-full max-w-2xl")}>
+          <InvoicePreview seller={seller} logoUrl={logoUrl} market={market} platform={platform} kind={kind} view={view} />
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -300,38 +327,43 @@ function LogoField({ shopId, logo, inherited }: { shopId: string | null; logo: I
   const shown = logo ?? inherited ?? null;
   const busy = upload.isPending || remove.isPending;
 
+  // 有图时预览框是 176 × 64（最大 160 × 48 加内边距），一排放不下就让说明和按钮整块换到下一行；
+  // 没有图时占位收成小方块，始终和说明同排，按钮折行后与说明左对齐
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <div className="flex h-16 w-44 shrink-0 items-center justify-center rounded-md border border-border bg-white p-2">
+    <div className={cn("flex flex-wrap gap-4", shown ? "items-center" : "items-start")}>
+      {/* 有图用纸色衬底，和预览、打印一致；没有图时用界面自身的凹陷底加虚线框，深色界面里不留亮块 */}
+      <div className={cn("flex shrink-0 items-center justify-center rounded-md border", shown ? ["h-16 w-44 border-border p-2", PAPER] : "size-12 border-dashed border-(--semantic-color-border-control) bg-muted")}>
         {shown ? (
           // eslint-disable-next-line @next/next/no-img-element -- 商户上传的文件，走鉴权下载接口，不经图片优化
-          <img src={shown.url} alt={logo ? "当前发票 Logo" : "沿用的商户默认 Logo"} className={cn("max-h-full max-w-full object-contain", !logo && "opacity-50")} />
+          <img src={shown.url} alt={logo ? "当前发票 Logo" : "沿用的商户默认 Logo"} className={cn("max-h-full max-w-full object-contain", !logo && "opacity-70")} />
         ) : (
           <ImageIcon className="size-5 text-muted-foreground" aria-hidden />
         )}
       </div>
-      <div className="min-w-0 flex-1 basis-56">
-        <p className="text-sm font-medium">发票 Logo{logo ? "" : shown ? "（沿用商户默认）" : "（未上传）"}</p>
-        <p id={`${id}-desc`} className="text-xs text-muted-foreground">
-          PNG 或 JPG，不超过 1 MB；印在发票右上角，最大 160 × 48 等比缩放。上传后立即生效。
-        </p>
-        {error && (
-          <p role="alert" className="mt-1 text-xs text-destructive">
-            {error}
+      <div className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-3", shown ? "basis-56" : "min-h-12")}>
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="text-sm font-medium">发票 Logo{logo ? "" : shown ? "（沿用商户默认）" : "（未上传）"}</p>
+          <p id={`${id}-desc`} className="text-xs text-muted-foreground">
+            PNG 或 JPG，不超过 1 MB；印在发票右上角，最大 160 × 48 等比缩放。上传后立即生效。
           </p>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()} aria-describedby={`${id}-desc`}>
-          {upload.isPending ? <Spinner /> : <UploadIcon />}
-          {logo ? "更换" : "上传 Logo"}
-        </Button>
-        {logo && (
-          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => remove.mutate()}>
-            {remove.isPending ? <Spinner /> : <Trash2Icon />}
-            删除
+          {error && (
+            <p role="alert" className="mt-1 text-xs text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()} aria-describedby={`${id}-desc`}>
+            {upload.isPending ? <Spinner /> : <UploadIcon />}
+            {logo ? "更换" : "上传 Logo"}
           </Button>
-        )}
+          {logo && (
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => remove.mutate()}>
+              {remove.isPending ? <Spinner /> : <Trash2Icon />}
+              删除
+            </Button>
+          )}
+        </div>
       </div>
       <input
         ref={fileRef}

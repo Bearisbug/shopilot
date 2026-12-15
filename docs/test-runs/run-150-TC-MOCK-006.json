@@ -1,0 +1,18 @@
+{
+  "case": "TC-MOCK-006",
+  "phase": "before",
+  "observations": [
+    {
+      "vp": "320x568",
+      "scheme": "light",
+      "scrollers": [],
+      "pageOverflow": 7
+    },
+    {
+      "vp": "320x568",
+      "scheme": "dark",
+      "scrollers": [],
+      "pageOverflow": 7
+    }
+  ]
+}

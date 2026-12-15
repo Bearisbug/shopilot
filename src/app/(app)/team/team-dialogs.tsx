@@ -190,16 +190,17 @@ function InviteForm({ me, close }: { me: Me; close: () => void }) {
   );
 }
 
-export function AssignDialog({ me, members }: { me: Me; members: MemberRow[] }) {
-  const { open, close } = useDialogParam("assign");
+export function AssignDialog({ me, members }: { me: Me; members: MemberRow[] | undefined }) {
+  const { open, close } = useDialogParam("assign", ["member"]);
+  // 表单在挂载时按 member 参数预选成员：成员列表到了再打开，从某一行进来和直接访问链接一致
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+    <Dialog open={open && !!members} onOpenChange={(o) => !o && close()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>分配店铺</DialogTitle>
           <DialogDescription>组长和员工按负责店铺看会话、工单与看板；管理员隐含全部店铺。</DialogDescription>
         </DialogHeader>
-        <AssignForm me={me} members={members} close={close} />
+        <AssignForm me={me} members={members ?? []} close={close} />
       </DialogContent>
     </Dialog>
   );
@@ -269,6 +270,14 @@ function AssignForm({ me, members, close }: { me: Me; members: MemberRow[]; clos
 
 const GRANT_TEXT: Record<Grant, string> = { yes: "✓", scope: "负责店铺内", owner: "仅所有者", no: "—" };
 
+// 权限表窄于 768px 时五列并排不下，每条权限排成两排：上排是模块名和占满整行的操作说明，下排是三个等宽的角色格（角色名在上、授权在下），各条的角色格上下对齐。
+// 仍是同一张表：表头只做视觉隐藏，读屏照常读列头；格内的角色名由 data-label 生成，只给眼睛看，不进单元格文字。
+// 浏览器支持替代文本写法时把它标成空，读屏不会在列头之外再读一遍；不支持时照常显示
+const PERM_ROW = "max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:py-3";
+const PERM_MODULE = "max-md:col-span-3 max-md:p-0 max-md:text-xs max-md:font-medium max-md:text-foreground/70";
+const PERM_ACTION = "whitespace-normal max-md:col-span-3 max-md:px-0 max-md:pt-0.5 max-md:pb-2";
+const PERM_GRANT = "max-md:p-0 max-md:whitespace-normal max-md:before:block max-md:before:text-xs max-md:before:text-foreground/65 max-md:before:content-[attr(data-label)] max-md:supports-[content:'a'/'b']:before:content-[attr(data-label)_/_'']";
+
 export function PermissionsDialog() {
   const { open, close } = useDialogParam("permissions");
   return (
@@ -279,24 +288,25 @@ export function PermissionsDialog() {
           <DialogDescription>服务端按这张表校验每个请求；「负责店铺内」指只对自己负责的店生效。</DialogDescription>
         </DialogHeader>
         <div className="scroll-y max-h-[65dvh]">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>模块</TableHead>
-                <TableHead>操作</TableHead>
-                <TableHead>管理员</TableHead>
-                <TableHead>组长</TableHead>
-                <TableHead>员工</TableHead>
+          {/* 行和单元格在窄屏改了 display，部分浏览器会因此丢掉表格语义，各层的 role 把原生语义写明 */}
+          <Table role="table" className="max-md:block">
+            <TableHeader role="rowgroup" className="max-md:sr-only">
+              <TableRow role="row">
+                <TableHead role="columnheader">模块</TableHead>
+                <TableHead role="columnheader">操作</TableHead>
+                <TableHead role="columnheader">管理员</TableHead>
+                <TableHead role="columnheader">组长</TableHead>
+                <TableHead role="columnheader">员工</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody role="rowgroup" className="max-md:block">
               {PERMISSION_TABLE.map((r) => (
-                <TableRow key={r.perm}>
-                  <TableCell>{r.module}</TableCell>
-                  <TableCell className="whitespace-normal">{r.action}</TableCell>
-                  <TableCell>{GRANT_TEXT[r.admin]}</TableCell>
-                  <TableCell>{GRANT_TEXT[r.lead]}</TableCell>
-                  <TableCell>{GRANT_TEXT[r.agent]}</TableCell>
+                <TableRow key={r.perm} role="row" className={PERM_ROW}>
+                  <TableCell role="cell" className={PERM_MODULE}>{r.module}</TableCell>
+                  <TableCell role="cell" className={PERM_ACTION}>{r.action}</TableCell>
+                  <TableCell role="cell" data-label={ROLE_LABEL.admin} className={PERM_GRANT}>{GRANT_TEXT[r.admin]}</TableCell>
+                  <TableCell role="cell" data-label={ROLE_LABEL.lead} className={PERM_GRANT}>{GRANT_TEXT[r.lead]}</TableCell>
+                  <TableCell role="cell" data-label={ROLE_LABEL.agent} className={PERM_GRANT}>{GRANT_TEXT[r.agent]}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -9,7 +9,7 @@ import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
-import { Notice, useOrderDetail, useOrdersInvalidate } from "./order-ui";
+import { KV, Notice, useOrderDetail, useOrdersInvalidate } from "./order-ui";
 
 type Props = {
   open: boolean;
@@ -70,14 +70,16 @@ function CancelOrderBody({ orderId, conversationId, close, onDone }: { orderId: 
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
         <div className="flex flex-col gap-4">
-          <p className="text-sm">
-            订单 <span className="font-medium tabular-nums">{d!.order.externalOrderId}</span> · {d!.order.shop.name}
-          </p>
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium">取消原因</p>
-            <p className="text-sm">买家要求</p>
-            <p className="text-xs text-muted-foreground">{d!.order.shop.platform === "shopee" ? "Shopee 原因代码 CUSTOMER_REQUEST" : "TikTok 原因代码 buyer_requested_cancellation"}</p>
-          </div>
+          <dl>
+            <KV label="订单">
+              <span className="block font-medium tabular-nums">{d!.order.externalOrderId}</span>
+              <span className="block text-xs text-muted-foreground">{d!.order.shop.name}</span>
+            </KV>
+            <KV label="取消原因">
+              买家要求
+              <span className="block text-xs text-muted-foreground">{d!.order.shop.platform === "shopee" ? "Shopee 原因代码 CUSTOMER_REQUEST" : "TikTok 原因代码 buyer_requested_cancellation"}</span>
+            </KV>
+          </dl>
           {timedOut ? (
             <Notice tone={rereading || allowed ? "warn" : "info"}>
               {rereading
@@ -93,7 +95,7 @@ function CancelOrderBody({ orderId, conversationId, close, onDone }: { orderId: 
           {failure && allowed && !timedOut && <Notice tone="error">{failure}</Notice>}
         </div>
       )}
-      <DialogFooter>
+      <DialogFooter className="max-sm:[&_button]:min-h-11">
         {d && !allowed && !rereading ? (
           <Button variant="outline" onClick={close}>
             关闭

@@ -40,7 +40,7 @@ function Calendar({
         range_middle: cn("rounded-none", d.range_middle),
         range_end: cn("rounded-r-md bg-accent", d.range_end),
         today: cn("font-semibold text-(--semantic-color-text-link)", d.today),
-        outside: cn("text-muted-foreground opacity-60", d.outside),
+        outside: cn("text-muted-foreground", d.outside),
         disabled: cn("text-muted-foreground opacity-40", d.disabled),
         hidden: cn("invisible", d.hidden),
         ...classNames,

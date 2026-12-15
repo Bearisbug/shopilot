@@ -52,7 +52,7 @@ function NotMember({ reason }: { reason?: string }) {
     <PaneShell center>
       <div className="flex max-w-sm flex-col items-center gap-2 text-center">
         <p className="text-sm font-medium">看不到这个会话</p>
-        <p className="text-sm text-muted-foreground">{reason ?? "这个会话属于你没有加入（或已被停用）的商户。需要处理时，请该商户的管理员在「团队与权限」邀请你。"}</p>
+        <p className="text-sm text-foreground/65">{reason ?? "这个会话属于你没有加入（或已被停用）的商户。需要处理时，请该商户的管理员在「团队与权限」邀请你。"}</p>
         <BackToList />
       </div>
     </PaneShell>
@@ -79,7 +79,7 @@ function SwitchMerchant({ merchantId, merchantName }: { merchantId: string; merc
   if (switching.isError) return <NotMember reason={errorText(switching.error)} />;
   return (
     <PaneShell center>
-      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+      <p role="status" className="flex items-center gap-2 text-sm text-foreground/65">
         <Spinner />
         正在切换到「{merchantName}」
       </p>

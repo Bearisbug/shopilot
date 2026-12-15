@@ -9,9 +9,10 @@ import { z } from "zod";
 import { zPassword } from "@/contracts/common";
 import { PasswordInput } from "@/components/forms/password-input";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { FieldDescription, FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api } from "@/lib/api";
+import { AuthField, AuthHeader, AuthNotice, authAction } from "../auth-parts";
 
 const schema = z
   .object({ password: zPassword, confirm: z.string() })
@@ -38,67 +39,50 @@ export function ResetForm({ token }: { token: string }) {
     }
   }
 
-  if (state === "expired") {
+  if (state !== "form") {
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">链接已失效</h1>
-        <p className="text-sm text-muted-foreground">重置密码的链接 30 分钟内有效、只能用一次。请回到登录页点「忘记密码」重新申请。</p>
-        <Button asChild variant="outline">
+      <>
+        {state === "expired" ? (
+          <AuthHeader title="链接已失效">重置密码的链接 30 分钟内有效、只能用一次。请回到登录页点「忘记密码」重新申请。</AuthHeader>
+        ) : (
+          <AuthHeader title="链接已使用">这个重置链接已经用来设置过新密码。如需再次修改，请回到登录页点「忘记密码」重新申请。</AuthHeader>
+        )}
+        <Button asChild size="lg" className={`${authAction} mt-7`}>
           <Link href="/login">回到登录</Link>
         </Button>
-      </div>
-    );
-  }
-  if (state === "used") {
-    return (
-      <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">链接已使用</h1>
-        <p className="text-sm text-muted-foreground">这个重置链接已经用来设置过新密码。如需再次修改，请回到登录页点「忘记密码」重新申请。</p>
-        <Button asChild variant="outline">
-          <Link href="/login">回到登录</Link>
-        </Button>
-      </div>
+      </>
     );
   }
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">设置新密码</h1>
-        <p className="mt-1 text-sm text-muted-foreground">设置后，其他设备上的登录会全部退出。</p>
-      </div>
-      <FieldGroup>
-        <Controller
-          name="password"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="password">新密码</FieldLabel>
-              <PasswordInput {...field} id="password" autoComplete="new-password" aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? "password-error" : "password-hint"} />
-              {fieldState.error ? <FieldError id="password-error">{fieldState.error.message}</FieldError> : <FieldDescription id="password-hint">至少 10 位</FieldDescription>}
-            </Field>
-          )}
-        />
-        <Controller
-          name="confirm"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="confirm">再输一次</FieldLabel>
-              <PasswordInput {...field} id="confirm" autoComplete="new-password" aria-invalid={fieldState.invalid} />
-              {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-            </Field>
-          )}
-        />
-      </FieldGroup>
-      {formError && (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      )}
-      <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
-        {form.formState.isSubmitting && <Spinner />}
-        保存新密码
-      </Button>
-    </form>
+    <>
+      <AuthHeader title="设置新密码">设置后，其他设备上的登录会全部退出。</AuthHeader>
+      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="mt-7 flex flex-col gap-5">
+        <FieldGroup className="gap-4 min-[30rem]:gap-5">
+          <Controller
+            name="password"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <AuthField id="password" label="新密码" aside={<FieldDescription id="password-hint">至少 10 位</FieldDescription>} error={fieldState.error?.message}>
+                <PasswordInput {...field} id="password" autoComplete="new-password" aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? "password-hint password-error" : "password-hint"} />
+              </AuthField>
+            )}
+          />
+          <Controller
+            name="confirm"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <AuthField id="confirm" label="再输一次" error={fieldState.error?.message}>
+                <PasswordInput {...field} id="confirm" autoComplete="new-password" aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? "confirm-error" : undefined} />
+              </AuthField>
+            )}
+          />
+        </FieldGroup>
+        {formError && <AuthNotice tone="error">{formError}</AuthNotice>}
+        <Button type="submit" size="lg" className={authAction} disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting && <Spinner aria-hidden="true" />}
+          保存新密码
+        </Button>
+      </form>
+    </>
   );
 }

@@ -1,0 +1,30 @@
+{
+  "case": "TC-OPS-025",
+  "phase": "before",
+  "observations": [
+    {
+      "test": "alert-light-no-preference",
+      "checks": [
+        {
+          "key": "Escape",
+          "gone": true,
+          "focus": false,
+          "wrong": 8,
+          "change": 8,
+          "blank": 0
+        },
+        {
+          "key": "click",
+          "gone": true,
+          "focus": false,
+          "wrong": 8,
+          "change": 8,
+          "blank": 0
+        }
+      ],
+      "shortcut": null,
+      "writes": 0,
+      "pass": false
+    }
+  ]
+}

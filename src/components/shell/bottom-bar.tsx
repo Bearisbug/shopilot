@@ -20,16 +20,17 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Me } from "@/contracts/auth";
 import type { ConversationList, ConvView } from "@/contracts/conversations";
 import type { NavSummary } from "@/contracts/nav";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { openDialogClick } from "@/lib/dialog-history";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-import { activeGroupKey, conversationListKey, moduleOf, navModules, wbGroupHref, type NavModule, type NavModuleId } from "./nav-modules";
+import { activeGroupKey, conversationListKey, moduleOf, navModules, wbGroupHref, workspaceHrefs, type NavModule, type NavModuleId } from "./nav-modules";
 import { SearchForm, useDialogHref, useSearchShortcut } from "./topbar";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -53,7 +54,8 @@ const MODULE_TONE = {
   knowledge: "amber", quality: "green", voc: "pink", reception: "cyan", admin: "blue",
 } as const satisfies Record<NavModuleId, string>;
 
-function navTone(id: NavModuleId) {
+/** 一个模块的色相变量，写在元素的 style 上；底栏入口、手机分组条和主内容区各自带上 */
+export function navTone(id: NavModuleId) {
   const base = `--semantic-color-dashboard-${MODULE_TONE[id]}`;
   return {
     "--nav-ink": `var(${base}-text)`,
@@ -72,15 +74,17 @@ const TAB = "state-layer focus-ring nav-tab relative flex min-h-12 flex-1 flex-c
 const LABEL_KEEP: NavModuleId[] = ["wb", "tickets", "dashboard", "orders", "knowledge", "quality", "voc", "reception", "admin", "today"];
 
 /**
- * 先按 LABEL_KEEP 从后往前收成图标，再把非常用模块收进「更多」，最后只留当前模块和「更多」。
- * 每一级所需的宽度在那一级量出来记住，变宽到够用时退回上一级；模块或计数变了从 0 重新量。
+ * 先按 LABEL_KEEP 从后往前收成图标，再把非常用模块收进「更多」，再把「更多」收成图标、工作台分组换短名称，
+ * 最后只留当前模块和「更多」。
+ * 每一级所需的宽度在那一级量出来记住，变宽到够用时退回上一级。layout（有哪些模块、当前是哪个）变了从 0 重新量；
+ * sizes（各处计数）变了留在当前一级，放不下再往上收：不回到 0，开着的「更多」菜单不会因为计数变了被卸掉。
  */
-function useFit(ref: React.RefObject<HTMLElement | null>, key: string, max: number): number {
+function useFit(ref: React.RefObject<HTMLElement | null>, layout: string, sizes: string, max: number): number {
   const [level, setLevel] = useState(0);
-  const [measuredKey, setMeasuredKey] = useState(key);
+  const [measuredKey, setMeasuredKey] = useState(layout);
   const need = useRef<number[]>([]);
-  if (measuredKey !== key) {
-    setMeasuredKey(key);
+  if (measuredKey !== layout) {
+    setMeasuredKey(layout);
     setLevel(0);
   }
   useLayoutEffect(() => {
@@ -101,7 +105,7 @@ function useFit(ref: React.RefObject<HTMLElement | null>, key: string, max: numb
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref, level, key, max]);
+  }, [ref, level, layout, sizes, max]);
   return Math.min(level, max);
 }
 
@@ -153,7 +157,7 @@ function useGroupStrip(ref: React.RefObject<HTMLUListElement | null>, active: st
 
 const shortLabels: Partial<Record<ConvView, string>> = { mine: "我的", team: "他人" };
 
-function GroupLinks({ mod, compact = false, mobile = false }: { mod: NavModule; compact?: boolean; mobile?: boolean }) {
+function GroupLinks({ mod, compact = false, mobile = false, short = false }: { mod: NavModule; compact?: boolean; mobile?: boolean; short?: boolean }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const active = activeGroupKey(mod, pathname, params.get("view"));
@@ -163,6 +167,7 @@ function GroupLinks({ mod, compact = false, mobile = false }: { mod: NavModule; 
   const wb = mod.id === "wb";
   const filtered = wb && (params.has("platform") || params.has("shop"));
   const key = conversationListKey(params.get("view") ?? "queue", params.get("platform") ?? "all", params.get("shop") ?? "all");
+  const fullNameId = useId();
   const counts = useSyncExternalStore(
     useCallback((notify) => wb ? qc.getQueryCache().subscribe(notify) : () => {}, [qc, wb]),
     () => wb ? qc.getQueryData<InfiniteData<ConversationList>>(key)?.pages[0]?.counts : undefined,
@@ -178,13 +183,16 @@ function GroupLinks({ mod, compact = false, mobile = false }: { mod: NavModule; 
     >
       {mod.groups.map((g) => {
         const count = counts?.[g.key as ConvView] ?? (filtered ? undefined : g.count);
-        const label = mobile && wb ? shortLabels[g.key as ConvView] ?? g.label : g.label;
+        const label = short && wb ? shortLabels[g.key as ConvView] ?? g.label : g.label;
+        // 显示短名时名称取屏幕上的字，照着念就能选中；全称放进描述，读屏仍能听到完整的分组名
+        const fullName = label === g.label ? undefined : `${fullNameId}-${g.key}`;
         return (
           <li key={g.key} className={cn("shrink-0", mobile && "min-w-11 grow")}>
             <Link
               href={mod.id === "wb" ? wbGroupHref(g.key, params) : g.href}
               prefetch
-              aria-label={count ? `${g.label}，${count} 项` : g.label}
+              aria-label={fullName ? undefined : count ? `${g.label}，${count} 项` : g.label}
+              aria-describedby={fullName}
               aria-current={g.key === active ? "page" : undefined}
               className={cn(
                 "state-layer focus-ring flex items-center gap-1 rounded-sm px-2 font-medium whitespace-nowrap text-muted-foreground aria-[current]:font-semibold aria-[current]:text-foreground",
@@ -194,8 +202,14 @@ function GroupLinks({ mod, compact = false, mobile = false }: { mod: NavModule; 
               )}
             >
               {label}
-              {count ? <span className="text-xs tabular-nums">{countText(count)}</span> : null}
+              {count ? (
+                <span className="text-xs tabular-nums">
+                  {countText(count)}
+                  {fullName && <span className="sr-only"> 项</span>}
+                </span>
+              ) : null}
             </Link>
+            {fullName && <span id={fullName} hidden>{g.label}</span>}
           </li>
         );
       })}
@@ -216,12 +230,12 @@ export function MobileGroups(props: NavProps) {
   if (!mod?.groups.length || pathname.startsWith("/wb/")) return null;
   return (
     <nav aria-label={`${mod.label}分组导航`} style={navTone(mod.id)} className="nav-focus flex shrink-0 border-b bg-card px-2 md:hidden">
-      <GroupLinks mod={mod} mobile compact />
+      <GroupLinks mod={mod} mobile compact short />
     </nav>
   );
 }
 
-function ModuleLink({ mod, active, iconOnly, compact }: { mod: NavModule; active: boolean; iconOnly: boolean; compact: boolean }) {
+function ModuleLink({ mod, active, iconOnly, compact, short }: { mod: NavModule; active: boolean; iconOnly: boolean; compact: boolean; short: boolean }) {
   const Icon = ICON[mod.id];
   const link = (
     <Link
@@ -242,7 +256,7 @@ function ModuleLink({ mod, active, iconOnly, compact }: { mod: NavModule; active
   if (active) return (
     <div style={navTone(mod.id)} className="nav-current flex min-w-0 items-center gap-0.5 rounded-md border border-(--nav-strong) bg-(--nav-soft) pr-1">
       {link}
-      {mod.groups.length > 0 && <GroupLinks mod={mod} compact={compact} />}
+      {mod.groups.length > 0 && <GroupLinks mod={mod} compact={compact} short={short} />}
     </div>
   );
   if (!iconOnly) return link;
@@ -258,7 +272,8 @@ function Dot({ onIcon = false }: { onIcon?: boolean }) {
   return <span aria-hidden className={cn("absolute size-2 rounded-full bg-(--semantic-color-dashboard-red-text) ring-1 ring-card forced-colors:bg-[CanvasText] forced-colors:ring-[Canvas] forced-colors:forced-color-adjust-none", onIcon ? "-top-0.5 -right-1.5" : "top-1 right-1")} />;
 }
 
-function MoreMenu({ mods, me, unread, mobile = false }: { mods: NavModule[]; me?: Me; unread?: number; mobile?: boolean }) {
+/** iconOnly：桌面上位置紧时触发器只留图标，名称改由提示给出 */
+function MoreMenu({ mods, me, unread, mobile = false, iconOnly = false }: { mods: NavModule[]; me?: Me; unread?: number; mobile?: boolean; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // 弹层挂在 body 上，切换布局隐藏原按钮时也要收起它。
@@ -282,21 +297,35 @@ function MoreMenu({ mods, me, unread, mobile = false }: { mods: NavModule[]; me?
     { key: "account", label: me ? `${me.user.name} · 账号与商户切换` : "账号与商户切换", icon: UserRoundIcon },
     { key: "help", label: "帮助", icon: CircleHelpIcon },
   ];
+  const name = attention ? "更多入口，有待处理" : "更多入口";
+  const trigger = {
+    "aria-label": name,
+    "aria-current": selected ? true : undefined,
+    style: navTone(selected?.id ?? "knowledge"),
+    className: cn(
+      mobile ? cn(TAB, "md:hidden") : cn(TOOL, "text-muted-foreground", !iconOnly && "w-auto gap-1.5 px-2 text-sm font-medium whitespace-nowrap"),
+      "aria-expanded:bg-(--nav-soft) aria-expanded:text-foreground aria-expanded:shadow-field aria-expanded:aria-[current]:bg-(--nav-strong)",
+    ),
+  };
+  const glyph = (
+    <span className="relative"><LayoutGridIcon className="nav-glyph size-5" />{attention ? <Dot onIcon /> : null}</span>
+  );
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        ref={triggerRef}
-        aria-label={attention ? "更多入口，有待处理" : "更多入口"}
-        aria-current={selected ? true : undefined}
-        style={navTone(selected?.id ?? "knowledge")}
-        className={cn(
-          mobile ? cn(TAB, "md:hidden") : cn(TOOL, "w-auto gap-1.5 px-2 text-sm font-medium whitespace-nowrap text-muted-foreground"),
-          "aria-expanded:bg-(--nav-soft) aria-expanded:text-foreground aria-expanded:shadow-field aria-expanded:aria-[current]:bg-(--nav-strong)",
-        )}
-      >
-        <span className="relative"><LayoutGridIcon className="nav-glyph size-5" />{attention ? <Dot onIcon /> : null}</span>
-        更多
-      </PopoverTrigger>
+      {iconOnly ? (
+        // 弹层触发器在外、提示触发器在内：按钮上的 data-slot 与展开状态仍是弹层触发器的
+        <Tooltip>
+          <PopoverTrigger asChild ref={triggerRef} {...trigger}>
+            <TooltipTrigger>{glyph}</TooltipTrigger>
+          </PopoverTrigger>
+          <TooltipContent side="top" sideOffset={8}>{name}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <PopoverTrigger ref={triggerRef} {...trigger}>
+          {glyph}
+          更多
+        </PopoverTrigger>
+      )}
       <PopoverContent side="top" align="end" sideOffset={8} className="nav-focus scroll-y max-h-(--radix-popover-content-available-height) w-64 gap-1 p-1">
         <ul>
           {mods.map((mod) => {
@@ -317,8 +346,8 @@ function MoreMenu({ mods, me, unread, mobile = false }: { mods: NavModule[]; me?
           <ul className="border-t pt-1">
             {extra.map(({ key, label, icon: Icon, count }) => (
               <li key={key}>
-                <Link href={dialogHref(key)} scroll={false} className={row} onClick={() => setOpen(false)}>
-                  <Icon className="size-5 shrink-0 text-muted-foreground" />
+                <Link href={dialogHref(key)} scroll={false} className={row} onClick={(e) => (setOpen(false), openDialogClick(e))}>
+                  <Icon className="size-5 shrink-0 text-(--semantic-color-text-secondary)" />
                   <span className="flex-1 truncate">{label}</span>
                   {count ? <span className="text-xs tabular-nums">{countText(count)}</span> : null}
                 </Link>
@@ -336,10 +365,22 @@ function BarSearch() {
   const pathname = usePathname();
   // 记下在哪个地址打开的：回车跳到搜索页后自然收起
   const [openAt, setOpenAt] = useState<string | null>(null);
+  // 离开那个地址就清掉记录，之后回到原地址不会自己再弹出来
+  if (openAt !== null && openAt !== pathname) setOpenAt(null);
   const open = openAt === pathname;
   const setOpen = (o: boolean) => setOpenAt(o ? pathname : null);
   const inputRef = useRef<HTMLInputElement>(null);
-  useSearchShortcut(() => setOpen(true));
+  const openRef = useRef(open);
+  // 每次打开都把光标放进输入框，不等弹层重新挂载来触发
+  useEffect(() => {
+    openRef.current = open;
+    if (open) inputRef.current?.focus();
+  }, [open]);
+  useSearchShortcut(() => {
+    setOpen(true);
+    // 已经开着时再按一次，光标回到输入框
+    inputRef.current?.focus();
+  });
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {/* 桌面上 md:-me-1 抵掉底栏间隔与工具组间隔的差，搜索、通知、帮助等距。 */}
@@ -351,10 +392,14 @@ function BarSearch() {
         side="top"
         align="end"
         sideOffset={10}
-        className="w-[min(26rem,calc(100vw-1rem))] p-1"
+        className="bar-search w-[min(26rem,calc(100vw-1rem))] p-1"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           inputRef.current?.focus();
+        }}
+        // 收起后把焦点还给按钮这一步晚一拍才执行；这时已经重新打开，就不把焦点从输入框拿走
+        onCloseAutoFocus={(e) => {
+          if (openRef.current) e.preventDefault();
         }}
       >
         <SearchForm inputRef={inputRef} className="flex" onEscape={() => setOpen(false)} />
@@ -372,9 +417,16 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
   const activeId = moduleOf(pathname);
   const c = summary?.counts;
   const idle = mods.filter((m) => m.id !== activeId);
-  const level = useFit(navRef, `${mods.map((m) => m.id).join()}|${activeId}|${c ? Object.values(c).join() : ""}|${summary?.ticketsBadge}|${summary?.shopsAttention}`, idle.length + 2);
+  const level = useFit(
+    navRef,
+    `${mods.map((m) => m.id).join()}|${activeId}`,
+    `${c ? Object.values(c).join() : ""}|${summary?.ticketsBadge}|${summary?.shopsAttention}`,
+    idle.length + 3,
+  );
+  // 名称全收成图标之后的三级：非常用模块进「更多」；「更多」只留图标、工作台分组用短名称；只留当前模块和「更多」
   const more = level > idle.length;
-  const compact = level > idle.length + 1;
+  const tight = level > idle.length + 1;
+  const solo = level > idle.length + 2;
   const iconOnly = new Set(
     idle
       .map((m) => m.id)
@@ -384,8 +436,23 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
   // 「更多」里留下的锚点：当前模块；当前地址不属于可见模块时留工作台
   const anchor = mods.some((m) => m.id === activeId) ? activeId : "wb";
   const primary = mods.filter((m) => ["wb", "tickets", "orders"].includes(m.id));
-  const shown = more ? mods.filter((m) => m.id === anchor || (!compact && primary.includes(m))) : mods;
+  const shown = more ? mods.filter((m) => m.id === anchor || (!solo && primary.includes(m))) : mods;
   const hidden = more ? mods.filter((m) => !shown.includes(m)) : [];
+  // 收进「更多」的模块和「管理」合并掉的页面没有渲染成链接，Link 不会预取，这里各补一次。
+  // 地址来自按权限算出的模块，本角色进不去的页面不在其中；已经渲染成链接的入口仍由 Link 预取，当前模块不用预取。
+  const router = useRouter();
+  const prefetched = useRef(new Set<string>());
+  useEffect(() => {
+    const desktop = Boolean(navRef.current?.getClientRects().length);
+    const linked = new Set((desktop ? shown : primary).map((m) => m.href));
+    const current = mods.find((m) => m.id === activeId);
+    if (current) for (const href of [current.href, ...current.groups.map((g) => g.href)]) linked.add(href);
+    for (const href of workspaceHrefs(mods)) {
+      if (linked.has(href) || prefetched.current.has(href)) continue;
+      prefetched.current.add(href);
+      router.prefetch(href);
+    }
+  });
   const unread = summary?.unreadNotifications ?? 0;
   const account = me ? `账号与商户切换：${me.user.name}，${me.active.merchantName} · ${ROLE_LABEL[me.active.role]}` : "账号与商户切换";
 
@@ -400,7 +467,7 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
     >
       <Tooltip>
         <TooltipTrigger asChild>
-          <Link href={dialogHref("account")} scroll={false} aria-label={account} className={cn(TOOL, "size-8 rounded-full bg-(--semantic-color-dashboard-teal-strong) text-sm font-semibold text-foreground max-md:hidden")}>
+          <Link href={dialogHref("account")} scroll={false} onClick={openDialogClick} aria-label={account} className={cn(TOOL, "size-8 rounded-full bg-(--semantic-color-dashboard-teal-strong) text-sm font-semibold text-foreground max-md:hidden")}>
             {me?.user.name.slice(0, 1).toUpperCase()}
           </Link>
         </TooltipTrigger>
@@ -411,13 +478,14 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
         {permissions === undefined ? (
           <div aria-busy="true" aria-label="正在加载导航" className="mx-auto h-9 w-48 rounded-md bg-(--nav-strong) motion-safe:animate-pulse" />
         ) : (
-          <ul className={cn("mx-auto flex items-center gap-1", compact && "min-w-0")}>
+          <ul className={cn("mx-auto flex items-center gap-1", solo && "min-w-0")}>
             {shown.map((m) => (
-              <li key={m.id} className={cn("flex items-center", m.id === activeId && compact ? "min-w-0" : "shrink-0")}>
-                <ModuleLink mod={m} active={m.id === activeId} iconOnly={iconOnly.has(m.id)} compact={compact} />
+              <li key={m.id} className={cn("flex items-center", m.id === activeId && solo ? "min-w-0" : "shrink-0")}>
+                <ModuleLink mod={m} active={m.id === activeId} iconOnly={iconOnly.has(m.id)} compact={solo} short={tight} />
               </li>
             ))}
-            {hidden.length > 0 && <li className="shrink-0"><MoreMenu mods={hidden} /></li>}
+            {/* 只剩当前模块和「更多」时分组可以横向滚动让出位置，「更多」的名称照常显示 */}
+            {hidden.length > 0 && <li className="shrink-0"><MoreMenu mods={hidden} iconOnly={tight && !solo} /></li>}
           </ul>
         )}
       </div>
@@ -429,32 +497,33 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
             key={mod.id}
             href={mod.href}
             prefetch
-            aria-label={withCount(label, mod.badge)}
             aria-current={mod.id === activeId ? "page" : undefined}
             style={navTone(mod.id)}
             className={cn(TAB, "md:hidden")}
           >
+            {/* 名称由内容读出，依次是模块名、计数、单位：模块名在前，图标行靠 order-first 仍排在它上方。 */}
+            <span>{label}</span>
             {/* 图标始终在标签的中轴上。计数排在图标右上角，离入口右缘留 4px；放不下时向左压住图标一角，99+ 仍在当前入口里。 */}
-            <span className="relative flex w-full justify-center">
+            <span className="relative order-first flex w-full justify-center">
               <Icon className="nav-glyph size-5 shrink-0" />
               {mod.badge ? (
-                <span aria-hidden className="absolute -top-1 right-1 left-[calc(50%+2px)] flex text-xs font-medium text-foreground tabular-nums before:w-2.5">
+                <span className="absolute -top-1 right-1 left-[calc(50%+2px)] flex text-xs font-medium text-foreground tabular-nums before:w-2.5">
                   <span className={cn("shrink-0 rounded-sm px-0.5 ring-1", mod.id === activeId ? "bg-card ring-(--nav-strong)" : "bg-(--nav-strong) ring-(--semantic-color-dashboard-blue-tint)")}>{countText(mod.badge)}</span>
+                  <span className="sr-only"> 项待处理</span>
                 </span>
               ) : null}
             </span>
-            {label}
           </Link>
         );
       })}
       <BarSearch />
       <MoreMenu mods={mods.filter((m) => !primary.includes(m))} me={me} unread={unread} mobile />
       <div className="hidden shrink-0 items-center gap-1 md:flex">
-        <Link href={dialogHref("notifications")} scroll={false} className={TOOL} aria-label={unread ? `通知，${unread} 条未读` : "通知"}>
+        <Link href={dialogHref("notifications")} scroll={false} onClick={openDialogClick} className={TOOL} aria-label={unread ? `通知，${unread} 条未读` : "通知"}>
           <BellIcon className="size-5 text-(--semantic-color-dashboard-orange-text)" />
           {unread > 0 && <Dot />}
         </Link>
-        <Link href={dialogHref("help")} scroll={false} className={TOOL} aria-label="帮助">
+        <Link href={dialogHref("help")} scroll={false} onClick={openDialogClick} className={TOOL} aria-label="帮助">
           <CircleHelpIcon className="size-5 text-(--semantic-color-dashboard-cyan-text)" />
         </Link>
         {/* 窄于 xl 时这段宽度留给模块名称。 */}

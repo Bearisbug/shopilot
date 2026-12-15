@@ -88,11 +88,11 @@ export function StatusGroupText({ order, className }: { order: OrderListItem; cl
     : null;
   const Icon = STATUS_ICON[group];
   const tone = group === "returning" || group === "in_cancel"
-    ? "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)"
+    ? "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)"
     : group === "completed" || group === "delivered"
-      ? "bg-(--semantic-color-feedback-success-soft) text-(--semantic-color-feedback-success)"
+      ? "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)"
       : group === "to_ship" || group === "shipped"
-        ? "bg-(--semantic-color-feedback-info-soft) text-(--semantic-color-feedback-info)"
+        ? "bg-(--semantic-color-feedback-info-soft) text-(--console-text-info)"
         : "bg-muted text-muted-foreground";
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)} title={order.platformStatus}>
@@ -130,7 +130,7 @@ export function SendStatus({ channel, status, error }: { channel: string; status
   const bad = status === "failed" || status === "bounced";
   const Icon = status === "sent" ? CheckIcon : status === "skipped" ? MinusIcon : status === "pending" ? LoaderCircleIcon : XIcon;
   return (
-    <span className={cn("flex items-start gap-1.5 text-xs", bad ? "text-destructive" : status === "sent" ? "text-(--semantic-color-feedback-success)" : "text-muted-foreground")}>
+    <span className={cn("flex items-start gap-1.5 text-xs", bad ? "text-destructive" : status === "sent" ? "text-(--console-text-success)" : "text-muted-foreground")}>
       <Icon className={cn("mt-0.5 size-3.5 shrink-0", status === "pending" && "motion-safe:animate-spin")} aria-hidden />
       <span className="min-w-0">
         {channel}
@@ -155,12 +155,18 @@ export function KV({ label, children }: { label: string; children: React.ReactNo
   );
 }
 
+/** 售后处理结果的一个选项：整块带细边，选中的一块加深边框和浅底，不只靠小圆点辨认 */
+export const DECISION_OPTION = "flex items-start gap-3 rounded-md border border-border px-3 py-2.5 has-[[data-state=checked]]:border-(--aui-border-strong) has-[[data-state=checked]]:bg-muted";
+
 /** 弹层内的错误或提示块（常驻，非 toast） */
 export function Notice({ tone = "warn", children }: { tone?: "warn" | "error" | "info"; children: React.ReactNode }) {
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={cn("flex items-start gap-2 rounded-md px-3 py-2.5 text-sm", tone === "info" ? "bg-muted" : "bg-(--semantic-color-surface-warm)", tone === "error" && "text-destructive")}
+      className={cn(
+        "flex items-start gap-2 rounded-md px-3 py-2.5 text-sm",
+        tone === "info" ? "bg-muted" : tone === "error" ? "bg-(--semantic-color-feedback-error-soft) text-destructive" : "bg-(--semantic-color-feedback-warning-soft)",
+      )}
     >
       {tone !== "info" && <AlertTriangleIcon className={cn("mt-0.5 size-4 shrink-0", tone === "warn" && "text-(--semantic-color-feedback-warning)")} aria-hidden />}
       <div className="min-w-0">{children}</div>

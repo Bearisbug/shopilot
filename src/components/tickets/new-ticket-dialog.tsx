@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -71,10 +72,11 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function NewTicketDialog(props: NewTicketDialogProps) {
-  const { open, close } = useDialogParam(props.dialog ?? "ticket");
+  const { open, close } = useDialogParam(props.dialog ?? "ticket", ["order"]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-xl">
+      {/* 弹层自身不滚动：标题和底部按钮固定，只有中间的表单区滚动 */}
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>建工单</DialogTitle>
           <DialogDescription>退货退款、取消申请、物流异常由平台事件自动建单；这里补建或建其他类型。</DialogDescription>
@@ -102,7 +104,8 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
     defaultValues: {
       shopId: fixedShop ?? (shops.length === 1 ? shops[0].id : ""),
       type: defaultType ?? ("" as TicketType),
-      orderId: orderId ?? (orders.length === 1 ? orders[0].id : NONE),
+      // 预选的订单要在可选列表里：地址里留着别的买家的订单或订单已不在列表时，按没有预选处理
+      orderId: orders.find((o) => o.id === orderId)?.id ?? (orders.length === 1 ? orders[0].id : NONE),
       afterSaleId: afterSaleId ?? NONE,
       assigneeId: DEFAULT_ASSIGNEE,
       dueLocal: "",
@@ -131,8 +134,9 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
         {
           type: v.type,
           shopId: v.shopId,
-          orderId: v.orderId !== NONE ? v.orderId : undefined,
-          afterSaleId: kind && v.afterSaleId !== NONE ? v.afterSaleId : undefined,
+          // 只提交当前能选到的订单和售后单：打开后订单列表变了，选中的那笔不在了就不带，售后单只认选中订单下同类型的
+          orderId: orders.find((o) => o.id === v.orderId)?.id,
+          afterSaleId: afterSales.find((a) => a.id === v.afterSaleId)?.id,
           conversationId: conversationId && v.linkConversation ? conversationId : undefined,
           assigneeId: !isAgent && v.assigneeId !== DEFAULT_ASSIGNEE ? v.assigneeId : undefined,
           dueAt: dueAt ?? undefined,
@@ -186,8 +190,9 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
   });
 
   return (
-    <form id="new-ticket-form" noValidate onSubmit={submit} className="flex min-h-0 flex-col gap-4">
-      <div className="scroll-y -mr-2 flex max-h-[min(70dvh,40rem)] flex-col gap-5 pr-2">
+    <form id="new-ticket-form" noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-4">
+      {/* 左右和底部各让出一点，输入框的焦点环不被滚动区裁掉 */}
+      <div className="scroll-y -mx-2 -mb-1 flex min-h-0 flex-1 flex-col gap-5 px-2 pb-1">
         {buyerName && (
           <p className="text-sm">
             <span className="text-muted-foreground">买家 </span>
@@ -241,14 +246,14 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
                     setDup(null);
                     form.setValue("afterSaleId", NONE);
                   }}
-                  className="grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2"
+                  className="grid-cols-1 gap-x-6 gap-y-2.5 max-md:gap-y-0 min-[24rem]:grid-cols-2"
                   aria-label="工单类型"
                   aria-invalid={fieldState.invalid}
                 >
                   {TICKET_TYPES.map((t) => (
                     <Field key={t} orientation="horizontal">
                       <RadioGroupItem value={t} id={`nt-type-${t}`} />
-                      <FieldLabel htmlFor={`nt-type-${t}`} className="font-normal">
+                      <FieldLabel htmlFor={`nt-type-${t}`} className="font-normal max-md:py-3">
                         {TYPE_LABEL[t]}
                       </FieldLabel>
                     </Field>
@@ -279,7 +284,7 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
                 <FieldSet>
                   <FieldLegend variant="label">关联订单</FieldLegend>
                   <RadioGroup
-                    value={field.value}
+                    value={order?.id ?? NONE}
                     onValueChange={(v) => {
                       field.onChange(v);
                       setDup(null);
@@ -341,7 +346,7 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
             {isAgent ? (
               <Field>
                 <FieldLabel>负责人</FieldLabel>
-                <p className="flex h-9 items-center rounded-md border border-input bg-muted px-3 text-sm">{me.data?.user.name}（本人）</p>
+                <p className="flex min-h-9 items-center rounded-md border border-input bg-muted px-3 py-1.5 text-sm [overflow-wrap:anywhere]">{me.data?.user.name}（本人）</p>
                 <FieldDescription>员工建的工单只能由自己负责</FieldDescription>
               </Field>
             ) : (
@@ -421,7 +426,7 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
         </FieldGroup>
       </div>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>
+        <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={close}>
           取消
         </Button>
         <Button type="submit" disabled={create.isPending || !me.data}>

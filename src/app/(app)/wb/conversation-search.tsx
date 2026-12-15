@@ -88,8 +88,9 @@ export function ConversationSearch({
   );
 
   return (
-    <search className="flex shrink-0 items-center gap-1.5 border-b border-border px-4 py-2">
-      <InputGroup className="min-w-0 flex-1">
+    // 输入框至少留 12rem；结果文字和三个按钮放不下时整组换到下一行（320 宽的手机），结果文字过长时自己折行
+    <search className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border bg-card px-3 py-2 md:px-4">
+      <InputGroup className="min-w-0 flex-[1_1_12rem]">
         <InputGroupAddon>
           <SearchIcon aria-hidden />
         </InputGroupAddon>
@@ -118,19 +119,21 @@ export function ConversationSearch({
           enterKeyHint="search"
         />
       </InputGroup>
-      {loading && <Spinner className="size-3.5 shrink-0 text-muted-foreground" />}
-      <span role="status" className="shrink-0 text-xs whitespace-nowrap text-muted-foreground empty:hidden">
-        {status}
-      </span>
-      <Button variant="ghost" size="icon-sm" aria-label="更早一处（回车）" disabled={items.length < 2} onClick={() => step(1)}>
-        <ChevronUpIcon />
-      </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="更新一处（Shift + 回车）" disabled={items.length < 2} onClick={() => step(-1)}>
-        <ChevronDownIcon />
-      </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="关闭搜索（Esc）" onClick={onClose}>
-        <XIcon />
-      </Button>
+      <div className="ml-auto flex max-w-full min-w-0 items-center gap-1">
+        {loading && <Spinner className="size-3.5 shrink-0 text-muted-foreground" />}
+        <span role="status" className="mr-0.5 min-w-0 text-xs leading-4 text-foreground/70 empty:hidden">
+          {status}
+        </span>
+        <Button variant="ghost" size="icon-sm" aria-label="更早一处（回车）" disabled={items.length < 2} onClick={() => step(1)} className="max-md:size-11">
+          <ChevronUpIcon />
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="更新一处（Shift + 回车）" disabled={items.length < 2} onClick={() => step(-1)} className="max-md:size-11">
+          <ChevronDownIcon />
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="关闭搜索（Esc）" onClick={onClose} className="max-md:size-11">
+          <XIcon />
+        </Button>
+      </div>
     </search>
   );
 }

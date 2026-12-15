@@ -1,0 +1,40 @@
+[
+  {
+    "page": "home",
+    "unusedCssBytes": [
+      3219
+    ],
+    "preloadWarnings": 1
+  },
+  {
+    "page": "login",
+    "unusedCssBytes": [],
+    "preloadWarnings": 0
+  },
+  {
+    "page": "orders",
+    "unusedCssBytes": [
+      3219
+    ],
+    "preloadWarnings": 1
+  },
+  {
+    "page": "settings",
+    "unusedCssBytes": [
+      3219
+    ],
+    "preloadWarnings": 1
+  },
+  {
+    "page": "signup",
+    "unusedCssBytes": [],
+    "preloadWarnings": 0
+  },
+  {
+    "page": "wb",
+    "unusedCssBytes": [
+      3219
+    ],
+    "preloadWarnings": 2
+  }
+]

@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { api, ApiError, errorText, newKey } from "@/lib/api";
 import { useMe } from "@/hooks/use-me";
 import { inTz, money } from "@/lib/format";
-import { DueText, itemsText, KV, Notice, useAfterSale, useOrdersInvalidate } from "./order-ui";
+import { DECISION_OPTION, DueText, itemsText, KV, Notice, useAfterSale, useOrdersInvalidate } from "./order-ui";
 
 type Props = {
   open: boolean;
@@ -119,17 +119,20 @@ function CancelRequestBody({ afterSaleId, close, onDone }: { afterSaleId: string
         >
           <dl>
             <KV label="订单">
-              <span className="tabular-nums">{a!.order.externalOrderId}</span> · {a!.shop.name}
+              <span className="block font-medium tabular-nums">{a!.order.externalOrderId}</span>
+              <span className="block text-xs text-muted-foreground">{a!.shop.name}</span>
             </KV>
             <KV label="买家">{a!.order.buyerName ?? "—"}</KV>
             <KV label="商品">
               {itemsText(a!.order.items) || "—"}
-              {a!.order.total && a!.order.currency ? ` · ${money(a!.order.total, a!.order.currency)}` : ""}
+              {a!.order.total && a!.order.currency && <span className="block font-medium tabular-nums">{money(a!.order.total, a!.order.currency)}</span>}
             </KV>
             <KV label="状态">
-              <span className="tabular-nums">{a!.platformStatus}</span>
-              {a!.updatedAt ? ` · ${inTz(a!.updatedAt, tz)} 更新` : ""}
-              {a!.reason ? ` · ${a!.reason}` : ""}
+              <span className="flex flex-wrap gap-x-2">
+                <span>{a!.platformStatus}</span>
+                {a!.updatedAt && <span className="text-muted-foreground tabular-nums">{inTz(a!.updatedAt, tz)} 更新</span>}
+              </span>
+              {a!.reason && <span className="block text-xs text-muted-foreground">{a!.reason}</span>}
             </KV>
             <KV label="处理时限">
               {a!.ticket?.dueAt ? (
@@ -165,19 +168,19 @@ function CancelRequestBody({ afterSaleId, close, onDone }: { afterSaleId: string
           {a!.open ? (
             <Field>
               <FieldLabel id="cr-decision-label">处理结果</FieldLabel>
-              <RadioGroup value={decision ?? ""} onValueChange={(v) => setDecision(v as "accept" | "reject")} className="gap-3" aria-labelledby="cr-decision-label" aria-describedby={decision ? undefined : "cr-decision-hint"}>
-                <div className="flex items-start gap-3">
+              <RadioGroup value={decision ?? ""} onValueChange={(v) => setDecision(v as "accept" | "reject")} className="gap-2" aria-labelledby="cr-decision-label" aria-describedby={decision ? undefined : "cr-decision-hint"}>
+                <div className={DECISION_OPTION}>
                   <RadioGroupItem value="accept" id="cr-accept" className="mt-0.5" />
-                  <Label htmlFor="cr-accept" className="flex flex-col items-start gap-0.5 font-normal">
+                  <Label htmlFor="cr-accept" className="flex flex-1 flex-col items-start gap-0.5 font-normal">
                     <span className="font-medium">同意取消</span>
-                    <span className="text-xs text-muted-foreground">订单取消，平台把货款退给买家</span>
+                    <span className="text-xs leading-normal text-muted-foreground">订单取消，平台把货款退给买家</span>
                   </Label>
                 </div>
-                <div className="flex items-start gap-3">
+                <div className={DECISION_OPTION}>
                   <RadioGroupItem value="reject" id="cr-reject" className="mt-0.5" />
-                  <Label htmlFor="cr-reject" className="flex flex-col items-start gap-0.5 font-normal">
+                  <Label htmlFor="cr-reject" className="flex flex-1 flex-col items-start gap-0.5 font-normal">
                     <span className="font-medium">拒绝取消</span>
-                    <span className="text-xs text-muted-foreground">订单继续发货；建议先在会话里和买家确认</span>
+                    <span className="text-xs leading-normal text-muted-foreground">订单继续发货；建议先在会话里和买家确认</span>
                   </Label>
                 </div>
               </RadioGroup>
@@ -216,7 +219,7 @@ function CancelRequestBody({ afterSaleId, close, onDone }: { afterSaleId: string
           {failure && a!.open && <Notice tone="error">{failure}</Notice>}
         </form>
       )}
-      <DialogFooter>
+      <DialogFooter className="max-sm:[&_button]:min-h-11">
         {readOnly ? (
           <Button variant="outline" onClick={close}>
             关闭

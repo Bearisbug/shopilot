@@ -5,12 +5,32 @@ import { cn } from "@/lib/utils"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
-import { OpenerProbe, useReturnFocus } from "@/hooks/use-return-focus"
+import {
+  OverlayBody,
+  OverlayContext,
+  keepFocus,
+  useOverlayContent,
+  useOverlayRoot,
+} from "@/components/ui/overlay-lifecycle"
+import "./overlay.css"
 
 function AlertDialog({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+  const overlay = useOverlayRoot({ open, defaultOpen, onOpenChange })
+  return (
+    <OverlayContext value={overlay.state}>
+      <AlertDialogPrimitive.Root
+        data-slot="alert-dialog"
+        {...props}
+        open={overlay.state.open}
+        onOpenChange={overlay.onOpenChange}
+      />
+    </OverlayContext>
+  )
 }
 
 function AlertDialogTrigger({
@@ -31,16 +51,21 @@ function AlertDialogPortal({
 
 function AlertDialogOverlay({
   className,
+  onMouseDown,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
   return (
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-(--semantic-color-surface-inverse)/40 duration-(--semantic-motion-duration-fast) data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+        "fixed inset-0 z-50 bg-(--semantic-color-surface-inverse)/40",
         className
       )}
       {...props}
+      onMouseDown={(event) => {
+        onMouseDown?.(event)
+        keepFocus(event)
+      }}
     />
   )
 }
@@ -54,22 +79,21 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm"
 }) {
-  const returnFocus = useReturnFocus(onCloseAutoFocus)
+  const overlay = useOverlayContent({ className, onCloseAutoFocus })
   return (
-    <AlertDialogPortal>
+    <AlertDialogPortal key={overlay.round}>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-float p-4 text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] duration-(--semantic-motion-duration-fast) data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
-          className
+          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[min(20rem,calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-float p-4 text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] data-[size=default]:sm:max-w-sm",
+          overlay.className
         )}
         {...props}
-        onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+        {...overlay.props}
       >
-        <OpenerProbe openerRef={returnFocus.openerRef} />
-        {children}
+        <OverlayBody>{children}</OverlayBody>
       </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
@@ -99,7 +123,7 @@ function AlertDialogFooter({
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted p-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -177,6 +201,7 @@ function AlertDialogCancel({
   className,
   variant = "outline",
   size = "default",
+  onMouseDown,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
@@ -186,6 +211,10 @@ function AlertDialogCancel({
         data-slot="alert-dialog-cancel"
         className={cn(className)}
         {...props}
+        onMouseDown={(event) => {
+          onMouseDown?.(event)
+          keepFocus(event)
+        }}
       />
     </Button>
   )

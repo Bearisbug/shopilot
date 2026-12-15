@@ -7,7 +7,7 @@ import { CopyIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,15 +15,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { VocShare, VocShareList } from "@/contracts/voc";
 import { api, errorText, newKey } from "@/lib/api";
 import { inTz, relative } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { copyLink } from "./share-dialog";
-import { Clip } from "./voc-parts";
+import { CellLabel, Clip, PanelHead, STACK, VocEmpty, VocPanel } from "./voc-parts";
 
 const KIND_LABEL = { summary: "汇总", topic: "专题" } as const;
+/** 已分享列表的查询；页签条上预取时用同一份 */
+export const sharesQuery = { queryKey: ["voc", "shares"], queryFn: () => api.get<VocShareList>("/api/v1/voc/shares") };
 
 export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["voc", "shares"], queryFn: () => api.get<VocShareList>("/api/v1/voc/shares") });
+  const list = useQuery(sharesQuery);
   const [revoking, setRevoking] = useState<VocShare | null>(null);
   const revoke = useMutation({
     mutationFn: (s: VocShare) => api.post<VocShare>(`/api/v1/voc/shares/${s.id}/revoke`, undefined, newKey()),
@@ -40,51 +43,57 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
   });
 
   return (
-    <Panel className="min-w-0">
-      <PanelHeader title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。汇总在生成时定格；专题每次打开按最新数据重算。`} />
+    <VocPanel className="@container">
+      <PanelHead icon={LinkIcon} title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。汇总在生成时定格；专题每次打开按最新数据重算。`} />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
         <LoadingRows rows={3} />
       ) : list.data.items.length === 0 ? (
-        <EmptyState icon={LinkIcon} title="还没有分享过" description="在页面右上角点「分享汇总」，或在专题里点「分享这个专题」，生成一个免登录的分享网页。" />
+        <VocEmpty icon={LinkIcon} title="还没有分享过" description="在页面右上角点「分享汇总」，或在专题里点「分享这个专题」，生成一个免登录的分享网页。" />
       ) : (
-        <Table>
-          <TableHeader>
+        <Table className={STACK.table}>
+          <TableHeader className={STACK.head}>
             <TableRow>
-              <TableHead>标题</TableHead>
+              <TableHead className="pl-0">标题</TableHead>
               <TableHead>类型</TableHead>
               <TableHead>创建</TableHead>
               <TableHead className="text-right">打开次数</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="pl-6">状态</TableHead>
+              <TableHead className="pr-0 text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className={STACK.body}>
             {list.data.items.map((s) => (
-              <TableRow key={s.id}>
-                <TableCell className="max-w-64 min-w-40 whitespace-normal">
+              <TableRow key={s.id} className={cn(STACK.row, "@max-3xl:grid-cols-2 @sm:@max-3xl:grid-cols-4")}>
+                <TableCell className="col-span-full pl-0 whitespace-normal @3xl:max-w-64 @3xl:min-w-40">
                   <Clip text={s.title} className="font-medium" />
                 </TableCell>
-                <TableCell>{KIND_LABEL[s.kind]}</TableCell>
+                <TableCell>
+                  <CellLabel>类型</CellLabel>
+                  {KIND_LABEL[s.kind]}
+                </TableCell>
                 <TableCell className="text-sm tabular-nums">
+                  <CellLabel>创建</CellLabel>
                   {inTz(s.createdAt, tz, "yyyy-MM-dd HH:mm")}
-                  {isAdmin && <span className="block text-xs text-muted-foreground">{s.createdBy ?? "已移除的成员"}</span>}
+                  {isAdmin && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{s.createdBy ?? "已移除的成员"}</span>}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
+                  <CellLabel>打开次数</CellLabel>
                   {num(s.views)}
                   {s.lastViewedAt && <span className="block text-xs text-muted-foreground">最近 {relative(s.lastViewedAt)}</span>}
                 </TableCell>
-                <TableCell>
+                <TableCell className="@3xl:pl-6">
+                  <CellLabel>状态</CellLabel>
                   {s.revokedAt ? (
                     <span className="text-sm text-muted-foreground tabular-nums">已停止 · {inTz(s.revokedAt, tz, "MM-dd")}</span>
                   ) : (
-                    <Badge className="bg-(--semantic-color-feedback-success)/12 text-(--semantic-color-feedback-success)">有效</Badge>
+                    <Badge className="bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)">有效</Badge>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="col-span-full pr-0 @max-3xl:empty:hidden">
                   {!s.revokedAt && (
-                    <div className="flex justify-end gap-1">
+                    <div className="flex flex-wrap justify-end gap-1 @max-3xl:-ml-2 @max-3xl:justify-start">
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button variant="ghost" size="icon-sm" aria-label={`复制「${s.title}」的链接`} onClick={() => copyLink(s.url)}>
@@ -124,6 +133,6 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
         pending={revoke.isPending}
         onConfirm={() => revoking && revoke.mutate(revoking)}
       />
-    </Panel>
+    </VocPanel>
   );
 }

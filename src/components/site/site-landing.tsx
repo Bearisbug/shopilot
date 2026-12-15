@@ -1,11 +1,14 @@
-import { ArrowRight, Info } from "lucide-react";
-import { Lockup, Symbol } from "@/components/brand/logo";
+import type { CSSProperties } from "react";
+import { ArrowDown, ArrowRight, Music2, ShoppingBag } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LOCALE_PATH, SITE_COPY, type Locale, type SiteCopy } from "./content";
 import { demoConversations } from "./demo-data";
+import { AnchorSpy } from "./anchor-spy";
 import { jsonLdScript, siteJsonLd } from "./seo";
-import { FaqSection, FeaturesSection, KnowledgeSection, ModesSection, OrdersSection, PlatformsStrip, SecuritySection } from "./site-sections";
+import { FaqSection, FeaturesSection, ModesSection, OperationsSection } from "./site-sections";
+import { BuyerQuestion } from "./buyer-question";
+import { SignalSculpture } from "./signal-sculpture";
 import { WorkbenchDemo } from "./workbench-demo";
 import "./site.css";
 
@@ -15,25 +18,34 @@ export { siteMetadata } from "./seo";
 export function SiteLanding({ locale }: { locale: Locale }) {
   const copy = SITE_COPY[locale];
   return (
-    <div lang={copy.htmlLang} className="site-root min-h-dvh bg-card text-foreground">
+    <div lang={copy.htmlLang} className="site-root min-h-dvh">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(siteJsonLd(locale)) }} />
       <a href="#main" className="focus-ring sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-40 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium">
         {copy.nav.skip}
       </a>
       <SiteHeader copy={copy} locale={locale} />
-      <main id="main" tabIndex={-1} className="outline-none">
+      <main id="main" tabIndex={-1} className="site-main outline-none">
         <Hero copy={copy} locale={locale} />
-        <PlatformsStrip copy={copy} />
+        <DemoStage copy={copy} locale={locale} />
         <FeaturesSection copy={copy} />
         <ModesSection copy={copy} />
-        <OrdersSection copy={copy} />
-        <KnowledgeSection copy={copy} />
-        <SecuritySection copy={copy} />
+        <OperationsSection copy={copy} />
         <FaqSection copy={copy} />
         <Closing copy={copy} />
       </main>
       <SiteFooter copy={copy} locale={locale} />
+      <AnchorSpy />
     </div>
+  );
+}
+
+/** 标志用原彩 SVG：浅色底是深咖字，深色模式换瓷白字；reverse 用在始终是深色的收尾场景 */
+function Brand({ reverse, className }: { reverse?: boolean; className?: string }) {
+  return (
+    <picture>
+      {!reverse && <source srcSet="/brand/lockup-reverse.svg" media="(prefers-color-scheme: dark)" />}
+      <img src={`/brand/lockup${reverse ? "-reverse" : ""}.svg`} alt="Shopilot" width={450} height={96} className={cn("h-6 w-auto", className)} />
+    </picture>
   );
 }
 
@@ -45,7 +57,7 @@ const LANGUAGE_LINKS: { locale: Locale; label: string; hrefLang: string }[] = [
 /** 语言切换：两个普通链接，换到另一种语言的地址，刷新与分享都停在该语言；当前语言标 aria-current */
 function LanguageSwitch({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   return (
-    <nav aria-label={copy.nav.languages} className="flex shrink-0 items-center rounded-md bg-muted p-0.5">
+    <nav aria-label={copy.nav.languages} className="site-lang flex shrink-0 items-center gap-0.5">
       {LANGUAGE_LINKS.map((l) => (
         <a
           key={l.locale}
@@ -53,7 +65,7 @@ function LanguageSwitch({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
           hrefLang={l.hrefLang}
           lang={l.hrefLang}
           aria-current={l.locale === locale ? "page" : undefined}
-          className={cn("state-layer focus-ring inline-flex min-h-7 items-center rounded-sm px-2 text-xs font-medium sm:px-2.5", l.locale === locale ? "bg-card text-foreground shadow-field" : "text-muted-foreground")}
+          className="state-layer focus-ring inline-flex min-h-7 items-center rounded-full px-2 text-xs font-medium sm:px-2.5"
         >
           {l.label}
         </a>
@@ -62,140 +74,206 @@ function LanguageSwitch({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   );
 }
 
-const ANCHORS = ["features", "modes", "orders", "knowledge", "security"] as const;
+/** 顶栏与首屏底线共用的三个直达锚点：宽屏在顶栏，窄屏在首屏底线，同一视口只出现一处 */
+const JUMP_ANCHORS = ["modes", "orders", "knowledge"] as const;
 
 function SiteHeader({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   return (
-    <header className="site-rule-b sticky top-0 z-30 bg-card">
-      <div className="mx-auto flex min-h-14 max-w-[75rem] items-center gap-2 px-4 py-2 sm:min-h-16 sm:px-6 lg:gap-6">
-        <a href={LOCALE_PATH[locale]} className="focus-ring shrink-0 rounded-sm">
-          <Lockup className="hidden h-5 min-[360px]:block sm:h-6" />
-          <Symbol className="size-7 min-[360px]:hidden" />
+    <header className="site-header site-glass-sheet">
+      <a href={LOCALE_PATH[locale]} className="focus-ring inline-flex min-w-0 items-center rounded-sm">
+        <Brand className="h-auto w-24 sm:w-28" />
+      </a>
+      <nav aria-label={copy.nav.label} className="site-anchors hidden items-center gap-1 lg:ml-5 lg:flex">
+        {JUMP_ANCHORS.map((id) => (
+          <a key={id} href={`#${id}`} className="site-nav-link state-layer focus-ring inline-flex min-h-9 items-center rounded-full px-3 text-sm font-medium">
+            {copy.nav[id]}
+          </a>
+        ))}
+      </nav>
+      <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <LanguageSwitch copy={copy} locale={locale} />
+        <a href="/login" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "rounded-full text-(--site-ink)")}>
+          {copy.nav.login}
         </a>
-        <nav aria-label={copy.nav.label} className="hidden flex-1 items-center justify-center gap-1 lg:flex">
-          {ANCHORS.map((id) => (
-            <a key={id} href={`#${id}`} className="state-layer focus-ring inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
-              {copy.nav[id]}
-            </a>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <LanguageSwitch copy={copy} locale={locale} />
-          <a href="/login" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            {copy.nav.login}
-          </a>
-          <a href="/signup" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            {copy.nav.signup}
-          </a>
-        </div>
+        <a href="/signup" className={cn(buttonVariants({ size: "sm" }), "site-ink-btn rounded-full")}>
+          {copy.nav.signup}
+        </a>
       </div>
     </header>
   );
 }
 
-function AccountLinks({ signup, login }: { signup: string; login: string }) {
+/** 标题收尾的句读单独上强调色，其余文字原样输出 */
+function Accented({ text }: { text: string }) {
+  const m = /^(.*?)([。．.！!？?]+)$/u.exec(text);
+  if (!m) return <>{text}</>;
   return (
-    <div className="flex flex-wrap gap-2 max-sm:w-full">
-      <a href="/signup" className={cn(buttonVariants({ size: "lg" }), "max-sm:flex-auto max-sm:px-3")}>
-        {signup}
-        <ArrowRight aria-hidden />
-      </a>
-      <a href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "max-sm:flex-auto max-sm:px-3")}>
-        {login}
-      </a>
-    </div>
+    <>
+      {m[1]}
+      <span className="site-hero-stop">{m[2]}</span>
+    </>
   );
 }
 
 function Hero({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   const h = copy.hero;
   return (
-    <section aria-labelledby="site-hero-title" className="mx-auto max-w-[75rem] px-4 pt-9 pb-10 sm:px-6 sm:pt-14 lg:pt-16 lg:pb-14">
-      <div className="mb-9 grid gap-y-5 sm:mb-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-end lg:gap-x-12 lg:gap-y-6">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">{h.kicker}</p>
-          <h1 id="site-hero-title" className="site-hero mt-4">
+    <section id="intro" aria-labelledby="site-hero-title" className="site-intro">
+      <div className="site-intro-stage">
+        <div className="site-intro-copy">
+          <h1 id="site-hero-title" className="site-hero">
             <span className="block">{h.title[0]}</span>{" "}
-            <span className="block">{h.title[1]}</span>
+            <span className="block">
+              <Accented text={h.title[1]} />
+            </span>
           </h1>
+          <p className="site-lead site-intro-lead">{h.lead}</p>
+          <div className="site-intro-actions">
+            <a href="/signup" className={cn(buttonVariants({ size: "lg" }), "site-cta site-start h-12 rounded-full px-6 max-sm:flex-auto max-sm:px-4 sm:text-base")}>
+              {h.signup}
+              <ArrowRight aria-hidden />
+            </a>
+            <a href="#demo" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "site-quiet site-down h-12 rounded-full px-5 text-(--site-ink) max-sm:flex-auto max-sm:px-4 sm:text-base")}>
+              {h.preview}
+              <ArrowDown aria-hidden />
+            </a>
+          </div>
         </div>
-        <p className="site-lead max-w-2xl self-center text-muted-foreground lg:mt-8">{h.lead}</p>
-        <AccountLinks signup={h.signup} login={h.login} />
-        <p className="flex max-w-2xl items-start gap-2 self-center text-sm text-muted-foreground">
-          <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {h.note}
-        </p>
+        <div className="site-intro-art">
+          <div className="site-intro-figure">
+            <div className="site-sculpture">
+              <SignalSculpture />
+            </div>
+            <BuyerQuestion locale={locale} translate={h.translate} original={h.original} />
+          </div>
+        </div>
       </div>
-      <WorkbenchDemo copy={copy.demo} conversations={demoConversations(locale)} />
+      <div className="site-intro-rail site-wrap text-sm">
+        <a href="#demo" className="site-cue site-down state-layer focus-ring hidden min-h-11 items-center gap-2.5 rounded-full pr-3 font-medium lg:inline-flex">
+          <span className="site-cue-ring">
+            <ArrowDown aria-hidden className="size-4" />
+          </span>
+          {h.demoTitle}
+        </a>
+        <nav aria-label={copy.nav.label} className="site-anchors -mx-2 flex flex-wrap items-center lg:hidden">
+          {JUMP_ANCHORS.map((id) => (
+            <a key={id} href={`#${id}`} className="site-nav-link state-layer focus-ring inline-flex min-h-11 items-center rounded-full px-2 font-medium">
+              {copy.nav[id]}
+            </a>
+          ))}
+        </nav>
+        <ul role="list" aria-label={copy.platforms.title} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <li className="inline-flex items-center gap-1.5">
+            <ShoppingBag aria-hidden className="size-4" />
+            {copy.platforms.names[0]}
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <Music2 aria-hidden className="size-4" />
+            {copy.platforms.names[1]}
+          </li>
+        </ul>
+      </div>
     </section>
   );
 }
 
-/** 收尾：居中（VIS-004 允许 final CTA 居中），注册与登录，英文版说明注册页与工作台目前是中文 */
+/** 工作台场景：首屏之后升起的一整块暖色台面，里面是可以操作的工作台示例（示例内部不在这里改） */
+function DemoStage({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
+  return (
+    <section id="demo" aria-labelledby="site-demo-title" tabIndex={-1} className="site-stage outline-none">
+      <div className="site-stage-frame">
+        <div className="site-stage-inner">
+          <div className="site-stage-head">
+            <h2 id="site-demo-title" className="site-headline">
+              {copy.hero.demoTitle}
+            </h2>
+            <p className="site-stage-note text-sm leading-relaxed">{copy.demo.sample}</p>
+          </div>
+          <div className="site-stage-bench">
+            <WorkbenchDemo copy={copy.demo} conversations={demoConversations(locale)} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Closing({ copy }: { copy: SiteCopy }) {
   const c = copy.closing;
   return (
-    <section aria-labelledby="site-closing" className="site-rule-t bg-background px-4 py-14 text-center sm:px-6 lg:py-20">
-      <div className="mx-auto max-w-3xl">
-        <h2 id="site-closing" className="site-headline">
+    <section aria-labelledby="site-closing" className="site-closing site-outro">
+      <div className="site-closing-grid site-wrap">
+        <h2 id="site-closing" className="site-closing-title">
           {c.title}
         </h2>
-        <p className="site-lead mx-auto mt-3 max-w-2xl text-muted-foreground">{c.lead}</p>
-        <div className="mt-6 flex justify-center">
-          <AccountLinks signup={c.signup} login={c.login} />
+        <div>
+          <p className="site-lead max-w-[26rem]">{c.lead}</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <a href="/signup" className={cn(buttonVariants({ size: "lg" }), "site-cta site-start h-12 rounded-full px-6 sm:text-base")}>
+              {c.signup}
+              <ArrowRight aria-hidden />
+            </a>
+            <a href="/login" className="site-outro-link focus-ring inline-flex min-h-12 items-center rounded-sm text-sm font-medium underline-offset-4 hover:underline">
+              {c.login}
+            </a>
+          </div>
+          {c.langNote && <p className="site-outro-soft mt-4 text-sm">{c.langNote}</p>}
         </div>
-        {c.langNote && <p className="mt-4 text-sm text-muted-foreground">{c.langNote}</p>}
       </div>
     </section>
   );
 }
 
-const FOOTER_ANCHORS = [...ANCHORS, "faq"] as const;
+const FOOTER_ANCHORS = ["features", "modes", "orders", "knowledge", "security", "faq"] as const;
+
+/* 字标作遮罩，颜色由样式给；地址写在行内，不经样式表的 url() 解析 */
+const WORDMARK_MASK: CSSProperties = { WebkitMaskImage: "url(/brand/wordmark.svg)", maskImage: "url(/brand/wordmark.svg)" };
 
 function SiteFooter({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   const f = copy.footer;
-  const link = "focus-ring rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+  const link = "focus-ring inline-flex min-h-10 items-center rounded-sm text-sm underline-offset-4 hover:underline";
   return (
-    <footer className="site-rule-t">
-      <div className="mx-auto grid max-w-[75rem] grid-cols-2 gap-8 px-4 py-10 sm:px-6 md:grid-cols-[2fr_1fr_1fr]">
-        <div className="col-span-2 flex flex-col items-start gap-4 md:col-span-1">
-          <Lockup />
-          <p className="max-w-xs text-sm text-muted-foreground">{f.tagline}</p>
-          <LanguageSwitch copy={copy} locale={locale} />
-        </div>
-        <nav aria-labelledby="site-footer-product">
-          <h2 id="site-footer-product" className="text-sm font-semibold">
-            {f.product}
-          </h2>
-          <ul className="mt-3 flex flex-col gap-2">
-            {FOOTER_ANCHORS.map((id) => (
-              <li key={id}>
-                <a href={`#${id}`} className={link}>
-                  {copy.nav[id]}
+    <footer className="site-footer site-outro">
+      <div className="site-wrap">
+        <div className="site-footer-row site-rule-t">
+          <div className="flex flex-col items-start gap-3">
+            <Brand reverse />
+            <p className="site-outro-soft max-w-xs text-sm">{f.tagline}</p>
+          </div>
+          <nav aria-label={f.product}>
+            <ul role="list" className="site-footer-links">
+              {FOOTER_ANCHORS.map((id) => (
+                <li key={id}>
+                  <a href={`#${id}`} className={link}>
+                    {copy.nav[id]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label={f.account}>
+            <ul role="list" className="site-footer-links">
+              <li>
+                <a href="/signup" className={link}>
+                  {copy.nav.signup}
                 </a>
               </li>
-            ))}
-          </ul>
-        </nav>
-        <nav aria-labelledby="site-footer-account">
-          <h2 id="site-footer-account" className="text-sm font-semibold">
-            {f.account}
-          </h2>
-          <ul className="mt-3 flex flex-col gap-2">
-            <li>
-              <a href="/signup" className={link}>
-                {copy.nav.signup}
-              </a>
-            </li>
-            <li>
-              <a href="/login" className={link}>
-                {copy.nav.login}
-              </a>
-            </li>
-          </ul>
-        </nav>
+              <li>
+                <a href="/login" className={link}>
+                  {copy.nav.login}
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+        <div className="site-footer-meta">
+          <p className="site-outro-soft text-xs tabular-nums">{f.copyright}</p>
+          <LanguageSwitch copy={copy} locale={locale} />
+        </div>
       </div>
-      <p className="mx-auto max-w-[75rem] px-4 pb-8 text-xs text-muted-foreground tabular-nums sm:px-6">{f.copyright}</p>
+      <div className="site-wordmark-box site-wrap" aria-hidden="true">
+        <div className="site-wordmark" style={WORDMARK_MASK} />
+      </div>
     </footer>
   );
 }

@@ -1,0 +1,249 @@
+{
+  "select": [
+    {
+      "i": 0,
+      "ms": 0,
+      "active": false,
+      "visible": false,
+      "inserted": false
+    },
+    {
+      "i": 1,
+      "ms": 20,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 2,
+      "ms": 70,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 3,
+      "ms": 120,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 4,
+      "ms": 200,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 5,
+      "ms": 0,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 6,
+      "ms": 0,
+      "active": false,
+      "visible": false,
+      "inserted": false
+    },
+    {
+      "i": 7,
+      "ms": 0,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 8,
+      "ms": 20,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 9,
+      "ms": 20,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    },
+    {
+      "i": 10,
+      "ms": 0,
+      "active": false,
+      "visible": false,
+      "inserted": false
+    },
+    {
+      "i": 11,
+      "ms": 220,
+      "active": true,
+      "visible": true,
+      "inserted": true
+    }
+  ],
+  "sample": [
+    [
+      7562,
+      "focusout",
+      "select-item",
+      "false",
+      false,
+      false
+    ],
+    [
+      7568,
+      "focus",
+      "textarea",
+      "false",
+      true,
+      false
+    ],
+    [
+      7568,
+      "focusin",
+      "textarea",
+      "false",
+      true,
+      false
+    ],
+    [
+      7569,
+      "keydown Delete",
+      "textarea",
+      "false",
+      true,
+      false
+    ],
+    [
+      7569,
+      "keyup Delete",
+      "textarea",
+      "false",
+      true,
+      false
+    ],
+    [
+      7570,
+      "input",
+      "textarea",
+      "false",
+      true,
+      false
+    ],
+    [
+      7574,
+      "change",
+      "textarea",
+      "true",
+      false,
+      false
+    ],
+    [
+      7574,
+      "blur",
+      "textarea",
+      "true",
+      false,
+      false
+    ],
+    [
+      7574,
+      "focusout",
+      "textarea",
+      "true",
+      false,
+      false
+    ],
+    [
+      7575,
+      "focus",
+      "select-trigger",
+      "true",
+      false,
+      true
+    ],
+    [
+      7575,
+      "focusin",
+      "select-trigger",
+      "true",
+      false,
+      true
+    ],
+    [
+      7696,
+      "typed",
+      "select-trigger",
+      "false",
+      false,
+      true
+    ],
+    [
+      7854,
+      "settled",
+      "select-trigger",
+      "false",
+      false,
+      true
+    ]
+  ],
+  "tooltip": [
+    {
+      "code": "hover-0-before",
+      "hit": true,
+      "disabled": true,
+      "hover": false,
+      "tooltip": "closed"
+    },
+    {
+      "code": "hover-0-after",
+      "hit": true,
+      "disabled": true,
+      "hover": true,
+      "tooltip": "closed"
+    },
+    {
+      "code": "disabled0",
+      "pass": true
+    },
+    {
+      "code": "hover-1-before",
+      "hit": true,
+      "disabled": true,
+      "hover": false,
+      "tooltip": "closed"
+    },
+    {
+      "code": "hover-1-after",
+      "hit": true,
+      "disabled": true,
+      "hover": true,
+      "tooltip": "closed"
+    },
+    {
+      "code": "hover-1-timeout",
+      "hit": true,
+      "disabled": true,
+      "hover": true,
+      "tooltip": "closed"
+    },
+    {
+      "code": "hover-1-adjust",
+      "hit": true,
+      "disabled": true,
+      "hover": true,
+      "tooltip": "delayed-open"
+    },
+    {
+      "code": "disabled1",
+      "pass": true
+    },
+    {
+      "code": "skipped-ownership-and-delete-requests"
+    }
+  ]
+}

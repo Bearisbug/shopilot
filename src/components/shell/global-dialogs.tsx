@@ -4,7 +4,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { BellIcon, CheckIcon, ExternalLinkIcon, LogOutIcon, MailIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { NotificationList } from "@/contracts/notifications";
@@ -13,13 +13,19 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, errorText } from "@/lib/api";
+import { closeDialog, leaveDialogClick, pushDialog } from "@/lib/dialog-history";
 import { relative } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { EmptyState, ErrorState, LoadingRows } from "./page";
 
-/** 读写 ?dialog=：打开、关闭都改 URL（INT-020），关闭用 replace 不堆历史 */
-export function useDialogParam(name: string) {
+/**
+ * 读写 ?dialog=：打开、关闭都改 URL（INT-020）。打开压一条带来源标记的历史，浏览器后退只关弹层、前进重开；
+ * 关闭时当前这一条是本页打开的就后退一步，直达链接等其余情况替换地址（见 lib/dialog-history）。
+ * owned 是只属于这个弹层的参数（入口带进来的预选对象，如 member、order）：关闭时和 dialog 一起去掉，
+ * 得到的才是打开前的地址；页面自己的筛选参数不要列进来
+ */
+export function useDialogParam(name: string, owned: readonly string[] = []) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -27,13 +33,14 @@ export function useDialogParam(name: string) {
   const close = () => {
     const next = new URLSearchParams(params.toString());
     next.delete("dialog");
+    for (const k of owned) next.delete(k);
     const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    closeDialog(qs ? `${pathname}?${qs}` : pathname, (url) => router.replace(url, { scroll: false }));
   };
   const openIt = () => {
     const next = new URLSearchParams(params.toString());
     next.set("dialog", name);
-    router.push(`${pathname}?${next.toString()}`, { scroll: false });
+    pushDialog(`${pathname}?${next.toString()}`);
   };
   return { open, close, openIt };
 }
@@ -66,6 +73,9 @@ function LoadMoreSentinel({ onVisible }: { onVisible: () => void }) {
 function NotificationsDialog() {
   const { open, close } = useDialogParam("notifications");
   const [type, setType] = useState<(typeof NOTIF_TABS)[number]["value"]>("all");
+  // 五个页签共用下面同一个列表面板：页签和面板的 id 在这里定，切页签时面板节点不换，滚动容器和续拉哨兵都留在原处
+  const tabsId = useId();
+  const panelId = `${tabsId}-panel`;
   const qc = useQueryClient();
   const router = useRouter();
   const list = useInfiniteQuery({
@@ -101,22 +111,22 @@ function NotificationsDialog() {
           <DialogTitle>通知</DialogTitle>
           <DialogDescription>{first ? `${first.unread} 条未读` : " "}</DialogDescription>
         </DialogHeader>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Tabs value={type} onValueChange={(v) => setType(v as typeof type)}>
             <TabsList>
               {NOTIF_TABS.map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>
+                <TabsTrigger key={t.value} value={t.value} id={`${tabsId}-${t.value}`} aria-controls={panelId} className="text-muted-foreground">
                   {t.label}
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
-          <Button variant="ghost" size="sm" disabled={readAll.isPending || !first?.unread} onClick={() => readAll.mutate()}>
+          <Button variant="ghost" size="sm" className="ml-auto" disabled={readAll.isPending || !first?.unread} onClick={() => readAll.mutate()}>
             <CheckIcon />
             全部标为已读
           </Button>
         </div>
-        <div className="scroll-y -mx-2 max-h-[60dvh] px-2">
+        <div id={panelId} role="tabpanel" aria-labelledby={`${tabsId}-${type}`} className="scroll-y -mx-2 max-h-[60dvh] px-2">
           {list.isPending ? (
             <LoadingRows rows={4} />
           ) : !first ? (
@@ -166,6 +176,7 @@ function NotificationsDialog() {
 
 function HelpDialog({ me }: { me?: Me }) {
   const { open, close } = useDialogParam("help");
+  const router = useRouter();
   const canConnect = Boolean(me?.active.permissions.includes("shops.manage"));
   const links = [
     { href: "https://open.shopee.cn/developer-guide/4", title: "Shopee 开放平台", desc: "open.shopee.cn 开发者指南：建应用、Go Live、IP 白名单" },
@@ -182,7 +193,7 @@ function HelpDialog({ me }: { me?: Me }) {
           {links.map((l) => (
             <li key={l.href}>
               <a href={l.href} target="_blank" rel="noreferrer" className="state-layer focus-ring flex items-start gap-3 rounded-md p-2">
-                <ExternalLinkIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <ExternalLinkIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary)" />
                 <span>
                   <span className="block text-sm font-medium">{l.title}</span>
                   <span className="block text-xs text-muted-foreground">{l.desc}</span>
@@ -192,8 +203,8 @@ function HelpDialog({ me }: { me?: Me }) {
           ))}
           {canConnect && (
             <li>
-              <Link href="/shops/connect" onClick={close} className="state-layer focus-ring flex items-start gap-3 rounded-md p-2">
-                <ExternalLinkIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <Link href="/shops/connect" onClick={(e) => leaveDialogClick(e, close, (href) => router.replace(href))} className="state-layer focus-ring flex items-start gap-3 rounded-md p-2">
+                <ExternalLinkIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary)" />
                 <span>
                   <span className="block text-sm font-medium">连接店铺</span>
                   <span className="block text-xs text-muted-foreground">接入向导：准备清单、填凭证、授权、检查</span>
@@ -292,7 +303,7 @@ function AccountDialog({ me }: { me?: Me }) {
             修改密码（发送 30 分钟有效的链接）
           </Button>
           <Button asChild variant="outline">
-            <Link href="/account/security" onClick={close} className="justify-between">
+            <Link href="/account/security" onClick={(e) => leaveDialogClick(e, close, (href) => router.replace(href))} className="justify-between">
               账号安全
               <span className="text-xs font-normal text-muted-foreground">两步验证{me.user.twoFactorEnabled ? "已开启" : "未开启"} · 登录设备 · 偏好</span>
             </Link>

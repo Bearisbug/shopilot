@@ -46,56 +46,65 @@ export function LearningTab({ me }: { me: Me }) {
   const counts = list.data?.pages[0]?.counts;
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : null;
   const filtered = Boolean(status || source || result);
-  const toggleItem = "px-3 whitespace-nowrap data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
+  const toggleItem = "px-3 whitespace-nowrap tabular-nums data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
 
   return (
-    <Panel className="flex min-w-0 flex-col gap-4" aria-labelledby="kb-learning-title">
+    <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-learning-title">
       <div className="min-w-0">
         <h2 id="kb-learning-title" tabIndex={-1} className="text-lg font-semibold focus-visible:outline-none">
           学习
         </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">客服勾选消息提交的、Agent 从已结束会话里挑的，和 Agent 按卡做的体检。新经验卡审核、复测通过才发布；Agent 改已有卡复测通过就生效，超出每天上限或暂停时进待审核。</p>
+        <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">客服勾选消息提交的、Agent 从已结束会话里挑的，和 Agent 按卡做的体检。新经验卡审核、复测通过才发布；Agent 改已有卡复测通过就生效，超出每天上限或暂停时进待审核。</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="scroll-nav max-w-full overflow-x-auto">
-          <ToggleGroup type="single" variant="outline" size="sm" value={status ?? "all"} aria-label="按状态筛选" onValueChange={(v) => v && update({ lstatus: v === "all" ? null : v })}>
-            <ToggleGroupItem value="all" className={toggleItem}>
-              全部{total !== null ? ` ${total}` : ""}
+      {/* 状态按词组换行，一项一个整块；来源与结论窄屏各占半行，宽屏靠右与状态同一行 */}
+      <div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-start @3xl:justify-between @3xl:gap-4">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          className="w-full flex-wrap @3xl:w-fit"
+          value={status ?? "all"}
+          aria-label="按状态筛选"
+          onValueChange={(v) => v && update({ lstatus: v === "all" ? null : v })}
+        >
+          <ToggleGroupItem value="all" className={toggleItem}>
+            全部{total !== null ? ` ${total}` : ""}
+          </ToggleGroupItem>
+          {LEARNING_STATUSES.map((s) => (
+            <ToggleGroupItem key={s} value={s} className={toggleItem}>
+              {LEARNING_STATUS_LABEL[s]}
+              {counts ? ` ${counts[s]}` : ""}
             </ToggleGroupItem>
-            {LEARNING_STATUSES.map((s) => (
-              <ToggleGroupItem key={s} value={s} className={toggleItem}>
-                {LEARNING_STATUS_LABEL[s]}
-                {counts ? ` ${counts[s]}` : ""}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          ))}
+        </ToggleGroup>
+        <div className="grid shrink-0 grid-cols-2 gap-2 @lg:flex">
+          <Select value={source ?? "all"} onValueChange={(v) => update({ lsource: v === "all" ? null : v })}>
+            <SelectTrigger size="sm" className="w-full @lg:w-32" aria-label="按来源筛选">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部来源</SelectItem>
+              {LEARNING_ORIGINS.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {LEARNING_ORIGIN_LABEL[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={result ?? "all"} onValueChange={(v) => update({ lresult: v === "all" ? null : v })}>
+            <SelectTrigger size="sm" className="w-full @lg:w-36" aria-label="按结论筛选">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部结论</SelectItem>
+              {LEARNING_RESULTS.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {LEARNING_RESULT_LABEL[r]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={source ?? "all"} onValueChange={(v) => update({ lsource: v === "all" ? null : v })}>
-          <SelectTrigger size="sm" className="w-32" aria-label="按来源筛选">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部来源</SelectItem>
-            {LEARNING_ORIGINS.map((s) => (
-              <SelectItem key={s} value={s}>
-                {LEARNING_ORIGIN_LABEL[s]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={result ?? "all"} onValueChange={(v) => update({ lresult: v === "all" ? null : v })}>
-          <SelectTrigger size="sm" className="w-36" aria-label="按结论筛选">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部结论</SelectItem>
-            {LEARNING_RESULTS.map((r) => (
-              <SelectItem key={r} value={r}>
-                {LEARNING_RESULT_LABEL[r]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
@@ -158,22 +167,25 @@ function TaskRow({ t, tz, active, onOpen }: { t: LearningTask; tz: string; activ
   return (
     <li className="border-b border-border last:border-0">
       <button type="button" onClick={onOpen} aria-current={active || undefined} className={cn("state-layer focus-ring flex w-full items-start gap-3 rounded-md px-2 py-3 text-left", active && "bg-(--semantic-color-surface-selected)")}>
-        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label={originLabel(t)} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span className="min-w-0 truncate font-medium">{t.kind === "card_review" && t.targetCard ? `经验卡「${t.targetCard.title}」` : who}</span>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{inTz(t.createdAt, tz, "MM-dd HH:mm")}</span>
+        <Icon className="mt-1 size-4 shrink-0 text-muted-foreground" aria-label={originLabel(t)} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          {/* 标题与状态同一行，状态只占这一行的右端，引文和来源用满整行 */}
+          <span className="flex min-w-0 items-start justify-between gap-3">
+            <span className="line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]">{t.kind === "card_review" && t.targetCard ? `经验卡「${t.targetCard.title}」` : who}</span>
+            <TaskStatus status={t.status} className="mt-1 shrink-0" />
           </span>
-          {quote && <span className="line-clamp-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">「{quote}」</span>}
-          <span className="text-xs text-muted-foreground">
-            {originLabel(t)}
-            {t.kind === "card_review" && t.evidence ? ` · ${t.evidence.draftIds.length} 个用例` : ""}
-            {t.submittedByName ? `（${t.submittedByName}）` : ""}
-            {t.diagnosis ? ` · ${DIAGNOSIS_LABEL[t.diagnosis]}` : ""}
-            {t.result ? ` · ${LEARNING_RESULT_LABEL[t.result]}` : ""}
+          {quote && <span className="line-clamp-2 text-sm [overflow-wrap:anywhere] @lg:line-clamp-1">「{quote}」</span>}
+          <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <span className="tabular-nums">{inTz(t.createdAt, tz, "MM-dd HH:mm")}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {originLabel(t)}
+              {t.kind === "card_review" && t.evidence ? ` · ${t.evidence.draftIds.length} 个用例` : ""}
+              {t.submittedByName ? `（${t.submittedByName}）` : ""}
+              {t.diagnosis ? ` · ${DIAGNOSIS_LABEL[t.diagnosis]}` : ""}
+              {t.result ? ` · ${LEARNING_RESULT_LABEL[t.result]}` : ""}
+            </span>
           </span>
         </span>
-        <TaskStatus status={t.status} className="mt-0.5 shrink-0" />
       </button>
     </li>
   );

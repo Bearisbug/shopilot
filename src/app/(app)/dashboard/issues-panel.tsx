@@ -3,15 +3,15 @@
 // 「问题与转人工原因」面板：全部问题（有买家发言的会话段）/ 转人工的（转人工的 AI 接待段）两个视图；
 // 类别分布（点类别看会话段）、按日趋势（图表配同数据明细表）、转人工的视图另显示转人工原因；管理员可管理类别。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon, LockIcon, MessageSquareTextIcon, PencilIcon, PlusIcon, Settings2Icon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, ExternalLinkIcon, LockIcon, MessageSquareTextIcon, PencilIcon, PlusIcon, Settings2Icon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useDialogParam } from "@/components/shell/global-dialogs";
-import { EmptyState, ErrorState, LoadingRows, PanelHeader } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError } from "@/components/ui/field";
@@ -24,17 +24,20 @@ import { ISSUE_LIST_LIMIT, ISSUE_VIEWS, type DashboardIssueList, type DashboardR
 import { ISSUE_CATEGORY_LIMIT, ISSUE_OTHER, issueCategoryBody, type IssueCategory, type IssueCategoryDeleteResult, type IssueCategoryList } from "@/contracts/issues";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { Block, Legend, Vacant } from "./board-parts";
 import { axes, num } from "./dashboard-lib";
-import { HandoffReasonsChart, Legend } from "./dashboard-panels";
+import { HandoffReasonsChart } from "./dashboard-panels";
 
 const VIEW_LABEL: Record<IssueView, string> = { all: "全部问题", handoff: "转人工的" };
 /** 趋势图最多单列的类别数，其余合成「其余类别」 */
 const TREND_TOP = 5;
 
-/** 视图与打开的类别都写进 URL（?issues=handoff、?issue=<类别 ID>）：切视图、打开类别是导航（push），关闭抽屉回到原地址（replace） */
+/**
+ * 视图与打开的类别都写进 URL（?issues=handoff、?issue=<类别 ID>）：切视图、打开类别进历史（push），关闭抽屉回到原地址（replace）。
+ * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，点下去立刻切换。
+ */
 function useIssueParams() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const raw = params.get("issues");
   const view: IssueView = (ISSUE_VIEWS as readonly string[]).includes(raw ?? "") ? (raw as IssueView) : "all";
@@ -45,7 +48,7 @@ function useIssueParams() {
       else next.set(k, v);
     }
     const qs = next.toString();
-    router[mode](qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    window.history[`${mode}State`](null, "", qs ? `${pathname}?${qs}` : pathname);
   };
   return {
     view,
@@ -68,12 +71,16 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
       : `${num(v.segments)} 段转人工的 AI 接待段 · 按问题类别与转人工原因`;
 
   return (
-    <section className="min-w-0">
-      <PanelHeader title="问题与转人工原因" description={description}>
-        <div className="flex flex-wrap items-center gap-2">
+    <Block
+      level={3}
+      icon={MessageSquareTextIcon}
+      title="问题与转人工原因"
+      description={description}
+      actions={
+        <>
           <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={view} onValueChange={(x) => x && setView(x as IssueView)} aria-label="统计哪些会话段">
             {ISSUE_VIEWS.map((x) => (
-              <ToggleGroupItem key={x} value={x} className="px-3">
+              <ToggleGroupItem key={x} value={x} className="px-2.5">
                 {VIEW_LABEL[x]}
               </ToggleGroupItem>
             ))}
@@ -84,36 +91,36 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
               管理类别
             </Button>
           )}
-        </div>
-      </PanelHeader>
-
+        </>
+      }
+    >
       {v.segments === 0 ? (
-        <EmptyState
+        <Vacant
           icon={MessageSquareTextIcon}
           title={view === "all" ? "这个范围内没有买家发言的会话段" : "这个范围内没有转人工的会话段"}
           description={view === "all" ? "买家发来消息、停止发言 30 分钟后，AI 写一句问题总结并归到类别。" : "AI 接待中的会话因关键词、置信度低、买家要求人工等原因交给人工时计入。"}
         />
       ) : extracted === 0 ? (
-        <EmptyState icon={MessageSquareTextIcon} title="问题还在提取" description={`${num(v.pending)} 段还没提取：买家停止发言 30 分钟后由 AI 提取，约 10 分钟一轮。`} />
+        <Vacant icon={MessageSquareTextIcon} title="问题还在提取" description={`${num(v.pending)} 段还没提取：买家停止发言 30 分钟后由 AI 提取，约 10 分钟一轮。`} />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0">
           <CategoryTable stats={v} nameOf={nameOf} onOpen={open} />
           <IssueTrend stats={v} nameOf={nameOf} />
         </div>
       )}
-      {v.pending > 0 && extracted > 0 && <p className="mt-3 text-xs text-muted-foreground tabular-nums">另有 {num(v.pending)} 段还没提取：买家停止发言 30 分钟后由 AI 提取，约 10 分钟一轮。</p>}
+      {v.pending > 0 && extracted > 0 && <p className="mt-3 text-xs leading-5 text-balance text-muted-foreground tabular-nums">另有 {num(v.pending)} 段还没提取：买家停止发言 30 分钟后由 AI 提取，约 10 分钟一轮。</p>}
 
-      {view === "handoff" && (
-        <div className="mt-6 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold">转人工原因</h3>
-          <p className="mt-0.5 mb-3 text-xs text-muted-foreground tabular-nums">{num(d.handoffReasons.reduce((s, r) => s + r.count, 0))} 段 · 每段取最后一次转人工的原因</p>
+      {view === "handoff" && v.segments > 0 && (
+        <div className="mt-5 border-t border-border pt-4">
+          <h4 className="text-sm leading-6 font-semibold">转人工原因</h4>
+          <p className="mb-3 text-xs leading-5 text-balance text-muted-foreground tabular-nums">{num(d.handoffReasons.reduce((s, r) => s + r.count, 0))} 段 · 每段取最后一次转人工的原因</p>
           <HandoffReasonsChart rows={d.handoffReasons} />
         </div>
       )}
 
       <IssueSegmentsSheet categoryId={openCat} categoryName={openCat ? nameOf(openCat) : ""} view={view} rangeQs={rangeQs} tz={tz} onClose={close} />
       {canManage && <IssueCategoriesDialog open={manage.open} onClose={manage.close} />}
-    </section>
+    </Block>
   );
 }
 
@@ -123,7 +130,7 @@ function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["is
   const total = stats.byCategory.reduce((s, r) => s + r.count, 0);
   return (
     <div className="min-w-0 lg:pr-6">
-      <h3 className="sr-only">按类别</h3>
+      <h4 className="sr-only">按类别</h4>
       <div className="-mx-2">
         <Table>
           <TableHeader>
@@ -148,7 +155,7 @@ function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["is
           </TableBody>
         </Table>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">点类别名查看这些会话段的一句话总结。</p>
+      <p className="mt-2 text-xs leading-5 text-balance text-muted-foreground">点类别名查看这些会话段的一句话总结。</p>
     </div>
   );
 }
@@ -166,8 +173,8 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
   const nonEmpty = rows.filter((r) => r.values.some((x) => x > 0));
   return (
     <div className="min-w-0 lg:border-l lg:border-border lg:pl-6">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-medium">按日趋势</h3>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <h4 className="text-[13px] leading-5 font-medium text-muted-foreground">按日趋势</h4>
         <Legend items={series.map((s) => s.label)} />
       </div>
       {colors && (
@@ -188,22 +195,26 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
           options={{ interaction: { mode: "index", intersect: false }, scales: axes(colors, { stacked: true }) }}
         />
       )}
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-xs text-muted-foreground select-none">按日明细</summary>
+      {/* 开关留在原位，明细在它下面展开 */}
+      <details className="group mt-2 text-sm">
+        <summary className="focus-ring -mx-2 inline-flex h-8 cursor-pointer list-none items-center gap-1 rounded-md px-2 text-[13px] font-medium select-none hover:bg-muted [&::-webkit-details-marker]:hidden">
+          <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground group-open:rotate-90" />
+          按日明细
+        </summary>
         {/* 日期 × 类别的矩阵窄屏放不下，在本区域内左右滑动（RESP-033）：日期列与表头吸住，区域可用键盘聚焦后方向键滚动 */}
-        <div role="region" aria-label="按日明细" tabIndex={0} data-hscroll="intended" className="scroll-y focus-ring mt-2 max-h-72 overflow-x-auto overscroll-contain rounded-sm">
+        <div role="region" aria-label="按日明细" tabIndex={0} data-hscroll="intended" className="scroll-y focus-ring mt-1 max-h-72 overflow-x-auto overscroll-contain rounded-sm">
           <table className="w-max min-w-full border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-border [&_th]:border-b [&_th]:border-border">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col" className="sticky top-0 left-0 z-30 bg-background">
+                <TableHead scope="col" className="sticky top-0 left-0 z-30 bg-card">
                   日期
                 </TableHead>
                 {series.map((s) => (
-                  <TableHead key={s.key} scope="col" className="sticky top-0 z-20 bg-background text-right">
+                  <TableHead key={s.key} scope="col" className="sticky top-0 z-20 bg-card text-right">
                     {s.label}
                   </TableHead>
                 ))}
-                <TableHead scope="col" className="sticky top-0 z-20 bg-background text-right">
+                <TableHead scope="col" className="sticky top-0 z-20 bg-card text-right">
                   合计
                 </TableHead>
               </TableRow>
@@ -211,7 +222,7 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
             <TableBody>
               {nonEmpty.map((r) => (
                 <TableRow key={r.date}>
-                  <TableHead scope="row" className="sticky left-0 z-10 bg-background text-foreground tabular-nums">
+                  <TableHead scope="row" className="sticky left-0 z-10 bg-card text-foreground tabular-nums">
                     {r.date}
                   </TableHead>
                   {r.values.map((x, i) => (
@@ -225,7 +236,7 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
             </TableBody>
           </table>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">类别多时可在表内左右滑动，日期列固定在左侧。</p>
+        <p className="mt-1 text-xs leading-5 text-balance text-muted-foreground">类别多时可在表内左右滑动，日期列固定在左侧。</p>
       </details>
     </div>
   );

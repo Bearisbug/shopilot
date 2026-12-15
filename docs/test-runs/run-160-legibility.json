@@ -1,0 +1,162 @@
+{
+  "anchors": {
+    "zh-1440": {
+      "bad": [
+        "top",
+        "demo",
+        "features",
+        "security",
+        "faq",
+        "return"
+      ],
+      "atTop": [
+        "#modes"
+      ],
+      "atFAQ": [
+        "#knowledge"
+      ],
+      "afterEnter": "orders"
+    },
+    "en-1280": {
+      "bad": [
+        "top",
+        "demo",
+        "features",
+        "security",
+        "faq",
+        "return"
+      ],
+      "atTop": [
+        "#modes"
+      ],
+      "atFAQ": [
+        "#knowledge"
+      ],
+      "afterEnter": "orders"
+    },
+    "zh-390": {
+      "bad": [
+        "top",
+        "return"
+      ],
+      "atTop": [
+        "#modes"
+      ],
+      "atFAQ": [],
+      "afterEnter": "orders"
+    },
+    "en-768": {
+      "bad": [
+        "top",
+        "return"
+      ],
+      "atTop": [
+        "#modes"
+      ],
+      "atFAQ": [],
+      "afterEnter": "orders"
+    }
+  },
+  "textOnBackground": {
+    "billing-plans": {
+      "light": {
+        "rgb(0, 109, 209):218,231,251": {
+          "n": 1,
+          "min": 4.09,
+          "bad": 1
+        }
+      },
+      "dark": {}
+    },
+    "orders-invoices": {
+      "light": {
+        "rgb(30, 138, 79):255,255,255": {
+          "n": 4,
+          "min": 4.37,
+          "bad": 4
+        }
+      },
+      "dark": {}
+    },
+    "orders": {
+      "light": {
+        "rgb(178, 94, 0):253,244,239": {
+          "n": 5,
+          "min": 4.31,
+          "bad": 5
+        },
+        "rgb(0, 112, 214):239,245,253": {
+          "n": 5,
+          "min": 4.47,
+          "bad": 5
+        },
+        "rgb(30, 138, 79):233,247,236": {
+          "n": 4,
+          "min": 3.95,
+          "bad": 4
+        }
+      },
+      "dark": {}
+    },
+    "search": {
+      "light": {
+        "oklab(0 0 0 / 0.527059):255,255,255": {
+          "n": 3,
+          "min": 4.35,
+          "bad": 3
+        }
+      },
+      "dark": {}
+    },
+    "shops-connect-tiktok-auth": {
+      "light": {
+        "rgb(30, 138, 79):255,255,255": {
+          "n": 2,
+          "min": 4.37,
+          "bad": 2
+        }
+      },
+      "dark": {}
+    },
+    "shops": {
+      "light": {
+        "rgb(30, 138, 79):255,255,255": {
+          "n": 4,
+          "min": 4.37,
+          "bad": 4
+        }
+      },
+      "dark": {}
+    },
+    "team": {
+      "light": {
+        "rgb(30, 138, 79):255,255,255": {
+          "n": 2,
+          "min": 4.37,
+          "bad": 2
+        }
+      },
+      "dark": {}
+    },
+    "wb-chat": {
+      "light": {
+        "rgb(149, 104, 7):237,243,253": {
+          "n": 1,
+          "min": 4.42,
+          "bad": 1
+        },
+        "oklab(0 0 0 / 0.527059):247,247,247": {
+          "n": 1,
+          "min": 4.29,
+          "bad": 1
+        },
+        "oklab(0 0 0 / 0.527059):255,255,255": {
+          "n": 6,
+          "min": 4.35,
+          "bad": 6
+        }
+      },
+      "dark": {}
+    }
+  }
+}

@@ -5,11 +5,33 @@ import { cn } from "@/lib/utils"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
-import { OpenerProbe, useReturnFocus } from "@/hooks/use-return-focus"
+import {
+  OverlayBody,
+  OverlayContext,
+  keepFocus,
+  useOverlayContent,
+  useOverlayRoot,
+} from "@/components/ui/overlay-lifecycle"
+import "./overlay.css"
 import { XIcon } from "lucide-react"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const overlay = useOverlayRoot({ open, defaultOpen, onOpenChange })
+  return (
+    <OverlayContext value={overlay.state}>
+      <SheetPrimitive.Root
+        data-slot="sheet"
+        {...props}
+        open={overlay.state.open}
+        onOpenChange={overlay.onOpenChange}
+      />
+    </OverlayContext>
+  )
 }
 
 function SheetTrigger({
@@ -32,16 +54,21 @@ function SheetPortal({
 
 function SheetOverlay({
   className,
+  onMouseDown,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-(--semantic-color-surface-inverse)/40 duration-(--semantic-motion-duration-fast) data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+        "fixed inset-0 z-50 bg-(--semantic-color-surface-inverse)/40",
         className
       )}
       {...props}
+      onMouseDown={(event) => {
+        onMouseDown?.(event)
+        keepFocus(event)
+      }}
     />
   )
 }
@@ -57,28 +84,28 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
-  const returnFocus = useReturnFocus(onCloseAutoFocus)
+  const overlay = useOverlayContent({ className, onCloseAutoFocus })
   return (
-    <SheetPortal>
+    <SheetPortal key={overlay.round}>
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-popover shadow-float bg-clip-padding text-sm text-popover-foreground transition duration-(--semantic-motion-duration-base) ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[side=bottom]:data-[state=open]:slide-in-from-bottom-10 data-[side=left]:data-[state=open]:slide-in-from-left-10 data-[side=right]:data-[state=open]:slide-in-from-right-10 data-[side=top]:data-[state=open]:slide-in-from-top-10 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[side=bottom]:data-[state=closed]:slide-out-to-bottom-10 data-[side=left]:data-[state=closed]:slide-out-to-left-10 data-[side=right]:data-[state=closed]:slide-out-to-right-10 data-[side=top]:data-[state=closed]:slide-out-to-top-10",
-          className
+          "fixed z-50 flex flex-col gap-4 bg-popover shadow-float bg-clip-padding text-sm text-popover-foreground data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-full data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-full data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
+          overlay.className
         )}
         {...props}
-        onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+        {...overlay.props}
       >
-        <OpenerProbe openerRef={returnFocus.openerRef} />
-        {children}
+        <OverlayBody>{children}</OverlayBody>
         {showCloseButton && (
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button
               variant="ghost"
               className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-[calc(0.75rem+env(safe-area-inset-right))]"
               size="icon-sm"
+              onMouseDown={keepFocus}
             >
               <XIcon
               />

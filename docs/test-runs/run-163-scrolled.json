@@ -1,0 +1,116 @@
+{
+  "scrolled-320": [
+    {
+      "from": "默认",
+      "to": "越南语",
+      "scroll1": 150,
+      "scroll2": 118,
+      "barDy": 0,
+      "rangeY": 0,
+      "frames": 19
+    },
+    {
+      "from": "越南语",
+      "to": "泰语",
+      "scroll1": 118,
+      "scroll2": 86,
+      "barDy": 2.75,
+      "rangeY": 2.75,
+      "frames": 19
+    },
+    {
+      "from": "泰语",
+      "to": "马来语",
+      "scroll1": 86,
+      "scroll2": 57,
+      "barDy": 29,
+      "rangeY": 29,
+      "frames": 20
+    },
+    {
+      "from": "马来语",
+      "to": "默认",
+      "scroll1": 57,
+      "scroll2": 57,
+      "barDy": 0,
+      "rangeY": 0,
+      "frames": 19
+    }
+  ],
+  "scrolled-390": [
+    {
+      "from": "默认",
+      "to": "越南语",
+      "scroll1": 150,
+      "scroll2": 118,
+      "barDy": 0,
+      "rangeY": 0,
+      "frames": 20
+    },
+    {
+      "from": "越南语",
+      "to": "泰语",
+      "scroll1": 118,
+      "scroll2": 86,
+      "barDy": 0,
+      "rangeY": 0,
+      "frames": 20
+    },
+    {
+      "from": "泰语",
+      "to": "马来语",
+      "scroll1": 86,
+      "scroll2": 54,
+      "barDy": 14.75,
+      "rangeY": 14.75,
+      "frames": 19
+    },
+    {
+      "from": "马来语",
+      "to": "默认",
+      "scroll1": 54,
+      "scroll2": 37,
+      "barDy": 17,
+      "rangeY": 17,
+      "frames": 19
+    }
+  ],
+  "scrolled-1440": [
+    {
+      "from": "默认",
+      "to": "越南语",
+      "scroll1": 150,
+      "scroll2": 0,
+      "barDy": 68.75,
+      "rangeY": 68.75,
+      "frames": 19
+    },
+    {
+      "from": "越南语",
+      "to": "泰语",
+      "scroll1": 0,
+      "scroll2": 0,
+      "barDy": 0,
+      "rangeY": 0,
+      "frames": 20
+    },
+    {
+      "from": "泰语",
+      "to": "马来语",
+      "scroll1": 0,
+      "scroll2": 0,
+      "barDy": 0,
+      "rangeY": 0,
+      "frames": 19
+    },
+    {
+      "from": "马来语",
+      "to": "默认",
+      "scroll1": 0,
+      "scroll2": 0,
+      "barDy": 0,
+      "rangeY": 0,
+      "frames": 19
+    }
+  ]
+}

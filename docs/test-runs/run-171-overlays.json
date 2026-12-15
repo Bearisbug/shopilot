@@ -1,0 +1,86 @@
+{
+  "notify": {
+    "light1440": [
+      {
+        "rule": "aria-valid-attr-value",
+        "nodes": 1
+      },
+      {
+        "rule": "color-contrast",
+        "nodes": 4
+      }
+    ],
+    "light320": [
+      {
+        "rule": "aria-valid-attr-value",
+        "nodes": 1
+      },
+      {
+        "rule": "color-contrast",
+        "nodes": 4
+      }
+    ],
+    "dark320": [
+      {
+        "rule": "aria-valid-attr-value",
+        "nodes": 1
+      }
+    ],
+    "dark1440": [
+      {
+        "rule": "aria-valid-attr-value",
+        "nodes": 1
+      }
+    ]
+  },
+  "drawer": {
+    "light1440": [
+      {
+        "rule": "color-contrast",
+        "nodes": 30
+      },
+      {
+        "rule": "label-content-name-mismatch",
+        "nodes": 3
+      }
+    ],
+    "light320": [
+      {
+        "rule": "color-contrast",
+        "nodes": 9
+      }
+    ],
+    "dark320": [
+      {
+        "rule": "color-contrast",
+        "nodes": 5
+      }
+    ],
+    "dark1440": [
+      {
+        "rule": "color-contrast",
+        "nodes": 11
+      },
+      {
+        "rule": "label-content-name-mismatch",
+        "nodes": 3
+      }
+    ]
+  },
+  "share": {
+    "light1440": [
+      {
+        "rule": "color-contrast",
+        "nodes": 4
+      }
+    ],
+    "light320": [
+      {
+        "rule": "color-contrast",
+        "nodes": 4
+      }
+    ],
+    "dark320": [],
+    "dark1440": []
+  }
+}

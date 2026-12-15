@@ -2,10 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ClipboardListIcon, CopyIcon, SaveIcon, ShieldCheckIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ClipboardListIcon, CopyIcon, Music2Icon, SaveIcon, ShieldCheckIcon, ShoppingBagIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -65,6 +66,23 @@ export function SaveDraftAction({ platform, body }: { platform: PlatformKey; bod
   );
 }
 
+/** 平台标记：浅彩底加线形图标，和平台名一起出现 */
+export function PlatformMark({ platform, className }: { platform: PlatformKey; className?: string }) {
+  const Icon = platform === "shopee" ? ShoppingBagIcon : Music2Icon;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-9 shrink-0 items-center justify-center rounded-md",
+        platform === "shopee" ? "bg-(--semantic-color-dashboard-orange-soft) text-(--semantic-color-dashboard-orange-text)" : "bg-(--semantic-color-dashboard-teal-soft) text-(--semantic-color-dashboard-teal-text)",
+        className,
+      )}
+    >
+      <Icon className="size-5" />
+    </span>
+  );
+}
+
 export function ConnectHeader({ subtitle, back = "/shops" }: { subtitle: React.ReactNode; back?: string }) {
   return (
     <div className="flex flex-wrap items-start gap-3 pt-2 pb-5">
@@ -75,7 +93,20 @@ export function ConnectHeader({ subtitle, back = "/shops" }: { subtitle: React.R
       </Button>
       <div className="min-w-0 flex-[1_1_14rem]">
         <h1 className="text-2xl font-semibold tracking-tight text-balance">接入平台应用</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+        {/* 按「 · 」分段，窄屏优先在段与段之间换行，不把一个词组拆成孤字 */}
+        <p className="mt-1 text-sm text-muted-foreground">
+          {typeof subtitle === "string"
+            ? subtitle.split(" · ").map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 && " "}
+                  <span className="inline-block">
+                    {i > 0 && "· "}
+                    {part}
+                  </span>
+                </Fragment>
+              ))
+            : subtitle}
+        </p>
       </div>
       <PageActionSlot />
     </div>
@@ -107,10 +138,11 @@ export function Stepper({ platform, current }: { platform: PlatformKey | null; c
       {/* 窄屏只显示当前步，其余步留给读屏；进度条按四步计 */}
       <div aria-hidden className="mb-3 flex gap-1 md:hidden">
         {numbered.map((s) => (
-          <span key={s.key} className={cn("h-1 flex-1 rounded-full", order.indexOf(s.key) <= at ? "bg-primary" : "bg-muted")} />
+          <span key={s.key} className={cn("h-1 flex-1 rounded-full", order.indexOf(s.key) <= at ? "bg-(--semantic-color-dashboard-blue-solid)" : "bg-muted")} />
         ))}
       </div>
-      <ol className="flex flex-col md:flex-row md:items-center md:gap-3" aria-label="接入步骤">
+      {/* 平板宽度四步并排时每列只比最长的副标题宽一点：步骤间距和连接线收紧，把宽度让给文字 */}
+      <ol className="flex flex-col md:flex-row md:items-center md:gap-2 lg:gap-3" aria-label="接入步骤">
         {steps.map((s, i) => {
           const idx = order.indexOf(s.key);
           const state = idx < at ? "done" : idx === at ? "current" : "todo";
@@ -119,15 +151,15 @@ export function Stepper({ platform, current }: { platform: PlatformKey | null; c
               key={s.key}
               aria-current={state === "current" ? "step" : undefined}
               className={cn(
-                "flex min-w-0 items-center gap-3 md:flex-1",
+                "flex min-w-0 items-center gap-3 md:flex-1 md:gap-2 lg:gap-3",
                 state !== "current" && "max-md:sr-only",
-                i < steps.length - 1 && "md:after:ms-1 md:after:h-px md:after:min-w-4 md:after:flex-1 md:after:bg-border",
+                i < steps.length - 1 && "md:after:h-px md:after:min-w-3 md:after:flex-1 md:after:bg-border lg:after:ms-1 lg:after:min-w-4",
               )}
             >
               <span
                 className={cn(
                   "flex size-8 shrink-0 items-center justify-center rounded-full text-sm tabular-nums",
-                  state === "done" && "bg-(--semantic-color-surface-inverse) text-(--semantic-color-text-on-inverse)",
+                  state === "done" && "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)",
                   state === "current" && "bg-primary font-semibold text-primary-foreground",
                   state === "todo" && "border border-border text-muted-foreground",
                 )}
@@ -139,9 +171,9 @@ export function Stepper({ platform, current }: { platform: PlatformKey | null; c
                   {s.title}
                   <span className="sr-only">{state === "done" ? "（已完成）" : state === "current" ? "（当前）" : ""}</span>
                 </span>
-                <span className="flex min-w-0 gap-2 text-xs text-muted-foreground">
+                <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
                   {s.n !== null && <span className="shrink-0 md:hidden">第 {s.n} 步，共 4 步</span>}
-                  <span className="truncate">{s.sub}</span>
+                  <span className="min-w-0 text-balance">{s.sub}</span>
                 </span>
               </span>
             </li>
@@ -176,18 +208,22 @@ export function Disclosure({ title, children, defaultOpen = false, id }: { title
   );
 }
 
-/** 按容器宽度排版：放进窄卡片（如店铺页侧栏）时标签单独一行，容器 ≥ 28rem 才与地址并排 */
+/**
+ * 按容器宽度排版：窄容器（如店铺页侧栏）里标签和「复制」同一行、地址整行在下；容器 ≥ 28rem 时标签、地址、复制排成一行。
+ * 地址、域名这类没有空格的长串在串内折行，各行匀开，末行不只剩两三个字符。
+ * break-all 不能省：只靠 overflow-wrap 时浏览器先在「/」「.」处断行，匀行没有可挪的断点，末行照样只剩两三个字符
+ */
 export function CopyValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="@container border-b border-border py-3 last:border-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="w-full shrink-0 text-sm text-muted-foreground @md:w-40">{label}</span>
-        <code className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{value}</code>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 @md:grid-cols-[10rem_minmax(0,1fr)_auto]">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <code className="col-span-2 row-start-2 min-w-0 text-sm text-balance break-all [overflow-wrap:anywhere] @md:col-span-1 @md:col-start-2 @md:row-start-1">{value}</code>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="text-(--semantic-color-text-link)"
+          className="col-start-2 row-start-1 -mr-3 text-(--semantic-color-text-link) @md:col-start-3"
           onClick={() =>
             navigator.clipboard
               .writeText(value)
@@ -402,7 +438,7 @@ function AssistForm({ me, platform, close }: { me: Me; platform?: PlatformKey; c
         协助时由你本人操作平台后台，Shopilot 不需要你的平台账号和密码。
       </p>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>
+        <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={close}>
           取消
         </Button>
         <Button type="submit" disabled={submit.isPending}>

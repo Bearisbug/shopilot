@@ -17,6 +17,7 @@ import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { cardFormSchema, cardToForm, toCardContent, upgradeFormValues, type CardFormValues } from "@/lib/card-form";
@@ -171,7 +172,7 @@ function CardForm({ me, card, onClose, onStale }: { me: Me; card?: ExperienceCar
           </span>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={onClose}>
             取消
           </Button>
           {/* aria-disabled：按下后不失焦，提交中仍可被读屏发现（A11Y-013） */}

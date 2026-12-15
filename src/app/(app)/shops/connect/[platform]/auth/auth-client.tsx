@@ -77,11 +77,11 @@ const REASON: Record<OAuthReason, { title: string; next: (p: PlatformKey, openAs
 function ErrorBanner({ platform, reason, openAssist }: { platform: PlatformKey; reason: string; openAssist: () => void }) {
   const r = REASON[reason as OAuthReason] ?? REASON.platform_error;
   return (
-    <div role="alert" className="mb-4 flex items-start gap-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-warm) p-4">
+    <div role="alert" className="mb-4 flex items-start gap-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-feedback-warning-soft) p-4">
       <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
       <div className="min-w-0 text-sm">
         <p className="font-semibold">授权没有成功：{r.title}</p>
-        <p className="mt-1 text-muted-foreground">{r.next(platform, openAssist)}</p>
+        <p className="mt-1 text-pretty text-muted-foreground">{r.next(platform, openAssist)}</p>
       </div>
     </div>
   );
@@ -170,12 +170,12 @@ function ShopeeAuth({ draft, retry }: { draft: ConnectDraft; retry: boolean }) {
           <li>授权完成后自动回到这里，进入最后一步检查。</li>
         </ol>
         {blocked && (
-          <p role="status" className="mt-4 flex items-start gap-2 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2 text-sm">
+          <p role="status" className="mt-4 flex items-start gap-2 rounded-md bg-(--semantic-color-feedback-warning-soft) px-3 py-2 text-sm">
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
             {blocked}
           </p>
         )}
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           {blocked ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -287,7 +287,7 @@ function TiktokAuth({ draft }: { draft: ConnectDraft }) {
       <Panel>
         <PanelHeader title="授权店铺" description="跨境店每个站点连接一次，用店铺账号确认" />
         {!draft.app && (
-          <p role="status" className="mb-3 flex items-start gap-2 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2 text-sm">
+          <p role="status" className="mb-3 flex items-start gap-2 rounded-md bg-(--semantic-color-feedback-warning-soft) px-3 py-2 text-sm">
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
             还没有保存应用凭证，先回上一步填 App Key 与 App Secret。
           </p>
@@ -308,12 +308,12 @@ function TiktokAuth({ draft }: { draft: ConnectDraft }) {
               {draft.shops.map((s) => (
                 <TableRow key={s.id} className="h-12">
                   <TableCell className="font-medium">{s.market}</TableCell>
-                  <TableCell>{s.name}</TableCell>
+                  <TableCell className="max-w-48 whitespace-normal [overflow-wrap:anywhere]">{s.name}</TableCell>
                   <TableCell>
                     <span
                       className={cn(
                         "inline-flex items-center gap-1.5 text-sm",
-                        s.status === "connected" ? "text-(--semantic-color-feedback-success)" : s.status === "auth_expired" ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground",
+                        s.status === "connected" ? "text-(--console-text-success)" : s.status === "auth_expired" ? "text-(--console-text-warning)" : "text-muted-foreground",
                       )}
                     >
                       {s.status === "auth_expired" ? <AlertTriangleIcon className="size-3.5" aria-hidden /> : <span className="size-1.5 rounded-full bg-current" aria-hidden />}

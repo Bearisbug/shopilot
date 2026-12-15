@@ -1,0 +1,370 @@
+{
+ "light-320": {
+  "mode": "light",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 320,
+    "x": 52,
+    "y": 8,
+    "bottom": 109,
+    "frame": 616,
+    "shop": 50,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 320,
+    "x": 52,
+    "y": 8,
+    "bottom": 105,
+    "frame": 616,
+    "shop": 55,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 3,
+    "search": false,
+    "more": true,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     4,
+     0
+    ],
+    "pass": false
+   }
+  ],
+  "release": 3715,
+  "pass": false
+ },
+ "dark-560": {
+  "mode": "dark",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 560,
+    "x": 108,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 2,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 560,
+    "x": 108,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 74,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 7,
+    "search": true,
+    "more": false,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass": false
+   }
+  ],
+  "release": 4370,
+  "pass": false
+ },
+ "dark-464": {
+  "mode": "dark",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 464,
+    "x": 52,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 34,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 464,
+    "x": 52,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 89,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 7,
+    "search": true,
+    "more": false,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass": false
+   }
+  ],
+  "release": 4371,
+  "pass": false
+ },
+ "light-560": {
+  "mode": "light",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 560,
+    "x": 108,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 2,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 560,
+    "x": 108,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 74,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 7,
+    "search": true,
+    "more": false,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass": false
+   }
+  ],
+  "release": 4399,
+  "pass": false
+ },
+ "light-464": {
+  "mode": "light",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 464,
+    "x": 52,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 34,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 464,
+    "x": 52,
+    "y": 8,
+    "bottom": 85,
+    "frame": 596,
+    "shop": 89,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 7,
+    "search": true,
+    "more": false,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass": false
+   }
+  ],
+  "release": 4401,
+  "pass": false
+ },
+ "dark-320": {
+  "mode": "dark",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 320,
+    "x": 52,
+    "y": 8,
+    "bottom": 109,
+    "frame": 616,
+    "shop": 50,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 320,
+    "x": 52,
+    "y": 8,
+    "bottom": 105,
+    "frame": 616,
+    "shop": 55,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 3,
+    "search": false,
+    "more": true,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     4,
+     0
+    ],
+    "pass": false
+   }
+  ],
+  "release": 4346,
+  "pass": false
+ },
+ "light-390": {
+  "mode": "light",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 390,
+    "x": 52,
+    "y": 8,
+    "bottom": 85,
+    "frame": 616,
+    "shop": 0,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 390,
+    "x": 52,
+    "y": 8,
+    "bottom": 85,
+    "frame": 616,
+    "shop": 0,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 3,
+    "search": false,
+    "more": true,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass": true
+   }
+  ],
+  "release": 4389,
+  "pass": true
+ },
+ "dark-390": {
+  "mode": "dark",
+  "error": [],
+  "blocked": 0,
+  "received": 1,
+  "before": [
+   {
+    "w": 390,
+    "x": 52,
+    "y": 8,
+    "bottom": 109,
+    "frame": 616,
+    "shop": 0,
+    "buyer": 0,
+    "buttons": 0,
+    "search": false,
+    "more": false,
+    "over": 0
+   }
+  ],
+  "ready": [
+   {
+    "w": 390,
+    "x": 52,
+    "y": 8,
+    "bottom": 105,
+    "frame": 616,
+    "shop": 0,
+    "buyer": 0,
+    "claim": true,
+    "buttons": 3,
+    "search": false,
+    "more": true,
+    "over": 0,
+    "deltas": [
+     0,
+     0,
+     4,
+     0
+    ],
+    "pass": false
+   }
+  ],
+  "release": 4343,
+  "pass": false
+ }
+}

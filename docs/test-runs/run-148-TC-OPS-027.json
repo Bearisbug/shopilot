@@ -1,0 +1,77 @@
+{
+  "case": "TC-OPS-027",
+  "phase": "before",
+  "observations": [
+    {
+      "test": "dropdown-light-no-preference",
+      "checks": [
+        {
+          "ms": 59,
+          "hit": true,
+          "shown": false,
+          "active": false
+        },
+        {
+          "ms": 84,
+          "hit": true,
+          "shown": false,
+          "active": false
+        },
+        {
+          "ms": 112,
+          "hit": true,
+          "shown": false,
+          "active": false
+        },
+        {
+          "ms": 239,
+          "hit": true,
+          "shown": true,
+          "active": true
+        }
+      ],
+      "shortcut": null,
+      "writes": 0,
+      "pass": false
+    },
+    {
+      "test": "popup-light-no-preference",
+      "checks": [
+        {
+          "ms": 62,
+          "hit": true,
+          "shown": true,
+          "active": false
+        },
+        {
+          "ms": 86,
+          "hit": true,
+          "shown": true,
+          "active": false
+        },
+        {
+          "ms": 112,
+          "hit": true,
+          "shown": true,
+          "active": false
+        },
+        {
+          "ms": 237,
+          "hit": true,
+          "shown": true,
+          "active": true
+        }
+      ],
+      "shortcut": {
+        "active": true,
+        "animation": "enter",
+        "ms": "0.12s",
+        "transition": "all",
+        "withScale": true,
+        "focused": true
+      },
+      "writes": 0,
+      "pass": false
+    }
+  ]
+}

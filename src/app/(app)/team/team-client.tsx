@@ -4,7 +4,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from "@tansta
 import { HeadsetIcon, LogInIcon, MoreHorizontalIcon, ShieldIcon, StoreIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { MemberRow, MembersResponse } from "@/contracts/team";
@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText } from "@/lib/api";
+import { pushDialog } from "@/lib/dialog-history";
 import { duration, inTz, relative } from "@/lib/format";
 import { ROLE_LABEL, type Role } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -48,13 +49,14 @@ function useQueryParam(name: string, fallback: string) {
 
 export function useOpenDialog() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   return (dialog: string, extra: Record<string, string> = {}) => {
     const next = new URLSearchParams(params.toString());
     next.set("dialog", dialog);
+    // 地址里留着的 member 是上一次的预选：分配店铺只按这次入口给的成员预选
+    if (dialog === "assign") next.delete("member");
     for (const [k, v] of Object.entries(extra)) next.set(k, v);
-    router.push(`${pathname}?${next.toString()}`, { scroll: false });
+    pushDialog(`${pathname}?${next.toString()}`);
   };
 }
 
@@ -83,12 +85,12 @@ function statusText(m: MemberRow) {
   if (m.status === "disabled") return <span className="text-muted-foreground">已停用</span>;
   if (m.online)
     return (
-      <span className="inline-flex items-center gap-1.5 text-(--semantic-color-feedback-success)">
+      <span className="inline-flex items-center gap-1.5 text-(--console-text-success)">
         <span className="size-1.5 rounded-full bg-current" aria-hidden />
         在线
       </span>
     );
-  return <span className="text-muted-foreground">{m.lastSeenAt ? relative(m.lastSeenAt) : "未登录过"}</span>;
+  return m.lastSeenAt ? <span>{relative(m.lastSeenAt)}</span> : <span className="text-muted-foreground">未登录过</span>;
 }
 
 const STATUS_FILTER_LABEL: Record<string, string> = { all: "全部状态", active: "已启用", invited: "待接受", disabled: "已停用" };
@@ -115,6 +117,65 @@ function FilterSelect({ label, value, fallback, onChange, options }: { label: st
   );
 }
 
+type ConfirmTarget = { kind: "disable" | "reset" | "revoke"; id: string; name: string };
+
+const CONFIRM_COPY: Record<ConfirmTarget["kind"], { title: (name: string) => string; desc: string; action: string; destructive: boolean }> = {
+  disable: {
+    title: (name) => `停用 ${name}？`,
+    desc: "立即退出 TA 在本商户的全部设备；TA 处理中的会话退回待认领，名下未结工单退回该店组长，没有组长时给账号所有者；不再占用席位。之后可以重新启用。",
+    action: "停用",
+    destructive: true,
+  },
+  reset: { title: (name) => `给 ${name} 发重置密码链接？`, desc: "发送一封 30 分钟有效的重置链接到对方邮箱，已登录的会话保持。", action: "发送链接", destructive: false },
+  revoke: { title: (name) => `撤销给 ${name} 的邀请？`, desc: "邀请链接立即失效。需要时可以重新邀请。", action: "撤销邀请", destructive: true },
+};
+
+const ROLE_CARDS = [
+  { role: "admin", icon: ShieldIcon, desc: "全部店铺与配置 · 含账号所有者" },
+  { role: "lead", icon: UsersIcon, desc: "负责店铺的会话、工单、看板" },
+  { role: "agent", icon: HeadsetIcon, desc: "负责店铺的会话与指派的工单" },
+] as const;
+
+type MenuAction = { label: string; destructive?: boolean; run: () => void };
+
+/**
+ * 行内「更多」菜单。选中一项时先把焦点交还触发按钮，再执行动作：
+ * 随后打开的确认框、对话框记下的打开前焦点就是这个按钮，关闭时焦点回到它，不落到 body。
+ */
+function RowMenu({ label, actions }: { label: string; actions: MenuAction[] }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button ref={trigger} variant="outline" size="icon-sm" className="rounded-full" aria-label={label}>
+          <MoreHorizontalIcon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {actions.map((a) => (
+          <DropdownMenuItem
+            key={a.label}
+            variant={a.destructive ? "destructive" : "default"}
+            onSelect={() => {
+              trigger.current?.focus();
+              a.run();
+            }}
+          >
+            {a.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// 窄屏（< sm）每位成员排两行：姓名与更多操作一行，角色一行，不横向滚动
+const ROW = "h-14 max-sm:grid max-sm:h-auto max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-2 max-sm:py-3";
+const CELL_MAIN = "pl-0 whitespace-normal max-sm:block max-sm:p-0";
+const CELL_ROLE = "max-sm:col-span-2 max-sm:row-start-2 max-sm:block max-sm:p-0 max-sm:pl-11";
+const CELL_ACTION = "sticky right-0 bg-card pr-0 text-right max-sm:col-start-2 max-sm:row-start-1 max-sm:block max-sm:p-0";
+const AVATAR = "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold";
+
 export function TeamClient({ me }: { me: Me }) {
   const [period, setPeriod] = useQueryParam("period", "week");
   const [role, setRole] = useQueryParam("role", "all");
@@ -122,7 +183,10 @@ export function TeamClient({ me }: { me: Me }) {
   const openDialog = useOpenDialog();
   const qc = useQueryClient();
   const colors = useBrandColors();
-  const [confirm, setConfirm] = useState<null | { kind: "disable" | "reset" | "revoke"; id: string; name: string }>(null);
+  // 关闭只收起，对象留到下次打开：退场期间标题、说明和动作仍是本次确认的那一条
+  const [confirm, setConfirm] = useState<{ open: boolean; target: ConfirmTarget | null }>({ open: false, target: null });
+  const askConfirm = (target: ConfirmTarget) => setConfirm({ open: true, target });
+  const closeConfirm = () => setConfirm((c) => ({ ...c, open: false }));
 
   // 只按周期取全量；角色、状态筛选只作用于成员表，页头、角色卡、图表始终是全局值
   const data = useQuery({
@@ -172,7 +236,7 @@ export function TeamClient({ me }: { me: Me }) {
         toast.success("已重发邀请，新链接已复制；旧链接作废");
       }
       if (v.kind === "revoke") toast.success("邀请已撤销");
-      setConfirm(null);
+      closeConfirm();
       invalidate();
     },
     onError: (e) => toast.error(errorText(e)),
@@ -187,6 +251,15 @@ export function TeamClient({ me }: { me: Me }) {
   const shownMembers = (d?.members ?? []).filter((m) => (role === "all" || m.role === role) && (status === "all" || m.status === status));
   const shownInvites = status === "all" || status === "invited" ? (d?.invitations ?? []).filter((i) => role === "all" || i.role === role) : [];
   const periodLabel = PERIODS.find((p) => p.value === period)?.label;
+
+  const memberActions = (m: MemberRow) => {
+    const list: MenuAction[] = [];
+    if (m.role !== "admin" && m.status === "active") list.push({ label: "分配店铺", run: () => openDialog("assign", { member: m.membershipId }) });
+    list.push({ label: "重置密码", run: () => askConfirm({ kind: "reset", id: m.membershipId, name: m.name }) });
+    if (m.status !== "active") list.push({ label: "重新启用", run: () => act.mutate({ kind: "enable", id: m.membershipId }) });
+    else if (m.membershipId !== me.active.membershipId) list.push({ label: "停用", destructive: true, run: () => askConfirm({ kind: "disable", id: m.membershipId, name: m.name }) });
+    return list;
+  };
 
   const filtered = role !== "all" || status !== "all";
   const clearFilters = () => {
@@ -239,7 +312,7 @@ export function TeamClient({ me }: { me: Me }) {
                 <div className="border-b border-border py-3 sm:border-b-0 sm:pr-4">
                   <dt className="text-sm text-muted-foreground">在线</dt>
                   <dd className="text-xl font-semibold tabular-nums">
-                    {d.stats.onlineCount} / {d.stats.activeCount} 人
+                    {d.stats.onlineCount} / {d.stats.activeCount} <span className="text-sm font-medium">人</span>
                   </dd>
                   <dd className="text-xs text-muted-foreground">
                     已启用 {d.stats.activeCount} 人{d.stats.disabledCount ? ` · ${d.stats.disabledCount} 人停用` : ""}
@@ -248,7 +321,7 @@ export function TeamClient({ me }: { me: Me }) {
                 <div className="border-b border-border py-3 sm:border-b-0 sm:px-4">
                   <dt className="text-sm text-muted-foreground">人工首响中位</dt>
                   <dd className="text-xl font-semibold tabular-nums">{duration(d.stats.firstReplyMedianSec)}</dd>
-                  <dd className="text-xs text-muted-foreground">买家等人工到首次人工回复，含平台后台回复，只累计工作时段</dd>
+                  <dd className="text-xs text-balance text-muted-foreground">买家等人工到首次人工回复，含平台后台回复，只累计工作时段</dd>
                 </div>
                 <div className="py-3 sm:pl-4">
                   <dt className="text-sm text-muted-foreground">最长待认领</dt>
@@ -301,43 +374,49 @@ export function TeamClient({ me }: { me: Me }) {
             </Panel>
 
             <Panel aria-labelledby="team-members-title" className="pb-2">
-              <h2 id="team-members-title" className="text-lg font-semibold">
-                成员
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">负责店铺决定组长和员工能看到哪些会话与工单</p>
-              <div className="flex flex-wrap items-center gap-2 py-3">
-                <FilterSelect
-                  label="按角色筛选"
-                  value={role}
-                  fallback="all"
-                  onChange={setRole}
-                  options={[
-                    { value: "all", label: "全部角色" },
-                    { value: "admin", label: "管理员" },
-                    { value: "lead", label: "组长" },
-                    { value: "agent", label: "员工" },
-                  ]}
-                />
-                <FilterSelect
-                  label="按状态筛选"
-                  value={status}
-                  fallback="all"
-                  onChange={setStatus}
-                  options={[
-                    { value: "all", label: "全部状态" },
-                    { value: "active", label: "已启用" },
-                    { value: "invited", label: "待接受" },
-                    { value: "disabled", label: "已停用" },
-                  ]}
-                />
-                {filtered && (
-                  <Button variant="ghost" size="sm" className="rounded-full" onClick={clearFilters}>
-                    清除筛选
-                  </Button>
-                )}
-                <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                  {shownMembers.length} 人{shownInvites.length ? ` · ${shownInvites.length} 个邀请` : ""}
-                </span>
+              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-4">
+                <div className="min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <h2 id="team-members-title" className="text-lg font-semibold">
+                      成员
+                    </h2>
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      {shownMembers.length} 人{shownInvites.length ? ` · ${shownInvites.length} 个邀请` : ""}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-balance text-muted-foreground">负责店铺决定组长和员工能看到哪些会话与工单</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <FilterSelect
+                    label="按角色筛选"
+                    value={role}
+                    fallback="all"
+                    onChange={setRole}
+                    options={[
+                      { value: "all", label: "全部角色" },
+                      { value: "admin", label: "管理员" },
+                      { value: "lead", label: "组长" },
+                      { value: "agent", label: "员工" },
+                    ]}
+                  />
+                  <FilterSelect
+                    label="按状态筛选"
+                    value={status}
+                    fallback="all"
+                    onChange={setStatus}
+                    options={[
+                      { value: "all", label: "全部状态" },
+                      { value: "active", label: "已启用" },
+                      { value: "invited", label: "待接受" },
+                      { value: "disabled", label: "已停用" },
+                    ]}
+                  />
+                  {filtered && (
+                    <Button variant="ghost" size="sm" className="rounded-full" onClick={clearFilters}>
+                      清除筛选
+                    </Button>
+                  )}
+                </div>
               </div>
               {shownMembers.length + shownInvites.length === 0 ? (
                 <div className="border-t border-border">
@@ -353,41 +432,45 @@ export function TeamClient({ me }: { me: Me }) {
                   />
                 </div>
               ) : (
-                <Table className="border-t border-border">
-                  <TableHeader>
+                <Table className="border-t border-border max-sm:block">
+                  <TableHeader className="max-sm:hidden">
                     <TableRow>
                       <TableHead className="pl-0">成员</TableHead>
                       <TableHead className="w-32">角色</TableHead>
                       <TableHead className="hidden md:table-cell">负责店铺</TableHead>
+                      <TableHead className="hidden pr-6 text-right lg:table-cell">{periodLabel}处理</TableHead>
                       <TableHead className="hidden sm:table-cell">状态</TableHead>
                       <TableHead className="sticky right-0 w-10 bg-card pr-0">
                         <span className="sr-only">操作</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody className="max-sm:block">
                     {shownMembers.map((m) => (
-                      <TableRow key={m.membershipId} className="h-14">
-                        <TableCell className="pl-0">
-                          <div className="flex items-center gap-3">
-                            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold">
+                      <TableRow key={m.membershipId} className={ROW}>
+                        <TableCell className={CELL_MAIN}>
+                          <div className="flex items-start gap-3 sm:items-center">
+                            <span
+                              aria-hidden
+                              className={cn(AVATAR, m.status === "disabled" ? "bg-muted text-muted-foreground" : "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)")}
+                            >
                               {m.name.slice(0, 1)}
                             </span>
-                            <div className="min-w-0">
-                              <p className="flex items-center gap-2 font-medium">
-                                {m.name}
-                                {m.isOwner && <Badge className="bg-accent text-(--semantic-color-text-link)">账号所有者</Badge>}
+                            <div className="min-w-0 sm:max-w-64">
+                              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">
+                                <span className="min-w-0 [overflow-wrap:anywhere]">{m.name}</span>
+                                {m.isOwner && <Badge className="bg-(--semantic-color-dashboard-blue-soft) text-(--console-text-blue)">账号所有者</Badge>}
                               </p>
-                              <p className="max-w-64 truncate text-xs text-muted-foreground">{m.email}</p>
-                              <p className="text-xs text-muted-foreground tabular-nums">
+                              <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{m.email}</p>
+                              <p className="text-xs text-muted-foreground tabular-nums lg:hidden">
                                 {periodLabel}处理 {m.handled.segments || "—"}
                                 <span className="md:hidden"> · {shopsText(m, me)}</span>
                               </p>
-                              <p className="text-xs sm:hidden">{statusText(m)}</p>
+                              <p className="text-xs text-muted-foreground sm:hidden">{statusText(m)}</p>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className={CELL_ROLE}>
                           {m.isOwner || m.status === "disabled" ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -410,10 +493,11 @@ export function TeamClient({ me }: { me: Me }) {
                             </Select>
                           )}
                         </TableCell>
-                        {/* 1024 宽时收窄店铺列，表格不横滚，固定的操作列就不会压住状态列 */}
-                        <TableCell className="hidden max-w-36 truncate md:table-cell xl:max-w-56">{shopsText(m, me)}</TableCell>
+                        {/* 店铺名放不下时折行，不截断 */}
+                        <TableCell className="hidden max-w-44 whitespace-normal md:table-cell xl:max-w-64">{shopsText(m, me)}</TableCell>
+                        <TableCell className="hidden pr-6 text-right tabular-nums lg:table-cell">{m.handled.segments || "—"}</TableCell>
                         <TableCell className="hidden whitespace-nowrap sm:table-cell">{statusText(m)}</TableCell>
-                        <TableCell className="sticky right-0 bg-card pr-0 text-right">
+                        <TableCell className={CELL_ACTION}>
                           {m.isOwner ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -424,26 +508,7 @@ export function TeamClient({ me }: { me: Me }) {
                               <TooltipContent>账号所有者不能改角色、不能停用；要先在商户设置里转让所有权</TooltipContent>
                             </Tooltip>
                           ) : (
-                            <DropdownMenu modal={false}>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="icon-sm" className="rounded-full" aria-label={`${m.name} 更多操作`}>
-                                  <MoreHorizontalIcon />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                {m.role !== "admin" && m.status === "active" && <DropdownMenuItem onSelect={() => openDialog("assign", { member: m.membershipId })}>分配店铺</DropdownMenuItem>}
-                                <DropdownMenuItem onSelect={() => setConfirm({ kind: "reset", id: m.membershipId, name: m.name })}>重置密码</DropdownMenuItem>
-                                {m.status === "active" ? (
-                                  m.membershipId !== me.active.membershipId && (
-                                    <DropdownMenuItem variant="destructive" onSelect={() => setConfirm({ kind: "disable", id: m.membershipId, name: m.name })}>
-                                      停用
-                                    </DropdownMenuItem>
-                                  )
-                                ) : (
-                                  <DropdownMenuItem onSelect={() => act.mutate({ kind: "enable", id: m.membershipId })}>重新启用</DropdownMenuItem>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                            <RowMenu label={`${m.name} 更多操作`} actions={memberActions(m)} />
                           )}
                         </TableCell>
                       </TableRow>
@@ -452,14 +517,14 @@ export function TeamClient({ me }: { me: Me }) {
                       const invStatus = inv.status === "expired" || new Date(inv.expiresAt) < new Date() ? "邀请已过期" : `待接受 · ${inTz(inv.expiresAt, me.active.timezone, "MM-dd")} 到期`;
                       const invShops = inv.role === "admin" ? "全部店铺" : inv.shopIds.length ? `${inv.shopIds.length} 家` : "未分配";
                       return (
-                        <TableRow key={inv.id} className="h-14">
-                          <TableCell className="pl-0">
-                            <div className="flex items-center gap-3">
-                              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-input text-xs text-muted-foreground">
+                        <TableRow key={inv.id} className={ROW}>
+                          <TableCell className={CELL_MAIN}>
+                            <div className="flex items-start gap-3 sm:items-center">
+                              <span aria-hidden className={cn(AVATAR, "border border-dashed border-input font-normal text-muted-foreground")}>
                                 {inv.email.slice(0, 1)}
                               </span>
-                              <div className="min-w-0">
-                                <p className="max-w-64 truncate font-medium">{inv.email}</p>
+                              <div className="min-w-0 sm:max-w-64">
+                                <p className="font-medium [overflow-wrap:anywhere]">{inv.email}</p>
                                 <p className="text-xs text-muted-foreground">
                                   {inv.invitedByName ? `${inv.invitedByName} 邀请` : "邀请"} · {relative(inv.createdAt)}
                                   <span className="md:hidden"> · {invShops}</span>
@@ -468,23 +533,18 @@ export function TeamClient({ me }: { me: Me }) {
                               </div>
                             </div>
                           </TableCell>
-                          <TableCell>{ROLE_LABEL[inv.role]}</TableCell>
+                          <TableCell className={CELL_ROLE}>{ROLE_LABEL[inv.role]}</TableCell>
                           <TableCell className="hidden md:table-cell">{invShops}</TableCell>
-                          <TableCell className="hidden text-muted-foreground sm:table-cell">{invStatus}</TableCell>
-                          <TableCell className="sticky right-0 bg-card pr-0 text-right">
-                            <DropdownMenu modal={false}>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="icon-sm" className="rounded-full" aria-label={`${inv.email} 邀请操作`}>
-                                  <MoreHorizontalIcon />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onSelect={() => act.mutate({ kind: "resend", id: inv.id })}>重发邀请</DropdownMenuItem>
-                                <DropdownMenuItem variant="destructive" onSelect={() => setConfirm({ kind: "revoke", id: inv.id, name: inv.email })}>
-                                  撤销邀请
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                          <TableCell className="hidden lg:table-cell" />
+                          <TableCell className="hidden sm:table-cell">{invStatus}</TableCell>
+                          <TableCell className={CELL_ACTION}>
+                            <RowMenu
+                              label={`${inv.email} 邀请操作`}
+                              actions={[
+                                { label: "重发邀请", run: () => act.mutate({ kind: "resend", id: inv.id }) },
+                                { label: "撤销邀请", destructive: true, run: () => askConfirm({ kind: "revoke", id: inv.id, name: inv.email }) },
+                              ]}
+                            />
                           </TableCell>
                         </TableRow>
                       );
@@ -502,22 +562,16 @@ export function TeamClient({ me }: { me: Me }) {
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">{`${d.stats.activeCount} 人 + ${pendingInvites} 个邀请 · 改角色立即生效并留痕`}</p>
               <ul className="mt-3 flex flex-col border-t border-border">
-                {(
-                  [
-                    { role: "admin", icon: ShieldIcon, desc: "全部店铺与配置 · 含账号所有者" },
-                    { role: "lead", icon: UsersIcon, desc: "负责店铺的会话、工单、看板" },
-                    { role: "agent", icon: HeadsetIcon, desc: "负责店铺的会话与指派的工单" },
-                  ] as const
-                ).map((r) => (
+                {ROLE_CARDS.map((r) => (
                   <li key={r.role} className="flex items-center gap-3 border-b border-border py-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)">
                       <r.icon className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium">{ROLE_LABEL[r.role]}</span>
                       <span className="block text-xs text-muted-foreground">{r.desc}</span>
                     </span>
-                    <span className="text-sm tabular-nums">{roleCounts[r.role]} 人</span>
+                    <span className="shrink-0 text-sm font-medium tabular-nums">{roleCounts[r.role]} 人</span>
                   </li>
                 ))}
               </ul>
@@ -553,25 +607,21 @@ export function TeamClient({ me }: { me: Me }) {
         </div>
       )}
       <InviteDialog me={me} />
-      <AssignDialog me={me} members={d?.members ?? []} />
+      <AssignDialog me={me} members={d?.members} />
       <PermissionsDialog />
       <LoginsDialog me={me} />
-      <ConfirmDialog
-        open={confirm !== null}
-        onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm?.kind === "disable" ? `停用 ${confirm.name}？` : confirm?.kind === "reset" ? `给 ${confirm?.name} 发重置密码链接？` : `撤销给 ${confirm?.name} 的邀请？`}
-        desc={
-          confirm?.kind === "disable"
-            ? "立即退出 TA 在本商户的全部设备；TA 处理中的会话退回待认领，名下未结工单退回该店组长，没有组长时给账号所有者；不再占用席位。之后可以重新启用。"
-            : confirm?.kind === "reset"
-              ? "发送一封 30 分钟有效的重置链接到对方邮箱，已登录的会话保持。"
-              : "邀请链接立即失效。需要时可以重新邀请。"
-        }
-        confirmText={confirm?.kind === "disable" ? "停用" : confirm?.kind === "reset" ? "发送链接" : "撤销邀请"}
-        destructive={confirm?.kind !== "reset"}
-        pending={act.isPending}
-        onConfirm={() => confirm && act.mutate({ kind: confirm.kind, id: confirm.id })}
-      />
+      {confirm.target && (
+        <ConfirmDialog
+          open={confirm.open}
+          onOpenChange={(o) => !o && closeConfirm()}
+          title={CONFIRM_COPY[confirm.target.kind].title(confirm.target.name)}
+          desc={CONFIRM_COPY[confirm.target.kind].desc}
+          confirmText={CONFIRM_COPY[confirm.target.kind].action}
+          destructive={CONFIRM_COPY[confirm.target.kind].destructive}
+          pending={act.isPending}
+          onConfirm={() => confirm.open && confirm.target && act.mutate({ kind: confirm.target.kind, id: confirm.target.id })}
+        />
+      )}
     </PageScroll>
   );
 }

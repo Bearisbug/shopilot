@@ -47,7 +47,7 @@ export function AiStubPanel() {
       <SectionTitle>AI 替身</SectionTitle>
       <Hint>Shopilot 在 AI_MODE=stub 时不调 DeepSeek，按这里设定的结果出稿，用来走通转人工、低置信度、模型出错与超时等路径。</Hint>
       {q.isPending ? (
-        <Skeleton className="h-40" />
+        <Skeleton className="h-40 animate-none motion-safe:animate-pulse" />
       ) : q.isError ? (
         <div role="alert" className="rounded-lg bg-muted p-3 text-sm">
           <p className="font-medium">读不到 AI 替身设定</p>
@@ -93,7 +93,7 @@ export function AiStubPanel() {
           </ToggleGroup>
           <div>
             <p className="text-xs font-medium">所选回复</p>
-            <pre className="mt-1 max-h-32 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">
+            <pre className="mt-1 max-h-32 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
               {q.data?.options[current.next] === null ? "（不返回，按 25 秒超时处理）" : JSON.stringify(q.data?.options[current.next], null, 2)}
             </pre>
           </div>
@@ -109,11 +109,11 @@ export function AiStubPanel() {
           {q.data.lastRequest && (
             <div className="mt-2 flex flex-col gap-2">
               <p className="font-medium">system</p>
-              <pre className="max-h-48 overflow-auto whitespace-pre-wrap">{q.data.lastRequest.system}</pre>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{q.data.lastRequest.system}</pre>
               {q.data.lastRequest.messages.map((m, i) => (
                 <div key={i}>
                   <p className="font-medium">{m.role}</p>
-                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap">{m.content}</pre>
+                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</pre>
                 </div>
               ))}
             </div>

@@ -1,0 +1,73 @@
+/* 工作区的后台层：叠在 tokens.css 上，把 Shopilot 工作区换成 Ofcourt 管理后台的 affectUI Clean。
+   取值与 Ofcourt 后台的 brand/tokens.console.css 相同，选中底取它基础层的 surface.selected；
+   只列和本项目 tokens.css 有出入的角色，后台色板 semantic.color.dashboard 已在 tokens.css 里。
+   这些值只写在本文件，改值改这里，其余样式一律 var() 引用；组件接口的改绑在 console.css。
+
+   作用域是「页面里有工作区外壳」的根元素：变量落在 :root 上，tokens.shadcn.css 与 affectui.css
+   在 :root 上的映射跟着换值，挂到 body 的浮层也继承到；官网、登录和分享页没有外壳，不受影响。
+   明暗的判断方式和 tokens.css 相同：跟随系统深色，data-theme 可以手动指定。
+   浅色块设过的角色，两个暗色块都要再设一遍，否则浅色值会漏进暗色。
+
+   文字灰度：text.secondary、text.tertiary 是 Ofcourt 的取值，浅色在白底约 3.4:1 和 2.1:1；前者只给图标和装饰，后者只给装饰，
+   都不用来写要读的字。text.supporting 是本项目加的一档，Ofcourt 没有：说明、时间、计数、占位提示这类要读的小字用它，
+   取值与 tokens.css 基础层的 text.secondary 相同（工作区以外的辅助文字色），对各层表面、悬停层、选中底、反馈色浅底
+   和色板的 tint、soft 两档都不低于 4.5:1（暗色下色板 strong 一档最低 4.41，那一档上的文字用 text.primary）。
+   shadcn 的 text-muted-foreground 这组工具类在 globals.css 的 @theme 里接到这一档；变量 --muted-foreground 仍是 Ofcourt 的取值。 */
+:root:has([data-shopilot-app]) {
+  --semantic-color-text-supporting: var(--primitive-color-clean-secondary);
+  --semantic-color-text-secondary: #00000073;
+  --semantic-color-text-tertiary: #0000004D;
+  --semantic-color-surface-background: #F7F7F7;
+  --semantic-color-surface-sunken: #00000008;
+  --semantic-color-surface-selected: #ECECF0;
+  --semantic-color-feedback-success: #1E8A4F;
+  --semantic-color-feedback-warning: #B25E00;
+  --semantic-color-feedback-error: #C4320A;
+  --semantic-color-feedback-info: #0070D6;
+  --semantic-color-feedback-success-soft: #66C67B24;
+  --semantic-color-feedback-warning-soft: #EEA87A1F;
+  --semantic-color-feedback-error-soft: #F0603F1A;
+  --semantic-color-feedback-info-soft: #669CEE1A;
+  --semantic-elevation-raised: 0 0 0 0.5px #0000000F, 0 1px 1px -1px #0000001A, 0 1px 2px #0000000D;
+  --semantic-elevation-overlay: 0 0 0 0.5px #00000014, 0 8px 24px -6px #00000024, 0 2px 6px -2px #0000000F;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:has([data-shopilot-app]):not([data-theme="light"]) {
+    --semantic-color-text-supporting: var(--primitive-color-dark-secondary);
+    --semantic-color-text-secondary: #FFFFFF75;
+    --semantic-color-text-tertiary: #FFFFFF4D;
+    --semantic-color-surface-background: #161618;
+    --semantic-color-surface-sunken: #FFFFFF0A;
+    --semantic-color-surface-selected: #3B3C43;
+    --semantic-color-feedback-success: #88E396;
+    --semantic-color-feedback-warning: #FFB35C;
+    --semantic-color-feedback-error: #FF8A7A;
+    --semantic-color-feedback-info: #92BFFF;
+    --semantic-color-feedback-success-soft: #88E39624;
+    --semantic-color-feedback-warning-soft: #FEB58C24;
+    --semantic-color-feedback-error-soft: #FE9D9124;
+    --semantic-color-feedback-info-soft: #92BFFF24;
+    --semantic-elevation-raised: 0 0 0 0.5px #FFFFFF1A, 0 1px 2px #00000066;
+    --semantic-elevation-overlay: 0 0 0 0.5px #FFFFFF1F, 0 12px 32px -8px #00000099;
+  }
+}
+
+:root[data-theme="dark"]:has([data-shopilot-app]) {
+  --semantic-color-text-supporting: var(--primitive-color-dark-secondary);
+  --semantic-color-text-secondary: #FFFFFF75;
+  --semantic-color-text-tertiary: #FFFFFF4D;
+  --semantic-color-surface-background: #161618;
+  --semantic-color-surface-sunken: #FFFFFF0A;
+  --semantic-color-surface-selected: #3B3C43;
+  --semantic-color-feedback-success: #88E396;
+  --semantic-color-feedback-warning: #FFB35C;
+  --semantic-color-feedback-error: #FF8A7A;
+  --semantic-color-feedback-info: #92BFFF;
+  --semantic-color-feedback-success-soft: #88E39624;
+  --semantic-color-feedback-warning-soft: #FEB58C24;
+  --semantic-color-feedback-error-soft: #FE9D9124;
+  --semantic-color-feedback-info-soft: #92BFFF24;
+  --semantic-elevation-raised: 0 0 0 0.5px #FFFFFF1A, 0 1px 2px #00000066;
+  --semantic-elevation-overlay: 0 0 0 0.5px #FFFFFF1F, 0 12px 32px -8px #00000099;
+}

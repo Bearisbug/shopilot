@@ -41,6 +41,9 @@ const MODES = [
 
 const DAY = 86_400_000;
 
+/** 总览右侧的一项统计：窄屏名称在左、数值在右、说明另起一行；sm 起三项并排，各自上下排 */
+const STAT = "flex flex-wrap items-baseline justify-between gap-x-4 sm:block";
+
 /** 计费周期覆盖的每一天（商户时区，yyyy-MM-dd）：「本计费周期」视图按整个周期铺横轴，未到的日期留空 */
 function periodDays(start: string, end: string, tz: string) {
   const last = inTz(new Date(new Date(end).getTime() - 1), tz, "yyyy-MM-dd");
@@ -117,6 +120,7 @@ export function BillingClient({ me }: { me: Me }) {
         </Panel>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <ReadonlyNotice d={d} me={me} />
           <div className="flex min-w-0 flex-col gap-4">
             <UsageOverview d={d} tz={tz} now={now} daily={daily} setDaily={setDaily} />
             <Panel as="div" className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
@@ -129,8 +133,9 @@ export function BillingClient({ me }: { me: Me }) {
               <SourcesPanel d={d} />
             </Panel>
           </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            <PlanPanel d={d} tz={tz} me={me} />
+          {/* 中等宽度下套餐与账单并排，不各占一整行；窄屏和宽屏右栏都是上下排 */}
+          <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
+            <PlanPanel d={d} tz={tz} />
             <StatementsPanel d={d} tz={tz} value={statements} onChange={setStatements} />
           </div>
         </div>
@@ -145,6 +150,21 @@ export function BillingClient({ me }: { me: Me }) {
         </>
       )}
     </PageScroll>
+  );
+}
+
+/** 订阅只读时的提示放在页面最上面：窄屏上套餐卡排在用量之后，放在卡里要翻到页尾才看得到 */
+function ReadonlyNotice({ d, me }: { d: BillingResponse; me: Me }) {
+  const s = d.subscription;
+  if (s.status !== "readonly") return null;
+  return (
+    <p role="alert" className="flex items-start gap-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-feedback-warning-soft) px-4 py-3.5 text-sm text-pretty xl:col-span-2">
+      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
+      <span>
+        {s.autoRenew ? "上次续费扣款没有成功，订阅处于只读状态。" : "自动续费已关闭，上个周期结束后没有续费，订阅处于只读状态。"}
+        {me.active.isOwner ? "更换付款方式并打开自动续费后，下次续费扣款成功即恢复。" : `请联系账号所有者 ${d.owner.name} 处理。`}
+      </span>
+    </p>
   );
 }
 
@@ -176,7 +196,7 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
                 { value: "period", label: "本计费周期" },
               ]}
             />
-            <ul className={cn("flex items-center gap-3", d.usage.used === 0 && "invisible")} aria-label="图例">
+            <ul className={cn("flex flex-wrap justify-end gap-x-3 gap-y-1", d.usage.used === 0 && "invisible")} aria-label="图例">
               {MODES.map((m) => (
                 <li key={m.key} className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap">
                   <span className={cn("size-2.5 rounded-sm", m.bar)} aria-hidden />
@@ -230,27 +250,27 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
           )}
         </div>
       </div>
-      <dl className="grid shrink-0 grid-cols-1 gap-5 border-t border-border pt-5 sm:grid-cols-3 lg:flex lg:w-48 lg:flex-col lg:justify-between lg:border-t-0 lg:border-l lg:py-1 lg:pl-6">
-        <div>
+      <dl className="grid shrink-0 grid-cols-1 gap-x-5 gap-y-4 border-t border-border pt-5 sm:grid-cols-3 lg:flex lg:w-48 lg:flex-col lg:justify-between lg:border-t-0 lg:border-l lg:py-1 lg:pl-6">
+        <div className={STAT}>
           <dt className="text-sm text-muted-foreground">本期费用</dt>
-          <dd className="mt-1 text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums">{money(Number(d.plan.price) + overageAmount, "USD")}</dd>
-          <dd className="mt-1 text-xs text-muted-foreground tabular-nums">
+          <dd className="text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums sm:mt-1">{money(Number(d.plan.price) + overageAmount, "USD")}</dd>
+          <dd className="mt-1 basis-full text-xs text-muted-foreground tabular-nums">
             {d.plan.name}
             {d.plan.cycle === "yearly" ? "年费" : "月费"} · 超量 {money(overageAmount, "USD")}
           </dd>
         </div>
-        <div>
+        <div className={STAT}>
           <dt className="text-sm text-muted-foreground">预计周期末出稿</dt>
-          <dd className="mt-1 text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums">{d.usage.used === 0 ? "—" : `${num(f.projected)} 次`}</dd>
-          <dd className={cn("mt-1 inline-flex items-center gap-1 text-xs tabular-nums", near ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>
+          <dd className="text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums sm:mt-1">{d.usage.used === 0 ? "—" : `${num(f.projected)} 次`}</dd>
+          <dd className={cn("mt-1 inline-flex basis-full items-center gap-1 text-xs tabular-nums", near ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>
             {near && <TriangleAlertIcon className="size-3.5" />}
             {d.usage.used === 0 ? "有出稿后按日均推算" : `${near ? "接近上限 · " : "额度的 "}${f.projectedPct}%`}
           </dd>
         </div>
-        <div>
+        <div className={STAT}>
           <dt className="text-sm text-muted-foreground">日均出稿</dt>
-          <dd className="mt-1 text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums">{num(Math.round(f.perDay))} 次</dd>
-          <dd className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+          <dd className="text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums sm:mt-1">{num(Math.round(f.perDay))} 次</dd>
+          <dd className="mt-1 inline-flex basis-full items-center gap-1 text-xs text-muted-foreground tabular-nums">
             <TrendingUpIcon className="size-3.5" />
             本期还剩 {f.daysLeft} 天
           </dd>
@@ -275,15 +295,15 @@ function QuotaPanel({ d }: { d: BillingResponse }) {
           <PencilIcon />
         </Button>
       </PanelHeader>
-      <div className="flex h-7 gap-1" role="img" aria-label={`已用 ${num(d.usage.used)} / ${num(total)} 次，${Math.round(pct)}%`}>
-        {pct > 0 && <div className="rounded-sm bg-primary" style={{ width: `${Math.max(pct, 1)}%` }} />}
-        <div className="flex-1 rounded-sm bg-muted" />
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 tabular-nums">
+        <span className="text-2xl font-semibold tracking-tight">已用 {num(d.usage.used)} 次</span>
+        <span className="text-sm text-muted-foreground">{num(total)} 次</span>
       </div>
-      <div className="mt-2 flex justify-between text-sm tabular-nums">
-        <span>已用 {num(d.usage.used)} 次</span>
-        <span className="text-muted-foreground">{num(total)} 次</span>
+      <div className="mt-3 flex h-3 gap-1" role="img" aria-label={`已用 ${num(d.usage.used)} / ${num(total)} 次，${Math.round(pct)}%`}>
+        {pct > 0 && <div className={cn("rounded-full", d.overage.drafts > 0 ? "bg-(--semantic-color-feedback-warning)" : "bg-(--semantic-color-dashboard-blue-solid)")} style={{ width: `${Math.max(pct, 1)}%` }} />}
+        <div className="flex-1 rounded-full bg-muted" />
       </div>
-      <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-3 text-sm">
+      <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-3 text-sm">
         <div>
           <dt className="text-xs text-muted-foreground">套餐额度</dt>
           <dd className="tabular-nums">{num(d.usage.quota)}</dd>
@@ -338,7 +358,7 @@ function ByShopPanel({ d, tz, value, onChange }: { d: BillingResponse; tz: strin
         )}
       </PanelHeader>
       <p className="text-2xl font-semibold tabular-nums">{num(total)} 次</p>
-      {value === d.shopsMonths[0]?.month && erasedOf(d) > 0 && <p className="mt-1 text-xs text-muted-foreground tabular-nums">本期另有 {num(erasedOf(d))} 次出稿的草稿已随买家数据删除，不按店铺统计。</p>}
+      {value === d.shopsMonths[0]?.month && erasedOf(d) > 0 && <p className="mt-1 text-xs text-balance text-muted-foreground tabular-nums">本期另有 {num(erasedOf(d))} 次出稿的草稿已随买家数据删除，不按店铺统计。</p>}
       {total === 0 ? (
         <EmptyState icon={StoreIcon} title="这个周期还没有出稿" description="有出稿后按店铺显示占比。" />
       ) : (
@@ -391,7 +411,7 @@ function ResolvedPanel({ d, tz }: { d: BillingResponse; tz: string }) {
               <p className="text-xs text-muted-foreground">占已结束的 AI 接待段</p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground tabular-nums">
+          <p className="mt-3 text-xs text-balance text-muted-foreground tabular-nums">
             按 {inTz(d.period.start, tz, "MM-dd")} 至今结束的 {num(total)} 个 AI 接待段计算（开段时为辅助或自动模式）
           </p>
         </>
@@ -441,12 +461,12 @@ function SourcesPanel({ d }: { d: BillingResponse }) {
           );
         })}
       </ul>
-      {erased > 0 && <p className="mt-4 text-xs text-muted-foreground tabular-nums">另有 {num(erased)} 次出稿的草稿已随买家数据删除：计入已用，不再分模式统计。</p>}
+      {erased > 0 && <p className="mt-4 text-xs text-balance text-muted-foreground tabular-nums">另有 {num(erased)} 次出稿的草稿已随买家数据删除：计入已用，不再分模式统计。</p>}
     </section>
   );
 }
 
-function PlanPanel({ d, tz, me }: { d: BillingResponse; tz: string; me: Me }) {
+function PlanPanel({ d, tz }: { d: BillingResponse; tz: string }) {
   const openDialog = useOpenDialog();
   const s = d.subscription;
   const end = inTz(s.periodEnd, tz, "MM-dd");
@@ -464,49 +484,46 @@ function PlanPanel({ d, tz, me }: { d: BillingResponse; tz: string; me: Me }) {
           续费设置
         </Button>
       </PanelHeader>
-      {s.status === "readonly" && (
-        <p role="alert" className="mb-3 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm">
-          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" />
-          <span>
-            {s.autoRenew ? "上次续费扣款没有成功，订阅处于只读状态。" : "自动续费已关闭，上个周期结束后没有续费，订阅处于只读状态。"}
-            {me.active.isOwner ? "更换付款方式并打开自动续费后，下次续费扣款成功即恢复。" : `请联系账号所有者 ${d.owner.name} 处理。`}
-          </span>
-        </p>
-      )}
-      <div className="flex h-36 flex-col rounded-(--semantic-radius-lg) bg-primary p-4 text-primary-foreground">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs font-medium">{d.plan.name}</span>
-          <span className="text-sm font-semibold tabular-nums">
+      <div className="rounded-(--semantic-radius-lg) bg-(--semantic-color-dashboard-blue-soft) p-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="inline-flex min-w-0 items-center gap-2 font-semibold">
+            <LayersIcon className="size-4 shrink-0 text-(--semantic-color-dashboard-blue-text)" aria-hidden />
+            {d.plan.name}
+          </p>
+          <p className="text-lg font-semibold whitespace-nowrap tabular-nums">
             {money(d.plan.price, "USD")} / {d.plan.cycle === "yearly" ? "年" : "月"}
-          </span>
+          </p>
         </div>
-        <LayersIcon className="mt-3 size-6" />
-        <div className="mt-auto flex items-end justify-between gap-2 text-xs tabular-nums">
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 text-sm tabular-nums">
           <span>
             店铺 {d.shops.used} / {d.shops.limit}
             <br />
             出稿 {num(d.plan.draftQuota)} 次 / 月
           </span>
-          <span>至 {end}</span>
+          <span className="text-foreground/70">至 {end}</span>
         </div>
       </div>
+      <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm">
+        <span className="text-muted-foreground">付款方式</span>
+        <span className="tabular-nums">{d.paymentMethod ? `${d.paymentMethod.brand} •••• ${d.paymentMethod.last4}` : "还没有付款方式"}</span>
+      </p>
       {pending && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-1 text-sm text-balance">
           下个周期（{end} 起）改为 {pending}
         </p>
       )}
       <ul className="mt-4 grid grid-cols-5 border-y border-border" aria-label="套餐操作">
         {actions.map((a) => (
           <li key={a.key}>
-            <button type="button" onClick={() => openDialog(a.key)} className="state-layer focus-ring flex w-full flex-col items-center gap-1 rounded-md py-2.5 text-xs">
-              <a.icon className="size-5 text-muted-foreground" aria-hidden />
+            <button type="button" onClick={() => openDialog(a.key)} className="state-layer focus-ring flex w-full flex-col items-center gap-1.5 rounded-md py-3 text-xs">
+              <a.icon className="size-5 text-foreground/70" aria-hidden />
               {a.label}
             </button>
           </li>
         ))}
         <li>
-          <Link href="/billing/plans" className="state-layer focus-ring flex w-full flex-col items-center gap-1 rounded-md py-2.5 text-xs">
-            <LayersIcon className="size-5 text-muted-foreground" aria-hidden />
+          <Link href="/billing/plans" className="state-layer focus-ring flex w-full flex-col items-center gap-1.5 rounded-md py-3 text-xs">
+            <LayersIcon className="size-5 text-foreground/70" aria-hidden />
             套餐
           </Link>
         </li>
@@ -560,7 +577,7 @@ function StatementsPanel({ d, tz, value, onChange }: { d: BillingResponse; tz: s
               <ReceiptIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-pretty">{s.description}</p>
-                <p className="truncate text-xs text-muted-foreground tabular-nums">
+                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
                   {inTz(s.createdAt, tz, "yyyy-MM-dd")}
                   {s.invoiceCompany ? ` · ${s.invoiceCompany}` : ""}
                 </p>

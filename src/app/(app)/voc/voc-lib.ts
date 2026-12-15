@@ -1,7 +1,7 @@
 // 买家之声页面（PAGE-VOC、FLOW-VOC、REQ-OPS-002）的共用小件：URL 上的筛选与视图、请求地址、名称查找、时段与环比文案。
 import { TZDate } from "@date-fns/tz";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { VOC_DEFAULT_WEEKS, VOC_NO_PRODUCT, VOC_WEEK_OPTIONS, type VocOverview, type VocQuery, type VocStage, type VocWeek } from "@/contracts/voc";
 
 export const VOC_TABS = ["product", "market", "aftersale", "topics"] as const;
@@ -18,12 +18,12 @@ const uuidOr = (v: string | null) => (v && UUID.test(v) ? v : undefined);
 const productOr = (v: string | null) => (v === VOC_NO_PRODUCT ? v : uuidOr(v));
 
 /**
- * 筛选、页签、原文抽屉与选中的专题都写进 URL（INT-020）：切页签、打开抽屉、选专题是导航（push），改筛选、关抽屉回原地址（replace）。
+ * 筛选、页签、原文抽屉与选中的专题都写进 URL（INT-020）：切页签、打开抽屉、选专题进历史（push），改筛选、关抽屉回原地址（replace）。
+ * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，点下去立刻切换。
  * 非法值回默认：时段 8 周、产品与市场不筛、页签「产品」
  */
 export function useVocParams() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const rawWeeks = Number(params.get("weeks"));
   const market = params.get("market");
@@ -46,7 +46,7 @@ export function useVocParams() {
       else next.set(k, v);
     }
     const qs = next.toString();
-    router[mode](qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    window.history[`${mode}State`](null, "", qs ? `${pathname}?${qs}` : pathname);
   };
   const closed = { ev: null, evc: null, evp: null, evw: null, seg: null };
   return {

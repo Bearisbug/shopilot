@@ -8,8 +8,9 @@ import type { NavSummary } from "@/contracts/nav";
 import { useMe } from "@/hooks/use-me";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { BottomBar, MobileGroups } from "./bottom-bar";
+import { BottomBar, MobileGroups, navTone } from "./bottom-bar";
 import { GlobalDialogs } from "./global-dialogs";
+import { moduleOf } from "./nav-modules";
 
 const ActionSlot = createContext<HTMLDivElement | null>(null);
 
@@ -84,6 +85,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // me 取到之前不知道角色：传 undefined 让底栏先出骨架，不先渲染员工级入口再补项
   const permissions = me.isError ? [] : me.data?.active.permissions;
   const inWb = pathname === "/wb" || pathname.startsWith("/wb/");
+  const moduleId = moduleOf(pathname);
+  // 换模块时主内容淡入一次（样式在 globals.css 的 #content[data-enter]）：两个值轮流写，首屏不写；
+  // 模块内换分组、换会话时 section 不变，不重播。搜索页、账号页不属于模块，按地址第一段算。
+  const section = moduleId ?? pathname.split("/")[1];
+  const [seenSection, setSeenSection] = useState(section);
+  const [enter, setEnter] = useState<"a" | "b">();
+  if (seenSection !== section) {
+    setSeenSection(section);
+    setEnter(enter === "a" ? "b" : "a");
+  }
 
   return (
     <RegisterActions.Provider value={setSlot}>
@@ -101,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div data-shopilot-app data-workbench={inWb || undefined} className="relative flex h-dvh flex-col overflow-hidden bg-background">
           <MobileGroups me={me.data} permissions={permissions} summary={summary.data} />
           <div className={cn("flex min-h-0 flex-1 flex-col", !inWb && "px-3 pt-3 md:px-6 md:pt-4")}>
-            <main id="content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none">
+            <main id="content" tabIndex={-1} data-enter={enter} style={moduleId ? navTone(moduleId) : undefined} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none">
               {children}
             </main>
           </div>

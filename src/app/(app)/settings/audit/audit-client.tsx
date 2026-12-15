@@ -63,7 +63,7 @@ export function AuditClient({ me }: { me: Me }) {
   const rangeLabel = RANGES.find((r) => r.value === range)?.label;
 
   return (
-    <SettingsFrame me={me} facts={`${rangeLabel} · ${moduleId === "all" ? "全部模块" : AUDIT_MODULE_LABEL[moduleId as keyof typeof AUDIT_MODULE_LABEL]} · 审计日志不随保存期限删除`}>
+    <SettingsFrame me={me} wide facts={`${rangeLabel} · ${moduleId === "all" ? "全部模块" : AUDIT_MODULE_LABEL[moduleId as keyof typeof AUDIT_MODULE_LABEL]} · 审计日志不随保存期限删除`}>
       <PageActions>
         <Button asChild variant="outline">
           <a href={`/api/v1/audit-logs?${qs.toString()}&format=csv`} download>
@@ -105,7 +105,7 @@ export function AuditClient({ me }: { me: Me }) {
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-full text-muted-foreground"
+              className="rounded-full text-(--semantic-color-text-link)"
               onClick={() => {
                 setActor("all");
                 setModule("all");
@@ -140,10 +140,11 @@ export function AuditClient({ me }: { me: Me }) {
           />
         ) : (
           <>
-            <Table className="border-t border-border">
+            <Table scrollLabel="审计日志" className="border-t border-border">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-32 pl-0">时间</TableHead>
+                  {/* 手机上时间列只占时间本身的宽度，其余都给「操作」列 */}
+                  <TableHead className="w-24 pl-0 sm:w-32">时间</TableHead>
                   <TableHead className="hidden w-32 md:table-cell">操作人</TableHead>
                   <TableHead className="hidden w-16 lg:table-cell">来源</TableHead>
                   <TableHead className="hidden w-28 lg:table-cell">模块</TableHead>
@@ -153,16 +154,21 @@ export function AuditClient({ me }: { me: Me }) {
               <TableBody>
                 {items.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="py-3 pl-0 align-top text-muted-foreground tabular-nums">
+                    <TableCell className="py-3 pl-0 align-top text-foreground/70 tabular-nums">
                       {inTz(r.createdAt, me.active.timezone)}
-                      <span className="mt-0.5 block max-w-32 truncate text-xs text-foreground md:hidden">{r.actorName ?? "—"}</span>
+                      <span className="mt-0.5 block max-w-32 text-xs whitespace-normal text-foreground [overflow-wrap:anywhere] md:hidden">{r.actorName ?? "—"}</span>
                     </TableCell>
-                    <TableCell className="hidden max-w-32 truncate py-3 align-top md:table-cell">{r.actorName ?? "—"}</TableCell>
+                    <TableCell className="hidden max-w-32 py-3 align-top whitespace-normal [overflow-wrap:anywhere] md:table-cell">{r.actorName ?? "—"}</TableCell>
                     <TableCell className={cn("hidden py-3 align-top text-xs lg:table-cell", r.actorSource === "page" ? "text-muted-foreground" : "text-foreground")}>{AUDIT_SOURCE_LABEL[r.actorSource] ?? `未知（${r.actorSource}）`}</TableCell>
-                    <TableCell className="hidden py-3 align-top text-xs text-muted-foreground lg:table-cell">{AUDIT_MODULE_LABEL[r.module] ?? `未知（${r.module}）`}</TableCell>
-                    <TableCell className="py-3 pr-0 align-top whitespace-normal text-pretty">
+                    <TableCell className="hidden py-3 align-top text-xs text-foreground/70 lg:table-cell">{AUDIT_MODULE_LABEL[r.module] ?? `未知（${r.module}）`}</TableCell>
+                    {/*
+                      单号、邮箱这类不能断行的长串比手机上的列宽还长，允许在串内折行，表格才不会横向溢出；各行匀开，末行不单剩右括号或一两位数字。
+                      带 12 位以上连续数字（平台订单号）的记录再加 break-all：只靠 overflow-wrap 时整串数字是一个断点都没有的词，匀行挪不动它，末行还会单剩括号；
+                      其余记录和下面的来源、模块一行保持按词断行
+                    */}
+                    <TableCell className={cn("py-3 pr-0 align-top whitespace-normal text-balance [overflow-wrap:anywhere]", /\d{12,}/.test(r.summary) && "break-all")}>
                       {r.summary}
-                      <span className="mt-0.5 block text-xs text-muted-foreground lg:hidden">
+                      <span className="mt-0.5 block text-xs [word-break:normal] text-muted-foreground lg:hidden">
                         {AUDIT_SOURCE_LABEL[r.actorSource] ?? `未知（${r.actorSource}）`} · {AUDIT_MODULE_LABEL[r.module] ?? `未知（${r.module}）`}
                       </span>
                     </TableCell>

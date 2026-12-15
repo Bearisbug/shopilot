@@ -1,0 +1,129 @@
+{
+  "checks": [
+    {
+      "path": "/login",
+      "status": 200,
+      "target": "/login",
+      "ssrPreloads": [
+        "/brand/lockup.svg"
+      ],
+      "title": "登录 · Shopilot",
+      "form": 1,
+      "logo": [
+        [
+          "/brand/symbol.svg",
+          true
+        ]
+      ],
+      "bg": 1,
+      "main": 1,
+      "preloaded": [
+        "/brand/lockup.svg"
+      ],
+      "overflow": 0,
+      "authText": false,
+      "ok": false
+    },
+    {
+      "path": "/signup",
+      "status": 200,
+      "target": "/signup",
+      "ssrPreloads": [
+        "/brand/lockup.svg"
+      ],
+      "title": "注册商户 · Shopilot",
+      "form": 1,
+      "logo": [
+        [
+          "/brand/lockup.svg",
+          true
+        ]
+      ],
+      "bg": 0,
+      "main": 1,
+      "preloaded": [
+        "/brand/lockup.svg"
+      ],
+      "overflow": 0,
+      "authText": true,
+      "ok": true
+    },
+    {
+      "path": "/reset-password",
+      "status": 200,
+      "target": "/reset-password",
+      "ssrPreloads": [
+        "/brand/lockup.svg"
+      ],
+      "title": "设置新密码 · Shopilot",
+      "form": 0,
+      "logo": [
+        [
+          "/brand/lockup.svg",
+          true
+        ]
+      ],
+      "bg": 0,
+      "main": 1,
+      "preloaded": [
+        "/brand/lockup.svg"
+      ],
+      "overflow": 0,
+      "authText": true,
+      "ok": true
+    },
+    {
+      "path": "/invite/qa-preview",
+      "status": 200,
+      "target": "/invite/qa-preview",
+      "ssrPreloads": [
+        "/brand/lockup.svg"
+      ],
+      "title": "接受邀请 · Shopilot",
+      "form": 1,
+      "logo": [
+        [
+          "/brand/lockup.svg",
+          true
+        ]
+      ],
+      "bg": 0,
+      "main": 1,
+      "preloaded": [
+        "/brand/lockup.svg"
+      ],
+      "overflow": 0,
+      "authText": true,
+      "ok": true
+    },
+    {
+      "path": "/ownership/qa-preview",
+      "status": 200,
+      "target": "/login",
+      "ssrPreloads": [
+        "/brand/lockup.svg"
+      ],
+      "title": "登录 · Shopilot",
+      "form": 1,
+      "logo": [
+        [
+          "/brand/symbol.svg",
+          true
+        ]
+      ],
+      "bg": 1,
+      "main": 1,
+      "preloaded": [
+        "/brand/lockup.svg"
+      ],
+      "overflow": 0,
+      "authText": false,
+      "ok": false
+    }
+  ],
+  "errors": [],
+  "net": [],
+  "warnings": [
+    "/brand/lockup.svg"
+  ]
+}

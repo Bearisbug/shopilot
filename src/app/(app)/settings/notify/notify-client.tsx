@@ -107,7 +107,7 @@ function RulesEditor({ saved }: { saved: NotificationRuleRow[] }) {
               <TableRow key={r.event}>
                 <TableCell className="py-3 pl-0 whitespace-normal">
                   <p className="font-medium">{text.label}</p>
-                  <p className="text-xs text-muted-foreground">{text.desc}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">{text.desc}</p>
                 </TableCell>
                 <TableCell className="text-center">
                   <Switch checked={r.inApp} onCheckedChange={(v) => set(r.event, "inApp", v)} aria-label={`${text.label} · 站内`} />

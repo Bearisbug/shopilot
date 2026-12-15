@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SITE_COPY } from "./content";
-import { demoConversations } from "./demo-data";
+import { demoConversations, SHIPPING_QUESTION } from "./demo-data";
 
 /** 把文案对象展开成「路径 → 值」，数组按下标展开 */
 function flatten(value: unknown, path = ""): Map<string, unknown> {
@@ -36,9 +36,20 @@ describe("官网文案（REQ-SITE-001）", () => {
   });
 });
 
-describe("首屏示例数据", () => {
+describe("官网示例数据", () => {
   const zh = demoConversations("zh");
   const en = demoConversations("en");
+
+  it.each(["zh", "en"] as const)("首屏的发货问题和 %s 工作台默认买家的原话、译文一致", (locale) => {
+    const [first] = demoConversations(locale);
+    expect(first.buyer).toBe(SHIPPING_QUESTION.buyer);
+    expect(first.market).toBe(SHIPPING_QUESTION.market);
+    expect(first.messages[0]).toMatchObject({
+      from: "buyer",
+      text: expect.stringContaining(SHIPPING_QUESTION.ms),
+      translation: expect.stringContaining(SHIPPING_QUESTION[locale]),
+    });
+  });
 
   it("两种语言是同一批会话：编号、店铺、平台站点、所在列表、买家原话都相同", () => {
     const shape = (list: typeof zh) => list.map((c) => ({ id: c.id, shop: c.shop, platform: c.platform, market: c.market, view: c.view, buyer: c.messages.filter((m) => m.from === "buyer").map((m) => m.text) }));

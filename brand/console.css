@@ -1,0 +1,24 @@
+/* 后台层的接线：页面里有工作区外壳时，把 shadcn 与 affectUI 的组件接口改绑到后台层的角色。
+   这里只写引用和由引用混出的派生色，取值在 tokens.console.css，作用域与它相同；在 affectui.css 之后引入。 */
+:root:has([data-shopilot-app]) {
+  --secondary: var(--semantic-color-surface-sunken);
+  --aui-danger: var(--semantic-color-feedback-error);
+  --aui-danger-soft: var(--semantic-color-feedback-error-soft);
+  --aui-warning: var(--semantic-color-feedback-warning);
+  --aui-warning-soft: var(--semantic-color-feedback-warning-soft);
+  --aui-success: var(--semantic-color-feedback-success);
+  --aui-success-soft: var(--semantic-color-feedback-success-soft);
+  --aui-info: var(--semantic-color-feedback-info);
+  --aui-info-soft: var(--semantic-color-feedback-info-soft);
+  --aui-shadow-card: var(--semantic-elevation-raised);
+  --aui-shadow-popover: var(--semantic-elevation-overlay);
+
+  /* 小字用的语义前景：语义色向正文色混入 15%，亮暗两种底色（含各自的浅彩底）上都不低于 4.5:1。
+     只给要读的文字用；图标、底色、边线仍用原来的语义色。 */
+  --console-text-success: color-mix(in oklab, var(--semantic-color-feedback-success) 85%, var(--semantic-color-text-primary));
+  --console-text-warning: color-mix(in oklab, var(--semantic-color-feedback-warning) 85%, var(--semantic-color-text-primary));
+  --console-text-info: color-mix(in oklab, var(--semantic-color-feedback-info) 85%, var(--semantic-color-text-primary));
+  --console-text-blue: color-mix(in oklab, var(--semantic-color-dashboard-blue-text) 85%, var(--semantic-color-text-primary));
+  --console-text-amber: color-mix(in oklab, var(--semantic-color-dashboard-amber-text) 85%, var(--semantic-color-text-primary));
+  --console-text-cyan: color-mix(in oklab, var(--semantic-color-dashboard-cyan-text) 85%, var(--semantic-color-text-primary));
+}

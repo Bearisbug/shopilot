@@ -1,0 +1,66 @@
+{
+  "case": "TC-AUTH-027",
+  "phase": "before",
+  "observations": [
+    {
+      "viewport": "1440-light-no-preference",
+      "loginEmailCenterWidthHeight": [
+        720,
+        336,
+        40
+      ],
+      "registerEmailCenterWidthHeight": [
+        944,
+        368,
+        36
+      ],
+      "samples": 4,
+      "pass": false
+    },
+    {
+      "viewport": "320-light-no-preference",
+      "loginEmailCenterWidthHeight": [
+        160,
+        232,
+        40
+      ],
+      "registerEmailCenterWidthHeight": [
+        160,
+        240,
+        36
+      ],
+      "samples": 4,
+      "pass": false
+    },
+    {
+      "viewport": "390-light-no-preference",
+      "loginEmailCenterWidthHeight": [
+        195,
+        302,
+        40
+      ],
+      "registerEmailCenterWidthHeight": [
+        195,
+        310,
+        36
+      ],
+      "samples": 4,
+      "pass": false
+    },
+    {
+      "viewport": "768-light-no-preference",
+      "loginEmailCenterWidthHeight": [
+        384,
+        336,
+        40
+      ],
+      "registerEmailCenterWidthHeight": [
+        384,
+        384,
+        36
+      ],
+      "samples": 4,
+      "pass": false
+    }
+  ]
+}

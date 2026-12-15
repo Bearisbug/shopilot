@@ -31,7 +31,7 @@ export function PdfPreview({ url, title, children }: { url: string; title: strin
         </DialogHeader>
         {inline && <iframe src={`${url}?inline=1`} title={`${title} PDF 预览`} className="min-h-0 w-full flex-1 rounded-md border border-border bg-muted" />}
         <DialogFooter>
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="max-sm:min-h-11">
             <a ref={downloadRef} href={url} download>
               <DownloadIcon />
               下载 PDF

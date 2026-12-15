@@ -12,7 +12,7 @@ import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
-import { CopyValue } from "./connect/connect-ui";
+import { CopyValue, PlatformMark } from "./connect/connect-ui";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -26,6 +26,9 @@ import { DiagnoseList, metricText, PERIODS, rateSub, rateText, StatusText, useDi
 
 const PLATFORM_LABEL = { shopee: "Shopee", tiktok: "TikTok Shop" } as const;
 const PLATFORM_SHORT = { shopee: "Shopee", tiktok: "TikTok" } as const;
+
+/** 页头说明里数字和它的单位、名称算一组，整组留在同一行；组与组之间照常换行 */
+const group = (text: string) => <span className="whitespace-nowrap">{text}</span>;
 
 export function ShopsClient({ me }: { me: Me }) {
   const [period, setPeriod] = useQueryParam("period", "7d");
@@ -98,9 +101,23 @@ export function ShopsClient({ me }: { me: Me }) {
       <PageHeader
         title="店铺与连接"
         facts={
-          d
-            ? `${me.active.merchantName} · ${d.apps.length} 个平台应用 · ${d.summary.total} 家店（Shopee ${d.summary.byPlatform.shopee} · TikTok Shop ${d.summary.byPlatform.tiktok}${disconnectedCount ? `；另有 ${disconnectedCount} 家已断开` : ""}）${d.summary.metricsAt ? ` · 指标更新于 ${inTz(d.summary.metricsAt, me.active.timezone)}` : ""}`
-            : " "
+          d ? (
+            <>
+              {`${me.active.merchantName} · `}
+              {group(`${d.apps.length} 个平台应用`)}
+              {" · "}
+              {group(`${d.summary.total} 家店`)}
+              {"（"}
+              {group(`Shopee ${d.summary.byPlatform.shopee}`)}
+              {" · "}
+              {group(`TikTok Shop ${d.summary.byPlatform.tiktok}`)}
+              {disconnectedCount ? <>；{group(`另有 ${disconnectedCount} 家已断开`)}</> : null}
+              {"）"}
+              {d.summary.metricsAt ? <> · {group(`指标更新于 ${inTz(d.summary.metricsAt, me.active.timezone)}`)}</> : null}
+            </>
+          ) : (
+            " "
+          )
         }
       />
       {data.isError ? (
@@ -123,103 +140,54 @@ export function ShopsClient({ me }: { me: Me }) {
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-4">
-            <Panel className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_200px]">
-              <div className="min-w-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">{lowest ? rateText(lowest.metrics) : "—"}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {lowest
-                        ? `最低平台回复率 · ${lowest.name}（${PLATFORM_LABEL[lowest.platform]}）${platform !== "all" || status !== "all" ? " · 筛选条件下" : ""}`
-                        : items.length === 0
-                          ? "筛选条件下没有店铺"
-                          : "平台回复率等待首次同步"}
-                    </p>
-                  </div>
-                  <Select value={period} onValueChange={(v) => setPeriod(v)}>
-                    <SelectTrigger size="sm" aria-label="指标周期">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PERIODS.map((p) => (
-                        <SelectItem key={p.value} value={p.value}>
-                          {p.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+            <Panel>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  {lowest ? (
+                    <>
+                      <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">{rateText(lowest.metrics)}</p>
+                      <p className="text-sm text-balance text-muted-foreground">
+                        最低平台回复率 · {lowest.name}（{PLATFORM_LABEL[lowest.platform]}）{platform !== "all" || status !== "all" ? " · 筛选条件下" : ""}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-medium">最低平台回复率</p>
+                      <p className="mt-0.5 text-sm text-balance text-muted-foreground">{items.length === 0 ? "筛选条件下没有店铺，清除筛选后再看。" : "还没有平台指标。接入后每小时同步一次。"}</p>
+                    </>
+                  )}
                 </div>
-                {rated.length === 0 ? (
-                  <p className="mt-6 rounded-md bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
-                    {items.length === 0 ? "筛选条件下没有店铺，清除筛选后再看。" : "还没有平台指标。接入后每小时同步一次。"}
-                  </p>
-                ) : (
-                  colors && (
-                    <div className="mt-4">
-                      <BrandChart
-                        type="bar"
-                        height={220}
-                        label={`各店平台回复率（${periodLabel}，Shopee 为当期值）：${rated.map((s) => `${s.name} ${rateText(s.metrics)}`).join("，")}`}
-                        data={{
-                          labels: rated.map((s) => s.name),
-                          datasets: (["shopee", "tiktok"] as const)
-                            .filter((p) => rated.some((s) => s.platform === p))
-                            .map((p, i) => ({
-                              label: PLATFORM_LABEL[p],
-                              data: rated.map((s) => (s.platform === p ? Number(s.metrics!.responseRate) : null)),
-                              backgroundColor: i === 0 ? stripes(colors.series[0], colors.surface) : colors.series[1],
-                              borderRadius: 6,
-                              skipNull: true,
-                            })),
-                        }}
-                        options={{
-                          plugins: { legend: { display: true, position: "top", align: "end" } },
-                          scales: {
-                            x: {
-                              grid: { display: false },
-                              border: { display: false },
-                              // 每根柱子都标短名，放不下时逐级收短（见 axisLabels）；tooltip 仍是店铺全名
-                              ticks: {
-                                color: colors.muted,
-                                font: { size: 12 },
-                                autoSkip: false,
-                                maxRotation: 0,
-                                callback(_v, i) {
-                                  if (!rated[i]) return "";
-                                  const room = (this.chart.chartArea?.width ?? this.chart.width) / rated.length - 6;
-                                  const ctx = this.chart.ctx;
-                                  ctx.save();
-                                  ctx.font = `12px ${this.chart.options.font?.family ?? "sans-serif"}`;
-                                  const labels = axisLabels((t) => ctx.measureText(t).width <= room);
-                                  ctx.restore();
-                                  return labels[i];
-                                },
-                              },
-                            },
-                            y: { min: 0, max: 100, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, callback: (v) => `${v}%` } },
-                          },
-                        }}
-                      />
-                    </div>
-                  )
-                )}
+                <Select value={period} onValueChange={(v) => setPeriod(v)}>
+                  <SelectTrigger size="sm" aria-label="指标周期">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PERIODS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <dl className="flex flex-col gap-5">
-                <div>
+              <dl className="mt-4 grid grid-cols-1 border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-border">
+                <div className="border-b border-border py-3 sm:border-b-0 sm:pr-4">
                   <dt className="text-sm text-muted-foreground">授权有效</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">
-                    {d.summary.authValid} / {d.summary.total} 家
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {d.summary.authValid} / {d.summary.total} <span className="text-sm font-medium">家</span>
                   </dd>
-                  <dd className="text-xs text-muted-foreground">
+                  <dd className="text-xs text-pretty text-muted-foreground tabular-nums">
                     {d.apps
                       .filter((a) => a.authExpiresAt)
                       .map((a) => `${PLATFORM_LABEL[a.platform]} 最早到期 ${inTz(a.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`)
                       .join("；") || "—"}
                   </dd>
                 </div>
-                <div>
+                <div className="border-b border-border py-3 sm:border-b-0 sm:px-4">
                   <dt className="text-sm text-muted-foreground">需处理</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">{d.summary.attention} 家店</dd>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {d.summary.attention} <span className="text-sm font-medium">家店</span>
+                  </dd>
                   {d.summary.attentionText.length > 0 && (
                     <dd className="flex items-start gap-1 text-xs text-(--semantic-color-feedback-warning)">
                       <AlertTriangleIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
@@ -227,12 +195,62 @@ export function ShopsClient({ me }: { me: Me }) {
                     </dd>
                   )}
                 </div>
-                <div>
+                <div className="py-3 sm:pl-4">
                   <dt className="text-sm text-muted-foreground">今日入站</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">{d.summary.todayInbound} 段</dd>
-                  <dd className="text-xs text-muted-foreground">{d.summary.lastInbound ? `最近 ${relative(d.summary.lastInbound.at)} · ${d.summary.lastInbound.shopName}` : "还没有入站消息"}</dd>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {d.summary.todayInbound} <span className="text-sm font-medium">段</span>
+                  </dd>
+                  <dd className="text-xs text-pretty text-muted-foreground">{d.summary.lastInbound ? `最近 ${relative(d.summary.lastInbound.at)} · ${d.summary.lastInbound.shopName}` : "还没有入站消息"}</dd>
                 </div>
               </dl>
+              {rated.length > 0 && colors && (
+                <div className="border-t border-border pt-4">
+                  <BrandChart
+                    type="bar"
+                    height={220}
+                    label={`各店平台回复率（${periodLabel}，Shopee 为当期值）：${rated.map((s) => `${s.name} ${rateText(s.metrics)}`).join("，")}`}
+                    data={{
+                      labels: rated.map((s) => s.name),
+                      datasets: (["shopee", "tiktok"] as const)
+                        .filter((p) => rated.some((s) => s.platform === p))
+                        .map((p, i) => ({
+                          label: PLATFORM_LABEL[p],
+                          data: rated.map((s) => (s.platform === p ? Number(s.metrics!.responseRate) : null)),
+                          backgroundColor: i === 0 ? stripes(colors.series[0], colors.surface) : colors.series[1],
+                          borderRadius: 6,
+                          skipNull: true,
+                        })),
+                    }}
+                    options={{
+                      plugins: { legend: { display: true, position: "top", align: "end" } },
+                      scales: {
+                        x: {
+                          grid: { display: false },
+                          border: { display: false },
+                          // 每根柱子都标短名，放不下时逐级收短（见 axisLabels）；tooltip 仍是店铺全名
+                          ticks: {
+                            color: colors.muted,
+                            font: { size: 12 },
+                            autoSkip: false,
+                            maxRotation: 0,
+                            callback(_v, i) {
+                              if (!rated[i]) return "";
+                              const room = (this.chart.chartArea?.width ?? this.chart.width) / rated.length - 6;
+                              const ctx = this.chart.ctx;
+                              ctx.save();
+                              ctx.font = `12px ${this.chart.options.font?.family ?? "sans-serif"}`;
+                              const labels = axisLabels((t) => ctx.measureText(t).width <= room);
+                              ctx.restore();
+                              return labels[i];
+                            },
+                          },
+                        },
+                        y: { min: 0, max: 100, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, callback: (v) => `${v}%` } },
+                      },
+                    }}
+                  />
+                </div>
+              )}
             </Panel>
 
             {(diagnose.data || diagnose.isPending) && (
@@ -300,7 +318,7 @@ export function ShopsClient({ me }: { me: Me }) {
                             className={cn("state-layer focus-ring flex w-full flex-col gap-1.5 rounded-md px-2 py-3 text-left", s.id === shopParam && "bg-accent")}
                           >
                             <span className="flex w-full items-start justify-between gap-3">
-                              <span className="min-w-0 text-sm font-medium">{s.name}</span>
+                              <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{s.name}</span>
                               <span className={cn("shrink-0 text-xs", s.zeroInbound7d ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>{s.lastInboundAt ? relative(s.lastInboundAt) : "从未入站"}</span>
                             </span>
                             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -330,8 +348,8 @@ export function ShopsClient({ me }: { me: Me }) {
                           const gone = s.status === "disconnected";
                           return (
                             <TableRow key={s.id} className={cn("state-layer h-14 cursor-pointer", s.id === shopParam && "bg-accent")} onClick={() => setShop(s.id, "push")}>
-                              <TableCell>
-                                <button type="button" className="focus-ring rounded-sm text-left text-sm font-medium" onClick={(e) => (e.stopPropagation(), setShop(s.id, "push"))}>
+                              <TableCell className="max-w-64 whitespace-normal">
+                                <button type="button" className="focus-ring rounded-sm text-left text-sm font-medium [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), setShop(s.id, "push"))}>
                                   {s.name}
                                 </button>
                                 <span className="mt-1 flex">
@@ -375,16 +393,21 @@ export function ShopsClient({ me }: { me: Me }) {
             <Panel>
               <PanelHeader title="平台应用" description="你在平台建的应用，密钥由 Shopilot 加密保存" />
               {d.apps.length === 0 ? (
-                <p className="text-sm text-muted-foreground">还没有平台应用。</p>
+                <p className="mb-3 text-sm text-muted-foreground">还没有平台应用。</p>
               ) : (
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col">
                   {d.apps.map((a) => (
-                    <li key={a.id} className="rounded-md bg-(--semantic-color-surface-warm) px-4 py-3">
-                      <p className="text-xs text-muted-foreground">{PLATFORM_LABEL[a.platform]} 应用</p>
-                      <p className="text-sm font-medium">
-                        {a.platform === "shopee" ? "Partner ID" : "App Key"} {a.appKey}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    <li key={a.id} className="border-t border-border pt-4 first:border-t-0 first:pt-0">
+                      <div className="flex items-center gap-3">
+                        <PlatformMark platform={a.platform} />
+                        <div className="min-w-0">
+                          <p className="text-xs text-muted-foreground">{PLATFORM_LABEL[a.platform]} 应用</p>
+                          <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                            {a.platform === "shopee" ? "Partner ID" : "App Key"} {a.appKey}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-xs text-pretty text-muted-foreground tabular-nums">
                         {a.shopCount} 家店{a.authExpiresAt ? ` · 最早授权至 ${inTz(a.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}` : ""}
                         {a.keyExpiresAt ? ` · 应用密钥至 ${a.keyExpiresAt}` : ""}
                         {a.status !== "verified" ? " · 凭证未校验" : ""}
@@ -405,32 +428,30 @@ export function ShopsClient({ me }: { me: Me }) {
                   ))}
                 </ul>
               )}
-              <div className="mt-4 grid grid-cols-4 gap-1">
+              {/* 四个入口等宽；侧栏和手机两列，容器更窄时一列，更宽时一行排开 */}
+              <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2 border-t border-border pt-4">
                 {[
                   { label: "添加店铺", icon: PlusIcon, href: "/shops/connect" },
                   { label: "续期授权", icon: RefreshCwIcon, onClick: () => openDialog("reauth") },
                   { label: "更新应用密钥", icon: KeyRoundIcon, onClick: () => openDialog("rotate-key") },
                   { label: "检查连接", icon: StethoscopeIcon, onClick: runDiagnose },
                 ].map((a) => {
-                  const inner = (
-                    <>
-                      <span className="flex size-10 items-center justify-center rounded-full border border-border bg-card">
-                        {a.label === "检查连接" && diagnose.isPending ? <Spinner /> : <a.icon className="size-4" aria-hidden />}
-                      </span>
-                      <span className="text-xs">{a.label}</span>
-                    </>
-                  );
-                  const cls = "state-layer focus-ring flex flex-col items-center gap-1.5 rounded-md py-2 text-center";
                   // 检查中用 aria-disabled：原生 disabled 会让键盘焦点掉回 body
                   const busy = a.label === "检查连接" && diagnose.isPending;
+                  const inner = (
+                    <>
+                      {busy ? <Spinner /> : <a.icon aria-hidden />}
+                      {a.label}
+                    </>
+                  );
                   return a.href ? (
-                    <Link key={a.label} href={a.href} className={cls}>
-                      {inner}
-                    </Link>
+                    <Button key={a.label} asChild variant="outline" className="justify-start px-3">
+                      <Link href={a.href}>{inner}</Link>
+                    </Button>
                   ) : (
-                    <button key={a.label} type="button" onClick={busy ? undefined : a.onClick} disabled={d.apps.length === 0} aria-disabled={busy || undefined} className={cls}>
+                    <Button key={a.label} variant="outline" className="justify-start px-3" onClick={busy ? undefined : a.onClick} disabled={d.apps.length === 0} aria-disabled={busy || undefined}>
                       {inner}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -490,17 +511,17 @@ export function ShopsClient({ me }: { me: Me }) {
 function TodoItem({ icon: Icon, title, desc, href }: { icon: React.ComponentType<{ className?: string }>; title: string; desc: string; href: string }) {
   return (
     <li className="flex items-start gap-3 border-b border-border py-3 last:border-0">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
+      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)">
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-start justify-between gap-2">
-          <span className="text-sm font-medium">{title}</span>
+          <span className="text-sm font-medium text-balance">{title}</span>
           <Link href={href} className="focus-ring shrink-0 rounded-sm text-sm font-medium text-(--semantic-color-text-link)">
             查看方法
           </Link>
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{desc}</span>
+        <span className="mt-0.5 block text-xs text-balance text-muted-foreground">{desc}</span>
       </span>
     </li>
   );

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -140,7 +141,7 @@ export function PlansClient({ me }: { me: Me }) {
       ) : (
         <>
           {(cur.pendingPlanCode || cur.pendingCycle) && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-warm) px-4 py-3 text-sm">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-dashboard-blue-soft) px-4 py-3 text-sm text-pretty">
               <span>
                 已安排 {inTz(cur.periodEnd, tz, "MM-dd")} 起改为{[cur.pendingPlanName, cur.pendingCycle && CYCLE_LABEL[cur.pendingCycle]].filter(Boolean).join(" · ")}，本期不变。
               </span>
@@ -156,7 +157,7 @@ export function PlansClient({ me }: { me: Me }) {
               <PlanCard key={p.code} p={p} cur={cur} cycle={cycle} tz={tz} lockedReason={lockedReason} onChange={ask} onContact={() => openDialog("contact-sales")} />
             ))}
           </Panel>
-          <p className="mt-4 text-xs text-muted-foreground">
+          <p className="mt-4 max-w-[80ch] text-sm text-pretty text-muted-foreground">
             升级立即生效，按本期剩余时间补差价；降级和改付费周期从下个计费周期（{inTz(cur.periodEnd, tz, "yyyy-MM-dd")}）开始生效。加购的出稿包当期有效。改套餐只有账号所有者（{d.owner.name}）能操作。
           </p>
         </>
@@ -229,7 +230,7 @@ function PlanCard({
   } else if (r > cr) {
     action = (
       <OwnerOnly reason={lockedReason}>
-        <Button variant="outline" className="w-full" aria-disabled={locked} onClick={() => onChange({ plan: p, cycle, kind: "upgrade" })}>
+        <Button className="w-full" aria-disabled={locked} onClick={() => onChange({ plan: p, cycle, kind: "upgrade" })}>
           升级到{p.name}
         </Button>
       </OwnerOnly>
@@ -256,23 +257,23 @@ function PlanCard({
       aria-current={isCurrent ? "true" : undefined}
       className={cn(
         "flex min-w-0 flex-col border-t border-border p-5 first:border-t-0 md:odd:border-r md:[&:nth-child(-n+2)]:border-t-0 xl:border-t-0 xl:border-r xl:last:border-r-0",
-        isCurrent && "bg-accent",
+        isCurrent && "bg-(--semantic-color-dashboard-blue-tint)",
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">{p.name}</h2>
-          <p className="text-xs text-muted-foreground tabular-nums">最多 {num(p.shopLimit)} 家店</p>
+          <h2 className="font-semibold">{p.name}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">最多 {num(p.shopLimit)} 家店</p>
         </div>
-        {isCurrent && <Badge className="bg-accent text-(--semantic-color-text-link)">当前</Badge>}
+        {isCurrent && <Badge className="bg-(--semantic-color-dashboard-blue-strong) text-(--console-text-blue)">当前</Badge>}
       </div>
-      <p className="mt-4 flex items-baseline gap-1">
+      <p className="mt-4 flex flex-wrap items-baseline gap-x-1.5">
         {isContract(p) ? (
           <span className="text-[1.875rem] leading-tight font-semibold tracking-tight">按合同</span>
         ) : (
           <>
             <span className="text-[1.875rem] leading-tight font-semibold tracking-tight tabular-nums">USD {Number(price).toLocaleString("en-US")}</span>
-            <span className="text-sm text-muted-foreground">/ {cycle === "yearly" ? "年" : "月"}</span>
+            <span className="text-sm whitespace-nowrap text-muted-foreground">/ {cycle === "yearly" ? "年" : "月"}</span>
           </>
         )}
       </p>
@@ -282,14 +283,14 @@ function PlanCard({
       <ul className="mt-4 flex flex-1 flex-col gap-2.5">
         {features.map((f) => (
           <li key={f} className="flex items-start gap-2 text-sm">
-            <CheckIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-link)" />
-            <span className="tabular-nums">{f}</span>
+            <CheckIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-dashboard-blue-text)" aria-hidden />
+            <span className="min-w-0 text-pretty tabular-nums">{f}</span>
           </li>
         ))}
       </ul>
       <div className="mt-6">
         {p.blockedReason && r < cr && (
-          <p id={`blocked-${p.code}`} className="mb-2 text-xs text-muted-foreground">
+          <p id={`blocked-${p.code}`} className="mb-2 text-xs leading-relaxed text-pretty text-foreground/80">
             {p.blockedReason}
           </p>
         )}
@@ -340,7 +341,7 @@ function ChangeSummary({ change, cur, b, tz, now }: { change: Change; cur: Subsc
 
 function DropsCycleNote({ drops }: { drops: NonNullable<Change["dropsCycle"]> }) {
   return (
-    <p className="font-medium text-(--semantic-color-feedback-warning)">
+    <p className="font-medium text-(--console-text-warning)">
       之前安排的 {drops.when} 起改为{CYCLE_LABEL[drops.cycle]}将被取消。
     </p>
   );
@@ -417,7 +418,7 @@ function ContactSalesForm({ me, close }: { me: Me; close: () => void }) {
         />
       </FieldGroup>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>
+        <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={close}>
           取消
         </Button>
         <Button type="submit" disabled={send.isPending}>

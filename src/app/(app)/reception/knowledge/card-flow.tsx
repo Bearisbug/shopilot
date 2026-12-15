@@ -230,7 +230,7 @@ function EdgeLabel({ text, narrow, ...rest }: { text: string; narrow: boolean; "
   return (
     <span
       {...rest}
-      className={cn("block w-max bg-(--semantic-color-surface-raised) px-1 text-xs leading-4 text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]", narrow ? "max-w-28" : "max-w-36")}
+      className={cn("block w-max bg-(--semantic-color-surface-raised) px-1 text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere]", narrow ? "max-w-28" : "max-w-36")}
     >
       {text}
     </span>
@@ -246,13 +246,13 @@ function NodeFace({ node, width, qaCount }: { node: GraphNode; width: number; qa
         <span className="grid size-5 place-items-center rounded-full border-2 border-(--semantic-color-text-primary)">
           <span className="size-2.5 rounded-full bg-(--semantic-color-text-primary)" />
         </span>
-        <span className="text-xs text-(--semantic-color-text-secondary)">处理完成</span>
+        <span className="text-xs text-muted-foreground">处理完成</span>
       </span>
     );
   if (node.kind !== "step") {
     const Icon = OUTCOME_ICON[node.kind];
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-inverse) px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-(--semantic-color-text-on-inverse)">
+      <span className="inline-flex items-center gap-1.5 rounded-(--semantic-radius-pill) bg-(--semantic-color-dashboard-amber-strong) px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-(--semantic-color-dashboard-amber-text)">
         <Icon className="size-4" aria-hidden />
         {OUTCOME_LABEL[node.kind]}
       </span>
@@ -267,7 +267,7 @@ function NodeFace({ node, width, qaCount }: { node: GraphNode; width: number; qa
           "absolute -top-2.5 right-2 inline-flex items-center gap-1 rounded-(--semantic-radius-pill) border px-1.5 py-px text-xs tabular-nums",
           qaCount
             ? "border-(--semantic-color-border-control) bg-(--semantic-color-surface-raised) font-semibold text-(--semantic-color-text-link)"
-            : "border-(--semantic-color-border-subtle) bg-(--semantic-color-surface-raised) text-(--semantic-color-text-tertiary)",
+            : "border-(--semantic-color-border-subtle) bg-(--semantic-color-surface-raised) text-muted-foreground",
         )}
       >
         <MessageCircleQuestionIcon className="size-3" aria-hidden />
@@ -280,25 +280,30 @@ function NodeFace({ node, width, qaCount }: { node: GraphNode; width: number; qa
 /** 点方框：这一步的全文、分支与调取的问答 */
 function StepPopover({ node, items, width, onOpenQa }: { node: Extract<GraphNode, { kind: "step" }>; items: FlowQa[]; width: number; onOpenQa: (id: string) => void }) {
   const { n, step } = node;
+  // 按钮名称取方框上看得见的字（序号、步骤、问答数），语音控制照着屏幕念就能选中；第几步、问答数的完整说法和「点开看详情」放进描述
+  const hint = useId();
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
           className="focus-ring block rounded-(--semantic-radius-md) text-left [&>span]:transition-colors [&>span]:duration-(--semantic-motion-duration-fast) hover:[&>span]:border-(--semantic-color-text-link) hover:[&>span]:bg-(--semantic-color-surface-warm) data-[state=open]:[&>span]:border-(--semantic-color-text-link) data-[state=open]:[&>span]:bg-(--semantic-color-surface-warm)"
-          aria-label={`第 ${n} 步：${step.text}。${items.length ? `调取问答 ${items.length} 条` : "没有调取问答"}，点开看详情`}
+          aria-describedby={hint}
         >
           <NodeFace node={node} width={width} qaCount={items.length} />
         </button>
       </PopoverTrigger>
+      <span id={hint} hidden>
+        第 {n} 步，{items.length ? `调取问答 ${items.length} 条` : "没有调取问答"}，点开看详情
+      </span>
       <PopoverContent align="start" sideOffset={8} className="w-[min(26rem,calc(100vw-2rem))] p-0">
         <div className="grid gap-2 border-b border-border px-4 py-3">
-          <p className="text-xs text-(--semantic-color-text-secondary)">第 {n} 步</p>
+          <p className="text-xs text-muted-foreground">第 {n} 步</p>
           <p className="font-medium [overflow-wrap:anywhere]">{step.text}</p>
           {step.branches.length > 0 && (
             <ul className="grid gap-1 text-sm">
               {step.branches.map((b, j) => (
-                <li key={j} className="text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">
+                <li key={j} className="text-muted-foreground [overflow-wrap:anywhere]">
                   如果{b.when} → <span className="font-semibold text-(--semantic-color-text-primary)">{outcomeText(b)}</span>
                 </li>
               ))}
@@ -306,18 +311,18 @@ function StepPopover({ node, items, width, onOpenQa }: { node: Extract<GraphNode
           )}
         </div>
         <section className="grid max-h-[min(22rem,60vh)] gap-1 overflow-y-auto px-4 py-3 [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin]" aria-label="调取的问答">
-          <h4 className="text-xs font-semibold text-(--semantic-color-text-secondary)">调取的问答（{items.length}）</h4>
+          <h4 className="text-xs font-semibold text-muted-foreground">调取的问答（{items.length}）</h4>
           {items.length === 0 ? (
-            <p className="text-sm text-(--semantic-color-text-secondary)">这一步没有调取问答，AI 只按步骤说明回复。</p>
+            <p className="text-sm text-muted-foreground">这一步没有调取问答，AI 只按步骤说明回复。</p>
           ) : (
             <ul className="divide-y divide-border">
               {items.map((q) => (
                 <li key={q.id} className="grid gap-1 py-2.5">
                   <p className="text-sm font-semibold [overflow-wrap:anywhere]">
                     {q.question}
-                    <span className="font-normal text-(--semantic-color-text-secondary)">{qaStatusText(q.status)}</span>
+                    <span className="font-normal text-muted-foreground">{qaStatusText(q.status)}</span>
                   </p>
-                  {q.langs.length > 0 && <p className="text-xs text-(--semantic-color-text-secondary)">另有{q.langs.map((l) => LANG_LABEL[l]).join("、")}版回复</p>}
+                  {q.langs.length > 0 && <p className="text-xs text-muted-foreground">另有{q.langs.map((l) => LANG_LABEL[l]).join("、")}版回复</p>}
                   <button
                     type="button"
                     className="focus-ring justify-self-start rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline"

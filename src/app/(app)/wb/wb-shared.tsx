@@ -2,6 +2,7 @@
 
 // 工作台共用：URL 状态、查询键、显示用的小组件与文案。
 import { type InfiniteData, type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TimerIcon, TriangleAlertIcon, WifiOffIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useId, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -11,6 +12,7 @@ import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@/components/
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-me";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
+import { closeDialog, opensDialog, pushDialog } from "@/lib/dialog-history";
 import { cn } from "@/lib/utils";
 
 export const VIEW_LABEL: Record<ConvView, string> = { queue: "待认领", ai: "AI 草稿", mine: "我处理中", team: "他人处理中", done: "已结束" };
@@ -99,39 +101,63 @@ export function useProductProgress(id: string, ids: string[]) {
 
 export const listPoll = POLL(3_000);
 
-/** 工作台的查询参数（view、platform、shop、dialog、panel）读写；参数微调用 replace（INT-020） */
+/**
+ * 工作台的查询参数（view、platform、shop、dialog、panel）读写；参数微调用 replace（INT-020）。
+ * push 只新增参数、原有参数一个没动时，是在当前会话上打开弹层、抽屉或订单侧栏（含侧栏里再开一层）：压一条带来源标记的历史；
+ * 改掉或去掉了原有参数的照常 push。replace 只有正好回到打开前的地址（关弹层、关抽屉）才后退一步，
+ * 筛选、页签等其余改动换地址（见 lib/dialog-history）
+ */
 export function useWbParams() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const set = (patch: Record<string, string | null>, mode: "push" | "replace" = "replace") => {
-    const next = new URLSearchParams(params.toString());
+    const cur = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(cur);
     for (const [k, v] of Object.entries(patch)) {
       if (v === null || v === "") next.delete(k);
       else next.set(k, v);
     }
     const qs = next.toString();
     const url = qs ? `${pathname}?${qs}` : pathname;
-    if (mode === "push") router.push(url, { scroll: false });
-    else router.replace(url, { scroll: false });
+    if (mode === "replace") closeDialog(url, (u) => router.replace(u, { scroll: false }));
+    else if (opensDialog(cur, next)) pushDialog(url);
+    else router.push(url, { scroll: false });
   };
-  /** 切换会话时保留列表筛选，去掉弹层与抽屉 */
-  const hrefFor = (conversationId: string) => {
+  /** 切换会话、返回列表（不传会话 id）时保留列表筛选，去掉弹层、抽屉和它们带的订单、售后单、发票：这些只属于当前买家 */
+  const hrefFor = (conversationId?: string) => {
     const next = new URLSearchParams(params.toString());
-    next.delete("dialog");
-    next.delete("panel");
-    next.delete("orderDetail");
+    for (const k of ["dialog", "panel", "orderDetail", "order", "afterSale", "invoice"]) next.delete(k);
     const qs = next.toString();
-    return `/wb/${conversationId}${qs ? `?${qs}` : ""}`;
+    return `/wb${conversationId ? `/${conversationId}` : ""}${qs ? `?${qs}` : ""}`;
   };
   return { params, set, hrefFor };
 }
 
 export { PlatformBadge as PlatformTag } from "@/components/common/platform-badge";
 
-/** AI 辅助信息在深浅底上都使用同一组信息色。 */
+/** 会话栏里时间线、草稿卡、输入区共用的量宽：左右各留 12px（md 起 16px），宽屏上限 62rem 并居中，三者左右边对齐 */
+export const PANE_MEASURE = "mx-auto w-[calc(100%-1.5rem)] max-w-[62rem] md:w-[calc(100%-2rem)]";
+
+// 工作台的状态色（REQ-OPS-003）：浅彩底配同色字，取后台色板的 soft 与 text 两档，亮暗两种模式各有取值。
+// 蓝 = 本方处理中，青 = AI，琥珀 = 买家在等，红 = 超时或出错，中性 = 其余
+const TONE = {
+  blue: "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)",
+  cyan: "bg-(--semantic-color-dashboard-cyan-soft) text-(--semantic-color-dashboard-cyan-text)",
+  amber: "bg-(--semantic-color-dashboard-amber-soft) text-(--semantic-color-dashboard-amber-text)",
+  red: "bg-(--aui-danger-soft) text-destructive",
+  neutral: "bg-muted text-foreground/75",
+} as const;
+export type Tone = keyof typeof TONE;
+
+/** 状态小签：一行、不折字；放不下时整签换行，由所在的行决定 */
+export function Tag({ tone = "neutral", className, ...props }: React.ComponentProps<"span"> & { tone?: Tone }) {
+  return <span className={cn("inline-flex h-5 max-w-full min-w-0 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs font-medium whitespace-nowrap [&>svg]:size-3.5 [&>svg]:shrink-0", TONE[tone], className)} {...props} />;
+}
+
+/** AI 的内容统一用青色标出：草稿、影子回复、AI 发出的消息 */
 export function AiTag({ className }: { className?: string }) {
-  return <span className={cn("inline-flex h-5 items-center rounded-sm bg-(--aui-info-soft) px-1.5 text-xs font-semibold text-(--semantic-color-text-link)", className)}>AI</span>;
+  return <Tag tone="cyan" className={cn("font-semibold", className)}>AI</Tag>;
 }
 
 /**
@@ -216,12 +242,18 @@ export function DraftCardLine({ card, className }: { card: DraftCardItem | null;
 /** 买家头像：平台给了地址就显示图片，没有、加载中或加载失败（TikTok 的 CDN 链接会过期）时显示名字首字。名字已在旁边写出，头像本身对读屏隐藏 */
 export function Avatar({ name, src, className }: { name: string; src?: string | null; className?: string }) {
   const ch = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
-  const tones = ["bg-(--aui-blue)/15", "bg-(--aui-purple)/15", "bg-(--aui-teal)/15", "bg-(--aui-orange)/15", "bg-(--aui-pink)/15"];
+  const tones = [
+    "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)",
+    "bg-(--semantic-color-dashboard-purple-soft) text-(--semantic-color-dashboard-purple-text)",
+    "bg-(--semantic-color-dashboard-teal-soft) text-(--semantic-color-dashboard-teal-text)",
+    "bg-(--semantic-color-dashboard-orange-soft) text-(--semantic-color-dashboard-orange-text)",
+    "bg-(--semantic-color-dashboard-pink-soft) text-(--semantic-color-dashboard-pink-text)",
+  ];
   const tone = tones[(ch.charCodeAt(0) + name.length) % tones.length];
   return (
     <AvatarRoot aria-hidden="true" className={cn("size-8 after:hidden", className)}>
       {src && <AvatarImage src={src} alt="" referrerPolicy="no-referrer" />}
-      <AvatarFallback className={cn("text-xs font-semibold text-foreground", tone)}>{ch}</AvatarFallback>
+      <AvatarFallback className={cn("text-xs font-semibold", tone)}>{ch}</AvatarFallback>
     </AvatarRoot>
   );
 }
@@ -253,6 +285,24 @@ export function remainText(iso: string | null, now: number): string {
   return withDuration("剩", Math.floor(ms / 1000));
 }
 
+/** 买家等了多久：平时只写字，过了接待时限的一半转琥珀，超时用红底签。会话占位与真实会话头共用 */
+export function WaitNote({ sec, overdue, late = false }: { sec: number; overdue: boolean; late?: boolean }) {
+  const text = `${sec < 60 ? "买家等待不到 1 分钟" : `买家已等 ${waitText(sec)}`}${overdue ? "，超过接待时限" : ""}`;
+  if (overdue)
+    return (
+      <Tag tone="red">
+        <TriangleAlertIcon aria-hidden="true" />
+        {text}
+      </Tag>
+    );
+  return (
+    <span className={cn("inline-flex items-center gap-1 font-medium whitespace-nowrap", late ? "text-(--semantic-color-dashboard-amber-text)" : "text-foreground")}>
+      <TimerIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      {text}
+    </span>
+  );
+}
+
 // ── 回复输入框的内容：按会话存进 sessionStorage，输入框卸载（改派、认领冲突、刷新）后不丢 ──
 
 const replyKey = (id: string) => `wb-reply:${id}`;
@@ -279,6 +329,19 @@ export function useReplyText(id: string): [string, (text: string) => void] {
   return [text, (t) => writeReply(id, t)];
 }
 
+/**
+ * 发送等结果期间盯着这个会话存的回复：只要有一次写入后存的字和提交的那段（sent，已去首尾空白）不同，就算改过，
+ * 之后清空重写、改成别的再改回同一句也算；只增减首尾空白不算。别的会话的写入不影响结论。
+ * 只在一次发送期间存在：有了结果（或放弃）后调 stop() 解除监听
+ */
+export function watchReply(id: string, sent: string): { edited: () => boolean; stop: () => void } {
+  let edited = false;
+  const stop = subscribeReply(() => {
+    if (readReply(id).trim() !== sent) edited = true;
+  });
+  return { edited: () => edited, stop };
+}
+
 /** 把焦点交给回复输入框，光标放到末尾（TC-CONV-010）；等本帧渲染完再聚焦 */
 export function focusReply() {
   requestAnimationFrame(() => {
@@ -292,7 +355,8 @@ export function focusReply() {
 /** 已有数据时轮询失败：不替换内容，只给一条提示与「重试」 */
 export function PollErrorBar({ onRetry, className }: { onRetry: () => void; className?: string }) {
   return (
-    <div role="status" className={cn("flex items-center gap-2 rounded-md bg-(--semantic-color-surface-warm) px-3 py-1.5 text-xs", className)}>
+    <div role="status" className={cn("flex items-center gap-2 rounded-md bg-(--aui-warning-soft) py-1 pr-1 pl-3 text-xs", className)}>
+      <WifiOffIcon className="size-3.5 shrink-0 text-(--aui-warning)" aria-hidden="true" />
       <span className="min-w-0 flex-1">连接中断，正在重试；下面显示的是断开前的内容。</span>
       <Button variant="ghost" size="xs" className="shrink-0" onClick={onRetry}>
         重试

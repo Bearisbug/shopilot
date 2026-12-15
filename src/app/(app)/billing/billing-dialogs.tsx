@@ -1,10 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CreditCardIcon, XIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -17,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -88,7 +90,7 @@ function TopupForm({ d, me, close }: { d: BillingResponse; me: Me; close: () => 
       }}
       className="flex flex-col gap-4"
     >
-      <p className="rounded-md bg-(--semantic-color-surface-warm) px-3 py-2 text-sm tabular-nums">
+      <p className="rounded-md bg-(--semantic-color-dashboard-blue-soft) px-3 py-2 text-sm text-pretty tabular-nums">
         本期已用 {num(d.usage.used)} / {num(f.total)} 次，剩余 {num(d.usage.remaining)} 次
         {d.usage.used > 0 ? `；按日均 ${num(Math.round(f.perDay))} 次推算，到周期结束还会用约 ${num(Math.round(f.perDay * f.daysLeft))} 次` : ""}。
       </p>
@@ -139,7 +141,7 @@ function TopupForm({ d, me, close }: { d: BillingResponse; me: Me; close: () => 
           ))}
       </div>
       {failure && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive px-3 py-2 text-sm text-destructive">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-(--semantic-color-feedback-error-soft) px-3 py-2 text-sm text-destructive">
           <span>{failure}</span>
           {me.active.isOwner && (
             <Button type="button" variant="outline" size="sm" onClick={() => openDialog("payment")}>
@@ -255,7 +257,7 @@ function OverageForm({ d, close }: { d: BillingResponse; close: () => void }) {
         />
       )}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>
+        <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={close}>
           取消
         </Button>
         <Button type="submit" disabled={save.isPending}>
@@ -361,7 +363,7 @@ function AlertsForm({ d, close }: { d: BillingResponse; close: () => void }) {
           }}
           disabled={candidates.length === 0}
         >
-          <SelectTrigger className="w-60" aria-label="添加接收人">
+          <SelectTrigger className="w-full sm:w-60" aria-label="添加接收人">
             <SelectValue placeholder={admins.isPending ? "加载管理员…" : candidates.length ? "添加管理员" : "管理员都已添加"} />
           </SelectTrigger>
           <SelectContent>
@@ -428,27 +430,14 @@ function PaymentBody({ d, me }: { d: BillingResponse; me: Me }) {
   const invalidate = useInvalidateBilling();
   const owner = me.active.isOwner;
   const [editing, setEditing] = useState(false);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  // 退出卡片编辑（取消或保存成功）后焦点回到「更换 / 添加卡」：这颗按钮编辑时不渲染，先同步渲染出来再聚焦
+  const stopEditing = () => {
+    flushSync(() => setEditing(false));
+    changeRef.current?.focus();
+  };
   const s = d.subscription;
   const tz = me.active.timezone;
-  const form = useForm<CardValues>({ resolver: zodResolver(cardBody), mode: "onTouched", defaultValues: { number: "", expiry: "" } });
-  const saveCard = useMutation({
-    mutationFn: (v: CardValues) => api.put<{ paymentMethod: BillingResponse["paymentMethod"] }>("/api/v1/billing/payment", { card: v }),
-    onSuccess: (r) => {
-      toast.success(`付款方式已改为 ${cardText(r.paymentMethod)}`);
-      setEditing(false);
-      form.reset();
-      invalidate();
-    },
-    onError: (e) => {
-      if (e instanceof ApiError && e.type === "validation" && e.problem.extra?.fields) {
-        const fields = e.problem.extra.fields as Record<string, string>;
-        if (fields["card.number"]) form.setError("number", { message: fields["card.number"] });
-        if (fields["card.expiry"]) form.setError("expiry", { message: fields["card.expiry"] });
-        if (fields["card.number"] || fields["card.expiry"]) return;
-      }
-      toast.error(errorText(e));
-    },
-  });
   const renew = useMutation({
     mutationFn: (autoRenew: boolean) => api.put("/api/v1/billing/payment", { autoRenew }),
     onSuccess: (_r, autoRenew) => {
@@ -461,7 +450,7 @@ function PaymentBody({ d, me }: { d: BillingResponse; me: Me }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 rounded-md border border-border px-3 py-3">
-        <span className="flex h-7 w-11 shrink-0 items-center justify-center rounded-sm bg-(--semantic-color-surface-inverse) text-[0.6875rem] font-semibold text-(--semantic-color-text-on-inverse)">
+        <span className="flex h-7 w-11 shrink-0 items-center justify-center rounded-sm bg-(--semantic-color-dashboard-blue-strong) text-xs font-semibold text-(--semantic-color-dashboard-blue-text)">
           {d.paymentMethod ? d.paymentMethod.brand.toUpperCase().slice(0, 4) : <CreditCardIcon className="size-4" />}
         </span>
         <div className="min-w-0 flex-1">
@@ -469,49 +458,12 @@ function PaymentBody({ d, me }: { d: BillingResponse; me: Me }) {
           <p className="text-xs text-muted-foreground tabular-nums">{d.paymentMethod ? `${d.paymentMethod.expiry} 到期` : "续费与加购都从这张卡扣款"}</p>
         </div>
         {owner && !editing && (
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button ref={changeRef} variant="outline" size="sm" onClick={() => setEditing(true)}>
             {d.paymentMethod ? "更换" : "添加卡"}
           </Button>
         )}
       </div>
-      {owner && editing && (
-        <form noValidate onSubmit={form.handleSubmit((v) => saveCard.mutate(v))} className="flex flex-col gap-3 rounded-md bg-muted p-3">
-          <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
-            <Controller
-              name="number"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="card-number">卡号</FieldLabel>
-                  <Input {...field} id="card-number" inputMode="numeric" autoComplete="cc-number" placeholder="4242 4242 4242 4242" aria-invalid={fieldState.invalid} className="bg-card tabular-nums" />
-                  {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-                </Field>
-              )}
-            />
-            <Controller
-              name="expiry"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="card-expiry">有效期</FieldLabel>
-                  <Input {...field} id="card-expiry" inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" aria-invalid={fieldState.invalid} className="bg-card tabular-nums" />
-                  {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-                </Field>
-              )}
-            />
-          </FieldGroup>
-          <FieldDescription>模拟支付：4242 4242 4242 4242 扣款成功，4000 0000 0000 0002 扣款失败。只保存品牌、后 4 位与有效期。</FieldDescription>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => { setEditing(false); form.reset(); }}>
-              取消
-            </Button>
-            <Button type="submit" variant="outline" size="sm" disabled={saveCard.isPending}>
-              {saveCard.isPending && <Spinner />}
-              保存这张卡
-            </Button>
-          </div>
-        </form>
-      )}
+      {owner && editing && <CardForm onDone={stopEditing} />}
       <Field orientation="horizontal" className="border-t border-border pt-4">
         <FieldContent>
           <FieldLabel htmlFor="auto-renew">自动续费</FieldLabel>
@@ -533,6 +485,72 @@ function PaymentBody({ d, me }: { d: BillingResponse; me: Me }) {
         )}
       </div>
     </div>
+  );
+}
+
+const SAVE_CARD = ["billing-card"];
+
+/** 只在编辑时挂载：取消或保存后，填的内容、报错和还没返回的校验都随卸载丢弃，再点「更换」是一张干净的表单 */
+function CardForm({ onDone }: { onDone: () => void }) {
+  const invalidate = useInvalidateBilling();
+  const form = useForm<CardValues>({ resolver: zodResolver(cardBody), mode: "onTouched", defaultValues: { number: "", expiry: "" } });
+  const saveCard = useMutation({
+    mutationKey: SAVE_CARD,
+    mutationFn: (v: CardValues) => api.put<{ paymentMethod: BillingResponse["paymentMethod"] }>("/api/v1/billing/payment", { card: v }),
+    onSuccess: (r) => {
+      toast.success(`付款方式已改为 ${cardText(r.paymentMethod)}`);
+      invalidate();
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.type === "validation" && e.problem.extra?.fields) {
+        const fields = e.problem.extra.fields as Record<string, string>;
+        if (fields["card.number"]) form.setError("number", { message: fields["card.number"] });
+        if (fields["card.expiry"]) form.setError("expiry", { message: fields["card.expiry"] });
+        if (fields["card.number"] || fields["card.expiry"]) return;
+      }
+      toast.error(errorText(e));
+    },
+  });
+  // 保存还没返回就取消再重开时，上一次的请求仍在途中，新挂载的表单同样不能再提交
+  const saving = useIsMutating({ mutationKey: SAVE_CARD }) > 0;
+  return (
+    // 收起表单只在它还挂着时做：取消之后才返回的成功不动用户当前的焦点，也不收起重新打开的表单
+    <form noValidate onSubmit={form.handleSubmit((v) => saveCard.mutate(v, { onSuccess: onDone }))} className="flex flex-col gap-3 rounded-md bg-muted p-3">
+      <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+        <Controller
+          name="number"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="card-number">卡号</FieldLabel>
+              <Input {...field} id="card-number" inputMode="numeric" autoComplete="cc-number" placeholder="4242 4242 4242 4242" aria-invalid={fieldState.invalid} className="bg-card tabular-nums" />
+              {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+            </Field>
+          )}
+        />
+        <Controller
+          name="expiry"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="card-expiry">有效期</FieldLabel>
+              <Input {...field} id="card-expiry" inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" aria-invalid={fieldState.invalid} className="bg-card tabular-nums" />
+              {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+            </Field>
+          )}
+        />
+      </FieldGroup>
+      <FieldDescription>模拟支付：4242 4242 4242 4242 扣款成功，4000 0000 0000 0002 扣款失败。只保存品牌、后 4 位与有效期。</FieldDescription>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" onMouseDown={keepFocus} onClick={onDone}>
+          取消
+        </Button>
+        <Button type="submit" variant="outline" size="sm" disabled={saving}>
+          {saving && <Spinner />}
+          保存这张卡
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -611,7 +629,7 @@ function InvoiceForm({ d, me, close }: { d: BillingResponse; me: Me; close: () =
         ))}
       </FieldGroup>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>
+        <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={close}>
           取消
         </Button>
         <Button type="submit" disabled={save.isPending}>

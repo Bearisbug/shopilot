@@ -1,0 +1,492 @@
+{
+  "history": [
+    {
+      "code": "assist-open",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide?dialog=assist",
+      "u": "/shops/connect/tiktok/guide?dialog=assist",
+      "shown": true,
+      "pass": true
+    },
+    {
+      "code": "assist-cancel",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "assist-back",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "esc-close",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "esc-back",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "browser-back",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "browser-forward",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide?dialog=assist",
+      "u": "/shops/connect/tiktok/guide?dialog=assist",
+      "shown": true,
+      "pass": true
+    },
+    {
+      "code": "direct",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide?from=guide",
+      "u": "/shops/connect/tiktok/guide?from=guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "repeat-cancel-0",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide?from=tutorial",
+      "u": "/shops/connect/tiktok/guide?from=tutorial",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "repeat-cancel-1",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok/guide?from=tutorial",
+      "u": "/shops/connect/tiktok/guide?from=tutorial",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "repeat-back",
+      "w": 1440,
+      "expected": "/shops/connect/tiktok",
+      "u": "/shops/connect/tiktok/guide?from=tutorial",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "assist-open",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide?dialog=assist",
+      "u": "/shops/connect/tiktok/guide?dialog=assist",
+      "shown": true,
+      "pass": true
+    },
+    {
+      "code": "assist-cancel",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "assist-back",
+      "w": 390,
+      "expected": "/shops/connect/tiktok",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "esc-close",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "esc-back",
+      "w": 390,
+      "expected": "/shops/connect/tiktok",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "browser-back",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide",
+      "u": "/shops/connect/tiktok/guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "browser-forward",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide?dialog=assist",
+      "u": "/shops/connect/tiktok/guide?dialog=assist",
+      "shown": true,
+      "pass": true
+    },
+    {
+      "code": "direct",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide?from=guide",
+      "u": "/shops/connect/tiktok/guide?from=guide",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "repeat-cancel-0",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide?from=tutorial",
+      "u": "/shops/connect/tiktok/guide?from=tutorial",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "repeat-cancel-1",
+      "w": 390,
+      "expected": "/shops/connect/tiktok/guide?from=tutorial",
+      "u": "/shops/connect/tiktok/guide?from=tutorial",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "repeat-back",
+      "w": 390,
+      "expected": "/shops/connect/tiktok",
+      "u": "/shops/connect/tiktok/guide?from=tutorial",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "help-open",
+      "w": 1440,
+      "expected": "/settings?dialog=help",
+      "u": "/settings?dialog=help",
+      "shown": true,
+      "pass": true
+    },
+    {
+      "code": "help-close",
+      "w": 1440,
+      "expected": "/settings",
+      "u": "/settings",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "help-back",
+      "w": 1440,
+      "expected": "/orders",
+      "u": "/settings",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "account-open",
+      "w": 1440,
+      "expected": "/settings?dialog=account",
+      "u": "/settings?dialog=account",
+      "shown": true,
+      "pass": true
+    },
+    {
+      "code": "account-close",
+      "w": 1440,
+      "expected": "/settings",
+      "u": "/settings",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "account-back",
+      "w": 1440,
+      "expected": "/orders",
+      "u": "/settings",
+      "shown": false,
+      "pass": false
+    },
+    {
+      "code": "notifications-open",
+      "w": 1440,
+      "expected": "/settings?dialog=notifications",
+      "u": "/settings?dialog=notifications",
+      "shown": true,
+      "pass": true
+    },
+    {
+      "code": "notifications-close",
+      "w": 1440,
+      "expected": "/settings",
+      "u": "/settings",
+      "shown": false,
+      "pass": true
+    },
+    {
+      "code": "notifications-back",
+      "w": 1440,
+      "expected": "/orders",
+      "u": "/settings",
+      "shown": false,
+      "pass": false
+    }
+  ],
+  "keyboard": [
+    {
+      "code": "real-tab-1024-1",
+      "pass": false,
+      "active": true,
+      "first": false,
+      "dismissed": true,
+      "described": false,
+      "events": [
+        [
+          1321,
+          "state",
+          [
+            "closed",
+            true,
+            589
+          ],
+          [
+            "closed",
+            false,
+            656
+          ]
+        ],
+        [
+          1703,
+          "focusout",
+          [
+            "closed",
+            false,
+            589
+          ],
+          [
+            "closed",
+            false,
+            656
+          ]
+        ],
+        [
+          1703,
+          "focusin",
+          [
+            "closed",
+            false,
+            568
+          ],
+          [
+            "closed",
+            true,
+            635
+          ]
+        ],
+        [
+          1707,
+          "state",
+          [
+            "closed",
+            false,
+            568
+          ],
+          [
+            "instant-open",
+            true,
+            635
+          ]
+        ],
+        [
+          1709,
+          "scroll",
+          [
+            "closed",
+            false,
+            568
+          ],
+          [
+            "instant-open",
+            true,
+            635
+          ]
+        ],
+        [
+          1720,
+          "state",
+          [
+            "closed",
+            false,
+            568
+          ],
+          [
+            "closed",
+            true,
+            635
+          ]
+        ]
+      ]
+    },
+    {
+      "code": "real-tab-320-0",
+      "pass": false,
+      "active": true,
+      "first": false,
+      "dismissed": true,
+      "described": false,
+      "events": [
+        [
+          529,
+          "focusout",
+          [
+            "instant-open",
+            false,
+            246
+          ],
+          [
+            "closed",
+            false,
+            424
+          ]
+        ],
+        [
+          531,
+          "state",
+          [
+            "closed",
+            false,
+            246
+          ],
+          [
+            "closed",
+            false,
+            424
+          ]
+        ],
+        [
+          531,
+          "focusin",
+          [
+            "closed",
+            false,
+            524
+          ],
+          [
+            "closed",
+            false,
+            702
+          ]
+        ],
+        [
+          537,
+          "scroll",
+          [
+            "closed",
+            false,
+            524
+          ],
+          [
+            "closed",
+            false,
+            702
+          ]
+        ],
+        [
+          908,
+          "focusout",
+          [
+            "closed",
+            false,
+            524
+          ],
+          [
+            "closed",
+            false,
+            702
+          ]
+        ],
+        [
+          909,
+          "focusin",
+          [
+            "closed",
+            true,
+            246
+          ],
+          [
+            "closed",
+            false,
+            424
+          ]
+        ],
+        [
+          913,
+          "state",
+          [
+            "instant-open",
+            true,
+            246
+          ],
+          [
+            "closed",
+            false,
+            424
+          ]
+        ],
+        [
+          915,
+          "scroll",
+          [
+            "instant-open",
+            true,
+            246
+          ],
+          [
+            "closed",
+            false,
+            424
+          ]
+        ],
+        [
+          920,
+          "state",
+          [
+            "closed",
+            true,
+            246
+          ],
+          [
+            "closed",
+            false,
+            424
+          ]
+        ]
+      ]
+    }
+  ],
+  "eventLegend": [
+    "timeMs",
+    "event",
+    "transfer(state,focus,top)",
+    "delete(state,focus,top)"
+  ],
+  "writes": 0,
+  "errors": 0
+}

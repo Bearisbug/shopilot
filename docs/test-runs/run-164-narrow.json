@@ -1,0 +1,106 @@
+{
+  "320x360 def": {
+    "viewport": [
+      320,
+      360
+    ],
+    "overflow": 5,
+    "bodyWidth": 290.8125
+  },
+  "320x360 malay": {
+    "viewport": [
+      320,
+      360
+    ],
+    "overflow": 5,
+    "bodyWidth": 290.8125
+  },
+  "320x360 invalid": {
+    "viewport": [
+      320,
+      360
+    ],
+    "overflow": 17,
+    "bodyWidth": 302.8125
+  },
+  "320x479 def": {
+    "viewport": [
+      320,
+      479
+    ],
+    "overflow": 5,
+    "bodyWidth": 290.8125
+  },
+  "320x479 malay": {
+    "viewport": [
+      320,
+      479
+    ],
+    "overflow": 5,
+    "bodyWidth": 290.8125
+  },
+  "320x479 invalid": {
+    "viewport": [
+      320,
+      479
+    ],
+    "overflow": 17,
+    "bodyWidth": 302.8125
+  },
+  "320x480 def": {
+    "viewport": [
+      320,
+      480
+    ],
+    "overflow": 0,
+    "bodyWidth": 286
+  },
+  "320x480 malay": {
+    "viewport": [
+      320,
+      480
+    ],
+    "overflow": 0,
+    "bodyWidth": 286
+  },
+  "320x480 invalid": {
+    "viewport": [
+      320,
+      480
+    ],
+    "overflow": 0,
+    "bodyWidth": 286
+  },
+  "320x568 def": {
+    "viewport": [
+      320,
+      568
+    ],
+    "overflow": 0,
+    "bodyWidth": 286
+  },
+  "320x568 malay": {
+    "viewport": [
+      320,
+      568
+    ],
+    "overflow": 0,
+    "bodyWidth": 286
+  },
+  "320x568 invalid": {
+    "viewport": [
+      320,
+      568
+    ],
+    "overflow": 0,
+    "bodyWidth": 286
+  },
+  "324x390 def": {
+    "viewport": [
+      324,
+      390
+    ],
+    "overflow": 1,
+    "bodyWidth": 290.8125
+  }
+}

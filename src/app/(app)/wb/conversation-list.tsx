@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardListIcon, FilterXIcon, InboxIcon, PinIcon, SearchIcon, TimerIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, ClipboardListIcon, FilterXIcon, InboxIcon, PenLineIcon, PinIcon, SearchIcon, TimerIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,7 +18,11 @@ import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BuyerSearchResults } from "./buyer-search-results";
-import { Avatar, listPoll, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
+import { Avatar, listPoll, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, Tag, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
+
+/** 空工作区的「搜索买家或订单」按钮按这个 id 把焦点交给列表搜索框 */
+export const LIST_SEARCH_ID = "wb-list-search";
+const SECTION_HEAD = "px-3 pt-3 pb-1 text-xs font-medium text-foreground/70";
 
 const VIEWS: ConvView[] = ["queue", "ai", "mine", "team", "done"];
 
@@ -88,43 +92,44 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
 
   return (
     <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-card", className)}>
-      <div className="shrink-0 space-y-2 border-b px-3 py-2.5">
-        <div className="group/lookup flex items-center gap-2">
-          <h1 className={cn("flex shrink-0 items-center gap-1.5 text-sm font-semibold group-focus-within/lookup:sr-only max-md:sr-only", term && "sr-only")}>
-            {VIEW_LABEL[view]}
-            {counts?.[view] ? <span className="text-xs font-medium text-muted-foreground tabular-nums">{counts[view]}</span> : null}
-          </h1>
-          <div role="search" className="relative min-w-0 flex-1">
-            <SearchIcon className="pointer-events-none absolute top-1/2 z-10 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              spellCheck={false}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                if (e.key === "Enter" && term) {
-                  e.preventDefault();
-                  router.push(searchHref);
-                } else if (e.key === "Escape" && query) {
-                  e.preventDefault();
-                  setQuery("");
-                }
-              }}
-              placeholder="搜买家、订单号或消息"
-              aria-label="搜索买家、订单号、店铺或最新消息"
-              className="h-11 border-transparent bg-muted pr-11 pl-8 shadow-none md:h-8 md:pr-8 md:text-xs [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query && (
-              <button type="button" aria-label="清除搜索" onClick={() => setQuery("")} className="state-layer focus-ring absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground md:right-1 md:size-6">
-                <XIcon className="size-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+      <div className="shrink-0 space-y-2 border-b px-3 py-2.5 md:pt-3">
+        <h1 className="flex items-center gap-2 text-[15px] leading-6 font-semibold max-md:sr-only">
+          {VIEW_LABEL[view]}
+          {/* 手机上这个标题只给读屏（看得见的数量在列表上方的分组页签上）：数量不再排成一枚签，只留文字 */}
+          {counts?.[view] ? <Tag className="tabular-nums max-md:contents">{counts[view]}</Tag> : null}
+        </h1>
+        <div role="search" className="relative">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            id={LIST_SEARCH_ID}
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === "Enter" && term) {
+                e.preventDefault();
+                router.push(searchHref);
+              } else if (e.key === "Escape" && query) {
+                e.preventDefault();
+                setQuery("");
+              }
+            }}
+            placeholder="搜买家、订单号或消息"
+            aria-label="搜索买家、订单号、店铺或最新消息"
+            // 外框、底色、高度同下面两个筛选
+            className="h-11 border-(--aui-border-strong) bg-card pr-11 pl-8 shadow-field md:h-8 md:pr-8 md:text-xs [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button type="button" aria-label="清除搜索" onClick={() => setQuery("")} className="state-layer focus-ring absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground md:right-1 md:size-6">
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <Select
             value={platform}
             onValueChange={(v) => {
@@ -146,30 +151,28 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
         </div>
         {term && (
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">{filtered ? "在筛选范围内跨分组查找" : "在全部可见店铺跨分组查找"}</span>
-            <Link href={searchHref} prefetch={false} className="state-layer focus-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 font-medium text-(--semantic-color-text-link) md:min-h-7">
-              <SearchIcon className="size-3.5" aria-hidden="true" />
+            <span className="min-w-0 text-foreground/70">{filtered ? "在筛选范围内跨分组查找" : "在全部可见店铺跨分组查找"}</span>
+            <Link href={searchHref} prefetch={false} className="state-layer focus-ring -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 font-medium text-(--semantic-color-text-link) md:min-h-7">
               全局搜索
+              <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
         )}
       </div>
       <div className="scroll-y min-h-0 flex-1" key={term ? "search" : "list"}>
-        {term && (
-          <BuyerSearchResults q={term} membershipId={me.data?.active.membershipId} platform={platform} shopId={shopId} localIds={new Set(items.map((x) => x.id))} selectedId={selectedId} hrefFor={hrefFor} />
-        )}
+        {/* 搜索时分两段：先是当前分组里已加载的匹配（即时），再是其他分组的买家与只有订单的买家（查询返回后接在下面，不把上面的行顶走） */}
         {term && items.length > 0 && (
-          <h2 className="px-4 pt-3 text-xs font-medium text-muted-foreground tabular-nums" aria-live="polite">
+          <h2 className={cn(SECTION_HEAD, "tabular-nums")} aria-live="polite">
             {VIEW_LABEL[view]} · 已加载会话中匹配 {items.length} 条
           </h2>
         )}
         {list.isError && list.data && <PollErrorBar className="mx-3 mt-3" onRetry={() => list.refetch()} />}
         {list.isPending ? (
-          <div className="p-4">
+          <div className="p-3">
             <LoadingRows rows={5} />
           </div>
         ) : list.isError && !list.data ? (
-          <div className="p-4">
+          <div className="p-3">
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
           </div>
         ) : term && items.length === 0 ? null : items.length === 0 ? (
@@ -185,14 +188,16 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
               }
             />
           ) : (
-            <div className="flex flex-col items-center px-6 py-12 text-center">
-              <InboxIcon className="size-8 text-muted-foreground" aria-hidden="true" />
+            <div className="flex flex-col items-center px-5 pt-[min(4.5rem,12dvh)] pb-10 text-center">
+              <span className="grid size-10 place-items-center rounded-lg bg-muted text-foreground/60">
+                <InboxIcon className="size-5" aria-hidden="true" />
+              </span>
               <p className="mt-3 text-sm font-medium">{VIEW_LABEL[view]}是空的</p>
-              <p className="mt-1 text-xs text-muted-foreground">{view === "team" && !canTeam ? "平台后台有人回复过、还没有人接手的会话会出现在这里。" : EMPTY[view]}</p>
+              <p className="mt-1 max-w-64 text-xs leading-5 text-foreground/65">{view === "team" && !canTeam ? "平台后台有人回复过、还没有人接手的会话会出现在这里。" : EMPTY[view]}</p>
             </div>
           )
         ) : (
-          <ul className="px-1.5 py-1">
+          <ul className="px-1 py-1">
             {items.map((item) => (
               <li key={item.id}>
                 <Row item={item} href={hrefFor(item.id)} selected={item.id === selectedId} tz={tz} view={view} now={list.dataUpdatedAt} />
@@ -201,11 +206,24 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           </ul>
         )}
         {list.hasNextPage && !list.isError && (
-          <div className="p-3">
+          <div className="px-3 pt-1 pb-3">
             <Button variant="outline" size="sm" className="w-full" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
               {list.isFetchingNextPage ? "加载中…" : "加载更多"}
             </Button>
           </div>
+        )}
+        {term && (
+          <BuyerSearchResults
+            q={term}
+            membershipId={me.data?.active.membershipId}
+            platform={platform}
+            shopId={shopId}
+            localIds={new Set(items.map((x) => x.id))}
+            selectedId={selectedId}
+            hrefFor={hrefFor}
+            headClassName={SECTION_HEAD}
+            className={cn(items.length > 0 && "mt-1 border-t")}
+          />
         )}
       </div>
     </section>
@@ -216,6 +234,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
 function Row({ item, href, selected, tz, view, now }: { item: ConversationListItem; href: string; selected: boolean; tz: string; view: ConvView; now: number }) {
   const time = item.lastMessageAt ? (now - new Date(item.lastMessageAt).getTime() < 20 * 3600_000 ? inTz(item.lastMessageAt, tz, "HH:mm") : inTz(item.lastMessageAt, tz, "MM-dd")) : "";
   const ticket = item.openTickets[0];
+  const waiting = item.waitingSinceSec !== null;
   const qc = useQueryClient();
   // 本标签页里这个会话有没发出的回复：不是当前打开的会话时，预览行改写草稿
   const [reply] = useReplyText(item.id);
@@ -241,42 +260,44 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
       }}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "state-layer focus-ring group/row flex min-h-[5.125rem] items-start gap-2.5 rounded-md px-2.5 py-3 [--focus-ring-offset:-2px]",
-        selected && "bg-accent",
+        "state-layer focus-ring group/row flex min-h-[5.5rem] items-start gap-2.5 rounded-lg px-2 py-3 [--focus-ring-offset:-2px]",
+        // 选中：浅蓝底加左侧色条，不只靠颜色区分
+        selected && "bg-(--semantic-color-dashboard-blue-soft) before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full before:bg-(--semantic-color-dashboard-blue-solid)",
       )}
     >
-      <span className="relative mt-0.5 shrink-0">
-        <Avatar name={item.buyerName} src={item.buyerAvatarUrl} />
+      <span className="relative shrink-0">
+        <Avatar name={item.buyerName} src={item.buyerAvatarUrl} className="size-9" />
         {item.pinned && (
-          <span className={cn("absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-card text-muted-foreground shadow-field", !selected && "pointer-fine:opacity-0 group-focus-visible/row:opacity-100 group-hover/row:opacity-100")}>
-            <PinIcon className="size-3" aria-label="置顶" />
+          <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-card text-foreground/70 shadow-field">
+            <PinIcon className="size-2.5" aria-label="置顶" />
           </span>
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={item.buyerName}>{item.buyerName}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold" title={item.buyerName}>{item.buyerName}</span>
           {item.waitingSinceSec !== null ? (
             <span
-              className={cn("inline-flex shrink-0 items-center gap-1 text-xs tabular-nums", item.overdue ? "font-medium text-destructive" : "text-muted-foreground")}
+              className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums", item.overdue ? "text-destructive" : "text-(--console-text-amber)")}
               title={`${item.overdue ? "超过接待时限 · " : ""}最近消息 ${time}`}
             >
-              {item.overdue ? <TriangleAlertIcon className="size-3.5" aria-label="超过接待时限" /> : <TimerIcon className="size-3.5" />}
+              {item.overdue ? <TriangleAlertIcon className="size-3.5" aria-label="超过接待时限" /> : <TimerIcon className="size-3.5" aria-hidden="true" />}
               {waitedText(item.waitingSinceSec)}
             </span>
           ) : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{time}</span>}
         </span>
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <PlatformBadge platform={item.shop.platform} market={item.shop.market} className="h-auto border-0 px-0" />
-          <span className="min-w-0 truncate" title={item.shop.name}>{item.shop.name}</span>
+        <span className="flex min-h-5 items-center gap-1.5 text-xs text-foreground/65">
+          <PlatformBadge platform={item.shop.platform} market={item.shop.market} className="h-auto border-0 px-0 text-foreground/65" />
+          <span className="min-w-0 flex-1 truncate" title={item.shop.name}>{item.shop.name}</span>
           <RowState item={item} view={view} />
         </span>
-        <span className="block truncate text-[13px] leading-5">
+        {/* 买家在等回复的会话，预览用正文色；其余退一档 */}
+        <span className={cn("block truncate text-[13px] leading-5", waiting ? "text-foreground" : "text-foreground/65")}>
           {draft ? <><span className="font-medium text-(--semantic-color-text-link)">草稿 · </span>{draft}</> : item.preview || "暂无消息"}
         </span>
         {ticket && (
-          <span className={cn("mt-0.5 flex items-center gap-1 text-xs", ticket.overdue ? "text-destructive" : "text-muted-foreground")}>
-            {ticket.overdue ? <TriangleAlertIcon className="size-3.5 shrink-0" /> : <ClipboardListIcon className="size-3.5 shrink-0" />}
+          <span className={cn("flex items-center gap-1 text-xs", ticket.overdue ? "text-destructive" : "text-foreground/65")}>
+            {ticket.overdue ? <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" /> : <ClipboardListIcon className="size-3.5 shrink-0" aria-hidden="true" />}
             <span className="truncate">
               工单 {ticket.number}
               {ticket.dueAt ? ` · ${remainText(ticket.dueAt, now)}` : ""}
@@ -289,14 +310,25 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
   );
 }
 
+/** 行内的处理状态：要人动手的（草稿待审、买家再回复）用带底色的签，其余只写字 */
 function RowState({ item, view }: { item: ConversationListItem; view: ConvView }) {
   if (item.handlingState === "bot")
-    return <span className="shrink-0 font-medium text-(--semantic-color-text-link)">{item.draftPending ? "草稿待审" : "AI 接待中"}</span>;
-  if (item.handlingState === "human" && !item.claimedBy)
-    return <span className="shrink-0 font-medium text-foreground" title="平台后台有人回复过，可认领接手">平台后台</span>;
+    return item.draftPending ? (
+      <Tag tone="cyan">
+        <PenLineIcon aria-hidden="true" />
+        草稿待审
+      </Tag>
+    ) : (
+      <span className="shrink-0 font-medium text-(--console-text-cyan)">AI 接待中</span>
+    );
+  if (item.handlingState === "human" && !item.claimedBy) return <Tag title="平台后台有人回复过，可认领接手">平台后台</Tag>;
   if (view === "team" && item.claimedBy)
-    return <span className="max-w-[35%] shrink-0 truncate font-medium text-foreground" title={item.claimedBy.name}>{item.claimedBy.name}</span>;
-  if (view === "mine" && item.pinned) return <span className="shrink-0 text-(--semantic-color-text-link)">买家再回复</span>;
-  if (view === "done" || view === "mine") return <span className="shrink-0">{STAGE_LABEL[item.stage]}</span>;
+    return (
+      <Tag className="max-w-[45%] shrink" title={item.claimedBy.name}>
+        <span className="truncate">{item.claimedBy.name}</span>
+      </Tag>
+    );
+  if (view === "mine" && item.pinned) return <Tag tone="amber">买家再回复</Tag>;
+  if (view === "done" || view === "mine") return <span className="shrink-0 font-medium text-foreground/75">{STAGE_LABEL[item.stage]}</span>;
   return null;
 }

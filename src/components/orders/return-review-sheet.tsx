@@ -18,7 +18,7 @@ import { useMe } from "@/hooks/use-me";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DECISION_LABEL, DueText, itemsText, KV, Notice, RETURN_TYPE_LABEL, useAfterSale, useOrdersInvalidate } from "./order-ui";
+import { DECISION_LABEL, DECISION_OPTION, DueText, itemsText, KV, Notice, RETURN_TYPE_LABEL, useAfterSale, useOrdersInvalidate } from "./order-ui";
 
 type Props = {
   open: boolean;
@@ -137,8 +137,13 @@ function ReturnBody({ afterSaleId, close, onDone }: { afterSaleId: string; close
     <>
       <SheetHeader className="border-b border-border pr-12">
         <SheetTitle className="text-lg">处理退货退款申请</SheetTitle>
-        <SheetDescription>
-          {[d.order.buyerName, `${d.platform === "shopee" ? "Shopee" : "TikTok"} ${d.shop.market}`, d.updatedAt ? `更新于 ${inTz(d.updatedAt, tz)}` : null, d.ticket ? `工单 ${d.ticket.number}` : null].filter(Boolean).join(" · ")}
+        <SheetDescription className="flex flex-wrap gap-x-3">
+          {d.order.buyerName && <span className="[overflow-wrap:anywhere]">{d.order.buyerName}</span>}
+          <span>
+            {d.platform === "shopee" ? "Shopee" : "TikTok"} {d.shop.market}
+          </span>
+          {d.updatedAt && <span className="tabular-nums">更新于 {inTz(d.updatedAt, tz)}</span>}
+          {d.ticket && <span className="tabular-nums">工单 {d.ticket.number}</span>}
         </SheetDescription>
       </SheetHeader>
       <form
@@ -158,7 +163,8 @@ function ReturnBody({ afterSaleId, close, onDone }: { afterSaleId: string; close
       >
         <dl>
           <KV label="订单">
-            <span className="tabular-nums">{d.order.externalOrderId}</span> · {d.shop.name}
+            <span className="block font-medium tabular-nums">{d.order.externalOrderId}</span>
+            <span className="block text-xs text-muted-foreground">{d.shop.name}</span>
           </KV>
           <KV label="商品">{itemsText(d.order.items) || "—"}</KV>
           <KV label="类型">
@@ -166,11 +172,16 @@ function ReturnBody({ afterSaleId, close, onDone }: { afterSaleId: string; close
             <span className="block text-xs break-all text-muted-foreground">{d.platformStatus}</span>
           </KV>
           {d.reason && <KV label="原因">{d.reason}（买家填写）</KV>}
-          {d.amount && <KV label="退款金额">{money(d.amount, d.currency ?? d.order.currency ?? "")}</KV>}
+          {d.amount && (
+            <KV label="退款金额">
+              <span className="font-medium tabular-nums">{money(d.amount, d.currency ?? d.order.currency ?? "")}</span>
+            </KV>
+          )}
           <KV label="平台截止">
             {due ? (
               <>
-                {inTz(due, tz)} · <DueText dueAt={due} />
+                <span className="mr-2 tabular-nums">{inTz(due, tz)}</span>
+                <DueText dueAt={due} />
                 {d.dueField && <span className="block text-xs text-muted-foreground">来源字段 {d.dueField}</span>}
               </>
             ) : (
@@ -214,14 +225,14 @@ function ReturnBody({ afterSaleId, close, onDone }: { afterSaleId: string; close
                   setReasonCode("");
                   setReasonError(null);
                 }}
-                className="gap-3"
+                className="gap-2"
                 aria-labelledby="rr-decision-label"
                 aria-describedby={decision ? undefined : "rr-decision-hint"}
               >
                 {d.actions.map((x) => (
-                  <div key={x.decision} className="flex min-h-8 items-start gap-3">
+                  <div key={x.decision} className={DECISION_OPTION}>
                     <RadioGroupItem value={x.decision} id={`rr-${x.decision}`} disabled={!x.allowed} className="mt-0.5" />
-                    <Label htmlFor={`rr-${x.decision}`} className={cn("flex flex-col items-start gap-0.5 font-normal", !x.allowed && "text-muted-foreground")}>
+                    <Label htmlFor={`rr-${x.decision}`} className={cn("flex flex-1 flex-col items-start gap-0.5 font-normal", !x.allowed && "text-muted-foreground")}>
                       <span className="font-medium">{DECISION_LABEL[x.decision]}</span>
                       <span className="text-xs leading-normal text-muted-foreground">{x.allowed ? AFTER_HINT[x.decision] : `不可用：${x.reason ?? "当前状态不能这样处理"}`}</span>
                     </Label>
@@ -273,7 +284,7 @@ function ReturnBody({ afterSaleId, close, onDone }: { afterSaleId: string; close
           <Notice tone="error">{failure}</Notice>
         </div>
       )}
-      <SheetFooter className="flex-row justify-end border-t border-border">
+      <SheetFooter className="flex-row justify-end border-t border-border max-sm:[&_button]:min-h-11 max-sm:[&_button]:flex-1">
         {anyAllowed || rereading ? (
           <>
             <Button variant="outline" onClick={close}>

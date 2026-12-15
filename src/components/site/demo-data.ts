@@ -4,6 +4,15 @@
  */
 import type { Locale } from "./content";
 
+/** 首屏可翻译的问句和工作台里的第一条消息共用同一份文案。 */
+export const SHIPPING_QUESTION = {
+  buyer: "aisyah.h",
+  market: "MY",
+  ms: "Bila barang akan dihantar ya?",
+  zh: "什么时候发货呀？",
+  en: "When will my order ship?",
+} as const;
+
 export type DemoView = "queue" | "mine" | "team";
 
 export type DemoMessage =
@@ -43,9 +52,9 @@ export function demoConversations(locale: Locale): DemoConversation[] {
   return [
     {
       id: "c1",
-      buyer: "aisyah.h",
+      buyer: SHIPPING_QUESTION.buyer,
       platform: "Shopee",
-      market: "MY",
+      market: SHIPPING_QUESTION.market,
       shop: "Rumah Ceria",
       lang: t("马来语", "Malay"),
       mode: t("辅助", "Assist"),
@@ -53,7 +62,15 @@ export function demoConversations(locale: Locale): DemoConversation[] {
       history: t("近 180 天 2 单", "2 orders in 180 days"),
       stage: 2,
       order: { id: "2512140XKQ7M", status: t("已发货", "Shipped"), item: t("亚麻枕套 50×70 cm，2 件", "Linen pillowcase 50×70 cm, 2 pcs"), total: "RM 58.00", tracking: t("12-15 09:20 已揽收", "Dec 15 09:20 picked up") },
-      messages: [{ id: "c1m1", from: "buyer", time: "10:38", text: "Hai, saya dah bayar semalam. Bila barang akan dihantar ya?", translation: t("你好，我昨天已经付款了，什么时候发货呀？", "Hi, I paid yesterday. When will my order ship?") }],
+      messages: [
+        {
+          id: "c1m1",
+          from: "buyer",
+          time: "10:38",
+          text: `Hai, saya dah bayar semalam. ${SHIPPING_QUESTION.ms}`,
+          translation: t(`你好，我昨天已经付款了，${SHIPPING_QUESTION.zh}`, `Hi, I paid yesterday. ${SHIPPING_QUESTION.en}`),
+        },
+      ],
       draft: {
         text: "Hai! Pesanan anda sudah dihantar pagi tadi dan sedang dalam perjalanan, anggaran tiba 17–18 Dis. Status penghantaran boleh disemak di halaman pesanan ya.",
         translation: t("你好！你的订单今天上午已经发出，正在运送中，预计 12 月 17–18 日送达。物流进度可以在订单页面查看。", "Hi! Your order shipped this morning and is on its way, expected Dec 17–18. You can track it on the order page."),

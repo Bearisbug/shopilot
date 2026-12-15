@@ -1,0 +1,760 @@
+{
+  "ordersAndShops": {
+    "320-secret-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 90,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 13,
+        "firstMs": 39,
+        "move": 12,
+        "hold": 93,
+        "releaseInside": true
+      },
+      "one action": 272
+    },
+    "320-secret-edge": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 90,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 32,
+        "firstMs": 27,
+        "move": 12,
+        "hold": 86,
+        "releaseInside": false
+      },
+      "one action": false
+    },
+    "320-ticket-long-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 13,
+        "firstMs": 28,
+        "move": 0,
+        "hold": 89,
+        "releaseInside": true
+      },
+      "one action": 259
+    },
+    "320-ticket-long-edge": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 13,
+        "firstMs": 30,
+        "move": 0,
+        "hold": 85,
+        "releaseInside": true
+      },
+      "one action": 263
+    },
+    "320-ticket-empty-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 0,
+        "move": 0,
+        "hold": 84,
+        "releaseInside": true
+      },
+      "one action": 259
+    },
+    "320-disconnect-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 0,
+        "move": 0,
+        "hold": 85,
+        "releaseInside": true
+      },
+      "one action": 261
+    },
+    "1440-secret-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 13,
+        "firstMs": 26,
+        "move": 12,
+        "hold": 89,
+        "releaseInside": true
+      },
+      "one action": 258
+    },
+    "1440-secret-edge": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 33,
+        "firstMs": 24,
+        "move": 12,
+        "hold": 86,
+        "releaseInside": false
+      },
+      "one action": false
+    },
+    "1440-ticket-long-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 13,
+        "firstMs": 31,
+        "move": 0,
+        "hold": 85,
+        "releaseInside": true
+      },
+      "one action": 262
+    },
+    "1440-ticket-long-edge": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 12,
+        "firstMs": 24,
+        "move": 0,
+        "hold": 84,
+        "releaseInside": true
+      },
+      "one action": 241
+    },
+    "1440-ticket-empty-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 0,
+        "move": 0,
+        "hold": 87,
+        "releaseInside": true
+      },
+      "one action": 271
+    },
+    "1440-disconnect-pointer": {
+      "entry": {
+        "duration": 120,
+        "focus": true,
+        "overflow": 0,
+        "viewport": 0,
+        "one": true,
+        "title": true
+      },
+      "no new errors": {
+        "before": false,
+        "frames": 0,
+        "move": 0,
+        "hold": 85,
+        "releaseInside": true
+      },
+      "one action": 246
+    }
+  },
+  "knowledge": {
+    "320-qr-title-empty-hold outcome": {
+      "newError": true,
+      "closed": false,
+      "focus": false,
+      "active": "BUTTON",
+      "hold": 87,
+      "clicked": true,
+      "upHit": false,
+      "dy": 28.351318359375,
+      "title": false,
+      "invalidBefore": false
+    },
+    "320-qr-text-empty-hold outcome": {
+      "newError": true,
+      "closed": false,
+      "focus": false,
+      "active": "BUTTON",
+      "hold": 84,
+      "clicked": true,
+      "upHit": false,
+      "dy": 28.35125732421875,
+      "title": false,
+      "invalidBefore": false
+    },
+    "1440-qr-title-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 89,
+      "clicked": true,
+      "upHit": true,
+      "dy": 14.333740234375,
+      "title": false,
+      "invalidBefore": false
+    },
+    "1440-qr-text-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 88,
+      "clicked": true,
+      "upHit": true,
+      "dy": 14.33349609375,
+      "title": false,
+      "invalidBefore": false
+    },
+    "320-qa-q-0-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 87,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.351287841796875,
+      "title": false,
+      "invalidBefore": false
+    },
+    "320-qa-answer-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 89,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.351226806640625,
+      "title": false,
+      "invalidBefore": false
+    },
+    "1440-qa-q-0-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 88,
+      "clicked": true,
+      "upHit": true,
+      "dy": 12.35125732421875,
+      "title": false,
+      "invalidBefore": false
+    },
+    "1440-qa-answer-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 86,
+      "clicked": true,
+      "upHit": true,
+      "dy": 14.35125732421875,
+      "title": false,
+      "invalidBefore": false
+    },
+    "320-card-title-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 93,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.351226806640625,
+      "title": false,
+      "invalidBefore": false
+    },
+    "1440-card-title-empty-hold outcome": {
+      "newError": true,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 90,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.3336181640625,
+      "title": false,
+      "invalidBefore": false
+    },
+    "320-lt-close-reason-empty-hold outcome": {
+      "newError": false,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 83,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.35125732421875,
+      "title": false,
+      "invalidBefore": false
+    },
+    "320-lt-close-reason-limit-hold outcome": {
+      "newError": false,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 84,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.35125732421875,
+      "title": false,
+      "invalidBefore": true
+    },
+    "1440-lt-close-reason-empty-hold outcome": {
+      "newError": false,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 83,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.35125732421875,
+      "title": false,
+      "invalidBefore": false
+    },
+    "1440-lt-close-reason-limit-hold outcome": {
+      "newError": false,
+      "closed": true,
+      "focus": true,
+      "active": "BUTTON",
+      "hold": 84,
+      "clicked": true,
+      "upHit": true,
+      "dy": 0.3511962890625,
+      "title": false,
+      "invalidBefore": true
+    }
+  },
+  "forms": {
+    "320-mouse-hook-cancel": {
+      "code": "cancel",
+      "mock": true,
+      "hold": 83,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": -515
+    },
+    "1440-mouse-lead-contact-cancel": {
+      "code": "cancel",
+      "mock": false,
+      "hold": 82,
+      "startInvalid": false,
+      "badFrames": 12,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 14
+    },
+    "320-mouse-lead-name-x": {
+      "code": "x",
+      "mock": false,
+      "hold": 83,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 0
+    },
+    "320-mouse-hookShop-cancel": {
+      "code": "cancel",
+      "mock": true,
+      "hold": 83,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 0
+    },
+    "1440-mouse-hook-esc": {
+      "code": "esc",
+      "mock": true,
+      "hold": null,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": null
+    },
+    "320-mouse-lead-name-cancel": {
+      "code": "cancel",
+      "mock": false,
+      "hold": 84,
+      "startInvalid": false,
+      "badFrames": 13,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 14
+    },
+    "320-touch-hook-esc": {
+      "code": "esc",
+      "mock": true,
+      "hold": null,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": null
+    },
+    "320-mouse-preview-esc": {
+      "code": "esc",
+      "mock": false,
+      "hold": null,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": null
+    },
+    "320-touch-lead-name-cancel": {
+      "code": "cancel",
+      "mock": false,
+      "hold": 97,
+      "startInvalid": false,
+      "badFrames": 8,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 14
+    },
+    "320-touch-hookShop-cancel": {
+      "code": "cancel",
+      "mock": true,
+      "hold": 83,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 0
+    },
+    "1440-mouse-lead-name-cancel": {
+      "code": "cancel",
+      "mock": false,
+      "hold": 96,
+      "startInvalid": false,
+      "badFrames": 13,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 14
+    },
+    "1440-mouse-hookShop-cancel": {
+      "code": "cancel",
+      "mock": true,
+      "hold": 84,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": -637
+    },
+    "320-mouse-lead-contact-cancel": {
+      "code": "cancel",
+      "mock": false,
+      "hold": 86,
+      "startInvalid": false,
+      "badFrames": 13,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 14
+    },
+    "320-touch-profile-discard": {
+      "code": "discard",
+      "mock": false,
+      "hold": 100,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": null,
+      "focus": "BODY",
+      "submitted": false,
+      "btnShift": -964
+    },
+    "320-touch-hook-cancel": {
+      "code": "cancel",
+      "mock": true,
+      "hold": 85,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": -515
+    },
+    "320-touch-lead-name-x": {
+      "code": "x",
+      "mock": false,
+      "hold": 86,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 0
+    },
+    "320-mouse-hook-esc": {
+      "code": "esc",
+      "mock": true,
+      "hold": null,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": null
+    },
+    "320-touch-preview-esc": {
+      "code": "esc",
+      "mock": false,
+      "hold": null,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 8,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": null
+    },
+    "1440-mouse-profile-discard": {
+      "code": "discard",
+      "mock": false,
+      "hold": 88,
+      "startInvalid": false,
+      "badFrames": 5,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": null,
+      "focus": "BODY",
+      "submitted": false,
+      "btnShift": -238
+    },
+    "1440-mouse-preview-esc": {
+      "code": "esc",
+      "mock": false,
+      "hold": null,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 8,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": null
+    },
+    "1440-mouse-hook-cancel": {
+      "code": "cancel",
+      "mock": true,
+      "hold": 83,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": -637
+    },
+    "320-touch-lead-contact-cancel": {
+      "code": "cancel",
+      "mock": false,
+      "hold": 100,
+      "startInvalid": false,
+      "badFrames": 8,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 0
+    },
+    "320-mouse-profile-discard": {
+      "code": "discard",
+      "mock": false,
+      "hold": 88,
+      "startInvalid": false,
+      "badFrames": 5,
+      "exitFrames": 0,
+      "fade": false,
+      "empty": false,
+      "cleared": true,
+      "returned": null,
+      "focus": "BODY",
+      "submitted": false,
+      "btnShift": -1263
+    },
+    "1440-mouse-lead-name-x": {
+      "code": "x",
+      "mock": false,
+      "hold": 83,
+      "startInvalid": false,
+      "badFrames": 0,
+      "exitFrames": 7,
+      "fade": true,
+      "empty": false,
+      "cleared": true,
+      "returned": true,
+      "focus": "BUTTON",
+      "submitted": false,
+      "btnShift": 0
+    }
+  }
+}

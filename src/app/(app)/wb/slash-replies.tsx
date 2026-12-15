@@ -162,7 +162,7 @@ export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; c
       onMouseDown={(e) => e.preventDefault()}
       className="max-h-[min(22rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) gap-0 p-1 data-[state=closed]:animate-none data-[state=open]:animate-none"
     >
-      <p aria-hidden="true" className="flex items-center justify-between gap-3 px-2.5 pt-1 pb-1.5 text-xs whitespace-nowrap text-muted-foreground">
+      <p aria-hidden="true" className="flex items-center justify-between gap-3 px-2.5 pt-1 pb-1.5 text-xs whitespace-nowrap text-foreground/65">
         <span className="font-medium text-foreground">快捷回复</span>
         <span className="pointer-coarse:hidden">↑↓ 选择 · Enter 插入 · Esc 关闭</span>
       </p>
@@ -179,7 +179,7 @@ export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; c
         <div role="alert" className="flex items-center gap-3 px-2.5 py-2 text-sm">
           <p className="min-w-0 flex-1">
             快捷回复没有加载出来。
-            <span className="text-muted-foreground">{replies.error instanceof ApiError ? errorText(replies.error) : "网络或服务暂时不可用。"}</span>
+            <span className="text-foreground/65">{replies.error instanceof ApiError ? errorText(replies.error) : "网络或服务暂时不可用。"}</span>
           </p>
           <Button variant="outline" size="xs" className="shrink-0" onClick={() => replies.refetch()}>
             重试
@@ -188,7 +188,7 @@ export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; c
       ) : all.length === 0 ? (
         <div className="flex flex-col items-start gap-1 px-2.5 py-2 text-sm">
           <p className="font-medium">没有快捷回复</p>
-          <p className="text-muted-foreground">{canManage ? "快捷回复在「接待设置 · 语气与提示词」里添加。" : "请管理员在「接待设置」里添加。"}</p>
+          <p className="text-foreground/65">{canManage ? "快捷回复在「接待设置 · 语气与提示词」里添加。" : "请管理员在「接待设置」里添加。"}</p>
           {canManage && (
             <Button asChild variant="outline" size="xs" className="mt-1">
               <Link href="/reception/prompts">去添加快捷回复</Link>
@@ -196,7 +196,7 @@ export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; c
           )}
         </div>
       ) : items.length === 0 ? (
-        <p className="px-2.5 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">没有匹配「{slash.query}」的快捷回复</p>
+        <p className="px-2.5 py-2 text-sm text-foreground/65 [overflow-wrap:anywhere]">没有匹配「{slash.query}」的快捷回复</p>
       ) : null}
       {/* 菜单打开期间 listbox 一直在（aria-controls 指向它），没有可选项时为空 */}
       <ul id={slash.listId} role="listbox" aria-label="快捷回复" className="scroll-y min-h-0 flex-1">
@@ -216,12 +216,12 @@ export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; c
           >
             <span className="flex items-baseline gap-3">
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">
+              <span className="shrink-0 text-xs text-foreground/65">
                 {REPLY_TAB_LABEL[r.stage]}
                 {r.variants.length > 0 && ` · ${r.variants.length + 1} 个版本`}
               </span>
             </span>
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="truncate text-xs text-foreground/65">
               {v.draftLang && <span className="text-foreground">{LANG_LABEL[v.draftLang]}版 · </span>}
               {v.text}
             </span>

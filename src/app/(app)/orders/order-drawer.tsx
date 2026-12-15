@@ -54,7 +54,7 @@ export function OrderSheet({ orderId, tz, open, close, workbench = false }: Shee
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="border-t border-border pt-4">
-      <h3 id={id} className="mb-2 text-xs font-semibold text-muted-foreground">
+      <h3 id={id} className="mb-2 text-sm font-semibold">
         {title}
       </h3>
       {children}
@@ -166,17 +166,14 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
                     <span className="block [overflow-wrap:anywhere]" title={a.platformStatus}>
                       {platformStatusText(a.platform, a.platformStatus)}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {a.kind === "cancel" ? "取消单" : "退货退款单"} {a.externalId}
-                      {a.open && a.sellerDueAt ? (
-                        <>
-                          {" · "}
-                          <DueText dueAt={a.sellerDueAt} />
-                        </>
-                      ) : null}
+                    <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <span className="tabular-nums [overflow-wrap:anywhere]">
+                        {a.kind === "cancel" ? "取消单" : "退货退款单"} {a.externalId}
+                      </span>
+                      {a.open && a.sellerDueAt && <DueText dueAt={a.sellerDueAt} />}
                     </span>
                   </span>
-                  <Button variant="outline" size="sm" onClick={() => open(a.kind === "cancel" ? "cancel-request" : "return-review", { afterSale: a.id })}>
+                  <Button variant="outline" size="sm" className="shrink-0 max-sm:min-h-11" onClick={() => open(a.kind === "cancel" ? "cancel-request" : "return-review", { afterSale: a.id })}>
                     {a.actionable ? "处理" : "查看"}
                   </Button>
                 </li>
@@ -187,11 +184,16 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
 
         {d.order.trackingEvents.length > 0 && (
           <Section id="od-track" title="物流轨迹">
-            <p className="mb-1 text-xs text-muted-foreground">{[o.tracking?.carrier, o.tracking?.trackingNo].filter(Boolean).join(" · ")}</p>
-            <ol className="flex flex-col gap-1.5 border-l border-border pl-3">
+            {(o.tracking?.carrier || o.tracking?.trackingNo) && (
+              <p className="mb-2 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                {o.tracking?.carrier && <span>{o.tracking.carrier}</span>}
+                {o.tracking?.trackingNo && <span className="tabular-nums [overflow-wrap:anywhere]">{o.tracking.trackingNo}</span>}
+              </p>
+            )}
+            <ol className="flex flex-col gap-2.5 border-l border-border pl-3">
               {d.order.trackingEvents.map((e, i) => (
-                <li key={i} className="text-sm">
-                  <span className="block text-xs text-muted-foreground tabular-nums">{inTz(e.at, tz)}</span>
+                <li key={i} className="text-sm leading-snug [overflow-wrap:anywhere]">
+                  <span className="mb-0.5 block text-xs text-muted-foreground tabular-nums">{inTz(e.at, tz)}</span>
                   {e.text}
                 </li>
               ))}
@@ -207,8 +209,10 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
                   <button type="button" onClick={() => open("invoice-detail", { invoice: inv.id })} className="state-layer focus-ring flex w-full items-start justify-between gap-3 rounded-md px-1 py-2 text-left text-sm">
                     <span className="min-w-0">
                       <span className="block font-medium tabular-nums">{inv.number}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {inv.kind === "invoice" ? "Invoice" : "Receipt"} · {money(inv.amount, inv.currency)} · {inTz(inv.createdAt, tz)}
+                      <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground tabular-nums">
+                        <span>{inv.kind === "invoice" ? "Invoice" : "Receipt"}</span>
+                        <span className="font-medium text-foreground">{money(inv.amount, inv.currency)}</span>
+                        <span>{inTz(inv.createdAt, tz)}</span>
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col gap-0.5">
@@ -224,14 +228,20 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
 
         <Section id="od-recipient" title="收件人">
           {r ? (
-            <p className="text-sm [overflow-wrap:anywhere]">{[r.name, r.phone, r.address].filter(Boolean).join(" · ")}</p>
+            <div className="text-sm [overflow-wrap:anywhere]">
+              <p className="flex flex-wrap gap-x-3">
+                {r.name && <span>{r.name}</span>}
+                {r.phone && <span className="tabular-nums">{r.phone}</span>}
+              </p>
+              {r.address && <p className="mt-0.5">{r.address}</p>}
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">平台没有返回收件人</p>
           )}
           <p className="mt-1 text-xs text-muted-foreground">{r?.masked ? "平台已打码（未开通敏感数据），按平台返回展示。" : "按平台返回展示。"}</p>
         </Section>
       </div>
-      <SheetFooter className="grid grid-cols-2 gap-2 border-t border-border sm:flex sm:flex-row sm:flex-wrap sm:justify-end">
+      <SheetFooter className="grid grid-cols-2 gap-2 border-t border-border sm:flex sm:flex-row sm:flex-wrap sm:justify-end max-sm:[&_[data-slot=button]]:min-h-11">
         {workbench ? (
           <Button asChild variant="outline" size="sm">
             <Link href={`/orders?order=${o.id}`}>
@@ -249,7 +259,7 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
         ) : (
           <DisabledButton icon={MessageSquareIcon} label="打开会话" reason="这位买家在本店没有你能看到的会话" />
         )}
-        <Button size="sm" className="sm:order-last" onClick={() => open("invoice")}>
+        <Button size="sm" className="order-last" onClick={() => open("invoice")}>
           <FileTextIcon />
           开票
         </Button>

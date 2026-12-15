@@ -1,0 +1,19 @@
+{
+  "viewport": [
+    390,
+    844
+  ],
+  "notice": {
+    "menu": [
+      59,
+      87
+    ],
+    "toast": [
+      16,
+      69.5
+    ],
+    "overlap": 10.5,
+    "hit": true,
+    "topmost": false
+  }
+}

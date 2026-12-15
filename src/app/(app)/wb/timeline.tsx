@@ -305,63 +305,66 @@ export function Timeline({
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* 滚动位置由上面的逻辑自己还原，关掉浏览器的滚动锚定免得两边一起调；长串在气泡里折行，overflow-x 只是兜底 */}
       <div ref={ref} onScroll={onScroll} className="scroll-y min-h-0 flex-1 overflow-x-hidden [overflow-anchor:none]">
-        <div ref={contentRef} className="@container/tl flex flex-col px-4 py-5 @2xl/tl:px-6" aria-live="polite" aria-relevant="additions">
-          {hasMore && (
-            <div ref={moreRef} className="flex flex-col items-center gap-1.5">
-              {loadError && !loadingMore ? (
-                <>
-                  <p className="text-xs text-muted-foreground">更早的消息没加载出来</p>
-                  <Button variant="outline" size="xs" onClick={loadMore}>
-                    重试
+        <div ref={contentRef} className="@container/tl" aria-live="polite" aria-relevant="additions">
+          {/* 消息列左右各留 16px，宽屏上限 64rem 并居中，与草稿卡、输入框同一左右边（PANE_MEASURE） */}
+          <div className="mx-auto flex w-full max-w-5xl flex-col px-4 py-5">
+            {hasMore && (
+              <div ref={moreRef} className="flex flex-col items-center gap-1.5">
+                {loadError && !loadingMore ? (
+                  <>
+                    <p className="text-xs text-foreground/65">更早的消息没加载出来</p>
+                    <Button variant="outline" size="xs" onClick={loadMore}>
+                      重试
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="ghost" size="xs" disabled={loadingMore} onClick={loadMore}>
+                    {loadingMore ? "加载中…" : "查看更早的消息"}
                   </Button>
-                </>
-              ) : (
-                <Button variant="ghost" size="xs" disabled={loadingMore} onClick={loadMore}>
-                  {loadingMore ? "加载中…" : "查看更早的消息"}
-                </Button>
-              )}
-            </div>
-          )}
-          {messages.map((m, i) => {
-            const sep = i === 0 || days[i] !== days[i - 1];
-            const groupEnd = i === messages.length - 1 || !joined[i + 1];
-            const row = <MessageRow m={m} ctx={ctx} onRetry={onRetry} retrying={retryingId === m.id} groupEnd={groupEnd} />;
-            return (
-              <div key={m.id} className={cn("flex flex-col gap-3", joined[i] && i !== unreadAt ? "mt-1" : "mt-4 first:mt-0")}>
-                {sep && (
-                  <p className="my-1 self-center px-2.5 py-0.5 text-xs text-muted-foreground tabular-nums">
-                    {dayLabel(m.sentAt, tz, now)}
-                  </p>
                 )}
-                {i === unreadAt && <UnreadDivider count={unseen} />}
-                <div data-mid={m.id} className={cn("rounded-xl", flash === m.id && "outline-2 outline-offset-4 outline-(--semantic-color-text-link)")}>
-                  {select ? (
-                    <div className="flex items-start gap-2">
-                      <Checkbox
-                        className="mt-2"
-                        checked={select.picked.has(m.id)}
-                        disabled={!select.picked.has(m.id) && select.full}
-                        onCheckedChange={() => select.toggle(m.id)}
-                        aria-label={`选择消息：${m.direction === "in" ? "买家" : m.senderRole === "ai" ? "AI" : m.senderRole === "system" ? "系统" : (m.senderName ?? "我方")} ${inTz(m.sentAt, tz, "HH:mm")}${m.text ? `「${[...m.text].slice(0, 20).join("")}」` : ""}`}
-                      />
-                      <div className="flex min-w-0 flex-1 flex-col">
+              </div>
+            )}
+            {messages.map((m, i) => {
+              const sep = i === 0 || days[i] !== days[i - 1];
+              const groupEnd = i === messages.length - 1 || !joined[i + 1];
+              const row = <MessageRow m={m} ctx={ctx} onRetry={onRetry} retrying={retryingId === m.id} groupEnd={groupEnd} />;
+              return (
+                <div key={m.id} className={cn("flex flex-col gap-3", joined[i] && i !== unreadAt ? "mt-1" : "mt-5 first:mt-0")}>
+                  {sep && (
+                    <p className="my-1 self-center rounded-full bg-foreground/5 px-2.5 py-0.5 text-xs text-foreground/65 tabular-nums">
+                      {dayLabel(m.sentAt, tz, now)}
+                    </p>
+                  )}
+                  {i === unreadAt && <UnreadDivider count={unseen} />}
+                  <div data-mid={m.id} className={cn("rounded-xl", flash === m.id && "outline-2 outline-offset-4 outline-(--semantic-color-text-link)")}>
+                    {select ? (
+                      <div className="flex items-start gap-2">
+                        <Checkbox
+                          className="mt-2"
+                          checked={select.picked.has(m.id)}
+                          disabled={!select.picked.has(m.id) && select.full}
+                          onCheckedChange={() => select.toggle(m.id)}
+                          aria-label={`选择消息：${m.direction === "in" ? "买家" : m.senderRole === "ai" ? "AI" : m.senderRole === "system" ? "系统" : (m.senderName ?? "我方")} ${inTz(m.sentAt, tz, "HH:mm")}${m.text ? `「${[...m.text].slice(0, 20).join("")}」` : ""}`}
+                        />
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          {row}
+                          {submitted?.has(m.id) && <LearnedMark m={m} progress={submitted.get(m.id)!} />}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex min-w-0 flex-col">
                         {row}
                         {submitted?.has(m.id) && <LearnedMark m={m} progress={submitted.get(m.id)!} />}
                       </div>
-                    </div>
-                  ) : (
-                    <div className="flex min-w-0 flex-col">
-                      {row}
-                      {submitted?.has(m.id) && <LearnedMark m={m} progress={submitted.get(m.id)!} />}
-                    </div>
-                  )}
+                    )}
+                  </div>
+                  {(shadowByTrigger.get(m.id) ?? []).map((d) => (
+                    <ShadowDraft key={d.id} d={d} tz={tz} />
+                  ))}
                 </div>
-                {(shadowByTrigger.get(m.id) ?? []).map((d) => (
-                  <ShadowDraft key={d.id} d={d} tz={tz} />
-                ))}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
       {!atBottom && (
@@ -403,10 +406,10 @@ export function Timeline({
 /** 往上翻时新到的消息从这里开始：两侧细线、中间写条数；数字已由「回到最新消息」按钮播报，读屏不重复 */
 function UnreadDivider({ count }: { count: number }) {
   return (
-    <div aria-hidden className="my-1 flex items-center gap-3 text-xs font-medium text-primary tabular-nums">
-      <span className="h-px flex-1 bg-border" />
+    <div aria-hidden className="my-1 flex items-center gap-3 text-xs font-medium text-(--console-text-blue) tabular-nums">
+      <span className="h-px flex-1 bg-(--semantic-color-dashboard-blue-strong)" />
       {count > 99 ? "99+" : count} 条新消息
-      <span className="h-px flex-1 bg-border" />
+      <span className="h-px flex-1 bg-(--semantic-color-dashboard-blue-strong)" />
     </div>
   );
 }
@@ -429,7 +432,7 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
     return (
       <div className="flex max-w-full min-w-0 flex-col items-start @md/tl:max-w-[85%]">
         <FaqRecordCard record={faq} tz={ctx.tz} />
-        <span className="mt-1 text-xs text-muted-foreground tabular-nums">{time}</span>
+        <span className="mt-1 px-1 text-xs text-muted-foreground tabular-nums">{time}</span>
       </div>
     );
   }
@@ -443,14 +446,14 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
             {zh} · <span className="tabular-nums">{time}</span>
           </p>
           <p lang="en" className="text-muted-foreground">
-            <span className="mr-1 text-(--semantic-color-text-tertiary)">原文</span>
+            <span className="mr-1 font-medium">原文</span>
             {m.text}
           </p>
         </div>
       );
     }
     return (
-      <p className="self-center px-6 text-center text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      <p className="self-center px-6 text-center text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
         {m.text || "平台通知"} · <span className="tabular-nums">{time}</span>
       </p>
     );
@@ -460,8 +463,8 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
   const bare = CARD_TYPES.has(m.type) || m.type === "image" || m.type === "video" || (m.type === "sticker" && typeof m.payload.url === "string");
   const caption = m.type === "image" && m.text ? m.text : null;
   return (
-    // 卡片消息在窄对话栏里占满宽度，栏宽超过 28rem 再和普通消息一样留出 15%
-    <div className={cn("flex min-w-0 flex-col", CARD_TYPES.has(m.type) ? "max-w-full @md/tl:max-w-[85%]" : "max-w-[85%]", ours ? "items-end self-end" : "items-start")}>
+    // 卡片消息在窄对话栏里占满宽度，栏宽超过 28rem 再和普通消息一样留出 15%；文字气泡再宽也不超过 42rem，一行不至于太长
+    <div className={cn("flex min-w-0 flex-col", CARD_TYPES.has(m.type) ? "max-w-full @md/tl:max-w-[85%]" : "max-w-[min(85%,42rem)]", ours ? "items-end self-end" : "items-start")}>
       {bare ? (
         <Content m={m} ctx={ctx} />
       ) : (
@@ -477,12 +480,12 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
         </Bubble>
       )}
       {(groupEnd || (ours && m.sendStatus !== null && m.sendStatus !== "sent")) && (
-        <span className="mt-1 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+        <span className="mt-1.5 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
           {m.senderRole === "ai" && <AiTag />}
           {ours && m.senderName && m.senderRole !== "ai" && <span>{m.senderName}</span>}
           <span className="tabular-nums">{time}</span>
           {ours && m.sendStatus && (
-            <span className={cn(m.sendStatus === "failed" && "text-destructive")}>
+            <span className={cn(m.sendStatus === "failed" && "font-medium text-destructive")}>
               · {STATUS_TEXT[m.sendStatus]}
             </span>
           )}
@@ -502,8 +505,8 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
 }
 
 /**
- * 聊天气泡：白底，我方在右、描边带主色，对方在左、描边用分隔色；发送方一侧的上角收小，下面还接着同组消息时（joinedBelow）这一侧的下角也收小。
- * 双语消息外语原句在上、弱化显示，点线下面是中文：买家消息的中文是译文（标来源），我方消息的中文是发送前写的原文
+ * 聊天气泡：对方在左，白底加细描边；我方在右，浅蓝底、不描边。发送方一侧的上角收小，下面还接着同组消息时（joinedBelow）这一侧的下角也收小。
+ * 双语消息外语原句在上、退一档显示，分隔线下面是中文：买家消息的中文是译文（标来源），我方消息的中文是发送前写的原文
  */
 function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; className?: string; joinedBelow?: boolean; children: React.ReactNode }) {
   const ours = m.direction === "out";
@@ -511,13 +514,13 @@ function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; class
   return (
     <div
       className={cn(
-        "max-w-full min-w-0 rounded-lg border px-3.5 py-2.5 shadow-field text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]",
-        ours ? "rounded-tr-sm border-(--aui-info)/15 bg-accent" : "rounded-tl-sm border-border bg-card",
+        "max-w-full min-w-0 rounded-xl border px-3.5 py-2.5 text-sm leading-6 text-foreground [overflow-wrap:anywhere]",
+        ours ? "rounded-tr-sm border-transparent bg-(--semantic-color-dashboard-blue-soft)" : "rounded-tl-sm border-border bg-card shadow-field",
         joinedBelow && (ours ? "rounded-br-md" : "rounded-bl-md"),
         className,
       )}
     >
-      {zh ? <div className="text-muted-foreground">{children}</div> : children}
+      {zh ? <div className="text-foreground/70">{children}</div> : children}
       {m.translation && (
         <ZhLine icon={LanguagesIcon} label={`译 · ${m.translationSource === "platform" ? "Shopee" : "Shopilot"}`}>
           {m.translation}
@@ -535,8 +538,8 @@ function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; class
 /** 双语气泡分隔线下的中文：来源标签在前，正文用主色字 */
 function ZhLine({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string }>; label: string; children: string }) {
   return (
-    <p lang="zh-CN" className="mt-2 border-t border-(--aui-border-strong) pt-2 leading-relaxed whitespace-pre-wrap">
-      <Badge variant="secondary" className="mr-1.5 gap-1 bg-(--aui-subtle) align-[0.0625rem] font-medium text-muted-foreground">
+    <p lang="zh-CN" className="mt-2 border-t border-foreground/10 pt-2 leading-6 whitespace-pre-wrap">
+      <Badge variant="secondary" className="mr-1.5 gap-1 bg-foreground/6 align-[0.0625rem] font-medium text-foreground/65">
         <Icon className="size-3" aria-hidden="true" />
         {label}
       </Badge>
@@ -561,17 +564,26 @@ function Linked({ text }: { text: string }) {
 }
 
 // 卡片宽度随对话栏自适应：首选 30rem，放不下时占满消息列（消息列宽度见 MessageRow）
-const CARD_CLASS = "flex w-120 max-w-full items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-left";
+const CARD_CLASS = "flex w-120 max-w-full items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-left shadow-field";
+// 卡片只给标题前的图标上色，卡面保持白底：订单青绿、物流蓝、退货退款橙、优惠券琥珀
+const CARD_TONE = {
+  order: "text-(--semantic-color-dashboard-teal-text)",
+  logistics: "text-(--semantic-color-dashboard-blue-text)",
+  refund: "text-(--semantic-color-dashboard-orange-text)",
+  coupon: "text-(--semantic-color-dashboard-amber-text)",
+  plain: "text-foreground/60",
+} as const;
+type CardTone = keyof typeof CARD_TONE;
 
 /** 卡片消息：标题一行，下面每个非空的 sub 各占一行；带 link 时整张卡片在新标签页打开链接 */
-function CardBox({ icon: Icon, title, sub = [], link = null }: { icon: React.ComponentType<{ className?: string }>; title: string; sub?: Array<string | null | undefined>; link?: CardLink | null }) {
+function CardBox({ icon: Icon, tone = "plain", title, sub = [], link = null }: { icon: React.ComponentType<{ className?: string }>; tone?: CardTone; title: string; sub?: Array<string | null | undefined>; link?: CardLink | null }) {
   const body = (
     <>
-      <Icon className="size-5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">
+      <Icon className={cn("size-5 shrink-0", CARD_TONE[tone])} />
+      <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">
         <span className="block font-medium tabular-nums">{title}</span>
         {sub.filter(Boolean).map((line, i) => (
-          <span key={i} className="block text-muted-foreground">
+          <span key={i} className="block text-foreground/65">
             {line}
           </span>
         ))}
@@ -624,7 +636,7 @@ function ProductCardBody({ productId, info, fallbackName, platform }: { productI
         <span ref={titleRef} className="line-clamp-2 text-sm leading-snug font-medium [overflow-wrap:anywhere]">
           {title}
         </span>
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground tabular-nums">{price ?? "商品卡片"}</span>
+        <span className={cn("mt-1 block truncate text-xs tabular-nums", price ? "font-medium text-foreground/80" : "text-muted-foreground")}>{price ?? "商品卡片"}</span>
       </span>
       {info?.url && <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
     </>
@@ -644,18 +656,18 @@ function ProductCardBody({ productId, info, fallbackName, platform }: { productI
 }
 
 /** 订单、物流、退货退款卡：标题一行，订单商品明细，底部补充信息；整张卡片在新标签页打开卖家后台的订单页。订单镜像里没有这单时退回只有标题的卡片 */
-const STACK_CLASS = "flex w-120 max-w-full flex-col gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left";
+const STACK_CLASS = "flex w-120 max-w-full flex-col gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left shadow-field";
 const STACK_HEAD = "flex items-center gap-1.5 text-xs font-medium tabular-nums";
 
 /**
  * 卡片里有「还有 N 件」按钮与可聚焦的商品名，整张卡片不能套成一个链接：键盘与读屏经标题行的链接打开，
  * 卡片其余位置的点击转给这个链接；点到卡片里的按钮由按钮自己处理，拖选文字不算点击。
  */
-function StackCard({ icon: Icon, title, link, children }: { icon: React.ComponentType<{ className?: string }>; title: string; link: CardLink | null; children: React.ReactNode }) {
+function StackCard({ icon: Icon, tone, title, link, children }: { icon: React.ComponentType<{ className?: string }>; tone: CardTone; title: string; link: CardLink | null; children: React.ReactNode }) {
   const linkRef = useRef<HTMLAnchorElement>(null);
   const head = (
     <>
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
+      <Icon className={cn("size-4 shrink-0", CARD_TONE[tone])} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{title}</span>
       {link && <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
     </>
@@ -688,7 +700,7 @@ function CardFoot({ lines, title }: { lines: Array<string | null | undefined>; t
   const shown = lines.filter(Boolean);
   if (!shown.length) return null;
   return (
-    <span title={title} className="border-t border-border pt-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+    <span title={title} className="border-t border-border pt-2 text-xs leading-5 text-foreground/70 [overflow-wrap:anywhere]">
       {shown.map((line, i) => (
         <span key={i} className="block tabular-nums">
           {line}
@@ -699,14 +711,18 @@ function CardFoot({ lines, title }: { lines: Array<string | null | undefined>; t
 }
 
 function OrderCard({ orderId, order, link, platform }: { orderId: string; order: BuyerOrder | undefined; link: CardLink | null; platform: Ctx["platform"] }) {
-  if (!order) return <CardBox icon={PackageIcon} title={`订单 ${orderId}`} link={link} />;
+  if (!order) return <CardBox icon={PackageIcon} tone="order" title={`订单 ${orderId}`} link={link} />;
   const group = STATUS_GROUP_LABEL[order.statusGroup as StatusGroup];
   const status = platformStatusText(platform, order.status);
   const label = group && status && status !== group ? `${group} · ${status}` : group ?? status;
   return (
-    <StackCard icon={PackageIcon} title={`订单 ${orderId}`} link={link}>
+    <StackCard icon={PackageIcon} tone="order" title={`订单 ${orderId}`} link={link}>
       <OrderItems items={order.items} currency={order.currency} />
-      <CardFoot title={order.status} lines={[`合计 ${money(order.total, order.currency)}`, `当前：${label}`]} />
+      {/* 状态在左、合计在右；放不下时合计整段换到下一行，金额不截断 */}
+      <span title={order.status} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-t border-border pt-2 text-xs leading-5 [overflow-wrap:anywhere]">
+        <span className="min-w-0 text-foreground/70">当前：{label}</span>
+        <span className="font-semibold whitespace-nowrap tabular-nums">合计 {money(order.total, order.currency)}</span>
+      </span>
     </StackCard>
   );
 }
@@ -721,9 +737,9 @@ function trackingLines(o: BuyerOrder | undefined, tz: string): string[] {
 
 function LogisticsCard({ orderId, order, tz, link }: { orderId: string; order: BuyerOrder | undefined; tz: string; link: CardLink | null }) {
   const title = `物流 · 订单 ${orderId}`;
-  if (!order) return <CardBox icon={TruckIcon} title={title} link={link} />;
+  if (!order) return <CardBox icon={TruckIcon} tone="logistics" title={title} link={link} />;
   return (
-    <StackCard icon={TruckIcon} title={title} link={link}>
+    <StackCard icon={TruckIcon} tone="logistics" title={title} link={link}>
       <OrderItems items={order.items} currency={order.currency} />
       <CardFoot lines={trackingLines(order, tz)} />
     </StackCard>
@@ -733,9 +749,9 @@ function LogisticsCard({ orderId, order, tz, link }: { orderId: string; order: B
 /** 退货退款卡：退货单带 sku 时把对应那件标出来 */
 function ReturnCard({ orderId, order, skuId, link }: { orderId: string; order: BuyerOrder | undefined; skuId: string | null; link: CardLink | null }) {
   const title = `退货退款 · 订单 ${orderId}`;
-  if (!order) return <CardBox icon={Undo2Icon} title={title} link={link} />;
+  if (!order) return <CardBox icon={Undo2Icon} tone="refund" title={title} link={link} />;
   return (
-    <StackCard icon={Undo2Icon} title={title} link={link}>
+    <StackCard icon={Undo2Icon} tone="refund" title={title} link={link}>
       <OrderItems items={order.items} currency={order.currency} highlightSkuId={skuId} />
     </StackCard>
   );
@@ -771,11 +787,11 @@ function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
   return (
     <div className={STACK_CLASS}>
       <p className={STACK_HEAD}>
-        <BotMessageSquareIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <BotMessageSquareIcon className="size-4 shrink-0 text-foreground/60" aria-hidden="true" />
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          常见问题记录<span className="font-normal text-muted-foreground"> · Shopee 商店 AI 助手</span>
+          常见问题记录<span className="font-normal text-foreground/65"> · Shopee 商店 AI 助手</span>
         </span>
-        {count > 0 && <span className="shrink-0 font-normal text-muted-foreground">{count} 条</span>}
+        {count > 0 && <span className="shrink-0 font-normal text-foreground/65">{count} 条</span>}
       </p>
       {record.status === "pending" ? (
         <div role="status" aria-label="正在从 Shopee 拉取常见问题记录" className="flex flex-col gap-2">
@@ -783,7 +799,7 @@ function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
           <Skeleton className="h-4 w-1/2 bg-muted motion-reduce:animate-none" />
         </div>
       ) : items.length === 0 ? (
-        <p className="text-xs text-muted-foreground">没有取到记录内容，请到 Shopee 卖家中心查看</p>
+        <p className="text-xs text-foreground/65">没有取到记录内容，请到 Shopee 卖家中心查看</p>
       ) : (
         <>
           <ol id={listId} className="flex flex-col divide-y divide-border">
@@ -792,9 +808,9 @@ function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
                 <span className="text-xs text-muted-foreground">
                   {FAQ_ROLE[x.role]} · <span className="tabular-nums">{inTz(x.sentAt, tz, "HH:mm")}</span>
                 </span>
-                <span className={cn("text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", x.kind !== "text" && "text-muted-foreground")}>{faqItemText(x)}</span>
+                <span className={cn("text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", x.kind !== "text" && "text-foreground/65")}>{faqItemText(x)}</span>
                 {x.translation && (
-                  <span className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                  <span className="text-xs leading-5 text-foreground/70 [overflow-wrap:anywhere]">
                     <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
                       译 · {x.translationSource === "shopilot" ? "Shopilot" : "Shopee"}
                     </Badge>
@@ -937,7 +953,7 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
     case "return_card":
       return <ReturnCard orderId={orderId} order={ordersById.get(orderId)} skuId={typeof p.skuId === "string" ? p.skuId : null} link={ctx.orderLink(orderId)} />;
     case "coupon_card":
-      return <CardBox icon={TicketPercentIcon} title="优惠券" sub={[typeof p.couponTitle === "string" ? p.couponTitle : String(p.couponId ?? "")]} />;
+      return <CardBox icon={TicketPercentIcon} tone="coupon" title="优惠券" sub={[typeof p.couponTitle === "string" ? p.couponTitle : String(p.couponId ?? "")]} />;
     case "product_card": {
       const productId = String(p.productId ?? "");
       return <ProductCard productId={productId} info={ctx.products[productId]} fallbackName={typeof p.productName === "string" ? p.productName : undefined} platform={ctx.platform} />;
@@ -945,7 +961,7 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
     case "sticker": {
       // 早先入库的贴纸没有地址，只能显示文字
       const url = typeof p.url === "string" ? p.url : null;
-      return url ? <ChatSticker id={m.id} url={url} width={Number(p.width) || STICKER_MAX} height={Number(p.height) || STICKER_MAX} ctx={ctx} /> : <span className="text-muted-foreground">[表情]</span>;
+      return url ? <ChatSticker id={m.id} url={url} width={Number(p.width) || STICKER_MAX} height={Number(p.height) || STICKER_MAX} ctx={ctx} /> : <span className="text-foreground/65">[表情]</span>;
     }
     case "video": {
       const url = typeof p.url === "string" ? p.url : null;
@@ -956,22 +972,26 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
       );
     }
     default:
-      return <span className="text-muted-foreground">{m.text ?? "[这类消息请到平台后台查看]"}</span>;
+      return <span className="text-foreground/65">{m.text ?? "[这类消息请到平台后台查看]"}</span>;
   }
 }
 
 /** 影子回复：只给管理员、组长，折叠只读（REQ-AI-001）；不是商户语言时原文下方带译文，「复制」复制原文（REQ-AI-007） */
 function ShadowDraft({ d, tz }: { d: DraftItem; tz: string }) {
   return (
-    <details className="max-w-[85%] self-end rounded-xl border border-dashed border-border bg-(--semantic-color-surface-warm) px-3 py-2 text-sm [overflow-wrap:anywhere]">
-      <summary className="focus-ring cursor-pointer text-xs text-muted-foreground">
-        <AiTag className="mr-1.5" />
-        AI 影子回复（未发送）· 置信度 <span className="tabular-nums">{d.confidence.toFixed(2)}</span> · <span className="tabular-nums">{inTz(d.createdAt, tz, "HH:mm")}</span>
+    <details className="max-w-[min(85%,42rem)] self-end rounded-xl border border-dashed border-(--semantic-color-dashboard-cyan-solid)/60 bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]">
+      <summary className="focus-ring cursor-pointer rounded-sm text-xs leading-5 text-foreground/70">
+        <AiTag className="mr-1.5 align-middle" />
+        AI 影子回复（未发送）·{" "}
+        <span className="whitespace-nowrap">
+          置信度 <span className="tabular-nums">{d.confidence.toFixed(2)}</span>
+        </span>{" "}
+        · <span className="tabular-nums">{inTz(d.createdAt, tz, "HH:mm")}</span>
       </summary>
-      <p className="mt-2 leading-relaxed whitespace-pre-wrap">{d.text}</p>
+      <p className="mt-2 leading-6 whitespace-pre-wrap">{d.text}</p>
       {d.translation && (
-        <p className="mt-1.5 border-t border-border pt-1.5 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-          <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
+        <p className="mt-2 border-t border-foreground/10 pt-2 text-xs leading-5 whitespace-pre-wrap text-foreground/70">
+          <Badge variant="secondary" className="mr-1.5 bg-foreground/6 font-medium text-foreground/65">
             译 · Shopilot
           </Badge>
           {d.translation}
@@ -982,7 +1002,7 @@ function ShadowDraft({ d, tz }: { d: DraftItem; tz: string }) {
       <Button
         size="xs"
         variant="outline"
-        className="mt-2"
+        className="mt-2 bg-card"
         onClick={() =>
           navigator.clipboard
             .writeText(d.text)

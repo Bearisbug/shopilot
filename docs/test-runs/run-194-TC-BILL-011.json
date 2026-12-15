@@ -1,0 +1,18 @@
+{
+  "case": "TC-BILL-011",
+  "source": "ac91389188cec941725ac2ae676dffd1b18403c639ff8612787f660c6571eb83",
+  "step": 3,
+  "expected": [
+    "brand",
+    "expiry",
+    "last4"
+  ],
+  "actual": [
+    "brand",
+    "expiry",
+    "last4",
+    "mockFail"
+  ],
+  "hasFullCardNumber": false,
+  "result": "字段比用例多 mockFail。"
+}

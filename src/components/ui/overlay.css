@@ -1,0 +1,117 @@
+/*
+ * 公共浮层的开合动画：ui/ 里的弹窗、确认框、抽屉、菜单、气泡、提示，按各自的 data-slot 选中。
+ *
+ * 用 CSS animation 写，不用 transition：Radix 只等 animation 播完才卸载内容，并且靠进场、退场
+ * 两个不同的 animation-name 判断「正在退场」。keyframes 名对不上时浏览器不播动画，却仍报告有
+ * animation-name，Radix 会一直等不到 animationend、内容不卸载；所以 keyframes 统一带 ui-overlay- 前缀，
+ * 只在这个文件里定义和引用。
+ *
+ * 默认样式就是终态，动画只在允许动效时出现；减少动态效果时开合都直接到位，关闭即卸载。
+ * 这里的规则不在任何层里，优先于 Tailwind 工具类：改时长和位移改这个文件，调用处的工具类要加 ! 才盖得过。
+ */
+
+/* 正在离开的面板不接点击（遮罩照常挡住下层页面）。Radix 会给面板写行内 pointer-events，所以要 important */
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="alert-dialog-content"][data-state="closed"],
+[data-slot="sheet-content"][data-state="closed"] {
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /*
+   * 弹窗、确认框：遮罩淡入，面板从 97% 大小淡入；退场 90ms，比进场的 120ms 短。
+   * 遮罩和面板用同一个退场时长，一起卸载：遮罩先走的话，点击会落到还没走完的面板下面的页面上。
+   */
+  [data-slot="dialog-overlay"][data-state="open"],
+  [data-slot="alert-dialog-overlay"][data-state="open"] {
+    animation: ui-overlay-fade-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard);
+  }
+  [data-slot="dialog-content"][data-state="open"],
+  [data-slot="alert-dialog-content"][data-state="open"] {
+    animation: ui-overlay-zoom-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard);
+  }
+  [data-slot="dialog-overlay"][data-state="closed"],
+  [data-slot="alert-dialog-overlay"][data-state="closed"] {
+    animation: ui-overlay-fade-out calc(var(--semantic-motion-duration-fast) * 0.75) var(--semantic-motion-easing-exit) forwards;
+  }
+  [data-slot="dialog-content"][data-state="closed"],
+  [data-slot="alert-dialog-content"][data-state="closed"] {
+    animation: ui-overlay-zoom-out calc(var(--semantic-motion-duration-fast) * 0.75) var(--semantic-motion-easing-exit) forwards;
+  }
+
+  /* 抽屉：从所在的一侧进、往同一侧出；进场 200ms，退场 120ms */
+  [data-slot="sheet-content"] {
+    --ui-overlay-shift: 2.5rem 0;
+  }
+  [data-slot="sheet-content"][data-side="left"] {
+    --ui-overlay-shift: -2.5rem 0;
+  }
+  [data-slot="sheet-content"][data-side="top"] {
+    --ui-overlay-shift: 0 -2.5rem;
+  }
+  [data-slot="sheet-content"][data-side="bottom"] {
+    --ui-overlay-shift: 0 2.5rem;
+  }
+  [data-slot="sheet-overlay"][data-state="open"] {
+    animation: ui-overlay-fade-in var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
+  }
+  [data-slot="sheet-content"][data-state="open"] {
+    animation: ui-overlay-slide-in var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
+  }
+  [data-slot="sheet-overlay"][data-state="closed"] {
+    animation: ui-overlay-fade-out var(--semantic-motion-duration-fast) var(--semantic-motion-easing-exit) forwards;
+  }
+  [data-slot="sheet-content"][data-state="closed"] {
+    animation: ui-overlay-slide-out var(--semantic-motion-duration-fast) var(--semantic-motion-easing-exit) forwards;
+  }
+
+  /*
+   * 菜单、气泡、提示：指针打开时淡入一次；键盘打开、相邻提示连续切换时直接出现。
+   * 不写退场：关闭即卸载，紧接着的点击不会落到一层正在消失的浮层上，重开也总是一次全新的挂载。
+   */
+  [data-slot="dropdown-menu-content"][data-pointer][data-state="open"],
+  [data-slot="popover-content"][data-pointer][data-state="open"],
+  [data-slot="tooltip-content"][data-state="delayed-open"] {
+    animation: ui-overlay-fade-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard);
+  }
+}
+
+@keyframes ui-overlay-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-overlay-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-overlay-zoom-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+@keyframes ui-overlay-zoom-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+@keyframes ui-overlay-slide-in {
+  from {
+    opacity: 0;
+    translate: var(--ui-overlay-shift);
+  }
+}
+
+@keyframes ui-overlay-slide-out {
+  to {
+    opacity: 0;
+    translate: var(--ui-overlay-shift);
+  }
+}

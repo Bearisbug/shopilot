@@ -32,9 +32,9 @@ function Bullets({ items }: { items: React.ReactNode[] }) {
 
 function Warn({ children, tone = "warn" }: { children: React.ReactNode; tone?: "warn" | "error" }) {
   return (
-    <p className={cn("flex items-start gap-2 rounded-md px-3 py-2 text-sm", tone === "warn" ? "bg-(--semantic-color-surface-warm)" : "bg-muted text-destructive")}>
+    <p className={cn("flex items-start gap-2 rounded-md px-3 py-2 text-sm", tone === "warn" ? "bg-(--semantic-color-feedback-warning-soft)" : "bg-(--semantic-color-feedback-error-soft) text-destructive")}>
       <AlertTriangleIcon className={cn("mt-0.5 size-4 shrink-0", tone === "warn" && "text-(--semantic-color-feedback-warning)")} aria-hidden />
-      <span>{children}</span>
+      <span className="min-w-0 text-pretty">{children}</span>
     </p>
   );
 }
@@ -68,7 +68,7 @@ const SHOPEE_ITEMS: Item[] = [
           <CopyValue label="Live Redirect URL Domain" value={d.urls.redirectDomain} />
           <CopyValue label="Live Call Back URL" value={d.urls.webhook} />
         </div>
-        <p className="text-sm text-muted-foreground">这两个地址是本商户专属的，现在就可以填；Live Call Back URL 不填也行，第 2 步「验证并保存」时 Shopilot 会自动写入。</p>
+        <p className="text-sm text-pretty text-muted-foreground">这两个地址是本商户专属的，现在就可以填；Live Call Back URL 不填也行，第 2 步「验证并保存」时 Shopilot 会自动写入。</p>
         <p className="text-sm text-muted-foreground">控制台还要填 IT 资产里的服务器出口 IP：向 Shopilot 支持索取。审核通过后，应用详情里能看到 Live Partner ID 和 Live Partner Key，下一步要用。</p>
       </>
     ),
@@ -229,34 +229,33 @@ export function GuideClient({ me, platform }: { me: Me; platform: PlatformKey })
                   key={item.key}
                   id={`item-${item.key}`}
                   aria-labelledby={`item-${item.key}-title`}
-                  className="scroll-mt-4 transition-shadow duration-(--semantic-motion-duration-fast) data-flash:ring-2 data-flash:ring-ring"
+                  className="grid scroll-mt-4 grid-cols-[2rem_minmax(0,1fr)] gap-x-3 transition-shadow duration-(--semantic-motion-duration-fast) data-flash:ring-2 data-flash:ring-ring sm:grid-cols-[2rem_minmax(0,1fr)_auto]"
                 >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={cn(
-                        "flex size-8 shrink-0 items-center justify-center rounded-full text-sm tabular-nums",
-                        on ? "bg-(--semantic-color-surface-inverse) text-(--semantic-color-text-on-inverse)" : "border border-border text-muted-foreground",
-                      )}
-                      aria-hidden
-                    >
-                      {on ? <CheckIcon className="size-4" /> : item.key}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h2 id={`item-${item.key}-title`} className="text-lg font-semibold">
-                        {item.title}
-                      </h2>
-                      <p className="text-xs text-muted-foreground">{item.sub}</p>
-                    </div>
-                    <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
-                      <Checkbox checked={on} onCheckedChange={(v) => toggle(item.key, v === true)} aria-label={`第 ${item.key} 项「${item.title}」我做完了`} />
-                      我做完了
-                    </label>
+                  <span
+                    className={cn(
+                      "flex size-8 items-center justify-center rounded-full text-sm tabular-nums",
+                      on ? "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)" : "border border-border text-muted-foreground",
+                    )}
+                    aria-hidden
+                  >
+                    {on ? <CheckIcon className="size-4" /> : item.key}
+                  </span>
+                  <div className="min-w-0">
+                    <h2 id={`item-${item.key}-title`} className="text-lg font-semibold">
+                      {item.title}
+                    </h2>
+                    <p className="text-xs text-pretty text-muted-foreground">{item.sub}</p>
                   </div>
-                  <div className="mt-4 flex flex-col gap-3 pl-11">
+                  {/* 窄屏放到正文下面占整行，标题和说明不被挤成窄列；sm 起回到标题右侧 */}
+                  <label className="flex cursor-pointer items-center gap-2 text-sm max-sm:col-span-2 max-sm:row-start-3 max-sm:mt-4 max-sm:border-t max-sm:border-border max-sm:pt-3 sm:col-start-3 sm:row-start-1 sm:h-8">
+                    <Checkbox checked={on} onCheckedChange={(v) => toggle(item.key, v === true)} aria-label={`第 ${item.key} 项「${item.title}」我做完了`} />
+                    我做完了
+                  </label>
+                  <div className="col-span-2 row-start-2 mt-4 flex min-w-0 flex-col gap-3 sm:col-start-2">
                     {item.body(d, assist.openIt)}
                     {item.wait && (
                       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <ClockIcon className="size-3.5" aria-hidden />
+                        <ClockIcon className="size-3.5 shrink-0" aria-hidden />
                         {item.wait}
                       </p>
                     )}
@@ -274,7 +273,7 @@ export function GuideClient({ me, platform }: { me: Me; platform: PlatformKey })
             <p className="text-xs text-muted-foreground">项已完成</p>
             <div className="mt-3 grid grid-cols-5 gap-1" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} aria-label="准备清单进度">
               {items.map((i, idx) => (
-                <span key={i.key} className={cn("h-1.5 rounded-full", idx < done ? "bg-primary" : "bg-muted")} />
+                <span key={i.key} className={cn("h-1.5 rounded-full", idx < done ? "bg-(--semantic-color-dashboard-blue-solid)" : "bg-muted")} />
               ))}
             </div>
             <p className="mt-5 flex items-start gap-2 text-sm">

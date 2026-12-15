@@ -1,6 +1,8 @@
 "use client";
 
-// 买家之声各页签共用的部件（PAGE-VOC）：截断的名称、环比、突增标签、每周迷你条、每周堆叠柱状图、加载占位。
+// 买家之声各页签共用的部件（PAGE-VOC）：面板与面板标题、模块色图标签、空态、数字条、窄容器里的表格堆叠、
+// 截断的名称、环比、突增标签、最多的几类问题、每周迷你条、每周堆叠柱状图、加载占位。
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { useClamped } from "@/components/orders/order-items";
@@ -14,6 +16,113 @@ import { cn } from "@/lib/utils";
 import { axes, num } from "../dashboard/dashboard-lib";
 import { Legend } from "../dashboard/dashboard-panels";
 import { change, weekEnd } from "./voc-lib";
+
+/** 买家之声是粉色模块；另外几个色相只用来区分数字条里不同性质的数 */
+export type Hue = "pink" | "orange" | "teal" | "purple";
+
+/** 线形图标配同色相的浅底，写法与工单、订单的统计条一致 */
+export function ToneIcon({ icon: Icon, hue = "pink", className }: { icon: LucideIcon; hue?: Hue; className?: string }) {
+  return (
+    <Icon
+      aria-hidden
+      className={cn("size-6 shrink-0 rounded-sm p-1", className)}
+      style={{ color: `var(--semantic-color-dashboard-${hue}-text)`, backgroundColor: `var(--semantic-color-dashboard-${hue}-soft)` }}
+    />
+  );
+}
+
+export function VocPanel({ className, ...rest }: React.ComponentProps<typeof Panel>) {
+  return <Panel className={cn("min-w-0 p-4 shadow-(--aui-shadow-card) md:p-5", className)} {...rest} />;
+}
+
+/** 面板标题：图标签与标题同排，操作靠右；说明另起一行，限制行长 */
+export function PanelHead({ icon, title, description, children }: { icon?: LucideIcon; title: string; description?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {icon && <ToneIcon icon={icon} />}
+          <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
+        </div>
+        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      </div>
+      {description && <p className="mt-1.5 max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground">{description}</p>}
+    </div>
+  );
+}
+
+/** 空态：图标、标题、说明和操作靠左排成一组，随内容收拢，不占一整块居中的空面板 */
+export function VocEmpty({ icon, title, description, children, className }: { icon: LucideIcon; title: string; description?: React.ReactNode; children?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex max-w-xl items-start gap-3", className)}>
+      <ToneIcon icon={icon} className="size-9 rounded-md p-2" />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-balance">{title}</p>
+        {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
+        {children && <div className="mt-3 flex flex-col items-start gap-3">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** 正在生效的筛选条件：空态里说明「这是哪组条件下的结果」 */
+export function ScopeTags({ items }: { items: string[] }) {
+  return (
+    <ul aria-label="当前筛选" className="flex flex-wrap gap-1.5">
+      {items.map((text) => (
+        <li key={text} className="max-w-full rounded-sm bg-(--semantic-color-dashboard-pink-soft) px-2 py-0.5 text-xs font-medium text-(--semantic-color-dashboard-pink-text) tabular-nums [overflow-wrap:anywhere]">
+          {text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export type Figure = { label: string; value: React.ReactNode; note: React.ReactNode; icon: LucideIcon; hue: Hue; tone?: "warn" | "error" };
+
+/** 数字条：一块面板里并排几个数，格与格之间用细线分开；手机上每个数一行，名称和说明在左、数字在右 */
+export function FigureStrip({ label, items }: { label: string; items: Figure[] }) {
+  return (
+    <section aria-label={label} className="overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
+      <dl className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
+        {items.map((f) => (
+          <div key={f.label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 bg-card px-4 py-3 sm:block sm:px-5 sm:py-4">
+            <dt className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+              <ToneIcon icon={f.icon} hue={f.hue} />
+              {f.label}
+            </dt>
+            <dd className="col-start-2 row-span-2 row-start-1 text-2xl font-semibold tabular-nums sm:mt-2">{f.value}</dd>
+            <dd className={cn("text-xs text-pretty tabular-nums sm:mt-1", f.tone === "warn" ? "text-(--semantic-color-feedback-warning)" : f.tone === "error" ? "text-destructive" : "text-muted-foreground")}>{f.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * 表格在窄容器里改成每行一块（RESP-034）：表头收起，名称占一整行，其余每格自带列名（CellLabel）。
+ * 列多的表用 STACK（容器不到 48rem 时堆叠），三四列的小表用 STACK_SM（不到 28rem 才堆叠）。
+ * 用法：面板加 `@container`，Table、TableHeader、TableBody、TableRow 各加对应的类，再给行加一条同断点的 `grid-cols-*`
+ */
+export const STACK = {
+  table: "@max-3xl:block",
+  head: "@max-3xl:hidden",
+  body: "@max-3xl:block",
+  row: "@max-3xl:grid @max-3xl:gap-x-4 @max-3xl:gap-y-2 @max-3xl:py-3 @max-3xl:[&_td]:min-w-0 @max-3xl:[&_td]:p-0 @max-3xl:[&_td]:text-left @max-3xl:[&_td]:whitespace-normal",
+} as const;
+
+export const STACK_SM = {
+  table: "@max-md:block",
+  head: "@max-md:hidden",
+  body: "@max-md:block",
+  row: "@max-md:grid @max-md:gap-x-4 @max-md:gap-y-2 @max-md:py-3 @max-md:[&_td]:min-w-0 @max-md:[&_td]:p-0 @max-md:[&_td]:text-left @max-md:[&_td]:whitespace-normal",
+} as const;
+
+/** 堆叠时每格上方的列名；sm 对应 STACK_SM */
+export function CellLabel({ children, sm }: { children: React.ReactNode; sm?: boolean }) {
+  return <span className={cn("block text-xs text-muted-foreground", sm ? "@md:hidden" : "@3xl:hidden")}>{children}</span>;
+}
 
 /** 名称最多两行；被截断时可聚焦，悬停或键盘聚焦弹出全名，读屏读到的始终是全名 */
 export function Clip({ text, className }: { text: string; className?: string }) {
@@ -61,7 +170,31 @@ export function SpikeTag({ state }: { state: "observe" | "confirm" }) {
   return state === "confirm" ? (
     <Badge variant="destructive">确认</Badge>
   ) : (
-    <Badge className="bg-(--semantic-color-feedback-warning)/12 text-(--semantic-color-feedback-warning)">观察</Badge>
+    <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)">观察</Badge>
+  );
+}
+
+/** 段数最多的几类问题：一类一个标签，名称在前、段数在后 */
+export function TopTags({ items }: { items: Array<{ name: string; count: number }> }) {
+  if (!items.length) return <span className="text-muted-foreground">—</span>;
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {items.map((it, i) => (
+        <li key={i} className="inline-flex max-w-full items-baseline gap-1.5 rounded-sm bg-(--semantic-color-dashboard-pink-soft) px-1.5 py-0.5 text-xs">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{it.name}</span>
+          <span className="font-semibold text-(--semantic-color-dashboard-pink-text) tabular-nums">{num(it.count)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 占比条：浅底上一段模块色，长度按最大的一项归一 */
+export function ShareBar({ value, max }: { value: number; max: number }) {
+  return (
+    <span aria-hidden="true" className="block h-2 min-w-12 rounded-full bg-(--semantic-color-dashboard-pink-soft)">
+      <span className="block h-full rounded-full bg-(--semantic-color-dashboard-pink-solid)" style={{ width: `${Math.max(4, (value / Math.max(1, max)) * 100)}%` }} />
+    </span>
   );
 }
 
@@ -69,9 +202,9 @@ export function SpikeTag({ state }: { state: "observe" | "confirm" }) {
 export function Spark({ weeks, values }: { weeks: VocWeek[]; values: number[] }) {
   const max = Math.max(1, ...values);
   return (
-    <span role="img" aria-label={`各周段数：${values.map((v, i) => `${weeks[i]?.label ?? ""} ${v}`).join("，")}`} className="flex h-6 w-24 items-end gap-px">
+    <span role="img" aria-label={`各周段数：${values.map((v, i) => `${weeks[i]?.label ?? ""} ${v}`).join("，")}`} className="flex h-6 w-full max-w-28 min-w-12 items-end gap-px">
       {values.map((v, i) => (
-        <span key={i} className={cn("flex-1 rounded-[1px]", v ? "bg-(--semantic-color-text-link)/75" : "bg-muted")} style={{ height: v ? `${Math.max(12, (v / max) * 100)}%` : "12%" }} />
+        <span key={i} className={cn("flex-1 rounded-[1px]", v ? "bg-(--semantic-color-dashboard-pink-solid)" : "bg-muted")} style={{ height: v ? `${Math.max(12, (v / max) * 100)}%` : "12%" }} />
       ))}
     </span>
   );
@@ -114,23 +247,32 @@ export function WeeklyChart({ weeks, series, label, height = 220 }: { weeks: Voc
   );
 }
 
-/** 页面加载态：按数字块 + 表格面板的真实版面占位（IA-006） */
+const bar = "animate-none bg-muted motion-safe:animate-pulse";
+
+/** 面板里的加载占位：标题、说明和几行内容，和真实面板同一套内边距（IA-006） */
+export function PanelSkeleton({ rows = 4, className }: { rows?: number; className?: string }) {
+  return (
+    <VocPanel as="div" className={cn("flex flex-col gap-3", className)} aria-busy="true">
+      <span className="sr-only">加载中</span>
+      <Skeleton className={cn(bar, "h-6 w-32")} />
+      <Skeleton className={cn(bar, "h-4 w-2/3")} />
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className={cn(bar, "h-10 w-full")} />
+      ))}
+    </VocPanel>
+  );
+}
+
+/** 页面加载态：页签条 + 一块表格面板，和默认页签的版面对位 */
 export function VocSkeleton() {
-  const bar = "animate-none bg-muted motion-safe:animate-pulse";
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="买家之声加载中">
-      <Skeleton className={cn(bar, "h-8 w-72 max-w-full")} />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="flex h-10 items-center gap-5 border-b border-border" aria-hidden>
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className={cn(bar, "h-28 rounded-(--semantic-radius-lg)")} />
+          <Skeleton key={i} className={cn(bar, "h-4 w-10")} />
         ))}
       </div>
-      <Panel as="div" className="flex flex-col gap-3">
-        <Skeleton className={cn(bar, "h-6 w-40")} />
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className={cn(bar, "h-11 w-full")} />
-        ))}
-      </Panel>
+      <PanelSkeleton rows={5} />
     </div>
   );
 }

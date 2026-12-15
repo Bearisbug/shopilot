@@ -2,11 +2,10 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ClipboardPlusIcon, ImageIcon, InfoIcon, LayoutGridIcon, LoaderCircleIcon, SendIcon, TicketPercentIcon, XIcon, ZapIcon } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { ConversationDetail, DraftItem, MessageItem, SendBody } from "@/contracts/conversations";
 import type { QuickReply, QuickReplyLang } from "@/contracts/reception";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,7 +20,7 @@ import { AttachmentStrip, useAttachments, type Attachment } from "./composer-att
 import { SlashRepliesContent, useSlashReplies } from "./slash-replies";
 import { usePretranslate, type Pretranslation } from "./use-pretranslate";
 import { CardsDialog, CouponsDialog, RepliesDialog } from "./wb-dialogs";
-import { AiTag, Citations, DraftCardLine, LANG_LABEL, STAGE_LABEL, useBuyer, useReplyText, useSend, useWbParams } from "./wb-shared";
+import { AiTag, Citations, DraftCardLine, LANG_LABEL, PANE_MEASURE, STAGE_LABEL, Tag, useBuyer, useReplyText, useSend, useWbParams, watchReply } from "./wb-shared";
 
 const LANGS = ["ms", "en", "th", "vi", "id", "tl", "zh"] as const;
 /** 视频在后台传到平台（Shopee 还要等平台处理，DESIGN §15：≤120 秒），发出才发下一条，保证平台上的顺序 */
@@ -91,6 +90,59 @@ function useDraftLang(id: string): [QuickReplyLang | null, (lang: QuickReplyLang
   return [value, set];
 }
 
+// 一个会话同一时间只有一个提交在等结果：手工回复（reply，含改后发送）、原样发送草稿（draft）、忽略草稿（ignore）。
+// 按会话记在页面内存里，只在提交期间存在。草稿卡和输入框切到别的会话时卸下、回来时重新挂上：这次提交还没结束，
+// 发起它的那颗按钮仍显示等待，这个会话不能再发送、改写或忽略；结束后（发出、失败、出错都算）放开。别的会话照常操作
+type Submit = "reply" | "draft" | "ignore";
+const submitting = new Map<string, Submit>();
+const submitListeners = new Set<() => void>();
+const subscribeSubmitting = (cb: () => void) => {
+  submitListeners.add(cb);
+  return () => {
+    submitListeners.delete(cb);
+  };
+};
+
+/** 占下这个会话的提交；上一次（不论哪一种）还没结束时返回 false。同一轮事件里连着触发两次、界面还没来得及禁用按钮时，也只有第一次占得到 */
+function beginSubmit(id: string, action: Submit): boolean {
+  if (submitting.has(id)) return false;
+  submitting.set(id, action);
+  submitListeners.forEach((l) => l());
+  return true;
+}
+
+function endSubmit(id: string) {
+  submitting.delete(id);
+  submitListeners.forEach((l) => l());
+}
+
+/** 这个会话正在等结果的提交，没有时为 null */
+function useSubmitting(id: string): Submit | null {
+  return useSyncExternalStore(subscribeSubmitting, () => submitting.get(id) ?? null, () => null);
+}
+
+// 提交用的 clientRequestId 记在页面内存里，不写进 sessionStorage：结果未知（504）后同一个成员再提交同样的内容沿用它，
+// 服务端按它去重、不会发两遍，草稿卡和输入框卸下再挂上也一样。有了结果就删；只留最近提交过的 ATTEMPTS_MAX 个槽位。
+// 手工回复和原样发送草稿各用各的槽位，编号互不沿用
+const ATTEMPTS_MAX = 50;
+const attempts = new Map<string, { by: string | undefined; content: string; key: string }>();
+/** 原样发送草稿的槽位；手工回复的槽位就是会话 id */
+const draftSlot = (id: string) => `draft:${id}`;
+
+/**
+ * 这次提交的 clientRequestId。content 是提交的内容：手工回复是那段字，原样发送草稿是草稿 id；by 是提交的成员。
+ * 同一个成员在这个槽位再提交同样的内容用上次的（成员还没读到时不沿用），否则换新的
+ */
+function attemptKey(slot: string, by: string | undefined, content: string): string {
+  const last = attempts.get(slot);
+  const key = last && by !== undefined && last.by === by && last.content === content ? last.key : newKey();
+  // 先删再放，这个槽位排到最后；超过上限时丢掉排在最前、最久没提交过的那个
+  attempts.delete(slot);
+  attempts.set(slot, { by, content, key });
+  if (attempts.size > ATTEMPTS_MAX) attempts.delete(attempts.keys().next().value!);
+  return key;
+}
+
 /** 待审草稿：原样发送 / 改后发送 / 忽略（11.2）；未认领时「发送」即认领并发送 */
 export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetail; draft: DraftItem; onEdit: (d: DraftItem) => void }) {
   const qc = useQueryClient();
@@ -105,11 +157,42 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
     onError: (e) => toast.error(errorText(e)),
   });
   const { set } = useWbParams();
+  const me = useMe();
+  const id = detail.conversation.id;
+  const busy = useSubmitting(id);
   const claimed = detail.conversation.handlingState === "human";
   const can = detail.permissions.canSend && detail.conversation.canReply;
+
+  /** 原样发送：失败提示由 useSend 给。结果未知（没有消息编号）时编号留着，同一成员再点这份草稿沿用它 */
+  const sendDraft = async () => {
+    if (!can || !beginSubmit(id, "draft")) return;
+    const slot = draftSlot(id);
+    try {
+      await send.mutateAsync({ type: "text", text: draft.text, draftId: draft.id, disposition: "sent", clientRequestId: attemptKey(slot, me.data?.active.membershipId, draft.id) });
+      attempts.delete(slot);
+    } catch (e) {
+      // 平台没发出但消息已存成失败气泡（带 messageId）：之后在气泡上重试，这份草稿的编号不再留
+      if (e instanceof ApiError && e.problem.extra?.messageId) attempts.delete(slot);
+    } finally {
+      endSubmit(id);
+    }
+  };
+
+  /** 忽略：成功、失败的提示都在 ignore 的回调里 */
+  const ignoreDraft = async () => {
+    if (!beginSubmit(id, "ignore")) return;
+    try {
+      await ignore.mutateAsync();
+    } catch {
+      // 已提示
+    } finally {
+      endSubmit(id);
+    }
+  };
+
   return (
-    <div role="group" aria-label="AI 草稿" className="mx-4 mb-2 flex min-h-0 flex-col rounded-xl border border-border bg-(--semantic-color-surface-warm) px-3.5 py-3">
-      <p className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+    <div role="group" aria-label="AI 草稿" className={cn(PANE_MEASURE, "mb-2 shrink-0 rounded-xl border border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-3")}>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground/70">
         <AiTag />
         <span className="font-medium text-foreground">草稿</span>
         <span aria-hidden>·</span>
@@ -119,18 +202,30 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
           置信度 <span className="tabular-nums">{draft.confidence.toFixed(2)}</span>
         </span>
       </p>
-      {/* 长草稿在卡内滚动，最多约六行；屏幕矮时卡片先缩（至少两行），把高度让给时间线和输入区 */}
-      <div className="scroll-y mt-2 max-h-36 min-h-10">
-        <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{draft.text}</p>
+      {/* 卡片按内容定高，正文超过上限在卡内滚动。上限最多六行、最少两行，中间随视口高度变：78dvh - 24.5rem 是手机竖屏
+          去掉会话头、底栏、输入区、时间线最小高度和本卡其余部分后剩下的高度，键盘没弹起时整张卡和输入区同屏。
+          卡内滚到头后接着滚外面的回复区，所以不拦滚动链 */}
+      <div className="scroll-y mt-2 max-h-[clamp(3rem,calc(78dvh_-_24.5rem),9rem)] overscroll-auto!">
+        <p className="text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{draft.text}</p>
         <Citations items={draft.citations} className="mt-2" />
         <DraftCardLine card={draft.card} className="mt-1" />
       </div>
-      <div className="mt-2.5 flex shrink-0 flex-wrap items-center gap-2 max-md:gap-1 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2">
-        <Button size="sm" disabled={!can || send.isPending} onClick={() => send.mutate({ type: "text", text: draft.text, draftId: draft.id, disposition: "sent" })}>
-          {send.isPending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 max-md:gap-1 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2">
+        {/* 这个会话有提交在等结果时三个处置都停用，只有发起的那颗转圈；按卡建工单不是提交，照常可用 */}
+        <Button size="sm" disabled={!can || busy !== null} onClick={sendDraft}>
+          {busy === "draft" ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
           {claimed ? "发送草稿" : "认领并发送"}
         </Button>
-        <Button size="sm" variant="outline" disabled={!can} onClick={() => onEdit(draft)} className="bg-card">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!can || busy !== null}
+          onClick={() => {
+            // busy 是本次渲染时的状态：同一轮事件里刚占下提交、按钮还没来得及禁用时，按内存里的记录再把一道关
+            if (!submitting.has(id)) onEdit(draft);
+          }}
+          className="bg-card"
+        >
           改后发送
         </Button>
         {/* 卡上的分支要求建工单：打开建工单弹层，类型「内部确认」、关联本会话、说明预填（REQ-KB-012） */}
@@ -140,8 +235,10 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
             按卡建工单
           </Button>
         )}
-        <Button size="sm" variant="ghost" disabled={ignore.isPending} onClick={() => ignore.mutate()} className="ml-auto">
-          忽略
+        {/* 等待时转圈叠在文字原位、文字只是不可见：按钮不变宽、这一行不重排，名称仍是「忽略」 */}
+        <Button size="sm" variant="ghost" disabled={busy !== null} onClick={ignoreDraft} className="ml-auto">
+          <span className={cn(busy === "ignore" && "opacity-0")}>忽略</span>
+          {busy === "ignore" && <LoaderCircleIcon className="absolute inset-0 m-auto animate-spin" />}
         </Button>
       </div>
     </div>
@@ -171,10 +268,9 @@ export function Composer({
   const [draftLang, setDraftLang] = useDraftLang(c.id);
   // 本条实际的发送前翻译：插入了某个语言版本的快捷回复就不翻译
   const sendLang = draftLang ? "none" : translateTo;
-  const pre = usePretranslate(text, sendLang);
+  const pre = usePretranslate(text, sendLang, c.id);
   const fileRef = useRef<HTMLInputElement>(null);
-  // 同一段文字重发沿用同一个 clientRequestId：结果未知（504）后再点发送，服务端按它去重，不会发两遍
-  const attempt = useRef<{ text: string; key: string } | null>(null);
+  const sendRef = useRef<HTMLButtonElement>(null);
   const send = useSend(detail);
   const { set } = useWbParams();
   const buyer = useBuyer(c.id);
@@ -184,7 +280,9 @@ export function Composer({
   const slash = useSlashReplies({ text, stage: detail.segment?.stage, resolve: resolveReply, onPicked: setDraftLang });
   const rule = mediaRule(c.shop.platform);
   const atts = useAttachments(c.id);
-  const [sending, setSending] = useState(false);
+  // busy：这个会话有提交在等结果（含草稿卡的发送、忽略），期间不能再提交，字照常能写；sending：等的是这里发出的手工回复
+  const busy = useSubmitting(c.id);
+  const sending = busy === "reply";
 
   const max = detail.capabilities.maxTextLength;
   const length = Array.from(text).length;
@@ -193,24 +291,28 @@ export function Composer({
   const hasText = text.trim().length > 0;
   // 附件都上传完、没有上传失败的才能发：跳过某个附件会打乱发送顺序
   const attsReady = atts.list.every((a) => a.state === "ready" || a.state === "send_failed");
-  const canSubmit = (hasText || atts.list.length > 0) && over <= 0 && !sending && attsReady;
-
-  const clearText = () => {
-    attempt.current = null;
-    setText("");
-    setDraftLang(null);
-    onDoneEditing();
-  };
+  const canSubmit = (hasText || atts.list.length > 0) && over <= 0 && busy === null && attsReady;
 
   /** 发文字：译文、草稿、重发去重沿用原规则；失败抛出，让后面的附件停下 */
   async function sendText() {
     const body = text.trim();
-    const clientRequestId = attempt.current?.text === body ? attempt.current.key : newKey();
-    attempt.current = { text: body, key: clientRequestId };
-    // 停顿时已经翻好的译文随消息带上，服务端不再同步翻译；预翻译已发出还没返回时等它，最多 10 秒；
-    // 没翻好（刚改字、失败、等满 10 秒）由服务端照旧翻译
-    const translatedText = sendLang === "none" ? undefined : (pre.get(body, sendLang) ?? (await pre.wait(body, sendLang, PRETRANSLATE_WAIT_MS)));
+    // 这次提交有了结果（发出，或已存成失败气泡）：收走提交的这段字，这次改的草稿结束编辑。
+    // 等结果期间输入框里改过内容（输入、快捷回复、改草稿），那是下一条，连同它的快捷回复语言都留着，不清、不接着发。
+    // 清空或改成别的字后又写回同一句也是下一条，所以不能只比结果回来时的字，要从提交起盯着每一次写入。
+    // 盯的是提交时所在会话存着的字：结果回来时可能已经切到别的会话，本函数里的 c.id、setText 仍指向提交的那个会话
+    const reply = watchReply(c.id, body);
+    const clearSent = () => {
+      attempts.delete(c.id);
+      if (editing) onDoneEditing();
+      if (reply.edited()) return;
+      setText("");
+      setDraftLang(null);
+    };
+    const clientRequestId = attemptKey(c.id, me.data?.active.membershipId, body);
     try {
+      // 停顿时已经翻好的译文随消息带上，服务端不再同步翻译；预翻译已发出还没返回时等它，最多 10 秒；
+      // 没翻好（刚改字、失败、等满 10 秒）由服务端照旧翻译
+      const translatedText = sendLang === "none" ? undefined : (pre.get(body, sendLang) ?? (await pre.wait(body, sendLang, PRETRANSLATE_WAIT_MS)));
       await send.mutateAsync({
         type: "text",
         text: body,
@@ -221,10 +323,12 @@ export function Composer({
       });
     } catch (e) {
       // 平台没发出但消息已存成失败气泡（带 messageId）：在气泡上重试，输入框清空，免得同一句再发一遍
-      if (e instanceof ApiError && e.problem.extra?.messageId) clearText();
+      if (e instanceof ApiError && e.problem.extra?.messageId) clearSent();
       throw e;
+    } finally {
+      reply.stop();
     }
-    clearText();
+    clearSent();
   }
 
   /** 发一个附件：进了时间线就移出附件条；视频在后台发出，等它发出或失败再返回 */
@@ -261,12 +365,18 @@ export function Composer({
 
   /** 先文字、再按附件顺序逐条发；某条失败就停下，没发出的留在输入框 */
   const submit = async () => {
-    if (!canSubmit) return;
-    setSending(true);
-    const byKey = new Map(atts.list.map((a) => [a.key, a]));
-    await runPlan(sendPlan(hasText, atts.list.map((a) => a.key)), (step) => (step.kind === "text" ? sendText() : sendAttachment(byKey.get(step.key)!)));
-    setSending(false);
-    slash.inputRef.current?.focus();
+    // 按钮和 ⌘ / Ctrl + Enter 都走这里。canSubmit 是本次渲染时的状态，beginSubmit 再按内存里的记录把一道关
+    if (!canSubmit || !beginSubmit(c.id, "reply")) return;
+    try {
+      const byKey = new Map(atts.list.map((a) => [a.key, a]));
+      await runPlan(sendPlan(hasText, atts.list.map((a) => a.key)), (step) => (step.kind === "text" ? sendText() : sendAttachment(byKey.get(step.key)!)));
+    } finally {
+      endSubmit(c.id);
+    }
+    // 发完接着写下一条：焦点还留在发送按钮上，或按钮禁用后掉到页面上，才交回回复框。
+    // 等结果时已经去用别的控件（会话列表搜索、弹层、菜单）就留在那里，成功、失败都一样
+    const active = document.activeElement;
+    if (!active || active === document.body || active === sendRef.current) slash.inputRef.current?.focus();
   };
 
   /** 按给出的顺序把文件放进附件条，不能发的说明原因 */
@@ -294,12 +404,14 @@ export function Composer({
   };
 
   return (
-    <div className="@container/composer mx-3 mt-1 mb-3 shrink-0 rounded-lg border border-(--aui-border-strong) bg-card shadow-field has-[[aria-invalid=true]]:border-destructive has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-1 has-[textarea:focus]:outline-ring md:mx-4 md:mb-4">
+    <div className={cn(PANE_MEASURE, "@container/composer mt-1 mb-3 shrink-0 rounded-xl border border-(--aui-border-strong) bg-card shadow-field has-[[aria-invalid=true]]:border-destructive has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-1 has-[textarea:focus]:outline-ring md:mb-4")}>
       <label htmlFor="wb-reply" className="sr-only">
         回复 {c.buyerName}
       </label>
-      {/* 工具条在输入盒子上方（REQ-OPS-003）。窄屏有译文时，预览和发送一起换行，发送始终靠输入框右上角。 */}
-      <div className={cn("flex items-center gap-1 border-b px-3 py-1.5 max-md:py-1 @max-sm/composer:gap-0 @max-sm/composer:px-1", pre.state.status !== "idle" && "@max-lg/composer:flex-wrap")}>
+      {/* 工具条在输入盒子上方（REQ-OPS-003）。有预览时右侧一组（预览、字数、发送）带固定的 flex-basis 参与换行：
+          左侧工具加上这个宽度一行放不下，整组落到第二行并撑满；放得下就留在第一行，占剩余宽度。
+          换不换行只看左侧工具（平台、优惠券、语言）和这个 basis，和翻译状态无关：等待、失败、重试中、成功四种状态下行数相同 */}
+      <div className={cn("flex items-center gap-1 border-b px-3 py-1.5 max-md:py-0.5 @max-sm/composer:gap-0 @max-sm/composer:px-1 [&_[data-variant=ghost]]:text-foreground/70", pre.state.status !== "idle" && "flex-wrap")}>
         <Select
           value={sendLang}
           onValueChange={(v) => {
@@ -316,7 +428,14 @@ export function Composer({
               )}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent
+            // 焦点归还发生在下拉移除之后的下一个任务里。这期间用户已经点进别的控件（多半是回复框）就让焦点留在那里：
+            // 抢回触发器会让回复框失焦，刚唤起的快捷回复候选跟着关掉。没人接手时焦点落在 body，照常还给触发器
+            onCloseAutoFocus={(e) => {
+              const active = document.activeElement;
+              if (active && active !== document.body) e.preventDefault();
+            }}
+          >
             <SelectItem value="none">{draftLang ? `不翻译 · 已插入${LANG_LABEL[draftLang]}版` : "不翻译"}</SelectItem>
             {LANGS.map((l) => (
               <SelectItem key={l} value={l}>
@@ -350,13 +469,17 @@ export function Composer({
             <ZapIcon />
           </Button>
         </Tip>
-        <div className={cn("flex flex-1 items-center justify-end gap-1", pre.state.status !== "idle" && "@max-lg/composer:basis-full")}>
-          {pre.state.status !== "idle" && <SendPreview key={pre.key} state={pre.state} lang={sendLang} />}
-          <span className={cn("shrink-0 pl-1 text-xs whitespace-nowrap tabular-nums @max-sm/composer:hidden", over > 0 ? "text-destructive" : "text-muted-foreground")}>
+        {/* basis 是留在第一行时失败说明仍能排成两行的宽度：半句「预翻译没成功，」7em（84px）+ 重试（约 36px）+ 字数（最宽「2,000 / 2,000」约 80px）
+            + 发送（右移 4px 后占 28px）+ 间距 14px = 242px，留约 20px 给更长的字数和字体差异，取 16.5rem。
+            触屏宽度重试和发送都是 44px，多 1.25rem。min-w-0：预览内容的固有宽度不参与换行判定，整组独占一行时也能收到容器宽 */}
+        <div className={cn("flex items-center justify-end gap-1", pre.state.status === "idle" ? "flex-1" : "min-w-0 flex-[1_1_16.5rem] max-md:flex-[1_1_17.75rem]")}>
+          {pre.state.status !== "idle" && <SendPreview key={pre.key} state={pre.state} lang={sendLang} retrying={pre.retrying} onRetry={pre.retry} />}
+          <span className={cn("shrink-0 pl-1 text-xs whitespace-nowrap tabular-nums @max-sm/composer:hidden", over > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
             {length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
           </span>
+          {/* 触屏宽度按钮本身 44px：四周 4px 透明边框算进点按范围，墨色底只铺到边框以内（36px），圆角相应加 4px */}
           <Tip label="发送（⌘ / Ctrl + Enter）">
-            <Button size="icon-sm" aria-label={sending ? "发送中" : "发送"} disabled={!canSubmit} onClick={submit} className="-mr-1 shrink-0 max-md:mr-0 max-md:size-11">
+            <Button ref={sendRef} size="icon-sm" aria-label={sending ? "发送中" : "发送"} disabled={!canSubmit} onClick={submit} className="shrink-0 max-md:size-11 max-md:rounded-[calc(var(--semantic-radius-md)+4px)] max-md:border-4 max-md:bg-clip-padding max-md:shadow-none md:-mr-1">
               {sending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
             </Button>
           </Tip>
@@ -375,13 +498,13 @@ export function Composer({
             }}
           >
             {detail.readOnlyNotice && (
-              <p role="note" className="flex items-start gap-2 px-3 pt-2.5 text-xs text-muted-foreground">
+              <p role="note" className="flex items-start gap-2 px-3 pt-2.5 text-xs leading-5 text-foreground/70">
                 <InfoIcon className="mt-px size-3.5 shrink-0" aria-hidden />
                 {detail.readOnlyNotice}
               </p>
             )}
             {editing && (
-              <p className="flex items-center gap-2 px-3 pt-2 text-xs text-muted-foreground">
+              <p className="flex items-center gap-2 px-3 pt-2 text-xs text-foreground/70">
                 <AiTag />
                 正在修改 AI 草稿，发送后记为「改后发送」
                 <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing} className="ml-auto">
@@ -410,9 +533,9 @@ export function Composer({
               placeholder={sendLang === "none" ? "回复…（输入 / 选快捷回复）" : "回复…（可写中文）"}
               aria-invalid={over > 0 || undefined}
               aria-describedby={over > 0 ? "wb-reply-over" : undefined}
-              // 写满 max-h（最多 10rem，矮屏不超过视口 22%）后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
+              // 写满 max-h（最多 10rem；矮屏不超过视口 22%，手机键盘弹起时视口更矮，取 18%）后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
               // 上下留白用外边距而不是内边距：内边距会随内容一起滚走，滚动时文字贴到盒子描边上。窄屏最矮一行半，宽屏留出三行
-              className="scroll-nav my-2.5 max-h-[min(10rem,22dvh)] min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-relaxed shadow-none focus-visible:outline-none @sm/composer:min-h-16"
+              className="scroll-nav my-2.5 max-h-[min(10rem,18dvh)] min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-6 shadow-none focus-visible:outline-none md:max-h-[min(10rem,22dvh)] @sm/composer:min-h-16"
             />
             {/* 粘贴或选择的图片、视频先放这里，和文字一起发：先文字，再按这里的顺序 */}
             <AttachmentStrip list={atts.list} locked={sending} onRemove={atts.remove} onRetryUpload={atts.retryUpload} />
@@ -455,27 +578,72 @@ export function Composer({
 }
 
 /**
- * 工具栏里「将发送」的译文预览：单行截断，点开在浮层里看全文；翻译中、失败只给一句说明。
- * contain:inline-size 让预览只占剩余宽度，切换翻译状态时工具栏不挪位。
+ * 工具栏里「将发送」的译文预览：单行截断，点开在浮层里看全文；翻译中、失败只给一句说明，失败时旁边有「重试」（只重新预翻译，不发送）。
+ * 预览只占右侧一组里的剩余宽度（contain:inline-size，或同样效果的容器查询），自身内容不撑宽这一组：切换翻译状态时工具栏不挪位、不改行数。
  */
-function SendPreview({ state, lang }: { state: Exclude<Pretranslation, { status: "idle" }>; lang: string }) {
-  const label = (
-    <Badge variant="outline" className="shrink-0 font-normal text-muted-foreground">
-      将发送
-    </Badge>
-  );
+function SendPreview({ state, lang, retrying, onRetry }: { state: Exclude<Pretranslation, { status: "idle" }>; lang: string; retrying: boolean; onRetry: () => void }) {
+  const label = <Tag>将发送</Tag>;
+  // 键盘按了「重试」且焦点一直留在它上面：译文回来时这颗按钮卸下，焦点交给换上来的译文预览，Enter 看全文（A11Y-048）。
+  // 鼠标、触屏按重试不聚焦它；等待期间焦点去了别处（回复框、发送）就留在那里，不接回来（INT-008）
+  const handoff = useRef(false);
+  const previewRef = useRef<HTMLButtonElement>(null);
+  const done = state.status === "done";
+  useLayoutEffect(() => {
+    if (!done) return;
+    if (handoff.current) previewRef.current?.focus();
+    handoff.current = false;
+  }, [done]);
   if (state.status !== "done") {
+    const failed = state.status === "error";
+    // 重试没返回时 state 是 pending：「重试」留在原处，键盘焦点不因按钮卸下而丢
+    const retryable = failed || retrying;
     return (
-      <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs text-muted-foreground [contain:inline-size]">
-        {label}
-        <span className="truncate">{state.status === "pending" ? "翻译中…" : "预翻译没成功，发送时再翻译"}</span>
+      <span className={cn("@container/preview flex min-w-0 flex-1 items-center gap-1.5 text-xs text-foreground/70", !retryable && "overflow-hidden")}>
+        {/* 预览区不到 200px 时让出标签：标签 48px + 半句 84px + 重试（触屏 44px）+ 间距 12px 要 188px，
+            不够宽还留着标签，半句会被挤成逐字换行。让出后说明分两行排完，两行 32px 不超过按钮行高，工具栏不增高 */}
+        <Tag className={cn(retryable && "@max-[12.5rem]/preview:hidden")}>将发送</Tag>
+        {/* 失败说明按整句的宽度占位，重试期间换成「翻译中…」时「重试」不挪位；放不下时在逗号后换行，不截断 */}
+        <span className={cn("min-w-0", retryable ? "w-[13.5em] leading-4" : "truncate")}>
+          {!failed && "翻译中…"}
+          {/* 只有失败说明在播报区里，每失败一次读一次；「翻译中…」是过渡状态，不播报 */}
+          <span role="status">
+            {failed && (
+              <>
+                <span className="inline-block">预翻译没成功，</span>
+                <span className="inline-block">发送时再翻译</span>
+              </>
+            )}
+          </span>
+        </span>
+        {retryable && (
+          // 重试期间用 aria-disabled：按钮仍可聚焦，再按不会多发请求（usePretranslate 的 retry 只在失败状态下生效）。
+          // 鼠标、触屏按下不接走焦点：正在输入时光标留在回复框，手机键盘不收起
+          <button
+            type="button"
+            aria-label="重试预翻译"
+            aria-disabled={retrying || undefined}
+            aria-busy={retrying || undefined}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              handoff.current = document.activeElement === e.currentTarget;
+              onRetry();
+            }}
+            // 切到别的窗口时按钮仍是页面里的焦点元素，不算离开
+            onBlur={(e) => {
+              if (document.activeElement !== e.currentTarget) handoff.current = false;
+            }}
+            className="focus-ring inline-flex min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-sm px-1.5 font-medium whitespace-nowrap text-(--semantic-color-text-link) aria-disabled:cursor-default aria-disabled:opacity-50 max-md:min-h-11 max-md:min-w-11"
+          >
+            重试
+          </button>
+        )}
       </span>
     );
   }
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm text-left text-xs text-muted-foreground [contain:inline-size]">
+        <button ref={previewRef} type="button" className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm text-left text-xs text-foreground/70 [contain:inline-size]">
           {label}
           <span lang={lang} className="truncate">
             {state.text}
@@ -483,7 +651,7 @@ function SendPreview({ state, lang }: { state: Exclude<Pretranslation, { status:
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" collisionPadding={12} className="w-80 max-w-[calc(100vw-1.5rem)] text-sm">
-        <p className="mb-1.5 text-xs text-muted-foreground">将发送给买家的译文</p>
+        <p className="mb-1.5 text-xs font-medium text-foreground/65">将发送给买家的译文</p>
         <p lang={lang} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
           {state.text}
         </p>

@@ -17,19 +17,24 @@ export function ChatColumn({ shop, thread, data, hasShopSelection }: { shop: Sim
   if (!data) {
     return (
       <div className="flex flex-1 flex-col gap-3 p-4" aria-busy="true">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="ml-auto h-10 w-2/3" />
-        <Skeleton className="h-10 w-1/2" />
-        <Skeleton className="ml-auto h-16 w-3/5" />
+        <Skeleton className="h-6 w-48 animate-none motion-safe:animate-pulse" />
+        <Skeleton className="ml-auto h-10 w-2/3 animate-none motion-safe:animate-pulse" />
+        <Skeleton className="h-10 w-1/2 animate-none motion-safe:animate-pulse" />
+        <Skeleton className="ml-auto h-16 w-3/5 animate-none motion-safe:animate-pulse" />
       </div>
     );
   }
   if (!shop || !thread) {
+    // 说明放在聊天内容开始的位置，按内容高度占位，不在整栏里上下居中
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
-        <MessageSquareIcon className="size-8 text-muted-foreground" />
-        <p className="font-medium">{!hasShopSelection || !shop ? "先在左栏选一家店" : "选一个买家，或新建买家"}</p>
-        <Hint className="max-w-sm">这里以买家视角显示整段聊天：买家发的消息在右侧，卖家（Shopilot 经平台接口发出）的消息与卡片在左侧。</Hint>
+      <div className="p-4">
+        <div className="flex items-start gap-3 rounded-(--semantic-radius-lg) bg-card p-4 shadow-field">
+          <MessageSquareIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <div className="min-w-0">
+            <p className="font-medium">{!hasShopSelection || !shop ? "先在左栏选一家店" : "选一个买家，或新建买家"}</p>
+            <Hint className="mt-1 max-w-prose leading-5 text-pretty">这里以买家视角显示整段聊天：买家发的消息在右侧，卖家（Shopilot 经平台接口发出）的消息与卡片在左侧。</Hint>
+          </div>
+        </div>
       </div>
     );
   }
@@ -51,10 +56,10 @@ function Conversation({ shop, thread, data }: { shop: SimShop; thread: SimThread
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
-        <h2 className="text-base font-semibold">{thread.buyerName}</h2>
+        <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{thread.buyerName}</h2>
         <PlatformBadge platform={shop.platform} market={shop.region} />
         <span className="text-xs text-muted-foreground">{lang}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">会话 {thread.conversationId}</span>
+        <span className="min-w-0 text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">会话 {thread.conversationId}</span>
         {shop.platform === "tiktok" && (
           <span className="text-xs text-muted-foreground">
             {!thread.started ? "会话段未开始" : thread.sessionOpen ? `会话段进行中 ${thread.sessionId ?? ""}` : "会话段已被 End Session 结束，买家再开口会开新段"}
@@ -68,7 +73,8 @@ function Conversation({ shop, thread, data }: { shop: SimShop; thread: SimThread
             : `这家店没有配置${shop.platform === "shopee" ? "推送回调" : " webhook"}：动作只改模拟数据，不会推送。`}
         </p>
       )}
-      <div ref={listRef} className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-4 py-4" aria-live="polite">
+      {/* 宽屏消息列表在聊天栏内滚动；窄屏聊天栏随消息变高、由整页滚动，这里不做滚动容器 */}
+      <div ref={listRef} className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-4 py-4 max-lg:overflow-visible!" aria-live="polite">
         {data.messages.length === 0 ? (
           <div className="m-auto max-w-xs text-center">
             <p className="font-medium">这个买家还没开口</p>
