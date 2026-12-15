@@ -36,6 +36,7 @@ export const QUEUES = {
   // 定时任务（cron 驱动，每个都是单例）
   "inbound.sweep": { policy: "stately" as const, expireInSeconds: 60, retryLimit: 0 },
   // 只读接入的店：一次任务拉两轮（中间等 30 秒），单例不重叠
+  "inbound.reconcile": { policy: "stately" as const, expireInSeconds: 900, retryLimit: 0 },
   "inbound.poll": { policy: "stately" as const, expireInSeconds: 180, retryLimit: 0 },
   "token.refresh": { policy: "stately" as const, expireInSeconds: 120, retryLimit: 0 },
   "shop.metrics": { policy: "stately" as const, expireInSeconds: 120, retryLimit: 0 },
@@ -60,6 +61,8 @@ export const QUEUES = {
   "learning.pick": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // 按卡体检：每商户最多 10 张卡，建任务后交给 learning.analyze；不重试，第二天再体检
   "card.review": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
+  // 接待质检：按商户日幂等抽样，每轮至多处理 20 个待判样本。
+  "quality.sweep": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // AI 质量周指标：逐商户算上一周并判断是否暂停 Agent 自动改卡；不重试，重跑覆盖同一周
   "ai.quality_weekly": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
 } as const;
@@ -68,6 +71,7 @@ export type QueueName = keyof typeof QUEUES;
 
 export const SCHEDULES: Partial<Record<QueueName, string>> = {
   "inbound.sweep": "* * * * *",
+  "inbound.reconcile": "*/10 * * * *",
   "inbound.poll": "* * * * *",
   "token.refresh": "*/10 * * * *",
   "shop.metrics": "7 * * * *",
@@ -89,6 +93,7 @@ export const SCHEDULES: Partial<Record<QueueName, string>> = {
   "knowledge.qa_embed": "*/5 * * * *",
   "learning.pick": "20 19 * * *",
   "card.review": "40 19 * * *",
+  "quality.sweep": "6-59/10 * * * *",
   "ai.quality_weekly": "30 0 * * 1",
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { handoffVerdict, parseModelOutput } from "@/server/ai/draft";
-import { citationsFrom, keywordTerms, mergeRoutes, type RetrievalOutcome, type RetrievedChunk } from "./retrieve";
+import { citationsFrom, keywordTerms, mergeRoutes, pickDocs, type RetrievalOutcome, type RetrievedChunk, type RouteAttempt, type RouteResult } from "./retrieve";
 import { stubChunkTexts } from "./stub";
 
 const chunk = (id: string, doc = `doc-${id}`): RetrievedChunk => ({ chunkId: id, documentId: doc, name: `${doc}.pdf`, fileId: "f", chunkNo: 1, text: id, score: 0.5, vectorScore: 0.5, keywordScore: null });
@@ -34,6 +34,49 @@ describe("两路合并（§12.8）", () => {
   it("一路失败时只用另一路", () => {
     expect(mergeRoutes(null, [chunk("b1"), chunk("b2")]).map((m) => m.chunk.chunkId)).toEqual(["b1", "b2"]);
     expect(mergeRoutes([chunk("a1")], null).map((m) => m.n)).toEqual([1]);
+  });
+});
+
+describe("判分后的资料入选（§12.8「判分与回退」）", () => {
+  const ids = (xs: string[]) => xs.map((x) => chunk(x));
+  const attempt = (kind: RouteAttempt["kind"], chunks: RetrievedChunk[]): RouteAttempt => ({ kind, mode: "hybrid", latencyMs: 1, error: null, chunks });
+  const route = (kind: RouteAttempt["kind"], base: string[], wide: string[] | null): RouteResult => ({ attempt: attempt(kind, ids(base)), chunks: ids(base), wide: wide && ids(wide) });
+
+  it("判分成功：按判分结果编号 1 起，命中明细换成两路扩大候选，入选的分块都在明细里，依据按编号对上", () => {
+    const rw = route("rewritten", ["a1", "a2"], ["a1", "a2", "a3", "a4"]);
+    const og = route("original", ["b1"], ["b1", "b2", "a3"]);
+    const r = pickDocs(rw, og, ids(["a3", "b2", "a1"]));
+    expect(r.merged.map((m) => [m.n, m.chunk.chunkId])).toEqual([
+      [1, "a3"],
+      [2, "b2"],
+      [3, "a1"],
+    ]);
+    expect(r.routes.map((a) => a.chunks.map((c) => c.chunkId))).toEqual([
+      ["a1", "a2", "a3", "a4"],
+      ["b1", "b2", "a3"],
+    ]);
+    const shown = new Set(r.routes.flatMap((a) => a.chunks.map((c) => c.chunkId)));
+    expect(r.merged.every((m) => shown.has(m.chunk.chunkId))).toBe(true);
+    expect(citationsFrom({ merged: r.merged } as RetrievalOutcome, [2, 9])).toEqual([{ n: 2, kind: "document", documentId: "doc-b2", name: "doc-b2.pdf" }]);
+  });
+
+  it("判分没开或失败：同不判分，命中明细是两路基础结果，两路交替合并", () => {
+    const rw = route("rewritten", ["a1", "a2"], ["a1", "a2", "a3"]);
+    const og = route("original", ["b1", "a1"], ["b1", "a1", "b2"]);
+    const r = pickDocs(rw, og, null);
+    expect(r.routes).toEqual([rw.attempt, og.attempt]);
+    expect(r.merged).toEqual(mergeRoutes(rw.chunks, og.chunks));
+    const plain = route("rewritten", ["a1"], null);
+    expect(pickDocs(plain, null, null)).toEqual({ routes: [plain.attempt], merged: mergeRoutes(plain.chunks, null) });
+  });
+
+  it("一路查询出错：这一路明细照旧为空并记失败，另一路照常", () => {
+    const failed: RouteResult = { attempt: { ...attempt("rewritten", []), error: "boom" }, chunks: null, wide: null };
+    const og = route("original", ["b1"], ["b1", "b2"]);
+    const r = pickDocs(failed, og, ids(["b2"]));
+    expect(r.routes[0]).toEqual(failed.attempt);
+    expect(r.routes[1].chunks.map((c) => c.chunkId)).toEqual(["b1", "b2"]);
+    expect(r.merged.map((m) => m.chunk.chunkId)).toEqual(["b2"]);
   });
 });
 

@@ -151,6 +151,9 @@ export function LoginForm() {
     return (
       <form onSubmit={verifySecondFactor} noValidate className="flex flex-col gap-5">
         <div>
+          <p lang="en" className="mb-1 text-xs font-medium text-(--semantic-color-text-tertiary)">
+            Two-step verification
+          </p>
           <h1 className="text-2xl font-semibold tracking-tight">两步验证</h1>
           <p className="mt-1 text-sm text-muted-foreground">{backup ? "输入开启两步验证时保存的备用码，每个备用码只能用一次。" : "打开验证器 App，输入 6 位验证码。"}</p>
         </div>
@@ -181,8 +184,11 @@ export function LoginForm() {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       <div>
+        <p lang="en" className="mb-1 text-xs font-medium text-(--semantic-color-text-tertiary)">
+          Sign in
+        </p>
         <h1 className="text-2xl font-semibold tracking-tight">登录 Shopilot</h1>
-        <p className="mt-1 text-sm text-muted-foreground">多商户聚合客服</p>
+        <p className="mt-1 text-sm text-muted-foreground">用工作邮箱进入你的店铺与会话</p>
       </div>
       {params.get("reset") === "done" ? (
         <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
@@ -240,7 +246,7 @@ export function LoginForm() {
         {busy && <Spinner />}
         {locked ? `登录（${mmss(lockLeft)} 后可再试）` : "登录"}
       </Button>
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="border-t border-border pt-5 text-center text-sm text-muted-foreground">
         还没有商户？
         <Link href="/signup" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
           注册商户

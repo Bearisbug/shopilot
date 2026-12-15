@@ -11,6 +11,7 @@ import { MIN_SAMPLE } from "@/contracts/dashboard";
 import { inTz } from "@/lib/format";
 import { useAgentStatus } from "../reception/knowledge/cards-ui";
 import { num } from "./dashboard-lib";
+import { Metric } from "./dashboard-panels";
 
 type Week = AgentStatus["weeks"][number];
 type R = Week["adoption"];
@@ -57,7 +58,7 @@ export function AiQualityPanel({ tz }: { tz: string }) {
               <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
               <p className="min-w-0 [overflow-wrap:anywhere]">
                 Agent 自动改卡已暂停：{s.paused.reason ?? "AI 质量周指标连续回落"}（{inTz(s.paused.at, tz, "M 月 d 日")}起）。改卡改为先审，管理员在
-                <Link href="/reception/knowledge?tab=cards" className="focus-ring mx-1 rounded-sm text-(--semantic-color-text-link) underline-offset-2 hover:underline">
+                <Link href="/knowledge?tab=cards" className="focus-ring mx-1 rounded-sm text-(--semantic-color-text-link) underline-offset-2 hover:underline">
                   知识库「经验卡」
                 </Link>
                 恢复。
@@ -73,18 +74,20 @@ export function AiQualityPanel({ tz }: { tz: string }) {
           ) : (
             <>
               {last && (
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                   {SERIES.map((x, i) => (
-                    <div key={x.key} className="min-w-0">
-                      <dt className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                        {colors && <Marker shape={x.shape} color={colors.series[i]} />}
-                        {x.label}
-                      </dt>
-                      <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{rate(last[x.key]) === null ? <span className="text-muted-foreground">数据不足</span> : `${rate(last[x.key])}%`}</dd>
-                      <dd className="text-xs text-muted-foreground tabular-nums">
-                        {weekText(last)} · 样本 {num(last[x.key].den)}
-                      </dd>
-                    </div>
+                    <Metric
+                      key={x.key}
+                      className="py-3 first:pt-0 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0"
+                      label={
+                        <span className="inline-flex items-center gap-1.5">
+                          {colors && <Marker shape={x.shape} color={colors.series[i]} />}
+                          {x.label}
+                        </span>
+                      }
+                      value={rate(last[x.key]) === null ? <span className="text-muted-foreground">数据不足</span> : `${rate(last[x.key])}%`}
+                      note={`${weekText(last)} · 样本 ${num(last[x.key].den)}`}
+                    />
                   ))}
                 </dl>
               )}

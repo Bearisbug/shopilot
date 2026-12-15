@@ -1,0 +1,185 @@
+/* 官网首屏之后各区块（site-sections.tsx、modes-demo.tsx）自己的样式。基础类（.site-section、.site-panel、.site-rule-t 等）在 site.css。
+   数值只取 brand/tokens.css 的变量；细线用 inset 阴影画（VIS-020）。 */
+
+/* ---------- 细线 ----------
+   border-subtle 在浅暖灰（muted）底上和背景几乎一样，muted 区块与小标签改用它与控件边框的混色 */
+.site-on-muted,
+.site-chip {
+  --site-line: color-mix(in oklab, var(--semantic-color-border-control) 40%, var(--semantic-color-border-subtle));
+}
+.site-divided > * + *,
+.site-topline {
+  box-shadow: inset 0 var(--semantic-layout-hairline) 0 var(--site-line, var(--semantic-color-border-subtle));
+}
+.site-chip {
+  box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--site-line);
+}
+
+/* 示意图里的按钮外观：不是按钮，不接指针（也就没有悬停态），不进 Tab 序 */
+.site-fake {
+  pointer-events: none;
+}
+
+/* ---------- 买家与订单示意：会话阶段的四段进度 ---------- */
+.site-stages > li {
+  box-shadow: inset 0 var(--primitive-dimension-space-1) 0 var(--semantic-color-border-subtle);
+}
+.site-stages > li[data-done] {
+  box-shadow: inset 0 var(--primitive-dimension-space-1) 0 var(--semantic-color-text-link);
+}
+
+/* ---------- 经验卡示意：第一步之后的分支用折线挂在第一步下面 ----------
+   竖线落在第一步标签下方（距起点 space-3），每个分支一段拐到自己标签的中线（标签高 1.5rem，中线在 space-3） */
+.site-steps {
+  display: grid;
+  gap: var(--primitive-dimension-space-3);
+}
+.site-steps > li {
+  position: relative;
+}
+.site-steps > li + li {
+  margin-inline-start: var(--primitive-dimension-space-3);
+  padding-inline-start: var(--primitive-dimension-space-5);
+}
+.site-steps > li + li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(-1 * var(--primitive-dimension-space-3));
+  block-size: calc(2 * var(--primitive-dimension-space-3));
+  inline-size: var(--primitive-dimension-space-3);
+  border-end-start-radius: var(--semantic-radius-sm);
+  box-shadow:
+    inset var(--semantic-layout-hairline) 0 0 var(--semantic-color-border-control),
+    inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--semantic-color-border-control);
+}
+.site-steps > li + li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: var(--primitive-dimension-space-3) 0;
+  inline-size: var(--primitive-dimension-space-1);
+  box-shadow: inset var(--semantic-layout-hairline) 0 0 var(--semantic-color-border-control);
+}
+
+/* ---------- 接待档位对照表（RESP-034）：宽时三列表格，窄容器里每档一组，列名注入到每格前面 ---------- */
+.site-modes-table {
+  container-type: inline-size;
+}
+.site-modes-table table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.site-modes-table caption {
+  caption-side: top;
+  text-align: start;
+  padding-block-end: var(--primitive-dimension-space-4);
+  font-size: var(--primitive-dimension-font-size-18);
+  font-weight: var(--primitive-font-weight-semibold);
+}
+.site-modes-table :is(th, td) {
+  padding-block: var(--primitive-dimension-space-4);
+  padding-inline: 0 var(--primitive-dimension-space-6);
+  text-align: start;
+  vertical-align: top;
+}
+.site-modes-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+.site-modes-table thead th {
+  padding-block-start: 0;
+  padding-block-end: var(--primitive-dimension-space-3);
+  font-size: var(--primitive-dimension-font-size-12);
+  font-weight: var(--primitive-font-weight-semibold);
+  color: var(--semantic-color-text-secondary);
+  box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--semantic-color-border-control);
+}
+.site-modes-table tbody > tr > * {
+  box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--site-line, var(--semantic-color-border-subtle));
+}
+.site-modes-table tbody th {
+  inline-size: 20%;
+  font-weight: var(--primitive-font-weight-semibold);
+}
+@container (inline-size < 36rem) {
+  .site-modes-table :is(table, caption, tbody, tr, th, td) {
+    display: block;
+  }
+  .site-modes-table thead {
+    display: none;
+  }
+  .site-modes-table tbody > tr {
+    padding-block: var(--primitive-dimension-space-4);
+    box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--site-line, var(--semantic-color-border-subtle));
+  }
+  .site-modes-table tbody > tr > * {
+    inline-size: auto;
+    padding: 0;
+    box-shadow: none;
+  }
+  .site-modes-table td {
+    margin-block-start: var(--primitive-dimension-space-2);
+  }
+  .site-modes-table td::before {
+    display: block;
+    font-size: var(--primitive-dimension-font-size-12);
+    font-weight: var(--primitive-font-weight-semibold);
+    color: var(--semantic-color-text-secondary);
+  }
+  .site-modes-table td[data-col="ai"]::before {
+    content: var(--site-col-ai);
+  }
+  .site-modes-table td[data-col="agent"]::before {
+    content: var(--site-col-agent);
+  }
+}
+
+/* ---------- 常见问题（INT-094、INT-095）：去掉默认三角，换成随开合旋转的箭头；减少动效时不过渡 ---------- */
+.site-faq summary {
+  list-style: none;
+}
+.site-faq summary::-webkit-details-marker {
+  display: none;
+}
+.site-faq-icon {
+  rotate: -90deg;
+}
+.site-faq-icon:dir(rtl) {
+  rotate: 90deg;
+}
+.site-faq details[open] > summary .site-faq-icon {
+  rotate: 0deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-faq-icon {
+    transition: rotate var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
+  }
+}
+
+/* 强制颜色模式不画阴影：细线、小标签、进度与连线改用系统色边框 */
+@media (forced-colors: active) {
+  .site-divided > * + *,
+  .site-topline {
+    border-block-start: 1px solid CanvasText;
+  }
+  .site-chip {
+    border: 1px solid CanvasText;
+  }
+  .site-stages > li {
+    border-block-start: var(--primitive-dimension-space-1) solid GrayText;
+  }
+  .site-stages > li[data-done] {
+    border-block-start-color: Highlight;
+  }
+  .site-steps > li + li::before {
+    border-inline-start: 1px solid CanvasText;
+    border-block-end: 1px solid CanvasText;
+  }
+  .site-steps > li + li:not(:last-child)::after {
+    border-inline-start: 1px solid CanvasText;
+  }
+  .site-modes-table :is(thead th, tbody > tr > *) {
+    border-block-end: 1px solid CanvasText;
+  }
+}

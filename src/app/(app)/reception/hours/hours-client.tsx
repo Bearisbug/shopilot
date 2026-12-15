@@ -22,7 +22,7 @@ import {
 import { PageActions } from "@/components/shell/app-shell";
 import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -108,12 +108,13 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
       <form id={FORM_ID} noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-4">
         <Panel>
           <PanelHeader title="工作时间" description="决定每家店用「工作时间内」还是「工作时间外」的模式" />
-          <FieldGroup>
+          {/* 宽屏左边周排班、右边时区与节假日；窄屏按时区 → 排班 → 节假日顺序排 */}
+          <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
             <Controller
               name="timezone"
               control={form.control}
               render={({ field }) => (
-                <Field className="max-w-sm">
+                <Field className="max-w-sm lg:col-start-2 lg:row-start-1 lg:max-w-none">
                   <FieldLabel htmlFor="rcp-timezone">时区</FieldLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <SelectTrigger id="rcp-timezone" className="w-full">
@@ -131,7 +132,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                 </Field>
               )}
             />
-            <div role="group" aria-label="周排班">
+            <div role="group" aria-label="周排班" className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
               <ul className="flex flex-col">
                 {WEEK_DAYS.map((day) => (
                   <Controller
@@ -141,11 +142,11 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                     render={({ field }) => {
                       const err = errors.schedule?.[day]?.end?.message ?? errors.schedule?.[day]?.start?.message;
                       return (
-                        <li className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-1.5 last:border-0">
-                          <span className="w-8 text-sm">{DAY_LABEL[day]}</span>
+                        <li className="grid min-h-11 grid-cols-[2.5rem_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b border-border py-1.5 last:border-0 sm:gap-x-4">
+                          <span className="text-sm">{DAY_LABEL[day]}</span>
                           <Switch checked={field.value.on} onCheckedChange={(on) => field.onChange({ ...field.value, on })} aria-label={`${DAY_LABEL[day]}工作`} />
                           {field.value.on ? (
-                            <span className="flex items-center gap-2">
+                            <span className="flex min-w-0 items-center gap-2">
                               <Input
                                 type="time"
                                 value={field.value.start}
@@ -153,7 +154,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                                 onBlur={field.onBlur}
                                 aria-label={`${DAY_LABEL[day]}开始时间`}
                                 aria-invalid={Boolean(err)}
-                                className="h-8 w-36 tabular-nums"
+                                className="h-8 w-full max-w-36 min-w-0 tabular-nums"
                               />
                               <span className="text-muted-foreground">–</span>
                               <Input
@@ -163,13 +164,13 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                                 onBlur={field.onBlur}
                                 aria-label={`${DAY_LABEL[day]}结束时间`}
                                 aria-invalid={Boolean(err)}
-                                className="h-8 w-36 tabular-nums"
+                                className="h-8 w-full max-w-36 min-w-0 tabular-nums"
                               />
                             </span>
                           ) : (
                             <span className="text-sm text-muted-foreground">休息，按工作时间外处理</span>
                           )}
-                          {err && <FieldError>{err}</FieldError>}
+                          {err && <FieldError className="col-span-full sm:col-start-3">{err}</FieldError>}
                         </li>
                       );
                     }}
@@ -180,20 +181,24 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
             <Controller
               name="holidays"
               control={form.control}
-              render={({ field }) => <HolidayEditor value={field.value} onChange={field.onChange} error={firstError(errors.holidays)} timezone={timezone} />}
+              render={({ field }) => (
+                <div className="lg:col-start-2 lg:row-start-2">
+                  <HolidayEditor value={field.value} onChange={field.onChange} error={firstError(errors.holidays)} timezone={timezone} />
+                </div>
+              )}
             />
-          </FieldGroup>
+          </div>
         </Panel>
 
         <Panel>
           <PanelHeader title="转人工" description="命中任一条件就转人工；auto 模式转人工时 AI 先回一句安抚，买家不会被晾着" />
-          <FieldGroup>
+          <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
             <Controller
               name="keywords"
               control={form.control}
               render={({ field }) => <KeywordEditor value={field.value} onChange={field.onChange} error={firstError(errors.keywords)} />}
             />
-            <Field className="max-w-sm" data-invalid={Boolean(errors.confidenceThreshold)}>
+            <Field className="max-w-sm lg:max-w-none" data-invalid={Boolean(errors.confidenceThreshold)}>
               <FieldLabel htmlFor="rcp-threshold">低于这个置信度转人工</FieldLabel>
               <Input
                 id="rcp-threshold"
@@ -209,7 +214,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
               <FieldDescription>AI 自评置信度低于它时不出稿，会话进待认领；0.50 到 0.95，默认 0.60</FieldDescription>
               {errors.confidenceThreshold && <FieldError>{errors.confidenceThreshold.message}</FieldError>}
             </Field>
-          </FieldGroup>
+          </div>
         </Panel>
 
         <Panel>
@@ -297,6 +302,7 @@ function KeywordEditor({ value, onChange, error }: { value: string[]; onChange: 
       <div className="flex max-w-md gap-2">
         <Input
           id="rcp-keyword"
+          className="min-w-0"
           value={input}
           onChange={(e) => {
             setInput(e.target.value);
@@ -365,7 +371,7 @@ function HolidayEditor({ value, onChange, error, timezone }: { value: string[]; 
             setDate(e.target.value);
             setHint(null);
           }}
-          className="w-44 tabular-nums"
+          className="min-w-0 flex-1 tabular-nums sm:max-w-44"
           disabled={full}
         />
         <Button type="button" variant="outline" onClick={add} disabled={full}>

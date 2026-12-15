@@ -65,7 +65,8 @@ function useReplyDialog() {
   };
 }
 
-export function QuickRepliesPanel() {
+/** readOnly：没有 reception.manage 的成员只看列表和全文，不出新增、编辑、删除 */
+export function QuickRepliesPanel({ readOnly = false }: { readOnly?: boolean }) {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["quick-replies"], queryFn: () => api.get<QuickReplyList>("/api/v1/quick-replies") });
   const dialog = useReplyDialog();
@@ -86,18 +87,20 @@ export function QuickRepliesPanel() {
 
   return (
     <Panel>
-      <PanelHeader title="快捷回复" description="客服在工作台的快捷回复弹层里按阶段点选，内容插入输入框，不会直接发送">
-        <Button variant="outline" size="sm" onClick={() => dialog.openFor()}>
-          <PlusIcon />
-          新增快捷回复
-        </Button>
+      <PanelHeader title="快捷回复" description={readOnly ? "在工作台的快捷回复弹层里按阶段点选，内容插入输入框，不会直接发送；由管理员维护" : "客服在工作台的快捷回复弹层里按阶段点选，内容插入输入框，不会直接发送"}>
+        {!readOnly && (
+          <Button variant="outline" size="sm" onClick={() => dialog.openFor()}>
+            <PlusIcon />
+            新增快捷回复
+          </Button>
+        )}
       </PanelHeader>
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
         <LoadingRows rows={3} />
       ) : items.length === 0 ? (
-        <EmptyState icon={MessageSquareTextIcon} title="还没有快捷回复" description="按售前、售中、售后或通用分组添加常用回复，客服在工作台点一下就插入输入框。" />
+        <EmptyState icon={MessageSquareTextIcon} title="还没有快捷回复" description={readOnly ? "管理员添加后会列在这里，工作台的快捷回复弹层里也能点选。" : "按售前、售中、售后或通用分组添加常用回复，客服在工作台点一下就插入输入框。"} />
       ) : (
         <Table>
           <TableHeader>
@@ -105,9 +108,11 @@ export function QuickRepliesPanel() {
               <TableHead className="w-48">标题</TableHead>
               <TableHead className="w-20">阶段</TableHead>
               <TableHead>内容</TableHead>
-              <TableHead className="w-24">
-                <span className="sr-only">操作</span>
-              </TableHead>
+              {!readOnly && (
+                <TableHead className="w-24">
+                  <span className="sr-only">操作</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -119,25 +124,27 @@ export function QuickRepliesPanel() {
                 </TableCell>
                 <TableCell>{QR_STAGE_LABEL[r.stage]}</TableCell>
                 <TableCell className="max-w-0">
-                  <p className="line-clamp-2 text-sm whitespace-normal text-muted-foreground">{r.text}</p>
+                  <p className={cn("text-sm text-muted-foreground", readOnly ? "whitespace-pre-wrap" : "line-clamp-2 whitespace-normal")}>{r.text}</p>
                 </TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon-sm" aria-label={`编辑「${r.title}」`} onClick={() => dialog.openFor(r.id)}>
-                      <PencilIcon />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" aria-label={`删除「${r.title}」`} onClick={() => setDeleting(r)}>
-                      <Trash2Icon />
-                    </Button>
-                  </div>
-                </TableCell>
+                {!readOnly && (
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <Button variant="ghost" size="icon-sm" aria-label={`编辑「${r.title}」`} onClick={() => dialog.openFor(r.id)}>
+                        <PencilIcon />
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" aria-label={`删除「${r.title}」`} onClick={() => setDeleting(r)}>
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
         </Table>
       )}
 
-      <Dialog open={dialog.open} onOpenChange={(o) => !o && dialog.close()}>
+      <Dialog open={!readOnly && dialog.open} onOpenChange={(o) => !o && dialog.close()}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{dialog.replyId ? "编辑快捷回复" : "新增快捷回复"}</DialogTitle>

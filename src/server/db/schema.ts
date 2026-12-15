@@ -295,7 +295,7 @@ export const shop = pgTable(
     authRemindedAt: jsonb("auth_reminded_at").$type<string[]>().notNull().default([]),
     capabilities: jsonb("capabilities").$type<ShopCapabilities>().notNull(),
     lastInboundAt: ts("last_inbound_at"),
-    /** 只读接入店的拉取游标：inbound.poll 已处理到的最新消息时间 */
+    /** 只读店为实时轮询的最新消息时间，普通 Shopee 店为上次成功核对的截止时间 */
     pullCursorAt: ts("pull_cursor_at"),
     backfill: jsonb("backfill").$type<{ state: "pending" | "running" | "done" | "failed"; conversations: number; orders: number; error?: string }>().notNull().default({ state: "pending", conversations: 0, orders: 0 }),
     metrics: jsonb("metrics").$type<Record<string, unknown> | null>(),
@@ -1166,7 +1166,7 @@ export const knowledgeQa = pgTable(
     merchantId: merchantRef(),
     questions: text("questions").array().notNull(),
     answer: text("answer").notNull(),
-    /** 其他语言版本的回复：不参与检索，出稿时按本次回复语言替换 answer */
+    /** 其他语言版本：问法参与检索，出稿时按本次回复语言取问法和回复 */
     answerVariants: jsonb("answer_variants").$type<QaVariant[]>().notNull().default([]),
     /** 空数组 = 通用，适用全部产品 */
     productIds: uuid("product_ids").array().notNull().default(sql`'{}'::uuid[]`),
@@ -1521,3 +1521,149 @@ export const devKnowledgeStub = pgTable("dev_knowledge_stub", {
   sticky: boolean("sticky").notNull().default(false),
   updatedAt: updatedAt(),
 });
+
+// ---------- 质检（FLOW-QUALITY、REQ-OPS-001） ----------
+
+/** 平台规则命中（程序判定）：命中的消息、发出方与摘录；no_reply_12h 记的是没等到回复的那条买家消息 */
+export type QualityRuleHitRow = {
+  rule: "off_platform" | "review_incentive" | "abusive" | "no_reply_12h";
+  messageId: string;
+  senderRole: "buyer" | "agent" | "ai" | "platform_human";
+  excerpt: string;
+  at: string;
+};
+/** 事实初判的依据：引用到的已发布问答在初判当时的快照 */
+export type QualityEvidenceRow = { n: number; qaId: string; question: string; answer: string };
+
+/** 质检抽样日：商户 × 商户时区的一天一行；有这一行就表示那天已经抽过，不再重抽 */
+export const qualityDay = pgTable(
+  "quality_day",
+  {
+    merchantId: merchantRef(),
+    day: date("day", { mode: "string" }).notNull(),
+    /** 当天可抽的会话段（已结束、非回补、有成员回复）与实际抽中的段数 */
+    eligible: integer("eligible").notNull().default(0),
+    sampled: integer("sampled").notNull().default(0),
+    sampledAt: ts("sampled_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.day] })],
+);
+
+/** 质检样本：抽中的一段会话。平台规则与事实初判分列；组长复核的结论、依据、复核人与时间记在同一行，改判时覆盖并写审计 */
+export const qualitySample = pgTable(
+  "quality_sample",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shop.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    segmentId: uuid("segment_id")
+      .notNull()
+      .unique()
+      .references(() => segment.id, { onDelete: "cascade" }),
+    /** 被抽的人：这段里发本方消息最多的成员 */
+    memberId: uuid("member_id").references(() => membership.id, { onDelete: "set null" }),
+    /** 会话段结束的那天（商户时区） */
+    day: date("day", { mode: "string" }).notNull(),
+    segmentEndedAt: ts("segment_ended_at").notNull(),
+    ruleHits: jsonb("rule_hits").$type<QualityRuleHitRow[]>().notNull().default([]),
+    ruleCheckedAt: ts("rule_checked_at").notNull(),
+    /** pending 还没初判；checked 已初判；no_basis 没有可对照的已发布问答，不判对错；failed 检索或 AI 出错，等于未检 */
+    factStatus: text("fact_status", { enum: ["pending", "checked", "no_basis", "failed"] }).notNull().default("pending"),
+    factVerdict: text("fact_verdict", { enum: ["pass", "fail", "unsure"] }),
+    factReason: text("fact_reason"),
+    factEvidence: jsonb("fact_evidence").$type<QualityEvidenceRow[]>().notNull().default([]),
+    /** 初判指出的那条本方回复 */
+    factMessageId: uuid("fact_message_id"),
+    factModel: text("fact_model"),
+    factError: text("fact_error"),
+    factCheckedAt: ts("fact_checked_at"),
+    /** 组长复核：平台规则只在有命中时填（确认违规或误判）；事实三选一；答错时记该谁改 */
+    reviewRule: text("review_rule", { enum: ["confirmed", "dismissed"] }),
+    reviewFact: text("review_fact", { enum: ["correct", "incorrect", "no_basis"] }),
+    reviewAttribution: text("review_attribution", { enum: ["person", "team", "knowledge", "ai"] }),
+    reviewNote: text("review_note"),
+    reviewedBy: uuid("reviewed_by").references(() => membership.id, { onDelete: "set null" }),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: ts("reviewed_at"),
+    version: integer("version").notNull().default(1),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("quality_sample_merchant_day_idx").on(t.merchantId, t.day),
+    index("quality_sample_member_idx").on(t.memberId, t.reviewedAt),
+    index("quality_sample_fact_pending_idx").on(t.factStatus, t.createdAt),
+  ],
+);
+
+// ---------- 买家之声（FLOW-VOC、REQ-OPS-002） ----------
+
+/** 买家之声纠错：组长、管理员把 AI 打错的会话段改对，一段一条，再存覆盖、改回原样即删；统计按改后的标签重算，not_buyer 的段从统计里剔除 */
+export const vocCorrection = pgTable(
+  "voc_correction",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    segmentId: uuid("segment_id")
+      .notNull()
+      .unique()
+      .references(() => segment.id, { onDelete: "cascade" }),
+    /** 改成的问题类别；为空表示类别沿用 AI 的 */
+    categoryId: uuid("category_id").references(() => issueCategory.id, { onDelete: "set null" }),
+    /** productSet = true 时产品改成 productId，productId 为空表示改成「未识别产品」 */
+    productSet: boolean("product_set").notNull().default(false),
+    productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
+    /** 不是买家的问题：统计里剔除 */
+    notBuyer: boolean("not_buyer").notNull().default(false),
+    correctedBy: uuid("corrected_by").references(() => membership.id, { onDelete: "set null" }),
+    correctedAt: ts("corrected_at").notNull().defaultNow(),
+  },
+  (t) => [index("voc_correction_merchant_idx").on(t.merchantId)],
+);
+
+/** 跟踪专题：按一个产品、问题类别或市场从起始周往后逐周跟踪；结束跟踪后停在结束那周 */
+export const vocTopic = pgTable(
+  "voc_topic",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    title: text("title").notNull(),
+    productId: uuid("product_id").references(() => product.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id").references(() => issueCategory.id, { onDelete: "cascade" }),
+    market: text("market"),
+    /** 起始周的周一（商户时区） */
+    fromWeek: date("from_week", { mode: "string" }).notNull(),
+    createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    stoppedAt: ts("stopped_at"),
+  },
+  (t) => [index("voc_topic_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+/**
+ * 买家之声分享网页：收到链接的人免登录打开，只看脱敏汇总（数字与类别、产品、市场名，不含会话文字、买家、店铺、订单号、链接）。
+ * summary 在分享时把内容存进 snapshot、之后不变；topic 每次打开按分享人当时的店铺范围（shopIds，null = 全部店铺）重算。停止后链接打不开
+ */
+export const vocShare = pgTable(
+  "voc_share",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    token: text("token").notNull().unique(),
+    kind: text("kind", { enum: ["summary", "topic"] }).notNull(),
+    title: text("title").notNull(),
+    topicId: uuid("topic_id").references(() => vocTopic.id, { onDelete: "cascade" }),
+    shopIds: uuid("shop_ids").array(),
+    snapshot: jsonb("snapshot"),
+    createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    revokedAt: ts("revoked_at"),
+    views: integer("views").notNull().default(0),
+    lastViewedAt: ts("last_viewed_at"),
+  },
+  (t) => [index("voc_share_merchant_idx").on(t.merchantId, t.createdAt)],
+);

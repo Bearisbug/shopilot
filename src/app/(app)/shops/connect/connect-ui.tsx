@@ -10,7 +10,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { ASSIST_STEPS, assistBody, type AssistBody, type ConnectDraft, type DraftBody, type PlatformKey } from "@/contracts/shops";
-import { PageActions } from "@/components/shell/app-shell";
+import { PageActions, PageActionSlot } from "@/components/shell/app-shell";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -67,16 +67,17 @@ export function SaveDraftAction({ platform, body }: { platform: PlatformKey; bod
 
 export function ConnectHeader({ subtitle, back = "/shops" }: { subtitle: React.ReactNode; back?: string }) {
   return (
-    <div className="flex items-start gap-3 pt-2 pb-5">
+    <div className="flex flex-wrap items-start gap-3 pt-2 pb-5">
       <Button asChild variant="ghost" size="icon-sm" className="mt-0.5">
         <Link href={back} aria-label="返回">
           <ArrowLeftIcon className="size-5" />
         </Link>
       </Button>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-[1_1_14rem]">
         <h1 className="text-2xl font-semibold tracking-tight text-balance">接入平台应用</h1>
         <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       </div>
+      <PageActionSlot />
     </div>
   );
 }
@@ -100,34 +101,54 @@ export function Stepper({ platform, current }: { platform: PlatformKey | null; c
   ];
   const order: StepKey[] = ["platform", "guide", "credentials", "auth", "probe"];
   const at = order.indexOf(current);
+  const numbered = steps.filter((s) => s.n !== null);
   return (
-    <ol className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-(--semantic-radius-lg) bg-card p-5 md:flex md:justify-between" aria-label="接入步骤">
-      {steps.map((s) => {
-        const idx = order.indexOf(s.key);
-        const state = idx < at ? "done" : idx === at ? "current" : "todo";
-        return (
-          <li key={s.key} aria-current={state === "current" ? "step" : undefined} className="flex min-w-0 items-center gap-3 md:flex-1">
-            <span
+    <div className="mb-4 rounded-(--semantic-radius-lg) bg-card p-4 md:p-5">
+      {/* 窄屏只显示当前步，其余步留给读屏；进度条按四步计 */}
+      <div aria-hidden className="mb-3 flex gap-1 md:hidden">
+        {numbered.map((s) => (
+          <span key={s.key} className={cn("h-1 flex-1 rounded-full", order.indexOf(s.key) <= at ? "bg-primary" : "bg-muted")} />
+        ))}
+      </div>
+      <ol className="flex flex-col md:flex-row md:items-center md:gap-3" aria-label="接入步骤">
+        {steps.map((s, i) => {
+          const idx = order.indexOf(s.key);
+          const state = idx < at ? "done" : idx === at ? "current" : "todo";
+          return (
+            <li
+              key={s.key}
+              aria-current={state === "current" ? "step" : undefined}
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-full text-sm tabular-nums",
-                state === "done" && "bg-(--semantic-color-surface-inverse) text-(--semantic-color-text-on-inverse)",
-                state === "current" && "bg-primary font-semibold text-primary-foreground",
-                state === "todo" && "border border-border text-muted-foreground",
+                "flex min-w-0 items-center gap-3 md:flex-1",
+                state !== "current" && "max-md:sr-only",
+                i < steps.length - 1 && "md:after:ms-1 md:after:h-px md:after:min-w-4 md:after:flex-1 md:after:bg-border",
               )}
             >
-              {state === "done" ? <CheckIcon className="size-4" aria-hidden /> : s.n === null ? <ClipboardListIcon className="size-4" aria-hidden /> : s.n}
-            </span>
-            <span className="min-w-0">
-              <span className={cn("block text-sm", state === "current" ? "font-semibold" : state === "todo" && "text-muted-foreground")}>
-                {s.title}
-                <span className="sr-only">{state === "done" ? "（已完成）" : state === "current" ? "（当前）" : ""}</span>
+              <span
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-full text-sm tabular-nums",
+                  state === "done" && "bg-(--semantic-color-surface-inverse) text-(--semantic-color-text-on-inverse)",
+                  state === "current" && "bg-primary font-semibold text-primary-foreground",
+                  state === "todo" && "border border-border text-muted-foreground",
+                )}
+              >
+                {state === "done" ? <CheckIcon className="size-4" aria-hidden /> : s.n === null ? <ClipboardListIcon className="size-4" aria-hidden /> : s.n}
               </span>
-              <span className="block truncate text-xs text-muted-foreground">{s.sub}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+              <span className="min-w-0">
+                <span className={cn("block text-sm", state === "current" ? "font-semibold" : state === "todo" && "text-muted-foreground")}>
+                  {s.title}
+                  <span className="sr-only">{state === "done" ? "（已完成）" : state === "current" ? "（当前）" : ""}</span>
+                </span>
+                <span className="flex min-w-0 gap-2 text-xs text-muted-foreground">
+                  {s.n !== null && <span className="shrink-0 md:hidden">第 {s.n} 步，共 4 步</span>}
+                  <span className="truncate">{s.sub}</span>
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

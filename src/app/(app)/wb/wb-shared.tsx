@@ -158,7 +158,7 @@ export function Citations({ items, className }: { items: DraftCitationItem[]; cl
           <Fragment key={`${c.kind}:${c.qaId ?? c.documentId}`}>
             {i > 0 && "、"}
             {c.available && canOpen ? (
-              <a href={qa ? `/reception/knowledge?tab=qa&qa=${c.qaId}` : `/reception/knowledge?tab=docs&doc=${c.documentId}`} target="_blank" rel="noopener" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
+              <a href={qa ? `/knowledge?tab=qa&qa=${c.qaId}` : `/knowledge?tab=docs&doc=${c.documentId}`} target="_blank" rel="noopener" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
                 {label}
                 <span className="sr-only">（在新标签打开）</span>
               </a>
@@ -193,7 +193,7 @@ export function DraftCardLine({ card, className }: { card: DraftCardItem | null;
       <p>
         经验卡：
         {!card.archived && card.cardId && can("knowledge.manage") ? (
-          <a href={`/reception/knowledge?tab=cards&card=${card.cardId}`} target="_blank" rel="noopener" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
+          <a href={`/knowledge?tab=cards&card=${card.cardId}`} target="_blank" rel="noopener" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
             {label}
             <span className="sr-only">（在新标签打开）</span>
           </a>

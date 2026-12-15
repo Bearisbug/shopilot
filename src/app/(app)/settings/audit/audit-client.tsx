@@ -22,6 +22,22 @@ const RANGES = [
   { value: "90d", label: "近 90 天" },
 ] as const;
 
+/** 胶囊下拉筛选（同工单数据页）：选了非默认值时用选中色 */
+function FilterSelect({ label, value, onChange, active, className, children }: { label: string; value: string; onChange: (v: string) => void; active: boolean; className?: string; children: React.ReactNode }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        className={cn("rounded-full px-3 data-[size=sm]:rounded-full", active && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)", className)}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>{children}</SelectContent>
+    </Select>
+  );
+}
+
 export function AuditClient({ me }: { me: Me }) {
   const [actorRaw, setActor] = useQueryParam("actor", "all");
   const [moduleRaw, setModule] = useQueryParam("module", "all");
@@ -57,49 +73,48 @@ export function AuditClient({ me }: { me: Me }) {
         </Button>
       </PageActions>
       <Panel>
-        <PanelHeader title="审计日志" description="配置、成员、店铺、工单、订单与售后等操作都会记录；系统任务与平台推送也会留痕">
-          <Select value={actor} onValueChange={setActor}>
-            <SelectTrigger size="sm" className="max-w-44" aria-label="按操作人筛选">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部操作人</SelectItem>
-              {(members.data?.members ?? []).map((m) => (
-                <SelectItem key={m.membershipId} value={m.membershipId}>
-                  {m.name}
-                  {m.status === "disabled" ? "（已停用）" : ""}
-                </SelectItem>
-              ))}
-              <SelectItem value="system">系统</SelectItem>
-              <SelectItem value="webhook">平台</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={moduleId} onValueChange={setModule}>
-            <SelectTrigger size="sm" aria-label="按模块筛选">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部模块</SelectItem>
-              {AUDIT_MODULES.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {AUDIT_MODULE_LABEL[m]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={range} onValueChange={setRange}>
-            <SelectTrigger size="sm" aria-label="时间范围">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {RANGES.map((r) => (
-                <SelectItem key={r.value} value={r.value}>
-                  {r.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </PanelHeader>
+        <PanelHeader title="审计日志" description="配置、成员、店铺、工单、订单与售后等操作都会记录；系统任务与平台推送也会留痕" />
+        <div className="flex flex-wrap items-center gap-2 border-t border-border py-3">
+          <FilterSelect label="按操作人筛选" value={actor} onChange={setActor} active={actor !== "all"} className="max-w-44">
+            <SelectItem value="all">全部操作人</SelectItem>
+            {(members.data?.members ?? []).map((m) => (
+              <SelectItem key={m.membershipId} value={m.membershipId}>
+                {m.name}
+                {m.status === "disabled" ? "（已停用）" : ""}
+              </SelectItem>
+            ))}
+            <SelectItem value="system">系统</SelectItem>
+            <SelectItem value="webhook">平台</SelectItem>
+          </FilterSelect>
+          <FilterSelect label="按模块筛选" value={moduleId} onChange={setModule} active={moduleId !== "all"}>
+            <SelectItem value="all">全部模块</SelectItem>
+            {AUDIT_MODULES.map((m) => (
+              <SelectItem key={m} value={m}>
+                {AUDIT_MODULE_LABEL[m]}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+          <FilterSelect label="时间范围" value={range} onChange={setRange} active={range !== "30d"}>
+            {RANGES.map((r) => (
+              <SelectItem key={r.value} value={r.value}>
+                {r.label}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+          {filtered && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-full text-muted-foreground"
+              onClick={() => {
+                setActor("all");
+                setModule("all");
+              }}
+            >
+              清除筛选
+            </Button>
+          )}
+        </div>
         {logs.isError ? (
           <ErrorState error={logs.error} onRetry={() => logs.refetch()} />
         ) : logs.isPending ? (
@@ -125,29 +140,37 @@ export function AuditClient({ me }: { me: Me }) {
           />
         ) : (
           <>
-            <Table>
+            <Table className="border-t border-border">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-28">时间</TableHead>
-                  <TableHead className="w-32">操作人</TableHead>
-                  <TableHead className="w-16">来源</TableHead>
-                  <TableHead className="w-28">模块</TableHead>
-                  <TableHead>操作</TableHead>
+                  <TableHead className="w-32 pl-0">时间</TableHead>
+                  <TableHead className="hidden w-32 md:table-cell">操作人</TableHead>
+                  <TableHead className="hidden w-16 lg:table-cell">来源</TableHead>
+                  <TableHead className="hidden w-28 lg:table-cell">模块</TableHead>
+                  <TableHead className="pr-0">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="text-muted-foreground tabular-nums">{inTz(r.createdAt, me.active.timezone)}</TableCell>
-                    <TableCell className="max-w-32 truncate">{r.actorName ?? "—"}</TableCell>
-                    <TableCell className={cn("text-xs", r.actorSource === "page" ? "text-muted-foreground" : "text-foreground")}>{AUDIT_SOURCE_LABEL[r.actorSource] ?? `未知（${r.actorSource}）`}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{AUDIT_MODULE_LABEL[r.module] ?? `未知（${r.module}）`}</TableCell>
-                    <TableCell className="whitespace-normal text-pretty">{r.summary}</TableCell>
+                    <TableCell className="py-3 pl-0 align-top text-muted-foreground tabular-nums">
+                      {inTz(r.createdAt, me.active.timezone)}
+                      <span className="mt-0.5 block max-w-32 truncate text-xs text-foreground md:hidden">{r.actorName ?? "—"}</span>
+                    </TableCell>
+                    <TableCell className="hidden max-w-32 truncate py-3 align-top md:table-cell">{r.actorName ?? "—"}</TableCell>
+                    <TableCell className={cn("hidden py-3 align-top text-xs lg:table-cell", r.actorSource === "page" ? "text-muted-foreground" : "text-foreground")}>{AUDIT_SOURCE_LABEL[r.actorSource] ?? `未知（${r.actorSource}）`}</TableCell>
+                    <TableCell className="hidden py-3 align-top text-xs text-muted-foreground lg:table-cell">{AUDIT_MODULE_LABEL[r.module] ?? `未知（${r.module}）`}</TableCell>
+                    <TableCell className="py-3 pr-0 align-top whitespace-normal text-pretty">
+                      {r.summary}
+                      <span className="mt-0.5 block text-xs text-muted-foreground lg:hidden">
+                        {AUDIT_SOURCE_LABEL[r.actorSource] ?? `未知（${r.actorSource}）`} · {AUDIT_MODULE_LABEL[r.module] ?? `未知（${r.module}）`}
+                      </span>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-            <div className="mt-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm text-muted-foreground">
               <span className="tabular-nums">已显示 {items.length} 条</span>
               {logs.hasNextPage ? (
                 <Button variant="outline" size="sm" disabled={logs.isFetchingNextPage} onClick={() => logs.fetchNextPage()}>

@@ -124,7 +124,7 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
               {shop ? (
                 <ShopOverride key={shop.id} me={me} shop={shop} override={override} base={data.merchant} onLive={setShopLive} />
               ) : (
-                <p className="mt-4 text-sm text-muted-foreground">
+                <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground">
                   {data.shops.length ? `已单独设置：${data.shops.map((o) => shops.find((s) => s.id === o.shopId)?.name ?? "已断开的店").join("、")}。选择店铺查看或修改。` : "所有店铺都用商户默认。"}
                 </p>
               )}
@@ -153,11 +153,11 @@ function PreviewBody({ seller, logoUrl, market, platform, kind, setKind, label, 
           <p className="mt-0.5 text-xs text-muted-foreground">买家收到的样子，按「{label}」的资料实时显示；订单是示例</p>
         </div>
         <div className="flex items-center gap-1">
-          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={kind} onValueChange={(v) => v && setKind(v as Kind)} aria-label="预览类型">
-            <ToggleGroupItem value="invoice" className="px-3">
+          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-full" value={kind} onValueChange={(v) => v && setKind(v as Kind)} aria-label="预览类型">
+            <ToggleGroupItem value="invoice" className="px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
               Invoice
             </ToggleGroupItem>
-            <ToggleGroupItem value="receipt" className="px-3">
+            <ToggleGroupItem value="receipt" className="px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
               Receipt
             </ToggleGroupItem>
           </ToggleGroup>

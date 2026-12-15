@@ -1,20 +1,21 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ClipboardListIcon, EyeOffIcon, LayoutGridIcon, PackageIcon, ReceiptIcon, TriangleAlertIcon, TruckIcon, XIcon } from "lucide-react";
+import { ClipboardListIcon, EllipsisIcon, EyeOffIcon, LayoutGridIcon, PackageIcon, ReceiptIcon, TriangleAlertIcon, TruckIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { Tabs as TabsPrimitive } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { BuyerOrder, ConversationDetail, Stage } from "@/contracts/conversations";
 import { STATUS_GROUP_LABEL, type StatusGroup } from "@/contracts/orders";
 import { OrderItems } from "@/components/orders/order-items";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TabsContent } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMe } from "@/hooks/use-me";
 import { api, errorText } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
@@ -33,8 +34,9 @@ const PRE_SHIP = new Set(["UNPAID", "READY_TO_SHIP", "PROCESSED", "INVOICE_PENDI
 const END_LABEL: Record<string, string> = { resolved: "已结束", idle: "72 小时无消息自动结束", backfill: "历史回补", shop_disconnected: "店铺断开" };
 
 /**
- * 工作台容器（@container/wb）宽度 ≥ 68rem 时是第三栏，否则收成右侧抽屉（REQ-CONV-003，?panel=buyer）。
- * 68rem = 列表最宽 20rem + 对话栏最小 400px + 右栏最宽 21rem + 两道 1rem 间距：并排时对话栏一定不窄于 400px。
+ * 工作台容器（@container/wb）宽度 ≥ 60rem 时是第三栏，否则收成右侧抽屉（REQ-CONV-003，?panel=buyer）。
+ * 三栏紧贴，容器宽度约等于视口：60rem 时列表取下限 16rem、右栏 18rem（30vw），对话栏剩 26rem，不窄于 400px；
+ * 更宽时三栏约按 20% / 50% / 30% 分，列表到 20rem、右栏到 30rem 封顶，再多出的宽度给对话栏。
  */
 export function BuyerColumn({ id }: { id: string }) {
   const { params, set } = useWbParams();
@@ -51,14 +53,15 @@ export function BuyerColumn({ id }: { id: string }) {
   }, []);
   return (
     <>
-      <aside ref={asideRef} aria-label="买家与订单" className="hidden min-h-0 w-[clamp(17rem,24vw,21rem)] shrink-0 flex-col rounded-xl bg-card @min-[68rem]/wb:flex">
+      <aside ref={asideRef} aria-label="买家与订单" className="hidden min-h-0 w-[clamp(17rem,30vw,30rem)] shrink-0 flex-col border-l border-border bg-background @min-[60rem]/wb:flex">
         <BuyerPanelBody id={id} />
       </aside>
       <Sheet open={open && !inline} onOpenChange={(o) => !o && set({ panel: null })}>
-        <SheetContent side="right" className="flex w-[min(24rem,92vw)] flex-col gap-0 p-0">
-          <SheetHeader className="sr-only">
-            <SheetTitle>买家与订单</SheetTitle>
-            <SheetDescription>本段阶段、买家信息、工单与订单，本店商品</SheetDescription>
+        <SheetContent side="right" className="flex w-[min(24rem,92vw)] flex-col gap-0 bg-background p-0">
+          {/* 标题单占一行，右上角的关闭按钮不压在内容上 */}
+          <SheetHeader className="shrink-0 border-b border-border px-4 py-3">
+            <SheetTitle className="text-base">买家与订单</SheetTitle>
+            <SheetDescription className="sr-only">本段阶段、买家信息、工单与订单，本店商品</SheetDescription>
           </SheetHeader>
           <BuyerPanelBody id={id} />
         </SheetContent>
@@ -74,27 +77,31 @@ function BuyerPanelBody({ id }: { id: string }) {
   const conv = useConversation(id);
   // 标签计数只算已结束的段；进行中的当前段在列表里显示为「进行中」，不算历史
   const ended = conv.data?.history.filter((h) => h.endedAt).length ?? 0;
-  // 与搜索页相同：line 变体的指示线会和 state-layer 的 ::after 冲突，直接用 Radix 触发器画底边线
+  // 竖排页签条贴在右栏左边，上下方向键切换。ui/tabs 的 Tabs 不把 orientation 交给 Radix，这里直接用 Radix 的 Root 与 List；
+  // 与搜索页相同：line 变体的指示线会和 state-layer 的 ::after 冲突，直接用 Radix 触发器画右边线
   return (
-    <Tabs value={tab} onValueChange={(v) => set({ side: v === "buyer" ? null : v })} className="min-h-0 flex-1 gap-0">
-      <TabsList variant="line" aria-label="右栏" className="scroll-nav w-full shrink-0 justify-start gap-4 overflow-x-auto rounded-none border-b border-border px-4 pt-3 pb-0 group-data-[orientation=horizontal]/tabs:h-auto">
+    <TabsPrimitive.Root orientation="vertical" value={tab} onValueChange={(v) => set({ side: v === "buyer" ? null : v })} className="flex min-h-0 flex-1">
+      <TabsPrimitive.List aria-label="右栏" className="flex w-9 shrink-0 flex-col justify-end gap-1 border-r border-border py-3">
         {TABS.map((t) => (
           <TabsPrimitive.Trigger
             key={t.value}
             value={t.value}
-            className="state-layer focus-ring -mb-px h-9 rounded-t-sm border-b-2 border-transparent px-1 text-xs whitespace-nowrap text-muted-foreground data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link)"
+            className="state-layer focus-ring -mr-px flex justify-center rounded-l-sm border-r-2 border-transparent py-3 text-xs text-muted-foreground data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-foreground"
           >
-            {t.label}
-            {t.value === "history" && ended ? <span className="ml-1 tabular-nums">{ended}</span> : null}
+            {/* 竖排写在内层文字上，按钮本身保持横排盒子 */}
+            <span className="whitespace-nowrap [text-orientation:sideways] [writing-mode:vertical-rl]">
+              {t.label}
+              {t.value === "history" && ended ? <span className="ms-1 tabular-nums">{ended}</span> : null}
+            </span>
           </TabsPrimitive.Trigger>
         ))}
-      </TabsList>
+      </TabsPrimitive.List>
       {TABS.map((t) => (
-        <TabsContent key={t.value} value={t.value} className="scroll-y min-h-0 flex-1 px-4 py-4">
+        <TabsContent key={t.value} value={t.value} className="scroll-y min-h-0 min-w-0 flex-1 px-4 py-4">
           {conv.data ? t.value === "buyer" ? <BuyerTab d={conv.data} /> : t.value === "products" ? <ProductsTab d={conv.data} /> : <HistoryTab d={conv.data} /> : <LoadingRows rows={5} />}
         </TabsContent>
       ))}
-    </Tabs>
+    </TabsPrimitive.Root>
   );
 }
 
@@ -118,113 +125,135 @@ function BuyerTab({ d }: { d: ConversationDetail }) {
   const basis = seg ? `${seg.stageSource === "manual" ? "手动" : seg.stageSource === "keyword" ? "关键词" : "开段时自动判定"}：${seg.stageBasis ?? "—"}` : "还没有会话段";
   // 没认领的会话（员工）不能改判：在下拉旁说明原因
   const stageLocked = !d.permissions.canChangeStage && !!seg && c.handlingState !== "closed";
+  // 宽屏的右栏（隐藏时仍挂载）和窄屏抽屉各渲染一份本组件，元素 id 按实例生成，避免同页重复
+  const uid = useId();
+  const ids = { stage: `${uid}-stage`, locked: `${uid}-stage-locked`, tickets: `${uid}-tickets`, orders: `${uid}-orders` };
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="border-b border-border pb-4">
-        <h2 className="text-sm font-medium">本段阶段</h2>
-        <div className="mt-1.5 flex items-center gap-2">
-          <Select value={seg?.stage ?? "unknown"} onValueChange={(v) => stage.mutate(v as Stage)} disabled={!d.permissions.canChangeStage || stage.isPending}>
-            <SelectTrigger size="sm" aria-label="本段阶段" aria-describedby={stageLocked ? "wb-stage-locked" : undefined} className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(STAGE_LABEL) as Stage[]).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {STAGE_LABEL[s]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {/* 身份：头像、昵称、平台账号与买家 ID，下面紧跟打码说明与近 180 天成交 */}
+      <section aria-label="买家" className="flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          <Avatar name={c.buyerName} src={c.buyerAvatarUrl} className="size-12" />
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{c.buyerName}</p>
+            <p className="text-xs break-all text-muted-foreground">
+              {c.shop.platform === "shopee" ? "Shopee 用户名" : "TikTok 昵称"} · 买家 ID {c.buyerExternalId}
+            </p>
+          </div>
+        </div>
+        {buyer.data?.piiMasked && (
+          <p className="flex items-start gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs leading-relaxed text-muted-foreground">
+            <EyeOffIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            收件人姓名、电话、地址由平台打码返回，Shopilot 只显示打码后的值。
+          </p>
+        )}
+        {buyer.data && (
+          <p className="text-xs text-muted-foreground tabular-nums">
+            近 180 天 {buyer.data.totals.count180d} 单
+            {buyer.data.totals.currency ? ` · ${money(buyer.data.totals.amount180d, buyer.data.totals.currency)}` : ""}
+          </p>
+        )}
+      </section>
+
+      {/* 阶段是一个可改的当前值（四选一），不是进度历史：按钮组直接改判 */}
+      <section aria-labelledby={ids.stage}>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 id={ids.stage} className="text-sm font-semibold">
+            本段阶段
+          </h2>
           {stageLocked && (
-            <span id="wb-stage-locked" className="text-xs text-muted-foreground">
+            <span id={ids.locked} className="text-xs text-muted-foreground">
               认领后可改判
             </span>
           )}
         </div>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={seg?.stage ?? "unknown"}
+          onValueChange={(v) => v && v !== (seg?.stage ?? "unknown") && stage.mutate(v as Stage)}
+          disabled={!d.permissions.canChangeStage || stage.isPending}
+          aria-label="本段阶段"
+          aria-describedby={stageLocked ? ids.locked : undefined}
+          className="mt-2 grid w-full grid-cols-4 bg-card"
+        >
+          {(Object.keys(STAGE_LABEL) as Stage[]).map((s) => (
+            <ToggleGroupItem key={s} value={s} className="min-w-0 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+              {STAGE_LABEL[s]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{basis}</p>
       </section>
 
-      <section className="flex items-start gap-3">
-        <Avatar name={c.buyerName} src={c.buyerAvatarUrl} className="size-10" />
-        <div className="min-w-0">
-          <p className="truncate font-medium">{c.buyerName}</p>
-          <p className="text-xs break-all text-muted-foreground">
-            {c.shop.platform === "shopee" ? "Shopee 用户名" : "TikTok 昵称"} · 买家 ID {c.buyerExternalId}
-          </p>
-        </div>
-      </section>
-      {buyer.data?.piiMasked && (
-        <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-          <EyeOffIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          收件人姓名、电话、地址由平台打码返回，Shopilot 只显示打码后的值。
-        </p>
-      )}
-      {buyer.data && (
-        <p className="text-xs text-muted-foreground tabular-nums">
-          近 180 天 {buyer.data.totals.count180d} 单
-          {buyer.data.totals.currency ? ` · ${money(buyer.data.totals.amount180d, buyer.data.totals.currency)}` : ""}
-        </p>
-      )}
-
-      <section>
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-semibold">工单</h2>
-          <Link href="/tickets" className="text-xs text-(--semantic-color-text-link) underline-offset-4 hover:underline">
-            全部工单
-          </Link>
-        </div>
-        {d.openTickets.length === 0 ? (
-          <p className="mt-2 text-xs text-muted-foreground">这个会话没有未结工单。</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2">
-            {d.openTickets.map((t) => (
-              <li key={t.id}>
-                <Link href={`/tickets/${t.id}`} className="state-layer focus-ring flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
-                  <span className="flex items-center gap-1.5">
-                    <ClipboardListIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                    {t.number}
-                  </span>
-                  {t.dueAt && (
-                    <span className={cn("inline-flex items-center gap-1 text-xs", t.overdue ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>
-                      {t.overdue && <TriangleAlertIcon className="size-3.5" aria-hidden="true" />}
-                      {remainText(t.dueAt, buyer.dataUpdatedAt || 0)}
+      {/* 工单与订单合成一块白底面板，中间细分隔 */}
+      <div className="flex flex-col gap-4 rounded-xl bg-card p-4">
+        <section aria-labelledby={ids.tickets}>
+          <div className="flex items-baseline justify-between">
+            <h2 id={ids.tickets} className="text-base font-semibold">
+              工单
+            </h2>
+            <Link href="/tickets" className="focus-ring rounded-sm text-xs text-(--semantic-color-text-link) underline-offset-4 hover:underline">
+              全部工单
+            </Link>
+          </div>
+          {d.openTickets.length === 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">这个会话没有未结工单。</p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-2">
+              {d.openTickets.map((t) => (
+                <li key={t.id}>
+                  <Link href={`/tickets/${t.id}`} className="state-layer focus-ring flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+                    <span className="flex items-center gap-1.5">
+                      <ClipboardListIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                      {t.number}
                     </span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                    {t.dueAt && (
+                      <span className={cn("inline-flex items-center gap-1 text-xs", t.overdue ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>
+                        {t.overdue && <TriangleAlertIcon className="size-3.5" aria-hidden="true" />}
+                        {remainText(t.dueAt, buyer.dataUpdatedAt || 0)}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-      <section>
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-semibold">订单</h2>
-          {buyer.data?.syncedAt && <span className="text-xs text-muted-foreground">镜像 · {inTz(buyer.data.syncedAt, tz, "MM-dd HH:mm")} 同步</span>}
-        </div>
-        <div className="mt-2">
-          <Button size="sm" variant="outline" className="w-full" onClick={() => set({ dialog: "invoice", order: buyer.data?.orders[0]?.id ?? null }, "push")}>
+        <Separator />
+
+        <section aria-labelledby={ids.orders}>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id={ids.orders} className="text-base font-semibold">
+              订单
+            </h2>
+            {buyer.data?.syncedAt && <span className="text-xs text-muted-foreground tabular-nums">镜像 · {inTz(buyer.data.syncedAt, tz, "MM-dd HH:mm")} 同步</span>}
+          </div>
+          <Button size="sm" className="mt-2 w-full" onClick={() => set({ dialog: "invoice", order: buyer.data?.orders[0]?.id ?? null }, "push")}>
             <ReceiptIcon />
             开 Invoice / Receipt
           </Button>
-        </div>
-        {buyer.isPending ? (
-          <LoadingRows rows={3} />
-        ) : buyer.isError ? (
-          <ErrorState error={buyer.error} onRetry={() => buyer.refetch()} />
-        ) : buyer.data.orders.length === 0 ? (
-          <EmptyState icon={PackageIcon} title="近 180 天没有订单" description="订单镜像按推送与每小时同步更新。" />
-        ) : (
-          <ul className="mt-2 flex flex-col divide-y divide-border">
-            {buyer.data.orders.map((o) => (
-              <li key={o.id} className="py-3">
-                <OrderItem o={o} d={d} tz={tz} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          {buyer.isPending ? (
+            <LoadingRows rows={3} />
+          ) : buyer.isError ? (
+            <ErrorState error={buyer.error} onRetry={() => buyer.refetch()} />
+          ) : buyer.data.orders.length === 0 ? (
+            <EmptyState icon={PackageIcon} title="近 180 天没有订单" description="订单镜像按推送与每小时同步更新。" />
+          ) : (
+            <ul className="mt-1 flex flex-col divide-y divide-border">
+              {buyer.data.orders.map((o) => (
+                <li key={o.id} className="py-3 last:pb-0">
+                  <OrderItem o={o} d={d} tz={tz} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -280,27 +309,8 @@ function OrderItem({ o, d, tz }: { o: BuyerOrder; d: ConversationDetail; tz: str
           </Button>
         </div>
       ))}
-      <div className="mt-2 flex flex-wrap gap-2">
-        {o.statusGroup !== "cancelled" && o.statusGroup !== "completed" && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              {/* 置灰的按钮仍可悬停看原因（aria-disabled 而不是 disabled） */}
-              <Button size="xs" variant="outline" aria-disabled={!cancellable || undefined} onClick={() => cancellable && open("cancel", { order: o.id })}>
-                <XIcon />
-                取消订单（买家要求）
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{cancellable ? "仅发货前可取消，原因记为买家要求" : "订单已发货，平台不允许卖家取消"}</TooltipContent>
-          </Tooltip>
-        )}
-        <Button size="xs" variant="outline" onClick={() => open("invoice", { order: o.id })}>
-          <ReceiptIcon />
-          开票
-        </Button>
-        <Button size="xs" variant="outline" onClick={() => open("ticket", { order: o.id })}>
-          <ClipboardListIcon />
-          建工单
-        </Button>
+      {/* 发卡、建工单常用，直接露出；开票与取消订单收进「更多」，取消仍要在对话框里确认 */}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         {sendable && (
           <Button size="xs" variant="outline" disabled={send.isPending} onClick={() => send.mutate({ type: "order_card", orderId: o.externalOrderId }, { onSuccess: () => toast.success("已发订单卡") })}>
             <LayoutGridIcon />
@@ -318,6 +328,32 @@ function OrderItem({ o, d, tz }: { o: BuyerOrder; d: ConversationDetail; tz: str
             发物流卡
           </Button>
         )}
+        <Button size="xs" variant="outline" onClick={() => open("ticket", { order: o.id })}>
+          <ClipboardListIcon />
+          建工单
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon-xs" variant="ghost" aria-label={`订单 ${o.externalOrderId} 的更多操作`}>
+              <EllipsisIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuItem onSelect={() => open("invoice", { order: o.id })}>
+              <ReceiptIcon />
+              开票
+            </DropdownMenuItem>
+            {o.statusGroup !== "cancelled" && o.statusGroup !== "completed" && (
+              <DropdownMenuItem variant="destructive" disabled={!cancellable} onSelect={() => open("cancel", { order: o.id })} className="items-start">
+                <XIcon className="mt-0.5" />
+                <span className="flex flex-col">
+                  取消订单（买家要求）
+                  <span className="text-xs text-muted-foreground">{cancellable ? "仅发货前可取消，原因记为买家要求" : "订单已发货，平台不允许卖家取消"}</span>
+                </span>
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
@@ -330,7 +366,7 @@ function HistoryTab({ d }: { d: ConversationDetail }) {
   return (
     <ul className="flex flex-col gap-2">
       {d.history.map((h) => (
-        <li key={h.id} className="rounded-md border border-border px-3 py-2 text-sm">
+        <li key={h.id} className="rounded-lg bg-card px-3 py-2 text-sm">
           <p className="flex items-center justify-between gap-2">
             <span className="font-medium">{STAGE_LABEL[h.stage]}</span>
             <span className="text-xs text-muted-foreground tabular-nums">

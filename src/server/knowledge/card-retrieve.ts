@@ -1,16 +1,20 @@
 // 出稿候选经验卡（RULE-KB-005，§12.8「经验卡」）：与问答共用改写问题与买家原话的向量，两路各取 3 张、余弦距离 < 0.6，
 // 交替合并去重取前 3 张；只取商户内已发布、有向量、适用该店站点、阶段与产品对得上的卡（口径同问答）。
 // 本段上一份草稿正在用的卡（active）一定带上；模拟出稿的拟发布内容（override）一定带上，替换同一张卡或作为新卡 "proposal"。
+// 开启判分（rerank.ts）时两路各取 30 张（过滤与阈值不变），交替合并去重最多 30 张交给 Jev，按概率取前 3 张；判分失败时同不判分。
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { CardContent } from "@/contracts/cards";
 import { db, schema } from "@/server/db/client";
 import { cardContentOf } from "./card-store";
 import type { RouteVector } from "./qa-retrieve";
+import { interleave, type Ranker } from "./rerank";
 
 export const CARD_ROUTE_KEEP = 3;
 export const CARD_MERGED_KEEP = 3;
 /** 余弦距离阈值（1 − 余弦相似度）：大于等于它的不算命中 */
 export const CARD_MAX_DISTANCE = 0.6;
+/** 开启判分时每路取多少张、合并后最多多少张交给 Jev */
+export const CARD_WIDE_KEEP = 30;
 /** 模拟出稿里还没保存的拟发布卡 */
 export const PROPOSAL_CARD_ID = "proposal";
 
@@ -50,16 +54,19 @@ function filterWhere(merchantId: string, market: string | null, stage: string | 
   return where;
 }
 
-async function nearest(where: SQL[], v: RouteVector) {
+async function nearest(where: SQL[], v: RouteVector, limit: number) {
   const distance = sql<number>`(${c.embedding} <=> ${`[${v.vec.join(",")}]`}::vector)`;
   const rows = await db()
     .select({ row: c, distance })
     .from(c)
     .where(and(...where, sql`${distance} < ${CARD_MAX_DISTANCE}`))
     .orderBy(distance)
-    .limit(CARD_ROUTE_KEEP);
+    .limit(limit);
   return rows.map((r) => ({ route: v.route, row: r.row, distance: Number(r.distance) }));
 }
+
+/** 交给 Jev 的卡候选内容：标题、适用条件、各步与提示 */
+const cardText = (x: CardContent) => [x.title, ...x.conditions, ...x.steps.map((st, i) => `${i + 1}. ${st.text}`), x.tips ?? ""].filter(Boolean).join("\n");
 
 export async function retrieveCards(input: {
   merchantId: string;
@@ -71,6 +78,8 @@ export async function retrieveCards(input: {
   embedError?: string | null;
   active?: { cardId: string; step: number } | null;
   override?: CardOverride | null;
+  /** 开启判分时的重排；不给时同不判分 */
+  rank?: Ranker | null;
 }): Promise<CardOutcome> {
   const started = Date.now();
   let error = input.embedError ?? null;
@@ -78,21 +87,20 @@ export async function retrieveCards(input: {
   if (!error && input.vectors.length) {
     try {
       const where = filterWhere(input.merchantId, input.market, input.stage, input.productIds);
-      lists = await Promise.all(input.vectors.map((v) => nearest(where, v)));
+      lists = await Promise.all(input.vectors.map((v) => nearest(where, v, input.rank ? CARD_WIDE_KEEP : CARD_ROUTE_KEEP)));
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
   }
-  // 两路按名次交替取，改写路在前，按卡去重
-  const picked: Array<{ cardId: string; version: number; content: CardContent; distance: number | null }> = [];
+  // 两路按名次交替取，改写路在前，按卡去重；判分成功时取判分结果，命中明细是两路的扩大候选，否则只看两路前 3 张，同不判分
   const byRoute = (route: RouteVector["route"]) => lists.find((l) => l[0]?.route === route) ?? [];
   const [a, b] = [byRoute("rewritten"), byRoute("original")];
-  for (let i = 0; i < Math.max(a.length, b.length) && picked.length < CARD_MERGED_KEEP; i++) {
-    for (const h of [a[i], b[i]]) {
-      if (!h || picked.some((p) => p.cardId === h.row.id) || picked.length >= CARD_MERGED_KEEP) continue;
-      picked.push({ cardId: h.row.id, version: h.row.version, content: cardContentOf(h.row), distance: h.distance });
-    }
-  }
+  type Hit = (typeof a)[number];
+  const cardKey = (h: Hit) => h.row.id;
+  const ranked = input.rank ? await input.rank("cards", interleave(a, b, cardKey, CARD_WIDE_KEEP), (h) => cardText(cardContentOf(h.row)), CARD_MERGED_KEEP) : null;
+  if (!ranked) lists = lists.map((l) => l.slice(0, CARD_ROUTE_KEEP));
+  const chosen = ranked ?? interleave(a.slice(0, CARD_ROUTE_KEEP), b.slice(0, CARD_ROUTE_KEEP), cardKey, CARD_MERGED_KEEP);
+  const picked: Array<{ cardId: string; version: number; content: CardContent; distance: number | null }> = chosen.map((h) => ({ cardId: h.row.id, version: h.row.version, content: cardContentOf(h.row), distance: h.distance }));
 
   // 本段正在用的卡：仍是已发布的才带上
   let activeId: string | null = null;

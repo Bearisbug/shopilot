@@ -1,6 +1,6 @@
 // 需要数据库：DATABASE_URL 未设置时跳过（set -a && . ./.env && set +a && pnpm exec vitest run src/server/knowledge）。
 // 知识库后端：上传与格式拒收、入库（替身检索）与重传、拆分、删除与 purge、分类、改分类站点开关、出稿检索过滤、
-// 出稿依据与资料不足转人工、测试问答、原文件鉴权。造的商户与文件在 afterAll 删除，替身设定恢复原值。
+// 资料判分与回退（SAG2）、出稿依据与资料不足转人工、测试问答、原文件鉴权。造的商户与文件在 afterAll 删除，替身设定恢复原值。
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -39,6 +39,12 @@ vi.mock("./embed", async (importOriginal) => {
     }),
   };
 });
+// Jev 判分（SAG2）：jevCtl.fetch 设了才开启并用这个假 fetch，不出网；没设时同模拟环境，不判分
+const { jevCtl } = vi.hoisted(() => ({ jevCtl: { fetch: null as null | typeof fetch } }));
+vi.mock("./rerank", async (importOriginal) => {
+  const m = await importOriginal<typeof import("./rerank")>();
+  return { ...m, jevScorer: () => (jevCtl.fetch ? m.createJevScorer({ apiKey: "test-jev-key", fetchImpl: jevCtl.fetch, timeoutMs: 200 }) : m.jevScorer()) };
+});
 
 describe("knowledge.manage 权限（§10）", () => {
   it("管理员、组长可用，员工不可用", () => {
@@ -73,7 +79,8 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库（需要数据库）", asy
   const cats = await import("./categories");
   const { embedMissingChunks, ingestDocument } = await import("./ingest");
   const { purgeDocument } = await import("./purge");
-  const { retrieveForDraft } = await import("./retrieve");
+  const { citationsFrom, knowledgePayload, retrieveForDraft } = await import("./retrieve");
+  const { JEV_URL, interleave } = await import("./rerank");
   const { stubSearchService, STUB_INGEST_ERROR } = await import("./stub");
   const { instanceName } = await import("./types");
   const { askKnowledge } = await import("./ask");
@@ -601,6 +608,171 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库（需要数据库）", asy
       expect(res.status).toBe(200);
       expect(res.headers.get("content-disposition")).toContain(encodeURIComponent("保修政策.txt"));
       await res.body?.cancel();
+    });
+  });
+
+  describe("资料判分与回退（SAG2，§12.8「判分与回退」）", () => {
+    // 本商户 MY 可用的资料 15 段：14 段合成 + 1 段带联系方式，都含「保修多久」（关键词分相同），正文长短各不相同（替身向量的距离互不相等）。
+    // #k<序号> 供假 Jev 定概率；#x<序号> 是不该进候选的资料。只建资料，一次检索只有资料一类判分请求
+    const topics = ["相机", "麦克风", "云台", "支架", "电池", "镜头", "遥控器", "充电器", "数据线", "收纳包", "滤镜", "补光灯", "三脚架", "存储卡"];
+    const allMarkers = Array.from({ length: 15 }, (_, i) => i + 1);
+    type JevReq = { state: { question: string }; questions: Record<string, { instructions: string }> };
+    const markerOf = (s: string) => Number(/#k(\d+)/.exec(s)?.[1] ?? -1);
+    const markersOf = (body: string) => Object.values((JSON.parse(body) as JevReq).questions).map((q) => markerOf(q.instructions));
+    let sag: MemberContext;
+    const ask = (original = "保修多久") => retrieveForDraft({ merchantId: sag.merchant.id, market: "MY", original, conversation: [], orderFacts: [] });
+
+    beforeAll(async () => {
+      await setKbStub("normal");
+      const m = await newMerchant("资料判分");
+      sag = ctxFor(m.merchant, m.membershipId, m.userId, "admin", null);
+      for (const [i, topic] of topics.entries()) {
+        const k = i + 1;
+        await uploadReady(sag, `${topic}保修.txt`, text(`${topic}保修多久：${topic}保修 ${k} 个月，#k${k}。${"说明".repeat(k)}`), i % 2 ? { markets: ["MY"] } : {});
+      }
+      await uploadReady(sag, "联系方式.txt", text("售后保修多久：电话 +60 12-345 6789，邮箱 service@example.com，订单号 260915ABCD1234。#k15"), { markets: ["MY"] });
+      // 不该进候选：只适用 TH、AI 可用关掉、已删除（下架）、别的商户
+      await uploadReady(sag, "泰国站保修.txt", text("泰国站保修多久：保修 6 个月，#x1。"), { markets: ["TH"] });
+      const off = await uploadReady(sag, "停用保修.txt", text("停用的保修多久：保修 3 个月，#x2。"));
+      await docs.updateDocument(sag, off.id, { aiEnabled: false });
+      const gone = await uploadReady(sag, "下架保修.txt", text("下架的保修多久：保修 1 个月，#x3。"));
+      await docs.deleteDocument(sag, gone.id);
+      const other = await newMerchant("资料判分隔离");
+      await uploadReady(ctxFor(other.merchant, other.membershipId, other.userId, "admin", null), "别的商户保修.txt", text("别的商户保修多久：保修 24 个月，#x4。"));
+    }, 60_000);
+
+    it("判分成功：候选扩大到 15 段，按 Jev 概率取前 8 段、同分保留候选原顺序，选中基础结果之外的分块；编号、命中明细、引用与出稿载荷对上", async () => {
+      // 不判分：改写替身返回原话，两路相同，各留 10 段，合并取前 8 段
+      const plain = (await ask())!;
+      const [rwIds, ogIds] = plain.routes.map((a) => a.chunks.map((c) => c.chunkId));
+      expect(ogIds).toEqual(rwIds);
+      expect(rwIds).toHaveLength(10);
+      expect(plain.merged.map((m) => [m.n, m.chunk.chunkId])).toEqual(rwIds.slice(0, 8).map((id, i) => [i + 1, id]));
+      const base = new Set(plain.routes[0].chunks.map((c) => markerOf(c.text)));
+
+      // 基础结果之外的同为 0.9，基础结果里的按序号 0.01–0.15；answers 倒序返回
+      const prob = (k: number) => (base.has(k) ? k / 100 : 0.9);
+      const sent: string[] = [];
+      jevCtl.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+        const body = String(init?.body);
+        sent.push(body);
+        const answers = Object.fromEntries(
+          Object.entries((JSON.parse(body) as JevReq).questions)
+            .reverse()
+            .map(([key, q]) => [key, { noul: prob(markerOf(q.instructions)) }]),
+        );
+        return new Response(JSON.stringify({ answers }), { status: 200, headers: { "content-type": "application/json" } });
+      }) as typeof fetch;
+      try {
+        const ranked = (await ask())!;
+        expect(sent).toHaveLength(1);
+        expect(ranked).toMatchObject({ rewrittenQuery: "保修多久", degraded: false, degradedReason: null, qa: null, cards: null });
+        // 命中明细换成两路扩大候选（各 15 段，含基础结果）；交给 Jev 的是两路交替去重后的顺序
+        expect(ranked.routes.map((a) => [a.kind, a.mode, a.error, a.chunks.length])).toEqual([
+          ["rewritten", "hybrid", null, 15],
+          ["original", "hybrid", null, 15],
+        ]);
+        // 前提：15 段与问题的向量分互不相等，取 20 条与取 50 条的排序一致
+        expect(new Set(ranked.routes[0].chunks.map((c) => c.vectorScore)).size).toBe(15);
+        expect(rwIds.every((id) => ranked.routes[0].chunks.some((c) => c.chunkId === id))).toBe(true);
+        const order = markersOf(sent[0]);
+        expect(order).toEqual(interleave(ranked.routes[0].chunks, ranked.routes[1].chunks, (c) => c.chunkId, 50).map((c) => markerOf(c.text)));
+        expect([...order].sort((a, b) => a - b)).toEqual(allMarkers);
+
+        // 基础结果之外的 5 段同分，按候选原顺序排前；余下 3 段取基础结果里概率最高的
+        const outside = order.filter((k) => !base.has(k));
+        expect(outside).toHaveLength(5);
+        const expected = [...outside, ...[...base].sort((a, b) => b - a)].slice(0, 8);
+        expect(ranked.merged.map((m) => [m.n, markerOf(m.chunk.text)])).toEqual(expected.map((k, i) => [i + 1, k]));
+        expect(ranked.merged.filter((m) => !rwIds.includes(m.chunk.chunkId))).toHaveLength(5);
+        expect(ranked.merged.every((m) => ranked.routes.some((a) => a.chunks.some((c) => c.chunkId === m.chunk.chunkId)))).toBe(true);
+
+        // 引用与出稿载荷按入选编号对上（本商户没有问答，编号从 1 起）
+        const [first, last] = [ranked.merged[0].chunk, ranked.merged[7].chunk];
+        expect(citationsFrom(ranked, [1, 8, 1, 99])).toEqual([
+          { n: 1, kind: "document", documentId: first.documentId, name: first.name },
+          { n: 8, kind: "document", documentId: last.documentId, name: last.name },
+        ]);
+        expect(knowledgePayload(ranked, "zh")?.map((p) => [p.n, markerOf(p.text)])).toEqual(expected.map((k, i) => [i + 1, k]));
+      } finally {
+        jevCtl.fetch = null;
+      }
+    });
+
+    it("隔离与脱敏：只把本商户、本站点可用的资料交给 Jev，一类一次请求、不带 key；问题与候选里的电话、邮箱、订单号只剩占位", async () => {
+      const sent: Array<{ url: string; auth: string | null; body: string }> = [];
+      jevCtl.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+        const body = String(init?.body);
+        sent.push({ url: String(url), auth: new Headers(init?.headers).get("authorization"), body });
+        const answers = Object.fromEntries(Object.keys((JSON.parse(body) as JevReq).questions).map((key) => [key, { noul: 0.5 }]));
+        return new Response(JSON.stringify({ answers }), { status: 200, headers: { "content-type": "application/json" } });
+      }) as typeof fetch;
+      try {
+        const r = (await ask())!;
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({ url: JEV_URL, auth: "Bearer test-jev-key" });
+        expect(sent[0].body).not.toContain("test-jev-key");
+        // 候选正好是本商户 MY 可用的 15 段：没有只适用 TH、AI 可用关掉、已删除、别的商户的资料
+        expect(markersOf(sent[0].body).sort((a, b) => a - b)).toEqual(allMarkers);
+        expect(sent[0].body).not.toMatch(/#x\d/);
+        // 检索结果里的分块是原文，交给 Jev 的候选只剩占位
+        expect(r.routes[0].chunks.find((c) => markerOf(c.text) === 15)?.text).toContain("service@example.com");
+        const req = JSON.parse(sent[0].body) as JevReq;
+        expect(req.state.question).toBe("保修多久");
+        expect(Object.values(req.questions).every((q) => q.instructions.includes("候选资料片段"))).toBe(true);
+        expect(Object.values(req.questions).find((q) => markerOf(q.instructions) === 15)?.instructions).toContain("售后保修多久：电话 [号码]，邮箱 [邮箱]，订单号 [号码]。#k15");
+        for (const raw of ["12-345 6789", "service@example.com", "260915ABCD1234"]) expect(sent[0].body).not.toContain(raw);
+
+        // 问题里带电话、邮箱、订单号：问题换成占位，候选照样是 15 段
+        sent.length = 0;
+        await ask("保修多久？我的电话 +60 12-345 6789，邮箱 buyer@example.com，订单 2609151234567");
+        expect(sent).toHaveLength(1);
+        const withContact = JSON.parse(sent[0].body) as JevReq;
+        expect(withContact.state.question).toBe("保修多久？我的电话 [号码]，邮箱 [邮箱]，订单 [号码]");
+        expect(markersOf(sent[0].body).sort((a, b) => a - b)).toEqual(allMarkers);
+        for (const raw of ["12-345 6789", "buyer@example.com", "2609151234567", "service@example.com", "260915ABCD1234"]) expect(sent[0].body).not.toContain(raw);
+      } finally {
+        jevCtl.fetch = null;
+      }
+    });
+
+    it("回退对拍：Jev 拒绝（403）、返回不完整、超时、网络出错时，资料的命中明细、入选与降级标记逐项同不判分，每次只请求一次", async () => {
+      const view = (r: Awaited<ReturnType<typeof ask>>) => r && { ...r, latencyMs: 0, routes: r.routes.map((a) => ({ ...a, latencyMs: 0 })) };
+      const plain = view(await ask());
+      expect(plain?.merged).toHaveLength(8);
+      type Fetch = (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
+      const cases: Array<[string, Fetch]> = [
+        ["拒绝", async () => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 })],
+        ["返回不完整", async () => new Response(JSON.stringify({ answers: { c0: { noul: 0.5 } } }), { status: 200, headers: { "content-type": "application/json" } })],
+        // 只在超时中止时 reject
+        [
+          "超时",
+          (_url, init) =>
+            new Promise<Response>((_, reject) => {
+              const signal = init?.signal;
+              if (signal) signal.addEventListener("abort", () => reject(signal.reason));
+            }),
+        ],
+        [
+          "网络出错",
+          async () => {
+            throw new TypeError("fetch failed");
+          },
+        ],
+      ];
+      try {
+        for (const [label, impl] of cases) {
+          let calls = 0;
+          jevCtl.fetch = ((url: string | URL | Request, init?: RequestInit) => {
+            calls += 1;
+            return impl(url, init);
+          }) as typeof fetch;
+          expect(view(await ask()), label).toEqual(plain);
+          expect(calls, label).toBe(1);
+        }
+      } finally {
+        jevCtl.fetch = null;
+      }
     });
   });
 });

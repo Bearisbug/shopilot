@@ -52,8 +52,8 @@ export function OrderSheet({ orderId, tz, open, close, workbench = false }: Shee
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id}>
-      <h3 id={id} className="mb-1 text-sm font-semibold">
+    <section aria-labelledby={id} className="border-t border-border pt-4">
+      <h3 id={id} className="mb-2 text-xs font-semibold text-muted-foreground">
         {title}
       </h3>
       {children}
@@ -108,19 +108,23 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
             </a>
           )}
         </SheetDescription>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <p className="inline-flex flex-wrap items-center gap-x-2 text-sm">
+            <span className="sr-only">状态</span>
+            <StatusGroupText group={o.statusGroup} className="font-semibold" />
+            <span className="text-xs text-muted-foreground tabular-nums">{o.platformStatus}</span>
+          </p>
+          <p className="text-xl leading-none font-semibold tracking-tight tabular-nums">
+            <span className="sr-only">金额 </span>
+            {money(o.total, o.currency)}
+          </p>
+        </div>
       </SheetHeader>
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 px-4 pb-4">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 px-4 py-4">
         <dl>
           <KV label="买家">{o.buyerName ?? "—"}</KV>
           <KV label="商品">
             <OrderItems items={o.items} currency={o.currency} clamp={false} />
-          </KV>
-          <KV label="金额">{money(o.total, o.currency)}</KV>
-          <KV label="状态">
-            <span className="inline-flex flex-wrap items-center gap-x-2">
-              <StatusGroupText group={o.statusGroup} />
-              <span className="text-muted-foreground tabular-nums">{o.platformStatus}</span>
-            </span>
           </KV>
           {progressText(o, tz) && o.statusGroup !== "to_ship" && <KV label="进展">{progressText(o, tz)}</KV>}
           {o.shipByAt && (o.statusGroup === "to_ship" || o.statusGroup === "unpaid" || o.statusGroup === "in_cancel") && <KV label="最晚发货">{inTz(o.shipByAt, tz, "yyyy-MM-dd HH:mm")}</KV>}
@@ -219,7 +223,7 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
           <p className="mt-1 text-xs text-muted-foreground">{r?.masked ? "平台已打码（未开通敏感数据），按平台返回展示。" : "按平台返回展示。"}</p>
         </Section>
       </div>
-      <SheetFooter className="flex-row flex-wrap justify-end gap-2 border-t border-border">
+      <SheetFooter className="grid grid-cols-2 gap-2 border-t border-border sm:flex sm:flex-row sm:flex-wrap sm:justify-end">
         {workbench ? (
           <Button asChild variant="outline" size="sm">
             <Link href={`/orders?order=${o.id}`}>
@@ -237,7 +241,7 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
         ) : (
           <DisabledButton icon={MessageSquareIcon} label="打开会话" reason="这位买家在本店没有你能看到的会话" />
         )}
-        <Button variant="outline" size="sm" onClick={() => open("invoice")}>
+        <Button size="sm" className="sm:order-last" onClick={() => open("invoice")}>
           <FileTextIcon />
           开票
         </Button>

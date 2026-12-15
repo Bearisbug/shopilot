@@ -95,6 +95,9 @@ export async function deleteIssueCategory(ctx: MemberContext, id: string): Promi
     if (cur.builtin) throw notAllowed(`「${ISSUE_OTHER}」是内置类别，不能删除。`, "builtin");
     const other = await otherCategoryId(merchantId, tx);
     const moved = await tx.update(g).set({ issueCategoryId: other }).where(eq(g.issueCategoryId, cur.id)).returning({ id: g.id });
+    // 删除类别后保留人工纠错。直接让外键置空会导致计算时退回到原来的 AI 判断。
+    const correction = schema.vocCorrection;
+    await tx.update(correction).set({ categoryId: other }).where(and(eq(correction.merchantId, merchantId), eq(correction.categoryId, cur.id)));
     await tx.delete(c).where(eq(c.id, cur.id));
     await audit(ctx.actor, { module: "reception", action: "issue_category_deleted", summary: `删除问题类别「${cur.name}」，${moved.length} 个会话段归入「${ISSUE_OTHER}」`, targetType: "issue_category", targetId: cur.id, data: { moved_segments: moved.length } }, tx);
     return { movedSegments: moved.length };

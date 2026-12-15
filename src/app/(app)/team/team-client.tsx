@@ -11,7 +11,7 @@ import type { MemberRow, MembersResponse } from "@/contracts/team";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { PageActions } from "@/components/shell/app-shell";
-import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,6 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api, errorText } from "@/lib/api";
 import { duration, inTz, relative } from "@/lib/format";
 import { ROLE_LABEL, type Role } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 import { AssignDialog, InviteDialog, LoginsDialog, PermissionsDialog } from "./team-dialogs";
 
 const PERIODS = [
@@ -88,6 +89,30 @@ function statusText(m: MemberRow) {
       </span>
     );
   return <span className="text-muted-foreground">{m.lastSeenAt ? relative(m.lastSeenAt) : "未登录过"}</span>;
+}
+
+const STATUS_FILTER_LABEL: Record<string, string> = { all: "全部状态", active: "已启用", invited: "待接受", disabled: "已停用" };
+
+/** 胶囊下拉筛选（同工单页）：选了非默认值时用选中色 */
+function FilterSelect({ label, value, fallback, onChange, options }: { label: string; value: string; fallback: string; onChange: (v: string) => void; options: ReadonlyArray<{ value: string; label: string }> }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        className={cn("rounded-full px-3 data-[size=sm]:rounded-full", value !== fallback && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)")}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 export function TeamClient({ me }: { me: Me }) {
@@ -163,6 +188,12 @@ export function TeamClient({ me }: { me: Me }) {
   const shownInvites = status === "all" || status === "invited" ? (d?.invitations ?? []).filter((i) => role === "all" || i.role === role) : [];
   const periodLabel = PERIODS.find((p) => p.value === period)?.label;
 
+  const filtered = role !== "all" || status !== "all";
+  const clearFilters = () => {
+    setRole("all");
+    setStatus("all");
+  };
+
   return (
     <PageScroll>
       <PageActions>
@@ -171,142 +202,173 @@ export function TeamClient({ me }: { me: Me }) {
           邀请成员
         </Button>
       </PageActions>
-      <PageHeader title="团队与权限" facts={d ? `${d.stats.activeCount} 名成员 · ${pendingInvites} 个邀请待接受 · 席位 ${d.seats.used} / ${d.seats.limit}` : " "} />
+      <PageHeader title="团队与权限" facts={d ? `${d.stats.activeCount} 名成员 · ${pendingInvites} 个邀请待接受 · 席位 ${d.seats.used} / ${d.seats.limit}` : " "}>
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => openDialog("assign")}>
+          <StoreIcon />
+          分配店铺
+        </Button>
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => openDialog("logins")}>
+          <LogInIcon />
+          登录记录
+        </Button>
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => openDialog("permissions")}>
+          <ShieldIcon />
+          权限表
+        </Button>
+      </PageHeader>
       {data.isError ? (
-        <ErrorState error={data.error} onRetry={() => data.refetch()} />
+        <Panel>
+          <ErrorState error={data.error} onRetry={() => data.refetch()} />
+        </Panel>
       ) : !d ? (
-        <LoadingRows />
+        <Panel>
+          <LoadingRows />
+        </Panel>
       ) : (
-        <div className="grid grid-cols-1 gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 items-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-4">
-            <Panel className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_200px]">
-              <div className="min-w-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">{total}</p>
-                    <p className="text-sm text-muted-foreground">{periodLabel}人工处理会话段 · {inTz(d.stats.periodStart, me.active.timezone, "MM-dd")} 起</p>
-                  </div>
-                  <Select value={period} onValueChange={(v) => setPeriod(v)}>
-                    <SelectTrigger size="sm" aria-label="统计周期">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PERIODS.map((p) => (
-                        <SelectItem key={p.value} value={p.value}>
-                          {p.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+            <Panel aria-label="处理量与响应">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">{total}</p>
+                  <p className="text-sm text-muted-foreground">{periodLabel}人工处理会话段 · {inTz(d.stats.periodStart, me.active.timezone, "MM-dd")} 起</p>
                 </div>
-                {people.length === 0 ? (
-                  <EmptyState icon={HeadsetIcon} title="这个周期还没有人工处理的会话" description="成员认领并回复会话后，这里按人显示处理量。" />
-                ) : (
-                  colors && (
-                    <div className="mt-4">
-                      <BrandChart
-                        type="bar"
-                        label={`按人统计的人工处理会话段：${people.map((p) => `${p.name} ${p.handled.segments}`).join("，")}`}
-                        height={220}
-                        data={{
-                          labels: people.map((p) => p.name),
-                          datasets: [
-                            { label: "认领后处理完", data: people.map((p) => Math.max(0, p.handled.segments - p.handled.transferred)), backgroundColor: stripes(colors.link, colors.surface), borderRadius: 6, stack: "s" },
-                            { label: "转交他人", data: people.map((p) => p.handled.transferred), backgroundColor: colors.decorative, borderRadius: 6, stack: "s" },
-                          ],
-                        }}
-                        options={{
-                          plugins: { legend: { display: true, position: "top", align: "end" } },
-                          scales: {
-                            x: {
-                              stacked: true,
-                              grid: { display: false },
-                              border: { display: false },
-                              ticks: {
-                                color: colors.muted,
-                                font: { size: 12 },
-                                autoSkip: false,
-                                maxRotation: 0,
-                                callback(_v, i) {
-                                  return fitLabel(people[i]?.name ?? "", (this.chart.chartArea?.width ?? this.chart.width) / people.length - 8);
-                                },
-                              },
-                            },
-                            y: { stacked: true, beginAtZero: true, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, precision: 0 } },
-                          },
-                        }}
-                      />
-                    </div>
-                  )
-                )}
+                <FilterSelect label="统计周期" value={period} fallback="week" onChange={setPeriod} options={PERIODS} />
               </div>
-              <dl className="flex flex-col gap-5">
-                <div>
+              <dl className="mt-4 grid grid-cols-1 border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-border">
+                <div className="border-b border-border py-3 sm:border-b-0 sm:pr-4">
                   <dt className="text-sm text-muted-foreground">在线</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">
+                  <dd className="text-xl font-semibold tabular-nums">
                     {d.stats.onlineCount} / {d.stats.activeCount} 人
                   </dd>
                   <dd className="text-xs text-muted-foreground">
                     已启用 {d.stats.activeCount} 人{d.stats.disabledCount ? ` · ${d.stats.disabledCount} 人停用` : ""}
                   </dd>
                 </div>
-                <div>
+                <div className="border-b border-border py-3 sm:border-b-0 sm:px-4">
                   <dt className="text-sm text-muted-foreground">人工首响中位</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">{duration(d.stats.firstReplyMedianSec)}</dd>
+                  <dd className="text-xl font-semibold tabular-nums">{duration(d.stats.firstReplyMedianSec)}</dd>
                   <dd className="text-xs text-muted-foreground">买家等人工到首次人工回复，含平台后台回复，只累计工作时段</dd>
                 </div>
-                <div>
+                <div className="py-3 sm:pl-4">
                   <dt className="text-sm text-muted-foreground">最长待认领</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">{d.stats.longestWaitingSec === null ? "—" : duration(d.stats.longestWaitingSec)}</dd>
+                  <dd className="text-xl font-semibold tabular-nums">{d.stats.longestWaitingSec === null ? "—" : duration(d.stats.longestWaitingSec)}</dd>
                   <dd className="text-xs text-muted-foreground">当前排队最久的会话</dd>
                 </div>
               </dl>
+              {people.length === 0 ? (
+                <div className="border-t border-border">
+                  <EmptyState icon={HeadsetIcon} title="这个周期还没有人工处理的会话" description="成员认领并回复会话后，这里按人显示处理量。" />
+                </div>
+              ) : (
+                colors && (
+                  <div className="border-t border-border pt-4">
+                    <BrandChart
+                      type="bar"
+                      label={`按人统计的人工处理会话段：${people.map((p) => `${p.name} ${p.handled.segments}`).join("，")}`}
+                      height={220}
+                      data={{
+                        labels: people.map((p) => p.name),
+                        datasets: [
+                          { label: "认领后处理完", data: people.map((p) => Math.max(0, p.handled.segments - p.handled.transferred)), backgroundColor: stripes(colors.link, colors.surface), borderRadius: 6, stack: "s" },
+                          { label: "转交他人", data: people.map((p) => p.handled.transferred), backgroundColor: colors.decorative, borderRadius: 6, stack: "s" },
+                        ],
+                      }}
+                      options={{
+                        plugins: { legend: { display: true, position: "top", align: "end" } },
+                        scales: {
+                          x: {
+                            stacked: true,
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: {
+                              color: colors.muted,
+                              font: { size: 12 },
+                              autoSkip: false,
+                              maxRotation: 0,
+                              callback(_v, i) {
+                                return fitLabel(people[i]?.name ?? "", (this.chart.chartArea?.width ?? this.chart.width) / people.length - 8);
+                              },
+                            },
+                          },
+                          y: { stacked: true, beginAtZero: true, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, precision: 0 } },
+                        },
+                      }}
+                    />
+                  </div>
+                )
+              )}
             </Panel>
 
-            <Panel>
-              <PanelHeader title="成员" description="负责店铺决定组长和员工能看到哪些会话与工单">
-                <Select value={role} onValueChange={setRole}>
-                  <SelectTrigger size="sm" aria-label="按角色筛选">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">全部角色</SelectItem>
-                    <SelectItem value="admin">管理员</SelectItem>
-                    <SelectItem value="lead">组长</SelectItem>
-                    <SelectItem value="agent">员工</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={status} onValueChange={setStatus}>
-                  <SelectTrigger size="sm" aria-label="按状态筛选">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">全部状态</SelectItem>
-                    <SelectItem value="active">已启用</SelectItem>
-                    <SelectItem value="invited">待接受</SelectItem>
-                    <SelectItem value="disabled">已停用</SelectItem>
-                  </SelectContent>
-                </Select>
-              </PanelHeader>
+            <Panel aria-labelledby="team-members-title" className="pb-2">
+              <h2 id="team-members-title" className="text-lg font-semibold">
+                成员
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">负责店铺决定组长和员工能看到哪些会话与工单</p>
+              <div className="flex flex-wrap items-center gap-2 py-3">
+                <FilterSelect
+                  label="按角色筛选"
+                  value={role}
+                  fallback="all"
+                  onChange={setRole}
+                  options={[
+                    { value: "all", label: "全部角色" },
+                    { value: "admin", label: "管理员" },
+                    { value: "lead", label: "组长" },
+                    { value: "agent", label: "员工" },
+                  ]}
+                />
+                <FilterSelect
+                  label="按状态筛选"
+                  value={status}
+                  fallback="all"
+                  onChange={setStatus}
+                  options={[
+                    { value: "all", label: "全部状态" },
+                    { value: "active", label: "已启用" },
+                    { value: "invited", label: "待接受" },
+                    { value: "disabled", label: "已停用" },
+                  ]}
+                />
+                {filtered && (
+                  <Button variant="ghost" size="sm" className="rounded-full" onClick={clearFilters}>
+                    清除筛选
+                  </Button>
+                )}
+                <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                  {shownMembers.length} 人{shownInvites.length ? ` · ${shownInvites.length} 个邀请` : ""}
+                </span>
+              </div>
               {shownMembers.length + shownInvites.length === 0 ? (
-                <EmptyState icon={UsersIcon} title="没有符合筛选的成员" action={<Button variant="outline" onClick={() => { setRole("all"); setStatus("all"); }}>清除筛选</Button>} />
+                <div className="border-t border-border">
+                  <EmptyState
+                    icon={UsersIcon}
+                    title="没有符合筛选的成员"
+                    description={`当前只看${role === "all" ? "全部角色" : ROLE_LABEL[role as Role]}、${STATUS_FILTER_LABEL[status] ?? "全部状态"}。`}
+                    action={
+                      <Button variant="outline" onClick={clearFilters}>
+                        清除筛选
+                      </Button>
+                    }
+                  />
+                </div>
               ) : (
-                <Table>
+                <Table className="border-t border-border">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>成员</TableHead>
-                      <TableHead>角色</TableHead>
-                      <TableHead>负责店铺</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead className="sticky right-0 w-10 bg-card">
+                      <TableHead className="pl-0">成员</TableHead>
+                      <TableHead className="w-32">角色</TableHead>
+                      <TableHead className="hidden md:table-cell">负责店铺</TableHead>
+                      <TableHead className="hidden sm:table-cell">状态</TableHead>
+                      <TableHead className="sticky right-0 w-10 bg-card pr-0">
                         <span className="sr-only">操作</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {shownMembers.map((m) => (
-                      <TableRow key={m.membershipId} className="h-12">
-                        <TableCell>
+                      <TableRow key={m.membershipId} className="h-14">
+                        <TableCell className="pl-0">
                           <div className="flex items-center gap-3">
                             <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold">
                               {m.name.slice(0, 1)}
@@ -316,10 +378,12 @@ export function TeamClient({ me }: { me: Me }) {
                                 {m.name}
                                 {m.isOwner && <Badge className="bg-accent text-(--semantic-color-text-link)">账号所有者</Badge>}
                               </p>
-                              <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                              <p className="max-w-64 truncate text-xs text-muted-foreground">{m.email}</p>
                               <p className="text-xs text-muted-foreground tabular-nums">
                                 {periodLabel}处理 {m.handled.segments || "—"}
+                                <span className="md:hidden"> · {shopsText(m, me)}</span>
                               </p>
+                              <p className="text-xs sm:hidden">{statusText(m)}</p>
                             </div>
                           </div>
                         </TableCell>
@@ -347,13 +411,13 @@ export function TeamClient({ me }: { me: Me }) {
                           )}
                         </TableCell>
                         {/* 1024 宽时收窄店铺列，表格不横滚，固定的操作列就不会压住状态列 */}
-                        <TableCell className="max-w-36 truncate xl:max-w-56">{shopsText(m, me)}</TableCell>
-                        <TableCell className="whitespace-nowrap">{statusText(m)}</TableCell>
-                        <TableCell className="sticky right-0 bg-card">
+                        <TableCell className="hidden max-w-36 truncate md:table-cell xl:max-w-56">{shopsText(m, me)}</TableCell>
+                        <TableCell className="hidden whitespace-nowrap sm:table-cell">{statusText(m)}</TableCell>
+                        <TableCell className="sticky right-0 bg-card pr-0 text-right">
                           {m.isOwner ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon-sm" aria-disabled="true" aria-label={`${m.name} 更多操作（不可用：账号所有者不能改角色、不能停用）`}>
+                                <Button variant="outline" size="icon-sm" aria-disabled="true" className="rounded-full text-muted-foreground" aria-label={`${m.name} 更多操作（不可用：账号所有者不能改角色、不能停用）`}>
                                   <MoreHorizontalIcon />
                                 </Button>
                               </TooltipTrigger>
@@ -362,7 +426,7 @@ export function TeamClient({ me }: { me: Me }) {
                           ) : (
                             <DropdownMenu modal={false}>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-sm" aria-label={`${m.name} 更多操作`}>
+                                <Button variant="outline" size="icon-sm" className="rounded-full" aria-label={`${m.name} 更多操作`}>
                                   <MoreHorizontalIcon />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -384,53 +448,60 @@ export function TeamClient({ me }: { me: Me }) {
                         </TableCell>
                       </TableRow>
                     ))}
-                    {shownInvites.map((inv) => (
-                      <TableRow key={inv.id} className="h-12">
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-input text-xs text-muted-foreground">
-                              {inv.email.slice(0, 1)}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate font-medium">{inv.email}</p>
-                              <p className="text-xs text-muted-foreground">{inv.invitedByName ? `${inv.invitedByName} 邀请` : "邀请"} · {relative(inv.createdAt)}</p>
+                    {shownInvites.map((inv) => {
+                      const invStatus = inv.status === "expired" || new Date(inv.expiresAt) < new Date() ? "邀请已过期" : `待接受 · ${inTz(inv.expiresAt, me.active.timezone, "MM-dd")} 到期`;
+                      const invShops = inv.role === "admin" ? "全部店铺" : inv.shopIds.length ? `${inv.shopIds.length} 家` : "未分配";
+                      return (
+                        <TableRow key={inv.id} className="h-14">
+                          <TableCell className="pl-0">
+                            <div className="flex items-center gap-3">
+                              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-input text-xs text-muted-foreground">
+                                {inv.email.slice(0, 1)}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="max-w-64 truncate font-medium">{inv.email}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {inv.invitedByName ? `${inv.invitedByName} 邀请` : "邀请"} · {relative(inv.createdAt)}
+                                  <span className="md:hidden"> · {invShops}</span>
+                                </p>
+                                <p className="text-xs text-muted-foreground sm:hidden">{invStatus}</p>
+                              </div>
                             </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>{ROLE_LABEL[inv.role]}</TableCell>
-                        <TableCell>{inv.role === "admin" ? "全部店铺" : inv.shopIds.length ? `${inv.shopIds.length} 家` : "未分配"}</TableCell>
-                        <TableCell className="text-muted-foreground">{inv.status === "expired" || new Date(inv.expiresAt) < new Date() ? "邀请已过期" : `待接受 · ${inTz(inv.expiresAt, me.active.timezone, "MM-dd")} 到期`}</TableCell>
-                        <TableCell className="sticky right-0 bg-card">
-                          <DropdownMenu modal={false}>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" aria-label={`${inv.email} 邀请操作`}>
-                                <MoreHorizontalIcon />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => act.mutate({ kind: "resend", id: inv.id })}>重发邀请</DropdownMenuItem>
-                              <DropdownMenuItem variant="destructive" onSelect={() => setConfirm({ kind: "revoke", id: inv.id, name: inv.email })}>
-                                撤销邀请
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          </TableCell>
+                          <TableCell>{ROLE_LABEL[inv.role]}</TableCell>
+                          <TableCell className="hidden md:table-cell">{invShops}</TableCell>
+                          <TableCell className="hidden text-muted-foreground sm:table-cell">{invStatus}</TableCell>
+                          <TableCell className="sticky right-0 bg-card pr-0 text-right">
+                            <DropdownMenu modal={false}>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="icon-sm" className="rounded-full" aria-label={`${inv.email} 邀请操作`}>
+                                  <MoreHorizontalIcon />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => act.mutate({ kind: "resend", id: inv.id })}>重发邀请</DropdownMenuItem>
+                                <DropdownMenuItem variant="destructive" onSelect={() => setConfirm({ kind: "revoke", id: inv.id, name: inv.email })}>
+                                  撤销邀请
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
             </Panel>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <Panel>
-              <PanelHeader title="角色" description={`${d.stats.activeCount} 人 + ${pendingInvites} 个邀请 · 改角色立即生效并留痕`}>
-                <Button variant="outline" size="sm" onClick={() => openDialog("permissions")}>
-                  权限表
-                </Button>
-              </PanelHeader>
-              <ul className="flex flex-col">
+          <Panel as="div" className="flex min-w-0 flex-col min-[1440px]:sticky min-[1440px]:top-0">
+            <section aria-labelledby="team-roles-title">
+              <h2 id="team-roles-title" className="text-lg font-semibold">
+                角色
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">{`${d.stats.activeCount} 人 + ${pendingInvites} 个邀请 · 改角色立即生效并留痕`}</p>
+              <ul className="mt-3 flex flex-col border-t border-border">
                 {(
                   [
                     { role: "admin", icon: ShieldIcon, desc: "全部店铺与配置 · 含账号所有者" },
@@ -438,9 +509,9 @@ export function TeamClient({ me }: { me: Me }) {
                     { role: "agent", icon: HeadsetIcon, desc: "负责店铺的会话与指派的工单" },
                   ] as const
                 ).map((r) => (
-                  <li key={r.role} className="flex items-center gap-3 border-b border-border py-3 last:border-0">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
-                      <r.icon className="size-4" />
+                  <li key={r.role} className="flex items-center gap-3 border-b border-border py-3">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
+                      <r.icon className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium">{ROLE_LABEL[r.role]}</span>
@@ -450,43 +521,35 @@ export function TeamClient({ me }: { me: Me }) {
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                {[
-                  { label: "邀请", icon: UserPlusIcon, on: () => openDialog("invite") },
-                  { label: "分配店铺", icon: StoreIcon, on: () => openDialog("assign") },
-                  { label: "登录记录", icon: LogInIcon, on: () => openDialog("logins") },
-                ].map((a) => (
-                  <button key={a.label} type="button" onClick={a.on} className="state-layer focus-ring flex flex-col items-center gap-1.5 rounded-md py-2 text-xs">
-                    <span className="flex size-11 items-center justify-center rounded-md border border-border">
-                      <a.icon className="size-5" />
-                    </span>
-                    {a.label}
-                  </button>
-                ))}
-              </div>
-            </Panel>
-            <Panel>
-              <PanelHeader title="最近操作" description="团队与权限相关的审计记录">
+            </section>
+            <section aria-labelledby="team-recent-title" className="mt-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 id="team-recent-title" className="text-lg font-semibold">
+                    最近操作
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">团队与权限相关的审计记录</p>
+                </div>
                 <Button asChild variant="link" size="sm">
                   <Link href="/settings/audit?module=team">全部</Link>
                 </Button>
-              </PanelHeader>
+              </div>
               {d.recent.length === 0 ? (
-                <p className="text-sm text-muted-foreground">还没有团队操作。</p>
+                <p className="mt-3 border-t border-border pt-3 text-sm text-muted-foreground">还没有团队操作。</p>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="mt-3 flex flex-col border-t border-border">
                   {d.recent.map((r) => (
-                    <li key={r.id} className="text-sm">
+                    <li key={r.id} className="border-b border-border py-2.5 text-sm last:border-0">
                       <p>{r.summary}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         {r.actorName ?? "系统"} · {inTz(r.createdAt, me.active.timezone)}
                       </p>
                     </li>
                   ))}
                 </ul>
               )}
-            </Panel>
-          </div>
+            </section>
+          </Panel>
         </div>
       )}
       <InviteDialog me={me} />

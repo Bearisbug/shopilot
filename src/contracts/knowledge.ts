@@ -222,11 +222,11 @@ const zQuestion = z
   .trim()
   .refine((s) => charCount(s) >= 1, "问法不能为空")
   .refine((s) => charCount(s) <= QA_QUESTION_MAX, `每个问法最多 ${QA_QUESTION_MAX} 个字`);
-export const zQaQuestions = z
+const zQuestionList = z
   .array(zQuestion)
-  .min(1, "至少写一个问法")
   .max(QA_QUESTIONS_MAX, `最多 ${QA_QUESTIONS_MAX} 个问法`)
   .refine((a) => new Set(a).size === a.length, "问法不能重复");
+export const zQaQuestions = zQuestionList.min(1, "至少写一个问法");
 export const zQaAnswer = z
   .string()
   .trim()
@@ -241,12 +241,12 @@ const zQaTags = z
   .max(QA_TAGS_MAX, `最多 ${QA_TAGS_MAX} 个标签`)
   .refine((a) => new Set(a).size === a.length, "标签不能重复");
 
-/** 回复的其他语言版本：每种语言一版，每版 1..2000 字；不参与检索，出稿时按本次回复语言替换主回复 */
-export type QaVariant = { lang: (typeof TRANSLATE_TARGETS)[number]; text: string };
+/** 每个语言版本可独立提供问法。已有的纯回复版本仍能读取和保存。 */
 const zQaVariants = z
   .array(
     z.object({
       lang: z.enum(TRANSLATE_TARGETS),
+      questions: zQuestionList.optional(),
       text: z
         .string()
         .trim()
@@ -256,6 +256,8 @@ const zQaVariants = z
   )
   .max(TRANSLATE_TARGETS.length)
   .refine((list) => new Set(list.map((v) => v.lang)).size === list.length, "同一种语言只能有一个版本");
+
+export type QaVariant = z.infer<typeof zQaVariants>[number];
 
 /** API-KB-014：手写问答，保存即发布；productIds 为空 = 通用 */
 export const qaBody = z.object({

@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
@@ -67,8 +66,8 @@ export function DataClient({ me }: { me: Me }) {
 
 function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-3">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
+      <div className="min-w-0 flex-1 basis-60">
         <p className="text-sm font-medium">{title}</p>
         {desc && <p className="text-xs text-muted-foreground">{desc}</p>}
       </div>
@@ -99,32 +98,31 @@ function RetentionEditor({ me, saved }: { me: Me; saved: DataPolicyView }) {
         </Button>
       </PageActions>
       <PanelHeader title="数据保存期限" description="每天商户当地时间 03:00 清理超过期限的数据，删除后不能恢复" />
-      <Row title="会话与消息" desc="已结束超过期限的会话段，连同消息、AI 草稿与聊天图片">
-        <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-          <SelectTrigger className="w-28" aria-label="会话与消息保存期限">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {RETENTION.map((r) => (
-              <SelectItem key={r.value} value={String(r.value)}>
-                {r.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Row>
-      <Separator />
-      <Row title="订单镜像" desc="平台订单在 Shopilot 的本地副本，按最后更新时间计">
-        <span className="tabular-nums">{label}</span>
-      </Row>
-      <Separator />
-      <Row title="审计日志与登录记录" desc="用于安全追溯，不随保存期限删除">
-        <span className="text-muted-foreground">不删除</span>
-      </Row>
-      <Separator />
-      <Row title="上次清理">
-        <span className="text-muted-foreground tabular-nums">{saved.lastPurgeAt ? inTz(saved.lastPurgeAt, me.active.timezone, "yyyy-MM-dd HH:mm") : "还没有清理过"}</span>
-      </Row>
+      <div className="divide-y divide-border border-t border-border">
+        <Row title="会话与消息" desc="已结束超过期限的会话段，连同消息、AI 草稿与聊天图片">
+          <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
+            <SelectTrigger className="w-28" aria-label="会话与消息保存期限">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {RETENTION.map((r) => (
+                <SelectItem key={r.value} value={String(r.value)}>
+                  {r.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+        <Row title="订单镜像" desc="平台订单在 Shopilot 的本地副本，按最后更新时间计">
+          <span className="tabular-nums">{label}</span>
+        </Row>
+        <Row title="审计日志与登录记录" desc="用于安全追溯，不随保存期限删除">
+          <span className="text-muted-foreground">不删除</span>
+        </Row>
+        <Row title="上次清理">
+          <span className="text-muted-foreground tabular-nums">{saved.lastPurgeAt ? inTz(saved.lastPurgeAt, me.active.timezone, "yyyy-MM-dd HH:mm") : "还没有清理过"}</span>
+        </Row>
+      </div>
     </Panel>
   );
 }
@@ -159,7 +157,7 @@ function Erasure() {
       <PanelHeader title="删除某位买家的数据" description="删除 Shopilot 里这位买家的会话、消息、草稿与相关发票，订单镜像去掉买家信息，不能恢复；平台上的数据不受影响" />
       <form
         noValidate
-        className="flex flex-wrap items-start gap-3"
+        className="flex flex-wrap items-start gap-3 border-t border-border pt-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!buyerId.trim()) {
@@ -170,7 +168,7 @@ function Erasure() {
           setConfirm(true);
         }}
       >
-        <Field className="w-36">
+        <Field className="w-full sm:w-36">
           <FieldLabel htmlFor="erase-platform">平台</FieldLabel>
           <Select value={platform} onValueChange={(v) => setPlatform(v as "shopee" | "tiktok")}>
             <SelectTrigger id="erase-platform" className="w-full">
@@ -198,13 +196,13 @@ function Erasure() {
           />
           {fieldError ? <FieldError id="erase-buyer-desc">{fieldError}</FieldError> : <FieldDescription id="erase-buyer-desc">在会话右栏的买家信息里可以复制</FieldDescription>}
         </Field>
-        <Button type="submit" variant="destructive" className="mt-7" disabled={erase.isPending}>
+        <Button type="submit" variant="destructive" className="w-full sm:mt-7 sm:w-auto" disabled={erase.isPending}>
           <SearchIcon />
           查找并删除
         </Button>
       </form>
       {result && (
-        <p role="status" className="mt-4 rounded-(--semantic-radius-md) bg-muted px-4 py-3 text-sm tabular-nums">
+        <p role="status" className="mt-4 border-t border-border pt-3 text-sm tabular-nums">
           {result.conversations + result.messages + result.drafts + result.invoices + result.orders === 0
             ? `没有找到 ${result.label} 的数据，删除计数全为 0。`
             : `已删除 ${result.label}：会话 ${result.conversations}、消息 ${result.messages}、草稿 ${result.drafts}、发票 ${result.invoices}；${result.orders} 张订单已去掉买家信息。`}
@@ -252,13 +250,13 @@ function Exports({ me, items }: { me: Me; items: ExportItem[] }) {
       {items.length === 0 ? (
         <EmptyState icon={FileArchiveIcon} title="还没有导出过" description="点「导出」开始打包全量数据。" />
       ) : (
-        <Table>
+        <Table className="border-t border-border">
           <TableHeader>
             <TableRow>
-              <TableHead>发起时间</TableHead>
+              <TableHead className="pl-0">发起时间</TableHead>
               <TableHead>状态</TableHead>
-              <TableHead>下载有效期至</TableHead>
-              <TableHead className="text-right">下载</TableHead>
+              <TableHead className="hidden md:table-cell">下载有效期至</TableHead>
+              <TableHead className="pr-0 text-right">下载</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -266,7 +264,10 @@ function Exports({ me, items }: { me: Me; items: ExportItem[] }) {
               const s = EXPORT_STATUS[x.status] ?? { label: `未知（${x.status}）` };
               return (
                 <TableRow key={x.id}>
-                  <TableCell className="tabular-nums">{inTz(x.createdAt, me.active.timezone, "yyyy-MM-dd HH:mm")}</TableCell>
+                  <TableCell className="pl-0 tabular-nums">
+                    {inTz(x.createdAt, me.active.timezone, "yyyy-MM-dd HH:mm")}
+                    {x.status === "done" && x.expiresAt && <span className="block text-xs text-muted-foreground md:hidden">有效期至 {inTz(x.expiresAt, me.active.timezone, "MM-dd HH:mm")}（{relative(x.expiresAt)}）</span>}
+                  </TableCell>
                   <TableCell>
                     <span
                       className={cn(
@@ -279,8 +280,8 @@ function Exports({ me, items }: { me: Me; items: ExportItem[] }) {
                     </span>
                     {x.error && <span className="ml-2 text-xs text-muted-foreground">{x.error}</span>}
                   </TableCell>
-                  <TableCell className="tabular-nums">{x.status === "done" && x.expiresAt ? `${inTz(x.expiresAt, me.active.timezone, "MM-dd HH:mm")}（${relative(x.expiresAt)}）` : "—"}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="hidden tabular-nums md:table-cell">{x.status === "done" && x.expiresAt ? `${inTz(x.expiresAt, me.active.timezone, "MM-dd HH:mm")}（${relative(x.expiresAt)}）` : "—"}</TableCell>
+                  <TableCell className="pr-0 text-right">
                     {x.downloadUrl ? (
                       <Button asChild variant="outline" size="sm">
                         <a href={x.downloadUrl} download>

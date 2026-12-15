@@ -28,27 +28,32 @@ const TABS = [
   { href: "/orders/invoices", label: "发票记录" },
 ] as const;
 
-/** 订单与开票的两个子页：下划线标签（原型 orders / orders-invoices） */
+/** 筛选胶囊：选了具体值（不是「全部」）时用选中色，回到「全部」恢复描边；与工单页同款 */
+export function pillClass(active: boolean) {
+  return cn("rounded-full px-3 data-[size=sm]:rounded-full", active && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)");
+}
+
+/** 订单与开票的两个子页：胶囊分段导航，放在页头右侧（与工单页列表 / 看板切换同款） */
 export function OrdersTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="订单与开票" className="mb-4 flex items-end gap-5 border-b border-border">
-      {TABS.map((t) => {
-        const active = pathname === t.href;
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "focus-ring -mb-px inline-flex h-9 items-center border-b-2 px-1 text-sm whitespace-nowrap",
-              active ? "border-(--semantic-color-text-link) font-semibold text-(--semantic-color-text-link)" : "border-transparent text-muted-foreground",
-            )}
-          >
-            {t.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="订单与开票">
+      <ul className="flex rounded-full border border-border p-0.5">
+        {TABS.map((t) => {
+          const active = pathname === t.href;
+          return (
+            <li key={t.href}>
+              <Link
+                href={t.href}
+                aria-current={active ? "page" : undefined}
+                className={cn("state-layer focus-ring inline-flex h-8 items-center rounded-full px-4 text-sm whitespace-nowrap", active ? "bg-accent font-semibold text-(--semantic-color-text-link)" : "text-muted-foreground")}
+              >
+                {t.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

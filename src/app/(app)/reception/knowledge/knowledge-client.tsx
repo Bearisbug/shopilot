@@ -2,11 +2,12 @@
 
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { FolderCogIcon, LibraryBigIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
-import { Tabs as TabsPrimitive } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { KNOWLEDGE_MARKETS, type KnowledgeDocument, type KnowledgeDocumentList, type KnowledgeDocumentResult, type KnowledgeMarket } from "@/contracts/knowledge";
+import { KbTabList } from "@/components/knowledge/kb-tab-list";
+import { KnowledgeFrame } from "@/components/knowledge/knowledge-frame";
 import { Notice } from "@/components/orders/order-ui";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { EmptyState, ErrorState, Panel } from "@/components/shell/page";
@@ -17,12 +18,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { kbTab, type KbTab } from "@/lib/qa-form";
 import { cn } from "@/lib/utils";
-import { ReceptionFrame } from "../reception-frame";
+import { QuickRepliesPanel } from "../prompts/quick-replies";
 import { CardDialog } from "./card-dialog";
 import { CardDrawer } from "./card-drawer";
 import { useCardParams, useUnseenCount } from "./cards-ui";
@@ -102,16 +103,19 @@ function useQaExtract() {
 
 const extracting = (d: Pick<KnowledgeDocument, "qaExtract">) => d.qaExtract.status === "running";
 
+/** 管理视图的页签：知识库原有页签加快捷回复（快捷回复只有 reception.manage 能改，其余只读） */
+type Tab = KbTab | "quick";
+
 export function KnowledgePage({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
-  const tab = kbTab(params.get("tab"), params.has("doc"), params.has("card"), params.has("task"));
+  const tab: Tab = params.get("tab") === "quick" ? "quick" : kbTab(params.get("tab"), params.has("doc"), params.has("card"), params.has("task"));
   const pending = usePendingCount();
   const unseen = useUnseenCount();
   const learningPending = useLearningPendingCount();
   const qaDialog = useQaDialog();
   const card = useCardParams();
-  const go = (t: KbTab) => update({ tab: t === "qa" ? null : t }, "push");
-  const TABS: Array<{ value: KbTab; label: React.ReactNode }> = [
+  const go = (t: Tab) => update({ tab: t === "qa" ? null : t }, "push");
+  const TABS: Array<{ value: Tab; label: React.ReactNode }> = [
     { value: "qa", label: "问答" },
     {
       value: "cards",
@@ -140,22 +144,12 @@ export function KnowledgePage({ me }: { me: Me }) {
     { value: "docs", label: "资料" },
     { value: "products", label: "产品" },
     { value: "test", label: "测试问答" },
+    { value: "quick", label: "快捷回复" },
   ];
   return (
-    <ReceptionFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
-      <Tabs value={tab} onValueChange={(v) => go(v as KbTab)} className="gap-4">
-        {/* 页签多时横向滚动、不露滚动条（RESP-016）；共享 TabsTrigger 的 line 变体与 state-layer 的 ::after 冲突，直接用 Radix 触发器画底边线 */}
-        <TabsList variant="line" aria-label="知识库" className="scroll-nav w-full justify-start gap-5 overflow-x-auto rounded-none border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-auto">
-          {TABS.map((t) => (
-            <TabsPrimitive.Trigger
-              key={t.value}
-              value={t.value}
-              className="state-layer focus-ring -mb-px inline-flex h-10 items-center rounded-t-sm border-b-2 border-transparent px-1 text-sm whitespace-nowrap text-muted-foreground data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link)"
-            >
-              {t.label}
-            </TabsPrimitive.Trigger>
-          ))}
-        </TabsList>
+    <KnowledgeFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
+      <Tabs value={tab} onValueChange={(v) => go(v as Tab)} className="gap-4">
+        <KbTabList tabs={TABS} value={tab} label="知识库" />
         <TabsContent value="qa">
           <QaTab me={me} onNew={qaDialog.openNew} onOpen={qaDialog.openFor} />
         </TabsContent>
@@ -179,6 +173,9 @@ export function KnowledgePage({ me }: { me: Me }) {
             <TestPanel me={me} onOpenDoc={(id) => update({ tab: "docs", doc: id, docTab: null }, "push")} onOpenQa={qaDialog.openFor} />
           </div>
         </TabsContent>
+        <TabsContent value="quick">
+          <QuickRepliesPanel readOnly={!me.active.permissions.includes("reception.manage")} />
+        </TabsContent>
       </Tabs>
       <QaDialog open={qaDialog.open} qaId={qaDialog.qaId} onClose={qaDialog.close} onReject={(qa) => qaDialog.reject(qa.id)} />
       <RejectDialog open={params.get("dialog") === "qa-reject"} qaId={qaDialog.qaId} onClose={qaDialog.close} />
@@ -186,7 +183,7 @@ export function KnowledgePage({ me }: { me: Me }) {
       <CardDialog me={me} open={card.dialogOpen} cardId={card.cardId} onClose={card.closeDialog} />
       <CardDrawer me={me} />
       <LearningDrawer me={me} />
-    </ReceptionFrame>
+    </KnowledgeFrame>
   );
 }
 

@@ -1,9 +1,10 @@
 // shop.backfill（REQ-SHOP-013）：接入后按店回补会话约 90 天、订单 180 天；order.sync 增量同步；logistics.scan 物流异常扫描。
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { systemActor } from "@/server/core/audit";
 import { enqueuePendingBundles } from "@/server/conversations/bundle";
 import { backfillConversation } from "@/server/conversations/ingest";
 import { db, schema } from "@/server/db/client";
+import { enqueue } from "@/server/jobs/boss";
 import { syncTiktokTracking, syncTracking, upsertAfterSale, upsertOrder } from "@/server/orders/mirror";
 import { shopClient, ShopUnavailableError, withShop, type ShopClient } from "@/server/platforms/clients";
 import { shopeeConversations, shopeeMessages, shopeeOrderDetails, shopeeOrderSns, shopeeReturnDetail, shopeeReturnSns } from "@/server/platforms/shopee";
@@ -38,25 +39,64 @@ export async function backfillShop(data: Record<string, unknown>): Promise<void>
   }
 }
 
-async function backfillConversations(c: ShopClient, since: Date): Promise<number> {
+// 普通店靠推送实时接待。定期在历史回补通道核对漏单，和只读店的实时轮询互斥。
+export async function reconcileShopee(data: Record<string, unknown>): Promise<void> {
+  if (data.shopId) {
+    await reconcileShopeeShop(String(data.shopId));
+    return;
+  }
+  const shops = await db()
+    .select({ id: schema.shop.id, capabilities: schema.shop.capabilities })
+    .from(schema.shop)
+    .innerJoin(schema.platformApp, eq(schema.platformApp.id, schema.shop.platformAppId))
+    .where(and(eq(schema.shop.status, "connected"), eq(schema.shop.platform, "shopee"), eq(schema.platformApp.readOnly, false)));
+  for (const { id, capabilities } of shops) {
+    if (capabilities.chat) await enqueue("inbound.reconcile", { shopId: id }, { singletonKey: id });
+  }
+}
+
+/** 手动追溯也走同一条幂等路径。预留 3 分钟让推送先到，重叠 20 分钟涵盖延迟可见的记录。 */
+export async function reconcileShopeeShop(shopId: string, from?: Date): Promise<number> {
+  return withShop(shopId, async (c) => {
+    if (c.platform !== "shopee" || c.appRow.readOnly || !c.shop.capabilities.chat || c.shop.backfill?.state === "running") return 0;
+    const until = new Date(Date.now() - 3 * 60_000);
+    const since = from ?? new Date(c.shop.pullCursorAt ? c.shop.pullCursorAt.getTime() - 20 * 60_000 : until.getTime() - 14 * DAY);
+    const count = await backfillConversations(c, since, until);
+    // 全部页及卡片任务成功后才推进。手工指定窗口不移动自动任务游标。
+    if (!from) {
+      await db().update(schema.shop)
+        .set({ pullCursorAt: sql`greatest(${schema.shop.pullCursorAt}, ${until.toISOString()}::timestamptz)` })
+        .where(and(eq(schema.shop.id, shopId), eq(schema.shop.status, "connected"), eq(schema.shop.platformAppId, c.shop.platformAppId)));
+    }
+    return count;
+  });
+}
+
+async function backfillConversations(c: ShopClient, since: Date, until?: Date): Promise<number> {
   let count = 0;
   if (c.platform === "shopee") {
     let cursor: string | null = null;
+    const cursors = new Set<string>();
     for (let page = 0; page < 50; page++) {
       const res = await shopeeConversations(c.app, c.auth, cursor);
       for (const conv of res.items) {
-        if (conv.lastMessageAt < since) return count;
-        const messages = await collect(async (offset) => {
+        if (conv.lastMessageAt < since) continue;
+        const batch = await collect(async (offset) => {
           const r = await shopeeMessages(c.app, c.auth, conv.conversationId, offset);
           return { items: r.items, next: r.nextOffset };
-        }, since);
+        }, since, Boolean(until));
+        const messages = batch.filter((m) => (!until || m.sentAt <= until) && m.payload.platformType !== "notification");
+        if (!messages.length) continue;
         const n = await db().transaction((tx) => backfillConversation(tx, c.shop, { externalConversationId: conv.conversationId, buyerExternalId: conv.buyerId, buyerName: conv.buyerName, affiliate: false, avatarUrl: conv.buyerAvatar }, messages));
         if (n > 0) count++;
         if (messages.some((m) => m.payload.platformType === "bundle_message")) await enqueuePendingBundles(c.shop.id, conv.conversationId);
       }
-      if (!res.nextCursor) break;
+      if (!res.nextCursor || (res.items.length && res.items.every((item) => item.lastMessageAt < since))) return count;
+      if (cursors.has(res.nextCursor)) throw new Error("Shopee 会话分页游标重复");
+      cursors.add(res.nextCursor);
       cursor = res.nextCursor;
     }
+    if (until) throw new Error("Shopee 会话核对未翻完，保留游标");
     return count;
   }
   let token: string | null = null;
@@ -80,18 +120,17 @@ async function backfillConversations(c: ShopClient, since: Date): Promise<number
 }
 
 /** 翻页取消息（新 → 旧）直到早于 since */
-export async function collect(fetchPage: (cursor: string | null) => Promise<{ items: NormalizedMessage[]; next: string | null }>, since: Date): Promise<NormalizedMessage[]> {
+export async function collect(fetchPage: (cursor: string | null) => Promise<{ items: NormalizedMessage[]; next: string | null }>, since: Date, strict = false): Promise<NormalizedMessage[]> {
   const out: NormalizedMessage[] = [];
   let cursor: string | null = null;
   for (let i = 0; i < 30; i++) {
     const page = await fetchPage(cursor);
-    for (const m of page.items) {
-      if (m.sentAt < since) return out;
-      out.push(m);
-    }
-    if (!page.next) break;
+    out.push(...page.items.filter((m) => m.sentAt >= since));
+    if (!page.next || page.items.some((m) => m.sentAt < since)) return out;
+    if (strict && page.next === cursor) throw new Error("Shopee 消息分页游标重复");
     cursor = page.next;
   }
+  if (strict) throw new Error("Shopee 消息核对未翻完，保留游标");
   return out;
 }
 

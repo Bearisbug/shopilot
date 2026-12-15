@@ -30,7 +30,6 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -43,6 +42,12 @@ const DUE_NOTE: Partial<Record<TicketTypeKey, string>> = {
   handover: "下个工作时段开始后",
 };
 const PLATFORM_DUE_REASON = "平台给了截止时间，以平台为准；只能改提醒阈值";
+const ROW_GRID = "grid gap-x-4 lg:grid-cols-[minmax(0,1fr)_10rem_10rem_9rem_5rem] lg:items-start";
+
+/** 窄屏时给每个设置项一个小标题；宽屏由表头说明，隐藏 */
+function CellLabel({ children }: { children: React.ReactNode }) {
+  return <span className="mb-1 block text-xs text-muted-foreground lg:hidden">{children}</span>;
+}
 
 export function TicketsConfigClient() {
   const data = useQuery({ queryKey: ["ticket-types"], queryFn: () => api.get<TicketTypesResponse>("/api/v1/reception/ticket-types") });
@@ -105,17 +110,18 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
 
       <Panel>
         <PanelHeader title="工单类型" description="平台给了截止时间的以平台为准，只能改提醒；没有平台时限的类型用商户时限" />
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>类型 · 触发 · 时限来源</TableHead>
-              <TableHead className="w-40">商户时限</TableHead>
-              <TableHead className="w-40">默认负责人</TableHead>
-              <TableHead className="w-36">提醒</TableHead>
-              <TableHead className="w-20">自动建单</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        {/* 宽屏五列表格；窄屏每类一块：类型说明在上，四项设置两两并排、各带小标题 */}
+        <div role="table" aria-label="工单类型设置">
+          <div role="rowgroup" className="hidden lg:block">
+            <div role="row" className={cn(ROW_GRID, "border-b border-border py-2 text-sm font-medium text-muted-foreground")}>
+              <span role="columnheader">类型 · 触发 · 时限来源</span>
+              <span role="columnheader">商户时限</span>
+              <span role="columnheader">默认负责人</span>
+              <span role="columnheader">提醒</span>
+              <span role="columnheader">自动建单</span>
+            </div>
+          </div>
+          <ul role="rowgroup">
             {config.types.map((saved) => {
               const r = row(saved);
               const label = TICKET_TYPE_LABEL[r.type];
@@ -123,8 +129,8 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
               const kind = REMIND_KIND[r.type];
               const changed = changedTypes.includes(saved);
               return (
-                <TableRow key={r.type} className="align-top">
-                  <TableCell className="max-w-0 py-3 whitespace-normal">
+                <li key={r.type} role="row" className={cn(ROW_GRID, "grid-cols-2 gap-y-3 border-b border-border py-3 last:border-0")}>
+                  <div role="cell" className="col-span-2 min-w-0 lg:col-span-1">
                     <p className="font-medium">
                       {label}
                       <span className={cn("ml-2 text-xs font-normal text-(--semantic-color-text-link)", !changed && "invisible")}>未保存</span>
@@ -135,8 +141,9 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                     <p className="text-xs text-muted-foreground">
                       <span className="text-foreground">时限来源</span> {r.dueSourceLabel}
                     </p>
-                  </TableCell>
-                  <TableCell className="py-3">
+                  </div>
+                  <div role="cell" className="min-w-0">
+                    <CellLabel>商户时限</CellLabel>
                     {dueOptions === null ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -150,7 +157,7 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                     ) : (
                       <>
                         <Select value={r.merchantDue ? dueKey(r.merchantDue) : undefined} onValueChange={(v) => patch(r.type, { merchantDue: dueOptions.find((o) => dueKey(o) === v) as MerchantDue })}>
-                          <SelectTrigger size="sm" aria-label={`${label}的商户时限`}>
+                          <SelectTrigger size="sm" className="w-full" aria-label={`${label}的商户时限`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -164,10 +171,11 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                         {DUE_NOTE[r.type] && <p className="mt-1 text-xs text-muted-foreground">{DUE_NOTE[r.type]}</p>}
                       </>
                     )}
-                  </TableCell>
-                  <TableCell className="py-3">
+                  </div>
+                  <div role="cell" className="min-w-0">
+                    <CellLabel>默认负责人</CellLabel>
                     <Select value={r.defaultAssignee} onValueChange={(v) => patch(r.type, { defaultAssignee: v as Assignee })}>
-                      <SelectTrigger size="sm" aria-label={`${label}的默认负责人`}>
+                      <SelectTrigger size="sm" className="w-full" aria-label={`${label}的默认负责人`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -179,10 +187,11 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                       </SelectContent>
                     </Select>
                     {r.defaultAssignee === "claimer" && <p className="mt-1 text-xs text-muted-foreground">没有会话时为店铺组长</p>}
-                  </TableCell>
-                  <TableCell className="py-3">
+                  </div>
+                  <div role="cell" className="min-w-0">
+                    <CellLabel>提醒</CellLabel>
                     <Select value={String(r.remind[kind] ?? "")} onValueChange={(v) => patch(r.type, { remind: { [kind]: Number(v) } as Remind })}>
-                      <SelectTrigger size="sm" aria-label={`${label}的提醒阈值`}>
+                      <SelectTrigger size="sm" className="w-full" aria-label={`${label}的提醒阈值`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -193,19 +202,20 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </TableCell>
-                  <TableCell className="py-3">
+                  </div>
+                  <div role="cell" className="min-w-0">
+                    <CellLabel>自动建单</CellLabel>
                     {MANUAL_ONLY_TYPES.includes(r.type) ? (
                       <span className="text-sm text-muted-foreground">仅手动</span>
                     ) : (
                       <Switch checked={r.autoCreate} onCheckedChange={(on) => patch(r.type, { autoCreate: on })} aria-label={`${label} 自动建单`} />
                     )}
-                  </TableCell>
-                </TableRow>
+                  </div>
+                </li>
               );
             })}
-          </TableBody>
-        </Table>
+          </ul>
+        </div>
       </Panel>
 
       <Panel>

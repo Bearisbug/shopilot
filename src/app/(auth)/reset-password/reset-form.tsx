@@ -63,6 +63,9 @@ export function ResetForm({ token }: { token: string }) {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       <div>
+        <p lang="en" className="mb-1 text-xs font-medium text-(--semantic-color-text-tertiary)">
+          Reset password
+        </p>
         <h1 className="text-2xl font-semibold tracking-tight">设置新密码</h1>
         <p className="mt-1 text-sm text-muted-foreground">设置后，其他设备上的登录会全部退出。</p>
       </div>
@@ -95,7 +98,7 @@ export function ResetForm({ token }: { token: string }) {
           {formError}
         </p>
       )}
-      <Button type="submit" disabled={form.formState.isSubmitting}>
+      <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting && <Spinner />}
         保存新密码
       </Button>

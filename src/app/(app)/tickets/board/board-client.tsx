@@ -30,14 +30,14 @@ export function BoardClient({ me }: { me: Me }) {
   ];
   return (
     <PageScroll>
-      <TicketsFrame stats={d?.stats}>
+      <TicketsFrame stats={d?.stats} loading={!d && !board.isError}>
         {board.isError && !d ? (
           <ErrorState error={board.error} onRetry={() => board.refetch()} />
         ) : !d ? (
           <LoadingRows />
         ) : (
           <>
-            <p className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <p className="my-3 flex items-center gap-1.5 text-xs text-muted-foreground">
               <LockIcon className="size-3.5" aria-hidden="true" />
               带锁的卡片由平台事件推进，不能手动改状态；其余卡片用右上角菜单改状态
             </p>

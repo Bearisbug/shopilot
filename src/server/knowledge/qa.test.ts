@@ -10,13 +10,20 @@ import { can, permissionsFor, type Role } from "@/lib/permissions";
 import { normalizeShopeeOrder } from "@/server/platforms/shopee";
 import { normalizeTiktokOrder } from "@/server/platforms/tiktok";
 import { parseProductImport } from "@/server/products/dictionary";
-import { stubVector } from "./embed";
+import { qaEmbedText, stubVector } from "./embed";
 import { batchChunks, parseCandidates } from "./qa-extract";
 import { mergeQa, type QaHitRow } from "./qa-retrieve";
+import { JEV_URL } from "./rerank";
 import { citationsFrom, knowledgePayload, type RetrievalOutcome } from "./retrieve";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
+// Jev 判分（SAG2）：jevCtl.fetch 设了才开启并用这个假 fetch，不出网；没设时同模拟环境，不判分
+const { jevCtl } = vi.hoisted(() => ({ jevCtl: { fetch: null as null | typeof fetch } }));
+vi.mock("./rerank", async (importOriginal) => {
+  const m = await importOriginal<typeof import("./rerank")>();
+  return { ...m, jevScorer: () => (jevCtl.fetch ? m.createJevScorer({ apiKey: "test-jev-key", fetchImpl: jevCtl.fetch, timeoutMs: 200 }) : m.jevScorer()) };
+});
 
 const cosine = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * b[i], 0);
 
@@ -459,5 +466,102 @@ describe.skipIf(!process.env.DATABASE_URL)("问答与产品清单（需要数据
     expect(await failStaleExtracts()).toBeGreaterThanOrEqual(1);
     const [row] = await db().select().from(schema.knowledgeDocument).where(and(eq(schema.knowledgeDocument.id, d.id)));
     expect(row).toMatchObject({ qaExtractStatus: "failed", qaExtractError: "整理任务中断，请重新整理。" });
+  });
+
+  it("不同语言各有十个问法，管理搜索、客服搜索、检索、出稿与后台补向量都使用外语问法", async () => {
+    const m = await newMerchant("问答多语言");
+    const originals = Array.from({ length: 10 }, (_, i) => `默认问法 ${i}`);
+    const questions = Array.from({ length: 10 }, (_, i) => `Which modes support tracking ${i}?`);
+    const variants = [{ lang: "en" as const, questions, text: "Hand tracking is available." }];
+    const { qa } = await qaSvc.createQa(m, { questions: originals, answer: "可以跟踪手部", answerVariants: variants, productIds: [], stage: "any", markets: ["MY"], tags: [] });
+    expect(qa.answerVariants).toEqual(variants);
+    const { libraryQa } = await import("./library");
+    for (const q of [questions[9], "Hand tracking"]) {
+      expect((await qaSvc.listQa(m, { q, limit: 10 })).items.map((item) => item.id)).toEqual([qa.id]);
+      expect((await libraryQa(m, { q, limit: 10 })).items.map((item) => item.id)).toEqual([qa.id]);
+    }
+    const ask = (market: string) => retrieveForDraft({ merchantId: m.merchant.id, market, original: questions[9], conversation: [], orderFacts: [] });
+    const found = await ask("MY");
+    expect(found?.qa?.merged[0].hit.qaId).toBe(qa.id);
+    expect(knowledgePayload(found, "en")?.[0]).toEqual({ n: 1, title: `问答：${questions[0]}`, text: `问：${questions.join(" / ")}\n答：${variants[0].text}` });
+    expect(knowledgePayload(found, "th")?.[0].text).toContain("默认问法 0");
+    expect((await ask("TH"))?.qa?.merged ?? []).toEqual([]);
+    const q = schema.knowledgeQa;
+    const vec = async () => (await db().select({ value: q.embedding }).from(q).where(eq(q.id, qa.id)))[0].value!;
+    const first = await vec();
+    const changed = [{ ...variants[0], questions: ["Can this follow a hand?"] }];
+    const { qa: edited } = await qaSvc.updateQa(m, qa.id, { version: qa.version, answerVariants: changed });
+    expect(edited.questions).toEqual(originals);
+    const second = await vec();
+    expect(second).not.toEqual(first);
+    expect(cosine(second, stubVector(qaEmbedText(originals, changed)))).toBeCloseTo(1, 5);
+    await db().update(q).set({ embedding: null }).where(eq(q.id, qa.id));
+    await qaSvc.embedMissing();
+    expect(await vec()).toEqual(second);
+    await qaSvc.updateQa(m, qa.id, { version: edited.version, answerVariants: [] });
+    expect((await qaSvc.listQa(m, { q: "follow a hand", limit: 10 })).items).toHaveLength(0);
+    expect(cosine(await vec(), stubVector(qaEmbedText(originals)))).toBeCloseTo(1, 5);
+  });
+
+  it("判分（SAG2）：问答扩大候选后按 Jev 概率取前 6 条，同分保留原顺序，入选的都在命中明细里；只发本商户候选；拒绝、返回不完整、超时时同不判分", async () => {
+    const sag = await newMerchant("判分测试");
+    const other = await newMerchant("判分隔离");
+    // 同站点合成问答：与「Tail 2 保修多久」的替身向量距离各不相同，都在阈值内
+    const asks = ["Tail 2 保修多久", "Tail 2 保修几年", "Tail 2 保修期多长", "Tail 2 保修要发票吗", "Tail 2 保修怎么申请办理", "Tail 2 保修多少钱", "Tail 2 保修换新还是维护呢", "Tail 2 保修在哪里"];
+    for (const [i, q] of asks.entries()) await qaSvc.createQa(sag, { questions: [q], answer: `判分答复${i}`, answerVariants: [], productIds: [], stage: "any", markets: ["MY"], tags: [] });
+    await qaSvc.createQa(other, { questions: ["Tail 2 保修多久"], answer: "隔离商户的答复", answerVariants: [], productIds: [], stage: "any", markets: ["MY"], tags: [] });
+    const ask = () => retrieveForDraft({ merchantId: sag.merchant.id, market: "MY", original: "Tail 2 保修多久", conversation: [], orderFacts: [], stage: "presale", productIds: [] });
+    const ids = (r: Awaited<ReturnType<typeof ask>>) => ({ merged: r?.qa?.merged.map((m) => [m.n, m.hit.qaId]), hits: r?.qa?.hits.map((h) => [h.route, h.qaId]) });
+
+    // 不判分：两路各取前 5 条（改写替身返回原话，两路相同），合并后 5 条
+    const plain = await ask();
+    expect(plain?.qa?.merged).toHaveLength(5);
+
+    // 答复 6、7 同为 0.9，1–5 按序号 0.1–0.5，0 为 0.05；answers 倒序返回
+    const prob = (text: string) => {
+      const k = Number(/判分答复(\d)/.exec(text)?.[1] ?? -1);
+      return k >= 6 ? 0.9 : k === 0 ? 0.05 : Math.max(k, 0) / 10;
+    };
+    const sent: Array<{ url: string; auth: string | null; body: string }> = [];
+    jevCtl.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      const body = String(init?.body);
+      sent.push({ url: String(url), auth: new Headers(init?.headers).get("authorization"), body });
+      const req = JSON.parse(body) as { questions: Record<string, { instructions: string }> };
+      const answers = Object.fromEntries(
+        Object.entries(req.questions)
+          .reverse()
+          .map(([k, v]) => [k, { noul: prob(v.instructions) }]),
+      );
+      return new Response(JSON.stringify({ answers }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      const ranked = await ask();
+      const pool = [...new Map(ranked!.qa!.hits.map((h) => [h.qaId, h] as const)).values()];
+      expect(pool).toHaveLength(8);
+      const tie = pool.map((h) => h.answer).filter((a) => a === "判分答复6" || a === "判分答复7");
+      expect(ranked!.qa!.merged.map((m) => m.hit.answer)).toEqual([...tie, "判分答复5", "判分答复4", "判分答复3", "判分答复2"]);
+      expect(ranked!.qa!.merged.map((m) => m.n)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(ranked!.qa!.merged.every((m) => pool.some((h) => h.qaId === m.hit.qaId))).toBe(true);
+      // 引用与出稿载荷按入选编号对上
+      const top = ranked!.qa!.merged[0].hit;
+      expect(citationsFrom(ranked, [1])).toEqual([{ n: 1, kind: "qa", qaId: top.qaId, name: top.questions[0] }]);
+      expect(knowledgePayload(ranked, "zh")?.[5]).toMatchObject({ n: 6, text: expect.stringContaining("判分答复2") });
+      // 只判问答一类；只发本商户的 8 条；请求体不带 key
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ url: JEV_URL, auth: "Bearer test-jev-key" });
+      expect(Object.keys((JSON.parse(sent[0].body) as { questions: object }).questions)).toHaveLength(8);
+      expect(sent[0].body).not.toContain("隔离商户的答复");
+      expect(sent[0].body).not.toContain("test-jev-key");
+
+      // 拒绝、返回不完整、超时：问答的入选与命中明细都同不判分
+      jevCtl.fetch = (async () => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 })) as typeof fetch;
+      expect(ids(await ask())).toEqual(ids(plain));
+      jevCtl.fetch = (async () => new Response(JSON.stringify({ answers: { c0: { noul: 0.5 } } }), { status: 200 })) as typeof fetch;
+      expect(ids(await ask())).toEqual(ids(plain));
+      jevCtl.fetch = ((_url: string | URL | Request, init?: RequestInit) => new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as typeof fetch;
+      expect(ids(await ask())).toEqual(ids(plain));
+    } finally {
+      jevCtl.fetch = null;
+    }
   });
 });

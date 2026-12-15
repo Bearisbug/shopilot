@@ -121,11 +121,11 @@ export function PlansClient({ me }: { me: Me }) {
           title="全部套餐"
           facts={cur ? `当前${cur.planName} · ${CYCLE_LABEL[cur.cycle]} · 已接入 ${d.shopsUsed} 家店${b ? ` · 本期出稿 ${num(b.usage.used)} 次` : ""}` : " "}
         >
-          <ToggleGroup type="single" variant="outline" value={cycle} onValueChange={setCycle} aria-label="付费周期">
-            <ToggleGroupItem value="monthly" className="px-3 data-[state=on]:bg-accent data-[state=on]:text-(--semantic-color-text-link)">
+          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-full" value={cycle} onValueChange={setCycle} aria-label="付费周期">
+            <ToggleGroupItem value="monthly" className="px-3 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
               月付
             </ToggleGroupItem>
-            <ToggleGroupItem value="yearly" className="px-3 data-[state=on]:bg-accent data-[state=on]:text-(--semantic-color-text-link)">
+            <ToggleGroupItem value="yearly" className="px-3 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
               年付 · 省 2 个月
             </ToggleGroupItem>
           </ToggleGroup>
@@ -134,7 +134,9 @@ export function PlansClient({ me }: { me: Me }) {
       {plans.isError ? (
         <ErrorState error={plans.error} onRetry={() => plans.refetch()} />
       ) : !d || !cur ? (
-        <LoadingRows rows={4} />
+        <Panel as="div">
+          <LoadingRows rows={4} />
+        </Panel>
       ) : (
         <>
           {(cur.pendingPlanCode || cur.pendingCycle) && (
@@ -149,11 +151,11 @@ export function PlansClient({ me }: { me: Me }) {
               </OwnerOnly>
             </div>
           )}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <Panel as="div" className="grid grid-cols-1 overflow-hidden p-0 md:grid-cols-2 xl:grid-cols-4">
             {d.items.map((p) => (
               <PlanCard key={p.code} p={p} cur={cur} cycle={cycle} tz={tz} lockedReason={lockedReason} onChange={ask} onContact={() => openDialog("contact-sales")} />
             ))}
-          </div>
+          </Panel>
           <p className="mt-4 text-xs text-muted-foreground">
             升级立即生效，按本期剩余时间补差价；降级和改付费周期从下个计费周期（{inTz(cur.periodEnd, tz, "yyyy-MM-dd")}）开始生效。加购的出稿包当期有效。改套餐只有账号所有者（{d.owner.name}）能操作。
           </p>
@@ -249,7 +251,14 @@ function PlanCard({
   }
 
   return (
-    <Panel className={cn("flex flex-col border-2 border-transparent", isCurrent && "border-(--semantic-color-text-link)")}>
+    // 四列共用一个面板，列间用细线分隔：窄屏逐行上线，md 两列时左列加右线，xl 四列只留列间竖线
+    <section
+      aria-current={isCurrent ? "true" : undefined}
+      className={cn(
+        "flex min-w-0 flex-col border-t border-border p-5 first:border-t-0 md:odd:border-r md:[&:nth-child(-n+2)]:border-t-0 xl:border-t-0 xl:border-r xl:last:border-r-0",
+        isCurrent && "bg-accent",
+      )}
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">{p.name}</h2>
@@ -286,7 +295,7 @@ function PlanCard({
         )}
         {action}
       </div>
-    </Panel>
+    </section>
   );
 }
 

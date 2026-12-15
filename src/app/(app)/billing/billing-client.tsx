@@ -67,6 +67,24 @@ function useQueryParam(name: string, fallback: string) {
   return [value, set] as const;
 }
 
+/** 胶囊下拉（与工单数据页的筛选同一写法）；这里的选项没有「全部」，不切选中色 */
+function PillSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: Array<{ value: string; label: string }> }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger size="sm" aria-label={label} className="rounded-full px-3 data-[size=sm]:rounded-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function BillingClient({ me }: { me: Me }) {
   const [daily, setDaily] = useQueryParam("daily", "7d");
   const [shopsMonth, setShopsMonth] = useQueryParam("shopsMonth", "");
@@ -94,20 +112,22 @@ export function BillingClient({ me }: { me: Me }) {
       {data.isError ? (
         <ErrorState error={data.error} onRetry={() => data.refetch()} />
       ) : !d ? (
-        <LoadingRows />
+        <Panel as="div">
+          <LoadingRows />
+        </Panel>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-4">
             <UsageOverview d={d} tz={tz} now={now} daily={daily} setDaily={setDaily} />
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Panel as="div" className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
               <QuotaPanel d={d} />
               <ShadowPanel d={d} />
-            </div>
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            </Panel>
+            <Panel as="div" className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               <ByShopPanel d={d} tz={tz} value={shopsMonth || d.byShopRange.month} onChange={(v) => setShopsMonth(v === d.shopsMonths[0]?.month ? "" : v)} />
               <ResolvedPanel d={d} tz={tz} />
               <SourcesPanel d={d} />
-            </div>
+            </Panel>
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <PlanPanel d={d} tz={tz} me={me} />
@@ -147,15 +167,15 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
             </p>
           </div>
           <div className="flex flex-col items-end gap-3">
-            <Select value={daily} onValueChange={setDaily}>
-              <SelectTrigger size="sm" aria-label="每日出稿的统计范围">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7d">近 7 天</SelectItem>
-                <SelectItem value="period">本计费周期</SelectItem>
-              </SelectContent>
-            </Select>
+            <PillSelect
+              label="每日出稿的统计范围"
+              value={daily}
+              onChange={setDaily}
+              options={[
+                { value: "7d", label: "近 7 天" },
+                { value: "period", label: "本计费周期" },
+              ]}
+            />
             <ul className={cn("flex items-center gap-3", d.usage.used === 0 && "invisible")} aria-label="图例">
               {MODES.map((m) => (
                 <li key={m.key} className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap">
@@ -210,7 +230,7 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
           )}
         </div>
       </div>
-      <dl className="flex shrink-0 flex-col justify-between gap-5 py-1 lg:w-44">
+      <dl className="grid shrink-0 grid-cols-1 gap-5 border-t border-border pt-5 sm:grid-cols-3 lg:flex lg:w-48 lg:flex-col lg:justify-between lg:border-t-0 lg:border-l lg:py-1 lg:pl-6">
         <div>
           <dt className="text-sm text-muted-foreground">本期费用</dt>
           <dd className="mt-1 text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums">{money(Number(d.plan.price) + overageAmount, "USD")}</dd>
@@ -249,7 +269,7 @@ function QuotaPanel({ d }: { d: BillingResponse }) {
       ? "用尽后停止 AI 出稿，新会话直接进入待认领"
       : `用尽后继续出稿，${money(d.overage.price, "USD")} / 次，预算 ${money(d.overage.budget ?? 0, "USD")}`;
   return (
-    <Panel>
+    <section className="min-w-0 p-5">
       <PanelHeader title="本期出稿额度" description={policy}>
         <Button variant="ghost" size="icon-sm" aria-label="修改超量策略" onClick={() => openDialog("overage")}>
           <PencilIcon />
@@ -279,7 +299,7 @@ function QuotaPanel({ d }: { d: BillingResponse }) {
           </dd>
         </div>
       </dl>
-    </Panel>
+    </section>
   );
 }
 
@@ -287,7 +307,7 @@ function ShadowPanel({ d }: { d: BillingResponse }) {
   const shadow = d.usage.byMode.shadow;
   const share = d.usage.used > 0 ? Math.round((shadow / d.usage.used) * 100) : 0;
   return (
-    <Panel className="flex flex-col bg-(--semantic-color-surface-warm)">
+    <section className="flex min-w-0 flex-col p-5">
       <h2 className="text-lg font-semibold">影子模式也计入出稿</h2>
       <p className="mt-2 flex-1 text-sm text-pretty text-muted-foreground">
         {shadow > 0
@@ -298,7 +318,7 @@ function ShadowPanel({ d }: { d: BillingResponse }) {
         去接待设置
         <ChevronRightIcon className="size-4" />
       </Link>
-    </Panel>
+    </section>
   );
 }
 
@@ -311,21 +331,10 @@ function ByShopPanel({ d, tz, value, onChange }: { d: BillingResponse; tz: strin
   const rows = [...top.map((r, i) => ({ key: r.shopId, label: `${r.name}`, drafts: r.drafts, color: colors?.series[i] })), ...(rest.length ? [{ key: "rest", label: `其他 ${rest.length} 家`, drafts: restTotal, color: colors?.muted }] : [])];
   const pct = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (
-    <Panel className="min-w-0">
+    <section className="min-w-0 p-5">
       <PanelHeader title="按店铺用量" description={`${inTz(d.byShopRange.start, tz, "MM-dd")} 至 ${inTz(d.byShopRange.end, tz, "MM-dd")}`}>
         {d.shopsMonths.length > 1 && (
-          <Select value={value} onValueChange={onChange}>
-            <SelectTrigger size="sm" aria-label="按计费周期统计">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {d.shopsMonths.map((m, i) => (
-                <SelectItem key={m.month} value={m.month}>
-                  {i === 0 ? "本期" : `${inTz(m.start, tz, "MM-dd")} 起`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <PillSelect label="按计费周期统计" value={value} onChange={onChange} options={d.shopsMonths.map((m, i) => ({ value: m.month, label: i === 0 ? "本期" : `${inTz(m.start, tz, "MM-dd")} 起` }))} />
         )}
       </PanelHeader>
       <p className="text-2xl font-semibold tabular-nums">{num(total)} 次</p>
@@ -351,7 +360,7 @@ function ByShopPanel({ d, tz, value, onChange }: { d: BillingResponse; tz: strin
           </ul>
         </>
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -360,7 +369,7 @@ function ResolvedPanel({ d, tz }: { d: BillingResponse; tz: string }) {
   const { resolved, total } = d.aiResolvedSegments;
   const rate = total > 0 ? Math.round((resolved / total) * 100) : 0;
   return (
-    <Panel className="min-w-0">
+    <section className="min-w-0 p-5">
       <PanelHeader title="AI 独立解决" description="会话段结束时没有人工参与" />
       <p className="text-2xl font-semibold tabular-nums">{num(resolved)} 段</p>
       {total === 0 ? (
@@ -387,7 +396,7 @@ function ResolvedPanel({ d, tz }: { d: BillingResponse; tz: string }) {
           </p>
         </>
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -400,7 +409,7 @@ function SourcesPanel({ d }: { d: BillingResponse }) {
   const openDialog = useOpenDialog();
   const erased = erasedOf(d);
   return (
-    <Panel className="min-w-0">
+    <section className="min-w-0 p-5">
       <PanelHeader title="出稿来源" description="本期，按接待模式">
         <Button variant="outline" size="sm" onClick={() => openDialog("alerts")}>
           <BellIcon />
@@ -433,7 +442,7 @@ function SourcesPanel({ d }: { d: BillingResponse }) {
         })}
       </ul>
       {erased > 0 && <p className="mt-4 text-xs text-muted-foreground tabular-nums">另有 {num(erased)} 次出稿的草稿已随买家数据删除：计入已用，不再分模式统计。</p>}
-    </Panel>
+    </section>
   );
 }
 
@@ -486,23 +495,23 @@ function PlanPanel({ d, tz, me }: { d: BillingResponse; tz: string; me: Me }) {
           下个周期（{end} 起）改为 {pending}
         </p>
       )}
-      <div className="mt-5 grid grid-cols-5 gap-1">
+      <ul className="mt-4 grid grid-cols-5 border-y border-border" aria-label="套餐操作">
         {actions.map((a) => (
-          <button key={a.key} type="button" onClick={() => openDialog(a.key)} className="state-layer focus-ring flex flex-col items-center gap-1.5 rounded-md py-1 text-xs">
-            <span className="flex size-11 items-center justify-center rounded-md border border-border">
-              <a.icon className="size-5" />
-            </span>
-            {a.label}
-          </button>
+          <li key={a.key}>
+            <button type="button" onClick={() => openDialog(a.key)} className="state-layer focus-ring flex w-full flex-col items-center gap-1 rounded-md py-2.5 text-xs">
+              <a.icon className="size-5 text-muted-foreground" aria-hidden />
+              {a.label}
+            </button>
+          </li>
         ))}
-        <Link href="/billing/plans" className="state-layer focus-ring flex flex-col items-center gap-1.5 rounded-md py-1 text-xs">
-          <span className="flex size-11 items-center justify-center rounded-md border border-border">
-            <LayersIcon className="size-5" />
-          </span>
-          套餐
-        </Link>
-      </div>
-      <div className="mt-5 flex items-center justify-between">
+        <li>
+          <Link href="/billing/plans" className="state-layer focus-ring flex w-full flex-col items-center gap-1 rounded-md py-2.5 text-xs">
+            <LayersIcon className="size-5 text-muted-foreground" aria-hidden />
+            套餐
+          </Link>
+        </li>
+      </ul>
+      <div className="mt-4 flex items-center justify-between">
         <h3 className="text-sm font-medium">用量提醒发给</h3>
         <span className="text-xs text-muted-foreground tabular-nums">{d.alerts.thresholds.map((t) => `${t}%`).join("、")}</span>
       </div>
@@ -532,25 +541,23 @@ function StatementsPanel({ d, tz, value, onChange }: { d: BillingResponse; tz: s
   return (
     <Panel>
       <PanelHeader title="账单记录">
-        <Select value={value} onValueChange={onChange}>
-          <SelectTrigger size="sm" aria-label="账单时间范围">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="3m">近 3 月</SelectItem>
-            <SelectItem value="12m">近 12 月</SelectItem>
-          </SelectContent>
-        </Select>
+        <PillSelect
+          label="账单时间范围"
+          value={value}
+          onChange={onChange}
+          options={[
+            { value: "3m", label: "近 3 月" },
+            { value: "12m", label: "近 12 月" },
+          ]}
+        />
       </PanelHeader>
       {d.statements.length === 0 ? (
         <EmptyState icon={ReceiptIcon} title={`${value === "3m" ? "近 3 个月" : "近 12 个月"}没有账单`} description="续费、加购出稿包与超量结算都会在这里生成账单。" />
       ) : (
-        <ul className="flex flex-col">
+        <ul className="flex flex-col divide-y divide-border border-t border-border">
           {d.statements.map((s) => (
-            <li key={s.id} className="flex items-start gap-3 py-2.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
-                <ReceiptIcon className="size-4" />
-              </span>
+            <li key={s.id} className="flex items-start gap-3 py-3">
+              <ReceiptIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-pretty">{s.description}</p>
                 <p className="truncate text-xs text-muted-foreground tabular-nums">

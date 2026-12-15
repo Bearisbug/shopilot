@@ -111,7 +111,7 @@ export async function checkBrake(merchantId: string, lastWeek: string): Promise<
     event: "agent_autoapply_paused",
     title: "Agent 自动改卡已暂停",
     body: `${reason}。Agent 改卡改为先审，管理员可在知识库「经验卡」页签恢复。`,
-    link: "/reception/knowledge?tab=cards",
+    link: "/knowledge?tab=cards",
     dedupeKey: `agent_autoapply_paused:${lastWeek}`,
   });
   const last = weeks[weeks.length - 1];

@@ -14,6 +14,7 @@
 | `BETTER_AUTH_SECRET` | 同上 | 生成 | A：服务器上 `openssl rand -hex 32` | 注册冒烟 201 并拿到会话 | ☑ 2026-10-15 |
 | `APP_BASE_URL` | 同上 | 配置值 `https://shopilot.live` | A：写入 | 接入向导返回的回跳地址为 `https://shopilot.live/api/v1/oauth/shopee/callback` | ☑ 2026-10-15 |
 | `APP_ENCRYPTION_KEY` | 同上 | 生成 | A：服务器上 `openssl rand -base64 32` | 键名在；首个商户填平台凭证后由解密成功间接验证 | ☑ 2026-10-15 |
+| `JEV_API_KEY` | 服务器 `/srv/shopilot/.env.production` | Bitwarden `SHOPILOT_JEV_API_KEY` | A：经 SSH 标准输入配置，仅服务端可读 | 合成问题判分、失败回退 | ☑ 2026-12-15 |
 | `DEEPSEEK_API_KEY` | 同上 | Bitwarden `DEEPSEEK_API_KEY` | A：`bw get password DEEPSEEK_API_KEY` 经 ssh 标准输入写入 | 键名在；首个真实出稿时验证 | ☑ 2026-10-15 |
 | `DEEPSEEK_MODEL` | 同上 | 配置值 `deepseek-flash` | A：写入 | `grep '^DEEPSEEK_MODEL=' .env.production` | ☑ 2026-10-15 |
 | `AI_MODE` | 同上 | 配置值 `deepseek` | A：写入 | `grep '^AI_MODE=' .env.production` | ☑ 2026-10-15 |

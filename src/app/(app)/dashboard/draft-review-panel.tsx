@@ -26,6 +26,7 @@ import {
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { num, pct } from "./dashboard-lib";
+import { Metric } from "./dashboard-panels";
 
 const KIND_LABEL: Record<DraftReviewKind, string> = { shadow: "影子回复", assist: "辅助草稿" };
 const CONSISTENCY_LABEL: Record<DraftConsistency, string> = { same: "一致", partial: "部分一致", different: "不一致" };
@@ -85,7 +86,7 @@ export function DraftReviewPanel({ d, tz, rangeQs }: { d: DashboardResponse; tz:
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-0">
           {kind === "shadow" ? <ShadowSummary s={r.shadow} /> : <AssistSummary s={r.assist} />}
           <ClassTable rows={r.byClass[kind]} onOpen={open} />
         </div>
@@ -104,21 +105,20 @@ function ShadowSummary({ s }: { s: DashboardResponse["draftReview"]["shadow"] })
     ["不一致", s.different],
   ];
   return (
-    <div className="min-w-0">
-      <h3 className="text-sm font-semibold">影子回复一致率</h3>
-      <p className="mt-2 text-3xl font-semibold tabular-nums">{rate === null ? <span className="text-xl text-muted-foreground">数据不足</span> : `${rate}%`}</p>
-      <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-        一致 / 已对比 = {num(s.same)} / {num(s.compared)}
-        {rate === null ? `，满 10 份才计算` : ""}
-      </p>
-      <dl className="mt-4 flex flex-col gap-1.5 text-sm">
-        {rows.map(([label, n]) => (
-          <div key={label} className="flex items-center justify-between gap-2">
-            <dt>{label}</dt>
-            <dd className="text-muted-foreground tabular-nums">{num(n)}</dd>
-          </div>
-        ))}
+    <div className="min-w-0 lg:pr-6">
+      <dl>
+        <Metric
+          label="影子回复一致率"
+          value={rate === null ? <span className="text-muted-foreground">数据不足</span> : `${rate}%`}
+          note={
+            <>
+              一致 / 已对比 = {num(s.same)} / {num(s.compared)}
+              {rate === null ? `，满 10 份才计算` : ""}
+            </>
+          }
+        />
       </dl>
+      <SummaryRows rows={rows} />
     </div>
   );
 }
@@ -130,19 +130,26 @@ function AssistSummary({ s }: { s: DashboardResponse["draftReview"]["assist"] })
     ["弃用后人工另回", s.ignored],
   ];
   return (
-    <div className="min-w-0">
-      <h3 className="text-sm font-semibold">客服怎么处置草稿</h3>
-      <p className="mt-2 text-3xl font-semibold tabular-nums">{num(s.compared)}</p>
-      <p className="mt-1 text-xs text-muted-foreground">份已对比的辅助草稿</p>
-      <dl className="mt-4 flex flex-col gap-1.5 text-sm">
-        {rows.map(([label, n]) => (
-          <div key={label} className="flex items-center justify-between gap-2">
-            <dt>{label}</dt>
-            <dd className="text-muted-foreground tabular-nums">{num(n)}</dd>
-          </div>
-        ))}
+    <div className="min-w-0 lg:pr-6">
+      <dl>
+        <Metric label="客服怎么处置草稿" value={num(s.compared)} note="份已对比的辅助草稿" />
       </dl>
+      <SummaryRows rows={rows} />
     </div>
+  );
+}
+
+/** 摘要下方的分项：细线分隔的「名称 — 份数」行 */
+function SummaryRows({ rows }: { rows: Array<[string, number]> }) {
+  return (
+    <dl className="mt-4 divide-y divide-border text-sm">
+      {rows.map(([label, n]) => (
+        <div key={label} className="flex items-center justify-between gap-2 py-2">
+          <dt>{label}</dt>
+          <dd className="tabular-nums">{num(n)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -150,8 +157,8 @@ function ClassTable({ rows, onOpen }: { rows: Array<{ editClass: DraftEditClass;
   const total = rows.reduce((s, r) => s + r.count, 0);
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
-    <div className="min-w-0">
-      <h3 className="mb-2 text-sm font-semibold">修改分类</h3>
+    <div className="min-w-0 lg:border-l lg:border-border lg:pl-6">
+      <h3 className="sr-only">修改分类</h3>
       <div className="-mx-2">
         <Table>
           <TableHeader>

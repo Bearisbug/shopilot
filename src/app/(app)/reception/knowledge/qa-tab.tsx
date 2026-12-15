@@ -107,6 +107,7 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
   });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const counts = list.data?.pages[0]?.counts;
+  const pending = counts?.pending ?? 0;
   const filtered = stage !== "all" || market !== "all" || product !== "all" || qParam !== "";
   const clearFilters = () => {
     setSearch("");
@@ -117,11 +118,8 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-qa-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="kb-qa-title" className="flex items-baseline gap-2 text-lg font-semibold">
-            问答
-            {counts && <span className="text-sm font-normal text-muted-foreground tabular-nums">已发布 {counts.published}</span>}
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">AI 出稿时先按问法检索这里的问答，再查资料；点一行编辑</p>
+          <h2 id="kb-qa-title" className="text-lg font-semibold">问答</h2>
+          {items.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">点击一条问答即可编辑。</p>}
         </div>
         <Button onClick={onNew}>
           <PlusIcon />
@@ -146,7 +144,7 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
-          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜问法或回复" aria-label="按问法或回复搜索" />
+          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜各语言的问法或回复" aria-label="搜各语言的问法或回复" />
         </InputGroup>
         <ProductFilter value={product} onChange={(v) => update({ qaProduct: v === "all" ? null : v })} products={products.data?.items ?? []} />
         <Select value={stage} onValueChange={(v) => update({ qaStage: v === "all" ? null : v })}>
@@ -200,11 +198,10 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
           <EmptyState
             icon={MessagesSquareIcon}
             title="还没有发布的问答"
-            description="手写一条，或到「资料」页签对已上传的资料点「整理成问答」，审核通过后出现在这里。"
+            description={pending ? "已有候选问答，审核通过后会发布到这里。" : "可以手写一条，也可以在「资料」中将已上传的内容整理成问答。"}
             action={
-              <Button variant="outline" onClick={onNew}>
-                <PlusIcon />
-                新建问答
+              <Button variant="outline" onClick={() => update(pending ? { tab: "review", review: null } : { tab: "docs" }, "push")}>
+                {pending ? `查看 ${pending} 条待审核问答` : "查看资料"}
               </Button>
             }
           />
@@ -250,7 +247,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>问法与回复</TableHead>
+            <TableHead>默认问法与回复</TableHead>
             <TableHead className="hidden w-40 @3xl:table-cell">产品</TableHead>
             <TableHead className="hidden w-24 @3xl:table-cell">阶段</TableHead>
             <TableHead className="hidden w-28 @4xl:table-cell">站点</TableHead>
@@ -272,7 +269,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
                   </button>
                   {more > 0 && <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">另 {more} 个问法</span>}
                   <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{qa.answer}</p>
-                  {qa.answerVariants.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">另有{qa.answerVariants.map((v) => LANG_LABEL[v.lang]).join("、")}版回复</p>}
+                  {qa.answerVariants.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">其他版本 · {qa.answerVariants.map((v) => LANG_LABEL[v.lang]).join("、")}</p>}
                   <p className="mt-1 text-xs text-muted-foreground @3xl:hidden">
                     {productsText(qa.products)} · {stageText(qa.stage)} · {marketsText(qa.markets)}
                   </p>

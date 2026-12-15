@@ -1,18 +1,20 @@
 // 知识库页的纯函数：问答表单与 API-KB-014 请求体互转、标签文本解析、页签取值（PAGE-RECEPTION-KB）
 import { z } from "zod";
 import { TRANSLATE_TARGETS } from "@/contracts/conversations";
-import { KNOWLEDGE_MARKETS, qaBody, QA_STAGES, type KnowledgeMarket, type KnowledgeQa, type QaBody, type QaStage, type QaVariant } from "@/contracts/knowledge";
+import { KNOWLEDGE_MARKETS, qaBody, QA_STAGES, type KnowledgeQa, type QaBody } from "@/contracts/knowledge";
 
 /** 表单值：问法用对象数组（useFieldArray 要求），标签是一段文本 */
-export type QaFormValues = {
-  questions: Array<{ value: string }>;
-  answer: string;
-  answerVariants: QaVariant[];
-  productIds: string[];
-  stage: QaStage;
-  markets: KnowledgeMarket[];
-  tagsText: string;
-};
+const questionRows = z.array(z.object({ value: z.string() }));
+const qaFields = z.object({
+  questions: questionRows,
+  answer: z.string(),
+  answerVariants: z.array(z.object({ lang: z.enum(TRANSLATE_TARGETS), text: z.string(), questions: questionRows.optional() })),
+  productIds: z.array(z.string()),
+  stage: z.enum(QA_STAGES),
+  markets: z.array(z.enum(KNOWLEDGE_MARKETS)),
+  tagsText: z.string(),
+});
+export type QaFormValues = z.infer<typeof qaFields>;
 
 /** 标签：中英文逗号、顿号、分号或换行分隔，去空、去重，保留先后 */
 export function parseTags(text: string): string[] {
@@ -29,7 +31,7 @@ export function qaToForm(qa?: Pick<KnowledgeQa, "questions" | "answer" | "answer
   return {
     questions: qa.questions.map((value) => ({ value })),
     answer: qa.answer,
-    answerVariants: qa.answerVariants,
+    answerVariants: qa.answerVariants.map(({ lang, text, questions }) => ({ lang, text, questions: (questions ?? []).map((value) => ({ value })) })),
     productIds: qa.products.map((p) => p.id),
     stage: qa.stage,
     markets: qa.markets,
@@ -41,7 +43,11 @@ export function formToBody(v: QaFormValues): z.input<typeof qaBody> {
   return {
     questions: v.questions.map((q) => q.value.trim()),
     answer: v.answer.trim(),
-    answerVariants: v.answerVariants.map((x) => ({ lang: x.lang, text: x.text.trim() })),
+    answerVariants: v.answerVariants.map(({ lang, text, questions }) => ({
+      lang,
+      text: text.trim(),
+      ...(questions?.length ? { questions: questions.map((q) => q.value.trim()) } : {}),
+    })),
     productIds: v.productIds,
     stage: v.stage,
     markets: v.markets,
@@ -49,31 +55,19 @@ export function formToBody(v: QaFormValues): z.input<typeof qaBody> {
   };
 }
 
-/** 契约的问题路径换成表单字段路径：questions.N → questions.N.value，tags.* → tagsText，answerVariants 原样 */
-function formPath(path: PropertyKey[]): PropertyKey[] {
-  const [head, i] = path;
-  if (head === "questions" && typeof i === "number") return ["questions", i, "value"];
-  if (head === "tags") return ["tagsText"];
-  if (head === "answerVariants") return path;
-  return [head];
+/** 默认和语言版本的问法都用对象行；后端字段报错与本地校验共用映射。 */
+export function qaFormPath(path: PropertyKey[]): PropertyKey[] {
+  if (path.at(-2) === "questions" && typeof path.at(-1) === "number") return [...path, "value"];
+  if (path[0] === "tags") return ["tagsText"];
+  return path[0] === "answerVariants" ? path : path.slice(0, 1);
 }
 
 /** 表单校验只用契约里的 qaBody，不另写一套规则 */
-export const qaFormSchema = z
-  .object({
-    questions: z.array(z.object({ value: z.string() })),
-    answer: z.string(),
-    answerVariants: z.array(z.object({ lang: z.enum(TRANSLATE_TARGETS), text: z.string() })),
-    productIds: z.array(z.string()),
-    stage: z.enum(QA_STAGES),
-    markets: z.array(z.enum(KNOWLEDGE_MARKETS)),
-    tagsText: z.string(),
-  })
-  .superRefine((v, ctx) => {
-    const r = qaBody.safeParse(formToBody(v));
-    if (r.success) return;
-    for (const issue of r.error.issues) ctx.addIssue({ code: "custom", message: issue.message, path: formPath(issue.path) });
-  });
+export const qaFormSchema = qaFields.superRefine((v, ctx) => {
+  const r = qaBody.safeParse(formToBody(v));
+  if (r.success) return;
+  for (const issue of r.error.issues) ctx.addIssue({ code: "custom", message: issue.message, path: qaFormPath(issue.path) });
+});
 
 export function toQaBody(v: QaFormValues): QaBody {
   return qaBody.parse(formToBody(v));

@@ -84,9 +84,9 @@ function checkVersion(row: QaRow, version: number) {
 }
 
 /** 向量化问法；失败返回 null（保存照常，后台补） */
-async function tryEmbed(questions: string[]): Promise<{ embedding: number[] | null; embeddingModel: string | null }> {
+async function tryEmbed(text: string): Promise<{ embedding: number[] | null; embeddingModel: string | null }> {
   try {
-    const [v] = await embedTexts([qaEmbedText(questions)]);
+    const [v] = await embedTexts([text]);
     return { embedding: v, embeddingModel: EMBED_MODEL };
   } catch {
     return { embedding: null, embeddingModel: null };
@@ -103,6 +103,15 @@ function decodeCursor(cursor: string): { at: string; id: string } {
   throw new Problem("validation", { detail: "分页参数无效，请刷新后重试。" });
 }
 
+/** 管理和客服视图搜索同一组文本。逐项匹配以免命中 JSON 字段名或语言代码。 */
+export function qaMatches(term: string): SQL {
+  const like = `%${term.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
+  return sql`(array_to_string(${q.questions}, ' ') ilike ${like} or ${q.answer} ilike ${like}
+    or exists (select 1 from jsonb_array_elements(${q.answerVariants}) v
+      where v->>'text' ilike ${like}
+        or exists (select 1 from jsonb_array_elements_text(v->'questions') as phrase(value) where phrase.value ilike ${like})))`;
+}
+
 export async function listQa(ctx: MemberContext, query: QaListQuery): Promise<KnowledgeQaList> {
   const merchantId = ctx.merchant.id;
   const where: SQL[] = [eq(q.merchantId, merchantId)];
@@ -113,10 +122,7 @@ export async function listQa(ctx: MemberContext, query: QaListQuery): Promise<Kn
   if (query.market === "ALL") where.push(sql`${q.markets} @> '["ALL"]'::jsonb`);
   else if (query.market) where.push(sql`(${q.markets} @> '["ALL"]'::jsonb or ${q.markets} @> ${JSON.stringify([query.market])}::jsonb)`);
   if (query.documentId) where.push(eq(q.sourceDocumentId, query.documentId));
-  if (query.q) {
-    const like = `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    where.push(sql`(array_to_string(${q.questions}, ' ') ilike ${like} or ${q.answer} ilike ${like})`);
-  }
+  if (query.q) where.push(qaMatches(query.q));
   if (query.cursor) {
     const c = decodeCursor(query.cursor);
     where.push(sql`(coalesce(${q.updatedAt}, ${q.createdAt}), ${q.id}) < (${c.at}::timestamp at time zone 'UTC', ${c.id}::uuid)`);
@@ -142,7 +148,7 @@ export async function getQa(ctx: MemberContext, id: string) {
 export async function createQa(ctx: MemberContext, body: QaBody) {
   await checkProducts(ctx.merchant.id, body.productIds);
   const now = new Date();
-  const vec = await tryEmbed(body.questions);
+  const vec = await tryEmbed(qaEmbedText(body.questions, body.answerVariants));
   const [row] = await db()
     .insert(q)
     .values({
@@ -179,8 +185,8 @@ async function applyFields(row: QaRow, f: QaFields) {
   if (f.stage !== undefined) set.stage = f.stage;
   if (f.markets !== undefined) set.markets = f.markets;
   if (f.tags !== undefined) set.tags = f.tags;
-  const questionsChanged = f.questions !== undefined && f.questions.join("\n") !== row.questions.join("\n");
-  if (questionsChanged || row.embedding === null) Object.assign(set, await tryEmbed(f.questions ?? row.questions));
+  const text = qaEmbedText(f.questions ?? row.questions, f.answerVariants ?? row.answerVariants);
+  if (row.embedding === null || text !== qaEmbedText(row.questions, row.answerVariants)) Object.assign(set, await tryEmbed(text));
   return set;
 }
 
@@ -238,7 +244,7 @@ export async function archiveQa(ctx: MemberContext, id: string, version: number)
 
 /** API-KB-027：已下架 → 已发布 */
 export async function restoreQa(ctx: MemberContext, id: string, version: number) {
-  return transition(ctx, id, version, ["archived"], "published", async (row) => ({ publishedAt: new Date(), ...(row.embedding === null ? await tryEmbed(row.questions) : {}) }), "knowledge_qa_restored", "恢复发布");
+  return transition(ctx, id, version, ["archived"], "published", async (row) => ({ publishedAt: new Date(), ...(row.embedding === null ? await tryEmbed(qaEmbedText(row.questions, row.answerVariants)) : {}) }), "knowledge_qa_restored", "恢复发布");
 }
 
 /** API-KB-017：任何状态都可删；被它标成疑似重复的候选清掉标记 */
@@ -254,7 +260,7 @@ export async function deleteQa(ctx: MemberContext, id: string) {
 /** knowledge.qa_embed：补已发布、待审核里向量为空的问答，每轮最多 200 条；向量化失败留到下一轮 */
 export async function embedMissing(limit = 200): Promise<{ picked: number; embedded: number }> {
   const rows = await db()
-    .select({ id: q.id, questions: q.questions })
+    .select({ id: q.id, questions: q.questions, variants: q.answerVariants, version: q.version })
     .from(q)
     .where(and(isNull(q.embedding), or(eq(q.status, "published"), eq(q.status, "pending"))))
     .orderBy(q.createdAt)
@@ -265,14 +271,14 @@ export async function embedMissing(limit = 200): Promise<{ picked: number; embed
     let vecs: number[][];
     try {
       vecs = await embedTexts(
-        batch.map((r) => qaEmbedText(r.questions)),
+        batch.map((r) => qaEmbedText(r.questions, r.variants)),
         10_000,
       );
     } catch {
       break;
     }
     for (const [j, r] of batch.entries()) {
-      await db().update(q).set({ embedding: vecs[j], embeddingModel: EMBED_MODEL }).where(and(eq(q.id, r.id), isNull(q.embedding)));
+      await db().update(q).set({ embedding: vecs[j], embeddingModel: EMBED_MODEL }).where(and(eq(q.id, r.id), eq(q.version, r.version), isNull(q.embedding)));
       embedded += 1;
     }
   }

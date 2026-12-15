@@ -1,0 +1,146 @@
+// 买家之声的纯计算（FLOW-VOC、REQ-OPS-002）：周切分、突增、按订单商品认产品、纠错合并、分享内容白名单。不碰数据库，单测直接调。
+import { TZDate } from "@date-fns/tz";
+import { addWeeks, format, startOfWeek } from "date-fns";
+import { VOC_MIN_ORDERS, VOC_SPIKE, type VocCategoryRow, type VocCorrectionBody, type VocMarketRow, type VocProductRow, type VocShareView, type VocWeek } from "@/contracts/voc";
+import type { OrderItem } from "@/server/db/schema";
+
+const weekOf = (d: Date): VocWeek => ({ start: format(d, "yyyy-MM-dd"), label: format(d, "MM-dd") });
+
+/** 商户时区里今天所在周的周一 0 点 */
+export function thisMonday(tz: string, now = new Date()): TZDate {
+  const local = new TZDate(now.getTime(), tz);
+  return startOfWeek(new TZDate(local.getFullYear(), local.getMonth(), local.getDate(), 0, 0, 0, tz), { weekStartsOn: 1 });
+}
+
+/** YYYY-MM-DD 在商户时区的 0 点 */
+export function localDay(day: string, tz: string): TZDate {
+  const [y, m, d] = day.split("-").map(Number);
+  return new TZDate(y, m - 1, d, 0, 0, 0, tz);
+}
+
+/** 最近 n 个完整自然周（周一开始），最早的在前；本周还没过完，不算 */
+export function completeWeeks(tz: string, n: number, now = new Date()): VocWeek[] {
+  const monday = thisMonday(tz, now);
+  return Array.from({ length: n }, (_, i) => weekOf(addWeeks(monday, i - n)));
+}
+
+/** 从 from 所在周起到 until 之前的完整周，保留最近 max 周 */
+export function weeksBetween(tz: string, from: string, until: Date, max: number): VocWeek[] {
+  const first = startOfWeek(localDay(from, tz), { weekStartsOn: 1 });
+  const out: VocWeek[] = [];
+  const windowStart = addWeeks(thisMonday(tz, until), -max);
+  for (let d = first > windowStart ? first : windowStart; addWeeks(d, 1).getTime() <= until.getTime() && out.length < max; d = addWeeks(d, 1)) out.push(weekOf(d));
+  return out;
+}
+
+/** 时段 [start, end)：第一周周一 0 点到最后一周的下一个周一 0 点 */
+export function weeksSpan(weeks: VocWeek[], tz: string): { start: Date; end: Date } {
+  const start = localDay(weeks[0].start, tz);
+  return { start: new Date(start.getTime()), end: new Date(addWeeks(localDay(weeks[weeks.length - 1].start, tz), 1).getTime()) };
+}
+
+/** 某天（商户时区 YYYY-MM-DD）落在第几周；不在任何一周返回 -1 */
+export function weekIndex(day: string, weeks: VocWeek[]): number {
+  for (let i = weeks.length - 1; i >= 0; i--) {
+    if (day >= weeks[i].start) return day < nextMonday(weeks[i].start) ? i : -1;
+  }
+  return -1;
+}
+
+/** 纯日历加 7 天，不受进程时区影响 */
+function nextMonday(start: string): string {
+  const [y, m, d] = start.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 7)).toISOString().slice(0, 10);
+}
+
+const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
+
+function hitAt(series: number[], w: number): { hit: boolean; count: number; base: number } | null {
+  if (w - VOC_SPIKE.baseline < 0) return null;
+  const base = sum(series.slice(w - VOC_SPIKE.baseline, w)) / VOC_SPIKE.baseline;
+  const count = series[w];
+  return { hit: count >= VOC_SPIKE.minCount && count >= VOC_SPIKE.multiple * base, count, base };
+}
+
+/** 最后一周是否突增：前几周数据不够判时不算；连续 confirm 周都算标「确认」 */
+export function spikeOf(series: number[]): { count: number; base: number; state: "observe" | "confirm" } | null {
+  const w = series.length - 1;
+  const now = hitAt(series, w);
+  if (!now?.hit) return null;
+  let run = 1;
+  while (run < VOC_SPIKE.confirm && hitAt(series, w - run)?.hit) run++;
+  return { count: now.count, base: Math.round(now.base * 10) / 10, state: run >= VOC_SPIKE.confirm ? "confirm" : "observe" };
+}
+
+/** 认产品用的对照：卖家 SKU = 产品清单物料编码；店铺商品目录里 平台商品 → 产品 */
+export type SkuIndex = { byCode: Map<string, string>; byListing: Map<string, string> };
+export const listingKey = (shopId: string, externalProductId: string) => `${shopId}:${externalProductId}`;
+
+/** 订单里能对上产品清单的产品，按商品出现的先后 */
+export function productsOfItems(items: OrderItem[], shopId: string, idx: SkuIndex): string[] {
+  const out: string[] = [];
+  for (const it of items) {
+    const code = it.sellerSku?.trim();
+    const hit = (code && idx.byCode.get(code)) || (it.productId && idx.byListing.get(listingKey(shopId, it.productId))) || null;
+    if (hit && !out.includes(hit)) out.push(hit);
+  }
+  return out;
+}
+
+export type AutoLabels = { categoryId: string; productId: string | null };
+export type CorrectionRow = { categoryId: string | null; productSet: boolean; productId: string | null; notBuyer: boolean };
+
+/** 纠错后的标签：没改的项沿用原标签 */
+export function effectiveLabels(auto: AutoLabels, c: CorrectionRow | null | undefined): AutoLabels & { excluded: boolean } {
+  return { categoryId: c?.categoryId ?? auto.categoryId, productId: c?.productSet ? c.productId : auto.productId, excluded: c?.notBuyer ?? false };
+}
+
+/** 提交的纠错 → 要存的行；和原标签相同的项不记，全部相同返回 null（删掉纠错） */
+export function normalizeCorrection(auto: AutoLabels, body: VocCorrectionBody): CorrectionRow | null {
+  const categoryId = body.categoryId && body.categoryId !== auto.categoryId ? body.categoryId : null;
+  const productSet = body.productId !== undefined && body.productId !== auto.productId;
+  const row = { categoryId, productSet, productId: productSet ? (body.productId ?? null) : null, notBuyer: body.notBuyer };
+  return !row.categoryId && !row.productSet && !row.notBuyer ? null : row;
+}
+
+/** 每千单：订单不足 VOC_MIN_ORDERS 单时不算 */
+export const perThousand = (segments: number, orders: number) => (orders >= VOC_MIN_ORDERS ? Math.round((segments / orders) * 10000) / 10 : null);
+
+/**
+ * 分享网页的内容：逐项照抄数字与名称，别的字段一概不带（不含会话文字、买家、店铺、订单号、链接，也不带分享人、专题填的标题）。
+ * 标题按类型固定生成；名称查不到的类别、产品不出现在分享里
+ */
+export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪" } as const;
+
+export function toShareView(input: {
+  kind: "summary" | "topic";
+  periodLabel: string;
+  filterLabel: string | null;
+  generatedAt: Date;
+  weeks: VocWeek[];
+  total: number;
+  prevTotal: number | null;
+  categories: VocCategoryRow[];
+  products: VocProductRow[];
+  markets: VocMarketRow[];
+  categoryNames: Record<string, string>;
+  productNames: Record<string, string>;
+}): VocShareView {
+  return {
+    title: SHARE_TITLE[input.kind],
+    kind: input.kind,
+    periodLabel: input.periodLabel,
+    filterLabel: input.filterLabel,
+    generatedAt: input.generatedAt.toISOString(),
+    weeks: input.weeks.map((w) => ({ start: w.start, label: w.label })),
+    total: input.total,
+    prevTotal: input.prevTotal,
+    categories: input.categories
+      .filter((c) => c.total > 0 && input.categoryNames[c.categoryId])
+      .map((c) => ({ name: input.categoryNames[c.categoryId], weekly: [...c.weekly], total: c.total })),
+    products: input.products
+      .filter((p) => p.total > 0 && (p.productId === null || input.productNames[p.productId]))
+      .map((p) => ({ name: p.productId === null ? "未识别产品" : input.productNames[p.productId], total: p.total, perThousand: p.perThousand })),
+    markets: input.markets.filter((m) => m.total > 0).map((m) => ({ label: m.label, total: m.total, presale: m.presale, presaleOrdered: m.presaleOrdered })),
+  };
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageActionSlot } from "./app-shell";
 import { LockIcon } from "lucide-react";
 import Link from "next/link";
 import type { Me } from "@/contracts/auth";
@@ -10,9 +11,9 @@ import { ApiError, errorText } from "@/lib/api";
 import { ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
-/** 内容区自身滚动（RESP-007：滚动根槽位恒定） */
+/** 内容区自身滚动（RESP-007：滚动根槽位恒定）；负右边距与外壳主区的左右内边距（px-3 md:px-6）一致，滚动条贴视口右边 */
 export function PageScroll({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("scroll-y -mr-6 min-h-0 flex-1 pr-6 pb-8", className)}>{children}</div>;
+  return <div className={cn("scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-6", className)}>{children}</div>;
 }
 
 export function PageHeader({ title, facts, children, className }: { title: string; facts?: React.ReactNode; children?: React.ReactNode; className?: string }) {
@@ -22,7 +23,10 @@ export function PageHeader({ title, facts, children, className }: { title: strin
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
         {facts && <p className="mt-1 text-sm text-muted-foreground tabular-nums">{facts}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      <div className="flex flex-wrap items-center gap-2 has-[>div:only-child:empty]:hidden">
+        {children}
+        <PageActionSlot />
+      </div>
     </div>
   );
 }

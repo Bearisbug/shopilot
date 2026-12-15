@@ -286,57 +286,87 @@ export function ShopsClient({ me }: { me: Me }) {
                   }
                 />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>店铺</TableHead>
-                      <TableHead>连接</TableHead>
-                      <TableHead>平台回复率</TableHead>
-                      <TableHead className="hidden min-[1440px]:table-cell">平台指标</TableHead>
-                      <TableHead>接待模式</TableHead>
-                      <TableHead>最近入站</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <>
+                  {/* 窄屏：一店一行，状态与回复率放在名字下方，不横向滚表格 */}
+                  <ul className="-mx-2 flex flex-col md:hidden" aria-label="店铺">
                     {items.map((s) => {
                       const gone = s.status === "disconnected";
                       return (
-                        <TableRow key={s.id} className={cn("state-layer h-14 cursor-pointer", s.id === shopParam && "bg-accent")} onClick={() => setShop(s.id, "push")}>
-                          <TableCell>
-                            <button type="button" className="focus-ring rounded-sm text-left text-sm font-medium" onClick={(e) => (e.stopPropagation(), setShop(s.id, "push"))}>
-                              {s.name}
-                            </button>
-                            <span className="mt-1 flex">
-                              <PlatformBadge platform={s.platform} market={s.market} />
+                        <li key={s.id} className="border-b border-border last:border-0">
+                          <button
+                            type="button"
+                            onClick={() => setShop(s.id, "push")}
+                            aria-current={s.id === shopParam || undefined}
+                            className={cn("state-layer focus-ring flex w-full flex-col gap-1.5 rounded-md px-2 py-3 text-left", s.id === shopParam && "bg-accent")}
+                          >
+                            <span className="flex w-full items-start justify-between gap-3">
+                              <span className="min-w-0 text-sm font-medium">{s.name}</span>
+                              <span className={cn("shrink-0 text-xs", s.zeroInbound7d ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>{s.lastInboundAt ? relative(s.lastInboundAt) : "从未入站"}</span>
                             </span>
-                          </TableCell>
-                          <TableCell>
-                            <StatusText row={s} />
-                            <span className="block text-xs text-muted-foreground tabular-nums">{s.status === "disconnected" ? "授权已删除" : `授权至 ${inTz(s.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`}</span>
-                          </TableCell>
-                          <TableCell className="tabular-nums">
-                            <span className="block text-sm">{gone ? "—" : rateText(s.metrics)}</span>
-                            {!gone && <span className="block text-xs text-muted-foreground">{rateSub(s.metrics)}</span>}
-                          </TableCell>
-                          <TableCell className="hidden max-w-48 text-sm whitespace-normal text-muted-foreground min-[1440px]:table-cell">{gone ? "—" : metricText(s.metrics)}</TableCell>
-                          <TableCell className="text-sm">
-                            {gone ? (
-                              "—"
-                            ) : (
-                              <>
-                                <span className="tabular-nums">
-                                  {s.modes.inHours} / {s.modes.offHours}
-                                </span>
-                                <span className="block text-xs text-muted-foreground">工作时间内 / 外</span>
-                              </>
-                            )}
-                          </TableCell>
-                          <TableCell className={cn("text-sm", s.zeroInbound7d ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>{s.lastInboundAt ? relative(s.lastInboundAt) : "从未"}</TableCell>
-                        </TableRow>
+                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <PlatformBadge platform={s.platform} market={s.market} />
+                              <StatusText row={s} />
+                              {!gone && <span className="text-sm tabular-nums">回复率 {rateText(s.metrics)}</span>}
+                            </span>
+                          </button>
+                        </li>
                       );
                     })}
-                  </TableBody>
-                </Table>
+                  </ul>
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>店铺</TableHead>
+                          <TableHead>连接</TableHead>
+                          <TableHead>平台回复率</TableHead>
+                          <TableHead className="hidden min-[1440px]:table-cell">平台指标</TableHead>
+                          <TableHead>接待模式</TableHead>
+                          <TableHead>最近入站</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {items.map((s) => {
+                          const gone = s.status === "disconnected";
+                          return (
+                            <TableRow key={s.id} className={cn("state-layer h-14 cursor-pointer", s.id === shopParam && "bg-accent")} onClick={() => setShop(s.id, "push")}>
+                              <TableCell>
+                                <button type="button" className="focus-ring rounded-sm text-left text-sm font-medium" onClick={(e) => (e.stopPropagation(), setShop(s.id, "push"))}>
+                                  {s.name}
+                                </button>
+                                <span className="mt-1 flex">
+                                  <PlatformBadge platform={s.platform} market={s.market} />
+                                </span>
+                              </TableCell>
+                              <TableCell>
+                                <StatusText row={s} />
+                                <span className="block text-xs text-muted-foreground tabular-nums">{s.status === "disconnected" ? "授权已删除" : `授权至 ${inTz(s.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`}</span>
+                              </TableCell>
+                              <TableCell className="tabular-nums">
+                                <span className="block text-sm">{gone ? "—" : rateText(s.metrics)}</span>
+                                {!gone && <span className="block text-xs text-muted-foreground">{rateSub(s.metrics)}</span>}
+                              </TableCell>
+                              <TableCell className="hidden max-w-48 text-sm whitespace-normal text-muted-foreground min-[1440px]:table-cell">{gone ? "—" : metricText(s.metrics)}</TableCell>
+                              <TableCell className="text-sm">
+                                {gone ? (
+                                  "—"
+                                ) : (
+                                  <>
+                                    <span className="tabular-nums">
+                                      {s.modes.inHours} / {s.modes.offHours}
+                                    </span>
+                                    <span className="block text-xs text-muted-foreground">工作时间内 / 外</span>
+                                  </>
+                                )}
+                              </TableCell>
+                              <TableCell className={cn("text-sm", s.zeroInbound7d ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>{s.lastInboundAt ? relative(s.lastInboundAt) : "从未"}</TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
               )}
             </Panel>
           </div>

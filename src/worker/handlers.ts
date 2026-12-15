@@ -1,7 +1,7 @@
 import type { QueueName } from "@/server/jobs/boss";
 import { usageRollover } from "@/server/billing/rollover";
 import { purgeMerchants, retentionPurge, runExport } from "@/server/settings/data";
-import { backfillShop, scanLogistics, syncRecentOrders } from "@/server/inbound/backfill";
+import { backfillShop, reconcileShopee, scanLogistics, syncRecentOrders } from "@/server/inbound/backfill";
 import { pollReadOnlyShops } from "@/server/inbound/poll";
 import { processInbound, sweepInbound } from "@/server/inbound/process";
 import { refetchConversation } from "@/server/inbound/refetch";
@@ -26,6 +26,7 @@ import { extractQa, failStaleExtracts } from "@/server/knowledge/qa-extract";
 import { syncListings } from "@/server/products/dictionary";
 import { analyzeLearning, failStaleLearning, pickLearning } from "@/server/knowledge/learning-analyze";
 import { reviewCards } from "@/server/knowledge/card-review";
+import { runQualitySweep } from "@/server/quality/sweep";
 import { qualityWeekly } from "@/server/analysis/quality";
 import { cleanAgentDirs } from "@/server/agent/runtime";
 
@@ -44,6 +45,7 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "merchant.purge": purgeMerchants,
   "inbound.process": processInbound,
   "inbound.sweep": () => sweepInbound(),
+  "inbound.reconcile": reconcileShopee,
   "inbound.poll": () => pollReadOnlyShops(),
   "inbound.refetch": refetchConversation,
   "shopee.bundle": async (data) => {
@@ -91,6 +93,10 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "card.review": async (data) => {
     const r = await reviewCards(data ?? {});
     console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "card review", ...r }));
+  },
+  "quality.sweep": async () => {
+    const result = await runQualitySweep();
+    console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "quality sweep", ...result }));
   },
   "ai.quality_weekly": async (data) => {
     const r = await qualityWeekly(data ?? {});

@@ -36,7 +36,7 @@ export function CardLanding({ id, children }: { id: string; children: React.Reac
 }
 
 function PaneShell({ children, center }: { children: React.ReactNode; center?: boolean }) {
-  return <section className={center ? "flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center rounded-xl bg-card p-6" : "flex min-h-0 min-w-0 flex-1 flex-col rounded-xl bg-card p-4"}>{children}</section>;
+  return <section className={center ? "flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center bg-card p-6" : "flex min-h-0 min-w-0 flex-1 flex-col bg-card p-4"}>{children}</section>;
 }
 
 function BackToList() {

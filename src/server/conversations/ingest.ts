@@ -1,5 +1,5 @@
 // 入站消息落库与会话状态（DESIGN §11.1 open / open_to_queue / record_only / reopen / platform_human，§11.2 supersede）。
-import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { schema, type Executor } from "@/server/db/client";
 import { queueFeishuCard } from "@/server/feishu/deliver";
 import { enqueue } from "@/server/jobs/boss";
@@ -50,6 +50,11 @@ const OUT_ROLES = new Set(["agent", "platform_human", "platform_bot"]);
 
 /** 会话时间只往后推：补拉到的卖家侧消息可能早于已入库的买家消息（inbound.refetch） */
 const later = (prev: Date | null, next: Date) => (prev && prev > next ? prev : next);
+
+/** 实时入站和回补在读会话前按同一唯一键串行，覆盖首条消息到达时还没有行可锁的情况。 */
+function lockConversation(ex: Executor, shopId: string, externalConversationId: string) {
+  return ex.execute(sql`select pg_advisory_xact_lock(hashtext(${`conversation:${shopId}:${externalConversationId}`}))`);
+}
 
 /**
  * 卖家侧消息是不是本方刚发出的回声：同平台消息 ID，或 2 分钟内同类型同文本、还在 sending 的出站消息。
@@ -108,6 +113,7 @@ export async function ingestMessage(
   buyer: { externalId: string; name: string | null; affiliate: boolean; avatarUrl?: string | null } | null,
 ): Promise<IngestResult> {
   if (m.type === "product_card") await prefetchProducts(shop.id, [String(m.payload.productId ?? "")]);
+  await lockConversation(ex, shop.id, m.externalConversationId);
   const [existing] = await ex
     .select()
     .from(schema.conversation)
@@ -221,7 +227,7 @@ export async function ingestMessage(
     .returning();
   if (!msg) return { status: "ignored", reason: "重复消息", conversationId: existing.id };
 
-  const base = { lastMessageAt: m.sentAt, lastBuyerAt: m.sentAt, buyerName, ...(avatar ? { buyerAvatarUrl: avatar } : {}), updatedAt: new Date() };
+  const base = { lastMessageAt: later(existing.lastMessageAt, m.sentAt), lastBuyerAt: later(existing.lastBuyerAt, m.sentAt), buyerName, ...(avatar ? { buyerAvatarUrl: avatar } : {}), updatedAt: new Date() };
   if (existing.buyerKind === "affiliate") {
     await ex.update(schema.conversation).set(base).where(eq(schema.conversation.id, existing.id));
     return { status: "done", reason: "达人会话只记录", conversationId: existing.id, messageId: msg.id };
@@ -275,7 +281,7 @@ export async function runFollowUp(f: FollowUp | undefined) {
 
 /**
  * 历史回补（record_only）：会话以已结束入库、无处理人；段标 backfilled、不判阶段、不出稿、不计统计。
- * 已存在的会话只补缺失的消息。
+ * 已存在的会话只补缺失的消息并推进时间，不改接待状态和处理人。
  */
 export async function backfillConversation(
   ex: Executor,
@@ -285,18 +291,21 @@ export async function backfillConversation(
 ): Promise<number> {
   if (messages.length === 0) return 0;
   const sorted = [...messages].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
-  let [row] = await ex
-    .select()
-    .from(schema.conversation)
-    .where(and(eq(schema.conversation.shopId, shop.id), eq(schema.conversation.externalConversationId, conv.externalConversationId)))
+  const C = schema.conversation;
+  const G = schema.segment;
+  await lockConversation(ex, shop.id, conv.externalConversationId);
+  const [existing] = await ex
+    .select({ conversation: C, segment: { id: G.id, startedAt: G.startedAt, endedAt: G.endedAt } })
+    .from(C)
+    .leftJoin(G, eq(G.id, C.currentSegmentId))
+    .where(and(eq(C.shopId, shop.id), eq(C.externalConversationId, conv.externalConversationId)))
     .limit(1);
-  let segmentId = row?.currentSegmentId ?? null;
+  let row = existing?.conversation;
+  let segment = existing?.segment;
   if (!row) {
     const last = sorted[sorted.length - 1];
-    const lastBuyer = [...sorted].reverse().find((x) => x.fromBuyer);
-    const lastAgent = [...sorted].reverse().find((x) => !x.fromBuyer && x.senderRole !== "system");
     [row] = await ex
-      .insert(schema.conversation)
+      .insert(C)
       .values({
         merchantId: shop.merchantId,
         shopId: shop.id,
@@ -307,24 +316,20 @@ export async function backfillConversation(
         buyerAvatarUrl: conv.avatarUrl ?? null,
         buyerKind: conv.affiliate ? "affiliate" : "buyer",
         handlingState: "closed",
-        lastMessageAt: last.sentAt,
-        lastBuyerAt: lastBuyer?.sentAt ?? null,
-        lastAgentAt: lastAgent?.sentAt ?? null,
       })
       .returning();
     if (!conv.affiliate) {
-      const [seg] = await ex
-        .insert(schema.segment)
+      [segment] = await ex
+        .insert(G)
         .values({ merchantId: shop.merchantId, conversationId: row.id, stage: "unknown", stageSource: "auto", stageBasis: "历史回补", startedAt: sorted[0].sentAt, endedAt: last.sentAt, endReason: "backfill", backfilled: true, firstBuyerAt: sorted.find((x) => x.fromBuyer)?.sentAt ?? null })
         .returning();
-      segmentId = seg.id;
-      await ex.update(schema.conversation).set({ currentSegmentId: seg.id }).where(eq(schema.conversation.id, row.id));
     }
   }
-  if (conv.avatarUrl && conv.avatarUrl !== row.buyerAvatarUrl) await ex.update(schema.conversation).set({ buyerAvatarUrl: conv.avatarUrl }).where(eq(schema.conversation.id, row.id));
-  let inserted = 0;
+  const inserted: NormalizedMessage[] = [];
   for (const m of sorted) {
     const role = m.fromBuyer ? "buyer" : m.senderRole === "agent" ? "platform_human" : m.senderRole;
+    // 只把本段起止时间内的消息挂到本段。更早的历史仍可在会话时间线查看。
+    const segmentId = segment && m.sentAt >= segment.startedAt && (!segment.endedAt || m.sentAt <= segment.endedAt) ? segment.id : null;
     const res = await ex
       .insert(schema.message)
       .values({
@@ -343,8 +348,23 @@ export async function backfillConversation(
       })
       .onConflictDoNothing()
       .returning({ id: schema.message.id });
-    inserted += res.length;
+    if (res.length) inserted.push(m);
   }
-  await prefetchProducts(shop.id, sorted.filter((m) => m.type === "product_card").map((m) => String(m.payload.productId ?? "")));
-  return inserted;
+  const avatar = conv.avatarUrl && conv.avatarUrl !== row.buyerAvatarUrl ? conv.avatarUrl : undefined;
+  if (inserted.length || avatar) {
+    const latest = inserted.at(-1);
+    const buyer = inserted.findLast((m) => m.fromBuyer);
+    const agent = inserted.findLast((m) => m.senderRole === "agent" || m.senderRole === "platform_human");
+    // 在数据库里与写入时的值比较，避免覆盖客服同时发出的更新消息。
+    await ex.update(C).set({
+      currentSegmentId: existing ? undefined : segment?.id,
+      buyerAvatarUrl: avatar,
+      lastMessageAt: latest && sql`greatest(${C.lastMessageAt}, ${latest.sentAt.toISOString()}::timestamptz)`,
+      lastBuyerAt: buyer && sql`greatest(${C.lastBuyerAt}, ${buyer.sentAt.toISOString()}::timestamptz)`,
+      lastAgentAt: agent && sql`greatest(${C.lastAgentAt}, ${agent.sentAt.toISOString()}::timestamptz)`,
+      updatedAt: latest && new Date(),
+    }).where(eq(C.id, row.id));
+  }
+  await prefetchProducts(shop.id, inserted.filter((m) => m.type === "product_card").map((m) => String(m.payload.productId ?? "")));
+  return inserted.length;
 }

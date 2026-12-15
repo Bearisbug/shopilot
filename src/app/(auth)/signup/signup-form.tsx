@@ -62,10 +62,28 @@ export function SignupForm() {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       <div>
+        <p lang="en" className="mb-1 text-xs font-medium text-(--semantic-color-text-tertiary)">
+          Create your workspace
+        </p>
         <h1 className="text-2xl font-semibold tracking-tight">注册商户</h1>
-        <p className="mt-1 text-sm text-muted-foreground">注册人成为商户的管理员和账号所有者，下一步接入店铺。</p>
+        <p className="mt-1 text-sm text-muted-foreground">注册人成为商户的管理员和账号所有者。</p>
       </div>
+      <ol aria-label="开通步骤" className="grid grid-cols-2 gap-2 text-sm">
+        <li aria-current="step" className="flex items-center gap-2 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2 font-medium">
+          <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground tabular-nums">
+            1
+          </span>
+          创建商户
+        </li>
+        <li className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-muted-foreground">
+          <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-xs tabular-nums">
+            2
+          </span>
+          接入店铺
+        </li>
+      </ol>
       <FieldGroup>
+        <p className="text-xs font-medium text-(--semantic-color-text-tertiary)">登录账号</p>
         {text("email", "工作邮箱", { type: "email", autoComplete: "email" })}
         <Controller
           name="password"
@@ -78,6 +96,7 @@ export function SignupForm() {
             </Field>
           )}
         />
+        <p className="border-t border-border pt-5 text-xs font-medium text-(--semantic-color-text-tertiary)">商户资料</p>
         {text("name", "你的姓名", { autoComplete: "name" })}
         {text("merchantName", "商户名", { autoComplete: "organization", placeholder: "公司或店铺品牌名" })}
         <Controller
@@ -111,7 +130,7 @@ export function SignupForm() {
       <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting && <Spinner />}创建商户
       </Button>
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="border-t border-border pt-5 text-center text-sm text-muted-foreground">
         已有账号？
         <Link href="/login" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
           登录

@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useDialogParam } from "@/components/shell/global-dialogs";
-import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError } from "@/components/ui/field";
@@ -68,7 +68,7 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
       : `${num(v.segments)} 段转人工的 AI 接待段 · 按问题类别与转人工原因`;
 
   return (
-    <Panel className="min-w-0">
+    <section className="min-w-0">
       <PanelHeader title="问题与转人工原因" description={description}>
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={view} onValueChange={(x) => x && setView(x as IssueView)} aria-label="统计哪些会话段">
@@ -96,7 +96,7 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
       ) : extracted === 0 ? (
         <EmptyState icon={MessageSquareTextIcon} title="问题还在提取" description={`${num(v.pending)} 段还没提取：买家停止发言 30 分钟后由 AI 提取，约 10 分钟一轮。`} />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0">
           <CategoryTable stats={v} nameOf={nameOf} onOpen={open} />
           <IssueTrend stats={v} nameOf={nameOf} />
         </div>
@@ -113,7 +113,7 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
 
       <IssueSegmentsSheet categoryId={openCat} categoryName={openCat ? nameOf(openCat) : ""} view={view} rangeQs={rangeQs} tz={tz} onClose={close} />
       {canManage && <IssueCategoriesDialog open={manage.open} onClose={manage.close} />}
-    </Panel>
+    </section>
   );
 }
 
@@ -121,18 +121,14 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
 
 function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["issues"]["views"][IssueView]; nameOf: (id: string) => string; onOpen: (id: string) => void }) {
   const total = stats.byCategory.reduce((s, r) => s + r.count, 0);
-  const max = Math.max(1, ...stats.byCategory.map((r) => r.count));
   return (
-    <div className="min-w-0">
-      <h3 className="mb-2 text-sm font-semibold">按类别</h3>
+    <div className="min-w-0 lg:pr-6">
+      <h3 className="sr-only">按类别</h3>
       <div className="-mx-2">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>类别</TableHead>
-              <TableHead className="w-2/5">
-                <span className="sr-only">占比条</span>
-              </TableHead>
               <TableHead className="text-right">会话段</TableHead>
               <TableHead className="text-right">占比</TableHead>
             </TableRow>
@@ -144,9 +140,6 @@ function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["is
                   <Button variant="link" className="h-auto text-left whitespace-normal [overflow-wrap:anywhere]" aria-label={`查看「${nameOf(r.categoryId)}」的会话段`} onClick={() => onOpen(r.categoryId)}>
                     {nameOf(r.categoryId)}
                   </Button>
-                </TableCell>
-                <TableCell aria-hidden="true">
-                  <span className="block h-2 rounded-full bg-(--semantic-color-text-link)/80" style={{ width: `${Math.max(4, (r.count / max) * 100)}%` }} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{num(r.count)}</TableCell>
                 <TableCell className="text-right text-muted-foreground tabular-nums">{Math.round((r.count / total) * 100)}%</TableCell>
@@ -172,15 +165,15 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
   const rows = stats.trend.map((t) => ({ date: t.date, values: series.map((s) => valueOf(t.counts, s.key)) }));
   const nonEmpty = rows.filter((r) => r.values.some((x) => x > 0));
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 lg:border-l lg:border-border lg:pl-6">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">按日趋势</h3>
+        <h3 className="text-xs font-medium">按日趋势</h3>
         <Legend items={series.map((s) => s.label)} />
       </div>
       {colors && (
         <BrandChart
           type="bar"
-          height={220}
+          height={260}
           label={`每日问题类别：${nonEmpty.map((r) => `${r.date} ${series.map((s, i) => `${s.label} ${r.values[i]}`).join("，")}`).join("；")}`}
           data={{
             labels: rows.map((r) => inTz(`${r.date}T12:00:00Z`, "UTC", "MM-dd")),
@@ -197,23 +190,30 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
       )}
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-xs text-muted-foreground select-none">按日明细</summary>
-        <div className="scroll-y mt-2 max-h-72 overscroll-contain">
-          <Table>
+        {/* 日期 × 类别的矩阵窄屏放不下，在本区域内左右滑动（RESP-033）：日期列与表头吸住，区域可用键盘聚焦后方向键滚动 */}
+        <div role="region" aria-label="按日明细" tabIndex={0} data-hscroll="intended" className="scroll-y focus-ring mt-2 max-h-72 overflow-x-auto overscroll-contain rounded-sm">
+          <table className="w-max min-w-full border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-border [&_th]:border-b [&_th]:border-border">
             <TableHeader>
               <TableRow>
-                <TableHead>日期</TableHead>
+                <TableHead scope="col" className="sticky top-0 left-0 z-30 bg-background">
+                  日期
+                </TableHead>
                 {series.map((s) => (
-                  <TableHead key={s.key} className="text-right whitespace-nowrap">
+                  <TableHead key={s.key} scope="col" className="sticky top-0 z-20 bg-background text-right">
                     {s.label}
                   </TableHead>
                 ))}
-                <TableHead className="text-right">合计</TableHead>
+                <TableHead scope="col" className="sticky top-0 z-20 bg-background text-right">
+                  合计
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {nonEmpty.map((r) => (
                 <TableRow key={r.date}>
-                  <TableCell className="tabular-nums">{r.date}</TableCell>
+                  <TableHead scope="row" className="sticky left-0 z-10 bg-background text-foreground tabular-nums">
+                    {r.date}
+                  </TableHead>
                   {r.values.map((x, i) => (
                     <TableCell key={series[i].key} className="text-right tabular-nums">
                       {x || <span className="text-muted-foreground">0</span>}
@@ -223,8 +223,9 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </table>
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">类别多时可在表内左右滑动，日期列固定在左侧。</p>
       </details>
     </div>
   );

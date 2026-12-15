@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownIcon, BotMessageSquareIcon, CopyIcon, ExternalLinkIcon, GraduationCapIcon, ImageIcon, PackageIcon, PlayIcon, ShoppingBagIcon, SmileIcon, TicketPercentIcon, TriangleAlertIcon, TruckIcon, Undo2Icon, VideoIcon } from "lucide-react";
+import { ArrowDownIcon, BotMessageSquareIcon, CopyIcon, ExternalLinkIcon, GlobeIcon, GraduationCapIcon, ImageIcon, LanguagesIcon, PackageIcon, PlayIcon, ShoppingBagIcon, SmileIcon, TicketPercentIcon, TriangleAlertIcon, TruckIcon, Undo2Icon, VideoIcon } from "lucide-react";
 import Image from "next/image";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -112,10 +112,13 @@ export function Timeline({
   const [flash, setFlash] = useState<string | null>(null);
   const jumpOp = useRef(0);
 
-  // 新的最后一条：贴底时跟到底；是本人刚发的也跟到底
+  // 新的最后一条：贴底时跟到底；是本人刚发的也跟到底。只在最后一条换了的那次跟：
+  // 最后一条是本人发的之后用户往上翻，atBottom 变化不能再把阅读位置拉回底部
+  const followedId = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || followedId.current === lastId) return;
+    followedId.current = lastId;
     if (atBottom || lastOwn) el.scrollTop = el.scrollHeight;
   }, [lastId, atBottom, lastOwn]);
 
@@ -148,6 +151,8 @@ export function Timeline({
   };
   const seenAt = messages.findIndex((m) => m.id === seenLastId);
   const unseen = atBottom ? 0 : messages.slice(seenAt + 1).filter((m) => COUNTED.has(m.senderRole)).length;
+  // 未读分隔线画在第一条计入数字的新消息上方，回到底部后随数字一起消失
+  const unreadAt = unseen > 0 ? messages.findIndex((m, i) => i > seenAt && COUNTED.has(m.senderRole)) : -1;
   const toLatest = () => {
     const el = ref.current;
     if (!el) return;
@@ -257,7 +262,7 @@ export function Timeline({
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* 滚动位置由上面的逻辑自己还原，关掉浏览器的滚动锚定免得两边一起调；长串在气泡里折行，overflow-x 只是兜底 */}
       <div ref={ref} onScroll={onScroll} className="scroll-y min-h-0 flex-1 overflow-x-hidden [overflow-anchor:none]">
-        <div ref={contentRef} className="@container/tl flex flex-col px-4 py-4" aria-live="polite" aria-relevant="additions">
+        <div ref={contentRef} className="@container/tl flex flex-col px-4 py-5 @2xl/tl:px-6" aria-live="polite" aria-relevant="additions">
           {hasMore && (
             <div ref={moreRef} className="flex flex-col items-center gap-1.5">
               {loadError && !loadingMore ? (
@@ -279,9 +284,14 @@ export function Timeline({
             const groupEnd = i === messages.length - 1 || !joined[i + 1];
             const row = <MessageRow m={m} ctx={ctx} onRetry={onRetry} retrying={retryingId === m.id} groupEnd={groupEnd} />;
             return (
-              <div key={m.id} className={cn("flex flex-col gap-3", joined[i] ? "mt-0.5" : "mt-3 first:mt-0")}>
-                {sep && <p className="self-center text-xs text-muted-foreground">{dayLabel(m.sentAt, tz, now)}</p>}
-                <div data-mid={m.id} className={cn("rounded-md", flash === m.id && "outline-2 outline-offset-4 outline-(--semantic-color-text-link)")}>
+              <div key={m.id} className={cn("flex flex-col gap-3", joined[i] && i !== unreadAt ? "mt-1" : "mt-4 first:mt-0")}>
+                {sep && (
+                  <p className="my-1 self-center rounded-(--semantic-radius-pill) border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground tabular-nums">
+                    {dayLabel(m.sentAt, tz, now)}
+                  </p>
+                )}
+                {i === unreadAt && <UnreadDivider count={unseen} />}
+                <div data-mid={m.id} className={cn("rounded-xl", flash === m.id && "outline-2 outline-offset-4 outline-(--semantic-color-text-link)")}>
                   {select ? (
                     <div className="flex items-start gap-2">
                       <Checkbox
@@ -317,13 +327,13 @@ export function Timeline({
             <Button
               size="icon"
               variant="outline"
-              className="absolute right-4 bottom-3 rounded-full bg-card animate-in fade-in zoom-in-90 motion-reduce:zoom-in-100"
+              className="absolute right-4 bottom-3 rounded-full bg-card shadow-sm animate-in fade-in zoom-in-90 motion-reduce:zoom-in-100"
               aria-label={unseen ? `回到最新消息，有 ${unseen} 条新消息` : "回到最新消息"}
               onClick={toLatest}
             >
               <ArrowDownIcon />
               {unseen > 0 && (
-                <span aria-hidden className="absolute -top-1.5 -right-1.5 min-w-5 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-inverse) px-1 text-xs leading-5 text-(--semantic-color-text-on-inverse) tabular-nums">
+                <span aria-hidden className="absolute -top-1.5 -right-1.5 min-w-5 rounded-(--semantic-radius-pill) bg-primary px-1 text-xs leading-5 text-primary-foreground tabular-nums">
                   {unseen > 99 ? "99+" : unseen}
                 </span>
               )}
@@ -343,6 +353,17 @@ export function Timeline({
           onVideoError={markFailed}
         />
       )}
+    </div>
+  );
+}
+
+/** 往上翻时新到的消息从这里开始：两侧细线、中间写条数；数字已由「回到最新消息」按钮播报，读屏不重复 */
+function UnreadDivider({ count }: { count: number }) {
+  return (
+    <div aria-hidden className="my-1 flex items-center gap-3 text-xs font-medium text-primary tabular-nums">
+      <span className="h-px flex-1 bg-border" />
+      {count > 99 ? "99+" : count} 条新消息
+      <span className="h-px flex-1 bg-border" />
     </div>
   );
 }
@@ -374,17 +395,15 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
     const zh = platformNoticeText(m.text);
     if (zh) {
       return (
-        <details className="self-center px-6 text-center text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          <summary className="focus-ring cursor-pointer rounded-sm">
+        <div className="flex flex-col items-center gap-0.5 self-center px-6 text-center text-xs [overflow-wrap:anywhere]">
+          <p className="font-medium text-(--semantic-color-text-secondary)">
             {zh} · <span className="tabular-nums">{time}</span>
-          </summary>
-          <p lang="en" className="mt-1">
-            <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
-              原文
-            </Badge>
+          </p>
+          <p lang="en" className="text-muted-foreground">
+            <span className="mr-1 text-(--semantic-color-text-tertiary)">原文</span>
             {m.text}
           </p>
-        </details>
+        </div>
       );
     }
     return (
@@ -415,7 +434,7 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
         </Bubble>
       )}
       {(groupEnd || (ours && m.sendStatus !== null && m.sendStatus !== "sent")) && (
-        <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="mt-1 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
           {m.senderRole === "ai" && <AiTag />}
           {ours && m.senderName && m.senderRole !== "ai" && <span>{m.senderName}</span>}
           <span className="tabular-nums">{time}</span>
@@ -440,31 +459,46 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
 }
 
 /**
- * 聊天气泡：我方在右、用 accent 底，对方在左、用 muted 底；平台译文与发送前的原文跟在正文下面。
- * 发送方一侧的上角是小圆角；下面还接着同组的消息时（joinedBelow），这一侧的下角也收小
+ * 聊天气泡：白底，我方在右、描边带主色，对方在左、描边用分隔色；发送方一侧的上角收小，下面还接着同组消息时（joinedBelow）这一侧的下角也收小。
+ * 双语消息外语原句在上、弱化显示，点线下面是中文：买家消息的中文是译文（标来源），我方消息的中文是发送前写的原文
  */
 function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; className?: string; joinedBelow?: boolean; children: React.ReactNode }) {
   const ours = m.direction === "out";
+  const zh = m.translation ?? m.originalText;
   return (
-    <div className={cn("max-w-full min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-muted", joinedBelow && (ours ? "rounded-br-sm" : "rounded-bl-sm"), className)}>
-      {children}
+    <div
+      className={cn(
+        "max-w-full min-w-0 rounded-2xl border bg-card px-3.5 py-2.5 text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]",
+        ours ? "rounded-tr-md border-primary/25" : "rounded-tl-md border-border",
+        joinedBelow && (ours ? "rounded-br-md" : "rounded-bl-md"),
+        className,
+      )}
+    >
+      {zh ? <div className="text-muted-foreground">{children}</div> : children}
       {m.translation && (
-        <p className="mt-1.5 border-t border-border pt-1.5 text-xs leading-relaxed text-muted-foreground">
-          <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
-            译 · {m.translationSource === "platform" ? "Shopee" : "Shopilot"}
-          </Badge>
-          <span data-search-text>{m.translation}</span>
-        </p>
+        <ZhLine icon={LanguagesIcon} label={`译 · ${m.translationSource === "platform" ? "Shopee" : "Shopilot"}`}>
+          {m.translation}
+        </ZhLine>
       )}
       {m.originalText && (
-        <p className="mt-1.5 border-t border-border pt-1.5 text-xs leading-relaxed text-muted-foreground">
-          <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
-            原文
-          </Badge>
-          <span data-search-text>{m.originalText}</span>
-        </p>
+        <ZhLine icon={GlobeIcon} label="原文">
+          {m.originalText}
+        </ZhLine>
       )}
     </div>
+  );
+}
+
+/** 双语气泡点线下的中文：来源标签在前，正文用主色字 */
+function ZhLine({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string }>; label: string; children: string }) {
+  return (
+    <p lang="zh-CN" className="mt-2 border-t border-dotted border-(--semantic-color-border-control) pt-2 leading-relaxed whitespace-pre-wrap">
+      <Badge variant="secondary" className="mr-1.5 gap-1 align-[0.0625rem] font-normal">
+        <Icon className="size-3" aria-hidden="true" />
+        {label}
+      </Badge>
+      <span data-search-text>{children}</span>
+    </p>
   );
 }
 
@@ -484,7 +518,7 @@ function Linked({ text }: { text: string }) {
 }
 
 // 卡片宽度随对话栏自适应：首选 30rem，放不下时占满消息列（消息列宽度见 MessageRow）
-const CARD_CLASS = "flex w-120 max-w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left";
+const CARD_CLASS = "flex w-120 max-w-full items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-left";
 
 /** 卡片消息：标题一行，下面每个非空的 sub 各占一行；带 link 时整张卡片在新标签页打开链接 */
 function CardBox({ icon: Icon, title, sub = [], link = null }: { icon: React.ComponentType<{ className?: string }>; title: string; sub?: Array<string | null | undefined>; link?: CardLink | null }) {
@@ -567,7 +601,7 @@ function ProductCardBody({ productId, info, fallbackName, platform }: { productI
 }
 
 /** 订单、物流、退货退款卡：标题一行，订单商品明细，底部补充信息；整张卡片在新标签页打开卖家后台的订单页。订单镜像里没有这单时退回只有标题的卡片 */
-const STACK_CLASS = "flex w-120 max-w-full flex-col gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 text-left";
+const STACK_CLASS = "flex w-120 max-w-full flex-col gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left";
 const STACK_HEAD = "flex items-center gap-1.5 text-xs font-medium tabular-nums";
 
 /**
@@ -758,7 +792,7 @@ function fitBox(width: number, height: number, maxW: number, maxH: number): Reac
 function ChatImage({ id, url, width, height, ctx }: { id: string; url: string; width: number; height: number; ctx: Ctx }) {
   if (ctx.failed.has(id)) return <CardBox icon={ImageIcon} title="图片" sub={[`图片${EXPIRED_HINT}`]} />;
   return (
-    <button type="button" aria-label="查看大图" aria-haspopup="dialog" onClick={(e) => ctx.openMedia(id, e.currentTarget)} className="focus-ring block max-w-full cursor-zoom-in rounded-lg">
+    <button type="button" aria-label="查看大图" aria-haspopup="dialog" onClick={(e) => ctx.openMedia(id, e.currentTarget)} className="focus-ring block max-w-full cursor-zoom-in rounded-xl">
       <Image
         src={url}
         alt="聊天图片"
@@ -766,7 +800,7 @@ function ChatImage({ id, url, width, height, ctx }: { id: string; url: string; w
         height={height}
         unoptimized
         onError={() => ctx.markFailed(id)}
-        className="h-auto max-w-full rounded-lg border border-border object-cover"
+        className="h-auto max-w-full rounded-xl border border-border object-cover"
         style={fitBox(width, height, THUMB_W, THUMB_H)}
       />
     </button>
@@ -797,7 +831,7 @@ function ChatVideo({ id, url, cover, width, height, duration, ctx }: { id: strin
       aria-label={duration ? `播放视频，时长 ${Math.round(duration)} 秒` : "播放视频"}
       aria-haspopup="dialog"
       onClick={(e) => ctx.openMedia(id, e.currentTarget)}
-      className="focus-ring relative block max-w-full overflow-hidden rounded-lg border border-border bg-(--semantic-color-surface-inverse)"
+      className="focus-ring relative block max-w-full overflow-hidden rounded-xl border border-border bg-(--semantic-color-surface-inverse)"
       style={fitBox(box.w, box.h, THUMB_W, THUMB_H)}
     >
       {cover && !coverFailed ? (
@@ -889,7 +923,7 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
 /** 影子回复：只给管理员、组长，折叠只读（REQ-AI-001）；不是商户语言时原文下方带译文，「复制」复制原文（REQ-AI-007） */
 function ShadowDraft({ d, tz }: { d: DraftItem; tz: string }) {
   return (
-    <details className="max-w-[85%] self-end rounded-lg border border-dashed border-border bg-(--semantic-color-surface-warm) px-3 py-2 text-sm [overflow-wrap:anywhere]">
+    <details className="max-w-[85%] self-end rounded-xl border border-dashed border-border bg-(--semantic-color-surface-warm) px-3 py-2 text-sm [overflow-wrap:anywhere]">
       <summary className="focus-ring cursor-pointer text-xs text-muted-foreground">
         <AiTag className="mr-1.5" />
         AI 影子回复（未发送）· 置信度 <span className="tabular-nums">{d.confidence.toFixed(2)}</span> · <span className="tabular-nums">{inTz(d.createdAt, tz, "HH:mm")}</span>

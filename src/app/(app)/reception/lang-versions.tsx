@@ -2,7 +2,7 @@
 
 // 回复的语言版本页签（快捷回复与问答共用）：「默认」加每个已有版本一页；能加的语言按已接入店铺的站点定（versionLangs）
 import { PlusIcon, Trash2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { versionLangs, type QuickReplyLang } from "@/contracts/reception";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -38,13 +38,23 @@ export function LangVersionTabs({
   variantNote: (lang: QuickReplyLang) => ReactNode;
 }) {
   const me = useMe();
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = list.current;
+    const active = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !active) return;
+    const bounds = el.getBoundingClientRect();
+    const rect = active.getBoundingClientRect();
+    if (rect.left < bounds.left) el.scrollLeft += rect.left - bounds.left;
+    if (rect.right > bounds.right) el.scrollLeft += rect.right - bounds.right;
+  }, [tab, langs.length]);
   // 店铺断开后它的语言不再能加，已有的版本照样列出、能改能删
   const addable = versionLangs(me.data?.active.markets ?? []).filter((l) => !langs.includes(l));
   return (
     <Tabs value={tab} onValueChange={onTabChange} className="gap-3">
       {/* 版本多时横向滚动，不显示滚动条（RESP-016）；-ml-1.5 抵消页签内边距，「默认」与字段标题左缘对齐 */}
       <div className="flex min-w-0 items-center gap-1">
-        <TabsList variant="line" className="scroll-nav -ml-1.5 min-w-0 justify-start overflow-x-auto px-0">
+        <TabsList ref={list} data-hscroll="intended" variant="line" className="scroll-nav -ml-1.5 min-w-0 justify-start overflow-x-auto px-0">
           {["default", ...langs].map((t) => (
             <TabsTrigger key={t} value={t} className="flex-none" aria-invalid={hasError(t) || undefined}>
               {t === "default" ? "默认" : LANG_LABEL[t]}

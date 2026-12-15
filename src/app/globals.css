@@ -9,6 +9,61 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* 底栏（FLOW-NAV）：黑底与各模块胶囊色取自 2026-12-15 用户参考图（工作台蓝、工单橙、看板绿），brand/ 还没有这组角色，先集中在这里。
+   模块色取参考色深一档：胶囊里未选中的分组是 80% 白字，对模块色的对比度要 ≥ 4.5:1 */
+:root {
+  --shell-bar: #000000;
+  --shell-capsule: #1a1a1a;
+  --shell-capsule-edge: #313131;
+  --shell-separator: #808080;
+  --nav-today: #9f2d00;
+  --nav-wb: #1447e6;
+  --nav-tickets: #973c00;
+  --nav-orders: #005f5a;
+  --nav-dashboard: #016630;
+  --nav-knowledge: #7008e7;
+  --nav-quality: #005f78;
+  --nav-voc: #a3004c;
+  --nav-reception: #432dd7;
+  --nav-admin: #52525c;
+}
+
+/* 运营界面的底色和分隔线。品牌琥珀用于管理动作，客服工作台以蓝色标注当前任务。 */
+:root:has([data-shopilot-app]) {
+  --semantic-color-text-primary: #1b2028;
+  --semantic-color-text-secondary: #545e6d;
+  --semantic-color-text-tertiary: #5c6674;
+  --semantic-color-surface-background: #f5f6f8;
+  --semantic-color-surface-sunken: #edf0f4;
+  --semantic-color-surface-neutral: #edf0f4;
+  --semantic-color-border-subtle: #dfe3e9;
+  --semantic-color-border-control: #848d9c;
+  --semantic-color-action-secondary: var(--semantic-color-surface-neutral);
+  --semantic-color-text-on-inverse: var(--primitive-color-cream-0);
+}
+
+:root:has([data-workbench]) {
+  --semantic-color-surface-background: #e5e7eb;
+  --semantic-color-surface-sunken: #f1f5f9;
+  --semantic-color-border-subtle: #cfd4dc;
+  --semantic-color-action-primary: var(--nav-wb);
+  --semantic-color-text-on-action: var(--primitive-color-cream-0);
+  --semantic-color-text-link: #1645ba;
+  --semantic-color-surface-selected: #dce8ff;
+  --semantic-state-focus-ring: var(--nav-wb);
+}
+
+.app-dock .focus-ring:focus-visible {
+  outline: var(--focus-ring-width) solid var(--semantic-color-text-on-inverse);
+  outline-offset: -3px;
+}
+
+@media (pointer: coarse) {
+  [data-shopilot-app] :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
+    font-size: max(1rem, 16px);
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

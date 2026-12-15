@@ -40,6 +40,58 @@ describe("问答表单", () => {
     expect(formToBody({ ...qaToForm(), questions: [{ value: "  保修多久 " }], answer: " 一年 " })).toMatchObject({ questions: ["保修多久"], answer: "一年" });
   });
 
+  it("多语言问法与回复独立回填、修改和提交，不改动原始问答；只有回复的旧版仍可保存", () => {
+    const qa = {
+      questions: ["保修多久"],
+      answer: "一年",
+      answerVariants: [
+        { lang: "en", questions: ["Warranty?"], text: "One year" },
+        { lang: "th", text: "หนึ่งปี" },
+      ],
+      products: [],
+      stage: "any",
+      markets: ["ALL"],
+      tags: [],
+    } satisfies Parameters<typeof qaToForm>[0];
+    const form = qaToForm(qa);
+    expect(form.answerVariants[0].questions).toEqual([{ value: "Warranty?" }]);
+    expect(form.answerVariants[1].questions).toEqual([]);
+    form.answerVariants[0].questions?.push({ value: "  How long? " });
+    form.answerVariants[0].text = "  12 months ";
+    const saved = toQaBody(form);
+    expect(saved.questions).toEqual(["保修多久"]);
+    expect(saved.answer).toBe("一年");
+    expect(saved.answerVariants).toEqual([
+      { lang: "en", questions: ["Warranty?", "How long?"], text: "12 months" },
+      { lang: "th", text: "หนึ่งปี" },
+    ]);
+    expect(qa.answerVariants[0].questions).toEqual(["Warranty?"]);
+    expect(qaToForm({ ...qa, answerVariants: saved.answerVariants }).answerVariants[0].questions).toEqual([{ value: "Warranty?" }, { value: "How long?" }]);
+  });
+
+  it("每个版本单独校验问法条数、空白、长度和重复，错误定位到相应语言的数组或输入行", () => {
+    const parse = (qs: string[]) =>
+      qaFormSchema.safeParse({
+        ...qaToForm(),
+        questions: [{ value: "保修多久" }],
+        answer: "一年",
+        answerVariants: [
+          { lang: "th", text: "หนึ่งปี" },
+          { lang: "en", text: "One year", questions: qs.map((value) => ({ value })) },
+        ],
+      });
+    expect(parse([]).success).toBe(true);
+    expect(qaFormSchema.safeParse({ ...qaToForm(), questions: [], answer: "一年" }).error?.issues[0].path).toEqual(["questions"]);
+    const ten = Array.from({ length: 10 }, (_, i) => String(i).repeat(200));
+    expect(parse(ten).success).toBe(true);
+    for (const qs of [["One", " "], ["One", "a".repeat(201)]]) {
+      expect(parse(qs).error?.issues[0].path).toEqual(["answerVariants", 1, "questions", 1, "value"]);
+    }
+    for (const qs of [["One", " One "], [...ten, "extra"]]) {
+      expect(parse(qs).error?.issues[0].path).toEqual(["answerVariants", 1, "questions"]);
+    }
+  });
+
   it("校验沿用契约：空问法报在对应的问法上，重复问法、没选站点、标签过长都报错", () => {
     const r = qaFormSchema.safeParse({ ...qaToForm(), questions: [{ value: "保修" }, { value: "" }], answer: "一年" });
     expect(r.success).toBe(false);

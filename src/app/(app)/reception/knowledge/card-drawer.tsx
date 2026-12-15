@@ -262,7 +262,7 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
   );
 }
 
-function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="grid min-w-0 content-start gap-0.5">
       <dt className="text-xs text-(--semantic-color-text-secondary)">{label}</dt>
@@ -272,7 +272,7 @@ function Fact({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function FlowHeading({ id, children }: { id: string; children?: React.ReactNode }) {
+export function FlowHeading({ id, children }: { id: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h3 id={id} className="font-semibold">
@@ -283,7 +283,7 @@ function FlowHeading({ id, children }: { id: string; children?: React.ReactNode 
   );
 }
 
-function Conditions({ card }: { card: Pick<CardContent, "conditions" | "conditionMode"> }) {
+export function Conditions({ card }: { card: Pick<CardContent, "conditions" | "conditionMode"> }) {
   return (
     <section className="grid gap-2" aria-labelledby="card-cond-title">
       <h3 id="card-cond-title" className="font-semibold">
@@ -308,7 +308,7 @@ function ConditionList({ items, compact }: { items: string[]; compact?: boolean 
 }
 
 /** 流程说明：直接用沟通提示字段 */
-function Notes({ text, compact }: { text: string | null; compact?: boolean }) {
+export function Notes({ text, compact }: { text: string | null; compact?: boolean }) {
   return (
     <section className={cn("grid gap-1.5 border-t border-border pt-4", compact && "text-sm")} aria-label="流程说明">
       <h3 className={cn("font-semibold", compact && "text-sm")}>流程说明</h3>

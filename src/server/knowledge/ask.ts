@@ -13,7 +13,7 @@ import { db, schema } from "@/server/db/client";
 import { Problem, notFound } from "@/server/http/problem";
 import { cardsPayload, cardUsed } from "./card-retrieve";
 import { checkCardRefs } from "./card-store";
-import { knowledgePayload, qaAnswerFor, qaDetail, retrievalDetail, retrieveForDraft } from "./retrieve";
+import { knowledgePayload, qaAnswerFor, qaDetail, qaQuestionsFor, retrievalDetail, retrieveForDraft } from "./retrieve";
 
 export const TEST_RATE_PER_MINUTE = 20;
 const SNIPPET_CHARS = 300;
@@ -105,7 +105,7 @@ export async function askKnowledge(ctx: MemberContext, body: CardTestBody): Prom
   const sources = (retrieval?.merged ?? [])
     .filter((m) => parsed.usedSources.includes(m.n))
     .map((m) => ({ n: m.n, documentId: m.chunk.documentId, name: m.chunk.name, snippet: [...m.chunk.text].slice(0, SNIPPET_CHARS).join(""), fileUrl: `/api/v1/files/${m.chunk.fileId}` }));
-  const qaSources = (retrieval?.qa?.merged ?? []).filter((m) => parsed.usedSources.includes(m.n)).map((m) => ({ n: m.n, qaId: m.hit.qaId, question: m.hit.questions[0], answer: qaAnswerFor(m.hit, replyCode) }));
+  const qaSources = (retrieval?.qa?.merged ?? []).filter((m) => parsed.usedSources.includes(m.n)).map((m) => ({ n: m.n, qaId: m.hit.qaId, question: qaQuestionsFor(m.hit, replyCode)[0], answer: qaAnswerFor(m.hit, replyCode) }));
   const card = cardUsed(retrieval?.cards ?? null, parsed.card);
   return {
     answer: parsed.reply,

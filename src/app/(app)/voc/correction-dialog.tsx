@@ -1,0 +1,130 @@
+"use client";
+
+// 标不符合（FLOW-VOC、REQ-OPS-002）：改问题类别、产品（含未识别产品），或标「不是买家的问题」从统计里剔除。
+// 和 AI 原标签相同的项服务端不记，全部相同等于撤销；保存后 invalidate ["voc"]，统计、原文列表、专题一起按改后标签重算。
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { VOC_NO_PRODUCT, type VocCorrectionBody, type VocOverview, type VocSegmentItem } from "@/contracts/voc";
+import { api, errorText, newKey } from "@/lib/api";
+import { NO_PRODUCT_LABEL, type VocNames } from "./voc-lib";
+
+export function CorrectionDialog({ seg, d, names, open, onOpenChange }: { seg: VocSegmentItem; d: VocOverview; names: VocNames; open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>这段哪里不对</DialogTitle>
+          <DialogDescription>
+            AI 原来标的是「{names.category(seg.auto.categoryId)} · {names.product(seg.auto.productId)}」。改对以后，这一段从原来那一格挪到新的一格；不是买家的问题就从统计里剔除。
+          </DialogDescription>
+        </DialogHeader>
+        {open && <CorrectionForm seg={seg} d={d} names={names} close={() => onOpenChange(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// 对话框每次打开重新取当前标签作初值
+function CorrectionForm({ seg, d, names, close }: { seg: VocSegmentItem; d: VocOverview; names: VocNames; close: () => void }) {
+  const qc = useQueryClient();
+  const [categoryId, setCategoryId] = useState(seg.categoryId);
+  const [productId, setProductId] = useState(seg.productId ?? VOC_NO_PRODUCT);
+  const [notBuyer, setNotBuyer] = useState(seg.correction?.notBuyer ?? false);
+  const [key, setKey] = useState(newKey);
+  const unchanged = categoryId === seg.categoryId && productId === (seg.productId ?? VOC_NO_PRODUCT) && notBuyer === (seg.correction?.notBuyer ?? false);
+  const known = d.filters.categories.some((c) => c.id === categoryId);
+
+  const save = useMutation({
+    mutationFn: (body: VocCorrectionBody) => api.put<VocSegmentItem>(`/api/v1/voc/segments/${seg.segmentId}/correction`, body, key),
+    onSuccess: (r) => {
+      toast.success(r.correction ? "已保存纠错" : "和 AI 原标签一样，已撤销纠错", {
+        description: r.correction?.notBuyer ? "这一段不再计入统计。" : `现在算在「${names.category(r.categoryId)} · ${names.product(r.productId)}」，统计已按新标签重算。`,
+      });
+      qc.invalidateQueries({ queryKey: ["voc"] });
+      close();
+    },
+    onError: (e) => {
+      setKey(newKey());
+      toast.error(errorText(e));
+    },
+  });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (unchanged || save.isPending) return;
+    save.mutate({ categoryId, productId: productId === VOC_NO_PRODUCT ? null : productId, notBuyer });
+  };
+
+  return (
+    <>
+      <form id="voc-correction" noValidate onSubmit={submit}>
+        <FieldGroup className="gap-5">
+          <Field>
+            <FieldLabel htmlFor="voc-correction-category">问题类别</FieldLabel>
+            <Select value={categoryId} onValueChange={setCategoryId}>
+              <SelectTrigger id="voc-correction-category" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {d.filters.categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                    {c.id === seg.auto.categoryId ? "（AI 原标签）" : ""}
+                  </SelectItem>
+                ))}
+                {!known && <SelectItem value={categoryId}>{names.category(categoryId)}</SelectItem>}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="voc-correction-product">产品</FieldLabel>
+            <Select value={productId} onValueChange={setProductId}>
+              <SelectTrigger id="voc-correction-product" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {d.filters.products.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                    {p.id === seg.auto.productId ? "（自动认出的）" : ""}
+                  </SelectItem>
+                ))}
+                <SelectItem value={VOC_NO_PRODUCT}>
+                  {NO_PRODUCT_LABEL}
+                  {seg.auto.productId === null ? "（自动认出的）" : ""}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <FieldDescription>认不出是哪个产品时选「{NO_PRODUCT_LABEL}」。</FieldDescription>
+          </Field>
+          <Field orientation="horizontal">
+            <Checkbox id="voc-correction-not-buyer" checked={notBuyer} onCheckedChange={(v) => setNotBuyer(v === true)} className="mt-0.5" />
+            <FieldContent>
+              <FieldLabel htmlFor="voc-correction-not-buyer" className="font-normal">
+                不是买家的问题（从统计里剔除）
+              </FieldLabel>
+              <FieldDescription>广告、发错人、测试消息这类。剔除后原文仍留在原来那一格，标「已剔除」，可以撤销。</FieldDescription>
+            </FieldContent>
+          </Field>
+        </FieldGroup>
+      </form>
+      <DialogFooter className="items-center">
+        {unchanged && <p className="mr-auto text-xs text-muted-foreground">还没有改动任何一项</p>}
+        <Button variant="outline" onClick={close}>
+          取消
+        </Button>
+        <Button type="submit" form="voc-correction" aria-disabled={unchanged || save.isPending || undefined}>
+          {save.isPending && <Spinner />}
+          保存纠错
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}

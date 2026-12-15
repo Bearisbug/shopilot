@@ -1,0 +1,129 @@
+"use client";
+
+// 已分享的网页（FLOW-VOC、REQ-OPS-002）：管理员看全商户的分享，组长只看自己建的；能复制链接、打开、停止分享。
+// 停止分享走 POST /api/v1/voc/shares/{id}/revoke，停止后链接打不开，不能恢复。
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CopyIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { VocShare, VocShareList } from "@/contracts/voc";
+import { api, errorText, newKey } from "@/lib/api";
+import { inTz, relative } from "@/lib/format";
+import { num } from "../dashboard/dashboard-lib";
+import { copyLink } from "./share-dialog";
+import { Clip } from "./voc-parts";
+
+const KIND_LABEL = { summary: "汇总", topic: "专题" } as const;
+
+export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["voc", "shares"], queryFn: () => api.get<VocShareList>("/api/v1/voc/shares") });
+  const [revoking, setRevoking] = useState<VocShare | null>(null);
+  const revoke = useMutation({
+    mutationFn: (s: VocShare) => api.post<VocShare>(`/api/v1/voc/shares/${s.id}/revoke`, undefined, newKey()),
+    onSuccess: (s) => {
+      toast.success(`已停止分享「${s.title}」`, { description: "这个链接已经打不开了。" });
+      setRevoking(null);
+      qc.invalidateQueries({ queryKey: ["voc", "shares"] });
+    },
+    onError: (e) => {
+      toast.error(errorText(e));
+      setRevoking(null);
+      qc.invalidateQueries({ queryKey: ["voc", "shares"] });
+    },
+  });
+
+  return (
+    <Panel className="min-w-0">
+      <PanelHeader title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。汇总在生成时定格；专题每次打开按最新数据重算。`} />
+      {list.isError && !list.data ? (
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+      ) : !list.data ? (
+        <LoadingRows rows={3} />
+      ) : list.data.items.length === 0 ? (
+        <EmptyState icon={LinkIcon} title="还没有分享过" description="在页面右上角点「分享汇总」，或在专题里点「分享这个专题」，生成一个免登录的分享网页。" />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>标题</TableHead>
+              <TableHead>类型</TableHead>
+              <TableHead>创建</TableHead>
+              <TableHead className="text-right">打开次数</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead className="text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.data.items.map((s) => (
+              <TableRow key={s.id}>
+                <TableCell className="max-w-64 min-w-40 whitespace-normal">
+                  <Clip text={s.title} className="font-medium" />
+                </TableCell>
+                <TableCell>{KIND_LABEL[s.kind]}</TableCell>
+                <TableCell className="text-sm tabular-nums">
+                  {inTz(s.createdAt, tz, "yyyy-MM-dd HH:mm")}
+                  {isAdmin && <span className="block text-xs text-muted-foreground">{s.createdBy ?? "已移除的成员"}</span>}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {num(s.views)}
+                  {s.lastViewedAt && <span className="block text-xs text-muted-foreground">最近 {relative(s.lastViewedAt)}</span>}
+                </TableCell>
+                <TableCell>
+                  {s.revokedAt ? (
+                    <span className="text-sm text-muted-foreground tabular-nums">已停止 · {inTz(s.revokedAt, tz, "MM-dd")}</span>
+                  ) : (
+                    <Badge className="bg-(--semantic-color-feedback-success)/12 text-(--semantic-color-feedback-success)">有效</Badge>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {!s.revokedAt && (
+                    <div className="flex justify-end gap-1">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon-sm" aria-label={`复制「${s.title}」的链接`} onClick={() => copyLink(s.url)}>
+                            <CopyIcon />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>复制链接</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button asChild variant="ghost" size="icon-sm">
+                            <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`打开「${s.title}」的分享网页`}>
+                              <ExternalLinkIcon />
+                            </a>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>打开分享网页</TooltipContent>
+                      </Tooltip>
+                      <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setRevoking(s)}>
+                        停止分享
+                      </Button>
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      <ConfirmDialog
+        open={revoking !== null}
+        onOpenChange={(o) => !o && !revoke.isPending && setRevoking(null)}
+        title={`停止分享「${revoking?.title ?? ""}」？`}
+        desc="停止后这个链接打不开，对方会看到「分享已停止」。停止后不能恢复，要再给人看就重新分享一次。"
+        confirmText="停止分享"
+        destructive
+        pending={revoke.isPending}
+        onConfirm={() => revoking && revoke.mutate(revoking)}
+      />
+    </Panel>
+  );
+}

@@ -16,6 +16,7 @@ import { useMe } from "@/hooks/use-me";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
 import { acceptFiles, mediaRule, runPlan, sendPlan, VIDEO_RULES } from "@/lib/attachments";
 import { quickReplyInsert } from "@/lib/quick-reply";
+import { cn } from "@/lib/utils";
 import { AttachmentStrip, useAttachments, type Attachment } from "./composer-attachments";
 import { SlashRepliesContent, useSlashReplies } from "./slash-replies";
 import { usePretranslate, type Pretranslation } from "./use-pretranslate";
@@ -107,34 +108,39 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
   const claimed = detail.conversation.handlingState === "human";
   const can = detail.permissions.canSend && detail.conversation.canReply;
   return (
-    <div className="mx-4 mb-2 shrink-0 rounded-lg bg-(--semantic-color-surface-warm) px-4 py-3">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+    <div role="group" aria-label="AI 草稿" className="mx-4 mb-2 flex min-h-0 flex-col rounded-xl border border-border bg-(--semantic-color-surface-warm) px-3.5 py-3">
+      <p className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <AiTag />
         <span className="font-medium text-foreground">AI 草稿</span>
+        <span aria-hidden>·</span>
         <span>{STAGE_LABEL[detail.segment?.stage ?? "unknown"]}</span>
+        <span aria-hidden>·</span>
         <span>
           置信度 <span className="tabular-nums">{draft.confidence.toFixed(2)}</span>
         </span>
       </p>
-      <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{draft.text}</p>
-      <Citations items={draft.citations} className="mt-2" />
-      <DraftCardLine card={draft.card} className="mt-1" />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* 长草稿在卡内滚动，最多约六行；屏幕矮时卡片先缩（至少两行），把高度让给时间线和输入区 */}
+      <div className="scroll-y mt-2 max-h-36 min-h-10">
+        <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{draft.text}</p>
+        <Citations items={draft.citations} className="mt-2" />
+        <DraftCardLine card={draft.card} className="mt-1" />
+      </div>
+      <div className="mt-2.5 flex shrink-0 flex-wrap items-center gap-2">
         <Button size="sm" disabled={!can || send.isPending} onClick={() => send.mutate({ type: "text", text: draft.text, draftId: draft.id, disposition: "sent" })}>
           {send.isPending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
           {claimed ? "发送草稿" : "认领并发送"}
         </Button>
-        <Button size="sm" variant="outline" disabled={!can} onClick={() => onEdit(draft)}>
+        <Button size="sm" variant="outline" disabled={!can} onClick={() => onEdit(draft)} className="bg-card">
           改后发送
         </Button>
         {/* 卡上的分支要求建工单：打开建工单弹层，类型「内部确认」、关联本会话、说明预填（REQ-KB-012） */}
         {draft.card?.action === "ticket" && (
-          <Button size="sm" variant="outline" onClick={() => set({ dialog: "card-ticket" }, "push")}>
+          <Button size="sm" variant="outline" onClick={() => set({ dialog: "card-ticket" }, "push")} className="bg-card">
             <ClipboardPlusIcon />
             按卡建工单
           </Button>
         )}
-        <Button size="sm" variant="ghost" disabled={ignore.isPending} onClick={() => ignore.mutate()}>
+        <Button size="sm" variant="ghost" disabled={ignore.isPending} onClick={() => ignore.mutate()} className="ml-auto">
           忽略
         </Button>
       </div>
@@ -288,16 +294,74 @@ export function Composer({
   };
 
   return (
-    <div className="shrink-0 px-4 pt-2 pb-4">
+    <div className="@container/composer shrink-0 px-4 pt-1 pb-4">
       <label htmlFor="wb-reply" className="sr-only">
         回复 {c.buyerName}
       </label>
+      {/* 工具条在输入盒子上方（REQ-OPS-003）。窄屏有译文时，预览和发送一起换行，发送始终靠输入框右上角。 */}
+      <div className={cn("flex items-center gap-1 px-3 pb-1.5 @max-xs/composer:gap-0 @max-xs/composer:px-1", pre.state.status !== "idle" && "@max-lg/composer:flex-wrap")}>
+        <Select
+          value={sendLang}
+          onValueChange={(v) => {
+            setDraftLang(null);
+            setTranslateTo(v);
+          }}
+        >
+          <SelectTrigger size="sm" aria-label="发送前翻译" className="-ml-2.5 min-w-0 border-0 bg-transparent shadow-none @max-xs/composer:ml-0 @max-xs/composer:gap-1 @max-xs/composer:px-1">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">{draftLang ? `不翻译 · 已插入${LANG_LABEL[draftLang]}版` : "不翻译"}</SelectItem>
+            {LANGS.map((l) => (
+              <SelectItem key={l} value={l}>
+                译成{LANG_LABEL[l]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border @max-xs/composer:hidden" />
+        <Tip label={`添加图片或视频（${rule}；也可直接粘贴），和文字一起发`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`添加图片或视频（${rule}）`} onClick={() => fileRef.current?.click()} className="shrink-0">
+            <ImageIcon />
+          </Button>
+        </Tip>
+        {tiktok && (
+          <Tip label="发卡片：订单、物流、退货退款">
+            <Button variant="ghost" size="icon-sm" aria-label="发卡片" onClick={() => set({ dialog: "cards" }, "push")} className="shrink-0">
+              <LayoutGridIcon />
+            </Button>
+          </Tip>
+        )}
+        {tiktok && detail.capabilities.coupons && (
+          <Tip label="发优惠券">
+            <Button variant="ghost" size="icon-sm" aria-label="发优惠券" onClick={() => set({ dialog: "coupons" }, "push")} className="shrink-0">
+              <TicketPercentIcon />
+            </Button>
+          </Tip>
+        )}
+        <Tip label="快捷回复（也可在输入框输入 / 唤起）">
+          <Button variant="ghost" size="icon-sm" aria-label="快捷回复（也可在输入框输入 / 唤起）" onClick={() => set({ dialog: "replies" }, "push")} className="shrink-0">
+            <ZapIcon />
+          </Button>
+        </Tip>
+        <div className={cn("flex flex-1 items-center justify-end gap-1", pre.state.status !== "idle" && "@max-lg/composer:basis-full")}>
+          {pre.state.status !== "idle" && <SendPreview key={pre.key} state={pre.state} lang={sendLang} />}
+          <span className={cn("shrink-0 pl-1 text-xs whitespace-nowrap tabular-nums @max-sm/composer:hidden", over > 0 ? "text-destructive" : "text-muted-foreground")}>
+            {length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+          </span>
+          <Tip label="发送（⌘ / Ctrl + Enter）">
+            <Button size="icon-sm" aria-label={sending ? "发送中" : "发送"} disabled={!canSubmit} onClick={submit} className="-mr-1 shrink-0 rounded-full">
+              {sending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
+            </Button>
+          </Tip>
+        </div>
+      </div>
       <Popover open={slash.open} onOpenChange={(o) => !o && slash.dismiss()}>
-        {/* 输入盒子：提示、文字区、超限说明、工具栏共用 px-3 这一条左右缘；聚焦态只挂在盒子上（细描边换焦点色），文字区自身不出焦点环。
+        {/* 白色圆角输入盒子：提示、文字区、附件、超限说明共用 px-3 这一条左右缘；聚焦态只挂在盒子上（描边换焦点色加一圈淡焦点环），文字区自身不出焦点环。
             焦点期间的透明 outline 只在强制颜色模式下被系统着色，兜住描边换色在该模式下失效（A11Y-008） */}
         <PopoverAnchor asChild>
           <div
-            className="@container/composer flex flex-col rounded-lg border border-border bg-card focus-within:border-ring focus-within:outline focus-within:outline-transparent has-[[aria-invalid=true]]:border-destructive"
+            className="flex flex-col rounded-xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 focus-within:outline focus-within:outline-transparent has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-destructive/20 motion-reduce:transition-none"
             // 文字区上下的留白属于盒子本身：点在这里也聚焦输入框
             onMouseDown={(e) => {
               if (e.target !== e.currentTarget) return;
@@ -306,16 +370,16 @@ export function Composer({
             }}
           >
             {detail.readOnlyNotice && (
-              <p role="note" className="flex items-start gap-2 px-3 pt-3 text-xs text-muted-foreground @max-sm/composer:order-first">
+              <p role="note" className="flex items-start gap-2 px-3 pt-2.5 text-xs text-muted-foreground">
                 <InfoIcon className="mt-px size-3.5 shrink-0" aria-hidden />
                 {detail.readOnlyNotice}
               </p>
             )}
             {editing && (
-              <p className="flex items-center gap-2 px-3 pt-2 text-xs text-muted-foreground @max-sm/composer:order-first">
+              <p className="flex items-center gap-2 px-3 pt-2 text-xs text-muted-foreground">
                 <AiTag />
                 正在修改 AI 草稿，发送后记为「改后发送」
-                <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing}>
+                <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing} className="ml-auto">
                   <XIcon />
                 </Button>
               </p>
@@ -341,81 +405,18 @@ export function Composer({
               placeholder={translateTo === "none" ? `回复 ${c.buyerName}，输入 / 选快捷回复` : `回复 ${c.buyerName}，可写中文，发送前译成${LANG_LABEL[translateTo]}`}
               aria-invalid={over > 0 || undefined}
               aria-describedby={over > 0 ? "wb-reply-over" : undefined}
-              // 写满 max-h-40 后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
-              // 上下留白用外边距而不是内边距：内边距会随内容一起滚走，滚动时文字贴到盒子描边上
-              className="scroll-nav mt-3 mb-2 max-h-40 min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-relaxed shadow-none focus-visible:outline-none @max-sm/composer:mt-1"
+              // 写满 max-h（最多 10rem，矮屏不超过视口 22%）后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
+              // 上下留白用外边距而不是内边距：内边距会随内容一起滚走，滚动时文字贴到盒子描边上。窄屏最矮一行半，宽屏留出三行
+              className="scroll-nav my-2.5 max-h-[min(10rem,22dvh)] min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-relaxed shadow-none focus-visible:ring-0 focus-visible:outline-none @sm/composer:min-h-16"
             />
             {/* 粘贴或选择的图片、视频先放这里，和文字一起发：先文字，再按这里的顺序 */}
             <AttachmentStrip list={atts.list} locked={sending} onRemove={atts.remove} onRetryUpload={atts.retryUpload} />
-            {/* 超限说明单独一行、右缘与文字区对齐，窄屏不挤掉发送按钮 */}
+            {/* 超限说明单独一行、右缘与文字区对齐；窄屏工具条收起了字数，超限时这里仍说明 */}
             {over > 0 && (
-              <p id="wb-reply-over" className="px-3 pb-1 text-right text-xs text-destructive tabular-nums">
+              <p id="wb-reply-over" className="px-3 pb-2 text-right text-xs text-destructive tabular-nums">
                 超出 {over.toLocaleString("en-US")} 字，最多 {max.toLocaleString("en-US")} 字
               </p>
             )}
-            {/* 盒子窄于 24rem（手机宽度）时拆开：图标一行挪到文字区上方（底部在手机上不好按），翻译、计数、发送留在底部一行，发送始终在右下角；
-                更宽时同在底部一行，放不下整组换行 */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2 @max-sm/composer:contents">
-              <div className="flex items-center gap-0.5 @max-sm/composer:order-first @max-sm/composer:px-3 @max-sm/composer:pt-2">
-                {/* -ml-2 抵消 ghost 图标按钮的内边距（(32−16)/2 = 8px），图形左缘与文字左缘对齐 */}
-                <Tip label={`添加图片或视频（${rule}；也可直接粘贴），和文字一起发`}>
-                  <Button variant="ghost" size="icon-sm" aria-label={`添加图片或视频（${rule}）`} onClick={() => fileRef.current?.click()} className="-ml-2">
-                    <ImageIcon />
-                  </Button>
-                </Tip>
-                {tiktok && (
-                  <Tip label="发卡片：订单、物流、退货退款">
-                    <Button variant="ghost" size="icon-sm" aria-label="发卡片" onClick={() => set({ dialog: "cards" }, "push")}>
-                      <LayoutGridIcon />
-                    </Button>
-                  </Tip>
-                )}
-                {tiktok && detail.capabilities.coupons && (
-                  <Tip label="发优惠券">
-                    <Button variant="ghost" size="icon-sm" aria-label="发优惠券" onClick={() => set({ dialog: "coupons" }, "push")}>
-                      <TicketPercentIcon />
-                    </Button>
-                  </Tip>
-                )}
-                <Tip label="快捷回复（也可在输入框输入 / 唤起）">
-                  <Button variant="ghost" size="icon-sm" aria-label="快捷回复（也可在输入框输入 / 唤起）" onClick={() => set({ dialog: "replies" }, "push")}>
-                    <ZapIcon />
-                  </Button>
-                </Tip>
-              </div>
-              <div className="flex min-w-0 flex-auto items-center gap-2 @max-sm/composer:px-3 @max-sm/composer:pb-2">
-                {/* -ml-2.5 抵消触发器左内边距（pl-2.5），换到第二行时文字与输入框文字左缘对齐 */}
-                <Select
-                  value={sendLang}
-                  onValueChange={(v) => {
-                    setDraftLang(null);
-                    setTranslateTo(v);
-                  }}
-                >
-                  <SelectTrigger size="sm" aria-label="发送前翻译" className="-ml-2.5 min-w-0 border-0">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{draftLang ? `不翻译 · 已插入${LANG_LABEL[draftLang]}版` : "不翻译"}</SelectItem>
-                    {LANGS.map((l) => (
-                      <SelectItem key={l} value={l}>
-                        译成{LANG_LABEL[l]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {/* 预览只占这一行剩下的宽度、单行截断：出现、消失、切换状态都不改变输入框高度 */}
-                {pre.state.status !== "idle" && <SendPreview key={pre.key} state={pre.state} lang={sendLang} />}
-                <span className={`ml-auto text-xs whitespace-nowrap tabular-nums ${over > 0 ? "text-destructive" : "text-muted-foreground"}`}>
-                  {length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
-                </span>
-                <Tip label="发送（⌘ / Ctrl + Enter）">
-                  <Button size="icon-sm" variant="outline" aria-label={sending ? "发送中" : "发送"} disabled={!canSubmit} onClick={submit}>
-                    {sending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
-                  </Button>
-                </Tip>
-              </div>
-            </div>
           </div>
         </PopoverAnchor>
         <SlashRepliesContent slash={slash} canManage={canManageReplies} />
@@ -450,8 +451,7 @@ export function Composer({
 
 /**
  * 工具栏里「将发送」的译文预览：单行截断，点开在浮层里看全文；翻译中、失败只给一句说明。
- * 盒子窄于 24rem（手机宽度）时只留「将发送」标签，点开看全文。
- * contain:inline-size 让预览不按译文长度撑宽工具栏：只占剩下的宽度，工具栏换不换行与有无预览无关，输入框高度不跳。
+ * contain:inline-size 让预览只占剩余宽度，切换翻译状态时工具栏不挪位。
  */
 function SendPreview({ state, lang }: { state: Exclude<Pretranslation, { status: "idle" }>; lang: string }) {
   const label = (
@@ -463,7 +463,7 @@ function SendPreview({ state, lang }: { state: Exclude<Pretranslation, { status:
     return (
       <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs text-muted-foreground [contain:inline-size]">
         {label}
-        <span className="truncate @max-sm/composer:sr-only">{state.status === "pending" ? "翻译中…" : "预翻译没成功，发送时再翻译"}</span>
+        <span className="truncate">{state.status === "pending" ? "翻译中…" : "预翻译没成功，发送时再翻译"}</span>
       </span>
     );
   }
@@ -472,7 +472,7 @@ function SendPreview({ state, lang }: { state: Exclude<Pretranslation, { status:
       <PopoverTrigger asChild>
         <button type="button" className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm text-left text-xs text-muted-foreground [contain:inline-size]">
           {label}
-          <span lang={lang} className="truncate @max-sm/composer:sr-only">
+          <span lang={lang} className="truncate">
             {state.text}
           </span>
         </button>

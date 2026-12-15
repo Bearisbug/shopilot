@@ -385,7 +385,9 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
   const target = await checkTarget(ctx.merchant.id, body.targetCardId);
   // 指纹含要改的卡当时的版本：复测之后卡被别人或 Agent 改过，要重新复测，不能把那次改动整卡盖掉
   if (!row.retest?.passed || row.retest.proposalHash !== proposalHash(body.card, target ? { id: target.id, version: target.version } : null)) {
-    const cardChanged = !!target && !!row.retest?.passed && (await cardChangedSince(target.id, row.retest.at));
+    // 旧复测没有单独记录目标版本，只有这些记录才按时间推断。
+    const cardChanged = !!target && row.targetCardId === target.id && !!row.retest?.passed &&
+      (row.retest.targetVersion == null ? await cardChangedSince(target.id, row.retest.at) : target.version !== row.retest.targetVersion);
     throw conflict(cardChanged ? "要改的经验卡在复测后被改过，请重新复测。" : "内容改过后还没复测通过，请先复测。", { retestPassed: row.retest?.passed ?? false }, "retest_required");
   }
   const vec = needsEmbed(target, body.card) ? await tryEmbedCard(body.card) : undefined;

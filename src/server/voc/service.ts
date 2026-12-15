@@ -1,0 +1,529 @@
+// 买家之声（FLOW-VOC、REQ-OPS-002）：按产品、市场、问题类别统计会话段，原文追溯与纠错。
+// 统计对象：时段内开始、AI 已提取问题的买家会话段（达人会话、回补段不算）；纠错改过的段按改后标签算，标「不是买家的问题」的剔除。
+// 范围：管理员全商户，组长只算负责店铺，员工无权（路由 dashboard.view 之外，这里再按角色拦一次）。
+import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import {
+  VOC_MESSAGE_LIMIT,
+  VOC_NO_PRODUCT,
+  VOC_ORDER_LOOKBACK_DAYS,
+  VOC_PRESALE_ORDER_DAYS,
+  VOC_SEGMENT_PAGE,
+  VOC_SPIKE,
+  type VocCategoryRow,
+  type VocCorrectionBody,
+  type VocCorrectionView,
+  type VocMarketRef,
+  type VocMarketRow,
+  type VocMessage,
+  type VocOverview,
+  type VocProductRef,
+  type VocProductRow,
+  type VocQuery,
+  type VocSegmentDetail,
+  type VocSegmentItem,
+  type VocSegmentList,
+  type VocSegmentQuery,
+  type VocSpike,
+  type VocStage,
+  type VocWeek,
+} from "@/contracts/voc";
+import type { MemberContext } from "@/server/auth/context";
+import { audit } from "@/server/core/audit";
+import { db, schema } from "@/server/db/client";
+import type { OrderItem } from "@/server/db/schema";
+import { MARKET_LABEL } from "@/server/feishu/card";
+import { forbidden, notFound, validation } from "@/server/http/problem";
+import { categoriesOf } from "@/server/issues/categories";
+import { completeWeeks, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, spikeOf, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
+
+const G = schema.segment;
+const C = schema.conversation;
+const S = schema.shop;
+const M = schema.message;
+const O = schema.order;
+const VC = schema.vocCorrection;
+const NONE = "00000000-0000-0000-0000-000000000000";
+const DAY = 86_400_000;
+const CHUNK = 1000;
+
+export type VocScope = { merchantId: string; tz: string; shopIds: string[] | null };
+export type VocFilter = { productId?: string; categoryId?: string; market?: string };
+type Span = { start: Date; end: Date };
+
+/** 管理员全商户、组长负责店铺；员工 403 */
+export function vocScope(ctx: MemberContext): VocScope {
+  if (ctx.membership.role !== "admin" && ctx.membership.role !== "lead") throw forbidden("买家之声只对管理员和组长开放。", "voc_forbidden");
+  return { merchantId: ctx.merchant.id, tz: ctx.merchant.timezone, shopIds: ctx.shopIds };
+}
+
+export const scopeLabel = (scope: VocScope) => (scope.shopIds === null ? "全部店铺" : `负责的 ${scope.shopIds.length} 家店铺`);
+export const marketLabel = (code: string) => MARKET_LABEL[code] ?? code;
+
+const shopCond = (col: PgColumn, scope: VocScope): SQL | undefined => (scope.shopIds === null ? undefined : inArray(col, scope.shopIds.length ? scope.shopIds : [NONE]));
+const chunks = <T>(xs: T[]): T[][] => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK));
+const uuidOk = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
+
+/** 一个会话段与它的标签 */
+export type Labeled = {
+  id: string;
+  conversationId: string;
+  startedAt: Date;
+  /** 开始那天（商户时区 YYYY-MM-DD） */
+  day: string;
+  shopId: string;
+  shopName: string;
+  market: string;
+  platform: "shopee" | "tiktok";
+  buyerName: string;
+  stage: VocStage;
+  summary: string | null;
+  auto: AutoLabels;
+  categoryId: string;
+  productId: string | null;
+  excluded: boolean;
+  correction: VocCorrectionView | null;
+  /** 售前段：问完 7 天内在本店下了单 */
+  presaleOrdered: boolean;
+};
+
+export async function skuIndex(merchantId: string): Promise<SkuIndex> {
+  const [products, listings] = await Promise.all([
+    db().select({ id: schema.product.id, code: schema.product.code }).from(schema.product).where(eq(schema.product.merchantId, merchantId)),
+    db()
+      .select({ shopId: schema.productListing.shopId, ext: schema.productListing.externalProductId, productId: schema.productListing.productId })
+      .from(schema.productListing)
+      .where(and(eq(schema.productListing.merchantId, merchantId), sql`${schema.productListing.productId} is not null`)),
+  ]);
+  const byListing = new Map<string, string>();
+  for (const l of listings) if (!byListing.has(listingKey(l.shopId, l.ext))) byListing.set(listingKey(l.shopId, l.ext), l.productId!);
+  return { byCode: new Map(products.map((p) => [p.code.trim(), p.id])), byListing };
+}
+
+/**
+ * 时段内开始的段与标签。认产品按先后：段内商品卡（店铺商品目录对上产品清单）→ 段内订单卡（订单商品的卖家 SKU 对上物料编码）
+ * → 售中、售后段取买家在本店段开始前 90 天内最近一单；都没有记「未识别产品」。还没提取问题的段只计数，不给标签
+ */
+export async function loadSegments(scope: VocScope, span: Span, segmentIds?: string[]): Promise<{ segs: Labeled[]; unextractedDays: string[] }> {
+  const inSpan = and(eq(G.merchantId, scope.merchantId), gte(G.startedAt, span.start), lt(G.startedAt, span.end), segmentIds ? inArray(G.id, segmentIds) : undefined);
+  const found = await db()
+    .select({
+      id: G.id,
+      conversationId: G.conversationId,
+      startedAt: G.startedAt,
+      day: sql<string>`to_char(${G.startedAt} at time zone ${scope.tz}, 'YYYY-MM-DD')`,
+      stage: G.stage,
+      summary: G.issueSummary,
+      categoryId: G.issueCategoryId,
+      extracted: sql<boolean>`${G.issueExtractedAt} is not null`,
+      shopId: C.shopId,
+      buyerName: C.buyerName,
+      buyer: C.buyerExternalId,
+      shopName: S.name,
+      market: S.market,
+      platform: S.platform,
+    })
+    .from(G)
+    .innerJoin(C, eq(C.id, G.conversationId))
+    .innerJoin(S, eq(S.id, C.shopId))
+    .where(and(inSpan, shopCond(C.shopId, scope), eq(C.buyerKind, "buyer"), eq(G.backfilled, false)));
+  const extracted = found.filter((r) => r.extracted);
+  const unextractedDays = found.filter((r) => !r.extracted).map((r) => r.day);
+  if (extracted.length === 0) return { segs: [], unextractedDays };
+
+  const ids = new Set(extracted.map((r) => r.id));
+  const [categories, idx, cards, corrections] = await Promise.all([
+    categoriesOf(scope.merchantId),
+    skuIndex(scope.merchantId),
+    db()
+      .select({ segmentId: M.segmentId, type: M.type, payload: M.payload })
+      .from(M)
+      .innerJoin(G, and(eq(G.conversationId, M.conversationId), eq(G.id, M.segmentId)))
+      .where(and(inSpan, inArray(M.type, ["product_card", "order_card"])))
+      .orderBy(asc(M.sentAt)),
+    db()
+      .select({ segmentId: VC.segmentId, categoryId: VC.categoryId, productSet: VC.productSet, productId: VC.productId, notBuyer: VC.notBuyer, at: VC.correctedAt, by: schema.user.name })
+      .from(VC)
+      .innerJoin(G, eq(G.id, VC.segmentId))
+      .leftJoin(schema.membership, eq(schema.membership.id, VC.correctedBy))
+      .leftJoin(schema.user, eq(schema.user.id, schema.membership.userId))
+      .where(and(eq(VC.merchantId, scope.merchantId), inSpan)),
+  ]);
+  const other = categories.find((c) => c.builtin)!.id;
+
+  const cardsBySeg = new Map<string, Array<{ type: string; productId?: string; orderId?: string }>>();
+  for (const c of cards) {
+    if (!c.segmentId || !ids.has(c.segmentId)) continue;
+    const list = cardsBySeg.get(c.segmentId) ?? [];
+    list.push({ type: c.type, productId: c.payload?.productId ? String(c.payload.productId) : undefined, orderId: c.payload?.orderId ? String(c.payload.orderId) : undefined });
+    cardsBySeg.set(c.segmentId, list);
+  }
+
+  // 订单卡指向的订单
+  const cardOrderIds = [...new Set(cards.flatMap((c) => (c.type === "order_card" && c.payload?.orderId ? [String(c.payload.orderId)] : [])))];
+  const cardOrders = new Map<string, OrderItem[]>();
+  for (const part of chunks(cardOrderIds)) {
+    const orders = await db()
+      .select({ shopId: O.shopId, ext: O.externalOrderId, items: O.items })
+      .from(O)
+      .where(and(eq(O.merchantId, scope.merchantId), inArray(O.externalOrderId, part)));
+    for (const o of orders) cardOrders.set(`${o.shopId}:${o.ext}`, o.items);
+  }
+
+  // 买家在本店的订单：段开始前 90 天到时段结束后 7 天
+  const buyers = [...new Set(extracted.map((r) => r.buyer))];
+  const buyerOrders = new Map<string, Array<{ at: Date; items: OrderItem[] }>>();
+  for (const part of chunks(buyers)) {
+    const orders = await db()
+      .select({ shopId: O.shopId, buyer: O.buyerExternalId, at: O.platformCreatedAt, items: O.items })
+      .from(O)
+      .where(
+        and(
+          eq(O.merchantId, scope.merchantId),
+          shopCond(O.shopId, scope),
+          inArray(O.buyerExternalId, part),
+          gte(O.platformCreatedAt, new Date(span.start.getTime() - VOC_ORDER_LOOKBACK_DAYS * DAY)),
+          lt(O.platformCreatedAt, new Date(span.end.getTime() + VOC_PRESALE_ORDER_DAYS * DAY)),
+        ),
+      )
+      .orderBy(asc(O.platformCreatedAt));
+    for (const o of orders) {
+      const key = `${o.shopId}:${o.buyer}`;
+      const list = buyerOrders.get(key) ?? [];
+      list.push({ at: o.at, items: o.items });
+      buyerOrders.set(key, list);
+    }
+  }
+
+  const corrBySeg = new Map(corrections.map((c) => [c.segmentId, c]));
+  const segs = extracted.map((r): Labeled => {
+    const segCards = cardsBySeg.get(r.id) ?? [];
+    const orders = buyerOrders.get(`${r.shopId}:${r.buyer}`) ?? [];
+    let productId: string | null = null;
+    for (const c of segCards) {
+      if (productId) break;
+      if (c.type === "product_card" && c.productId) productId = idx.byListing.get(listingKey(r.shopId, c.productId)) ?? null;
+    }
+    for (const c of segCards) {
+      if (productId) break;
+      const items = c.type === "order_card" && c.orderId ? cardOrders.get(`${r.shopId}:${c.orderId}`) : undefined;
+      if (items) productId = productsOfItems(items, r.shopId, idx)[0] ?? null;
+    }
+    if (!productId && (r.stage === "insale" || r.stage === "aftersale")) {
+      const since = r.startedAt.getTime() - VOC_ORDER_LOOKBACK_DAYS * DAY;
+      const last = orders.filter((o) => o.at.getTime() <= r.startedAt.getTime() && o.at.getTime() >= since).at(-1);
+      if (last) productId = productsOfItems(last.items, r.shopId, idx)[0] ?? null;
+    }
+    const auto: AutoLabels = { categoryId: r.categoryId ?? other, productId };
+    const c = corrBySeg.get(r.id);
+    const row: CorrectionRow | null = c ? { categoryId: c.categoryId, productSet: c.productSet, productId: c.productId, notBuyer: c.notBuyer } : null;
+    const eff = effectiveLabels(auto, row);
+    const t = r.startedAt.getTime();
+    return {
+      id: r.id,
+      conversationId: r.conversationId,
+      startedAt: r.startedAt,
+      day: r.day,
+      shopId: r.shopId,
+      shopName: r.shopName,
+      market: r.market,
+      platform: r.platform,
+      buyerName: r.buyerName,
+      stage: r.stage,
+      summary: r.summary,
+      auto,
+      categoryId: eff.categoryId,
+      productId: eff.productId,
+      excluded: eff.excluded,
+      correction: c ? { ...row!, by: c.by, at: c.at.toISOString() } : null,
+      presaleOrdered: r.stage === "presale" && orders.some((o) => o.at.getTime() >= t && o.at.getTime() < t + VOC_PRESALE_ORDER_DAYS * DAY),
+    };
+  });
+  return { segs, unextractedDays };
+}
+
+/** 段是否计入：剔除的不算；筛选按改后标签 */
+export function counted(s: Labeled, f: VocFilter): boolean {
+  if (s.excluded) return false;
+  if (f.market && s.market !== f.market) return false;
+  if (f.categoryId && s.categoryId !== f.categoryId) return false;
+  if (f.productId && (f.productId === VOC_NO_PRODUCT ? s.productId !== null : s.productId !== f.productId)) return false;
+  return true;
+}
+
+type Series = { weekly: number[]; byCategory: Map<string, number[]> };
+export type Aggregate = {
+  weeks: VocWeek[];
+  total: number[];
+  categories: Map<string, number[]>;
+  products: Map<string | null, Series>;
+  markets: Map<string, Series & { presale: number[]; ordered: number[] }>;
+};
+
+/** 按周累加：每个类别、产品（含产品 × 类别）、市场一条逐周序列 */
+export function aggregate(segs: Labeled[], weeks: VocWeek[], f: VocFilter): Aggregate {
+  const zero = () => Array<number>(weeks.length).fill(0);
+  const bump = (m: Map<string, number[]>, k: string, w: number) => {
+    const xs = m.get(k) ?? zero();
+    xs[w] += 1;
+    m.set(k, xs);
+  };
+  const out: Aggregate = { weeks, total: zero(), categories: new Map(), products: new Map(), markets: new Map() };
+  for (const s of segs) {
+    if (!counted(s, f)) continue;
+    const w = weekIndex(s.day, weeks);
+    if (w < 0) continue;
+    out.total[w] += 1;
+    bump(out.categories, s.categoryId, w);
+    const p = out.products.get(s.productId) ?? { weekly: zero(), byCategory: new Map() };
+    p.weekly[w] += 1;
+    bump(p.byCategory, s.categoryId, w);
+    out.products.set(s.productId, p);
+    const m = out.markets.get(s.market) ?? { weekly: zero(), byCategory: new Map(), presale: zero(), ordered: zero() };
+    m.weekly[w] += 1;
+    bump(m.byCategory, s.categoryId, w);
+    if (s.stage === "presale") m.presale[w] += 1;
+    if (s.presaleOrdered) m.ordered[w] += 1;
+    out.markets.set(s.market, m);
+  }
+  return out;
+}
+
+const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
+
+/** 取 [from, from + n) 这几周做成表行；prevTotal 取紧挨着的前 n 周，数据不够时为 null */
+export function rows(agg: Aggregate, from: number, n: number, orders: Map<string, number>) {
+  const cut = (xs: number[]) => xs.slice(from, from + n);
+  const prev = (xs: number[]) => (from - n >= 0 ? sum(xs.slice(from - n, from)) : null);
+  const byCat = (m: Map<string, number[]>) => Object.fromEntries([...m].map(([k, xs]): [string, number] => [k, sum(cut(xs))]).filter(([, v]) => v > 0));
+  const ranked = <T extends { total: number; prevTotal: number | null }>(xs: T[]) => xs.filter((x) => x.total > 0 || (x.prevTotal ?? 0) > 0).sort((a, b) => b.total - a.total);
+  const categories: VocCategoryRow[] = ranked([...agg.categories].map(([categoryId, xs]) => ({ categoryId, weekly: cut(xs), total: sum(cut(xs)), prevTotal: prev(xs) })));
+  const products: VocProductRow[] = ranked(
+    [...agg.products].map(([productId, s]) => {
+      const total = sum(cut(s.weekly));
+      const o = productId ? (orders.get(productId) ?? 0) : 0;
+      return { productId, weekly: cut(s.weekly), total, prevTotal: prev(s.weekly), orders: o, perThousand: productId ? perThousand(total, o) : null, byCategory: byCat(s.byCategory) };
+    }),
+  );
+  const markets: VocMarketRow[] = ranked(
+    [...agg.markets].map(([market, s]) => ({
+      market,
+      label: marketLabel(market),
+      weekly: cut(s.weekly),
+      total: sum(cut(s.weekly)),
+      prevTotal: prev(s.weekly),
+      presale: sum(cut(s.presale)),
+      presaleOrdered: sum(cut(s.ordered)),
+      byCategory: byCat(s.byCategory),
+    })),
+  );
+  return { total: sum(cut(agg.total)), prevTotal: prev(agg.total), categories, products, markets };
+}
+
+/** 突增：类别整体、产品 × 类别各判一次，按最后一周；确认在前，倍数高的在前 */
+export function spikes(agg: Aggregate): VocSpike[] {
+  const out: VocSpike[] = [];
+  for (const [categoryId, xs] of agg.categories) {
+    const s = spikeOf(xs);
+    if (s) out.push({ categoryId, productId: null, ...s });
+  }
+  for (const [productId, p] of agg.products) {
+    if (!productId) continue;
+    for (const [categoryId, xs] of p.byCategory) {
+      const s = spikeOf(xs);
+      if (s) out.push({ categoryId, productId, ...s });
+    }
+  }
+  const ratio = (s: VocSpike) => (s.base > 0 ? s.count / s.base : Number.POSITIVE_INFINITY);
+  return out.sort((a, b) => (a.state === b.state ? ratio(b) - ratio(a) || b.count - a.count : a.state === "confirm" ? -1 : 1));
+}
+
+/** 时段内有效订单（未付款、取消的不算）里含各产品的订单数；一单含同一产品多件算一单 */
+export async function ordersByProduct(scope: VocScope, span: Span, idx: SkuIndex, market?: string): Promise<Map<string, number>> {
+  const found = await db()
+    .select({ shopId: O.shopId, items: O.items })
+    .from(O)
+    .innerJoin(S, eq(S.id, O.shopId))
+    .where(
+      and(
+        eq(O.merchantId, scope.merchantId),
+        shopCond(O.shopId, scope),
+        market ? eq(S.market, market) : undefined,
+        gte(O.platformCreatedAt, span.start),
+        lt(O.platformCreatedAt, span.end),
+        sql`${O.statusGroup} not in ('unpaid', 'cancelled', 'in_cancel')`,
+      ),
+    );
+  const out = new Map<string, number>();
+  for (const o of found) for (const p of productsOfItems(o.items, o.shopId, idx)) out.set(p, (out.get(p) ?? 0) + 1);
+  return out;
+}
+
+export async function productRefs(merchantId: string): Promise<VocProductRef[]> {
+  return db()
+    .select({ id: schema.product.id, name: schema.product.name, code: schema.product.code })
+    .from(schema.product)
+    .where(eq(schema.product.merchantId, merchantId))
+    .orderBy(asc(schema.product.name), asc(schema.product.code));
+}
+
+export async function marketRefs(scope: VocScope): Promise<VocMarketRef[]> {
+  const found = await db()
+    .selectDistinct({ code: S.market })
+    .from(S)
+    .where(and(eq(S.merchantId, scope.merchantId), shopCond(S.id, scope)))
+    .orderBy(asc(S.market));
+  return found.map((m) => ({ code: m.code, label: marketLabel(m.code) }));
+}
+
+/** 统计页：最近 n 个完整周；为了算环比与突增，多取前面的周 */
+export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocOverview> {
+  const scope = vocScope(ctx);
+  const n = q.weeks;
+  const loaded = completeWeeks(scope.tz, Math.max(2 * n, n + VOC_SPIKE.baseline + VOC_SPIKE.confirm - 1));
+  const from = loaded.length - n;
+  const weeks = loaded.slice(from);
+  const current = weeksSpan(weeks, scope.tz);
+  const f: VocFilter = { productId: q.productId, market: q.market };
+  const [{ segs, unextractedDays }, idx, categories, products, markets] = await Promise.all([
+    loadSegments(scope, weeksSpan(loaded, scope.tz)),
+    skuIndex(scope.merchantId),
+    categoriesOf(scope.merchantId),
+    productRefs(scope.merchantId),
+    marketRefs(scope),
+  ]);
+  const agg = aggregate(segs, loaded, f);
+  const r = rows(agg, from, n, await ordersByProduct(scope, current, idx, q.market));
+  const inCurrent = segs.filter((s) => weekIndex(s.day, weeks) >= 0 && (!q.market || s.market === q.market));
+  const kept = inCurrent.filter((s) => counted(s, f));
+  return {
+    generatedAt: new Date().toISOString(),
+    scopeLabel: scopeLabel(scope),
+    weeks,
+    filters: { products, markets, categories: categories.map((c) => ({ id: c.id, name: c.name, builtin: c.builtin })) },
+    totals: {
+      segments: r.total,
+      prevSegments: r.prevTotal,
+      unextracted: unextractedDays.filter((d) => weekIndex(d, weeks) >= 0).length,
+      corrected: inCurrent.filter((s) => s.correction && (counted(s, f) || counted({ ...s, ...s.auto, excluded: false }, f))).length,
+      excluded: inCurrent.filter((s) => s.excluded && counted({ ...s, ...s.auto, excluded: false }, f)).length,
+      unmatchedProduct: kept.filter((s) => s.productId === null).length,
+    },
+    categories: r.categories,
+    products: r.products,
+    markets: r.markets,
+    spikes: spikes(agg),
+  };
+}
+
+function toItem(s: Labeled): VocSegmentItem {
+  return {
+    segmentId: s.id,
+    conversationId: s.conversationId,
+    startedAt: s.startedAt.toISOString(),
+    shopName: s.shopName,
+    market: s.market,
+    platform: s.platform,
+    buyerName: s.buyerName,
+    stage: s.stage,
+    summary: s.summary,
+    categoryId: s.categoryId,
+    productId: s.productId,
+    auto: s.auto,
+    correction: s.correction,
+  };
+}
+
+/** 原文追溯：按改后标签筛；改过标签的段在原标签那一格也列出，带纠错信息，方便撤销 */
+export async function vocSegments(ctx: MemberContext, q: VocSegmentQuery): Promise<VocSegmentList> {
+  const scope = vocScope(ctx);
+  const weeks = completeWeeks(scope.tz, q.weeks);
+  const { segs } = await loadSegments(scope, weeksSpan(weeks, scope.tz));
+  const f: VocFilter = { productId: q.productId, categoryId: q.categoryId, market: q.market };
+  const list = segs
+    .filter((s) => (q.week === undefined || weekIndex(s.day, weeks) === q.week) && (counted(s, f) || (s.correction !== null && counted({ ...s, ...s.auto, excluded: false }, f))))
+    .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || (a.id < b.id ? 1 : -1));
+  const start = q.cursor ?? 0;
+  const page = list.slice(start, start + VOC_SEGMENT_PAGE);
+  return { items: page.map(toItem), nextCursor: start + page.length < list.length ? start + page.length : null, total: list.length };
+}
+
+/** 范围内、已提取问题的一段；否则 404 */
+async function labeledOne(scope: VocScope, id: string): Promise<Labeled> {
+  if (!uuidOk(id)) throw notFound();
+  const [row] = await db()
+    .select({ startedAt: G.startedAt })
+    .from(G)
+    .innerJoin(C, eq(C.id, G.conversationId))
+    .where(and(eq(G.id, id), eq(G.merchantId, scope.merchantId), shopCond(C.shopId, scope)))
+    .limit(1);
+  if (!row) throw notFound();
+  const { segs } = await loadSegments(scope, { start: row.startedAt, end: new Date(row.startedAt.getTime() + 1) }, [id]);
+  if (!segs[0]) throw notFound("这段会话还没有提取问题，不在买家之声里。");
+  return segs[0];
+}
+
+export async function vocSegment(ctx: MemberContext, id: string): Promise<VocSegmentDetail> {
+  const scope = vocScope(ctx);
+  const s = await labeledOne(scope, id);
+  const msgs = await db()
+    .select({ id: M.id, role: M.senderRole, type: M.type, text: M.text, translation: M.translation, at: M.sentAt })
+    .from(M)
+    .where(and(eq(M.conversationId, s.conversationId), eq(M.segmentId, s.id), inArray(M.senderRole, ["buyer", "agent", "ai", "platform_human"])))
+    .orderBy(desc(M.sentAt), desc(M.createdAt))
+    .limit(VOC_MESSAGE_LIMIT);
+  const messages: VocMessage[] = msgs.reverse().map((m) => ({ id: m.id, role: m.role as VocMessage["role"], type: m.type, text: m.text, translation: m.translation, at: m.at.toISOString() }));
+  return { ...toItem(s), messages };
+}
+
+/** 保存纠错：和原标签相同的项不记，全部相同等于撤销；统计与原文列表按改后标签重算 */
+export async function saveVocCorrection(ctx: MemberContext, id: string, body: VocCorrectionBody): Promise<VocSegmentItem> {
+  const scope = vocScope(ctx);
+  const s = await labeledOne(scope, id);
+  if (body.categoryId) {
+    const [hit] = await db()
+      .select({ id: schema.issueCategory.id })
+      .from(schema.issueCategory)
+      .where(and(eq(schema.issueCategory.id, body.categoryId), eq(schema.issueCategory.merchantId, scope.merchantId)))
+      .limit(1);
+    if (!hit) throw validation("问题类别不存在，请刷新后重选。", { categoryId: "问题类别不存在" });
+  }
+  if (body.productId) {
+    const [hit] = await db()
+      .select({ id: schema.product.id })
+      .from(schema.product)
+      .where(and(eq(schema.product.id, body.productId), eq(schema.product.merchantId, scope.merchantId)))
+      .limit(1);
+    if (!hit) throw validation("产品不在产品清单里，请刷新后重选。", { productId: "产品不存在" });
+  }
+  const row = normalizeCorrection(s.auto, body);
+  await db().transaction(async (tx) => {
+    if (!row) {
+      await tx.delete(VC).where(and(eq(VC.segmentId, id), eq(VC.merchantId, scope.merchantId)));
+    } else {
+      const set = { ...row, correctedBy: ctx.membership.id, correctedAt: new Date() };
+      await tx
+        .insert(VC)
+        .values({ merchantId: scope.merchantId, segmentId: id, ...set })
+        .onConflictDoUpdate({ target: VC.segmentId, set });
+    }
+    const parts = row ? [row.categoryId && "问题类别", row.productSet && "产品", row.notBuyer && "不是买家的问题"].filter(Boolean).join("、") : "";
+    await audit(
+      ctx.actor,
+      {
+        module: "reception",
+        action: row ? "voc_corrected" : "voc_correction_cleared",
+        summary: row ? `买家之声纠错：改了${parts}` : "买家之声撤销纠错",
+        targetType: "segment",
+        targetId: id,
+        data: row ? { category_id: row.categoryId, product_set: row.productSet, product_id: row.productId, not_buyer: row.notBuyer } : undefined,
+      },
+      tx,
+    );
+  });
+  return toItem(await labeledOne(scope, id));
+}
+
+export async function clearVocCorrection(ctx: MemberContext, id: string): Promise<VocSegmentItem> {
+  return saveVocCorrection(ctx, id, { notBuyer: false });
+}

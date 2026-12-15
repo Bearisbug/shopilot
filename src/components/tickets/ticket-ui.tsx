@@ -91,7 +91,7 @@ export function DueCell({ ticket, now, inline }: { ticket: TicketItem; now: numb
       <DueBar ticket={ticket} now={now} />
       <p className="text-xs">
         <DueStatus dueAt={ticket.dueAt} now={now} className="font-medium" />
-        {inline ? <span className="text-muted-foreground"> · {ticket.dueSource === "platform" ? "平台" : "商户"}</span> : null}
+        {inline ? <span className="text-muted-foreground"> · {source}</span> : null}
       </p>
       {!inline && <p className="text-xs text-muted-foreground">{source}</p>}
     </div>

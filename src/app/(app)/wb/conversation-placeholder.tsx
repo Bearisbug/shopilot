@@ -22,18 +22,18 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
   const listHref = `/wb${listParams.toString() ? `?${listParams.toString()}` : ""}`;
   return (
     <>
-      <section aria-busy="true" aria-label={item ? `正在打开与 ${item.buyerName} 的会话` : "正在打开会话"} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl bg-card">
-        <div className="shrink-0 border-b border-border px-4 pt-3 pb-3">
-          {/* 与真实会话头同样的换行：按钮骨架和买家名并排放不下时换到下一行 */}
-          <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-            <div className="flex min-w-0 flex-[1_1_12rem] items-start gap-3">
-              <Button asChild variant="ghost" size="icon-sm" className="md:hidden">
+      <section aria-busy="true" aria-label={item ? `正在打开与 ${item.buyerName} 的会话` : "正在打开会话"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
+        <div className="@container/head shrink-0 border-b border-border px-4 pt-3 pb-2.5">
+          {/* 与真实会话头同样的换行与收起：窄于 28rem 时收起头像，按钮骨架缩成「更多」加认领的宽度 */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3 @max-md/head:basis-32">
+              <Button asChild variant="ghost" size="icon-sm" className="-ml-2 md:hidden">
                 {/* 窄屏点下会话后立刻返回：地址还停在列表上，要手动撤掉占位 */}
                 <Link href={listHref} aria-label="返回会话列表" onClick={() => setPendingOpen(null)}>
                   <ChevronLeftIcon />
                 </Link>
               </Button>
-              {item ? <Avatar name={item.buyerName} src={item.buyerAvatarUrl} /> : <Skeleton className={cn(bar, "size-8 shrink-0 rounded-full")} />}
+              {item ? <Avatar name={item.buyerName} src={item.buyerAvatarUrl} className="@max-md/head:hidden" /> : <Skeleton className={cn(bar, "size-8 shrink-0 rounded-full @max-md/head:hidden")} />}
               <div className="min-w-0 flex-1">
                 {item ? (
                   <>
@@ -53,12 +53,12 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
                 )}
               </div>
             </div>
-            <Skeleton aria-hidden className={cn(bar, "ml-auto h-8 w-[16.5rem] max-w-full")} />
+            <Skeleton aria-hidden className={cn(bar, "ml-auto h-8 w-[16.5rem] max-w-full rounded-full @max-md/head:w-28")} />
           </div>
           {/* 买家在等时真实会话头多一条等待条：同样的字、同样会折行，接待时限要等详情，先画骨架 */}
           {item && item.waitingSinceSec !== null && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground">
-              <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", item.overdue && "text-(--semantic-color-feedback-warning)")}>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-(--semantic-color-surface-warm) px-3 py-1.5 text-xs text-muted-foreground">
+              <span className={cn("inline-flex items-center gap-1 font-medium whitespace-nowrap text-foreground", item.overdue && "text-(--semantic-color-feedback-warning)")}>
                 {item.overdue ? <TriangleAlertIcon className="size-3.5" aria-hidden="true" /> : <TimerIcon className="size-3.5" aria-hidden="true" />}
                 {item.waitingSinceSec < 60 ? "买家等待不到 1 分钟" : `买家已等 ${waitText(item.waitingSinceSec)}`}
                 {item.overdue ? "，超过接待时限" : ""}
@@ -74,28 +74,30 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
             <Skeleton key={c} className={cn(bar, "max-w-full rounded-lg", c)} />
           ))}
         </div>
-        {/* 输入盒子按真实输入框的行高搭：文字区一行、工具栏一行；盒子窄于 24rem 时同样拆开，图标挪到文字区上方 */}
-        <div className="shrink-0 px-4 pt-2 pb-4" aria-hidden>
-          <div className="@container/composer flex flex-col rounded-lg border border-border">
-            <div className="mt-3 mb-2 flex h-11 items-start px-3 @max-sm/composer:mt-1">
+        {/* 输入区按真实结构搭：上方一行工具条（翻译、图标、发送），下方白色圆角输入盒子（窄屏一行半、宽屏三行） */}
+        <div className="@container/composer shrink-0 px-4 pt-1 pb-4" aria-hidden>
+          <div className="flex items-center gap-2 px-3 pb-1.5">
+            <Skeleton className={cn(bar, "h-8 w-24")} />
+            <Skeleton className={cn(bar, "h-8 w-20")} />
+            <Skeleton className={cn(bar, "ml-auto size-8 rounded-full")} />
+          </div>
+          <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs">
+            <div className="my-2.5 flex h-11 items-start px-3 @sm/composer:h-16">
               <Skeleton className={cn(bar, "mt-1 h-4 w-1/2")} />
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2 @max-sm/composer:contents">
-              <Skeleton className={cn(bar, "h-8 w-24 @max-sm/composer:order-first @max-sm/composer:mx-3 @max-sm/composer:mt-2")} />
-              <div className="flex min-w-0 flex-auto items-center gap-2 @max-sm/composer:px-3 @max-sm/composer:pb-2">
-                <Skeleton className={cn(bar, "h-8 w-20")} />
-                <Skeleton className={cn(bar, "ml-auto size-8")} />
-              </div>
             </div>
           </div>
         </div>
       </section>
       {withBuyer && (
-        <aside aria-hidden className="hidden min-h-0 w-[clamp(17rem,24vw,21rem)] shrink-0 flex-col gap-4 rounded-xl bg-card p-4 @min-[68rem]/wb:flex">
-          <Skeleton className={cn(bar, "h-6 w-40")} />
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className={cn(bar, "h-12 w-full rounded-md")} />
-          ))}
+        <aside aria-hidden className="hidden min-h-0 w-[clamp(17rem,30vw,30rem)] shrink-0 border-l border-border bg-card @min-[60rem]/wb:flex">
+          {/* 左边留出与真实右栏同宽的竖排页签条 */}
+          <div className="w-9 shrink-0 border-r border-border" />
+          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
+            <Skeleton className={cn(bar, "h-6 w-40")} />
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className={cn(bar, "h-12 w-full rounded-md")} />
+            ))}
+          </div>
         </aside>
       )}
     </>

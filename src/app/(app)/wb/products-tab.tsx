@@ -61,7 +61,7 @@ export function ProductsTab({ d }: { d: ConversationDetail }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <InputGroup className="h-8 min-w-0 flex-1">
+        <InputGroup className="h-8 min-w-0 flex-1 bg-card">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -91,9 +91,9 @@ export function ProductsTab({ d }: { d: ConversationDetail }) {
       ) : items.length === 0 ? (
         <EmptyState icon={SearchIcon} title={`没有匹配「${q.trim()}」的商品`} description="可以按商品名称、商品 ID 或卖家 SKU 搜索，多个词用空格分开。" />
       ) : (
-        <ul className="flex flex-col divide-y divide-border">
+        <ul className="flex flex-col divide-y divide-border rounded-xl bg-card px-4">
           {items.map((p) => (
-            <li key={p.productId} className="py-3 first:pt-0">
+            <li key={p.productId} className="py-3">
               <ProductRow p={p} d={d} canSend={!blocked} />
             </li>
           ))}

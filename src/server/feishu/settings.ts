@@ -1,5 +1,5 @@
 // 商户设置 → 通知 → 飞书（权限 settings.manage）：选接法、填凭证、设默认群与店铺群、两个开关、发测试卡片、断开。
-import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { PNG } from "pngjs";
 import type { FeishuChatList, FeishuConnectBody, FeishuTargetBody, FeishuTargetView, FeishuTestResult, FeishuToggleBody, FeishuView } from "@/contracts/feishu";
 import type { MemberContext } from "@/server/auth/context";
@@ -78,7 +78,7 @@ export async function connectFeishu(ctx: MemberContext, body: FeishuConnectBody)
       throw feishuProblem(e, "校验没有通过");
     }
     // 换了应用即视为重新接入（群设置已清空）：接入时间重记，「最近一次推送失败」只看重新接入以后的
-    const values = { method: "app" as const, appId: body.appId, appSecretEnc: encrypt(appSecret), status: "verified" as const, verifiedAt: now, updatedAt: now, ...(sameApp ? {} : { createdAt: now }) };
+    const values = { method: "app" as const, appId: body.appId, appSecretEnc: encrypt(appSecret), status: "verified" as const, verifiedAt: now, updatedAt: now, ...(sameApp ? {} : { createdAt: sql`now()` }) };
     await db().transaction(async (tx) => {
       if (!sameApp) await tx.delete(t).where(eq(t.merchantId, merchantId));
       await tx.insert(fi).values({ merchantId, ...values }).onConflictDoUpdate({ target: fi.merchantId, set: values });
@@ -86,7 +86,7 @@ export async function connectFeishu(ctx: MemberContext, body: FeishuConnectBody)
     });
   } else {
     if (existing?.method !== "webhook") {
-      const values = { method: "webhook" as const, appId: null, appSecretEnc: null, status: "verified" as const, verifiedAt: null, createdAt: now, updatedAt: now };
+      const values = { method: "webhook" as const, appId: null, appSecretEnc: null, status: "verified" as const, verifiedAt: null, createdAt: sql`now()`, updatedAt: now };
       await db().transaction(async (tx) => {
         await tx.delete(t).where(eq(t.merchantId, merchantId));
         await tx.insert(fi).values({ merchantId, ...values }).onConflictDoUpdate({ target: fi.merchantId, set: values });

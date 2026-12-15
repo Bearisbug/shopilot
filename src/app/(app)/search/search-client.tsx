@@ -1,6 +1,6 @@
 "use client";
 
-// PAGE-SEARCH：顶栏回车进入；分类 tab 写进 URL（?type=），关键词少于 2 个字时只提示不搜索（REQ-SEARCH-001）。
+// PAGE-SEARCH：从底栏搜索进入；分类 tab 写进 URL（?type=），关键词少于 2 个字时只提示不搜索（REQ-SEARCH-001）。
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRightIcon, ClipboardListIcon, MessageSquareTextIcon, PackageIcon, SearchIcon, SearchXIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
@@ -20,7 +20,7 @@ const TABS = [
   { value: "buyer", label: "买家" },
   { value: "order", label: "订单" },
   { value: "ticket", label: "工单" },
-  { value: "message", label: "消息" },
+  { value: "message", label: "消息正文命中" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
@@ -53,29 +53,33 @@ function Hit({ text, q }: { text: string; q: string }) {
   );
 }
 
-function Row({ href, icon: Icon, title, meta }: { href: string; icon: React.ComponentType<{ className?: string }>; title: React.ReactNode; meta: React.ReactNode }) {
+function Row({ href, icon: Icon, title, meta, action }: { href: string; icon: React.ComponentType<{ className?: string }>; title: React.ReactNode; meta: React.ReactNode; action?: string }) {
   return (
     <li className="border-b border-border last:border-0">
-      <Link href={href} className="state-layer focus-ring -mx-2 flex items-center gap-3 rounded-md px-2 py-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted" aria-hidden="true">
+      <Link href={href} className="state-layer focus-ring -mx-2 flex items-center gap-2 rounded-md px-2 py-3 @md:gap-3">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted @md:size-9" aria-hidden="true">
           <Icon className="size-4" />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm">{title}</span>
-          <span className="block truncate text-xs text-muted-foreground tabular-nums">{meta}</span>
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <span className="block text-sm">{title}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">{meta}</span>
         </span>
-        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+          {action && <span className="font-medium text-(--semantic-color-text-link)">{action}</span>}
+          <ChevronRightIcon className="size-4" aria-hidden="true" />
+        </span>
       </Link>
     </li>
   );
 }
 
-function BuyerRow({ h, q }: { h: SearchConversationHit; q: string }) {
-  const byId = !h.buyerName.toLowerCase().includes(q.toLowerCase());
+function BuyerRow({ h, q, tz }: { h: SearchConversationHit; q: string; tz: string }) {
+  const byId = !h.buyerName.toLowerCase().includes(q.toLowerCase()) && h.buyerExternalId.toLowerCase().includes(q.toLowerCase());
   return (
     <Row
       href={`/wb/${h.conversationId}`}
       icon={UserRoundIcon}
+      action="查看会话"
       title={<Hit text={h.buyerName} q={q} />}
       meta={
         <>
@@ -87,6 +91,9 @@ function BuyerRow({ h, q }: { h: SearchConversationHit; q: string }) {
               <Hit text={h.buyerExternalId} q={q} />
             </>
           )}
+          <span className="mt-0.5 block @md:mt-0 @md:ml-3 @md:inline-block">
+            最近消息 {h.lastMessageAt ? <time dateTime={h.lastMessageAt}>{inTz(h.lastMessageAt, tz)}</time> : "—"}
+          </span>
         </>
       }
     />
@@ -114,10 +121,10 @@ function OrderRow({ h, q }: { h: SearchOrderHit; q: string }) {
       href={`/orders?order=${h.id}`}
       icon={PackageIcon}
       title={
-        <>
+        <span className="line-clamp-2">
           <Hit text={h.externalOrderId} q={q} />
           {h.itemsText && ` · ${h.itemsText}`}
-        </>
+        </span>
       }
       meta={
         <>
@@ -183,8 +190,7 @@ export function SearchClient() {
     " "
   ) : (
     <span className="[overflow-wrap:anywhere]">
-      关键词「{q}」{d && ` · 买家 ${d.counts.buyers} · 订单 ${d.counts.orders} · 工单 ${d.counts.tickets} · 消息 ${d.counts.messages}`}
-      {scope && ` · 范围：${scope}`}
+      关键词「{q}」{scope && ` · ${scope}`}
     </span>
   );
 
@@ -193,7 +199,7 @@ export function SearchClient() {
       <PageHeader title="搜索结果" facts={facts} />
       {!ok ? (
         <Panel>
-          <EmptyState icon={SearchIcon} title={q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description={`在顶栏搜索框输入至少 ${SEARCH_MIN_CHARS} 个字的买家名、订单号、工单号或消息里的词，按回车查看结果。`} />
+          <EmptyState icon={SearchIcon} title={q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="点底栏的搜索图标，输入买家名、订单号、工单号或消息里的词。" />
         </Panel>
       ) : res.isError ? (
         <Panel>
@@ -205,16 +211,12 @@ export function SearchClient() {
         </Panel>
       ) : d.counts.all === 0 ? (
         <Panel>
-          <EmptyState
-            icon={SearchXIcon}
-            title={`没有找到「${q}」`}
-            description="搜索范围是你能看到的会话、订单与工单：买家名、买家 ID、订单号、工单号与消息正文。换个关键词，或确认对象在你负责的店铺内。"
-          />
+          <EmptyState icon={SearchXIcon} title="没有匹配的结果" description="换个关键词，或确认店铺在你的可见范围内。" />
         </Panel>
       ) : (
-        <Panel>
+        <Panel className="@container px-3 sm:px-5">
           <Results d={d} q={q} tz={tz} tab={tab} setTab={setTab} />
-          <p className="mt-3 text-xs text-muted-foreground">搜 Shopilot 已存的会话消息、订单镜像、工单与买家；每类最多显示最近 {SEARCH_LIMIT} 条。</p>
+          <p className="mt-3 text-xs text-muted-foreground">仅搜索 Shopilot 已保存的内容，每类最多显示最近 {SEARCH_LIMIT} 条。</p>
         </Panel>
       )}
     </PageScroll>
@@ -228,7 +230,7 @@ function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: 
   const shown: Record<Tab, number> = { all: d.conversations.length + d.orders.length + d.tickets.length, buyer: buyers.length, order: d.orders.length, ticket: d.tickets.length, message: messages.length };
   const rows = (t: Tab) => (
     <>
-      {(t === "all" || t === "buyer") && buyers.map((h) => <BuyerRow key={`b${h.conversationId}`} h={h} q={q} />)}
+      {(t === "all" || t === "buyer") && buyers.map((h) => <BuyerRow key={`b${h.conversationId}`} h={h} q={q} tz={tz} />)}
       {(t === "all" || t === "order") && d.orders.map((h) => <OrderRow key={h.id} h={h} q={q} />)}
       {(t === "all" || t === "ticket") && d.tickets.map((h) => <TicketRow key={h.id} h={h} q={q} tz={tz} />)}
       {(t === "all" || t === "message") && messages.map((h) => <MessageRow key={`m${h.message?.id}`} h={h} q={q} tz={tz} />)}
@@ -237,12 +239,12 @@ function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
       {/* 共享 TabsTrigger 的 line 变体用 ::after 画指示线，会与 state-layer 的 ::after 冲突，所以这里直接用 Radix 触发器画底边线 */}
-      <TabsList variant="line" aria-label="结果分类" className="scroll-nav w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-auto">
+      <TabsList variant="line" aria-label="结果分类" className="scroll-nav w-full justify-between gap-1 overflow-x-auto rounded-none border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-auto @md:justify-start @md:gap-4">
         {TABS.map((t) => (
           <TabsPrimitive.Trigger
             key={t.value}
             value={t.value}
-            className="state-layer focus-ring -mb-px h-9 rounded-t-sm border-b-2 border-transparent px-1 text-xs whitespace-nowrap text-muted-foreground data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link)"
+            className="state-layer focus-ring flex shrink-0 flex-col items-center rounded-t-sm border-b-2 border-transparent px-1 py-1.5 text-xs whitespace-nowrap text-muted-foreground focus-visible:-outline-offset-2 data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) @md:h-9 @md:flex-row @md:gap-1"
           >
             {t.label} <span className="tabular-nums">{count[t.value]}</span>
           </TabsPrimitive.Trigger>
@@ -251,7 +253,11 @@ function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: 
       {TABS.map((t) => (
         <TabsContent key={t.value} value={t.value} className="mt-1">
           {shown[t.value] === 0 ? (
-            <EmptyState icon={SearchXIcon} title={`「${t.label}」里没有匹配的结果`} />
+            <EmptyState
+              icon={SearchXIcon}
+              title={t.value === "message" ? "消息正文中没有这个关键词" : `「${t.label}」里没有匹配的结果`}
+              description={t.value === "message" && buyers.length ? "可从「买家」查看会话。" : undefined}
+            />
           ) : (
             <>
               <ul>{rows(t.value)}</ul>

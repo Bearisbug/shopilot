@@ -50,13 +50,18 @@ export function NotifyClient({ me }: { me: Me }) {
       )}
       <FeishuSection tz={me.active.timezone} />
       <Panel>
-        <PanelHeader title="我的通知" description="浏览器桌面通知与提示音只对你自己生效，在账号安全页设置" />
-        <Button asChild variant="outline" size="sm">
-          <Link href="/account/security">
-            <ShieldCheckIcon />
-            去账号安全
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">我的通知</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">浏览器桌面通知与提示音只对你自己生效，在账号安全页设置</p>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/account/security">
+              <ShieldCheckIcon />
+              去账号安全
+            </Link>
+          </Button>
+        </div>
       </Panel>
     </SettingsFrame>
   );
@@ -87,12 +92,12 @@ function RulesEditor({ saved }: { saved: NotificationRuleRow[] }) {
         </Button>
       </PageActions>
       <PanelHeader title="通知规则" description="站内通知进右上角铃铛；邮件写入发件箱。同一事件 10 分钟内不重复提醒同一个人。" />
-      <Table>
+      <Table className="border-t border-border">
         <TableHeader>
           <TableRow>
-            <TableHead>事件</TableHead>
-            <TableHead className="w-20 text-center">站内</TableHead>
-            <TableHead className="w-20 text-center">邮件</TableHead>
+            <TableHead className="pl-0">事件</TableHead>
+            <TableHead className="w-16 text-center sm:w-20">站内</TableHead>
+            <TableHead className="w-16 pr-0 text-center sm:w-20">邮件</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -100,14 +105,14 @@ function RulesEditor({ saved }: { saved: NotificationRuleRow[] }) {
             const text = EVENT_TEXT[r.event] ?? { label: `未知（${r.event}）`, desc: "" };
             return (
               <TableRow key={r.event}>
-                <TableCell className="py-3 whitespace-normal">
+                <TableCell className="py-3 pl-0 whitespace-normal">
                   <p className="font-medium">{text.label}</p>
                   <p className="text-xs text-muted-foreground">{text.desc}</p>
                 </TableCell>
                 <TableCell className="text-center">
                   <Switch checked={r.inApp} onCheckedChange={(v) => set(r.event, "inApp", v)} aria-label={`${text.label} · 站内`} />
                 </TableCell>
-                <TableCell className="text-center">
+                <TableCell className="pr-0 text-center">
                   <Switch checked={r.email} onCheckedChange={(v) => set(r.event, "email", v)} aria-label={`${text.label} · 邮件`} />
                 </TableCell>
               </TableRow>

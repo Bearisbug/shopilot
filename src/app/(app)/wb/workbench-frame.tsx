@@ -8,7 +8,7 @@ import { ConversationPlaceholder } from "./conversation-placeholder";
 import { setPendingOpen, usePendingOpen } from "./wb-shared";
 
 // 工作台三栏（RESP-009：外壳定高，各栏自己滚动）：列表常驻，切换会话不重载列表；窄屏只显示列表或会话之一。
-// 右栏是否并排按本容器宽度判断（@container/wb，见 BuyerColumn），侧栏展开收起都算得对
+// 会话列表直接铺在浅灰画布（wb-canvas）上，对话与买家栏是白色面板，栏间用细分隔线；主区左右不留边，本容器宽度约等于视口宽度。右栏是否并排按本容器宽度判断（@container/wb，见 BuyerColumn）
 export function WorkbenchFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const selectedId = pathname.startsWith("/wb/") ? (pathname.split("/")[2] ?? null) : null;
@@ -27,9 +27,9 @@ export function WorkbenchFrame({ children }: { children: React.ReactNode }) {
   useEffect(() => () => setPendingOpen(null), []);
   const shownId = opening?.id ?? selectedId;
   return (
-    <div className="@container/wb flex min-h-0 flex-1 gap-4 pb-6">
-      <ConversationListPanel selectedId={shownId} className={cn("w-full md:w-[clamp(16rem,24vw,20rem)] md:shrink-0", shownId ? "hidden md:flex" : "flex")} />
-      <div className={cn("min-h-0 min-w-0 flex-1 gap-4", shownId ? "flex" : "hidden md:flex")}>{opening ? <ConversationPlaceholder item={opening} withBuyer /> : children}</div>
+    <div className="wb-canvas @container/wb flex min-h-0 flex-1 bg-background">
+      <ConversationListPanel selectedId={shownId} className={cn("w-full border-border md:w-[clamp(16rem,20vw,20rem)] md:shrink-0 md:border-r", shownId ? "hidden md:flex" : "flex")} />
+      <div className={cn("min-h-0 min-w-0 flex-1", shownId ? "flex" : "hidden md:flex")}>{opening ? <ConversationPlaceholder item={opening} withBuyer /> : children}</div>
     </div>
   );
 }

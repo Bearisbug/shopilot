@@ -19,7 +19,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
@@ -188,8 +187,7 @@ function ProfileEditor({ me, merchant, facts }: { me: Me; merchant: MerchantView
             <FieldDescription>本期只提供简体中文</FieldDescription>
           </Field>
         </form>
-        <Separator className="my-5" />
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="min-w-0">
             <p className="text-sm font-medium">商户 ID</p>
             <p className="truncate text-xs text-muted-foreground tabular-nums">
@@ -236,9 +234,9 @@ function RecentChanges({ me }: { me: Me }) {
       ) : recent.data.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">近 90 天没有修改商户设置。</p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="flex flex-col divide-y divide-border border-t border-border">
           {recent.data.items.map((item) => (
-            <li key={item.id} className="text-sm">
+            <li key={item.id} className="py-3 text-sm">
               <p className="text-pretty">{item.summary}</p>
               <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                 {item.actorName ?? "系统"} · {inTz(item.createdAt, me.active.timezone)}
@@ -319,7 +317,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
   return (
     <Panel>
       <PanelHeader title="所有者操作" description={`只有账号所有者（${merchant.owner.name}）能做；所有者不能被停用或降级，要先转让`} />
-      <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">转让所有权</p>
           <p className="text-xs text-muted-foreground">转给已开两步验证的启用管理员，对方确认后生效</p>
@@ -334,7 +332,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
               邀请或提升一位
             </p>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Select value={toId} onValueChange={setToId} disabled={!me.active.isOwner || members.isPending}>
                 <SelectTrigger className="max-w-full min-w-44" aria-label="转让给">
                   <SelectValue placeholder={members.isPending ? "正在加载管理员…" : "选择管理员"} />
@@ -357,8 +355,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
           )}
         </OwnerGate>
       </div>
-      <Separator className="my-4" />
-      <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">删除商户</p>
           <p className="text-xs text-muted-foreground">{pending ? "已申请删除，见页面顶部的清除日期" : `解绑全部 ${shopCount} 家店并停用其他成员，30 天后清除数据`}</p>
@@ -375,7 +372,7 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
       {deleting && !pending && (
         <form
           noValidate
-          className="mt-3 flex flex-col gap-3 rounded-(--semantic-radius-md) bg-muted p-4"
+          className="flex flex-col gap-3 border-t border-border pt-4"
           onSubmit={(e) => {
             e.preventDefault();
             setNameError(null);
@@ -394,7 +391,6 @@ function OwnerActions({ me, merchant }: { me: Me; merchant: MerchantView }) {
               }}
               aria-invalid={Boolean(nameError)}
               aria-describedby="confirm-name-desc"
-              className="bg-card"
               autoFocus
             />
             {nameError ? (

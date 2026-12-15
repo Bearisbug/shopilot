@@ -1,50 +1,41 @@
 import type { CSSProperties } from "react";
-import type { Metadata } from "next";
-import { ArrowRight, Music2, ShoppingBag } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Lockup, Symbol } from "@/components/brand/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { HeroConcept, m } from "./concepts";
-import { LOCALE_PATH, SITE_COPY, SITE_URL, type Locale, type SiteCopy } from "./content";
-import { SiteMotion } from "./site-motion";
-import { FeaturesSection, Glow, KnowledgeSection, ModesSection, OrdersSection, SecuritySection, Toggle } from "./site-sections";
+import { LOCALE_PATH, SITE_COPY, type Locale, type SiteCopy } from "./content";
+import { demoConversations } from "./demo-data";
+import { jsonLdScript, siteJsonLd } from "./seo";
+import { FaqSection, FeaturesSection, KnowledgeSection, ModesSection, OrdersSection, PlatformsStrip, SecuritySection } from "./site-sections";
+import { WorkbenchDemo } from "./workbench-demo";
 import "./site.css";
+
+export { siteMetadata } from "./seo";
 
 /** 官网首页（REQ-SITE-001、PAGE-SITE）：中文在 /，英文在 /en，两版同一结构、只换文案 */
 export function SiteLanding({ locale }: { locale: Locale }) {
   const copy = SITE_COPY[locale];
   return (
     <div lang={copy.htmlLang} className="site-root min-h-dvh bg-background text-foreground">
-      <SiteMotion />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(siteJsonLd(locale)) }} />
+      <a href="#main" className="focus-ring sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-40 focus:rounded-full focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium">
+        {copy.nav.skip}
+      </a>
       <SiteHeader copy={copy} locale={locale} />
-      <main>
-        <Hero copy={copy} />
-        <Story copy={copy} />
-        <Statement copy={copy} />
+      <main id="main" tabIndex={-1} className="outline-none">
+        <Hero copy={copy} locale={locale} />
+        <PlatformsStrip copy={copy} />
         <FeaturesSection copy={copy} />
         <ModesSection copy={copy} />
         <OrdersSection copy={copy} />
         <KnowledgeSection copy={copy} />
         <SecuritySection copy={copy} />
+        <FaqSection copy={copy} />
         <Closing copy={copy} />
       </main>
       <SiteFooter copy={copy} locale={locale} />
     </div>
   );
-}
-
-export function siteMetadata(locale: Locale): Metadata {
-  const { meta } = SITE_COPY[locale];
-  const url = new URL(LOCALE_PATH[locale], SITE_URL).toString();
-  return {
-    title: { absolute: meta.title },
-    description: meta.description,
-    alternates: {
-      canonical: url,
-      languages: { "zh-CN": new URL(LOCALE_PATH.zh, SITE_URL).toString(), en: new URL(LOCALE_PATH.en, SITE_URL).toString(), "x-default": new URL(LOCALE_PATH.zh, SITE_URL).toString() },
-    },
-    openGraph: { type: "website", siteName: "Shopilot", title: meta.title, description: meta.description, url, locale: meta.ogLocale },
-  };
 }
 
 function delay(ms: number): CSSProperties {
@@ -56,10 +47,10 @@ const LANGUAGE_LINKS: { locale: Locale; label: string; hrefLang: string }[] = [
   { locale: "en", label: "EN", hrefLang: "en" },
 ];
 
-/** 语言切换：两个普通链接，当前语言标 aria-current */
+/** 语言切换：两个普通链接，换到另一种语言的地址，刷新与分享都停在该语言；当前语言标 aria-current */
 function LanguageSwitch({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   return (
-    <nav aria-label={copy.nav.languages} className="flex items-center rounded-full border border-input p-0.5">
+    <nav aria-label={copy.nav.languages} className="flex shrink-0 items-center rounded-full border border-input p-0.5">
       {LANGUAGE_LINKS.map((l) => (
         <a
           key={l.locale}
@@ -67,7 +58,7 @@ function LanguageSwitch({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
           hrefLang={l.hrefLang}
           lang={l.hrefLang}
           aria-current={l.locale === locale ? "page" : undefined}
-          className={cn("state-layer focus-ring inline-flex h-7 items-center rounded-full px-2.5 text-sm font-medium", l.locale === locale ? "bg-accent text-(--semantic-color-text-link)" : "text-muted-foreground")}
+          className={cn("state-layer focus-ring inline-flex min-h-7 items-center rounded-full px-2.5 text-sm font-medium", l.locale === locale ? "bg-accent text-(--semantic-color-text-link)" : "text-muted-foreground")}
         >
           {l.label}
         </a>
@@ -76,32 +67,31 @@ function LanguageSwitch({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   );
 }
 
-/** 顶栏：浮在页面上的玻璃胶囊（官网例外，见 brand/DESIGN.md） */
+const ANCHORS = ["features", "modes", "orders", "knowledge", "security"] as const;
+
+/** 顶栏：浮在页面上的玻璃胶囊。主按钮（芒果）留给首屏的「注册商户」，顶栏的注册用描边按钮 */
 function SiteHeader({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
-  const anchors = [
-    ["#features", copy.nav.features],
-    ["#modes", copy.nav.modes],
-    ["#orders", copy.nav.orders],
-    ["#knowledge", copy.nav.knowledge],
-    ["#security", copy.nav.security],
-  ];
   return (
     <header className="fixed inset-x-0 top-0 z-30 px-3 pt-3 sm:px-4 sm:pt-4">
-      <div className="site-glass mx-auto flex h-14 max-w-6xl items-center gap-4 rounded-full pr-2 pl-5 lg:gap-6">
+      <div className="site-glass mx-auto flex min-h-14 max-w-6xl items-center gap-3 rounded-full py-2 pr-2 pl-4 sm:pl-5 lg:gap-6">
         <a href={LOCALE_PATH[locale]} className="focus-ring shrink-0 rounded-sm">
-          <Lockup />
+          <Lockup className="hidden sm:block" />
+          <Symbol className="size-7 sm:hidden" />
         </a>
         <nav aria-label={copy.nav.label} className="hidden flex-1 items-center justify-center gap-1 lg:flex">
-          {anchors.map(([href, label]) => (
-            <a key={href} href={href} className="state-layer focus-ring inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground">
-              {label}
+          {ANCHORS.map((id) => (
+            <a key={id} href={`#${id}`} className="state-layer focus-ring inline-flex min-h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground">
+              {copy.nav[id]}
             </a>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <LanguageSwitch copy={copy} locale={locale} />
-          <a href="/login" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-full")}>
+          <a href="/login" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "rounded-full")}>
             {copy.nav.login}
+          </a>
+          <a href="/signup" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-full")}>
+            {copy.nav.signup}
           </a>
         </div>
       </div>
@@ -109,234 +99,123 @@ function SiteHeader({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   );
 }
 
-/** 首屏：居中大标题（VIS-004 允许 hero 居中），两行依次浮现，重点词是渐变字；背后两团光晕缓慢漂移 */
-function Hero({ copy }: { copy: SiteCopy }) {
+/** 首屏：左对齐的大标题与导语，注册与登录并排，下面是可以操作的工作台示例 */
+function Hero({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
   const h = copy.hero;
   const [before, after] = h.title[1].split(h.titleMark);
   return (
-    <section className="relative isolate px-6 pt-32 text-center sm:pt-40 lg:pt-44">
-      <Glow className="site-drift -top-[30rem] left-1/2 -translate-x-full" />
-      <Glow tone="caramel" className="site-drift top-0 -right-80" style={delay(-12000)} />
-      <p className="site-enter inline-flex min-h-8 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1 text-sm font-medium">
-        <span className="site-ping relative size-2 shrink-0 rounded-full bg-primary" />
-        {h.kicker}
-      </p>
-      <h1 className="site-hero mx-auto mt-6 max-w-5xl">
-        <span className="site-rise block" style={delay(80)}>
-          {h.title[0]}
-        </span>
-        <span className="site-rise block" style={delay(160)}>
-          {before}
-          <span className="site-gradient">{h.titleMark}</span>
-          {after}
-        </span>
-      </h1>
-      <p className="site-lead site-enter mx-auto mt-6 max-w-2xl text-muted-foreground" style={delay(240)}>
-        {h.lead}
-      </p>
-      <div className="site-enter mt-10 flex flex-wrap items-center justify-center gap-3" style={delay(320)}>
-        <a href="/login" className={cn(buttonVariants({ size: "lg" }), "rounded-full px-6")}>
-          {h.login}
-          <ArrowRight />
-        </a>
-        <a href="#features" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "rounded-full px-6")}>
-          {h.tour}
-        </a>
-      </div>
-    </section>
-  );
-}
-
-/* 首屏演示的滚动进度（百分比）：区块进入视口到 24% 时面板立起并吸住；28%–95% 演完插图时间轴 0–84%；
-   字幕按插图里的四段切换：消息汇入 0–31、买家消息与译文 31–46、AI 草稿与依据 46–65、发送 65–84 */
-const STORY_STEPS: [number, number][] = [
-  [18, 53],
-  [53, 65],
-  [65, 80],
-  [80, 100],
-];
-const TILT = m({
-  a: "keys",
-  track: "p",
-  k: [
-    [0, "translate3d(0, 8%, 0) rotateX(20deg) scale(0.9)"],
-    [24, "translate3d(0, 0, 0) rotateX(0deg) scale(1)"],
-  ],
-});
-const ZOOM = m({
-  a: "keys",
-  track: "p",
-  k: [
-    [64, "scale(1)"],
-    [69, "scale(1.1)"],
-    [86, "scale(1.1)"],
-    [90, "scale(1)"],
-  ],
-});
-
-/** 字幕 i 在自己那一段里显示，前后各用 2% 的进度淡入淡出；最后一句留到区块结束 */
-function captionFade(i: number) {
-  const [a, b] = STORY_STEPS[i];
-  const k: [number, number][] = i === STORY_STEPS.length - 1 ? [[a, 0], [a + 2, 1]] : [[a, 0], [a + 2, 1], [b - 2, 1], [b, 0]];
-  return m({ a: "keys", track: "p", prop: "opacity", k });
-}
-function captionMove(i: number) {
-  const [a, b] = STORY_STEPS[i];
-  const enter: [number, string][] = [
-    [a, "translateY(0.5em)"],
-    [a + 3, "translateY(0em)"],
-  ];
-  return m({ a: "keys", track: "p", k: i === STORY_STEPS.length - 1 ? enter : [...enter, [b - 2, "translateY(0em)"], [b, "translateY(-0.5em)"]] });
-}
-
-/** 没有 JS 时滚动驱动不会发生：退回静止版（面板下列出四步） */
-const NO_SCRIPT_STORY = `.site-story{height:auto!important}.site-story-stage{position:static!important;height:auto!important}.site-story-frame{width:100%!important}.site-story-caps>li{grid-area:auto!important;opacity:1!important}.site-story-steps{display:none!important}`;
-
-/** 首屏演示：一块玻璃面板跟着滚动演完一条消息的处理，字幕在下面轮换（滚动驱动，见 site-motion.tsx） */
-function Story({ copy }: { copy: SiteCopy }) {
-  const s = copy.story;
-  return (
-    <section aria-label={s.label} className="site-story" data-scrub="pin" data-span="0.28,0.95,0,84">
-      <noscript>
-        <style>{NO_SCRIPT_STORY}</style>
-      </noscript>
-      <div className="site-story-stage px-3 sm:px-6">
-        <div className="site-story-frame">
-          <div className="site-story-tilt" {...TILT}>
-            <div className="site-story-zoom" {...ZOOM}>
-              <div className="site-aura">
-                <figure role="img" aria-label={copy.concept.hero} className="site-glass-raised relative rounded-(--semantic-site-radius-tile) bg-background p-3 sm:p-5 lg:p-6">
-                  <span aria-hidden="true" className="site-rim" />
-                  <HeroConcept copy={copy} />
-                </figure>
-              </div>
+    <section aria-labelledby="site-hero-title" className="relative isolate px-6 pt-28 pb-16 sm:pt-36 lg:pt-40 lg:pb-24">
+      <div className="mx-auto max-w-6xl">
+        <p className="site-enter text-sm font-semibold text-(--semantic-color-text-link)">{h.kicker}</p>
+        <h1 id="site-hero-title" className="site-hero mt-5 max-w-5xl">
+          <span className="site-rise block" style={delay(60)}>
+            {h.title[0]}
+          </span>
+          <span className="site-rise block" style={delay(140)}>
+            {before}
+            <span className="site-gradient">{h.titleMark}</span>
+            {after}
+          </span>
+        </h1>
+        <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-12 lg:items-end">
+          <p className="site-lead site-enter max-w-3xl text-muted-foreground lg:col-span-7" style={delay(220)}>
+            {h.lead}
+          </p>
+          <div className="site-enter lg:col-span-5 lg:justify-self-end" style={delay(300)}>
+            <div className="flex flex-wrap gap-3">
+              <a href="/signup" className={cn(buttonVariants({ size: "lg" }), "rounded-full px-6")}>
+                {h.signup}
+                <ArrowRight />
+              </a>
+              <a href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "rounded-full px-6")}>
+                {h.login}
+              </a>
             </div>
+            <p className="mt-3 max-w-sm text-sm text-muted-foreground">{h.note}</p>
           </div>
         </div>
-        <div className="flex w-full flex-col items-center gap-5">
-          <ol className="site-story-caps px-3">
-            {s.steps.map((t, i) => (
-              <li key={t} {...captionFade(i)}>
-                <p className="site-story-cap" {...captionMove(i)}>
-                  <span className="site-story-num mb-1 block text-sm font-medium text-(--semantic-color-text-link) tabular-nums">0{i + 1}</span>
-                  {t}
-                </p>
-              </li>
-            ))}
-          </ol>
-          <div className="flex items-center gap-4">
-            <div aria-hidden="true" className="site-story-steps items-center gap-2">
-              {STORY_STEPS.map(([a, b]) => (
-                <span key={a} className="relative h-1 w-10 overflow-hidden rounded-full bg-border">
-                  <span
-                    className="absolute inset-0 rounded-full bg-primary"
-                    {...m({
-                      a: "keys",
-                      track: "p",
-                      origin: "left",
-                      k: [
-                        [a, "scaleX(0)"],
-                        [b, "scaleX(1)"],
-                      ],
-                    })}
-                  />
-                </span>
-              ))}
-            </div>
-            <Toggle copy={copy} />
-          </div>
+      </div>
+      <div className="site-enter mx-auto mt-14 max-w-6xl lg:mt-20" style={delay(380)}>
+        <div className="site-aura">
+          <WorkbenchDemo copy={copy.demo} conversations={demoConversations(locale)} />
         </div>
       </div>
     </section>
   );
 }
 
-/** 中文逐字点亮，标点并进前一个字；英文逐词 */
-function splitWords(text: string, zh: boolean) {
-  if (!zh) return text.split(/(?<=\s)/);
-  const out: string[] = [];
-  for (const ch of text) {
-    if (/[，。、；：！？]/.test(ch) && out.length) out[out.length - 1] += ch;
-    else out.push(ch);
-  }
-  return out;
-}
-
-/** 一段大字陈述，随滚动逐字点亮（读屏读隐藏的整段原文）；下面是接入的平台与站点 */
-function Statement({ copy }: { copy: SiteCopy }) {
-  const p = copy.platforms;
-  const words = splitWords(copy.statement, copy.htmlLang.startsWith("zh"));
-  const icons = [ShoppingBag, Music2];
-  return (
-    <section aria-labelledby="site-platforms" className="site-section">
-      <div className="mx-auto max-w-6xl px-6">
-        <p className="sr-only">{copy.statement}</p>
-        <p aria-hidden="true" className="site-statement max-w-5xl" data-scrub="view" data-range="0.85,0.35">
-          {words.map((w, i) => (
-            <span key={i} {...m({ a: "lit", at: (i / words.length) * 90, d: 10 })}>
-              {w}
-            </span>
-          ))}
-        </p>
-        <h2 id="site-platforms" className="site-reveal mt-16 text-sm font-medium text-muted-foreground lg:mt-24">
-          {p.title}
-        </h2>
-        <ul className="site-reveal mt-5 flex flex-wrap items-center gap-x-8 gap-y-4">
-          {p.names.map((n, i) => {
-            const Icon = icons[i];
-            return (
-              <li key={n} className="flex items-center gap-2 text-2xl font-bold whitespace-nowrap">
-                <Icon className="size-6 text-(--semantic-color-text-link)" />
-                {n}
-              </li>
-            );
-          })}
-          {p.markets.map(([code, name]) => (
-            <li key={code} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm whitespace-nowrap">
-              <span className="text-xs font-semibold text-muted-foreground">{code}</span>
-              {name}
-            </li>
-          ))}
-        </ul>
-        <p className="site-reveal mt-6 max-w-3xl text-sm text-muted-foreground">{p.note}</p>
-      </div>
-    </section>
-  );
-}
-
-/** 收尾：居中大字（VIS-004 允许 final CTA 居中），背后两团光晕缓慢漂移 */
+/** 收尾：居中（VIS-004 允许 final CTA 居中），注册与登录，英文版说明注册页与工作台目前是中文 */
 function Closing({ copy }: { copy: SiteCopy }) {
   const c = copy.closing;
   return (
-    <section className="relative isolate px-6 py-24 text-center lg:py-40">
-      <Glow className="site-drift top-0 left-1/2 -translate-x-1/2" />
-      <Glow tone="caramel" className="site-drift -bottom-40 -left-80" style={delay(-8000)} />
-      <div className="site-reveal mx-auto max-w-4xl">
-        <Symbol className="mx-auto size-14" />
-        <h2 className="site-headline mt-8">{c.title}</h2>
-        <p className="site-lead mx-auto mt-6 max-w-2xl text-muted-foreground">{c.lead}</p>
-        <a href="/login" className={cn(buttonVariants({ size: "lg" }), "mt-10 rounded-full px-6")}>
-          {c.login}
-          <ArrowRight />
-        </a>
+    <section aria-labelledby="site-closing" className="relative isolate px-6 py-24 text-center lg:py-32">
+
+      <div className="site-reveal mx-auto max-w-3xl">
+        <h2 id="site-closing" className="site-headline">
+          {c.title}
+        </h2>
+        <p className="site-lead mx-auto mt-5 max-w-2xl text-muted-foreground">{c.lead}</p>
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <a href="/signup" className={cn(buttonVariants({ size: "lg" }), "rounded-full px-6")}>
+            {c.signup}
+            <ArrowRight />
+          </a>
+          <a href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "rounded-full px-6")}>
+            {c.login}
+          </a>
+        </div>
+        {c.langNote && <p className="mt-4 text-sm text-muted-foreground">{c.langNote}</p>}
       </div>
     </section>
   );
 }
 
+const FOOTER_ANCHORS = [...ANCHORS, "faq"] as const;
+
 function SiteFooter({ copy, locale }: { copy: SiteCopy; locale: Locale }) {
+  const f = copy.footer;
+  const link = "focus-ring rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
   return (
-    <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <Symbol className="size-6" />
-          <p className="text-sm text-muted-foreground">{copy.footer.tagline}</p>
-        </div>
-        <div className="flex items-center gap-4 sm:ml-auto">
+    <footer className="site-rule-t">
+      <div className="mx-auto grid max-w-6xl gap-10 px-6 pt-12 pb-8 md:grid-cols-[2fr_1fr_1fr]">
+        <div className="flex flex-col items-start gap-4">
+          <Lockup />
+          <p className="max-w-xs text-sm text-muted-foreground">{f.tagline}</p>
           <LanguageSwitch copy={copy} locale={locale} />
-          <p className="text-sm text-muted-foreground tabular-nums">{copy.footer.copyright}</p>
         </div>
+        <nav aria-labelledby="site-footer-product">
+          <h2 id="site-footer-product" className="text-sm font-semibold">
+            {f.product}
+          </h2>
+          <ul className="mt-3 flex flex-col gap-2">
+            {FOOTER_ANCHORS.map((id) => (
+              <li key={id}>
+                <a href={`#${id}`} className={link}>
+                  {copy.nav[id]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <nav aria-labelledby="site-footer-account">
+          <h2 id="site-footer-account" className="text-sm font-semibold">
+            {f.account}
+          </h2>
+          <ul className="mt-3 flex flex-col gap-2">
+            <li>
+              <a href="/signup" className={link}>
+                {copy.nav.signup}
+              </a>
+            </li>
+            <li>
+              <a href="/login" className={link}>
+                {copy.nav.login}
+              </a>
+            </li>
+          </ul>
+        </nav>
       </div>
+      <p className="mx-auto max-w-6xl px-6 pb-10 text-sm text-muted-foreground tabular-nums">{f.copyright}</p>
     </footer>
   );
 }

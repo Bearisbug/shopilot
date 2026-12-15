@@ -35,27 +35,31 @@ function PlatformCard({ p }: { p: (typeof PLATFORMS)[number] }) {
     <div className="flex min-w-0 flex-col rounded-(--semantic-radius-lg) border border-border p-5">
       <h3 className="text-lg font-semibold">{PLATFORM_LABEL[p.key]}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{p.desc}</p>
-      <h4 className="mt-4 text-sm font-semibold">需要准备</h4>
-      <ul className="mt-2 flex flex-col gap-1.5">
-        {p.needs.map((n) => (
-          <li key={n} className="flex items-center gap-2 text-sm">
-            <CheckIcon className="size-4 text-muted-foreground" aria-hidden />
-            {n}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 text-xs text-muted-foreground">缺了哪项先问你的客户经理；不缺也能先看步骤。</p>
       {resumable && (
-        <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">
-          上次进行到「{STEP_TEXT[d.step]}」
-          {d.pendingShops > 0 ? `，已授权 ${d.pendingShops} 家店待完成` : ""}。
-          <Link href={`/shops/connect/${p.key}${STEP_PATH[d.step]}`} className="focus-ring ml-1 rounded-sm font-medium text-(--semantic-color-text-link)">
-            继续
-          </Link>
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md bg-(--semantic-color-surface-warm) px-3 py-2.5">
+          <p className="min-w-0 text-sm">
+            上次进行到「{STEP_TEXT[d.step]}」
+            {d.pendingShops > 0 ? `，已授权 ${d.pendingShops} 家店待完成` : ""}
+          </p>
+          <Button asChild size="sm">
+            <Link href={`/shops/connect/${p.key}${STEP_PATH[d.step]}`}>继续</Link>
+          </Button>
+        </div>
       )}
+      <div className="mt-4 rounded-md bg-muted p-3">
+        <h4 className="text-xs font-medium text-muted-foreground">需要准备</h4>
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {p.needs.map((n) => (
+            <li key={n} className="flex items-start gap-2 text-sm">
+              <CheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              {n}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">缺了哪项先问你的客户经理；不缺也能先看步骤。</p>
       <div className="mt-auto flex flex-col gap-2 pt-5">
-        <Button variant="outline" onClick={() => go("credentials", `/shops/connect/${p.key}`)}>
+        <Button variant={resumable ? "outline" : "default"} onClick={() => go("credentials", `/shops/connect/${p.key}`)}>
           <ArrowRightIcon />
           已有应用，直接填
         </Button>

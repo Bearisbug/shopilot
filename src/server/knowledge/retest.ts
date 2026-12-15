@@ -103,5 +103,5 @@ export async function retestProposal(task: TaskRow, content: CardContent, target
   const worse = regressions.find((r) => !r.notWorse);
   const what = worse?.draftId ? "原样发送过的问题" : "以前测过的问题";
   const failReason = !usedCard ? "原问题的新回答没有用到这张卡" : worse ? `${what}「${[...worse.question].slice(0, 30).join("")}」改后变差：${worse.reason}` : null;
-  return { at: new Date().toISOString(), proposalHash: proposalHash(content, target), passed: failReason === null, failReason, original, regressions };
+  return { at: new Date().toISOString(), targetVersion: target?.version, proposalHash: proposalHash(content, target), passed: failReason === null, failReason, original, regressions };
 }

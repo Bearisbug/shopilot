@@ -2,15 +2,17 @@
 
 // 经验卡页签、写卡弹窗与卡抽屉共用的小块：查询键、地址参数、效果比率、关联问答选择（PAGE-RECEPTION-KB）
 import { useQuery } from "@tanstack/react-query";
+import { defaultFilter } from "cmdk";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import { useState } from "react";
 import { CONDITION_MODE_LABEL, type AgentStatus, type CardList, type CardStats } from "@/contracts/cards";
-import type { KnowledgeQaList } from "@/contracts/knowledge";
+import type { KnowledgeQa, KnowledgeQaList } from "@/contracts/knowledge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { LANG_LABEL } from "../../wb/wb-shared";
 import { useUrlParams } from "./knowledge-ui";
 
 export const cardsKey = ["knowledge-cards"] as const;
@@ -59,17 +61,43 @@ export function usePublishedQa() {
   return useQuery({ queryKey: ["knowledge-qa", "published-options"], queryFn: () => api.get<KnowledgeQaList>("/api/v1/knowledge/qa?status=published&limit=100") });
 }
 
+/** 每条问答只列一次。按单个问法评分，避免搜索词横跨两个问法，命中后看不到匹配内容。 */
+function matchQuestion(qa: KnowledgeQa, search: string) {
+  let best: { question: string; lang?: string; score: number } = { question: qa.questions[0], score: search ? 0 : 1 };
+  if (!search) return best;
+  const consider = (question: string, lang?: string) => {
+    const score = defaultFilter(question, search);
+    if (score > best.score) best = { question, lang, score };
+  };
+  for (const question of qa.questions) consider(question);
+  for (const variant of qa.answerVariants) {
+    for (const question of variant.questions ?? []) consider(question, variant.lang);
+  }
+  return best;
+}
+
 /** 关联问答：多选（最多 10 条），搜问法；已选里如果有不在列表的（下架或很早的），保留并显示「已选」 */
 export function QaPicker({ value, onChange, id, max }: { value: string[]; onChange: (v: string[]) => void; id?: string; max: number }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const qa = usePublishedQa();
   const items = qa.data?.items ?? [];
+  const matches = items
+    .map((q) => ({ q, ...matchQuestion(q, search.trim()) }))
+    .filter((m) => m.score > 0)
+    .sort((a, b) => b.score - a.score);
   const picked = items.filter((q) => value.includes(q.id));
   const unknown = value.length - picked.length;
   const toggle = (qid: string) => onChange(value.includes(qid) ? value.filter((x) => x !== qid) : value.length >= max ? value : [...value, qid]);
   const summary = value.length === 0 ? "不关联问答" : [...picked.map((q) => q.questions[0]), ...(unknown > 0 ? [`另 ${unknown} 条已下架或不在列表`] : [])].join("、");
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setSearch("");
+      }}
+    >
       <PopoverTrigger asChild>
         <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} className="h-auto min-h-9 w-full justify-between py-1.5 font-normal">
           <span className={cn("min-w-0 text-left whitespace-normal [overflow-wrap:anywhere]", value.length === 0 && "text-muted-foreground")}>{summary}</span>
@@ -77,17 +105,23 @@ export function QaPicker({ value, onChange, id, max }: { value: string[]; onChan
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-64 p-0">
-        <Command>
-          <CommandInput placeholder="搜问法" aria-label="搜索问答" />
+        <Command shouldFilter={false}>
+          <CommandInput value={search} onValueChange={setSearch} placeholder="搜各语言的问法" aria-label="搜各语言的问法" />
           <CommandList label="已发布的问答">
             <CommandEmpty>{qa.isLoading ? "加载中…" : items.length === 0 ? "还没有已发布的问答。" : "没有匹配的问答。"}</CommandEmpty>
             <CommandGroup>
-              {items.map((q) => {
+              {matches.map(({ q, question, lang }) => {
                 const on = value.includes(q.id);
                 return (
-                  <CommandItem key={q.id} value={`${q.id} ${q.questions.join(" ")}`} disabled={!on && value.length >= max} onSelect={() => toggle(q.id)}>
+                  <CommandItem key={q.id} value={q.id} disabled={!on && value.length >= max} onSelect={() => toggle(q.id)}>
                     <CheckIcon className={cn("size-4", on ? "opacity-100" : "opacity-0")} aria-hidden />
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{q.questions[0]}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      {lang && <span className="mr-1.5 text-xs text-muted-foreground">{LANG_LABEL[lang]}</span>}
+                      <span lang={lang}>{question}</span>
+                      {(lang || question !== q.questions[0]) && (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">默认问法 · {q.questions[0]}</span>
+                      )}
+                    </span>
                   </CommandItem>
                 );
               })}

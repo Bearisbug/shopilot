@@ -170,7 +170,7 @@ describe.skipIf(!process.env.DATABASE_URL)("AI 质量周指标（需要数据库
       .select()
       .from(schema.notification)
       .where(and(eq(schema.notification.merchantId, m), eq(schema.notification.event, "agent_autoapply_paused")));
-    expect(notes).toMatchObject([{ membershipId: env.ctx.membership.id, title: "Agent 自动改卡已暂停", link: "/reception/knowledge?tab=cards" }]);
+    expect(notes).toMatchObject([{ membershipId: env.ctx.membership.id, title: "Agent 自动改卡已暂停", link: "/knowledge?tab=cards" }]);
     const auditOf = async (action: string) =>
       db()
         .select()

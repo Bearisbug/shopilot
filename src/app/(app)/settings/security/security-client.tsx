@@ -15,7 +15,6 @@ import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -99,9 +98,9 @@ function TwoFactorOverview() {
         </div>
       </div>
       <div className="min-w-0">
-        <p className="mb-2 text-sm text-muted-foreground">未开启的启用成员</p>
+        <p className="border-b border-border pb-2 text-sm text-muted-foreground">未开启的启用成员</p>
         {members.data && missing.length === 0 ? (
-          <p className="text-sm">全部启用成员都已开启。</p>
+          <p className="py-2.5 text-sm">全部启用成员都已开启。</p>
         ) : (
           <ul className="flex flex-col">
             {missing.map((m) => (
@@ -125,8 +124,8 @@ function TwoFactorOverview() {
 
 function SettingRow({ title, desc, children }: { title: string; desc: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-3">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
+      <div className="min-w-0 flex-1 basis-60">
         <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-pretty text-muted-foreground">{desc}</p>
       </div>
@@ -190,40 +189,39 @@ function PolicyEditor({ me, saved }: { me: Me; saved: SecurityPolicyView }) {
       </PageActions>
       <Panel>
         <PanelHeader title="登录策略" description="对整个商户生效" />
-        <SettingRow
-          title="管理员必须开启两步验证"
-          desc={
-            <>
-              含账号所有者；未开启的管理员登录后只能先去开启
-              {selfAffected && next.requireTwoFactorAdmins ? "。你自己还没开启，保存后会先被带到账号安全页" : ""}
-            </>
-          }
-        >
-          <Switch checked={p.requireTwoFactorAdmins} onCheckedChange={(v) => setP({ ...p, requireTwoFactorAdmins: v })} aria-label="管理员必须开启两步验证" />
-        </SettingRow>
-        <Separator />
-        <SettingRow title="全员必须开启两步验证" desc="组长、员工也要开启；未开启的成员登录后只能先去开启">
-          <Switch checked={p.requireTwoFactorAll} onCheckedChange={(v) => setP({ ...p, requireTwoFactorAll: v })} aria-label="全员必须开启两步验证" />
-        </SettingRow>
-        <Separator />
-        <SettingRow title="登录有效期" desc="从登录起算，超过后需要重新登录">
-          <Select value={String(p.sessionMaxHours)} onValueChange={(v) => setP({ ...p, sessionMaxHours: Number(v) as SecurityPolicyView["sessionMaxHours"] })}>
-            <SelectTrigger className="w-32" aria-label="登录有效期">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {HOURS.map((h) => (
-                <SelectItem key={h.value} value={String(h.value)}>
-                  {h.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingRow>
-        <Separator />
-        <SettingRow title="连续输错密码锁定" desc="同一邮箱 15 分钟内输错 10 次，锁定 15 分钟">
-          <span className="text-sm text-muted-foreground">固定</span>
-        </SettingRow>
+        <div className="divide-y divide-border border-t border-border">
+          <SettingRow
+            title="管理员必须开启两步验证"
+            desc={
+              <>
+                含账号所有者；未开启的管理员登录后只能先去开启
+                {selfAffected && next.requireTwoFactorAdmins ? "。你自己还没开启，保存后会先被带到账号安全页" : ""}
+              </>
+            }
+          >
+            <Switch checked={p.requireTwoFactorAdmins} onCheckedChange={(v) => setP({ ...p, requireTwoFactorAdmins: v })} aria-label="管理员必须开启两步验证" />
+          </SettingRow>
+          <SettingRow title="全员必须开启两步验证" desc="组长、员工也要开启；未开启的成员登录后只能先去开启">
+            <Switch checked={p.requireTwoFactorAll} onCheckedChange={(v) => setP({ ...p, requireTwoFactorAll: v })} aria-label="全员必须开启两步验证" />
+          </SettingRow>
+          <SettingRow title="登录有效期" desc="从登录起算，超过后需要重新登录">
+            <Select value={String(p.sessionMaxHours)} onValueChange={(v) => setP({ ...p, sessionMaxHours: Number(v) as SecurityPolicyView["sessionMaxHours"] })}>
+              <SelectTrigger className="w-32" aria-label="登录有效期">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {HOURS.map((h) => (
+                  <SelectItem key={h.value} value={String(h.value)}>
+                    {h.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingRow>
+          <SettingRow title="连续输错密码锁定" desc="同一邮箱 15 分钟内输错 10 次，锁定 15 分钟">
+            <span className="text-sm text-muted-foreground">固定</span>
+          </SettingRow>
+        </div>
       </Panel>
       <Panel>
         <PanelHeader title="IP 限制" description="只允许白名单里的 IP 使用 Shopilot；与平台开放平台的 IP 白名单无关">
@@ -236,7 +234,7 @@ function PolicyEditor({ me, saved }: { me: Me; saved: SecurityPolicyView }) {
             aria-label="开启 IP 限制"
           />
         </PanelHeader>
-        <label htmlFor="ip-allowlist" className="text-sm font-medium">
+        <label htmlFor="ip-allowlist" className="block border-t border-border pt-4 text-sm font-medium">
           白名单
         </label>
         <Textarea

@@ -3,8 +3,8 @@
 import { ClipboardListIcon, ClockIcon, LibraryBigIcon, MessageSquareQuoteIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { PageHeader, PageScroll, Panel } from "@/components/shell/page";
+import { useEffect, useRef, useState } from "react";
+import { PageHeader, PageScroll } from "@/components/shell/page";
 import { useCan } from "@/hooks/use-me";
 import type { Permission } from "@/lib/permissions";
 import {
@@ -20,12 +20,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** 按权限显示：组长只有 knowledge.manage，只看到「知识库」 */
-const SUB_NAV: Array<{ href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm: Permission }> = [
-  { href: "/reception", label: "店铺模式", icon: StoreIcon, perm: "reception.manage" },
-  { href: "/reception/hours", label: "工作时间与转人工", icon: ClockIcon, perm: "reception.manage" },
-  { href: "/reception/prompts", label: "语气与提示词", icon: MessageSquareQuoteIcon, perm: "reception.manage" },
-  { href: "/reception/tickets", label: "工单类型与时限", icon: ClipboardListIcon, perm: "reception.manage" },
-  { href: "/reception/knowledge", label: "知识库", icon: LibraryBigIcon, perm: "knowledge.manage" },
+const SUB_NAV: Array<{ href: string; label: string; hint: string; icon: React.ComponentType<{ className?: string }>; perm: Permission }> = [
+  { href: "/reception", label: "店铺模式", hint: "每家店工作时间内外的接待方式", icon: StoreIcon, perm: "reception.manage" },
+  { href: "/reception/hours", label: "工作时间与转人工", hint: "排班、节假日、转人工条件、接待时限", icon: ClockIcon, perm: "reception.manage" },
+  { href: "/reception/prompts", label: "语气与提示词", hint: "品牌语气、阶段提示词、快捷回复", icon: MessageSquareQuoteIcon, perm: "reception.manage" },
+  { href: "/reception/tickets", label: "工单类型与时限", hint: "自动建单、商户时限、负责人、提醒", icon: ClipboardListIcon, perm: "reception.manage" },
+  { href: "/reception/knowledge", label: "知识库", hint: "问答与经验卡", icon: LibraryBigIcon, perm: "knowledge.manage" },
 ];
 
 /**
@@ -83,39 +83,48 @@ function useLeaveGuard(dirty: boolean) {
   };
 }
 
-/** 接待设置各子页共用：页头 + 左侧子导航（原型 s_reception.py 的 page()）；dirty 为子页是否有未保存的修改 */
+/** 接待设置各子页共用：页头 + 分组导航（宽屏在左、窄屏在页头下横排）；dirty 为子页是否有未保存的修改 */
 export function ReceptionFrame({ facts, dirty = false, children }: { facts?: React.ReactNode; dirty?: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const el = list.current;
+    if (el && el.scrollWidth > el.clientWidth) {
+      el.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [pathname]);
   const guard = useLeaveGuard(dirty);
   const can = useCan();
   return (
     <PageScroll>
       <PageHeader title="接待设置" facts={facts ?? " "} />
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[200px_minmax(0,1fr)]">
-        <Panel as="div" className="p-3 xl:sticky xl:top-0">
-          <nav aria-label="接待设置分组">
-            <ul className="flex flex-wrap gap-1 xl:flex-col">
-              {SUB_NAV.filter((item) => can(item.perm)).map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "state-layer focus-ring flex items-center gap-3 rounded-md px-3 py-2 text-sm whitespace-nowrap",
-                        active && "bg-accent font-semibold text-(--semantic-color-text-link)",
-                      )}
-                    >
-                      <item.icon className="size-4" />
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        </Panel>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)] xl:gap-6">
+        {/* 窄屏是横向页签条（可滑动、不露滚动条，RESP-016）；宽屏是贴顶的分组列表，直接放在画布上，不再套一层面板 */}
+        <nav aria-label="接待设置分组" className="-mx-1 min-w-0 xl:sticky xl:top-0 xl:mx-0">
+          <ul ref={list} data-hscroll="intended" className="scroll-nav flex gap-1 overflow-x-auto px-1 xl:flex-col xl:overflow-visible xl:px-0">
+            {SUB_NAV.filter((item) => can(item.perm)).map((item) => {
+              const active = pathname === item.href;
+              return (
+                <li key={item.href} className="shrink-0">
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "state-layer focus-ring flex items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap text-muted-foreground xl:items-start xl:gap-3 xl:whitespace-normal",
+                      active ? "bg-card font-semibold text-foreground xl:bg-accent" : "hover:text-foreground",
+                    )}
+                  >
+                    <item.icon className={cn("size-4 shrink-0 xl:mt-0.5", active && "text-(--semantic-color-text-link)")} />
+                    <span className="min-w-0">
+                      <span className="block">{item.label}</span>
+                      <span className="mt-0.5 hidden text-xs font-normal text-muted-foreground xl:block">{item.hint}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
         <div className="flex min-w-0 flex-col gap-4">{children}</div>
       </div>
       {guard.dialog}

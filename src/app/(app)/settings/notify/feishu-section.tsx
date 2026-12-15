@@ -192,16 +192,16 @@ function ConnectForm({ view, onDone, onCancel }: { view: FeishuView; onDone: () 
           {formError}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending && <Spinner />}
-          {method === "app" ? "校验并保存" : "使用群自定义机器人"}
-        </Button>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel} disabled={save.isPending}>
             取消
           </Button>
         )}
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending && <Spinner />}
+          {method === "app" ? "校验并保存" : "使用群自定义机器人"}
+        </Button>
       </div>
       <ConfirmDialog
         open={confirm}
@@ -348,7 +348,7 @@ function Targets({ view }: { view: FeishuView }) {
     })),
   ];
   return (
-    <section aria-labelledby="feishu-targets-title" className="flex flex-col gap-2">
+    <section aria-labelledby="feishu-targets-title" className="flex flex-col gap-2 border-t border-border pt-5">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h3 id="feishu-targets-title" className="text-sm font-semibold">

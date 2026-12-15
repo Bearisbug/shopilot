@@ -372,7 +372,7 @@ export type LearningRegression = {
   reason: string;
 };
 /** 复测：original 是原问题用拟发布内容的结果，必须用到这张卡；回归用例改后都不比改前差才算通过 */
-export type LearningRetest = { at: string; proposalHash: string; passed: boolean; failReason: string | null; original: SimResult; regressions: LearningRegression[] };
+export type LearningRetest = { at: string; targetVersion?: number; proposalHash: string; passed: boolean; failReason: string | null; original: SimResult; regressions: LearningRegression[] };
 export type LearningSimilar = { cardId: string; title: string; distance: number; productMatch: boolean; stageMatch: boolean };
 
 export type LearningTask = {

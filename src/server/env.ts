@@ -6,6 +6,8 @@ const schema = z.object({
   APP_BASE_URL: z.string().url(),
   APP_ENCRYPTION_KEY: z.string().min(40),
   DEEPSEEK_API_KEY: z.string().optional(),
+  // SAG2 出稿候选判分（TypeSafe Jev，§12.8「判分与回退」）：不配，或 AI_MODE、KNOWLEDGE_MODE 为 stub 时沿用基础检索
+  JEV_API_KEY: z.string().optional(),
   DEEPSEEK_MODEL: z.string().default("deepseek-flash"),
   AI_MODE: z.enum(["deepseek", "stub"]).default("stub"),
   MOCK_PLATFORM: z.enum(["0", "1"]).default("0"),

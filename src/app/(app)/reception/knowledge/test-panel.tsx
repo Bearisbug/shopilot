@@ -322,7 +322,7 @@ function CardUsed({ card }: { card: KnowledgeTestResult["card"] }) {
         <div className="flex flex-col gap-1 px-2 text-sm [overflow-wrap:anywhere]">
           <p>
             {saved ? (
-              <Link href={`/reception/knowledge?tab=cards&card=${card.cardId}`} className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
+              <Link href={`/knowledge?tab=cards&card=${card.cardId}`} className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
                 「{card.title}」
               </Link>
             ) : (

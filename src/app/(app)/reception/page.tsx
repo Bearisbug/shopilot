@@ -13,7 +13,7 @@ export default function ReceptionPage() {
   // 组长只有知识库（knowledge.manage）：打开 /reception 直接进知识库页
   const toKnowledge = Boolean(perms && !perms.includes("reception.manage") && perms.includes("knowledge.manage"));
   useEffect(() => {
-    if (toKnowledge) router.replace("/reception/knowledge");
+    if (toKnowledge) router.replace("/knowledge");
   }, [toKnowledge, router]);
   if (toKnowledge) return <LoadingRows />;
   return <RequirePerm perm="reception.manage">{() => <ModesClient />}</RequirePerm>;

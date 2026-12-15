@@ -1,10 +1,12 @@
 "use client";
 
 // PAGE-TICKET（/tickets/<id>）：进度、时间线与备注、时限、关联、操作（REQ-TKT-003、API-TKT-002、004…008）。
+// 版面：一块白底面板用细分隔线切成格（进度 | 时限、关联 | 操作、整宽时间线），lg 以下单列。
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRightIcon,
+  ArrowUpRightIcon,
   BanIcon,
   CalendarClockIcon,
   CheckIcon,
@@ -22,7 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -38,19 +40,21 @@ import {
   type TicketForwardResult,
   type TicketForwardTargets,
   type TicketItem,
+  type TicketNextAction,
 } from "@/contracts/tickets";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { CancelRequestDialog } from "@/components/orders/cancel-request-dialog";
 import { ReturnReviewSheet } from "@/components/orders/return-review-sheet";
 import { useDialogParam } from "@/components/shell/global-dialogs";
-import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
+import { EmptyState, ErrorState, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
 import { DUE_SOURCE_LABEL, DueBar, SourceTag, dueLevel, fromLocalInput, remaining, toLocalInput } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -74,7 +78,7 @@ const EVENT_ICON: Record<TicketEventItem["type"], LucideIcon> = {
 };
 const PLATFORM_NAME = { shopee: "Shopee", tiktok: "TikTok" } as const;
 const HANDLING_LABEL = { bot: "AI 接待中", awaiting_human: "待认领", human: "处理中", closed: "已结束" } as const;
-const PLATFORM_HINT = "平台类工单随平台事件推进，用上方「处理申请」处理";
+const PLATFORM_HINT = "平台类工单随平台事件推进，用旁边的「处理申请」处理";
 
 const noopSubscribe = () => () => {};
 /** 「返回列表」回到上次看的列表或看板（带筛选）；直接打开详情时回 /tickets */
@@ -93,6 +97,12 @@ const NOT_FOUND_TEXT = {
 } as const;
 
 const isNotFound = (e: unknown) => e instanceof ApiError && e.type === "not-found";
+
+/** 面板网格：lg 起两列（进度 | 时限、关联 | 操作、整宽时间线），以下单列；格与格之间只用细分隔线 */
+const GRID = "grid grid-cols-1 p-0 lg:grid-cols-2";
+const CELL = "min-w-0 border-border p-5";
+/** 各格的分隔线：单列时都是横线，两列时左列再加竖线 */
+const CELL_EDGE = ["border-b lg:border-r", "border-b", "border-b lg:border-r", "border-b", "lg:col-span-2"] as const;
 
 export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
   const q = useQuery({ queryKey: ["ticket", id], queryFn: () => api.get<TicketDetail>(`/api/v1/tickets/${id}`), refetchInterval: ticketsPoll });
@@ -136,7 +146,7 @@ export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
   if (!d) {
     return (
       <PageScroll>
-        <LoadingRows rows={8} />
+        <DetailSkeleton />
       </PageScroll>
     );
   }
@@ -150,24 +160,42 @@ export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
           <Link href={listHref}>返回列表</Link>
         </Button>
       </PageHeader>
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <ProgressPanel d={d} />
-          <TimelinePanel d={d} tz={tz} onLost={setLostNote} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <DuePanel d={d} tz={tz} now={q.dataUpdatedAt} />
-          <RelatedPanel d={d} tz={tz} />
-          <ActionsPanel d={d} me={me} tz={tz} />
-        </div>
-      </div>
+      <Panel as="div" className={GRID}>
+        <ProgressPanel d={d} className={CELL_EDGE[0]} />
+        <DuePanel d={d} tz={tz} now={q.dataUpdatedAt} className={CELL_EDGE[1]} />
+        <RelatedPanel d={d} tz={tz} className={CELL_EDGE[2]} />
+        <ActionsPanel d={d} me={me} tz={tz} className={CELL_EDGE[3]} />
+        <TimelinePanel d={d} tz={tz} onLost={setLostNote} className={CELL_EDGE[4]} />
+      </Panel>
       <DueDialog d={d} tz={tz} />
       <ForwardDialog d={d} />
     </PageScroll>
   );
 }
 
-function ProgressPanel({ d }: { d: TicketDetail }) {
+/** 首屏加载：页头与面板网格对位，换成真实页面时不跳动 */
+function DetailSkeleton() {
+  const bar = "animate-none bg-muted motion-safe:animate-pulse";
+  return (
+    <div aria-busy="true">
+      <span className="sr-only">加载中</span>
+      <div className="pt-2 pb-5" aria-hidden="true">
+        <Skeleton className={cn(bar, "h-8 w-56 max-w-full")} />
+        <Skeleton className={cn(bar, "mt-1 h-5 w-80 max-w-full")} />
+      </div>
+      <Panel as="div" className={GRID} aria-hidden="true">
+        {CELL_EDGE.map((edge, i) => (
+          <div key={i} className={cn(CELL, edge, "flex flex-col gap-3")}>
+            <Skeleton className={cn(bar, "h-6 w-24")} />
+            <Skeleton className={cn(bar, "h-14 w-full")} />
+          </div>
+        ))}
+      </Panel>
+    </div>
+  );
+}
+
+function ProgressPanel({ d, className }: { d: TicketDetail; className?: string }) {
   const t = d.ticket;
   const desc = t.platformDriven
     ? `${PLATFORM_NAME[t.shop.platform]} ${TYPE_LABEL[t.type]}由平台事件驱动，事件到达后自动推进`
@@ -176,31 +204,29 @@ function ProgressPanel({ d }: { d: TicketDetail }) {
       : "由负责人手动改状态";
   const footer = [t.platformStatus ? `平台状态 ${platformStatusText(t.shop.platform, t.platformStatus)}` : null, d.related.afterSale?.nextAction ? `卖家下一步 ${d.related.afterSale.nextAction}` : null].filter(Boolean).join(" · ");
   return (
-    <Panel>
+    <section className={cn(CELL, className)}>
       <PanelHeader title="进度" description={desc}>
         <span className={cn("text-sm font-medium", t.status === "void" && "text-muted-foreground")}>{statusText(t)}</span>
       </PanelHeader>
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-2" aria-label="进度">
+      <p className="sr-only">进度：{t.phases.map((p) => `${p.label}${p.state === "done" ? "（已完成）" : p.state === "current" ? "（当前）" : ""}`).join("，")}</p>
+      {/* 阶段药丸：已完成可可实心、当前芒果实心、未到描边；走过的连线实线，没走到的虚线 */}
+      <div className="flex flex-wrap items-center gap-y-2" aria-hidden="true">
         {t.phases.map((p, i) => (
-          <li key={`${p.label}-${i}`} aria-current={p.state === "current" ? "step" : undefined} className="flex items-center gap-2">
-            {i > 0 && <span className="h-px w-6 bg-border" aria-hidden="true" />}
+          <span key={`${p.label}-${i}`} className="flex items-center">
+            {i > 0 && <span className={cn("w-6 border-t", p.state === "todo" ? "border-dashed border-input" : "border-foreground")} />}
             <span
               className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full text-xs tabular-nums",
-                p.state === "done" && "bg-(--semantic-color-surface-inverse) text-(--semantic-color-text-on-inverse)",
+                "inline-flex h-7 items-center rounded-full px-3 text-sm whitespace-nowrap",
+                p.state === "done" && "bg-(--semantic-color-surface-inverse) font-semibold text-(--semantic-color-text-on-inverse)",
                 p.state === "current" && "bg-primary font-semibold text-primary-foreground",
-                p.state === "todo" && "border border-border text-muted-foreground",
+                p.state === "todo" && "border border-input text-muted-foreground",
               )}
             >
-              {p.state === "done" ? <CheckIcon className="size-3" aria-hidden="true" /> : i + 1}
-            </span>
-            <span className={cn("text-sm", p.state === "current" ? "font-semibold text-(--semantic-color-text-link)" : p.state === "todo" && "text-muted-foreground")}>
               {p.label}
-              <span className="sr-only">{p.state === "done" ? "（已完成）" : p.state === "current" ? "（当前）" : ""}</span>
             </span>
-          </li>
+          </span>
         ))}
-      </ol>
+      </div>
       {(footer || t.voidReason || t.description) && (
         <div className="mt-4 flex flex-col gap-1 text-xs text-muted-foreground">
           {footer && <p className="break-all">{footer}</p>}
@@ -208,7 +234,7 @@ function ProgressPanel({ d }: { d: TicketDetail }) {
           {t.voidReason && <p>作废原因：{t.voidReason}</p>}
         </div>
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -216,7 +242,7 @@ const noteSchema = z.object({ text: z.string().trim().min(1, "备注不能为空
 
 const NOTE_MAX = 2000;
 
-function TimelinePanel({ d, tz, onLost }: { d: TicketDetail; tz: string; onLost: (text: string) => void }) {
+function TimelinePanel({ d, tz, onLost, className }: { d: TicketDetail; tz: string; onLost: (text: string) => void; className?: string }) {
   const qc = useQueryClient();
   const [key, setKey] = useState(newKey);
   const form = useForm<{ text: string }>({ resolver: zodResolver(noteSchema), defaultValues: { text: "" } });
@@ -239,7 +265,7 @@ function TimelinePanel({ d, tz, onLost }: { d: TicketDetail; tz: string; onLost:
     },
   });
   return (
-    <Panel>
+    <section className={cn(CELL, className)}>
       <PanelHeader title="时间线" description="平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致" />
       <ol className="flex flex-col">
         {d.events.map((e) => {
@@ -293,7 +319,7 @@ function TimelinePanel({ d, tz, onLost }: { d: TicketDetail; tz: string; onLost:
           </Button>
         </form>
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -303,7 +329,7 @@ function remindText(t: TicketDetail["ticket"]): string | null {
   return null;
 }
 
-function DuePanel({ d, tz, now }: { d: TicketDetail; tz: string; now: number }) {
+function DuePanel({ d, tz, now, className }: { d: TicketDetail; tz: string; now: number; className?: string }) {
   const t = d.ticket;
   const { openIt } = useDialogParam("due");
   const open = t.status === "open" || t.status === "in_progress" || t.status === "waiting";
@@ -319,57 +345,66 @@ function DuePanel({ d, tz, now }: { d: TicketDetail; tz: string; now: number }) 
           ? "等待中不计时"
           : "这张工单没有时限";
   return (
-    <Panel>
-      <PanelHeader title="时限" description={`来源：${t.dueSource ? DUE_SOURCE_LABEL[t.dueSource] : "无"}`} />
-      <p className={cn("flex items-center gap-2 text-[1.875rem] leading-tight font-semibold tabular-nums", level === "overdue" && "text-destructive", level === "soon" && "text-(--semantic-color-feedback-warning)")}>
+    <section className={cn(CELL, className)}>
+      <PanelHeader title="时限" description={`来源：${t.dueSource ? DUE_SOURCE_LABEL[t.dueSource] : "无"}`}>
+        {d.permissions.canChangeDue ? (
+          <Button variant="outline" size="sm" onClick={openIt}>
+            <CalendarClockIcon />
+            改时限
+          </Button>
+        ) : (
+          open &&
+          t.dueSource === "platform" &&
+          d.permissions.canAssign && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="sm" aria-disabled="true" aria-label="改时限（不可用：平台截止不能改）">
+                  <CalendarClockIcon />
+                  改时限
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>时限来自平台截止字段，不能改</TooltipContent>
+            </Tooltip>
+          )
+        )}
+      </PanelHeader>
+      <p
+        className={cn(
+          "flex items-center gap-2 text-(length:--semantic-typography-figure-font-size) leading-tight font-semibold tabular-nums",
+          level === "overdue" && "text-destructive",
+          level === "soon" && "text-(--semantic-color-feedback-warning)",
+        )}
+      >
         {level === "soon" && <TriangleAlertIcon className="size-5 shrink-0" aria-hidden="true" />}
         {r ? r.text : "—"}
       </p>
       {r && <DueBar ticket={t} now={now} className="mt-3 max-w-none" />}
-      {t.dueAt && (
-        <p className="mt-3 text-sm tabular-nums">
-          {t.dueSource ? DUE_SOURCE_LABEL[t.dueSource] : "截止"} {inTz(t.dueAt, tz, "yyyy-MM-dd HH:mm")}
-        </p>
-      )}
-      <p className="mt-1 text-xs break-words text-muted-foreground">{explain}</p>
-      {d.permissions.canChangeDue ? (
-        <Button variant="outline" size="sm" className="mt-4" onClick={openIt}>
-          <CalendarClockIcon />
-          改时限
-        </Button>
-      ) : (
-        open &&
-        t.dueSource === "platform" &&
-        d.permissions.canAssign && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="outline" size="sm" className="mt-4" aria-disabled="true" aria-label="改时限（不可用：平台截止不能改）">
-                <CalendarClockIcon />
-                改时限
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>时限来自平台截止字段，不能改</TooltipContent>
-          </Tooltip>
-        )
-      )}
-    </Panel>
+      <div className="mt-3 flex flex-col gap-0.5 text-xs">
+        {t.dueAt && (
+          <p className="tabular-nums">
+            {t.dueSource ? DUE_SOURCE_LABEL[t.dueSource] : "截止"} {inTz(t.dueAt, tz, "yyyy-MM-dd HH:mm")}
+          </p>
+        )}
+        <p className="break-words text-muted-foreground">{explain}</p>
+      </div>
+    </section>
   );
 }
 
-function RelatedPanel({ d, tz }: { d: TicketDetail; tz: string }) {
+function RelatedPanel({ d, tz, className }: { d: TicketDetail; tz: string; className?: string }) {
   const { conversation: c, order: o, afterSale: a } = d.related;
   if (!c && !o && !a) {
     return (
-      <Panel>
+      <section className={cn(CELL, className)}>
         <PanelHeader title="关联" />
         <p className="text-sm text-muted-foreground">这张工单没有关联会话或订单。</p>
-      </Panel>
+      </section>
     );
   }
   return (
-    <Panel>
+    <section className={cn(CELL, className)}>
       <PanelHeader title="关联" />
-      <ul className="flex flex-col">
+      <ul className="flex flex-col gap-4">
         {c && (
           <RelatedRow
             title={`会话 · ${c.buyerName}`}
@@ -386,19 +421,19 @@ function RelatedPanel({ d, tz }: { d: TicketDetail; tz: string }) {
           />
         )}
       </ul>
-    </Panel>
+    </section>
   );
 }
 
 function RelatedRow({ title, sub, href, action }: { title: string; sub: string; href?: string; action?: string }) {
   return (
-    <li className="flex items-start justify-between gap-3 border-b border-border py-3 first:pt-0 last:border-0 last:pb-0">
+    <li className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-sm break-all">{title}</p>
-        {sub && <p className="text-xs break-words text-muted-foreground">{sub}</p>}
+        <p className="text-lg leading-snug font-medium break-all tabular-nums">{title}</p>
+        {sub && <p className="mt-1 text-xs break-words text-muted-foreground">{sub}</p>}
       </div>
       {href && action && (
-        <Link href={href} className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline">
+        <Link href={href} className="focus-ring mt-1 inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline">
           {action}
           <ChevronRightIcon className="size-4" aria-hidden="true" />
         </Link>
@@ -407,7 +442,26 @@ function RelatedRow({ title, sub, href, action }: { title: string; sub: string; 
   );
 }
 
-function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
+type StatusAction = Extract<TicketNextAction, { kind: "status" }>;
+
+/** 操作格的瓷砖：去掉按钮自带的圆角与描边，格与格之间用细线分隔 */
+const VALUE_TILE = "h-auto w-full items-start justify-between gap-3 rounded-none border-0 px-5 py-3 text-left whitespace-normal";
+const ICON_TILE = "h-auto min-h-24 w-full flex-col justify-center gap-2 rounded-none border-0 px-2 py-4 text-center text-xs whitespace-normal [&_svg:not([class*='size-'])]:size-6";
+
+/** 瓷砖内容：小标签 + 大字当前值 + 可选的一行小字 */
+function TileValue({ label, labelId, value, sub }: { label: string; labelId?: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-0.5">
+      <span id={labelId} className="text-xs font-normal text-muted-foreground">
+        {label}
+      </span>
+      <span className="text-2xl leading-tight font-semibold break-words">{value}</span>
+      {sub && <span className="text-xs font-normal break-words text-muted-foreground">{sub}</span>}
+    </span>
+  );
+}
+
+function ActionsPanel({ d, me, tz, className }: { d: TicketDetail; me: Me; tz: string; className?: string }) {
   const t = d.ticket;
   const qc = useQueryClient();
   const change = useChangeStatus();
@@ -419,10 +473,11 @@ function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
     qc.invalidateQueries({ queryKey: ["ticket", t.id] });
     qc.invalidateQueries({ queryKey: ["tickets"] });
   };
-  const statusActions = t.nextActions.filter((a) => a.kind === "status");
-  const waiting = statusActions.filter((a) => a.kind === "status" && a.status === "waiting");
-  const primary = statusActions.find((a) => a.kind === "status" && (t.status === "in_progress" ? a.status === "resolved" : a.status === "in_progress"));
-  const resolve = statusActions.find((a) => a.kind === "status" && a.status === "resolved");
+  const statusActions = t.nextActions.filter((a): a is StatusAction => a.kind === "status");
+  const waiting = statusActions.filter((a) => a.status === "waiting");
+  const others = statusActions.filter((a) => a.status !== "waiting");
+  const primary = statusActions.find((a) => (t.status === "in_progress" ? a.status === "resolved" : a.status === "in_progress"));
+  const resolve = statusActions.find((a) => a.status === "resolved");
 
   const options = useQuery({
     queryKey: ["member-options", t.shop.id],
@@ -462,118 +517,163 @@ function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
     if (voidOpen && !canVoidNow) closeVoid();
   }, [voidOpen, canVoidNow, closeVoid]);
 
+  // 状态瓷砖：手动类工单且有可改的状态时是下拉；否则只显示当前状态，已结束的写结束时间或作废原因
+  const canPickStatus = open && !t.platformDriven && d.permissions.canChangeStatus && statusActions.length > 0;
+  const statusSub = !open
+    ? t.status === "void"
+      ? t.voidReason
+      : t.status === "closed"
+        ? inTz(t.closedAt, tz)
+        : inTz(t.resolvedAt, tz)
+    : t.platformDriven && !as && !t.orderId
+      ? "这张售后单没有关联订单，到平台卖家中心处理。"
+      : null;
+  const assigneeRole = options.data?.items.find((m) => m.membershipId === t.assignee?.id)?.role;
+
+  // 右侧图标瓷砖：主操作（芒果填充，每屏一个）在前，作废在最后
+  const tiles: ReactNode[] = [];
+  if (open && t.platformDriven) {
+    if (as) {
+      tiles.push(
+        <Button key="handle" className={ICON_TILE} onClick={() => setHandling(true)}>
+          <HandIcon />
+          处理申请
+        </Button>,
+      );
+      if (t.orderId) {
+        tiles.push(
+          <Button key="order" asChild variant="ghost" className={cn(ICON_TILE, "bg-card")}>
+            <Link href={`/orders?order=${t.orderId}`}>
+              <ArrowUpRightIcon />
+              在订单页查看
+            </Link>
+          </Button>,
+        );
+      }
+    } else if (t.orderId) {
+      tiles.push(
+        <Button key="order" asChild className={ICON_TILE}>
+          <Link href={`/orders?order=${t.orderId}`}>
+            <HandIcon />
+            去订单处理申请
+          </Link>
+        </Button>,
+      );
+    }
+    tiles.push(
+      <Tooltip key="platform-close">
+        <TooltipTrigger asChild>
+          <Button variant="ghost" className={cn(ICON_TILE, "bg-card")} aria-disabled="true" aria-label={`由平台事件关闭（不可用：${PLATFORM_HINT}）`}>
+            <LockIcon />
+            由平台事件关闭
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64">{PLATFORM_HINT}</TooltipContent>
+      </Tooltip>,
+    );
+  } else if (open && d.permissions.canChangeStatus) {
+    if (primary) {
+      tiles.push(
+        <Button key="primary" className={ICON_TILE} onClick={() => run(primary)} disabled={change.isPending}>
+          {change.isPending ? <Spinner className="size-6" /> : primary.status === "resolved" ? <CheckIcon /> : <ArrowRightIcon />}
+          {primary.label}
+        </Button>,
+      );
+    }
+    if (resolve && primary !== resolve) {
+      tiles.push(
+        <Button key="resolve" variant="ghost" className={cn(ICON_TILE, "bg-card")} onClick={() => run(resolve)} disabled={change.isPending}>
+          <CheckIcon />
+          {resolve.label}
+        </Button>,
+      );
+    }
+  }
+  if (open && d.permissions.canVoid) {
+    tiles.push(
+      <Button key="void" variant="ghost" className={cn(ICON_TILE, "bg-card text-destructive")} onClick={voidDlg.openIt}>
+        <BanIcon />
+        作废
+      </Button>,
+    );
+  }
+
   return (
-    <Panel>
-      <PanelHeader title="操作" description={`当前阶段：${statusText(t)}`} />
-      <div className="flex flex-col gap-4">
-        {!open ? (
-          <p className="text-sm text-muted-foreground">
-            {t.status === "void" ? `已作废${t.voidReason ? `：${t.voidReason}` : ""}` : t.status === "closed" ? `已关闭 · ${inTz(t.closedAt, tz)}` : `已解决 · ${inTz(t.resolvedAt, tz)}`}
-          </p>
-        ) : t.platformDriven ? (
-          as ? (
-            <div className="flex flex-col gap-2">
-              <Button className="w-full" onClick={() => setHandling(true)}>
-                <HandIcon />
-                处理申请
-              </Button>
-              {t.orderId && (
-                <Button asChild variant="ghost" size="sm">
-                  <Link href={`/orders?order=${t.orderId}`}>在订单页查看</Link>
+    <section className={cn("flex min-w-0 flex-col border-border", className)}>
+      <div className="px-5 pt-5">
+        <PanelHeader title="操作" description={`当前阶段：${statusText(t)}`} />
+      </div>
+      <div className={cn("grid flex-1 border-t border-border", tiles.length > 0 && "sm:grid-cols-2")}>
+        <div className="flex min-w-0 flex-col">
+          {canPickStatus ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className={VALUE_TILE} disabled={change.isPending}>
+                  <TileValue label="状态" value={statusText(t)} />
+                  <ChevronDownIcon className="mt-0.5 text-muted-foreground" />
                 </Button>
-              )}
-            </div>
-          ) : t.orderId ? (
-            <Button asChild className="w-full">
-              <Link href={`/orders?order=${t.orderId}`}>
-                <HandIcon />
-                去订单处理申请
-              </Link>
-            </Button>
-          ) : (
-            <p className="text-sm text-muted-foreground">这张售后单没有关联订单，到平台卖家中心处理。</p>
-          )
-        ) : d.permissions.canChangeStatus ? (
-          <div className="flex flex-col gap-2">
-            {primary && primary.kind === "status" && (
-              <Button className="w-full" onClick={() => run(primary)} disabled={change.isPending}>
-                {change.isPending && <Spinner />}
-                {primary.label}
-              </Button>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" disabled={change.isPending}>
-                    {t.status === "waiting" ? "改等待对象" : "等待中"}
-                    <ChevronDownIcon />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {waiting.map((a) =>
-                    a.kind === "status" ? (
-                      <DropdownMenuItem key={a.label} onSelect={() => run(a)}>
-                        {a.waitingOn ? WAITING_LABEL[a.waitingOn] : a.label}
-                      </DropdownMenuItem>
-                    ) : null,
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {resolve && resolve.kind === "status" && primary !== resolve && (
-                <Button variant="outline" size="sm" onClick={() => run(resolve)} disabled={change.isPending}>
-                  <CheckIcon />
-                  {resolve.label}
-                </Button>
-              )}
-            </div>
-          </div>
-        ) : null}
-
-        <Field>
-          <FieldLabel htmlFor="ticket-assignee">负责人</FieldLabel>
-          {d.permissions.canAssign ? (
-            <Select value={t.assignee?.id ?? ""} onValueChange={(v) => assign.mutate(v)} disabled={assign.isPending}>
-              <SelectTrigger id="ticket-assignee" className="w-full">
-                <SelectValue placeholder="未指派" />
-              </SelectTrigger>
-              <SelectContent>
-                {t.assignee && !(options.data?.items ?? []).some((m) => m.membershipId === t.assignee!.id) && <SelectItem value={t.assignee.id}>{t.assignee.name}</SelectItem>}
-                {(options.data?.items ?? []).map((m) => (
-                  <SelectItem key={m.membershipId} value={m.membershipId}>
-                    {m.name}
-                    <span className="text-muted-foreground"> · {ROLE_LABEL[m.role]}</span>
-                  </SelectItem>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {others.map((a) => (
+                  <DropdownMenuItem key={a.label} onSelect={() => run(a)}>
+                    {a.label}
+                  </DropdownMenuItem>
                 ))}
-              </SelectContent>
-            </Select>
+                {others.length > 0 && waiting.length > 0 && <DropdownMenuSeparator />}
+                {waiting.length > 0 && <DropdownMenuLabel>{t.status === "waiting" ? "改等待对象" : "等待中"}</DropdownMenuLabel>}
+                {waiting.map((a) => (
+                  <DropdownMenuItem key={a.label} onSelect={() => run(a)}>
+                    {a.waitingOn ? WAITING_LABEL[a.waitingOn] : a.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
-            <p id="ticket-assignee" className="text-sm">
-              {t.assignee?.name ?? "未指派"}
-              {t.assignee?.id === me.active.membershipId ? "（本人）" : ""}
-            </p>
+            <div className="px-5 py-3">
+              <TileValue label="状态" value={statusText(t)} sub={statusSub} />
+            </div>
           )}
-          {d.permissions.canAssign && <FieldDescription>只列负责这家店的成员；改派后通知新负责人</FieldDescription>}
-        </Field>
-
-        {open && (t.platformDriven || d.permissions.canVoid) && (
-          <div className="flex flex-wrap gap-2">
-            {t.platformDriven && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="sm" aria-disabled="true" aria-label={`由平台事件关闭（不可用：${PLATFORM_HINT}）`}>
-                    <LockIcon />
-                    由平台事件关闭
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-64">{PLATFORM_HINT}</TooltipContent>
-              </Tooltip>
+          <div className="border-t border-border">
+            {d.permissions.canAssign ? (
+              <>
+                <Select value={t.assignee?.id ?? ""} onValueChange={(v) => assign.mutate(v)} disabled={assign.isPending}>
+                  <SelectTrigger
+                    id="ticket-assignee"
+                    aria-labelledby="ticket-assignee-label"
+                    aria-describedby="ticket-assignee-desc"
+                    className={cn(VALUE_TILE, "bg-transparent data-[size=default]:h-auto")}
+                  >
+                    <TileValue
+                      label="负责人"
+                      labelId="ticket-assignee-label"
+                      value={<SelectValue placeholder="未指派">{t.assignee?.name}</SelectValue>}
+                      sub={assigneeRole ? ROLE_LABEL[assigneeRole] : undefined}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {t.assignee && !(options.data?.items ?? []).some((m) => m.membershipId === t.assignee!.id) && <SelectItem value={t.assignee.id}>{t.assignee.name}</SelectItem>}
+                    {(options.data?.items ?? []).map((m) => (
+                      <SelectItem key={m.membershipId} value={m.membershipId}>
+                        {m.name}
+                        <span className="text-muted-foreground"> · {ROLE_LABEL[m.role]}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p id="ticket-assignee-desc" className="px-5 pb-3 text-xs text-muted-foreground">
+                  只列负责这家店的成员；改派后通知新负责人
+                </p>
+              </>
+            ) : (
+              <div className="px-5 py-3">
+                <TileValue label="负责人" value={`${t.assignee?.name ?? "未指派"}${t.assignee?.id === me.active.membershipId ? "（本人）" : ""}`} />
+              </div>
             )}
-            {d.permissions.canVoid && (
-              <Button variant="destructive" size="sm" onClick={voidDlg.openIt}>
-                <BanIcon />
-                作废
-              </Button>
-            )}
+          </div>
+        </div>
+        {tiles.length > 0 && (
+          <div className={cn("grid gap-px border-t border-border bg-border sm:border-t-0 sm:border-l", tiles.length > 1 && "grid-cols-2 [&>:last-child:nth-child(odd)]:col-span-2")}>
+            {tiles}
           </div>
         )}
       </div>
@@ -601,7 +701,7 @@ function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
       </ConfirmDialog>
       <ReturnReviewSheet open={handling && as?.kind === "return"} onOpenChange={setHandling} afterSaleId={as?.id ?? null} onDone={refresh} />
       <CancelRequestDialog open={handling && as?.kind === "cancel"} onOpenChange={setHandling} afterSaleId={as?.id ?? null} onDone={refresh} />
-    </Panel>
+    </section>
   );
 }
 

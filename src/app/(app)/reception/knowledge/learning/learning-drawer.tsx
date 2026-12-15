@@ -51,7 +51,7 @@ const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 const sortKeys = (v: unknown): unknown =>
   Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, sortKeys(x)])) : v;
 const stableJson = (v: unknown) => JSON.stringify(sortKeys(v));
-const cardHref = (id: string) => `/reception/knowledge?tab=cards&card=${id}`;
+const cardHref = (id: string) => `/knowledge?tab=cards&card=${id}`;
 
 export function LearningDrawer({ me }: { me: Me }) {
   const { params, update } = useUrlParams();

@@ -30,6 +30,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     <div
       ref={ref}
       data-slot="table-container"
+      data-hscroll="intended"
       data-overflow-end={overflowEnd || undefined}
       className="relative w-full overflow-x-auto data-[overflow-end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]"
     >
