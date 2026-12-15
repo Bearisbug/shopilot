@@ -255,7 +255,7 @@ function ModuleLink({ mod, active, iconOnly, compact }: { mod: NavModule; active
 }
 
 function Dot({ onIcon = false }: { onIcon?: boolean }) {
-  return <span aria-hidden className={cn("absolute size-2 rounded-full bg-(--semantic-color-dashboard-red-text) ring-1 ring-card", onIcon ? "-top-0.5 -right-1.5" : "top-1 right-1")} />;
+  return <span aria-hidden className={cn("absolute size-2 rounded-full bg-(--semantic-color-dashboard-red-text) ring-1 ring-card forced-colors:bg-[CanvasText] forced-colors:ring-[Canvas] forced-colors:forced-color-adjust-none", onIcon ? "-top-0.5 -right-1.5" : "top-1 right-1")} />;
 }
 
 function MoreMenu({ mods, me, unread, mobile = false }: { mods: NavModule[]; me?: Me; unread?: number; mobile?: boolean }) {

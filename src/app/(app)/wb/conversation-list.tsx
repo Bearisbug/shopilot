@@ -89,8 +89,8 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   return (
     <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-card", className)}>
       <div className="shrink-0 space-y-2 border-b px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <h1 className="flex shrink-0 items-center gap-1.5 text-sm font-semibold max-md:sr-only">
+        <div className="group/lookup flex items-center gap-2">
+          <h1 className={cn("flex shrink-0 items-center gap-1.5 text-sm font-semibold group-focus-within/lookup:sr-only max-md:sr-only", term && "sr-only")}>
             {VIEW_LABEL[view]}
             {counts?.[view] ? <span className="text-xs font-medium text-muted-foreground tabular-nums">{counts[view]}</span> : null}
           </h1>
