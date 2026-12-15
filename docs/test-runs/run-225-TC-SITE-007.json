@@ -1,0 +1,567 @@
+{
+  "run": "RUN-225",
+  "test": "TC-SITE-007",
+  "environment": "https://shopilot.live",
+  "commit": "179b65a131d0ad7792acc2ea22c400e4445dac0b",
+  "actions": "https://github.com/Bearisbug/shopilot/actions/runs/49640105948",
+  "startedAt": "2026-12-15T20:41:43.372Z",
+  "completedAt": "2026-12-15T20:42:04.542Z",
+  "scope": "公开示例与认证入口，不提交表单。",
+  "result": "通过",
+  "chrome": {
+    "zh": {
+      "row": {
+        "locale": "zh",
+        "steps": [
+          "home loaded",
+          "home heading",
+          "hero image",
+          "home identity and width",
+          "original Malay",
+          "localized message",
+          "original restored",
+          "same buyer in demo",
+          "demo in view",
+          "demo identity and width",
+          "select /minh\\.tran/",
+          "other conversation",
+          "select /aisyah\\.h/",
+          "first conversation restored",
+          "signup form",
+          "empty signup",
+          "signup brand",
+          "signup identity and width",
+          "login form",
+          "empty login",
+          "login brand",
+          "login identity and width",
+          "auth aligned"
+        ],
+        "stages": [
+          {
+            "kind": "home",
+            "url": "/",
+            "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+            "over": 0,
+            "heading": "多家店铺， 一个收件箱。",
+            "width": 1440,
+            "theme": "light"
+          },
+          {
+            "kind": "demo",
+            "url": "/#demo",
+            "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+            "over": 0,
+            "heading": "多家店铺， 一个收件箱。",
+            "width": 1440,
+            "theme": "light"
+          },
+          {
+            "kind": "signup",
+            "url": "/signup",
+            "title": "注册商户 · Shopilot",
+            "over": 0,
+            "heading": "注册商户",
+            "width": 1440,
+            "theme": "light"
+          },
+          {
+            "kind": "login",
+            "url": "/login",
+            "title": "登录 · Shopilot",
+            "over": 0,
+            "heading": "登录 Shopilot",
+            "width": 1440,
+            "theme": "light"
+          }
+        ],
+        "signup": [
+          720,
+          336,
+          40
+        ],
+        "login": [
+          720,
+          336,
+          40
+        ]
+      },
+      "log": {
+        "errors": 0,
+        "writes": 0,
+        "merchantCalls": 0,
+        "badHttp": 0,
+        "external": 0
+      }
+    },
+    "en": {
+      "row": {
+        "locale": "en",
+        "steps": [
+          "home loaded",
+          "home heading",
+          "hero image",
+          "home identity and width",
+          "original Malay",
+          "localized message",
+          "original restored",
+          "same buyer in demo",
+          "demo in view",
+          "demo identity and width",
+          "select /minh\\.tran/",
+          "other conversation",
+          "select /aisyah\\.h/",
+          "first conversation restored",
+          "signup form",
+          "empty signup",
+          "signup brand",
+          "signup identity and width",
+          "login form",
+          "empty login",
+          "login brand",
+          "login identity and width",
+          "auth aligned"
+        ],
+        "stages": [
+          {
+            "kind": "home",
+            "url": "/en",
+            "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+            "over": 0,
+            "heading": "Every shop. One inbox.",
+            "width": 1440,
+            "theme": "light"
+          },
+          {
+            "kind": "demo",
+            "url": "/en#demo",
+            "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+            "over": 0,
+            "heading": "Every shop. One inbox.",
+            "width": 1440,
+            "theme": "light"
+          },
+          {
+            "kind": "signup",
+            "url": "/signup",
+            "title": "注册商户 · Shopilot",
+            "over": 0,
+            "heading": "注册商户",
+            "width": 1440,
+            "theme": "light"
+          },
+          {
+            "kind": "login",
+            "url": "/login",
+            "title": "登录 · Shopilot",
+            "over": 0,
+            "heading": "登录 Shopilot",
+            "width": 1440,
+            "theme": "light"
+          }
+        ],
+        "signup": [
+          720,
+          336,
+          40
+        ],
+        "login": [
+          720,
+          336,
+          40
+        ]
+      },
+      "log": {
+        "errors": 0,
+        "writes": 0,
+        "merchantCalls": 0,
+        "badHttp": 0,
+        "external": 0
+      }
+    }
+  },
+  "browserFlows": [
+    {
+      "id": "en-390-dark",
+      "locale": "en",
+      "steps": [
+        "home loaded",
+        "home heading",
+        "hero image",
+        "home identity and width",
+        "original Malay",
+        "localized message",
+        "original restored",
+        "same buyer in demo",
+        "demo in view",
+        "demo identity and width",
+        "select /minh\\.tran/",
+        "other conversation",
+        "select /aisyah\\.h/",
+        "first conversation restored",
+        "signup form",
+        "empty signup",
+        "signup brand",
+        "signup identity and width",
+        "login form",
+        "empty login",
+        "login brand",
+        "login identity and width",
+        "auth aligned"
+      ],
+      "stages": [
+        {
+          "kind": "home",
+          "url": "/en",
+          "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+          "over": 0,
+          "heading": "Every shop. One inbox.",
+          "width": 390,
+          "theme": "dark"
+        },
+        {
+          "kind": "demo",
+          "url": "/en#demo",
+          "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+          "over": 0,
+          "heading": "Every shop. One inbox.",
+          "width": 390,
+          "theme": "dark"
+        },
+        {
+          "kind": "signup",
+          "url": "/signup",
+          "title": "注册商户 · Shopilot",
+          "over": 0,
+          "heading": "注册商户",
+          "width": 390,
+          "theme": "dark"
+        },
+        {
+          "kind": "login",
+          "url": "/login",
+          "title": "登录 · Shopilot",
+          "over": 0,
+          "heading": "登录 Shopilot",
+          "width": 390,
+          "theme": "dark"
+        }
+      ],
+      "signup": [
+        195,
+        302,
+        44
+      ],
+      "login": [
+        195,
+        302,
+        44
+      ]
+    },
+    {
+      "id": "zh-1440-light",
+      "locale": "zh",
+      "steps": [
+        "home loaded",
+        "home heading",
+        "hero image",
+        "home identity and width",
+        "original Malay",
+        "localized message",
+        "original restored",
+        "same buyer in demo",
+        "demo in view",
+        "demo identity and width",
+        "select /minh\\.tran/",
+        "other conversation",
+        "select /aisyah\\.h/",
+        "first conversation restored",
+        "signup form",
+        "empty signup",
+        "signup brand",
+        "signup identity and width",
+        "login form",
+        "empty login",
+        "login brand",
+        "login identity and width",
+        "auth aligned"
+      ],
+      "stages": [
+        {
+          "kind": "home",
+          "url": "/",
+          "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+          "over": 0,
+          "heading": "多家店铺， 一个收件箱。",
+          "width": 1440,
+          "theme": "light"
+        },
+        {
+          "kind": "demo",
+          "url": "/#demo",
+          "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+          "over": 0,
+          "heading": "多家店铺， 一个收件箱。",
+          "width": 1440,
+          "theme": "light"
+        },
+        {
+          "kind": "signup",
+          "url": "/signup",
+          "title": "注册商户 · Shopilot",
+          "over": 0,
+          "heading": "注册商户",
+          "width": 1440,
+          "theme": "light"
+        },
+        {
+          "kind": "login",
+          "url": "/login",
+          "title": "登录 · Shopilot",
+          "over": 0,
+          "heading": "登录 Shopilot",
+          "width": 1440,
+          "theme": "light"
+        }
+      ],
+      "signup": [
+        720,
+        336,
+        40
+      ],
+      "login": [
+        720,
+        336,
+        40
+      ]
+    },
+    {
+      "id": "en-1440-dark",
+      "locale": "en",
+      "steps": [
+        "home loaded",
+        "home heading",
+        "hero image",
+        "home identity and width",
+        "original Malay",
+        "localized message",
+        "original restored",
+        "same buyer in demo",
+        "demo in view",
+        "demo identity and width",
+        "select /minh\\.tran/",
+        "other conversation",
+        "select /aisyah\\.h/",
+        "first conversation restored",
+        "signup form",
+        "empty signup",
+        "signup brand",
+        "signup identity and width",
+        "login form",
+        "empty login",
+        "login brand",
+        "login identity and width",
+        "auth aligned"
+      ],
+      "stages": [
+        {
+          "kind": "home",
+          "url": "/en",
+          "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+          "over": 0,
+          "heading": "Every shop. One inbox.",
+          "width": 1440,
+          "theme": "dark"
+        },
+        {
+          "kind": "demo",
+          "url": "/en#demo",
+          "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+          "over": 0,
+          "heading": "Every shop. One inbox.",
+          "width": 1440,
+          "theme": "dark"
+        },
+        {
+          "kind": "signup",
+          "url": "/signup",
+          "title": "注册商户 · Shopilot",
+          "over": 0,
+          "heading": "注册商户",
+          "width": 1440,
+          "theme": "dark"
+        },
+        {
+          "kind": "login",
+          "url": "/login",
+          "title": "登录 · Shopilot",
+          "over": 0,
+          "heading": "登录 Shopilot",
+          "width": 1440,
+          "theme": "dark"
+        }
+      ],
+      "signup": [
+        720,
+        336,
+        40
+      ],
+      "login": [
+        720,
+        336,
+        40
+      ]
+    },
+    {
+      "id": "zh-390-light",
+      "locale": "zh",
+      "steps": [
+        "home loaded",
+        "home heading",
+        "hero image",
+        "home identity and width",
+        "original Malay",
+        "localized message",
+        "original restored",
+        "same buyer in demo",
+        "demo in view",
+        "demo identity and width",
+        "select /minh\\.tran/",
+        "other conversation",
+        "select /aisyah\\.h/",
+        "first conversation restored",
+        "signup form",
+        "empty signup",
+        "signup brand",
+        "signup identity and width",
+        "login form",
+        "empty login",
+        "login brand",
+        "login identity and width",
+        "auth aligned"
+      ],
+      "stages": [
+        {
+          "kind": "home",
+          "url": "/",
+          "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+          "over": 0,
+          "heading": "多家店铺， 一个收件箱。",
+          "width": 390,
+          "theme": "light"
+        },
+        {
+          "kind": "demo",
+          "url": "/#demo",
+          "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+          "over": 0,
+          "heading": "多家店铺， 一个收件箱。",
+          "width": 390,
+          "theme": "light"
+        },
+        {
+          "kind": "signup",
+          "url": "/signup",
+          "title": "注册商户 · Shopilot",
+          "over": 0,
+          "heading": "注册商户",
+          "width": 390,
+          "theme": "light"
+        },
+        {
+          "kind": "login",
+          "url": "/login",
+          "title": "登录 · Shopilot",
+          "over": 0,
+          "heading": "登录 Shopilot",
+          "width": 390,
+          "theme": "light"
+        }
+      ],
+      "signup": [
+        195,
+        302,
+        44
+      ],
+      "login": [
+        195,
+        302,
+        44
+      ]
+    }
+  ],
+  "viewportChecks": [
+    {
+      "tag": "zh",
+      "href": "/",
+      "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+      "darkApplied": true,
+      "pass": [
+        "1440x900 light",
+        "768x1024 light",
+        "390x844 light",
+        "320x568 light",
+        "1440x900 dark",
+        "768x1024 dark",
+        "390x844 dark",
+        "320x568 dark"
+      ],
+      "fail": []
+    },
+    {
+      "tag": "en",
+      "href": "/en",
+      "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+      "darkApplied": true,
+      "pass": [
+        "1440x900 light",
+        "768x1024 light",
+        "390x844 light",
+        "320x568 light",
+        "1440x900 dark",
+        "768x1024 dark",
+        "390x844 dark",
+        "320x568 dark"
+      ],
+      "fail": []
+    },
+    {
+      "tag": "login",
+      "href": "/login",
+      "title": "登录 · Shopilot",
+      "darkApplied": true,
+      "pass": [
+        "1440x900 light",
+        "768x1024 light",
+        "390x844 light",
+        "320x568 light",
+        "1440x900 dark",
+        "768x1024 dark",
+        "390x844 dark",
+        "320x568 dark"
+      ],
+      "fail": []
+    },
+    {
+      "tag": "signup",
+      "href": "/signup",
+      "title": "注册商户 · Shopilot",
+      "darkApplied": true,
+      "pass": [
+        "1440x900 light",
+        "768x1024 light",
+        "390x844 light",
+        "320x568 light",
+        "1440x900 dark",
+        "768x1024 dark",
+        "390x844 dark",
+        "320x568 dark"
+      ],
+      "fail": []
+    }
+  ],
+  "consoleErrors": 0,
+  "merchantApiCalls": 0,
+  "writes": 0,
+  "imagesVerified": 7
+}

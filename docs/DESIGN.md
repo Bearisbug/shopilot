@@ -13,7 +13,7 @@
 | Owner | 产品负责人：用户；实现：「Shopilot 实现」会话 |
 | 评审人 | 用户 |
 | 最后更新 | 2026-12-16 |
-| 关联 | [开发入口](../README.md) · [测试](TEST.md) · [角色](roles.md) · [视觉](../brand/DESIGN.md) · [契约](../src/contracts/) · [部署](DEPLOY.md) |
+| 关联 | [开发环境](TEST.md#3-环境与前置) · [测试](TEST.md) · [角色](roles.md) · [视觉](../brand/DESIGN.md) · [契约](../src/contracts/) · [部署](DEPLOY.md) |
 | 链路层 | 部分 |
 
 <details>
@@ -137,7 +137,7 @@
 | 2026-10-12 | v1.3 | §19 两个 Gherkin 跟上 v1.2（阶段判定改为「镜像尚未同步」、安全策略页不含本人设备）；§14 `/errors/expired` 补 `invalid`（含重发后作废的旧链接） | 实现会话 |
 | 2026-10-14 | v1.10 | 用户要求去掉侧栏底部的出稿用量卡（展开态卡片与收起态图标）：§13 侧栏说明删去该项；`API-NAV-001` 删去 `usage` 键，用量只在 `PAGE-BILLING` 查看与加购 | 实现会话 |
 | 2026-10-14 | v1.9 | RUN-005 失败项回写：会话右栏 10 秒轮询（`API-CONV-003`，与 §19「10 秒内」一致）；删除买家数据不退回出稿用量，用量页单独注明被删部分（`API-BILL-001`）；售中提示词默认正文要求写明订单号 | 实现会话 |
-| 2026-10-14 | v1.8 | 全面评审后的修复回写（评审与修复记录见 [review-2026-10-13.md](archive/review-2026-10-13.md)）：工作台右栏改按工作台宽度收成抽屉（REQ-CONV-003、§19）；登录两步验证可改用备用码、开启时显示二维码（`API-AUTH-008`、`PAGE-LOGIN`、`PAGE-ACCOUNT-SECURITY`）；会话内开票只能选本买家的订单，服务端校验（`API-INV-002` 409）；开票图片发到聊天后作废待审草稿（11.2）；`API-NAV-001` 的需处理店数与 /shops 同口径；改角色不清空负责店铺（`API-TEAM-007`）；新增 404 页（`PAGE-NOT-FOUND`）；工作台与售后弹层的页态（`PAGE-WB`、`PAGE-WB-INVOICE`）；§28 登记 26 条待拍板的设计提案 | 实现会话 |
+| 2026-10-14 | v1.8 | 全面评审后的修复回写（评审与修复记录见 [review-2026-10-13.md](https://github.com/Bearisbug/shopilot/blob/ed714b47997fca0e110b5dfb35a63724271b1b15/docs/review-2026-10-13.md)）：工作台右栏改按工作台宽度收成抽屉（REQ-CONV-003、§19）；登录两步验证可改用备用码、开启时显示二维码（`API-AUTH-008`、`PAGE-LOGIN`、`PAGE-ACCOUNT-SECURITY`）；会话内开票只能选本买家的订单，服务端校验（`API-INV-002` 409）；开票图片发到聊天后作废待审草稿（11.2）；`API-NAV-001` 的需处理店数与 /shops 同口径；改角色不清空负责店铺（`API-TEAM-007`）；新增 404 页（`PAGE-NOT-FOUND`）；工作台与售后弹层的页态（`PAGE-WB`、`PAGE-WB-INVOICE`）；§28 登记 26 条待拍板的设计提案 | 实现会话 |
 | 2026-10-13 | v1.7 | 用 OBSBOT 现网 token 只读联调真实 Shopee、TikTok 后回写：平台系统消息的归一规则（§9 发送方、消息类型）；Shopee 拉取的历史消息同样带平台译文（REQ-CONV-008、§9 译文来源）；§28 风险更新读接口实测结果 | 实现会话 |
 | 2026-10-12 | v1.6 | RUN-002 失败项的修复回写：并发认领的败方按角色区分（组长以上刷新为只读，员工提示「X 已认领」并回列表，§19、`PAGE-WB`）；`API-AUTH-006` 加 `active.disconnectedShops`，已断开的店留在会话、订单的店铺筛选里；`API-TEAM-001` 的「在线」须有未过期的登录会话；auto 转人工的安抚句不更新 `last_agent_at`（不清零等待）；被限频的登录尝试不记失败、不计入锁定（`API-AUTH-002`）；`API-NAV-001` 补 `team`、`done` 计数与 `shopsAttention`，非管理员不返回 `usage` 键；工单详情的「处理申请」与平台事件来源（`PAGE-TICKET`）；工作台分组计数为 0 不显示数字（`PAGE-WB`） | 实现会话 |
 | 2026-10-12 | v1.5 | RUN-001 失败项的修复回写：登录时拒绝被停用的成员（`API-AUTH-002` 403 `member_disabled`）；重置密码令牌区分 `used` / `expired` / `invalid`，成功后回登录页（`API-AUTH-005`）；`API-TEAM-001` 返回结构按实现写为 `members`、`invitations`、`stats`；TikTok `RETURN_OR_REFUND_REQUEST_SUCCESS` 改为「等待平台 · 退款中」，`_COMPLETE` 才解决（11.4）；删除买家数据时订单镜像去掉买家身份，返回补 `orders`（`API-SET-009`）；Shopee 平台译文只来自推送 code 10 的 `content.translation`（REQ-CONV-008）；模拟平台：退款批准后紧接着打款到 COMPLETE，重复授权不作废旧 token（`API-MOCK-002`、`API-MOCK-003`），新增模拟商户自有系统的推送接收端 `API-MOCK-009` | 实现会话 |
@@ -8344,7 +8344,7 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 | 已决 | 审计日志、登录记录不随数据保留期清理（§15 的 2 年 / 1 年保留本期不做清理任务）；`merchant.purge` 保留商户行与审计日志 | 实现 | 上线前 |
 | 假设 | 超量单价（基础 0.04 / 成长 0.03 / 专业 0.02 美元每次）；超量预算是上限，超量费将超过预算时停止出稿；年付周期额度 = 月额度 × 12；用量提醒接收人限启用管理员 | 用户 | 定价时 |
 | 已决 | 时区修改立即生效（原定次日 00:00 生效需要「待生效时区」字段，本期不做） | 用户 | 交付时确认 |
-| Open Question | [10 月评审](archive/review-2026-10-13.md)有 26 项设计提案、25 项暂缓，优先核对发票合计、售后动作和会话工单关联三项 P1 | 用户 | 下一轮迭代前 |
+| Open Question | [10 月评审](https://github.com/Bearisbug/shopilot/blob/ed714b47997fca0e110b5dfb35a63724271b1b15/docs/review-2026-10-13.md)有 26 项设计提案、25 项暂缓，优先核对发票合计、售后动作和会话工单关联三项 P1 | 用户 | 下一轮迭代前 |
 | 已决 | 删除买家数据时订单镜像不删、只去掉买家身份（订单与售后是交易记录，工单与看板还在用）；平台上该订单之后再变化时同步会带回平台给的买家信息 | 用户 | 交付时确认（v1.5） |
 | 已决 | TikTok 退货到 `RETURN_OR_REFUND_REQUEST_SUCCESS` 时工单「等待中 · 退款中」，`_COMPLETE` 才解决（平台文档：SUCCESS 是退款批准，打款后转 COMPLETE） | 实现 | 已定（v1.5） |
 | 已决 | 看板人工首响只算从工作时间内开始等待的段（`segment.first_reply_in_hours`，首次人工回复时按首条买家消息时刻判定）；平台口径指标存 7 天、30 天、本月、上月四个窗口，「近 90 天」显示近 30 天并注明 | 实现 | 已定（v1.4） |

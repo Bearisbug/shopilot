@@ -8,11 +8,11 @@
 | --- | --- |
 | 部署目标 | `server-docker` |
 | 服务器 | shopilot-prod · AWS ap-east-1（香港）· EC2 m7g.large（2 vCPU / 8 GB，ARM）· 100 GB gp3 · 固定公网 IP（即 `dig +short shopilot.live`）· AWS profile `kando`。实例、磁盘、固定 IP、安全组都带标签 `project=shopilot`，ID 用 `aws ec2 describe-instances --profile kando --region ap-east-1 --filters Name=tag:project,Values=shopilot` 这类命令查 |
-| SSH | `ssh -i ~/.ssh/shopilot-hk.pem deploy@shopilot.live`（应用操作）；`ubuntu@` 同一把密钥（系统维护，有 sudo）。安全组 `shopilot-web` 的 22 端口只放行管理员当前 IP，换网络后要先在安全组加新 IP |
+| SSH | `ssh -i ~/.ssh/shopilot-hk.pem deploy@shopilot.live`（应用操作）；`ubuntu@` 同一把密钥（系统维护，有 sudo）。安全组 `shopilot-web` 的 22 端口按来源 IP 放行。部署时由 CI 临时放行运行器并在结束时收回。人工维护前先检查已有授权 |
 | 应用目录 | `/srv/shopilot/`：`compose.yaml`、`.env`（`TAG=` 版本指针）、`.env.production`（运行时配置与密钥）、`.last_good`、`backup.sh`、`remote.sh`、`backups/`、`build/`（发布时同步的源码） |
 | 镜像 | 在服务器上原生构建（ARM），不推镜像仓库：`shopilot:<TAG>`，`TAG` = commit 哈希，只留最新 5 个。接入 git 之前的两个版本 TAG 是 `<日期-时分>-<源码指纹>` |
 | 发布策略 | recreate 单实例（降级，原因见 LAUNCH.md 遗留登记） |
-| 代码仓库 | `github.com/Bearisbug/shopilot`（私有），默认分支 `main` |
+| 代码仓库 | [Bearisbug/shopilot](https://github.com/Bearisbug/shopilot)（公开），默认分支 `main`。内部评审材料、录屏和运行环境配置保留在仓库外 |
 | CI | GitHub Actions `.github/workflows/deploy.yml`；环境契约 = 仓库根 `deploy.yaml`。部署时经 AWS OIDC 角色 `shopilot-gha-deploy`（ARN 在仓库变量 `AWS_DEPLOY_ROLE_ARN`）给本次 runner IP 临时放行安全组（仓库变量 `DEPLOY_SG_ID`）的 22 端口，结束时收回 |
 | Synco 编排 | 未挂接 |
 | 进程 | `web`（Next，容器 3000）、`worker`（pg-boss 后台任务）、`db`（PostgreSQL 17 + pgvector，预加载 pg_stat_statements，不发布宿主端口）；数据卷 `shopilot_pgdata`、`shopilot_appdata`（上传、发票、导出包，挂在 `/data`） |
@@ -114,3 +114,4 @@ scp -i ~/.ssh/shopilot-hk.pem deploy/compose.yaml deploy/backup.sh deploy/remote
 | 2026-12-02 | 今日看板（入口暂不开放）、经验卡改版、问答多语言与手机端修复 | push `ab81885`（设计文档 v1.41–v1.48）触发的 run 46818100775 全绿，质量门 05:34–05:38、部署 05:38–05:45（UTC）；切换前备份 `20261202-1342`，迁移 0022 新建 `assessment_target` 表、0023 给 `experience_card_version` 加 `benefits` 列并把已有整卡问答写进第 1 步、0024 给 `knowledge_qa` 加 `answer_variants`（默认空数组），都只加表、加列或给 JSON 补键，旧版本可在新表结构上运行；web 05:44:36 重建、05:44:42 健康，worker 05:44:44 健康；对外健康检查返回 `ab81885`、`db: ok` |
 | 2026-12-15 | 工作台底栏、官网、质检、买家之声、多语言知识库、JEV 判分与 Shopee 会话核对 | [a7b66c6 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49455725389)。香港生产环境先备份，迁移 0025 新增质检 2 表与 VOC 3 表。判分验证、会话补抓及幂等复查通过。线上公开页验证见 RUN-102。回滚应用保留新表。 |
 | 2026-12-15 | Shopee 来信与可见历史消息优先采用 DeepSeek 译文 | [e05926f 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49457250534)。复用现有翻译配置，无新增表。健康检查和公开页验证见 RUN-103。 |
+| 2026-12-16 | 官网、认证页与客服工作区改版 | [`179b65a` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49640105948)。714 项自动化测试、类型检查和构建通过。切换前完成备份 `20261216-0439`，无新增数据库迁移。香港时间 04:41:32 首次探测到新版。239 次健康探测中，单实例切换时连续 3 次返回 503，前后健康响应相隔约 8 秒。随后 23 次均返回新版且数据库正常。Web 和 Worker 已启动，确认版本后撤销运行器的临时 SSH 规则。[RUN-225 公开页冒烟](test-runs/run-225-TC-SITE-007.json)通过。 |
