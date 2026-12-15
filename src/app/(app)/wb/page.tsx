@@ -3,7 +3,7 @@ import { ListFilterIcon, MessagesSquareIcon, SearchIcon, SparklesIcon } from "lu
 const TIPS = [
   { icon: MessagesSquareIcon, text: "待认领的会话按买家等待时间置顶，超过接待时限的会标出警示。" },
   { icon: SparklesIcon, text: "AI 草稿里的会话可以原样发送、改后发送或忽略。" },
-  { icon: SearchIcon, text: "列表上方的搜索框在已载入的会话里找买家、店铺或最新消息。" },
+  { icon: SearchIcon, text: "输入买家名或订单号可跨分组查找，按回车搜索全部可见店铺。" },
   { icon: ListFilterIcon, text: "按平台、店铺筛选会写进地址，刷新和分享链接都会保留。" },
 ];
 

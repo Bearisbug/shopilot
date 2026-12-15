@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardListIcon, FilterXIcon, InboxIcon, PinIcon, SearchIcon, SearchXIcon, TimerIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ClipboardListIcon, FilterXIcon, InboxIcon, PinIcon, SearchIcon, TimerIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,6 +17,7 @@ import { useMe } from "@/hooks/use-me";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { BuyerSearchResults } from "./buyer-search-results";
 import { Avatar, listPoll, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
 
 const VIEWS: ConvView[] = ["queue", "ai", "mine", "team", "done"];
@@ -78,9 +79,11 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   for (const page of list.data?.pages ?? []) for (const x of page.items) if (!byId.has(x.id)) byId.set(x.id, x);
   const loaded = [...byId.values()];
   const filtered = platform !== "all" || shopId !== "all";
-  // 本地搜索只在已载入的会话里找（买家名、店铺名、最新摘要），不发请求、不进地址栏
+  // 即时匹配已载入的会话，跨分组查找不依赖列表分页。只有打开全局搜索才把关键词写入地址栏。
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
+  const term = query.trim();
+  const q = term.toLowerCase();
+  const searchHref = `/search?q=${encodeURIComponent(term)}`;
   const items = q ? loaded.filter((x) => [x.buyerName, x.shop.name, x.preview].some((t) => t.toLowerCase().includes(q))) : loaded;
 
   return (
@@ -95,20 +98,27 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
             <SearchIcon className="pointer-events-none absolute top-1/2 z-10 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Escape" && query) {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (e.key === "Enter" && term) {
+                  e.preventDefault();
+                  router.push(searchHref);
+                } else if (e.key === "Escape" && query) {
                   e.preventDefault();
                   setQuery("");
                 }
               }}
-              placeholder="搜索会话"
-              aria-label="在已载入的会话里搜索买家、店铺或最新消息"
-              className="h-8 border-transparent bg-muted pr-8 pl-8 shadow-none md:text-xs [&::-webkit-search-cancel-button]:hidden"
+              placeholder="搜买家、订单号或消息"
+              aria-label="搜索买家、订单号、店铺或最新消息"
+              className="h-11 border-transparent bg-muted pr-11 pl-8 shadow-none md:h-8 md:pr-8 md:text-xs [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
-              <button type="button" aria-label="清除搜索" onClick={() => setQuery("")} className="state-layer focus-ring absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground">
+              <button type="button" aria-label="清除搜索" onClick={() => setQuery("")} className="state-layer focus-ring absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground md:right-1 md:size-6">
                 <XIcon className="size-3.5" aria-hidden="true" />
               </button>
             )}
@@ -122,7 +132,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
               set({ platform: v === "all" ? null : v, ...(keepShop ? {} : { shop: null }) });
             }}
           >
-            <SelectTrigger size="sm" aria-label="按平台筛选" className="min-w-0 flex-1 text-xs data-[size=sm]:h-8">
+            <SelectTrigger size="sm" aria-label="按平台筛选" className="min-w-0 flex-1 text-xs data-[size=sm]:h-11 md:data-[size=sm]:h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -132,15 +142,27 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
               {allShops.some((x) => x.platform === "tiktok") && <SelectItem value="tiktok">TikTok</SelectItem>}
             </SelectContent>
           </Select>
-          <ShopFilter shops={shops} disconnected={disconnectedShops} value={shopId} onChange={(v) => set({ shop: v === "all" ? null : v })} className="flex-[1.4] text-xs data-[size=sm]:h-8" />
+          <ShopFilter shops={shops} disconnected={disconnectedShops} value={shopId} onChange={(v) => set({ shop: v === "all" ? null : v })} className="flex-[1.4] text-xs data-[size=sm]:h-11 md:data-[size=sm]:h-8" />
         </div>
-        {q && loaded.length > 0 && (
-          <p className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
-            已载入 {loaded.length} 个会话中找到 {items.length} 个{list.hasNextPage ? "，加载更多后可搜到更早的会话" : ""}
-          </p>
+        {term && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">{filtered ? "在筛选范围内跨分组查找" : "在全部可见店铺跨分组查找"}</span>
+            <Link href={searchHref} prefetch={false} className="state-layer focus-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 font-medium text-(--semantic-color-text-link) md:min-h-7">
+              <SearchIcon className="size-3.5" aria-hidden="true" />
+              全局搜索
+            </Link>
+          </div>
         )}
       </div>
-      <div className="scroll-y min-h-0 flex-1">
+      <div className="scroll-y min-h-0 flex-1" key={term ? "search" : "list"}>
+        {term && (
+          <BuyerSearchResults q={term} membershipId={me.data?.active.membershipId} platform={platform} shopId={shopId} localIds={new Set(items.map((x) => x.id))} selectedId={selectedId} hrefFor={hrefFor} />
+        )}
+        {term && items.length > 0 && (
+          <h2 className="px-4 pt-3 text-xs font-medium text-muted-foreground tabular-nums" aria-live="polite">
+            {VIEW_LABEL[view]} · 已加载会话中匹配 {items.length} 条
+          </h2>
+        )}
         {list.isError && list.data && <PollErrorBar className="mx-3 mt-3" onRetry={() => list.refetch()} />}
         {list.isPending ? (
           <div className="p-4">
@@ -150,18 +172,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           <div className="p-4">
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
           </div>
-        ) : q && loaded.length > 0 && items.length === 0 ? (
-          <EmptyState
-            icon={SearchXIcon}
-            title="已载入的会话里没有匹配项"
-            description={`只搜索当前列表已载入的 ${loaded.length} 个会话的买家名、店铺名和最新消息。${list.hasNextPage ? "加载更多后可以再搜一次。" : ""}`}
-            action={
-              <Button variant="outline" size="sm" onClick={() => setQuery("")}>
-                清除搜索
-              </Button>
-            }
-          />
-        ) : items.length === 0 ? (
+        ) : term && items.length === 0 ? null : items.length === 0 ? (
           filtered ? (
             <EmptyState
               icon={FilterXIcon}

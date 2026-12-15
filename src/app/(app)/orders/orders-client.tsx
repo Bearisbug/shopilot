@@ -177,14 +177,16 @@ export function OrdersClient({ me }: { me: Me }) {
                 {
                   label: "待发货",
                   icon: PackageIcon,
+                  hue: "blue",
                   value: head.stats.toShip,
                   note: head.stats.toShipDueToday ? `其中 ${head.stats.toShipDueToday} 单今天到发货时限` : "今天没有到发货时限的订单",
                   tone: head.stats.toShipDueToday ? "warn" : undefined,
                 },
-                { label: "运输中", icon: TruckIcon, value: head.stats.shipped, note: "两个平台合计" },
+                { label: "运输中", icon: TruckIcon, hue: "teal", value: head.stats.shipped, note: "两个平台合计" },
                 {
                   label: "售后待处理",
                   icon: Undo2Icon,
+                  hue: "orange",
                   value: pending.length,
                   href: "/tickets",
                   linkLabel: `售后待处理 ${pending.length} 单，查看工单`,
@@ -194,6 +196,7 @@ export function OrdersClient({ me }: { me: Me }) {
                 {
                   label: "今日新订单",
                   icon: ShoppingBagIcon,
+                  hue: "purple",
                   value: head.stats.newToday,
                   note: `Shopee ${head.stats.newTodayByPlatform.shopee} · TikTok ${head.stats.newTodayByPlatform.tiktok}`,
                 },
@@ -325,7 +328,7 @@ export function OrdersClient({ me }: { me: Me }) {
                           <TableCell className="py-3 pl-4 align-top @max-3xl:min-w-0 @max-3xl:whitespace-normal">
                             <button
                               type="button"
-                              className="focus-ring max-w-full rounded-sm text-left font-semibold tabular-nums [overflow-wrap:anywhere]"
+                              className="focus-ring max-w-full rounded-sm text-left font-semibold tabular-nums [overflow-wrap:anywhere] @max-xs:text-[13px] @max-xs:tracking-tight"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 update({ order: o.id }, "push");

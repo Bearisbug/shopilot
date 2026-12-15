@@ -19,7 +19,7 @@
     "light: dataViz.series.3 is deltaE 7.2 from feedback.error (< 15): charts must mark status with an icon or a text label beside the feedback color, and DESIGN.md says so"
   ],
   "errors": [],
-  "tokens_sha256": "11e62501fcbda03584221384b359041f85086215ebc700c0762677c234b3303b",
+  "tokens_sha256": "c0fa60ba70ce213dec0489f55a6c7dd7c130b5e569a42bf8098f48ad43b43760",
   "depth": "minimal",
   "contrast": {
     "modes": {

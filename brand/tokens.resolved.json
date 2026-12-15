@@ -112,6 +112,286 @@
   "primitive": {
     "color": {
       "$type": "color",
+      "consoleLight": {
+        "blue": {
+          "solid": {
+            "$value": "#669CEE"
+          },
+          "tint": {
+            "$value": "#F6F9FE"
+          },
+          "soft": {
+            "$value": "#EDF3FD"
+          },
+          "strong": {
+            "$value": "#DAE7FB"
+          },
+          "text": {
+            "$value": "#006DD1"
+          }
+        },
+        "green": {
+          "solid": {
+            "$value": "#66C67B"
+          },
+          "tint": {
+            "$value": "#F4FBF6"
+          },
+          "soft": {
+            "$value": "#EAF7ED"
+          },
+          "strong": {
+            "$value": "#D4EFDA"
+          },
+          "text": {
+            "$value": "#077F45"
+          }
+        },
+        "amber": {
+          "solid": {
+            "$value": "#F4BE63"
+          },
+          "tint": {
+            "$value": "#FEFAF4"
+          },
+          "soft": {
+            "$value": "#FDF6E9"
+          },
+          "strong": {
+            "$value": "#FCEDD3"
+          },
+          "text": {
+            "$value": "#956807"
+          }
+        },
+        "orange": {
+          "solid": {
+            "$value": "#EEA87A"
+          },
+          "tint": {
+            "$value": "#FEF9F6"
+          },
+          "soft": {
+            "$value": "#FDF3EC"
+          },
+          "strong": {
+            "$value": "#FAE7DA"
+          },
+          "text": {
+            "$value": "#AC5A00"
+          }
+        },
+        "red": {
+          "solid": {
+            "$value": "#F0603F"
+          },
+          "tint": {
+            "$value": "#FEF7F5"
+          },
+          "soft": {
+            "$value": "#FEEFEC"
+          },
+          "strong": {
+            "$value": "#FCDFD9"
+          }
+        },
+        "pink": {
+          "solid": {
+            "$value": "#F088B5"
+          },
+          "tint": {
+            "$value": "#FEF7FA"
+          },
+          "soft": {
+            "$value": "#FDEEF5"
+          },
+          "strong": {
+            "$value": "#FBDEEA"
+          },
+          "text": {
+            "$value": "#A85178"
+          }
+        },
+        "purple": {
+          "solid": {
+            "$value": "#A595F4"
+          },
+          "tint": {
+            "$value": "#FAF9FE"
+          },
+          "soft": {
+            "$value": "#F4F2FE"
+          },
+          "strong": {
+            "$value": "#E9E6FC"
+          },
+          "text": {
+            "$value": "#7263B4"
+          }
+        },
+        "teal": {
+          "solid": {
+            "$value": "#6ABFB6"
+          },
+          "tint": {
+            "$value": "#F5FBFA"
+          },
+          "soft": {
+            "$value": "#EAF6F5"
+          },
+          "strong": {
+            "$value": "#D5EDEB"
+          },
+          "text": {
+            "$value": "#2D7A73"
+          }
+        },
+        "cyan": {
+          "solid": {
+            "$value": "#86CFF4"
+          },
+          "tint": {
+            "$value": "#F7FCFE"
+          },
+          "soft": {
+            "$value": "#EEF8FD"
+          },
+          "strong": {
+            "$value": "#DDF2FC"
+          },
+          "text": {
+            "$value": "#377796"
+          }
+        }
+      },
+      "consoleDark": {
+        "blue": {
+          "solid": {
+            "$value": "#92BFFF"
+          },
+          "tint": {
+            "$value": "#24272E"
+          },
+          "soft": {
+            "$value": "#2D333E"
+          },
+          "strong": {
+            "$value": "#3D4A5D"
+          }
+        },
+        "green": {
+          "solid": {
+            "$value": "#88E396"
+          },
+          "tint": {
+            "$value": "#242A26"
+          },
+          "soft": {
+            "$value": "#2B382F"
+          },
+          "strong": {
+            "$value": "#3A5440"
+          }
+        },
+        "amber": {
+          "solid": {
+            "$value": "#FFCC80"
+          },
+          "tint": {
+            "$value": "#2C2825"
+          },
+          "soft": {
+            "$value": "#3C352C"
+          },
+          "strong": {
+            "$value": "#5C4D39"
+          }
+        },
+        "orange": {
+          "solid": {
+            "$value": "#FEB58C"
+          },
+          "tint": {
+            "$value": "#2C2726"
+          },
+          "soft": {
+            "$value": "#3C312D"
+          },
+          "strong": {
+            "$value": "#5B473D"
+          }
+        },
+        "red": {
+          "solid": {
+            "$value": "#FE9D91"
+          },
+          "tint": {
+            "$value": "#2C2526"
+          },
+          "soft": {
+            "$value": "#3C2E2E"
+          },
+          "strong": {
+            "$value": "#5B403E"
+          }
+        },
+        "pink": {
+          "solid": {
+            "$value": "#FD9EC6"
+          },
+          "tint": {
+            "$value": "#2C252A"
+          },
+          "soft": {
+            "$value": "#3C2E36"
+          },
+          "strong": {
+            "$value": "#5B404D"
+          }
+        },
+        "purple": {
+          "solid": {
+            "$value": "#C4B6FF"
+          },
+          "tint": {
+            "$value": "#28272E"
+          },
+          "soft": {
+            "$value": "#34323E"
+          },
+          "strong": {
+            "$value": "#4B475D"
+          }
+        },
+        "teal": {
+          "solid": {
+            "$value": "#92D9D3"
+          },
+          "tint": {
+            "$value": "#24292B"
+          },
+          "soft": {
+            "$value": "#2D3637"
+          },
+          "strong": {
+            "$value": "#3D5151"
+          }
+        },
+        "cyan": {
+          "solid": {
+            "$value": "#93D8FE"
+          },
+          "tint": {
+            "$value": "#24292E"
+          },
+          "soft": {
+            "$value": "#2D363D"
+          },
+          "strong": {
+            "$value": "#3D515D"
+          }
+        }
+      },
       "clean": {
         "ink": {
           "$value": "rgba(0, 0, 0, 0.88)"
@@ -938,6 +1218,162 @@
         },
         "cyan": {
           "$value": "#14b3f0"
+        }
+      },
+      "dashboard": {
+        "$description": "Ofcourt 后台的 affectUI 九色。导航以浅底区分模块，配深浅对应的文字和图形。",
+        "blue": {
+          "solid": {
+            "$value": "#669CEE"
+          },
+          "tint": {
+            "$value": "#F6F9FE"
+          },
+          "soft": {
+            "$value": "#EDF3FD"
+          },
+          "strong": {
+            "$value": "#DAE7FB"
+          },
+          "text": {
+            "$value": "#006DD1"
+          }
+        },
+        "green": {
+          "solid": {
+            "$value": "#66C67B"
+          },
+          "tint": {
+            "$value": "#F4FBF6"
+          },
+          "soft": {
+            "$value": "#EAF7ED"
+          },
+          "strong": {
+            "$value": "#D4EFDA"
+          },
+          "text": {
+            "$value": "#077F45"
+          }
+        },
+        "amber": {
+          "solid": {
+            "$value": "#F4BE63"
+          },
+          "tint": {
+            "$value": "#FEFAF4"
+          },
+          "soft": {
+            "$value": "#FDF6E9"
+          },
+          "strong": {
+            "$value": "#FCEDD3"
+          },
+          "text": {
+            "$value": "#956807"
+          }
+        },
+        "orange": {
+          "solid": {
+            "$value": "#EEA87A"
+          },
+          "tint": {
+            "$value": "#FEF9F6"
+          },
+          "soft": {
+            "$value": "#FDF3EC"
+          },
+          "strong": {
+            "$value": "#FAE7DA"
+          },
+          "text": {
+            "$value": "#AC5A00"
+          }
+        },
+        "red": {
+          "solid": {
+            "$value": "#F0603F"
+          },
+          "tint": {
+            "$value": "#FEF7F5"
+          },
+          "soft": {
+            "$value": "#FEEFEC"
+          },
+          "strong": {
+            "$value": "#FCDFD9"
+          },
+          "text": {
+            "$value": "#c4320a"
+          }
+        },
+        "pink": {
+          "solid": {
+            "$value": "#F088B5"
+          },
+          "tint": {
+            "$value": "#FEF7FA"
+          },
+          "soft": {
+            "$value": "#FDEEF5"
+          },
+          "strong": {
+            "$value": "#FBDEEA"
+          },
+          "text": {
+            "$value": "#A85178"
+          }
+        },
+        "purple": {
+          "solid": {
+            "$value": "#A595F4"
+          },
+          "tint": {
+            "$value": "#FAF9FE"
+          },
+          "soft": {
+            "$value": "#F4F2FE"
+          },
+          "strong": {
+            "$value": "#E9E6FC"
+          },
+          "text": {
+            "$value": "#7263B4"
+          }
+        },
+        "teal": {
+          "solid": {
+            "$value": "#6ABFB6"
+          },
+          "tint": {
+            "$value": "#F5FBFA"
+          },
+          "soft": {
+            "$value": "#EAF6F5"
+          },
+          "strong": {
+            "$value": "#D5EDEB"
+          },
+          "text": {
+            "$value": "#2D7A73"
+          }
+        },
+        "cyan": {
+          "solid": {
+            "$value": "#86CFF4"
+          },
+          "tint": {
+            "$value": "#F7FCFE"
+          },
+          "soft": {
+            "$value": "#EEF8FD"
+          },
+          "strong": {
+            "$value": "#DDF2FC"
+          },
+          "text": {
+            "$value": "#377796"
+          }
         }
       },
       "dataViz": {

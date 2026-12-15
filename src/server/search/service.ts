@@ -1,11 +1,11 @@
 // 全局搜索（DESIGN §8.10 API-SEARCH-001、REQ-SEARCH-001）：会话按买家名、买家 ID、平台会话 ID 与消息正文，订单按平台订单号与买家名，
 // 工单按工单号、买家名与关联订单号。可见范围复用各模块的 scope（§10 行级表「搜索结果」）。
-import { and, count, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
-import type { SearchConversationHit, SearchOrderHit, SearchQuery, SearchResponse, SearchTicketHit } from "@/contracts/search";
+import { and, count, desc, eq, ilike, isNotNull, ne, or, sql } from "drizzle-orm";
+import type { SearchConversationHit, SearchOrderBuyerHit, SearchOrderHit, SearchQuery, SearchResponse, SearchTicketHit } from "@/contracts/search";
 import { SEARCH_LIMIT } from "@/contracts/search";
 import type { MemberContext } from "@/server/auth/context";
 import { visibleConversations } from "@/server/conversations/scope";
-import { db, schema } from "@/server/db/client";
+import { db, schema, type Executor } from "@/server/db/client";
 import { visibleOrders } from "@/server/orders/scope";
 import { itemsText } from "@/server/orders/service";
 import { visibleTickets } from "@/server/tickets/scope";
@@ -32,30 +32,73 @@ export function snippet(text: string, q: string, around = 28): string {
   return `${from > 0 ? "…" : ""}${chars.slice(from, to).join("")}${to < chars.length ? "…" : ""}`;
 }
 
-async function buyerHits(ctx: MemberContext, pattern: string) {
-  const where = and(visibleConversations(ctx), or(ilike(c.buyerName, pattern), ilike(c.buyerExternalId, pattern), ilike(c.externalConversationId, pattern)));
-  const orderCount = sql<number>`(select count(*)::int from ${o} where ${o.shopId} = ${c.shopId} and ${o.buyerExternalId} = ${c.buyerExternalId})`;
-  const rows = await db()
-    .select({ c, shopName: s.name, market: s.market, orderCount })
+/** 两边先独立做权限检查，再按同店买家标识关联。员工能看订单并不代表能看对应会话。 */
+export async function buyerHits(ctx: MemberContext, { q, type, platform, shopId }: SearchQuery, ex: Executor = db()) {
+  const pattern = likePattern(q);
+  const chats = ex
+    .select({
+      id: c.id, shopId: c.shopId, buyerName: c.buyerName, buyerExternalId: c.buyerExternalId,
+      externalConversationId: c.externalConversationId, lastMessageAt: c.lastMessageAt,
+    })
     .from(c)
-    .innerJoin(s, eq(s.id, c.shopId))
-    .where(where)
-    .orderBy(sql`${c.lastMessageAt} desc nulls last`, desc(c.id))
+    .where(and(visibleConversations(ctx), platform && eq(c.platform, platform), shopId ? eq(c.shopId, shopId) : undefined))
+    .as("visible_chat");
+
+  // 只在命中的订单里取每个买家最近一笔。缺少买家标识时各单独立，不能拿同名或脱敏名合并。
+  const unmatchedId = sql`case when nullif(${o.buyerExternalId}, '') is null then ${o.id} end`;
+  const key = [o.shopId, o.buyerExternalId, unmatchedId];
+  const orders = ex
+    .selectDistinctOn(key, {
+      id: o.id, shopId: o.shopId, buyerName: o.buyerName, buyerExternalId: o.buyerExternalId,
+      externalOrderId: o.externalOrderId, platformCreatedAt: o.platformCreatedAt,
+    })
+    .from(o)
+    .where(and(
+      visibleOrders(ctx), platform && eq(o.platform, platform), shopId ? eq(o.shopId, shopId) : undefined,
+      or(ilike(o.externalOrderId, pattern), ilike(o.buyerName, pattern)),
+    ))
+    .orderBy(...key, sql`lower(${o.externalOrderId}) = lower(${q}) desc`, desc(o.platformCreatedAt), desc(o.id))
+    .as("matched_order");
+
+  const rows = await ex
+    .select({
+      chat: { id: chats.id, buyerName: chats.buyerName, buyerExternalId: chats.buyerExternalId, lastMessageAt: chats.lastMessageAt },
+      order: { id: orders.id, buyerName: orders.buyerName, externalOrderId: orders.externalOrderId },
+      shopName: s.name, platform: s.platform, market: s.market,
+      orderCount: sql<number>`(select count(*)::int from ${o} where ${o.shopId} = ${chats.shopId} and ${o.buyerExternalId} = ${chats.buyerExternalId})`,
+      total: sql<number>`count(*) over()::int`,
+      withChat: sql<number>`count(${chats.id}) over()::int`,
+    })
+    .from(chats)
+    .fullJoin(orders, and(eq(chats.shopId, orders.shopId), eq(chats.buyerExternalId, orders.buyerExternalId), ne(orders.buyerExternalId, "")))
+    .innerJoin(s, sql`${s.id} = coalesce(${chats.shopId}, ${orders.shopId})`)
+    .where(and(
+      type === "conversation" ? isNotNull(chats.id) : undefined,
+      or(isNotNull(orders.id), ilike(chats.buyerName, pattern), ilike(chats.buyerExternalId, pattern), ilike(chats.externalConversationId, pattern)),
+    ))
+    .orderBy(
+      sql`case when lower(${orders.externalOrderId}) = lower(${q}) then 0
+               when lower(coalesce(${chats.buyerName}, ${orders.buyerName})) = lower(${q}) then 1 else 2 end`,
+      sql`coalesce(${chats.lastMessageAt}, ${orders.platformCreatedAt}) desc nulls last`,
+      desc(chats.id), desc(orders.id),
+    )
     .limit(SEARCH_LIMIT);
-  const [total] = await db().select({ n: count() }).from(c).where(where);
-  const items: SearchConversationHit[] = rows.map((r) => ({
-    conversationId: r.c.id,
-    match: "buyer",
-    buyerName: r.c.buyerName,
-    buyerExternalId: r.c.buyerExternalId,
-    platform: r.c.platform,
-    market: r.market,
-    shopName: r.shopName,
-    orderCount: r.orderCount,
-    message: null,
-    lastMessageAt: r.c.lastMessageAt?.toISOString() ?? null,
-  }));
-  return { items, total: total.n };
+  const items: SearchConversationHit[] = [];
+  const orderBuyers: SearchOrderBuyerHit[] = [];
+  for (const [position, { chat, order, shopName, platform, market, orderCount }] of rows.entries()) {
+    const shop = { shopName, platform, market };
+    if (chat?.id) {
+      items.push({
+        ...shop, conversationId: chat.id, match: "buyer", buyerName: chat.buyerName || order?.buyerName || chat.buyerExternalId,
+        buyerExternalId: chat.buyerExternalId, orderCount, message: null,
+        lastMessageAt: chat.lastMessageAt?.toISOString() ?? null,
+        ...(order?.id && { matchedOrder: { id: order.id, externalOrderId: order.externalOrderId } }),
+      });
+    } else if (order?.id) {
+      orderBuyers.push({ ...shop, position, orderId: order.id, externalOrderId: order.externalOrderId, buyerName: order.buyerName });
+    }
+  }
+  return { items, orderBuyers, total: rows[0]?.total ?? 0, withChat: rows[0]?.withChat ?? 0 };
 }
 
 async function messageHits(ctx: MemberContext, q: string, pattern: string) {
@@ -145,17 +188,18 @@ export async function search(ctx: MemberContext, query: SearchQuery): Promise<Se
   const pattern = likePattern(q);
   const want = (k: "conversation" | "order" | "ticket") => query.type === "all" || query.type === k;
   const [buyers, messages, orders, tickets] = await Promise.all([
-    want("conversation") ? buyerHits(ctx, pattern) : none,
-    want("conversation") ? messageHits(ctx, q, pattern) : none,
+    want("conversation") || query.type === "buyer" ? buyerHits(ctx, query) : { ...none, orderBuyers: [], withChat: 0 },
+    want("conversation") || query.type === "message" ? messageHits(ctx, q, pattern) : none,
     want("order") ? orderHits(ctx, pattern) : none,
     want("ticket") ? ticketHits(ctx, pattern) : none,
   ]);
-  const conversations = buyers.total + messages.total;
+  const conversations = buyers.withChat + messages.total;
   return {
     q,
     conversations: [...buyers.items, ...messages.items],
+    orderBuyers: buyers.orderBuyers,
     orders: orders.items,
     tickets: tickets.items,
-    counts: { buyers: buyers.total, messages: messages.total, conversations, orders: orders.total, tickets: tickets.total, all: conversations + orders.total + tickets.total },
+    counts: { buyers: buyers.total, messages: messages.total, conversations, orders: orders.total, tickets: tickets.total, all: buyers.total + messages.total + orders.total + tickets.total },
   };
 }

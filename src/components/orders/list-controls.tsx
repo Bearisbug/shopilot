@@ -11,6 +11,7 @@ type Figure = {
   label: string;
   value: number;
   icon: LucideIcon;
+  hue: "blue" | "teal" | "orange" | "purple" | "pink" | "green";
   note: React.ReactNode;
   tone?: "warn" | "error";
   href?: string;
@@ -25,11 +26,16 @@ export function ListSummary({ label, unit, figures }: { label: string; unit: str
   return (
     <section aria-label={label} className="flex items-start rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
       <div id={id} className={cn("grid min-w-0 flex-1 md:grid-cols-4", expanded ? "grid-cols-2" : "grid-cols-4")}>
-        {figures.map(({ label, value, icon: Icon, note, tone, href, linkLabel }) => {
+        {figures.map(({ label, value, icon: Icon, hue, note, tone, href, linkLabel }) => {
+          const color = `--semantic-color-dashboard-${hue}`;
           const content = (
             <>
-              <span className="flex items-center justify-center gap-1.5 text-xs text-balance text-muted-foreground md:justify-start">
-                <Icon className="hidden size-4 shrink-0 md:block" aria-hidden />
+              <span className="flex items-center justify-center gap-2 text-xs text-balance text-muted-foreground md:justify-start md:text-[13px] md:font-medium">
+                <Icon
+                  aria-hidden
+                  className="hidden size-6 shrink-0 rounded-sm p-1 md:block"
+                  style={{ color: `var(${color}-text)`, backgroundColor: `var(${color}-soft)` }}
+                />
                 {label}
               </span>
               <span className={cn("flex flex-wrap items-baseline justify-center gap-1 text-xl font-semibold tabular-nums md:justify-start md:text-2xl", tone && TONE[tone])}>
@@ -40,7 +46,8 @@ export function ListSummary({ label, unit, figures }: { label: string; unit: str
               <span className={cn("mt-1 text-xs text-pretty [overflow-wrap:anywhere] md:block", !expanded && "hidden", tone ? TONE[tone] : "text-muted-foreground")}>{note}</span>
             </>
           );
-          const cell = "flex min-w-0 flex-col gap-0.5 px-0.5 py-2 text-center md:px-4 md:py-3 md:text-left";
+          // 同排共享标题、数字、注释三行。窄屏标题换行时，整排数字仍在同一条基线上。
+          const cell = "relative row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] gap-y-0.5 px-0.5 py-2 text-center supports-[grid-template-rows:subgrid]:grid-rows-subgrid md:px-4 md:text-left md:before:absolute md:before:inset-y-4 md:before:left-0 md:before:border-l md:first:before:hidden";
           return href ? (
             <Link key={label} href={href} aria-label={linkLabel} className={cn(cell, "state-layer focus-ring rounded-(--semantic-radius-md)")}>
               {content}
@@ -50,7 +57,7 @@ export function ListSummary({ label, unit, figures }: { label: string; unit: str
           );
         })}
       </div>
-      <Button type="button" variant="ghost" size="icon" className="my-2 size-11 md:hidden" aria-label="统计明细" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+      <Button type="button" variant="ghost" size="icon" className="my-2 size-11 self-center md:hidden" aria-label="统计明细" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
         <ChevronDownIcon className={cn(expanded && "rotate-180")} />
       </Button>
     </section>

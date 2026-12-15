@@ -72,6 +72,71 @@
         "teal": {"$value": "{primitive.color.dark.teal}"},
         "cyan": {"$value": "{primitive.color.dark.cyan}"}
       },
+      "dashboard": {
+        "blue": {
+          "solid": {"$value": "{primitive.color.consoleDark.blue.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.blue.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.blue.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.blue.strong}"},
+          "text": {"$value": "{primitive.color.consoleDark.blue.solid}"}
+        },
+        "green": {
+          "solid": {"$value": "{primitive.color.consoleDark.green.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.green.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.green.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.green.strong}"},
+          "text": {"$value": "{primitive.color.consoleDark.green.solid}"}
+        },
+        "amber": {
+          "solid": {"$value": "{primitive.color.consoleDark.amber.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.amber.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.amber.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.amber.strong}"},
+          "text": {"$value": "{primitive.color.consoleDark.amber.solid}"}
+        },
+        "orange": {
+          "solid": {"$value": "{primitive.color.consoleDark.orange.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.orange.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.orange.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.orange.strong}"},
+          "text": {"$value": "{primitive.color.dark.warning}"}
+        },
+        "red": {
+          "solid": {"$value": "{primitive.color.consoleDark.red.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.red.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.red.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.red.strong}"},
+          "text": {"$value": "{primitive.color.dark.danger}"}
+        },
+        "pink": {
+          "solid": {"$value": "{primitive.color.consoleDark.pink.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.pink.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.pink.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.pink.strong}"},
+          "text": {"$value": "{primitive.color.consoleDark.pink.solid}"}
+        },
+        "purple": {
+          "solid": {"$value": "{primitive.color.consoleDark.purple.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.purple.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.purple.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.purple.strong}"},
+          "text": {"$value": "{primitive.color.consoleDark.purple.solid}"}
+        },
+        "teal": {
+          "solid": {"$value": "{primitive.color.consoleDark.teal.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.teal.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.teal.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.teal.strong}"},
+          "text": {"$value": "{primitive.color.consoleDark.teal.solid}"}
+        },
+        "cyan": {
+          "solid": {"$value": "{primitive.color.consoleDark.cyan.solid}"},
+          "tint": {"$value": "{primitive.color.consoleDark.cyan.tint}"},
+          "soft": {"$value": "{primitive.color.consoleDark.cyan.soft}"},
+          "strong": {"$value": "{primitive.color.consoleDark.cyan.strong}"},
+          "text": {"$value": "{primitive.color.consoleDark.cyan.solid}"}
+        }
+      },
       "dataViz": {
         "$description": "Vivid 六色描边区分系列，数据点配直接标注或间隔，浅色填充另配描边。",
         "seriesFill": {

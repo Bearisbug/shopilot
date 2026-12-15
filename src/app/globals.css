@@ -23,9 +23,33 @@
 .group-strip:is([data-fade="start"], [data-fade="both"]) { --left: transparent, black 1rem; }
 .group-strip:is([data-fade="end"], [data-fade="both"]) { --right: black calc(100% - 1rem), transparent; }
 
-.app-dock .focus-ring:focus-visible {
-  outline: var(--focus-ring-width) solid var(--semantic-color-text-on-inverse);
-  outline-offset: -3px;
+.app-dock {
+  --nav-ink: var(--semantic-color-dashboard-blue-text);
+  --nav-soft: var(--semantic-color-dashboard-blue-soft);
+  --nav-strong: var(--semantic-color-dashboard-blue-strong);
+}
+
+.nav-glyph { color: var(--nav-ink); }
+/* 仅为闭合轮廓补浅色。折线、文字线与刻度保留描边。 */
+.nav-glyph :is(rect, circle, path[d$="z" i]) { fill: var(--nav-fill, var(--nav-soft)); }
+:is([aria-current], .nav-current) .nav-glyph { --nav-fill: var(--nav-strong); }
+
+/* 手机入口和搜索的当前位置，强制配色下仍能辨识。::after 留给悬停和按压态。 */
+.nav-tab[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset-inline: calc(50% - 0.75rem);
+  bottom: 0;
+  border-bottom: 2px solid var(--nav-ink);
+}
+
+@media (forced-colors: active) {
+  .nav-focus [aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+.nav-focus {
+  --focus-ring-color: var(--semantic-color-dashboard-blue-text);
+  --focus-ring-offset: -3px;
 }
 
 /* 顶部和横屏刘海由外壳避让，底栏自身带下方安全区，输入时不留双份空隙。 */

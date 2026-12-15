@@ -86,10 +86,11 @@ function KeyFigures({ stats: s, loading }: { stats: TicketStats | undefined; loa
       label="工单关键数字"
       unit="张"
       figures={[
-        { label: "未结", icon: InboxIcon, value: s.open, note: dueBreakdown(s).join(" · ") },
+        { label: "未结", icon: InboxIcon, hue: "blue", value: s.open, note: dueBreakdown(s).join(" · ") },
         {
           label: "6 小时内到期",
           icon: ClockIcon,
+          hue: "orange",
           value: s.due6h,
           tone: s.due6h ? "warn" : undefined,
           note: s.due6h ? s.due6hNumbers.join(" · ") : "没有临近到期的工单",
@@ -97,6 +98,7 @@ function KeyFigures({ stats: s, loading }: { stats: TicketStats | undefined; loa
         {
           label: "已超时",
           icon: TriangleAlertIcon,
+          hue: "pink",
           value: s.overdue,
           tone: s.overdue ? "error" : undefined,
           note: s.overdueOldest ? `${s.overdueOldest.number} · 已超时 ${dueDuration(s.overdueOldest.overdueSec)}` : "没有超时工单",
@@ -104,6 +106,7 @@ function KeyFigures({ stats: s, loading }: { stats: TicketStats | undefined; loa
         {
           label: "本周已解决",
           icon: CircleCheckIcon,
+          hue: "green",
           value: s.resolvedThisWeek,
           note: s.resolveMedianSec === null ? "本周还没有解决的工单" : `解决时长中位 ${duration(s.resolveMedianSec)}`,
         },

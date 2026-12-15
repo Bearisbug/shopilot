@@ -6,7 +6,7 @@ import { ChevronRightIcon, ClipboardListIcon, MessageSquareTextIcon, PackageIcon
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { STATUS_GROUP_LABEL } from "@/contracts/orders";
-import { SEARCH_LIMIT, SEARCH_MIN_CHARS, type SearchConversationHit, type SearchOrderHit, type SearchResponse, type SearchTicketHit } from "@/contracts/search";
+import { buyerMatches, SEARCH_LIMIT, SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type SearchConversationHit, type SearchOrderBuyerHit, type SearchOrderHit, type SearchResponse, type SearchTicketHit } from "@/contracts/search";
 import { OPEN_TICKET_STATUSES, TYPE_LABEL, statusText } from "@/contracts/tickets";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Tabs as TabsPrimitive } from "radix-ui";
@@ -53,18 +53,26 @@ function Hit({ text, q }: { text: string; q: string }) {
   );
 }
 
-function Row({ href, icon: Icon, title, meta, action }: { href: string; icon: React.ComponentType<{ className?: string }>; title: React.ReactNode; meta: React.ReactNode; action?: string }) {
+const RESULT_STYLE = {
+  buyer: { icon: UserRoundIcon, hue: "blue" },
+  orderBuyer: { icon: UserRoundIcon, hue: "teal" },
+  message: { icon: MessageSquareTextIcon, hue: "blue" },
+  order: { icon: PackageIcon, hue: "teal" },
+  ticket: { icon: ClipboardListIcon, hue: "orange" },
+};
+
+function Row({ href, kind, title, meta, action }: { href: string; kind: keyof typeof RESULT_STYLE; title: React.ReactNode; meta: React.ReactNode; action?: string }) {
+  const { icon: Icon, hue } = RESULT_STYLE[kind];
+  const tone = `--semantic-color-dashboard-${hue}`;
   return (
     <li className="border-b border-border last:border-0">
-      <Link href={href} className="state-layer focus-ring -mx-2 flex items-center gap-2 rounded-md px-2 py-3 @md:gap-3">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted @md:size-9" aria-hidden="true">
+      <Link href={href} prefetch={false} className="state-layer focus-ring -mx-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-md px-2 py-3 [overflow-wrap:anywhere] @md:gap-x-3">
+        <span className="row-span-2 grid size-7 place-items-center rounded-md @md:size-9" style={{ color: `var(${tone}-text)`, backgroundColor: `var(${tone}-tint)` }} aria-hidden="true">
           <Icon className="size-4" />
         </span>
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <span className="block text-sm">{title}</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">{meta}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="col-span-2 col-start-2 row-start-2 text-xs text-muted-foreground tabular-nums @md:col-span-1 @md:col-start-2">{meta}</span>
+        <span className="col-start-3 row-start-1 flex items-center gap-0.5 text-xs text-muted-foreground @md:row-span-2 @md:row-start-1">
           {action && <span className="font-medium text-(--semantic-color-text-link)">{action}</span>}
           <ChevronRightIcon className="size-4" aria-hidden="true" />
         </span>
@@ -78,13 +86,14 @@ function BuyerRow({ h, q, tz }: { h: SearchConversationHit; q: string; tz: strin
   return (
     <Row
       href={`/wb/${h.conversationId}`}
-      icon={UserRoundIcon}
+      kind="buyer"
       action="查看会话"
       title={<Hit text={h.buyerName} q={q} />}
       meta={
         <>
           {PLATFORM_LABEL[h.platform]} · {h.market} · {h.shopName}
           {h.orderCount !== null && ` · ${h.orderCount} 单`}
+          {h.matchedOrder && <> · 订单 <Hit text={h.matchedOrder.externalOrderId} q={q} /></>}
           {byId && (
             <>
               {" · 买家 ID "}
@@ -100,11 +109,23 @@ function BuyerRow({ h, q, tz }: { h: SearchConversationHit; q: string; tz: strin
   );
 }
 
+function OrderBuyerRow({ h, q }: { h: SearchOrderBuyerHit; q: string }) {
+  return (
+    <Row
+      href={`/orders?order=${h.orderId}`}
+      kind="orderBuyer"
+      action="查看订单"
+      title={<Hit text={h.buyerName || "买家未提供昵称"} q={q} />}
+      meta={<>{PLATFORM_LABEL[h.platform]} · {h.market} · {h.shopName}<span className="block @md:ml-3 @md:inline-block">订单 <Hit text={h.externalOrderId} q={q} /></span></>}
+    />
+  );
+}
+
 function MessageRow({ h, q, tz }: { h: SearchConversationHit; q: string; tz: string }) {
   return (
     <Row
       href={`/wb/${h.conversationId}`}
-      icon={MessageSquareTextIcon}
+      kind="message"
       title={
         <>
           「<Hit text={h.message?.snippet ?? ""} q={q} />」
@@ -119,7 +140,7 @@ function OrderRow({ h, q }: { h: SearchOrderHit; q: string }) {
   return (
     <Row
       href={`/orders?order=${h.id}`}
-      icon={PackageIcon}
+      kind="order"
       title={
         <span className="line-clamp-2">
           <Hit text={h.externalOrderId} q={q} />
@@ -146,7 +167,7 @@ function TicketRow({ h, q, tz }: { h: SearchTicketHit; q: string; tz: string }) 
   return (
     <Row
       href={`/tickets/${h.id}`}
-      icon={ClipboardListIcon}
+      kind="ticket"
       title={
         <>
           <Hit text={h.number} q={q} /> · {TYPE_LABEL[h.type] ?? `未知（${h.type}）`}
@@ -180,8 +201,9 @@ export function SearchClient() {
   const [tab, setTab] = useTab();
   const me = useMe();
   const tz = me.data?.active.timezone ?? "Asia/Kuala_Lumpur";
-  const ok = Array.from(q).length >= SEARCH_MIN_CHARS;
-  const res = useQuery({ queryKey: ["search", q], queryFn: () => api.get<SearchResponse>(`/api/v1/search?q=${encodeURIComponent(q)}`), enabled: ok });
+  const length = Array.from(q).length;
+  const ok = length >= SEARCH_MIN_CHARS && length <= SEARCH_MAX_CHARS;
+  const res = useQuery({ queryKey: ["search", me.data?.active.membershipId, q], queryFn: () => api.get<SearchResponse>(`/api/v1/search?q=${encodeURIComponent(q)}`), enabled: ok && !!me.data });
   const d = res.data;
 
   const active = me.data?.active;
@@ -199,7 +221,7 @@ export function SearchClient() {
       <PageHeader title="搜索结果" facts={facts} />
       {!ok ? (
         <Panel>
-          <EmptyState icon={SearchIcon} title={q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="点底栏的搜索图标，输入买家名、订单号、工单号或消息里的词。" />
+          <EmptyState icon={SearchIcon} title={length > SEARCH_MAX_CHARS ? `关键词最多 ${SEARCH_MAX_CHARS} 个字` : q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="点底栏的搜索图标，输入买家名、订单号、工单号或消息里的词。" />
         </Panel>
       ) : res.isError ? (
         <Panel>
@@ -216,7 +238,7 @@ export function SearchClient() {
       ) : (
         <Panel className="@container px-3 sm:px-5">
           <Results d={d} q={q} tz={tz} tab={tab} setTab={setTab} />
-          <p className="mt-3 text-xs text-muted-foreground">仅搜索 Shopilot 已保存的内容，每类最多显示最近 {SEARCH_LIMIT} 条。</p>
+          <p className="mt-3 text-xs text-muted-foreground">仅搜索 Shopilot 已保存的内容，每类最多显示 {SEARCH_LIMIT} 条。</p>
         </Panel>
       )}
     </PageScroll>
@@ -224,13 +246,17 @@ export function SearchClient() {
 }
 
 function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: string; tab: Tab; setTab: (v: Tab) => void }) {
-  const buyers = d.conversations.filter((h) => h.match === "buyer");
+  const buyers = buyerMatches(d);
   const messages = d.conversations.filter((h) => h.match === "message");
   const count: Record<Tab, number> = { all: d.counts.all, buyer: d.counts.buyers, order: d.counts.orders, ticket: d.counts.tickets, message: d.counts.messages };
-  const shown: Record<Tab, number> = { all: d.conversations.length + d.orders.length + d.tickets.length, buyer: buyers.length, order: d.orders.length, ticket: d.tickets.length, message: messages.length };
+  const shown: Record<Tab, number> = { all: buyers.length + messages.length + d.orders.length + d.tickets.length, buyer: buyers.length, order: d.orders.length, ticket: d.tickets.length, message: messages.length };
   const rows = (t: Tab) => (
     <>
-      {(t === "all" || t === "buyer") && buyers.map((h) => <BuyerRow key={`b${h.conversationId}`} h={h} q={q} tz={tz} />)}
+      {(t === "all" || t === "buyer") && buyers.map((h) =>
+        "conversationId" in h
+          ? <BuyerRow key={`b${h.conversationId}`} h={h} q={q} tz={tz} />
+          : <OrderBuyerRow key={`ob${h.orderId}`} h={h} q={q} />
+      )}
       {(t === "all" || t === "order") && d.orders.map((h) => <OrderRow key={h.id} h={h} q={q} />)}
       {(t === "all" || t === "ticket") && d.tickets.map((h) => <TicketRow key={h.id} h={h} q={q} tz={tz} />)}
       {(t === "all" || t === "message") && messages.map((h) => <MessageRow key={`m${h.message?.id}`} h={h} q={q} tz={tz} />)}
@@ -256,7 +282,7 @@ function Results({ d, q, tz, tab, setTab }: { d: SearchResponse; q: string; tz: 
             <EmptyState
               icon={SearchXIcon}
               title={t.value === "message" ? "消息正文中没有这个关键词" : `「${t.label}」里没有匹配的结果`}
-              description={t.value === "message" && buyers.length ? "可从「买家」查看会话。" : undefined}
+              description={t.value === "message" && buyers.some((h) => "conversationId" in h) ? "可从「买家」查看会话。" : undefined}
             />
           ) : (
             <>

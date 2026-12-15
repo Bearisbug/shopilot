@@ -56,7 +56,7 @@ export function BuyerColumn({ id }: { id: string }) {
         <BuyerPanelBody id={id} />
       </aside>
       <Sheet open={open && !inline} onOpenChange={(o) => !o && set({ panel: null })}>
-        <SheetContent side="right" className="flex w-[min(24rem,92vw)] flex-col gap-0 bg-card p-0">
+        <SheetContent side="right" className="flex flex-col gap-0 bg-card p-0 data-[side=right]:w-[min(24rem,92vw)]">
           {/* 标题单占一行，右上角的关闭按钮不压在内容上 */}
           <SheetHeader className="shrink-0 border-b border-border px-4 py-3">
             <SheetTitle className="text-base">买家与订单</SheetTitle>
@@ -225,16 +225,16 @@ function BuyerTab({ d }: { d: ConversationDetail }) {
         <Separator />
 
         <section aria-labelledby={ids.orders}>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={ids.orders} className="text-sm font-semibold">
               订单
             </h2>
-            {buyer.data?.syncedAt && <span className="text-xs text-muted-foreground tabular-nums">镜像 · {inTz(buyer.data.syncedAt, tz, "MM-dd HH:mm")} 同步</span>}
+            <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={() => set({ dialog: "invoice", order: buyer.data?.orders[0]?.id ?? null }, "push")}>
+              <ReceiptIcon />
+              开 Invoice / Receipt
+            </Button>
           </div>
-          <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => set({ dialog: "invoice", order: buyer.data?.orders[0]?.id ?? null }, "push")}>
-            <ReceiptIcon />
-            开 Invoice / Receipt
-          </Button>
+          {buyer.data?.syncedAt && <p className="mt-1 text-xs text-muted-foreground tabular-nums">镜像 · {inTz(buyer.data.syncedAt, tz, "MM-dd HH:mm")} 同步</p>}
           {buyer.isPending ? (
             <LoadingRows rows={3} />
           ) : buyer.isError ? (
