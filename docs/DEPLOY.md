@@ -67,7 +67,7 @@ ssh -i ~/.ssh/shopilot-hk.pem deploy@shopilot.live 'cd /srv/shopilot && GOOD=$(c
 | AWS IAM | 角色 `shopilot-gha-deploy`（OIDC，只信任 `repo:Bearisbug@109200659/shopilot@1419523711:ref:refs/heads/main`，GitHub 不可变主体格式，仓库删除重建后要改） | CI 临时放行 SSH，只能改 `shopilot-web` 安全组的入站规则；无长期 AWS 密钥 |
 | 服务器 `/srv/shopilot/.env.production`（权限 600，属主 deploy） | 见项目根 `.env.example`（运行时键名唯一登记处） | 运行时配置与密钥，仅此一份 |
 | 本机 `~/.ssh/shopilot-hk.pem` | EC2 密钥对 `shopilot-hk`（ed25519） | SSH 登录 ubuntu 与 deploy |
-| Bitwarden | `DEEPSEEK_API_KEY`、`SHOPILOT_SMTP_PASS`、`CLOUDFLARE_ACCOUNT_TOKEN_RW` | 前两个写进服务器 `.env.production`；第三个只在改 DNS 时用 |
+| Bitwarden | `DEEPSEEK_API_KEY`、`SHOPILOT_SMTP_PASS`、`SHOPILOT_JEV_API_KEY`、`CLOUDFLARE_ACCOUNT_TOKEN_RW` | 前三项供服务器运行时使用，JEV 对应 `JEV_API_KEY`。最后一项只在改 DNS 时用 |
 
 `POSTGRES_PASSWORD`、`BETTER_AUTH_SECRET`、`APP_ENCRYPTION_KEY` 在服务器上用 openssl 生成，不入 Bitwarden、不离开服务器。`APP_ENCRYPTION_KEY` 加密了库里的平台凭证与店铺 token，丢失后这些凭证无法解密，只能让商户重新填写与授权；更换它之前先导出并重新加密全部平台凭证。
 
@@ -112,3 +112,5 @@ scp -i ~/.ssh/shopilot-hk.pem deploy/compose.yaml deploy/backup.sh deploy/remote
 | 2026-11-30 | 资料检索改在自己库里做 | push `8ae9106`（资料检索改在 PostgreSQL 里做：向量加关键词融合取 10 段；同一任务只改写与检索一次；设计文档 v1.40）触发的 run 46397213172 全绿，质量门 10:08–10:12、部署 10:12–10:18（UTC）；迁移 0021 给 `knowledge_chunk` 加 `embedding`（vector 1024 维）与 `embedding_model` 两列、删掉 `dev_knowledge_stub.last_query`，`knowledge_chunk` 只加列，旧版本可在新表结构上运行；对外健康检查返回 `8ae9106`、`db: ok`，`.last_good` 已更新到该版本 |
 | 2026-12-01 | 发布 `8ae9106` 后核对资料检索 | 临时放行 22 端口后一次 SSH 只读查库（只读事务、语句超时 30 秒），退出时收回临时规则，22 端口规则与查询前一致；11-30 10:18 至 12-01 04:16（UTC）共 14 份草稿（辅助 3、全接管 11），全部带检索快照，降级 0；改写、原文两路都走向量加关键词（`hybrid`），无报错，没有一次退回只用关键词（`keyword_only`）；合并后为空 0；问答检索与经验卡候选报错 0，14 份都检索到资料与问答；`knowledge_chunk` 共 426 段，向量全部算好；对照发布前 7 天（11-23 10:18 至 11-30 10:18 UTC）129 份草稿检索全部降级、合并后为空，原因是 AI Search 报 7069 monthly_query_quota_exceeded |
 | 2026-12-02 | 今日看板（入口暂不开放）、经验卡改版、问答多语言与手机端修复 | push `ab81885`（设计文档 v1.41–v1.48）触发的 run 46818100775 全绿，质量门 05:34–05:38、部署 05:38–05:45（UTC）；切换前备份 `20261202-1342`，迁移 0022 新建 `assessment_target` 表、0023 给 `experience_card_version` 加 `benefits` 列并把已有整卡问答写进第 1 步、0024 给 `knowledge_qa` 加 `answer_variants`（默认空数组），都只加表、加列或给 JSON 补键，旧版本可在新表结构上运行；web 05:44:36 重建、05:44:42 健康，worker 05:44:44 健康；对外健康检查返回 `ab81885`、`db: ok` |
+| 2026-12-15 | 工作台底栏、官网、质检、买家之声、多语言知识库、JEV 判分与 Shopee 会话核对 | [a7b66c6 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49455725389)。香港生产环境先备份，迁移 0025 新增质检 2 表与 VOC 3 表。判分验证、会话补抓及幂等复查通过。线上公开页验证见 RUN-102。回滚应用保留新表。 |
+| 2026-12-15 | Shopee 来信与可见历史消息优先采用 DeepSeek 译文 | [e05926f 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49457250534)。复用现有翻译配置，无新增表。健康检查和公开页验证见 RUN-103。 |
