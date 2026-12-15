@@ -6,7 +6,7 @@
 | --- | --- |
 | 状态 | 草稿 |
 | Owner | 实现会话 |
-| 关联设计文档 | `docs/DESIGN.md`（v1.50） |
+| 关联设计文档 | `docs/DESIGN.md`（v1.51） |
 | 被测系统 | Shopilot（本仓库）：Next.js Web 与 API、Worker 进程、同进程挂载的模拟平台与开发页 |
 | 最后更新 | 2026-12-15 |
 
@@ -14,6 +14,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-15 | v1.51。调整 Shopee 机翻预期，补充历史会话、常见问题与重复查看的验证。 | 实现会话 |
 | 2026-12-15 | v1.50。更新官网、底部导航与权限，补充多语言问答、Shopee 漏抓、知识判分、质检、买家之声和时钟偏差回归。 | 实现会话 |
 | 2026-12-02 | 登记 RUN-091（上线前冒烟集 16 条：通过 15/16、阻塞 1，含 DESIGN v1.48 受影响的 `TC-TODAY-006`、`TC-PERM-001`、`TC-AUTH-001`） | 实现会话 |
 | 2026-12-02 | 按 DESIGN v1.48 原位修改 `TC-TODAY-006`（第 1–3 步落点与侧栏、新增第 5 步）、`TC-PERM-001`（第 1–3 步侧栏去掉今日看板）与 `TC-AUTH-001`（第 3 步侧栏去掉今日看板），因今日看板入口暂不开放，开放后改回 | 实现会话 |
@@ -1556,7 +1557,7 @@ where c.id = '<会话>';
 | --- | --- | --- |
 | 1 | owner 打开 B 的会话，点图片缩略图 | 弹出大图；时间线按时间显示文字、图片、订单卡（订单号 O、金额、状态）、本方退货退款卡；B 的文字下方有中文译文，标「译 · Shopilot」 |
 | 2 | 看右栏 | 显示买家名、订单 O、工单小节 |
-| 3 | 打开 B2 的会话 | 买家文字下方显示平台译文，标「译 · Shopee」 |
+| 3 | 打开 B2 的会话 | 买家外语文字下方翻译完成后标「译 · Shopilot」，翻译前若显示平台译文则标「译 · Shopee」 |
 
 后置：无。
 
@@ -2079,7 +2080,7 @@ where c.id = '<会话>';
 | --- | --- | --- |
 | 1 | 按 §3「问过 AI 助手后转人工」对 T 执行，`question` 为「Is the magnetic mount sold separately?」 | 返回 `"ok":true`；模拟器推送日志新增 2 条（`faq_liveagent`、`bundle_message`），HTTP 200 |
 | 2 | 15 秒后打开 `/wb`，在会话列表找到买家 X 并打开 | 时间线有卡片「常见问题记录 · Shopee 商店 AI 助手」；收起时显示最后 2 条：买家的提问与助手的回答；有展开按钮 |
-| 3 | 点展开 | 共 4 条，从上到下：助手欢迎语、「推荐了 3 个商品」、买家「Is the magnetic mount sold separately?」（下方「译 · Shopee」译文「[Shopee 机翻] Is the magnetic mount sold separately?」）、助手回答「Thanks for asking! Our customer service team will check this for you shortly.」 |
+| 3 | 点展开 | 共 4 条，从上到下：助手欢迎语、「推荐了 3 个商品」、买家「Is the magnetic mount sold separately?」（补译后下方「译 · Shopilot」译文「[译文] Is the magnetic mount sold separately?」）、助手回答「Thanks for asking! Our customer service team will check this for you shortly.」 |
 | 4 | `q "select m.payload->'bundle'->>'status', jsonb_array_length(m.payload->'bundle'->'items') from message m join conversation c on c.id = m.conversation_id where c.buyer_name = '<X>' and m.payload->>'platformType' = 'bundle_message'"` | 一行：`ok\|4` |
 | 5 | 把窗口改为 390 宽，重看第 2–3 步 | 卡片收起与展开都完整显示，页面没有横向滚动条 |
 
@@ -2445,6 +2446,19 @@ where c.id = '<会话>';
 | 4 | 视口改为 1440×900，刷新 | 买家名与按钮在同一行 |
 
 后置：`pnpm db:reset && pnpm db:seed`。
+
+#### `TC-CONV-093` Shopee 消息及常见问题优先使用 DeepSeek 译文 — 对应 `REQ-CONV-008` · 级别: 回归 · 执行者: AI
+
+前置：隔离环境、模拟店、模拟出稿服务、运行中的 Worker。历史会话有一条买家越南语文字和含两条外语对话的 FAQ，平台附有旧译文。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 运行 `src/server/ai/translate.test.ts`，对带平台译文的消息先模拟超时再恢复 | 超时保留平台文字和来源，恢复后原文不变，译文改为系统译文 |
+| 2 | 模拟买家发外语文字，不打开工作台，查会话详情 | 译文来源为 shopilot |
+| 3 | 以有权限的管理员打开历史会话，在可见区停留，检查补译请求，再刷新页面 | 三条文字各翻译一次，三处标「译 · Shopilot」，重复请求新增任务为 0，刷新不再请求，不向买家发信 |
+| 4 | 访问不可见会话、单次提交 51 个消息编号、混入另一会话的消息编号 | 分别返回 404、422、仅本会话内容进入翻译队列 |
+
+后置：关闭测试浏览器，清理隔离数据。
 
 #### `TC-CONV-092` 手机宽度下输入框图标在文字区上方，发送在右下角 — 对应 `REQ-CONV-005` · 级别: 回归 · 执行者: AI
 
@@ -6184,6 +6198,8 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | RUN-097 | 2026-12-15 | 本地 | `e8a8ddc` + Shopee 定期核对与搜索 | AI | 复测（TC-SHOP-033） | 通过 1/1 |
 | RUN-098 | 2026-12-15 | 本地 | `e8a8ddc` + 发布候选 | AI | 局部（TC-KB-093、TC-OPS-001、TC-OPS-002、TC-OPS-003、TC-SAG-001） | 通过 5/5 |
 | RUN-099 | 2026-12-15 | 本地 | `e8a8ddc` + 发布候选 | AI | 局部（TC-SITE-007、TC-AUTH-001、TC-AUTH-004、TC-PERM-001、TC-PERM-002、TC-PERM-005、TC-SHOP-001、TC-AI-001、TC-AI-002、TC-ORD-015、TC-TKT-001、TC-KB-001、TC-KB-024、TC-KB-047、TC-KB-053、TC-KB-058、TC-KB-061、TC-KB-066、TC-KB-067、TC-KB-068、TC-KB-072、TC-TODAY-001、TC-TODAY-006、TC-FEISHU-005、TC-FEISHU-011） | 通过 24/25 · 阻塞 1 |
+| RUN-100 | 2026-12-15 | 本地 | `a7b66c6` | AI | 局部（TC-CONV-093） | 通过 0/1 · 失败 1 |
+| RUN-101 | 2026-12-15 | 本地 | `a7b66c6` + 消息翻译 | AI | 局部（TC-CONV-093） | 通过 1/1 |
 
 明细（仅登非「通过」项）：
 | RUN-002 | `TC-TEAM-002` | 失败 | 第 3 步已有账号从邀请页去登录、登录成功回到邀请页后仍显示「请先用 … 登录」，没有接受按钮，手动刷新后才出现；`run-002-TC-TEAM-002-3.png` | 实现修复（登录后沿用了登录前的邀请数据），RUN-003 复测 |
@@ -6335,6 +6351,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | RUN-094 | TC-OPS-004 | 失败 | 第 1、2、3 步失败，证据见本轮说明 | RUN-095 复测 |
 | RUN-096 | TC-SHOP-033 | 失败 | 第 1、2 步时间不更新、并发首建违反唯一约束，证据见本轮说明 | RUN-097 复测 |
 | RUN-099 | TC-AI-002 | 阻塞 | 独立开发环境未配置真实出稿密钥，证据见本轮说明 | 待有真实出稿测试环境时复测 |
+| RUN-100 | TC-CONV-093 | 失败 | 第 1 步带平台译文时直接跳过翻译，证据见本轮说明 | RUN-101 复测 |
 
 RUN-001 备注：`TC-CONV-002`、`TC-CONV-003`、`TC-CONV-032` 在 convai 组因前置 `TC-SHOP-001` 未满足登「阻塞」，同轮由 shopset 组接入 Wizard 应用后补跑通过；`TC-AI-002`（真实 DeepSeek，`AI_MODE=deepseek`）与 `TC-MOCK-002`（`MOCK_PLATFORM=0`）要改 `.env` 并重启 dev server，由主会话在各组结束后单独执行，均通过（`run-001-TC-AI-002-2.json`）。证据文件都在 `docs/test-runs/`。
 
@@ -6547,6 +6564,10 @@ RUN-097 证据：四项入库与分页回归、八项平台补拉和六项商品
 RUN-098 证据：隔离库与平台替身，浏览器实测问答保存后默认九条、越南语两条，十一条被拒绝。验证客服只读、四种权限、质检复核冲突、买家反馈纠正与恢复、分享脱敏和撤回、工作台跨会话草稿隔离。判分重排与降级测试通过。79 个测试文件共 703 项通过。
 
 RUN-099 证据：vn-mini 隔离环境分组执行注册、权限、接店、会话、工单、订单、售后、知识库、模拟出稿和公开页面用例，中英文首页可操作演示并进入注册或登录。开发环境只启用模拟出稿。真实判分接口用合成样本单独验证，不计作真实出稿测试。
+
+RUN-100 证据：原有逻辑遇到平台译文跳过模型调用，模拟超时断言失败，四项测试仅三项通过。
+
+RUN-101 证据：同一测试通过。模拟平台推送返回 200，未打开会话时已是系统译文。打开旧会话时请求一次，实际投递三个任务，普通文字与 FAQ 两条正文均显示系统译文。重复提交为 0，刷新没有再投递。越权返回 404，超过上限返回 422。浏览器未观察到发送请求和控制台错误。隔离环境 79 个文件共 706 项通过。
 
 ## 7. 遗留问题
 

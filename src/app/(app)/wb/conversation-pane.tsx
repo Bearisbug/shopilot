@@ -22,6 +22,7 @@ import { ConversationPlaceholder } from "./conversation-placeholder";
 import { ConversationSearch } from "./conversation-search";
 import { LearningBar, useLearnedMessages } from "./learning-bar";
 import { Timeline } from "./timeline";
+import { useHistoryTranslations } from "./use-history-translations";
 import { Avatar, focusReply, HANDOFF_LABEL, listItemFor, PlatformTag, PollErrorBar, readReply, rememberClaimLost, useBuyer, useConversation, useProductProgress, useReplyText, useWbParams, waitText, writeReply } from "./wb-shared";
 
 export function ConversationPane({ id }: { id: string }) {
@@ -31,6 +32,7 @@ export function ConversationPane({ id }: { id: string }) {
   const tz = me.data?.active.timezone ?? "Asia/Kuala_Lumpur";
   const qc = useQueryClient();
   const [older, setOlder] = useState<MessageItem[]>([]);
+  const { rememberPage, translate } = useHistoryTranslations(id, setOlder);
   const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
   const [olderProducts, setOlderProducts] = useState<Record<string, ProductCardInfo>>({});
   const [olderCardOrders, setOlderCardOrders] = useState<BuyerOrder[]>([]);
@@ -59,7 +61,8 @@ export function ConversationPane({ id }: { id: string }) {
 
   const loadOlder = useMutation({
     mutationFn: (before: string) => api.get<ConversationDetail>(`/api/v1/conversations/${id}?before=${before}`),
-    onSuccess: (d) => {
+    onSuccess: (d, before) => {
+      if (d.conversation.shop.platform === "shopee") rememberPage(before, d.messages);
       // 搜索往前找目标与滚到顶自动加载可能取到同一页，按 id 去重
       setOlder((prev) => {
         const have = new Set(prev.map((m) => m.id));
@@ -181,6 +184,7 @@ export function ConversationPane({ id }: { id: string }) {
           key={id}
           conversationId={id}
           messages={messages}
+          onTranslate={d.conversation.shop.platform === "shopee" && !revealing ? translate : undefined}
           shadowDrafts={d.shadowDrafts}
           ordersById={ordersById}
           products={products}

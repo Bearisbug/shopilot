@@ -16,6 +16,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-15 | v1.51 | REQ-CONV-008、API-CONV-021 | Shopee 新消息与查看的历史对话优先显示 DeepSeek 译文 | 功能 |
 | 2026-12-15 | v1.50 | FLOW-SITE、REQ-SITE-001、PAGE-SITE、FLOW-AI-DRAFT、REQ-KB-006、FLOW-QUALITY、FLOW-VOC、FLOW-NAV、REQ-OPS-001、REQ-OPS-002、REQ-OPS-003 | 官网开放注册，底栏切换模块，按实际会话复核质检与买家反馈，出稿前由 Jev 判分 | 功能 |
 | 2026-12-02 | v1.48 | FLOW-TODAY、PAGE-TODAY、REQ-DASH-004 | 今日看板入口暂不开放：侧栏不显示，登录后全部进工作台，`/today` 仍可直接打开（Vin 定） | 功能、拍板 |
 | 2026-12-01 | v1.47 | FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-AI-DRAFT、FLOW-KB-CARD、RULE-KB-009、ENT-KnowledgeQa、ENT-ExperienceCard、API-AUTH-006、API-KB-012、API-KB-013、API-KB-014、API-KB-015、API-KB-016、API-KB-018、API-KB-029、API-KB-030、API-KB-031、PAGE-RECEPTION-KB、PAGE-RECEPTION-PROMPTS、REQ-CONV-009 | 问答回复可加其他语言版本，可选语言按已接入店铺的站点定，快捷回复同一规则，步骤回复范本改由问答承担（Vin 定） | 功能 |
@@ -2364,7 +2365,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-CONV-005 | 发送文字、图片与各类卡片，按店铺平台能力开放 | G2 | P0 |
 | REQ-CONV-006 | 已结束会话收到买家消息时开新会话段，按当时接待模式进入 AI 或待认领，并置顶 | G2 | P0 |
 | REQ-CONV-007 | 阶段：按订单与售后状态自动判定（规则见 §11 下「阶段判定」）；人工改判只改当前段并留痕；下一段重新自动判定 | G2 | P0 |
-| REQ-CONV-008 | 消息翻译：显示平台或系统译文，发送前可选译成买家语言 | G2 | P1 |
+| REQ-CONV-008 | 消息翻译：DeepSeek 译买家来信，发送前可选译成买家语言 | G2 | P1 |
 | REQ-CONV-009 | 快捷回复按阶段筛选，按会话发送语言插入对应版本 | G2 | P1 |
 | REQ-CONV-010 | 待认领提醒：待认领超过商户设定分钟数（5 / 10 / 15 / 不提醒），站内通知负责该店的组长一次（无对外 API，见 11.1 文末内部任务 `unclaimed.remind`） | G2 | P1 |
 | REQ-CONV-011 | 空闲结束：会话 72 小时无新消息自动结束本段（无对外 API，见 11.1 `idle_close`） | G2 | P0 |
@@ -2506,8 +2507,8 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-CONV-003：右栏显示买家与订单、工单小节；宽度放不下列表、400px 对话栏与右栏时右栏收成抽屉，对话栏最小 400px
 - REQ-CONV-004：认领为原子操作、先到先得；转交或改派可勾选关联工单一并转交
 - REQ-CONV-004：结束会话时 TikTok 同步结束；员工只能转交、结束自己的会话
-- REQ-CONV-008：Shopee 推送与拉取的文字消息都带 `content.translation`，时间线显示平台译文
-- REQ-CONV-008：TikTok 买家消息由 Shopilot 译成商户语言；发送前可选译成买家语言，时间线同显原文与译文
+- REQ-CONV-008：Shopee 买家文字优先显示 Shopilot 用 DeepSeek 生成的译文，成功后替换平台译文并标「译 · Shopilot」。翻译中或失败时保留原文，已有平台译文标「译 · Shopee」。不改买家原话，不改变接待和发送状态
+- REQ-CONV-008：新消息自动翻译。打开 Shopee 会话后，只补译已显示的买家文字和常见问题记录里的对话正文，同一条成功后复用，不因列表预取重译。纯中文到中文无需翻译。TikTok 买家消息由 Shopilot 译成商户语言；发送前可选译成买家语言，时间线同显原文与译文
 - REQ-CONV-005：文字与图片按 `client_request_id` 幂等
 - REQ-CONV-005：文字上限两个平台都按 2,000 字，TikTok 依官方文档，Shopee 沿用 Obsbot v2 现网口径
 - REQ-CONV-005：TikTok 会话另可发订单卡、物流卡、退货退款卡、优惠券卡
@@ -3692,8 +3693,9 @@ erDiagram
 | `API-CONV-018` | `POST /api/v1/conversations/{id}/learning` | REQ-KB-013 | `{ messageIds[1..20], note? }`（消息须属于本会话，备注 ≤ 200 字） | 201 `{ task }`（分析中），快照选中消息与前后各 5 条、识别产品，排 `learning.analyze`；审计 `EVT:learning_submitted` | 404 `/errors/not-found`（会话不在可见范围）；422 `/errors/validation`（消息不属于本会话）；429 `/errors/rate-limited`（同一会话每分钟 5 次） | 幂等键 |
 | `API-CONV-019` | `GET /api/v1/conversations/{id}/learning` | REQ-KB-013 | — | `{ items[{ id, source, status, result, messageIds[], submittedByName, createdAt }] }`，时间线据 `messageIds` 标「已提交学习」；按卡体检的任务 `messageIds` 为空（它高亮的是草稿回答的买家消息，不是有人提交学习） | 404 `/errors/not-found` | no-store |
 | `API-CONV-020` | `GET /api/v1/conversations/{id}/messages/search` | REQ-CONV-017 | `?q=`（去首尾空格后 1–100 字） | `{ items[{ id, sentAt }], total }`，按发送时间从新到旧，items 最多 500 条，total 为全部命中数 | 404 `/errors/not-found`；422 `/errors/validation`（去空格后为空或超过 100 字） | no-store |
+| `API-CONV-021` | `POST /api/v1/conversations/{id}/translations` | REQ-CONV-008 | `{ messageIds[1..50] }` | `{ queued }`，只为本会话中缺少系统译文的买家文字和常见问题正文安排翻译 | 404 会话不可见 | 按消息与记录成员去重，沿用查看会话权限 |
 
-- `API-CONV-020` 按 ILIKE 匹配正文、平台译文、发送前原文及订单、物流、退货退款卡订单号，不搜系统事件
+- `API-CONV-020` 按 ILIKE 匹配正文、当前译文、发送前原文及订单、物流、退货退款卡订单号，不搜系统事件
 - `API-CONV-020` 先转义用户输入里的 `%`、`_`、`\`（与 `API-SEARCH-001` 同一写法）
 - `API-CONV-020` 先按会话过滤，走已有的 `message_conversation_sent_idx`，不加新索引、不改数据库
 
@@ -4400,7 +4402,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-TEAM-001`、`API-TEAM-002`、`API-TEAM-003`、`API-TEAM-004`、`API-TEAM-007`、`API-TEAM-008`、`API-TEAM-009`、`API-TEAM-010`、`API-TEAM-011` | ✓ | — | — | 团队与权限只对管理员开放 |
 | `API-TEAM-012` | ✓ | 范围 | 范围 | 转交、建工单选人用 |
 | `API-SHOP-001`、`API-SHOP-002`、`API-SHOP-003`、`API-SHOP-004`、`API-SHOP-006`、`API-SHOP-007`、`API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010`、`API-SHOP-011`、`API-SHOP-012`、`API-SHOP-013`、`API-SHOP-014` | ✓ | — | — | 店铺与连接只对管理员开放 |
-| `API-CONV-001`、`API-CONV-002`、`API-CONV-003`、`API-CONV-020` | ✓ | 范围 | 范围 + 本人 | 行级见下表（`API-CONV-020` 权限与可见范围同 `API-CONV-002`，需 `wb.handle`） |
+| `API-CONV-001`、`API-CONV-002`、`API-CONV-003`、`API-CONV-020`、`API-CONV-021` | ✓ | 范围 | 范围 + 本人 | 行级见下表（`API-CONV-020` 权限与可见范围同 `API-CONV-002`，需 `wb.handle`） |
 | `API-CONV-004` | ✓ | 范围 | 范围 | 只能认领待认领或 AI 接待中的会话 |
 | `API-CONV-005` | ✓ | 范围 | 本人 | 员工只能转交自己处理中的会话；组长、管理员可改派范围内任何会话 |
 | `API-CONV-006`、`API-CONV-009` | ✓ | 范围 | 本人 | 员工只能操作自己处理中的会话 |
@@ -5940,7 +5942,7 @@ sequenceDiagram
 | `PAGE-INVITE` | `/invite/<token>` | 公开 | `API-TEAM-005`、`API-TEAM-006` | 过期 / 撤销 / 已用；已有账号需先登录 |
 | `PAGE-OWNERSHIP` | `/ownership/<token>` | 受让管理员 | `API-SET-014` | 过期；登录账号不是受让人 |
 | `PAGE-ACCOUNT-SECURITY` | `/account/security` | 全部成员（本人） | `API-AUTH-008`、`API-AUTH-009`、`API-AUTH-010`、`API-AUTH-011` | 两步验证开启（二维码，扫不了时手动输入密钥）/ 关闭、本人登录设备与退出、个人偏好（桌面通知、提示音）；商户策略要求两步验证而未开启时登录后强制进入，开启前其他页面不可用；带 `?next=` 进来时开启后回到 `next` |
-| `PAGE-WB` | `/wb`、`/wb/<id>`（右栏页签 `?side=products` 为「商品」） | 管理员、组长、员工 | `API-CONV-001`、`API-CONV-002`、`API-CONV-003`、`API-CONV-004`、`API-CONV-006`、`API-CONV-016`、`API-CONV-007`、`API-CONV-008`、`API-CONV-009`、`API-CONV-010`、`API-CONV-012`、`API-CONV-015`、`API-CONV-017`、`API-CONV-018`、`API-CONV-019`、`API-CONV-020`、`API-NAV-001` | 「商品」页签：加载、出错可重试、没有在售商品、搜不到、没有商品读取权限、不能发送时写原因；粘贴图片或视频先弹确认框预览；分组与侧栏子项的计数为 0 时不显示数字；空队列；会话已被他人认领（409 后刷新：组长以上只读，员工显示「X 已认领这个会话」与回列表）；看不到的会话（404）说明原因并给回列表（本人的会话被改派走时说明「已不在你名下」），没发出的回复留在页面上；轮询失败时保留已加载内容与输入框并提示重连；平台不可用；只读（已结束、达人会话）；工作台放不下三栏时右栏为抽屉；草稿与影子回复下方显示「依据：《文件名》」：有 `knowledge.manage` 的管理员与组长点文件名在新标签打开知识库页的资料抽屉，员工只看到文件名，资料已删除时所有人只看到文件名；影子回复不显示「资料不足」标记；影子回复有译文时原文下方显示「译 · Shopilot」译文，展开后可复制原文；从飞书卡片带 `?claim=1&m=` 或 `?m=` 进来时按下方「卡片落地」处理；草稿与影子回复显示「经验卡：标题 · 第 n 步」；「提交学习」见下方 |
+| `PAGE-WB` | `/wb`、`/wb/<id>`（右栏页签 `?side=products` 为「商品」） | 管理员、组长、员工 | `API-CONV-001`、`API-CONV-002`、`API-CONV-003`、`API-CONV-004`、`API-CONV-006`、`API-CONV-016`、`API-CONV-007`、`API-CONV-008`、`API-CONV-009`、`API-CONV-010`、`API-CONV-012`、`API-CONV-015`、`API-CONV-017`、`API-CONV-018`、`API-CONV-019`、`API-CONV-020`、`API-CONV-021`、`API-NAV-001` | 「商品」页签：加载、出错可重试、没有在售商品、搜不到、没有商品读取权限、不能发送时写原因；粘贴图片或视频先弹确认框预览；分组与侧栏子项的计数为 0 时不显示数字；空队列；会话已被他人认领（409 后刷新：组长以上只读，员工显示「X 已认领这个会话」与回列表）；看不到的会话（404）说明原因并给回列表（本人的会话被改派走时说明「已不在你名下」），没发出的回复留在页面上；轮询失败时保留已加载内容与输入框并提示重连；平台不可用；只读（已结束、达人会话）；工作台放不下三栏时右栏为抽屉；草稿与影子回复下方显示「依据：《文件名》」：有 `knowledge.manage` 的管理员与组长点文件名在新标签打开知识库页的资料抽屉，员工只看到文件名，资料已删除时所有人只看到文件名；影子回复不显示「资料不足」标记；影子回复有译文时原文下方显示「译 · Shopilot」译文，展开后可复制原文；从飞书卡片带 `?claim=1&m=` 或 `?m=` 进来时按下方「卡片落地」处理；草稿与影子回复显示「经验卡：标题 · 第 n 步」；「提交学习」见下方 |
 | `PAGE-WB-TRANSFER` | `/wb/<id>?dialog=transfer` | 同上（员工只对自己的会话） | `API-TEAM-012`、`API-CONV-005` | 无可选同事 |
 | `PAGE-WB-END` | `?dialog=end` | 同上 | `API-CONV-006` | 有未结工单时提示工单不受影响 |
 | `PAGE-WB-UNCLAIM` | `?dialog=unclaim` | 同上（只对本人处理中的会话） | `API-CONV-016` | 确认框说明会话回到待认领、草稿与工单不变；会话已不在本人名下时 409 并刷新 |
@@ -7095,6 +7097,12 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 本段阶段变为售后、来源为人工，审计有记录；下一段重新自动判定
   Given 该店订单镜像尚未完成首次同步且买家消息含 refund
   Then 阶段为「售后」、来源为关键词
+
+场景: 以系统译文替换 Shopee 机翻 (REQ-CONV-008)
+  Given 普通买家消息和常见问题记录里都有外语原文与 Shopee 机翻
+  When 客服查看会话且翻译成功
+  Then 显示原文和标为「译 · Shopilot」的商户语言译文，再次查看不重复翻译
+  And 翻译失败时保留原文和已有的 Shopee 译文，不向买家发送消息
 
 场景: 翻译 (REQ-CONV-008)
   Given TikTok 买家用泰语发消息

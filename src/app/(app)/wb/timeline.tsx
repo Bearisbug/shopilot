@@ -17,6 +17,7 @@ import { platformNoticeText } from "@/lib/platform-notice";
 import { dayLabel, linkParts, sameRun } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import { MediaViewer, type ViewerItem } from "./media-viewer";
+import { needsTranslation } from "./use-history-translations";
 import "./timeline.css";
 import { AiTag, Citations, DraftCardLine, latestEvent } from "./wb-shared";
 
@@ -53,6 +54,7 @@ const COUNTED = new Set<MessageItem["senderRole"]>(["buyer", "ai", "platform_hum
 export function Timeline({
   conversationId,
   messages,
+  onTranslate,
   shadowDrafts,
   ordersById,
   products,
@@ -73,6 +75,7 @@ export function Timeline({
   /** 媒体下载接口按会话与消息取文件 */
   conversationId: string;
   messages: MessageItem[];
+  onTranslate?: (ids: string[]) => void;
   shadowDrafts: DraftItem[] | null;
   ordersById: Map<string, BuyerOrder>;
   /** 商品卡片涉及的商品信息，键为平台商品 ID */
@@ -111,6 +114,45 @@ export function Timeline({
   const fromBottom = useRef<number | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const jumpOp = useRef(0);
+
+  // 仅在消息停留在视口时合批补译。搜索跳转和快速滚动扫过的消息不提交。
+  const candidates = onTranslate ? messages.filter(needsTranslation).map((m) => m.id).join(",") : "";
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !onTranslate || !candidates) return;
+    const ids = new Set(candidates.split(","));
+    const visible = new Set<string>();
+    let timer: number | undefined;
+    let disposed = false;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (!disposed && !document.hidden && visible.size) {
+        timer = window.setTimeout(() => {
+          if (!document.hidden) onTranslate([...visible]);
+        }, 500);
+      }
+    };
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const id = (e.target as HTMLElement).dataset.mid!;
+        if (e.isIntersecting && e.intersectionRatio >= 0.001) visible.add(id);
+        else visible.delete(id);
+      }
+      schedule();
+    }, { root, threshold: 0.001 });
+    for (const el of root.querySelectorAll<HTMLElement>("[data-mid]")) {
+      if (ids.has(el.dataset.mid!)) io.observe(el);
+    }
+    root.addEventListener("scroll", schedule, { passive: true });
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      disposed = true;
+      io.disconnect();
+      window.clearTimeout(timer);
+      root.removeEventListener("scroll", schedule);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [candidates, onTranslate]);
 
   // 新的最后一条：贴底时跟到底；是本人刚发的也跟到底。只在最后一条换了的那次跟：
   // 最后一条是本人发的之后用户往上翻，atBottom 变化不能再把阅读位置拉回底部
@@ -720,7 +762,7 @@ function faqItemText(x: FaqRecordItem): string {
 
 /**
  * 常见问题记录：买家转人工前和 Shopee 商店 AI 助手的对话。收起时显示最后 2 条，展开看全部；
- * 买家原话带平台译文。拉取中显示骨架；取不到（含拉取太久，由接口按 failed 给）时提示到卖家中心查看。
+ * 译文标注来源，补译前保留平台译文。拉取中显示骨架；取不到时提示到卖家中心查看。
  */
 function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
   const [open, setOpen] = useState(false);
@@ -756,7 +798,7 @@ function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
                 {x.translation && (
                   <span className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
                     <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
-                      译 · Shopee
+                      译 · {x.translationSource === "shopilot" ? "Shopilot" : "Shopee"}
                     </Badge>
                     {x.translation}
                   </span>

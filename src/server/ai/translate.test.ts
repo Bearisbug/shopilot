@@ -25,7 +25,7 @@ describe.skipIf(!process.env.DATABASE_URL)("影子回复译文（需要数据库
   const { encrypt } = await import("@/server/core/crypto");
   const { provisionMerchant } = await import("@/server/merchants/provision");
   const { generateDraft } = await import("./draft");
-  const { translateDraft } = await import("./translate");
+  const { translateDraft, translateMessage, queueVisibleTranslations } = await import("./translate");
   const { getConversation } = await import("@/server/conversations/queries");
   type MemberContext = import("@/server/auth/context").MemberContext;
   type Conv = typeof schema.conversation.$inferSelect;
@@ -106,6 +106,64 @@ describe.skipIf(!process.env.DATABASE_URL)("影子回复译文（需要数据库
   }
 
   const draftRow = async (id: string) => (await db().select().from(schema.draft).where(eq(schema.draft.id, id)))[0];
+
+  it("Shopee 平台机翻替换为系统译文，只翻一次，失败保留平台文字", async () => {
+    const { triggerId } = await shadowConversation("Shop ơi, còn hàng không?");
+    const M = schema.message;
+    await db().update(M).set({ translation: "旧译", translationSource: "platform" }).where(eq(M.id, triggerId));
+    const row = async () => (await db().select().from(M).where(eq(M.id, triggerId)))[0];
+    failTranslate.on = true;
+    await expect(translateMessage({ messageId: triggerId })).rejects.toThrow("翻译超时");
+    expect(await row()).toMatchObject({ translation: "旧译", translationSource: "platform" });
+    failTranslate.on = false;
+    await translateMessage({ messageId: triggerId });
+    expect(await row()).toMatchObject({ text: "Shop ơi, còn hàng không?", translation: "[译文] Shop ơi, còn hàng không?", translationSource: "shopilot" });
+    failTranslate.on = true;
+    await translateMessage({ messageId: triggerId });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("历史翻译按会话隔离，FAQ 成员并发回写不覆盖对方或推荐卡", async () => {
+    const { conv } = await shadowConversation("A");
+    const other = await shadowConversation("B");
+    const M = schema.message;
+    const items = [
+      { id: "11", role: "buyer", kind: "text", text: "hello", translation: "旧译" },
+      { id: "12", role: "bot", kind: "text", text: "hi", translation: null },
+      { id: "13", role: "bot", kind: "product_rcmd", text: "card", translation: null },
+    ];
+    const [faq] = await db().insert(M).values({
+      merchantId: conv.merchantId, conversationId: conv.id, direction: "in", type: "other", senderRole: "system",
+      payload: { platformType: "bundle_message", bundle: { ids: items.map((x) => x.id), status: "ok", items } }, sentAt: new Date(),
+    }).returning();
+    await queueVisibleTranslations(conv.id, [other.triggerId, faq.id]);
+    expect(enqueue.mock.calls.map((c) => c[1])).toEqual(["11", "12"].map((itemId) => ({ messageId: faq.id, itemId })));
+    await Promise.all(["11", "12"].map((itemId) => translateMessage({ messageId: faq.id, itemId })));
+    const [row] = await db().select().from(M).where(eq(M.id, faq.id));
+    expect(row.payload).toMatchObject({ bundle: { items: [
+      { ...items[0], translation: "[译文] hello", translationSource: "shopilot" },
+      { ...items[1], translation: "[译文] hi", translationSource: "shopilot" },
+      items[2],
+    ] } });
+    enqueue.mockClear();
+    await queueVisibleTranslations(conv.id, [faq.id]);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("买家中文不调用模型，图片和系统消息不翻译", async () => {
+    const { conv, triggerId } = await shadowConversation("这款有货吗？");
+    failTranslate.on = true;
+    await translateMessage({ messageId: triggerId });
+    const M = schema.message;
+    const [row] = await db().select().from(M).where(eq(M.id, triggerId));
+    expect(row).toMatchObject({ translation: null, translationSource: "shopilot" });
+    const rows = await db().insert(M).values([
+      { merchantId: conv.merchantId, conversationId: conv.id, direction: "in", type: "image", senderRole: "buyer", sentAt: new Date() },
+      { merchantId: conv.merchantId, conversationId: conv.id, direction: "in", type: "other", senderRole: "system", text: "notice", sentAt: new Date() },
+    ]).returning();
+    await queueVisibleTranslations(conv.id, rows.map((m) => m.id));
+    expect(enqueue).not.toHaveBeenCalled();
+  });
 
   it("出影子回复后排 draft.translate", async () => {
     const { conv } = await shadowConversation("Does it work with Mac?");

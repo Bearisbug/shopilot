@@ -15,6 +15,7 @@ export const conversationsQuery = z.object({
 });
 export type ConversationsQuery = z.infer<typeof conversationsQuery>;
 
+export const translationRequest = z.object({ messageIds: z.array(zUuid).min(1).max(50) });
 export const conversationQuery = z.object({ before: zUuid.optional() });
 /** API-CONV-020 会话内搜索：去掉首尾空格后 1–100 字 */
 export const messageSearchQuery = z.object({ q: z.string().trim().min(1, "请输入要搜的内容").max(100, "最多 100 字") });
@@ -125,6 +126,7 @@ export type FaqRecordItem = {
   kind: "text" | "product_rcmd" | "image" | "other";
   text: string | null;
   translation: string | null;
+  translationSource?: "platform" | "shopilot";
   count?: number;
   url?: string;
   rawType?: string;

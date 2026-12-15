@@ -1,5 +1,6 @@
 // 入站消息落库与会话状态（DESIGN §11.1 open / open_to_queue / record_only / reopen / platform_human，§11.2 supersede）。
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { enqueueTranslation } from "@/server/ai/translate";
 import { schema, type Executor } from "@/server/db/client";
 import { queueFeishuCard } from "@/server/feishu/deliver";
 import { enqueue } from "@/server/jobs/boss";
@@ -203,7 +204,7 @@ export async function ingestMessage(
       .insert(schema.message)
       .values({ merchantId: shop.merchantId, conversationId: conv.id, segmentId: seg.id, externalMessageId: m.externalMessageId, direction: "in", senderRole: "buyer", type: m.type, text: m.text, translation: m.translation, translationSource: m.translation ? "platform" : null, payload: m.payload, sentAt: m.sentAt })
       .returning();
-    return { status: "done", conversationId: conv.id, messageId: msg.id, ...afterCommit(conv.id, msg.id, shop.platform, plan.draftMode, m, plan.state === "awaiting_human") };
+    return { status: "done", conversationId: conv.id, messageId: msg.id, ...afterCommit(conv.id, msg.id, plan.draftMode, m, plan.state === "awaiting_human") };
   }
 
   // 已有会话：先落消息（重复推送在这里挡住）
@@ -242,7 +243,7 @@ export async function ingestMessage(
       .update(schema.conversation)
       .set({ ...base, handlingState: plan.state, handoffReason: plan.handoffReason, claimedBy: null, claimedAt: null, currentSegmentId: seg.id, version: existing.version + 1 })
       .where(eq(schema.conversation.id, existing.id));
-    return { status: "done", conversationId: existing.id, messageId: msg.id, ...afterCommit(existing.id, msg.id, shop.platform, plan.draftMode, m, plan.state === "awaiting_human") };
+    return { status: "done", conversationId: existing.id, messageId: msg.id, ...afterCommit(existing.id, msg.id, plan.draftMode, m, plan.state === "awaiting_human") };
   }
 
   await ex.update(schema.conversation).set(base).where(eq(schema.conversation.id, existing.id));
@@ -250,11 +251,11 @@ export async function ingestMessage(
     // 新买家消息：旧草稿作废并重新出稿（模式按当下）
     await supersedeDrafts(ex, existing.id);
     const draftMode = mode === "assist" || mode === "auto" ? mode : null;
-    return { status: "done", conversationId: existing.id, messageId: msg.id, ...afterCommit(existing.id, msg.id, shop.platform, draftMode, m) };
+    return { status: "done", conversationId: existing.id, messageId: msg.id, ...afterCommit(existing.id, msg.id, draftMode, m) };
   }
   // 影子模式的段还没有影子回复（开段那条是图片、商品卡等）：买家后到的第一句文字照常出影子回复
   const shadowFirstText = existing.handlingState === "awaiting_human" && existing.handoffReason === "shadow" && mode === "shadow" && m.type === "text" && !!m.text?.trim() && !(await hasShadowDraft(ex, existing.currentSegmentId));
-  return { status: "done", conversationId: existing.id, messageId: msg.id, ...afterCommit(existing.id, msg.id, shop.platform, shadowFirstText ? "shadow" : null, m) };
+  return { status: "done", conversationId: existing.id, messageId: msg.id, ...afterCommit(existing.id, msg.id, shadowFirstText ? "shadow" : null, m) };
 }
 
 /** 本段有没有影子回复 */
@@ -267,14 +268,14 @@ export async function hasShadowDraft(ex: Executor, segmentId: string | null): Pr
 /** 事务提交后要做的事（出稿、翻译、会话进入待认领时的飞书卡片、拉常见问题记录），由调用方在提交后执行 */
 export type FollowUp = { conversationId: string; messageId: string; draftMode: "shadow" | "assist" | "auto" | null; translate: boolean; unclaimed: boolean; bundle?: boolean };
 
-function afterCommit(conversationId: string, messageId: string, platform: "shopee" | "tiktok", draftMode: "shadow" | "assist" | "auto" | null, m: NormalizedMessage, unclaimed = false): { followUp: FollowUp } {
-  return { followUp: { conversationId, messageId, draftMode, translate: platform === "tiktok" && m.type === "text" && !!m.text, unclaimed } };
+function afterCommit(conversationId: string, messageId: string, draftMode: "shadow" | "assist" | "auto" | null, m: NormalizedMessage, unclaimed = false): { followUp: FollowUp } {
+  return { followUp: { conversationId, messageId, draftMode, translate: m.type === "text" && !!m.text?.trim(), unclaimed } };
 }
 
 export async function runFollowUp(f: FollowUp | undefined) {
   if (!f) return;
   if (f.bundle) await enqueueBundle(f.messageId);
-  if (f.translate) await enqueue("message.translate", { messageId: f.messageId });
+  if (f.translate) await enqueueTranslation(f.messageId);
   if (f.unclaimed) await queueFeishuCard(f.conversationId, "unclaimed");
   if (f.draftMode) await enqueueDraft(f.conversationId, f.draftMode);
 }
