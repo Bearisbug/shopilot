@@ -1,0 +1,221 @@
+{
+  "startedAt": "2026-12-16T04:46:54.013Z",
+  "finishedAt": "2026-12-16T04:47:23.643Z",
+  "guard": {
+    "base": "127.0.0.1:34xx",
+    "database": "127.0.0.1/sp_sku_kehye0_34xx",
+    "service": "shopilot",
+    "db": "ok",
+    "slot": "local",
+    "simulator": true
+  },
+  "browser": {
+    "engine": "chromium",
+    "channel": "bundled",
+    "headless": true
+  },
+  "blockedExternalRequests": 0,
+  "cases": [
+    {
+      "id": "TC-KB-012",
+      "result": "失败",
+      "steps": [
+        {
+          "no": "前置",
+          "result": "通过"
+        },
+        {
+          "no": 1,
+          "result": "通过",
+          "rows": 1,
+          "market": "MY"
+        },
+        {
+          "no": 2,
+          "result": "通过",
+          "rows": 2,
+          "market": "TH"
+        },
+        {
+          "no": 3,
+          "result": "通过",
+          "rows": 1,
+          "market": "ALL"
+        },
+        {
+          "no": 4,
+          "result": "通过",
+          "normalized": true
+        },
+        {
+          "no": 5,
+          "result": "通过",
+          "oneMarket": true
+        },
+        {
+          "no": 6,
+          "result": "通过",
+          "stored": [
+            "MY"
+          ]
+        },
+        {
+          "no": 7,
+          "result": "通过",
+          "invalid": [
+            422,
+            422
+          ]
+        },
+        {
+          "no": 8,
+          "result": "失败",
+          "market": "SG",
+          "sources": 0,
+          "notice": "没有对这个范围可用的问答或资料，这次没有检索，回答只依据订单事实与提示词。",
+          "heading": "引用的资料 0",
+          "expectedNotice": "没有对这个范围可用的资料，这次没有检索，回答只依据订单事实与提示词。",
+          "expectedHeading": "引用 0"
+        },
+        {
+          "no": 9,
+          "result": "通过",
+          "first": "warranty"
+        },
+        {
+          "no": "后置",
+          "result": "通过"
+        }
+      ],
+      "reason": "站点过滤正确，提示和标题与原用例有文字差异。"
+    },
+    {
+      "id": "TC-KB-013",
+      "result": "通过",
+      "steps": [
+        {
+          "no": "前置",
+          "result": "通过"
+        },
+        {
+          "no": 1,
+          "result": "通过",
+          "first": "warranty"
+        },
+        {
+          "no": 2,
+          "result": "通过",
+          "disabled": true
+        },
+        {
+          "no": 3,
+          "result": "通过",
+          "excludedInBoth": true
+        },
+        {
+          "no": 4,
+          "result": "通过",
+          "onlyDisabled": true
+        },
+        {
+          "no": 5,
+          "result": "通过",
+          "enabled": true
+        },
+        {
+          "no": "后置",
+          "result": "通过"
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "TC-KB-026",
+      "result": "通过",
+      "steps": [
+        {
+          "no": "前置",
+          "result": "通过",
+          "ready": 3,
+          "disabled": 1,
+          "failed": 1
+        },
+        {
+          "no": 1,
+          "result": "通过",
+          "ms": 7723,
+          "citations": 1
+        },
+        {
+          "no": 2,
+          "result": "通过",
+          "allowedOnly": true,
+          "excluded": [
+            "other market",
+            "disabled",
+            "ingest failure"
+          ]
+        },
+        {
+          "no": "后置",
+          "result": "通过"
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "TC-KB-049",
+      "result": "通过",
+      "steps": [
+        {
+          "no": "前置",
+          "result": "通过"
+        },
+        {
+          "no": 1,
+          "result": "通过",
+          "retrieved": 1,
+          "distance": 0.1659
+        },
+        {
+          "no": 2,
+          "result": "通过",
+          "status": "archived"
+        },
+        {
+          "no": 3,
+          "result": "通过",
+          "qa": null
+        },
+        {
+          "no": 4,
+          "result": "通过",
+          "http": 409
+        },
+        {
+          "no": 5,
+          "result": "通过",
+          "retrieved": 1,
+          "distance": 0.1659
+        },
+        {
+          "no": 6,
+          "result": "通过",
+          "http": [
+            204,
+            404,
+            404
+          ]
+        },
+        {
+          "no": "后置",
+          "result": "通过"
+        }
+      ],
+      "reason": ""
+    }
+  ],
+  "application": "5475a60",
+  "environment": "isolated",
+  "paidModelCalls": 0
+}

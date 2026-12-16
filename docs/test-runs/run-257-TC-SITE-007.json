@@ -1,0 +1,91 @@
+{
+  "revision": "5475a60c14a905880f060fba69694d3be562cf9b",
+  "run": "https://github.com/Bearisbug/shopilot/actions/runs/49719275914",
+  "browser": "Chrome",
+  "viewport": [
+    1440,
+    900
+  ],
+  "credentials": false,
+  "formSubmissions": 0,
+  "health": {
+    "samples": 216,
+    "dbOk": 216,
+    "oldVersion": 191,
+    "currentVersion": 25,
+    "firstNew": "2026-12-16T12:44:36.404+08:00"
+  },
+  "case": "TC-SITE-007",
+  "url": "https://shopilot.live",
+  "checks": [
+    {
+      "lang": "zh",
+      "step": "home",
+      "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+      "url": "/",
+      "original": true
+    },
+    {
+      "lang": "zh",
+      "step": "translation",
+      "translated": true,
+      "restored": true
+    },
+    {
+      "lang": "zh",
+      "step": "demo",
+      "visible": true,
+      "switch": true,
+      "restored": true
+    },
+    {
+      "lang": "zh",
+      "step": "signup",
+      "title": "注册商户 · Shopilot",
+      "form": true,
+      "url": "/signup"
+    },
+    {
+      "lang": "zh",
+      "step": "login",
+      "title": "登录 · Shopilot",
+      "form": true,
+      "url": "/login"
+    },
+    {
+      "lang": "en",
+      "step": "home",
+      "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+      "url": "/en",
+      "original": true
+    },
+    {
+      "lang": "en",
+      "step": "translation",
+      "translated": true,
+      "restored": true
+    },
+    {
+      "lang": "en",
+      "step": "demo",
+      "visible": true,
+      "switch": true,
+      "restored": true
+    },
+    {
+      "lang": "en",
+      "step": "signup",
+      "title": "注册商户 · Shopilot",
+      "form": true,
+      "url": "/signup"
+    },
+    {
+      "lang": "en",
+      "step": "login",
+      "title": "登录 · Shopilot",
+      "form": true,
+      "url": "/login"
+    }
+  ],
+  "errors": []
+}
