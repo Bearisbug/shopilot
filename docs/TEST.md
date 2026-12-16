@@ -7646,6 +7646,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | RUN-261 | 2026-12-16 | 本地 | `b5e206f` + 现有样式（未修复） | AI | 局部(TC-OPS-060) | 通过 0/1 · 失败 1 |
 | RUN-262 | 2026-12-16 | 本地 | `b5e206f` + v1.65（1b30524e30ba） | AI | 复测(RUN-261:TC-OPS-060 + 冒烟级至 TC-SITE-007、TC-AUTH-004、TC-PERM-005、TC-SHOP-001、TC-AI-002、TC-ORD-015、TC-TKT-001、TC-KB-072、TC-TODAY-006、TC-FEISHU-011) | 通过 25/26 · 阻塞 1 |
 | RUN-263 | 2026-12-16 | 本地 | `b5e206f` + v1.65（1b30524e30ba） | AI | 局部(TC-OPS-002、TC-OPS-031、TC-OPS-059、TC-OPS-061、TC-OPS-062、TC-OPS-063、TC-KB-043、TC-KB-044、TC-KB-045、TC-KB-046、TC-KB-100、TC-KB-101、TC-KB-102、TC-KB-103) | 通过 14/14 |
+| RUN-264 | 2026-12-16 | 线上 | `0517eea` | AI | 线上冒烟(TC-SITE-007;未纳入(线上不可跑):TC-AUTH-001、TC-AUTH-004、TC-PERM-001、TC-PERM-002、TC-PERM-005、TC-SHOP-001、TC-AI-001、TC-AI-002、TC-ORD-015、TC-TKT-001、TC-KB-001、TC-KB-024、TC-KB-047、TC-KB-053、TC-KB-058、TC-KB-061、TC-KB-066、TC-KB-067、TC-KB-068、TC-KB-072、TC-TODAY-001、TC-TODAY-006、TC-FEISHU-005、TC-FEISHU-011) | 通过 1/1 |
 
 明细（仅登非「通过」项）：
 | RUN-002 | `TC-TEAM-002` | 失败 | 第 3 步已有账号从邀请页去登录、登录成功回到邀请页后仍显示「请先用 … 登录」，没有接受按钮，手动刷新后才出现；`run-002-TC-TEAM-002-3.png` | 实现修复（登录后沿用了登录前的邀请数据），RUN-003 复测 |
@@ -7981,6 +7982,8 @@ RUN-260 证据：保持应用版本和用例要求不变，另建隔离数据，
 RUN-262 证据见[冒烟与观察期复测](test-runs/run-262-smoke.json)。在独立发布副本运行全部 24 项免费冒烟。三段售前咨询中一段仍在观察，只有两段进入下单率分母，显示 50%（1/2）。单独选未满七天的一段时不显示为零。
 
 RUN-263 证据见[买家之声和店铺关联](test-runs/run-263-voc.json)。模拟店铺实测按日筛选、场景对比、权限与原话、公开汇总、系列和颜色并发保存。四档宽度和明暗主题下 11 个界面共 88 组检查通过。迁移后原产品和关联内容不变，重复执行没有新增迁移记录。
+
+RUN-264 证据见[正式站公开页与权限检查](test-runs/run-264-TC-SITE-007.json)。未登录的 Chrome 在中英文首页分别核对翻译、演示会话切换、注册和登录表单，控制台零错误。市场页和卖家 SKU 关联页均转到登录页，两项查询接口返回 401。没有提交表单或读取商户数据。
 
 RUN-001 备注：`TC-CONV-002`、`TC-CONV-003`、`TC-CONV-032` 在 convai 组因前置 `TC-SHOP-001` 未满足登「阻塞」，同轮由 shopset 组接入 Wizard 应用后补跑通过；`TC-AI-002`（真实 DeepSeek，`AI_MODE=deepseek`）与 `TC-MOCK-002`（`MOCK_PLATFORM=0`）要改 `.env` 并重启 dev server，由主会话在各组结束后单独执行，均通过（`run-001-TC-AI-002-2.json`）。证据文件都在 `docs/test-runs/`。
 

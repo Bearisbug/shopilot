@@ -1,0 +1,122 @@
+{
+  "revision": "0517eea8ffc5550fae109da9f5a14dae71882a31",
+  "case": "TC-SITE-007",
+  "browser": "Chrome",
+  "viewport": [
+    1440,
+    900
+  ],
+  "credentials": false,
+  "formSubmissions": 0,
+  "checks": [
+    {
+      "lang": "zh",
+      "step": "home",
+      "url": "/",
+      "title": "Shopilot — Shopee 与 TikTok Shop 多店铺客服工作台",
+      "status": 200
+    },
+    {
+      "lang": "zh",
+      "step": "translation",
+      "restored": true
+    },
+    {
+      "lang": "zh",
+      "step": "demo",
+      "sameMessage": true,
+      "switched": true
+    },
+    {
+      "lang": "zh",
+      "step": "signup",
+      "title": "注册商户 · Shopilot",
+      "form": true,
+      "url": "/signup"
+    },
+    {
+      "lang": "zh",
+      "step": "login",
+      "title": "登录 · Shopilot",
+      "form": true,
+      "url": "/login"
+    },
+    {
+      "lang": "en",
+      "step": "home",
+      "url": "/en",
+      "title": "Shopilot — Customer service workbench for Shopee & TikTok Shop sellers",
+      "status": 200
+    },
+    {
+      "lang": "en",
+      "step": "translation",
+      "restored": true
+    },
+    {
+      "lang": "en",
+      "step": "demo",
+      "sameMessage": true,
+      "switched": true
+    },
+    {
+      "lang": "en",
+      "step": "signup",
+      "title": "注册商户 · Shopilot",
+      "form": true,
+      "url": "/signup"
+    },
+    {
+      "lang": "en",
+      "step": "login",
+      "title": "登录 · Shopilot",
+      "form": true,
+      "url": "/login"
+    }
+  ],
+  "errors": [],
+  "http": [
+    {
+      "route": "/voc?tab=market",
+      "status": 307,
+      "redirect": "/login"
+    },
+    {
+      "route": "/knowledge?tab=products&bindings=1",
+      "status": 307,
+      "redirect": "/login"
+    },
+    {
+      "route": "/api/v1/voc",
+      "status": 401
+    },
+    {
+      "route": "/api/v1/products/sku-bindings",
+      "status": 401
+    }
+  ],
+  "run": "https://github.com/Bearisbug/shopilot/actions/runs/49753079527",
+  "health": {
+    "samples": 110,
+    "dbOk": 109,
+    "oldVersion": 101,
+    "currentVersion": 8,
+    "firstNew": "2026-12-16T16:37:29+08:00",
+    "invalidResponses": [
+      "2026-12-16T16:37:22+08:00"
+    ],
+    "consecutiveNew": 8
+  },
+  "release": {
+    "backup": "20261216-1635",
+    "migration": "0027",
+    "migrationApplied": true,
+    "healthy": [
+      "web",
+      "worker",
+      "db"
+    ],
+    "sshRuleRevoked": true,
+    "rollback": false
+  }
+}
