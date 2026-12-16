@@ -16,8 +16,8 @@ import { charCount } from "@/contracts/reception";
 import { VOC_TITLE_MAX, vocShareBody, type VocQuery, type VocShare, type VocShareBody, type VocTopic } from "@/contracts/voc";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 
-/** 分享什么：当前筛选下的汇总（period 是时段，用作默认名称），或一个跟踪专题；scope 是给分享人看的一句范围说明 */
-export type ShareTarget = { kind: "summary"; query: VocQuery; period: string; scope: string } | { kind: "topic"; topic: VocTopic; scope: string };
+/** 分享什么：当前筛选下的汇总（period 是时段，用作默认名称），或一个跟踪专题；scope 是给分享人看的一句范围说明；dated 是页面上正按日期看专题 */
+export type ShareTarget = { kind: "summary"; query: VocQuery; period: string; scope: string } | { kind: "topic"; topic: VocTopic; scope: string; dated: boolean };
 
 export async function copyLink(url: string) {
   try {
@@ -49,7 +49,14 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
   const [made, setMade] = useState<VocShare | null>(null);
   const toBody = (t: string): VocShareBody =>
     target.kind === "summary"
-      ? { kind: "summary", title: t, weeks: target.query.weeks, productId: target.query.productId, market: target.query.market }
+      ? {
+          kind: "summary",
+          title: t,
+          weeks: target.query.weeks,
+          productId: target.query.productId,
+          market: target.query.market,
+          ...(target.query.from && target.query.to ? { from: target.query.from, to: target.query.to } : {}),
+        }
       : { kind: "topic", title: t, topicId: target.topic.id };
   const check = (t: string) => {
     const r = vocShareBody.safeParse(toBody(t));
@@ -113,7 +120,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         <DialogDescription>
           {target.kind === "summary"
             ? `分享的是「${target.scope}」的汇总，内容在生成时定格，之后数据变了分享网页也不变。`
-            : `分享的是专题「${target.topic.title}」（${target.scope}），对方每次打开都按最新数据重算，范围是你生成链接时负责、并且现在仍负责的店铺。`}
+            : `分享的是专题「${target.topic.title}」（${target.scope}），对方每次打开都按最新数据重算，范围是你生成链接时负责、并且现在仍负责的店铺。${target.dated ? "分享网页显示整个跟踪期，不按页面上选的时间截取。" : ""}`}
         </DialogDescription>
       </DialogHeader>
       <form id="voc-share" noValidate onSubmit={submit} className="flex flex-col gap-4">

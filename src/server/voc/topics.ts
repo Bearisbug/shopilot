@@ -1,14 +1,16 @@
 // 买家之声跟踪专题（FLOW-VOC）：按一个产品、问题类别或市场，从起始周起逐周跟踪；结束跟踪后停在结束时最后一个完整周。
 // 专题全商户共享，统计按查看人的范围算（组长只算负责店铺）；结束跟踪只有管理员和建专题的人能做。
+// 报告可按日期筛：只看起止日与跟踪期重叠的日子，不改专题的起始周、结束时间，也不影响专题分享。
 import { addWeeks, format, startOfWeek } from "date-fns";
 import { and, desc, eq } from "drizzle-orm";
-import { VOC_TOPIC_MAX_WEEKS, type VocTopic, type VocTopicBody, type VocTopicList, type VocTopicReport, type VocTopicTarget, type VocWeek } from "@/contracts/voc";
+import { VOC_TOPIC_MAX_WEEKS, type VocTopic, type VocTopicBody, type VocTopicList, type VocTopicReport, type VocTopicReportQuery, type VocTopicTarget, type VocWeek } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { conflict, forbidden, notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
 import { localDay, thisMonday, weeksBetween, weeksSpan } from "./calc";
+import { topicDateWindow } from "./date-period";
 import { aggregate, loadSegments, marketLabel, marketRefs, ordersByProduct, productRefs, rows, skuIndex, vocScope, type VocFilter, type VocScope } from "./service";
 
 const T = schema.vocTopic;
@@ -108,22 +110,24 @@ export function topicWeeks(row: TopicRow, tz: string, now = new Date()): VocWeek
   return weeksBetween(tz, row.fromWeek, until, VOC_TOPIC_MAX_WEEKS);
 }
 
-/** 专题统计：按给定范围（查看人或分享人的店铺）算 */
-export async function topicStats(scope: VocScope, row: TopicRow, now = new Date()) {
-  const weeks = topicWeeks(row, scope.tz, now);
+/** 专题统计：按给定范围（查看人或分享人的店铺）算；给了起止日只看与跟踪期的交集 */
+export async function topicStats(scope: VocScope, row: TopicRow, now = new Date(), dates: VocTopicReportQuery = {}) {
+  if ((dates.from === undefined) !== (dates.to === undefined)) throw validation("开始日和结束日要一起选。", { [dates.from === undefined ? "from" : "to"]: "要一起选" });
+  const window = dates.from !== undefined && dates.to !== undefined ? topicDateWindow(row, scope.tz, dates.from, dates.to, now) : null;
+  const weeks = window ? window.weeks : topicWeeks(row, scope.tz, now);
   if (weeks.length === 0) return { weeks, total: 0, weekly: [] as number[], categories: [], products: [], markets: [] };
-  const span = weeksSpan(weeks, scope.tz);
+  const span = window?.span ?? weeksSpan(weeks, scope.tz);
   const f = filterOf(row);
-  const [{ segs }, idx] = await Promise.all([loadSegments(scope, span), skuIndex(scope.merchantId)]);
+  const [{ segs }, idx] = await Promise.all([loadSegments(scope, span, undefined, now), skuIndex(scope.merchantId)]);
   const agg = aggregate(segs, weeks, f);
   const r = rows(agg, 0, weeks.length, await ordersByProduct(scope, span, idx, f.market));
   return { weeks, total: r.total, weekly: agg.total, categories: r.categories, products: r.products, markets: r.markets };
 }
 
-export async function vocTopicReport(ctx: MemberContext, id: string): Promise<VocTopicReport> {
+export async function vocTopicReport(ctx: MemberContext, id: string, q: VocTopicReportQuery = {}): Promise<VocTopicReport> {
   const scope = vocScope(ctx);
   const [row, n] = await Promise.all([loadTopic(scope.merchantId, id), names(scope.merchantId)]);
-  const s = await topicStats(scope, row.topic);
+  const s = await topicStats(scope, row.topic, new Date(), q);
   return {
     topic: toTopic(ctx, row.topic, n, row.by),
     weeks: s.weeks,

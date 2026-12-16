@@ -1,5 +1,6 @@
 // 买家之声（FLOW-VOC、REQ-OPS-002）：周切分、突增、认产品、纠错合并、分享白名单、契约与接口权限；
-// 需要数据库的部分覆盖员工无权、组长只算负责店铺、认产品、纠错重算、跟踪专题、分享网页脱敏与停止、店铺卖家 SKU 关联与未识别原因。
+// 需要数据库的部分覆盖员工无权、组长只算负责店铺、认产品、纠错重算、跟踪专题、分享网页脱敏与停止、店铺卖家 SKU 关联与未识别原因、
+// 自选起止日（首尾日、上期不重叠、专题交集、日期分享）与满 7 天的下单率。纯日期计算的边界见 date-period.test.ts。
 // 需要数据库的部分在 DATABASE_URL 未设置时跳过（set -a && . ./.env && set +a && pnpm exec vitest run src/server/voc）；造的商户、账号在 afterAll 删除。
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   VOC_NO_PRODUCT,
   vocCorrectionBody,
+  vocDays,
   vocQuery,
   vocSegmentQuery,
   vocShareBody,
@@ -26,6 +28,7 @@ import {
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 import type { MessagePayload, OrderItem } from "@/server/db/schema";
 import { SHARE_TITLE, buildSkuIndex, completeWeeks, effectiveLabels, listingKey, localDay, normalizeCorrection, perThousand, productsOfItems, spikeOf, thisMonday, toShareView, weekIndex, weeksBetween } from "./calc";
+import { dayIn, plusDays } from "./date-period";
 
 const KL = "Asia/Kuala_Lumpur";
 /** 吉隆坡 2026-12-15 周二 11:00 */
@@ -290,7 +293,7 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
   const { provisionMerchant } = await import("@/server/merchants/provision");
   const { categoriesOf } = await import("@/server/issues/categories");
   const { Problem } = await import("@/server/http/problem");
-  const { vocScope, vocOverview, vocSegments, vocSegment, saveVocCorrection, clearVocCorrection } = await import("./service");
+  const { vocScope, vocOverview, vocSegments, vocSegment, saveVocCorrection, clearVocCorrection, vocPeriodSegments } = await import("./service");
   const { listVocTopics, createVocTopic, vocTopicReport, stopVocTopic } = await import("./topics");
   const { listVocShares, createVocShare, revokeVocShare, publicVocShare } = await import("./shares");
   type MemberContext = import("@/server/auth/context").MemberContext;
@@ -835,6 +838,136 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
 
   // 店铺卖家 SKU 的人工关联与未识别原因（REQ-OPS-002、ENT-ProductSkuBinding）：另起一个商户、两家店，不动上面那套数据。
   // 两家店都卖卖家 SKU 为 HOUSE-Y 的商品，它不是本商户任何产品的物料编码；产品 X2 的物料编码故意写成带空格、大小写混用的「 sku-X2 」
+  describe("自选起止日与满 7 天的下单率", () => {
+    const sumOf = (o: VocOverview, i: (w: number[]) => number) => o.categories.reduce((n, c) => n + i(c.weekly), 0);
+
+    it("恰好选上一个完整周：数字与按周看的最后一周相同，上期是再前一周；首尾日都算，结束日次日不算", async () => {
+      const sunday = plusDays(lastWeek.start, 6);
+      const byWeek = await vocOverview(admin, Q);
+      const full = await vocOverview(admin, vocQuery.parse({ from: lastWeek.start, to: sunday }));
+      expect(full.weeks).toEqual([{ start: lastWeek.start, label: lastWeek.label, end: sunday }]);
+      expect(full.totals.segments).toBe(sumOf(byWeek, (w) => w.at(-1)!));
+      expect(full.totals.prevSegments).toBe(sumOf(byWeek, (w) => w.at(-2)!));
+      const pairs = (xs: Array<[string, number]>) => [...xs].sort(([a], [b]) => a.localeCompare(b));
+      expect(pairs(full.categories.map((c) => [c.categoryId, c.total]))).toEqual(pairs(byWeek.categories.filter((c) => c.weekly.at(-1)! > 0).map((c) => [c.categoryId, c.weekly.at(-1)!])));
+      // 造的段都在上周三、周四：截到周三含周三，从周五起一段都没有
+      const wed = plusDays(lastWeek.start, 2);
+      const toWed = await vocOverview(admin, vocQuery.parse({ from: lastWeek.start, to: wed }));
+      const fromThu = await vocOverview(admin, vocQuery.parse({ from: plusDays(wed, 1), to: sunday }));
+      expect(toWed.totals.segments).toBeGreaterThan(0);
+      expect((await vocOverview(admin, vocQuery.parse({ from: plusDays(wed, 2), to: sunday }))).totals.segments).toBe(0);
+      expect(toWed.totals.segments + fromThu.totals.segments).toBe(full.totals.segments);
+      // 组长同样只算负责店铺
+      const mine = await vocOverview(lead, vocQuery.parse({ from: lastWeek.start, to: sunday }));
+      expect(mine.totals.segments).toBe(sumOf(await vocOverview(lead, Q), (w) => w.at(-1)!));
+    });
+
+    it("从上周三选到今天：按周一切开、首尾按实际；本期里没有过完的整周不判突增；本期与上期不重叠，合起来不多不少", async () => {
+      const today = dayIn(TZ, new Date());
+      const wed = plusDays(lastWeek.start, 2);
+      const o = await vocOverview(admin, vocQuery.parse({ from: wed, to: today }));
+      expect(o.weeks[0]).toEqual({ start: wed, label: wed.slice(5), end: plusDays(lastWeek.start, 6) });
+      expect(o.weeks.at(-1)?.end).toBe(today);
+      expect(o.weeks).toHaveLength(2);
+      expect(o.spikes).toEqual([]);
+      for (const c of o.categories) expect(c.weekly).toHaveLength(2);
+
+      // 从周四起：周三的段只在上期，周四的段只在本期
+      const thu = plusDays(wed, 1);
+      const p = await vocPeriodSegments(admin, vocQuery.parse({ from: thu, to: today }));
+      expect(p.range.prev.to).toBe(wed);
+      const cur = new Set(p.current.map((s) => s.id));
+      expect(p.previous.filter((s) => cur.has(s.id))).toEqual([]);
+      expect(p.previous.every((s) => s.day <= wed) && p.current.every((s) => s.day >= thu)).toBe(true);
+      const byWeek = await vocOverview(admin, Q);
+      expect(p.current.length + p.previous.length).toBe(byWeek.totals.segments);
+      const split = await vocOverview(admin, vocQuery.parse({ from: thu, to: today }));
+      expect([split.totals.segments, split.totals.prevSegments]).toEqual([p.current.length, p.previous.length]);
+
+      // 原文列表按同一套组：第 0 组是周四到周日，第 1 组是本周一到今天
+      const sunday = plusDays(lastWeek.start, 6);
+      const all = await vocSegments(admin, vocSegmentQuery.parse({ from: thu, to: today }));
+      const first = await vocSegments(admin, vocSegmentQuery.parse({ from: thu, to: today, week: 0 }));
+      const second = await vocSegments(admin, vocSegmentQuery.parse({ from: thu, to: today, week: 1 }));
+      expect(first.total).toBe(all.items.filter((i) => dayIn(TZ, new Date(i.startedAt)) <= sunday).length);
+      expect(first.total + second.total).toBe(all.total);
+    });
+
+    it("不合格的日期 422：结束日晚于商户当地的今天、只给一端；专题报告同样", async () => {
+      const today = dayIn(TZ, new Date());
+      expect(await problemOf(vocOverview(admin, vocQuery.parse({ from: today, to: plusDays(today, 1) })))).toMatchObject({ status: 422, type: "validation" });
+      expect(await problemOf(vocOverview(admin, { weeks: 8, from: today }))).toMatchObject({ status: 422, type: "validation" });
+      expect(await problemOf(vocSegments(admin, { weeks: 8, to: today }))).toMatchObject({ status: 422, type: "validation" });
+      const topic = await createVocTopic(admin, vocTopicBody.parse({ title: "按日期看的专题", target: { kind: "product", productId: P1 }, fromWeek: lastWeek.start }));
+      expect(await problemOf(vocTopicReport(admin, topic.id, { from: today, to: plusDays(today, 1) }))).toMatchObject({ status: 422, type: "validation" });
+    });
+
+    it("专题按日期看：只看与跟踪期的交集，早于起始周的日子不算，交集为空时没有组；不筛时照旧；已结束的截到结束时", async () => {
+      const today = dayIn(TZ, new Date());
+      const topic = await createVocTopic(admin, vocTopicBody.parse({ title: "X1 按日期", target: { kind: "product", productId: P1 }, fromWeek: lastWeek.start }));
+      const plain = await vocTopicReport(admin, topic.id);
+      expect(plain.weeks.every((w) => w.end === undefined)).toBe(true);
+      const dated = await vocTopicReport(admin, topic.id, { from: plusDays(lastWeek.start, -20), to: today });
+      expect(dated.weeks[0]).toMatchObject({ start: lastWeek.start, end: plusDays(lastWeek.start, 6) });
+      expect(dated.weeks.at(-1)?.end).toBe(today);
+      expect(dated.total).toBe(plain.total);
+      expect(dated.weekly.slice(0, 1)).toEqual(plain.weekly.slice(-1));
+      const before = await vocTopicReport(admin, topic.id, { from: plusDays(lastWeek.start, -20), to: plusDays(lastWeek.start, -1) });
+      expect([before.weeks, before.total]).toEqual([[], 0]);
+      await stopVocTopic(admin, topic.id);
+      const stopped = await vocTopicReport(admin, topic.id, { from: lastWeek.start, to: today });
+      expect(stopped.weeks.at(-1)?.end).toBe(today);
+      expect(stopped.total).toBe(plain.total);
+      expect(stopped.topic.stoppedAt).not.toBeNull();
+    });
+
+    it("满 7 天的下单率：售前段段数照旧，只有开始满 168 小时的才进分母，分子是其中同店同人 168 小时内下了单的；原来的 presaleOrdered 不变", async () => {
+      // 商品卡那段（上周三 10 点，买家第二天下单）正好满 168 小时；13 点那段还差 3 小时
+      const at = new Date(lastWed(10).getTime() + 7 * DAY);
+      const p = await vocPeriodSegments(admin, Q, at);
+      const card = p.current.find((s) => s.id === seg.card)!;
+      const none = p.current.find((s) => s.id === seg.none)!;
+      expect([card.presaleOrdered, card.eligible, card.converted]).toEqual([true, true, true]);
+      expect([none.presaleOrdered, none.eligible, none.converted]).toEqual([false, false, false]);
+      const early = await vocPeriodSegments(admin, Q, new Date(at.getTime() - 1));
+      expect(early.current.find((s) => s.id === seg.card)).toMatchObject({ presaleOrdered: true, eligible: false, converted: false });
+      expect(p.current.filter((s) => s.stage !== "presale").every((s) => !s.eligible && !s.converted)).toBe(true);
+      // 13 点那段满 168 小时后进分母，但买家没下单，不进分子
+      const later = await vocPeriodSegments(admin, Q, new Date(lastWed(13).getTime() + 7 * DAY));
+      expect(later.current.find((s) => s.id === seg.none)).toMatchObject({ presaleOrdered: false, eligible: true, converted: false });
+      expect(await problemOf(vocPeriodSegments(agent, Q))).toMatchObject({ status: 403, type: "forbidden" });
+
+      // 总览里市场的 eligible、converted 与段相符；两次取数之间可能刚好有段满 168 小时，所以夹在前后两次之间
+      const first = await vocPeriodSegments(admin, Q);
+      const o = await vocOverview(admin, Q);
+      const last = await vocPeriodSegments(admin, Q);
+      const count = (xs: typeof first.current, market: string, key: "eligible" | "converted") => xs.filter((s) => s.market === market && s[key]).length;
+      for (const m of o.markets) {
+        for (const key of ["eligible", "converted"] as const) {
+          expect(m[key], `${m.market} ${key}`).toBeGreaterThanOrEqual(count(first.current, m.market, key));
+          expect(m[key], `${m.market} ${key}`).toBeLessThanOrEqual(count(last.current, m.market, key));
+        }
+        expect(m.presale).toBe(last.current.filter((s) => s.market === m.market && s.stage === "presale").length);
+      }
+    });
+
+    it("按自选日期生成汇总分享：时段说明写起止日与天数，逐周组带最后一天，市场带满 7 天的下单率；只含脱敏内容；之前的分享不变", async () => {
+      const before = await createVocShare(admin, vocShareBody.parse({ kind: "summary", title: S.shareTitle, weeks: 4 }));
+      const old = await openShare(tokenOf(before));
+      const today = dayIn(TZ, new Date());
+      const from = plusDays(lastWeek.start, 2);
+      const share = await createVocShare(admin, vocShareBody.parse({ kind: "summary", title: S.shareTitle, from, to: today }));
+      const view = await openShare(tokenOf(share));
+      expect(view.periodLabel).toBe(`${from} 至 ${today}（${vocDays(from, today)} 天）`);
+      expect(view.weeks[0]).toEqual({ start: from, label: from.slice(5), end: plusDays(lastWeek.start, 6) });
+      const o = await vocOverview(admin, vocQuery.parse({ from, to: today }));
+      expect([view.total, view.prevTotal]).toEqual([o.totals.segments, o.totals.prevSegments]);
+      for (const m of view.markets) expect(Object.keys(m).sort()).toEqual(["converted", "eligible", "label", "presale", "presaleOrdered", "total"]);
+      expectNoLeak(view);
+      expect(await openShare(tokenOf(before))).toEqual(old);
+    });
+  });
+
   describe("店铺卖家 SKU 关联与未识别原因", () => {
     const B = schema.productSkuBinding;
     const HOUSE = "HOUSE-Y";

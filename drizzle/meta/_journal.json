@@ -190,6 +190,13 @@
       "when": 1797392011825,
       "tag": "0026_product_sku_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797405423803,
+      "tag": "0027_product_series_sku_color",
+      "breakpoints": true
     }
   ]
 }

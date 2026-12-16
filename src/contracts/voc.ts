@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vocInsightPick, type VocInsights } from "./voc-insights";
 import { charCount } from "./reception";
 
 // 买家之声契约（FLOW-VOC、REQ-OPS-002）：前后端共用。
@@ -7,13 +8,15 @@ import { charCount } from "./reception";
 /** 统计时段可选：最近几个完整自然周（周一开始，按商户时区） */
 export const VOC_WEEK_OPTIONS = [4, 8, 12] as const;
 export const VOC_DEFAULT_WEEKS = 8;
+/** 自选起止日（商户当地日历，含首尾）最长多少天 */
+export const VOC_MAX_DAYS = 182;
 /** 跟踪专题最多显示的周数（从起始周往后） */
 export const VOC_TOPIC_MAX_WEEKS = 26;
 /** 突增：最近一周的段数 ≥ minCount 且 ≥ 前 baseline 周平均的 multiple 倍；连续 confirm 周都算才标「确认」，只有一周标「观察」 */
 export const VOC_SPIKE = { baseline: 4, multiple: 2, minCount: 10, confirm: 2 } as const;
 /** 售中、售后段没有商品卡和订单卡时，取买家在本店段开始前多少天内的最近一单认产品 */
 export const VOC_ORDER_LOOKBACK_DAYS = 90;
-/** 售前段问完多少天内在本店下单算「下单了」 */
+/** 售前段问完多少天内在本店下单算「下单了」；下单率只算段开始已满这么多天（7 × 24 小时）的售前段 */
 export const VOC_PRESALE_ORDER_DAYS = 7;
 /** 每千单：时段内含该产品的有效订单不足这么多单时不算 */
 export const VOC_MIN_ORDERS = 20;
@@ -32,20 +35,61 @@ const weeks = z.coerce
   .default(VOC_DEFAULT_WEEKS);
 const market = z.string().regex(/^[A-Z]{2}$/, "市场代码不对");
 
-export const vocQuery = z.object({
+/** from 到 to 共几天（含首尾，纯日历）；任一天不是真实的日期时为 null */
+export function vocDays(from: string, to: string): number | null {
+  const at = (day: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+    const [y, m, d] = day.split("-").map(Number);
+    const t = Date.UTC(y, m - 1, d);
+    return new Date(t).toISOString().slice(0, 10) === day ? t : null;
+  };
+  const a = at(from);
+  const b = at(to);
+  return a === null || b === null ? null : Math.round((b - a) / 86_400_000) + 1;
+}
+
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式是 YYYY-MM-DD")
+  .refine((d) => vocDays(d, d) === 1, "没有这一天");
+/** 自选起止日：两端一起给，按商户当地日历含首尾，不超过 VOC_MAX_DAYS 天；「不晚于今天」要按商户时区判断，在服务里查 */
+const dates = { from: day.optional(), to: day.optional() };
+function checkDates(v: { from?: string; to?: string }, ctx: z.RefinementCtx) {
+  if ((v.from === undefined) !== (v.to === undefined)) {
+    ctx.addIssue({ code: "custom", path: [v.from === undefined ? "from" : "to"], message: "开始日和结束日要一起选" });
+    return;
+  }
+  if (v.from === undefined || v.to === undefined) return;
+  const n = vocDays(v.from, v.to);
+  if (n === null) return;
+  if (n < 1) ctx.addIssue({ code: "custom", path: ["to"], message: "结束日不能早于开始日" });
+  else if (n > VOC_MAX_DAYS) ctx.addIssue({ code: "custom", path: ["to"], message: `自选日期最长 ${VOC_MAX_DAYS} 天` });
+}
+
+/** 统计时段：给了起止日按日期，否则按最近 weeks 个完整周 */
+const vocQueryBase = z.object({
   weeks,
+  ...dates,
   productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(),
   market: market.optional(),
 });
+export const vocQuery = vocQueryBase.extend({ insights: z.literal("1").optional() }).superRefine(checkDates);
 export type VocQuery = z.infer<typeof vocQuery>;
 
-export const vocSegmentQuery = vocQuery.extend({
-  categoryId: uuid.optional(),
-  /** 只看统计时段里的第几周（0 起） */
-  week: z.coerce.number().int().min(0).optional(),
-  cursor: z.coerce.number().int().min(0).optional(),
-});
+export const vocSegmentQuery = vocQueryBase
+  .extend({
+    ...vocInsightPick.shape,
+    categoryId: uuid.optional(),
+    /** 只看统计时段里的第几组（0 起）：完整周模式是第几周，自选日期是按周一切开后的第几组 */
+    week: z.coerce.number().int().min(0).optional(),
+    cursor: z.coerce.number().int().min(0).optional(),
+  })
+  .superRefine(checkDates);
 export type VocSegmentQuery = z.infer<typeof vocSegmentQuery>;
+
+/** 跟踪专题报告的日期筛选：只看与跟踪期重叠的日子，不给时按原来的逐周跟踪 */
+export const vocTopicReportQuery = z.object(dates).superRefine(checkDates);
+export type VocTopicReportQuery = z.infer<typeof vocTopicReportQuery>;
 
 /** 纠错：给出改成的类别、产品（null = 未识别产品）、是否不是买家的问题；和 AI 原标签相同的项不记，全部相同等于撤销 */
 export const vocCorrectionBody = z.object({
@@ -76,15 +120,21 @@ export const vocTopicBody = z
 export type VocTopicBody = z.infer<typeof vocTopicBody>;
 
 /** 分享：summary 是当前筛选下的汇总（分享时定格），topic 是跟踪专题（每周随数据更新）；title 只在本商户的分享列表里显示，不出现在分享网页上 */
-export const vocShareBody = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("summary"), title, weeks, productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(), market: market.optional() }),
-  z.object({ kind: z.literal("topic"), title, topicId: uuid }),
-]);
+export const vocShareBody = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("summary"), title, weeks, ...dates, productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(), market: market.optional() }),
+    z.object({ kind: z.literal("topic"), title, topicId: uuid }),
+  ])
+  .superRefine((v, ctx) => {
+    if (v.kind === "summary") checkDates(v, ctx);
+  });
 export type VocShareBody = z.infer<typeof vocShareBody>;
 
-export type VocWeek = { start: string; label: string };
+/** 一组：start 是第一天；自选日期时 end 是这组最后一天（首尾两组可以不满一周），完整周不带 end */
+export type VocWeek = { start: string; label: string; end?: string };
 export type VocCategoryRef = { id: string; name: string; builtin: boolean };
-export type VocProductRef = { id: string; name: string; code: string };
+/** category、series：产品清单里填的类目和系列，没填为 null */
+export type VocProductRef = { id: string; name: string; code: string; category?: string | null; series?: string | null };
 export type VocMarketRef = { code: string; label: string };
 export type VocStage = "presale" | "insale" | "aftersale" | "unknown";
 
@@ -92,8 +142,22 @@ export type VocStage = "presale" | "insale" | "aftersale" | "unknown";
 export type VocCategoryRow = { categoryId: string; weekly: number[]; total: number; prevTotal: number | null };
 /** productId 为空是没认出产品的段；perThousand = 段数 ÷ 时段内含该产品的有效订单 × 1000，订单不足 VOC_MIN_ORDERS 单时为空 */
 export type VocProductRow = { productId: string | null; weekly: number[]; total: number; prevTotal: number | null; orders: number; perThousand: number | null; byCategory: Record<string, number> };
-/** presale：售前段；presaleOrdered：其中问完 7 天内在本店下了单的 */
-export type VocMarketRow = { market: string; label: string; weekly: number[]; total: number; prevTotal: number | null; presale: number; presaleOrdered: number; byCategory: Record<string, number> };
+/**
+ * presale：售前段；presaleOrdered：其中问完 7 天内在本店下了单的（含还没满 7 天的段，只为兼容保留）。
+ * eligible：售前段里开始已满 168 小时的；converted：其中同店同一买家在这 168 小时内下了单的。显示下单率一律用 converted ÷ eligible
+ */
+export type VocMarketRow = {
+  market: string;
+  label: string;
+  weekly: number[];
+  total: number;
+  prevTotal: number | null;
+  presale: number;
+  presaleOrdered: number;
+  eligible?: number;
+  converted?: number;
+  byCategory: Record<string, number>;
+};
 /** productId 为空表示这个问题类别整体（全部产品） */
 export type VocSpike = { categoryId: string; productId: string | null; count: number; base: number; state: "observe" | "confirm" };
 
@@ -120,6 +184,10 @@ export type VocTotals = {
 };
 
 export type VocOverview = {
+  /** 只在市场页按需统计，避免其他页签读取消息正文 */
+  insights?: VocInsights;
+  /** 突增判断实际采用的最后一个完整周在 weeks 里的下标，没有则为 -1 */
+  spikeWeekIndex?: number;
   generatedAt: string;
   scopeLabel: string;
   weeks: VocWeek[];
@@ -133,6 +201,8 @@ export type VocOverview = {
 
 export type VocCorrectionView = { categoryId: string | null; productSet: boolean; productId: string | null; notBuyer: boolean; by: string | null; at: string };
 export type VocSegmentItem = {
+  /** 仅在按场景或顾虑查看原文时展示与筛选直接对应的买家消息 */
+  buyerQuote?: { text: string; translation: string | null };
   segmentId: string;
   conversationId: string;
   startedAt: string;
@@ -171,7 +241,8 @@ export type VocShareView = {
   prevTotal: number | null;
   categories: Array<{ name: string; weekly: number[]; total: number }>;
   products: Array<{ name: string; total: number; perThousand: number | null }>;
-  markets: Array<{ label: string; total: number; presale: number; presaleOrdered: number }>;
+  /** eligible、converted 含义同 VocMarketRow；改版前定格的汇总分享没有这两项，专题分享每次打开重算，会带上 */
+  markets: Array<{ label: string; total: number; presale: number; presaleOrdered: number; eligible?: number; converted?: number }>;
 };
 export type VocShare = { id: string; kind: "summary" | "topic"; title: string; topicId: string | null; url: string; createdBy: string | null; createdAt: string; revokedAt: string | null; views: number; lastViewedAt: string | null };
 export type VocShareList = { items: VocShare[] };

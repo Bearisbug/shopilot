@@ -1,7 +1,7 @@
 "use client";
 
-// 售后页签（PAGE-VOC，FLOW-VOC）：先看总数与环比，再看问题类别的逐周分布，再看最近一周的突增，最后看产品 × 类别；
-// 点类别、突增、格子都打开原文抽屉（只读 API-VOC 概览的数据，不另算口径）。
+// 售后页签（PAGE-VOC，FLOW-VOC）：先看总数与环比，再看问题类别的逐周分布，再看最近整周的突增，最后看产品 × 类别；
+// 点类别、突增、格子都打开原文抽屉（只读 API-VOC 概览的数据，不另算口径）。被起止日截掉的残周不判断突增。
 import { LayoutGridIcon, ListChecksIcon, MessageSquareTextIcon, PencilLineIcon, TimerIcon, TrendingUpIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, Spark, SpikeTag, VocPanel } from "./voc-parts";
 import { change, weekEnd, type Evidence, type VocNames } from "./voc-lib";
+import { isFullWeek, lastFullWeek, spanText } from "./voc-range";
 
 /** 产品 × 类别矩阵最多列几类（按时段内段数取前几） */
 const MATRIX_CATEGORIES = 6;
@@ -20,7 +21,6 @@ type Props = { d: VocOverview; names: VocNames; onEvidence: (e: Evidence) => voi
 
 export function AftersaleTab({ d, names, onEvidence }: Props) {
   const t = d.totals;
-  const n = d.weeks.length;
   const c = change(t.segments, t.prevSegments);
   const confirmed = d.spikes.filter((s) => s.state === "confirm").length;
   return (
@@ -31,12 +31,12 @@ export function AftersaleTab({ d, names, onEvidence }: Props) {
           {
             label: "问题会话段",
             value: num(t.segments),
-            note: t.prevSegments === null ? "前一段时间数据不够，不比" : `前 ${n} 周 ${num(t.prevSegments)} 段，${c?.text ?? "—"}`,
+            note: t.prevSegments === null ? "前一段时间数据不够，不比" : `前 ${spanText(d.weeks)} ${num(t.prevSegments)} 段，${c?.text ?? "—"}`,
             icon: MessageSquareTextIcon,
             hue: "pink",
             tone: c?.up ? "warn" : undefined,
           },
-          { label: "最近一周确认的突增", value: confirmed, note: `另有 ${d.spikes.length - confirmed} 项观察中`, icon: TrendingUpIcon, hue: "orange", tone: confirmed ? "error" : undefined },
+          { label: "最近整周确认的突增", value: confirmed, note: `另有 ${d.spikes.length - confirmed} 项观察中`, icon: TrendingUpIcon, hue: "orange", tone: confirmed ? "error" : undefined },
           { label: "已纠错", value: num(t.corrected), note: `其中 ${num(t.excluded)} 段不是买家的问题，已从统计里剔除`, icon: PencilLineIcon, hue: "teal" },
           { label: "还没提取问题", value: num(t.unextracted), note: "买家停止发言 30 分钟后由 AI 提取，提取后计入统计", icon: TimerIcon, hue: "purple" },
         ]}
@@ -53,7 +53,7 @@ function CategoryPanel({ d, names, onEvidence }: Props) {
   const total = rows.reduce((s, r) => s + r.total, 0);
   return (
     <VocPanel className="@container">
-      <PanelHead icon={ListChecksIcon} title="问题类别" description={`统计时段里每类问题的段数；环比和紧挨着的前 ${d.weeks.length} 周比。点类别名看原文。`} />
+      <PanelHead icon={ListChecksIcon} title="问题类别" description={`统计时段里每类问题的段数；环比和紧挨着的前 ${spanText(d.weeks)}比。点类别名看原文。`} />
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有计入统计的问题。</p>
       ) : (
@@ -103,17 +103,22 @@ function spikeName(s: VocSpike, names: VocNames) {
 }
 
 function SpikePanel({ d, names, onEvidence }: Props) {
-  const last = d.weeks[d.weeks.length - 1];
+  const lastIndex = d.spikeWeekIndex ?? lastFullWeek(d.weeks);
+  const last = lastIndex >= 0 ? d.weeks[lastIndex] : null;
   const list = [...d.spikes].sort((a, b) => (a.state === b.state ? b.count - a.count : a.state === "confirm" ? -1 : 1));
   return (
     <VocPanel>
       <PanelHead
         icon={TrendingUpIcon}
         title="突增"
-        description={`最近一周（${last.start} 至 ${weekEnd(last)}）段数 ≥ ${VOC_SPIKE.minCount} 且 ≥ 前 ${VOC_SPIKE.baseline} 周平均的 ${VOC_SPIKE.multiple} 倍算突增；连续 ${VOC_SPIKE.confirm} 周都算标「确认」，只有最近一周标「观察」。`}
+        description={
+          last
+            ? `最近整周（${last.start} 至 ${weekEnd(last)}）段数 ≥ ${VOC_SPIKE.minCount} 且 ≥ 前 ${VOC_SPIKE.baseline} 周平均的 ${VOC_SPIKE.multiple} 倍算突增；连续 ${VOC_SPIKE.confirm} 周都算标「确认」，只有最近整周标「观察」。${d.weeks.every(isFullWeek) ? "" : "被所选日期截掉、不满 7 天的周不判断突增。"}`
+            : `突增按满 7 天的整周判断，所选日期里没有完整的一周，不判断突增。`
+        }
       />
-      {list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">最近一周没有突增。</p>
+      {!last ? null : list.length === 0 ? (
+        <p className="text-sm text-muted-foreground">最近整周没有突增。</p>
       ) : (
         <ul className="flex flex-col" aria-label="突增">
           {list.map((s) => (
@@ -124,10 +129,10 @@ function SpikePanel({ d, names, onEvidence }: Props) {
                   <Clip text={spikeName(s, names)} />
                 </span>
                 <span className="text-xs text-pretty text-muted-foreground tabular-nums">
-                  最近一周 {num(s.count)} 段，前 {VOC_SPIKE.baseline} 周平均 {s.base} 段
+                  最近整周 {num(s.count)} 段，前 {VOC_SPIKE.baseline} 周平均 {s.base} 段
                 </span>
               </div>
-              <Button variant="outline" size="sm" aria-label={`看「${spikeName(s, names)}」最近一周的原文`} onClick={() => onEvidence({ categoryId: s.categoryId, productId: s.productId ?? undefined, week: d.weeks.length - 1 })}>
+              <Button variant="outline" size="sm" aria-label={`看「${spikeName(s, names)}」最近整周的原文`} onClick={() => onEvidence({ categoryId: s.categoryId, productId: s.productId ?? undefined, week: lastIndex })}>
                 看原文
               </Button>
             </li>

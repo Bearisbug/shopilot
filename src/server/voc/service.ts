@@ -9,7 +9,6 @@ import {
   VOC_ORDER_LOOKBACK_DAYS,
   VOC_PRESALE_ORDER_DAYS,
   VOC_SEGMENT_PAGE,
-  VOC_SPIKE,
   type VocCategoryRow,
   type VocCorrectionBody,
   type VocCorrectionView,
@@ -36,7 +35,9 @@ import type { OrderItem } from "@/server/db/schema";
 import { MARKET_LABEL } from "@/server/feishu/card";
 import { forbidden, notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
-import { buildSkuIndex, completeWeeks, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, spikeOf, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
+import { buildSkuIndex, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, spikeOf, weekIndex, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
+import { pickInsightSegments, vocInsights, type EvidenceSegment } from "./insights";
+import { rangeGroups, resolveRange, type Span, type VocRange } from "./date-period";
 
 const G = schema.segment;
 const C = schema.conversation;
@@ -50,7 +51,6 @@ const CHUNK = 1000;
 
 export type VocScope = { merchantId: string; tz: string; shopIds: string[] | null };
 export type VocFilter = { productId?: string; categoryId?: string; market?: string };
-type Span = { start: Date; end: Date };
 
 /** 管理员全商户、组长负责店铺；员工 403 */
 export function vocScope(ctx: MemberContext): VocScope {
@@ -86,8 +86,12 @@ export type Labeled = {
   unmatched: keyof VocUnmatchedReasons | null;
   excluded: boolean;
   correction: VocCorrectionView | null;
-  /** 售前段：问完 7 天内在本店下了单 */
+  /** 售前段：问完 7 天内在本店下了单（不管段开始满没满 7 天） */
   presaleOrdered: boolean;
+  /** 售前段，且到 now 时段开始已满 168 小时：只有这些段算下单率 */
+  eligible: boolean;
+  /** eligible 的段里，同店同一买家在段开始后 168 小时内下了单 */
+  converted: boolean;
 };
 
 const indexLoading = new Map<string, Promise<SkuIndex>>();
@@ -122,11 +126,11 @@ async function loadSkuIndex(merchantId: string): Promise<SkuIndex> {
 }
 
 /**
- * 时段内开始的段与标签。认产品按先后：段内商品卡（本店商品目录里它的各规格对应同一个产品）→ 段内订单卡的订单商品
+ * 时段内开始的段与标签；now 是判断售前段满没满 168 小时的时刻。认产品按先后：段内商品卡（本店商品目录里它的各规格对应同一个产品）→ 段内订单卡的订单商品
  * → 售中、售后段取买家在本店段开始前 90 天内最近一单的商品；订单商品怎么对上产品见 calc.ts productsOfItems。
  * 都没有记「未识别产品」并带上原因（VocUnmatchedReasons）。还没提取问题的段只计数，不给标签
  */
-export async function loadSegments(scope: VocScope, span: Span, segmentIds?: string[]): Promise<{ segs: Labeled[]; unextractedDays: string[] }> {
+export async function loadSegments(scope: VocScope, span: Span, segmentIds?: string[], now = new Date()): Promise<{ segs: Labeled[]; unextractedDays: string[] }> {
   const inSpan = and(eq(G.merchantId, scope.merchantId), gte(G.startedAt, span.start), lt(G.startedAt, span.end), segmentIds ? inArray(G.id, segmentIds) : undefined);
   const segmentRows = db()
     .select({
@@ -256,6 +260,8 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     const row: CorrectionRow | null = c ? { categoryId: c.categoryId, productSet: c.productSet, productId: c.productId, notBuyer: c.notBuyer } : null;
     const eff = effectiveLabels(auto, row);
     const t = r.startedAt.getTime();
+    const presaleOrdered = r.stage === "presale" && orders.some((o) => o.at.getTime() >= t && o.at.getTime() < t + VOC_PRESALE_ORDER_DAYS * DAY);
+    const eligible = r.stage === "presale" && t + VOC_PRESALE_ORDER_DAYS * DAY <= now.getTime();
     return {
       id: r.id,
       conversationId: r.conversationId,
@@ -274,7 +280,9 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       unmatched: eff.productId ? null : row?.productSet ? "manual" : reason,
       excluded: eff.excluded,
       correction: c ? { ...row!, by: c.by, at: c.at.toISOString() } : null,
-      presaleOrdered: r.stage === "presale" && orders.some((o) => o.at.getTime() >= t && o.at.getTime() < t + VOC_PRESALE_ORDER_DAYS * DAY),
+      presaleOrdered,
+      eligible,
+      converted: eligible && presaleOrdered,
     };
   });
   return { segs, unextractedDays };
@@ -295,10 +303,10 @@ export type Aggregate = {
   total: number[];
   categories: Map<string, number[]>;
   products: Map<string | null, Series>;
-  markets: Map<string, Series & { presale: number[]; ordered: number[] }>;
+  markets: Map<string, Series & { presale: number[]; ordered: number[]; eligible: number[]; converted: number[] }>;
 };
 
-/** 按周累加：每个类别、产品（含产品 × 类别）、市场一条逐周序列 */
+/** 按组累加（weeks 可以是完整周，也可以是自选日期按周一切开的组）：每个类别、产品（含产品 × 类别）、市场一条逐周序列 */
 export function aggregate(segs: Labeled[], weeks: VocWeek[], f: VocFilter): Aggregate {
   const zero = () => Array<number>(weeks.length).fill(0);
   const bump = (m: Map<string, number[]>, k: string, w: number) => {
@@ -317,11 +325,13 @@ export function aggregate(segs: Labeled[], weeks: VocWeek[], f: VocFilter): Aggr
     p.weekly[w] += 1;
     bump(p.byCategory, s.categoryId, w);
     out.products.set(s.productId, p);
-    const m = out.markets.get(s.market) ?? { weekly: zero(), byCategory: new Map(), presale: zero(), ordered: zero() };
+    const m = out.markets.get(s.market) ?? { weekly: zero(), byCategory: new Map(), presale: zero(), ordered: zero(), eligible: zero(), converted: zero() };
     m.weekly[w] += 1;
     bump(m.byCategory, s.categoryId, w);
     if (s.stage === "presale") m.presale[w] += 1;
     if (s.presaleOrdered) m.ordered[w] += 1;
+    if (s.eligible) m.eligible[w] += 1;
+    if (s.converted) m.converted[w] += 1;
     out.markets.set(s.market, m);
   }
   return out;
@@ -329,10 +339,10 @@ export function aggregate(segs: Labeled[], weeks: VocWeek[], f: VocFilter): Aggr
 
 const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
 
-/** 取 [from, from + n) 这几周做成表行；prevTotal 取紧挨着的前 n 周，数据不够时为 null */
-export function rows(agg: Aggregate, from: number, n: number, orders: Map<string, number>) {
+/** 取 [from, from + n) 这几组做成表行；prevTotal 取 [prevFrom, from) 这几组（默认紧挨着的前 n 组），数据不够时为 null */
+export function rows(agg: Aggregate, from: number, n: number, orders: Map<string, number>, prevFrom = from - n) {
   const cut = (xs: number[]) => xs.slice(from, from + n);
-  const prev = (xs: number[]) => (from - n >= 0 ? sum(xs.slice(from - n, from)) : null);
+  const prev = (xs: number[]) => (prevFrom >= 0 ? sum(xs.slice(prevFrom, from)) : null);
   const byCat = (m: Map<string, number[]>) => Object.fromEntries([...m].map(([k, xs]): [string, number] => [k, sum(cut(xs))]).filter(([, v]) => v > 0));
   const ranked = <T extends { total: number; prevTotal: number | null }>(xs: T[]) => xs.filter((x) => x.total > 0 || (x.prevTotal ?? 0) > 0).sort((a, b) => b.total - a.total);
   const categories: VocCategoryRow[] = ranked([...agg.categories].map(([categoryId, xs]) => ({ categoryId, weekly: cut(xs), total: sum(cut(xs)), prevTotal: prev(xs) })));
@@ -352,6 +362,8 @@ export function rows(agg: Aggregate, from: number, n: number, orders: Map<string
       prevTotal: prev(s.weekly),
       presale: sum(cut(s.presale)),
       presaleOrdered: sum(cut(s.ordered)),
+      eligible: sum(cut(s.eligible)),
+      converted: sum(cut(s.converted)),
       byCategory: byCat(s.byCategory),
     })),
   );
@@ -399,7 +411,7 @@ export async function ordersByProduct(scope: VocScope, span: Span, idx: SkuIndex
 
 export async function productRefs(merchantId: string): Promise<VocProductRef[]> {
   return db()
-    .select({ id: schema.product.id, name: schema.product.name, code: schema.product.code })
+    .select({ id: schema.product.id, name: schema.product.name, code: schema.product.code, category: schema.product.category, series: schema.product.series })
     .from(schema.product)
     .where(eq(schema.product.merchantId, merchantId))
     .orderBy(asc(schema.product.name), asc(schema.product.code));
@@ -414,30 +426,36 @@ export async function marketRefs(scope: VocScope): Promise<VocMarketRef[]> {
   return found.map((m) => ({ code: m.code, label: marketLabel(m.code) }));
 }
 
-/** 统计页：最近 n 个完整周；为了算环比与突增，多取前面的周 */
+/** 本期、上期（紧挨着、天数相同）的汇总与判突增的完整周；分享汇总与统计页共用 */
+export function periodRows(r: VocRange, segs: Labeled[], f: VocFilter, orders: Map<string, number>) {
+  const { groups, cur } = rangeGroups(r);
+  return { ...rows(aggregate(segs, groups, f), cur, r.weeks.length, orders, 0), spikes: spikes(aggregate(segs, r.spikeWeeks, f)) };
+}
+
+/** 统计页：最近 n 个完整周，或自选起止日；为了算上期与突增，多取前面的日子 */
 export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocOverview> {
   const scope = vocScope(ctx);
-  const n = q.weeks;
-  const loaded = completeWeeks(scope.tz, Math.max(2 * n, n + VOC_SPIKE.baseline + VOC_SPIKE.confirm - 1));
-  const from = loaded.length - n;
-  const weeks = loaded.slice(from);
-  const current = weeksSpan(weeks, scope.tz);
+  const now = new Date();
+  const range = resolveRange(scope.tz, q, now);
+  const weeks = range.weeks;
   const f: VocFilter = { productId: q.productId, market: q.market };
   const [{ segs, unextractedDays }, idx, categories, products, markets] = await Promise.all([
-    loadSegments(scope, weeksSpan(loaded, scope.tz)),
+    loadSegments(scope, range.load, undefined, now),
     skuIndex(scope.merchantId),
     categoriesOf(scope.merchantId),
     productRefs(scope.merchantId),
     marketRefs(scope),
   ]);
-  const agg = aggregate(segs, loaded, f);
-  const r = rows(agg, from, n, await ordersByProduct(scope, current, idx, q.market));
+  const r = periodRows(range, segs, f, await ordersByProduct(scope, range.span, idx, q.market));
   const inCurrent = segs.filter((s) => weekIndex(s.day, weeks) >= 0 && (!q.market || s.market === q.market));
-  const kept = inCurrent.filter((s) => counted(s, f));
+  const { current: kept, previous } = periodSegments(range, segs, f);
   const unmatchedReasons: VocUnmatchedReasons = { unlinked: 0, noOrder: 0, insufficient: 0, manual: 0 };
   for (const s of kept) if (s.unmatched) unmatchedReasons[s.unmatched] += 1;
   return {
-    generatedAt: new Date().toISOString(),
+    ...(q.insights === "1"
+      ? { insights: await vocInsights(scope, kept, previous, products, now) }
+      : {}),
+    generatedAt: now.toISOString(),
     scopeLabel: scopeLabel(scope),
     weeks,
     filters: { products, markets, categories: categories.map((c) => ({ id: c.id, name: c.name, builtin: c.builtin })) },
@@ -453,12 +471,35 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
     categories: r.categories,
     products: r.products,
     markets: r.markets,
-    spikes: spikes(agg),
+    spikes: r.spikes,
+    spikeWeekIndex: weeks.findIndex((w) => w.start === range.spikeWeeks.at(-1)?.start),
   };
 }
 
-function toItem(s: Labeled): VocSegmentItem {
+/**
+ * 给洞察用的接入点：按统计页同一套时段与口径，取本期、上期（紧挨着、天数相同）里计入的段。
+ * 段已按查看人的店铺范围取、已合并纠错（剔除标「不是买家的问题」的段），并按 q 的产品、市场筛过；
+ * 每段的 day 只落在一期里，两期不重叠。range 里有实际起止日、逐周分组与上期起止日
+ */
+export async function vocPeriodSegments(ctx: MemberContext, q: VocQuery, now = new Date()): Promise<{ range: VocRange; current: Labeled[]; previous: Labeled[] }> {
+  const scope = vocScope(ctx);
+  const range = resolveRange(scope.tz, q, now);
+  const f: VocFilter = { productId: q.productId, market: q.market };
+  const { segs } = await loadSegments(scope, range.load, undefined, now);
+  return { range, ...periodSegments(range, segs, f) };
+}
+
+function periodSegments(range: VocRange, segs: Labeled[], f: VocFilter) {
+  const kept = segs.filter((s) => counted(s, f));
   return {
+    current: kept.filter((s) => s.day >= range.from && s.day <= range.to),
+    previous: kept.filter((s) => s.day >= range.prev.from && s.day <= range.prev.to),
+  };
+}
+
+function toItem(s: EvidenceSegment): VocSegmentItem {
+  return {
+    ...(s.buyerQuote && { buyerQuote: s.buyerQuote }),
     segmentId: s.id,
     conversationId: s.conversationId,
     startedAt: s.startedAt.toISOString(),
@@ -478,12 +519,18 @@ function toItem(s: Labeled): VocSegmentItem {
 /** 原文追溯：按改后标签筛；改过标签的段在原标签那一格也列出，带纠错信息，方便撤销 */
 export async function vocSegments(ctx: MemberContext, q: VocSegmentQuery): Promise<VocSegmentList> {
   const scope = vocScope(ctx);
-  const weeks = completeWeeks(scope.tz, q.weeks);
-  const { segs } = await loadSegments(scope, weeksSpan(weeks, scope.tz));
+  const range = resolveRange(scope.tz, q);
+  const weeks = range.weeks;
+  const { segs } = await loadSegments(scope, range.span);
   const f: VocFilter = { productId: q.productId, categoryId: q.categoryId, market: q.market };
-  const list = segs
-    .filter((s) => (q.week === undefined || weekIndex(s.day, weeks) === q.week) && (counted(s, f) || (s.correction !== null && counted({ ...s, ...s.auto, excluded: false }, f))))
-    .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || (a.id < b.id ? 1 : -1));
+  // 场景和顾虑只列计入该格的段。普通分类仍保留已纠错的原标签，方便撤销。
+  const drill = q.scene !== undefined || q.concern !== undefined || q.productCategory !== undefined;
+  const candidates = segs.filter((s) => {
+    if (q.week !== undefined && weekIndex(s.day, weeks) !== q.week) return false;
+    return counted(s, f) || (!drill && s.correction !== null && counted({ ...s, ...s.auto, excluded: false }, f));
+  });
+  const list = drill ? await pickInsightSegments(scope, candidates, q.productCategory === undefined ? [] : await productRefs(scope.merchantId), q) : candidates;
+  list.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || a.id.localeCompare(b.id));
   const start = q.cursor ?? 0;
   const page = list.slice(start, start + VOC_SEGMENT_PAGE);
   return { items: page.map(toItem), nextCursor: start + page.length < list.length ? start + page.length : null, total: list.length };

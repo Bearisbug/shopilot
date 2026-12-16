@@ -1135,6 +1135,9 @@ export const product = pgTable(
     code: text("code").notNull(),
     name: text("name").notNull(),
     aliases: text("aliases").array().notNull().default(sql`'{}'::text[]`),
+    /** 系列（如 MEET）与类目（如网络摄像头）：管理员在产品上填，同一产品的各颜色共用；导入与同步不改 */
+    series: text("series"),
+    category: text("category"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1173,6 +1176,8 @@ export const productSkuBinding = pgTable(
     productId: uuid("product_id")
       .notNull()
       .references(() => product.id, { onDelete: "cascade" }),
+    /** 管理员给这家店这个卖家 SKU 选的颜色；改选别的产品不沿用，解除关联时随记录删除 */
+    color: text("color"),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.merchantId, t.shopId, t.sku] })],

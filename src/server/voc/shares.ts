@@ -3,16 +3,16 @@
 // 每次打开都按分享人现在的权限核对：分享人被移除、停用或不再是管理员、组长时链接当作已停止；
 // 专题分享按「分享时的店铺 ∩ 分享人现在的店铺」重算，汇总快照超出分享人现在的范围时同样当作已停止。
 import { randomBytes } from "node:crypto";
-import { addDays, format, parseISO } from "date-fns";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { VOC_NO_PRODUCT, type VocShare, type VocShareBody, type VocShareList, type VocShareView, type VocWeek } from "@/contracts/voc";
+import { VOC_NO_PRODUCT, type VocShare, type VocShareBody, type VocShareList, type VocShareView } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
 import { conflict, forbidden, notFound } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
-import { completeWeeks, toShareView, weeksSpan } from "./calc";
+import { toShareView } from "./calc";
+import { rangeGroups, rangeLabel, resolveRange } from "./date-period";
 import { aggregate, loadSegments, marketLabel, ordersByProduct, productRefs, rows, skuIndex, vocScope, type VocScope } from "./service";
 import { targetOf, targetText, topicStats } from "./topics";
 
@@ -20,32 +20,29 @@ const SH = schema.vocShare;
 const T = schema.vocTopic;
 type ShareRow = typeof SH.$inferSelect;
 
-const lastDay = (w: VocWeek) => format(addDays(parseISO(w.start), 6), "yyyy-MM-dd");
-const period = (weeks: VocWeek[]) => (weeks.length ? `${weeks[0].start} 至 ${lastDay(weeks[weeks.length - 1])}（${weeks.length} 周）` : "还没有完整的一周");
-
 async function names(merchantId: string) {
   const [products, categories] = await Promise.all([productRefs(merchantId), categoriesOf(merchantId)]);
   return { products: new Map(products.map((p) => [p.id, p.name])), categories: new Map(categories.map((c) => [c.id, c.name])) };
 }
 
-/** 汇总分享的内容：和统计页同一套口径，分享时定格 */
-export async function summaryView(scope: VocScope, q: { weeks: number; productId?: string; market?: string }, now = new Date()): Promise<VocShareView> {
-  const n = q.weeks;
-  const loaded = completeWeeks(scope.tz, 2 * n, now);
-  const weeks = loaded.slice(n);
-  const [{ segs }, idx, nm] = await Promise.all([loadSegments(scope, weeksSpan(loaded, scope.tz)), skuIndex(scope.merchantId), names(scope.merchantId)]);
-  const agg = aggregate(segs, loaded, { productId: q.productId, market: q.market });
-  const r = rows(agg, n, n, await ordersByProduct(scope, weeksSpan(weeks, scope.tz), idx, q.market));
+/** 汇总分享的内容：和统计页同一套时段与口径（完整周或自选起止日），分享时定格 */
+export async function summaryView(scope: VocScope, q: { weeks: number; from?: string; to?: string; productId?: string; market?: string }, now = new Date()): Promise<VocShareView> {
+  const range = resolveRange(scope.tz, q, now);
+  const { groups, cur } = rangeGroups(range);
+  const span = { start: range.prev.span.start, end: range.span.end };
+  const [{ segs }, idx, nm] = await Promise.all([loadSegments(scope, span, undefined, now), skuIndex(scope.merchantId), names(scope.merchantId)]);
+  const agg = aggregate(segs, groups, { productId: q.productId, market: q.market });
+  const r = rows(agg, cur, range.weeks.length, await ordersByProduct(scope, range.span, idx, q.market), 0);
   const filters = [
     q.productId && `产品：${q.productId === VOC_NO_PRODUCT ? "未识别产品" : (nm.products.get(q.productId) ?? "产品")}`,
     q.market && `市场：${marketLabel(q.market)}`,
   ].filter(Boolean);
   return toShareView({
     kind: "summary",
-    periodLabel: period(weeks),
+    periodLabel: rangeLabel(range),
     filterLabel: filters.length ? filters.join("，") : null,
     generatedAt: now,
-    weeks,
+    weeks: range.weeks,
     total: r.total,
     prevTotal: r.prevTotal,
     categories: r.categories,
@@ -112,7 +109,7 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
   const scope = vocScope(ctx);
   let snapshot: VocShareView | null = null;
   if (body.kind === "summary") {
-    snapshot = await summaryView(scope, { weeks: body.weeks, productId: body.productId, market: body.market });
+    snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productId: body.productId, market: body.market });
   } else {
     const [topic] = await db().select({ id: T.id }).from(T).where(and(eq(T.id, body.topicId), eq(T.merchantId, scope.merchantId))).limit(1);
     if (!topic) throw notFound("专题不存在或已删除。");

@@ -5,10 +5,10 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
-import { skuBindingBody, skuBindingQuery, type SkuBindingBody, type SkuBindingItem, type SkuBindingList } from "@/contracts/products";
+import { productPatch, skuBindingBody, skuBindingQuery, type SkuBindingBody, type SkuBindingItem, type SkuBindingList } from "@/contracts/products";
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn(async () => null) }));
@@ -467,6 +467,161 @@ describe.skipIf(!process.env.DATABASE_URL)("卖家 SKU 关联（需要数据库�
       expect(await identify(s1, { card: `y-${i}` }), `第 ${i} 轮`).toMatchObject({ ids: [A], basis: "card" });
     }
     expect((await bound(w.merchantId)).map((r) => [r.sku, r.productId])).toEqual(rounds.map((i) => [`SYNC-${i}`, A]));
+  });
+
+  /** 带颜色的一项选择：expectedColor 是上次读到的颜色 */
+  const colored = (shop: Shop, sku: string, productId: string | null, expectedManualProductId: string | null, color: string | null, expectedColor: string | null) => ({
+    ...choice(shop, sku, productId, expectedManualProductId),
+    color,
+    expectedColor,
+  });
+  const colorOf = async (merchantId: string) => Object.fromEntries((await bound(merchantId)).map((r) => [r.sku, [r.productId, r.color]]));
+  const savedColors = async (merchantId: string) =>
+    (await db().select({ data: schema.auditLog.data }).from(schema.auditLog).where(and(eq(schema.auditLog.merchantId, merchantId), eq(schema.auditLog.action, "sku_bindings_saved")))).flatMap(
+      (r) => (r.data?.items as Array<{ sku: string; fromColor: string | null; toColor: string | null }>) ?? [],
+    );
+
+  it("系列和类目：产品修改保存、不传的字段不动、传空清除；重新导入和同步目录不覆盖；同一产品关联多条编码时共用", async () => {
+    const w = await world(["店甲"], "OB-MEET2,MEET 2");
+    const [s1] = w.shops;
+    const M = w.products["OB-MEET2"];
+    const patch = (body: Record<string, unknown>) => dict.updateProduct(w.ctx, M, productPatch.parse(body));
+    expect((await patch({ series: " MEET ", category: "网络摄像头" })).product).toMatchObject({ id: M, name: "MEET 2", series: "MEET", category: "网络摄像头" });
+    expect((await patch({ name: "OBSBOT MEET 2" })).product).toMatchObject({ name: "OBSBOT MEET 2", series: "MEET", category: "网络摄像头" });
+
+    await dict.importProducts(w.ctx, "OB-MEET2,MEET 2 新名\nOB-TAIL2,Tail 2");
+    await listings(s1, [["m-1", "MEET2-GREY"], ["m-2", "MEET2-BLACK"]]);
+    await dict.writeListings(s1, [{ productId: "m-1", skus: ["MEET2-GREY"] }, { productId: "m-2", skus: ["MEET2-BLACK"] }], false);
+    await save(w.ctx, [colored(s1, "MEET2-GREY", M, null, "灰色", null), colored(s1, "MEET2-BLACK", M, null, "黑色", null)]);
+    const all = await dict.listProducts(w.ctx, {});
+    expect(all.total).toBe(2);
+    expect(all.items.find((p) => p.id === M)).toMatchObject({ name: "MEET 2 新名", series: "MEET", category: "网络摄像头", listingCount: 2 });
+    expect(all.items.find((p) => p.id !== M)).toMatchObject({ series: null, category: null });
+
+    expect((await patch({ series: "", category: null })).product).toMatchObject({ series: null, category: null, name: "MEET 2 新名" });
+    expect(await colorOf(w.merchantId)).toEqual({ "MEET2-GREY": [M, "灰色"], "MEET2-BLACK": [M, "黑色"] });
+  });
+
+  it("颜色：建议和已保存分开给，只看不落库；确认后各存各的颜色；原样重试不写审计；旧请求不传颜色保留；改选产品不沿用；解除一并移除", async () => {
+    const w = await world(["店甲", "店乙"], "OB-MEET2,MEET 2\nOB-TAIL2,Tail 2");
+    const [s1, s2] = w.shops;
+    const { "OB-MEET2": M, "OB-TAIL2": T } = w.products;
+    await listings(s1, [["m-1", "MEET2-GREY", "OBSBOT Meet 2 Grey"], ["m-2", "meet2-black"], ["m-3", "MEET20-GREY"], ["m-4", "MEET2"]]);
+    await listings(s2, [["m-1", "MEET2-GREY"]]);
+
+    let all = await expectStates(w.ctx);
+    expect(at(all, s1, "MEET2-GREY")).toMatchObject({ productId: null, manualProductId: null, suggestion: { productId: M, via: "name" }, color: null, suggestedColor: "灰色" });
+    expect(at(all, s1, "MEET2-BLACK")).toMatchObject({ productId: null, suggestion: { productId: M, via: "name" }, color: null, suggestedColor: "黑色" });
+    expect(at(all, s1, "MEET20-GREY")).toMatchObject({ productId: null, suggestion: null, color: null, suggestedColor: "灰色" });
+    expect(at(all, s1, "MEET2")).toMatchObject({ suggestion: { productId: M, via: "name" }, suggestedColor: null });
+    expect(await bound(w.merchantId)).toEqual([]);
+    expect((await dict.listProducts(w.ctx, {})).items.map((p) => p.listingCount)).toEqual([0, 0]);
+
+    expect(await save(w.ctx, [colored(s1, "MEET2-GREY", M, null, "灰色", null), colored(s1, " meet2-black ", M, null, "黑色", null)])).toEqual({ changed: 2 });
+    all = await expectStates(w.ctx);
+    expect(at(all, s1, "MEET2-GREY")).toMatchObject({ productId: M, manualProductId: M, suggestion: null, color: "灰色", suggestedColor: null });
+    expect(at(all, s1, "MEET2-BLACK")).toMatchObject({ productId: M, manualProductId: M, color: "黑色", suggestedColor: null });
+    // 另一家店的同一个编码不受影响
+    expect(at(all, s2, "MEET2-GREY")).toMatchObject({ productId: null, color: null, suggestedColor: "灰色" });
+    const products = await dict.listProducts(w.ctx, {});
+    expect(products).toMatchObject({ total: 2, items: [{ id: M, listingCount: 2 }, { id: T, listingCount: 0 }] });
+    expect(await savedColors(w.merchantId)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ sku: "MEET2-GREY", fromColor: null, toColor: "灰色" }), expect.objectContaining({ sku: "MEET2-BLACK", fromColor: null, toColor: "黑色" })]),
+    );
+
+    // 原样重试、旧请求不带颜色：都不改，不写审计
+    const logged = await audits(w.merchantId);
+    expect(await save(w.ctx, [colored(s1, "MEET2-GREY", M, null, "灰色", null)])).toEqual({ changed: 0 });
+    expect(await save(w.ctx, [choice(s1, "MEET2-GREY", M, M), choice(s1, "MEET2-BLACK", M, M)])).toEqual({ changed: 0 });
+    expect(await audits(w.merchantId)).toBe(logged);
+    expect(await colorOf(w.merchantId)).toEqual({ "MEET2-BLACK": [M, "黑色"], "MEET2-GREY": [M, "灰色"] });
+
+    // 只改颜色、清掉颜色
+    expect(await save(w.ctx, [colored(s1, "MEET2-GREY", M, M, "深灰色", "灰色")])).toEqual({ changed: 1 });
+    expect(await save(w.ctx, [colored(s1, "MEET2-GREY", M, M, null, "深灰色")])).toEqual({ changed: 1 });
+    expect(await save(w.ctx, [colored(s1, "MEET2-GREY", M, M, "灰色", null)])).toEqual({ changed: 1 });
+
+    // 改选产品不带颜色：不沿用旧颜色；解除：颜色随关联删除，又回到只有建议
+    expect(await save(w.ctx, [choice(s1, "MEET2-GREY", T, M)])).toEqual({ changed: 1 });
+    expect(await save(w.ctx, [choice(s1, "MEET2-BLACK", null, M)])).toEqual({ changed: 1 });
+    expect(await colorOf(w.merchantId)).toEqual({ "MEET2-GREY": [T, null] });
+    all = await list(w.ctx);
+    expect(at(all, s1, "MEET2-GREY")).toMatchObject({ productId: T, color: null, suggestedColor: "灰色" });
+    expect(at(all, s1, "MEET2-BLACK")).toMatchObject({ productId: null, manualProductId: null, color: null, suggestedColor: "黑色", suggestion: { productId: M } });
+
+    // 改选产品同时选颜色
+    expect(await save(w.ctx, [colored(s1, "MEET2-GREY", M, T, "灰色", null)])).toEqual({ changed: 1 });
+    expect(await colorOf(w.merchantId)).toEqual({ "MEET2-GREY": [M, "灰色"] });
+
+    // 解除后不带颜色重新关联：不找回原来的黑色
+    expect(await save(w.ctx, [choice(s1, "MEET2-BLACK", M, null)])).toEqual({ changed: 1 });
+    expect(at(await list(w.ctx), s1, "MEET2-BLACK")).toMatchObject({ productId: M, manualProductId: M, color: null, suggestedColor: "黑色" });
+
+    // 两家店的同一个编码各存各的颜色：一家改色、冲突、改选、解除，另一家不动
+    expect(await save(w.ctx, [colored(s2, "MEET2-GREY", M, null, "银色", null)])).toEqual({ changed: 1 });
+    expect(await save(w.ctx, [colored(s1, "MEET2-GREY", M, M, "深灰色", "灰色")])).toEqual({ changed: 1 });
+    expect((await rejected(save(w.ctx, [colored(s1, "MEET2-GREY", M, M, "白色", "灰色")]))).status).toBe(409);
+    expect(await save(w.ctx, [choice(s1, "MEET2-GREY", T, M)])).toEqual({ changed: 1 });
+    expect(await save(w.ctx, [choice(s1, "MEET2-GREY", null, T)])).toEqual({ changed: 1 });
+    all = await list(w.ctx);
+    expect(at(all, s2, "MEET2-GREY")).toMatchObject({ productId: M, manualProductId: M, color: "银色", suggestedColor: null });
+    expect(at(all, s1, "MEET2-GREY")).toMatchObject({ productId: null, manualProductId: null, color: null });
+  });
+
+  it("颜色的同步与导入：重新导入、同步目录、重算对应、删除别的产品之后颜色都还在", async () => {
+    const w = await world(["店甲"], "OB-MEET2,MEET 2\nOB-TAIL2,Tail 2");
+    const [s1] = w.shops;
+    const { "OB-MEET2": M, "OB-TAIL2": T } = w.products;
+    await listings(s1, [["m-1", "MEET2-GREY"]]);
+    await save(w.ctx, [colored(s1, "MEET2-GREY", M, null, "灰色", null)]);
+
+    await dict.writeListings(s1, [{ productId: "m-1", skus: ["MEET2-GREY"] }, { productId: "m-9", skus: ["meet2-grey"] }], false);
+    await dict.importProducts(w.ctx, "OB-MEET2,MEET 2 改名\nMEET2-GREY,编码相同的产品");
+    await dict.recomputeListings(w.merchantId);
+    await dict.deleteProduct(w.ctx, T);
+    expect(await colorOf(w.merchantId)).toEqual({ "MEET2-GREY": [M, "灰色"] });
+    expect(at(await list(w.ctx), s1, "MEET2-GREY")).toMatchObject({ productId: M, color: "灰色", listingCount: 2 });
+  });
+
+  it("颜色校验与并发：读到的颜色过期整批 409、同批别的项也不落；没有产品却设颜色、缺读到的颜色、超长都 422；两人同时改颜色只有一个生效", async () => {
+    const w = await world(["店甲"], "OB-MEET2,MEET 2");
+    const other = await world(["别家店"], "OB-X,别家产品");
+    const [s1] = w.shops;
+    const M = w.products["OB-MEET2"];
+    await listings(s1, [["c-1", "COL-1"], ["c-2", "COL-2"], ["c-3", "COL-3"]]);
+    expect(await save(w.ctx, [colored(s1, "COL-1", M, null, "灰色", null)])).toEqual({ changed: 1 });
+    // 管理员甲把灰色改成黑色；乙还拿着灰色
+    expect(await save(w.ctx, [colored(s1, "COL-1", M, M, "黑色", "灰色")])).toEqual({ changed: 1 });
+    const before = { bound: await bound(w.merchantId), audits: await audits(w.merchantId) };
+
+    for (const stale of [
+      colored(s1, "COL-1", M, M, "白色", "灰色"),
+      colored(s1, "COL-1", M, M, null, "灰色"),
+      colored(s1, "COL-1", null, M, null, "灰色"),
+      { ...choice(s1, "COL-1", null, M), expectedColor: "灰色" },
+      colored(s1, "COL-1", M, null, "银色", "黑色"),
+    ]) {
+      expect((await rejected(save(w.ctx, [colored(s1, "COL-2", M, null, "黑色", null), stale]))).status, JSON.stringify(stale)).toBe(409);
+    }
+    const invalid = [
+      { ...choice(s1, "COL-2", null, null), color: "灰色", expectedColor: null },
+      { ...choice(s1, "COL-2", M, null), color: "灰色" },
+      colored(s1, "COL-2", M, null, "色".repeat(41), null),
+      colored(s1, "COL-2", other.products["OB-X"], null, "灰色", null),
+      colored(other.shops[0], "COL-2", M, null, "灰色", null),
+    ];
+    for (const bad of invalid) expect((await rejected(save(w.ctx, [colored(s1, "COL-3", M, null, "黑色", null), bad as SkuBindingBody["items"][number]]))).status, JSON.stringify(bad)).toBe(422);
+    expect(await bound(w.merchantId)).toEqual(before.bound);
+    expect(await audits(w.merchantId)).toBe(before.audits);
+
+    // 拿着旧颜色、但提交的正是现在的颜色：没有改动，不算冲突
+    expect(await save(w.ctx, [colored(s1, "COL-1", M, M, "黑色", "灰色")])).toEqual({ changed: 0 });
+
+    const race = await Promise.allSettled(["红色", "蓝色"].map((c) => save(w.ctx, [colored(s1, "COL-1", M, M, c, "黑色")])));
+    const won = race.findIndex((r) => r.status === "fulfilled");
+    expect(race[won]).toMatchObject({ value: { changed: 1 } });
+    expect(race[1 - won]).toMatchObject({ status: "rejected", reason: { status: 409 } });
+    expect((await colorOf(w.merchantId))["COL-1"]).toEqual([M, ["红色", "蓝色"][won]]);
   });
 
   it("lockProductMerchant：同一商户的事务排队，别的商户不用等", async () => {

@@ -1,0 +1,371 @@
+{
+  "base": "b5e206f",
+  "version": "v1.65",
+  "sourceIndexSha256": "1b30524e30ba588abb839442130fc72ca54b92ad3770d7a8dec413efe6aa6dbe",
+  "scope": "isolated",
+  "paidModelCalls": 0,
+  "model": "stub",
+  "passed": [
+    "TC-OPS-002",
+    "TC-OPS-031",
+    "TC-OPS-059",
+    "TC-OPS-061",
+    "TC-OPS-062",
+    "TC-OPS-063",
+    "TC-KB-043",
+    "TC-KB-044",
+    "TC-KB-045",
+    "TC-KB-046",
+    "TC-KB-100",
+    "TC-KB-101",
+    "TC-KB-102",
+    "TC-KB-103"
+  ],
+  "unit": {
+    "files": 86,
+    "passed": 858,
+    "failed": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 2,
+    "path": "src/lib/api.ts"
+  },
+  "migration": {
+    "journal": [
+      27,
+      28,
+      28
+    ],
+    "added": [
+      {
+        "table_name": "product",
+        "column_name": "category",
+        "is_nullable": "YES",
+        "data_type": "text"
+      },
+      {
+        "table_name": "product",
+        "column_name": "series",
+        "is_nullable": "YES",
+        "data_type": "text"
+      },
+      {
+        "table_name": "product_sku_binding",
+        "column_name": "color",
+        "is_nullable": "YES",
+        "data_type": "text"
+      }
+    ],
+    "priorProducts": 1,
+    "priorBindings": 1,
+    "priorRowsEqual": true
+  },
+  "voc": {
+    "TC-OPS-061-dates": {
+      "invalid": 28,
+      "allRejected": true,
+      "maxDays": 182,
+      "oldWeeks": [
+        4,
+        8,
+        12
+      ],
+      "localDay": "2026-10-16",
+      "midnight": 2,
+      "previousDay": 1
+    },
+    "TC-OPS-062": {
+      "live": 15,
+      "livePrev": 12,
+      "share": [
+        50,
+        40
+      ],
+      "exactBuyerMatches": 15,
+      "corrected": 14,
+      "duplicateSkipped": true,
+      "leadAndOther": 404,
+      "staff": 403
+    },
+    "TC-OPS-063-data": [
+      {
+        "name": "compat",
+        "count": 15,
+        "eligible": 15,
+        "converted": 5,
+        "rate": 0.3333333333333333
+      },
+      {
+        "name": "price",
+        "count": 10,
+        "eligible": 10,
+        "converted": 6,
+        "rate": 0.6
+      }
+    ],
+    "TC-OPS-061-topic": {
+      "start": "2026-10-12",
+      "overlap": 2,
+      "earlier": 0,
+      "default": 5,
+      "stopped": 2
+    },
+    "share-summary": {
+      "privacy": true,
+      "revoke": true,
+      "narrow": true
+    },
+    "share-topic": {
+      "privacy": true,
+      "revoke": true,
+      "narrow": true
+    },
+    "TC-OPS-031": {
+      "weeks": 4,
+      "verified": [
+        [
+          1440,
+          "light"
+        ],
+        [
+          1440,
+          "dark"
+        ],
+        [
+          768,
+          "light"
+        ],
+        [
+          768,
+          "dark"
+        ],
+        [
+          390,
+          "light"
+        ],
+        [
+          390,
+          "dark"
+        ],
+        [
+          320,
+          "light"
+        ],
+        [
+          320,
+          "dark"
+        ]
+      ]
+    },
+    "share-mature": {
+      "privacy": true,
+      "revoke": true,
+      "narrow": true
+    },
+    "TC-OPS-002": {
+      "managerCorrection": true,
+      "revoked": 3,
+      "agentDenied": 403
+    }
+  },
+  "sku": {
+    "suggestions": {
+      "gray": "灰色",
+      "black": "黑色",
+      "mixed": null,
+      "wrongModel": null,
+      "manual": 0,
+      "legacyKept": true
+    },
+    "permissions": {
+      "roles": [
+        "agent",
+        "lead"
+      ],
+      "forbidden": 6,
+      "invalidBatches": 7,
+      "partialWrites": 0,
+      "fieldLimits": true
+    },
+    "reload": {
+      "productsBefore": 6,
+      "productsAfter": 6,
+      "matchingConversations": 2,
+      "variants": 2,
+      "series": "MEET 系列",
+      "reimported": true
+    },
+    "batchConflict": {
+      "status": 409,
+      "changedInRejectedBatch": 0,
+      "legacyUpdateKeptColor": true
+    },
+    "staleChange": {
+      "unbind": 409,
+      "replace": 409,
+      "newProductColor": 409,
+      "crossStoreUnchanged": true,
+      "cleared": true
+    }
+  },
+  "skuUi": {
+    "entry": {
+      "fromVOC": true,
+      "link": "/knowledge"
+    },
+    "seriesOnly": {
+      "product": "MEET 2",
+      "series": "MEET",
+      "category": "网络摄像头",
+      "autoSavedBindings": 0
+    },
+    "persisted": {
+      "product": "MEET 2",
+      "series": "MEET",
+      "colors": [
+        "灰色",
+        "黑色"
+      ],
+      "visibleAfterReload": 2,
+      "otherStoreUnchanged": true,
+      "vocSegments": 2
+    },
+    "quality": {
+      "title": "知识库 · Shopilot",
+      "layout": [
+        "1440x900 light",
+        "768x1024 light",
+        "390x844 light",
+        "320x568 light",
+        "1440x900 dark",
+        "768x1024 dark",
+        "390x844 dark",
+        "320x568 dark"
+      ],
+      "consoleErrors": 0
+    }
+  },
+  "checks": {
+    "TC-OPS-059": "src/server/voc/voc.test.ts，五段会话与两家模拟店，识别前后的未关联原因、订单归属与历史汇总。",
+    "TC-KB-100": "模拟平台同步、导入、重选、解除及归属，结合 src/server/products/bindings.test.ts 和 src/server/voc/voc.test.ts。",
+    "knowledge": [
+      "TC-KB-043",
+      "TC-KB-044",
+      "TC-KB-045",
+      "TC-KB-046"
+    ]
+  },
+  "browser": {
+    "views": [
+      "market",
+      "mature",
+      "product",
+      "aftersale",
+      "topics",
+      "products",
+      "sku",
+      "dates",
+      "quotes",
+      "edit",
+      "empty"
+    ],
+    "widths": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "pageProbeChecks": 88,
+    "pageProbeFailures": 0,
+    "consoleErrors": 0,
+    "savedSkuChecks": 8,
+    "notes": "320 和 390 像素下编辑弹窗外侧阴影到屏幕边缘，文字与控件在对话框内滚动。",
+    "actions": [
+      {
+        "w": 320,
+        "scheme": "light",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      },
+      {
+        "w": 320,
+        "scheme": "dark",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      },
+      {
+        "w": 390,
+        "scheme": "light",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      },
+      {
+        "w": 390,
+        "scheme": "dark",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      },
+      {
+        "w": 768,
+        "scheme": "light",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      },
+      {
+        "w": 768,
+        "scheme": "dark",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      },
+      {
+        "w": 1440,
+        "scheme": "light",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      },
+      {
+        "w": 1440,
+        "scheme": "dark",
+        "ok": true,
+        "live": 15,
+        "price": 10,
+        "singleDay": "2026-10-16",
+        "tabs": 4,
+        "empty": true
+      }
+    ]
+  }
+}

@@ -5,7 +5,7 @@
 import { format } from "date-fns";
 import { FileDownIcon, MessageSquareTextIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { VOC_MIN_ORDERS, VOC_PRESALE_ORDER_DAYS, type VocShareView } from "@/contracts/voc";
+import { VOC_MIN_ORDERS, VOC_PRESALE_ORDER_DAYS, vocDays, type VocShareView } from "@/contracts/voc";
 import { Button } from "@/components/ui/button";
 import "./share-view.css";
 
@@ -25,9 +25,11 @@ function useLocalTime(iso: string) {
   );
 }
 
-function change(total: number, prev: number | null, weeks: number): string {
+function change({ total, prevTotal: prev, weeks }: VocShareView): string {
   if (prev === null) return "上一个同长时段数据不足，不比较";
-  const base = `上一个 ${weeks} 周 ${num(prev)} 段`;
+  const end = weeks.at(-1)?.end;
+  const duration = end ? `${vocDays(weeks[0].start, end)} 天` : `${weeks.length} 周`;
+  const base = `此前 ${duration} 共 ${num(prev)} 段`;
   if (prev === 0) return base;
   const d = Math.round(((total - prev) / prev) * 100);
   return `${base}，${d > 0 ? `多 ${d}%` : d < 0 ? `少 ${-d}%` : "持平"}`;
@@ -138,7 +140,11 @@ function PrintButton() {
 export function ShareView({ view }: { view: VocShareView }) {
   const generated = useLocalTime(view.generatedAt);
   const totalId = useId();
-  const presaleDays = `${VOC_PRESALE_ORDER_DAYS} 天内下单`;
+  const tracked = view.markets.some((m) => m.eligible !== undefined);
+  const presaleDays = tracked ? "下单 / 满 7 天" : `${VOC_PRESALE_ORDER_DAYS} 天内下单`;
+  const marketNote = tracked
+    ? "售前总数包含仍在观察的咨询。下单比例只看已满 7 天的咨询，统计买家是否在这 7 天内于本店下单。"
+    : "售前指买家下单前的咨询。下单比例按其中 7 天内在本店下单的段数计算。";
   return (
     // 只有一列且写明 minmax(0,1fr)：默认的 auto 列会按最宽那张表的不换行宽度撑开，把整页带出横向滚动
     <article className="grid grid-cols-[minmax(0,1fr)] gap-4 print:gap-6">
@@ -168,11 +174,11 @@ export function ShareView({ view }: { view: VocShareView }) {
             买家来问客服的会话段
           </h2>
           <p className="mt-1 text-3xl leading-tight font-semibold tracking-tight tabular-nums">{num(view.total)} 段</p>
-          {view.kind === "summary" && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{change(view.total, view.prevTotal, view.weeks.length)}</p>}
+          {view.kind === "summary" && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{change(view)}</p>}
         </section>
       </div>
 
-      <Section title="问题类别" note="每列是一周，列头是那周周一的日期；数字是这类问题的会话段数。" empty={view.categories.length === 0}>
+      <Section title="问题类别" note={view.weeks[0]?.end ? "按周分组，首尾两组只统计所选日期内的会话。列头是每组的起始日期。" : "每列是一周，列头是周一的日期，数字是这类问题的会话段数。"} empty={view.categories.length === 0}>
         {(id) => <WeeksTable labelledBy={id} view={view} />}
       </Section>
 
@@ -201,7 +207,7 @@ export function ShareView({ view }: { view: VocShareView }) {
         )}
       </Section>
 
-      <Section title="市场" note={`售前：买家下单前来问的会话段；下单比例：其中问完 ${VOC_PRESALE_ORDER_DAYS} 天内在本店下了单的占比。`} empty={view.markets.length === 0}>
+      <Section title="市场" note={marketNote} empty={view.markets.length === 0}>
         {(id) => (
           // 窄屏上每个市场排成一块、每格自带列名（RESP-034），不横向滚动；表格改了 display，行列语义用 role 补回
           <div className="voc-stack-wrap">
@@ -238,10 +244,10 @@ export function ShareView({ view }: { view: VocShareView }) {
                       {num(m.presale)}
                     </td>
                     <td role="cell" data-label={presaleDays}>
-                      {num(m.presaleOrdered)}
+                      {m.eligible === undefined ? num(m.presaleOrdered) : `${num(m.converted ?? 0)} / ${num(m.eligible)}`}
                     </td>
-                    <td role="cell" data-label="下单比例" className={m.presale > 0 ? undefined : "voc-none"}>
-                      {pct(m.presaleOrdered, m.presale)}
+                    <td role="cell" data-label="下单比例" className={(m.eligible ?? m.presale) > 0 ? undefined : "voc-none"}>
+                      {pct(m.converted ?? m.presaleOrdered, m.eligible ?? m.presale)}
                     </td>
                   </tr>
                 ))}

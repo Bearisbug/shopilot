@@ -1,0 +1,47 @@
+{
+  "base": "b5e206f",
+  "version": "v1.65",
+  "sourceIndexSha256": "1b30524e30ba588abb839442130fc72ca54b92ad3770d7a8dec413efe6aa6dbe",
+  "scope": "isolated",
+  "paidModelCalls": 0,
+  "model": "stub",
+  "passed": 25,
+  "blocked": {
+    "TC-AI-002": "真实出稿需调用付费模型，本轮未执行。"
+  },
+  "smokePassed": [
+    "TC-AI-001",
+    "TC-AUTH-001",
+    "TC-AUTH-004",
+    "TC-FEISHU-005",
+    "TC-FEISHU-011",
+    "TC-KB-001",
+    "TC-KB-024",
+    "TC-KB-047",
+    "TC-KB-053",
+    "TC-KB-058",
+    "TC-KB-061",
+    "TC-KB-066",
+    "TC-KB-067",
+    "TC-KB-068",
+    "TC-KB-072",
+    "TC-ORD-015",
+    "TC-PERM-001",
+    "TC-PERM-002",
+    "TC-PERM-005",
+    "TC-SHOP-001",
+    "TC-SITE-007",
+    "TC-TKT-001",
+    "TC-TODAY-001",
+    "TC-TODAY-006"
+  ],
+  "regression": {
+    "TC-OPS-060": {
+      "before": "1/3",
+      "after": "1/2",
+      "observing": 1,
+      "noEligible": "null",
+      "day": 1
+    }
+  }
+}

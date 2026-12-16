@@ -2,6 +2,7 @@
 
 // 一个跟踪专题的报告（FLOW-VOC、REQ-OPS-002）：逐周段数，以及问题类别、产品、市场的构成；能分享这个专题、结束跟踪。
 // 结束跟踪走 POST /api/v1/voc/topics/{id}/stop：只有管理员或建专题的人能结束，结束后停在最后一个完整周、不能恢复。
+// 给了 range 时报告带 ?from&to，只算跟踪期里落在这段日期的部分；跟踪起止和已分享的专题网页不变。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClockIcon, ChartColumnIcon, Share2Icon, SquareIcon } from "lucide-react";
 import { useState } from "react";
@@ -18,14 +19,18 @@ import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { CellLabel, Clip, PanelHead, PanelSkeleton, STACK_SM, ShareBar, Spark, VocEmpty, VocPanel, WeeklyChart } from "./voc-parts";
 import { NO_PRODUCT_LABEL, periodLabel } from "./voc-lib";
+import { dateText, type DateRangeYmd } from "./voc-range";
 
 export const TARGET_KIND_LABEL = { product: "产品", category: "问题类别", market: "市场" } as const;
 /** 构成表最多列几行 */
 const TOP = 10;
 
-export function TopicReportPanel({ id, tz, onShare }: { id: string; tz: string; onShare: (t: VocTopic) => void }) {
+type Props = { id: string; tz: string; range: DateRangeYmd | null; onClearRange: () => void; onShare: (t: VocTopic) => void };
+
+export function TopicReportPanel({ id, tz, range, onClearRange, onShare }: Props) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["voc", "topic", id], queryFn: () => api.get<VocTopicReport>(`/api/v1/voc/topics/${id}`) });
+  const rangeQs = range ? `?${new URLSearchParams(range).toString()}` : "";
+  const q = useQuery({ queryKey: ["voc", "topic", id, rangeQs], queryFn: () => api.get<VocTopicReport>(`/api/v1/voc/topics/${id}${rangeQs}`) });
   const [stopping, setStopping] = useState(false);
   const stop = useMutation({
     mutationFn: () => api.post<VocTopic>(`/api/v1/voc/topics/${id}/stop`, undefined, newKey()),
@@ -54,7 +59,7 @@ export function TopicReportPanel({ id, tz, onShare }: { id: string; tz: string; 
   const t = r.topic;
   const facts = [
     `${TARGET_KIND_LABEL[t.target.kind]}：${t.target.label}`,
-    r.weeks.length ? `${periodLabel(r.weeks)}，共 ${r.weeks.length} 周` : `从 ${t.fromWeek} 那周起`,
+    range ? (r.weeks.length ? `只看所选时间里的 ${periodLabel(r.weeks)}` : `所选时间 ${dateText(range)}`) : r.weeks.length ? `${periodLabel(r.weeks)}，共 ${r.weeks.length} 周` : `从 ${t.fromWeek} 那周起`,
     `${t.createdBy ?? "已移除的成员"} 建于 ${inTz(t.createdAt, tz, "yyyy-MM-dd")}`,
     t.stoppedAt ? `${inTz(t.stoppedAt, tz, "yyyy-MM-dd")} 结束跟踪` : "每周一自动加上上一周",
   ];
@@ -75,7 +80,17 @@ export function TopicReportPanel({ id, tz, onShare }: { id: string; tz: string; 
         )}
       </PanelHead>
 
-      {r.weeks.length === 0 ? (
+      {r.weeks.length === 0 && range ? (
+        <VocEmpty
+          icon={CalendarClockIcon}
+          title="所选时间和这个专题的跟踪时间没有重叠"
+          description={`专题从 ${t.fromWeek} 那周起${t.stoppedAt ? `，${inTz(t.stoppedAt, tz, "yyyy-MM-dd")} 结束跟踪` : "，只算已过完的周"}。换一段时间，或看整个跟踪期。`}
+        >
+          <Button variant="outline" size="sm" onClick={onClearRange}>
+            看整个跟踪期
+          </Button>
+        </VocEmpty>
+      ) : r.weeks.length === 0 ? (
         <VocEmpty icon={CalendarClockIcon} title="第一周还没过完" description={`专题从 ${t.fromWeek} 那周起，那周过完后的周一出第一周的数据。`} />
       ) : (
         <div className="flex flex-col gap-5">

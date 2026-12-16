@@ -1,29 +1,18 @@
 "use client";
 
-// 「产品」页签（PAGE-RECEPTION-KB，API-KB-020 至 API-KB-025）：官方产品名称与物料编码；平台商品按卖家 SKU 对应到产品。
+// 「产品」页签（PAGE-RECEPTION-KB，API-KB-020 至 API-KB-025）：官方产品名称与物料编码，产品系列和类目；平台商品按卖家 SKU 对应到产品。
 // 管理员（products.manage）可导入、改、删、同步；组长只读。管理员另有「卖家 SKU 关联」视图（sku-bindings.tsx），地址带 bindings=1 时直达
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, ChevronRightIcon, CircleCheckIcon, FileUpIcon, PackageIcon, PencilIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  PRODUCT_IMPORT_ROWS_MAX,
-  PRODUCT_IMPORT_TEXT_MAX,
-  productPatch,
-  zProductAliases,
-  type ListingSyncResult,
-  type Product,
-  type ProductImportResult,
-  type ProductResult,
-  type UnmappedListings,
-} from "@/contracts/products";
+import { PRODUCT_IMPORT_ROWS_MAX, PRODUCT_IMPORT_TEXT_MAX, type ListingSyncResult, type Product, type ProductImportResult, type UnmappedListings } from "@/contracts/products";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Notice } from "@/components/orders/order-ui";
 import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,9 +21,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCan } from "@/hooks/use-me";
 import { ApiError, api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL } from "@/lib/format";
-import { parseTags } from "@/lib/qa-form";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { useUrlParams } from "./knowledge-ui";
+import { FillSeries, ProductEditDialog } from "./product-edit-dialog";
 import { productsKey, unmappedKey, useProducts } from "./qa-ui";
 import { SkuBindings } from "./sku-bindings";
 
@@ -50,7 +39,7 @@ export function ProductsTab() {
   const bindings = admin && params.get("bindings") === "1";
   const setBindings = (on: boolean) => update({ bindings: on ? "1" : null }, "push");
   const importDialog = useDialogParam("product-import");
-  const [editing, setEditing] = useState<Product | null>(null);
+  const [editing, setEditing] = useState<{ product: Product; focus?: "series" } | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
 
   const remove = useMutation({
@@ -106,7 +95,7 @@ export function ProductsTab() {
                 </span>
               )}
             </h2>
-            <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">官方产品名称与物料编码一一对应；平台商品的卖家 SKU 等于物料编码时自动对应到产品，AI 据此识别买家问的是哪个产品</p>
+            <p className="mt-0.5 max-w-prose text-xs text-pretty text-muted-foreground">官方产品名称与物料编码一一对应；平台商品的卖家 SKU 等于物料编码时自动对应到产品，AI 据此识别买家问的是哪个产品</p>
           </div>
           {admin && (
             <div className="flex flex-wrap items-center gap-2">
@@ -160,12 +149,14 @@ export function ProductsTab() {
             }
           />
         ) : (
-          <Table>
+          // 定宽按比例分：名称拿剩下的宽度，系列和别名不被挤到右边
+          <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="hidden w-36 @xl:table-cell">物料编码</TableHead>
+                <TableHead className="hidden w-[14%] @xl:table-cell">物料编码</TableHead>
                 <TableHead>官方产品名称</TableHead>
-                <TableHead className="hidden @3xl:table-cell">别名</TableHead>
+                <TableHead className="hidden w-[20%] @2xl:table-cell">产品系列 · 类目</TableHead>
+                <TableHead className="hidden w-[22%] @3xl:table-cell">别名</TableHead>
                 <TableHead className="hidden w-24 text-right @xl:table-cell">平台商品</TableHead>
                 {admin && (
                   <TableHead className="w-10 @xl:w-20">
@@ -185,14 +176,21 @@ export function ProductsTab() {
                       <span className="font-mono [overflow-wrap:anywhere]">{p.code}</span>
                       <span className="whitespace-nowrap text-muted-foreground tabular-nums">平台商品 {p.listingCount}</span>
                     </p>
+                    {/* 窄屏不留系列列：写在名称下面 */}
+                    <div className="mt-0.5 text-xs @2xl:hidden">
+                      <SeriesCell product={p} onFill={admin ? () => setEditing({ product: p, focus: "series" }) : undefined} />
+                    </div>
                     {p.aliases.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere] @3xl:hidden">别名：{p.aliases.join("、")}</p>}
+                  </TableCell>
+                  <TableCell className="hidden py-3 whitespace-normal @2xl:table-cell">
+                    <SeriesCell product={p} onFill={admin ? () => setEditing({ product: p, focus: "series" }) : undefined} />
                   </TableCell>
                   <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{p.aliases.join("、") || "—"}</TableCell>
                   <TableCell className="hidden py-3 text-right tabular-nums @xl:table-cell">{p.listingCount}</TableCell>
                   {admin && (
                     <TableCell className="py-2">
                       <div className="flex flex-col items-end gap-1 @xl:flex-row @xl:justify-end">
-                        <Button variant="ghost" size="icon-sm" aria-label={`修改「${p.name}」`} onClick={() => setEditing(p)}>
+                        <Button variant="ghost" size="icon-sm" aria-label={`修改「${p.name}」`} onClick={() => setEditing({ product: p })}>
                           <PencilIcon />
                         </Button>
                         <Button variant="ghost" size="icon-sm" aria-label={`删除「${p.name}」`} onClick={() => setDeleting(p)}>
@@ -209,7 +207,7 @@ export function ProductsTab() {
       </Panel>
       <UnmappedPanel onBind={admin ? () => setBindings(true) : undefined} />
       {admin && <ImportDialog open={importDialog.open} onClose={importDialog.close} />}
-      {admin && <EditDialog product={editing} onClose={() => setEditing(null)} />}
+      {admin && <ProductEditDialog product={editing?.product ?? null} focus={editing?.focus} onClose={() => setEditing(null)} />}
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(o) => !o && setDeleting(null)}
@@ -221,6 +219,24 @@ export function ProductsTab() {
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       />
     </div>
+  );
+}
+
+/** 产品系列与类目；没填系列时管理员可以直接填写（onFill），同一产品的各颜色共用 */
+function SeriesCell({ product, onFill }: { product: Product; onFill?: () => void }) {
+  return (
+    <>
+      <p className="flex flex-wrap items-center gap-x-2">
+        {product.series ? (
+          <span className="[overflow-wrap:anywhere]">{product.series}</span>
+        ) : onFill ? (
+          <FillSeries label={`为「${product.name}」填写系列`} onClick={onFill} />
+        ) : (
+          <span className="text-muted-foreground">未填系列</span>
+        )}
+      </p>
+      {product.category && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{product.category}</p>}
+    </>
   );
 }
 
@@ -250,7 +266,7 @@ function UnmappedPanel({ onBind }: { onBind?: () => void }) {
             未对应的平台商品
             {q.data && <span className="text-sm font-normal text-muted-foreground tabular-nums">{q.data.total}</span>}
           </h2>
-          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
+          <p className="mt-0.5 max-w-prose text-xs text-pretty text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
         </div>
         {onBind && q.data && q.data.total > 0 && (
           <Button variant="outline" size="sm" onClick={onBind}>
@@ -421,75 +437,5 @@ function ImportBody({ onClose }: { onClose: () => void }) {
         </form>
       )}
     </>
-  );
-}
-
-/** 修改名称与别名；物料编码不能改（要改就删掉重新导入） */
-function EditDialog({ product, onClose }: { product: Product | null; onClose: () => void }) {
-  return (
-    <Dialog open={Boolean(product)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>修改产品</DialogTitle>
-          <DialogDescription>物料编码 {product?.code} 不能修改；要换编码请删除后重新导入。</DialogDescription>
-        </DialogHeader>
-        {product && <EditForm key={product.id} product={product} onClose={onClose} />}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EditForm({ product, onClose }: { product: Product; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [name, setName] = useState(product.name);
-  const [aliases, setAliases] = useState(product.aliases.join("，"));
-  const [errors, setErrors] = useState<{ name?: string; aliases?: string }>({});
-  const save = useMutation({
-    mutationFn: (body: { name: string; aliases: string[] }) => api.patch<ProductResult>(`/api/v1/products/${product.id}`, body),
-    onSuccess: (r) => {
-      toast.success(`已保存「${r.product.name}」`);
-      qc.invalidateQueries({ queryKey: productsKey });
-      onClose();
-    },
-    onError: (e) => toast.error(errorText(e)),
-  });
-  const submit = () => {
-    if (save.isPending) return;
-    const body = { name: name.trim(), aliases: parseTags(aliases) };
-    const r = productPatch.safeParse(body);
-    const a = zProductAliases.safeParse(body.aliases);
-    const next = { name: r.success ? undefined : r.error.issues.find((i) => i.path[0] === "name")?.message, aliases: a.success ? undefined : a.error.issues[0]?.message };
-    setErrors(next);
-    if (next.name || next.aliases) return document.getElementById(next.name ? "product-name" : "product-aliases")?.focus();
-    save.mutate(body);
-  };
-  return (
-    <form noValidate className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), submit())}>
-      <FieldGroup>
-        <Field data-invalid={Boolean(errors.name) || undefined}>
-          <FieldLabel htmlFor="product-name">官方产品名称</FieldLabel>
-          <Input id="product-name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(errors.name) || undefined} aria-describedby={errors.name ? "product-name-error" : undefined} />
-          {errors.name && <FieldError id="product-name-error">{errors.name}</FieldError>}
-        </Field>
-        <Field data-invalid={Boolean(errors.aliases) || undefined}>
-          <FieldLabel htmlFor="product-aliases">别名（选填）</FieldLabel>
-          <Input id="product-aliases" value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="用逗号分隔，例如 Tail2，泰尔2" aria-invalid={Boolean(errors.aliases) || undefined} aria-describedby={errors.aliases ? "product-aliases-error" : "product-aliases-hint"} />
-          {errors.aliases ? (
-            <FieldError id="product-aliases-error">{errors.aliases}</FieldError>
-          ) : (
-            <FieldDescription id="product-aliases-hint">买家常用的叫法，AI 在消息里看到别名也能认出产品。</FieldDescription>
-          )}
-        </Field>
-      </FieldGroup>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          取消
-        </Button>
-        <Button type="submit" aria-disabled={save.isPending || undefined}>
-          {save.isPending && <Spinner />}
-          保存
-        </Button>
-      </DialogFooter>
-    </form>
   );
 }

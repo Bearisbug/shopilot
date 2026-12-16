@@ -1,8 +1,10 @@
 // 买家之声页面（PAGE-VOC、FLOW-VOC、REQ-OPS-002）的共用小件：URL 上的筛选与视图、请求地址、名称查找、时段与环比文案。
 import { TZDate } from "@date-fns/tz";
-import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
+import { addWeeks, format, startOfWeek } from "date-fns";
 import { usePathname, useSearchParams } from "next/navigation";
+import { VOC_CONCERN_CODES, VOC_SCENE_CODES } from "@/contracts/voc-insights";
 import { VOC_DEFAULT_WEEKS, VOC_NO_PRODUCT, VOC_WEEK_OPTIONS, type VocOverview, type VocQuery, type VocStage, type VocWeek } from "@/contracts/voc";
+import { dateText, readRange, todayIn, weekEnd as rangeWeekEnd, weekSpan, type DateRangeYmd } from "./voc-range";
 
 export const VOC_TABS = ["product", "market", "aftersale", "topics"] as const;
 export type VocTab = (typeof VOC_TABS)[number];
@@ -10,66 +12,108 @@ export const TAB_LABEL: Record<VocTab, string> = { product: "产品", market: "�
 export const STAGE_LABEL: Record<VocStage, string> = { presale: "售前", insale: "售中", aftersale: "售后", unknown: "阶段未判断" };
 export const NO_PRODUCT_LABEL = "未识别产品";
 
-/** 原文追溯的范围：在页面筛选之上再限定类别、产品、统计时段里的第几周（0 起） */
-export type Evidence = { categoryId?: string; productId?: string; week?: number };
+/** 原文追溯的范围：在页面筛选之上再限定类别、产品、统计时段里的第几周（0 起）、使用场景、产品类目、售前顾虑 */
+export type Evidence = { categoryId?: string; productId?: string; week?: number; scene?: string; productCategory?: string; concern?: string };
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const uuidOr = (v: string | null) => (v && UUID.test(v) ? v : undefined);
 const productOr = (v: string | null) => (v === VOC_NO_PRODUCT ? v : uuidOr(v));
+const knownCode = (options: readonly string[], v: string | null) => (v && options.includes(v) ? v : undefined);
+
+const CLOSED = { ev: null, evc: null, evp: null, evw: null, evs: null, evpc: null, evcn: null, seg: null };
+
+/** 改筛选：weeks 和 range 二选一，选了哪个就清掉另一个；weeks 为 null 是清掉所选时间、回到默认（专题看整个跟踪期） */
+export type FilterPatch = { weeks?: number | null; range?: DateRangeYmd; product?: string | null; market?: string | null };
 
 /**
  * 筛选、页签、原文抽屉与选中的专题都写进 URL（INT-020）：切页签、打开抽屉、选专题进历史（push），改筛选、关抽屉回原地址（replace）。
  * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，点下去立刻切换。
- * 非法值回默认：时段 8 周、产品与市场不筛、页签「产品」
+ * 用地址作唯一状态来源，刷新、后退和直接打开分享的筛选地址都按对应历史记录还原。
+ * 非法值：时段周数回默认 8 周、产品与市场不筛、页签「产品」；起止日有问题时不回退，给 rangeError 说明原因。
+ * 地址里明确写了 weeks（手选的近几周，或带 weeks=8 的旧链接）时 weeksPinned 为真：专题按这几周看；没写时专题看整个跟踪期
  */
-export function useVocParams() {
+export function useVocParams(tz: string) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const rawWeeks = Number(params.get("weeks"));
-  const market = params.get("market");
+  const f = params;
+  const rawWeeks = Number(f.get("weeks"));
+  const market = f.get("market");
   const rawTab = params.get("tab");
   const tab: VocTab = (VOC_TABS as readonly string[]).includes(rawTab ?? "") ? (rawTab as VocTab) : "product";
+  const dates = readRange(f.get("from"), f.get("to"), todayIn(tz));
+  const weeksOk = f.has("weeks") && (VOC_WEEK_OPTIONS as readonly number[]).includes(rawWeeks);
   const query: VocQuery = {
-    weeks: (VOC_WEEK_OPTIONS as readonly number[]).includes(rawWeeks) ? rawWeeks : VOC_DEFAULT_WEEKS,
-    productId: productOr(params.get("product")),
+    weeks: weeksOk ? rawWeeks : VOC_DEFAULT_WEEKS,
+    productId: productOr(f.get("product")),
     market: market && /^[A-Z]{2}$/.test(market) ? market : undefined,
+    ...(dates.range ?? {}),
   };
+  const weekCount = dates.range ? weekSpan(dates.range) : query.weeks;
   const week = Number(params.get("evw"));
   const evidence: Evidence | null =
     params.get("ev") === "1"
-      ? { categoryId: uuidOr(params.get("evc")), productId: productOr(params.get("evp")), week: Number.isInteger(week) && week >= 0 && week < query.weeks && params.get("evw") !== null ? week : undefined }
+      ? {
+          categoryId: uuidOr(params.get("evc")),
+          productId: productOr(params.get("evp")),
+          week: Number.isInteger(week) && week >= 0 && week < weekCount && params.get("evw") !== null ? week : undefined,
+          scene: knownCode(VOC_SCENE_CODES, params.get("evs")),
+          productCategory: params.get("evpc")?.trim(),
+          concern: knownCode(VOC_CONCERN_CODES, params.get("evcn")),
+        }
       : null;
-  const go = (patch: Record<string, string | null>, mode: "push" | "replace") => {
+  const build = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(patch)) {
       if (v === null) next.delete(k);
       else next.set(k, v);
     }
+    return next;
+  };
+  const write = (next: URLSearchParams, mode: "push" | "replace") => {
     const qs = next.toString();
     window.history[`${mode}State`](null, "", qs ? `${pathname}?${qs}` : pathname);
   };
-  const closed = { ev: null, evc: null, evp: null, evw: null, seg: null };
+  const go = (patch: Record<string, string | null>, mode: "push" | "replace") => write(build(patch), mode);
+  /** 改筛选一律顺带关掉原文抽屉：抽屉里的周序号和限定条件只对原来的筛选有效 */
+  const filter = (patch: Record<string, string | null>) => {
+    const next = build({ ...CLOSED, ...patch });
+    write(next, "replace");
+  };
   return {
     query,
     tab,
     evidence,
+    /** 地址里的起止日用不了的原因；为空表示没问题或没选起止日 */
+    rangeError: dates.error,
+    /** 手选了近几周（地址里有合法的 weeks，且没选起止日） */
+    weeksPinned: weeksOk && !dates.range,
     segment: evidence ? (uuidOr(params.get("seg")) ?? null) : null,
     topic: uuidOr(params.get("topic")) ?? null,
-    /** 改筛选：时段回默认时不写进 URL；顺带关掉原文抽屉，抽屉里的周序号只对原来的时段有效 */
-    setFilter: (patch: { weeks?: number; product?: string | null; market?: string | null }) =>
+    /** 改筛选：手选的近几周照写进 URL（含默认的 8 周），清掉所选时间时 weeks、from、to 都不留 */
+    setFilter: (patch: FilterPatch) =>
+      filter({
+        ...(patch.weeks !== undefined ? { weeks: patch.weeks === null ? null : String(patch.weeks), from: null, to: null } : {}),
+        ...(patch.range ? { weeks: null, from: patch.range.from, to: patch.range.to } : {}),
+        ...(patch.product !== undefined ? { product: patch.product } : {}),
+        ...(patch.market !== undefined ? { market: patch.market } : {}),
+      }),
+    resetFilter: () => filter({ weeks: null, from: null, to: null, product: null, market: null }),
+    setTab: (t: VocTab) => go({ tab: t === "product" ? null : t }, "push"),
+    openEvidence: (e: Evidence) =>
       go(
         {
-          ...closed,
-          ...(patch.weeks !== undefined ? { weeks: patch.weeks === VOC_DEFAULT_WEEKS ? null : String(patch.weeks) } : {}),
-          ...(patch.product !== undefined ? { product: patch.product } : {}),
-          ...(patch.market !== undefined ? { market: patch.market } : {}),
+          ...CLOSED,
+          ev: "1",
+          evc: e.categoryId ?? null,
+          evp: e.productId ?? null,
+          evw: e.week === undefined ? null : String(e.week),
+          evs: e.scene ?? null,
+          evpc: e.productCategory ?? null,
+          evcn: e.concern ?? null,
         },
-        "replace",
+        "push",
       ),
-    resetFilter: () => go({ ...closed, weeks: null, product: null, market: null }, "replace"),
-    setTab: (t: VocTab) => go({ tab: t === "product" ? null : t }, "push"),
-    openEvidence: (e: Evidence) => go({ ev: "1", evc: e.categoryId ?? null, evp: e.productId ?? null, evw: e.week === undefined ? null : String(e.week), seg: null }, "push"),
-    closeEvidence: () => go(closed, "replace"),
+    closeEvidence: () => go(CLOSED, "replace"),
     openSegment: (id: string) => go({ seg: id }, "push"),
     closeSegment: () => go({ seg: null }, "replace"),
     setTopic: (id: string) => go({ topic: id }, "push"),
@@ -78,19 +122,41 @@ export function useVocParams() {
 
 export type VocParams = ReturnType<typeof useVocParams>;
 
-/** 概览的查询串：时段总是带上，产品、市场有才带 */
-export function overviewQs(q: VocQuery): string {
+/** 概览的查询串：时段总是带上周数，选了起止日再带 from、to（接口以起止日为准）；产品、市场有才带；市场页签要洞察时带 insights=1 */
+export function overviewQs(q: VocQuery, insights = false): string {
   const s = new URLSearchParams({ weeks: String(q.weeks) });
+  if (q.from && q.to) {
+    s.set("from", q.from);
+    s.set("to", q.to);
+  }
   if (q.productId) s.set("productId", q.productId);
   if (q.market) s.set("market", q.market);
+  if (insights) s.set("insights", "1");
   return s.toString();
 }
 
-/** 原文列表的查询串：抽屉限定的产品优先于页面筛选的产品 */
+/** 两个概览查询串看的是不是同一段时间（周数、起止日都相同）；产品、市场、洞察不管 */
+export function samePeriod(a: string, b: string): boolean {
+  const x = new URLSearchParams(a);
+  const y = new URLSearchParams(b);
+  return ["weeks", "from", "to"].every((k) => x.get(k) === y.get(k));
+}
+
+/** 去掉洞察开关后的概览查询串：带洞察的那份数据包含不带的，筛选相同时可以直接给别的页签用 */
+export function withoutInsights(qs: string): string {
+  const s = new URLSearchParams(qs);
+  s.delete("insights");
+  return s.toString();
+}
+
+/** 原文列表的查询串：抽屉限定的产品优先于页面筛选的产品；场景、产品类目、售前顾虑原样转给接口 */
 export function segmentsQs(q: VocQuery, e: Evidence): string {
   const s = new URLSearchParams(overviewQs({ ...q, productId: e.productId ?? q.productId }));
   if (e.categoryId) s.set("categoryId", e.categoryId);
   if (e.week !== undefined) s.set("week", String(e.week));
+  if (e.scene) s.set("scene", e.scene);
+  if (e.productCategory !== undefined) s.set("productCategory", e.productCategory);
+  if (e.concern) s.set("concern", e.concern);
   return s.toString();
 }
 
@@ -108,14 +174,13 @@ export function namesOf(d: VocOverview): VocNames {
   };
 }
 
-export const weekEnd = (w: VocWeek) => format(addDays(parseISO(w.start), 6), "yyyy-MM-dd");
+/** 这一周在统计范围里的最后一天：接口给了 end 用 end，否则周一加 6 天 */
+export const weekEnd = (w: VocWeek) => rangeWeekEnd(w);
 
-/** 第一周周一到最后一周周日；同一年时结束日省掉年份 */
+/** 第一周的首日到最后一周的末日（残周按实际日期）；同一年时结束日省掉年份，同一天只写一个日期 */
 export function periodLabel(weeks: VocWeek[]): string {
   if (!weeks.length) return "";
-  const start = weeks[0].start;
-  const end = weekEnd(weeks[weeks.length - 1]);
-  return `${start} 至 ${start.slice(0, 4) === end.slice(0, 4) ? end.slice(5) : end}`;
+  return dateText({ from: weeks[0].start, to: weekEnd(weeks[weeks.length - 1]) });
 }
 
 /** 环比：和紧挨着的前一个同长时段比；前一段数据不够时为 null */

@@ -1,7 +1,7 @@
 // 店铺卖家 SKU 关联（API-KB-046、API-KB-047；FLOW-PRODUCT-DICT S7、S8）：管理员把一家店的卖家 SKU 关联到已有产品。
 // 候选来自本店商品目录、最近 270 天本店订单和已有的人工关联，按「店铺 + 规范化卖家 SKU」合并；
 // 生效产品先看人工关联，没有再按物料编码：规范化后恰好一个产品是这个编码才算，几个产品编码相同的按未对应处理。
-// 只返回商品标题和数量，不带订单号、买家。
+// 只返回商品标题和数量，不带订单号、买家。颜色跟着人工关联存；产品和颜色的建议只供核对，和已保存的分开给，确认才落库。
 import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { SKU_BINDING_ORDER_DAYS, type SkuBindingBody, type SkuBindingItem, type SkuBindingList, type SkuBindingQuery } from "@/contracts/products";
 import type { MemberContext } from "@/server/auth/context";
@@ -9,7 +9,7 @@ import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
 import { conflict, forbidden, validation } from "@/server/http/problem";
 import { lockProductMerchant, normCode, recomputeListings } from "./dictionary";
-import { buildSuggestIndex, suggestProduct, type SuggestIndex } from "./sku-suggest";
+import { buildSuggestIndex, suggestColor, suggestProduct, type SuggestIndex } from "./sku-suggest";
 
 const b = schema.productSkuBinding;
 const p = schema.product;
@@ -43,6 +43,7 @@ type Row = {
   orders: number;
   manual_product_id: string | null;
   product_id: string | null;
+  color: string | null;
   cat_titles: string[] | null;
   ord_titles: string[] | null;
   /** 同一平台商品下各规格已经对应到的产品 */
@@ -94,14 +95,14 @@ function withCand(merchantId: string, f: Filter): SQL {
         and ${norm(sql`it->>'sellerSku'`)} <> ''
       group by 1, 2
     ), man as (
-      select m.shop_id, m.sku, m.product_id from product_sku_binding m
+      select m.shop_id, m.sku, m.product_id, m.color from product_sku_binding m
       where m.merchant_id = ${merchantId} ${inShop(sql`m.shop_id`)}
     ), pc as (
       select ${norm(sql`c.code`)} as sku, (array_agg(c.id))[1] as id from product c where c.merchant_id = ${merchantId}
       group by 1 having count(*) = 1
     ), cand as (
       select k.shop_id, k.sku, coalesce(c.listings, 0) as listings, coalesce(o.orders, 0) as orders,
-        m.product_id as manual_product_id, coalesce(m.product_id, pc.id) as product_id,
+        m.product_id as manual_product_id, coalesce(m.product_id, pc.id) as product_id, m.color,
         c.titles as cat_titles, o.titles as ord_titles, s.products as variant_products
       from (select shop_id, sku from cat union select shop_id, sku from ord union select shop_id, sku from man) k
       left join cat c on c.shop_id = k.shop_id and c.sku = k.sku
@@ -130,6 +131,8 @@ function toItem(r: Row, index: SuggestIndex | null): SkuBindingItem {
     productId: r.product_id,
     manualProductId: r.manual_product_id,
     suggestion: index && !r.product_id && titles.length <= TITLES ? suggestProduct(index, [r.sku, ...titles], r.variant_products ?? []) : null,
+    color: r.color,
+    suggestedColor: r.color ? null : suggestColor(r.sku),
     listingCount: r.listings,
     orderCount: r.orders,
   };
@@ -194,13 +197,21 @@ async function seenSkus(tx: Executor, merchantId: string, from: "catalog" | "ord
 
 /**
  * API-KB-047：整批要么全存、要么全不存。别家的店铺或产品、本店没出现过的卖家 SKU、重复项 422（不区分是哪一种）；
- * 某一项的人工关联和提交时看到的不一样 409；目标和库里相同的项不写。
+ * 某一项的人工关联和提交时看到的不一样 409，要改颜色而颜色和提交时看到的不一样也 409；产品和颜色都和库里相同的项不写。
+ * 不传颜色时：产品不变保留原颜色，改选产品不沿用，解除时随关联删除。
  */
 export async function saveSkuBindings(ctx: MemberContext, body: SkuBindingBody): Promise<{ changed: number }> {
   requireManage(ctx);
   const merchantId = ctx.merchant.id;
   const invalid = () => validation("提交的店铺、卖家 SKU 或产品无效，请刷新后重试。");
-  const items = body.items.map((i) => ({ shopId: i.shopId.toLowerCase(), sku: normCode(i.sku), productId: i.productId?.toLowerCase() ?? null, expected: i.expectedManualProductId?.toLowerCase() ?? null }));
+  const items = body.items.map((i) => ({
+    shopId: i.shopId.toLowerCase(),
+    sku: normCode(i.sku),
+    productId: i.productId?.toLowerCase() ?? null,
+    expected: i.expectedManualProductId?.toLowerCase() ?? null,
+    color: i.color,
+    expectedColor: i.expectedColor,
+  }));
   if (new Set(items.map((i) => pairKey(i.shopId, i.sku))).size !== items.length) throw validation("同一家店的同一个卖家 SKU 只能提交一次。");
   const shopIds = [...new Set(items.map((i) => i.shopId))];
   const productIds = [...new Set(items.flatMap((i) => (i.productId ? [i.productId] : [])))];
@@ -213,11 +224,12 @@ export async function saveSkuBindings(ctx: MemberContext, body: SkuBindingBody):
     if (shops.length !== shopIds.length || products.length !== productIds.length) throw invalid();
 
     const bound = await tx
-      .select({ shopId: b.shopId, sku: b.sku, productId: b.productId })
+      .select({ shopId: b.shopId, sku: b.sku, productId: b.productId, color: b.color })
       .from(b)
       .where(and(eq(b.merchantId, merchantId), inArray(b.shopId, shopIds), inArray(b.sku, [...new Set(items.map((i) => i.sku))])));
-    const manual = new Map(bound.map((r) => [pairKey(r.shopId, r.sku), r.productId]));
-    const current = (i: Pair) => manual.get(pairKey(i.shopId, i.sku)) ?? null;
+    const manual = new Map(bound.map((r) => [pairKey(r.shopId, r.sku), r]));
+    const current = (i: Pair) => manual.get(pairKey(i.shopId, i.sku))?.productId ?? null;
+    const currentColor = (i: Pair) => manual.get(pairKey(i.shopId, i.sku))?.color ?? null;
 
     // 卖家 SKU 要在这家店出现过：已有人工关联的算，其余先查目录，目录里没有的再查订单
     const known = new Set(manual.keys());
@@ -228,21 +240,29 @@ export async function saveSkuBindings(ctx: MemberContext, body: SkuBindingBody):
     }
     if (unknown().length) throw invalid();
 
-    const changes = items.filter((i) => i.productId !== current(i));
-    if (changes.some((i) => i.expected !== current(i))) throw conflict("有卖家 SKU 的关联已被别人改过，请刷新后重新选择。", undefined, "sku_binding_stale");
+    const next = items.map((i) => ({
+      ...i,
+      from: current(i),
+      fromColor: currentColor(i),
+      toColor: !i.productId ? null : i.color !== undefined ? i.color : i.productId === current(i) ? currentColor(i) : null,
+    }));
+    const changes = next.filter((i) => i.productId !== i.from || i.toColor !== i.fromColor);
+    // 同一目标重试已被 changes 排除。只要实际会改动，就核对读到的产品，以及新客户端提供的原色（改绑和解除也会清掉原色）。
+    const stale = changes.some((i) => i.expected !== i.from || (i.expectedColor !== undefined && i.expectedColor !== i.fromColor));
+    if (stale) throw conflict("有卖家 SKU 的关联或颜色已被别人改过，请刷新后重新选择。", undefined, "sku_binding_stale");
     if (!changes.length) return { changed: 0 };
 
     const now = new Date();
-    const sets = changes.flatMap((i) => (i.productId ? [{ merchantId, shopId: i.shopId, sku: i.sku, productId: i.productId, updatedAt: now }] : []));
+    const sets = changes.flatMap((i) => (i.productId ? [{ merchantId, shopId: i.shopId, sku: i.sku, productId: i.productId, color: i.toColor, updatedAt: now }] : []));
     const clears = changes.filter((i) => !i.productId);
     if (sets.length) {
       await tx
         .insert(b)
         .values(sets)
-        .onConflictDoUpdate({ target: [b.merchantId, b.shopId, b.sku], set: { productId: sql`excluded.product_id`, updatedAt: sql`excluded.updated_at` } });
+        .onConflictDoUpdate({ target: [b.merchantId, b.shopId, b.sku], set: { productId: sql`excluded.product_id`, color: sql`excluded.color`, updatedAt: sql`excluded.updated_at` } });
     }
     if (clears.length) await tx.delete(b).where(and(eq(b.merchantId, merchantId), or(...clears.map((i) => and(eq(b.shopId, i.shopId), eq(b.sku, i.sku))))));
-    await recomputeListings(merchantId, tx);
+    if (changes.some((i) => i.productId !== i.from)) await recomputeListings(merchantId, tx);
     await audit(
       ctx.actor,
       {
@@ -251,7 +271,7 @@ export async function saveSkuBindings(ctx: MemberContext, body: SkuBindingBody):
         summary: `关联卖家 SKU：确认 ${sets.length} 项、解除 ${clears.length} 项`,
         targetType: "merchant",
         targetId: merchantId,
-        data: { bound: sets.length, unbound: clears.length, items: changes.map((i) => ({ shopId: i.shopId, sku: i.sku, from: current(i), to: i.productId })) },
+        data: { bound: sets.length, unbound: clears.length, items: changes.map((i) => ({ shopId: i.shopId, sku: i.sku, from: i.from, to: i.productId, fromColor: i.fromColor, toColor: i.toColor })) },
       },
       tx,
     );

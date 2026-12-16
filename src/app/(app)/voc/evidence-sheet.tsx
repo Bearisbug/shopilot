@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { VOC_MESSAGE_LIMIT, VOC_SEGMENT_PAGE, type VocMessage, type VocOverview, type VocQuery, type VocSegmentDetail, type VocSegmentItem, type VocSegmentList } from "@/contracts/voc";
+import { VOC_CONCERNS, VOC_SCENES, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
 import { api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL, inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,14 @@ export function EvidenceSheet({ params, ...ctx }: { params: VocParams } & Ctx) {
 /** 抽屉标题：限定了什么就写什么；什么都没限定是这段时间的全部原文 */
 function scopeTitle(e: Evidence, d: VocOverview, names: VocNames): string {
   const week = e.week !== undefined ? d.weeks[e.week] : undefined;
-  const parts = [e.categoryId && names.category(e.categoryId), e.productId && names.product(e.productId), week && `${week.start} 那周`].filter(Boolean);
+  const parts = [
+    e.productCategory === undefined ? undefined : e.productCategory || "未填类目的产品",
+    e.scene && VOC_SCENES[e.scene as VocSceneCode],
+    e.concern && VOC_CONCERNS[e.concern as VocConcernCode]?.name,
+    e.categoryId && names.category(e.categoryId),
+    e.productId && names.product(e.productId),
+    week && periodLabel([week]),
+  ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "全部原文";
 }
 
@@ -94,7 +102,7 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
       <SheetHeader className="border-b border-border pr-12">
         <SheetTitle className="[overflow-wrap:anywhere]">{scopeTitle(e, d, names)}</SheetTitle>
         <SheetDescription>
-          {scope}。按开始时间从新到旧，每次加载 {VOC_SEGMENT_PAGE} 段；改过标签的段在原来那一格也列出，标「已纠错」或「已剔除」。
+          {scope}。{e.scene || e.concern ? "下方是匹配的买家原话，点开查看完整对话。" : `按开始时间从新到旧，每次加载 ${VOC_SEGMENT_PAGE} 段。原标签下也能找到已纠错和已剔除的段。`}
         </SheetDescription>
       </SheetHeader>
       {list.isError && !list.data ? (
@@ -114,7 +122,17 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
             {items.map((it) => (
               <li key={it.segmentId} className="border-b border-border last:border-0">
                 <button type="button" onClick={() => onOpen(it.segmentId)} className="state-layer focus-ring flex w-full flex-col gap-1.5 rounded-md px-2 py-3 text-left">
-                  <span className="text-sm text-pretty [overflow-wrap:anywhere]">{it.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</span>
+                  {it.buyerQuote ? (
+                    <>
+                      <span dir="auto" className="text-sm leading-5 whitespace-pre-line [overflow-wrap:anywhere]">{it.buyerQuote.text}</span>
+                      {it.buyerQuote.translation && it.buyerQuote.translation !== it.buyerQuote.text && (
+                        <span className="text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">译文　{it.buyerQuote.translation}</span>
+                      )}
+                      {it.summary && it.summary !== it.buyerQuote.text && <span className="text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">需求　{it.summary}</span>}
+                    </>
+                  ) : (
+                    <span className="text-sm text-pretty [overflow-wrap:anywhere]">{it.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</span>
+                  )}
                   <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
                     {inTz(it.startedAt, tz)} · {it.shopName} · {it.buyerName} · {STAGE_LABEL[it.stage]}
                   </span>

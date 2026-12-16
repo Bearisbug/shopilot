@@ -34,24 +34,24 @@ export function weeksBetween(tz: string, from: string, until: Date, max: number)
   return out;
 }
 
-/** 时段 [start, end)：第一周周一 0 点到最后一周的下一个周一 0 点 */
+/** 时段 [start, end)：第一组第一天 0 点到最后一组最后一天的次日 0 点；完整周的最后一天是周日 */
 export function weeksSpan(weeks: VocWeek[], tz: string): { start: Date; end: Date } {
   const start = localDay(weeks[0].start, tz);
-  return { start: new Date(start.getTime()), end: new Date(addWeeks(localDay(weeks[weeks.length - 1].start, tz), 1).getTime()) };
+  return { start: new Date(start.getTime()), end: new Date(localDay(afterLast(weeks[weeks.length - 1]), tz).getTime()) };
 }
 
-/** 某天（商户时区 YYYY-MM-DD）落在第几周；不在任何一周返回 -1 */
+/** 某天（商户时区 YYYY-MM-DD）落在第几组；不在任何一组返回 -1 */
 export function weekIndex(day: string, weeks: VocWeek[]): number {
   for (let i = weeks.length - 1; i >= 0; i--) {
-    if (day >= weeks[i].start) return day < nextMonday(weeks[i].start) ? i : -1;
+    if (day >= weeks[i].start) return day < afterLast(weeks[i]) ? i : -1;
   }
   return -1;
 }
 
-/** 纯日历加 7 天，不受进程时区影响 */
-function nextMonday(start: string): string {
-  const [y, m, d] = start.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 7)).toISOString().slice(0, 10);
+/** 这一组最后一天的次日：有 end 取 end + 1 天，完整周取周一 + 7 天；纯日历计算，不受进程时区影响 */
+function afterLast(w: VocWeek): string {
+  const [y, m, d] = (w.end ?? w.start).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + (w.end ? 1 : 7))).toISOString().slice(0, 10);
 }
 
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
@@ -159,7 +159,7 @@ export function toShareView(input: {
     periodLabel: input.periodLabel,
     filterLabel: input.filterLabel,
     generatedAt: input.generatedAt.toISOString(),
-    weeks: input.weeks.map((w) => ({ start: w.start, label: w.label })),
+    weeks: input.weeks.map((w) => (w.end ? { start: w.start, label: w.label, end: w.end } : { start: w.start, label: w.label })),
     total: input.total,
     prevTotal: input.prevTotal,
     categories: input.categories
@@ -168,6 +168,14 @@ export function toShareView(input: {
     products: input.products
       .filter((p) => p.total > 0 && (p.productId === null || input.productNames[p.productId]))
       .map((p) => ({ name: p.productId === null ? "未识别产品" : input.productNames[p.productId], total: p.total, perThousand: p.perThousand })),
-    markets: input.markets.filter((m) => m.total > 0).map((m) => ({ label: m.label, total: m.total, presale: m.presale, presaleOrdered: m.presaleOrdered })),
+    markets: input.markets
+      .filter((m) => m.total > 0)
+      .map((m) => ({
+        label: m.label,
+        total: m.total,
+        presale: m.presale,
+        presaleOrdered: m.presaleOrdered,
+        ...(m.eligible === undefined ? {} : { eligible: m.eligible, converted: m.converted ?? 0 }),
+      })),
   };
 }

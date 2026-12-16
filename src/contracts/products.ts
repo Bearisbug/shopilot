@@ -10,6 +10,10 @@ export const PRODUCT_CODE_MAX = 64;
 export const PRODUCT_NAME_MAX = 200;
 export const PRODUCT_ALIASES_MAX = 20;
 export const PRODUCT_ALIAS_MAX = 100;
+/** 系列、类目各最多 60 个字；卖家 SKU 的颜色最多 40 个字 */
+export const PRODUCT_SERIES_MAX = 60;
+export const PRODUCT_CATEGORY_MAX = 60;
+export const SKU_COLOR_MAX = 40;
 /** 一次导入最多 2,000 行、20 万字 */
 export const PRODUCT_IMPORT_ROWS_MAX = 2000;
 export const PRODUCT_IMPORT_TEXT_MAX = 200_000;
@@ -33,6 +37,18 @@ export const zProductAliases = z
   .max(PRODUCT_ALIASES_MAX, `别名最多 ${PRODUCT_ALIASES_MAX} 个`)
   .refine((a) => new Set(a).size === a.length, "别名不能重复");
 
+/** 可清空的短文本：去首尾空白，空串和 null 都表示清空（存 null） */
+const zClearable = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .refine((s) => charCount(s) <= max, `${label}最多 ${max} 个字`)
+    .nullable()
+    .transform((s) => s || null);
+export const zProductSeries = zClearable("系列", PRODUCT_SERIES_MAX);
+export const zProductCategory = zClearable("类目", PRODUCT_CATEGORY_MAX);
+export const zSkuColor = zClearable("颜色", SKU_COLOR_MAX);
+
 // ── 请求 ──
 
 /**
@@ -47,10 +63,10 @@ export const productImportBody = z.object({
 });
 export type ProductImportBody = z.infer<typeof productImportBody>;
 
-/** API-KB-022：改名称或别名；物料编码不能改（要改就删了重新导入） */
+/** API-KB-022：改名称、别名、系列或类目；不传的字段不改，系列、类目传空才清除；物料编码不能改（要改就删了重新导入） */
 export const productPatch = z
-  .object({ name: zName.optional(), aliases: zProductAliases.optional() })
-  .refine((b) => b.name !== undefined || b.aliases !== undefined, "没有要修改的内容");
+  .object({ name: zName.optional(), aliases: zProductAliases.optional(), series: zProductSeries.optional(), category: zProductCategory.optional() })
+  .refine((b) => b.name !== undefined || b.aliases !== undefined || b.series !== undefined || b.category !== undefined, "没有要修改的内容");
 export type ProductPatch = z.infer<typeof productPatch>;
 
 /** API-KB-020：q 按编码、名称、别名包含匹配（不分大小写） */
@@ -70,18 +86,24 @@ export const skuBindingQuery = z.object({
 export type SkuBindingQuery = z.infer<typeof skuBindingQuery>;
 
 /**
- * API-KB-047：productId 为 null 是解除人工关联（恢复按物料编码自动对应）；
+ * API-KB-047：productId 为 null 是解除人工关联（恢复按物料编码自动对应），颜色随之移除；
  * expectedManualProductId 是读列表时这一项的 manualProductId，和库里不一致时整批 409。
+ * color 可选：不传时同一产品保留原颜色、改选产品不沿用；传了要同时带 expectedColor（读列表时这一项的 color），颜色要变而它和库里不一致时整批 409。
  */
 export const skuBindingBody = z.object({
   items: z
     .array(
-      z.object({
-        shopId: zUuid,
-        sku: z.string().trim().min(1, "卖家 SKU 不能为空").max(SKU_BINDING_SKU_MAX, `卖家 SKU 最多 ${SKU_BINDING_SKU_MAX} 个字符`),
-        productId: zUuid.nullable(),
-        expectedManualProductId: zUuid.nullable(),
-      }),
+      z
+        .object({
+          shopId: zUuid,
+          sku: z.string().trim().min(1, "卖家 SKU 不能为空").max(SKU_BINDING_SKU_MAX, `卖家 SKU 最多 ${SKU_BINDING_SKU_MAX} 个字符`),
+          productId: zUuid.nullable(),
+          expectedManualProductId: zUuid.nullable(),
+          color: zSkuColor.optional(),
+          expectedColor: zSkuColor.optional(),
+        })
+        .refine((i) => i.color === undefined || i.expectedColor !== undefined, { message: "保存颜色时要带上读到的颜色", path: ["expectedColor"] })
+        .refine((i) => i.productId !== null || !i.color, { message: "解除关联时不能设置颜色", path: ["color"] }),
     )
     .min(1, "请至少选择一项")
     .max(SKU_BINDING_BATCH_MAX, `一次最多保存 ${SKU_BINDING_BATCH_MAX} 项`),
@@ -95,6 +117,9 @@ export type Product = {
   code: string;
   name: string;
   aliases: string[];
+  /** 系列与类目：同一产品的各颜色共用，没填为 null */
+  series?: string | null;
+  category?: string | null;
   /** 按卖家 SKU 对应到这个产品的平台商品数（不同店、不同规格各算一个） */
   listingCount: number;
   createdAt: string;
@@ -139,6 +164,10 @@ export type SkuBindingItem = {
   manualProductId: string | null;
   /** 只对没有生效产品的项给：编码、名称或别名的线索唯一指向一个产品时才有，确认后才生效 */
   suggestion: { productId: string; via: "name" | "alias" | "code" } | null;
+  /** 管理员保存的颜色，跟着人工关联；没有人工关联或没选颜色为 null */
+  color?: string | null;
+  /** 只对还没保存颜色的项给：卖家 SKU 里有且只有一种明确的颜色词（GREY → 灰色）时才有，确认后才生效 */
+  suggestedColor?: string | null;
   /** 本店目录里带这个卖家 SKU 的平台商品数 */
   listingCount: number;
   /** 最近 270 天本店含这个卖家 SKU 的订单数 */

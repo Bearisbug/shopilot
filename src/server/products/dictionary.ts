@@ -32,7 +32,7 @@ async function productViews(rows: ProductRow[]): Promise<Product[]> {
     .where(inArray(pl.productId, rows.map((r) => r.id)))
     .groupBy(pl.productId);
   const n = new Map(counts.map((c) => [c.id, c.n]));
-  return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, aliases: r.aliases, listingCount: n.get(r.id) ?? 0, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt?.toISOString() ?? null }));
+  return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, aliases: r.aliases, series: r.series, category: r.category, listingCount: n.get(r.id) ?? 0, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt?.toISOString() ?? null }));
 }
 
 export async function listProducts(ctx: MemberContext, query: { q?: string }): Promise<ProductList> {
@@ -172,15 +172,28 @@ async function loadProduct(merchantId: string, id: string): Promise<ProductRow> 
   return row;
 }
 
-/** API-KB-022：改名称与别名，编码不能改 */
+/** API-KB-022：改名称、别名、系列与类目，不传的字段不改；编码不能改 */
 export async function updateProduct(ctx: MemberContext, id: string, body: ProductPatch): Promise<{ product: Product }> {
   const row = await loadProduct(ctx.merchant.id, id);
   const [updated] = await db()
     .update(p)
-    .set({ ...(body.name !== undefined ? { name: body.name } : {}), ...(body.aliases !== undefined ? { aliases: body.aliases } : {}), updatedAt: new Date() })
+    .set({
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.aliases !== undefined ? { aliases: body.aliases } : {}),
+      ...(body.series !== undefined ? { series: body.series } : {}),
+      ...(body.category !== undefined ? { category: body.category } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(p.id, row.id))
     .returning();
-  await audit(ctx.actor, { module: "reception", action: "product_updated", summary: `修改产品「${row.code}」`, targetType: "product", targetId: row.id, data: { name: body.name !== undefined, aliases: body.aliases !== undefined } });
+  await audit(ctx.actor, {
+    module: "reception",
+    action: "product_updated",
+    summary: `修改产品「${row.code}」`,
+    targetType: "product",
+    targetId: row.id,
+    data: { name: body.name !== undefined, aliases: body.aliases !== undefined, series: body.series !== undefined, category: body.category !== undefined },
+  });
   return { product: (await productViews([updated]))[0] };
 }
 

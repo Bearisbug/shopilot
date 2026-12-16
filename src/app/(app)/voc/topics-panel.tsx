@@ -2,6 +2,7 @@
 
 // 「专题与分享」页签（PAGE-VOC，FLOW-VOC）：左边是跟踪专题列表与新建入口，右边是选中专题的逐周报告；下面是已分享的网页。
 // 选中的专题写进 URL（?topic=），没选时默认看第一个；链接里的专题不存在时回到第一个并说明。
+// range 是顶上选的时间换成的起止日：有就只看专题和它重叠的部分，为空看整个跟踪期。
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, PlusIcon, TelescopeIcon } from "lucide-react";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import type { Me } from "@/contracts/auth";
 import type { VocOverview, VocTopic, VocTopicList } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { SharesPanel } from "./shares-panel";
+import type { DateRangeYmd } from "./voc-range";
 import { NewTopicDialog } from "./topic-dialog";
 import { TARGET_KIND_LABEL, TopicReportPanel } from "./topic-report";
 import { PanelHead, PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
@@ -19,7 +21,9 @@ import { PanelHead, PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
 /** 跟踪专题列表的查询；页签条上预取时用同一份 */
 export const topicsQuery = { queryKey: ["voc", "topics"], queryFn: () => api.get<VocTopicList>("/api/v1/voc/topics") };
 
-export function TopicsPanel({ me, d, selected, onSelect, onShare }: { me: Me; d: VocOverview; selected: string | null; onSelect: (id: string) => void; onShare: (t: VocTopic) => void }) {
+type Props = { me: Me; d: VocOverview; selected: string | null; onSelect: (id: string) => void; range: DateRangeYmd | null; onClearRange: () => void; onShare: (t: VocTopic) => void };
+
+export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, onShare }: Props) {
   const tz = me.active.timezone;
   const isAdmin = me.active.role === "admin";
   const list = useQuery(topicsQuery);
@@ -75,7 +79,7 @@ export function TopicsPanel({ me, d, selected, onSelect, onShare }: { me: Me; d:
         <div className="flex min-w-0 flex-col gap-3">
           {selected && list.data && !found && current && <p className="text-sm text-muted-foreground">链接里的专题不存在或已删除，显示的是「{current.title}」。</p>}
           {current ? (
-            <TopicReportPanel key={current.id} id={current.id} tz={tz} onShare={onShare} />
+            <TopicReportPanel key={current.id} id={current.id} tz={tz} range={range} onClearRange={onClearRange} onShare={onShare} />
           ) : list.data ? (
             <VocPanel className="max-w-2xl">
               <VocEmpty icon={TelescopeIcon} title="建一个专题开始跟踪" description="选一个产品、问题类别或市场，从某一周起逐周看问题段数和构成；要发给产品、市场团队时生成分享链接。">

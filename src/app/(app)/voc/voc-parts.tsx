@@ -81,17 +81,23 @@ export function ScopeTags({ items }: { items: string[] }) {
 export type Figure = { label: string; value: React.ReactNode; note: React.ReactNode; icon: LucideIcon; hue: Hue; tone?: "warn" | "error" };
 
 /** 数字条：一块面板里并排几个数，格与格之间用细线分开；手机上每个数一行，名称和说明在左、数字在右 */
-export function FigureStrip({ label, items }: { label: string; items: Figure[] }) {
+export function FigureStrip({ label, items, compact }: { label: string; items: Figure[]; compact?: boolean }) {
   return (
     <section aria-label={label} className="overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
-      <dl className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
+      <dl className={cn("grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4", compact && "grid-cols-2")}>
         {items.map((f) => (
-          <div key={f.label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 bg-card px-4 py-3 sm:block sm:px-5 sm:py-4">
+          <div
+            key={f.label}
+            className={cn(
+              "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 bg-card px-4 py-3 sm:block sm:px-5 sm:py-4",
+              compact && "grid-cols-1 grid-rows-[auto_auto_1fr] items-start gap-y-0.5 px-3 max-sm:[&_dt]:gap-1.5 max-sm:[&_dt]:text-xs",
+            )}
+          >
             <dt className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
               <ToneIcon icon={f.icon} hue={f.hue} />
               {f.label}
             </dt>
-            <dd className="col-start-2 row-span-2 row-start-1 text-2xl font-semibold tabular-nums sm:mt-2">{f.value}</dd>
+            <dd className={cn("text-2xl font-semibold tabular-nums sm:mt-2", compact ? "max-sm:text-xl" : "col-start-2 row-span-2 row-start-1")}>{f.value}</dd>
             <dd className={cn("text-xs text-pretty tabular-nums sm:mt-1", f.tone === "warn" ? "text-(--semantic-color-feedback-warning)" : f.tone === "error" ? "text-destructive" : "text-muted-foreground")}>{f.note}</dd>
           </div>
         ))}

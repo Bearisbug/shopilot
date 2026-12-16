@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-16T07:07:48.186Z",
+  "title": "买家之声 · Shopilot",
+  "path": "/voc",
+  "summary": {
+    "http": 200,
+    "total": 3,
+    "market": {
+      "market": "TH",
+      "label": "泰国",
+      "weekly": [
+        0,
+        0,
+        2,
+        1
+      ],
+      "total": 3,
+      "prevTotal": 0,
+      "presale": 3,
+      "presaleOrdered": 1
+    },
+    "fields": [
+      "generatedAt",
+      "scopeLabel",
+      "weeks",
+      "filters",
+      "totals",
+      "categories",
+      "products",
+      "markets",
+      "spikes"
+    ]
+  },
+  "day": {
+    "http": 200,
+    "total": 3,
+    "market": {
+      "market": "TH",
+      "label": "泰国",
+      "weekly": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        1
+      ],
+      "total": 3,
+      "prevTotal": 0,
+      "presale": 3,
+      "presaleOrdered": 1
+    },
+    "fields": [
+      "generatedAt",
+      "scopeLabel",
+      "weeks",
+      "filters",
+      "totals",
+      "categories",
+      "products",
+      "markets",
+      "spikes"
+    ]
+  },
+  "headings": [
+    "买家之声",
+    "按市场"
+  ],
+  "hasCalendar": false,
+  "hasScenes": false,
+  "observedConversion": "33%\n1 / 3",
+  "errors": [],
+  "fixture": {
+    "date": "2026-12-16",
+    "asks": [
+      "2026-12-03",
+      "2026-12-05",
+      "2026-12-13"
+    ],
+    "ordered": [
+      "2026-12-04"
+    ],
+    "expectedEligible": 2,
+    "expectedRate": 0.5,
+    "synthetic": true
+  }
+}

@@ -23,6 +23,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-16 | v1.65 | FLOW-PRODUCT-DICT、FLOW-VOC、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductSkuBinding、API-KB-020、API-KB-022、API-KB-046、API-KB-047、API-VOC-001 | 买家之声按日期比较使用场景并追溯需求，关联商品时分清产品、颜色和系列 | 功能、缺陷修复 |
 | 2026-12-16 | v1.64 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、REQ-KB-007、REQ-OPS-002、API-KB-046、API-KB-047、API-VOC-001、ENT-ProductSkuBinding | 管理员把店铺卖家 SKU 关联到已有产品，买家之声重算历史并解释未识别的原因 | 功能、缺陷修复 |
 | 2026-12-15 | v1.59 | PAGE-SITE、PAGE-LOGIN、PAGE-SIGNUP、PAGE-WB、REQ-OPS-003、FLOW-QUALITY、FLOW-VOC、FLOW-WB-PRETRANSLATE | 登录和注册共用表单样式，工作区沿用 Ofcourt 后台主题，浮层退出时保留内容，预翻译失败后可以直接重试 | 界面 |
 | 2026-12-15 | v1.58 | PAGE-SITE、PAGE-LOGIN | 官网用滚动演示跨店对话，登录和两步验证共用居中表单 | 界面 |
@@ -456,11 +457,11 @@
 1. S1 打开产品页签，看清单与对应商品数（API-KB-020） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
 2. S2 粘贴 CSV 或 TSV 导入（API-KB-021） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
 3. S3 后台按卖家 SKU 重算对应 〔无界面〕
-4. S4 改名称、别名或删除产品（API-KB-022、API-KB-023） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
+4. S4 改名称、别名、系列和类目或删除产品（API-KB-022、API-KB-023） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
 5. S5 点「同步平台商品」重新拉各店目录（API-KB-025） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
 6. S6 查看未对应的平台商品（API-KB-024） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
-7. S7 管理员核对本店卖家 SKU、商品和建议产品（API-KB-046） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/sku-bindings.tsx〕
-8. S8 确认或解除关联并核对统计（API-KB-047、API-VOC-001） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/sku-bindings.tsx〕
+7. S7 管理员按店铺核对卖家 SKU 的产品、颜色和系列（API-KB-046） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/sku-bindings.tsx〕
+8. S8 确认、更正或解除关联并核对统计（API-KB-047、API-VOC-001） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/sku-bindings.tsx〕
 
 #### 分支
 
@@ -491,6 +492,7 @@
 | 失败 | 删除还被问答关联的产品 | 409 `/errors/conflict`〔提示：有 N 条问答关联这个产品〕 | `/errors/conflict`；API-KB-023；INV-KB-005 | TC-KB-044 |
 | 边界 | 删除没被关联的产品 | 去掉关联，若还有相符的物料编码则恢复自动对应 | 字段 product_listing.product_id；API-KB-023 | TC-KB-044 |
 | 边界 | 想改物料编码 | 不能改，要删了重新导入 | API-KB-022 | 无用例 |
+| 边界 | 同一款有多个颜色 | 改产品系列和类目后各色共用，颜色仍按店铺和编码分开 | API-KB-022 | TC-KB-102 |
 
 ##### S5 同步平台商品
 
@@ -505,6 +507,7 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 同一卖家 SKU 出现在多家店 | 按店铺分开，允许各自选不同产品 | API-KB-046 | TC-KB-100 |
 | 边界 | 名称线索不足或指向多个产品 | 保留待处理，由管理员选择 | API-KB-046 | TC-KB-100 |
+| 边界 | 编码带明确颜色词 | 先显示建议，管理员核对后保存 | API-KB-046 | TC-KB-102 |
 | 失败 | 组长或员工请求管理列表 | 拒绝返回，原有阅读权限不变 | `/errors/forbidden` | TC-KB-101 |
 
 ##### S8 保存关联
@@ -515,6 +518,7 @@
 | 边界 | 确认后又同步目录或导入清单 | 保留本店人工关联，解除后恢复自动对应 | API-KB-047 | TC-KB-100 |
 | 失败 | 批次含别家店、别家产品或未知 SKU | 422 `/errors/validation`，整批拒绝 | `/errors/validation` | TC-KB-101 |
 | 并发 | 另一管理员已更改同一项 | 409 `/errors/conflict`，提示刷新后再选 | 竞态「两人同时关联卖家 SKU」 | TC-KB-101 |
+| 并发 | 两人改了同一颜色 | 拒绝过期选择，不覆盖先保存的颜色 | 竞态「两人同时关联卖家 SKU」 | TC-KB-103 |
 
 #### 待决策
 
@@ -2450,7 +2454,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-KB-004 | 资料开关与删除：随时停用或重新解析，删除时清掉检索副本 | G7 | P0 |
 | REQ-KB-005 | 测试问答：按出稿同一链路回答，显示引用与检索明细 | G7 | P0 |
 | REQ-KB-006 | 出稿前按买家问题重排知识库候选，客服能从草稿查看引用依据 | G7 | P0 |
-| REQ-KB-007 | 维护产品清单，按店铺关联卖家 SKU 与已有产品 | G7 | P0 |
+| REQ-KB-007 | 按店铺关联卖家 SKU 的产品与颜色，按产品维护系列和类目 | G7 | P0 |
 | REQ-KB-008 | 问答维护：手写问答即发布，可编辑、下架与删除 | G7 | P0 |
 | REQ-KB-009 | 资料整理成问答：AI 产出候选，审核通过才发布 | G7 | P0 |
 | REQ-KB-010 | 问答检索：出稿与测试问答先查已发布问答 | G7 | P0 |
@@ -2490,7 +2494,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-MOCK-004 | 飞书发送替身：本机不连飞书，开发发件箱可看发出的卡片 | G8 | P1 |
 | REQ-SITE-001 | 访客在中英文官网了解跨店接待，选择注册商户或登录 | G9 | P1 |
 | REQ-OPS-001 | 组长复核抽样对话并保存结论，客服查看本人的质检结果 | G5 | P0 |
-| REQ-OPS-002 | 组长从买家反馈追溯会话、纠正误判，按需分享脱敏结果 | G5 | P0 |
+| REQ-OPS-002 | 按日期比较买家使用场景，追溯会话、纠正误判并分享脱敏结果 | G5 | P0 |
 | REQ-OPS-003 | 成员在底栏切换有权限的工作区，直接进入知识库 | G5 | P0 |
 
 需求补充说明（一句话需求的细则与「无对外 API」标注）：
@@ -2513,6 +2517,11 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-KB-006：无对外 API，见 12.8，依据经 `API-CONV-002` 返回工作台
 - REQ-OPS-001：质检取真实会话。每人每日默认抽五段，团队每日最多四十段。只为正常商户做事实初判。同一样本十分钟内只发起一次，手动和定时共用这个限制。每十分钟检查一次，按商户当地日期抽取已结算的会话。所有商户每轮合计最多初判二十条，失败保留未检状态，不自动重复计费。平台规则与事实复核分列，首版用于辅导，不自动扣分。组长限负责的店铺，管理员限当前商户。记录复核对象、结论、依据、复核人和时间。
 - REQ-OPS-002：买家之声按产品、市场和售后查看，统计限负责店铺；纠错必须保存，重算时剔除误判。已纠正到的类别删除时归入「其他」。仅管理员和组长可追溯原文。专题最多展示从起始周至今（停止后截至停止时）的最近 26 个完整周。对外只分享脱敏汇总，可撤销，不带身份、订单号、原始会话或内部链接。
+- REQ-OPS-002：产品、市场、售后、专题报告可按商户当地日期查看，切页保留时间。已分享的汇总不随筛选改动
+- REQ-OPS-002：按产品类目比较买家明确提到的使用场景，点场景看需求、原话和译文。国家仍可筛选
+- REQ-OPS-002：一段只算一个主要使用场景。没有明确用途不猜，未识别产品或未填类目与已归类的样本分列
+- REQ-OPS-002：只用本店买家主动说出的文字判定用途。客服建议、平台提示、商品标题和假设的演示数据不作为证据
+- REQ-OPS-002：保留全部售前段数，下单比例仅取已观察满七天的售前段，无可比样本时不显示涨跌
 - REQ-OPS-002：依次查段内商品卡、订单卡，再查售中或售后段开始前 90 天内的最近一笔同店订单
 - REQ-OPS-002：订单先查本店卖家 SKU，再查物料编码，最后按同店平台商品编号查唯一对应的产品。多规格指向不同产品时不猜
 - REQ-OPS-002：人工纠正优先。未识别的段按商品未关联、未查到订单、线索不足、人工指定分开计数
@@ -2538,6 +2547,8 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-TEAM-003、REQ-OPS-003：从成员行进入分配店铺时预选该成员。关闭后保留列表原有筛选。从页头进入时先选择成员，忽略旧地址里上一次的预选。直接打开有效的分配链接时，等成员列表加载后再显示预选。关闭后再后退一次可回到来时的页面。
 - REQ-SHOP-011、REQ-OPS-003：取消预约远程协助时不新添字段错误。按下取消后按钮保持原位，一次即可关闭并回到原入口。正常离开联系字段仍提示格式问题。
 - REQ-KB-007：导入粘贴的 CSV 或 TSV，每行物料编码、官方产品名称、别名，按编码新增或更新
+- REQ-KB-007：管理员给产品填系列和类目，给店铺卖家 SKU 填颜色。重复导入、同步目录保留已有设置
+- REQ-KB-007：选产品时显示其系列，变更系列作用于同一产品的各色。不同颜色无需新建产品
 - REQ-KB-007：同店多个卖家 SKU 可归到同一个已有产品。人工关联优先，未确认的按物料编码自动对应
 - REQ-KB-007：卖家 SKU 和物料编码去首尾空白、不分大小写。不同店铺独立处理，目录刷新保留人工关联
 - REQ-KB-007：目录或近期订单里出现过的卖家 SKU 可以按店查看，建议只供管理员核对，确认才生效
@@ -2765,9 +2776,9 @@ flowchart LR
 | `ENT-KnowledgeDocument` | 资料 | 处理状态、AI 可用、适用站点、原文件 |
 | `ENT-KnowledgePart` | 检索条目 | 资料在检索服务里的一份副本 |
 | `ENT-KnowledgeChunk` | 分块 | 检索服务切出的文字，供「解析内容」与检索明细 |
-| `ENT-Product` | 产品 | 商户级；物料编码唯一，官方名称与别名 |
+| `ENT-Product` | 产品 | 物料编码在商户内唯一，另有官方名称、别名、可选系列与可选类目 |
 | `ENT-ProductListing` | 平台商品对应 | 店铺 × 平台商品 × 卖家 SKU，指向人工关联或按物料编码对应的产品 |
-| `ENT-ProductSkuBinding` | 手工关联 | 每个商户、店铺和规范化卖家 SKU 最多一条，记录目标产品与更新时间。删除店铺或产品时移除 |
+| `ENT-ProductSkuBinding` | 手工关联 | 每个商户、店铺和规范化卖家 SKU 最多一条，记录产品、可选颜色与更新时间。删除店铺或产品时移除 |
 | `ENT-KnowledgeQa` | 问答 | 问法、回复、其他语言问法与回复、产品、阶段、站点、状态、检索向量 |
 | `ENT-DraftReview` | 草稿对比 | 每份草稿最多一条：人工回复、修改分类、一致性、理由与证据 |
 | `ENT-ExperienceCard` | 经验卡 | 调用条件、步骤与分支、每步问答、沟通提示、状态、版本号、还没人看过、检索向量 |
@@ -3840,15 +3851,15 @@ erDiagram
 | `API-KB-026` | `POST /api/v1/knowledge/qa/{id}/archive` | REQ-KB-008 | `{ version }` | 200 `{ qa }`，已发布转已下架，不再参与检索；审计 `EVT:knowledge_qa_archived` | 409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`） | 按版本号守卫 |
 | `API-KB-027` | `POST /api/v1/knowledge/qa/{id}/restore` | REQ-KB-008 | `{ version }` | 200 `{ qa }`，已下架转已发布；审计 `EVT:knowledge_qa_restored` | 409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`） | 按版本号守卫 |
 | `API-KB-028` | `POST /api/v1/knowledge/documents/{id}/qa-extract` | REQ-KB-009 | — | 202 `{ document }`（整理中），排 `knowledge.qa_extract`；审计 `EVT:knowledge_qa_extract` | 409 `/errors/conflict`（`code: not_ready` 资料没解析完；`extract_running` 正在整理） | 状态守卫；整理中超过 30 分钟可重新发起 |
-| `API-KB-020` | `GET /api/v1/products` | REQ-KB-007 | `?q=`（编码、名称、别名包含匹配，不分大小写） | `{ items[{ id, code, name, aliases[], listingCount, createdAt, updatedAt }], total, limit }`，按编码排序 | — | no-store |
+| `API-KB-020` | `GET /api/v1/products` | REQ-KB-007 | `?q=`（编码、名称、别名包含匹配，不分大小写） | `{ items[{ id, code, name, aliases[], series, category, listingCount, createdAt, updatedAt }], total, limit }`，按编码排序 | — | no-store |
 | `API-KB-021` | `POST /api/v1/products/import` | REQ-KB-007 | `{ text }`（每行 `编码,名称[,别名;别名]`，制表符分隔也可，≤ 20 万字符） | 200 `{ created, updated, skipped, errors[{ line, message }] }`；有新增或更新时排 `product.listing_sync`；审计 `EVT:products_imported` | 409 `/errors/not-allowed`（`code: too_many_rows` 超过 2,000 行；`product_limit` 超过 5,000 个） | 按编码新增或更新，重复导入结果相同 |
-| `API-KB-022` | `PATCH /api/v1/products/{id}` | REQ-KB-007 | `{ name?, aliases? }`（编码不能改，别名 ≤ 20 个） | 200 `{ product }`；审计 `EVT:product_updated` | — | 幂等 |
+| `API-KB-022` | `PATCH /api/v1/products/{id}` | REQ-KB-007 | `{ name?, aliases?, series?, category? }`（编码不能改，别名 ≤ 20 个） | 200 `{ product }`；审计 `EVT:product_updated` | — | 幂等 |
 | `API-KB-023` | `DELETE /api/v1/products/{id}` | REQ-KB-007 | — | 204；去掉关联并按物料编码重算；审计 `EVT:product_deleted` | 409 `/errors/conflict`（`code: product_in_use`，还有问答关联） | 幂等 |
 | `API-KB-024` | `GET /api/v1/products/unmapped` | REQ-KB-007 | — | `{ shops[{ shop, items[{ externalProductId, sku, name? }] }], total }`，按店分组，最多 500 条 | — | no-store |
 | `API-KB-025` | `POST /api/v1/products/listings/sync` | REQ-KB-007 | — | 202 `{ queuedShops }`，对已连接且有商品读取权限的店排 `product.listing_sync` | — | 任务单例，重复调用合并 |
-| `API-KB-046` | `GET /api/v1/products/sku-bindings` | REQ-KB-007 | 店铺、关键词、状态、偏移与条数 | 200 当前页、店铺、匹配总数和建议 | 422 筛选无效 | no-store |
-| `API-KB-047` | `PUT /api/v1/products/sku-bindings` | REQ-KB-007 | 1 至 100 组选择，产品为空时解除 | 200 改动数，写审计 | 422 未知、越界或重复，409 关联已变 | 重复保存不重复写 |
-| `API-VOC-001` | `GET /api/v1/voc` | REQ-OPS-002 | 完整周数、市场和产品筛选 | 200 汇总与本期未识别原因分布 | 403 员工无权访问 | no-store |
+| `API-KB-046` | `GET /api/v1/products/sku-bindings` | REQ-KB-007 | 店铺、关键词、状态、偏移与条数 | 200 当前页、店铺、匹配总数和建议，区分已保存与建议颜色 | 422 筛选无效 | no-store |
+| `API-KB-047` | `PUT /api/v1/products/sku-bindings` | REQ-KB-007 | 1 至 100 组产品与颜色选择，产品为空时解除 | 200 改动数，写审计 | 422 未知、越界或重复，409 关联已变 | 重复保存不重复写 |
+| `API-VOC-001` | `GET /api/v1/voc` | REQ-OPS-002 | 完整周数或日期范围、市场和产品筛选 | 200 汇总、使用场景、售前顾虑与本期未识别原因分布 | 403 员工无权访问 | no-store |
 | `API-KB-029` | `GET /api/v1/knowledge/cards` | REQ-KB-011 | `?status=&stage=&productId=<id>\|none&market=&q=&unseen=1&cursor=&limit=`（`unseen=1` 只列 Agent 改过、还没人看过的卡，不限状态） | `{ items[经验卡视图], counts{ published, archived }, unseenCount, nextCursor }`，按更新时间倒序；`unseenCount` 只数已发布的卡 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-030` | `POST /api/v1/knowledge/cards` | REQ-KB-011 | 卡内容（字段与上限见表下） | 201 `{ card }`（已发布，第 1 版），同步向量化，失败也照常发布；审计 `EVT:knowledge_card_created` | 422 `/errors/validation`（产品或问答不属于本商户、跳转步号不对）；409 `/errors/not-allowed`（`code: card_quota`，满 2,000 张） | 幂等键 |
 | `API-KB-031` | `GET /api/v1/knowledge/cards/{id}` | REQ-KB-011、REQ-KB-014 | — | `{ card, versions[{ version, snapshot, author: member\|agent, memberName, learningTaskId, note, benefits?, retest?, seenByName, seenAt, createdAt }], reviews[{ taskId, createdAt, status, result, reason, version? }] }`，版本倒序最多 50 个，体检记录倒序最多 10 次 | 404 `/errors/not-found` | no-store |
@@ -4029,15 +4040,35 @@ Agent 运行视图（`API-KB-039`）：
 
 - **API-KB-021** 现有产品清单导入仍检查单次行数和产品总数。
   - 错误：403 /errors/forbidden、409 /errors/not-allowed、422 /errors/validation
+- API-KB-020、API-KB-022 在产品上读写系列 `series` 和类目 `category`，各限 60 字。类目描述产品类型，与系列分开
+- 已有表只增加可空文本列，旧行留空。系列与类目跟随产品，颜色 `color` 跟随人工关联，最多 40 字
+- 不传字段保留原值，明确传空才清除。产品改绑不沿用旧颜色，解除关联一并移除其颜色
 - **API-KB-046** 查询店铺的卖家 SKU。按店铺和规范化编码合并，默认显示未对应项，含有建议的选项。
   - 筛选项 `shopId` 选店，`q` 搜索，`state` 可选全部、未对应、有建议、已手动关联或已自动对应。
   - 返回项目 `items`、店铺 `shops` 和总数 `total`。每行区分当前生效产品、人工选择和供核对的建议。
   - 错误：403 /errors/forbidden、422 /errors/validation
 - **API-KB-047** 保存所选行。每行指定店铺、卖家 SKU、目标产品和上次读到的人工选择。
   - 目标 `productId` 为空时解除。上次没有人工选择，`expectedManualProductId` 传空。
+  - 更改颜色要带上次读取的颜色 `expectedColor`，旧值冲突整批拒绝。建议只供预览，确认才保存
   - 返回实际改动的行数 `changed`。相同目标不重复写审计。
   - 错误：403 /errors/forbidden、422 /errors/validation、409 /errors/conflict
-- **API-VOC-001** 沿用原有时段和筛选。汇总显示商品未关联、未查到订单、线索不足、人工指定的段数。
+- **API-VOC-001** 保留近 4、8、12 个完整周，可另选最近整周、前一周或日历起止日。旧链接仍按原时间打开
+  - 自选起止日 `from`、`to` 成对提交，格式为年月日，如 2026-12-01。按商户当地日历含首尾，不超过今天，最长 182 天
+  - 无效日期、倒序、只给一端或超限返回 422，不悄悄回退到默认时段。比较期紧接本期之前且天数相同
+  - 切换页签、打开原文、翻页和生成汇总快照沿用所选日。逐周图标明首尾实际日期，不用残缺周判断突增
+  - 跟踪专题可按日期看与跟踪期的交集，未筛选时保留原周期。筛选不改跟踪起止或已发链接
+  - 市场先展示场景段数、售前段数、满七天下单率和涨得快的场景数。按类目并排展示本期占比条与前期刻度
+  - 占比分母仅取同类目明确提及使用场景的段。单场景本期不足 15 段标样本少，不标涨得快
+  - 两期都有可比样本且占比增加至少 4 个百分点才标涨得快。上一期无样本时说明原因，不能当成从零增长
+  - 市场页单独请求洞察（insights=1）。各类目的占比条都按 0 至 100% 画，竖线标记上期占比
+  - 买家需求取自已提取的会话摘要，同一类目同一场景内文字相同的摘要合并计数。点开可查该场景的所有原话
+  - 原文列表可按场景（scene）、产品类目（productCategory）或售前顾虑（concern）筛选，沿用原有店铺权限
+  - 点场景或顾虑直接看匹配的买家发言和已有译文。只按原文识别，译文不作为分类依据。公开汇总不带原话和需求摘要
+  - 售前按顾虑分组，展示段数和满七天后的同店下单比例。对比上期和平均值，样本不足时不推断原因
+  - 买家原话按明确的多语言用途词识别，重复提及只计一次。只读计算，不回写历史，不新增模型调用
+  - 突增沿用原有完整周规则，市场展示商品咨询和活动相关变化。按国家的汇总保留在场景分析下方
+  - 有效观察从会话段开始计算满 168 小时，下单时间在这 168 小时内。仅比较同店同买家，不按独立订单解释
+  - 公开页面仅展示允许分享的汇总字段，绝不输出聊天内容、场景证据或内部地址
   - 错误：403 /errors/forbidden、422 /errors/validation
 
 - API-KB-046 从本商户目录、最近 270 天订单和已有人工关联取候选。按店铺和卖家 SKU 合并。只返回商品信息和数量，不返回订单号、买家资料或会话。
@@ -6559,7 +6590,7 @@ flowchart LR
 
 | 竞态场景 | 参与方 | 期望结果 | 依据（约束 / 守卫） |
 | --- | --- | --- | --- |
-| 两人同时关联卖家 SKU | `API-KB-047` 同时保存 | 后提交的旧选择整批拒绝，相同目标重复提交无副作用 | 同商户串行核对，关联、目录与审计同一事务提交 |
+| 两人同时关联卖家 SKU | `API-KB-047` 同时保存 | 产品或颜色过期整批拒绝，重复提交相同结果无副作用 | 同商户串行核对，关联、目录与审计同一事务提交 |
 | 两人同时认领同一会话 | `API-CONV-004` × 2 或 `API-CONV-007`（认领并发送）× 2 | 先到者 200；后到者 409 `/errors/conflict`，附处理人 | `UPDATE conversation SET claimed_by=… WHERE id=? AND handling_state IN ('bot','awaiting_human') AND version=?`，影响行数 0 即冲突 |
 | 双击发送 | `API-CONV-007` × 2 同 `clientRequestId` | 只发一次；第二次返回首次结果 | 唯一索引 `(conversation_id, client_request_id)` |
 | 两人同时处置同一草稿 | `API-CONV-007`（带 `draftId`）× 2 | 一人成功；另一人 409 | `UPDATE draft … WHERE status='generated'` |
@@ -8160,6 +8191,21 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   When 主管保存复核后客服打开本人的质检
   Then 可以看到结论和依据，客服不能改判
   And 同一样本十分钟内不会重复发起事实初判
+
+场景: 按颜色区分同一产品 (REQ-KB-007)
+  Given 管理员设置 MEET 2 属于 MEET 系列和网络摄像头类目
+  When 将两条店铺编码分别关联到灰色和黑色的 MEET 2
+  Then 刷新仍显示同一个产品、同一系列和各自颜色，未确认的建议不生效
+
+场景: 自选日期并查看场景证据 (REQ-OPS-002)
+  Given 本期和上期都有买家提到用途，客服也有推荐用途
+  When 组长选起止日和泰国市场，再点某类目的直播带货
+  Then 占比只计入本类目主动提到用途的买家段，原文与日期、类目、市场和组长权限一致
+
+场景: 售前咨询尚未满七天 (REQ-OPS-002)
+  Given 三段售前咨询，其中两段满七天且仅一段在七天内下单
+  When 管理员打开市场统计
+  Then 售前段为三，下单比例为二分之一，另一段标为观察中
 
 场景: 多个店铺编码归到已有产品 (REQ-KB-007)
   Given 同一产品在两家店用不同的卖家 SKU
