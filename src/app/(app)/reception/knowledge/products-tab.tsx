@@ -1,9 +1,9 @@
 "use client";
 
 // 「产品」页签（PAGE-RECEPTION-KB，API-KB-020 至 API-KB-025）：官方产品名称与物料编码；平台商品按卖家 SKU 对应到产品。
-// 管理员（products.manage）可导入、改、删、同步；组长只读
+// 管理员（products.manage）可导入、改、删、同步；组长只读。管理员另有「卖家 SKU 关联」视图（sku-bindings.tsx），地址带 bindings=1 时直达
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRightIcon, CircleCheckIcon, FileUpIcon, PackageIcon, PencilIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import { ArrowRightIcon, ChevronRightIcon, CircleCheckIcon, FileUpIcon, PackageIcon, PencilIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -28,6 +28,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCan } from "@/hooks/use-me";
 import { ApiError, api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL } from "@/lib/format";
@@ -35,6 +36,7 @@ import { parseTags } from "@/lib/qa-form";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { useUrlParams } from "./knowledge-ui";
 import { productsKey, unmappedKey, useProducts } from "./qa-ui";
+import { SkuBindings } from "./sku-bindings";
 
 const IMPORT_EXAMPLE = "物料编码,官方产品名称,别名（用分号分隔，可不填）\nTL2-B,OBSBOT Tail 2,Tail2;泰尔2\nMT3-W,OBSBOT Meet 3";
 
@@ -45,6 +47,8 @@ export function ProductsTab() {
   const products = useProducts();
   const { params, update } = useUrlParams();
   const q = (params.get("pq") ?? "").slice(0, 100);
+  const bindings = admin && params.get("bindings") === "1";
+  const setBindings = (on: boolean) => update({ bindings: on ? "1" : null }, "push");
   const importDialog = useDialogParam("product-import");
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
@@ -80,8 +84,17 @@ export function ProductsTab() {
   const needle = q.toLowerCase();
   const shown = needle ? items.filter((p) => [p.code, p.name, ...p.aliases].some((s) => s.toLowerCase().includes(needle))) : items;
 
+  if (bindings) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <ViewSwitch bindings onChange={setBindings} />
+        <SkuBindings />
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {admin && <ViewSwitch bindings={false} onChange={setBindings} />}
       <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-products-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -108,7 +121,7 @@ export function ProductsTab() {
             </div>
           )}
         </div>
-        {!admin && <Notice tone="info">产品清单由管理员导入和维护，组长可以查看。</Notice>}
+        {!admin && <Notice tone="info">产品清单由管理员导入和维护，组长可以查看。{params.get("bindings") === "1" && "「卖家 SKU 关联」只对管理员开放。"}</Notice>}
         {items.length > 0 && (
           <InputGroup className="h-8 w-full @lg:w-64">
             <InputGroupAddon>
@@ -194,7 +207,7 @@ export function ProductsTab() {
           </Table>
         )}
       </Panel>
-      <UnmappedPanel />
+      <UnmappedPanel onBind={admin ? () => setBindings(true) : undefined} />
       {admin && <ImportDialog open={importDialog.open} onClose={importDialog.close} />}
       {admin && <EditDialog product={editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog
@@ -211,17 +224,40 @@ export function ProductsTab() {
   );
 }
 
-/** 卖家 SKU 没对应到产品的平台商品：按店分组，提示管理员补物料编码或产品清单 */
-function UnmappedPanel() {
+/** 管理员在「产品清单」和「卖家 SKU 关联」两个视图之间切换；当前视图写在地址的 bindings 参数里 */
+function ViewSwitch({ bindings, onChange }: { bindings: boolean; onChange: (bindings: boolean) => void }) {
+  const item = "px-3 data-[state=on]:bg-accent data-[state=on]:text-(--semantic-color-text-link)";
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" value={bindings ? "bindings" : "list"} aria-label="产品页签的视图" onValueChange={(v) => v && onChange(v === "bindings")} className="data-[state=on]:*:font-semibold">
+      <ToggleGroupItem value="list" className={item}>
+        产品清单
+      </ToggleGroupItem>
+      <ToggleGroupItem value="bindings" className={item}>
+        卖家 SKU 关联
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
+/** 卖家 SKU 没对应到产品的平台商品：按店分组，提示管理员补物料编码或产品清单；onBind 是管理员去「卖家 SKU 关联」的入口 */
+function UnmappedPanel({ onBind }: { onBind?: () => void }) {
   const q = useQuery({ queryKey: unmappedKey, queryFn: () => api.get<UnmappedListings>("/api/v1/products/unmapped") });
   return (
     <Panel className="@container flex min-w-0 flex-col gap-3" aria-labelledby="kb-unmapped-title">
-      <div>
-        <h2 id="kb-unmapped-title" className="flex items-baseline gap-2 text-lg font-semibold">
-          未对应的平台商品
-          {q.data && <span className="text-sm font-normal text-muted-foreground tabular-nums">{q.data.total}</span>}
-        </h2>
-        <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="kb-unmapped-title" className="flex items-baseline gap-2 text-lg font-semibold">
+            未对应的平台商品
+            {q.data && <span className="text-sm font-normal text-muted-foreground tabular-nums">{q.data.total}</span>}
+          </h2>
+          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
+        </div>
+        {onBind && q.data && q.data.total > 0 && (
+          <Button variant="outline" size="sm" onClick={onBind}>
+            关联到已有产品
+            <ArrowRightIcon />
+          </Button>
+        )}
       </div>
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />

@@ -1,12 +1,12 @@
 // 买家之声（FLOW-VOC、REQ-OPS-002）：周切分、突增、认产品、纠错合并、分享白名单、契约与接口权限；
-// 需要数据库的部分覆盖员工无权、组长只算负责店铺、认产品、纠错重算、跟踪专题、分享网页脱敏与停止。
+// 需要数据库的部分覆盖员工无权、组长只算负责店铺、认产品、纠错重算、跟踪专题、分享网页脱敏与停止、店铺卖家 SKU 关联与未识别原因。
 // 需要数据库的部分在 DATABASE_URL 未设置时跳过（set -a && . ./.env && set +a && pnpm exec vitest run src/server/voc）；造的商户、账号在 afterAll 删除。
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { addWeeks, format } from "date-fns";
 import { and, count, eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   VOC_NO_PRODUCT,
   vocCorrectionBody,
@@ -25,7 +25,7 @@ import {
 } from "@/contracts/voc";
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 import type { MessagePayload, OrderItem } from "@/server/db/schema";
-import { SHARE_TITLE, completeWeeks, effectiveLabels, listingKey, localDay, normalizeCorrection, perThousand, productsOfItems, spikeOf, thisMonday, toShareView, weekIndex, weeksBetween } from "./calc";
+import { SHARE_TITLE, buildSkuIndex, completeWeeks, effectiveLabels, listingKey, localDay, normalizeCorrection, perThousand, productsOfItems, spikeOf, thisMonday, toShareView, weekIndex, weeksBetween } from "./calc";
 
 const KL = "Asia/Kuala_Lumpur";
 /** 吉隆坡 2026-12-15 周二 11:00 */
@@ -99,6 +99,41 @@ describe("按订单商品认产品与每千单", () => {
   it("每千单：订单不足 20 单为空", () => {
     expect(perThousand(3, 19)).toBeNull();
     expect(perThousand(3, 200)).toBe(15);
+  });
+
+  it("订单商品依次看本店人工关联的卖家 SKU、物料编码、本店平台商品；卖家 SKU 不分大小写与首尾空白，对上不止一个产品的不猜", () => {
+    const built = buildSkuIndex({
+      products: [
+        { id: "pA", code: " sku-a " },
+        { id: "pY", code: "HOUSE-Y" },
+        { id: "pD1", code: "DUP" },
+        { id: "pD2", code: "dup " },
+      ],
+      bindings: [
+        { shopId: "shop1", sku: "HOUSE-Y", productId: "pB" },
+        { shopId: "shop1", sku: "ALT-A", productId: "pA" },
+      ],
+      listings: [
+        { shopId: "shop1", ext: "L-ONE", productId: "pC" },
+        { shopId: "shop1", ext: "L-ONE", productId: "pC" },
+        { shopId: "shop1", ext: "L-ONE", productId: null },
+        { shopId: "shop1", ext: "L-MIX", productId: "pA" },
+        { shopId: "shop1", ext: "L-MIX", productId: "pB" },
+      ],
+    });
+    const of = (shopId: string, ...items: Partial<OrderItem>[]) => productsOfItems(items.map((x) => item(x)), shopId, built);
+    // 人工关联只管本店，先于物料编码；别的店同一个卖家 SKU 按物料编码
+    expect(of("shop1", { sellerSku: " house-y " })).toEqual(["pB"]);
+    expect(of("shop2", { sellerSku: " house-y " })).toEqual(["pY"]);
+    expect(of("shop1", { sellerSku: "Sku-A" })).toEqual(["pA"]);
+    // 两个产品的物料编码去空白、不分大小写后相同：不猜，也不退到平台商品
+    expect(of("shop1", { sellerSku: "Dup", productId: "L-ONE" })).toEqual([]);
+    // 平台商品的各规格对应同一个产品才算；对应到两个产品的不猜；别的店同一个编号不算
+    expect(of("shop1", { productId: "L-ONE" }, { sellerSku: "UNKNOWN", productId: "L-ONE" })).toEqual(["pC"]);
+    expect(of("shop1", { productId: "L-MIX" })).toEqual([]);
+    expect(of("shop2", { productId: "L-ONE" })).toEqual([]);
+    // 一单里几件商品走不同的路对到同一个产品，只算一次
+    expect(of("shop1", { sellerSku: "alt-a" }, { sellerSku: "SKU-A", qty: 2 }, { sellerSku: "HOUSE-Y" })).toEqual(["pA", "pB"]);
   });
 });
 
@@ -796,5 +831,241 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
     await db().update(schema.membership).set({ role: "lead" }).where(eq(schema.membership.id, m.id));
     await db().insert(schema.membershipShop).values({ membershipId: m.id, shopId: shopA });
     expect(await publicVocShare(adminToken)).toEqual({ state: "revoked" });
+  });
+
+  // 店铺卖家 SKU 的人工关联与未识别原因（REQ-OPS-002、ENT-ProductSkuBinding）：另起一个商户、两家店，不动上面那套数据。
+  // 两家店都卖卖家 SKU 为 HOUSE-Y 的商品，它不是本商户任何产品的物料编码；产品 X2 的物料编码故意写成带空格、大小写混用的「 sku-X2 」
+  describe("店铺卖家 SKU 关联与未识别原因", () => {
+    const B = schema.productSkuBinding;
+    const HOUSE = "HOUSE-Y";
+    const g = { card: "", mix: "", bound: "", after: "", kept: "", hand: "", gone: "", ask: "", code: "", other: "" };
+    let mid = "";
+    let boss: MemberContext;
+    let leadTwo: MemberContext;
+    let s1 = "";
+    let s2 = "";
+    let Q1 = "";
+    let Q2 = "";
+    let rivalProduct = "";
+
+    const totalsOf = async (ctx: MemberContext, q: Record<string, unknown>) => (await vocOverview(ctx, vocQuery.parse(q))).totals;
+    const ordersOf = (o: VocOverview, id: string) => o.products.find((p) => p.productId === id)?.orders;
+    /** 四个原因逐项相符，且合计等于未识别段数 */
+    const expectReasons = (t: VocOverview["totals"], want: { manual: number; unlinked: number; noOrder: number; insufficient: number }) => {
+      expect(t.unmatchedReasons).toEqual(want);
+      expect(t.unmatchedProduct).toBe(want.manual + want.unlinked + want.noOrder + want.insufficient);
+    };
+    /** 每段自动认出的产品（不看纠错） */
+    const autoOf = async () => {
+      const { items } = await vocSegments(boss, vocSegmentQuery.parse({}));
+      return Object.fromEntries(Object.entries(g).map(([key, id]) => [key, items.find((i) => i.segmentId === id)?.auto.productId]));
+    };
+    /** 直接写人工关联表（卖家 SKU 存去空白、转大写后的值）；productId 为空是解除 */
+    const bind = async (shopId: string, productId: string | null) => {
+      await db()
+        .delete(B)
+        .where(and(eq(B.shopId, shopId), eq(B.sku, HOUSE)));
+      if (productId) await db().insert(B).values({ merchantId: mid, shopId, sku: HOUSE, productId, updatedAt: new Date() });
+    };
+
+    beforeAll(async () => {
+      const owner = await newUser("卖家 SKU 关联测试管理员");
+      const { merchant, membership } = await db().transaction((tx) => provisionMerchant(tx, { name: "卖家 SKU 关联测试商户", timezone: TZ, ownerUserId: owner }));
+      mid = merchant.id;
+      merchantIds.push(mid);
+      boss = ctxFor(merchant, membership.id, owner, "admin", null, "卖家 SKU 关联测试管理员");
+
+      // 别家商户有一个物料编码正好是 HOUSE-Y 的产品：本商户的订单不能认到它头上
+      const rivalOwner = await newUser("卖家 SKU 关联别家管理员");
+      const rival = await db().transaction((tx) => provisionMerchant(tx, { name: "卖家 SKU 关联别家商户", timezone: TZ, ownerUserId: rivalOwner }));
+      merchantIds.push(rival.merchant.id);
+      const [rivalRow] = await db().insert(schema.product).values({ merchantId: rival.merchant.id, code: HOUSE, name: "别家产品" }).returning();
+      rivalProduct = rivalRow.id;
+
+      const caps = { chat: true, orders: true, piiMasked: false, productScope: false, cards: [], coupons: false, endSession: false, maxTextLength: 500 };
+      const addShop = async (platform: "shopee" | "tiktok", name: string, market: string) => {
+        const [app] = await db()
+          .insert(schema.platformApp)
+          .values({ merchantId: mid, platform, appKey: `app-${randomUUID()}`, secretEnc: encrypt("secret"), apiHost: "http://platform.test", region: "sg", status: "verified" })
+          .returning();
+        const [shop] = await db()
+          .insert(schema.shop)
+          .values({ merchantId: mid, platformAppId: app.id, platform, externalShopId: `s-${randomUUID()}`, name, market, accessTokenEnc: encrypt("t"), capabilities: caps })
+          .returning();
+        return shop.id;
+      };
+      s1 = await addShop("shopee", "关联测试店铺一", "MY");
+      s2 = await addShop("tiktok", "关联测试店铺二", "TH");
+      leadTwo = await addMember(merchant, "lead", "卖家 SKU 关联测试组长", [s2]);
+      const platformOf = (shopId: string) => (shopId === s1 ? "shopee" : "tiktok");
+
+      const products = await db()
+        .insert(schema.product)
+        .values([
+          { merchantId: mid, code: "SKU-X1", name: "降噪耳机 X1" },
+          { merchantId: mid, code: " sku-X2 ", name: "降噪耳机 X2" },
+        ])
+        .returning();
+      Q1 = products.find((p) => p.code === "SKU-X1")!.id;
+      Q2 = products.find((p) => p.code !== "SKU-X1")!.id;
+      // 店铺一的平台商品 L-ONE 两个规格都对应 X1；L-MIX 两个规格分别对应 X1、X2
+      await db()
+        .insert(schema.productListing)
+        .values([
+          { merchantId: mid, shopId: s1, externalProductId: "L-ONE", sku: "SKU-X1", productId: Q1 },
+          { merchantId: mid, shopId: s1, externalProductId: "L-ONE", sku: " sku-x1", productId: Q1 },
+          { merchantId: mid, shopId: s1, externalProductId: "L-MIX", sku: "SKU-X1", productId: Q1 },
+          { merchantId: mid, shopId: s1, externalProductId: "L-MIX", sku: "SKU-X2", productId: Q2 },
+        ]);
+
+      const cat = (await categoriesOf(mid))[0].id;
+      /** 一个会话一段，落在最近一个完整周的周三 hour 点；买家编号带 key，card 是段里买家发的那张卡 */
+      const put = async (key: keyof typeof g, shopId: string, stage: VocStage, hour: number, card?: { type: "product_card" | "order_card"; payload: MessagePayload }) => {
+        const at = lastWed(hour);
+        const [conv] = await db()
+          .insert(schema.conversation)
+          .values({ merchantId: mid, shopId, platform: platformOf(shopId), externalConversationId: `c-${randomUUID()}`, buyerExternalId: `buyer-${key}`, buyerName: `买家-${key}`, handlingState: "closed", lastBuyerAt: at, lastMessageAt: at })
+          .returning();
+        const [s] = await db()
+          .insert(schema.segment)
+          .values({ merchantId: mid, conversationId: conv.id, stage, startedAt: at, firstBuyerAt: at, endedAt: new Date(at.getTime() + 30 * MIN), endReason: "resolved", issueSummary: `总结-${key}`, issueCategoryId: cat, issueExtractedAt: new Date(at.getTime() + 40 * MIN) })
+          .returning();
+        if (card) {
+          await db()
+            .insert(schema.message)
+            .values({ merchantId: mid, conversationId: conv.id, segmentId: s.id, externalMessageId: `m-${randomUUID()}`, direction: "in", senderRole: "buyer", type: card.type, payload: card.payload, sentAt: at });
+        }
+        g[key] = s.id;
+      };
+      /** key 那段的买家在这家店的一单，下单时间是那段开始（周三 hour 点）之前 daysBefore 天 */
+      const buy = (shopId: string, no: string, key: keyof typeof g, hour: number, daysBefore: number, items: Array<Partial<OrderItem>>, statusGroup: "completed" | "cancelled" = "completed") =>
+        db()
+          .insert(schema.order)
+          .values({
+            merchantId: mid,
+            shopId,
+            platform: platformOf(shopId),
+            externalOrderId: no,
+            buyerExternalId: `buyer-${key}`,
+            buyerName: `买家-${key}`,
+            platformStatus: statusGroup.toUpperCase(),
+            statusGroup,
+            totalAmount: "99.00",
+            currency: "MYR",
+            items: items.map((x) => ({ name: "降噪耳机", qty: 1, unitPrice: "99.00", ...x })),
+            platformCreatedAt: new Date(lastWed(hour).getTime() - daysBefore * DAY),
+          });
+
+      // 店铺一。card：商品卡，各规格对应同一个产品 → X1；mix：商品卡，各规格对应两个产品 → 不猜
+      await put("card", s1, "presale", 10, { type: "product_card", payload: { productId: "L-ONE" } });
+      await put("mix", s1, "presale", 9, { type: "product_card", payload: { productId: "L-MIX" } });
+      await buy(s1, "K-8", "mix", 9, 1, [{ productId: "L-MIX" }]);
+      // bound：订单卡 K-1，店铺一的 K-1 卖的是 HOUSE-Y（大小写、空白与关联表里存的不同）
+      await put("bound", s1, "insale", 11, { type: "order_card", payload: { orderId: "K-1" } });
+      await buy(s1, "K-1", "bound", 11, 3, [{ sellerSku: " house-y " }]);
+      // after、kept：售后段没有卡，30 天前在本店买过 HOUSE-Y；kept 之后人工改成 X1
+      await put("after", s1, "aftersale", 12);
+      await buy(s1, "K-3", "after", 12, 30, [{ sellerSku: HOUSE }]);
+      await put("kept", s1, "aftersale", 13);
+      await buy(s1, "K-4", "kept", 13, 30, [{ sellerSku: "house-y" }]);
+      // hand：订单商品没有卖家 SKU，按平台商品 L-ONE 认出 X1（L-MIX 那件不猜）；之后人工改成未识别产品
+      await put("hand", s1, "insale", 14, { type: "order_card", payload: { orderId: "K-5" } });
+      await buy(s1, "K-5", "hand", 14, 2, [{ productId: "L-ONE" }, { productId: "L-MIX" }]);
+      // gone：订单卡 K-2 只在店铺二有，这位买家在店铺一也没有订单 → 未查到订单
+      await put("gone", s1, "insale", 15, { type: "order_card", payload: { orderId: "K-2" } });
+      await buy(s2, "K-2", "gone", 15, 3, [{ sellerSku: "SKU-X1" }]);
+      // ask：售前段没有卡 → 线索不足；他那张已取消的单不算有效订单
+      await put("ask", s1, "presale", 16);
+      await buy(s1, "K-7", "ask", 16, 1, [{ sellerSku: HOUSE }], "cancelled");
+      // code：订单里三件商品，两件按物料编码（大小写、空白不同）对上 X2，一件是 HOUSE-Y
+      await put("code", s1, "insale", 17, { type: "order_card", payload: { orderId: "K-6" } });
+      await buy(s1, "K-6", "code", 17, 2, [{ sellerSku: "SKU-X2" }, { sellerSku: " house-y", qty: 2 }, { sellerSku: "sku-x2 " }]);
+      // 店铺二。other：订单卡同样写 K-1，店铺二自己的 K-1 也卖 HOUSE-Y
+      await put("other", s2, "insale", 18, { type: "order_card", payload: { orderId: "K-1" } });
+      await buy(s2, "K-1", "other", 18, 3, [{ sellerSku: HOUSE }]);
+
+      await saveVocCorrection(boss, g.kept, vocCorrectionBody.parse({ productId: Q1 }));
+      await saveVocCorrection(boss, g.hand, vocCorrectionBody.parse({ productId: null }));
+    });
+
+    it("关联前：物料编码不分大小写与首尾空白，平台商品的各规格对应同一个产品才认；未识别的段按人工指定、商品未关联、未查到订单、线索不足分开数，合计等于未识别段数", async () => {
+      expect(await autoOf()).toEqual({ card: Q1, mix: null, bound: null, after: null, kept: null, hand: Q1, gone: null, ask: null, code: Q2, other: null });
+      const o = await vocOverview(boss, Q);
+      // 纠错优先：kept 算在 X1，hand 算在未识别产品
+      expect([o.totals.segments, prodTotal(o, Q1), prodTotal(o, Q2), prodTotal(o, null)]).toEqual([10, 2, 1, 7]);
+      // manual：hand；unlinked：mix、bound、after、other；noOrder：gone；insufficient：ask
+      expectReasons(o.totals, { manual: 1, unlinked: 4, noOrder: 1, insufficient: 1 });
+      // 有效订单：K-2、K-5 含 X1；K-6 含 X2，三件商品只算一单；已取消的、各规格对应两个产品的、没关联的都不算
+      expect([ordersOf(o, Q1), ordersOf(o, Q2)]).toEqual([2, 1]);
+      expect(JSON.stringify(o)).not.toContain(rivalProduct);
+
+      // 筛选之后只数筛出来的段；组长只算负责的店铺二
+      expectReasons(await totalsOf(boss, { market: "TH" }), { manual: 0, unlinked: 1, noOrder: 0, insufficient: 0 });
+      expectReasons(await totalsOf(boss, { market: "MY", productId: VOC_NO_PRODUCT }), { manual: 1, unlinked: 3, noOrder: 1, insufficient: 1 });
+      expectReasons(await totalsOf(boss, { productId: Q1 }), { manual: 0, unlinked: 0, noOrder: 0, insufficient: 0 });
+      expect(await totalsOf(leadTwo, {})).toMatchObject({ segments: 1, unmatchedProduct: 1, unmatchedReasons: { manual: 0, unlinked: 1, noOrder: 0, insufficient: 0 } });
+    });
+
+    it("确认店铺一的人工关联后，历史会话段、有效订单、专题都按新关系重算；关联只管本店，纠错不被覆盖，先前的汇总分享不变；解除后回到关联前", async () => {
+      const base = await vocOverview(boss, Q);
+      const topic = await createVocTopic(boss, vocTopicBody.parse({ title: "X2 逐周跟踪", target: { kind: "product", productId: Q2 }, fromWeek: completeWeeks(TZ, 4)[0].start }));
+      const topicOf = async () => {
+        const r = await vocTopicReport(boss, topic.id);
+        return [r.total, r.weekly.reduce((s, x) => s + x, 0), r.products.find((p) => p.productId === Q2)?.orders];
+      };
+      expect(await topicOf()).toEqual([1, 1, 1]);
+      const shareToken = tokenOf(await createVocShare(boss, vocShareBody.parse({ kind: "summary", title: "关联前的汇总", weeks: 8 })));
+      const shared = await openShare(shareToken);
+      expect(Object.fromEntries(shared.products.map((p) => [p.name, p.total]))).toEqual({ "降噪耳机 X1": 2, "降噪耳机 X2": 1, 未识别产品: 7 });
+
+      // 店铺一的 HOUSE-Y → X2：bound、after 认出来了；kept 自动认出 X2，仍按人工改的 X1 算；店铺二的 other 不受影响
+      await bind(s1, Q2);
+      expect(await autoOf()).toEqual({ card: Q1, mix: null, bound: Q2, after: Q2, kept: Q2, hand: Q1, gone: null, ask: null, code: Q2, other: null });
+      let o = await vocOverview(boss, Q);
+      expect([o.totals.segments, prodTotal(o, Q1), prodTotal(o, Q2), prodTotal(o, null)]).toEqual([10, 2, 3, 5]);
+      expectReasons(o.totals, { manual: 1, unlinked: 2, noOrder: 1, insufficient: 1 });
+      // X2 的有效订单多了 K-1（店铺一）、K-3、K-4；K-6 里按物料编码和按关联对上 X2 的商品仍只算一单
+      expect([ordersOf(o, Q1), ordersOf(o, Q2)]).toEqual([2, 4]);
+      expect(await vocSegment(boss, g.kept)).toMatchObject({ productId: Q1, auto: { productId: Q2 }, correction: { productSet: true, productId: Q1 } });
+      expect(await vocSegment(boss, g.hand)).toMatchObject({ productId: null, auto: { productId: Q1 }, correction: { productSet: true, productId: null } });
+      // 专题的 4 周里 X2 的有效订单是 K-1（店铺一）、K-6
+      expect(await topicOf()).toEqual([3, 3, 2]);
+      expect(await openShare(shareToken)).toEqual(shared);
+      expectReasons(await totalsOf(leadTwo, {}), { manual: 0, unlinked: 1, noOrder: 0, insufficient: 0 });
+
+      // 同一个卖家 SKU 在店铺二关联到另一个产品 X1：两家店各算各的
+      await bind(s2, Q1);
+      o = await vocOverview(boss, Q);
+      expect([prodTotal(o, Q1), prodTotal(o, Q2), prodTotal(o, null)]).toEqual([3, 3, 4]);
+      expectReasons(o.totals, { manual: 1, unlinked: 1, noOrder: 1, insufficient: 1 });
+      expect([ordersOf(o, Q1), ordersOf(o, Q2)]).toEqual([3, 4]);
+
+      await bind(s1, null);
+      await bind(s2, null);
+      o = await vocOverview(boss, Q);
+      expect(o.totals).toEqual(base.totals);
+      expect([prodTotal(o, Q1), prodTotal(o, Q2), prodTotal(o, null), ordersOf(o, Q1), ordersOf(o, Q2)]).toEqual([2, 1, 7, 2, 1]);
+    });
+
+    it("一次总览、一次专题报告、一次汇总分享各只加载一遍认产品的对照", async () => {
+      const topic = await createVocTopic(boss, vocTopicBody.parse({ title: "马来西亚逐周跟踪", target: { kind: "market", market: "MY" }, fromWeek: completeWeeks(TZ, 4)[0].start }));
+      const query = vi.spyOn(pool(), "query");
+      /** 到现在查了几次人工关联表：对照每加载一遍查它一次 */
+      const loads = () =>
+        query.mock.calls.filter((call) => {
+          const q = call[0] as unknown;
+          return (typeof q === "string" ? q : (q as { text: string }).text).includes("product_sku_binding");
+        }).length;
+      try {
+        await vocOverview(boss, Q);
+        expect(loads()).toBe(1);
+        await vocTopicReport(boss, topic.id);
+        expect(loads()).toBe(2);
+        await createVocShare(boss, vocShareBody.parse({ kind: "summary", title: "只加载一遍对照", weeks: 8 }));
+        expect(loads()).toBe(3);
+      } finally {
+        query.mockRestore();
+      }
+    });
   });
 });

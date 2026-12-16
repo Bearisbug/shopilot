@@ -1141,7 +1141,7 @@ export const product = pgTable(
   (t) => [uniqueIndex("product_merchant_code_uq").on(t.merchantId, t.code)],
 );
 
-/** 平台商品的卖家 SKU 与产品的对应：拉商品目录时写入，产品清单变更时按 sku = code 重算 product_id */
+/** 平台商品的卖家 SKU 与产品的对应：拉商品目录时写入；product_id 先取本店人工关联（product_sku_binding），没有再按 sku = code，目录、产品清单或人工关联变更时重算 */
 export const productListing = pgTable(
   "product_listing",
   {
@@ -1156,6 +1156,26 @@ export const productListing = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("product_listing_uq").on(t.shopId, t.externalProductId, t.sku), index("product_listing_merchant_sku_idx").on(t.merchantId, t.sku)],
+);
+
+/**
+ * 管理员确认的「本店卖家 SKU → 产品」：sku 存去首尾空白、转大写后的值，一家店一个 SKU 至多一条，优先于按物料编码的自动对应。
+ * 不依赖 product_listing：只在订单里出现过的 SKU 也能关联，目录刷新不动它；店铺或产品删除时随之删除
+ */
+export const productSkuBinding = pgTable(
+  "product_sku_binding",
+  {
+    merchantId: merchantRef(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shop.id, { onDelete: "cascade" }),
+    sku: text("sku").notNull(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => product.id, { onDelete: "cascade" }),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.shopId, t.sku] })],
 );
 
 /** 问答：手写的保存即发布；资料整理出的先是待审核候选，审核通过才发布（只有 published 参与检索） */

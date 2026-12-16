@@ -97,6 +97,13 @@ export type VocMarketRow = { market: string; label: string; weekly: number[]; to
 /** productId 为空表示这个问题类别整体（全部产品） */
 export type VocSpike = { categoryId: string; productId: string | null; count: number; base: number; state: "observe" | "confirm" };
 
+/**
+ * 没认出产品的段按原因分开数，一段只算一个原因，按下面的先后取第一个符合的：
+ * manual 纠错时选了「未识别产品」；unlinked 段里有商品卡或订单商品，但没关联到产品，或对上不止一个产品；
+ * noOrder 该查订单却没查到（订单卡指的订单不在本店，或售中、售后段的买家 90 天内在本店没有订单）；insufficient 其余，线索不足
+ */
+export type VocUnmatchedReasons = { unlinked: number; noOrder: number; insufficient: number; manual: number };
+
 export type VocTotals = {
   segments: number;
   prevSegments: number | null;
@@ -108,6 +115,8 @@ export type VocTotals = {
   excluded: number;
   /** 没认出产品的段 */
   unmatchedProduct: number;
+  /** unmatchedProduct 按原因分开，四项合计等于它；接口每次都返回 */
+  unmatchedReasons?: VocUnmatchedReasons;
 };
 
 export type VocOverview = {

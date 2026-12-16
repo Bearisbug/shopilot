@@ -1,5 +1,6 @@
-// 产品清单（API-KB-020 至 API-KB-025）：物料编码 → 官方产品名称（+ 别名）；平台商品按卖家 SKU = 物料编码对应到产品。
-// 对应关系存在 product_listing：拉商品目录时写入（catalog.ts），产品清单变更时按编码重算。比较编码时去首尾空白、不分大小写。
+// 产品清单（API-KB-020 至 API-KB-025）：物料编码 → 官方产品名称（+ 别名）；平台商品先按本店人工关联（product_sku_binding），再按卖家 SKU = 物料编码对应到产品。
+// 对应结果存在 product_listing.product_id：拉商品目录时写入（catalog.ts），目录、产品清单或人工关联变更时重算。比较卖家 SKU 与编码时去首尾空白、不分大小写。
+// 改产品清单、人工关联、平台商品对应的写入都在事务里先拿 lockProductMerchant，同一商户串行。
 import { and, asc, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { ShopProduct } from "@/contracts/conversations";
 import { PRODUCT_ALIAS_MAX, PRODUCT_ALIASES_MAX, PRODUCT_CODE_MAX, PRODUCT_IMPORT_ROWS_MAX, PRODUCT_LIMIT, PRODUCT_NAME_MAX, type Product, type ProductImportResult, type ProductList, type ProductPatch, type UnmappedListings } from "@/contracts/products";
@@ -13,9 +14,15 @@ import type { ShopRow } from "@/server/platforms/clients";
 
 const p = schema.product;
 const pl = schema.productListing;
+const sb = schema.productSkuBinding;
 type ProductRow = typeof p.$inferSelect;
 
 export const normCode = (s: string) => s.trim().toUpperCase();
+
+/** 同一商户的产品清单、人工关联、平台商品对应串行写入：在事务里先拿这把锁，再读对应关系；事务结束自动释放，同一事务里重复拿不等待 */
+export async function lockProductMerchant(merchantId: string, tx: Executor): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`product:${merchantId}`}))`);
+}
 
 async function productViews(rows: ProductRow[]): Promise<Product[]> {
   if (rows.length === 0) return [];
@@ -130,14 +137,15 @@ export async function importProducts(ctx: MemberContext, text: string): Promise<
   const parsed = parseProductImport(text);
   if (parsed.rows.length + parsed.errors.length > PRODUCT_IMPORT_ROWS_MAX) throw notAllowed(`一次最多导入 ${PRODUCT_IMPORT_ROWS_MAX.toLocaleString("en-US")} 行，请分批导入。`, "too_many_rows");
   const merchantId = ctx.merchant.id;
-  const existing = await db().select().from(p).where(eq(p.merchantId, merchantId));
-  const byCode = new Map(existing.map((r) => [normCode(r.code), r]));
-  const fresh = parsed.rows.filter((r) => !byCode.has(normCode(r.code)));
-  if (existing.length + fresh.length > PRODUCT_LIMIT) throw notAllowed(`产品清单最多 ${PRODUCT_LIMIT.toLocaleString("en-US")} 个。`, "product_limit");
   let created = 0;
   let updated = 0;
   let skipped = parsed.skipped;
   await db().transaction(async (tx) => {
+    await lockProductMerchant(merchantId, tx);
+    const existing = await tx.select().from(p).where(eq(p.merchantId, merchantId));
+    const byCode = new Map(existing.map((r) => [normCode(r.code), r]));
+    const fresh = parsed.rows.filter((r) => !byCode.has(normCode(r.code)));
+    if (existing.length + fresh.length > PRODUCT_LIMIT) throw notAllowed(`产品清单最多 ${PRODUCT_LIMIT.toLocaleString("en-US")} 个。`, "product_limit");
     for (const r of parsed.rows) {
       const cur = byCode.get(normCode(r.code));
       if (!cur) {
@@ -185,41 +193,58 @@ export async function deleteProduct(ctx: MemberContext, id: string): Promise<voi
     .where(and(eq(schema.knowledgeQa.merchantId, ctx.merchant.id), sql`${row.id}::uuid = any(${schema.knowledgeQa.productIds})`));
   if (n > 0) throw conflict(`有 ${n} 条问答关联这个产品，请先在问答里去掉它再删除。`, { qaCount: n }, "product_in_use");
   await db().transaction(async (tx) => {
+    await lockProductMerchant(ctx.merchant.id, tx);
+    // 关联到它的人工关联随产品一起删掉，重算让那些卖家 SKU 回到按物料编码对应
     await tx.delete(p).where(eq(p.id, row.id));
+    await recomputeListings(ctx.merchant.id, tx);
     await audit(ctx.actor, { module: "reception", action: "product_deleted", summary: `删除产品「${row.code}」`, targetType: "product", targetId: row.id }, tx);
   });
 }
 
-/** 按编码重算 product_listing.product_id（产品清单变更后调用） */
-export async function recomputeListings(merchantId: string, tx: Executor = db()): Promise<void> {
+/**
+ * 重算本商户全部 product_listing.product_id：先取本店人工关联的产品，没有再按物料编码，都对不上置空；只改结果变了的行。
+ * 去空白、转大写后有多个产品编码相同时不猜，按对不上处理，等人工关联。
+ * 产品清单、人工关联、商品目录有变更后在同一事务里调用；不传 tx 时自己开事务。
+ */
+export async function recomputeListings(merchantId: string, tx?: Executor): Promise<void> {
+  if (!tx) return db().transaction((t) => recomputeListings(merchantId, t));
+  await lockProductMerchant(merchantId, tx);
   await tx.execute(sql`
-    update product_listing pl set product_id = m.id
-    from product m
-    where pl.merchant_id = ${merchantId} and m.merchant_id = ${merchantId} and upper(trim(m.code)) = upper(trim(pl.sku))
-      and pl.product_id is distinct from m.id`);
-  await tx.execute(sql`
-    update product_listing pl set product_id = null
-    where pl.merchant_id = ${merchantId} and pl.product_id is not null
-      and not exists (select 1 from product m where m.merchant_id = ${merchantId} and upper(trim(m.code)) = upper(trim(pl.sku)))`);
+    update product_listing pl set product_id = t.product_id
+    from (
+      select l.id, coalesce(bp.id, m.id) as product_id
+      from product_listing l
+      left join product_sku_binding b on b.merchant_id = ${merchantId} and b.shop_id = l.shop_id and b.sku = upper(trim(l.sku))
+      left join product bp on bp.id = b.product_id and bp.merchant_id = ${merchantId}
+      left join (
+        select upper(trim(code)) as k, (array_agg(id))[1] as id
+        from product where merchant_id = ${merchantId}
+        group by upper(trim(code)) having count(*) = 1
+      ) m on m.k = upper(trim(l.sku))
+      where l.merchant_id = ${merchantId}
+    ) t
+    where pl.merchant_id = ${merchantId} and pl.id = t.id and pl.product_id is distinct from t.product_id`);
 }
 
 /**
- * 拉到商品目录后写对应关系：每个商品的每个卖家 SKU 一行，按编码对应产品；
- * 目录没被截断时删掉这家店本轮没出现的旧行（下架、删除、改了 SKU 的）。
+ * 拉到商品目录后写对应关系：每个商品的每个卖家 SKU 一行，写完按人工关联、物料编码重算对应的产品；
+ * 目录没被截断时删掉这家店本轮没出现的旧行（下架、删除、改了 SKU 的），人工关联不删。
  */
 export async function writeListings(shop: Pick<ShopRow, "id" | "merchantId">, items: Array<Pick<ShopProduct, "productId" | "skus">>, truncated: boolean): Promise<void> {
-  const started = new Date();
   const pairs = items.flatMap((i) => [...new Set(i.skus.map((s) => s.trim()).filter(Boolean))].map((sku) => ({ externalProductId: i.productId, sku })));
-  const products = await db().select({ id: p.id, code: p.code }).from(p).where(eq(p.merchantId, shop.merchantId));
-  const idOf = new Map(products.map((r) => [normCode(r.code), r.id]));
-  for (let i = 0; i < pairs.length; i += 500) {
-    const values = pairs.slice(i, i + 500).map((x) => ({ merchantId: shop.merchantId, shopId: shop.id, externalProductId: x.externalProductId, sku: x.sku, productId: idOf.get(normCode(x.sku)) ?? null, updatedAt: started }));
-    await db()
-      .insert(pl)
-      .values(values)
-      .onConflictDoUpdate({ target: [pl.shopId, pl.externalProductId, pl.sku], set: { productId: sql`excluded.product_id`, updatedAt: sql`excluded.updated_at` } });
-  }
-  if (!truncated) await db().delete(pl).where(and(eq(pl.shopId, shop.id), lt(pl.updatedAt, started)));
+  await db().transaction(async (tx) => {
+    await lockProductMerchant(shop.merchantId, tx);
+    const started = new Date();
+    for (let i = 0; i < pairs.length; i += 500) {
+      const values = pairs.slice(i, i + 500).map((x) => ({ merchantId: shop.merchantId, shopId: shop.id, externalProductId: x.externalProductId, sku: x.sku, updatedAt: started }));
+      await tx
+        .insert(pl)
+        .values(values)
+        .onConflictDoUpdate({ target: [pl.shopId, pl.externalProductId, pl.sku], set: { updatedAt: sql`excluded.updated_at` } });
+    }
+    if (!truncated) await tx.delete(pl).where(and(eq(pl.shopId, shop.id), lt(pl.updatedAt, started)));
+    await recomputeListings(shop.merchantId, tx);
+  });
 }
 
 /** API-KB-024：卖家 SKU 没对应到产品的平台商品，按店铺分组，最多 500 条 */
@@ -277,7 +302,7 @@ export async function syncListings(data: Record<string, unknown>): Promise<void>
 
 /**
  * 识别买家在问的产品（§12.8「问答检索」的产品过滤）：按优先级取第一个有结果的来源——
- * ① 最近消息里买家发的商品卡 → product_listing；② 该买家近 180 天本店订单的商品（卖家 SKU = 物料编码，或平台商品 → product_listing）；
+ * ① 最近消息里买家发的商品卡 → product_listing；② 该买家近 180 天本店订单的商品（卖家 SKU 有本店人工关联的只认关联的产品，其余按卖家 SKU = 物料编码，或平台商品 → product_listing）；
  * ③ 买家最近文字里出现的物料编码、产品名或别名（3 个字以上才比）。都没有返回空数组。
  */
 export async function identifyProducts(input: IdentifyInput): Promise<string[]> {
@@ -295,7 +320,7 @@ export async function identifyProductsWithBasis(input: IdentifyInput): Promise<{
     const rows = await db()
       .selectDistinct({ id: pl.productId })
       .from(pl)
-      .where(and(eq(pl.shopId, input.shopId), inArray(pl.externalProductId, externalIds)));
+      .where(and(eq(pl.merchantId, input.merchantId), eq(pl.shopId, input.shopId), inArray(pl.externalProductId, externalIds)));
     return rows.map((r) => r.id).filter((v): v is string => !!v);
   };
   const cards = await viaListings([...new Set(input.productCardIds.filter(Boolean))]);
@@ -304,15 +329,26 @@ export async function identifyProductsWithBasis(input: IdentifyInput): Promise<{
   const orders = await db()
     .select({ items: schema.order.items })
     .from(schema.order)
-    .where(and(eq(schema.order.shopId, input.shopId), eq(schema.order.buyerExternalId, input.buyerExternalId), sql`${schema.order.platformCreatedAt} > now() - interval '180 days'`))
+    .where(and(eq(schema.order.merchantId, input.merchantId), eq(schema.order.shopId, input.shopId), eq(schema.order.buyerExternalId, input.buyerExternalId), sql`${schema.order.platformCreatedAt} > now() - interval '180 days'`))
     .limit(10);
-  const items = orders.flatMap((o) => o.items);
-  const skus = [...new Set(items.map((i) => i.sellerSku).filter((s): s is string => !!s).map(normCode))];
-  const bySku = skus.length
-    ? (await db().select({ id: p.id }).from(p).where(and(eq(p.merchantId, input.merchantId), inArray(sql`upper(trim(${p.code}))`, skus)))).map((r) => r.id)
+  const items = orders.flatMap((o) => o.items).map((i) => ({ sku: i.sellerSku ? normCode(i.sellerSku) : "", listingId: i.productId }));
+  const skus = [...new Set(items.map((i) => i.sku).filter(Boolean))];
+  // 本店人工关联优先：关联到的订单商品只认这一个产品，不再按编码或平台商品带出同一商品的其他规格
+  const bound = skus.length
+    ? await db()
+        .select({ sku: sb.sku, id: sb.productId })
+        .from(sb)
+        .innerJoin(p, and(eq(p.id, sb.productId), eq(p.merchantId, sb.merchantId)))
+        .where(and(eq(sb.merchantId, input.merchantId), eq(sb.shopId, input.shopId), inArray(sb.sku, skus)))
     : [];
-  const byListing = await viaListings([...new Set(items.map((i) => i.productId).filter((v): v is string => !!v))]);
-  const fromOrders = [...new Set([...bySku, ...byListing])];
+  const manual = new Map(bound.map((r) => [r.sku, r.id]));
+  const rest = items.filter((i) => !manual.has(i.sku));
+  const codes = [...new Set(rest.map((i) => i.sku).filter(Boolean))];
+  const bySku = codes.length
+    ? (await db().select({ id: p.id }).from(p).where(and(eq(p.merchantId, input.merchantId), inArray(sql`upper(trim(${p.code}))`, codes)))).map((r) => r.id)
+    : [];
+  const byListing = await viaListings([...new Set(rest.map((i) => i.listingId).filter((v): v is string => !!v))]);
+  const fromOrders = [...new Set([...manual.values(), ...bySku, ...byListing])];
   if (fromOrders.length) return { ids: fromOrders, basis: "order" };
 
   const text = input.buyerTexts.join("\n").toLowerCase();

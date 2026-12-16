@@ -26,6 +26,7 @@ import {
   type VocSegmentQuery,
   type VocSpike,
   type VocStage,
+  type VocUnmatchedReasons,
   type VocWeek,
 } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
@@ -35,7 +36,7 @@ import type { OrderItem } from "@/server/db/schema";
 import { MARKET_LABEL } from "@/server/feishu/card";
 import { forbidden, notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
-import { completeWeeks, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, spikeOf, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
+import { buildSkuIndex, completeWeeks, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, spikeOf, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
 
 const G = schema.segment;
 const C = schema.conversation;
@@ -81,32 +82,53 @@ export type Labeled = {
   auto: AutoLabels;
   categoryId: string;
   productId: string | null;
+  /** 改后标签没有产品时的原因；有产品为 null */
+  unmatched: keyof VocUnmatchedReasons | null;
   excluded: boolean;
   correction: VocCorrectionView | null;
   /** 售前段：问完 7 天内在本店下了单 */
   presaleOrdered: boolean;
 };
 
-export async function skuIndex(merchantId: string): Promise<SkuIndex> {
-  const [products, listings] = await Promise.all([
+const indexLoading = new Map<string, Promise<SkuIndex>>();
+
+/**
+ * 本商户认产品用的对照。一次响应里 loadSegments 认产品要一份，调用方算有效订单（ordersByProduct）还要一份，
+ * 两处在同一个 Promise.all 里一起发起：中间没隔 await 的几次调用拿到同一个加载承诺，只查一遍，段和有效订单也就按同一份对照算。
+ * 承诺只在发起的那一刻共用，之后的调用重新查，所以关联、物料编码改完再读一定是新的
+ */
+export function skuIndex(merchantId: string): Promise<SkuIndex> {
+  let loading = indexLoading.get(merchantId);
+  if (!loading) {
+    loading = loadSkuIndex(merchantId);
+    indexLoading.set(merchantId, loading);
+    queueMicrotask(() => indexLoading.delete(merchantId));
+  }
+  return loading;
+}
+
+/** 产品清单、各店人工关联的卖家 SKU、店铺商品目录各查一次 */
+async function loadSkuIndex(merchantId: string): Promise<SkuIndex> {
+  const B = schema.productSkuBinding;
+  const [products, bindings, listings] = await Promise.all([
     db().select({ id: schema.product.id, code: schema.product.code }).from(schema.product).where(eq(schema.product.merchantId, merchantId)),
+    db().select({ shopId: B.shopId, sku: B.sku, productId: B.productId }).from(B).where(eq(B.merchantId, merchantId)),
     db()
-      .select({ shopId: schema.productListing.shopId, ext: schema.productListing.externalProductId, productId: schema.productListing.productId })
+      .selectDistinct({ shopId: schema.productListing.shopId, ext: schema.productListing.externalProductId, productId: schema.productListing.productId })
       .from(schema.productListing)
       .where(and(eq(schema.productListing.merchantId, merchantId), sql`${schema.productListing.productId} is not null`)),
   ]);
-  const byListing = new Map<string, string>();
-  for (const l of listings) if (!byListing.has(listingKey(l.shopId, l.ext))) byListing.set(listingKey(l.shopId, l.ext), l.productId!);
-  return { byCode: new Map(products.map((p) => [p.code.trim(), p.id])), byListing };
+  return buildSkuIndex({ products, bindings, listings });
 }
 
 /**
- * 时段内开始的段与标签。认产品按先后：段内商品卡（店铺商品目录对上产品清单）→ 段内订单卡（订单商品的卖家 SKU 对上物料编码）
- * → 售中、售后段取买家在本店段开始前 90 天内最近一单；都没有记「未识别产品」。还没提取问题的段只计数，不给标签
+ * 时段内开始的段与标签。认产品按先后：段内商品卡（本店商品目录里它的各规格对应同一个产品）→ 段内订单卡的订单商品
+ * → 售中、售后段取买家在本店段开始前 90 天内最近一单的商品；订单商品怎么对上产品见 calc.ts productsOfItems。
+ * 都没有记「未识别产品」并带上原因（VocUnmatchedReasons）。还没提取问题的段只计数，不给标签
  */
 export async function loadSegments(scope: VocScope, span: Span, segmentIds?: string[]): Promise<{ segs: Labeled[]; unextractedDays: string[] }> {
   const inSpan = and(eq(G.merchantId, scope.merchantId), gte(G.startedAt, span.start), lt(G.startedAt, span.end), segmentIds ? inArray(G.id, segmentIds) : undefined);
-  const found = await db()
+  const segmentRows = db()
     .select({
       id: G.id,
       conversationId: G.conversationId,
@@ -127,14 +149,15 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     .innerJoin(C, eq(C.id, G.conversationId))
     .innerJoin(S, eq(S.id, C.shopId))
     .where(and(inSpan, shopCond(C.shopId, scope), eq(C.buyerKind, "buyer"), eq(G.backfilled, false)));
+  // 对照要在第一个 await 之前要：这样才和调用方同时发起、共用一次加载（见 skuIndex）
+  const [found, idx] = await Promise.all([segmentRows, skuIndex(scope.merchantId)]);
   const extracted = found.filter((r) => r.extracted);
   const unextractedDays = found.filter((r) => !r.extracted).map((r) => r.day);
   if (extracted.length === 0) return { segs: [], unextractedDays };
 
   const ids = new Set(extracted.map((r) => r.id));
-  const [categories, idx, cards, corrections] = await Promise.all([
+  const [categories, cards, corrections] = await Promise.all([
     categoriesOf(scope.merchantId),
-    skuIndex(scope.merchantId),
     db()
       .select({ segmentId: M.segmentId, type: M.type, payload: M.payload })
       .from(M)
@@ -159,6 +182,9 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     cardsBySeg.set(c.segmentId, list);
   }
 
+  // 下面两次查订单都只查有段的店铺，用得上 order 表以 shop_id 开头的两个索引
+  const shops = [...new Set(extracted.map((r) => r.shopId))];
+
   // 订单卡指向的订单
   const cardOrderIds = [...new Set(cards.flatMap((c) => (c.type === "order_card" && c.payload?.orderId ? [String(c.payload.orderId)] : [])))];
   const cardOrders = new Map<string, OrderItem[]>();
@@ -166,7 +192,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     const orders = await db()
       .select({ shopId: O.shopId, ext: O.externalOrderId, items: O.items })
       .from(O)
-      .where(and(eq(O.merchantId, scope.merchantId), inArray(O.externalOrderId, part)));
+      .where(and(eq(O.merchantId, scope.merchantId), inArray(O.shopId, shops), inArray(O.externalOrderId, part)));
     for (const o of orders) cardOrders.set(`${o.shopId}:${o.ext}`, o.items);
   }
 
@@ -180,7 +206,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       .where(
         and(
           eq(O.merchantId, scope.merchantId),
-          shopCond(O.shopId, scope),
+          inArray(O.shopId, shops),
           inArray(O.buyerExternalId, part),
           gte(O.platformCreatedAt, new Date(span.start.getTime() - VOC_ORDER_LOOKBACK_DAYS * DAY)),
           lt(O.platformCreatedAt, new Date(span.end.getTime() + VOC_PRESALE_ORDER_DAYS * DAY)),
@@ -200,20 +226,31 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     const segCards = cardsBySeg.get(r.id) ?? [];
     const orders = buyerOrders.get(`${r.shopId}:${r.buyer}`) ?? [];
     let productId: string | null = null;
+    // 没认出产品时的原因：clue 段里有商品卡或带编号的订单商品，missed 该查订单却没查到
+    let clue = false;
+    let missed = false;
     for (const c of segCards) {
       if (productId) break;
-      if (c.type === "product_card" && c.productId) productId = idx.byListing.get(listingKey(r.shopId, c.productId)) ?? null;
+      if (c.type !== "product_card" || !c.productId) continue;
+      clue = true;
+      productId = idx.byListing.get(listingKey(r.shopId, c.productId)) ?? null;
     }
-    for (const c of segCards) {
-      if (productId) break;
-      const items = c.type === "order_card" && c.orderId ? cardOrders.get(`${r.shopId}:${c.orderId}`) : undefined;
-      if (items) productId = productsOfItems(items, r.shopId, idx)[0] ?? null;
-    }
-    if (!productId && (r.stage === "insale" || r.stage === "aftersale")) {
+    // 要查的订单：段内订单卡指的，售中、售后段再加买家段开始前 90 天内最近一单；本店查不到的记 null
+    const wanted = segCards.flatMap((c) => (c.type === "order_card" && c.orderId ? [cardOrders.get(`${r.shopId}:${c.orderId}`) ?? null] : []));
+    if (r.stage === "insale" || r.stage === "aftersale") {
       const since = r.startedAt.getTime() - VOC_ORDER_LOOKBACK_DAYS * DAY;
-      const last = orders.filter((o) => o.at.getTime() <= r.startedAt.getTime() && o.at.getTime() >= since).at(-1);
-      if (last) productId = productsOfItems(last.items, r.shopId, idx)[0] ?? null;
+      wanted.push(orders.filter((o) => o.at.getTime() <= r.startedAt.getTime() && o.at.getTime() >= since).at(-1)?.items ?? null);
     }
+    for (const items of wanted) {
+      if (productId) break;
+      if (!items) {
+        missed = true;
+        continue;
+      }
+      clue ||= items.some((it) => it.sellerSku?.trim() || it.productId);
+      productId = productsOfItems(items, r.shopId, idx)[0] ?? null;
+    }
+    const reason = clue ? "unlinked" : missed ? "noOrder" : "insufficient";
     const auto: AutoLabels = { categoryId: r.categoryId ?? other, productId };
     const c = corrBySeg.get(r.id);
     const row: CorrectionRow | null = c ? { categoryId: c.categoryId, productSet: c.productSet, productId: c.productId, notBuyer: c.notBuyer } : null;
@@ -234,6 +271,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       auto,
       categoryId: eff.categoryId,
       productId: eff.productId,
+      unmatched: eff.productId ? null : row?.productSet ? "manual" : reason,
       excluded: eff.excluded,
       correction: c ? { ...row!, by: c.by, at: c.at.toISOString() } : null,
       presaleOrdered: r.stage === "presale" && orders.some((o) => o.at.getTime() >= t && o.at.getTime() < t + VOC_PRESALE_ORDER_DAYS * DAY),
@@ -396,6 +434,8 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
   const r = rows(agg, from, n, await ordersByProduct(scope, current, idx, q.market));
   const inCurrent = segs.filter((s) => weekIndex(s.day, weeks) >= 0 && (!q.market || s.market === q.market));
   const kept = inCurrent.filter((s) => counted(s, f));
+  const unmatchedReasons: VocUnmatchedReasons = { unlinked: 0, noOrder: 0, insufficient: 0, manual: 0 };
+  for (const s of kept) if (s.unmatched) unmatchedReasons[s.unmatched] += 1;
   return {
     generatedAt: new Date().toISOString(),
     scopeLabel: scopeLabel(scope),
@@ -408,6 +448,7 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
       corrected: inCurrent.filter((s) => s.correction && (counted(s, f) || counted({ ...s, ...s.auto, excluded: false }, f))).length,
       excluded: inCurrent.filter((s) => s.excluded && counted({ ...s, ...s.auto, excluded: false }, f)).length,
       unmatchedProduct: kept.filter((s) => s.productId === null).length,
+      unmatchedReasons,
     },
     categories: r.categories,
     products: r.products,

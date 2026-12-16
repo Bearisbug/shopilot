@@ -1,0 +1,726 @@
+{
+  "scope": "Shopilot v1.64",
+  "isolated": true,
+  "model": "stub",
+  "paidModelCalls": 0,
+  "unit": {
+    "files": 81,
+    "tests": 731,
+    "failed": 0
+  },
+  "smoke": [
+    {
+      "id": "TC-AI-001",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "TC-ORD-015",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "TC-TKT-001",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "TC-FEISHU-005",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "TC-FEISHU-011",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "TC-KB-001",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-KB-024",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-KB-047",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-KB-053",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-KB-058",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-KB-061",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "TC-KB-067",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-KB-066",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "TC-KB-068",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-KB-072",
+      "result": "通过",
+      "steps": [
+        "前置",
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        "后置"
+      ]
+    },
+    {
+      "id": "TC-AUTH-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "TC-SHOP-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": "TC-AUTH-004",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "TC-PERM-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "TC-PERM-002",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "TC-PERM-005",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "TC-TODAY-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "TC-TODAY-006",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "TC-SITE-007",
+      "result": "通过",
+      "checks": [
+        [
+          "zh",
+          "home"
+        ],
+        [
+          "zh",
+          "translation"
+        ],
+        [
+          "zh",
+          "demo"
+        ],
+        [
+          "zh",
+          "signup"
+        ],
+        [
+          "zh",
+          "login"
+        ],
+        [
+          "en",
+          "home"
+        ],
+        [
+          "en",
+          "translation"
+        ],
+        [
+          "en",
+          "demo"
+        ],
+        [
+          "en",
+          "signup"
+        ],
+        [
+          "en",
+          "login"
+        ]
+      ]
+    }
+  ],
+  "skipped": [
+    "TC-AI-002"
+  ],
+  "regression": {
+    "case": "TC-OPS-059",
+    "actual": [
+      {
+        "code": "HOUSE-Y",
+        "total": 5,
+        "known": 1,
+        "ordersProduct": 0,
+        "reasons": {
+          "unlinked": 2,
+          "noOrder": 0,
+          "insufficient": 2,
+          "manual": 0
+        }
+      },
+      {
+        "code": "  sku-X2  ",
+        "total": 5,
+        "known": 3,
+        "ordersProduct": 2,
+        "reasons": {
+          "unlinked": 0,
+          "noOrder": 0,
+          "insufficient": 2,
+          "manual": 0
+        }
+      },
+      {
+        "code": "SKU-X2",
+        "total": 5,
+        "known": 3,
+        "ordersProduct": 2,
+        "reasons": {
+          "unlinked": 0,
+          "noOrder": 0,
+          "insufficient": 2,
+          "manual": 0
+        }
+      }
+    ],
+    "result": "通过",
+    "baseline": "RUN-254"
+  },
+  "synthetic": [
+    {
+      "shops": 11,
+      "productCodes": 11,
+      "normalizedSKUs": 98,
+      "listings": 636,
+      "orders": 4636,
+      "completed": 3037,
+      "shopSkuPairs": 1078,
+      "orderOnlyPairs": 442,
+      "orderOnlySKUs": 2,
+      "pageSize": 100,
+      "readMs": [
+        35,
+        23,
+        20,
+        18,
+        17,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "save100Ms": 28,
+      "manual": 100,
+      "remainingUnmapped": 978,
+      "cleared": true
+    },
+    {
+      "scan": 5001,
+      "expectedSuggested": 1,
+      "actualSuggested": 1,
+      "scanMs": 1182
+    }
+  ],
+  "browser": [
+    {
+      "check": "release-apishot",
+      "checks": [
+        "login",
+        "list",
+        "old snapshot",
+        "history",
+        "history-api",
+        "share stopped",
+        "list"
+      ],
+      "views": [],
+      "errors": 0
+    },
+    {
+      "check": "release-bindui",
+      "checks": [
+        "login",
+        "list",
+        "old snapshot",
+        "history",
+        "filters and discard",
+        "save control",
+        "save",
+        "history",
+        "after save",
+        "save",
+        "reassign",
+        "save",
+        "history",
+        "unbind and verify",
+        "share stopped",
+        "list"
+      ],
+      "views": [],
+      "errors": 0
+    },
+    {
+      "check": "release-edgecase",
+      "checks": [
+        "login",
+        "list",
+        "isolation",
+        "concurrent",
+        "list",
+        "TC-KB-101 writes"
+      ],
+      "views": [],
+      "errors": 0
+    },
+    {
+      "check": "verifiedkb-roles",
+      "checks": [
+        "login",
+        "TC-KB-046"
+      ],
+      "views": [],
+      "errors": 0
+    },
+    {
+      "check": "release-leadverify",
+      "checks": [
+        "login",
+        "old snapshot",
+        "history",
+        "share stopped",
+        "TC-OPS-002"
+      ],
+      "views": [],
+      "errors": 0
+    },
+    {
+      "check": "release-roles",
+      "checks": [
+        "login",
+        "TC-KB-046"
+      ],
+      "views": [],
+      "errors": 0
+    },
+    {
+      "check": "kbverify-kbcore",
+      "checks": [
+        "login",
+        "TC-KB-043",
+        "TC-KB-044",
+        "TC-KB-045",
+        "catalog-refresh-import-unbind-delete"
+      ],
+      "views": [],
+      "errors": 0
+    },
+    {
+      "check": "release-bindprobe",
+      "checks": [
+        "login",
+        "list",
+        "bindings"
+      ],
+      "views": [
+        {
+          "name": "bindings",
+          "fail": [],
+          "sizes": [
+            [
+              1440,
+              "light",
+              0,
+              0
+            ],
+            [
+              1440,
+              "dark",
+              0,
+              0
+            ],
+            [
+              768,
+              "light",
+              0,
+              0
+            ],
+            [
+              768,
+              "dark",
+              0,
+              0
+            ],
+            [
+              390,
+              "light",
+              0,
+              0
+            ],
+            [
+              390,
+              "dark",
+              0,
+              0
+            ],
+            [
+              320,
+              "light",
+              0,
+              0
+            ],
+            [
+              320,
+              "dark",
+              0,
+              0
+            ]
+          ]
+        }
+      ],
+      "errors": 0
+    },
+    {
+      "check": "release-uivoc",
+      "checks": [
+        "login",
+        "voc"
+      ],
+      "views": [
+        {
+          "name": "voc",
+          "fail": [],
+          "sizes": [
+            [
+              1440,
+              "light",
+              0,
+              0
+            ],
+            [
+              1440,
+              "dark",
+              0,
+              0
+            ],
+            [
+              768,
+              "light",
+              0,
+              0
+            ],
+            [
+              768,
+              "dark",
+              0,
+              0
+            ],
+            [
+              390,
+              "light",
+              0,
+              0
+            ],
+            [
+              390,
+              "dark",
+              0,
+              0
+            ],
+            [
+              320,
+              "light",
+              0,
+              0
+            ],
+            [
+              320,
+              "dark",
+              0,
+              0
+            ]
+          ]
+        }
+      ],
+      "errors": 0
+    },
+    {
+      "check": "chrome-final",
+      "checks": [
+        "login",
+        "playwright-cli",
+        "probe"
+      ],
+      "views": [
+        {
+          "name": "chrome",
+          "fail": []
+        }
+      ],
+      "errors": 0
+    }
+  ],
+  "codeDigest": "983959be6e33317cf7d630145bc3605d4f666164ae95d03a2058a7646c711e47",
+  "migration": {
+    "beforeCount": 26,
+    "first": 27,
+    "second": 27,
+    "unchanged": {
+      "product": 4,
+      "product_listing": 7,
+      "product_info": 7,
+      "shop": 5,
+      "order": 42,
+      "segment": 29,
+      "message": 51,
+      "conversation": 29,
+      "knowledge_qa": 0,
+      "voc_correction": 0,
+      "voc_topic": 1,
+      "voc_share": 1
+    },
+    "bindingRows": 0,
+    "pk": 1,
+    "fks": 3
+  },
+  "fixtures": "隔离 PostgreSQL 库与模拟店铺，订单、买家和商品均为测试数据。",
+  "browserVerification": {
+    "roleScopes": {
+      "admin": 10,
+      "lead": 8,
+      "agent": 403
+    },
+    "afterBind": {
+      "selectedShopSkuPairs": 2,
+      "matchedSegmentsForSelectedProduct": 4,
+      "validOrdersForSelectedProduct": 24,
+      "perThousand": 166.7,
+      "otherShopUnaffected": true,
+      "previousShareUnchanged": true,
+      "productCountBefore": 4,
+      "productCountAfter": 4
+    },
+    "conflicts": [
+      200,
+      409
+    ],
+    "invalidBatch": 422
+  },
+  "stepsLegend": "步骤序号沿用隔离测试脚本，包含前置和清理。"
+}

@@ -3,6 +3,7 @@ import { TZDate } from "@date-fns/tz";
 import { addWeeks, format, startOfWeek } from "date-fns";
 import { VOC_MIN_ORDERS, VOC_SPIKE, type VocCategoryRow, type VocCorrectionBody, type VocMarketRow, type VocProductRow, type VocShareView, type VocWeek } from "@/contracts/voc";
 import type { OrderItem } from "@/server/db/schema";
+import { normCode } from "@/server/products/dictionary";
 
 const weekOf = (d: Date): VocWeek => ({ start: format(d, "yyyy-MM-dd"), label: format(d, "MM-dd") });
 
@@ -72,16 +73,42 @@ export function spikeOf(series: number[]): { count: number; base: number; state:
   return { count: now.count, base: Math.round(now.base * 10) / 10, state: run >= VOC_SPIKE.confirm ? "confirm" : "observe" };
 }
 
-/** 认产品用的对照：卖家 SKU = 产品清单物料编码；店铺商品目录里 平台商品 → 产品 */
-export type SkuIndex = { byCode: Map<string, string>; byListing: Map<string, string> };
+/**
+ * 认产品用的对照，卖家 SKU 与物料编码都按 normCode 比（去首尾空白、不分大小写）：
+ * bySku 本店人工关联的卖家 SKU → 产品；byCode 物料编码 → 产品；byListing 本店平台商品 → 产品。
+ * byCode、byListing 的值为 null 表示对上不止一个产品，不猜
+ */
+export type SkuIndex = { byCode: Map<string, string | null>; byListing: Map<string, string | null>; bySku?: Map<string, string> };
 export const listingKey = (shopId: string, externalProductId: string) => `${shopId}:${externalProductId}`;
+const skuKey = (shopId: string, sellerSku: string) => `${shopId}:${normCode(sellerSku)}`;
+
+/** 由产品清单、各店人工关联、店铺商品目录（一个平台商品的每个规格一行）建对照；没对应产品的行不算 */
+export function buildSkuIndex(src: {
+  products: Array<{ id: string; code: string }>;
+  bindings: Array<{ shopId: string; sku: string; productId: string | null }>;
+  listings: Array<{ shopId: string; ext: string; productId: string | null }>;
+}): SkuIndex {
+  const only = (m: Map<string, string | null>, key: string, productId: string) => m.set(key, m.has(key) && m.get(key) !== productId ? null : productId);
+  const idx = { byCode: new Map<string, string | null>(), byListing: new Map<string, string | null>(), bySku: new Map<string, string>() };
+  for (const p of src.products) only(idx.byCode, normCode(p.code), p.id);
+  for (const l of src.listings) if (l.productId) only(idx.byListing, listingKey(l.shopId, l.ext), l.productId);
+  for (const b of src.bindings) if (b.productId) idx.bySku.set(skuKey(b.shopId, b.sku), b.productId);
+  return idx;
+}
+
+/** 一件订单商品的产品：先看本店人工关联的卖家 SKU，再看物料编码，最后看本店平台商品；物料编码对上不止一个产品时不猜，也不再看平台商品 */
+function productOfItem(it: OrderItem, shopId: string, idx: SkuIndex): string | null {
+  const sku = it.sellerSku?.trim();
+  const hit = sku ? (idx.bySku?.get(skuKey(shopId, sku)) ?? idx.byCode.get(normCode(sku))) : undefined;
+  if (hit !== undefined) return hit;
+  return (it.productId && idx.byListing.get(listingKey(shopId, it.productId))) || null;
+}
 
 /** 订单里能对上产品清单的产品，按商品出现的先后 */
 export function productsOfItems(items: OrderItem[], shopId: string, idx: SkuIndex): string[] {
   const out: string[] = [];
   for (const it of items) {
-    const code = it.sellerSku?.trim();
-    const hit = (code && idx.byCode.get(code)) || (it.productId && idx.byListing.get(listingKey(shopId, it.productId))) || null;
+    const hit = productOfItem(it, shopId, idx);
     if (hit && !out.includes(hit)) out.push(hit);
   }
   return out;

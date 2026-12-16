@@ -121,7 +121,7 @@ export function VocClient({ me }: { me: Me }) {
             ) : (
               <>
                 <TabsContent value="product">
-                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} />
+                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} canManageProducts={me.active.permissions.includes("products.manage")} />
                 </TabsContent>
                 <TabsContent value="market">
                   <MarketTab d={d} names={names} query={query} onMarket={(code) => params.setFilter({ market: code })} />

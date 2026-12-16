@@ -1,0 +1,34 @@
+{
+  "case": "TC-OPS-059",
+  "version": "d3a70b9",
+  "testData": "isolated",
+  "expectedKnown": [
+    1,
+    3,
+    3
+  ],
+  "expectedUnlinkedInFirst": 2,
+  "actual": [
+    {
+      "code": "HOUSE-Y",
+      "total": 5,
+      "known": 1,
+      "ordersProduct": 0,
+      "reasons": null
+    },
+    {
+      "code": "  sku-X2  ",
+      "total": 5,
+      "known": 1,
+      "ordersProduct": 0,
+      "reasons": null
+    },
+    {
+      "code": "SKU-X2",
+      "total": 5,
+      "known": 3,
+      "ordersProduct": 2,
+      "reasons": null
+    }
+  ]
+}

@@ -183,6 +183,13 @@
       "when": 1797301608002,
       "tag": "0025_quality_voc",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797392011825,
+      "tag": "0026_product_sku_binding",
+      "breakpoints": true
     }
   ]
 }
