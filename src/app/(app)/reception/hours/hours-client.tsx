@@ -20,7 +20,8 @@ import {
   type WeekDay,
 } from "@/contracts/reception";
 import { PageActions } from "@/components/shell/app-shell";
-import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { Facts } from "@/components/common/facts";
+import { ErrorState, HintIcon, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -35,7 +36,7 @@ import { ReceptionFrame } from "../reception-frame";
 const DAY_LABEL: Record<WeekDay, string> = { mon: "周一", tue: "周二", wed: "周三", thu: "周四", fri: "周五", sat: "周六", sun: "周日" };
 const FORM_ID = "reception-hours-form";
 /** 三个面板共用同一条分栏线：左栏 26rem 放得下一行排班，右栏从同一位置起，栏里的控件各按内容限宽 */
-const TWO_COL = "grid grid-cols-1 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]";
+const TWO_COL = "grid grid-cols-1 items-start gap-x-10 gap-y-group lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]";
 
 export function HoursClient() {
   const data = useQuery({ queryKey: ["reception"], queryFn: () => api.get<ReceptionSettings>("/api/v1/reception") });
@@ -98,7 +99,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
     },
   });
 
-  const facts = `时区 ${settings.hours.timezone} · 转人工关键词 ${settings.handoff.keywords.length} 个 · 接待时限 ${settings.handoff.responseSlaMinutes} 分钟`;
+  const facts = <Facts items={[`时区 ${settings.hours.timezone}`, `转人工关键词 ${settings.handoff.keywords.length} 个`, `接待时限 ${settings.handoff.responseSlaMinutes} 分钟`]} />;
 
   return (
     <ReceptionFrame facts={facts} dirty={isDirty}>
@@ -108,7 +109,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
           保存
         </Button>
       </PageActions>
-      <form id={FORM_ID} noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-4">
+      <form id={FORM_ID} noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-group">
         <Panel>
           <PanelHeader title="工作时间" description="决定每家店用「工作时间内」还是「工作时间外」的模式" />
           {/* 宽屏左边周排班、右边时区与节假日；窄屏按时区 → 排班 → 节假日顺序排 */}
@@ -118,7 +119,9 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
               control={form.control}
               render={({ field }) => (
                 <Field className="max-w-sm lg:col-start-2 lg:row-start-1">
-                  <FieldLabel htmlFor="rcp-timezone">时区</FieldLabel>
+                  <FieldLabel htmlFor="rcp-timezone">
+                    时区<HintIcon label="时区说明">商户级，全部店铺共用；与「商户设置」里的时区是同一个</HintIcon>
+                  </FieldLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <SelectTrigger id="rcp-timezone" className="w-full">
                       <SelectValue />
@@ -131,7 +134,6 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                       ))}
                     </SelectContent>
                   </Select>
-                  <FieldDescription className="text-pretty">商户级，全部店铺共用；与「商户设置」里的时区是同一个</FieldDescription>
                 </Field>
               )}
             />
@@ -150,7 +152,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                     render={({ field }) => {
                       const err = errors.schedule?.[day]?.end?.message ?? errors.schedule?.[day]?.start?.message;
                       return (
-                        <li className="grid min-h-11 grid-cols-[2.5rem_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-b border-border py-1 last:border-0">
+                        <li className="grid min-h-11 grid-cols-[2.5rem_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-b border-line py-1 last:border-0">
                           <span className="text-sm font-medium">{DAY_LABEL[day]}</span>
                           <Switch checked={field.value.on} onCheckedChange={(on) => field.onChange({ ...field.value, on })} aria-label={`${DAY_LABEL[day]}工作`} />
                           {field.value.on ? (
@@ -199,7 +201,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
         </Panel>
 
         <Panel>
-          <PanelHeader title="转人工" description="命中任一条件就转人工；auto 模式转人工时 AI 先回一句安抚，买家不会被晾着" />
+          <PanelHeader title="转人工" description="命中任一条件就转人工" hint="auto 模式转人工时 AI 先回一句安抚，买家不会被晾着" />
           <div className={TWO_COL}>
             <Controller
               name="keywords"
@@ -207,7 +209,9 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
               render={({ field }) => <KeywordEditor value={field.value} onChange={field.onChange} error={firstError(errors.keywords)} />}
             />
             <Field className="max-w-sm" data-invalid={Boolean(errors.confidenceThreshold)}>
-              <FieldLabel htmlFor="rcp-threshold">低于这个置信度转人工</FieldLabel>
+              <FieldLabel htmlFor="rcp-threshold">
+                低于这个置信度转人工<HintIcon label="置信度说明">AI 自评置信度低于它时不出稿，会话进待认领</HintIcon>
+              </FieldLabel>
               <Input
                 id="rcp-threshold"
                 type="number"
@@ -219,7 +223,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                 aria-invalid={Boolean(errors.confidenceThreshold)}
                 {...form.register("confidenceThreshold", { valueAsNumber: true })}
               />
-              <FieldDescription className="text-pretty">AI 自评置信度低于它时不出稿，会话进待认领；0.50 到 0.95，默认 0.60</FieldDescription>
+              <FieldDescription className="tabular-nums">0.50 到 0.95，默认 0.60</FieldDescription>
               <div className="min-h-5">{errors.confidenceThreshold && <FieldError>{errors.confidenceThreshold.message}</FieldError>}</div>
             </Field>
           </div>
@@ -229,7 +233,9 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
           <PanelHeader title="接待时限与提醒" description="工作台的等待时长与待认领提醒按这里计算" />
           <div className={TWO_COL}>
             <Field className="max-w-sm" data-invalid={Boolean(errors.responseSlaMinutes)}>
-              <FieldLabel htmlFor="rcp-sla">接待时限（分钟）</FieldLabel>
+              <FieldLabel htmlFor="rcp-sla">
+                接待时限（分钟）<HintIcon label="接待时限说明">工作时间内买家等待超过这个时长，会话在工作台标警示</HintIcon>
+              </FieldLabel>
               <Input
                 id="rcp-sla"
                 type="number"
@@ -241,7 +247,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                 aria-invalid={Boolean(errors.responseSlaMinutes)}
                 {...form.register("responseSlaMinutes", { valueAsNumber: true })}
               />
-              <FieldDescription className="text-pretty">工作时间内买家等待超过这个时长，会话在工作台标警示；5 到 120 分钟</FieldDescription>
+              <FieldDescription className="tabular-nums">5 到 120 分钟</FieldDescription>
               <div className="min-h-5">{errors.responseSlaMinutes && <FieldError>{errors.responseSlaMinutes.message}</FieldError>}</div>
             </Field>
             <Controller
@@ -249,7 +255,9 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
               control={form.control}
               render={({ field }) => (
                 <Field className="max-w-sm">
-                  <FieldLabel htmlFor="rcp-remind">待认领提醒</FieldLabel>
+                  <FieldLabel htmlFor="rcp-remind">
+                    待认领提醒<HintIcon label="待认领提醒说明">会话待认领超过这个时长，站内通知负责该店的组长一次</HintIcon>
+                  </FieldLabel>
                   <Select value={field.value === null ? "none" : String(field.value)} onValueChange={(v) => field.onChange(v === "none" ? null : Number(v))}>
                     <SelectTrigger id="rcp-remind" className="w-full max-w-56">
                       <SelectValue />
@@ -263,12 +271,11 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
                       <SelectItem value="none">不提醒</SelectItem>
                     </SelectContent>
                   </Select>
-                  <FieldDescription className="text-pretty">会话待认领超过这个时长，站内通知负责该店的组长一次</FieldDescription>
                 </Field>
               )}
             />
           </div>
-          <p className="mt-2 border-t border-border pt-3 text-xs leading-relaxed text-pretty text-muted-foreground">草稿 24 小时未处置自动过期；会话 72 小时没有新消息自动结束本段。</p>
+          <p className="mt-group border-t border-line pt-group type-note text-pretty">草稿 24 小时未处置自动过期；会话 72 小时没有新消息自动结束本段。</p>
         </Panel>
       </form>
     </ReceptionFrame>
@@ -305,6 +312,7 @@ function KeywordEditor({ value, onChange, error }: { value: string[]; onChange: 
     <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor="rcp-keyword">
         关键词
+        <HintIcon label="关键词说明">买家消息包含任一关键词（不分大小写）就转人工；每个最多 {KEYWORD_MAX_LENGTH} 个字</HintIcon>
         <span className="font-normal text-muted-foreground tabular-nums">
           {value.length} / {KEYWORDS_MAX}
         </span>
@@ -340,9 +348,7 @@ function KeywordEditor({ value, onChange, error }: { value: string[]; onChange: 
           添加
         </Button>
       </div>
-      <FieldDescription className="text-pretty">
-        {full ? `已满 ${KEYWORDS_MAX} 个，先移除一个再添加。` : ""}买家消息包含任一关键词（不分大小写）就转人工；每个最多 {KEYWORD_MAX_LENGTH} 个字
-      </FieldDescription>
+      {full && <FieldDescription>已满 {KEYWORDS_MAX} 个，先移除一个再添加</FieldDescription>}
       <div className="min-h-5">{message && <FieldError>{message}</FieldError>}</div>
     </Field>
   );
@@ -365,7 +371,9 @@ function HolidayEditor({ value, onChange, error, timezone }: { value: string[]; 
   const message = error ?? hint;
   return (
     <Field>
-      <FieldLabel htmlFor="rcp-holiday">节假日</FieldLabel>
+      <FieldLabel htmlFor="rcp-holiday">
+        节假日<HintIcon label="节假日说明">节假日全天按工作时间外处理</HintIcon>
+      </FieldLabel>
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="节假日">
           {value.map((d) => (
@@ -395,7 +403,7 @@ function HolidayEditor({ value, onChange, error, timezone }: { value: string[]; 
         </Button>
       </div>
       <FieldDescription className="text-pretty">
-        节假日全天按工作时间外处理；{value.length ? `已设 ${value.length} 天` : "还没有设节假日"}
+        {value.length ? `已设 ${value.length} 天` : "还没有设节假日"}
         {full ? `，已满 ${HOLIDAYS_MAX} 天，先移除一个再添加` : ""}
       </FieldDescription>
       <div className="min-h-5">{message && <FieldError>{message}</FieldError>}</div>
