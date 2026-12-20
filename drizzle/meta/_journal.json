@@ -225,6 +225,13 @@
       "when": 1797770742606,
       "tag": "0031_order_shipped_at",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797773103018,
+      "tag": "0032_quality_ai_judge",
+      "breakpoints": true
     }
   ]
 }

@@ -31,6 +31,25 @@ export const QUALITY_COMPARE_WEEKS = 4;
 /** 复核说明的字数上限 */
 export const QUALITY_NOTE_MAX = 500;
 
+/* ---------- 全量 AI 初判（每个结束的会话段判一次，含没被抽中的） ---------- */
+
+/** 判分版本：改了提示词或判法时加一，窗口内旧版本的段会按新版本重判 */
+export const QUALITY_JUDGE_VERSION = 1;
+/** 每商户每天（商户时区）最多初判几段；超出的顺延到第二天。OBSBOT 日均约 2,000 段，留五成余量 */
+export const QUALITY_JUDGE_DAILY_CAP = 3000;
+/** 段结束满几分钟才初判（等买家消息的译文写好） */
+export const QUALITY_JUDGE_SETTLE_MINUTES = 30;
+/** 只判最近几天结束的段，顺延超过这个天数的不再补判；第一次只从开判那天（商户时区 0 点）起判，不回判历史 */
+export const QUALITY_JUDGE_WINDOW_DAYS = 14;
+/** 每轮定时任务：每商户最多初判几段、全部商户合计最多几段 */
+export const QUALITY_JUDGE_BATCH = 40;
+export const QUALITY_JUDGE_SWEEP_LIMIT = 200;
+/** 初判结论是「拿不准」，或置信度低于这个值，算「AI 初判拿不准」，进重点抽查 */
+export const QUALITY_JUDGE_UNSURE_BELOW = 0.6;
+/** DeepSeek 单价（元 / 百万 token，闲时）：输入未命中缓存、命中缓存、输出；高峰时段按 QUALITY_JUDGE_PEAK_FACTOR 倍算 */
+export const QUALITY_JUDGE_PRICE = { inputMiss: 1, inputHit: 0.02, output: 4 } as const;
+export const QUALITY_JUDGE_PEAK_FACTOR = 2;
+
 export const QUALITY_RULES = ["off_platform", "review_incentive", "abusive", "no_reply_12h"] as const;
 export type QualityRuleId = (typeof QUALITY_RULES)[number];
 
@@ -103,6 +122,8 @@ export type QualityFact = {
   status: QualityFactStatus;
   /** 只有 status = checked 时有值 */
   verdict: QualityFactVerdict | null;
+  /** 初判的置信度 0–1；模型没给或还没初判时为 null */
+  confidence: number | null;
   reason: string | null;
   evidence: QualityEvidence[];
   messageId: string | null;
@@ -124,9 +145,9 @@ export type QualityShopRef = { id: string; name: string; platform: PlatformKey; 
 /** 抽样来源：只有随机抽样进合格率与「AI 对人工」；重点抽查只用来找问题 */
 export const SAMPLE_SOURCES = ["random", "focus"] as const;
 export type QualitySampleSource = (typeof SAMPLE_SOURCES)[number];
-export const FOCUS_REASONS = ["high_amount", "handed_off", "voc_spike"] as const;
+export const FOCUS_REASONS = ["high_amount", "handed_off", "ai_unsure", "voc_spike"] as const;
 export type QualityFocusReason = (typeof FOCUS_REASONS)[number];
-export const FOCUS_REASON_LABEL: Record<QualityFocusReason, string> = { high_amount: "订单金额高", handed_off: "转过人工", voc_spike: "买家之声突增" };
+export const FOCUS_REASON_LABEL: Record<QualityFocusReason, string> = { high_amount: "订单金额高", handed_off: "转过人工", ai_unsure: "AI 初判拿不准", voc_spike: "买家之声突增" };
 /** 被抽对象：段内回复最多的成员，或这家店的 AI（段内没有成员回复、只有 AI 自动回复） */
 export type QualitySubject = "member" | "ai";
 
@@ -144,7 +165,7 @@ export type QualitySampleItem = {
   focusDetail: string | null;
   segmentEndedAt: string;
   ruleHits: number;
-  fact: { status: QualityFactStatus; verdict: QualityFactVerdict | null };
+  fact: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence: number | null };
   review: QualityReview | null;
 };
 
@@ -297,8 +318,10 @@ export type QualityOverview = {
   /** 近 4 周随机抽样：AI（自动发送、原样发出的草稿）对人工（人工撰写）；改后发出的不进对比 */
   aiVsHuman: { weeks: number; ai: QualityRateBand; human: QualityRateBand; overlap: boolean };
   members: QualityMemberRow[];
-  weekly: Array<{ week: string; ruleHits: number; correct: number; judged: number }>;
+  weekly: Array<{ week: string; ruleHits: number; correct: number; judged: number; unsampledFails: number }>;
   aiIssuesOpen: number;
+  /** 这一周结束、没被抽中、AI 初判不合格的段数（只统计趋势，不通知人、不进合格率） */
+  unsampledFails: number;
   sampling: { perPerson: number; aiPerShop: number; reviewerCap: number; settleHours: number };
 };
 
@@ -332,6 +355,38 @@ export type QualityMine = {
 
 export type QualitySummary = { todo: number; openHits: number };
 
+/* ---------- 全量初判：没抽到的不合格初判与本月用量 ---------- */
+
+export type QualityJudgementItem = {
+  segmentId: string;
+  conversationId: string;
+  shop: QualityShopRef;
+  buyerName: string;
+  subject: QualitySubject;
+  memberName: string | null;
+  confidence: number | null;
+  reason: string | null;
+  /** 初判指出的那条本方回复的文字（截 200 字） */
+  reply: string | null;
+  segmentEndedAt: string;
+};
+
+/** 本月（商户时区）的初判用量：调了几次模型、token 数，按闲时与高峰单价估的费用（元） */
+export type QualityJudgeUsage = {
+  month: string;
+  judged: number;
+  modelCalls: number;
+  inputTokens: number;
+  cacheHitTokens: number;
+  outputTokens: number;
+  costIdle: number;
+  costPeak: number;
+  today: number;
+  dailyCap: number;
+};
+
+export type QualityJudgementList = { week: string; weekEnd: string; total: number; items: QualityJudgementItem[]; usage: QualityJudgeUsage };
+
 const zWeeks = z.enum(["1", "4"]).default("1").transform(Number);
 
 export const qualityListQuery = z.object({ view: z.enum(["todo", "done"]).default("todo"), weeks: zWeeks });
@@ -341,6 +396,8 @@ export const qualityOverviewQuery = z.object({ week: z.string().regex(/^\d{4}-\d
 
 export const qualityHitsQuery = z.object({ status: z.enum(["open", "all"]).default("open"), weeks: zWeeks });
 export type QualityHitsQuery = z.infer<typeof qualityHitsQuery>;
+
+export const qualityJudgementsQuery = z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "周写成 yyyy-MM-dd") });
 
 export const qualityAiIssuesQuery = z.object({ status: z.enum(["open", "resolved"]).default("open") });
 

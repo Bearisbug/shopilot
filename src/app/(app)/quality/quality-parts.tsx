@@ -181,15 +181,23 @@ export function Tag({ children, tone = "neutral", className }: { children: React
   );
 }
 
-/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格 */
-export function FactTag({ status, verdict }: { status: QualityFactStatus; verdict: QualityFactVerdict | null }) {
+/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格；有置信度时跟在结论后面 */
+export function FactTag({ status, verdict, confidence }: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence?: number | null }) {
   if (status === "pending") return <Tag>AI 未检</Tag>;
   if (status === "failed") return <Tag tone="warn">AI 检查失败</Tag>;
   if (status === "no_basis") return <Tag>没有依据</Tag>;
   if (!verdict) return <Tag>AI 未检</Tag>;
   const tone = verdict === "fail" ? "error" : verdict === "unsure" ? "warn" : "success";
-  return <Tag tone={tone}>AI 初判{FACT_VERDICT_LABEL[verdict]}</Tag>;
+  return (
+    <Tag tone={tone}>
+      AI 初判{FACT_VERDICT_LABEL[verdict]}
+      {confidence != null && <span className="tabular-nums opacity-80">{pctConfidence(confidence)}</span>}
+    </Tag>
+  );
 }
+
+/** 置信度写成百分比 */
+export const pctConfidence = (c: number) => `${Math.round(c * 100)}%`;
 
 /** 复核结论标签：事实一枚，有规则结论再加一枚 */
 export function ReviewTags({ review }: { review: QualityReview }) {

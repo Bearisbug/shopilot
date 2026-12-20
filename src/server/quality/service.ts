@@ -41,6 +41,7 @@ import { Problem } from "@/server/http/problem";
 import { submitLearning } from "@/server/knowledge/learning";
 import { isReviewer, isUuid, localDay, requireReviewer, scopeOf } from "./access";
 import { factCheckSample } from "./fact-check";
+import { unsampledFailWhere } from "./judgements";
 import { dismissSegmentHits, myHits, openHitCount } from "./hits";
 import { ensureQualityWeeks, localWeekStart, shiftDay } from "./sampling";
 import { bandsOverlap, rateBand } from "./stats";
@@ -50,6 +51,7 @@ const S = schema.qualitySample;
 const QW = schema.qualityWeek;
 const H = schema.qualityRuleHit;
 const AI = schema.qualityAiIssue;
+const J = schema.qualityJudgement;
 const SH = schema.shop;
 const C = schema.conversation;
 const G = schema.segment;
@@ -134,7 +136,7 @@ function toItem(r: ItemRow): QualitySampleItem {
     focusDetail: s.focusDetail,
     segmentEndedAt: s.segmentEndedAt.toISOString(),
     ruleHits: s.ruleHits.length,
-    fact: { status: s.factStatus, verdict: s.factStatus === "checked" ? s.factVerdict : null },
+    fact: { status: s.factStatus, verdict: s.factStatus === "checked" ? s.factVerdict : null, confidence: s.factStatus === "checked" ? s.factConfidence : null },
     review: reviewOf(s),
   };
 }
@@ -210,6 +212,7 @@ export async function getSample(ctx: MemberContext, id: string): Promise<Quality
     factDetail: {
       status: s.factStatus,
       verdict: s.factStatus === "checked" ? s.factVerdict : null,
+      confidence: s.factStatus === "checked" ? s.factConfidence : null,
       reason: s.factReason,
       evidence: s.factEvidence,
       messageId: s.factMessageId,
@@ -414,7 +417,7 @@ const COUNTS = {
 type Counts = { [K in keyof typeof COUNTS]: number };
 
 const rate = (correct: number, incorrect: number) => (correct + incorrect > 0 ? correct / (correct + incorrect) : null);
-const weekKey = (col: typeof S.day | typeof H.day) => sql<string>`to_char(date_trunc('week', ${col}::timestamp), 'YYYY-MM-DD')`;
+const weekKey = (col: typeof S.day | typeof H.day | typeof J.day) => sql<string>`to_char(date_trunc('week', ${col}::timestamp), 'YYYY-MM-DD')`;
 
 export async function qualityOverview(ctx: MemberContext, week?: string): Promise<QualityOverview> {
   requireReviewer(ctx);
@@ -432,7 +435,7 @@ export async function qualityOverview(ctx: MemberContext, week?: string): Promis
   const hitScope = scopeOf(ctx, { merchantId: H.merchantId, shopId: H.shopId });
   const hitsInWeek = and(hitScope, gte(H.day, from), lte(H.day, to), sql`${H.status} <> 'dismissed'`);
 
-  const [byMember, attrRows, hitRows, hitsByMember, trendSamples, trendHits, compare, [issues]] = await Promise.all([
+  const [byMember, attrRows, hitRows, hitsByMember, trendSamples, trendHits, compare, [issues], trendUnsampled] = await Promise.all([
     db()
       .select({ memberId: S.memberId, name: U.name, subject: S.subject, ...COUNTS })
       .from(S)
@@ -483,6 +486,12 @@ export async function qualityOverview(ctx: MemberContext, week?: string): Promis
       .select({ n: count() })
       .from(AI)
       .where(and(scopeOf(ctx, { merchantId: AI.merchantId, shopId: AI.shopId }), eq(AI.status, "open"))),
+    // 没抽到的不合格初判：全量初判判了不合格、没被抽中的段，按段结束的那一周
+    db()
+      .select({ week: weekKey(J.day), n: count() })
+      .from(J)
+      .where(and(unsampledFailWhere(ctx), gte(J.day, trendFrom), lte(J.day, to)))
+      .groupBy(weekKey(J.day)),
   ]);
 
   const keys = Object.keys(COUNTS) as Array<keyof typeof COUNTS>;
@@ -506,7 +515,13 @@ export async function qualityOverview(ctx: MemberContext, week?: string): Promis
   for (let k = QUALITY_COMPARE_WEEKS - 1; k >= 0; k--) {
     const w = shiftDay(from, -7 * k);
     const s = trendSamples.find((r) => r.week === w);
-    weekly.push({ week: w, ruleHits: trendHits.find((r) => r.week === w)?.n ?? 0, correct: s?.correct ?? 0, judged: (s?.correct ?? 0) + (s?.incorrect ?? 0) });
+    weekly.push({
+      week: w,
+      ruleHits: trendHits.find((r) => r.week === w)?.n ?? 0,
+      correct: s?.correct ?? 0,
+      judged: (s?.correct ?? 0) + (s?.incorrect ?? 0),
+      unsampledFails: trendUnsampled.find((r) => r.week === w)?.n ?? 0,
+    });
   }
   const band = (k: string) => {
     const r = compare.find((x) => x.side === k);
@@ -543,6 +558,7 @@ export async function qualityOverview(ctx: MemberContext, week?: string): Promis
     members,
     weekly,
     aiIssuesOpen: issues?.n ?? 0,
+    unsampledFails: trendUnsampled.find((r) => r.week === from)?.n ?? 0,
     sampling: { perPerson: QUALITY_PER_PERSON, aiPerShop: QUALITY_AI_PER_SHOP, reviewerCap: QUALITY_REVIEWER_CAP, settleHours: QUALITY_SETTLE_HOURS },
   };
 }
