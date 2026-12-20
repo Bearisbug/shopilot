@@ -20,6 +20,7 @@ import {
 import { v7 as uuidv7 } from "uuid";
 import type { AgentRunStep } from "../../contracts/agent";
 import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
+import type { IssueFacets } from "../../contracts/issues";
 import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
 import type { QuickReplyVariant } from "../../contracts/reception";
 
@@ -454,6 +455,12 @@ export const segment = pgTable(
     issueSummary: text("issue_summary"),
     issueCategoryId: uuid("issue_category_id").references(() => issueCategory.id, { onDelete: "set null" }),
     issueExtractedAt: ts("issue_extracted_at"),
+    /** 同一次提取写的二级类别、客户诉求（ISSUE_APPEALS 的代码）、功能 / 需求 / 竞品；为空是这一版提取之前的段 */
+    issueSubcategoryId: uuid("issue_subcategory_id").references((): AnyPgColumn => issueSubcategory.id, { onDelete: "set null" }),
+    issueAppeal: text("issue_appeal"),
+    issueFacets: jsonb("issue_facets").$type<IssueFacets>(),
+    /** 写这次提取结果的提示词版本（ISSUE_EXTRACT_VERSION）；为空是旧版提取，历史重提取按它挑段，重跑不会重复处理 */
+    issueExtractVersion: integer("issue_extract_version"),
   },
   (t) => [index("segment_conversation_idx").on(t.conversationId), index("segment_merchant_started_idx").on(t.merchantId, t.startedAt)],
 );
@@ -471,6 +478,23 @@ export const issueCategory = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("issue_category_name_uq").on(t.merchantId, t.name), uniqueIndex("issue_category_builtin_uq").on(t.merchantId).where(sql`builtin`)],
+);
+
+/** 二级问题类别：挂在一个一级类别下，商户维护；一级删除时一起删，段上的二级置空 */
+export const issueSubcategory = pgTable(
+  "issue_subcategory",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => issueCategory.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("issue_subcategory_name_uq").on(t.categoryId, t.name)],
 );
 
 export type MessagePayload = {
@@ -1642,6 +1666,8 @@ export const vocCorrection = pgTable(
     /** productSet = true 时产品改成 productId，productId 为空表示改成「未识别产品」 */
     productSet: boolean("product_set").notNull().default(false),
     productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
+    /** 改成的二级类别；为空时二级沿用 AI 的，但改了一级又没选二级时算「未细分」 */
+    subcategoryId: uuid("subcategory_id").references(() => issueSubcategory.id, { onDelete: "set null" }),
     /** 不是买家的问题：统计里剔除 */
     notBuyer: boolean("not_buyer").notNull().default(false),
     correctedBy: uuid("corrected_by").references(() => membership.id, { onDelete: "set null" }),
@@ -1691,4 +1717,72 @@ export const vocShare = pgTable(
     lastViewedAt: ts("last_viewed_at"),
   },
   (t) => [index("voc_share_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+/** 功能清单：按产品类目（product.category 的值）预置、商户可增删改名；提取时 AI 只从清单里认功能，清单外的只记名字 */
+export const vocFeature = pgTable(
+  "voc_feature",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    category: text("category").notNull(),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("voc_feature_name_uq").on(t.merchantId, t.category, t.name)],
+);
+
+/** 买家要的功能（归并后的需求）：提取时 AI 先对照已有的需求名，同一件事沿用旧名，否则新建；key 是去空白标点、小写后的名字 */
+export const vocNeed = pgTable(
+  "voc_need",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    name: text("name").notNull(),
+    key: text("key").notNull(),
+    createdAt: createdAt(),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("voc_need_key_uq").on(t.merchantId, t.key)],
+);
+
+/** 竞品（归一后的名字）：同一品牌型号的不同写法记进 aliases；key 同 voc_need */
+export const vocCompetitor = pgTable(
+  "voc_competitor",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    name: text("name").notNull(),
+    key: text("key").notNull(),
+    aliases: text("aliases").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("voc_competitor_key_uq").on(t.merchantId, t.key)],
+);
+
+/**
+ * 历史重提取：按商户、时间段把旧版提取的段用新提示词重提。每批推进游标并记数，停了从游标接着跑；
+ * 只挑 issue_extract_version 不是当前版本的段，所以重跑、并发补扫都不会重复处理
+ */
+export const issueReextractRun = pgTable(
+  "issue_reextract_run",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    fromAt: ts("from_at").notNull(),
+    toAt: ts("to_at").notNull(),
+    status: text("status", { enum: ["queued", "running", "done", "stopped"] }).notNull().default("queued"),
+    cursorStartedAt: ts("cursor_started_at"),
+    cursorId: uuid("cursor_id"),
+    done: integer("done").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    noBuyer: integer("no_buyer").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("issue_reextract_run_merchant_idx").on(t.merchantId, t.createdAt)],
 );

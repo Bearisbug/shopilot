@@ -1,10 +1,11 @@
-// 看板问题类别：管理员增删改名；内置「其他」不能改名、删除；删除类别时其中会话段改归「其他」，不重新提取。
+// 看板问题类别：管理员增删改名；内置「其他」不能改名、删除；删除类别时其中会话段改归「其他」，不重新提取，它的二级一起删除。
 import { and, asc, count, eq, isNotNull, sql } from "drizzle-orm";
 import { DEFAULT_ISSUE_CATEGORIES, ISSUE_CATEGORY_LIMIT, ISSUE_OTHER, type IssueCategory, type IssueCategoryDeleteResult, type IssueCategoryList } from "@/contracts/issues";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
 import { Problem, notAllowed, notFound } from "@/server/http/problem";
+import { subcategoriesOf } from "./catalog";
 
 const c = schema.issueCategory;
 const g = schema.segment;
@@ -41,7 +42,8 @@ export async function listIssueCategories(ctx: MemberContext): Promise<IssueCate
     .where(and(eq(g.merchantId, ctx.merchant.id), isNotNull(g.issueCategoryId)))
     .groupBy(g.issueCategoryId);
   const byId = new Map(counts.map((r) => [r.id, r.n]));
-  return { items: items.map((c) => ({ ...c, segmentCount: byId.get(c.id) ?? 0 })) };
+  const subs = await subcategoriesOf(ctx.merchant.id);
+  return { items: items.map((c) => ({ ...c, segmentCount: byId.get(c.id) ?? 0, subcategories: subs.filter((s) => s.categoryId === c.id) })) };
 }
 
 async function load(merchantId: string, id: string, tx: Executor) {

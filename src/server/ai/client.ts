@@ -141,11 +141,67 @@ const STUB_ISSUE_RULES: Array<[RegExp, string]> = [
   [/坏|故障|连不上|不能用|识别不到|broken|not working/i, "产品使用与故障"],
   [/库存|现货|有货|价格|规格|stock|price/i, "商品咨询（库存、规格、价格）"],
 ];
+/** 替身诉求：按关键词认，都不像记 other */
+const STUB_APPEAL_RULES: Array<[RegExp, string]> = [
+  [/退款|refund/i, "refund"],
+  [/换货|换一个|exchange/i, "exchange"],
+  [/维修|保修|repair|warranty/i, "repair"],
+  [/配件|少了|缺件|missing part/i, "parts"],
+  [/怎么用|怎么设置|how to|setup/i, "howto"],
+  [/到哪|进度|物流|快递|tracking|where is/i, "progress"],
+  [/优惠|券|折扣|coupon|voucher|discount/i, "promo"],
+];
+const STUB_NEED = /能不能|可不可以|可以.{0,12}吗|支持.{0,12}吗|can it|does it support|is it possible/i;
+const STUB_CANNOT = /不支持|做不到|不能|没有这个功能|not support|cannot|can't/i;
+const STUB_COMPETITOR = /(?:比|跟|和|vs\.?|than|compared (?:to|with))\s*([A-Z][A-Za-z0-9]*(?:\s+[A-Z0-9][A-Za-z0-9]*)?)/;
+
+/**
+ * 替身问题提取：按关键词归到默认类别（类别表里没有就归「其他」），总结取买家第一句；
+ * 所选类别列了二级且对话里出现某个二级名时取它；功能取买家原话里出现的清单名（有抱怨词记抱怨、有夸奖词记夸、否则记问）；
+ * 买家问「能不能 / 支持…吗」记一条需求（名字取那句话去掉标点后的前 20 字），客服说了做不到才记 cannot；
+ * 买家说「比 / 跟 / than + 大写开头的名字」记一个竞品。清单都从系统提示词里按「类别：」「二级：」「功能清单：」各行读
+ */
 function stubIssue(system: string, transcript: string): string {
-  const firstBuyer = transcript.split("\n").find((l) => l.startsWith("买家："))?.slice(3).trim() ?? "";
+  const lines = transcript.split("\n");
+  const buyerLines = lines.filter((l) => l.startsWith("买家：")).map((l) => l.slice(3).trim());
+  const agentText = lines.filter((l) => l.startsWith("客服：") || l.startsWith("AI：")).join("\n");
+  const buyer = buyerLines.join("\n");
+  const firstBuyer = buyerLines[0] ?? "";
   const listed = new Set((system.match(/类别：(.*)/)?.[1] ?? "").split("、").map((x) => x.trim()));
   const hit = STUB_ISSUE_RULES.find(([re]) => re.test(transcript))?.[1];
-  return JSON.stringify({ summary: `买家咨询：${firstBuyer.slice(0, 30) || "（无文字）"}`, category: hit && listed.has(hit) ? hit : "其他" });
+  const category = hit && listed.has(hit) ? hit : "其他";
+  const subs = system.split("\n").find((l) => l.startsWith(`二级：${category}：`))?.slice(`二级：${category}：`.length).split("、") ?? [];
+  const featureNames = system
+    .split("\n")
+    .filter((l) => l.startsWith("功能清单："))
+    .flatMap((l) => l.slice(l.indexOf("：", 5) + 1).split("、"));
+  const attitude = /不好|太差|坏了|失望|bad|poor|terrible/i.test(buyer) ? "complain" : /很好|好用|喜欢|满意|great|love|awesome/i.test(buyer) ? "praise" : "ask";
+  const features = [...new Set(featureNames)].filter((n) => n && buyer.toLowerCase().includes(n.toLowerCase())).slice(0, 6).map((name) => ({ name, attitude }));
+  const zh = (x: string) => (/[\u4e00-\u9fff]/.test(x) ? null : `[译文] ${x}`);
+  const ask = buyerLines.find((l) => STUB_NEED.test(l));
+  const cannot = STUB_CANNOT.test(agentText);
+  const needs = ask ? [{ name: [...ask.replace(/[\s\p{P}]/gu, "")].slice(0, 20).join(""), verdict: cannot ? "cannot" : "unknown", basis: cannot ? "agent" : "none", quote: ask, quote_zh: zh(ask) }] : [];
+  const rival = buyerLines.map((l) => ({ l, m: l.match(STUB_COMPETITOR) })).find((x) => x.m);
+  const competitors = rival
+    ? [
+        {
+          name: rival.m![1],
+          aspects: [/价格|便宜|贵|price|cheap/i.test(rival.l) ? "价格" : null, /画质|清晰|quality/i.test(rival.l) ? "画质" : null].filter(Boolean),
+          lean: /你们(的)?更好|还是你们|yours is better/i.test(buyer) ? "us" : /它更好|他们更好|theirs is better/i.test(buyer) ? "them" : "none",
+          quote: rival.l,
+          quote_zh: zh(rival.l),
+        },
+      ]
+    : [];
+  return JSON.stringify({
+    summary: `买家咨询：${firstBuyer.slice(0, 30) || "（无文字）"}`,
+    category,
+    subcategory: subs.find((x) => x && transcript.includes(x)) ?? null,
+    appeal: STUB_APPEAL_RULES.find(([re]) => re.test(buyer))?.[1] ?? "other",
+    features,
+    needs,
+    competitors,
+  });
 }
 
 /**
