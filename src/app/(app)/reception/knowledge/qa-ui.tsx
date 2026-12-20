@@ -4,13 +4,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon } from "lucide-react";
 import { useState } from "react";
-import { QA_STAGE_LABEL, type KnowledgeQa, type KnowledgeQaList, type QaStage } from "@/contracts/knowledge";
+import { QA_STAGE_LABEL, type KnowledgeQa, type KnowledgeQaList, type QaStage, type QaVariant } from "@/contracts/knowledge";
 import type { Product, ProductList } from "@/contracts/products";
+import type { QuickReplyLang } from "@/contracts/reception";
+import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { LANG_LABEL } from "../../wb/wb-shared";
+import { variantTags } from "./qa-variant-state";
 
 export const qaKey = ["knowledge-qa"] as const;
 export const qaItemKey = (id: string) => ["knowledge-qa-item", id] as const;
@@ -132,5 +136,28 @@ export function ProductFilter({ value, onChange, products }: { value: string; on
         </Command>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * 问答各语言版本的标签（REQ-KB-017）：组长视角带待审、已退回、未看；员工视角只列已生效的和自己补的，另标缺哪种语言
+ */
+export function VariantTags({ variants, viewer, missing = [], className }: { variants: QaVariant[]; viewer: Parameters<typeof variantTags>[1]; missing?: QuickReplyLang[]; className?: string }) {
+  const tags = variantTags(variants, viewer);
+  if (tags.length === 0 && missing.length === 0) return null;
+  return (
+    <p className={cn("flex flex-wrap gap-1", className)}>
+      {tags.map((t) => (
+        <Badge key={t.lang} tone={t.tone} dot={t.state !== null}>
+          {LANG_LABEL[t.lang]}
+          {t.state && ` ${t.state}`}
+        </Badge>
+      ))}
+      {missing.map((l) => (
+        <Badge key={`missing-${l}`} tone="warning">
+          缺{LANG_LABEL[l]}
+        </Badge>
+      ))}
+    </p>
   );
 }

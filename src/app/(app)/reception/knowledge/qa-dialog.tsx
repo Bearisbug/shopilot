@@ -28,6 +28,8 @@ import { LANG_LABEL } from "../../wb/wb-shared";
 import { LANG_DIALOG_ANCHOR, LangVersionTabs } from "../lang-versions";
 import { MarketsPicker, marketsText } from "./knowledge-ui";
 import { ProductPicker, qaItemKey, qaKey, STAGE_OPTIONS, stageText, useProducts } from "./qa-ui";
+import { PendingVariantsNotice, VariantReviewBlock } from "./qa-variant-ui";
+import { QuickFromQa } from "./quick-from-qa";
 
 /** 版本冲突或已被处置：提示刷新到最新内容 */
 function conflictText(e: unknown): string | null {
@@ -81,7 +83,8 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
   const form = useForm<QaFormValues>({ resolver: zodResolver(qaFormSchema), mode: "onTouched", defaultValues: qaToForm(qa) });
   const variants = useFieldArray({ control: form.control, name: "answerVariants" });
   const langs = variants.fields.map((f) => f.lang);
-  const [tab, setTab] = useState("default");
+  // 有客服补的版本等审时直接打开那一页
+  const [tab, setTab] = useState(() => qa?.answerVariants.find((v) => v.by && v.status === "review")?.lang ?? "default");
   const errors = form.formState.errors;
   const tabError = (t: string) => (t === "default" ? !!(errors.questions || errors.answer) : !!errors.answerVariants?.[langs.findIndex((lang) => lang === t)]);
   const tabName = (t: string) => (t === "default" ? "默认" : LANG_LABEL[t]);
@@ -161,12 +164,14 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
         defaultContent={
           <>
             {elsewhereNotice}
+            {qa && <PendingVariantsNotice variants={qa.answerVariants} onOpen={setTab} />}
             <VersionFields form={form} langs={langs} />
           </>
         }
-        renderVariant={(_, i) => (
+        renderVariant={(lang, i) => (
           <>
             {elsewhereNotice}
+            {qa && <VariantReviewBlock qa={qa} lang={lang} />}
             <VersionFields key={variants.fields[i].id} form={form} langs={langs} index={i} />
           </>
         )}
@@ -251,6 +256,11 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
             </FieldGroup>
             {(!qa || review) && <PublishSummary control={form.control} products={products.data?.items ?? []} />}
             <DialogFooter>
+              {qa?.status === "published" && (
+                <div className="me-auto">
+                  <QuickFromQa qa={qa} />
+                </div>
+              )}
               <Button type="button" variant="outline" onMouseDown={keepFocus} onClick={onClose}>
                 取消
               </Button>
