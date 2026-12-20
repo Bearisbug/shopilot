@@ -10,6 +10,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
@@ -67,8 +68,8 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
   const extracted = v.segments - v.pending;
   const description =
     view === "all"
-      ? `${num(v.segments)} 段有买家发言 · AI 已提取 ${num(extracted)} 段，每段一句话总结归到一个类别`
-      : `${num(v.segments)} 段转人工的 AI 接待段 · 按问题类别与转人工原因`;
+      ? `${num(v.segments)} 段有买家发言，AI 已提取 ${num(extracted)} 段`
+      : `${num(v.segments)} 段转人工的 AI 接待段，按问题类别与转人工原因`;
 
   return (
     <Block
@@ -76,6 +77,7 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
       icon={MessageSquareTextIcon}
       title="问题与转人工原因"
       description={description}
+      hint="买家停止发言 30 分钟后，AI 给每段写一句问题总结并归到一个类别，约 10 分钟一轮。"
       actions={
         <>
           <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={view} onValueChange={(x) => x && setView(x as IssueView)} aria-label="统计哪些会话段">
@@ -108,12 +110,12 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
           <IssueTrend stats={v} nameOf={nameOf} />
         </div>
       )}
-      {v.pending > 0 && extracted > 0 && <p className="mt-3 text-xs leading-5 text-balance text-muted-foreground tabular-nums">另有 {num(v.pending)} 段还没提取：买家停止发言 30 分钟后由 AI 提取，约 10 分钟一轮。</p>}
+      {v.pending > 0 && extracted > 0 && <p className="type-note mt-group text-balance tabular-nums">另有 {num(v.pending)} 段还没提取。</p>}
 
       {view === "handoff" && v.segments > 0 && (
-        <div className="mt-5 border-t border-border pt-4">
+        <div className="mt-group border-t border-line pt-group">
           <h4 className="text-sm leading-6 font-semibold">转人工原因</h4>
-          <p className="mb-3 text-xs leading-5 text-balance text-muted-foreground tabular-nums">{num(d.handoffReasons.reduce((s, r) => s + r.count, 0))} 段 · 每段取最后一次转人工的原因</p>
+          <p className="type-note mb-3 text-balance tabular-nums">{num(d.handoffReasons.reduce((s, r) => s + r.count, 0))} 段，每段取最后一次转人工的原因</p>
           <HandoffReasonsChart rows={d.handoffReasons} />
         </div>
       )}
@@ -136,8 +138,8 @@ function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["is
           <TableHeader>
             <TableRow>
               <TableHead>类别</TableHead>
-              <TableHead className="text-right">会话段</TableHead>
-              <TableHead className="text-right">占比</TableHead>
+              <TableHead numeric>会话段</TableHead>
+              <TableHead numeric>占比</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -148,14 +150,13 @@ function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["is
                     {nameOf(r.categoryId)}
                   </Button>
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{num(r.count)}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">{Math.round((r.count / total) * 100)}%</TableCell>
+                <TableCell numeric>{num(r.count)}</TableCell>
+                <TableCell numeric className="text-muted-foreground">{Math.round((r.count / total) * 100)}%</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
-      <p className="mt-2 text-xs leading-5 text-balance text-muted-foreground">点类别名查看这些会话段的一句话总结。</p>
     </div>
   );
 }
@@ -210,11 +211,11 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
                   日期
                 </TableHead>
                 {series.map((s) => (
-                  <TableHead key={s.key} scope="col" className="sticky top-0 z-20 bg-card text-right">
+                  <TableHead key={s.key} scope="col" numeric className="sticky top-0 z-20 bg-card">
                     {s.label}
                   </TableHead>
                 ))}
-                <TableHead scope="col" className="sticky top-0 z-20 bg-card text-right">
+                <TableHead scope="col" numeric className="sticky top-0 z-20 bg-card">
                   合计
                 </TableHead>
               </TableRow>
@@ -226,11 +227,11 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
                     {r.date}
                   </TableHead>
                   {r.values.map((x, i) => (
-                    <TableCell key={series[i].key} className="text-right tabular-nums">
+                    <TableCell key={series[i].key} numeric>
                       {x || <span className="text-muted-foreground">0</span>}
                     </TableCell>
                   ))}
-                  <TableCell className="text-right tabular-nums">{r.values.reduce((a, b) => a + b, 0)}</TableCell>
+                  <TableCell numeric>{r.values.reduce((a, b) => a + b, 0)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -285,7 +286,7 @@ function SegmentList({ categoryId, view, rangeQs, tz }: { categoryId: string; vi
             <div className="min-w-0 flex-1">
               <p className="text-sm [overflow-wrap:anywhere]">{it.summary ?? <span className="text-muted-foreground">（没有总结）</span>}</p>
               <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                {inTz(it.startedAt, tz)} · {it.shopName} · {it.buyerName}
+                <Facts items={[inTz(it.startedAt, tz), it.shopName, it.buyerName]} />
               </p>
             </div>
             <Button asChild variant="ghost" size="sm" className="shrink-0">

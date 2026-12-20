@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
+import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MIN_SAMPLE, type DashboardPlatformMetric, type DashboardResponse, type Ratio } from "@/contracts/dashboard";
@@ -85,12 +86,8 @@ export function KpiSummary({ d, className }: { d: DashboardResponse; className?:
         hue="purple"
         label="AI 独立解决"
         value={<RateValue r={k.aiResolved} />}
-        note={
-          <>
-            <span className="block">{k.aiResolved.rate === null ? insufficient(k.aiResolved) : `${num(k.aiResolved.num)} 段，未经人工即结束`}</span>
-            <span className="block">分母：已结束的 AI 接待段 {num(k.aiResolved.den)}</span>
-          </>
-        }
+        note={k.aiResolved.rate === null ? insufficient(k.aiResolved) : `${num(k.aiResolved.num)} / ${num(k.aiResolved.den)} 段未经人工即结束`}
+        hint={`分母是已结束的 AI 接待段（本期 ${num(k.aiResolved.den)} 段），未经人工即结束的算独立解决。`}
       />
       <Kpi
         className={SUMMARY.cell}
@@ -98,12 +95,8 @@ export function KpiSummary({ d, className }: { d: DashboardResponse; className?:
         hue="blue"
         label="人工首响平均"
         value={replyTime(k.firstReplyAvgSec)}
-        note={
-          <>
-            <span className="block">买家等人工到首次人工回复，含平台后台回复</span>
-            <span className="block">只累计工作时段 · 样本 {num(k.firstReplySamples)} 段</span>
-          </>
-        }
+        note={`样本 ${num(k.firstReplySamples)} 段`}
+        hint="买家等人工到首次人工回复，含平台后台回复；只累计工作时段。"
       />
       <Kpi
         className={SUMMARY.cell}
@@ -111,12 +104,8 @@ export function KpiSummary({ d, className }: { d: DashboardResponse; className?:
         hue="teal"
         label="12 小时回复率"
         value={<RateValue r={k.replied12h} />}
-        note={
-          <>
-            <span className="block">{k.replied12h.rate === null ? insufficient(k.replied12h) : `${num(k.replied12h.num)} / ${num(k.replied12h.den)} 段在买家首条消息后 12 小时内回复`}</span>
-            <span className="block">人工、AI 与平台后台回复都算</span>
-          </>
-        }
+        note={k.replied12h.rate === null ? insufficient(k.replied12h) : `${num(k.replied12h.num)} / ${num(k.replied12h.den)} 段 12 小时内回复`}
+        hint="买家首条消息后 12 小时内有回复的会话段占比；人工、AI 与平台后台回复都算。"
       />
       <Kpi
         className={SUMMARY.cell}
@@ -164,7 +153,8 @@ export function TrendPanel({ d, canConnect, className }: { d: DashboardResponse;
     <Block
       icon={ChartColumn}
       title="每日会话段去向"
-      description="按会话段开始的日期；依次按 AI 独立解决、转人工、Shopilot 回复、平台后台回复判定"
+      description="按会话段开始的日期"
+      hint="每段只归一种去向，依次按 AI 独立解决、转人工、Shopilot 回复、平台后台回复判定。"
       className={cn("flex flex-col", className)}
     >
       {d.shopCount === 0 ? (
@@ -274,23 +264,27 @@ export function DraftsPanel({ d, className }: { d: DashboardResponse; className?
           </ul>
           <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-4 @sm:col-span-2 @lg:grid-cols-2 @3xl:col-span-1 @3xl:grid-cols-1 @3xl:content-center @3xl:self-stretch @3xl:border-t-0 @3xl:border-s @3xl:ps-6 @3xl:pt-0 @5xl:grid-cols-2">
             <div className="min-w-0">
-              <dt className="text-[13px] leading-5 font-medium text-muted-foreground">采纳率</dt>
+              <dt className="flex items-center gap-1.5 text-[13px] leading-5 font-medium text-muted-foreground">
+                采纳率
+                <HintIcon label="采纳率的算法">采纳率 =（原样 + 改后）/（原样 + 改后 + 忽略）</HintIcon>
+              </dt>
               <dd className="text-lg leading-7 font-semibold tabular-nums">
                 <RateValue r={dr.adoptionRate} />
               </dd>
-              <dd className="text-xs leading-5 text-balance text-muted-foreground tabular-nums">
-                采纳率 =（原样 + 改后）/（原样 + 改后 + 忽略）= {num(adopted)} / {num(dr.adoptionRate.den)}
-                {dr.adoptionRate.rate === null ? `，${insufficient(dr.adoptionRate)}` : ` = ${pct(dr.adoptionRate)}%`}
+              <dd className="type-note text-balance tabular-nums">
+                {num(adopted)} / {num(dr.adoptionRate.den)} 张{dr.adoptionRate.rate === null && `，${insufficient(dr.adoptionRate)}`}
               </dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-[13px] leading-5 font-medium text-muted-foreground">被改写率</dt>
+              <dt className="flex items-center gap-1.5 text-[13px] leading-5 font-medium text-muted-foreground">
+                被改写率
+                <HintIcon label="被改写率的算法">被改写率 = 改后 /（原样 + 改后）</HintIcon>
+              </dt>
               <dd className="text-lg leading-7 font-semibold tabular-nums">
                 <RateValue r={dr.editRate} />
               </dd>
-              <dd className="text-xs leading-5 text-balance text-muted-foreground tabular-nums">
-                被改写率 = 改后 /（原样 + 改后）= {num(dr.editedSent)} / {num(adopted)}
-                {dr.editRate.rate === null ? `，${insufficient(dr.editRate)}` : ` = ${pct(dr.editRate)}%`}
+              <dd className="type-note text-balance tabular-nums">
+                {num(dr.editedSent)} / {num(adopted)} 张{dr.editRate.rate === null && `，${insufficient(dr.editRate)}`}
               </dd>
             </div>
           </dl>
@@ -343,17 +337,8 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
       icon={shopee ? ShoppingBagIcon : Music2Icon}
       hue={shopee ? "orange" : "cyan"}
       title={shopee ? "Shopee · 平台口径" : "TikTok Shop · 平台口径"}
-      description={
-        <>
-          {shopee ? `${basis ?? "账户健康当期值，不随周期变化"}；目标由平台按店给出` : `回复率 = ${basis ?? "24 小时内首次响应的会话占比"}`}
-          {rows.length > 0 && (
-            <>
-              <br />
-              {latest ? `更新于 ${inTz(latest, tz)} · 每小时刷新` : "还没有取到平台数据 · 每小时刷新"}
-            </>
-          )}
-        </>
-      }
+      description={rows.length > 0 ? (latest ? `更新于 ${inTz(latest, tz)}，每小时刷新` : "还没有取到平台数据，每小时刷新") : undefined}
+      hint={shopee ? `回复率取${basis ?? "账户健康当期值，不随周期变化"}；目标由平台按店给出。` : `回复率 = ${basis ?? "24 小时内首次响应的会话占比"}。`}
     >
       {rows.length === 0 ? (
         <Vacant icon={StoreIcon} title={`范围内没有 ${shopee ? "Shopee" : "TikTok Shop"} 店铺`} />
@@ -364,7 +349,7 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
               <TableRow>
                 <TableHead>店铺</TableHead>
                 {cols.map((c) => (
-                  <TableHead key={c} className={c === "状态" ? undefined : "text-right"}>
+                  <TableHead key={c} numeric={c !== "状态"}>
                     {c}
                   </TableHead>
                 ))}
@@ -374,19 +359,19 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
               {rows.map((m) => (
                 <TableRow key={m.shopId} className="h-11">
                   <TableCell className="max-w-56 whitespace-normal [overflow-wrap:anywhere]">{m.shopName}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmtRate(m.value)}</TableCell>
+                  <TableCell numeric>{fmtRate(m.value)}</TableCell>
                   {shopee ? (
                     <>
-                      <TableCell className="text-right tabular-nums">{typeof m.target === "number" ? `≥ ${m.target}%` : "—"}</TableCell>
+                      <TableCell numeric>{typeof m.target === "number" ? `≥ ${m.target}%` : "—"}</TableCell>
                       <TableCell>
                         <MetricStatus m={m} />
                       </TableCell>
                     </>
                   ) : (
                     <>
-                      <TableCell className="text-right tabular-nums">{m.responseTimeMins === null || m.responseTimeMins === undefined ? "—" : `${m.responseTimeMins} 分`}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmtRate(m.satisfaction)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{m.sessions === null || m.sessions === undefined ? "—" : num(m.sessions)}</TableCell>
+                      <TableCell numeric>{m.responseTimeMins === null || m.responseTimeMins === undefined ? "—" : `${m.responseTimeMins} 分`}</TableCell>
+                      <TableCell numeric>{fmtRate(m.satisfaction)}</TableCell>
+                      <TableCell numeric>{m.sessions === null || m.sessions === undefined ? "—" : num(m.sessions)}</TableCell>
                     </>
                   )}
                 </TableRow>
@@ -438,7 +423,8 @@ export function PeoplePanel({ d, canSeeTeam }: { d: DashboardResponse; canSeeTea
       level={3}
       icon={UsersIcon}
       title="按人统计"
-      description="按会话段首个认领人统计；首响与 12 小时回复率只算本人在 Shopilot 的回复，平台接口不暴露子账号"
+      description="按会话段首个认领人统计"
+      hint={`首响与 12 小时回复率只算本人在 Shopilot 的回复，平台接口不暴露子账号。首响只累计工作时段，工作时间外开始、上班前已回复的段不计入；比率的分母不足 ${MIN_SAMPLE} 时显示「数据不足」。`}
       actions={
         canSeeTeam && (
           <Button asChild variant="outline" size="sm">
@@ -453,14 +439,13 @@ export function PeoplePanel({ d, canSeeTeam }: { d: DashboardResponse; canSeeTea
       {d.people.length === 0 ? (
         <Vacant icon={UsersIcon} title="这个范围内还没有人工处理" description="成员认领会话、转交会话或解决工单后出现在这里。" />
       ) : (
-        <>
-          <div className="@container -mx-2">
+        <div className="@container -mx-2">
             <Table className={STACK_BELOW_LG} style={stackLabels(PEOPLE_COLS)}>
               <TableHeader>
                 <TableRow>
                   <TableHead>客服</TableHead>
                   {PEOPLE_COLS.map((c) => (
-                    <TableHead key={c} className="text-right">
+                    <TableHead key={c} numeric>
                       {c}
                     </TableHead>
                   ))}
@@ -480,24 +465,22 @@ export function PeoplePanel({ d, canSeeTeam }: { d: DashboardResponse; canSeeTea
                         <span className="min-w-0 max-w-56 [overflow-wrap:anywhere]">{p.name}</span>
                       </span>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{num(p.segments)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{replyTime(p.firstReplyAvgSec)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell numeric>{num(p.segments)}</TableCell>
+                    <TableCell numeric>{replyTime(p.firstReplyAvgSec)}</TableCell>
+                    <TableCell numeric>
                       <RateCell r={p.replied12h} />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell numeric>
                       <RateCell r={p.transferRate} />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell numeric>
                       <RateCell r={p.ticketsOnTimeRate} />
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </div>
-          <p className="mt-3 max-w-prose text-xs leading-5 text-pretty text-muted-foreground">首响只累计工作时段，工作时间外开始、上班前已回复的段不计入；比率的分母不足 {MIN_SAMPLE} 时显示「数据不足」。</p>
-        </>
+        </div>
       )}
     </Block>
   );
@@ -518,8 +501,8 @@ export function TicketStats({ d }: { d: DashboardResponse }) {
         value={<RateValue r={t.onTimeRate} />}
         note={t.onTimeRate.rate === null ? `已解决 ${num(t.resolved)} 张，${insufficient(t.onTimeRate)}${noDue}` : `已解决 ${num(t.resolved)} 张，按时 ${num(t.onTimeRate.num)} 张${noDue}`}
       />
-      <Kpi icon={TimerIcon} hue="blue" label="解决时长中位" value={t.resolveMedianSec === null ? "—" : duration(t.resolveMedianSec)} note="从建单到已解决" />
-      <Kpi icon={ZapIcon} hue="purple" label="超时后被平台自动处理" value={`${num(t.platformAutoHandled)} 次`} note="Shopilot 推断：截止后由平台事件解决" />
+      <Kpi icon={TimerIcon} hue="blue" label="解决时长中位" value={t.resolveMedianSec === null ? "—" : duration(t.resolveMedianSec)} hint="从建单到已解决。" />
+      <Kpi icon={ZapIcon} hue="purple" label="超时后被平台自动处理" value={`${num(t.platformAutoHandled)} 次`} hint="Shopilot 推断：截止后由平台事件解决。" />
     </KpiStrip>
   );
 }
@@ -539,7 +522,8 @@ export function TicketTypesPanel({ d }: { d: DashboardResponse }) {
       level={3}
       icon={ClipboardCheckIcon}
       title="按类型的时限达成"
-      description={`已解决 ${num(d.tickets.resolved)} 张；平台类型按平台截止算，手动类型按商户时限算，没有截止时间的单列`}
+      description={`已解决 ${num(d.tickets.resolved)} 张`}
+      hint="平台类型按平台截止算，手动类型按商户时限算，没有截止时间的单列。"
       actions={rows.length > 0 && <Legend items={TYPE_SERIES.map((s) => s.label)} />}
     >
       {rows.length === 0 ? (
