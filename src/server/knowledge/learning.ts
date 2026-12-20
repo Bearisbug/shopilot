@@ -26,7 +26,8 @@ import { db, schema, type Executor } from "@/server/db/client";
 import { enqueue } from "@/server/jobs/boss";
 import { Problem, conflict, notFound, validation } from "@/server/http/problem";
 import { identifyProductsWithBasis, type ProductBasis } from "@/server/products/dictionary";
-import { checkCardRefs, insertCard, needsEmbed, tryEmbedCard, writeCardVersion } from "./card-store";
+import { cardContentOf, checkCardRefs, insertCard, needsEmbed, tryEmbedCard, writeCardVersion } from "./card-store";
+import { fillScriptMeanings } from "./card-scripts";
 import { sentCases } from "./card-review";
 import { proposalHash, retestProposal, type TaskRow } from "./retest";
 import { sampledCard } from "@/contracts/kb-policy";
@@ -438,13 +439,15 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
       (row.retest.targetVersion == null ? await cardChangedSince(target.id, row.retest.at) : target.version !== row.retest.targetVersion);
     throw conflict(cardChanged ? "要改的经验卡在复测后被改过，请重新复测。" : "内容改过后还没复测通过，请先复测。", { retestPassed: row.retest?.passed ?? false }, "retest_required");
   }
-  const vec = needsEmbed(target, body.card) ? await tryEmbedCard(body.card) : undefined;
+  // 审核表单只带话术原文：发布前补中文释义，没改的话术沿用原卡的释义（复测指纹按表单内容算，不含释义）
+  const content = await fillScriptMeanings(target ? cardContentOf(target) : null, body.card);
+  const vec = needsEmbed(target, content) ? await tryEmbedCard(content) : undefined;
   const author = { kind: "member" as const, memberId: ctx.membership.id };
   const now = new Date();
   const updated = await db().transaction(async (tx) => {
     let card = target
-      ? await writeCardVersion(tx, { row: target, content: body.card, author, vec, learningTaskId: row.id, note: confirmer ? `客服 ${ctx.user.name} 确认发布` : "学习任务审核后发布" })
-      : await insertCard(tx, { merchantId: ctx.merchant.id, content: body.card, author, vec: vec ?? { embedding: null, embeddingModel: null }, learningTaskId: row.id });
+      ? await writeCardVersion(tx, { row: target, content, author, vec, learningTaskId: row.id, note: confirmer ? `客服 ${ctx.user.name} 确认发布` : "学习任务审核后发布" })
+      : await insertCard(tx, { merchantId: ctx.merchant.id, content, author, vec: vec ?? { embedding: null, embeddingModel: null }, learningTaskId: row.id });
     if (confirmer) {
       [card] = await tx
         .update(schema.experienceCard)

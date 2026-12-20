@@ -95,7 +95,8 @@ function useReplyDialog() {
 /** 本人能加哪些范围（RULE-KB-012）：员工只能自己用；组长自己用或全组；管理员三种都行 */
 type Role = Me["active"]["role"];
 function scopesFor(role: Role): QuickReplyScope[] {
-  return role === "admin" ? ["merchant", "team", "personal"] : role === "lead" ? ["team", "personal"] : ["personal"];
+  // 「组」按组长的负责店铺划分，管理员没有负责店铺，不给选全组
+  return role === "admin" ? ["merchant", "personal"] : role === "lead" ? ["team", "personal"] : ["personal"];
 }
 const SCOPE_HINT: Record<QuickReplyScope, string> = {
   personal: "只有你自己在工作台里能选到。",

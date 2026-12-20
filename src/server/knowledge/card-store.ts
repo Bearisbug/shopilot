@@ -158,5 +158,21 @@ export async function writeCardVersion(
     benefits: input.benefits?.length ? input.benefits : null,
     retest: input.retest ?? null,
   });
+  await followQuickReplySteps(tx, input.row, input.content);
   return updated;
+}
+
+/**
+ * 从这张卡某一步加的快捷回复跟着步骤走（REQ-KB-019）：步骤挪动、前面插入或删掉步骤后，按原来那一步的正文找到它的新步号改过去；
+ * 找不到（那一步改写或删掉了）保持原步号
+ */
+async function followQuickReplySteps(tx: Executor, row: CardRow, content: CardContent) {
+  const qr = schema.quickReply;
+  const linked = await tx.select({ id: qr.id, step: qr.sourceStep }).from(qr).where(eq(qr.sourceCardId, row.id));
+  for (const l of linked) {
+    const text = l.step ? row.steps[l.step - 1]?.text.trim() : undefined;
+    if (!text || content.steps[l.step! - 1]?.text.trim() === text) continue;
+    const at = content.steps.findIndex((st) => st.text.trim() === text);
+    if (at >= 0) await tx.update(qr).set({ sourceStep: at + 1 }).where(eq(qr.id, l.id));
+  }
 }

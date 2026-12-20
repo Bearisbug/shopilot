@@ -227,7 +227,12 @@ function TaskDetail({ me, t, runs }: { me: Me; t: LearningTask; runs: AgentRunVi
               {t.retest && <RetestBlock t={t} tz={tz} />}
             </Section>
           )}
-          {t.status === "pending_review" && <ReviewForm key={t.version} me={me} t={t} />}
+          {t.status === "pending_review" &&
+            (me.active.permissions.includes("knowledge.manage") || t.assignee?.id === me.active.membershipId ? (
+              <ReviewForm key={t.version} me={me} t={t} />
+            ) : (
+              <Notice tone="info">这条已经{t.assignee ? `交给 ${t.assignee.name}` : "交给组长"}处理，你这里只能查看。</Notice>
+            ))}
           {t.status === "failed" && <FailedActions t={t} />}
         </div>
       </div>

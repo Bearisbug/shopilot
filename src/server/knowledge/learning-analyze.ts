@@ -25,6 +25,7 @@ import {
   zCardContent,
   type CardBenefit,
   type CardContent,
+  type CardScript,
   type Diagnosis,
   type LearningRetest,
   type LearningSimilar,
@@ -92,6 +93,12 @@ async function neighbors(task: TaskRow, market: string | null): Promise<{ cards:
   };
 }
 
+/** 原卡里正文相同的那一步的话术 */
+function scriptsOf(base: CardContent | null, text: string): { scripts?: CardScript[] } {
+  const hit = base?.steps.find((st) => st.text.trim() === text.trim() && st.scripts?.length);
+  return hit ? { scripts: hit.scripts } : {};
+}
+
 /**
  * 模型写的卡转成卡内容：超长的截断、多出的条目丢掉、跳转不合法的分支丢掉。
  * 改已有卡（base）时适用范围不由模型改：产品、阶段、站点、标签、关联问答都沿用原卡——Agent 改卡复测通过即生效，
@@ -120,8 +127,8 @@ export function cardFromModel(raw: unknown, original: CardContent | null, codeTo
     steps: steps.map((s, i) => ({
       text: s.text,
       qaIds: base ? stepQaFrom(base, i, stepCount) : [],
-      // 话术跟着步号沿用原卡（模型不写话术）
-      ...(base?.steps[i]?.scripts?.length ? { scripts: base.steps[i].scripts } : {}),
+      // 模型不写话术：步骤正文和原卡某一步一样才沿用那一步的话术，插入、改写过的步骤不带，免得话术挂错步
+      ...scriptsOf(base, s.text),
       branches: s.rawBranches
         .map((b) => (b ?? {}) as Record<string, unknown>)
         .filter((b) => (BRANCH_ACTIONS as readonly string[]).includes(String(b.action)))
@@ -480,10 +487,10 @@ export async function pickCandidates(merchantId: string, limit = PICK_PER_MERCHA
 const cosineDistance = (a: number[], b: number[]) => 1 - a.reduce((sum, x, i) => sum + x * (b[i] ?? 0), 0);
 
 /**
- * 同一问题聚类（REQ-KB-013）：同阶段、买家最后一句的向量余弦距离不超过 LEARNING_CLUSTER_MAX_DISTANCE 的归为一类，按分数从高到低贪心归类，
+ * 同一问题聚类（REQ-KB-013）：同店铺、同阶段（不跨店合并，任务按店铺给组长和确认人看）、买家最后一句的向量余弦距离不超过 LEARNING_CLUSTER_MAX_DISTANCE 的归为一类，按分数从高到低贪心归类，
  * 每类第一个（分最高的）做代表。向量化失败时不聚类，一段一类。stub 下用确定性替身向量。
  */
-export async function clusterCandidates<T extends { stage: string; text: string }>(items: T[]): Promise<T[][]> {
+export async function clusterCandidates<T extends { stage: string; shopId: string; text: string }>(items: T[]): Promise<T[][]> {
   let vecs: number[][] | null = null;
   try {
     vecs = await embedTexts(items.map((x) => x.text || "（空）"));
@@ -492,7 +499,7 @@ export async function clusterCandidates<T extends { stage: string; text: string 
   }
   const clusters: Array<{ head: number; members: T[] }> = [];
   items.forEach((item, i) => {
-    const hit = vecs && item.text ? clusters.find((c) => items[c.head].stage === item.stage && items[c.head].text && cosineDistance(vecs![c.head], vecs![i]) <= LEARNING_CLUSTER_MAX_DISTANCE) : undefined;
+    const hit = vecs && item.text ? clusters.find((c) => items[c.head].stage === item.stage && items[c.head].shopId === item.shopId && items[c.head].text && cosineDistance(vecs![c.head], vecs![i]) <= LEARNING_CLUSTER_MAX_DISTANCE) : undefined;
     if (hit) hit.members.push(item);
     else clusters.push({ head: i, members: [item] });
   });
@@ -510,13 +517,13 @@ export async function pickLearning(data: Record<string, unknown> = {}): Promise<
     .where(and(eq(schema.merchant.status, "active"), only ? eq(schema.merchant.id, only) : undefined));
   let picked = 0;
   for (const m of merchants) {
-    const loaded: Array<{ segmentId: string; stage: string; conv: typeof CONV.$inferSelect; rows: MessageRowT[]; text: string }> = [];
+    const loaded: Array<{ segmentId: string; stage: string; shopId: string; conv: typeof CONV.$inferSelect; rows: MessageRowT[]; text: string }> = [];
     for (const cand of await pickCandidates(m.id)) {
       const [conv] = await db().select().from(CONV).where(eq(CONV.id, cand.conversationId)).limit(1);
       if (!conv) continue;
       const rows = (await db().select().from(schema.message).where(and(eq(schema.message.conversationId, cand.conversationId), eq(schema.message.segmentId, cand.segmentId))).orderBy(desc(schema.message.sentAt), desc(schema.message.createdAt)).limit(SNAPSHOT_MAX)).reverse();
       if (!rows.some((r) => r.senderRole === "buyer")) continue;
-      loaded.push({ segmentId: cand.segmentId, stage: cand.stage, conv, rows, text: buyerTextsOf(rows).at(-1) ?? "" });
+      loaded.push({ segmentId: cand.segmentId, stage: cand.stage, shopId: conv.shopId, conv, rows, text: buyerTextsOf(rows).at(-1) ?? "" });
     }
     for (const group of await clusterCandidates(loaded)) {
       const [head, ...rest] = group;

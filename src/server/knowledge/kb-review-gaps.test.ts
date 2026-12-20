@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { zCardContent } from "@/contracts/cards";
+import { zCardContent, type LearningMessage } from "@/contracts/cards";
 import { sampledCard } from "@/contracts/kb-policy";
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 import { stubCompare } from "./qa-variants";
+import { simInputOf } from "./retest";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
@@ -37,6 +38,15 @@ describe("语言版本 stub 比对", () => {
     expect(r.consistent).toBe(false);
     expect(r.diffs).toEqual(["主回复里有「7」，这一版没有", "这一版写了「14」，主回复里没有"]);
     expect(r.back).toBe("【回译】Refund within 14 days");
+  });
+});
+
+describe("同题合成任务的模拟出稿", () => {
+  it("只用主段：合进来的其他买家的话不进对话，问题取主段最后一句", () => {
+    const m = (id: string, from: LearningMessage["from"], text: string) => ({ id, from, type: "text", text, at: "2026-12-20T00:00:00.000Z", selected: false });
+    const r = simInputOf({ testQuestion: null, messages: [m("1", "buyer", "耳机充不进电"), m("2", "seller", "换根线试试"), m("merged-x", "system", "（同一问题的第 2 段会话）"), m("3", "buyer", "别人的问题")] });
+    expect(r.question).toBe("耳机充不进电");
+    expect(r.conversation.map((t) => t.text)).toEqual(["耳机充不进电"]);
   });
 });
 
@@ -249,6 +259,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
 
   it("快捷回复三级范围：员工只能加自己的；组长的全组按负责店铺可见；自己的只有本人看到；用一次记一次", async () => {
     expect((await problemOf(quick.createQuickReply(agent, { title: "员工全组", stage: "any", text: "x", scope: "team" }))).status).toBe(403);
+    expect((await problemOf(quick.createQuickReply(admin, { title: "管理员全组", stage: "any", text: "x", scope: "team" }))).status).toBe(403);
     const mine = await quick.createQuickReply(agent, { title: "员工自己的", stage: "any", text: "您好" });
     expect(mine).toMatchObject({ scope: "personal", mine: true, canEdit: true });
     const team = await quick.createQuickReply(lead, { title: "组长全组", stage: "any", text: "请稍等" });
@@ -278,13 +289,28 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     expect(d.listings).toEqual([]);
   });
 
-  it("同一问题聚类：同阶段、意思相近的合成一类，阶段不同不合", async () => {
+  it("同一问题聚类：同店铺、同阶段、意思相近的合成一类；阶段不同、店铺不同都不合", async () => {
     const groups = await analyze.clusterCandidates([
-      { stage: "aftersale", text: "耳机充不进电怎么办" },
-      { stage: "aftersale", text: "耳机充不进电怎么办？" },
-      { stage: "presale", text: "耳机充不进电怎么办" },
-      { stage: "aftersale", text: "什么时候发货" },
+      { stage: "aftersale", shopId: "a", text: "耳机充不进电怎么办" },
+      { stage: "aftersale", shopId: "a", text: "耳机充不进电怎么办？" },
+      { stage: "presale", shopId: "a", text: "耳机充不进电怎么办" },
+      { stage: "aftersale", shopId: "b", text: "耳机充不进电怎么办" },
+      { stage: "aftersale", shopId: "a", text: "什么时候发货" },
     ]);
-    expect(groups.map((g) => g.length)).toEqual([2, 1, 1]);
+    expect(groups.map((g) => g.length)).toEqual([2, 1, 1, 1]);
+  });
+
+  it("从卡某一步加的快捷回复跟着步骤走：前面插入一步后改到新步号", async () => {
+    const steps = [
+      { text: "确认订单号", branches: [], qaIds: [] },
+      { text: "请买家发照片", branches: [], qaIds: [], scripts: [{ lang: "en" as const, text: "Please send a photo" }] },
+    ];
+    const content = { title: "破损处理", productIds: [], stage: "aftersale" as const, markets: ["ALL" as const], tags: [], conditions: ["买家说收到破损"], conditionMode: "all" as const, steps, tips: null, qaIds: [] };
+    const created = await cards.createCard(admin, content);
+    const q = await quick.createQuickReply(admin, { title: "破损发照片", stage: "aftersale", sourceCardId: created.card.id, sourceStep: 2 });
+    await cards.updateCard(admin, created.card.id, { version: created.card.version, card: { ...content, steps: [{ text: "先安抚买家", branches: [], qaIds: [] }, ...steps] } });
+    const [row] = await db().select().from(schema.quickReply).where(eq(schema.quickReply.id, q.id));
+    expect(row.sourceStep).toBe(3);
+    expect((await quick.listQuickReplies(admin)).items.find((x) => x.id === q.id)).toMatchObject({ text: "Please send a photo", source: { label: "经验卡《破损处理》第 3 步" } });
   });
 });

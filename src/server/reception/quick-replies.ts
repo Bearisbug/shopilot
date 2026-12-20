@@ -22,6 +22,8 @@ const defaultScope = (ctx: MemberContext): QuickReplyScope => (isAdmin(ctx) ? "m
 function checkScope(ctx: MemberContext, scope: QuickReplyScope) {
   if (scope === "merchant" && !isAdmin(ctx)) throw forbidden("只有管理员能加给全商户用的快捷回复。");
   if (scope === "team" && ctx.membership.role === "agent") throw forbidden("员工只能加自己用的快捷回复。");
+  // 「组」按加的人的负责店铺划分，管理员没有负责店铺，加了谁都用不上
+  if (scope === "team" && isAdmin(ctx)) throw forbidden("管理员请加给全商户或只自己用；全组的由组长按负责店铺加。");
 }
 
 /** 本人能用的：全商户的、负责店铺与组有交集的全组的、自己加的；管理员能看到全部（含别人自己用的，便于清理） */
