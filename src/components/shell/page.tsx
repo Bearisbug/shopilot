@@ -3,7 +3,7 @@
 import { PageActionSlot } from "./app-shell";
 import { CircleAlertIcon, InfoIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, ViewTransition } from "react";
 import type { Me } from "@/contracts/auth";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -272,38 +272,49 @@ export function LoadingRows({ rows = 6 }: { rows?: number }) {
 export function RouteSkeleton({ aside = false, settings = false }: { aside?: boolean; settings?: boolean }) {
   const bar = "animate-none bg-muted motion-safe:animate-pulse";
   return (
-    <PageScroll>
-      <div aria-busy="true" className={settings ? "mx-auto xl:max-w-[calc(200px+1.5rem+48rem+1.5rem+20rem)]" : undefined}>
-        <span className="sr-only">正在打开页面</span>
-        <div className="pb-3 md:pb-4" aria-hidden>
-          <Skeleton className={cn(bar, "h-9 w-40")} />
-          <Skeleton className={cn(bar, "h-4 w-64 max-w-full md:mt-0.5 md:h-5")} />
-        </div>
-        {settings ? (
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-6" aria-hidden>
-            <div className="flex min-w-0 gap-1 lg:flex-col">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className={cn(bar, "h-10 w-full min-w-0")} />
-              ))}
-            </div>
-            <LoadingRows />
+    <SkeletonReveal>
+      <PageScroll>
+        <div aria-busy="true" className={settings ? "mx-auto xl:max-w-[calc(200px+1.5rem+48rem+1.5rem+20rem)]" : undefined}>
+          <span className="sr-only">正在打开页面</span>
+          <div className="pb-3 md:pb-4" aria-hidden>
+            <Skeleton className={cn(bar, "h-9 w-40")} />
+            <Skeleton className={cn(bar, "h-4 w-64 max-w-full md:mt-0.5 md:h-5")} />
           </div>
-        ) : aside ? (
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)] xl:gap-6" aria-hidden>
-            <div className="flex min-w-0 gap-1 xl:flex-col">
-              {Array.from({ length: 5 }, (_, i) => (
-                <Skeleton key={i} className={cn(bar, "h-9 w-28 min-w-0 xl:h-13.5 xl:w-full")} />
-              ))}
-            </div>
-            <Panel as="div">
+          {settings ? (
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-6" aria-hidden>
+              <div className="flex min-w-0 gap-1 lg:flex-col">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className={cn(bar, "h-10 w-full min-w-0")} />
+                ))}
+              </div>
               <LoadingRows />
-            </Panel>
-          </div>
-        ) : (
-          <LoadingRows />
-        )}
-      </div>
-    </PageScroll>
+            </div>
+          ) : aside ? (
+            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)] xl:gap-6" aria-hidden>
+              <div className="flex min-w-0 gap-1 xl:flex-col">
+                {Array.from({ length: 5 }, (_, i) => (
+                  <Skeleton key={i} className={cn(bar, "h-9 w-28 min-w-0 xl:h-13.5 xl:w-full")} />
+                ))}
+              </div>
+              <Panel as="div">
+                <LoadingRows />
+              </Panel>
+            </div>
+          ) : (
+            <LoadingRows />
+          )}
+        </div>
+      </PageScroll>
+    </SkeletonReveal>
+  );
+}
+
+/** 包住 loading.tsx 的骨架：页面内容到达时，骨架盖在已经到位的内容上淡出（motion.css 的 vt-reveal），不闪白、不跳 */
+export function SkeletonReveal({ children }: { children: React.ReactNode }) {
+  return (
+    <ViewTransition exit="vt-reveal" default="none">
+      {children}
+    </ViewTransition>
   );
 }
 

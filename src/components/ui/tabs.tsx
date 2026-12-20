@@ -4,6 +4,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Tabs as TabsPrimitive } from "radix-ui"
+import { useMarkerSlide, useMergedRef } from "./marker-slide"
 
 function Tabs({
   className,
@@ -41,11 +42,15 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = "default",
+  ref,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
+  // 换页签时选中底色、下划线滑到新页签，面板淡入（motion.css）
+  const slide = useMarkerSlide<HTMLDivElement>('[role="tab"][data-state="active"]')
   return (
     <TabsPrimitive.List
+      ref={useMergedRef(ref, slide)}
       data-slot="tabs-list"
       data-variant={variant}
       className={cn(tabsListVariants({ variant }), className)}

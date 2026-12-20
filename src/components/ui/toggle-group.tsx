@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
 import { toggleVariants } from "@/components/ui/toggle"
+import { useMarkerSlide, useMergedRef } from "./marker-slide"
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
@@ -26,14 +27,18 @@ function ToggleGroup({
   spacing = 2,
   orientation = "horizontal",
   children,
+  ref,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
   VariantProps<typeof toggleVariants> & {
     spacing?: number
     orientation?: "horizontal" | "vertical"
   }) {
+  // 单选时选中底色滑到新选项；多选各自开关，不滑
+  const slide = useMarkerSlide<HTMLDivElement>(props.type === "single" ? '[data-slot="toggle-group-item"][data-state="on"]' : null)
   return (
     <ToggleGroupPrimitive.Root
+      ref={useMergedRef(ref, slide)}
       data-slot="toggle-group"
       data-variant={variant}
       data-size={size}

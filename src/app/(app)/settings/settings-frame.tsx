@@ -13,6 +13,7 @@ import type { MembersResponse } from "@/contracts/team";
 import { PageHeader, PageScroll } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card-clean";
+import { useMarkerSlide, useMergedRef } from "@/components/ui/marker-slide";
 import { Spinner } from "@/components/ui/spinner";
 import { api, errorText } from "@/lib/api";
 import { constrainedNetwork } from "@/lib/constrained-network";
@@ -339,6 +340,8 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
   useSettingsWrites(me.active.membershipId);
   const listRef = useRef<HTMLUListElement>(null);
   const fade = useStripFade(listRef);
+  // 每个分组页各自渲染这份导航，换分组时导航重新挂载：选中底色从上一页导航的位置滑过来
+  const slide = useMarkerSlide<HTMLUListElement>('a[aria-current="page"]', "settings-nav");
   // 窄屏横向条放不下全部分组时，把当前分组滚进可见区域。条的宽度变了（窗口缩放、转屏，从宽屏竖排变回横向条）再对一次；
   // 用户自己滑动时条的宽度不变，不会被拉回（TC-SET-020）
   useEffect(() => {
@@ -386,7 +389,7 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
         <DeletionBanner me={me} />
         <div className={cn("grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-6", aside ? "xl:grid-cols-[200px_minmax(0,48rem)_minmax(0,20rem)]" : undefined)}>
           <nav aria-label="商户设置分组" className="min-w-0 lg:sticky lg:top-0">
-            <ul ref={listRef} data-hscroll="intended" data-fade={fade} className={cn("scroll-nav -m-1 flex gap-1 overflow-x-auto p-1 lg:m-0 lg:flex-col lg:overflow-x-visible lg:p-0", fade && "group-strip")}>
+            <ul ref={useMergedRef(listRef, slide)} data-hscroll="intended" data-fade={fade} className={cn("scroll-nav -m-1 flex gap-1 overflow-x-auto p-1 lg:m-0 lg:flex-col lg:overflow-x-visible lg:p-0", fade && "group-strip")}>
               {NAV.map((item) => {
                 const active = pathname === item.href;
                 const Icon = item.icon;

@@ -1,5 +1,6 @@
 /*
- * 公共浮层的开合动画：ui/ 里的弹窗、确认框、抽屉、菜单、气泡、提示，按各自的 data-slot 选中。
+ * 公共浮层的开合动画：ui/ 里的弹窗、确认框、抽屉、菜单、气泡、提示、下拉选择，按各自的 data-slot 选中。
+ * 时长、缓动、位移用 app/motion.css 的 --motion-* token。
  *
  * 用 CSS animation 写，不用 transition：Radix 只等 animation 播完才卸载内容，并且靠进场、退场
  * 两个不同的 animation-name 判断「正在退场」。keyframes 名对不上时浏览器不播动画，却仍报告有
@@ -17,26 +18,32 @@
   pointer-events: none !important;
 }
 
+/* 正在收起的菜单、气泡不接点击：紧接着的一下落到下面的页面上 */
+[data-slot="dropdown-menu-content"][data-state="closed"],
+[data-slot="popover-content"][data-state="closed"] {
+  pointer-events: none !important;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /*
-   * 弹窗、确认框：遮罩淡入，面板从 97% 大小淡入；退场 90ms，比进场的 120ms 短。
+   * 弹窗、确认框：遮罩淡入，面板从下方 4px、97% 大小进来，200ms；退场 120ms，比进场短。
    * 遮罩和面板用同一个退场时长，一起卸载：遮罩先走的话，点击会落到还没走完的面板下面的页面上。
    */
   [data-slot="dialog-overlay"][data-state="open"],
   [data-slot="alert-dialog-overlay"][data-state="open"] {
-    animation: ui-overlay-fade-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard);
+    animation: ui-overlay-fade-in var(--motion-duration-enter) var(--motion-ease-enter);
   }
   [data-slot="dialog-content"][data-state="open"],
   [data-slot="alert-dialog-content"][data-state="open"] {
-    animation: ui-overlay-zoom-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard);
+    animation: ui-overlay-zoom-in var(--motion-duration-enter) var(--motion-ease-enter);
   }
   [data-slot="dialog-overlay"][data-state="closed"],
   [data-slot="alert-dialog-overlay"][data-state="closed"] {
-    animation: ui-overlay-fade-out calc(var(--semantic-motion-duration-fast) * 0.75) var(--semantic-motion-easing-exit) forwards;
+    animation: ui-overlay-fade-out var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   }
   [data-slot="dialog-content"][data-state="closed"],
   [data-slot="alert-dialog-content"][data-state="closed"] {
-    animation: ui-overlay-zoom-out calc(var(--semantic-motion-duration-fast) * 0.75) var(--semantic-motion-easing-exit) forwards;
+    animation: ui-overlay-zoom-out var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   }
 
   /* 抽屉：从所在的一侧进、往同一侧出；进场 200ms，退场 120ms */
@@ -53,26 +60,56 @@
     --ui-overlay-shift: 0 2.5rem;
   }
   [data-slot="sheet-overlay"][data-state="open"] {
-    animation: ui-overlay-fade-in var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
+    animation: ui-overlay-fade-in var(--motion-duration-enter) var(--motion-ease-enter);
   }
   [data-slot="sheet-content"][data-state="open"] {
-    animation: ui-overlay-slide-in var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
+    animation: ui-overlay-slide-in var(--motion-duration-enter) var(--motion-ease-enter);
   }
   [data-slot="sheet-overlay"][data-state="closed"] {
-    animation: ui-overlay-fade-out var(--semantic-motion-duration-fast) var(--semantic-motion-easing-exit) forwards;
+    animation: ui-overlay-fade-out var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   }
   [data-slot="sheet-content"][data-state="closed"] {
-    animation: ui-overlay-slide-out var(--semantic-motion-duration-fast) var(--semantic-motion-easing-exit) forwards;
+    animation: ui-overlay-slide-out var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   }
 
   /*
-   * 菜单、气泡、提示：指针打开时淡入一次；键盘打开、相邻提示连续切换时直接出现。
-   * 不写退场：关闭即卸载，紧接着的点击不会落到一层正在消失的浮层上，重开也总是一次全新的挂载。
+   * 菜单、气泡、提示、下拉选择：从触发处长出来，缩放原点是贴着触发器的那条边（Radix 按实际弹出方向给出），
+   * 起点往触发器方向退 4px、96% 大小，150ms；菜单和气泡收起时 100ms 缩回同一处。
+   * 键盘打开的菜单、气泡（没有 data-pointer）和相邻提示连续切换（instant-open）直接出现、直接卸载。
    */
+  [data-slot="dropdown-menu-content"] {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+  [data-slot="popover-content"] {
+    transform-origin: var(--radix-popover-content-transform-origin);
+  }
+  [data-slot="tooltip-content"] {
+    transform-origin: var(--radix-tooltip-content-transform-origin);
+  }
+  [data-slot="select-content"] {
+    transform-origin: var(--radix-select-content-transform-origin);
+  }
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="tooltip-content"], [data-slot="select-content"])[data-side="bottom"] {
+    --ui-pop-y: calc(var(--motion-shift-pop) * -1);
+  }
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="tooltip-content"], [data-slot="select-content"])[data-side="top"] {
+    --ui-pop-y: var(--motion-shift-pop);
+  }
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="tooltip-content"], [data-slot="select-content"])[data-side="right"] {
+    --ui-pop-x: calc(var(--motion-shift-pop) * -1);
+  }
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="tooltip-content"], [data-slot="select-content"])[data-side="left"] {
+    --ui-pop-x: var(--motion-shift-pop);
+  }
   [data-slot="dropdown-menu-content"][data-pointer][data-state="open"],
   [data-slot="popover-content"][data-pointer][data-state="open"],
-  [data-slot="tooltip-content"][data-state="delayed-open"] {
-    animation: ui-overlay-fade-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard);
+  [data-slot="tooltip-content"][data-state="delayed-open"],
+  [data-slot="select-content"][data-state="open"] {
+    animation: ui-overlay-pop-in var(--motion-duration-pop) var(--motion-ease-enter);
+  }
+  [data-slot="dropdown-menu-content"][data-pointer][data-state="closed"],
+  [data-slot="popover-content"][data-pointer][data-state="closed"] {
+    animation: ui-overlay-pop-out var(--motion-duration-pop-exit) var(--motion-ease-exit) forwards;
   }
 }
 
@@ -88,9 +125,11 @@
   }
 }
 
+/* 弹窗靠 translate 属性居中，菜单类的定位也可能用到它：进出场的位移写在 transform 上，和定位叠加 */
 @keyframes ui-overlay-zoom-in {
   from {
     opacity: 0;
+    transform: translateY(var(--motion-shift-pop));
     scale: 0.97;
   }
 }
@@ -98,6 +137,7 @@
 @keyframes ui-overlay-zoom-out {
   to {
     opacity: 0;
+    transform: translateY(var(--motion-shift-pop));
     scale: 0.97;
   }
 }
@@ -113,5 +153,20 @@
   to {
     opacity: 0;
     translate: var(--ui-overlay-shift);
+  }
+}
+
+@keyframes ui-overlay-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--ui-pop-x, 0px), var(--ui-pop-y, 0px));
+    scale: 0.96;
+  }
+}
+
+@keyframes ui-overlay-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
   }
 }

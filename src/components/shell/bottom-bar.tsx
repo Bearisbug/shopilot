@@ -21,11 +21,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, ViewTransition } from "react";
 import type { Me } from "@/contracts/auth";
 import type { ConversationList, ConvView } from "@/contracts/conversations";
 import type { NavSummary } from "@/contracts/nav";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useMarkerSlide, useMergedRef } from "@/components/ui/marker-slide";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { autoPrefetch, constrainedNetwork } from "@/lib/constrained-network";
 import { openDialogClick } from "@/lib/dialog-history";
@@ -33,6 +34,7 @@ import { ordersListQuery, ticketsDefaultQs, ticketsListQuery } from "@/lib/list-
 import { ROLE_LABEL } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { activeGroupKey, conversationListKey, moduleOf, navModules, wbGroupHref, workspaceHrefs, type NavModule, type NavModuleId } from "./nav-modules";
+import { ModuleSwitch } from "./route-motion";
 import { SearchForm, useDialogHref, useSearchShortcut } from "./topbar";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -165,6 +167,7 @@ function GroupLinks({ mod, compact = false, mobile = false, short = false }: { m
   const active = activeGroupKey(mod, pathname, params.get("view"));
   const stripRef = useRef<HTMLUListElement>(null);
   const fade = useGroupStrip(stripRef, active, compact);
+  const slide = useMarkerSlide<HTMLUListElement>("a[aria-current]");
   const qc = useQueryClient();
   const wb = mod.id === "wb";
   const filtered = wb && (params.has("platform") || params.has("shop"));
@@ -177,7 +180,7 @@ function GroupLinks({ mod, compact = false, mobile = false, short = false }: { m
   );
   return (
     <ul
-      ref={stripRef}
+      ref={useMergedRef(stripRef, slide)}
       aria-label={`${mod.label}分组`}
       data-fade={compact ? fade : undefined}
       data-hscroll={compact ? "intended" : undefined}
@@ -444,6 +447,9 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
   const mods = useModules({ me, permissions, summary });
   const warm = useWarmList({ me, permissions });
   const activeId = moduleOf(pathname);
+  // 手机入口的选中底色滑到新入口；桌面换模块时各入口挪位（motion.css 的 vt-dock）
+  const slide = useMarkerSlide<HTMLElement>(".nav-tab[aria-current]");
+  const dock = useContext(ModuleSwitch) ? "vt-dock" : "none";
   const c = summary?.counts;
   const idle = mods.filter((m) => m.id !== activeId);
   const level = useFit(
@@ -489,6 +495,7 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
 
   return (
     <nav
+      ref={slide}
       aria-label="主导航"
       className={cn(
         "app-dock nav-focus box-content flex h-14 shrink-0 items-center border-t border-(--semantic-color-dashboard-blue-strong) bg-(--semantic-color-dashboard-blue-tint) pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] text-foreground md:h-12 md:gap-2",
@@ -511,12 +518,18 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
         ) : (
           <ul className={cn("mx-auto flex items-center gap-1", solo && "min-w-0")}>
             {shown.map((m) => (
-              <li key={m.id} className={cn("flex items-center", m.id === activeId && solo ? "min-w-0" : "shrink-0")}>
-                <ModuleLink mod={m} active={m.id === activeId} iconOnly={iconOnly.has(m.id)} compact={solo} short={tight} warm={warm} />
-              </li>
+              <ViewTransition key={m.id} name={`dock-${m.id}`} update={dock} default="none">
+                <li className={cn("flex items-center", m.id === activeId && solo ? "min-w-0" : "shrink-0")}>
+                  <ModuleLink mod={m} active={m.id === activeId} iconOnly={iconOnly.has(m.id)} compact={solo} short={tight} warm={warm} />
+                </li>
+              </ViewTransition>
             ))}
             {/* 只剩当前模块和「更多」时分组可以横向滚动让出位置，「更多」的名称照常显示 */}
-            {hidden.length > 0 && <li className="shrink-0"><MoreMenu mods={hidden} iconOnly={tight && !solo} /></li>}
+            {hidden.length > 0 && (
+              <ViewTransition name="dock-more" update={dock} default="none">
+                <li className="shrink-0"><MoreMenu mods={hidden} iconOnly={tight && !solo} /></li>
+              </ViewTransition>
+            )}
           </ul>
         )}
       </div>

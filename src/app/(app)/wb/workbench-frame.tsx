@@ -28,8 +28,8 @@ export function WorkbenchFrame({ children }: { children: React.ReactNode }) {
   const shownId = opening?.id ?? selectedId;
   return (
     <div className="wb-canvas @container/wb flex min-h-0 flex-1 bg-background">
-      <ConversationListPanel selectedId={shownId} className={cn("w-full border-border md:w-[clamp(17rem,21vw,22rem)] md:shrink-0 md:border-r", shownId ? "hidden md:flex" : "flex")} />
-      <div className={cn("min-h-0 min-w-0 flex-1", shownId ? "flex" : "hidden md:flex")}>{opening ? <ConversationPlaceholder item={opening} withBuyer /> : children}</div>
+      <ConversationListPanel selectedId={shownId} className={cn("wb-list w-full border-border md:w-[clamp(17rem,21vw,22rem)] md:shrink-0 md:border-r", shownId ? "hidden md:flex" : "flex")} />
+      <div className={cn("wb-pane min-h-0 min-w-0 flex-1", shownId ? "flex" : "hidden md:flex")}>{opening ? <ConversationPlaceholder item={opening} withBuyer /> : children}</div>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, ViewTransition } from "react";
 import { createPortal } from "react-dom";
 import type { NavSummary } from "@/contracts/nav";
 import { GuideChecklist } from "@/components/guide/guide";
@@ -12,7 +12,8 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BottomBar, MobileGroups, navTone } from "./bottom-bar";
 import { GlobalDialogs } from "./global-dialogs";
-import { moduleOf } from "./nav-modules";
+import { moduleOf, navModules } from "./nav-modules";
+import { ModuleSwitch, routeMotion, type RouteMotion } from "./route-motion";
 
 const ActionSlot = createContext<HTMLDivElement | null>(null);
 
@@ -89,15 +90,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const permissions = me.isError ? [] : me.data?.active.permissions;
   const inWb = pathname === "/wb" || pathname.startsWith("/wb/");
   const moduleId = moduleOf(pathname);
-  // 换模块时主内容淡入一次（样式在 globals.css 的 #content[data-enter]）：两个值轮流写，首屏不写；
-  // 模块内换分组、换会话时 section 不变，不重播。搜索页、账号页不属于模块，按地址第一段算。
-  const section = moduleId ?? pathname.split("/")[1];
-  const [seenSection, setSeenSection] = useState(section);
-  const [enter, setEnter] = useState<"a" | "b">();
-  if (seenSection !== section) {
-    setSeenSection(section);
-    setEnter(enter === "a" ? "b" : "a");
+  // 换页过渡（motion.css 的 vt-*）：渲染到新地址时按新旧地址定一次方向，这次过渡一开始（onUpdate）就清回 none，
+  // 页面里其他由 transition 触发的更新（筛选、刷新、骨架接替）不会让整个主区再播一遍
+  const active = me.data?.active;
+  const groupHrefs = useMemo(() => (active ? navModules({ permissions: active.permissions, role: active.role }).flatMap((m) => m.groups.map((g) => g.href)) : []), [active]);
+  const [route, setRoute] = useState<{ path: string; motion: RouteMotion; moduleSwitch: boolean }>({ path: pathname, motion: "none", moduleSwitch: false });
+  if (route.path !== pathname) {
+    setRoute({ path: pathname, motion: routeMotion(route.path, pathname, groupHrefs), moduleSwitch: moduleOf(route.path) !== moduleId });
   }
+  const settled = () => setRoute((r) => (r.motion === "none" && !r.moduleSwitch ? r : { ...r, motion: "none", moduleSwitch: false }));
 
   return (
     <RegisterActions.Provider value={setSlot}>
@@ -115,11 +116,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div data-shopilot-app data-workbench={inWb || undefined} className="relative flex h-dvh flex-col overflow-hidden bg-background">
           <MobileGroups me={me.data} permissions={permissions} summary={summary.data} />
           <div className={cn("flex min-h-0 flex-1 flex-col", !inWb && "px-3 pt-3 md:px-6 md:pt-4")}>
-            <main id="content" tabIndex={-1} data-enter={enter} style={moduleId ? navTone(moduleId) : undefined} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none">
-              {children}
-            </main>
+            <ViewTransition update={route.motion === "none" ? "none" : `vt-${route.motion}`} default="none" onUpdate={settled}>
+              <main id="content" tabIndex={-1} style={moduleId ? navTone(moduleId) : undefined} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none">
+                {children}
+              </main>
+            </ViewTransition>
           </div>
-          <BottomBar me={me.data} permissions={permissions} summary={summary.data} />
+          <ModuleSwitch value={route.moduleSwitch}>
+            <BottomBar me={me.data} permissions={permissions} summary={summary.data} />
+          </ModuleSwitch>
         </div>
         <GlobalDialogs me={me.data} />
         <GuideChecklist />
