@@ -159,6 +159,24 @@ export const membershipShop = pgTable(
   (t) => [primaryKey({ columns: [t.membershipId, t.shopId] })],
 );
 
+/**
+ * 员工新手指南（REQ-GUIDE-001）：每个成员身份一行。没有这一行表示从没动过，员工默认展开；
+ * 上线迁移给当时已有的成员身份都补了 view = closed 的行，老员工不自动弹出，可从帮助里打开。
+ * 各项是否完成按真实数据现算，这里只存显示状态、跳过的项、走完引导即算完成的项和全部完成的时间。
+ */
+export const memberGuide = pgTable("member_guide", {
+  membershipId: uuid("membership_id")
+    .primaryKey()
+    .references(() => membership.id, { onDelete: "cascade" }),
+  merchantId: merchantRef(),
+  view: text("view", { enum: ["open", "collapsed", "closed"] }).notNull().default("open"),
+  skipped: text("skipped").array().notNull().default(sql`'{}'::text[]`),
+  toured: text("toured").array().notNull().default(sql`'{}'::text[]`),
+  completedAt: ts("completed_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 export const invitation = pgTable(
   "invitation",
   {

@@ -1,13 +1,14 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { BellIcon, CheckIcon, ExternalLinkIcon, LogOutIcon, MailIcon } from "lucide-react";
+import { BellIcon, CheckIcon, ExternalLinkIcon, ListChecksIcon, LogOutIcon, MailIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { NotificationList } from "@/contracts/notifications";
+import { useGuideEligible, useOpenGuide } from "@/components/guide/use-guide";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -178,6 +179,8 @@ function HelpDialog({ me }: { me?: Me }) {
   const { open, close } = useDialogParam("help");
   const router = useRouter();
   const canConnect = Boolean(me?.active.permissions.includes("shops.manage"));
+  const guide = useGuideEligible();
+  const openGuide = useOpenGuide();
   const links = [
     { href: "https://open.shopee.cn/developer-guide/4", title: "Shopee 开放平台", desc: "open.shopee.cn 开发者指南：建应用、Go Live、IP 白名单" },
     { href: "https://partner.tiktokshop.com/docv2/", title: "TikTok Shop 开发者文档", desc: "partner.tiktokshop.com：Custom app、授权与 scope" },
@@ -190,6 +193,24 @@ function HelpDialog({ me }: { me?: Me }) {
           <DialogDescription>接入店铺时用到的平台文档，以及联系 Shopilot 支持。</DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-1">
+          {guide && (
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  openGuide();
+                }}
+                className="state-layer focus-ring flex w-full items-start gap-3 rounded-md p-2 text-left"
+              >
+                <ListChecksIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary)" />
+                <span>
+                  <span className="block text-sm font-medium">新手指南</span>
+                  <span className="block text-xs text-muted-foreground">认领、发草稿、快捷回复、查订单，一项项带你走一遍</span>
+                </span>
+              </button>
+            </li>
+          )}
           {links.map((l) => (
             <li key={l.href}>
               <a href={l.href} target="_blank" rel="noreferrer" className="state-layer focus-ring flex items-start gap-3 rounded-md p-2">
@@ -242,6 +263,8 @@ function AccountDialog({ me }: { me?: Me }) {
     onSuccess: () => toast.success(`修改密码的链接已发到 ${me?.user.email}，30 分钟内有效。`),
     onError: (e) => toast.error(errorText(e)),
   });
+  const guide = useGuideEligible();
+  const openGuide = useOpenGuide();
   const signOut = useMutation({
     mutationFn: () => api.post("/api/auth/sign-out", {}),
     onSuccess: () => {
@@ -308,6 +331,18 @@ function AccountDialog({ me }: { me?: Me }) {
               <span className="text-xs font-normal text-muted-foreground">两步验证{me.user.twoFactorEnabled ? "已开启" : "未开启"} · 登录设备 · 偏好</span>
             </Link>
           </Button>
+          {guide && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                close();
+                openGuide();
+              }}
+            >
+              <ListChecksIcon />
+              新手指南
+            </Button>
+          )}
           <Button variant="ghost" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
             <LogOutIcon />
             退出登录

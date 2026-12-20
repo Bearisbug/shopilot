@@ -21,6 +21,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-20 | 按 DESIGN v1.80 新增 `TC-GUIDE-001` 至 `TC-GUIDE-006`：新员工默认展开清单、认领后打勾；其余五项按本人记录打勾；没有负责店铺时会话类各项等分配、不能跳过，分配后恢复；种子员工默认关闭、组长与管理员 403；跳过、收起、关闭跨设备保留与完成时间；手机宽度不挡输入框、减少动态效果。`TC-GUIDE-001` 列入冒烟集。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.79。新增 `TC-QA-010` 至 `TC-QA-012`，核对全量 AI 初判的起点、幂等、版本重判与每天上限，没抽到的不合格初判列表与本月用量，以及初判拿不准进重点抽查、样本沿用全量初判。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.78。新增 `TC-OPS-090` 至 `TC-OPS-093`，核对订单同步带回发货时间、回填任务可估算可重跑、问题率按发货那天计和缺发货时间的占比、每周一飞书突增推送默认关。`TC-OPS-079` 前置补打开该开关，`TC-FEISHU-001`、§3「连上飞书替身」改写为三个开关。 | 实现会话 |
 | 2026-12-20 | 按 DESIGN v1.75 新增 `TC-KB-104` 至 `TC-KB-123`：知识库按角色分页签与待审核五组、底栏知识库徽标；学习任务交提交人或段的首个认领人确认、交给组长与不该有这张卡要选原因、满 2 个工作日转组长、组长抽查与下架通知确认人、Agent 每天最多挑 10 段并合成同题；经验卡「结束」分支、话术中文释义、跳步跟着改、改前改后与步骤标记、按步骤正文搜索、员工只读卡包；客服补语言版本；产品档案与每日同步、出稿带档案；快捷回复三级范围、使用次数与闲置、从卡步骤加成快捷回复、工作台「/」排序。`TC-PERM-009` 废弃，被 `TC-PERM-012` 取代（员工能打开学习任务列表，只含交给自己的）；`TC-KB-067` 废弃，被 `TC-KB-107` 取代（新卡交提交人确认）；`TC-KB-070` 废弃，被 `TC-KB-122` 取代（客服手里的新卡由组长收回发布或不发布）；`TC-KB-046` 废弃，被 `TC-KB-123` 取代（员工可读产品清单）。原位更新 `TC-KB-066` 第 2 步提示文字，`TC-KB-068` 第 6 步、`TC-KB-071` 第 4 步、`TC-KB-072` 第 7 步、`TC-KB-075` 第 3–4 步、`TC-KB-076` 第 5 步改到「待审核」，`TC-CONV-035` 前置与 `TC-CONV-067` 第 1 步改在知识库「快捷回复」新增。`TC-KB-107` 替换 `TC-KB-067` 列入冒烟集；§3 加学习任务确认与 Agent 挑段函数（`mtask`、`confirmpub`、`sampledhit`、`pickseg`），`q` 可写的范围加三类；§2 加「出稿按产品档案措辞」不测项。 | 实现会话 |
@@ -1299,6 +1300,95 @@ where c.id = '<会话>';
 | 2 | 重复员工行的打开和取消，再点页头的分配店铺。 | 成员栏等待选择，没有沿用上一位员工。取消后留在原列表，无分配写请求。 |
 
 后置：关闭隔离窗口。
+
+### 新手指南
+
+新手指南用例的共同前置「新员工 G」：先执行「curl 会话」并 `login owner@demo.test`；从 `api owner@demo.test $B/api/v1/me` 取 Demo Shopee MY 的店铺 ID S；`api owner@demo.test -X POST $B/api/v1/invitations -d '{"emails":["guide.new@demo.test"],"role":"agent","shopIds":["<S>"]}'` 返回 201，记链接里的令牌 T；不带 cookie `POST $B/api/v1/invitations/accept`，体 `{"token":"<T>","name":"Guide New","password":"Guide-New-2026"}` 返回 200；`login guide.new@demo.test Guide-New-2026`。没有负责店铺的变体把 `shopIds` 换成 `[]`、邮箱换成 `guide.noshop@demo.test`。
+
+#### `TC-GUIDE-001` 新加入的员工看到清单，认领后自动打勾 — 对应 `REQ-GUIDE-001` · 级别: 冒烟 · 执行者: 皆可
+
+前置：基线；按上方「新员工 G」建好 guide.new@demo.test；`X=$(newbuyer shopee 220001 "GuideA")`；`say $X "你好"`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api guide.new@demo.test $B/api/v1/me/guide` | `HTTP 200`；`view` 为 `open`，`completedAt` 为 null；`tasks` 依次为 `claim`、`draft`、`quick_reply`、`orders`、`learn`、`quality`，`status` 都是 `todo` |
+| 2 | 浏览器（1440×900）以 guide.new@demo.test 登录，打开 `/wb` | 右下角展开「新手指南」，显示 0/6；六项都有「带我去」和「跳过」 |
+| 3 | 点「认领一条待处理会话」的「带我去」 | 清单隐去；页面进入「待处理」，聚光框圈出列表第一条会话，说明卡计数为「1 / 2」 |
+| 4 | 点被圈出的会话 | 会话打开，聚光框移到页头「认领」 |
+| 5 | 点「认领」 | 引导结束，清单回来；15 秒内这一项变为已勾选，进度 1/6；第 1 步的请求再发一次，`claim` 为 `done` |
+
+后置：无（新员工与会话留在基线库，下一轮重建基线时清掉）。
+
+#### `TC-GUIDE-002` 其余五项按本人的真实记录打勾 — 对应 `REQ-GUIDE-001` · 级别: 回归 · 执行者: 皆可
+
+前置：先执行 `TC-GUIDE-001`；`api owner@demo.test -X POST $B/api/v1/quick-replies -d '{"title":"指南问候","stage":"any","text":"您好，我来帮您看看。"}'` 返回 `HTTP 201`；终端执行 `pnpm scenario draft-25h`，记会话 ID 为 D（「AI 草稿」里至少有一条带草稿的会话）。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 终端再执行一次 `pnpm scenario draft-25h`，记会话 ID 为 D2；浏览器以 agent2@demo.test 打开 `/wb/<D2>`，点草稿卡的「认领并发送」；然后 `api guide.new@demo.test $B/api/v1/me/guide` | `draft` 仍是 `todo`：别人发出的草稿不算 |
+| 2 | 浏览器以 guide.new@demo.test 点「看 AI 草稿，发出一条回复」的「带我去」，打开被圈出的会话，点草稿卡的「认领并发送」 | 聚光框依次圈出「AI 草稿」第一条会话和草稿卡；发送后这一项打勾，进度 2/6 |
+| 3 | 点「用「/」插入一条快捷回复」的「带我去」，在被圈出的输入框里输入「/」，选「指南问候」 | 输入框填入「您好，我来帮您看看。」；这一项打勾，进度 3/6 |
+| 4 | 点「在右栏查看买家的订单」的「带我去」，一路点「知道了」 | 聚光框圈出右栏订单区；最后一步结束后这一项打勾，进度 4/6 |
+| 5 | 点「提交一段对话给 AI 学习」的「带我去」，点被圈出的「提交学习」，勾一条买家消息后提交 | 提交成功后这一项打勾，进度 5/6 |
+| 6 | 点「看一眼「我的质检」」的「带我去」，一路点「知道了」 | 进入 `/quality` 的「我的质检」；结束后这一项打勾，清单换成「上手了」，焦点在「好的」 |
+| 7 | 第 1 步的请求再发一次 | 六项都是 `done`，`completedAt` 不为 null |
+
+后置：无。
+
+#### `TC-GUIDE-003` 没有负责店铺时会话类各项等分配 — 对应 `REQ-GUIDE-001` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；按上方「新员工 G」的没有负责店铺的变体建好 guide.noshop@demo.test；从 `api owner@demo.test $B/api/v1/members` 取邮箱为 guide.noshop@demo.test 的成员的 `membershipId` 为 M。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api guide.noshop@demo.test $B/api/v1/me/guide` | 前五项 `status` 为 `blocked`，`quality` 为 `todo`，`completedAt` 为 null |
+| 2 | `api guide.noshop@demo.test -X PATCH $B/api/v1/me/guide -d '{"skip":"claim"}'` | `HTTP 409`，`type` 为 `/errors/not-allowed`，`detail` 为「这一项要等组长给你分配店铺后才能做。」 |
+| 3 | `api guide.noshop@demo.test -X PATCH $B/api/v1/me/guide -d '{"skip":"quality"}'` | `HTTP 200`；`quality` 为 `skipped`，`completedAt` 仍为 null |
+| 4 | 浏览器以 guide.noshop@demo.test 登录打开 `/wb` | 清单顶部写「你还没有负责的店铺。和会话有关的几项，等组长分配店铺后再做。」；前五项显示「等组长给你分配店铺」，没有「带我去」和「跳过」 |
+| 5 | `api owner@demo.test -X PATCH $B/api/v1/members/<M> -d '{"shopIds":["<S>"]}'`，再请求第 1 步 | 前五项变为 `todo`，`quality` 仍是 `skipped` |
+
+后置：无。
+
+#### `TC-GUIDE-004` 老员工默认不弹，组长和管理员看不到 — 对应 `REQ-GUIDE-001`、`REQ-PERM-001` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（种子员工按上线前已有的成员处理，指南为关闭）；`login agent@demo.test`；`login lead@demo.test`；`login owner@demo.test`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent@demo.test $B/api/v1/me/guide` | `HTTP 200`，`view` 为 `closed` |
+| 2 | 浏览器以 agent@demo.test 打开 `/wb` | 页面上没有新手指南的清单或小条 |
+| 3 | 打开「帮助」，点「新手指南」 | 帮助关闭，右下角展开新手指南；第 1 步的请求再发一次，`view` 为 `open` |
+| 4 | `api lead@demo.test $B/api/v1/me/guide`；`api owner@demo.test $B/api/v1/me/guide` | 都是 `HTTP 403`，`type` 为 `/errors/forbidden` |
+| 5 | 浏览器以 lead@demo.test 打开 `/wb`，再打开「帮助」和账号弹层 | 没有新手指南，帮助和账号弹层里也没有「新手指南」 |
+
+后置：`api agent@demo.test -X PATCH $B/api/v1/me/guide -d '{"view":"closed"}'`。
+
+#### `TC-GUIDE-005` 跳过、收起、关闭跨设备保留 — 对应 `REQ-GUIDE-001` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；按上方「新员工 G」建好 guide.new@demo.test。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 浏览器以 guide.new@demo.test 打开 `/wb`，点「用「/」插入一条快捷回复」的「跳过」 | 这一项显示为已跳过（虚线圈），进度不变 |
+| 2 | 点清单右上角「收起」 | 清单变成小条「新手指南 · 0/6」，焦点落在小条上 |
+| 3 | 另开一个无痕窗口，以 guide.new@demo.test 登录打开 `/wb` | 同样是小条；展开后快捷回复一项仍是已跳过 |
+| 4 | 在无痕窗口点「关闭新手指南」 | 提示「新手指南已关闭」「想再看时，从「帮助」里打开。」；刷新后仍不显示 |
+| 5 | 对其余五项依次请求 `api guide.new@demo.test -X PATCH $B/api/v1/me/guide -d '{"skip":"<项>"}'` | 最后一次返回的 `completedAt` 不为 null；再跳过一次，`completedAt` 不变 |
+
+后置：关闭无痕窗口。
+
+#### `TC-GUIDE-006` 手机宽度下不挡输入框和发送按钮 — 对应 `REQ-GUIDE-001` · 级别: 边缘 · 执行者: 皆可
+
+前置：先执行 `TC-GUIDE-001`（guide.new@demo.test 已认领 GuideA）。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 浏览器视口 390×844、深色模式，以 guide.new@demo.test 打开 `/wb` | 清单贴屏幕左右两侧、在底栏上方，不压住底栏 |
+| 2 | 打开「我的」里 GuideA 的会话，展开清单后点「收起」 | 小条的下沿高于输入框上沿，输入框和发送按钮都能点到 |
+| 3 | 点「在右栏查看买家的订单」的「带我去」 | 聚光框圈出页头的买家名按钮（窄屏没有右栏），说明卡完整显示在视口内 |
+| 4 | 系统设为减少动态效果后重复第 3 步 | 聚光框直接出现在目标上，没有移动和渐变动画 |
+
+后置：恢复浅色与正常动态效果设置。
 
 ### 权限与商户隔离
 
@@ -8586,6 +8676,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 退货自动建工单 → 同意退货 → 按平台事件推进到解决 | `TC-TKT-001` |
 | 开票，经聊天与邮件两路发出 | `TC-ORD-015` |
 | 三种角色的底栏、员工调管理员接口 403 | `TC-PERM-001`、`TC-PERM-002` |
+| 新员工的新手指南按真实操作打勾 | `TC-GUIDE-001` |
 | 跨商户访问 404 | `TC-PERM-005` |
 | 上传资料 → 解析为可用 | `TC-KB-001` |
 | 买家提问 → 出稿检索资料 → 草稿显示依据 → 发送时不带依据 | `TC-KB-024` |

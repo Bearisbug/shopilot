@@ -195,7 +195,7 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
   const four = draft.card?.action === "ticket";
 
   return (
-    <div role="group" aria-label="AI 草稿" className={cn(PANE_MEASURE, "@container/draft mb-2 shrink-0 rounded-xl border border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-3")}>
+    <div role="group" aria-label="AI 草稿" data-tour="wb-draft" className={cn(PANE_MEASURE, "@container/draft mb-2 shrink-0 rounded-xl border border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-3")}>
       {/* 「草稿」是这张卡的标题，比后面的阶段和置信度高一档；行高与 AI 小签同为 20px，卡片高度不变 */}
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <AiTag />
@@ -414,7 +414,7 @@ export function Composer({
   };
 
   return (
-    <div className={cn(PANE_MEASURE, "@container/composer mt-1 mb-3 shrink-0 rounded-xl border border-(--aui-border-strong) bg-card shadow-field has-[[aria-invalid=true]]:border-destructive has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-1 has-[textarea:focus]:outline-ring md:mb-4")}>
+    <div data-tour="wb-composer" data-guide-avoid className={cn(PANE_MEASURE, "@container/composer mt-1 mb-3 shrink-0 rounded-xl border border-(--aui-border-strong) bg-card shadow-field has-[[aria-invalid=true]]:border-destructive has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-1 has-[textarea:focus]:outline-ring md:mb-4")}>
       <label htmlFor="wb-reply" className="sr-only">
         回复 {c.buyerName}
       </label>
