@@ -115,6 +115,8 @@ function useCardAction() {
       toast.success(text);
       qc.invalidateQueries({ queryKey: cardsKey });
       qc.invalidateQueries({ queryKey: cardItemKey(r.card.id) });
+      // 抽查看过会改底栏知识库入口的待办数
+      if (action === "sample-seen") qc.invalidateQueries({ queryKey: ["nav-summary"] });
     },
     onError: (e, { card }) => {
       if (e instanceof ApiError && e.status === 409) {

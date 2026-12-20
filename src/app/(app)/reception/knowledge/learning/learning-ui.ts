@@ -1,6 +1,6 @@
 "use client";
 
-// 「学习」页签共用：查询键、待审核数、审核时的本机草稿（PAGE-RECEPTION-KB）
+// 学习任务共用：查询键、各分组数量、审核时的本机草稿（PAGE-KNOWLEDGE）
 import { useQuery } from "@tanstack/react-query";
 import { LEARNING_SOURCE_LABEL, type LearningList, type LearningTask } from "@/contracts/cards";
 import { upgradeFormValues, type CardFormValues } from "@/lib/card-form";
@@ -17,10 +17,10 @@ export const LEARNING_ORIGIN_LABEL: Record<LearningOrigin, string> = { member: "
 export const LEARNING_ORIGIN_QS: Record<LearningOrigin, string> = { member: "source=member", agent: "source=agent&kind=conversation", card_review: "kind=card_review" };
 export const originLabel = (t: Pick<LearningTask, "source" | "kind">) => (t.kind === "card_review" ? LEARNING_ORIGIN_LABEL.card_review : LEARNING_SOURCE_LABEL[t.source]);
 
-/** 待审核数：页签标题用；counts 不受筛选影响，取一条就够 */
-export function useLearningPendingCount() {
-  const q = useQuery({ queryKey: [...learningKey, "pending-count"], queryFn: () => api.get<LearningList>("/api/v1/knowledge/learning?limit=1") });
-  return q.data?.counts.pending_review;
+/** 「待审核」各分组的学习任务数：lanes 不受筛选影响，取一条就够；员工只数自己的 */
+export function useLearningLanes() {
+  const q = useQuery({ queryKey: [...learningKey, "lanes"], queryFn: () => api.get<LearningList>("/api/v1/knowledge/learning?limit=1") });
+  return q.data?.lanes;
 }
 
 /** 审核时编辑的卡内容存成本机草稿（INT-022）：按用户、商户、任务与任务版本区分（INT-007），任务版本变了就不再恢复 */

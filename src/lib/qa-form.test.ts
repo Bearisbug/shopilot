@@ -126,13 +126,15 @@ describe("能加的语言版本", () => {
 });
 
 describe("知识库页签", () => {
-  it("认识的页签原样返回，不认识的回到默认；带资料抽屉参数时默认停在资料，带经验卡参数时停在经验卡", () => {
+  it("认识的页签原样返回，不认识的和旧的「学习」回到待审核；没带页签时资料抽屉参数停在资料、经验卡参数停在经验卡", () => {
     expect(kbTab("review", false)).toBe("review");
     expect(kbTab("products", true)).toBe("products");
-    expect(kbTab(null, false)).toBe("qa");
-    expect(kbTab("bogus", false)).toBe("qa");
+    expect(kbTab("quick", false)).toBe("quick");
+    expect(kbTab(null, false)).toBe("review");
+    expect(kbTab("bogus", false)).toBe("review");
+    expect(kbTab("learning", false)).toBe("review");
     expect(kbTab(null, true)).toBe("docs");
     expect(kbTab(null, false, true)).toBe("cards");
-    expect(kbTab("cards", false)).toBe("cards");
+    expect(kbTab("review", false, true)).toBe("review");
   });
 });

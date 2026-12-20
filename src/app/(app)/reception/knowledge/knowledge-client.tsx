@@ -1,7 +1,7 @@
 "use client";
 
 import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { FolderCogIcon, InfoIcon, LibraryBigIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
+import { ArrowLeftIcon, FileTextIcon, FolderCogIcon, InfoIcon, LibraryBigIcon, MessageCircleQuestionIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
@@ -33,13 +33,12 @@ import { CategoriesDialog } from "./categories-dialog";
 import { DocumentDrawer } from "./document-drawer";
 import { ACCEPT, DOC_STATE_LABEL, DOC_STATE_QUERY, DOC_STATES, DocStatus, docsKey, inProgress, MARKET_LABEL, marketsText, UPLOAD_FORMATS, UPLOAD_LIMITS, useCategories, useUrlParams, type DocState } from "./knowledge-ui";
 import { LearningDrawer } from "./learning/learning-drawer";
-import { LearningTab } from "./learning/learning-tab";
-import { useLearningPendingCount } from "./learning/learning-ui";
 import { ProductsTab } from "./products-tab";
 import { QaDialog } from "./qa-dialog";
 import { QaTab, useQaDialog } from "./qa-tab";
-import { qaKey, usePendingCount } from "./qa-ui";
-import { RejectDialog, ReviewTab } from "./review-tab";
+import { qaKey } from "./qa-ui";
+import { ReviewLanes, useReviewBadge } from "./review-lanes";
+import { RejectDialog } from "./review-tab";
 import { TestPanel } from "./test-panel";
 import { UploadDialog } from "./upload-dialog";
 
@@ -92,7 +91,7 @@ function useQaExtract() {
     mutationFn: (id: string) => api.post<KnowledgeDocumentResult>(`/api/v1/knowledge/documents/${id}/qa-extract`, {}),
     onSuccess: (r) => {
       patchDocInCache(qc, r.document);
-      toast.success(`《${r.document.name}》已开始整理成问答`, { description: "整理完的候选在「待审核」页签，审核通过才发布。" });
+      toast.success(`《${r.document.name}》已开始整理成问答`, { description: "整理完的候选在「待审核 › 要你处理」里，审核通过才发布。" });
       qc.invalidateQueries({ queryKey: docsKey });
     },
     onError: (e) => {
@@ -119,87 +118,84 @@ const docsListQuery = (qs: string, speculative = false) =>
 /** 资料页签用到的筛选参数：地址里带着任何一个时，点开要的不是默认列表 */
 const DOC_FILTER_KEYS = ["category", "market", "state", "q"];
 
-/** 管理视图的页签：知识库原有页签加快捷回复（快捷回复只有 reception.manage 能改，其余只读） */
-type Tab = KbTab | "quick";
+const badge = (n: number | undefined, label: string) =>
+  n ? (
+    <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-(--semantic-color-text-link) tabular-nums" aria-label={label}>
+      {n}
+    </span>
+  ) : null;
 
+/** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：五个页签，缺省「待审核」；资料、测试问答由页头按钮打开，打开时页签条不选中任何页签 */
 export function KnowledgePage({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
-  const tab: Tab = params.get("tab") === "quick" ? "quick" : kbTab(params.get("tab"), params.has("doc"), params.has("card"), params.has("task"));
-  const pending = usePendingCount();
+  const tab = kbTab(params.get("tab"), params.has("doc"), params.has("card"));
+  const reviewCount = useReviewBadge();
   const unseen = useUnseenCount();
-  const learningPending = useLearningPendingCount();
   const qaDialog = useQaDialog();
   const card = useCardParams();
-  const go = (t: Tab) => update({ tab: t === "qa" ? null : t }, "push");
+  const go = (t: KbTab) => update({ tab: t === "review" ? null : t }, "push");
   const qc = useQueryClient();
-  // 指到或聚焦「资料」页签时先取默认列表第一屏，点开直接显示；只发一次、失败不重试，缓存里已有列表或预取失败过的不再取，资料页签打开后仍按自己的规则刷新。
-  // 页签由 Radix 渲染，id 以「-trigger-页签值」结尾
-  const warmDocs = (e: React.SyntheticEvent) => {
-    if (tab === "docs" || !(e.target as Element).closest('[role="tab"]')?.id.endsWith("-trigger-docs")) return;
+  // 指到或聚焦「资料」按钮时先取默认列表第一屏，点开直接显示；只发一次、失败不重试，缓存里已有列表或预取失败过的不再取，资料视图打开后仍按自己的规则刷新
+  const warmDocs = () => {
+    if (tab === "docs") return;
     const cur = new URLSearchParams(window.location.search);
     if (DOC_FILTER_KEYS.some((k) => cur.has(k))) return;
     const options = docsListQuery("", true);
     const state = qc.getQueryState(options.queryKey);
     if (state?.data === undefined && state?.status !== "error") void qc.prefetchInfiniteQuery({ ...options, retry: false });
   };
-  const TABS: Array<{ value: Tab; label: React.ReactNode }> = [
-    { value: "qa", label: "问答" },
-    {
-      value: "cards",
-      label: (
-        <>
-          经验卡{unseen ? <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-(--semantic-color-text-link) tabular-nums" aria-label={`${unseen} 张 Agent 改过、还没人看过`}>{unseen}</span> : null}
-        </>
-      ),
-    },
-    {
-      value: "review",
-      label: (
-        <>
-          待审核{pending ? <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-(--semantic-color-text-link) tabular-nums">{pending}</span> : null}
-        </>
-      ),
-    },
-    {
-      value: "learning",
-      label: (
-        <>
-          学习{learningPending ? <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-(--semantic-color-text-link) tabular-nums">{learningPending}</span> : null}
-        </>
-      ),
-    },
-    { value: "docs", label: "资料" },
+  const TABS: Array<{ value: KbTab; label: React.ReactNode }> = [
     { value: "products", label: "产品" },
-    { value: "test", label: "测试问答" },
+    { value: "qa", label: "问答" },
+    { value: "cards", label: <>经验卡{badge(unseen, `${unseen} 张 Agent 改过、还没人看过`)}</> },
     { value: "quick", label: "快捷回复" },
+    { value: "review", label: <>待审核{badge(reviewCount, `${reviewCount} 条要你处理`)}</> },
   ];
+  const side = tab === "docs" || tab === "test";
   return (
-    <KnowledgeFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
-      <Tabs value={tab} onValueChange={(v) => go(v as Tab)} onPointerOver={warmDocs} onFocus={warmDocs} className="gap-4">
+    <KnowledgeFrame
+      facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享"
+      actions={
+        <>
+          <Button variant="outline" aria-pressed={tab === "docs"} onClick={() => go("docs")} onPointerEnter={warmDocs} onFocus={warmDocs}>
+            <FileTextIcon />
+            资料
+          </Button>
+          <Button variant="outline" aria-pressed={tab === "test"} onClick={() => go("test")}>
+            <MessageCircleQuestionIcon />
+            测试问答
+          </Button>
+        </>
+      }
+    >
+      <Tabs value={tab} onValueChange={(v) => go(v as KbTab)} className="gap-4">
         <KbTabList tabs={TABS} value={tab} label="知识库" />
+        {side && (
+          <Button variant="ghost" size="sm" className="self-start" onClick={() => go("review")}>
+            <ArrowLeftIcon />
+            返回知识库
+          </Button>
+        )}
+        <TabsContent value="products">
+          <ProductsTab />
+        </TabsContent>
         <TabsContent value="qa">
           <QaTab me={me} onNew={qaDialog.openNew} onOpen={qaDialog.openFor} />
         </TabsContent>
         <TabsContent value="cards">
           <CardsTab me={me} onNew={card.openNew} onOpen={card.openDrawer} />
         </TabsContent>
-        <TabsContent value="review">
-          <ReviewTab onEdit={qaDialog.openFor} onReject={qaDialog.reject} onGoDocs={() => go("docs")} />
+        <TabsContent value="quick">
+          <QuickRepliesPanel />
         </TabsContent>
-        <TabsContent value="learning">
-          <LearningTab me={me} />
+        <TabsContent value="review">
+          <ReviewLanes me={me} onEdit={qaDialog.openFor} onReject={qaDialog.reject} onGoDocs={() => go("docs")} />
         </TabsContent>
         <TabsContent value="docs">
           <DocsTab me={me} onGoReview={() => go("review")} />
         </TabsContent>
-        <TabsContent value="products">
-          <ProductsTab />
-        </TabsContent>
         <TabsContent value="test">
           <TestPanel me={me} onOpenDoc={(id) => update({ tab: "docs", doc: id, docTab: null }, "push")} onOpenQa={qaDialog.openFor} />
-        </TabsContent>
-        <TabsContent value="quick">
-          <QuickRepliesPanel readOnly={!me.active.permissions.includes("reception.manage")} />
         </TabsContent>
       </Tabs>
       <QaDialog open={qaDialog.open} qaId={qaDialog.qaId} onClose={qaDialog.close} onReject={(qa) => qaDialog.reject(qa.id)} />
