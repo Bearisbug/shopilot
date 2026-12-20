@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { Me } from "@/contracts/auth";
 import type { InviteResult, LoginEventRow, MemberRow } from "@/contracts/team";
 import { ShopPicker } from "@/components/common/shop-picker";
+import { MiddleTruncate } from "@/components/common/truncate";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
@@ -97,12 +98,12 @@ function InviteForm({ me, close }: { me: Me; close: () => void }) {
         {result ? (
           <div className="flex min-w-0 flex-col gap-3">
             <p className="text-sm">已生成 {result.items.length} 条邀请：</p>
-            <ul className="flex min-w-0 flex-col gap-2">
+            <ul className="flex min-w-0 flex-col divide-y divide-line border-y border-line">
               {result.items.map((i) => (
-                <li key={i.id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
+                <li key={i.id} className="flex items-center gap-2 py-2.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{i.email}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{i.link}</span>
+                    <span className="block text-sm font-medium [overflow-wrap:anywhere]">{i.email}</span>
+                    <MiddleTruncate text={i.link} tail={10} className="text-xs text-muted-foreground" />
                     <span className="block text-xs text-muted-foreground">{inTz(i.expiresAt, me.active.timezone, "yyyy-MM-dd HH:mm")} 到期</span>
                   </span>
                   <Button
