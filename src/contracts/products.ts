@@ -63,10 +63,45 @@ export const productImportBody = z.object({
 });
 export type ProductImportBody = z.infer<typeof productImportBody>;
 
-/** API-KB-022：改名称、别名、系列或类目；不传的字段不改，系列、类目传空才清除；物料编码不能改（要改就删了重新导入） */
+// ── 产品档案（REQ-KB-018）：卖点、参数、不能说的话；管理员维护，出稿带进提示词 ──
+
+export const PRODUCT_POINTS_MAX = 10;
+export const PRODUCT_PARAMS_MAX = 30;
+export const PRODUCT_DONT_SAY_MAX = 20;
+export const PRODUCT_PROFILE_TEXT_MAX = 200;
+export const PRODUCT_POINT_SRC_MAX = 100;
+export const PRODUCT_PARAM_KEY_MAX = 50;
+export type ProductPoint = { text: string; src: string | null };
+export type ProductParam = { k: string; v: string };
+export type ProductDontSay = { bad: string; fix: string };
+
+const zProfileText = (label: string, max = PRODUCT_PROFILE_TEXT_MAX) =>
+  z
+    .string()
+    .trim()
+    .refine((s) => charCount(s) >= 1, `请填写${label}`)
+    .refine((s) => charCount(s) <= max, `${label}最多 ${max} 个字`);
+export const zProductPoints = z
+  .array(z.object({ text: zProfileText("卖点"), src: z.string().trim().max(PRODUCT_POINT_SRC_MAX, `出处最多 ${PRODUCT_POINT_SRC_MAX} 个字`).nullish().transform((s) => s || null) }))
+  .max(PRODUCT_POINTS_MAX, `卖点最多 ${PRODUCT_POINTS_MAX} 条`);
+export const zProductParams = z
+  .array(z.object({ k: zProfileText("参数名", PRODUCT_PARAM_KEY_MAX), v: zProfileText("参数值") }))
+  .max(PRODUCT_PARAMS_MAX, `参数最多 ${PRODUCT_PARAMS_MAX} 条`)
+  .refine((a) => new Set(a.map((p) => p.k)).size === a.length, "参数名不能重复");
+export const zProductDontSay = z.array(z.object({ bad: zProfileText("不能说的话"), fix: zProfileText("应该怎么说") })).max(PRODUCT_DONT_SAY_MAX, `不能说的话最多 ${PRODUCT_DONT_SAY_MAX} 条`);
+
+/** API-KB-022：改名称、别名、系列、类目或档案；不传的字段不改，系列、类目传空才清除；档案三栏整组替换；物料编码不能改（要改就删了重新导入） */
 export const productPatch = z
-  .object({ name: zName.optional(), aliases: zProductAliases.optional(), series: zProductSeries.optional(), category: zProductCategory.optional() })
-  .refine((b) => b.name !== undefined || b.aliases !== undefined || b.series !== undefined || b.category !== undefined, "没有要修改的内容");
+  .object({
+    name: zName.optional(),
+    aliases: zProductAliases.optional(),
+    series: zProductSeries.optional(),
+    category: zProductCategory.optional(),
+    points: zProductPoints.optional(),
+    params: zProductParams.optional(),
+    dontSay: zProductDontSay.optional(),
+  })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), "没有要修改的内容");
 export type ProductPatch = z.infer<typeof productPatch>;
 
 /** API-KB-020：q 按编码、名称、别名包含匹配（不分大小写） */
@@ -122,8 +157,31 @@ export type Product = {
   category?: string | null;
   /** 按卖家 SKU 对应到这个产品的平台商品数（不同店、不同规格各算一个） */
   listingCount: number;
+  points: ProductPoint[];
+  params: ProductParam[];
+  dontSay: ProductDontSay[];
   createdAt: string;
   updatedAt: string | null;
+};
+
+/** 产品详情里的一条平台商品：价格取商品信息缓存的价格区间，在售 = 最近一次目录同步里有、商品信息可取 */
+export type ProductListingView = {
+  shopId: string;
+  shopName: string;
+  platform: "shopee" | "tiktok";
+  market: string;
+  sku: string;
+  externalProductId: string;
+  title: string | null;
+  price: string | null;
+  onSale: boolean;
+  syncedAt: string;
+};
+/** API-KB-054：档案、常见问题（关联的已发布问答）与商品明细；员工只列负责店铺的商品 */
+export type ProductDetail = {
+  product: Product;
+  qa: Array<{ id: string; question: string }>;
+  listings: ProductListingView[];
 };
 
 /** API-KB-020：全部产品，按物料编码排序 */

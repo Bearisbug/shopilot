@@ -33,6 +33,7 @@ const EVENT_TEXT: Record<NotificationRuleRow["event"], { label: string; desc: st
   quality_rule_hit: { label: "质检：平台规则命中", desc: "客服发出的通知本人和该店组长，AI 发出的通知管理员，没人回复的通知组长" },
   quality_result: { label: "质检：复核结果要我看", desc: "组长复核确认答错且归到本人，或原样发出的 AI 草稿答错时提示客服；客服对命中提出异议时提醒组长" },
   quality_ai_issue: { label: "质检：AI 回答记进问题清单", desc: "复核确认 AI 没按知识回答时通知管理员" },
+  knowledge_review: { label: "知识库确认与审核", desc: "AI 学出的新卡交给你确认、你确认发布的卡被组长撤回、你补的语言版本被退回" },
 };
 
 export function NotifyClient({ me }: { me: Me }) {

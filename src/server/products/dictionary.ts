@@ -3,7 +3,7 @@
 // 改产品清单、人工关联、平台商品对应的写入都在事务里先拿 lockProductMerchant，同一商户串行。
 import { and, asc, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { ShopProduct } from "@/contracts/conversations";
-import { PRODUCT_ALIAS_MAX, PRODUCT_ALIASES_MAX, PRODUCT_CODE_MAX, PRODUCT_IMPORT_ROWS_MAX, PRODUCT_LIMIT, PRODUCT_NAME_MAX, type Product, type ProductImportResult, type ProductList, type ProductPatch, type UnmappedListings } from "@/contracts/products";
+import { PRODUCT_ALIAS_MAX, PRODUCT_ALIASES_MAX, PRODUCT_CODE_MAX, PRODUCT_IMPORT_ROWS_MAX, PRODUCT_LIMIT, PRODUCT_NAME_MAX, type Product, type ProductImportResult, type ProductList, type ProductDetail, type ProductPatch, type UnmappedListings } from "@/contracts/products";
 import { charCount } from "@/contracts/reception";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
@@ -32,7 +32,20 @@ async function productViews(rows: ProductRow[]): Promise<Product[]> {
     .where(inArray(pl.productId, rows.map((r) => r.id)))
     .groupBy(pl.productId);
   const n = new Map(counts.map((c) => [c.id, c.n]));
-  return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, aliases: r.aliases, series: r.series, category: r.category, listingCount: n.get(r.id) ?? 0, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt?.toISOString() ?? null }));
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    aliases: r.aliases,
+    series: r.series,
+    category: r.category,
+    listingCount: n.get(r.id) ?? 0,
+    points: r.points,
+    params: r.params,
+    dontSay: r.dontSay,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt?.toISOString() ?? null,
+  }));
 }
 
 export async function listProducts(ctx: MemberContext, query: { q?: string }): Promise<ProductList> {
@@ -182,6 +195,9 @@ export async function updateProduct(ctx: MemberContext, id: string, body: Produc
       ...(body.aliases !== undefined ? { aliases: body.aliases } : {}),
       ...(body.series !== undefined ? { series: body.series } : {}),
       ...(body.category !== undefined ? { category: body.category } : {}),
+      ...(body.points !== undefined ? { points: body.points } : {}),
+      ...(body.params !== undefined ? { params: body.params } : {}),
+      ...(body.dontSay !== undefined ? { dontSay: body.dontSay } : {}),
       updatedAt: new Date(),
     })
     .where(eq(p.id, row.id))
@@ -192,9 +208,75 @@ export async function updateProduct(ctx: MemberContext, id: string, body: Produc
     summary: `修改产品「${row.code}」`,
     targetType: "product",
     targetId: row.id,
-    data: { name: body.name !== undefined, aliases: body.aliases !== undefined, series: body.series !== undefined, category: body.category !== undefined },
+    data: { name: body.name !== undefined, aliases: body.aliases !== undefined, series: body.series !== undefined, category: body.category !== undefined, profile: body.points !== undefined || body.params !== undefined || body.dontSay !== undefined },
   });
   return { product: (await productViews([updated]))[0] };
+}
+
+/**
+ * API-KB-054：产品档案、常见问题（关联这个产品的已发布问答）与商品明细。全部成员可读；员工只列负责店铺的商品。
+ * 价格取商品信息缓存（product_info）的价格区间与币种；在售 = 最近一次目录同步里还在、商品信息可取（每天 08:30 由 product.daily_sync 刷新）
+ */
+export async function productDetail(ctx: MemberContext, id: string): Promise<ProductDetail> {
+  const row = await loadProduct(ctx.merchant.id, id);
+  const pi = schema.productInfo;
+  const [qa, listings] = await Promise.all([
+    db()
+      .select({ id: schema.knowledgeQa.id, questions: schema.knowledgeQa.questions })
+      .from(schema.knowledgeQa)
+      .where(and(eq(schema.knowledgeQa.merchantId, ctx.merchant.id), eq(schema.knowledgeQa.status, "published"), sql`${row.id}::uuid = any(${schema.knowledgeQa.productIds})`))
+      .limit(50),
+    db()
+      .select({
+        shopId: pl.shopId,
+        shopName: schema.shop.name,
+        platform: schema.shop.platform,
+        market: schema.shop.market,
+        sku: pl.sku,
+        externalProductId: pl.externalProductId,
+        syncedAt: pl.updatedAt,
+        title: pi.name,
+        status: pi.status,
+        priceMin: pi.priceMin,
+        priceMax: pi.priceMax,
+        currency: pi.currency,
+      })
+      .from(pl)
+      .innerJoin(schema.shop, eq(schema.shop.id, pl.shopId))
+      .leftJoin(pi, and(eq(pi.shopId, pl.shopId), eq(pi.externalProductId, pl.externalProductId)))
+      .where(and(eq(pl.merchantId, ctx.merchant.id), eq(pl.productId, row.id), ...(ctx.shopIds === null ? [] : [ctx.shopIds.length ? inArray(pl.shopId, ctx.shopIds) : sql`false`])))
+      .orderBy(asc(schema.shop.name), asc(pl.sku))
+      .limit(200),
+  ]);
+  const price = (min: string | null, max: string | null, cur: string | null) => (min ? `${min}${max && max !== min ? `–${max}` : ""}${cur ? ` ${cur}` : ""}` : null);
+  return {
+    product: (await productViews([row]))[0],
+    qa: qa.map((x) => ({ id: x.id, question: x.questions[0] ?? "" })),
+    listings: listings.map((l) => ({
+      shopId: l.shopId,
+      shopName: l.shopName,
+      platform: l.platform,
+      market: l.market,
+      sku: l.sku,
+      externalProductId: l.externalProductId,
+      title: l.title ?? null,
+      price: price(l.priceMin ?? null, l.priceMax ?? null, l.currency ?? null),
+      onSale: l.status !== "unavailable",
+      syncedAt: l.syncedAt.toISOString(),
+    })),
+  };
+}
+
+/** product.daily_sync：每天北京 08:30 给每个正常商户排一次平台商品目录同步（刷新价格与在售状态） */
+export async function dailyListingSync(): Promise<{ merchants: number }> {
+  const merchants = await db().select({ id: schema.merchant.id }).from(schema.merchant).where(eq(schema.merchant.status, "active"));
+  let queued = 0;
+  for (const m of merchants) {
+    if (!(await catalogShops(m.id)).length) continue;
+    await enqueue("product.listing_sync", { merchantId: m.id }, { singletonKey: m.id });
+    queued += 1;
+  }
+  return { merchants: queued };
 }
 
 /** API-KB-023：还有问答关联这个产品时 409（删了会让那些问答失去适用范围，先改问答） */

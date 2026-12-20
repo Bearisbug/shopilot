@@ -1,10 +1,27 @@
 "use client";
 
-// 写卡表单的字段（标题与目标、调用条件、步骤与分支及每步问答、沟通提示、产品、阶段、站点、标签）：
+// 写卡表单的字段（标题、调用条件、步骤与分支及每步问答与话术、沟通提示、产品、阶段、站点）：
 // 写卡弹窗（API-KB-030、API-KB-032）与学习任务审核（API-KB-040、API-KB-041）共用；校验只用 card-form 的 cardFormSchema。
+// 标签不在表单里编辑，已有标签保存时原样带上。挪动或删掉步骤时，分支里的「跳到第几步」跟着改，跳到被删那步的清空并标红要重选。
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Controller, useFieldArray, useFormState, useWatch, type Control, type UseFormReturn } from "react-hook-form";
-import { BRANCH_ACTION_LABEL, BRANCH_ACTIONS, CARD_BRANCHES_MAX, CARD_CONDITIONS_MAX, CARD_QA_MAX, CARD_STEPS_MAX, CARD_TIPS_MAX, CARD_TITLE_MAX, CONDITION_MODE_LABEL, CONDITION_MODES, type BranchAction } from "@/contracts/cards";
+import {
+  BRANCH_ACTION_LABEL,
+  BRANCH_ACTIONS,
+  CARD_BRANCHES_MAX,
+  CARD_CONDITIONS_MAX,
+  CARD_QA_MAX,
+  CARD_SCRIPT_MAX,
+  CARD_SCRIPT_VARS,
+  CARD_STEPS_MAX,
+  CARD_TIPS_MAX,
+  CARD_TITLE_MAX,
+  CONDITION_MODE_LABEL,
+  CONDITION_MODES,
+  type BranchAction,
+  type CardScript,
+} from "@/contracts/cards";
+import { TRANSLATE_TARGETS } from "@/contracts/conversations";
 import { charCount } from "@/contracts/reception";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -12,8 +29,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { emptyBranch, emptyStep, type CardFormValues } from "@/lib/card-form";
+import { emptyBranch, emptyStep, gotoFixes, movedNo, removedNo, type CardFormValues } from "@/lib/card-form";
 import { cn } from "@/lib/utils";
+import { LANG_LABEL } from "../../wb/wb-shared";
 import { QaPicker } from "./cards-ui";
 import { MarketsPicker } from "./knowledge-ui";
 import { ProductPicker, STAGE_OPTIONS, stageText, useProducts } from "./qa-ui";
@@ -23,6 +41,14 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
   const conditions = useFieldArray({ control: form.control, name: "conditions" });
   const steps = useFieldArray({ control: form.control, name: "steps" });
   const errors = form.formState.errors;
+  // 步骤挪位或删掉后（字段数组已更新），把分支里的跳步编号换成新的；跳到被删那步的清空并标红
+  const fixGotos = (renumber: (n: number) => number | undefined) => {
+    for (const f of gotoFixes(form.getValues("steps"), renumber)) {
+      const path = `steps.${f.step}.branches.${f.branch}.goto` as const;
+      form.setValue(path, f.goto, { shouldDirty: true });
+      if (f.lost) form.setError(path, { message: "跳到的那一步删掉了，请重选" });
+    }
+  };
   return (
       <FieldGroup>
         <Controller
@@ -31,13 +57,13 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <div className="flex items-end justify-between gap-3">
-                <FieldLabel htmlFor="card-title">标题与目标</FieldLabel>
+                <FieldLabel htmlFor="card-title">标题</FieldLabel>
                 <span className={cn("text-xs tabular-nums", charCount(field.value) > CARD_TITLE_MAX ? "text-destructive" : "text-muted-foreground")}>
                   {charCount(field.value)} / {CARD_TITLE_MAX}
                 </span>
               </div>
               <Input {...field} id="card-title" placeholder="例如 摄像头接上电脑后识别不到：帮买家恢复使用，不行就换货" aria-invalid={fieldState.invalid} />
-              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>写清这张卡解决什么情况、要达到什么结果。</FieldDescription>}
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>一句话写清这张卡处理什么情况。</FieldDescription>}
             </Field>
           )}
         />
@@ -102,12 +128,25 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
           </div>
           <ol className="flex flex-col gap-3">
             {steps.fields.map((f, i) => (
-              <StepEditor key={f.id} form={form} index={i} count={steps.fields.length} onMove={(to) => steps.move(i, to)} onRemove={() => steps.remove(i)} />
+              <StepEditor
+                key={f.id}
+                form={form}
+                index={i}
+                count={steps.fields.length}
+                onMove={(to) => {
+                  steps.move(i, to);
+                  fixGotos(movedNo(i, to));
+                }}
+                onRemove={() => {
+                  steps.remove(i);
+                  fixGotos(removedNo(i));
+                }}
+              />
             ))}
           </ol>
           {(errors.steps?.message || errors.steps?.root?.message) && <FieldError>{errors.steps?.message ?? errors.steps?.root?.message}</FieldError>}
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-            <FieldDescription className="min-w-0 flex-1 basis-56">AI 每次回复只推进一步，下一条消息从这一步接着走。调整顺序后，记得核对分支里「跳到第几步」。</FieldDescription>
+            <FieldDescription className="min-w-0 flex-1 basis-56">AI 每次回复只推进一步，下一条消息从这一步接着走。挪动或删掉步骤时，分支里的「跳到第几步」会跟着改；跳到被删那步的要重选。</FieldDescription>
             {steps.fields.length < CARD_STEPS_MAX && (
               <Button type="button" variant="ghost" size="sm" className="-mr-2 ml-auto shrink-0" onClick={() => steps.append(emptyStep())}>
                 <PlusIcon />
@@ -179,22 +218,11 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
             </Field>
           )}
         />
-        <Controller
-          name="tagsText"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="card-tags">标签（选填）</FieldLabel>
-              <Input {...field} id="card-tags" placeholder="用逗号分隔，例如 连接，首次使用" aria-invalid={fieldState.invalid} />
-              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <FieldDescription>只用于查询和描述，不决定用不用这张卡。</FieldDescription>}
-            </Field>
-          )}
-        />
       </FieldGroup>
   );
 }
 
-/** 一个步骤：正文、上下移动、删除，最多 3 个分支（条件 + 跳到第几步 / 转人工 / 建工单） */
+/** 一个步骤：正文、上下移动、删除，最多 3 个分支（条件 + 跳到第几步 / 结束 / 转人工 / 建工单）、挂的问答、各语言话术 */
 function StepEditor({ form, index, count, onMove, onRemove }: { form: UseFormReturn<CardFormValues>; index: number; count: number; onMove: (to: number) => void; onRemove: () => void }) {
   const branches = useFieldArray({ control: form.control, name: `steps.${index}.branches` });
   const n = index + 1;
@@ -240,6 +268,7 @@ function StepEditor({ form, index, count, onMove, onRemove }: { form: UseFormRet
         </Button>
       )}
       <StepQa control={form.control} index={index} />
+      <StepScripts control={form.control} index={index} />
     </li>
   );
 }
@@ -285,13 +314,13 @@ function BranchRow({ control, step, index, count, onRemove }: { control: Control
           control={control}
           render={({ field }) => (
             <Select value={field.value} onValueChange={(v) => field.onChange(v as BranchAction)}>
-              <SelectTrigger size="sm" className="w-28" aria-label={`${label}：怎么办`}>
+              <SelectTrigger size="sm" className="w-32" aria-label={`${label}：怎么办`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {BRANCH_ACTIONS.map((a) => (
                   <SelectItem key={a} value={a}>
-                    {a === "goto" ? "跳到第…步" : BRANCH_ACTION_LABEL[a]}
+                    {BRANCH_ACTION_LABEL[a]}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -336,3 +365,63 @@ function BranchError({ control, step, index }: { control: Control<CardFormValues
   return msg ? <FieldError>{msg}</FieldError> : null;
 }
 
+/** 这一步的话术：每种语言一条（选填），发给买家的原话；中文释义保存后由 AI 补 */
+function StepScripts({ control, index }: { control: Control<CardFormValues>; index: number }) {
+  const scripts = useFieldArray({ control, name: `steps.${index}.scripts` });
+  const used = useWatch({ control, name: `steps.${index}.scripts` }).map((x) => x.lang);
+  const free = TRANSLATE_TARGETS.filter((l) => !used.includes(l));
+  const n = index + 1;
+  return (
+    <div className="flex flex-col gap-2 pl-8">
+      {scripts.fields.map((f, k) => (
+        <Controller
+          key={f.id}
+          name={`steps.${index}.scripts.${k}.text`}
+          control={control}
+          render={({ field, fieldState }) => (
+            <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-start gap-2">
+              <span className="pt-2 text-sm">{LANG_LABEL[f.lang]}</span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <Textarea
+                  {...field}
+                  lang={f.lang}
+                  rows={2}
+                  className="min-h-0"
+                  placeholder={`发给买家的原话，可以用 ${CARD_SCRIPT_VARS.join(" ")}`}
+                  aria-invalid={fieldState.invalid}
+                  aria-label={`第 ${n} 步的${LANG_LABEL[f.lang]}话术`}
+                />
+                <div className="flex items-start justify-between gap-2">
+                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : <span />}
+                  <span className={cn("shrink-0 text-xs tabular-nums", charCount(field.value) > CARD_SCRIPT_MAX ? "text-destructive" : "text-muted-foreground")}>
+                    {charCount(field.value)} / {CARD_SCRIPT_MAX}
+                  </span>
+                </div>
+              </div>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`删除第 ${n} 步的${LANG_LABEL[f.lang]}话术`} onClick={() => scripts.remove(k)}>
+                <XIcon />
+              </Button>
+            </div>
+          )}
+        />
+      ))}
+      {free.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Select value="" onValueChange={(v) => scripts.append({ lang: v as CardScript["lang"], text: "" })}>
+            <SelectTrigger size="sm" className="w-40" aria-label={`给第 ${n} 步加一种语言的话术`}>
+              <SelectValue placeholder="加话术（选填）" />
+            </SelectTrigger>
+            <SelectContent>
+              {free.map((l) => (
+                <SelectItem key={l} value={l}>
+                  {LANG_LABEL[l]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {scripts.fields.length > 0 && <span className="text-xs text-muted-foreground">中文释义保存后由 AI 补上。</span>}
+        </div>
+      )}
+    </div>
+  );
+}

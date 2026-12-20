@@ -5,6 +5,7 @@ import type { SimResult } from "@/contracts/cards";
 import { receptionContext } from "@/server/conversations/hours";
 import { db, schema } from "@/server/db/client";
 import { cardsPayload, cardUsed, type CardOverride } from "@/server/knowledge/card-retrieve";
+import { productsPayload } from "@/server/products/profile";
 import { knowledgePayload, retrieveForDraft, type RetrievalMemo } from "@/server/knowledge/retrieve";
 import { chat, parseJson } from "./client";
 import { handoffVerdict, parseModelOutput } from "./draft";
@@ -80,6 +81,7 @@ export async function simulateDraft(input: {
     latest_buyer_message: input.question,
     ...(knowledge ? { knowledge } : {}),
     ...(await cardsPayload(retrieval?.cards ?? null, input.merchantId)),
+    ...(await productsPayload(input.merchantId, input.productIds)),
   };
   const res = await chat(
     "simulate",

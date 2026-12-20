@@ -1,33 +1,58 @@
 "use client";
 
-// 知识库只读视图（REQ-OPS-003）：没有 knowledge.manage 的成员（员工）在这里查已发布的问答、经验卡和快捷回复，内容由组长与管理员维护。
-// 页签写在地址里（?tab=qa|cards|quick，缺省为问答）；资料、待审核等管理页签的链接打开时回到问答并说明原因
+// 知识库员工视图（PAGE-KNOWLEDGE）：没有 knowledge.manage 的成员（员工）在这里确认交给自己的学习任务，查已发布的产品档案、问答、经验卡，维护自己的快捷回复。
+// 页签写在地址里（?tab=confirm|products|qa|cards|quick，缺省「待我确认」）；资料、待审核等管理页签的链接打开时回到「待我确认」并说明原因
+import type { Me } from "@/contracts/auth";
 import { KbTabList } from "@/components/knowledge/kb-tab-list";
 import { KnowledgeFrame } from "@/components/knowledge/knowledge-frame";
 import { Notice } from "@/components/orders/order-ui";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useUrlParams } from "../reception/knowledge/knowledge-ui";
+import { ConfirmTab } from "../reception/knowledge/learning/confirm-tab";
+import { LearningDrawer } from "../reception/knowledge/learning/learning-drawer";
+import { useLearningLanes } from "../reception/knowledge/learning/learning-ui";
+import { ProductsTab } from "../reception/knowledge/products-tab";
 import { QuickRepliesPanel } from "../reception/prompts/quick-replies";
 import { LibraryCardDialog, LibraryCardsTab } from "./library-cards";
 import { LibraryQaDialog, LibraryQaTab } from "./library-qa";
 
-const TABS = [
-  { value: "qa", label: "问答" },
-  { value: "cards", label: "经验卡" },
-  { value: "quick", label: "快捷回复" },
-] as const;
-type Tab = (typeof TABS)[number]["value"];
+const TABS = ["confirm", "products", "qa", "cards", "quick"] as const;
+type Tab = (typeof TABS)[number];
+const LABEL: Record<Tab, string> = { confirm: "待我确认", products: "产品", qa: "问答", cards: "经验卡", quick: "快捷回复" };
 
-export function KnowledgeLibrary() {
+export function KnowledgeLibrary({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
   const raw = params.get("tab");
-  const known = TABS.some((t) => t.value === raw);
-  const tab: Tab = known ? (raw as Tab) : !raw && params.has("card") ? "cards" : "qa";
+  const known = (TABS as readonly string[]).includes(raw ?? "");
+  const tab: Tab = known ? (raw as Tab) : !raw && params.has("card") ? "cards" : "confirm";
+  const lanes = useLearningLanes();
+  const waiting = lanes?.agents;
+  const tabs = TABS.map((t) => ({
+    value: t,
+    label:
+      t === "confirm" && waiting ? (
+        <>
+          {LABEL[t]}
+          <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-(--semantic-color-text-link) tabular-nums" aria-label={`${waiting} 条等你确认`}>
+            {waiting}
+          </span>
+        </>
+      ) : (
+        LABEL[t]
+      ),
+  }));
   return (
-    <KnowledgeFrame facts="只能查看：列出适用你负责店铺站点的已发布问答与经验卡，内容由组长和管理员维护">
-      {raw !== null && !known && <Notice tone="info">你要打开的页签只对组长和管理员开放，已为你打开问答。</Notice>}
-      <Tabs value={tab} onValueChange={(v) => update({ tab: v === "qa" ? null : v }, "push")} className="gap-4">
-        <KbTabList tabs={TABS} value={tab} label="知识库" />
+    <KnowledgeFrame facts="列出适用你负责店铺站点的已发布内容，由组长和管理员维护；交给你确认的学习任务在「待我确认」">
+      {/* 旧链接 ?tab=learning 指的就是这里，不提示 */}
+      {raw !== null && !known && raw !== "learning" && <Notice tone="info">你要打开的页签只对组长和管理员开放，已为你打开「待我确认」。</Notice>}
+      <Tabs value={tab} onValueChange={(v) => update({ tab: v === "confirm" ? null : v }, "push")} className="gap-4">
+        <KbTabList tabs={tabs} value={tab} label="知识库" />
+        <TabsContent value="confirm">
+          <ConfirmTab me={me} />
+        </TabsContent>
+        <TabsContent value="products">
+          <ProductsTab />
+        </TabsContent>
         <TabsContent value="qa">
           <LibraryQaTab />
         </TabsContent>
@@ -35,11 +60,12 @@ export function KnowledgeLibrary() {
           <LibraryCardsTab />
         </TabsContent>
         <TabsContent value="quick">
-          <QuickRepliesPanel readOnly />
+          <QuickRepliesPanel />
         </TabsContent>
       </Tabs>
       <LibraryQaDialog />
       <LibraryCardDialog />
+      <LearningDrawer me={me} />
     </KnowledgeFrame>
   );
 }

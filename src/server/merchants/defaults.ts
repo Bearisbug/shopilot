@@ -39,6 +39,7 @@ export const NOTIFICATION_EVENTS = [
   { event: "quality_rule_hit", label: "质检：平台规则命中", inApp: true, email: false },
   { event: "quality_result", label: "质检：复核结果要我看", inApp: true, email: false },
   { event: "quality_ai_issue", label: "质检：AI 回答记进问题清单", inApp: true, email: false },
+  { event: "knowledge_review", label: "知识库确认与审核", inApp: true, email: false },
 ] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]["event"];

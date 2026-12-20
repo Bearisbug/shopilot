@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { AttachmentStrip, useAttachments, type Attachment } from "./composer-attachments";
 import { SlashRepliesContent, useSlashReplies } from "./slash-replies";
 import { usePretranslate, type Pretranslation } from "./use-pretranslate";
-import { CardsDialog, CouponsDialog, RepliesDialog } from "./wb-dialogs";
+import { CardsDialog, CouponsDialog, recordReplyUse, RepliesDialog } from "./wb-dialogs";
 import { AiTag, Citations, DraftCardLine, LANG_LABEL, PANE_MEASURE, STAGE_LABEL, Tag, useBuyer, useReplyText, useSend, useWbParams, watchReply } from "./wb-shared";
 
 const LANGS = ["ms", "en", "th", "vi", "id", "tl", "zh"] as const;
@@ -286,7 +286,6 @@ export function Composer({
   const { set } = useWbParams();
   const buyer = useBuyer(c.id);
   const me = useMe();
-  const canManageReplies = Boolean(me.data?.active.permissions.includes("reception.manage"));
   const resolveReply = (r: QuickReply, hasText: boolean) => quickReplyInsert(r, { target: translateTo, draftLang, hasText });
   const slash = useSlashReplies({ text, stage: detail.segment?.stage, resolve: resolveReply, onPicked: setDraftLang });
   const rule = mediaRule(c.shop.platform);
@@ -561,7 +560,7 @@ export function Composer({
             )}
           </div>
         </PopoverAnchor>
-        <SlashRepliesContent slash={slash} canManage={canManageReplies} />
+        <SlashRepliesContent slash={slash} />
       </Popover>
       <input
         ref={fileRef}
@@ -577,10 +576,10 @@ export function Composer({
       />
       <RepliesDialog
         stage={detail.segment?.stage ?? "unknown"}
-        canManage={canManageReplies}
         resolve={(r) => resolveReply(r, text.trim().length > 0)}
         onPick={(r) => {
           const v = resolveReply(r, text.trim().length > 0);
+          recordReplyUse(r.id);
           setDraftLang(v.draftLang);
           setText(text.trim() ? `${text}\n${v.text}` : v.text);
         }}

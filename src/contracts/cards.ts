@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AgentRunView } from "./agent";
 import { zUuid } from "./common";
+import { TRANSLATE_TARGETS } from "./conversations";
 import { knowledgeTestBody, QA_STAGES, zKnowledgeMarket, zMarkets, type KnowledgeMarket, type QaStage, type QaVariant } from "./knowledge";
 import { charCount } from "./reception";
 
@@ -38,9 +39,15 @@ export const CARD_STATUS_LABEL: Record<CardStatus, string> = { published: "已�
 export const CONDITION_MODES = ["all", "any"] as const;
 export type ConditionMode = (typeof CONDITION_MODES)[number];
 export const CONDITION_MODE_LABEL: Record<ConditionMode, string> = { all: "全部满足", any: "满足任一" };
-export const BRANCH_ACTIONS = ["goto", "handoff", "ticket"] as const;
+/** 分支去向：跳到第几步、结束（按这一步回复后这张卡处理完）、转人工、建工单 */
+export const BRANCH_ACTIONS = ["goto", "end", "handoff", "ticket"] as const;
 export type BranchAction = (typeof BRANCH_ACTIONS)[number];
-export const BRANCH_ACTION_LABEL: Record<BranchAction, string> = { goto: "跳到第几步", handoff: "转人工", ticket: "建工单" };
+export const BRANCH_ACTION_LABEL: Record<BranchAction, string> = { goto: "跳到第几步", end: "结束", handoff: "转人工", ticket: "建工单" };
+/** 每步话术：每种语言一条，每条最多几个字；整卡改动说明最多几个字 */
+export const CARD_SCRIPT_MAX = 500;
+export const CARD_NOTE_MAX = 200;
+/** 话术里可用的变量，出稿时按事实替换 */
+export const CARD_SCRIPT_VARS = ["{买家称呼}", "{订单号}", "{商品名}"] as const;
 /** 出稿时模型对卡的处理：按步骤继续、按分支转人工、按分支建工单 */
 export const CARD_ACTIONS = ["continue", "handoff", "ticket"] as const;
 export type CardAction = (typeof CARD_ACTIONS)[number];
@@ -54,8 +61,10 @@ const text = (max: number, empty: string, long: string) =>
     .refine((s) => charCount(s) <= max, long);
 
 export type CardBranch = { when: string; action: BranchAction; goto?: number };
-/** 每步可挂自己的问答（qaIds），出稿推进到这一步时引用 */
-export type CardStep = { text: string; branches: CardBranch[]; qaIds: string[] };
+/** 某一步发给买家的话术：一种语言一条；zh 是中文释义（保存时由 AI 补，lang 为 zh 时同原文） */
+export type CardScript = { lang: QaVariant["lang"]; text: string; zh?: string | null };
+/** 每步可挂自己的问答（qaIds），出稿推进到这一步时引用；scripts 是这一步的多语言话术（选填） */
+export type CardStep = { text: string; branches: CardBranch[]; qaIds: string[]; scripts?: CardScript[] };
 /** 卡的全部内容字段：写卡表单、版本快照、学习任务的拟发布内容都用这一个结构；productIds 为空 = 通用 */
 export type CardContent = {
   title: string;
@@ -91,11 +100,21 @@ const zBranch = z.object({
   when: text(CARD_CONDITION_MAX, "请写分支的条件", `分支条件最多 ${CARD_CONDITION_MAX} 个字`),
   action: z.enum(BRANCH_ACTIONS),
   goto: z.number().int().min(1).optional(),
+}).transform((b): CardBranch => (b.action === "goto" ? b : { when: b.when, action: b.action }));
+const zScript = z.object({
+  lang: z.enum(TRANSLATE_TARGETS),
+  text: text(CARD_SCRIPT_MAX, "请写话术，不需要就删掉这条", `每条话术最多 ${CARD_SCRIPT_MAX} 个字`),
+  zh: z.string().trim().max(CARD_SCRIPT_MAX * 2).nullish(),
 });
 const zStep = z.object({
   text: text(CARD_STEP_MAX, "步骤不能为空", `每一步最多 ${CARD_STEP_MAX} 个字`),
   branches: z.array(zBranch).max(CARD_BRANCHES_MAX, `每一步最多 ${CARD_BRANCHES_MAX} 个分支`).default([]),
   qaIds: zUniqueIds(CARD_QA_MAX, "问答").default([]),
+  scripts: z
+    .array(zScript)
+    .max(TRANSLATE_TARGETS.length)
+    .refine((a) => new Set(a.map((x) => x.lang)).size === a.length, "同一种语言只能有一条话术")
+    .optional(),
 });
 
 export const zCardContent = z
@@ -143,10 +162,15 @@ export const zCardContent = z
 
 // ── 经验卡请求（API-KB-029 至 API-KB-037） ──
 
+const zCardNote = z
+  .string()
+  .trim()
+  .refine((s) => charCount(s) <= CARD_NOTE_MAX, `改动说明最多 ${CARD_NOTE_MAX} 个字`)
+  .optional();
 /** API-KB-030：保存即发布，写第 1 版 */
 export const cardBody = zCardContent;
-/** API-KB-032：整张卡的内容一起提交；version 与当前不一致时 409 */
-export const cardPatch = z.object({ version: z.number().int().min(1), card: zCardContent });
+/** API-KB-032：整张卡的内容一起提交，note 是「这次改了什么」，写进新版本；version 与当前不一致时 409 */
+export const cardPatch = z.object({ version: z.number().int().min(1), card: zCardContent, note: zCardNote });
 export type CardPatch = z.infer<typeof cardPatch>;
 /** API-KB-034、API-KB-035、API-KB-037 */
 export const cardVersionBody = z.object({ version: z.number().int().min(1) });
@@ -154,7 +178,7 @@ export const cardVersionBody = z.object({ version: z.number().int().min(1) });
 export const cardRollbackBody = z.object({ version: z.number().int().min(1), toVersion: z.number().int().min(1) });
 export type CardRollbackBody = z.infer<typeof cardRollbackBody>;
 
-/** API-KB-029：q 按标题与调用条件包含匹配；productId=none 只列通用卡；unseen=1 只列 Agent 改过、还没人看过的卡；按更新时间倒序 */
+/** API-KB-029：q 按标题、调用条件与步骤正文包含匹配；productId=none 只列通用卡；unseen=1 只列 Agent 改过、还没人看过的卡；按更新时间倒序 */
 export const cardListQuery = z.object({
   status: z.enum(CARD_STATUSES).optional(),
   stage: z.enum(QA_STAGES).optional(),
@@ -162,6 +186,8 @@ export const cardListQuery = z.object({
   market: zKnowledgeMarket.optional(),
   q: z.string().trim().max(CARD_TITLE_MAX).optional(),
   unseen: z.literal("1").optional(),
+  /** sample=1 只列客服确认发布、被组长抽查抽中的卡（还没看的在前） */
+  sample: z.literal("1").optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
@@ -202,6 +228,10 @@ export type ExperienceCard = Omit<CardContent, "productIds" | "qaIds"> & {
   version: number;
   /** 当前版本是 Agent 改的、还没人看过 */
   agentUnseen: boolean;
+  /** 客服确认发布（RULE-KB-010）：确认的客服；被组长抽查抽中时 sampled，组长看过写 sampleSeenAt */
+  confirmedByName: string | null;
+  sampled: boolean;
+  sampleSeenAt: string | null;
   /** 已生成检索向量；false 时 5 分钟内由后台补上，期间出稿找不到这张卡 */
   embedded: boolean;
   lastAuthor: CardAuthor;
@@ -233,8 +263,17 @@ export type CardVersionView = {
   createdAt: string;
 };
 
-/** API-KB-029：counts 是商户全部卡按状态的数量；unseenCount 是 Agent 改过、还没人看过的已发布卡数（都不受筛选影响） */
-export type CardList = { items: ExperienceCard[]; counts: Record<CardStatus, number>; unseenCount: number; nextCursor: string | null };
+/**
+ * API-KB-029：counts 是商户全部卡按状态的数量；unseenCount 是 Agent 改过、还没人看过的已发布卡数；
+ * sample 是客服确认发布的已发布卡数、其中抽中的与抽中还没看的（都不受筛选影响）
+ */
+export type CardList = {
+  items: ExperienceCard[];
+  counts: Record<CardStatus, number>;
+  unseenCount: number;
+  sample: { confirmed: number; sampled: number; unseen: number };
+  nextCursor: string | null;
+};
 /** 卡的体检记录（按卡体检的学习任务）；version 是这次体检改出的版本，没改为 null */
 export type CardReviewItem = { taskId: string; createdAt: string; status: LearningStatus; result: LearningResult | null; reason: string | null; version: number | null };
 /** API-KB-031：卡与版本（倒序，最多 50 个）、体检记录（倒序，最多 10 次） */
@@ -326,8 +365,15 @@ export const learningSubmitBody = z.object({
 });
 export type LearningSubmitBody = z.infer<typeof learningSubmitBody>;
 
-/** API-KB-038 */
+/**
+ * API-KB-038：lane 是「待审核」的分组（组长、管理员）：mine 在组长手里（待审核且没有确认人，或分析失败）、
+ * agents 在客服手里、done 已发布或已结束；mine=1 是员工的「待我确认」与「你处理过、转走的」（只列确认人是自己或曾经是自己的）
+ */
+export const LEARNING_LANES = ["mine", "agents", "done"] as const;
+export type LearningLane = (typeof LEARNING_LANES)[number];
 export const learningListQuery = z.object({
+  lane: z.enum(LEARNING_LANES).optional(),
+  mine: z.literal("1").optional(),
   status: z.enum(LEARNING_STATUSES).optional(),
   source: z.enum(LEARNING_SOURCES).optional(),
   kind: z.enum(LEARNING_KINDS).optional(),
@@ -351,6 +397,19 @@ export const learningCloseBody = z.object({
     .optional(),
 });
 export type LearningCloseBody = z.infer<typeof learningCloseBody>;
+/** API-KB-048：确认人「我确认不了，交给组长」，选原因 */
+export const LEARNING_ESCALATE_REASONS = ["不了解这个流程", "涉及钱或政策，客服定不了", "和现有的卡或问答说法不一样", "其他"] as const;
+/** 确认人「不该有这张卡」、组长「不发布」可选的原因 */
+export const LEARNING_REJECT_REASONS = ["只是寒暄或个例，不该做成卡", "AI 把这段会话理解错了", "其他"] as const;
+export const learningEscalateBody = z.object({
+  version: z.number().int().min(1),
+  reason: z
+    .string()
+    .trim()
+    .refine((s) => charCount(s) >= 1, "请选择或填写原因")
+    .refine((s) => charCount(s) <= LEARNING_REASON_MAX, `原因最多 ${LEARNING_REASON_MAX} 个字`),
+});
+export type LearningEscalateBody = z.infer<typeof learningEscalateBody>;
 /** API-KB-042 重新分析 */
 export const learningVersionBody = z.object({ version: z.number().int().min(1) });
 
@@ -406,13 +465,21 @@ export type LearningTask = {
   /** 审核人结束任务时写的原因 */
   reviewNote: string | null;
   publishedCard: { id: string; title: string; version: number } | null;
+  /** 确认人（RULE-KB-010）：为空表示在组长、管理员手里，leadReason 写为什么在组长这里 */
+  assignee: { id: string; name: string } | null;
+  assignedAt: string | null;
+  /** 交给确认人后已等了几个工作日（商户时区、去掉节假日）；不在客服手里为 null */
+  waitingDays: number | null;
+  leadReason: string | null;
+  /** 同一问题合成了几段会话（1 = 没合成） */
+  mergedCount: number;
   version: number;
   createdAt: string;
   updatedAt: string | null;
 };
 
-/** API-KB-038：counts 是商户全部学习任务按状态的数量（不受筛选影响） */
-export type LearningList = { items: LearningTask[]; counts: Record<LearningStatus, number>; nextCursor: string | null };
+/** API-KB-038：counts 是商户全部学习任务按状态的数量，lanes 是「待审核」各分组的数量（都不受筛选影响；员工两者都只数自己的） */
+export type LearningList = { items: LearningTask[]; counts: Record<LearningStatus, number>; lanes: Record<LearningLane, number>; nextCursor: string | null };
 /** API-CONV-018（201）、API-KB-039 至 API-KB-043 */
 export type LearningTaskResult = { task: LearningTask };
 /** API-KB-039：另带这个任务最近 5 次 Agent 运行，新的在前 */

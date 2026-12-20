@@ -5,11 +5,14 @@
 import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { CardContent, CardDetail, CardList, CardListQuery, CardPatch, CardRollbackBody, CardStats, CardStatus, CardVersionView, ExperienceCard } from "@/contracts/cards";
 import { CARD_VERSIONS_SHOWN, normalizeCardContent } from "@/contracts/cards";
+import { liveVariant } from "@/contracts/knowledge";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
 import { conflict, notFound, Problem, validation } from "@/server/http/problem";
+import { notify } from "@/server/core/notify";
 import { reviewHistory } from "./card-review";
+import { fillScriptMeanings } from "./card-scripts";
 import { cardContentOf, cardEmbedText, checkCardRefs, insertCard, needsEmbed, sameCardContent, tryEmbedCard, writeCardVersion, type CardRow } from "./card-store";
 import { EMBED_MODEL, embedTexts } from "./embed";
 
@@ -104,7 +107,7 @@ export async function cardViews(rows: CardRow[], ex: Executor = db()): Promise<E
   const merchantId = rows[0].merchantId;
   const productIds = [...new Set(rows.flatMap((r) => r.productIds))];
   const qaIds = [...new Set(rows.flatMap((r) => cardContentOf(r).qaIds))];
-  const memberIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.updatedBy]).filter((x): x is string => !!x))];
+  const memberIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.updatedBy, r.confirmedBy]).filter((x): x is string => !!x))];
   const [products, qa, names, latest, stats] = await Promise.all([
     productIds.length ? ex.select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(inArray(schema.product.id, productIds)) : [],
     qaIds.length ? ex.select({ id: schema.knowledgeQa.id, questions: schema.knowledgeQa.questions, status: schema.knowledgeQa.status, variants: schema.knowledgeQa.answerVariants }).from(schema.knowledgeQa).where(inArray(schema.knowledgeQa.id, qaIds)) : [],
@@ -145,12 +148,15 @@ export async function cardViews(rows: CardRow[], ex: Executor = db()): Promise<E
       products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
       qa: content.qaIds.flatMap((id) => {
         const q = qaOf.get(id);
-        return q ? [{ id: q.id, question: q.questions[0] ?? "", status: q.status, langs: q.variants.map((x) => x.lang) }] : [];
+        return q ? [{ id: q.id, question: q.questions[0] ?? "", status: q.status, langs: q.variants.filter(liveVariant).map((x) => x.lang) }] : [];
       }),
       status: r.status,
       source: r.source,
       version: r.version,
       agentUnseen: r.agentUnseen,
+      confirmedByName: r.confirmedBy ? (nameOf.get(r.confirmedBy) ?? null) : null,
+      sampled: r.sampled,
+      sampleSeenAt: r.sampleSeenAt?.toISOString() ?? null,
       embedded: r.embedding !== null,
       lastAuthor: authorOf.get(r.id) ?? r.source,
       createdByName: r.createdBy ? (nameOf.get(r.createdBy) ?? null) : null,
@@ -199,9 +205,10 @@ export async function listCards(ctx: MemberContext, query: CardListQuery): Promi
   if (query.market === "ALL") where.push(sql`${c.markets} @> '["ALL"]'::jsonb`);
   else if (query.market) where.push(sql`(${c.markets} @> '["ALL"]'::jsonb or ${c.markets} @> ${JSON.stringify([query.market])}::jsonb)`);
   if (query.unseen) where.push(eq(c.agentUnseen, true));
+  if (query.sample) where.push(eq(c.sampled, true), sql`${c.confirmedBy} is not null`);
   if (query.q) {
     const like = `%${query.q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
-    where.push(sql`(${c.title} ilike ${like} or array_to_string(${c.conditions}, ' ') ilike ${like})`);
+    where.push(sql`(${c.title} ilike ${like} or array_to_string(${c.conditions}, ' ') ilike ${like} or jsonb_path_query_array(${c.steps}, '$[*].text')::text ilike ${like})`);
   }
   if (query.cursor) {
     const cur = decodeCursor(query.cursor);
@@ -211,20 +218,34 @@ export async function listCards(ctx: MemberContext, query: CardListQuery): Promi
     .select({ row: c, at: sortKey })
     .from(c)
     .where(and(...where))
-    .orderBy(desc(sql`coalesce(${c.updatedAt}, ${c.createdAt})`), desc(c.id))
+    // 抽查列表：还没看的在前
+    .orderBy(...(query.sample ? [sql`${c.sampleSeenAt} is not null`] : []), desc(sql`coalesce(${c.updatedAt}, ${c.createdAt})`), desc(c.id))
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
-  const [byStatus, [unseen]] = await Promise.all([
+  const [byStatus, [unseen], [sample]] = await Promise.all([
     db().select({ status: c.status, n: count() }).from(c).where(eq(c.merchantId, merchantId)).groupBy(c.status),
     db()
       .select({ n: count() })
       .from(c)
       .where(and(eq(c.merchantId, merchantId), eq(c.status, "published"), eq(c.agentUnseen, true))),
+    db()
+      .select({
+        confirmed: sql<number>`count(*)::int`,
+        sampled: sql<number>`count(*) filter (where ${c.sampled})::int`,
+        unseen: sql<number>`count(*) filter (where ${c.sampled} and ${c.sampleSeenAt} is null)::int`,
+      })
+      .from(c)
+      .where(and(eq(c.merchantId, merchantId), eq(c.status, "published"), sql`${c.confirmedBy} is not null`)),
   ]);
   const counts: Record<CardStatus, number> = { published: 0, archived: 0 };
   for (const r of byStatus) counts[r.status as CardStatus] = r.n;
   const last = page[page.length - 1];
-  return { items: await cardViews(page.map((r) => r.row)), counts, unseenCount: unseen?.n ?? 0, nextCursor: rows.length > query.limit && last ? encodeCursor(last.at, last.row.id) : null };
+  return {
+    items: await cardViews(page.map((r) => r.row)),
+    counts,
+    unseenCount: unseen?.n ?? 0,
+    sample: { confirmed: sample?.confirmed ?? 0, sampled: sample?.sampled ?? 0, unseen: sample?.unseen ?? 0 },
+    nextCursor: rows.length > query.limit && last ? encodeCursor(last.at, last.row.id) : null };
 }
 
 /** API-KB-031：卡与版本（倒序，最多 50 个） */
@@ -258,8 +279,9 @@ export async function getCard(ctx: MemberContext, id: string): Promise<CardDetai
 }
 
 /** API-KB-030：保存即发布，写第 1 版 */
-export async function createCard(ctx: MemberContext, body: CardContent) {
-  await checkCardRefs(ctx.merchant.id, body);
+export async function createCard(ctx: MemberContext, input: CardContent) {
+  await checkCardRefs(ctx.merchant.id, input);
+  const body = await fillScriptMeanings(null, input);
   const vec = await tryEmbedCard(body);
   const row = await db().transaction(async (tx) => {
     const r = await insertCard(tx, { merchantId: ctx.merchant.id, content: body, author: { kind: "member", memberId: ctx.membership.id }, vec });
@@ -283,12 +305,13 @@ async function markSeen(tx: Executor, row: CardRow, memberId: string) {
 export async function updateCard(ctx: MemberContext, id: string, body: CardPatch) {
   const row = await loadCard(ctx.merchant.id, id);
   checkVersion(row, body.version);
-  if (sameCardContent(cardContentOf(row), body.card)) return view(row);
-  await checkCardRefs(ctx.merchant.id, body.card);
-  const vec = needsEmbed(row, body.card) ? await tryEmbedCard(body.card) : undefined;
+  const content = await fillScriptMeanings(cardContentOf(row), body.card);
+  if (sameCardContent(cardContentOf(row), content)) return view(row);
+  await checkCardRefs(ctx.merchant.id, content);
+  const vec = needsEmbed(row, content) ? await tryEmbedCard(content) : undefined;
   const updated = await db().transaction(async (tx) => {
     await markSeen(tx, row, ctx.membership.id);
-    const u = await writeCardVersion(tx, { row, content: body.card, author: { kind: "member", memberId: ctx.membership.id }, vec });
+    const u = await writeCardVersion(tx, { row, content, author: { kind: "member", memberId: ctx.membership.id }, vec, note: body.note || null });
     await audit(ctx.actor, { module: "reception", action: "knowledge_card_updated", summary: `修改经验卡「${u.title}」`, targetType: "experience_card", targetId: row.id, data: { version: u.version } }, tx);
     return u;
   });
@@ -378,8 +401,32 @@ async function setStatus(ctx: MemberContext, id: string, version: number, from: 
   return view(updated);
 }
 
-/** API-KB-034：已发布 → 已下架（不参与出稿） */
-export const archiveCard = (ctx: MemberContext, id: string, version: number) => setStatus(ctx, id, version, "published", "archived", "knowledge_card_archived", "下架");
+/** API-KB-034：已发布 → 已下架（不参与出稿）；客服确认发布的卡被下架（撤回）时通知确认它的客服 */
+export async function archiveCard(ctx: MemberContext, id: string, version: number) {
+  const out = await setStatus(ctx, id, version, "published", "archived", "knowledge_card_archived", "下架");
+  const [row] = await db().select({ confirmedBy: c.confirmedBy, title: c.title }).from(c).where(eq(c.id, id)).limit(1);
+  if (row?.confirmedBy && row.confirmedBy !== ctx.membership.id)
+    await notify({
+      merchantId: ctx.merchant.id,
+      membershipIds: [row.confirmedBy],
+      event: "knowledge_review",
+      title: `你确认发布的经验卡「${row.title}」被撤回了`,
+      body: `${ctx.user.name}下架了这张卡，AI 出稿不再用它。`,
+      link: `/knowledge?tab=cards&card=${id}`,
+      dedupeKey: `card_withdrawn:${id}`,
+    });
+  return out;
+}
+
+/** API-KB-049：组长抽查时「看过没问题」：只对客服确认发布、被抽中的卡 */
+export async function markSampleSeen(ctx: MemberContext, id: string) {
+  const row = await loadCard(ctx.merchant.id, id);
+  if (!row.sampled || !row.confirmedBy) throw conflict("这张卡不在抽查里。", undefined, "invalid_state");
+  if (row.sampleSeenAt) return view(row);
+  const [u] = await db().update(c).set({ sampleSeenBy: ctx.membership.id, sampleSeenAt: new Date() }).where(eq(c.id, row.id)).returning();
+  await audit(ctx.actor, { module: "reception", action: "knowledge_card_sample_seen", summary: `抽查看过经验卡「${row.title}」`, targetType: "experience_card", targetId: row.id, data: { version: row.version } });
+  return view(u);
+}
 /** API-KB-035：已下架 → 已发布 */
 export const restoreCard = (ctx: MemberContext, id: string, version: number) => setStatus(ctx, id, version, "archived", "published", "knowledge_card_restored", "恢复发布");
 

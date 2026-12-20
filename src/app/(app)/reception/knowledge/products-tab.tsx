@@ -1,7 +1,8 @@
 "use client";
 
 // 「产品」页签（PAGE-RECEPTION-KB，API-KB-020 至 API-KB-025）：官方产品名称与物料编码，产品系列和类目；平台商品按卖家 SKU 对应到产品。
-// 管理员（products.manage）可导入、改、删、同步；组长只读。管理员另有「卖家 SKU 关联」视图（sku-bindings.tsx），地址带 bindings=1 时直达
+// 管理员（products.manage）可导入、改、删、同步；组长、员工只读。点一个产品打开它的档案（product-profile.tsx，?product=<id>）。
+// 管理员另有「卖家 SKU 关联」视图（sku-bindings.tsx），地址带 bindings=1 时直达
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, ChevronRightIcon, CircleCheckIcon, FileUpIcon, PackageIcon, PencilIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
@@ -24,6 +25,7 @@ import { PLATFORM_LABEL } from "@/lib/format";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { useUrlParams } from "./knowledge-ui";
 import { FillSeries, ProductEditDialog } from "./product-edit-dialog";
+import { ProductProfileDialog } from "./product-profile";
 import { productsKey, unmappedKey, useProducts } from "./qa-ui";
 import { SkuBindings } from "./sku-bindings";
 
@@ -38,6 +40,7 @@ export function ProductsTab() {
   const q = (params.get("pq") ?? "").slice(0, 100);
   const bindings = admin && params.get("bindings") === "1";
   const setBindings = (on: boolean) => update({ bindings: on ? "1" : null }, "push");
+  const openProfile = (id: string) => update({ product: id }, "push");
   const importDialog = useDialogParam("product-import");
   const [editing, setEditing] = useState<{ product: Product; focus?: "series" } | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
@@ -110,7 +113,7 @@ export function ProductsTab() {
             </div>
           )}
         </div>
-        {!admin && <Notice tone="info">产品清单由管理员导入和维护，组长可以查看。{params.get("bindings") === "1" && "「卖家 SKU 关联」只对管理员开放。"}</Notice>}
+        {!admin && <Notice tone="info">产品清单和档案由管理员维护，点一个产品看它的卖点、参数、不能说的话和各店铺的商品。{params.get("bindings") === "1" && "「卖家 SKU 关联」只对管理员开放。"}</Notice>}
         {items.length > 0 && (
           <InputGroup className="h-8 w-full @lg:w-64">
             <InputGroupAddon>
@@ -167,28 +170,30 @@ export function ProductsTab() {
             </TableHeader>
             <TableBody>
               {shown.map((p) => (
-                <TableRow key={p.id} className="align-top">
+                <TableRow key={p.id} className="state-layer cursor-pointer align-top" onClick={() => openProfile(p.id)}>
                   <TableCell className="hidden py-3 font-mono text-xs [overflow-wrap:anywhere] whitespace-normal @xl:table-cell">{p.code}</TableCell>
                   <TableCell className="py-3 whitespace-normal">
-                    <span className="font-medium [overflow-wrap:anywhere]">{p.name}</span>
+                    <button type="button" className="focus-ring rounded-sm text-left font-medium [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), openProfile(p.id))}>
+                      {p.name}
+                    </button>
                     {/* 窄屏不留编码列和平台商品列，两项写在名称下面，名称用满整行 */}
                     <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs @xl:hidden">
                       <span className="font-mono [overflow-wrap:anywhere]">{p.code}</span>
                       <span className="whitespace-nowrap text-muted-foreground tabular-nums">平台商品 {p.listingCount}</span>
                     </p>
                     {/* 窄屏不留系列列：写在名称下面 */}
-                    <div className="mt-0.5 text-xs @2xl:hidden">
+                    <div className="mt-0.5 text-xs @2xl:hidden" onClick={(e) => e.stopPropagation()}>
                       <SeriesCell product={p} onFill={admin ? () => setEditing({ product: p, focus: "series" }) : undefined} />
                     </div>
                     {p.aliases.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere] @3xl:hidden">别名：{p.aliases.join("、")}</p>}
                   </TableCell>
-                  <TableCell className="hidden py-3 whitespace-normal @2xl:table-cell">
+                  <TableCell className="hidden py-3 whitespace-normal @2xl:table-cell" onClick={(e) => e.stopPropagation()}>
                     <SeriesCell product={p} onFill={admin ? () => setEditing({ product: p, focus: "series" }) : undefined} />
                   </TableCell>
                   <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{p.aliases.join("、") || "—"}</TableCell>
                   <TableCell className="hidden py-3 text-right tabular-nums @xl:table-cell">{p.listingCount}</TableCell>
                   {admin && (
-                    <TableCell className="py-2">
+                    <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex flex-col items-end gap-1 @xl:flex-row @xl:justify-end">
                         <Button variant="ghost" size="icon-sm" aria-label={`修改「${p.name}」`} onClick={() => setEditing({ product: p })}>
                           <PencilIcon />
@@ -205,7 +210,8 @@ export function ProductsTab() {
           </Table>
         )}
       </Panel>
-      <UnmappedPanel onBind={admin ? () => setBindings(true) : undefined} />
+      {admin && <UnmappedPanel onBind={() => setBindings(true)} />}
+      <ProductProfileDialog />
       {admin && <ImportDialog open={importDialog.open} onClose={importDialog.close} />}
       {admin && <ProductEditDialog product={editing?.product ?? null} focus={editing?.focus} onClose={() => setEditing(null)} />}
       <ConfirmDialog
@@ -255,8 +261,8 @@ function ViewSwitch({ bindings, onChange }: { bindings: boolean; onChange: (bind
   );
 }
 
-/** 卖家 SKU 没对应到产品的平台商品：按店分组，提示管理员补物料编码或产品清单；onBind 是管理员去「卖家 SKU 关联」的入口 */
-function UnmappedPanel({ onBind }: { onBind?: () => void }) {
+/** 卖家 SKU 没对应到产品的平台商品（只给管理员）：按店分组，提示补物料编码或产品清单；onBind 去「卖家 SKU 关联」 */
+function UnmappedPanel({ onBind }: { onBind: () => void }) {
   const q = useQuery({ queryKey: unmappedKey, queryFn: () => api.get<UnmappedListings>("/api/v1/products/unmapped") });
   return (
     <Panel className="@container flex min-w-0 flex-col gap-3" aria-labelledby="kb-unmapped-title">
@@ -268,7 +274,7 @@ function UnmappedPanel({ onBind }: { onBind?: () => void }) {
           </h2>
           <p className="mt-0.5 max-w-prose text-xs text-pretty text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
         </div>
-        {onBind && q.data && q.data.total > 0 && (
+        {q.data && q.data.total > 0 && (
           <Button variant="outline" size="sm" onClick={onBind}>
             关联到已有产品
             <ArrowRightIcon />

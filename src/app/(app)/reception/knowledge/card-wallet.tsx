@@ -3,15 +3,51 @@
 // 经验卡卡包（PAGE-RECEPTION-KB 经验卡页签，API-KB-029）：按售前、售中、售后、全部阶段分组，列数跟着容器宽度走。
 // 一个阶段的卡在分到的列里一行摆得下就摊开；摆不下就像手机钱包那样叠成摞，只露卡头，悬停或键盘聚焦一张，同一摞里压在它上面的卡
 // 往下让开；每摞默认最多叠 6 张。卡面：浅色卡头（阶段图标、标题、AI 改过、产品、成功率环）→ 调用条件 →
-// 流程缩略（步骤圆点与分支去向）→ 底部三项（步骤数、问答数、30 天调用）
-import { ChevronsDownUpIcon, ChevronsUpDownIcon, HeadsetIcon, LayersIcon, ShoppingBagIcon, SparklesIcon, TicketIcon, TruckIcon, Undo2Icon, WrenchIcon } from "lucide-react";
+// 流程缩略（步骤圆点与分支去向）→ 底部三项（步骤数、问答数、30 天调用）。
+// 组长、管理员（ExperienceCard）与员工只读视图（LibraryCard，没有效果数据与状态）共用：没有 stats 时不画成功率环与 30 天调用
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, CircleStopIcon, HeadsetIcon, LayersIcon, ShoppingBagIcon, SparklesIcon, TicketIcon, TruckIcon, Undo2Icon, WrenchIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { CARD_SUCCESS_MIN_SAMPLE, cardSuccessRate, type CardStats, type ExperienceCard } from "@/contracts/cards";
+import { CARD_SUCCESS_MIN_SAMPLE, cardSuccessRate, type CardStats, type CardStatus, type ExperienceCard } from "@/contracts/cards";
 import type { QaStage } from "@/contracts/knowledge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { productsText } from "./qa-ui";
+
+/** 卡包要的字段：管理视图的卡带状态与效果，只读视图的卡只有内容 */
+export type WalletItem = Pick<ExperienceCard, "id" | "title" | "stage" | "conditions" | "conditionMode" | "steps"> & {
+  products: Array<{ id: string; name: string }>;
+  status?: CardStatus;
+  agentUnseen?: boolean;
+  confirmedByName?: string | null;
+  sampled?: boolean;
+  sampleSeenAt?: string | null;
+  stats?: CardStats;
+};
+
+const productsText = (products: WalletItem["products"]) => (products.length === 0 ? "通用" : products.map((p) => p.name).join("、"));
+
+/** 卡的状态标签：已下架；客服确认发布、被抽查抽中、组长还没看过；其余生效中 */
+export type CardState = "live" | "unseen" | "archived";
+export const CARD_STATE_LABEL: Record<CardState, string> = { live: "生效中", unseen: "组长还没看过", archived: "已下架" };
+export function cardStateOf(c: Pick<WalletItem, "status" | "confirmedByName" | "sampled" | "sampleSeenAt">): CardState {
+  if (c.status === "archived") return "archived";
+  return c.confirmedByName && c.sampled && !c.sampleSeenAt ? "unseen" : "live";
+}
+export function StateTag({ state, className }: { state: CardState; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-(--semantic-radius-sm) px-1.5 py-px text-xs font-semibold whitespace-nowrap",
+        state === "live" && "bg-(--semantic-color-dashboard-green-soft) text-(--semantic-color-dashboard-green-text)",
+        state === "unseen" && "bg-(--semantic-color-dashboard-amber-soft) text-(--semantic-color-dashboard-amber-text)",
+        state === "archived" && "bg-(--semantic-color-surface-sunken) text-muted-foreground",
+        className,
+      )}
+    >
+      {CARD_STATE_LABEL[state]}
+    </span>
+  );
+}
 
 export const STAGE_ORDER: QaStage[] = ["presale", "insale", "aftersale", "any"];
 export const STAGE_NAME: Record<QaStage, string> = { presale: "售前", insale: "售中", aftersale: "售后", any: "全部阶段" };
@@ -116,7 +152,7 @@ export function successOf(s: CardStats) {
   };
 }
 
-export const qaCount = (c: Pick<ExperienceCard, "steps">) => new Set(c.steps.flatMap((s) => s.qaIds)).size;
+export const qaCount = (c: Pick<WalletItem, "steps">) => new Set(c.steps.flatMap((s) => s.qaIds)).size;
 
 export function AiBadge() {
   return (
@@ -159,10 +195,11 @@ const OUTCOMES = [
   { key: "handoff", label: "转人工", icon: HeadsetIcon },
   { key: "ticket", label: "建工单", icon: TicketIcon },
   { key: "goto", label: "跳步", icon: Undo2Icon },
+  { key: "end", label: "结束", icon: CircleStopIcon },
 ] as const;
 
 /** 流程缩略：开始点 → 每一步一个编号圆点（有分支的描强调色边）→ 结束圈；下面列出分支会走到哪 */
-function MiniFlow({ card }: { card: ExperienceCard }) {
+function MiniFlow({ card }: { card: WalletItem }) {
   const actions = new Set(card.steps.flatMap((s) => s.branches.map((b) => b.action)));
   return (
     <span className="grid gap-1.5">
@@ -237,7 +274,7 @@ function GroupHeader({ stage, count, toggle }: { stage: QaStage; count: number; 
 }
 
 /** 整个卡包：量出列数，把列分给有卡的阶段 */
-export function WalletDeck({ cards, onOpen }: { cards: ExperienceCard[]; onOpen: (id: string) => void }) {
+export function WalletDeck({ cards, onOpen }: { cards: WalletItem[]; onOpen: (id: string) => void }) {
   const [cols, ref] = useDeckColumns();
   const groups = STAGE_ORDER.map((stage) => ({ stage, cards: cards.filter((c) => c.stage === stage) })).filter((g) => g.cards.length > 0);
   const spans = allotColumns(
@@ -255,7 +292,7 @@ export function WalletDeck({ cards, onOpen }: { cards: ExperienceCard[]; onOpen:
 }
 
 /** 一个阶段的卡，占 columns 列（不传时一列） */
-export function WalletGroup({ stage, cards, columns = 1, onOpen }: { stage: QaStage; cards: ExperienceCard[]; columns?: number; onOpen: (id: string) => void }) {
+export function WalletGroup({ stage, cards, columns = 1, onOpen }: { stage: QaStage; cards: WalletItem[]; columns?: number; onOpen: (id: string) => void }) {
   // 没点过开关时：一行摆得下就摊开，摆不下叠着；点过以后按用户选的来
   const [choice, setChoice] = useState<boolean | null>(null);
   const expanded = choice ?? cards.length <= columns;
@@ -305,13 +342,15 @@ export function WalletGroup({ stage, cards, columns = 1, onOpen }: { stage: QaSt
   );
 }
 
-function WalletCard({ card, onOpen }: { card: ExperienceCard; onOpen: () => void }) {
+function WalletCard({ card, onOpen }: { card: WalletItem; onOpen: () => void }) {
   const Icon = STAGE_ICON[card.stage];
-  const s = successOf(card.stats);
+  const s = card.stats ? successOf(card.stats) : null;
   const products = productsText(card.products);
+  // 卡包里只标不是「生效中」的卡，免得每张都挂同一个标签
+  const state = cardStateOf(card);
   // 名字取卡面上的字，标题排最前，照着屏幕说标题就能选中这张卡；未看标记在名字里读成整句「AI 改过，还没人看过」，按名字能找到这张卡；
-  // 卡面上没有的（已下架、成功率的原始数）放进描述
-  const note = [card.status === "archived" ? "已下架" : null, s.hint].filter(Boolean).join("，");
+  // 状态标签在名字里照字读出；成功率的原始数放进描述
+  const note = s?.hint ?? "";
   return (
     <button id={`card-btn-${card.id}`} type="button" onClick={onOpen} aria-describedby={`card-desc-${card.id}`} className="focus-ring block w-full rounded-(--semantic-radius-lg) text-left">
       <span className="flex h-60 flex-col overflow-hidden rounded-(--semantic-radius-lg) border border-(--semantic-color-border-control) bg-(--semantic-color-surface-raised) transition-[translate,border-color] duration-(--semantic-motion-duration-fast) ease-(--semantic-motion-easing-standard) group-hover/item:-translate-y-1 group-hover/item:border-(--semantic-color-text-link) motion-reduce:transition-none motion-reduce:group-hover/item:translate-y-0">
@@ -323,6 +362,7 @@ function WalletCard({ card, onOpen }: { card: ExperienceCard; onOpen: () => void
           <span className="grid min-w-0 flex-1 gap-0.5">
             <span className="truncate leading-5 font-semibold">{card.title}</span>
             <span className="flex min-w-0 items-center gap-1.5">
+              {state !== "live" && <StateTag state={state} />}
               {card.agentUnseen && (
                 <>
                   {/* 徽章只给眼睛看；名字里的整句由紧邻的 sr-only 提供，不能拆成两个节点，否则名字里会被空格断开 */}
@@ -337,7 +377,7 @@ function WalletCard({ card, onOpen }: { card: ExperienceCard; onOpen: () => void
               </span>
             </span>
           </span>
-          <SuccessRing stats={card.stats} />
+          {card.stats && <SuccessRing stats={card.stats} />}
         </span>
         <span className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-3 *:shrink-0">
           <span className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -346,11 +386,11 @@ function WalletCard({ card, onOpen }: { card: ExperienceCard; onOpen: () => void
           </span>
           <MiniFlow card={card} />
           <PassFields
-            className="mt-auto grid-cols-3 border-t border-dashed border-(--semantic-color-border-control) pt-2"
+            className={cn("mt-auto border-t border-dashed border-(--semantic-color-border-control) pt-2", card.stats ? "grid-cols-3" : "grid-cols-2")}
             fields={[
               ["步骤", `${card.steps.length} 步`],
               ["问答", `${qaCount(card)} 条`],
-              ["30 天调用", `${card.stats.calls} 次`],
+              ...(card.stats ? [["30 天调用", `${card.stats.calls} 次`] as [string, string]] : []),
             ]}
           />
         </span>

@@ -1,10 +1,10 @@
 {
   "flow": "FLOW-KB-LEARN",
-  "fingerprint": "e83b42fc3c2f4fba",
+  "fingerprint": "ecb39cb005ed73b2",
   "name": "会话学习",
   "steps": {
     "S1": {
-      "text": "点「提交学习」勾选最多 20 条消息，可写备注"
+      "text": "点「提交学习」勾选 1–20 条消息，可写备注"
     }
   }
 }

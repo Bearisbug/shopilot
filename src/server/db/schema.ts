@@ -22,6 +22,7 @@ import type { AgentRunStep } from "../../contracts/agent";
 import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
 import type { IssueFacets } from "../../contracts/issues";
 import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
+import type { ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
 import type { QuickReplyVariant } from "../../contracts/reception";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -880,9 +881,34 @@ export const quickReply = pgTable("quick_reply", {
   text: text("text").notNull(),
   /** 语言版本：会话的发送目标语言命中时插入这一版，本条不再翻译（REQ-CONV-009） */
   variants: jsonb("variants").$type<QuickReplyVariant[]>().notNull().default([]),
+  /** 范围（RULE-KB-012）：personal 只有加的人能用；team 负责店铺与 shop_ids 有交集的成员能用；merchant 全商户 */
+  scope: text("scope", { enum: ["personal", "team", "merchant"] }).notNull().default("merchant"),
+  ownerId: uuid("owner_id").references(() => membership.id, { onDelete: "set null" }),
+  /** team 时记下组长当时的负责店铺 */
+  shopIds: uuid("shop_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  /** 来源：手写，或从问答、经验卡某一步的话术加来（内容读取时跟着来源走） */
+  source: text("source", { enum: ["own", "qa", "card"] }).notNull().default("own"),
+  sourceQaId: uuid("source_qa_id").references((): AnyPgColumn => knowledgeQa.id, { onDelete: "cascade" }),
+  sourceCardId: uuid("source_card_id").references((): AnyPgColumn => experienceCard.id, { onDelete: "cascade" }),
+  sourceStep: integer("source_step"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/** 快捷回复的使用记录：工作台每插入一次写一行，算「本周用了几次」与闲置 */
+export const quickReplyUse = pgTable(
+  "quick_reply_use",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    quickReplyId: uuid("quick_reply_id")
+      .notNull()
+      .references(() => quickReply.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id").references(() => membership.id, { onDelete: "set null" }),
+    usedAt: ts("used_at").notNull().defaultNow(),
+  },
+  (t) => [index("quick_reply_use_reply_idx").on(t.quickReplyId, t.usedAt)],
+);
 
 export type MerchantDue = { hours?: number; businessDays?: number; afterShiftStartMinutes?: number; days?: number };
 
@@ -1162,6 +1188,10 @@ export const product = pgTable(
     /** 系列（如 MEET）与类目（如网络摄像头）：管理员在产品上填，同一产品的各颜色共用；导入与同步不改 */
     series: text("series"),
     category: text("category"),
+    /** 产品档案（REQ-KB-018）：卖点（带出处）、参数、不能说的话与应该怎么说；管理员维护，出稿时带进提示词 */
+    points: jsonb("points").$type<ProductPoint[]>().notNull().default([]),
+    params: jsonb("params").$type<ProductParam[]>().notNull().default([]),
+    dontSay: jsonb("dont_say").$type<ProductDontSay[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1266,6 +1296,11 @@ export const experienceCard = pgTable(
     source: text("source", { enum: ["member", "agent"] }).notNull(),
     version: integer("version").notNull().default(1),
     agentUnseen: boolean("agent_unseen").notNull().default(false),
+    /** 客服确认发布（RULE-KB-010）：确认的客服、是否被组长抽查抽中、组长看过的时刻 */
+    confirmedBy: uuid("confirmed_by").references(() => membership.id, { onDelete: "set null" }),
+    sampled: boolean("sampled").notNull().default(false),
+    sampleSeenBy: uuid("sample_seen_by").references(() => membership.id, { onDelete: "set null" }),
+    sampleSeenAt: ts("sample_seen_at"),
     embedding: vector("embedding", { dimensions: QA_EMBED_DIMS }),
     embeddingModel: text("embedding_model"),
     createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
@@ -1345,6 +1380,14 @@ export const learningTask = pgTable(
     reviewNote: text("review_note"),
     publishedCardId: uuid("published_card_id").references(() => experienceCard.id, { onDelete: "set null" }),
     publishedVersion: integer("published_version"),
+    /** 确认人（RULE-KB-010）：为空表示在组长、管理员手里；assigned_at 起算超时 */
+    assigneeId: uuid("assignee_id").references(() => membership.id, { onDelete: "set null" }),
+    assignedAt: ts("assigned_at"),
+    /** 在组长手里的原因（客服转来、超时、冲突等），一句中文 */
+    leadReason: text("lead_reason"),
+    /** 同一问题合成：除 segment_id 外并进来的会话段与总段数 */
+    mergedSegmentIds: uuid("merged_segment_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    mergedCount: integer("merged_count").notNull().default(1),
     version: integer("version").notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1353,6 +1396,7 @@ export const learningTask = pgTable(
     index("learning_task_merchant_status_idx").on(t.merchantId, t.status),
     index("learning_task_conversation_idx").on(t.conversationId),
     index("learning_task_published_card_idx").on(t.publishedCardId),
+    index("learning_task_assignee_idx").on(t.assigneeId, t.status),
     uniqueIndex("learning_task_agent_segment_uq").on(t.segmentId).where(sql`${t.source} = 'agent' and ${t.kind} = 'conversation'`),
     // 同一张卡一天只体检一次（按 UTC 日期）
     uniqueIndex("learning_task_card_review_day_uq").on(t.targetCardId, sql`((${t.createdAt} at time zone 'UTC')::date)`).where(sql`${t.kind} = 'card_review'`),

@@ -1,6 +1,6 @@
 {
   "flow": "FLOW-KB-INGEST",
-  "fingerprint": "3e5dd7617fd49504",
+  "fingerprint": "f5d7c6116393b3d2",
   "name": "上传资料",
   "steps": {
     "S1": {

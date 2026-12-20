@@ -26,9 +26,13 @@ export function proposalHash(content: CardContent, target: RetestTarget): string
     .digest("hex");
 }
 
-/** 用学习任务的快照拼模拟出稿的对话：截到勾选的最后一条买家文字（没勾选取最后一条买家文字），问题优先用 test_question */
+/**
+ * 用学习任务的快照拼模拟出稿的对话：截到勾选的最后一条买家文字（没勾选取最后一条买家文字），问题优先用 test_question。
+ * 同题合成的任务在主段后面接了别的买家的几句（id 以 merged- 开头的分隔行起），模拟只用主段
+ */
 export function simInputOf(task: Pick<TaskRow, "messages" | "testQuestion">): { conversation: SimTurn[]; question: string } {
-  const msgs = task.messages;
+  const cut = task.messages.findIndex((m) => m.id.startsWith("merged-"));
+  const msgs = cut >= 0 ? task.messages.slice(0, cut) : task.messages;
   const isBuyerText = (m: (typeof msgs)[number]) => m.from === "buyer" && m.type === "text" && !!m.text.trim();
   let anchor = -1;
   for (let i = msgs.length - 1; i >= 0 && anchor < 0; i--) if (msgs[i].selected && isBuyerText(msgs[i])) anchor = i;

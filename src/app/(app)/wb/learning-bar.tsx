@@ -1,7 +1,7 @@
 "use client";
 
 // 工作台「提交学习」（API-CONV-018、API-CONV-019）：勾选本会话的消息（最多 20 条，买家和客服的都可以），可附一句备注；
-// 提交后由 AI 分析，组长与管理员在知识库「学习」页签审核。三种角色都能提交。
+// 提交后由 AI 分析，新卡交提交人在知识库「待我确认」里确认，冲突、改已有卡等交组长。三种角色都能提交。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GraduationCapIcon } from "lucide-react";
 import { useState } from "react";
@@ -36,7 +36,7 @@ export function LearningBar({ conversationId, picked, onCancel, onDone }: { conv
   const submit = useMutation({
     mutationFn: () => api.post<LearningTaskResult>(`/api/v1/conversations/${conversationId}/learning`, { messageIds: [...picked], ...(note.trim() ? { note: note.trim() } : {}) }, key),
     onSuccess: () => {
-      toast.success("已提交学习", { description: "AI 分析后，组长或管理员会在知识库「学习」页签审核。" });
+      toast.success("已提交学习", { description: "AI 分析完，新卡会交给你在知识库里确认；涉及已有卡的交组长。" });
       qc.invalidateQueries({ queryKey: conversationLearningKey(conversationId) });
       onDone();
     },

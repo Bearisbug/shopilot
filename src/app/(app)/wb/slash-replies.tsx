@@ -1,16 +1,14 @@
 "use client";
 
 // 回复输入框里输入 `/` 唤起快捷回复：输入框是 combobox，菜单锚在输入框上方，焦点始终留在输入框。
-import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useId, useRef, useState } from "react";
-import type { QuickReply, QuickReplyLang, QuickReplyList } from "@/contracts/reception";
+import type { QuickReply, QuickReplyLang } from "@/contracts/reception";
 import { Button } from "@/components/ui/button";
 import { PopoverContent } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, ApiError, errorText } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { REPLY_TAB_LABEL } from "./wb-dialogs";
+import { NoReplies, recordReplyUse, REPLY_SCOPE_SHORT, REPLY_TAB_LABEL, useUsableReplies } from "./wb-dialogs";
 import { LANG_LABEL } from "./wb-shared";
 
 /** 选中一条时插入哪一版：hasText 表示输入框里除了 `/查询词` 还有别的字（规则见 src/lib/quick-reply.ts） */
@@ -48,10 +46,11 @@ export function useSlashReplies({ text, stage, resolve, onPicked }: { text: stri
   const listId = useId();
   const open = slash !== null;
 
-  const replies = useQuery({ queryKey: ["quick-replies"], queryFn: () => api.get<QuickReplyList>("/api/v1/quick-replies"), enabled: open });
+  const replies = useUsableReplies(open);
   const query = slash ? text.slice(slash.start + 1, slash.caret) : "";
   const q = query.toLowerCase();
-  const rank = (r: QuickReply) => (r.stage === stage ? 0 : r.stage === "any" ? 1 : 2);
+  // 先全商户与全组的、再自己的；同一组里当前阶段的在前，其次通用
+  const rank = (r: QuickReply) => (r.scope === "personal" ? 3 : 0) + (r.stage === stage ? 0 : r.stage === "any" ? 1 : 2);
   const matches = (r: QuickReply) => [r.title, r.text, ...r.variants.map((v) => v.text)].some((s) => s.toLowerCase().includes(q));
   const items = (replies.data?.items ?? []).filter(matches).sort((a, b) => rank(a) - rank(b));
   // 除 `/查询词` 片段外输入框里还有没有字：决定插语言版本还是默认版本，菜单预览同一口径
@@ -85,6 +84,7 @@ export function useSlashReplies({ text, stage, resolve, onPicked }: { text: stri
     if (!slash || !el) return;
     const v = version(r);
     onPicked(v.draftLang);
+    recordReplyUse(r.id);
     el.focus();
     el.setSelectionRange(slash.start, slash.caret);
     document.execCommand("insertText", false, v.text);
@@ -141,7 +141,7 @@ export function useSlashReplies({ text, stage, resolve, onPicked }: { text: stri
 type SlashState = ReturnType<typeof useSlashReplies>;
 
 /** 菜单本体；放在 <Popover open={slash.open}> 里、输入框作 PopoverAnchor。键盘唤起，开合不加动画（MOTION-010） */
-export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; canManage: boolean }) {
+export function SlashRepliesContent({ slash }: { slash: SlashState }) {
   const { replies, items, current } = slash;
   const all = replies.data?.items ?? [];
   return (
@@ -186,15 +186,7 @@ export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; c
           </Button>
         </div>
       ) : all.length === 0 ? (
-        <div className="flex flex-col items-start gap-1 px-2.5 py-2 text-sm">
-          <p className="font-medium">没有快捷回复</p>
-          <p className="text-foreground/65">{canManage ? "快捷回复在「接待设置 · 语气与提示词」里添加。" : "请管理员在「接待设置」里添加。"}</p>
-          {canManage && (
-            <Button asChild variant="outline" size="xs" className="mt-1">
-              <Link href="/reception/prompts">去添加快捷回复</Link>
-            </Button>
-          )}
-        </div>
+        <NoReplies compact />
       ) : items.length === 0 ? (
         <p className="px-2.5 py-2 text-sm text-foreground/65 [overflow-wrap:anywhere]">没有匹配「{slash.query}」的快捷回复</p>
       ) : null}
@@ -217,7 +209,7 @@ export function SlashRepliesContent({ slash, canManage }: { slash: SlashState; c
             <span className="flex items-baseline gap-3">
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
               <span className="shrink-0 text-xs text-foreground/65">
-                {REPLY_TAB_LABEL[r.stage]}
+                {REPLY_SCOPE_SHORT[r.scope]} · {REPLY_TAB_LABEL[r.stage]}
                 {r.variants.length > 0 && ` · ${r.variants.length + 1} 个版本`}
               </span>
             </span>

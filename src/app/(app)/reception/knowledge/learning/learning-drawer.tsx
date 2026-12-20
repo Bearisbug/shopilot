@@ -4,7 +4,7 @@
 // 待审核的可改内容 → 复测 → 发布，或无需更新、驳回；分析失败的可重新分析。带要改的卡时顶部写改哪张卡第几版，按卡体检另列证据用例的处置统计。
 // 「Agent 过程」列最近几次分析运行的状态、用时、轮数、token 与工具步骤（ADR-019）。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon, FlaskConicalIcon, RotateCcwIcon, SearchXIcon, SendIcon, XIcon } from "lucide-react";
+import { ExternalLinkIcon, FlaskConicalIcon, RotateCcwIcon, SearchXIcon, SendIcon, UserRoundIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +16,9 @@ import {
   CARD_ACTION_LABEL,
   CONDITION_MODE_LABEL,
   DIAGNOSIS_LABEL,
+  LEARNING_ESCALATE_REASONS,
   LEARNING_REASON_MAX,
+  LEARNING_REJECT_REASONS,
   LEARNING_RESULT_LABEL,
   zCardContent,
   type CardContent,
@@ -26,12 +28,15 @@ import {
   type LearningTaskResult,
   type SimResult,
 } from "@/contracts/cards";
+import { KB_CONFIRM_TIMEOUT_BUSINESS_DAYS, KB_SAMPLE_PERCENT } from "@/contracts/kb-policy";
 import { charCount } from "@/contracts/reception";
 import { Notice } from "@/components/orders/order-ui";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -149,6 +154,8 @@ function TaskDetail({ me, t, runs }: { me: Me; t: LearningTask; runs: AgentRunVi
             {t.targetCard.status === "archived" && <span className="ml-1 text-xs text-muted-foreground">已下架</span>}
           </p>
         )}
+        {t.status === "pending_review" && <WhoConfirms t={t} />}
+        {t.mergedCount > 1 && <p className="text-xs text-muted-foreground">知识库 Agent 从 {t.mergedCount} 段同类会话合成</p>}
       </SheetHeader>
       <div className="scroll-y min-h-0 flex-1 overscroll-contain px-4 py-4">
         <div className="flex flex-col gap-6">
@@ -220,12 +227,28 @@ function TaskDetail({ me, t, runs }: { me: Me; t: LearningTask; runs: AgentRunVi
               {t.retest && <RetestBlock t={t} tz={tz} />}
             </Section>
           )}
-          {t.status === "pending_review" && <ReviewForm key={t.version} me={me} t={t} />}
+          {t.status === "pending_review" &&
+            (me.active.permissions.includes("knowledge.manage") || t.assignee?.id === me.active.membershipId ? (
+              <ReviewForm key={t.version} me={me} t={t} />
+            ) : (
+              <Notice tone="info">这条已经{t.assignee ? `交给 ${t.assignee.name}` : "交给组长"}处理，你这里只能查看。</Notice>
+            ))}
           {t.status === "failed" && <FailedActions t={t} />}
         </div>
       </div>
     </>
   );
+}
+
+/** 谁在确认（RULE-KB-010）：在客服手里写确认人和已等几个工作日，在组长手里写为什么 */
+function WhoConfirms({ t }: { t: LearningTask }) {
+  if (t.assignee)
+    return (
+      <p className="text-xs text-muted-foreground">
+        交给 {t.assignee.name} 确认{t.waitingDays !== null ? ` · 已等 ${t.waitingDays} 个工作日` : ""}，超过 {KB_CONFIRM_TIMEOUT_BUSINESS_DAYS} 个工作日没确认自动转给组长
+      </p>
+    );
+  return t.leadReason ? <p className="text-xs text-(--semantic-color-feedback-warning) [overflow-wrap:anywhere]">在组长这里：{t.leadReason}</p> : null;
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -423,6 +446,7 @@ function useTaskMutation<B>(t: LearningTask, path: string, timeoutMs?: number) {
     onSuccess: (r) => {
       qc.setQueryData<LearningTaskDetail>(learningItemKey(t.id), (old) => ({ ...r, agentRuns: old?.agentRuns ?? [] }));
       qc.invalidateQueries({ queryKey: learningKey });
+      qc.invalidateQueries({ queryKey: ["nav-summary"] });
     },
     onError: (e) => {
       if (e instanceof ApiError && e.status === 409 && e.problem.code !== "retest_required") qc.invalidateQueries({ queryKey: learningItemKey(t.id) });
@@ -444,7 +468,10 @@ function ReviewForm({ me, t }: { me: Me; t: LearningTask }) {
     mode: "onTouched",
     defaultValues: restored?.values ?? (t.proposal ? contentToForm(t.proposal) : { ...cardToForm(), title: t.testQuestion ? [...t.testQuestion].slice(0, 40).join("") : "" }),
   });
-  const [closing, setClosing] = useState<"none_needed" | "rejected" | null>(null);
+  const [closing, setClosing] = useState<Ending | null>(null);
+  // 员工只处理交给自己的任务（RULE-KB-010）；组长、管理员处理在客服手里的任务时是「收回，我来发布」
+  const reviewer = me.active.permissions.includes("knowledge.manage");
+  const takeOver = reviewer && t.assignee !== null;
   const retest = useTaskMutation<{ version: number; card: CardContent; targetCardId: string | null }>(t, "retest", 90_000);
   const publish = useTaskMutation<{ version: number; card: CardContent; targetCardId: string | null }>(t, "publish");
   const busy = retest.isPending || publish.isPending;
@@ -516,7 +543,9 @@ function ReviewForm({ me, t }: { me: Me; t: LearningTask }) {
       {
         onSuccess: (r) => {
           clearDraft();
-          toast.success(`已发布经验卡「${r.task.publishedCard?.title ?? card.title}」`, { description: "下一次出稿起 AI 就会按这张卡处理。" });
+          toast.success(`已发布经验卡「${r.task.publishedCard?.title ?? card.title}」`, {
+            description: reviewer ? "下一次出稿起 AI 就会按这张卡处理。" : `下一次出稿起 AI 就会按这张卡处理；组长按 ${KB_SAMPLE_PERCENT}% 抽查。`,
+          });
         },
         onError,
       },
@@ -566,28 +595,45 @@ function ReviewForm({ me, t }: { me: Me; t: LearningTask }) {
           </Button>
           <Button type="button" aria-disabled={!canPublish || undefined} aria-describedby="lt-publish-hint" onClick={() => void doPublish()}>
             {publish.isPending ? <Spinner /> : <SendIcon />}
-            发布
+            {reviewer ? (takeOver ? "收回，我来发布" : "发布") : "确认发布"}
           </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => setClosing("none_needed")}>
-            无需更新
-          </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => setClosing("rejected")}>
-            <XIcon />
-            驳回
-          </Button>
+          {reviewer ? (
+            <>
+              {!takeOver && (
+                <Button type="button" variant="ghost" disabled={busy} onClick={() => setClosing("none_needed")}>
+                  无需更新
+                </Button>
+              )}
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => setClosing("rejected")}>
+                <XIcon />
+                {takeOver ? "不发布" : "驳回"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => setClosing("escalate")}>
+                <UserRoundIcon />
+                我确认不了，交给组长
+              </Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => setClosing("rejected")}>
+                <XIcon />
+                不该有这张卡
+              </Button>
+            </>
+          )}
         </div>
         <p id="lt-publish-hint" className="text-xs text-muted-foreground">
           {retest.isPending ? "正在用原问题和这张卡以前测过的问题各跑一遍出稿，约 10–40 秒。" : canPublish ? "复测已通过，发布后立即生效。" : "当前内容复测通过后才能发布。"}
         </p>
       </form>
-      <CloseDialog t={t} result={closing} onClose={() => setClosing(null)} onDone={clearDraft} />
+      <EndingDialog t={t} ending={closing} reviewer={reviewer} onClose={() => setClosing(null)} onDone={clearDraft} />
     </Section>
   );
 }
 
 function FailedActions({ t }: { t: LearningTask }) {
   const reanalyze = useTaskMutation<{ version: number }>(t, "reanalyze");
-  const [closing, setClosing] = useState<"none_needed" | "rejected" | null>(null);
+  const [closing, setClosing] = useState<Ending | null>(null);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -604,51 +650,100 @@ function FailedActions({ t }: { t: LearningTask }) {
       <Button variant="ghost" onClick={() => setClosing("rejected")}>
         驳回
       </Button>
-      <CloseDialog t={t} result={closing} onClose={() => setClosing(null)} />
+      <EndingDialog t={t} ending={closing} reviewer onClose={() => setClosing(null)} />
     </div>
   );
 }
 
-function CloseDialog({ t, result, onClose, onDone }: { t: LearningTask; result: "none_needed" | "rejected" | null; onClose: () => void; onDone?: () => void }) {
-  const [reason, setReason] = useState("");
+/** 结束一条任务：无需更新、驳回（员工叫「不该有这张卡」）、交给组长（API-KB-043、API-KB-048） */
+type Ending = "none_needed" | "rejected" | "escalate";
+const OTHER = "其他";
+
+/** 选原因：交给组长和员工驳回必须选，组长驳回、无需更新选填；选「其他」或没有选项时手写 */
+function EndingDialog({ t, ending, reviewer, onClose, onDone }: { t: LearningTask; ending: Ending | null; reviewer: boolean; onClose: () => void; onDone?: () => void }) {
+  const [picked, setPicked] = useState("");
+  const [text, setText] = useState("");
   const close = useTaskMutation<{ version: number; result: "none_needed" | "rejected"; reason?: string }>(t, "close");
-  const n = charCount(reason);
-  const over = n > LEARNING_REASON_MAX;
+  const escalate = useTaskMutation<{ version: number; reason: string }>(t, "escalate");
+  const options: readonly string[] = ending === "escalate" ? LEARNING_ESCALATE_REASONS : ending === "rejected" ? LEARNING_REJECT_REASONS : [];
+  const required = ending === "escalate" || (ending === "rejected" && !reviewer);
+  const reason = (picked && picked !== OTHER ? (text.trim() ? `${picked}：${text.trim()}` : picked) : text.trim()).slice(0, LEARNING_REASON_MAX + 1);
+  const n = charCount(text);
+  const over = charCount(reason) > LEARNING_REASON_MAX;
+  const missing = required && !reason;
+  const [tried, setTried] = useState(false);
+  const pending = close.isPending || escalate.isPending;
+  const reset = () => {
+    setPicked("");
+    setText("");
+    setTried(false);
+  };
+  const done = (msg: string) => {
+    onDone?.();
+    toast.success(msg);
+    reset();
+    onClose();
+  };
   const submit = () => {
-    if (!result || close.isPending || over) return;
+    setTried(true);
+    if (!ending || pending || over || missing) return;
+    if (ending === "escalate")
+      return escalate.mutate({ version: t.version, reason }, { onSuccess: () => done("已交给组长"), onError: (e) => toast.error(errorText(e)) });
     close.mutate(
-      { version: t.version, result, reason: reason.trim() || undefined },
-      {
-        onSuccess: () => {
-          onDone?.();
-          toast.success(result === "rejected" ? "已驳回" : "已标为无需更新");
-          onClose();
-        },
-        onError: (e) => toast.error(errorText(e)),
-      },
+      { version: t.version, result: ending, reason: reason || undefined },
+      { onSuccess: () => done(ending === "rejected" ? (reviewer ? "已驳回" : "已标为不该有这张卡") : "已标为无需更新"), onError: (e) => toast.error(errorText(e)) },
     );
   };
+  const title = ending === "escalate" ? "交给组长？" : ending === "rejected" ? (reviewer ? (t.assignee ? "不发布这张卡？" : "驳回这个学习任务？") : "不该有这张卡？") : "标为无需更新？";
+  const verb = ending === "escalate" ? "交给组长" : ending === "rejected" ? (reviewer ? (t.assignee ? "不发布" : "驳回") : "不该有这张卡") : "无需更新";
   return (
-    <Dialog open={result !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog
+      open={ending !== null}
+      onOpenChange={(o) => {
+        if (o) return;
+        reset();
+        onClose();
+      }}
+    >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{result === "rejected" ? "驳回这个学习任务？" : "标为无需更新？"}</DialogTitle>
-          <DialogDescription>任务连同分析与测试材料会保留，可以在「学习」页签按结论筛出来。</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {ending === "escalate" ? "组长会在「待审核 › 要你处理」里看到这条任务和你选的原因。" : "任务连同分析与测试材料会保留，可以在「待审核 › 已结束」里找到。"}
+          </DialogDescription>
         </DialogHeader>
-        <Field data-invalid={over || undefined}>
-          <FieldLabel htmlFor="lt-close-reason">原因（选填）</FieldLabel>
-          <Textarea id="lt-close-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={over || undefined} />
-          <FieldDescription className={cn("tabular-nums", over && "text-destructive")}>
-            {n} / {LEARNING_REASON_MAX}
+        {options.length > 0 && (
+          <RadioGroup value={picked} onValueChange={setPicked} aria-label="原因" className="flex flex-col gap-1">
+            {options.map((o) => (
+              <div key={o} className="flex items-center gap-3 py-1">
+                <RadioGroupItem value={o} id={`lt-reason-${o}`} aria-invalid={(tried && missing) || undefined} />
+                <Label htmlFor={`lt-reason-${o}`} className="font-normal">
+                  {o}
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        )}
+        <Field data-invalid={over || (tried && missing) || undefined}>
+          <FieldLabel htmlFor="lt-close-reason">{options.length ? (picked === OTHER && required ? "说明" : "补充说明（选填）") : "原因（选填）"}</FieldLabel>
+          <Textarea id="lt-close-reason" rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={over || (tried && missing) || undefined} />
+          <FieldDescription className={cn("tabular-nums", (over || (tried && missing)) && "text-destructive")}>
+            {tried && missing ? "请选一个原因" : `${n} / ${LEARNING_REASON_MAX}`}
           </FieldDescription>
         </Field>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              reset();
+              onClose();
+            }}
+          >
             取消
           </Button>
-          <Button aria-disabled={close.isPending || over || undefined} onClick={submit}>
-            {close.isPending && <Spinner />}
-            {result === "rejected" ? "驳回" : "无需更新"}
+          <Button aria-disabled={pending || over || undefined} onClick={submit}>
+            {pending && <Spinner />}
+            {verb}
           </Button>
         </DialogFooter>
       </DialogContent>

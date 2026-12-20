@@ -21,6 +21,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-20 | 按 DESIGN v1.75 新增 `TC-KB-104` 至 `TC-KB-123`：知识库按角色分页签与待审核五组、底栏知识库徽标；学习任务交提交人或段的首个认领人确认、交给组长与不该有这张卡要选原因、满 2 个工作日转组长、组长抽查与下架通知确认人、Agent 每天最多挑 10 段并合成同题；经验卡「结束」分支、话术中文释义、跳步跟着改、改前改后与步骤标记、按步骤正文搜索、员工只读卡包；客服补语言版本；产品档案与每日同步、出稿带档案；快捷回复三级范围、使用次数与闲置、从卡步骤加成快捷回复、工作台「/」排序。`TC-PERM-009` 废弃，被 `TC-PERM-012` 取代（员工能打开学习任务列表，只含交给自己的）；`TC-KB-067` 废弃，被 `TC-KB-107` 取代（新卡交提交人确认）；`TC-KB-070` 废弃，被 `TC-KB-122` 取代（客服手里的新卡由组长收回发布或不发布）；`TC-KB-046` 废弃，被 `TC-KB-123` 取代（员工可读产品清单）。原位更新 `TC-KB-066` 第 2 步提示文字，`TC-KB-068` 第 6 步、`TC-KB-071` 第 4 步、`TC-KB-072` 第 7 步、`TC-KB-075` 第 3–4 步、`TC-KB-076` 第 5 步改到「待审核」，`TC-CONV-035` 前置与 `TC-CONV-067` 第 1 步改在知识库「快捷回复」新增。`TC-KB-107` 替换 `TC-KB-067` 列入冒烟集；§3 加学习任务确认与 Agent 挑段函数（`mtask`、`confirmpub`、`sampledhit`、`pickseg`），`q` 可写的范围加三类；§2 加「出稿按产品档案措辞」不测项。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.74。新增 `TC-OPS-087`，核对二级与需求、竞品接进产品页统计卡、突增专题「集中在哪」、汇总分享和原文标签，以及确认突增交质检加抽。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.73。质检改按周抽样：`TC-OPS-001` 第 1 步改成每人每周五段、每位复核人每周四十段；新增功能域「质检」`TC-QA-001` 至 `TC-QA-009`，核对按周抽样与重点抽查、规则全量检查与通知、辅导与异议、复核后的改进动作、概览、我的质检、入口数字和买家之声加抽。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.72。新增 `TC-OPS-082` 至 `TC-OPS-086`，核对一次提取的二级、诉求、功能、需求与竞品，纠错改二级，二级与功能清单维护，产品页三块和售后诉求的数字，以及历史重提取。 | 实现会话 |
@@ -144,6 +145,7 @@
 | 邀请受套餐席位上限（`API-TEAM-002`、`API-TEAM-009` 席位已满） | 无归属——已知风险：席位上限是演示值（DESIGN §28 假设行），未定 |
 | 翻译与开票字段抽取的模型失败路径（502 / 504 `/errors/ai-unavailable`） | 无归属——已知风险：AI 替身只覆盖出稿 |
 | Agent 运行失败与封顶：3 分钟超时、超出 8 万 token（缓存命中按十分之一计）、没有提交就结束、模型出错；联网搜索出错、超时与余额不足；提交不合规被退回、只认第一次合规的提交；工具调用 20 次与自测 6 次到上限；子进程环境只给登记的变量 | 代码仓测试套件 `src/server/agent/runtime.test.ts`、`src/server/agent/tools/web.test.ts`；Agent 替身按固定顺序调工具，不会超时、超量或交出不合规的卡 |
+| 出稿按产品档案措辞：草稿照档案说卖点与参数、不写「不能说的话」（DESIGN §19「出稿按产品档案说卖点，避开不能说的话」的草稿那一句） | 无归属——已知风险：AI 替身不按档案写稿；`TC-KB-118` 只验证出稿请求带上档案 |
 | Agent 分析的质量：真实 DeepSeek 下改卡改得对不对、轮数与 token 是否合理 | 无归属——已知风险：DESIGN §28 风险行，上线后第一周人工抽看；`TC-KB-083` 只验证真实接口能跑完一次 |
 | CSV 超过 10,000 行返回 422、500 `/errors/internal` | 无归属——已知风险：种子数据量与故障手段都不够 |
 | 浏览器兼容（Safari、Chrome）与完整无障碍审计 | 无归属——已知风险；本文档只在 Edge 上抽查键盘焦点（`TC-CONV-010`） |
@@ -343,7 +345,7 @@ printf 'not really a ppt' > "$KB/产品介绍.pptx"; printf 'plain text, not a p
 ```
 
   得到：保修政策.pdf 约 3 MB（2 页）、大文件.pdf 约 25 MB、拆分.pdf 约 18 MB（30 页，每页约 0.6 MB）、单页超限.pdf 约 14 MB（15 页，第 12 页 11 MB）、型号对照.xlsx 约 1 MB、说明书.docx 约 5 MB、保修政策.md、运费说明.txt、保修-泰文.txt、产品介绍.pptx、伪装.pdf（扩展名是 pdf、内容是文本）、工具.exe。
-- 知识库 curl 函数（先执行「curl 会话」，再执行下面的定义；`kbup` 上传一份资料，追加的参数原样交给 curl，如 `-F categoryId=<ID> -F markets=MY`；`kbclear` 删掉 Demo Store 全部资料与自建分类（先 `login owner@demo.test` 一次；登录每 IP 每分钟限 30 次，函数里不重复登录）；`q` 在本机库执行一条 SQL，库名默认 `shopilot`；除草稿对比用例把草稿生成时间往前改、按卡体检与周指标用例改卡版本时间、写与删 Agent 改卡审计、写周指标草稿、设与清自动生效暂停、会话学习用例模拟分析中途中断（把这个任务已有的 Agent 运行时间往前挪、把学习任务改回分析中、写一条运行中的 Agent 运行）之外，用例里都只读）：
+- 知识库 curl 函数（先执行「curl 会话」，再执行下面的定义；`kbup` 上传一份资料，追加的参数原样交给 curl，如 `-F categoryId=<ID> -F markets=MY`；`kbclear` 删掉 Demo Store 全部资料与自建分类（先 `login owner@demo.test` 一次；登录每 IP 每分钟限 30 次，函数里不重复登录）；`q` 在本机库执行一条 SQL，库名默认 `shopilot`；除草稿对比用例把草稿生成时间往前改、按卡体检与周指标用例改卡版本时间、写与删 Agent 改卡审计、写周指标草稿、设与清自动生效暂停、会话学习用例模拟分析中途中断（把这个任务已有的 Agent 运行时间往前挪、把学习任务改回分析中、写一条运行中的 Agent 运行）、学习任务确认用例把交给确认人的时间往前挪、抽查用例设经验卡是否抽中、快捷回复用例把加入时间往前挪之外，用例里都只读）：
 
 ```bash
 kbup() { who=$1; f=$2; shift 2; curl -s -b "$SP_TMP/$who" -H "Origin: $B" -F "file=@$f" "$@" -w '\nHTTP %{http_code}\n' "$B/api/v1/knowledge/documents"; }
@@ -406,6 +408,29 @@ aq() { pnpm -s job ai.quality_weekly "{\"merchantId\":\"$(merchantid)\"}"; }
 
   - 按卡体检替身（Agent）：列出的用例里有「改后发送」，或影子对比为「不一致」→ 改卡：沿用原卡内容，在最后加一步「替身补充的一步」，理由「替身：客服改写过这张卡的草稿」，建议「替身：补一步」；否则无需更新，理由「替身：用例没有明显问题」。复测时「原样发送」的用例同样交给复测判定替身（`judge`）：载荷里出现「变差」判「改后变差」。替身不会给出不合规的卡，也不会分析失败。
   - 造暂停状态：`q "update merchant set agent_autoapply_paused_at = now(), agent_autoapply_pause_reason = '测试暂停' where name = 'Demo Store'"`；清掉：同一条把两列设为 `null`。
+- 学习任务确认与 Agent 挑段函数（先执行上面的经验卡函数，并 `login agent2@demo.test`）：`mtask <买家名> [文字] [提交人邮箱]` 在 Demo Shopee MY 新建这位买家、发一句（缺省「设备坏了想换货」），由提交人（缺省 Mei Lin）对这条买家消息提交学习、备注「新卡」，等任务进待审核后输出任务 ID，超时输出 `TIMEOUT`；`confirmpub <任务 ID> [邮箱]` 以确认人（缺省 Mei Lin）按任务里拟发布的卡原样复测、再确认发布，输出发布出的卡 ID；`sampledhit <卡 ID>` 按实现里的固定哈希（`src/contracts/kb-policy.ts` 的 `sampledCard`，30%）算这张卡该不该抽中，输出 `true` 或 `false`；`pickseg <买家名> <最后一句>` 在 Demo Shopee MY 新建这位买家，先发「我要转人工」（命中转人工关键词）再发最后一句，Mei Lin 认领、回复一句后结束会话，得到一段可被 `learning.pick` 挑中的会话段（转人工 2 分），输出结束会话那次请求的 `HTTP <状态码>`。买家名不要带空格。
+
+```bash
+mtask() { X=$(newbuyer shopee 220001 "$1"); say "$X" "${2:-设备坏了想换货}" >/dev/null
+  M=$(waitq "select m.id from message m join conversation c on c.id = m.conversation_id where c.buyer_name = '$1' and m.sender_role = 'buyer' limit 1")
+  T=$(api "${3:-agent2@demo.test}" -X POST "$B/api/v1/conversations/$(conv "$1")/learning" -d "{\"messageIds\":[\"$M\"],\"note\":\"新卡\"}" | head -1 | jq -r .task.id)
+  waitq "select id from learning_task where id = '$T' and status = 'pending_review'"; }
+confirmpub() { who=${2:-agent2@demo.test}; J=$(api "$who" "$B/api/v1/knowledge/learning/$1" | head -1); P=$(echo "$J" | jq -c .task.proposal)
+  V=$(api "$who" -X POST "$B/api/v1/knowledge/learning/$1/retest" -d "{\"version\":$(echo "$J" | jq .task.version),\"card\":$P}" | head -1 | jq .task.version)
+  api "$who" -X POST "$B/api/v1/knowledge/learning/$1/publish" -d "{\"version\":$V,\"card\":$P}" | head -1 | jq -r .task.publishedCard.id; }
+sampledhit() { python3 -c 'import sys
+h = 0
+for ch in sys.argv[1]: h = (h * 31 + ord(ch)) % 4294967296
+print("true" if h % 100 < 30 else "false")' "$1"; }
+pickseg() { X=$(newbuyer shopee 220001 "$1"); say "$X" "我要转人工" >/dev/null; say "$X" "$2" >/dev/null
+  C=$(waitq "select c.id from conversation c join message m on m.conversation_id = c.id where c.buyer_name = '$1' and m.text = '$2'")
+  api agent2@demo.test -X POST "$B/api/v1/conversations/$C/claim" -d '{}' >/dev/null
+  api agent2@demo.test -X POST "$B/api/v1/conversations/$C/messages" -d "{\"clientRequestId\":\"pickseg-$1\",\"type\":\"text\",\"text\":\"好的，我来处理\"}" >/dev/null
+  V=$(api agent2@demo.test "$B/api/v1/conversations/$C" | head -1 | jq .conversation.version)
+  api agent2@demo.test -X POST "$B/api/v1/conversations/$C/close" -d "{\"version\":$V}" | tail -1; }
+```
+
+  - `mtask` 的任务按会话学习替身（备注含「新卡」）写一张新卡，标题「替身：<那句话前 20 字>」，交给提交人确认（RULE-KB-010）；`confirmpub` 依赖复测判定替身判「不比改前差」，拟发布的卡里不要带「变差」。
 
 </details>
 
@@ -1383,7 +1408,9 @@ where c.id = '<会话>';
 
 后置：无。
 
-#### `TC-PERM-009` 经验卡与学习审核只给管理员、组长，三种角色都能提交学习 — 对应 `REQ-KB-011`、`REQ-KB-013`、`REQ-PERM-001` · 级别: 回归 · 执行者: 皆可
+#### `TC-PERM-009` 经验卡与学习审核只给管理员、组长，三种角色都能提交学习（已废弃） — 对应 `REQ-KB-011`、`REQ-KB-013`、`REQ-PERM-001` · 级别: 回归 · 执行者: 皆可
+
+已废弃，被 `TC-PERM-012` 取代：v1.7x-kb 起员工能打开学习任务列表（`API-KB-038`），返回 200、只含交给自己确认的和自己处理过、转走的任务，第 1 步的第三个请求不再是 403。
 
 前置：基线；`login owner@demo.test`、`login lead@demo.test`、`login agent2@demo.test`；`cardclear`；`cardk` 记为 K；`X=$(newbuyer shopee 220001 "Perm A")`；`say $X "你好"`；记 Shopilot 会话 ID 为 C、买家那条消息 ID 为 MSG；取一个 Demo TikTok MY 的会话 ID 为 C2（Mei Lin 不负责这家店）。
 
@@ -1422,6 +1449,22 @@ where c.id = '<会话>';
 | 2 | 清空缓存，阻止预取并放慢页面加载。从工作台分别打开订单和接待设置，比较加载占位与完成后的标题和导航位置 | 两个标题的左边、上边和高度各自一致。接待设置的分组列宽度没有变化。 |
 
 后置：关闭隔离窗口。
+
+#### `TC-PERM-012` 经验卡写入只给管理员、组长，员工只看交给自己的学习任务，三种角色都能提交学习 — 对应 `REQ-KB-011`、`REQ-KB-013`、`REQ-KB-016`、`REQ-PERM-001` · 规则 `RULE-KB-010` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；`login owner@demo.test`、`login lead@demo.test`、`login agent@demo.test`、`login agent2@demo.test`；`cardclear`；`cardk` 记为 K；`T1=$(mtask PermA)`（Mei Lin 提交、交给 Mei Lin 确认）；`X=$(newbuyer shopee 220001 "PermB")`；`say $X "你好"`；记 Shopilot 会话 ID 为 C、买家那条消息 ID 为 MSG；取一个 Demo TikTok MY 的会话 ID 为 C2（Mei Lin 不负责这家店）。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent2@demo.test $B/api/v1/knowledge/cards`；`api agent2@demo.test -X POST $B/api/v1/knowledge/cards -d @$SP_TMP/card-k.json` | 两次都是 `HTTP 403` `/errors/forbidden` |
+| 2 | `api agent2@demo.test "$B/api/v1/knowledge/learning?limit=100"`；`api agent@demo.test "$B/api/v1/knowledge/learning?limit=100"` | 都是 `HTTP 200`；Mei Lin 的 `items` 只有 T1，`assignee.name` 为 Mei Lin；Nur Aisyah 的 `items` 为空，`lanes` 各项为 0 |
+| 3 | `api lead@demo.test $B/api/v1/knowledge/cards`；`api lead@demo.test "$B/api/v1/knowledge/learning?limit=100"` | 都是 `HTTP 200`；组长的学习任务列表里有 T1 |
+| 4 | `api agent2@demo.test -X POST $B/api/v1/conversations/<C>/learning -d '{"messageIds":["<MSG>"]}'` | `HTTP 201`，`task.status` `analyzing` |
+| 5 | `api agent2@demo.test -X POST $B/api/v1/conversations/<C2>/learning -d '{"messageIds":["<C2 的任一消息>"]}'` | `HTTP 404` |
+| 6 | 浏览器以 Mei Lin 登录，打开会话 C | 会话头有「提交学习」按钮；底栏有「知识库」、没有「接待设置」 |
+| 7 | `Y=$(newbuyer tiktok "$(q "select external_shop_id from shop where name = 'Demo TikTok TH'")" "PermTH")`；`say $Y "你好"`；以 Mei Lin 对这个会话的买家那条消息提交学习（同第 4 步），记任务 ID 为 T2；`api lead@demo.test $B/api/v1/knowledge/learning/<T2>`；`api lead@demo.test "$B/api/v1/knowledge/learning?limit=100"`；`api owner@demo.test "$B/api/v1/knowledge/learning?limit=100"` | 提交 `HTTP 201`；组长取 T2 是 `HTTP 404`；组长的列表里没有 T2、有 T1（Arif 负责 Demo Shopee MY，不负责 Demo TikTok TH）；林晓的列表里有 T2 |
+
+后置：`cardclear`。
 
 ### 店铺接入与授权
 
@@ -2231,7 +2274,7 @@ where c.id = '<会话>';
 
 #### `TC-CONV-035` 快捷回复按阶段筛选并插入输入框 — 对应 `REQ-CONV-009` · 级别: 回归 · 执行者: 皆可
 
-前置：基线；owner 在 `/reception/prompts` 的快捷回复区新增一条：标题「发货时间」、阶段售中、正文「订单会在 1–2 个工作日内发出。」，保存；按 `TC-CONV-030` 的前置得到售中会话，Nur 对它点「认领」并回复一句。
+前置：基线；owner 在知识库「快捷回复」页签（`/knowledge?tab=quick`）点「手写一条」新增：标题「发货时间」、阶段售中、正文「订单会在 1–2 个工作日内发出。」，保存；按 `TC-CONV-030` 的前置得到售中会话，Nur 对它点「认领」并回复一句。
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
@@ -2596,7 +2639,7 @@ where c.id = '<会话>';
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
-| 1 | 打开 `/reception/prompts`，快捷回复点新增：标题「语言版本测试」，默认页签填「请稍等」，点「语言版本」；选「泰语」填「กรุณารอสักครู่」，保存 | 「语言版本」下拉依次列中文、英语、马来语、泰语（无越南语、印尼语、菲律宾语）；保存后列表出现这一条，下方写「另有泰语版」 |
+| 1 | 打开 `/knowledge?tab=quick`，点「手写一条」：标题「语言版本测试」，默认页签填「请稍等」，点「语言版本」；选「泰语」填「กรุณารอสักครู่」，保存 | 「语言版本」下拉依次列中文、英语、马来语、泰语（无越南语、印尼语、菲律宾语）；保存后列表出现这一条，语言写「默认、泰语」 |
 | 2 | 再新增一条，加泰语页签但内容留空，保存 | 不保存；切到泰语页签，提示「请填写这个语言版本的内容，不需要就删掉这个版本」 |
 | 3 | `api owner@demo.test -X POST $B/api/v1/quick-replies -d '{"title":"重复语言","stage":"any","text":"a","variants":[{"lang":"vi","text":"x"},{"lang":"vi","text":"y"}]}'` | `HTTP 422`，提示同一种语言只能有一个版本 |
 | 4 | `api owner@demo.test "$B/api/v1/quick-replies"` | 「语言版本测试」一项的 `variants` 为 `[{"lang":"th","text":"กรุณารอสักครู่"}]` |
@@ -6028,7 +6071,9 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 后置：`qaclear`。
 
-#### `TC-KB-046` 产品清单：组长只读，员工无权 — 对应 `REQ-KB-007` · 级别: 回归 · 执行者: 皆可
+#### `TC-KB-046` 产品清单：组长只读，员工无权（已废弃） — 对应 `REQ-KB-007` · 级别: 回归 · 执行者: 皆可
+
+已废弃，被 `TC-KB-123` 取代：v1.7x-kb 起产品清单全部成员可读（`API-KB-020`），第 3 步员工的请求返回 200，第 4 步顶部提示改了文字。
 
 前置：基线；`login lead@demo.test`；`login agent@demo.test`。
 
@@ -6317,7 +6362,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | # | 操作 | 预期 |
 | --- | --- | --- |
 | 1 | 点会话头的「提交学习」按钮 | 按钮呈按下状态；时间线每条消息左侧出复选框；输入框换成底部条「提交学习」，写着「勾选能说明这次怎么处理的消息……」 |
-| 2 | 勾选买家「设备坏了想换货」与本方「好的，给您安排换货」，备注填「换货流程要记下来」，点「提交」 | 提示「已提交学习」，说明「AI 分析后，组长或管理员会在知识库「学习」页签审核。」；选择模式退出，两条消息下方各标「已提交学习」 |
+| 2 | 勾选买家「设备坏了想换货」与本方「好的，给您安排换货」，备注填「换货流程要记下来」，点「提交」 | 提示「已提交学习」，说明「AI 分析完，新卡会交给你在知识库里确认；涉及已有卡的交组长。」；选择模式退出，两条消息下方各标「已提交学习」 |
 | 3 | 等 10 秒后刷新会话 | 两条消息下方标「已提交学习 · 待审核」 |
 | 4 | `api agent2@demo.test $B/api/v1/conversations/$(conv "Learn A")/learning` | `HTTP 200`；`items` 1 项，`source` `member`，`status` `pending_review`，`messageIds` 是这两条消息、`submittedByName` 为 Mei Lin |
 | 5 | 等 60 秒，再以 `{"messageIds":["<买家那条>"]}` 连续调用 `api agent2@demo.test -X POST $B/api/v1/conversations/$(conv "Learn A")/learning` 6 次 | 前 5 次 `HTTP 201`；第 6 次 `HTTP 429` `/errors/rate-limited`，`detail`「同一个会话每分钟最多提交 5 次学习，请稍后再试。」 |
@@ -6325,7 +6370,9 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 后置：无。
 
-#### `TC-KB-067` 新卡：内部测试、审核改内容、复测通过才能发布 — 对应 `REQ-KB-013` · 级别: 冒烟 · 执行者: 皆可
+#### `TC-KB-067` 新卡：内部测试、审核改内容、复测通过才能发布（已废弃） — 对应 `REQ-KB-013` · 级别: 冒烟 · 执行者: 皆可
+
+已废弃，被 `TC-KB-107` 取代：v1.7x-kb 起客服提交学习的新卡交给提交人确认，不进组长的列表；第 1 步「学习」页签的待审核数与第 7 步由林晓发布不再成立。
 
 前置：先执行 `TC-KB-066` 第 1–3 步（不做后续步骤）；`login owner@demo.test`；浏览器以林晓登录。
 
@@ -6354,7 +6401,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 3 | 另建一张手写卡作对照。林晓打开 `/knowledge?tab=cards`，检查卡 K 的可见标记与无障碍名称，打开「Agent 改过未看」 | 起初有 2 张卡。页签「经验卡」与未看筛选各显示 1。卡 K 标有「AI 改过」，无障碍名称含「AI 改过，还没人看过」。打开筛选后只剩 K |
 | 4 | 点卡 K 打开居中详情，查看版本和修改记录 | 顶部显示「第 2 版 · Agent」，来源为客服会话学习，记录中有「复测通过」和「回归用例 0 个」。有「没问题，标为已看」按钮 |
 | 5 | 点「没问题，标为已看」，关闭详情，查看未看筛选结果，再关闭筛选。调用 `api owner@demo.test $B/api/v1/knowledge/cards/<K>` | 提示「已标为看过」，详情显示「你已看过这次优化。」。未看标记和页签数字消失，筛选计数归零，筛选中没有卡，关闭筛选后看到 2 张卡。接口的 `card.version` 仍为 2，`card.agentUnseen` 为 false，`versions[0].seenByName` 为林晓 |
-| 6 | 打开 `/knowledge?task=<T>` | 停在「学习」页签并打开任务 T：状态「已发布」，结论写「Agent 复测通过后直接改了」卡 K（第 2 版），并提示可在经验卡里查看改前改后或一键回退 |
+| 6 | 打开 `/knowledge?task=<T>` | 停在「待审核」页签并打开任务 T：状态「已发布」，结论写「Agent 复测通过后直接改了」卡 K（第 2 版），并提示可在经验卡里查看改前改后或一键回退 |
 
 后置：`cardclear`。
 
@@ -6371,7 +6418,9 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 后置：`cardclear`。
 
-#### `TC-KB-070` 审核结论：已有内容覆盖、驳回、无需更新 — 对应 `REQ-KB-013` · 级别: 回归 · 执行者: 皆可
+#### `TC-KB-070` 审核结论：已有内容覆盖、驳回、无需更新（已废弃） — 对应 `REQ-KB-013` · 级别: 回归 · 执行者: 皆可
+
+已废弃，被 `TC-KB-122` 取代：v1.7x-kb 起 F、G 这类客服提交的新卡交给提交人确认，组长在「客服确认中」只有「收回，我来发布」「不发布」，没有「驳回」「无需更新」，第 3、4 步不再成立。
 
 前置：基线；`login owner@demo.test`、`login agent2@demo.test`；`cardclear`；新建买家 Learn E、Learn F、Learn G（Demo Shopee MY），各 `say` 一句：E「设备坏了想换货」、F「设备坏了想退货」、G「设备坏了想维修」；Mei Lin 认领三个会话；浏览器以林晓登录。
 
@@ -6395,7 +6444,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 1 | `q "select handed_off, human_replied, ended_at is not null from segment where conversation_id = '$(conv "Pick A")'"` | `t\|t\|t` |
 | 2 | `pnpm job learning.pick "{\"merchantId\":\"<M>\"}"` | 输出 `"ok":true` |
 | 3 | `waitq "select source \|\| '\|' \|\| status from learning_task where conversation_id = '$(conv "Pick A")' and status <> 'analyzing'"` | `agent\|pending_review` |
-| 4 | 林晓打开 `/knowledge?tab=learning`，按来源筛「Agent 挑选」 | 有「Pick A · Demo Shopee MY」这一行，来源写「Agent 挑选」；打开后「原始消息」标「Agent 挑的整段会话」 |
+| 4 | 林晓打开 `/knowledge?lane=agents`（「待审核」的「客服确认中」），按来源筛「Agent 挑选」 | 有「Pick A · Demo Shopee MY」这一行，来源写「Agent 挑选」；打开后「原始消息」标「Agent 挑的整段会话」 |
 | 5 | 再执行第 2 步 | `q "select count(*) from learning_task where conversation_id = '$(conv "Pick A")'"` 仍为 1 |
 
 后置：无。
@@ -6412,7 +6461,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 4 | `api owner@demo.test $B/api/v1/knowledge/cards/<K>` | `HTTP 200`；`card.version` 2、`card.agentUnseen` true、`card.lastAuthor` `agent`，`card.steps` 最后一步的 `text` 为「替身补充的一步」；`versions[0]` 的 `author` `agent`、`retest.passed` true、`retest.regressions` 1；`reviews` 1 项：`result` `card_updated`、`version` 2、`reason`「替身：客服改写过这张卡的草稿」 |
 | 5 | 打开 `/knowledge?tab=cards` | 页签标题下方写「今天 Agent 已直接改卡 1 / 5 次」；打开「Agent 改过未看」开关后列表只有卡 K |
 | 6 | 点卡 K 那一行，看卡抽屉的「体检记录」 | 一行：今天的日期、「改了经验卡」、「改成第 2 版」、「查看任务」，下方理由「替身：客服改写过这张卡的草稿」；点「改成第 2 版」后版本列表的第 2 版获得焦点 |
-| 7 | 点「查看任务」 | 切到「学习」页签并打开任务抽屉：顶部「改的是：摄像头识别不到：帮买家恢复使用（第 2 版）」；「原始消息」说明「代表性用例：问题最明显的那份草稿出稿时的对话，高亮的是它回答的买家消息」；「背景」的产品为「通用（沿用卡的适用范围）」；「证据用例」写辅助草稿「原样发送 1 · 改后发送 1 · 弃用 1」、影子回复「没有」、按卡转人工「0 次（含建工单）」；复测结果里有「客服原样发送过的「摄像头识别不到」：不比改前差」 |
+| 7 | 点「查看任务」 | 切到「待审核」页签并打开任务抽屉：顶部「改的是：摄像头识别不到：帮买家恢复使用（第 2 版）」；「原始消息」说明「代表性用例：问题最明显的那份草稿出稿时的对话，高亮的是它回答的买家消息」；「背景」的产品为「通用（沿用卡的适用范围）」；「证据用例」写辅助草稿「原样发送 1 · 改后发送 1 · 弃用 1」、影子回复「没有」、按卡转人工「0 次（含建工单）」；复测结果里有「客服原样发送过的「摄像头识别不到」：不比改前差」 |
 | 8 | 关掉抽屉，「按来源筛选」选「按卡体检」 | 列表只有一行：「经验卡「摄像头识别不到：帮买家恢复使用」」，带「· 3 个用例」，状态「已发布」 |
 
 后置：`cardclear`。
@@ -6452,8 +6501,8 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | --- | --- | --- |
 | 1 | `carddraft "Hold A"`、`carddraft "Hold B"`、`carddraft "Hold C"`；`dispose "Hold A" sent`、`dispose "Hold B" edited_sent`、`dispose "Hold C" ignored`；`cardreview <K>` | `cardreview` 输出 `pending_review\|-` |
 | 2 | `q "select suggestion from learning_task where kind = 'card_review' and target_card_id = '<K>'"`；`api owner@demo.test $B/api/v1/knowledge/cards/<K>` | 建议以「自动生效已暂停（<今天，如 10 月 22 日>）：测试暂停。」开头；卡的 `version` 仍为 1 |
-| 3 | 打开 `/knowledge?tab=cards` | 顶部横幅「Agent 自动改卡已暂停：测试暂停（<今天，如 10 月 22 日>）」，下一行「暂停期间 Agent 照常体检、照常学习，改卡一律进「学习」页签待审核。」，旁边有「恢复自动生效」按钮；没有「今天 Agent 已直接改卡」那一行 |
-| 4 | 点「学习」页签，打开这条「按卡体检」任务 | 顶部「改的是：摄像头识别不到：帮买家恢复使用（第 1 版）」；「建议更新内容」说明「改的是已有经验卡「摄像头识别不到：帮买家恢复使用」（第 1 版）」；底部「发布后：「摄像头识别不到：帮买家恢复使用」写成第 2 版，AI 出稿时就会按它处理」与「复测：当前内容已复测通过」，「发布」可点 |
+| 3 | 打开 `/knowledge?tab=cards` | 顶部横幅「Agent 自动改卡已暂停：测试暂停（<今天，如 10 月 22 日>）」，下一行「暂停期间 Agent 照常体检、照常学习，改卡一律进「待审核」等组长处理。」，旁边有「恢复自动生效」按钮；没有「今天 Agent 已直接改卡」那一行 |
+| 4 | 点「待审核」页签，在「要你处理」里打开这条「按卡体检」任务 | 顶部「改的是：摄像头识别不到：帮买家恢复使用（第 1 版）」；「建议更新内容」说明「改的是已有经验卡「摄像头识别不到：帮买家恢复使用」（第 1 版）」；底部「发布后：「摄像头识别不到：帮买家恢复使用」写成第 2 版，AI 出稿时就会按它处理」与「复测：当前内容已复测通过」，「发布」可点 |
 | 5 | `api owner@demo.test -X PATCH $B/api/v1/knowledge/cards/<K> -d "{\"version\":1,\"card\":$(jq -c '.tips="先问订单号"' $SP_TMP/card-k.json)}"` | `HTTP 200`，`card.version` 2 |
 | 6 | 回到抽屉点「发布」 | 没有发布，提示「要改的经验卡在复测后被改过，请重新复测。」；卡仍是第 2 版 |
 | 7 | 刷新页面重新打开这条任务，点「复测」，提示「复测通过，可以发布」后点「发布」 | 刷新后顶部为「（第 2 版）」；发布后提示「已发布经验卡「摄像头识别不到：帮买家恢复使用」」，任务状态「已发布」 |
@@ -6471,7 +6520,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 2 | `api agent2@demo.test -X POST $B/api/v1/conversations/$(conv "Learn K")/learning -d '{"messageIds":["<MSG>"]}'` | `HTTP 201`，`task.status` `analyzing` |
 | 3 | `waitq "select status from learning_task where kind = 'conversation' and conversation_id = '$(conv "Learn K")' and status <> 'analyzing'"` | 输出 `pending_review` |
 | 4 | `q "select suggestion from learning_task where kind = 'conversation' and conversation_id = '$(conv "Learn K")'"`；`api owner@demo.test $B/api/v1/knowledge/cards/<K>` | 建议以「这张卡今天已被 Agent 改过一次。」开头；卡的 `version` 仍为 2 |
-| 5 | 浏览器以林晓打开 `/knowledge?tab=learning`，打开这条「客服提交」的任务 | 顶部「改的是：摄像头识别不到：帮买家恢复使用（第 2 版）」；「判断依据与建议」里有「这张卡今天已被 Agent 改过一次。」 |
+| 5 | 浏览器以林晓打开 `/knowledge`（「待审核」的「要你处理」），打开这条「客服提交」的任务 | 顶部「改的是：摄像头识别不到：帮买家恢复使用（第 2 版）」；「判断依据与建议」里有「这张卡今天已被 Agent 改过一次。」 |
 
 后置：`cardclear`。
 
@@ -6816,6 +6865,341 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 3 | 检查其中用例「出稿带问答…」末段 | 买家用中文问时发给模型的载荷用主回复「Tail 2 没有内置麦克风，需要外接。」；把问答改成英语问法「does tail 2 have a microphone」并加英语版后，用英语测试问答，返回的问答引用 `answer` 与发给模型的载荷「答：」都是英语版「No, Tail 2 has no built-in mic.」 |
 
 后置：无。
+
+#### `TC-KB-104` 管理员、组长的知识库页签：缺省「待审核」，资料与测试问答在页头，旧地址与旧页签跳转 — 对应 `REQ-KB-016` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；浏览器 A 以林晓（owner@demo.test）登录，浏览器 B 以 Arif Rahman（lead@demo.test）登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | A 打开 `/knowledge` | 页签条依次为「产品」「问答」「经验卡」「快捷回复」「待审核」，选中「待审核」；分组选中「要你处理」；页头右上有「资料」「测试问答」两个按钮，页签条里没有这两项 |
+| 2 | 点页头「资料」 | 地址带 `tab=docs`；页签条五个页签都不是选中状态；视图顶部有「返回知识库」；左侧资料列表、右侧测试问答面板 |
+| 3 | 点页头「测试问答」 | 地址带 `tab=test`；页签条仍不选中任何页签；顶部有「返回知识库」 |
+| 4 | 点「返回知识库」 | 回到「待审核」页签，地址不带 `tab` |
+| 5 | 打开 `/knowledge?tab=learning` | 选中「待审核」 |
+| 6 | 打开 `/knowledge?tab=abc` | 选中「待审核」 |
+| 7 | 打开 `/reception/knowledge?tab=qa&qaQ=保修` | 地址变为 `/knowledge?tab=qa&qaQ=保修`，选中「问答」，关键字框里是「保修」 |
+| 8 | B 打开 `/knowledge` | 与第 1 步相同：五个页签、缺省「待审核」、页头有「资料」「测试问答」 |
+
+后置：无。
+
+#### `TC-KB-105` 员工的知识库页签：缺省「待我确认」，只读，没有资料与测试问答 — 对应 `REQ-KB-016`、`REQ-KB-018` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；`login agent@demo.test`；浏览器以 Nur Aisyah（agent@demo.test）登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 打开 `/knowledge` | 页签条依次为「待我确认」「产品」「问答」「经验卡」「快捷回复」，选中「待我确认」；页头没有「资料」「测试问答」按钮；「待我确认」是空态「没有等你确认的学习任务」 |
+| 2 | 依次打开 `/knowledge?tab=docs`、`/knowledge?tab=review` | 两次都停在「待我确认」 |
+| 3 | 点「产品」 | 能看产品清单；没有「导入产品」「同步平台商品」按钮，行上没有修改与删除 |
+| 4 | 点「问答」，再点「经验卡」 | 两个页签都没有「新建问答」「新建经验卡」主按钮 |
+| 5 | `api agent@demo.test $B/api/v1/products`；`api agent@demo.test -X POST $B/api/v1/products/import -d '{"text":"X-1,测试"}'` | 第一次 `HTTP 200`（产品读接口全部成员可读）；第二次 `HTTP 403` `/errors/forbidden` |
+
+后置：无。
+
+#### `TC-KB-106` 待审核五个分组与数量，底栏知识库徽标 — 对应 `REQ-KB-016`、`REQ-KB-013`、`REQ-KB-017` · 规则 `RULE-KB-010` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；执行 §3「curl 会话」、知识库 curl 函数、经验卡函数与学习任务确认函数；`login owner@demo.test`、`login lead@demo.test`、`login agent2@demo.test`；`cardclear`；`qaclear`；依次构造：
+- `TA=$(mtask LaneA)`：留在 Mei Lin 手里
+- `TB=$(mtask LaneB)`，再以 Mei Lin 交给组长：`api agent2@demo.test -X POST $B/api/v1/knowledge/learning/<TB>/escalate -d '{"version":<TB 当前 version>,"reason":"不了解这个流程"}'` 返回 `HTTP 200`
+- `TC=$(mtask LaneC)`，再以 Mei Lin 判不该有：`api agent2@demo.test -X POST $B/api/v1/knowledge/learning/<TC>/close -d '{"version":<TC 当前 version>,"result":"rejected","reason":"只是寒暄或个例，不该做成卡"}'` 返回 `HTTP 200`
+- `TD=$(mtask LaneD)`；`KD=$(confirmpub <TD>)`；`q "update experience_card set sampled = true where id = '<KD>'"`
+- `qa owner@demo.test -X POST $B/api/v1/knowledge/qa -d '{"questions":["保修多久（分组测试）"],"answer":"整机保修 12 个月。","stage":"any"}'` 记问答 ID 为 Q；以 Mei Lin 补一版意思对不上的泰语：`api agent2@demo.test -X PUT $B/api/v1/knowledge/qa/<Q>/variants/th -d '{"text":"รับประกัน 30 เดือน","note":"按泰国站政策"}'` 返回 `HTTP 200`
+
+浏览器 A 以林晓登录，浏览器 B 以 Mei Lin 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test "$B/api/v1/knowledge/learning?limit=1"` | `lanes` 为 `mine` 1、`agents` 1、`done` 2 |
+| 2 | A 打开 `/knowledge` | 分组依次为「要你处理 1」「抽查 1」「客服确认中 1」「语言版本 1」「已结束 2」；「待审核」页签上的数字是 2（要你处理加语言版本）；「要你处理」列 LaneB，行上写的原因含「Mei Lin」与「不了解这个流程」 |
+| 3 | 点「客服确认中」 | 地址带 `lane=agents`；列 LaneA，写确认人 Mei Lin 与「已等 0 个工作日」 |
+| 4 | 点「抽查」 | 地址带 `lane=sample`；顶部写「客服确认发布了 1 张，按 30% 抽到 1 张，1 张还没看」；列卡「替身：设备坏了想换货」，标「还没看」 |
+| 5 | 点「语言版本」 | 地址带 `lane=versions`；列问答「保修多久（分组测试）」的泰语版，写 Mei Lin 补的与说明「按泰国站政策」，有「通过」「退回」「撤回」 |
+| 6 | 点「已结束」 | 地址带 `lane=done`；列 LaneC（已驳回）与 LaneD（已发布） |
+| 7 | 打开 `/knowledge?lane=abc` | 选中「要你处理」 |
+| 8 | `api owner@demo.test $B/api/v1/nav-summary`；`api lead@demo.test $B/api/v1/nav-summary`；`api agent2@demo.test $B/api/v1/nav-summary` | 林晓与 Arif 的 `knowledgeBadge` 都是 3（要你处理 1、语言版本 1、抽查未看 1）；Mei Lin 的是 1（待我确认只有 LaneA） |
+| 9 | 看 A、B 的底栏 | A 底栏「知识库」带 3；B 底栏「知识库」带 1 |
+
+后置：`cardclear`；`qaclear`。
+
+#### `TC-KB-107` 客服确认新卡：交给提交人、别人打不开、复测通过才能确认发布，卡记确认人并按卡 ID 抽查 — 对应 `REQ-KB-013`、`REQ-KB-016` · 规则 `RULE-KB-010` · 级别: 冒烟 · 执行者: 皆可
+
+前置：基线；执行 §3「curl 会话」、知识库 curl 函数、经验卡函数与学习任务确认函数；`login owner@demo.test`、`login agent@demo.test`、`login agent2@demo.test`；`cardclear`；`T=$(mtask ConfA)`；浏览器 A 以 Mei Lin 登录，浏览器 B 以林晓登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent2@demo.test $B/api/v1/knowledge/learning/<T>` | `HTTP 200`；`task.status` `pending_review`，`assignee.name` 为 Mei Lin，`waitingDays` 0，`leadReason` 为 null；`proposal.title`「替身：设备坏了想换货」；`test.before`、`test.after` 都有回答 |
+| 2 | A 打开 `/knowledge` | 停在「待我确认」，一行 ConfA，写来源（客服提交）、诊断与「已等 0 个工作日」；底栏「知识库」带 1 |
+| 3 | 点这一行 | 抽屉有原始消息、背景（产品「没识别到」与「待确认产品：在下方的建议内容里选定」）、测试结果与可编辑的拟发布卡；底部有「复测」「确认发布」「我确认不了，交给组长」「不该有这张卡」，「确认发布」不可点 |
+| 4 | `api agent2@demo.test -X POST $B/api/v1/knowledge/learning/<T>/publish -d "{\"version\":<task.version>,\"card\":<task.proposal>}"` | `HTTP 409`，`code` `retest_required`，`detail`「内容改过后还没复测通过，请先复测。」 |
+| 5 | `api agent@demo.test $B/api/v1/knowledge/learning/<T>`；以同样的请求体 `api agent@demo.test -X POST $B/api/v1/knowledge/learning/<T>/publish …` | 两次都是 `HTTP 404` `/errors/not-found`，`detail`「学习任务不存在或已交给别人。」 |
+| 6 | B 打开 `/knowledge?lane=agents`，点 ConfA | 行上写 Mei Lin 与「已等 0 个工作日」；抽屉写「交给 Mei Lin 确认」，底部有「收回，我来发布」「不发布」 |
+| 7 | A 把标题改为「换货流程：设备故障时安排换货」，点「复测」 | 数秒到 40 秒内提示复测通过；底部「复测：当前内容已复测通过」，「确认发布」可点 |
+| 8 | A 点「确认发布」 | 提示已发布；任务状态「已发布」；「待我确认」为空，ConfA 出现在「你处理过、转走的」；底栏「知识库」不再带数字 |
+| 9 | `api owner@demo.test -G --data-urlencode "q=换货流程" "$B/api/v1/knowledge/cards"`，记卡 ID 为 KC；`sampledhit <KC>` | 一张卡，`version` 1，`confirmedByName` 为 Mei Lin，`sampled` 与 `sampledhit` 的输出相同；响应的 `sample.confirmed` 为 1 |
+| 10 | B 打开 `/knowledge?tab=cards&card=<KC>` | `sampled` 为 true 时状态标签「组长还没看过」、卡头有「看过没问题」；为 false 时状态标签「生效中」、没有「看过没问题」 |
+
+后置：`cardclear`。
+
+#### `TC-KB-108` 确认人交给组长或判不该有这张卡，都要选原因 — 对应 `REQ-KB-013`、`REQ-KB-016` · 规则 `RULE-KB-010` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；执行 §3「curl 会话」、知识库 curl 函数、经验卡函数与学习任务确认函数；`login owner@demo.test`、`login agent2@demo.test`；`cardclear`；`T1=$(mtask EscA)`；`T2=$(mtask EscB)`；浏览器 A 以 Mei Lin 登录，浏览器 B 以林晓登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent2@demo.test -X POST $B/api/v1/knowledge/learning/<T1>/escalate -d '{"version":<T1 当前 version>,"reason":""}'` | `HTTP 422` `/errors/validation`，提示「请选择或填写原因」 |
+| 2 | A 打开 EscA，点「我确认不了，交给组长」，不选原因直接点确认 | 对话框标题「交给组长？」，原因有「不了解这个流程」「涉及钱或政策，客服定不了」「和现有的卡或问答说法不一样」「其他」；不提交，提示「请选一个原因」 |
+| 3 | 选「不了解这个流程」，点确认 | 提示「已交给组长」；EscA 离开「待我确认」，出现在「你处理过、转走的」 |
+| 4 | `api agent2@demo.test $B/api/v1/knowledge/learning/<T1>`；用这次返回的 `version` 与 `proposal` 请求 `api agent2@demo.test -X POST $B/api/v1/knowledge/learning/<T1>/retest …` | 读 `HTTP 200`，`assignee` 为 null；复测 `HTTP 404`，`detail`「学习任务不存在或已交给别人。」 |
+| 5 | `api owner@demo.test $B/api/v1/knowledge/learning/<T1>`；`q "select data->>'reason' from audit_log where action = 'learning_escalated' and target_id = '<T1>'"` | `leadReason` 含「Mei Lin」与「不了解这个流程」；审计一行，原因「不了解这个流程」 |
+| 6 | B 打开 `/knowledge`（「要你处理」），点 EscA | 行上的原因含「Mei Lin」与「不了解这个流程」；抽屉写「在组长这里：」加同一原因，底部有「复测」「发布」「无需更新」「驳回」 |
+| 7 | `api agent2@demo.test -X POST $B/api/v1/knowledge/learning/<T2>/close -d '{"version":<T2 当前 version>,"result":"rejected"}'`；再以 `"result":"none_needed","reason":"已有"` 请求一次 | 两次都是 `HTTP 422` `/errors/validation` |
+| 8 | A 打开 EscB，点「不该有这张卡」，选「只是寒暄或个例，不该做成卡」并确认 | 对话框标题「不该有这张卡？」；提示「已标为不该有这张卡」；`api agent2@demo.test $B/api/v1/knowledge/learning/<T2>` 的 `status` `closed`、`result` `rejected` |
+| 9 | B 打开 `/knowledge?lane=done`，按结论筛「已驳回」 | 列 EscB，结论处显示原因「只是寒暄或个例，不该做成卡」 |
+
+后置：`cardclear`。
+
+#### `TC-KB-109` 确认人满 2 个工作日没处理，learning.escalate 转给组长 — 对应 `REQ-KB-013`、`REQ-KB-016` · 规则 `RULE-KB-010` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（Demo Store 的节假日没有落在最近 8 天里）；执行 §3「curl 会话」、知识库 curl 函数、经验卡函数与学习任务确认函数；`login owner@demo.test`、`login agent2@demo.test`；`cardclear`；`T1=$(mtask LateA)`；`T2=$(mtask LateB)`；`q "update learning_task set assigned_at = now() - interval '8 days' where id = '<T1>'"`（8 个自然日里至少有 5 个周一至周五）；浏览器 A 以 Mei Lin 登录，浏览器 B 以林晓登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent2@demo.test "$B/api/v1/knowledge/learning?limit=100"` | T1 的 `waitingDays` 不小于 2；T2 的 `waitingDays` 为 0 |
+| 2 | `pnpm job learning.escalate` | 命令正常结束（退出码 0） |
+| 3 | `api owner@demo.test $B/api/v1/knowledge/learning/<T1>`；`api owner@demo.test $B/api/v1/knowledge/learning/<T2>` | T1 `assignee` 为 null，`leadReason`「Mei Lin 超过 2 个工作日没确认，转给组长」；T2 `assignee.name` 仍为 Mei Lin |
+| 4 | `q "select count(*), max(data->>'timeout') from audit_log where action = 'learning_escalated' and target_id = '<T1>'"` | `1\|true` |
+| 5 | 再执行一次第 2 步，重复第 3、4 步 | 结果不变：T2 仍在 Mei Lin 手里，T1 的审计仍是 1 行 |
+| 6 | A 打开 `/knowledge` | 「待我确认」只有 LateB；「你处理过、转走的」有 LateA |
+| 7 | B 打开 `/knowledge`（「要你处理」） | 有 LateA，原因「Mei Lin 超过 2 个工作日没确认，转给组长」 |
+
+后置：`cardclear`。
+
+#### `TC-KB-110` 组长抽查客服确认发布的卡：看过没问题、员工不能标、不是抽中的卡不能标、下架通知确认人 — 对应 `REQ-KB-013`、`REQ-KB-016` · 规则 `RULE-KB-010` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；执行 §3「curl 会话」、知识库 curl 函数、经验卡函数与学习任务确认函数；`login owner@demo.test`、`login agent2@demo.test`；`cardclear`；`KA=$(confirmpub $(mtask SampA))`；`KB=$(confirmpub $(mtask SampB "镜头起雾怎么办"))`；`q "update experience_card set sampled = (id = '<KA>') where id in ('<KA>', '<KB>')"`（KA 抽中、KB 没抽中；抽中按卡 ID 的判定由 `TC-KB-107` 核对）；浏览器以林晓登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test "$B/api/v1/knowledge/cards?sample=1"` | `items` 只有 KA；`sample` 为 `confirmed` 2、`sampled` 1、`unseen` 1 |
+| 2 | 打开 `/knowledge?lane=sample` | 顶部写「客服确认发布了 2 张，按 30% 抽到 1 张，1 张还没看」；KA 一行标「还没看」，写「Mei Lin 确认发布」；底栏「知识库」带 1 |
+| 3 | 点 KA | 卡详情状态标签「组长还没看过」，卡头有「看过没问题」 |
+| 4 | `api agent2@demo.test -X POST $B/api/v1/knowledge/cards/<KA>/sample-seen` | `HTTP 403` `/errors/forbidden` |
+| 5 | `api owner@demo.test -X POST $B/api/v1/knowledge/cards/<KB>/sample-seen` | `HTTP 409` `/errors/conflict` |
+| 6 | 在 KA 详情点「看过没问题」 | 「组长还没看过」去掉；抽查组顶部写「0 张还没看」，KA 一行标「看过了」；底栏「知识库」不再带数字；`api owner@demo.test $B/api/v1/knowledge/cards/<KA>` 的 `sampleSeenAt` 有值 |
+| 7 | 再请求一次 `api owner@demo.test -X POST $B/api/v1/knowledge/cards/<KA>/sample-seen` | `HTTP 200`，`sampleSeenAt` 与第 6 步相同；`q "select count(*) from audit_log where action = 'knowledge_card_sample_seen' and target_id = '<KA>'"` 为 1 |
+| 8 | `api owner@demo.test -X POST $B/api/v1/knowledge/cards/<KA>/archive -d '{"version":1}'`；`api agent2@demo.test $B/api/v1/notifications` | 下架 `HTTP 200`；Mei Lin 最新一条通知 `event` `knowledge_review`，标题「你确认发布的经验卡「替身：设备坏了想换货」被撤回了」，`link` 为 `/knowledge?tab=cards&card=<KA>` |
+
+后置：`cardclear`。
+
+#### `TC-KB-111` Agent 挑的段学出新卡：交给段的首个认领人，处理人已停用时交组长 — 对应 `REQ-KB-013` · 规则 `RULE-KB-010` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；按 §3「固定为工作时间内」；执行 §3「curl 会话」、知识库 curl 函数、经验卡函数与学习任务确认函数；`login owner@demo.test`、`login agent@demo.test`、`login agent2@demo.test`；`cardclear`；记 Demo Store 商户 ID 为 M（`merchantid`）；`pickseg PickC "屏幕一直闪烁"` 输出 `HTTP 200`（Mei Lin 处理）；同样构造买家 PickD、最后一句「电池鼓起来了」，但认领、回复与结束都用 `agent@demo.test`（把 `pickseg` 里的 `agent2@demo.test` 换成 `agent@demo.test` 执行一遍）；从 `api owner@demo.test $B/api/v1/members` 记 Nur Aisyah 的成员 ID 为 N；`api owner@demo.test -X POST $B/api/v1/members/<N>/disable` 返回 `HTTP 200`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `pnpm job learning.pick "{\"merchantId\":\"<M>\"}"`；`waitq "select count(*) from learning_task where source = 'agent' and status = 'pending_review' having count(*) >= 2"` | 输出 `"ok":true`；等到 2 |
+| 2 | `api owner@demo.test "$B/api/v1/knowledge/learning?source=agent&limit=100"` | PickC 的任务 `assignee.name` 为 Mei Lin、`leadReason` 为 null；PickD 的任务 `assignee` 为 null、`leadReason` 含「找不到会话处理人」 |
+| 3 | 浏览器以 Mei Lin 打开 `/knowledge` | 「待我确认」有 PickC 一行，来源写 Agent 挑选 |
+| 4 | 浏览器以林晓打开 `/knowledge`（「要你处理」） | 有 PickD 一行，原因含「找不到会话处理人」；「客服确认中」有 PickC |
+
+后置：`api owner@demo.test -X POST $B/api/v1/members/<N>/enable`；`cardclear`。
+
+#### `TC-KB-112` Agent 每天每商户最多挑 10 段，同一问题的几段合成一个任务 — 对应 `REQ-KB-013` · 级别: 边缘 · 执行者: AI
+
+前置：基线；按 §3「固定为工作时间内」；执行 §3「curl 会话」、知识库 curl 函数、经验卡函数与学习任务确认函数；`login owner@demo.test`、`login agent2@demo.test`；`cardclear`；记商户 ID 为 M；按顺序构造 11 段（每次 `pickseg` 输出 `HTTP 200`，先构造的先结束）：`pickseg PK00 "耳机没有声音"`；`pickseg PK01 "屏幕一直闪烁"`、`pickseg PK02 "电池鼓起来了"`、`pickseg PK03 "遥控器配对失败"`、`pickseg PK04 "充电口松动"`、`pickseg PK05 "包装盒被压扁"`、`pickseg PK06 "发票抬头写错"`、`pickseg PK07 "快递显示签收但没拿到"`、`pickseg PK08 "想换个颜色"`；`pickseg PK09 "镜头起雾怎么办"`、`pickseg PK10 "镜头起雾怎么办"`。11 段得分都是 2，按结束时间取最近的 10 段即 PK01–PK10。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `pnpm job learning.pick "{\"merchantId\":\"<M>\"}"` | 输出 `"ok":true` |
+| 2 | `waitq "select count(*) from learning_task where source = 'agent' and status <> 'analyzing' having count(*) >= 9"`；再等 10 秒后 `q "select count(*) from learning_task where source = 'agent'"` | 两次都是 9 |
+| 3 | `q "select c.buyer_name, t.merged_count from learning_task t join conversation c on c.id = t.conversation_id where t.merged_count > 1"` | 一行，买家是 PK09 或 PK10，`merged_count` 2 |
+| 4 | `q "select count(*) from learning_task t join conversation c on c.id = t.conversation_id where c.buyer_name = 'PK00'"`；`q "select count(*) from learning_task t join segment s on s.id = any(t.merged_segment_ids) join conversation c on c.id = s.conversation_id where c.buyer_name in ('PK09', 'PK10')"` | 第一条 0（PK00 排在第 11 段，没挑）；第二条 1（另一段合进了那个任务） |
+| 5 | 浏览器以林晓打开 `/knowledge?lane=agents` | 合成的那一行写「已合并同题 2 段」；点开后抽屉写「知识库 Agent 从 2 段同类会话合成」，原始消息里有「（同一问题的第 2 段会话，<另一位买家名>）」 |
+
+后置：`cardclear`。
+
+#### `TC-KB-113` 写卡：分支「结束」、步骤话术补中文释义、挪动与删除步骤时跳步跟着改、实时预览与「这次改了什么」 — 对应 `REQ-KB-011` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；执行 §3「curl 会话」与经验卡函数；`login owner@demo.test`；`cardclear`；生成卡 E 的内容：`jq '.tags = ["换线"] | .steps[0].branches += [{"when":"买家说已经好了","action":"end"}] | .steps[1].scripts = [{"lang":"ms","text":"Sila cuba port USB lain, {买家称呼}."},{"lang":"zh","text":"请换一个 USB 接口试试，{买家称呼}。"}]' $SP_TMP/card-k.json > $SP_TMP/card-e.json`；浏览器以林晓登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test -X POST $B/api/v1/knowledge/cards -d @$SP_TMP/card-e.json`，记卡 ID 为 E | `HTTP 201`；`card.steps[0].branches[1]` 的 `action` 为 `end`、没有 `goto`；`card.steps[1].scripts` 两条：马来语的 `zh` 为「【释义】Sila cuba port USB lain, {买家称呼}.」，中文的 `zh` 与原文相同；`card.tags` 为 `["换线"]` |
+| 2 | 打开 `/knowledge?tab=cards&card=<E>` | 流程图第 1 步的分支「买家说已经好了」画到「结束」；流程图下的文字步骤里，第 2 步列马来语话术与「中文释义：【释义】Sila cuba port USB lain, {买家称呼}.」，也列中文话术 |
+| 3 | 点「编辑」 | 写卡弹窗第一个字段是「标题」，没有标签栏；右侧有「流程图预览」；底部有「这次改了什么（选填）」，说明写「保存即发布；内容没变不写新版本。」 |
+| 4 | 把第 1 步分支「急用」的去向改成跳到第 3 步，再点「第 3 步上移」 | 第 3 步移到第 2 位，第 1 步那条分支改为跳到第 2 步；预览流程图同时更新 |
+| 5 | 点「删除第 2 步」（刚移上来的那一步） | 第 1 步那条分支的跳步清空并标红，提示「跳到的那一步删掉了，请重选」 |
+| 6 | 点「保存」 | 不保存，弹窗不关；`api owner@demo.test $B/api/v1/knowledge/cards/<E>` 的 `card.version` 仍为 1 |
+| 7 | 关掉弹窗不保存，重新点「编辑」，只把第 3 步正文改为「安装或更新配套软件（官网下载）」，「这次改了什么」填「补充软件下载来源」 | 预览列出和上一版相比改了什么，有「第 3 步：正文改成「安装或更新配套软件（官网下载）」」 |
+| 8 | 点「保存」；`api owner@demo.test $B/api/v1/knowledge/cards/<E>` | 弹窗关闭；`card.version` 2，`versions[0].note`「补充软件下载来源」；`card.tags` 仍为 `["换线"]`；`card.steps[1].scripts` 的马来语 `zh` 不变 |
+
+后置：`cardclear`。
+
+#### `TC-KB-114` 卡详情：改前改后与步骤标记、逐句改动、按步骤正文搜索、员工只读卡包 — 对应 `REQ-KB-011`、`REQ-KB-016` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；执行 §3「curl 会话」与经验卡函数；`login owner@demo.test`、`login agent@demo.test`；`cardclear`；`cardk` 记为 K；写第 2 版：`jq -nc --slurpfile c $SP_TMP/card-k.json '{version:1, card:($c[0] | .steps[1].text = "换线、换 USB 3.0 接口" | .steps += [{"text":"联系售后寄修","branches":[]}]), note:"补寄修一步"}' > $SP_TMP/k2.json`；`api owner@demo.test -X PATCH $B/api/v1/knowledge/cards/<K> -d @$SP_TMP/k2.json` 返回 `HTTP 200`、`card.version` 2；浏览器 A 以林晓登录，浏览器 B 以 Nur Aisyah 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | A 打开 `/knowledge?tab=cards&card=<K>` | 「最近一次改动：第 1 版 → 第 2 版」，改动说明「补寄修一步」；逐句列出「第 2 步：正文改成「换线、换 USB 3.0 接口」」与「新增第 4 步「联系售后寄修」」 |
+| 2 | 看流程图上方的切换，选「改前改后」 | 有「改前改后」「只看当前」两项，打开时选中「只看当前」；切换后并排两张流程图，改后那张第 2 步标「改动」、第 4 步标「新增」 |
+| 3 | `jq -nc --slurpfile c $SP_TMP/card-k.json '{version:2, card:($c[0] \| .steps[1].text = "换线、换 USB 3.0 接口"), note:"去掉寄修"}' > $SP_TMP/k3.json`；`api owner@demo.test -X PATCH $B/api/v1/knowledge/cards/<K> -d @$SP_TMP/k3.json`；A 刷新详情并选「改前改后」 | `HTTP 200`、`card.version` 3；改前那张第 4 步标「删掉」；逐句列出「删掉原第 4 步「联系售后寄修」」，改动说明「去掉寄修」 |
+| 4 | `api owner@demo.test -G --data-urlencode "q=配套软件" "$B/api/v1/knowledge/cards"`；A 在经验卡页签搜索框输入「配套软件」 | 接口 `items` 有 K（「配套软件」只出现在第 3 步正文）；页面卡包里有 K |
+| 5 | B 打开 `/knowledge?tab=cards` | 能看到卡 K；没有「新建经验卡」 |
+| 6 | B 点卡 K | 详情没有「编辑」「下架」「删除」；底部提示到工作台会话里点「提交学习」 |
+| 7 | `api agent@demo.test $B/api/v1/knowledge/library/cards`；`api agent@demo.test $B/api/v1/knowledge/cards/<K>` | 第一次 `HTTP 200`，`items` 有 K；第二次 `HTTP 403` `/errors/forbidden` |
+
+后置：`cardclear`。
+
+#### `TC-KB-115` 员工补问答的语言版本：AI 比对、一致即生效标未看，不一致写说明交组长，退回再交、通过与撤回 — 对应 `REQ-KB-017` · 规则 `RULE-KB-011` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（Mei Lin 负责 Demo Shopee MY 与 Demo TikTok TH，可补马来语、泰语）；执行 §3「curl 会话」与知识库 curl 函数；`login owner@demo.test`、`login agent2@demo.test`；`qaclear`；`qa owner@demo.test -X POST $B/api/v1/knowledge/qa -d '{"questions":["保修多久（客服补版本）"],"answer":"整机保修 12 个月，签收后 7 天内可退货。","stage":"any"}'`，记问答 ID 为 Q；浏览器 A 以 Mei Lin 登录，浏览器 B 以林晓登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | A 打开 `/knowledge?tab=qa&qa=<Q>`，切到泰语，填「รับประกัน 12 เดือน คืนได้ภายใน 30 วัน」，点「AI 比对」 | 问答是只读视图，泰语可写；比对结果列两处对不上：主回复的「7」这一版没有、这一版的「30」主回复没有；给出回译「【回译】รับประกัน 12 เดือน คืนได้ภายใน 30 วัน」 |
+| 2 | `api agent2@demo.test -X POST $B/api/v1/knowledge/qa/<Q>/variants/compare -d '{"lang":"th","text":"รับประกัน 12 เดือน คืนได้ภายใน 7 วัน"}'` | `HTTP 200`；`consistent` true，`diffs` 为空，`back`「【回译】รับประกัน 12 เดือน คืนได้ภายใน 7 วัน」 |
+| 3 | A 把泰语改成「รับประกัน 12 เดือน คืนได้ภายใน 7 วัน」，再比对后点「提交」 | 提示已提交；`api owner@demo.test $B/api/v1/knowledge/qa/<Q>` 的泰语版本 `status` `live`、`seen` false、`byName` Mei Lin |
+| 4 | B 打开 `/knowledge?tab=qa` | 这条问答的语言标签里泰语标「未看」 |
+| 5 | B 打开这条问答，在泰语版点「看过没问题」 | 「未看」去掉；接口里泰语版 `seen` true |
+| 6 | `api agent2@demo.test -X PUT $B/api/v1/knowledge/qa/<Q>/variants/ms -d '{"text":"Jaminan 24 bulan, pulangan dalam 7 hari."}'` | `HTTP 422` `/errors/validation`，提示「AI 判断和主回复意思对不上，改一改，或者写明说明再交给组长。」 |
+| 7 | 同一请求加 `"note":"马来西亚站保修按 24 个月"` | `HTTP 200`；马来语版 `status` `review`；B 打开 `/knowledge?lane=versions` 看到这一版与说明「马来西亚站保修按 24 个月」；`api owner@demo.test $B/api/v1/nav-summary` 的 `knowledgeBadge` 为 1 |
+| 8 | `api owner@demo.test -X POST $B/api/v1/knowledge/qa/<Q>/variants/ms/review -d '{"action":"return"}'` | `HTTP 422` `/errors/validation` |
+| 9 | B 在「语言版本」里点「退回」，原因填「保修期以主回复为准」 | 马来语版 `status` `returned`、`returnReason`「保修期以主回复为准」；A 打开这条问答，马来语版写「已退回」与这句原因，可以改了再交 |
+| 10 | 再执行第 7 步的请求 | `HTTP 200`，马来语版回到 `review` |
+| 11 | `api owner@demo.test -X POST $B/api/v1/knowledge/qa/<Q>/variants/ms/review -d '{"action":"approve"}'`；再请求一次同样的 `approve` | 第一次 `HTTP 200`，马来语版 `status` `live`、`seen` true；第二次 `HTTP 409` `/errors/conflict`，`code` `invalid_state` |
+| 12 | `api owner@demo.test -X POST $B/api/v1/knowledge/qa/<Q>/variants/th/review -d '{"action":"withdraw"}'` | `HTTP 200`；`answerVariants` 里没有泰语版，只剩马来语版 |
+
+后置：`qaclear`。
+
+#### `TC-KB-116` 员工补语言版本的边界：只能补负责站点的语言、不能改组长写的版本，问答按「缺<语言>」筛 — 对应 `REQ-KB-017` · 规则 `RULE-KB-011` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（Nur Aisyah 只负责 Demo Shopee MY，可补马来语；Mei Lin 可补马来语、泰语）；执行 §3「curl 会话」与知识库 curl 函数；`login owner@demo.test`、`login agent@demo.test`、`login agent2@demo.test`；`qaclear`；以林晓建两条问答：Q2 `{"questions":["运费怎么算（客服补版本）"],"answer":"满 100 令吉包邮。","stage":"any","answerVariants":[{"lang":"th","text":"ส่งฟรีเมื่อซื้อครบ 100"}]}`，Q3 `{"questions":["发票怎么开（客服补版本）"],"answer":"下单后在订单页申请。","stage":"any"}`；浏览器 A 以 Mei Lin 登录，浏览器 B 以 Nur Aisyah 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent@demo.test -X PUT $B/api/v1/knowledge/qa/<Q3>/variants/th -d '{"text":"ขอใบกำกับภาษีได้ที่หน้าคำสั่งซื้อ"}'`；`api agent@demo.test -X POST $B/api/v1/knowledge/qa/<Q3>/variants/compare -d '{"lang":"th","text":"ขอใบกำกับภาษีได้ที่หน้าคำสั่งซื้อ"}'` | 两次都是 `HTTP 422` `/errors/validation`，提示「只能补你负责店铺站点的语言。」 |
+| 2 | `api agent2@demo.test -X PUT $B/api/v1/knowledge/qa/<Q2>/variants/th -d '{"text":"ส่งฟรีเมื่อซื้อครบ 100 ริงกิต"}'` | `HTTP 409`，`code` `not_yours`；Q2 的泰语版内容不变 |
+| 3 | `api agent2@demo.test $B/api/v1/knowledge/library/qa`；`api agent2@demo.test "$B/api/v1/knowledge/library/qa?missing=th"` | 第一次 `counts.all` 2、`counts.missing.th` 1、`counts.missing.ms` 2；第二次 `items` 只有 Q3 |
+| 4 | A 打开 `/knowledge?tab=qa` | 筛选有「全部 2」「缺泰语 1」「缺马来语 2」；Q3 一行标「缺泰语」 |
+| 5 | A 点「缺泰语 1」 | 列表只剩 Q3，地址带 `missing=th` |
+| 6 | A 打开 Q2，切到泰语 | 泰语版只读，不能改也不能提交 |
+| 7 | B 打开 `/knowledge?tab=qa` | 筛选只有「全部 2」「缺马来语 2」，没有泰语 |
+
+后置：`qaclear`。
+
+#### `TC-KB-117` 产品档案：管理员编辑，全员只读详情，组长、员工只看负责店铺的商品明细；每天 UTC 00:30 同步 — 对应 `REQ-KB-018` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（Demo TikTok TH 的商品卖家 SKU `1729582718312480201`；Mei Lin 负责这家店，Nur Aisyah 与 Arif Rahman 不负责）；执行 §3「curl 会话」与知识库 curl 函数；`login owner@demo.test`、`login lead@demo.test`、`login agent@demo.test`、`login agent2@demo.test`；`qaclear`；导入 `1729582718312480201,竹纤维浴巾三件套,towel set`，记产品 ID 为 P；`qa owner@demo.test -X POST "$B/api/v1/products/listings/sync"`，等 20 秒，产品列表里 P 的 `listingCount` 为 1；建问答 `{"questions":["浴巾掉毛吗"],"answer":"首次洗涤会有少量浮毛。","productIds":["<P>"],"stage":"any"}`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `qa owner@demo.test -X PATCH $B/api/v1/products/<P> -d '{"points":[{"text":"竹纤维，吸水快"}],"params":[{"k":"件数","v":"3 件"}],"dontSay":[{"bad":"永不掉毛","fix":"首次洗涤会有少量浮毛"}]}'` | `HTTP 200`；`product.points`、`params`、`dontSay` 与请求一致 |
+| 2 | 同一请求分别以 `lead@demo.test`、`agent2@demo.test` 发出 | 都是 `HTTP 403` `/errors/forbidden` |
+| 3 | `qa owner@demo.test $B/api/v1/products/<P>` | `HTTP 200`；`product` 带第 1 步的三栏；`qa` 一条，问法「浴巾掉毛吗」；`listings` 一条：店铺 Demo TikTok TH，`sku` `1729582718312480201`，`price` 非空，`onSale` true，`syncedAt` 有值 |
+| 4 | 同一请求以 `lead@demo.test` 发出 | `HTTP 200`；`product` 与 `qa` 同第 3 步；`listings` 为空（组长也只看负责店铺的商品明细，Arif 不负责 Demo TikTok TH） |
+| 5 | 同一请求以 `agent2@demo.test`、`agent@demo.test` 发出 | 都是 `HTTP 200`；Mei Lin 的 `listings` 一条；Nur Aisyah 的 `listings` 为空 |
+| 6 | 浏览器以 Nur Aisyah 打开 `/knowledge?tab=products`，点「竹纤维浴巾三件套」 | 详情四栏：卖点「竹纤维，吸水快」、参数「件数 3 件」、不能说的话与应该怎么说「永不掉毛 → 首次洗涤会有少量浮毛」、常见问题「浴巾掉毛吗」；没有编辑按钮；商品明细没有行 |
+| 7 | 浏览器以林晓打开同一产品详情，点编辑，卖点加一条「三件装」并保存 | 详情卖点变为两条；接口 `product.points` 两项 |
+| 8 | `q "select cron, timezone from pgboss.schedule where name = 'product.daily_sync'"` | `30 0 * * *\|UTC`（北京 08:30） |
+| 9 | `pnpm job product.daily_sync`；`q "select count(*) from pgboss.job where name = 'product.listing_sync' and created_on > now() - interval '1 minute'"` | 命令退出码 0；计数不小于 1 |
+
+后置：`qaclear`。
+
+#### `TC-KB-118` 出稿带识别出的产品档案，最多 3 个，没填档案的不带 — 对应 `REQ-KB-018` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（Demo Shopee MY 工作时间内为 assist）；按 §3「固定为工作时间内」；执行 §3「curl 会话」与知识库 curl 函数；`login owner@demo.test`；`qaclear`；导入五行 `TINY2,Tiny 2 云台相机,tiny 2`、`TINY3,Tiny 3,tiny 3`、`TAIL1,Tail 1,tail 1`、`TAIL2,Tail 2,tail 2`、`TAIL9,Tail 9,tail 9`；给 TINY2 写档案 `{"points":[{"text":"三轴云台防抖"}],"params":[{"k":"防抖","v":"三轴云台"}],"dontSay":[{"bad":"防水","fix":"不防水，请避免淋雨"}]}`；TINY3、TAIL1、TAIL2 各写一条卖点 `{"points":[{"text":"轻便"}]}`；TAIL9 不写档案；浏览器打开模拟器。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 模拟器选 Demo Shopee MY、新建买家，发「tiny 2 能淋雨吗」 | 推送日志新增一条，HTTP 200 |
+| 2 | 20 秒内看「AI 替身」面板「最近一次请求」的 user 载荷 | `products` 一项：`name`「Tiny 2 云台相机」，`points` `["三轴云台防抖"]`，`params` `[{"name":"防抖","value":"三轴云台"}]`，`dont_say` `[{"bad":"防水","say_instead":"不防水，请避免淋雨"}]` |
+| 3 | 新建买家发「tiny 2、tiny 3、tail 1、tail 2 有什么区别」，看最近一次请求 | `products` 恰好 3 项 |
+| 4 | 新建买家发「tail 9 多重」，看最近一次请求 | user 载荷里没有 `products` |
+
+后置：`qaclear`。
+
+#### `TC-KB-119` 快捷回复三级范围：谁能加、谁能用、谁能改删 — 对应 `REQ-KB-019`、`REQ-CONV-009` · 规则 `RULE-KB-012` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（Arif Rahman 负责 Demo Shopee MY、Demo TikTok MY；Nur Aisyah 负责 Demo Shopee MY）；执行 §3「curl 会话」；`login owner@demo.test`、`login lead@demo.test`、`login agent@demo.test`、`login agent2@demo.test`；从 `api owner@demo.test $B/api/v1/members` 记 Nur Aisyah 的成员 ID 为 N；记 Demo Shopee MY、Demo TikTok TH 的店铺 ID 为 SMY、STH（`q "select id from shop where name = '<店名>'"`）。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent@demo.test -X POST $B/api/v1/quick-replies -d '{"title":"Nur 的问候","stage":"any","text":"你好","scope":"team"}'`；再把 `scope` 换成 `merchant` 请求一次 | 两次都是 `HTTP 403` `/errors/forbidden`，第一次提示「员工只能加自己用的快捷回复。」 |
+| 2 | 去掉 `scope` 再请求一次，记 ID 为 R3 | `HTTP 201`，`scope` `personal` |
+| 3 | `api lead@demo.test -X POST $B/api/v1/quick-replies -d '{"title":"全组发货说明","stage":"insale","text":"订单会在 1–2 个工作日内发出。","scope":"merchant"}'`；去掉 `scope` 再请求一次，记 ID 为 R2 | 第一次 `HTTP 403`，提示「只有管理员能加给全商户用的快捷回复。」；第二次 `HTTP 201`，`scope` `team` |
+| 4 | `api owner@demo.test -X POST $B/api/v1/quick-replies -d '{"title":"全商户问候","stage":"any","text":"您好，有什么可以帮您？","scope":"team"}'`；去掉 `scope` 再请求一次，记 ID 为 R1 | 第一次 `HTTP 403`，提示「管理员请加给全商户或只自己用；全组的由组长按负责店铺加。」；第二次 `HTTP 201`，`scope` `merchant` |
+| 5 | `api agent@demo.test $B/api/v1/quick-replies` | 有 R1、R2、R3；全部 `merchant` 项排在 `team` 项前，`team` 项排在 `personal` 项前；R3 的 `mine`、`canEdit` 都是 true |
+| 6 | `api agent2@demo.test $B/api/v1/quick-replies`；`api owner@demo.test $B/api/v1/quick-replies` | Mei Lin 有 R1、R2，没有 R3；林晓有 R1、R2，没有 R3 |
+| 7 | `api owner@demo.test -X PATCH $B/api/v1/members/<N> -d '{"shopIds":["<STH>"]}'`；`api agent@demo.test $B/api/v1/quick-replies`；`api agent@demo.test -X POST $B/api/v1/quick-replies/<R2>/use` | 改店铺 `HTTP 200`；Nur Aisyah 的列表没有 R2（只负责 TH 店，与组长的负责店铺没有交集）；记使用 `HTTP 404` |
+| 8 | `api owner@demo.test -X PATCH $B/api/v1/members/<N> -d '{"shopIds":["<SMY>"]}'` | `HTTP 200`；Nur Aisyah 的列表重新有 R2 |
+| 9 | `api agent@demo.test -X PATCH $B/api/v1/quick-replies/<R2> -d '{"title":"改"}'`；`api agent@demo.test -X DELETE $B/api/v1/quick-replies/<R2>` | 第一次 `HTTP 403`，提示「只能改自己加的快捷回复。」；第二次 `HTTP 403`，提示「只能删自己加的快捷回复。」 |
+| 10 | `api agent2@demo.test -X PATCH $B/api/v1/quick-replies/<R3> -d '{"title":"改"}'` | `HTTP 404` `/errors/not-found`（Mei Lin 用不了 Nur 自己的这条） |
+| 11 | `api owner@demo.test -X PATCH $B/api/v1/quick-replies/<R3> -d '{"title":"Nur 的问候（管理员改）"}'`；`api owner@demo.test -X DELETE $B/api/v1/quick-replies/<R3>` | `HTTP 200`，标题已改；`HTTP 204` |
+
+后置：以林晓删除 R1、R2；确认 Nur Aisyah 的负责店铺是 Demo Shopee MY。
+
+#### `TC-KB-120` 快捷回复页签：分三段、出处与本周用了几次、闲置提示、全组建议条数、内容跟着问答走；接待设置只留链接 — 对应 `REQ-KB-019`、`REQ-CONV-009` · 规则 `RULE-KB-012` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；执行 §3「curl 会话」与知识库 curl 函数；`login owner@demo.test`、`login lead@demo.test`、`login agent@demo.test`；`qaclear`；以林晓建问答 Qx `{"questions":["退货地址在哪"],"answer":"请寄回吉隆坡仓库。","stage":"aftersale"}`；`api owner@demo.test -X POST $B/api/v1/quick-replies -d '{"title":"退货地址","stage":"aftersale","sourceQaId":"<Qx>"}'` 记 R1；以 Arif Rahman 加全组「全组发货说明」（同 `TC-KB-119` 第 3 步第二个请求）记 R2；以 Nur Aisyah 加「Nur 的问候」（同 `TC-KB-119` 第 2 步）记 R3。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent@demo.test -X POST $B/api/v1/quick-replies/<R2>/use` 两次；`api agent@demo.test $B/api/v1/quick-replies` | 两次 `HTTP 204`；R2 的 `weekUses` 为 2 |
+| 2 | 浏览器以 Arif Rahman 打开 `/knowledge?tab=quick` | 分「全商户」「全组」「我自己的」三段；R1 在全商户、出处「问答：退货地址在哪」；R2 在全组、出处「手写」、写本周用了 2 次、加的人 Arif Rahman；全组一段写「全组建议不超过 20 条」；看不到 R3 |
+| 3 | `api owner@demo.test $B/api/v1/quick-replies` | R1 的 `text`「请寄回吉隆坡仓库。」，`source.kind` `qa`，`source.label`「问答：退货地址在哪」 |
+| 4 | `api owner@demo.test -X PATCH $B/api/v1/quick-replies/<R1> -d '{"text":"改了"}'` | `HTTP 422` `/errors/validation`，提示「这条快捷回复的内容跟着来源走，要改请改来源。」 |
+| 5 | 按 `TC-KB-049` 的方式下架 Qx，再 `api owner@demo.test $B/api/v1/quick-replies`；然后恢复 Qx 再请求一次 | 下架后列表没有 R1；恢复后 R1 回来 |
+| 6 | `q "update quick_reply set created_at = now() - interval '5 weeks' where id = '<R3>'"`；`api agent@demo.test $B/api/v1/quick-replies` | R3 的 `idle` true；R2 的 `idle` false |
+| 7 | 浏览器以 Nur Aisyah 打开 `/knowledge?tab=quick` | 「我自己的」里 R3 标「闲置，可以取消」 |
+| 8 | 浏览器以林晓打开 `/reception/prompts` | 快捷回复一节只写「快捷回复在知识库里维护。」并链接到 `/knowledge?tab=quick`，没有快捷回复列表与新增按钮 |
+
+后置：以林晓删除 R1、R2、R3；`qaclear`。
+
+#### `TC-KB-121` 从经验卡某一步加成快捷回复；工作台「/」先列全商户与全组的再列自己的，插入记一次使用，来源卡下架或删除后不再出现 — 对应 `REQ-KB-019`、`REQ-KB-011`、`REQ-CONV-009` · 规则 `RULE-KB-012` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；按 §3「固定为工作时间内」；执行 §3「curl 会话」与经验卡函数；`login owner@demo.test`、`login lead@demo.test`、`login agent2@demo.test`；`cardclear`；按 `TC-KB-113` 前置生成 `$SP_TMP/card-e.json`，`api owner@demo.test -X POST $B/api/v1/knowledge/cards -d @$SP_TMP/card-e.json` 记卡 ID 为 E；以林晓加全商户 R1「全商户问候」（同 `TC-KB-119` 第 4 步），以 Arif Rahman 加全组 R2「全组发货说明」（同 `TC-KB-119` 第 3 步第二个请求）；模拟器向 Demo Shopee MY 新买家发一条，浏览器以 Mei Lin 打开这个会话并点「认领」。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | Mei Lin 打开 `/knowledge?tab=cards&card=<E>` | 第 2 步下列马来语与中文话术，第 2 步有「加成快捷回复」，第 1、3 步没有 |
+| 2 | 点第 2 步的「加成快捷回复」 | 提示「第 2 步的话术已加成快捷回复」，说明范围「只有自己用」 |
+| 3 | 打开 `/knowledge?tab=quick`；`api agent2@demo.test $B/api/v1/quick-replies` | 「我自己的」多一条，出处「经验卡《摄像头识别不到：帮买家恢复使用》第 2 步」；接口里这条 `scope` `personal`，`source.kind` `card`、`source.step` 2，`text`「Sila cuba port USB lain, {买家称呼}.」，`variants` 有中文一版；记 ID 为 R4 |
+| 4 | 回到会话，在空输入框输入「/」 | 列表先是 R1「全商户问候」，再是 R2「全组发货说明」，最后是 R4 |
+| 5 | 选 R2 | 内容插入输入框，模拟器买家视图没有新消息；`q "select count(*) from quick_reply_use where quick_reply_id = '<R2>'"` 为 1 |
+| 6 | `api owner@demo.test -X POST $B/api/v1/knowledge/cards/<E>/archive -d '{"version":1}'`；Mei Lin 清空输入框再输入「/」 | 列表里没有 R4，R1、R2 还在 |
+| 7 | `api owner@demo.test -X DELETE $B/api/v1/knowledge/cards/<E>`；`api agent2@demo.test $B/api/v1/quick-replies`；`q "select count(*) from quick_reply where id = '<R4>'"` | 删卡 `HTTP 204`；接口里没有 R4；计数 0 |
+
+后置：以林晓删除 R1、R2；`cardclear`。
+
+#### `TC-KB-122` 审核结论：已有内容覆盖直接结束，客服手里的新卡由组长收回发布或不发布 — 对应 `REQ-KB-013`、`REQ-KB-016` · 规则 `RULE-KB-010` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；`login owner@demo.test`、`login agent2@demo.test`；`cardclear`；新建买家 Learn E、Learn F、Learn G（Demo Shopee MY），各 `say` 一句：E「设备坏了想换货」、F「设备坏了想退货」、G「设备坏了想维修」；Mei Lin 认领三个会话；浏览器以林晓登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 以 Mei Lin 对 E 提交学习，`note` 为「这个无需记」，等任务结束；林晓打开 `/knowledge?lane=done` | 任务 `closed`、诊断 `covered`、结论 `none_needed`；「已结束」里这一行写「客服提交（Mei Lin） · 已有内容覆盖 · 无需更新」 |
+| 2 | 以 Mei Lin 对 F、G 各提交学习，等两个任务都进待审核 | 两个任务 `pending_review`，`assignee.name` 为 Mei Lin |
+| 3 | 林晓打开 `/knowledge?lane=agents`，点 F 的任务 | 行上写「交给 Mei Lin 确认 · 已等 0 个工作日」；抽屉底部有「复测」「收回，我来发布」「不发布」，没有「无需更新」「驳回」 |
+| 4 | 点「不发布」，原因写「不是通用流程」，确认 | 确认框标题「不发布这张卡？」；提示「已驳回」；任务「已结束」，结论处显示「原因：不是通用流程」 |
+| 5 | 打开 G 的任务，点「复测」，通过后点「收回，我来发布」 | 提示「已发布经验卡「替身：设备坏了想维修」」；任务「已发布」，结论写「林晓 审核后新建了」这张卡；`api owner@demo.test -G --data-urlencode "q=设备坏了想维修" "$B/api/v1/knowledge/cards"` 一张卡，`source` `member`、`confirmedByName` 为 null、`sampled` false |
+| 6 | 打开 `/knowledge?lane=done`，按结论筛「已驳回」 | 只列 F |
+| 7 | `api owner@demo.test -X POST $B/api/v1/knowledge/learning/<G 的任务>/reanalyze -d '{"version":<G 的 version>}'` | `HTTP 409`，`code` `invalid_state` |
+
+后置：`cardclear`。
+
+#### `TC-KB-123` 产品清单：组长、员工只读 — 对应 `REQ-KB-007`、`REQ-KB-018` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；`login lead@demo.test`；`login agent@demo.test`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `qa lead@demo.test "$B/api/v1/products"`；`qa agent@demo.test "$B/api/v1/products"` | 都是 HTTP 200 |
+| 2 | `qa lead@demo.test -X POST "$B/api/v1/products/import" -d '{"text":"X-1,测试"}'`；同一请求以 `agent@demo.test` 发出 | 都是 HTTP 403，`type` 为 `/errors/forbidden` |
+| 3 | 浏览器以 Arif 打开 `/knowledge?tab=products` | 能看清单，顶部提示「产品清单和档案由管理员维护，点一个产品看它的卖点、参数、不能说的话和各店铺的商品。」；没有「导入产品」「同步平台商品」按钮，行上没有修改与删除操作 |
+
+后置：无（只读请求或被拒的写请求，不留数据）。
 
 ### 看板
 
@@ -8084,7 +8468,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 买家提问 → 出稿检索资料 → 草稿显示依据 → 发送时不带依据 | `TC-KB-024` |
 | 写问答并验证出稿优先命中 | `TC-KB-047`、`TC-KB-053` |
 | 发布经验卡并按卡出稿 | `TC-KB-058`、`TC-KB-061` |
-| 提交会话学习、审核新卡、复测改卡、定时体检 | `TC-KB-066`、`TC-KB-067`、`TC-KB-068`、`TC-KB-072` |
+| 提交会话学习、客服确认新卡、复测改卡、定时体检 | `TC-KB-066`、`TC-KB-107`、`TC-KB-068`、`TC-KB-072` |
 | 会话进入待认领 → 飞书群收到卡片 → 成员点卡认领 | `TC-FEISHU-005` → `TC-FEISHU-011` |
 
 开发环境执行上表。线上只执行标为「线上可跑」的冒烟用例，当前为 `TC-SITE-007`。

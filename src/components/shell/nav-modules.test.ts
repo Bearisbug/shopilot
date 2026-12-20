@@ -14,6 +14,7 @@ const pick = (mods: NavModule[], id: NavModuleId): NavModule => {
 const SUMMARY: NavSummary = {
   counts: { queue: 3, ai: 2, mine: 1, team: 0, done: 9 },
   ticketsBadge: 4,
+  knowledgeBadge: 0,
   shopsAttention: 1,
   qualityTodo: 6,
   unreadNotifications: 0,

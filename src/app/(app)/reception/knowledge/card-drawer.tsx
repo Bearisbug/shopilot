@@ -1,14 +1,14 @@
 "use client";
 
 // 经验卡详情（PAGE-RECEPTION-KB 经验卡详情，API-KB-031、API-KB-033 至 API-KB-037）：?card=<id> 打开的弹窗。
-// 阶段色带卡头（阶段、AI 标记、标题、版本、近 30 天调用与成功率、操作）→ AI 改卡对比（为什么改、好处、改前改后流程图）→ 什么时候用 → 流程图与流程说明 → 效果、体检记录、版本
+// 阶段色带卡头（阶段、状态、AI 标记、标题、版本、近 30 天调用与成功率、操作）→ 最近一次改动（改动说明、逐句改了什么、AI 改卡的好处与复测前后回答）
+// → 什么时候用 → 流程图（有上一版时可切「改前改后 / 只看当前」，步骤标改动、新增、删掉）→ 文字版步骤与话术 → 流程说明 → 效果、体检记录、版本
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveIcon, ArchiveRestoreIcon, BotIcon, EyeIcon, PencilIcon, RotateCcwIcon, SearchXIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { ArchiveIcon, ArchiveRestoreIcon, BotIcon, CheckIcon, EyeIcon, PencilIcon, RotateCcwIcon, SearchXIcon, Trash2Icon } from "lucide-react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import {
-  CARD_STATUS_LABEL,
   LEARNING_RESULT_LABEL,
   LEARNING_STATUS_LABEL,
   type CardContent,
@@ -17,6 +17,7 @@ import {
   type CardReviewItem,
   type CardVersionView,
   type ExperienceCard,
+  type LearningTaskDetail,
 } from "@/contracts/cards";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
@@ -30,10 +31,14 @@ import { ApiError, api, errorText } from "@/lib/api";
 import { diffCards } from "@/lib/card-form";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { LANG_LABEL } from "../../wb/wb-shared";
+import { diffCard, type CardDiff } from "./card-diff";
 import { FlowChart, type FlowQa } from "./card-flow";
-import { AiBadge, STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE, qaCount, successOf } from "./card-wallet";
+import { CardSteps } from "./card-steps";
+import { AiBadge, STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE, StateTag, cardStateOf, qaCount, successOf } from "./card-wallet";
 import { adoptionRate, cardItemKey, cardsKey, editRate, handoffRate, modeText, shadowSameRate, usePublishedQa, useCardParams } from "./cards-ui";
 import { marketsText, useUrlParams } from "./knowledge-ui";
+import { learningItemKey } from "./learning/learning-ui";
 import { productsText, stageText, useProducts } from "./qa-ui";
 
 const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
@@ -97,13 +102,21 @@ function DetailBody({ me, cardId, onClose, onEdit }: { me: Me; cardId: string; o
 function useCardAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ card, action, body }: { card: ExperienceCard; action: "archive" | "restore" | "seen" | "rollback"; body?: Record<string, unknown> }) =>
+    mutationFn: ({ card, action, body }: { card: ExperienceCard; action: "archive" | "restore" | "seen" | "sample-seen" | "rollback"; body?: Record<string, unknown> }) =>
       api.post<CardResult>(`/api/v1/knowledge/cards/${card.id}/${action}`, { version: card.version, ...body }),
     onSuccess: (r, { action, body }) => {
-      const text = { archive: "已下架，AI 出稿不再用这张卡", restore: "已恢复发布", seen: "已标为看过", rollback: `已回退到第 ${body?.toVersion} 版，保存为第 ${r.card.version} 版` }[action];
+      const text = {
+        archive: "已下架，AI 出稿不再用这张卡",
+        restore: "已恢复发布",
+        seen: "已标为看过",
+        "sample-seen": "已标为看过，没问题",
+        rollback: `已回退到第 ${body?.toVersion} 版，保存为第 ${r.card.version} 版`,
+      }[action];
       toast.success(text);
       qc.invalidateQueries({ queryKey: cardsKey });
       qc.invalidateQueries({ queryKey: cardItemKey(r.card.id) });
+      // 抽查看过会改底栏知识库入口的待办数
+      if (action === "sample-seen") qc.invalidateQueries({ queryKey: ["nav-summary"] });
     },
     onError: (e, { card }) => {
       if (e instanceof ApiError && e.status === 409) {
@@ -116,12 +129,33 @@ function useCardAction() {
   });
 }
 
-/** 当前版本是 Agent 改的、并且有上一版时，才有改前改后可比 */
+/** 当前版本有上一版时就有改前改后可比（人改的、Agent 改的都算） */
 function revisionOf(detail: CardDetail) {
   const [cur, prev] = detail.versions;
-  if (!cur || !prev || cur.author !== "agent" || cur.version !== detail.card.version) return null;
+  if (!cur || !prev || cur.version !== detail.card.version) return null;
   return { cur, prev };
 }
+
+/** 上一版 → 当前版改了什么：问答、产品换成名字，删了的写「已删除」 */
+function useRevisionDiff(card: ExperienceCard, prev: CardVersionView | undefined, qa: (id: string) => FlowQa | undefined): CardDiff | null {
+  const products = useProducts();
+  const items = products.data?.items;
+  return useMemo(() => {
+    if (!prev) return null;
+    const current: CardContent = { ...card, productIds: card.products.map((p) => p.id), qaIds: [] };
+    return diffCard(prev.snapshot, current, {
+      qa: (id) => qa(id)?.question ?? "（已删除的问答）",
+      product: (id) => card.products.find((p) => p.id === id)?.name ?? items?.find((p) => p.id === id)?.name ?? "（已删除的产品）",
+      stage: stageText,
+      markets: marketsText,
+      lang: (l) => LANG_LABEL[l] ?? l,
+    });
+    // qa 每次渲染都是新函数，内容跟着卡与产品列表变
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card, prev, items]);
+}
+
+type FlowView = "compare" | "current";
 
 /** 问答 ID → 问法：先看这张卡关联的（带状态），再看已发布列表（旧版本里挂过、现在没挂的） */
 function useQaLookup(card: ExperienceCard) {
@@ -156,21 +190,25 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
   const s = c.stats;
   const success = successOf(s);
   const rev = revisionOf(detail);
+  const diff = useRevisionDiff(c, rev?.prev, qa);
+  // Agent 改过还没人看的卡默认看对比，其余默认只看当前
+  const [view, setView] = useState<FlowView>(c.agentUnseen ? "compare" : "current");
+  const comparing = Boolean(rev && diff) && view === "compare";
+  const manage = me.active.permissions.includes("knowledge.manage");
+  const state = cardStateOf(c);
   const Icon = STAGE_ICON[c.stage];
   const openQa = (id: string) => update({ dialog: "qa", qa: id, card: null }, "push");
   const author = c.lastAuthor === "agent" ? "Agent" : (c.updatedByName ?? c.createdByName ?? "—");
   return (
-    <article className="min-w-0" data-compare={rev ? "" : undefined}>
+    <article className="min-w-0" data-compare={comparing ? "" : undefined}>
       <header className="grid gap-3 px-5 pt-5 pb-4 sm:px-6" style={{ background: STAGE_SOFT[c.stage] }}>
         <div className="flex flex-wrap items-center gap-2 pr-8">
           <span className="inline-flex items-center gap-1.5 rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs font-semibold">
             <Icon className="size-3.5" style={{ color: STAGE_TONE[c.stage] }} aria-hidden />
             {STAGE_NAME[c.stage]}
           </span>
+          <StateTag state={state} />
           {c.agentUnseen && <AiBadge />}
-          {c.status === "archived" && (
-            <span className="rounded-(--semantic-radius-pill) bg-(--semantic-color-surface-raised) px-2.5 py-0.5 text-xs text-muted-foreground">{CARD_STATUS_LABEL[c.status]}</span>
-          )}
         </div>
         <DialogTitle className="text-xl leading-snug font-semibold [overflow-wrap:anywhere] sm:text-2xl">{c.title}</DialogTitle>
         <DialogDescription asChild>
@@ -186,13 +224,20 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
           <Fact label="问答" value={`${qaCount(c)} 条`} />
         </dl>
         {c.tags.length > 0 && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">标签：{c.tags.join("，")}</p>}
+        {state === "unseen" && <p className="text-xs text-muted-foreground">{c.confirmedByName} 确认发布，被抽查抽中，组长还没看过。</p>}
         {c.status === "published" && !c.embedded && <p className="text-xs text-(--semantic-color-feedback-warning)">检索向量生成中，最多 5 分钟后 AI 出稿才找得到这张卡</p>}
         <div className="flex flex-wrap gap-2">
+          {state === "unseen" && manage && (
+            <Button size="sm" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "sample-seen" })}>
+              {busy && act.variables?.action === "sample-seen" ? <Spinner /> : <CheckIcon />}
+              看过没问题
+            </Button>
+          )}
           <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" onClick={onEdit}>
             <PencilIcon />
             编辑
           </Button>
-          {c.agentUnseen && !rev && (
+          {c.agentUnseen && rev?.cur.author !== "agent" && (
             <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "seen" })}>
               {busy && act.variables?.action === "seen" ? <Spinner /> : <EyeIcon />}
               标为已看
@@ -217,19 +262,21 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
       </header>
 
       <div className="grid gap-6 px-4 py-5 sm:px-6">
-        {rev && <RevisionNote me={me} card={c} cur={rev.cur} prev={rev.prev} reviews={detail.reviews} act={act} />}
+        {rev && diff && <RevisionNote me={me} card={c} cur={rev.cur} prev={rev.prev} diff={diff} reviews={detail.reviews} act={act} />}
         <Conditions card={c} />
-        {rev ? (
-          <RevisionFlows card={c} prev={rev.prev} qa={qa} onOpenQa={openQa} />
+        {rev && diff && comparing ? (
+          <RevisionFlows card={c} prev={rev.prev} diff={diff} qa={qa} onOpenQa={openQa} toggle={<ViewToggle value={view} onChange={setView} />} />
         ) : (
-          <>
-            <section aria-labelledby="card-flow-title" className="grid gap-3">
+          <section aria-labelledby="card-flow-title" className="grid gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <FlowHeading id="card-flow-title" />
-              <FlowChart steps={c.steps} qa={qa} onOpenQa={openQa} />
-            </section>
-            <Notes text={c.tips} />
-          </>
+              {rev && diff && <ViewToggle value={view} onChange={setView} />}
+            </div>
+            <FlowChart steps={c.steps} qa={qa} onOpenQa={openQa} />
+          </section>
         )}
+        <CardSteps card={c} qa={qa} onOpenQa={openQa} readOnly={!manage} />
+        {!comparing && <Notes text={c.tips} />}
         <Section title="近 30 天效果">
           {s.calls === 0 ? (
             <p className="text-sm text-muted-foreground">近 30 天 AI 出稿还没有用到这张卡。</p>
@@ -283,6 +330,15 @@ export function FlowHeading({ id, children }: { id: string; children?: React.Rea
   );
 }
 
+function ViewToggle({ value, onChange }: { value: FlowView; onChange: (v: FlowView) => void }) {
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v as FlowView)} aria-label="流程图看哪一版">
+      <ToggleGroupItem value="compare">改前改后</ToggleGroupItem>
+      <ToggleGroupItem value="current">只看当前</ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
 export function Conditions({ card }: { card: Pick<CardContent, "conditions" | "conditionMode"> }) {
   return (
     <section className="grid gap-2" aria-labelledby="card-cond-title">
@@ -317,12 +373,16 @@ export function Notes({ text, compact }: { text: string | null; compact?: boolea
   );
 }
 
-/** AI 改卡：为什么改、改后的好处、出处与复测；没看过时可标为已看或退回上一版，看过后只留一句 */
+/**
+ * 最近一次改动：第几版到第几版、谁改的、改动说明（AI 改卡是为什么改）、逐句改了什么；
+ * AI 改卡另写改后的好处、出处与复测前后的回答，没看过时可标为已看或退回上一版，看过后只留一句
+ */
 function RevisionNote({
   me,
   card,
   cur,
   prev,
+  diff,
   reviews,
   act,
 }: {
@@ -330,25 +390,28 @@ function RevisionNote({
   card: ExperienceCard;
   cur: CardVersionView;
   prev: CardVersionView;
+  diff: CardDiff;
   reviews: CardReviewItem[];
   act: ReturnType<typeof useCardAction>;
 }) {
   const { update } = useUrlParams();
   const [confirmBack, setConfirmBack] = useState(false);
   const busy = act.isPending;
+  const agent = cur.author === "agent";
   const fromReview = reviews.some((r) => r.version === cur.version);
-  const benefits = cur.benefits ?? [];
+  const benefits = (agent && cur.benefits) || [];
   const seenBy = cur.seenByName && cur.seenByName !== me.user.name ? `${cur.seenByName} 已看过这次优化。` : "你已看过这次优化。";
+  const when = inTz(cur.createdAt, me.active.timezone);
   return (
-    <section className="grid gap-4 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-warm) p-4 sm:p-5" aria-labelledby="card-rev-title">
+    <section className={cn("grid gap-4 rounded-(--semantic-radius-lg) p-4 sm:p-5", agent ? "bg-(--semantic-color-surface-warm)" : "bg-(--semantic-color-surface-sunken)")} aria-labelledby="card-rev-title">
       <div className="flex flex-wrap items-start gap-3">
-        <BotIcon className="mt-0.5 size-5 shrink-0" aria-hidden />
+        {agent ? <BotIcon className="mt-0.5 size-5 shrink-0" aria-hidden /> : <PencilIcon className="mt-0.5 size-5 shrink-0" aria-hidden />}
         <div className="min-w-0 flex-1">
           <h3 id="card-rev-title" className="font-semibold">
-            AI 优化了这张卡：第 {prev.version} 版 → 第 {cur.version} 版
+            {agent ? "AI 优化了这张卡" : "最近一次改动"}：第 {prev.version} 版 → 第 {cur.version} 版
           </h3>
           <p className="text-sm text-muted-foreground">
-            {fromReview ? "按卡体检" : "从客服会话学习"}，{inTz(cur.createdAt, me.active.timezone)}
+            {agent ? `${fromReview ? "按卡体检" : "从客服会话学习"}，${when}` : `${cur.memberName ?? "—"} · ${when}`}
             {cur.retest && `；复测${cur.retest.passed ? "通过" : "没通过"}，回归用例 ${cur.retest.regressions} 个`}
             {cur.learningTaskId && (
               <>
@@ -367,8 +430,8 @@ function RevisionNote({
       </div>
       <div className={cn("grid gap-5", benefits.length > 0 && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
         <div className="grid content-start gap-1.5">
-          <h4 className="text-sm font-semibold">为什么改</h4>
-          <p className="leading-7 [overflow-wrap:anywhere]">{cur.note ?? "这次改动没有写原因。"}</p>
+          <h4 className="text-sm font-semibold">{agent ? "为什么改" : "改动说明"}</h4>
+          <p className={cn("leading-7 [overflow-wrap:anywhere]", !cur.note && "text-muted-foreground")}>{cur.note ?? (agent ? "这次改动没有写原因。" : "这次改动没有写说明。")}</p>
         </div>
         {benefits.length > 0 && (
           <div className="grid content-start gap-2">
@@ -384,20 +447,36 @@ function RevisionNote({
           </div>
         )}
       </div>
-      {card.agentUnseen ? (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card, action: "seen" })}>
-            {busy && act.variables?.action === "seen" && <Spinner />}
-            没问题，标为已看
-          </Button>
-          <Button variant="outline" size="sm" className="bg-(--semantic-color-surface-raised)" onClick={() => setConfirmBack(true)}>
-            <RotateCcwIcon aria-hidden />
-            退回第 {prev.version} 版
-          </Button>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{seenBy}</p>
-      )}
+      <div className="grid content-start gap-1.5">
+        <h4 className="text-sm font-semibold">改了什么</h4>
+        {diff.lines.length === 0 ? (
+          <p className="text-sm text-muted-foreground">标题、条件、步骤、分支、问答和话术都和第 {prev.version} 版一样。</p>
+        ) : (
+          <ul className="grid list-disc gap-1 pl-5 text-sm marker:text-muted-foreground">
+            {diff.lines.map((x, i) => (
+              <li key={i} className="[overflow-wrap:anywhere]">
+                {x}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {agent && cur.learningTaskId && <RetestCompare taskId={cur.learningTaskId} />}
+      {agent &&
+        (card.agentUnseen ? (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card, action: "seen" })}>
+              {busy && act.variables?.action === "seen" && <Spinner />}
+              没问题，标为已看
+            </Button>
+            <Button variant="outline" size="sm" className="bg-(--semantic-color-surface-raised)" onClick={() => setConfirmBack(true)}>
+              <RotateCcwIcon aria-hidden />
+              退回第 {prev.version} 版
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{seenBy}</p>
+        ))}
       <ConfirmDialog
         open={confirmBack}
         onOpenChange={setConfirmBack}
@@ -411,26 +490,81 @@ function RevisionNote({
   );
 }
 
+/** AI 改卡的复测：原问题改前改后的回答并排（改前取分析时的试跑），下面是回归用例；学习任务取不到（已清理）就不显示 */
+function RetestCompare({ taskId }: { taskId: string }) {
+  const q = useQuery({ queryKey: learningItemKey(taskId), queryFn: () => api.get<LearningTaskDetail>(`/api/v1/knowledge/learning/${taskId}`), retry: false });
+  const t = q.data?.task;
+  if (q.isPending) return <Skeleton className="h-24 w-full bg-(--semantic-color-surface-raised)" />;
+  if (!t?.retest) return null;
+  const rows = [
+    { question: t.testQuestion ?? t.test?.question ?? "买家的原问题", before: t.test?.before.reply ?? null, after: t.retest.original.reply, tag: "原问题" },
+    ...t.retest.regressions.map((r) => ({ question: r.question, before: r.before.reply, after: r.after.reply, tag: r.notWorse ? "回归用例" : "回归用例 · 变差" })),
+  ];
+  return (
+    <div className="grid content-start gap-2">
+      <h4 className="text-sm font-semibold">复测前后的回答</h4>
+      <ol className="grid gap-3">
+        {rows.map((r, i) => (
+          <li key={i} className="grid gap-1.5">
+            <p className="text-sm [overflow-wrap:anywhere]">
+              <span className="mr-2 text-xs text-muted-foreground">{r.tag}</span>
+              {r.question}
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid content-start gap-0.5 rounded-(--semantic-radius-md) bg-(--semantic-color-surface-raised) p-3 text-sm">
+                <span className="text-xs text-muted-foreground">改前</span>
+                <p className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", r.before === null && "text-muted-foreground")}>{r.before === null ? "分析时没有试跑改前的回答" : r.before || "（空回复）"}</p>
+              </div>
+              <div className="grid content-start gap-0.5 rounded-(--semantic-radius-md) border border-(--semantic-color-text-link) bg-(--semantic-color-surface-raised) p-3 text-sm">
+                <span className="text-xs text-muted-foreground">改后</span>
+                <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{r.after || "（空回复）"}</p>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 type Side = "before" | "after";
 
-/** 改前、改后两版流程图并排；窄屏一次看一版。调用条件也改了时，每栏另列这一版的条件 */
-function RevisionFlows({ card, prev, qa, onOpenQa }: { card: ExperienceCard; prev: CardVersionView; qa: (id: string) => FlowQa | undefined; onOpenQa: (id: string) => void }) {
+/** 改前、改后两版流程图并排，改过的步骤标「改动 / 新增 / 删掉」；窄屏一次看一版。调用条件也改了时，每栏另列这一版的条件 */
+function RevisionFlows({
+  card,
+  prev,
+  diff,
+  qa,
+  onOpenQa,
+  toggle,
+}: {
+  card: ExperienceCard;
+  prev: CardVersionView;
+  diff: CardDiff;
+  qa: (id: string) => FlowQa | undefined;
+  onOpenQa: (id: string) => void;
+  toggle: React.ReactNode;
+}) {
   const [side, setSide] = useState<Side>("after");
   const before = prev.snapshot;
   const condChanged = before.conditionMode !== card.conditionMode || before.conditions.join("\n") !== card.conditions.join("\n");
-  const columns: Array<{ side: Side; title: string; flow: Pick<CardContent, "steps" | "tips" | "conditions" | "conditionMode"> }> = [
-    { side: "before", title: `改前 · 第 ${prev.version} 版`, flow: before },
-    { side: "after", title: `改后 · 第 ${card.version} 版（当前）`, flow: card },
+  const columns: Array<{ side: Side; title: string; flow: Pick<CardContent, "steps" | "tips" | "conditions" | "conditionMode">; marks: CardDiff["before"] }> = [
+    { side: "before", title: `改前 · 第 ${prev.version} 版`, flow: before, marks: diff.before },
+    { side: "after", title: `改后 · 第 ${card.version} 版（当前）`, flow: card, marks: diff.after },
   ];
   return (
     <section className="grid gap-3" aria-labelledby="card-compare-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <FlowHeading id="card-compare-title">改前改后对比</FlowHeading>
-        <ToggleGroup type="single" variant="outline" size="sm" value={side} onValueChange={(v) => v && setSide(v as Side)} aria-label="看哪一版" className="lg:hidden">
-          <ToggleGroupItem value="before">改前</ToggleGroupItem>
-          <ToggleGroupItem value="after">改后</ToggleGroupItem>
-        </ToggleGroup>
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup type="single" variant="outline" size="sm" value={side} onValueChange={(v) => v && setSide(v as Side)} aria-label="看哪一版" className="lg:hidden">
+            <ToggleGroupItem value="before">改前</ToggleGroupItem>
+            <ToggleGroupItem value="after">改后</ToggleGroupItem>
+          </ToggleGroup>
+          {toggle}
+        </div>
       </div>
+      <p className="text-xs text-muted-foreground">改过的步骤标了「改动 / 新增 / 删掉」。</p>
       <div className="grid gap-4 lg:grid-cols-2">
         {columns.map((v) => (
           <section
@@ -455,7 +589,7 @@ function RevisionFlows({ card, prev, qa, onOpenQa }: { card: ExperienceCard; pre
                 <ConditionList items={v.flow.conditions} compact />
               </div>
             )}
-            <FlowChart steps={v.flow.steps} qa={qa} onOpenQa={onOpenQa} compact label={`${v.title}的处理流程图`} />
+            <FlowChart steps={v.flow.steps} qa={qa} onOpenQa={onOpenQa} compact label={`${v.title}的处理流程图`} marks={v.marks} />
             <Notes text={v.flow.tips} compact />
           </section>
         ))}
@@ -535,7 +669,7 @@ function Versions({ me, card, versions }: { me: Me; card: ExperienceCard; versio
   const b = versions.find((v) => v.version === to);
   const productName = (id: string) => products.data?.items.find((p) => p.id === id)?.name ?? "（已删除的产品）";
   const qaName = (id: string) => qa.data?.items.find((q) => q.id === id)?.questions[0] ?? "（已下架或已删除的问答）";
-  const diffs = a && b && a.version !== b.version ? diffCards(a.snapshot, b.snapshot, { product: productName, qa: qaName, stage: stageText, markets: marketsText }).filter((d) => d.before !== d.after) : [];
+  const diffs = a && b && a.version !== b.version ? diffCards(a.snapshot, b.snapshot, { product: productName, qa: qaName, stage: stageText, markets: marketsText, lang: (l) => LANG_LABEL[l] ?? l }).filter((d) => d.before !== d.after) : [];
   const versionLabel = (v: CardVersionView) => `第 ${v.version} 版 · ${v.author === "agent" ? "Agent" : (v.memberName ?? "—")}`;
   return (
     <section className="flex flex-col gap-3" aria-labelledby="card-versions-title">

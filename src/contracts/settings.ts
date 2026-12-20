@@ -43,6 +43,7 @@ export const NOTIFICATION_EVENT_IDS = [
   "quality_rule_hit",
   "quality_result",
   "quality_ai_issue",
+  "knowledge_review",
 ] as const;
 export const zNotificationEvent = z.enum(NOTIFICATION_EVENT_IDS);
 export type NotificationRuleRow = { event: (typeof NOTIFICATION_EVENT_IDS)[number]; inApp: boolean; email: boolean };

@@ -218,6 +218,13 @@
       "when": 1797767285002,
       "tag": "0030_quality_weekly",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797769370237,
+      "tag": "0031_kb_review_gaps",
+      "breakpoints": true
     }
   ]
 }

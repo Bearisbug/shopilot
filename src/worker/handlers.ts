@@ -24,8 +24,9 @@ import { embedMissingChunks, ingestDocument } from "@/server/knowledge/ingest";
 import { purgeJob } from "@/server/knowledge/purge";
 import { embedMissing } from "@/server/knowledge/qa";
 import { extractQa, failStaleExtracts } from "@/server/knowledge/qa-extract";
-import { syncListings } from "@/server/products/dictionary";
+import { dailyListingSync, syncListings } from "@/server/products/dictionary";
 import { analyzeLearning, failStaleLearning, pickLearning } from "@/server/knowledge/learning-analyze";
+import { escalateOverdue } from "@/server/knowledge/learning-confirm";
 import { reviewCards } from "@/server/knowledge/card-review";
 import { runQualitySweep } from "@/server/quality/sweep";
 import { qualityWeekly } from "@/server/analysis/quality";
@@ -112,5 +113,13 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "learning.pick": async (data) => {
     const r = await pickLearning(data ?? {});
     console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "learning pick", ...r }));
+  },
+  "learning.escalate": async () => {
+    const r = await escalateOverdue();
+    if (r.escalated) console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "learning escalate", ...r }));
+  },
+  "product.daily_sync": async () => {
+    const r = await dailyListingSync();
+    console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "product daily sync", ...r }));
   },
 };

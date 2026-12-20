@@ -3,7 +3,8 @@
 import { and, desc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { zUuid } from "@/contracts/common";
 import { KNOWLEDGE_MARKETS, type KnowledgeMarket } from "@/contracts/knowledge";
-import type { LibraryCard, LibraryPage, LibraryProduct, LibraryQa, LibraryQuery } from "@/contracts/knowledge-library";
+import type { LibraryCard, LibraryPage, LibraryProduct, LibraryQaPage, LibraryQuery } from "@/contracts/knowledge-library";
+import { ownLangs } from "@/contracts/reception";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema } from "@/server/db/client";
 import { Problem } from "@/server/http/problem";
@@ -57,16 +58,30 @@ async function productNames(merchantId: string, ids: string[]): Promise<Map<stri
 
 const pick = (ids: string[], of: Map<string, LibraryProduct>) => ids.map((id) => of.get(id)).filter((p): p is LibraryProduct => !!p);
 
-/** 只读视图的问答（API：GET /api/v1/knowledge/library/qa） */
-export async function libraryQa(ctx: MemberContext, query: LibraryQuery): Promise<LibraryPage<LibraryQa>> {
+/** 缺这种语言版本：没有这个语言的版本，或只有被组长退回的（REQ-KB-017） */
+const missingLang = (lang: string) => sql`not exists (select 1 from jsonb_array_elements(${q.answerVariants}) v where v->>'lang' = ${lang} and coalesce(v->>'status', 'live') <> 'returned')`;
+
+/** 只读视图的问答（API：GET /api/v1/knowledge/library/qa）；第一页另带全部与缺各语言版本的数量 */
+export async function libraryQa(ctx: MemberContext, query: LibraryQuery): Promise<LibraryQaPage> {
   const { hasShops, markets } = await serviceScope(ctx);
   if (!hasShops) return { items: [], hasShops, markets: [], nextCursor: null };
-  const where: SQL[] = [eq(q.merchantId, ctx.merchant.id), eq(q.status, "published")];
-  if (markets) where.push(marketWhere(q.markets, markets));
+  const base: SQL[] = [eq(q.merchantId, ctx.merchant.id), eq(q.status, "published")];
+  if (markets) base.push(marketWhere(q.markets, markets));
+  if (query.stage) base.push(inArray(q.stage, stagesOf(query.stage)));
+  if (query.q) base.push(qaMatches(query.q));
+  const where = [...base];
   if (query.id) where.push(eq(q.id, query.id));
-  if (query.stage) where.push(inArray(q.stage, stagesOf(query.stage)));
-  if (query.q) where.push(qaMatches(query.q));
+  if (query.missing) where.push(missingLang(query.missing));
   if (query.cursor) where.push(cursorWhere(q, query.cursor));
+  const langs = ownLangs(markets ?? []);
+  const counts =
+    query.cursor || query.id
+      ? undefined
+      : await db()
+          .select({ all: sql<number>`count(*)::int`, ...Object.fromEntries(langs.map((l) => [l, sql<number>`count(*) filter (where ${missingLang(l)})::int`])) })
+          .from(q)
+          .where(and(...base))
+          .then(([r]) => ({ all: r.all, missing: Object.fromEntries(langs.map((l) => [l, (r as Record<string, number>)[l]])) }));
   const rows = await db()
     .select({ row: q, at: sortKey(q) })
     .from(q)
@@ -90,6 +105,7 @@ export async function libraryQa(ctx: MemberContext, query: LibraryQuery): Promis
     hasShops,
     markets,
     nextCursor: rows.length > query.limit && last ? encodeCursor(last.at, last.row.id) : null,
+    ...(counts ? { counts } : {}),
   };
 }
 
@@ -101,7 +117,7 @@ export async function libraryCards(ctx: MemberContext, query: LibraryQuery): Pro
   if (markets) where.push(marketWhere(c.markets, markets));
   if (query.id) where.push(eq(c.id, query.id));
   if (query.stage) where.push(inArray(c.stage, stagesOf(query.stage)));
-  if (query.q) where.push(sql`(${c.title} ilike ${like(query.q)} or array_to_string(${c.conditions}, ' ') ilike ${like(query.q)})`);
+  if (query.q) where.push(sql`(${c.title} ilike ${like(query.q)} or array_to_string(${c.conditions}, ' ') ilike ${like(query.q)} or jsonb_path_query_array(${c.steps}, '$[*].text')::text ilike ${like(query.q)})`);
   if (query.cursor) where.push(cursorWhere(c, query.cursor));
   const rows = await db()
     .select({ row: c, at: sortKey(c) })

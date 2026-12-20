@@ -154,10 +154,8 @@ describe("权限", () => {
       ["knowledge/qa/[id]/archive/route.ts", "knowledge.manage"],
       ["knowledge/qa/[id]/restore/route.ts", "knowledge.manage"],
       ["knowledge/documents/[id]/qa-extract/route.ts", "knowledge.manage"],
-      ["products/route.ts", "knowledge.manage"],
       ["products/unmapped/route.ts", "knowledge.manage"],
       ["products/import/route.ts", "products.manage"],
-      ["products/[id]/route.ts", "products.manage"],
       ["products/listings/sync/route.ts", "products.manage"],
     ];
     for (const [f, perm] of guards) {
@@ -166,6 +164,12 @@ describe("权限", () => {
       expect(handlers.length, f).toBeGreaterThan(0);
       expect((src.match(new RegExp(`perm: "${perm.replace(".", "\\.")}"`, "g")) ?? []).length, f).toBe(handlers.length);
     }
+    // 产品清单与产品详情全部成员可读（REQ-KB-018），改、删仍只给 products.manage
+    const list = await readFile(path.join(root, "products/route.ts"), "utf8");
+    expect(list).toMatch(/export const GET = route\(\{ auth: "member", query/);
+    const one = await readFile(path.join(root, "products/[id]/route.ts"), "utf8");
+    expect(one).toMatch(/export const GET = route\(\{ auth: "member", handler/);
+    expect(one.match(/perm: "products\.manage"/g)).toHaveLength(2);
   });
 });
 

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { zCardContent } from "@/contracts/cards";
 import type { QaBody } from "@/contracts/knowledge";
@@ -43,6 +43,8 @@ describe("知识库只读视图：路由与查询参数", () => {
     expect(libraryQuery.parse({ q: "问".repeat(200) }).q).toHaveLength(200);
     expect(libraryQuery.safeParse({ q: "问".repeat(201) }).success).toBe(false);
     expect(libraryQuery.parse({ limit: "5" }).limit).toBe(5);
+    expect(libraryQuery.parse({ missing: "th" }).missing).toBe("th");
+    expect(libraryQuery.safeParse({ missing: "fr" }).success).toBe(false);
   });
 });
 
@@ -332,6 +334,28 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库只读视图（需要数据
     for (const cursor of ["不是游标", malformed, Buffer.from(JSON.stringify(["2026-12-15T10:00:00.000000", "1".repeat(36)])).toString("base64url"), badDate("2026-12-15T10:00:00.1.2"), badDate("2026-13-40T00:00:00"), badDate("2026-02-30T00:00:00.000000")]) {
       expect(await problemOf(lib.libraryQa(me, { limit: 30, cursor })), cursor).toMatchObject({ type: "validation", status: 422 });
       expect(await problemOf(lib.libraryCards(me, { limit: 30, cursor })), cursor).toMatchObject({ type: "validation", status: 422 });
+    }
+  });
+
+  it("缺语言版本：只有退回的也算缺、等审的不算；第一页带全部与缺本人各语言的数量，翻页和按 ID 不带", async () => {
+    const setVariants = (id: string, answerVariants: (typeof schema.knowledgeQa.$inferSelect)["answerVariants"]) => db().update(schema.knowledgeQa).set({ answerVariants }).where(eq(schema.knowledgeQa.id, id));
+    await setVariants(qa.th, [{ lang: "th", text: "ส่งด้วย Flash", by: randomUUID(), status: "returned", returnReason: "数字写错了" }]);
+    await setVariants(qa.all, [{ lang: "th", text: "รับประกัน 12 เดือน", by: randomUUID(), status: "review" }]);
+    try {
+      const th = agentOf([shops.TH]);
+      const page = await lib.libraryQa(th, { limit: 30 });
+      expect(page.counts).toEqual({ all: 2, missing: { th: 1 } });
+      expect((await lib.libraryQa(th, { limit: 30, missing: "th" })).items.map((x) => x.id)).toEqual([qa.th]);
+      // 关键词、阶段一起算进数量
+      expect((await lib.libraryQa(th, { limit: 30, q: "保修" })).counts).toEqual({ all: 1, missing: { th: 0 } });
+      const p1 = await lib.libraryQa(th, { limit: 1 });
+      expect((await lib.libraryQa(th, { limit: 1, cursor: p1.nextCursor! })).counts).toBeUndefined();
+      expect((await lib.libraryQa(th, { limit: 30, id: qa.th })).counts).toBeUndefined();
+      // 管理员不限站点：没有「本人能补的语言」
+      expect((await lib.libraryQa(admin, { limit: 30 })).counts).toEqual({ all: 4, missing: {} });
+    } finally {
+      await setVariants(qa.th, []);
+      await setVariants(qa.all, []);
     }
   });
 });

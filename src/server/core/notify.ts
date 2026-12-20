@@ -20,6 +20,7 @@ const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "u
   quality_rule_hit: "team",
   quality_result: "team",
   quality_ai_issue: "team",
+  knowledge_review: "conversation",
 };
 
 export async function notify(

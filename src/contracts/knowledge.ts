@@ -257,7 +257,51 @@ const zQaVariants = z
   .max(TRANSLATE_TARGETS.length)
   .refine((list) => new Set(list.map((v) => v.lang)).size === list.length, "同一种语言只能有一个版本");
 
-export type QaVariant = z.infer<typeof zQaVariants>[number];
+/**
+ * 客服补的语言版本另带元数据（REQ-KB-017，存在 answer_variants 里，请求里传了也会被忽略）：by 是补的成员；
+ * status 没有 = live（已生效，参与检索）；review 等组长审（AI 判和主回复意思不一致）；returned 组长退回；
+ * seen 组长看过；diffs 是 AI 找出的对不上的地方；back 是 AI 回译成的中文；note 是客服交组长时写的说明
+ */
+export const QA_VARIANT_STATUSES = ["live", "review", "returned"] as const;
+export type QaVariantStatus = (typeof QA_VARIANT_STATUSES)[number];
+export type QaVariantMeta = {
+  by?: string | null;
+  byName?: string | null;
+  at?: string | null;
+  status?: QaVariantStatus;
+  seen?: boolean;
+  diffs?: string[];
+  back?: string | null;
+  note?: string | null;
+  returnReason?: string | null;
+};
+export type QaVariant = z.infer<typeof zQaVariants>[number] & QaVariantMeta;
+/** 已生效的语言版本（没有 status 的旧数据都算） */
+export const liveVariant = (v: Pick<QaVariantMeta, "status">) => (v.status ?? "live") === "live";
+
+export const QA_VARIANT_NOTE_MAX = 200;
+/** 组长退回客服补的语言版本时可选的原因 */
+export const QA_VARIANT_RETURN_REASONS = ["意思和主回复对不上", "数字、时限或承诺写错了", "语气或用词不合适", "其他"] as const;
+const zVariantText = z
+  .string()
+  .trim()
+  .refine((s) => charCount(s) >= 1, "请填写这个语言版本的回复")
+  .refine((s) => charCount(s) <= QA_ANSWER_MAX, `回复最多 ${QA_ANSWER_MAX.toLocaleString("en-US")} 个字`);
+/** API-KB-051：AI 比对客服写的这一版和主回复（不保存） */
+export const qaVariantCompareBody = z.object({ lang: z.enum(TRANSLATE_TARGETS), text: zVariantText });
+export type QaVariantCompare = { consistent: boolean; diffs: string[]; back: string };
+/** API-KB-052：客服提交自己补的语言版本；服务端重新比对，不一致时 note（交给组长的说明）必填 */
+export const qaVariantSubmitBody = z.object({
+  text: zVariantText,
+  questions: zQuestionList.optional(),
+  note: z.string().trim().max(QA_VARIANT_NOTE_MAX, `说明最多 ${QA_VARIANT_NOTE_MAX} 个字`).optional(),
+});
+export type QaVariantSubmitBody = z.infer<typeof qaVariantSubmitBody>;
+/** API-KB-053：组长处理客服补的语言版本：看过、通过、退回（要原因）、撤回（删掉这一版） */
+export const qaVariantReviewBody = z
+  .object({ action: z.enum(["seen", "approve", "return", "withdraw"]), reason: z.string().trim().max(QA_VARIANT_NOTE_MAX).optional() })
+  .refine((b) => b.action !== "return" || !!b.reason, { message: "退回要写原因", path: ["reason"] });
+export type QaVariantReviewBody = z.infer<typeof qaVariantReviewBody>;
 
 /** API-KB-014：手写问答，保存即发布；productIds 为空 = 通用 */
 export const qaBody = z.object({
@@ -306,6 +350,8 @@ export const qaListQuery = z.object({
   productId: z.union([zUuid, z.literal("none")]).optional(),
   market: zKnowledgeMarket.optional(),
   documentId: zUuid.optional(),
+  /** review：有客服补的、等组长审的语言版本；unseen：有客服补的、已生效但组长还没看过的 */
+  variants: z.enum(["review", "unseen"]).optional(),
   q: z.string().trim().max(QA_QUESTION_MAX).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
@@ -342,7 +388,7 @@ export type KnowledgeQa = {
   updatedAt: string | null;
 };
 
-/** API-KB-013：counts 是商户全部问答按状态的数量（不受筛选影响） */
-export type KnowledgeQaList = { items: KnowledgeQa[]; counts: Record<QaStatus, number>; nextCursor: string | null };
+/** API-KB-013：counts 是商户全部问答按状态的数量，variantCounts 是有客服补的语言版本待审、未看的已发布问答数（都不受筛选影响） */
+export type KnowledgeQaList = { items: KnowledgeQa[]; counts: Record<QaStatus, number>; variantCounts: { review: number; unseen: number }; nextCursor: string | null };
 /** API-KB-014（201）、API-KB-015、API-KB-016、API-KB-018、API-KB-019、API-KB-026、API-KB-027 */
 export type KnowledgeQaResult = { qa: KnowledgeQa };

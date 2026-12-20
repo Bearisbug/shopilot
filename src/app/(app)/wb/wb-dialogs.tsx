@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import type { BuyerOrder, ConversationDetail, CouponOption } from "@/contracts/conversations";
-import type { QuickReply, QuickReplyList } from "@/contracts/reception";
+import type { QuickReply, QuickReplyList, QuickReplyScope } from "@/contracts/reception";
 import type { MemberOption } from "@/contracts/team";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
@@ -443,9 +443,45 @@ function CouponsForm({ detail, onDone }: { detail: ConversationDetail; onDone: (
 
 const REPLY_TABS = ["all", "presale", "insale", "aftersale", "any"] as const;
 export const REPLY_TAB_LABEL: Record<(typeof REPLY_TABS)[number], string> = { all: "全部", presale: "售前", insale: "售中", aftersale: "售后", any: "通用" };
+/** 菜单里每条旁边的范围小字 */
+export const REPLY_SCOPE_SHORT: Record<QuickReplyScope, string> = { merchant: "全商户", team: "全组", personal: "自己的" };
+
+/** 工作台能用的快捷回复（usable=1：来源下架的不列；服务端按全商户、全组、自己的排好） */
+export function useUsableReplies(enabled = true) {
+  return useQuery({ queryKey: ["quick-replies", "usable"], queryFn: () => api.get<QuickReplyList>("/api/v1/quick-replies?usable=1"), enabled });
+}
+
+/** 插入一次记一次使用（API-KB-050）：不等结果，失败不打扰客服 */
+export function recordReplyUse(id: string) {
+  api.post(`/api/v1/quick-replies/${id}/use`).catch(() => undefined);
+}
+
+/** 快捷回复为空时的说明：全部成员都能在知识库里加 */
+export function NoReplies({ compact }: { compact?: boolean }) {
+  return compact ? (
+    <div className="flex flex-col items-start gap-1 px-2.5 py-2 text-sm">
+      <p className="font-medium">没有快捷回复</p>
+      <p className="text-foreground/65">快捷回复在「知识库 · 快捷回复」里添加。</p>
+      <Button asChild variant="outline" size="xs" className="mt-1">
+        <Link href="/knowledge?tab=quick">去添加快捷回复</Link>
+      </Button>
+    </div>
+  ) : (
+    <EmptyState
+      icon={ZapIcon}
+      title="没有快捷回复"
+      description="快捷回复在「知识库 · 快捷回复」里添加。"
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link href="/knowledge?tab=quick">去添加快捷回复</Link>
+        </Button>
+      }
+    />
+  );
+}
 
 /** resolve 给出点选后插入哪一版（按会话目标语言，规则见 src/lib/quick-reply.ts），列表预览同一版 */
-export function RepliesDialog({ stage, resolve, onPick, canManage }: { stage: string; resolve: (r: QuickReply) => { text: string; draftLang: string | null }; onPick: (r: QuickReply) => void; canManage: boolean }) {
+export function RepliesDialog({ stage, resolve, onPick }: { stage: string; resolve: (r: QuickReply) => { text: string; draftLang: string | null }; onPick: (r: QuickReply) => void }) {
   const { open, close } = useDialogParam("replies");
   // 点选了一条：关闭后焦点交给输入框（光标在末尾）；直接关掉时按 Radix 默认归还焦点
   const picked = useRef(false);
@@ -462,7 +498,6 @@ export function RepliesDialog({ stage, resolve, onPick, canManage }: { stage: st
       >
         <RepliesList
           stage={stage}
-          canManage={canManage}
           resolve={resolve}
           onPick={(r) => {
             picked.current = true;
@@ -475,20 +510,10 @@ export function RepliesDialog({ stage, resolve, onPick, canManage }: { stage: st
   );
 }
 
-function RepliesList({
-  stage,
-  resolve,
-  onPick,
-  canManage,
-}: {
-  stage: string;
-  resolve: (r: QuickReply) => { text: string; draftLang: string | null };
-  onPick: (r: QuickReply) => void;
-  canManage: boolean;
-}) {
+function RepliesList({ stage, resolve, onPick }: { stage: string; resolve: (r: QuickReply) => { text: string; draftLang: string | null }; onPick: (r: QuickReply) => void }) {
   const initial = (REPLY_TABS as readonly string[]).includes(stage) ? (stage as (typeof REPLY_TABS)[number]) : "all";
   const [tab, setTab] = useState<(typeof REPLY_TABS)[number]>(initial);
-  const replies = useQuery({ queryKey: ["quick-replies"], queryFn: () => api.get<QuickReplyList>("/api/v1/quick-replies") });
+  const replies = useUsableReplies();
   const items = (replies.data?.items ?? []).filter((r: QuickReply) => tab === "all" || r.stage === tab || (tab !== "any" && r.stage === "any"));
   return (
     <>
@@ -512,18 +537,7 @@ function RepliesList({
         ) : replies.isError ? (
           <ErrorState error={replies.error} onRetry={() => replies.refetch()} />
         ) : items.length === 0 ? (
-          <EmptyState
-            icon={ZapIcon}
-            title="没有快捷回复"
-            description={canManage ? "快捷回复在「接待设置 · 语气与提示词」里添加。" : "请管理员在「接待设置」里添加。"}
-            action={
-              canManage ? (
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/reception/prompts">去添加快捷回复</Link>
-                </Button>
-              ) : undefined
-            }
-          />
+          (replies.data?.items.length ?? 0) > 0 ? <p className="px-1 py-2 text-sm text-muted-foreground">这个阶段没有快捷回复，换个分类看看。</p> : <NoReplies />
         ) : (
           <ul className="flex flex-col gap-1">
             {items.map((r) => {
@@ -533,7 +547,10 @@ function RepliesList({
                   <button type="button" onClick={() => onPick(r)} className="state-layer focus-ring w-full rounded-md px-3 py-2 text-left">
                     <span className="flex items-baseline gap-3">
                       <span className="min-w-0 flex-1 text-sm leading-5 font-medium [overflow-wrap:anywhere]">{r.title}</span>
-                      {r.variants.length > 0 && <span className="shrink-0 text-xs text-muted-foreground">{r.variants.length + 1} 个版本</span>}
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {REPLY_SCOPE_SHORT[r.scope]}
+                        {r.variants.length > 0 && ` · ${r.variants.length + 1} 个版本`}
+                      </span>
                     </span>
                     <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-foreground/65">
                       {v.draftLang && <span className="text-foreground">{LANG_LABEL[v.draftLang]}版 · </span>}

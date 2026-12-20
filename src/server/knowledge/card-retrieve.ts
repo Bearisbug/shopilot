@@ -168,8 +168,9 @@ export async function cardsPayload(o: CardOutcome | null, merchantId: string) {
         return {
           n: i + 1,
           text: st.text,
-          branches: st.branches.map((b) => ({ when: b.when, then: b.action === "handoff" ? "转人工" : b.action === "ticket" ? "建工单" : `跳到第 ${b.goto} 步` })),
+          branches: st.branches.map((b) => ({ when: b.when, then: b.action === "handoff" ? "转人工" : b.action === "ticket" ? "建工单" : b.action === "end" ? "结束" : `跳到第 ${b.goto} 步` })),
           ...(related.length ? { related_qa: related } : {}),
+          ...(st.scripts?.length ? { scripts: st.scripts.map((x) => ({ lang: x.lang, text: x.text, ...(x.zh && x.lang !== "zh" ? { zh: x.zh } : {}) })) } : {}),
         };
       }),
       ...(x.content.tips ? { tips: x.content.tips } : {}),

@@ -1,7 +1,8 @@
 "use client";
 
 // 经验卡详情里的流程图（PAGE-RECEPTION-KB 详情流程图，API-KB-031）：黑点开始 → 每一步一个方框 → 分支条件写在连线上，去向是另一步、转人工或建工单 → 走完到结束圈。
-// 排版交给 elkjs（分层布局、直角连线、连线标签避让）：节点与标签先在隐藏层里量出尺寸，再交给 elk 算坐标；点方框看这一步的全文、分支与调取的问答
+// 排版交给 elkjs（分层布局、直角连线、连线标签避让）：节点与标签先在隐藏层里量出尺寸，再交给 elk 算坐标；点方框看这一步的全文、分支与调取的问答。
+// 改前改后对比时传 marks，给步骤方框标「改动 / 新增 / 删掉」
 import ELK from "elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode, ElkPoint } from "elkjs/lib/elk-api";
 import { HeadsetIcon, MessageCircleQuestionIcon, TicketIcon } from "lucide-react";
@@ -12,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { LANG_LABEL } from "../../wb/wb-shared";
+import { STEP_MARK_LABEL, branchThen, type StepMark, type StepMarks } from "./card-diff";
 
 /** 流程图里一条问答：第一个问法与状态（下架、未发布的写在后面） */
 export type FlowQa = { id: string; question: string; status: string; langs: QuickReplyLang[] };
@@ -48,7 +50,6 @@ const OUTCOME_LABEL: Record<Outcome, string> = { handoff: "转人工", ticket: "
 const OUTCOME_ICON = { handoff: HeadsetIcon, ticket: TicketIcon } as const;
 
 const branchTarget = (b: CardBranch) => (b.action === "goto" ? `s${b.goto}` : b.action);
-const outcomeText = (b: CardBranch) => (b.action === "goto" ? `跳到第 ${b.goto} 步` : OUTCOME_LABEL[b.action]);
 const qaStatusText = (s: string) => (s === "published" ? "" : s === "archived" ? "（已下架）" : "（未发布）");
 
 /** 卡的步骤 → 图：开始 → 第 1 步；每个分支一条带条件的线；没走分支就顺到下一步，最后一步顺到结束 */
@@ -58,7 +59,7 @@ function toGraph(steps: CardStep[]): { nodes: GraphNode[]; edges: GraphEdge[] } 
   const outcomes = new Set<Outcome>();
   steps.forEach((s, i) => {
     s.branches.forEach((b, j) => {
-      if (b.action !== "goto") outcomes.add(b.action);
+      if (b.action === "handoff" || b.action === "ticket") outcomes.add(b.action);
       edges.push({ id: `e-${i + 1}-${j}`, from: `s${i + 1}`, to: branchTarget(b), label: b.when });
     });
     edges.push({ id: `e-${i + 1}-next`, from: `s${i + 1}`, to: i + 1 < steps.length ? `s${i + 2}` : "end", label: s.branches.length ? "其他情况" : undefined });
@@ -78,13 +79,17 @@ export function FlowChart({
   onOpenQa,
   compact = false,
   label = "处理流程图",
+  marks,
 }: {
   steps: CardStep[];
   /** 问答 ID → 问法；查不到的（已删除）不列 */
   qa: (id: string) => FlowQa | undefined;
-  onOpenQa: (id: string) => void;
+  /** 不传时问答弹层里不给「在问答里打开」（写卡预览里不离开弹窗） */
+  onOpenQa?: (id: string) => void;
   compact?: boolean;
   label?: string;
+  /** 第几步（从 1 起）→ 改动 / 新增 / 删掉 */
+  marks?: StepMarks;
 }) {
   const graph = useMemo(() => toGraph(steps), [steps]);
   const measure = useRef<HTMLDivElement>(null);
@@ -161,7 +166,7 @@ export function FlowChart({
       <div ref={measure} className="pointer-events-none invisible absolute top-0 left-0 -z-10" aria-hidden>
         {graph.nodes.map((n) => (
           <div key={n.id} data-measure={n.id} className="w-max">
-            <NodeFace node={n} width={nodeWidth} qaCount={n.kind === "step" ? qaOf(n.step).length : 0} />
+            <NodeFace node={n} width={nodeWidth} qaCount={n.kind === "step" ? qaOf(n.step).length : 0} mark={n.kind === "step" ? marks?.[n.n] : undefined} />
           </div>
         ))}
         {graph.edges.map((e) => e.label && <EdgeLabel key={e.id} data-measure={`label-${e.id}`} text={e.label} narrow={narrow} />)}
@@ -196,7 +201,7 @@ export function FlowChart({
                 if (!p) return null;
                 return (
                   <div key={n.id} className="absolute" style={{ left: p.x, top: p.y, width: p.w, height: p.h }}>
-                    {n.kind === "step" ? <StepPopover node={n} items={qaOf(n.step)} width={nodeWidth} onOpenQa={onOpenQa} /> : <NodeFace node={n} width={nodeWidth} qaCount={0} />}
+                    {n.kind === "step" ? <StepPopover node={n} items={qaOf(n.step)} width={nodeWidth} onOpenQa={onOpenQa} mark={marks?.[n.n]} /> : <NodeFace node={n} width={nodeWidth} qaCount={0} />}
                   </div>
                 );
               })}
@@ -209,10 +214,10 @@ export function FlowChart({
       <ol className="sr-only" aria-label={`${label}（文字版）`}>
         {steps.map((s, i) => (
           <li key={i}>
-            第 {i + 1} 步：{s.text}
+            第 {i + 1} 步{marks?.[i + 1] ? `（${STEP_MARK_LABEL[marks[i + 1]!]}）` : ""}：{s.text}
             {s.branches.map((b, j) => (
               <span key={j}>
-                ；如果{b.when}，{outcomeText(b)}
+                ；如果{b.when}，{branchThen(b)}
               </span>
             ))}
           </li>
@@ -238,7 +243,7 @@ function EdgeLabel({ text, narrow, ...rest }: { text: string; narrow: boolean; "
 }
 
 /** 方框本身的样子；量尺寸与正式渲染共用，保证量到的就是画出来的 */
-function NodeFace({ node, width, qaCount }: { node: GraphNode; width: number; qaCount: number }) {
+function NodeFace({ node, width, qaCount, mark }: { node: GraphNode; width: number; qaCount: number; mark?: StepMark }) {
   if (node.kind === "start") return <span className="block size-3.5 rounded-full bg-(--semantic-color-text-primary)" />;
   if (node.kind === "end")
     return (
@@ -259,7 +264,27 @@ function NodeFace({ node, width, qaCount }: { node: GraphNode; width: number; qa
     );
   }
   return (
-    <span className="relative flex gap-2 rounded-(--semantic-radius-md) border border-(--semantic-color-border-control) bg-(--semantic-color-surface-sunken) px-3 pt-3 pb-2.5 text-left" style={{ width }}>
+    <span
+      className={cn(
+        "relative flex gap-2 rounded-(--semantic-radius-md) border px-3 pt-3 pb-2.5 text-left",
+        mark === "changed" || mark === "added"
+          ? "border-(--semantic-color-text-link) bg-accent"
+          : mark === "removed"
+            ? "border-dashed border-(--semantic-color-border-control) bg-(--semantic-color-surface-raised) text-muted-foreground"
+            : "border-(--semantic-color-border-control) bg-(--semantic-color-surface-sunken)",
+      )}
+      style={{ width }}
+    >
+      {mark && (
+        <span
+          className={cn(
+            "absolute -top-2.5 left-2 rounded-(--semantic-radius-pill) border bg-(--semantic-color-surface-raised) px-1.5 py-px text-xs font-semibold",
+            mark === "removed" ? "border-(--semantic-color-border-control) text-muted-foreground" : "border-(--semantic-color-text-link) text-(--semantic-color-text-link)",
+          )}
+        >
+          {STEP_MARK_LABEL[mark]}
+        </span>
+      )}
       <span className="grid size-5 shrink-0 place-items-center rounded-full bg-(--semantic-color-surface-raised) text-xs font-semibold tabular-nums">{node.n}</span>
       <span className="line-clamp-4 min-w-0 text-sm leading-5 [overflow-wrap:anywhere]">{node.step.text}</span>
       <span
@@ -278,7 +303,7 @@ function NodeFace({ node, width, qaCount }: { node: GraphNode; width: number; qa
 }
 
 /** 点方框：这一步的全文、分支与调取的问答 */
-function StepPopover({ node, items, width, onOpenQa }: { node: Extract<GraphNode, { kind: "step" }>; items: FlowQa[]; width: number; onOpenQa: (id: string) => void }) {
+function StepPopover({ node, items, width, onOpenQa, mark }: { node: Extract<GraphNode, { kind: "step" }>; items: FlowQa[]; width: number; onOpenQa?: (id: string) => void; mark?: StepMark }) {
   const { n, step } = node;
   // 按钮名称取方框上看得见的字（序号、步骤、问答数），语音控制照着屏幕念就能选中；第几步、问答数的完整说法和「点开看详情」放进描述
   const hint = useId();
@@ -290,11 +315,11 @@ function StepPopover({ node, items, width, onOpenQa }: { node: Extract<GraphNode
           className="focus-ring block rounded-(--semantic-radius-md) text-left [&>span]:transition-colors [&>span]:duration-(--semantic-motion-duration-fast) hover:[&>span]:border-(--semantic-color-text-link) hover:[&>span]:bg-(--semantic-color-surface-warm) data-[state=open]:[&>span]:border-(--semantic-color-text-link) data-[state=open]:[&>span]:bg-(--semantic-color-surface-warm)"
           aria-describedby={hint}
         >
-          <NodeFace node={node} width={width} qaCount={items.length} />
+          <NodeFace node={node} width={width} qaCount={items.length} mark={mark} />
         </button>
       </PopoverTrigger>
       <span id={hint} hidden>
-        第 {n} 步，{items.length ? `调取问答 ${items.length} 条` : "没有调取问答"}，点开看详情
+        第 {n} 步{mark ? `（${STEP_MARK_LABEL[mark]}）` : ""}，{items.length ? `调取问答 ${items.length} 条` : "没有调取问答"}，点开看详情
       </span>
       <PopoverContent align="start" sideOffset={8} className="w-[min(26rem,calc(100vw-2rem))] p-0">
         <div className="grid gap-2 border-b border-border px-4 py-3">
@@ -304,7 +329,7 @@ function StepPopover({ node, items, width, onOpenQa }: { node: Extract<GraphNode
             <ul className="grid gap-1 text-sm">
               {step.branches.map((b, j) => (
                 <li key={j} className="text-muted-foreground [overflow-wrap:anywhere]">
-                  如果{b.when} → <span className="font-semibold text-(--semantic-color-text-primary)">{outcomeText(b)}</span>
+                  如果{b.when} → <span className="font-semibold text-(--semantic-color-text-primary)">{branchThen(b)}</span>
                 </li>
               ))}
             </ul>
@@ -323,13 +348,15 @@ function StepPopover({ node, items, width, onOpenQa }: { node: Extract<GraphNode
                     <span className="font-normal text-muted-foreground">{qaStatusText(q.status)}</span>
                   </p>
                   {q.langs.length > 0 && <p className="text-xs text-muted-foreground">另有{q.langs.map((l) => LANG_LABEL[l]).join("、")}版回复</p>}
-                  <button
-                    type="button"
-                    className="focus-ring justify-self-start rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline"
-                    onClick={() => onOpenQa(q.id)}
-                  >
-                    在问答里打开
-                  </button>
+                  {onOpenQa && (
+                    <button
+                      type="button"
+                      className="focus-ring justify-self-start rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline"
+                      onClick={() => onOpenQa(q.id)}
+                    >
+                      在问答里打开
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
