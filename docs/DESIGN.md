@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.7x-ship | REQ-OPS-002、ENT-Order、ENT-FeishuIntegration、API-SET-017、API-SET-019、API-VOC-001、PAGE-VOC | 订单存真实发货时间并可回填，问题率分母按发货那天计；每周一飞书突增汇总卡改为商户开关，默认关 | 功能 |
 | 2026-12-20 | v1.74 | REQ-OPS-002、API-VOC-008、API-VOC-020、PAGE-VOC | 二级与需求、竞品接进产品页统计卡、突增专题「集中在哪」、汇总分享和原文标签，确认突增交质检加抽，纠错示例改由买家之声提供 | 功能 |
 | 2026-12-20 | v1.73 | REQ-OPS-001、PAGE-QUALITY、API-NAV-001、API-QA-001、API-QA-002、API-QA-003、API-QA-004、API-QA-005、API-QA-006、API-QA-007、API-QA-008、API-QA-009、API-QA-010、API-QA-011、API-QA-012、API-QA-013、API-QA-014、API-QA-015 | 质检按周抽，规则全量检查可辅导关闭，复核后自动出学习任务、问题清单与通知 | 功能 |
 | 2026-12-20 | v1.72 | REQ-OPS-002、REQ-DASH-002、ENT-IssueSubcategory、ENT-VocFeature、ENT-VocNeed、ENT-VocCompetitor、ENT-IssueReextractRun、API-VOC-001、API-VOC-020、API-VOC-021、API-VOC-022 | 问题提取一次抽出二级、客户诉求、功能口碑、买家要的功能与竞品，纠错可改二级并回灌提取，旧段可分批重提取 | 功能 |
@@ -2709,7 +2710,8 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：人工纠正优先。未识别的段按商品未关联、未查到订单、线索不足、人工指定分开计数
 - REQ-OPS-002：确认关联后重看历史会话、有效订单与专题均按新关系计算。既有分享保留生成时的数字
 - REQ-OPS-002：问题率按每千单发货计，等于去重会话 ÷ 该产品近 4 周平均每周发货订单 × 1000
-- REQ-OPS-002：发货订单是状态到过已发货、已签收、已完成或退货中的订单，按下单那周计入
+- REQ-OPS-002：发货订单按订单的发货时间计入那一周，有发货时间就算，不看现在的状态
+- REQ-OPS-002：缺发货时间的订单，状态到过已发货、已签收、已完成或退货中的按下单那周计入，售后页注明这类订单的占比
 - REQ-OPS-002：一段时间的问题率取每周平均，分母取本期起点往前 3 周到本期末的平均每周发货
 - REQ-OPS-002：窗口内发货不足 20 单时不算问题率，页面显示「—」并退回按段数
 - REQ-OPS-002：「全部产品」的分母是范围内全部发货订单，含对不上产品清单的订单
@@ -2743,7 +2745,8 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：今日看板给组长和管理员看买家之声这周的变化，判定日另列确认突增行
 - REQ-OPS-002：侧栏「买家之声」入口显示最近整周确认的突增条数
 - REQ-OPS-002：每周一商户当地 9 点判定上一周，只推送确认的突增，每商户每周只推一次
-- REQ-OPS-002：推送给范围内有这条突增的组长与管理员发站内通知，接了飞书时往默认群发汇总卡
+- REQ-OPS-002：推送给范围内有这条突增的组长与管理员发站内通知
+- REQ-OPS-002：接了飞书、设了默认群且管理员打开「每周一买家之声突增推送」时，再往默认群发一张汇总卡。这个开关每商户一个，默认关
 - REQ-OPS-002：确认突增的会话交质检加抽，只用来找问题，不算合格率
 - REQ-OPS-002：周一推送、质检加抽与纠错示例无对外 API，见 §17 内部任务 `voc.weekly`
 - REQ-OPS-002：问题类别分两级。二级挂在一级下，由管理员维护，每个一级最多 12 个；没设或归不进二级的段显示为「未细分」
@@ -3028,7 +3031,7 @@ flowchart LR
 | `ENT-NotificationRule` | 通知规则 | 商户 × 事件 × 渠道 |
 | `ENT-AuditLog` | 审计日志 | 也是埋点事件落点 |
 | `ENT-EmailOutbox` | 发件箱 | 保存邮件并记录投递状态，启用 SMTP 时由 Worker 发送 |
-| `ENT-FeishuIntegration` | 飞书接入 | 每商户一个：接法、应用凭证（加密）、校验状态、两个推送开关 |
+| `ENT-FeishuIntegration` | 飞书接入 | 每商户一个：接法、应用凭证（加密）、校验状态、三个推送开关 |
 | `ENT-FeishuTarget` | 飞书推送目标 | 默认群或某店的群；应用接法存群 ID，自定义机器人存地址与签名密钥（加密） |
 | `ENT-FeishuDelivery` | 飞书投递记录 | 一张卡片的发送记录，同一会话段同一种卡一条 |
 | `ENT-ExportJob` | 导出任务 | 数据全量导出 |
@@ -3329,6 +3332,8 @@ erDiagram
     jsonb recipient
     jsonb tracking
     timestamptz platform_created_at
+    timestamptz shipped_at
+    timestamptz ship_checked_at
   }
   AFTER_SALE {
     uuid id PK
@@ -3761,6 +3766,7 @@ erDiagram
     timestamptz verified_at
     boolean notify_unclaimed
     boolean notify_overdue
+    boolean notify_voc_weekly
     timestamptz created_at
   }
   FEISHU_TARGET {
@@ -4251,9 +4257,9 @@ Agent 运行视图（`API-KB-039`）：
 | `API-SET-014` | `POST /api/v1/ownership-transfers/accept` | REQ-SET-006 | `{ token }`（须以受让人登录） | 200 | 410 `/errors/expired` | 令牌一次性 |
 | `API-SET-015` | `POST /api/v1/merchant/deletion` | REQ-SET-006 | `{ confirmName }` | 200 `{ purgeAt }` | 403 `/errors/owner-only`；422（名称不一致） | 幂等 |
 | `API-SET-016` | `POST /api/v1/merchant/deletion/cancel` | REQ-SET-006 | — | 200 | 403 `/errors/owner-only`；409（不在待删除） | 幂等 |
-| `API-SET-017` | `GET /api/v1/feishu` | REQ-FEISHU-001、REQ-FEISHU-002 | — | `{ mode: stub\|live, connection?{ method: app\|webhook, appId, status: verified\|invalid, verifiedAt }, notifyUnclaimed, notifyOverdue, defaultTarget?, shops[{ id, name, platform, market, target? }], lastFailure? }`；目标为 `{ id, kind, name, chatId?, webhookHint? }`，不含任何密钥；`shops` 只列没断开的店；`lastFailure` 是近 7 天、且在本次接入之后最新一次失败的投递 `{ at, targetName, kind, error }` | — | no-store |
+| `API-SET-017` | `GET /api/v1/feishu` | REQ-FEISHU-001、REQ-FEISHU-002 | — | `{ mode: stub\|live, connection?{ method: app\|webhook, appId, status: verified\|invalid, verifiedAt }, notifyUnclaimed, notifyOverdue, notifyVocWeekly, defaultTarget?, shops[{ id, name, platform, market, target? }], lastFailure? }`；目标为 `{ id, kind, name, chatId?, webhookHint? }`，不含任何密钥；`shops` 只列没断开的店；`lastFailure` 是近 7 天、且在本次接入之后最新一次失败的投递 `{ at, targetName, kind, error }` | — | no-store |
 | `API-SET-018` | `PUT /api/v1/feishu` | REQ-FEISHU-001 | `{ method: app, appId(cli_ 开头), appSecret? }` 或 `{ method: webhook }`；同一 App ID 已保存过时可不填 Secret | 200 同 `API-SET-017`；应用接法先换一次 tenant_access_token 校验；换接法或换应用时清掉全部群设置；审计 `EVT:feishu_connected` | 422 `/errors/platform-credentials`（`extra.feishuCode`，飞书没通过凭证）；422 `/errors/validation`（App ID 格式、没填 Secret）；502 `/errors/platform`、504 `/errors/platform-timeout`（飞书出错或 10 秒没响应） | 幂等 |
-| `API-SET-019` | `PATCH /api/v1/feishu` | REQ-FEISHU-002 | `{ notifyUnclaimed?, notifyOverdue? }`（至少一项） | 200 同 `API-SET-017`；审计 `EVT:feishu_toggles_updated` | 409 `/errors/not-allowed`（`code: feishu_not_connected`，还没连飞书） | 幂等 |
+| `API-SET-019` | `PATCH /api/v1/feishu` | REQ-FEISHU-002 | `{ notifyUnclaimed?, notifyOverdue?, notifyVocWeekly? }`（至少一项） | 200 同 `API-SET-017`；审计 `EVT:feishu_toggles_updated` | 409 `/errors/not-allowed`（`code: feishu_not_connected`，还没连飞书） | 幂等 |
 | `API-SET-020` | `DELETE /api/v1/feishu` | REQ-FEISHU-002 | — | 200 同 `API-SET-017`；删除接入与全部群设置，排队中的卡片随后记跳过；审计 `EVT:feishu_disconnected` | — | 幂等（没连时也 200） |
 | `API-SET-021` | `GET /api/v1/feishu/chats` | REQ-FEISHU-002 | — | `{ chats[{ chatId, name }] }`：应用机器人所在的群，翻页取全 | 409 `/errors/not-allowed`（`code: feishu_not_connected` 或 `feishu_not_app`，群自定义机器人接法不列群）；422 `/errors/platform-credentials`（凭证已失效，接入随之标为失效）；502 `/errors/platform`；504 `/errors/platform-timeout` | no-store |
 | `API-SET-022` | `POST /api/v1/feishu/targets` | REQ-FEISHU-002 | `{ shopId: uuid\|null, chatId? }`（应用接法）或 `{ shopId, name, webhookUrl?, secret? }`（自定义机器人，修改时地址与密钥不填则沿用）；`shopId` 为空即默认群 | 200 同 `API-SET-017`；同一范围已有群时替换；应用接法按飞书返回的群列表校验并取群名；审计 `EVT:feishu_target_saved` | 422 `/errors/validation`（机器人不在这个群里、地址不是飞书或 Lark 的机器人地址、缺群名、地址或签名密钥）；404 `/errors/not-found`（店铺不属于本商户）；409 `/errors/not-allowed`（还没连飞书） | 幂等 |
@@ -4497,7 +4503,7 @@ Agent 运行视图（`API-KB-039`）：
 
 口径见 §5 REQ-OPS-002 的补充说明，字段形状以 `src/contracts/voc.ts` 为准。
 
-- API-VOC-001 另返回判定周 `spikeWeek`、突增 `spikes`、问题率前几位 `topRates`、问题结构 `structure` 与分母说明 `coverage`
+- API-VOC-001 另返回判定周 `spikeWeek`、突增 `spikes`、问题率前几位 `topRates`、问题结构 `structure` 与分母说明 `coverage { shipped, mapped, approx }`（近 4 周发货订单、其中对得上产品清单的、其中缺发货时间按下单日计的）
   - 每条突增带键 `key`、判法 `basis`、问题率与基线、倍数、归属团队 `team`、同类目对比、转人工比例和近 8 周趋势
   - 「全部产品」那条另带 `spread`，写明几个产品里几个一起升，以及是否整列偏高
   - 产品行另带近 4 周平均发货 `shippedAvg` 与各类问题率 `rates`，统计另带去重少算的段数 `totals.duplicates`
@@ -4738,6 +4744,8 @@ Agent 运行视图（`API-KB-039`）：
 | 币种 | `currency` | `order.currency` | text | 是 | ISO 4217 | — | — |
 | 商品行 | `items` | `order.items` | jsonb | 是 | `[{ name, sku, sellerSku?, productId, qty, unitPrice }]`；`sku` 是规格名，`sellerSku` 是卖家 SKU（Shopee 取 `model_sku`，为空取 `item_sku`；TikTok 取 `seller_sku`），2026-10-21 前同步的订单没有 | — | — |
 | 最晚发货 | `shipByAt` | `order.ship_by_at` | timestamptz | 否 | Shopee `ship_by_date`；TikTok `rts_sla_time` | — | — |
+| 发货时间 | — | `order.shipped_at` | timestamptz | 否 | 揽收发出的时间：Shopee `pickup_done_time`，TikTok `collection_time`；平台没给为空，同步时平台不再给也保留已存的值 | — | — |
+| 发货时间查过 | — | `order.ship_checked_at` | timestamptz | 否 | 回填任务 `order.ship_backfill` 查过平台的时刻；查过但平台没给时发货时间仍为空，不再重查 | — | — |
 | 收件人 | `recipient` | `order.recipient` | jsonb | 否 | `{ name, phone, address, masked: bool }`；平台打码就原样存打码值 | — | 高 |
 | 物流 | `tracking` | `order.tracking` | jsonb | 否 | `{ trackingNo, carrier, events[{ at, text }] }` | — | — |
 | 平台截止字段 | — | `order.deadlines` | jsonb | 否 | TikTok `shipping_due_time` / `collection_due_time` / `delivery_due_time` / `delivery_sla_time` / `cancel_order_sla_time` | — | — |
@@ -4975,6 +4983,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | 校验时间 | `connection.verifiedAt` | `feishu_integration.verified_at` | timestamptz | 否 | 应用接法最近一次换 token 通过的时间；自定义机器人为空 | — | — |
 | 待认领时推送 | `notifyUnclaimed` | `feishu_integration.notify_unclaimed` | boolean | 是 | 默认 true | — | — |
 | 待认领超时推送 | `notifyOverdue` | `feishu_integration.notify_overdue` | boolean | 是 | 默认 true | — | — |
+| 每周一买家之声突增推送 | `notifyVocWeekly` | `feishu_integration.notify_voc_weekly` | boolean | 是 | 默认 false，已有商户迁移后也是关 | — | — |
 | 接入时间 | — | `feishu_integration.created_at` | timestamptz | 是 | 首次连接、换接法或换应用的时间；「最近一次推送失败」只看此后的 | — | — |
 | 目标范围 | `shopId` | `feishu_target.shop_id` | uuid | 否 | 空 = 默认群，每商户一个；非空 = 该店的群，每店一个 | — | — |
 | 目标类型 | `kind` | `feishu_target.kind` | enum | 是 | `app_chat` / `webhook`，与接法一致；换接法时旧目标全部删除 | — | — |
@@ -6780,7 +6789,7 @@ sequenceDiagram
 - 凭证不对：App Secret 字段标红，下方写飞书给的原因与请求编号，焦点回到出错字段
 - 已连接：显示接法与 App ID、校验时间；凭证失效时写「凭证已失效，卡片发不出去」；「更换」「断开」两个按钮
 - 换接法或换应用而已有群设置：先确认「会清除已设置的群」；断开同样先确认
-- 两个开关：待认领时推送、待认领超时推送，切换即保存并提示
+- 三个开关：待认领时推送、待认领超时推送、每周一买家之声突增推送（默认关），切换即保存并提示
 - 推送到哪个群：默认群一行加每家没断开的店一行；应用接法每行一个下拉框，店铺行多一项「跟随默认群」，可「刷新群列表」
 - 自定义机器人每行「设置」或「修改」打开弹窗填群名、Webhook 地址、签名密钥，店铺行可改回「跟随默认群」
 - 有自己群的行有「发测试卡片」；成功提示发出，替身模式注明「替身，已记进开发发件箱」；失败提示飞书给的原因
@@ -7258,6 +7267,7 @@ flowchart LR
 | `voc.weekly` | 每小时；商户当地周一 9 点那一轮判定上一周 | 单实例；逐商户只推确认的突增，同时把这些会话段交质检加抽 | 10 分钟 | 不重试；`voc_push` 已有该商户该周的行就跳过，每商户每周只推一次 | 同上 |
 | `learning.analyze` | `API-CONV-018`、`learning.pick`、`card.review`、`API-KB-042` | `singletonKey = 任务 ID`；并发 2 | 10 分钟 | 不重试，Agent 或 AI 出错记分析失败、可重新分析，不计商户出稿用量 | 同上 |
 | `draft.translate` | 影子回复落库后入队 | 并发 2 | 20 秒 | 重试 1 次，仍失败不存译文 | 同上 |
+| `order.ship_backfill` | 手动（`scripts/job.ts order.ship_backfill`） | 逐店；每批 50 单一次订单详情，批间停 1 秒；缺省只查近 180 天下单、状态到过发货且没查过的订单；`dryRun` 只数不调平台 | 4 小时 | 不重试；被限流或出错只停那家店，没查的订单重跑时接着查 | 同上 |
 | `order.sync` | 每小时每店；`API-ORD-003` 手动 | `singletonKey = shop_id`；每批 50 单；时间窗 ≤ 15 天（平台上限） | 5 分钟 | 重试 2 次，下轮补 | 同上 |
 | `logistics.scan` | 每小时 | 每店一次 | 5 分钟 | 下轮补 | 同上 |
 | `token.refresh` | 每 10 分钟 | 批 100 店；单实例 | 2 分钟 | 鉴权失败即 11.6 `refresh_failed`；网络错误下轮重试 | 同上 |
@@ -8832,7 +8842,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 原话里这五类信息都已遮掉，店铺名照常显示，页面上没有会话链接
 
 场景: 周一推送只推确认的突增且只推一次 (REQ-OPS-002)
-  Given 上一周有一条确认突增和一条观察中的突增，商户接了飞书并设了默认群
+  Given 上一周有一条确认突增和一条观察中的突增，商户接了飞书、设了默认群并打开了每周一买家之声突增推送
   When 商户当地周一 9 点那一轮 voc.weekly 运行，之后同一周再运行一次
   Then 范围内的组长和管理员各收到一条只含确认那条的站内通知，默认群收到一张汇总卡
   And 第二次运行不再发通知，也不再发卡
@@ -8934,7 +8944,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 | `EVT:product_updated` | 改产品名称或别名（`API-KB-022`） | name, aliases（是否改了） | 知识库运营（诊断） |
 | `EVT:product_deleted` | 删除产品（`API-KB-023`） | —（目标是产品） | 知识库运营（诊断） |
 | `EVT:feishu_connected` | 连接飞书或换接法、换应用（`API-SET-018`） | method, appId | 飞书推送（诊断） |
-| `EVT:feishu_toggles_updated` | 改两个推送开关（`API-SET-019`） | notifyUnclaimed, notifyOverdue（只记改了的） | 飞书推送（诊断） |
+| `EVT:feishu_toggles_updated` | 改推送开关（`API-SET-019`） | notifyUnclaimed, notifyOverdue, notifyVocWeekly（只记改了的） | 飞书推送（诊断） |
 | `EVT:feishu_target_saved` | 设默认群或店铺群（`API-SET-022`） | shopId, kind, name | 飞书推送（诊断） |
 | `EVT:feishu_target_removed` | 清除默认群或店铺改回跟随默认群（`API-SET-023`） | shopId, name | 飞书推送（诊断） |
 | `EVT:feishu_test_sent` | 发测试卡片（`API-SET-024`），成功与失败都记 | targetId, ok, image, error | 飞书推送（诊断） |
@@ -9091,4 +9101,4 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 | 风险 | 问题提取每段调一次 DeepSeek，费用由 Shopilot 承担、不计商户出稿用量；按 §2 日均约 2,000 段每天约 2,000 次 | 用户 | 定价时 |
 | 风险 | 历史重提取按段数一次性调用 DeepSeek，输出单价未登记，跑之前先用 `pnpm issues:estimate` 估算并经用户同意 | 用户 | 重提取前 |
 | 已决 | 下一轮口径改动：草稿采纳率改为直接发送 ÷ 生成、AI 解决率加 72 小时观察期、问题类型改两级（Vin 2026-11-30 已同意，本轮不实现） | 产品 | 下一轮开工前 |
-| 风险 | 买家之声问题率的发货订单按下单那周计：订单表没有发货时间，下单和发货跨周时分母会算到下单那周 | 实现 | 订单同步带回发货时间时 |
+| 已决 | 买家之声问题率的发货订单按发货时间计：订单同步存 Shopee `pickup_done_time`、TikTok `collection_time`，早先同步的订单由 `order.ship_backfill` 回填；平台没给的按下单那周兜底，售后页注明占比 | 用户 | 已定（2026-12-20） |

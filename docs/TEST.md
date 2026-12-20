@@ -23,6 +23,7 @@
 | --- | --- | --- |
 | 2026-12-20 | DESIGN v1.74。新增 `TC-OPS-087`，核对二级与需求、竞品接进产品页统计卡、突增专题「集中在哪」、汇总分享和原文标签，以及确认突增交质检加抽。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.73。质检改按周抽样：`TC-OPS-001` 第 1 步改成每人每周五段、每位复核人每周四十段；新增功能域「质检」`TC-QA-001` 至 `TC-QA-009`，核对按周抽样与重点抽查、规则全量检查与通知、辅导与异议、复核后的改进动作、概览、我的质检、入口数字和买家之声加抽。 | 实现会话 |
+| 2026-12-20 | DESIGN v1.7x-ship。新增 `TC-OPS-088` 至 `TC-OPS-091`，核对订单同步带回发货时间、回填任务可估算可重跑、问题率按发货那天计和缺发货时间的占比、每周一飞书突增推送默认关。`TC-OPS-079` 前置补打开该开关，`TC-FEISHU-001`、§3「连上飞书替身」改写为三个开关。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.72。新增 `TC-OPS-082` 至 `TC-OPS-086`，核对一次提取的二级、诉求、功能、需求与竞品，纠错改二级，二级与功能清单维护，产品页三块和售后诉求的数字，以及历史重提取。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.71。新增 `TC-OPS-064` 至 `TC-OPS-081`，核对按每千单发货的问题率与去重、突增判定与详情、归属团队、问题结构与聚类建议、原文提交学习、突增专题与分享、原话遮蔽、跟踪专题、今日看板、侧栏条数、周一推送、直达链接和默认时段。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.69 拆开分支过多的链路卡，`TC-KB-088`、`TC-KB-089` 的覆盖改指 `FLOW-KB-CARD-EDIT` 与 `FLOW-KB-LEARN` 拆后的步骤号，用例步骤与预期不变。 | 文档维护 |
@@ -276,7 +277,7 @@
   - 「固定为工作时间外」：同页把今天的「周X 工作」开关关掉，点「保存」。
   - 「新注册商户」：在未登录的浏览器按 `TC-AUTH-001` 第 1–2 步注册，邮箱用一个未注册的 `<名字>@demo.test`，密码 `Signup-Test-01`，商户名自拟。用例写「新注册一个商户」即指这一步。
   - 「模拟器发消息」：打开模拟器，选指定店铺与买家（用例写「新买家」时点「新建买家」），在买家输入框发出文字；推送日志新增一条，HTTP 状态 200（TikTok 新买家的第一条消息另有一条 `type 13` 新会话推送，共两条）。
-  - 「连上飞书替身」：先执行「curl 会话」，再 `login owner@demo.test`，`api owner@demo.test -X PUT $B/api/v1/feishu -d '{"method":"app","appId":"cli_demo12345678","appSecret":"good-secret-123"}'`，`api owner@demo.test -X POST $B/api/v1/feishu/targets -d '{"shopId":null,"chatId":"oc_stub_service"}'`，两次都 `HTTP 200`；之后 Demo Store 用飞书应用接法，默认群「Shopilot 客服群（替身）」，两个推送开关都开。
+  - 「连上飞书替身」：先执行「curl 会话」，再 `login owner@demo.test`，`api owner@demo.test -X PUT $B/api/v1/feishu -d '{"method":"app","appId":"cli_demo12345678","appSecret":"good-secret-123"}'`，`api owner@demo.test -X POST $B/api/v1/feishu/targets -d '{"shopId":null,"chatId":"oc_stub_service"}'`，两次都 `HTTP 200`；之后 Demo Store 用飞书应用接法，默认群「Shopilot 客服群（替身）」，待认领的两个推送开关都开，每周一买家之声突增推送关。
   - 清除故障注入：`PUT /api/mock/sim/faults` 同一组 `{ platform, shopId, category }` 带 `mode: "off"`（`DELETE` 不生效）。
   - 「curl 会话」：在终端先执行下面的函数定义，`login <邮箱> [密码]` 返回 200 即取到 cookie（不给密码时用种子密码）；之后 `api <邮箱> <curl 参数>` 发请求，输出末行为 `HTTP <状态码>`。本轮结束删除临时目录。这些函数在 bash 下执行；在 zsh 下先执行 `setopt SH_WORD_SPLIT`，否则 `kbclear` 等函数里多个 ID 不分词、会反复请求被限流。
 
@@ -5235,7 +5236,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-OPS-079` 周一推送只推确认的突增且每周只推一次 — 对应 `REQ-OPS-002`、`REQ-NOTIF-001` · 级别: 回归 · 执行者: AI
 
-前置：隔离库，上一个完整周 Demo Shopee MY 有一条确认突增、一条观察中的突增，Demo TikTok TH 有一条类别不同的确认突增。商户已接飞书替身并设了默认群。记下 owner、admin2、lead、agent 四个账号的通知条数。
+前置：隔离库，上一个完整周 Demo Shopee MY 有一条确认突增、一条观察中的突增，Demo TikTok TH 有一条类别不同的确认突增。商户已接飞书替身并设了默认群，owner 在 `/settings/notify` 打开了「每周一买家之声突增推送」。记下 owner、admin2、lead、agent 四个账号的通知条数。
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
@@ -5350,6 +5351,58 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 5 | 周一推送跑完后打开质检「待复核」 | 这条突增的段作为「重点抽查 · 买家之声突增」出现，详情里写「买家之声确认突增」和判定周，不计入合格率。 |
 
 后置：清理隔离数据。
+
+#### `TC-OPS-088` 订单同步带回发货时间 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：基线；模拟器为 Demo Shopee MY 新买家 B 下单（订单 O1）并推进到 SHIPPED，为 Demo TikTok MY 新买家 B2 下单（订单 O2）并推进到 IN_TRANSIT，再为 B2 下单（订单 O3）停在 AWAITING_COLLECTION。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 执行 `pnpm job order.sync` | 命令退出码为 0 |
+| 2 | `q "select external_order_id, shipped_at from \"order\" where external_order_id in ('<O1>','<O2>','<O3>')"` | O1 的 `shipped_at` 等于模拟器里 O1 推进到 SHIPPED 的时刻；O2 的等于推进到 IN_TRANSIT 的时刻；O3 为空 |
+| 3 | 模拟器把 O1 推进到 COMPLETED，再执行第 1 步 | O1 的 `shipped_at` 不变 |
+
+后置：无。
+
+#### `TC-OPS-089` 发货时间回填可先估算、分批、可重跑 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：基线；先执行 `TC-OPS-088`。把 Demo Store 已发货订单的发货时间清空：`q "update \"order\" set shipped_at = null, ship_checked_at = null where merchant_id = '$(merchantid)' and status_group in ('shipped','delivered','completed','returning')"`，记下更新的行数 N。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 执行 `pnpm job order.ship_backfill '{"dryRun":true}'` | 每家已连接的店各打一行日志，`pending` 合计为 N，`calls` 为各店 `pending` ÷ 50 向上取整，`orders` 为 0 |
+| 2 | 执行 `pnpm job order.ship_backfill` | 各店日志的 `orders` 等于 `pending`，`filled` + `missing` = `orders`；O1、O2 的 `shipped_at` 恢复成 `TC-OPS-088` 记下的时刻 |
+| 3 | `q "select count(*) from \"order\" where merchant_id = '$(merchantid)' and status_group in ('shipped','delivered','completed','returning') and ship_checked_at is null"` | 0 |
+| 4 | 再执行第 2 步 | 各店 `pending` 和 `calls` 都是 0 |
+
+后置：无。
+
+#### `TC-OPS-090` 问题率按发货那天计，注明缺发货时间的占比 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：隔离库，Demo Shopee MY 近 4 周有 100 单已完成订单都对得上产品 A；其中 97 单有发货时间，3 单没有发货时间、状态已完成；另有 1 单上上周下单、上周发货。lead@demo.test 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api lead@demo.test "$B/api/v1/voc?weeks=4"`，看 `coverage` | `shipped` 为 101，`approx` 为 3 |
+| 2 | 打开 `/voc?tab=aftersale&weeks=4`，看「问题率前几位」表下的说明 | 写「3% 的发货订单（3 单）缺发货时间，按下单日计。」 |
+| 3 | 把那 3 单补上发货时间后刷新 | 这句说明不再出现 |
+| 4 | 把上周发货那单的 `platform_created_at` 改到 5 周前后刷新 | `coverage.shipped` 仍为 101：有发货时间的订单按发货那天计 |
+
+后置：清理隔离数据。
+
+#### `TC-OPS-091` 每周一飞书突增推送默认关，管理员打开后才发卡 — 对应 `REQ-OPS-002`、`REQ-FEISHU-002` · 级别: 回归 · 执行者: AI
+
+前置：同 `TC-OPS-079` 的数据，但不打开「每周一买家之声突增推送」。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | owner 打开 `/settings/notify` | 飞书一节有「每周一买家之声突增推送」，为关 |
+| 2 | 执行 `pnpm job voc.weekly '{"merchantId":"<Demo Store 的商户 ID>"}'` | 站内通知照常发出；`/dev/outbox?tab=feishu` 没有汇总卡 |
+| 3 | 删掉 `voc_push` 那一行；owner 打开该开关 | 提示「每周一买家之声突增推送已打开」；`/settings/audit` 有「飞书推送：每周一买家之声突增推送开」 |
+| 4 | 再执行第 2 步的命令 | 默认群多一张汇总卡 |
+| 5 | lead@demo.test 调 `api lead@demo.test -X PATCH $B/api/v1/feishu -d '{"notifyVocWeekly":false}'` | `HTTP 403` |
+
+后置：清理隔离数据和 `voc_push` 那一行，关掉该开关。
 
 #### `TC-OPS-012` 切换布局时收起「更多」 — 对应 `REQ-OPS-003` · 级别: 回归 · 执行者: AI · 源自缺陷 2026-12-15 桌面底栏出现后手机菜单仍覆盖页面
 
@@ -7671,7 +7724,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | --- | --- | --- |
 | 1 | 打开 `/settings/notify`，看通知规则下方 | 有「飞书群推送」一节：两个接法单选（「飞书应用（推荐）」已选中、「群自定义机器人」）、App ID 与 App Secret 输入框、「校验并保存」；本节顶部写明本机替身模式，「开发发件箱」是链接 |
 | 2 | App ID 填 `cli_demo12345678`，App Secret 填 `bad-secret`，点「校验并保存」 | App Secret 下标红「飞书没有通过这组 App ID 与 App Secret」，焦点在 App Secret 输入框；表单下方写原因（含 `10014`）与请求编号；接口 422，`type` 为 `/errors/platform-credentials` |
-| 3 | App Secret 改填 `good-secret-123`，点「校验并保存」 | 提示校验通过；本节显示「飞书应用 cli_demo12345678」与「校验通过 · <时间>」、两个开关（都开）、「推送到哪个群」：默认群一行加 4 家店各一行；店铺行的下拉框为「跟随默认群」，下方写「不推送（还没设默认群）」 |
+| 3 | App Secret 改填 `good-secret-123`，点「校验并保存」 | 提示校验通过；本节显示「飞书应用 cli_demo12345678」与「校验通过 · <时间>」、三个开关（待认领时推送、待认领超时推送开，每周一买家之声突增推送关）、「推送到哪个群」：默认群一行加 4 家店各一行；店铺行的下拉框为「跟随默认群」，下方写「不推送（还没设默认群）」 |
 | 4 | 默认群一行的下拉框选「Shopilot 客服群（替身）」 | 提示已保存；4 个店铺行下方都写「推到默认群「Shopilot 客服群（替身）」」；默认群一行出现「发测试卡片」 |
 | 5 | Demo TikTok TH 一行的下拉框选「泰国站客服（替身）」 | 提示已保存；该行下方不再写「推到默认群」，行尾出现「发测试卡片」 |
 | 6 | `login owner@demo.test`，`api owner@demo.test $B/api/v1/feishu` | 200；`connection.method` 为 `app`、`connection.status` 为 `verified`，`defaultTarget.name` 为「Shopilot 客服群（替身）」，Demo TikTok TH 的 `target.chatId` 为 `oc_stub_th`；响应里没有 `good-secret-123` |
