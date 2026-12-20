@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { invoiceProfileBody, LOGO_MAX_BYTES, type InvoiceLogo, type InvoiceProfilesResponse, type InvoiceProfileView } from "@/contracts/settings";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -136,8 +136,11 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
             <Panel className="flex max-h-[calc(100dvh-6rem)] flex-col">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div className="min-w-0 flex-1 basis-48">
-                  <h2 className="type-section-title">发票预览</h2>
-                  <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">按「{preview.label}」的资料实时显示，订单是示例。这里按栏宽排版，下载和打印的 A4 版面点放大查看</p>
+                  <h2 className="type-section-title flex items-center gap-1.5">
+                    发票预览
+                    <HintIcon label="发票预览说明">订单是示例。这里按栏宽排版，下载和打印的 A4 版面点放大查看</HintIcon>
+                  </h2>
+                  <p className="type-note">按「{preview.label}」的资料实时显示</p>
                 </div>
                 <div className="flex items-center gap-1">
                   <KindToggle kind={kind} setKind={setKind} />
@@ -331,8 +334,8 @@ function LogoField({ shopId, logo, inherited }: { shopId: string | null; logo: I
   // 没有图时占位收成小方块，始终和说明同排，按钮折行后与说明左对齐
   return (
     <div className={cn("flex flex-wrap gap-4", shown ? "items-center" : "items-start")}>
-      {/* 有图用纸色衬底，和预览、打印一致；没有图时用界面自身的凹陷底加虚线框，深色界面里不留亮块 */}
-      <div className={cn("flex shrink-0 items-center justify-center rounded-md border", shown ? ["h-16 w-44 border-border p-2", PAPER] : "size-12 border-dashed border-(--semantic-color-border-control) bg-muted")}>
+      {/* 有图用纸色衬底加细框，和预览、打印一致；没有图时只用界面自身的凹陷底，深色界面里不留亮块 */}
+      <div className={cn("flex shrink-0 items-center justify-center rounded-md", shown ? ["h-16 w-44 border border-border p-2", PAPER] : "size-12 bg-muted")}>
         {shown ? (
           // eslint-disable-next-line @next/next/no-img-element -- 商户上传的文件，走鉴权下载接口，不经图片优化
           <img src={shown.url} alt={logo ? "当前发票 Logo" : "沿用的商户默认 Logo"} className={cn("max-h-full max-w-full object-contain", !logo && "opacity-70")} />

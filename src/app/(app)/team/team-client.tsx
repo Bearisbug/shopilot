@@ -10,8 +10,11 @@ import type { Me } from "@/contracts/auth";
 import type { MemberRow, MembersResponse } from "@/contracts/team";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
+import { TagList } from "@/components/common/overflow-list";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { PageActions } from "@/components/shell/app-shell";
-import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -242,19 +245,21 @@ export function TeamClient({ me }: { me: Me }) {
           邀请成员
         </Button>
       </PageActions>
-      <PageHeader title="团队与权限" facts={d ? `${d.stats.activeCount} 名成员 · ${pendingInvites} 个邀请待接受 · 席位 ${d.seats.used} / ${d.seats.limit}` : " "}>
+      <PageHeader title="团队与权限" facts={d ? <Facts items={[`${d.stats.activeCount} 名成员`, `${pendingInvites} 个邀请待接受`, `席位 ${d.seats.used} / ${d.seats.limit}`]} /> : " "}>
+        {/* 页头一个主按钮（邀请成员）加一个常用操作，登录记录与权限表收进更多 */}
         <Button variant="outline" size="sm" className="rounded-full" onClick={() => openDialog("assign")}>
           <StoreIcon />
           分配店铺
         </Button>
-        <Button variant="outline" size="sm" className="rounded-full" onClick={() => openDialog("logins")}>
-          <LogInIcon />
-          登录记录
-        </Button>
-        <Button variant="outline" size="sm" className="rounded-full" onClick={() => openDialog("permissions")}>
-          <ShieldIcon />
-          权限表
-        </Button>
+        <MoreMenu
+          variant="outline"
+          className="rounded-full"
+          label="团队更多操作"
+          actions={[
+            { label: "登录记录", icon: LogInIcon, run: () => openDialog("logins") },
+            { label: "权限表", icon: ShieldIcon, run: () => openDialog("permissions") },
+          ]}
+        />
       </PageHeader>
       {data.isError ? (
         <Panel>
@@ -275,34 +280,39 @@ export function TeamClient({ me }: { me: Me }) {
                 </div>
                 <FilterSelect label="统计周期" value={period} fallback="week" onChange={setPeriod} options={PERIODS} />
               </div>
-              <dl className="mt-4 grid grid-cols-1 border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-border">
-                <div className="border-b border-border py-3 sm:border-b-0 sm:pr-4">
-                  <dt className="text-sm text-muted-foreground">在线</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {d.stats.onlineCount} / {d.stats.activeCount} <span className="text-sm font-medium">人</span>
-                  </dd>
-                  <dd className="text-xs text-muted-foreground">
-                    已启用 {d.stats.activeCount} 人{d.stats.disabledCount ? ` · ${d.stats.disabledCount} 人停用` : ""}
-                  </dd>
-                </div>
-                <div className="border-b border-border py-3 sm:border-b-0 sm:px-4">
-                  <dt className="text-sm text-muted-foreground">人工首响中位</dt>
-                  <dd className="text-xl font-semibold tabular-nums">{duration(d.stats.firstReplyMedianSec)}</dd>
-                  <dd className="text-xs text-balance text-muted-foreground">买家等人工到首次人工回复，含平台后台回复，只累计工作时段</dd>
-                </div>
-                <div className="py-3 sm:pl-4">
-                  <dt className="text-sm text-muted-foreground">最长待认领</dt>
-                  <dd className="text-xl font-semibold tabular-nums">{d.stats.longestWaitingSec === null ? "—" : duration(d.stats.longestWaitingSec)}</dd>
-                  <dd className="text-xs text-muted-foreground">当前排队最久的会话</dd>
-                </div>
-              </dl>
+              {/* 三项统计并成一个属性块：标签在上、数在下，列之间只靠留白 */}
+              <PropGrid cols={3} className="mt-group border-t border-line pt-group">
+                <Prop label="在线" numeric>
+                  <span className="text-xl font-semibold">
+                    {d.stats.onlineCount} / {d.stats.activeCount}
+                  </span>{" "}
+                  <span className="font-medium">人</span>
+                  <span className="mt-0.5 block type-note">
+                    <Facts items={[`已启用 ${d.stats.activeCount} 人`, d.stats.disabledCount ? `${d.stats.disabledCount} 人停用` : null]} />
+                  </span>
+                </Prop>
+                <Prop
+                  label={
+                    <span className="inline-flex items-center gap-1">
+                      人工首响中位
+                      <HintIcon label="人工首响中位的口径">买家等人工到首次人工回复，含平台后台回复，只累计工作时段</HintIcon>
+                    </span>
+                  }
+                  numeric
+                >
+                  <span className="text-xl font-semibold">{duration(d.stats.firstReplyMedianSec)}</span>
+                </Prop>
+                <Prop label="最长待认领" numeric hint="当前排队最久的会话">
+                  <span className="text-xl font-semibold">{d.stats.longestWaitingSec === null ? "—" : duration(d.stats.longestWaitingSec)}</span>
+                </Prop>
+              </PropGrid>
               {people.length === 0 ? (
-                <div className="border-t border-border">
+                <div className="mt-group border-t border-line pt-group">
                   <EmptyState icon={HeadsetIcon} title="这个周期还没有人工处理的会话" description="成员认领并回复会话后，这里按人显示处理量。" />
                 </div>
               ) : (
                 colors && (
-                  <div className="border-t border-border pt-4">
+                  <div className="mt-group border-t border-line pt-group">
                     <BrandChart
                       type="bar"
                       label={`按人统计的人工处理会话段：${people.map((p) => `${p.name} ${p.handled.segments}`).join("，")}`}
@@ -344,14 +354,14 @@ export function TeamClient({ me }: { me: Me }) {
               <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-4">
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-2">
-                    <h2 id="team-members-title" className="type-section-title">
+                    <h2 id="team-members-title" className="type-section-title flex items-center gap-1.5 self-center">
                       成员
+                      <HintIcon label="成员说明">负责店铺决定组长和员工能看到哪些会话与工单</HintIcon>
                     </h2>
                     <span className="text-sm text-muted-foreground tabular-nums">
                       {shownMembers.length} 人{shownInvites.length ? ` · ${shownInvites.length} 个邀请` : ""}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-balance text-muted-foreground">负责店铺决定组长和员工能看到哪些会话与工单</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <FilterSelect
@@ -405,7 +415,7 @@ export function TeamClient({ me }: { me: Me }) {
                       <TableHead className="pl-0">成员</TableHead>
                       <TableHead className="w-32">角色</TableHead>
                       <TableHead className="hidden md:table-cell">负责店铺</TableHead>
-                      <TableHead className="hidden pr-6 text-right lg:table-cell">{periodLabel}处理</TableHead>
+                      <TableHead numeric className="hidden pr-6 lg:table-cell">{periodLabel}处理</TableHead>
                       <TableHead className="hidden sm:table-cell">状态</TableHead>
                       <TableHead className="sticky right-0 w-10 bg-card pr-0">
                         <span className="sr-only">操作</span>
@@ -460,9 +470,11 @@ export function TeamClient({ me }: { me: Me }) {
                             </Select>
                           )}
                         </TableCell>
-                        {/* 店铺名放不下时折行，不截断 */}
-                        <TableCell className="hidden max-w-44 whitespace-normal md:table-cell xl:max-w-64">{shopsText(m, me)}</TableCell>
-                        <TableCell className="hidden pr-6 text-right tabular-nums lg:table-cell">{m.handled.segments || "—"}</TableCell>
+                        {/* 负责店铺只排前几家，其余收成 +N，悬停看全名单 */}
+                        <TableCell className="hidden max-w-44 whitespace-normal md:table-cell xl:max-w-64">
+                          {m.role === "admin" || m.shopIds.length === 0 ? shopsText(m, me) : <TagList items={me.active.shops.filter((s) => m.shopIds.includes(s.id)).map((s) => s.name)} max={3} />}
+                        </TableCell>
+                        <TableCell numeric className="hidden pr-6 lg:table-cell">{m.handled.segments || "—"}</TableCell>
                         <TableCell className="hidden whitespace-nowrap sm:table-cell">{statusText(m)}</TableCell>
                         <TableCell className={CELL_ACTION}>
                           {m.isOwner ? (
@@ -487,7 +499,7 @@ export function TeamClient({ me }: { me: Me }) {
                         <TableRow key={inv.id} className={ROW}>
                           <TableCell className={CELL_MAIN}>
                             <div className="flex items-start gap-3 sm:items-center">
-                              <span aria-hidden className={cn(AVATAR, "border border-dashed border-input font-normal text-muted-foreground")}>
+                              <span aria-hidden className={cn(AVATAR, "bg-well font-normal text-muted-foreground")}>
                                 {inv.email.slice(0, 1)}
                               </span>
                               <div className="min-w-0 sm:max-w-64">

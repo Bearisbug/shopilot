@@ -332,7 +332,7 @@ function TiktokAuth({ draft }: { draft: ConnectDraft }) {
           </Table>
         )}
         {adding ? (
-          <div className="mt-4 flex flex-wrap items-end gap-2 rounded-md border border-border p-3">
+          <div className="mt-4 flex flex-wrap items-end gap-2 rounded-md bg-well p-3">
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium">要连接的站点</span>
               <Select value={region} onValueChange={setRegion}>

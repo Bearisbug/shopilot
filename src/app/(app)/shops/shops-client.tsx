@@ -9,7 +9,10 @@ import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { ShopsResponse } from "@/contracts/shops";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
+import { Facts } from "@/components/common/facts";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PlatformBadge } from "@/components/common/platform-badge";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
 import { CopyValue, PlatformMark } from "./connect/connect-ui";
@@ -26,9 +29,6 @@ import { DiagnoseList, metricText, PERIODS, rateSub, rateText, StatusText, useDi
 
 const PLATFORM_LABEL = { shopee: "Shopee", tiktok: "TikTok Shop" } as const;
 const PLATFORM_SHORT = { shopee: "Shopee", tiktok: "TikTok" } as const;
-
-/** 页头说明里数字和它的单位、名称算一组，整组留在同一行；组与组之间照常换行 */
-const group = (text: string) => <span className="whitespace-nowrap">{text}</span>;
 
 export function ShopsClient({ me }: { me: Me }) {
   const [period, setPeriod] = useQueryParam("period", "7d");
@@ -102,19 +102,15 @@ export function ShopsClient({ me }: { me: Me }) {
         title="店铺与连接"
         facts={
           d ? (
-            <>
-              {`${me.active.merchantName} · `}
-              {group(`${d.apps.length} 个平台应用`)}
-              {" · "}
-              {group(`${d.summary.total} 家店`)}
-              {"（"}
-              {group(`Shopee ${d.summary.byPlatform.shopee}`)}
-              {" · "}
-              {group(`TikTok Shop ${d.summary.byPlatform.tiktok}`)}
-              {disconnectedCount ? <>；{group(`另有 ${disconnectedCount} 家已断开`)}</> : null}
-              {"）"}
-              {d.summary.metricsAt ? <> · {group(`指标更新于 ${inTz(d.summary.metricsAt, me.active.timezone)}`)}</> : null}
-            </>
+            <Facts
+              items={[
+                me.active.merchantName,
+                `${d.apps.length} 个平台应用`,
+                `${d.summary.total} 家店（Shopee ${d.summary.byPlatform.shopee}，TikTok Shop ${d.summary.byPlatform.tiktok}）`,
+                disconnectedCount ? `另有 ${disconnectedCount} 家已断开` : null,
+                d.summary.metricsAt ? `指标更新于 ${inTz(d.summary.metricsAt, me.active.timezone)}` : null,
+              ]}
+            />
           ) : (
             " "
           )
@@ -125,8 +121,8 @@ export function ShopsClient({ me }: { me: Me }) {
       ) : !d ? (
         <LoadingRows />
       ) : d.summary.total === 0 && d.items.length === 0 ? (
-        <Panel>
-          <EmptyState
+        <EmptyState
+            size="page"
             icon={StoreIcon}
             title="还没有接入店铺"
             description="先在 Shopee 或 TikTok Shop 建一个应用，再把店铺授权给 Shopilot；接入后买家消息进工作台。"
@@ -136,7 +132,6 @@ export function ShopsClient({ me }: { me: Me }) {
               </Button>
             }
           />
-        </Panel>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-4">
@@ -170,41 +165,36 @@ export function ShopsClient({ me }: { me: Me }) {
                   </SelectContent>
                 </Select>
               </div>
-              <dl className="mt-4 grid grid-cols-1 border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-border">
-                <div className="border-b border-border py-3 sm:border-b-0 sm:pr-4">
-                  <dt className="text-sm text-muted-foreground">授权有效</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {d.summary.authValid} / {d.summary.total} <span className="text-sm font-medium">家</span>
-                  </dd>
-                  <dd className="text-xs text-pretty text-muted-foreground tabular-nums">
+              {/* 三项统计并成一个属性块：标签在上、数在下，列之间只靠留白 */}
+              <PropGrid cols={3} className="mt-group border-t border-line pt-group">
+                <Prop label="授权有效" numeric>
+                  <span className="text-xl font-semibold">
+                    {d.summary.authValid} / {d.summary.total}
+                  </span>{" "}
+                  <span className="font-medium">家</span>
+                  <span className="mt-0.5 block type-note">
                     {d.apps
                       .filter((a) => a.authExpiresAt)
                       .map((a) => `${PLATFORM_LABEL[a.platform]} 最早到期 ${inTz(a.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`)
                       .join("；") || "—"}
-                  </dd>
-                </div>
-                <div className="border-b border-border py-3 sm:border-b-0 sm:px-4">
-                  <dt className="text-sm text-muted-foreground">需处理</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {d.summary.attention} <span className="text-sm font-medium">家店</span>
-                  </dd>
+                  </span>
+                </Prop>
+                <Prop label="需处理" numeric>
+                  <span className="text-xl font-semibold">{d.summary.attention}</span> <span className="font-medium">家店</span>
                   {d.summary.attentionText.length > 0 && (
-                    <dd className="flex items-start gap-1 text-xs text-(--semantic-color-feedback-warning)">
+                    <span className="mt-0.5 flex items-start gap-1 text-xs text-(--semantic-color-feedback-warning)">
                       <AlertTriangleIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
                       {d.summary.attentionText.join(" · ")}
-                    </dd>
+                    </span>
                   )}
-                </div>
-                <div className="py-3 sm:pl-4">
-                  <dt className="text-sm text-muted-foreground">今日入站</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {d.summary.todayInbound} <span className="text-sm font-medium">段</span>
-                  </dd>
-                  <dd className="text-xs text-pretty text-muted-foreground">{d.summary.lastInbound ? `最近 ${relative(d.summary.lastInbound.at)} · ${d.summary.lastInbound.shopName}` : "还没有入站消息"}</dd>
-                </div>
-              </dl>
+                </Prop>
+                <Prop label="今日入站" numeric>
+                  <span className="text-xl font-semibold">{d.summary.todayInbound}</span> <span className="font-medium">段</span>
+                  <span className="mt-0.5 block type-note">{d.summary.lastInbound ? `最近 ${relative(d.summary.lastInbound.at)} · ${d.summary.lastInbound.shopName}` : "还没有入站消息"}</span>
+                </Prop>
+              </PropGrid>
               {rated.length > 0 && colors && (
-                <div className="border-t border-border pt-4">
+                <div className="mt-group border-t border-line pt-group">
                   <BrandChart
                     type="bar"
                     height={220}
@@ -337,7 +327,7 @@ export function ShopsClient({ me }: { me: Me }) {
                         <TableRow>
                           <TableHead>店铺</TableHead>
                           <TableHead>连接</TableHead>
-                          <TableHead>平台回复率</TableHead>
+                          <TableHead numeric className="pr-6">平台回复率</TableHead>
                           <TableHead className="hidden min-[1440px]:table-cell">平台指标</TableHead>
                           <TableHead>接待模式</TableHead>
                           <TableHead>最近入站</TableHead>
@@ -360,7 +350,7 @@ export function ShopsClient({ me }: { me: Me }) {
                                 <StatusText row={s} />
                                 <span className="block text-xs text-muted-foreground tabular-nums">{s.status === "disconnected" ? "授权已删除" : `授权至 ${inTz(s.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`}</span>
                               </TableCell>
-                              <TableCell className="tabular-nums">
+                              <TableCell numeric className="pr-6">
                                 <span className="block text-sm">{gone ? "—" : rateText(s.metrics)}</span>
                                 {!gone && <span className="block text-xs text-muted-foreground">{rateSub(s.metrics)}</span>}
                               </TableCell>
@@ -391,7 +381,21 @@ export function ShopsClient({ me }: { me: Me }) {
 
           <div className="flex min-w-0 flex-col gap-4">
             <Panel>
-              <PanelHeader title="平台应用" description="你在平台建的应用，密钥由 Shopilot 加密保存" />
+              <PanelHeader title="平台应用" hint="你在平台建的应用，密钥由 Shopilot 加密保存">
+                {/* 添加店铺走页头的「接入平台应用」；这里一个常用操作，续期与换密钥收进更多 */}
+                <Button variant="outline" size="sm" onClick={diagnose.isPending ? undefined : runDiagnose} disabled={d.apps.length === 0} aria-disabled={diagnose.isPending || undefined}>
+                  {diagnose.isPending ? <Spinner /> : <StethoscopeIcon aria-hidden />}
+                  检查连接
+                </Button>
+                <MoreMenu
+                  variant="outline"
+                  label="平台应用更多操作"
+                  actions={[
+                    { label: "续期授权", icon: RefreshCwIcon, run: () => openDialog("reauth"), disabled: d.apps.length === 0 },
+                    { label: "更新应用密钥", icon: KeyRoundIcon, run: () => openDialog("rotate-key"), disabled: d.apps.length === 0 },
+                  ]}
+                />
+              </PanelHeader>
               {d.apps.length === 0 ? (
                 <p className="mb-3 text-sm text-muted-foreground">还没有平台应用。</p>
               ) : (
@@ -407,10 +411,15 @@ export function ShopsClient({ me }: { me: Me }) {
                           </p>
                         </div>
                       </div>
-                      <p className="mt-2 text-xs text-pretty text-muted-foreground tabular-nums">
-                        {a.shopCount} 家店{a.authExpiresAt ? ` · 最早授权至 ${inTz(a.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}` : ""}
-                        {a.keyExpiresAt ? ` · 应用密钥至 ${a.keyExpiresAt}` : ""}
-                        {a.status !== "verified" ? " · 凭证未校验" : ""}
+                      <p className="mt-2 type-note tabular-nums">
+                        <Facts
+                          items={[
+                            `${a.shopCount} 家店`,
+                            a.authExpiresAt && `最早授权至 ${inTz(a.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`,
+                            a.keyExpiresAt && `应用密钥至 ${a.keyExpiresAt}`,
+                            a.status !== "verified" && "凭证未校验",
+                          ]}
+                        />
                       </p>
                       {!a.pushSubscribed && (
                         <p className="mt-1 flex items-start gap-1 text-xs text-(--semantic-color-feedback-warning)">
@@ -428,33 +437,6 @@ export function ShopsClient({ me }: { me: Me }) {
                   ))}
                 </ul>
               )}
-              {/* 四个入口等宽；侧栏和手机两列，容器更窄时一列，更宽时一行排开 */}
-              <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2 border-t border-border pt-4">
-                {[
-                  { label: "添加店铺", icon: PlusIcon, href: "/shops/connect" },
-                  { label: "续期授权", icon: RefreshCwIcon, onClick: () => openDialog("reauth") },
-                  { label: "更新应用密钥", icon: KeyRoundIcon, onClick: () => openDialog("rotate-key") },
-                  { label: "检查连接", icon: StethoscopeIcon, onClick: runDiagnose },
-                ].map((a) => {
-                  // 检查中用 aria-disabled：原生 disabled 会让键盘焦点掉回 body
-                  const busy = a.label === "检查连接" && diagnose.isPending;
-                  const inner = (
-                    <>
-                      {busy ? <Spinner /> : <a.icon aria-hidden />}
-                      {a.label}
-                    </>
-                  );
-                  return a.href ? (
-                    <Button key={a.label} asChild variant="outline" className="justify-start px-3">
-                      <Link href={a.href}>{inner}</Link>
-                    </Button>
-                  ) : (
-                    <Button key={a.label} variant="outline" className="justify-start px-3" onClick={busy ? undefined : a.onClick} disabled={d.apps.length === 0} aria-disabled={busy || undefined}>
-                      {inner}
-                    </Button>
-                  );
-                })}
-              </div>
             </Panel>
 
             {(needShopee.length > 0 || needTiktok.length > 0 || needChat.length > 0) && (

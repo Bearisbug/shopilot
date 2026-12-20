@@ -66,7 +66,7 @@ export function AuditClient({ me }: { me: Me }) {
         </Button>
       </PageActions>
       <Panel>
-        <PanelHeader title="审计日志" description="配置、成员、店铺、工单、订单与售后等操作都会记录；系统任务与平台推送也会留痕" />
+        <PanelHeader title="审计日志" hint="配置、成员、店铺、工单、订单与售后等操作都会记录；系统任务与平台推送也会留痕" />
         <div className="flex flex-wrap items-center gap-2 border-t border-border py-3">
           <FilterSelect label="按操作人筛选" value={actor} onChange={setActor} active={actor !== "all"} className="max-w-44">
             <SelectItem value="all">

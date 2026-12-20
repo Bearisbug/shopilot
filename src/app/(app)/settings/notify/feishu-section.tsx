@@ -78,7 +78,8 @@ export function FeishuSection({ tz }: { tz: string }) {
     <SettingsCard
       icon={MessagesSquareIcon}
       title="飞书群推送"
-      description="会话进入待认领、待认领超时时往飞书群发一张卡片，点卡片上的「认领」直接在 Shopilot 认领。只发卡片，不在飞书里回复买家。本节改动即时保存。"
+      description="会话进入待认领、待认领超时时往飞书群发卡片；本节改动即时保存"
+      hint="点卡片上的「认领」直接在 Shopilot 认领。只发卡片，不在飞书里回复买家。"
     >
       <CardContent className="border-t border-border pt-4 text-sm">
         {v.mode === "stub" && (

@@ -99,7 +99,7 @@ export function SignupForm() {
           创建商户
         </li>
         <li className="flex items-center gap-1.5 text-muted-foreground before:me-0.5 before:h-px before:w-5 before:bg-(--aui-border-strong)">
-          <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full border border-(--aui-border-strong) text-xs tabular-nums">
+          <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-xs tabular-nums">
             2
           </span>
           接入店铺
