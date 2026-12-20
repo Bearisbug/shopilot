@@ -259,7 +259,7 @@ function backlogTodo(key: "review_backlog" | "knowledge_backlog", k: Backlog, no
     label: "知识审核积压",
     count: total,
     detail: total ? `${parts.join(" · ")} · 最久等了 ${waitedText(k.oldest, now)}` : "没有待审核的问答和学习任务",
-    href: k.qa || !k.tasks ? `${KB}?tab=review` : `${KB}?tab=learning&lstatus=pending_review`,
+    href: `${KB}?tab=review`,
   };
 }
 
@@ -334,7 +334,7 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
       kind: "agent" as const,
       label: r.purpose === "card_review" ? "Agent 体检完一张经验卡" : "Agent 分析完一条学习任务",
       shopName: r.shopName,
-      href: r.taskId ? `${KB}?tab=learning&task=${r.taskId}` : null,
+      href: r.taskId ? `${KB}?tab=review&task=${r.taskId}` : null,
     })),
   ];
   return items.sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit);

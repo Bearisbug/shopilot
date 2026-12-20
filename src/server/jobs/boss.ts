@@ -1,6 +1,7 @@
 // 后台任务队列（ADR-006）：pg-boss。Web 进程只投递，Worker 进程（src/worker）注册处理器与定时。
 import { PgBoss } from "pg-boss";
 import { env } from "../env";
+import { PRODUCT_DAILY_SYNC_CRON } from "@/contracts/kb-policy";
 
 export const QUEUES = {
   "inbound.process": { policy: "key_strict_fifo" as const, expireInSeconds: 60, retryLimit: 3, retryDelay: 10, retryBackoff: true },
@@ -98,7 +99,7 @@ export const SCHEDULES: Partial<Record<QueueName, string>> = {
   "learning.pick": "20 19 * * *",
   "card.review": "40 19 * * *",
   "learning.escalate": "12 * * * *",
-  "product.daily_sync": "30 0 * * *",
+  "product.daily_sync": PRODUCT_DAILY_SYNC_CRON,
   "quality.sweep": "6-59/10 * * * *",
   "ai.quality_weekly": "30 0 * * 1",
 };

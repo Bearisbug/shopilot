@@ -27,3 +27,6 @@ export function sampledCard(cardId: string, percent = KB_SAMPLE_PERCENT): boolea
   for (const ch of cardId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return h % 100 < percent;
 }
+
+/** 每天同步各店商品目录价格与在售状态的时刻（UTC 00:30 = 北京 08:30） */
+export const PRODUCT_DAILY_SYNC_CRON = "30 0 * * *";
