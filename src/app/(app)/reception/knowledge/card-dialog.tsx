@@ -250,14 +250,14 @@ function FlowPreview({ control, card }: { control: Control<CardFormValues>; card
   return (
     <aside
       aria-label="流程图预览"
-      className="grid min-w-0 content-start gap-3 rounded-(--semantic-radius-lg) border border-border p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-color:var(--semantic-color-border-control)_transparent] lg:[scrollbar-width:thin]"
+      className="grid min-w-0 content-start gap-3 rounded-(--semantic-radius-lg) bg-well p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-color:var(--semantic-color-border-control)_transparent] lg:[scrollbar-width:thin]"
     >
       <p className="text-xs text-muted-foreground">流程图预览 · 跟着左边实时变{card ? "，改过的步骤标「改动 / 新增」" : ""}</p>
       <FlowChart steps={view.preview} qa={qa} compact marks={view.diff?.after} label="流程图预览" />
       {card &&
         view.diff &&
         (view.diff.lines.length ? (
-          <div className="grid gap-1 border-t border-border pt-3">
+          <div className="grid gap-1 border-t border-line pt-3">
             <p className="text-xs font-semibold">和第 {card.version} 版比</p>
             <ul className="grid list-disc gap-1 pl-5 text-xs marker:text-muted-foreground">
               {view.diff.lines.map((x, i) => (
@@ -268,7 +268,7 @@ function FlowPreview({ control, card }: { control: Control<CardFormValues>; card
             </ul>
           </div>
         ) : (
-          <p className="border-t border-border pt-3 text-xs text-muted-foreground">和第 {card.version} 版比还没有改动。</p>
+          <p className="border-t border-line pt-3 text-xs text-muted-foreground">和第 {card.version} 版比还没有改动。</p>
         ))}
     </aside>
   );
@@ -319,7 +319,7 @@ function TestBox({ form, card }: { form: UseFormReturn<CardFormValues>; card?: E
       </div>
       <p className="text-xs text-muted-foreground">只在这次测试里生效，不保存、不计出稿用量；每分钟最多 20 次。</p>
       {r && (
-        <div role="status" className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3 text-sm">
+        <div role="status" className="flex flex-col gap-1.5 rounded-md bg-card p-3 text-sm">
           <p className={cn("font-medium", used ? "text-(--semantic-color-feedback-success)" : "text-(--semantic-color-feedback-warning)")}>
             {used ? `用到了这张卡：第 ${r.card!.step} 步 · ${CARD_ACTION_LABEL[r.card!.action]}` : r.card ? `没用这张卡，用了「${r.card.title}」` : "没用到这张卡"}
           </p>

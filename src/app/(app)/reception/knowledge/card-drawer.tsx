@@ -20,6 +20,9 @@ import {
   type LearningTaskDetail,
 } from "@/contracts/cards";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { MoreMenu } from "@/components/common/more-menu";
+import { TagList } from "@/components/common/overflow-list";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -216,14 +219,20 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
             第 {c.version} 版 · {author} · {inTz(c.updatedAt ?? c.createdAt, tz)}
           </p>
         </DialogDescription>
-        <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5">
-          <Fact label="适用产品" value={productsText(c.products)} />
-          <Fact label="站点" value={marketsText(c.markets)} />
-          <Fact label="近 30 天调用" value={`${s.calls} 次`} />
-          <Fact label="调用成功率" value={success.rate === null ? `样本不足 · ${s.successCount}/${s.resolvedCount}` : success.text} hint={success.hint} />
-          <Fact label="问答" value={`${qaCount(c)} 条`} />
-        </dl>
-        {c.tags.length > 0 && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">标签：{c.tags.join("，")}</p>}
+        <PropGrid cols={3} className="mt-1">
+          <Prop label="近 30 天调用" numeric>{`${s.calls} 次`}</Prop>
+          <Prop label="调用成功率" numeric hint={success.hint}>
+            {success.rate === null ? `样本不足 ${s.successCount}/${s.resolvedCount}` : success.text}
+          </Prop>
+          <Prop label="问答" numeric>{`${qaCount(c)} 条`}</Prop>
+          <Prop label="适用产品">{productsText(c.products)}</Prop>
+          <Prop label="站点">{marketsText(c.markets)}</Prop>
+          {c.tags.length > 0 && (
+            <Prop label="标签">
+              <TagList items={c.tags} max={4} />
+            </Prop>
+          )}
+        </PropGrid>
         {state === "unseen" && <p className="text-xs text-muted-foreground">{c.confirmedByName} 确认发布，被抽查抽中，组长还没看过。</p>}
         {c.status === "published" && !c.embedded && <p className="text-xs text-(--semantic-color-feedback-warning)">检索向量生成中，最多 5 分钟后 AI 出稿才找得到这张卡</p>}
         <div className="flex flex-wrap gap-2">
@@ -243,21 +252,24 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
               标为已看
             </Button>
           )}
-          {c.status === "published" ? (
-            <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "archive" })}>
-              {busy && act.variables?.action === "archive" ? <Spinner /> : <ArchiveIcon />}
-              下架
-            </Button>
+          {/* 下架、恢复与删除不常用，收进「更多」；删除照旧走确认框 */}
+          {busy && (act.variables?.action === "archive" || act.variables?.action === "restore") ? (
+            <span className="inline-flex size-8 items-center justify-center" role="status" aria-label={act.variables?.action === "archive" ? "正在下架" : "正在恢复发布"}>
+              <Spinner />
+            </span>
           ) : (
-            <Button size="sm" variant="outline" className="bg-(--semantic-color-surface-raised)" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ card: c, action: "restore" })}>
-              {busy && act.variables?.action === "restore" ? <Spinner /> : <ArchiveRestoreIcon />}
-              恢复发布
-            </Button>
+            <MoreMenu
+              label={`经验卡「${c.title}」更多操作`}
+              variant="outline"
+              className="bg-(--semantic-color-surface-raised) pointer-coarse:size-11"
+              actions={[
+                c.status === "published"
+                  ? { label: "下架", icon: ArchiveIcon, disabled: busy, run: () => act.mutate({ card: c, action: "archive" }) }
+                  : { label: "恢复发布", icon: ArchiveRestoreIcon, disabled: busy, run: () => act.mutate({ card: c, action: "restore" }) },
+                { label: "删除", icon: Trash2Icon, destructive: true, run: () => setConfirmDelete(true) },
+              ]}
+            />
           )}
-          <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(true)}>
-            <Trash2Icon />
-            删除
-          </Button>
         </div>
       </header>
 
@@ -306,16 +318,6 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
         onConfirm={() => remove.mutate()}
       />
     </article>
-  );
-}
-
-export function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="grid min-w-0 content-start gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="line-clamp-2 font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</dd>
-      {hint && <dd className="sr-only">{hint}</dd>}
-    </div>
   );
 }
 
@@ -631,9 +633,9 @@ function Reviews({ me, reviews }: { me: Me; reviews: CardReviewItem[] }) {
       {reviews.length === 0 ? (
         <p className="text-sm text-muted-foreground">还没体检过。近 7 天用到这张卡的草稿有 3 份以上、其中有被改写或弃用的，Agent 每天会把它们汇总起来看要不要改这张卡。</p>
       ) : (
-        <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ol className="flex flex-col divide-y divide-line">
           {reviews.map((r) => (
-            <li key={r.taskId} className="flex flex-col gap-0.5 px-3 py-2 text-sm">
+            <li key={r.taskId} className="flex flex-col gap-0.5 py-2 text-sm">
               <p className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-xs text-muted-foreground tabular-nums">{inTz(r.createdAt, me.active.timezone, "yyyy-MM-dd")}</span>
                 <span className={cn("font-medium", r.status === "failed" || r.result === "retest_failed" ? "text-destructive" : r.status === "pending_review" ? "text-(--semantic-color-feedback-warning)" : undefined)}>{verdict(r)}</span>
@@ -676,9 +678,9 @@ function Versions({ me, card, versions }: { me: Me; card: ExperienceCard; versio
       <h3 id="card-versions-title" className="text-sm font-semibold">
         版本（{versions.length}）
       </h3>
-      <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
+      <ol className="flex flex-col divide-y divide-line">
         {versions.map((v) => (
-          <li key={v.version} id={`card-v-${v.version}`} tabIndex={-1} className="flex scroll-mt-2 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <li key={v.version} id={`card-v-${v.version}`} tabIndex={-1} className="flex scroll-mt-2 flex-wrap items-start justify-between gap-2 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-medium tabular-nums">第 {v.version} 版</span>
@@ -751,7 +753,7 @@ function Versions({ me, card, versions }: { me: Me; card: ExperienceCard; versio
                       <span className="text-xs text-muted-foreground">第 {from} 版</span>
                       <p className="text-sm whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{d.before}</p>
                     </div>
-                    <div className="flex flex-col gap-0.5 rounded-md border border-border px-2 py-1.5">
+                    <div className="flex flex-col gap-0.5 rounded-md bg-accent px-2 py-1.5">
                       <span className="text-xs text-muted-foreground">第 {to} 版</span>
                       <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{d.after}</p>
                     </div>

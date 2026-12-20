@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { CARD_STATUSES, CARD_STATUS_LABEL, type CardList, type CardStatus } from "@/contracts/cards";
 import { KNOWLEDGE_MARKETS, type KnowledgeMarket } from "@/contracts/knowledge";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -83,14 +83,17 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
   };
 
   return (
-    <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-cards-title">
+    // 卡片各自带框、能点开，外面不再套面板：一层框只给卡片，分组靠留白和阶段标题
+    <section className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-cards-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="kb-cards-title" tabIndex={-1} className="flex items-baseline gap-2 type-section-title focus-visible:outline-none">
-            经验卡
-            {first && <span className="text-sm font-normal text-muted-foreground tabular-nums">已发布 {first.counts.published}</span>}
-          </h2>
-          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">写遇到什么情况、按什么步骤处理；买家情况满足调用条件时，AI 按卡上的步骤出稿。按服务阶段分组，一行摆不下时叠成摞；悬停或聚焦一张看卡面，点开看流程图。</p>
+          <div className="flex items-center gap-1.5">
+            <h2 id="kb-cards-title" tabIndex={-1} className="flex items-baseline gap-2 type-section-title focus-visible:outline-none">
+              经验卡
+              {first && <span className="text-sm font-normal text-muted-foreground tabular-nums">已发布 {first.counts.published}</span>}
+            </h2>
+            <HintIcon label="经验卡说明">写遇到什么情况、按什么步骤处理；买家情况满足调用条件时，AI 按卡上的步骤出稿。按服务阶段分组，一行摆不下时叠成摞；悬停或聚焦一张看卡面，点开看流程图。</HintIcon>
+          </div>
           <AgentTodayLine />
         </div>
         <Button onClick={onNew}>
@@ -189,7 +192,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
           </div>
         </>
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -198,7 +201,7 @@ function AgentTodayLine() {
   const q = useAgentStatus();
   if (!q.data || q.data.paused) return null;
   return (
-    <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
       <BotIcon className="size-3.5" aria-hidden />
       今天 Agent 已直接改卡 {q.data.todayApplied} / {q.data.dailyLimit} 次
     </p>

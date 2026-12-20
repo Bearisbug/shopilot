@@ -4,11 +4,13 @@
 // 看调用条件、处理流程图、文字版步骤与各语言话术（能加成自己的快捷回复）和流程说明；流程图里点问答跳到问答页签打开那一条
 import { LibraryBigIcon, SearchIcon, StoreIcon } from "lucide-react";
 import type { LibraryCard } from "@/contracts/knowledge-library";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { TagList } from "@/components/common/overflow-list";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
+import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FlowChart, type FlowQa } from "../reception/knowledge/card-flow";
-import { Conditions, Fact, FlowHeading, Notes } from "../reception/knowledge/card-drawer";
+import { Conditions, FlowHeading, Notes } from "../reception/knowledge/card-drawer";
 import { CardSteps } from "../reception/knowledge/card-steps";
 import { STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE, StateTag, WalletDeck } from "../reception/knowledge/card-wallet";
 import { marketsText, useUrlParams } from "../reception/knowledge/knowledge-ui";
@@ -22,7 +24,8 @@ export function LibraryCardsTab() {
   const first = list.data?.pages[0];
   const markets = first?.markets;
   return (
-    <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="lib-cards-title">
+    // 卡片各自带框、能点开，外面不再套面板
+    <section className="@container flex min-w-0 flex-col gap-4" aria-labelledby="lib-cards-title">
       <div className="min-w-0">
         <h2 id="lib-cards-title" className="type-section-title">
           经验卡
@@ -55,7 +58,7 @@ export function LibraryCardsTab() {
           <LoadMore shown={items.length} hasNext={!!list.hasNextPage} loading={list.isFetchingNextPage} onMore={() => list.fetchNextPage()} />
         </>
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -109,12 +112,16 @@ function CardDetail({ card: c, onOpenQa }: { card: LibraryCard; onOpenQa: (id: s
         </div>
         <DialogTitle className="text-xl leading-snug font-semibold [overflow-wrap:anywhere] sm:text-2xl">{c.title}</DialogTitle>
         <DialogDescription className="sr-only">只能查看，内容由组长和管理员维护</DialogDescription>
-        <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-          <Fact label="适用产品" value={productsText(c.products)} />
-          <Fact label="站点" value={marketsText(c.markets)} />
-          <Fact label="问答" value={`${c.qa.length} 条`} />
-        </dl>
-        {c.tags.length > 0 && <p className="text-xs text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">标签：{c.tags.join("，")}</p>}
+        <PropGrid cols={3} className="mt-1">
+          <Prop label="问答" numeric>{`${c.qa.length} 条`}</Prop>
+          <Prop label="适用产品">{productsText(c.products)}</Prop>
+          <Prop label="站点">{marketsText(c.markets)}</Prop>
+          {c.tags.length > 0 && (
+            <Prop label="标签">
+              <TagList items={c.tags} max={4} />
+            </Prop>
+          )}
+        </PropGrid>
       </header>
       <div className="grid gap-6 px-4 py-5 sm:px-6">
         <Conditions card={c} />
