@@ -16,7 +16,8 @@ import {
 } from "@/contracts/cards";
 import type { Me } from "@/contracts/auth";
 import { KB_CONFIRM_TIMEOUT_BUSINESS_DAYS } from "@/contracts/kb-policy";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { Facts } from "@/components/common/facts";
+import { EmptyState, ErrorState, HintIcon, LoadingRows, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -55,10 +56,12 @@ export function LearningTab({ me, lane }: { me: Me; lane: LearningLane }) {
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-learning-title">
       <div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-start @3xl:justify-between @3xl:gap-4">
         <div className="min-w-0">
-          <h2 id="kb-learning-title" tabIndex={-1} className="type-section-title focus-visible:outline-none">
-            {text.title}
-          </h2>
-          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">{text.hint}</p>
+          <div className="flex min-h-8 items-center gap-1.5">
+            <h2 id="kb-learning-title" tabIndex={-1} className="type-section-title focus-visible:outline-none">
+              {text.title}
+            </h2>
+            <HintIcon label={`${text.title}说明`}>{text.hint}</HintIcon>
+          </div>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2 @lg:flex">
           <Select value={source ?? "all"} onValueChange={(v) => update({ lsource: v === "all" ? null : v })}>
@@ -170,7 +173,7 @@ function TaskRow({ t, me, active, onOpen }: { t: LearningTask; me: Me; active: b
   const quote = (picked.at(-1) ?? t.messages.filter((m) => m.from === "buyer").at(-1))?.text ?? "";
   const who = t.conversation ? `${t.conversation.buyerName} · ${t.conversation.shopName}` : "会话已删除";
   return (
-    <li className="border-b border-border last:border-0">
+    <li className="border-b border-line last:border-0">
       <button type="button" onClick={onOpen} aria-current={active || undefined} className={cn("state-layer focus-ring flex w-full items-start gap-3 rounded-md px-2 py-3 text-left", active && "bg-(--semantic-color-surface-selected)")}>
         <Icon className="mt-1 size-4 shrink-0 text-muted-foreground" aria-label={originLabel(t)} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -180,22 +183,22 @@ function TaskRow({ t, me, active, onOpen }: { t: LearningTask; me: Me; active: b
             <TaskStatus status={t.status} className="mt-1 shrink-0" />
           </span>
           {quote && <span className="line-clamp-2 text-sm [overflow-wrap:anywhere] @lg:line-clamp-1">「{quote}」</span>}
-          <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-            <span className="tabular-nums">{inTz(t.createdAt, tz, "MM-dd HH:mm")}</span>
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {originLabel(t)}
-              {t.kind === "card_review" && t.evidence ? ` · ${t.evidence.draftIds.length} 个用例` : ""}
-              {t.submittedByName ? `（${t.submittedByName}）` : ""}
-              {t.diagnosis ? ` · ${DIAGNOSIS_LABEL[t.diagnosis]}` : ""}
-              {t.result ? ` · ${LEARNING_RESULT_LABEL[t.result]}` : ""}
-              {t.mergedCount > 1 ? ` · 已合并同题 ${t.mergedCount} 段` : ""}
-            </span>
+          <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+            <Facts
+              items={[
+                inTz(t.createdAt, tz, "MM-dd HH:mm"),
+                `${originLabel(t)}${t.submittedByName ? `（${t.submittedByName}）` : ""}`,
+                t.kind === "card_review" && t.evidence && `${t.evidence.draftIds.length} 个用例`,
+                t.diagnosis && DIAGNOSIS_LABEL[t.diagnosis],
+                t.result && LEARNING_RESULT_LABEL[t.result],
+                t.mergedCount > 1 && `已合并同题 ${t.mergedCount} 段`,
+              ]}
+            />
           </span>
           {t.status === "pending_review" &&
             (t.assignee ? (
               <span className="text-xs text-muted-foreground tabular-nums">
-                {mineToConfirm ? "交给你确认" : `交给 ${t.assignee.name} 确认`}
-                {t.waitingDays !== null ? ` · 已等 ${t.waitingDays} 个工作日` : ""}
+                <Facts items={[mineToConfirm ? "交给你确认" : `交给 ${t.assignee.name} 确认`, t.waitingDays !== null && `已等 ${t.waitingDays} 个工作日`]} />
               </span>
             ) : t.leadReason ? (
               <span className="text-xs [overflow-wrap:anywhere] text-(--semantic-color-feedback-warning)">{t.leadReason}</span>

@@ -6,6 +6,7 @@ import { SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { QA_QUESTION_MAX, QA_STAGES, type KnowledgeMarket, type QaStage } from "@/contracts/knowledge";
 import type { LibraryCard, LibraryPage, LibraryProduct, LibraryQa } from "@/contracts/knowledge-library";
+import { Facts } from "@/components/common/facts";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -130,16 +131,11 @@ export function LoadMore({ shown, hasNext, loading, onMore }: { shown: number; h
   );
 }
 
-/** 并排的几项说明（产品、阶段、站点）：各自一个元素，用间距隔开，不用中点（I18N-011） */
+/** 并排的几项说明（产品、阶段、站点）：排法用共享的 Facts；外面这层 <p> 接住 DialogDescription asChild 给的 id */
 export function Meta({ items, className, ...rest }: { items: string[] } & React.HTMLAttributes<HTMLParagraphElement>) {
-  // 其余属性原样放到 <p> 上：作 DialogDescription asChild 的子元素时要接住它给的 id
   return (
-    <p {...rest} className={cn("flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground", className)}>
-      {items.map((x, i) => (
-        <span key={i} className="[overflow-wrap:anywhere]">
-          {x}
-        </span>
-      ))}
+    <p {...rest} className={cn("text-muted-foreground [overflow-wrap:anywhere]", className)}>
+      <Facts items={items} />
     </p>
   );
 }

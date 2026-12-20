@@ -9,7 +9,7 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { HIT_STATUS_LABEL, QUALITY_RULE_INFO, type QualityHitDetail, type QualityHitItem, type QualityHitList } from "@/contracts/quality";
 import { PlatformBadge } from "@/components/common/platform-badge";
-import { EmptyState, ErrorState } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -33,8 +33,10 @@ export function HitsTab({ tz }: { tz: string }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 basis-72 text-sm text-pretty text-muted-foreground">
-          平台规则由程序对每段结束满 12 小时的会话检查，不论是否抽中，命中即生效、不用复核。客服发出的同时通知本人和组长，AI 发出的通知管理员。首版不计入考核，也不自动把 AI 降回草稿。
+        {/* 「i」跟在句末、随文字折行，窄屏不会被挤到行尾 */}
+        <p className="min-w-0 flex-1 basis-72 py-1.5 text-sm text-pretty text-muted-foreground [&>button]:ms-1 [&>button]:align-[-0.3em]">
+          程序检查每段结束满 12 小时的会话，命中即生效、不用复核
+          <HintIcon label="平台规则命中说明">不论是否抽中都检查。客服发出的同时通知本人和组长，AI 发出的通知管理员。首版不计入考核，也不自动把 AI 降回草稿。</HintIcon>
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup type="single" variant="outline" size="sm" value={hitStatus} onValueChange={(v) => v && update({ hits: v === "open" ? null : v })} aria-label="未关闭或全部">
@@ -104,29 +106,30 @@ export function HitCard({ hit, tz, self, className }: { hit: QualityHitItem; tz:
 
   return (
     <article className={cn("grid grid-cols-[minmax(0,1fr)] gap-3", className)} aria-label={`${rule.name}：${hit.buyerName}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Tag tone="error">
-          <FlagIcon aria-hidden className="size-3" />
-          {rule.name}
-        </Tag>
-        <PlatformBadge platform={hit.shop.platform} market={hit.shop.market} />
-        {hit.side === "agent" && <Tag>不计入考核</Tag>}
-        {hit.status !== "open" && <Tag tone={hit.status === "coached" ? "success" : "neutral"}>{HIT_STATUS_LABEL[hit.status]}</Tag>}
-        {hit.disputedAt && hit.status === "open" && <Tag tone="warn">客服觉得判错了</Tag>}
+      {/* 四角：左上买家，右上规则与处理状态（规则说明在「i」里），下一行店铺、算谁的、时间；摘录是长文本，独占一行 */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5">
+        <h3 className="type-section-title min-w-0 [overflow-wrap:anywhere]">{hit.buyerName}</h3>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <Tag tone="error">
+            <FlagIcon aria-hidden className="size-3" />
+            {rule.name}
+          </Tag>
+          <HintIcon label={`${rule.name}规则说明`}>{rule.what}。</HintIcon>
+          {hit.status !== "open" && <Tag tone={hit.status === "coached" ? "success" : "neutral"}>{HIT_STATUS_LABEL[hit.status]}</Tag>}
+          {hit.disputedAt && hit.status === "open" && <Tag tone="warn">客服觉得判错了</Tag>}
+        </div>
+        <p className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <PlatformBadge platform={hit.shop.platform} market={hit.shop.market} />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{hit.shop.name}</span>
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Icon aria-hidden className="size-3.5 shrink-0" />
+            <span className="[overflow-wrap:anywhere]">{sideText(hit)}</span>
+          </span>
+          <span className="tabular-nums">{inTz(hit.at, tz, "MM-dd HH:mm")}</span>
+          {hit.side === "agent" && <span>不计入考核</span>}
+        </p>
       </div>
-      <h3 className="text-base font-semibold [overflow-wrap:anywhere]">
-        {hit.buyerName} · {hit.shop.name}
-      </h3>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          <Icon aria-hidden className="size-3.5 shrink-0" />
-          <span className="[overflow-wrap:anywhere]">{sideText(hit)}</span>
-        </span>
-        <span aria-hidden>·</span>
-        <span className="tabular-nums">{inTz(hit.at, tz, "MM-dd HH:mm")}</span>
-      </p>
       <p className="rounded-(--semantic-radius-md) bg-(--semantic-color-feedback-error-soft) px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{hit.excerpt}</p>
-      <p className="text-sm text-muted-foreground">规则：{rule.what}。</p>
       {hit.status !== "open" && hit.closedByName && (
         <p className="text-xs text-muted-foreground">
           {hit.closedByName} {hit.status === "coached" ? "已一对一辅导" : "报了规则判错"}
@@ -197,9 +200,12 @@ function HitsSkeleton() {
     <div className="grid gap-4" aria-busy="true" aria-label="正在加载平台规则命中">
       {[0, 1].map((i) => (
         <div key={i} className={cn(SURFACE, PANEL)} aria-hidden>
-          <Skeleton className={cn(skeletonBar, "h-5 w-48")} />
-          <Skeleton className={cn(skeletonBar, "h-6 w-64 max-w-full")} />
-          <Skeleton className={cn(skeletonBar, "h-12 w-full")} />
+          <div className="grid gap-1.5">
+            <Skeleton className={cn(skeletonBar, "h-6 w-48 max-w-full")} />
+            <Skeleton className={cn(skeletonBar, "h-5 w-72 max-w-full")} />
+          </div>
+          <Skeleton className={cn(skeletonBar, "h-10 w-full")} />
+          <Skeleton className={cn(skeletonBar, "h-8 w-40")} />
         </div>
       ))}
     </div>

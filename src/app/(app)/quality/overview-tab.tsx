@@ -23,7 +23,9 @@ import {
   type QualityOverview,
   type QualityRateBand,
 } from "@/contracts/quality";
-import { EmptyState, ErrorState } from "@/components/shell/page";
+import { Facts } from "@/components/common/facts";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
+import { EmptyState, ErrorState, HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,10 +55,10 @@ export function OverviewTab() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <p className="flex min-w-0 flex-1 basis-64 flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <p className="flex min-h-8 min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {d && <span className="text-foreground">{d.scopeLabel}</span>}
           {d && <span className="text-foreground tabular-nums">{rangeText(d.week, d.weekEnd)}</span>}
-          <span>按会话段结束的那一周算；合格率只算随机抽样，重点抽查只用来找问题</span>
+          <HintIcon label="统计口径">按会话段结束的那一周算；合格率只算随机抽样，重点抽查只用来找问题</HintIcon>
         </p>
         {d && weeks.length > 1 && (
           <Select value={d.week} onValueChange={(v) => update({ week: v === weeks[0] ? null : v })}>
@@ -153,7 +155,12 @@ function ProgressPanel({ d }: { d: QualityOverview }) {
   const s = d.sampling;
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={TimerIcon} hue="blue" title="复核进度" description="每周一中午抽好上一周；重点抽查在复核上限内补进来" />
+      <SectionHeader
+        icon={TimerIcon}
+        hue="blue"
+        title="复核进度"
+        hint={`每周一中午抽好上一周：每名客服 ${s.perPerson} 段、每家店的 AI ${s.aiPerShop} 段随机抽；重点抽查在复核上限内补进来。工时按一段 1.5 分钟估。`}
+      />
       {sampled === 0 ? (
         <p className="text-sm text-muted-foreground">
           这一周没有抽到会话。每名客服、每家店的 AI 每周各抽 {s.perPerson} 段；一周结束满 {s.settleHours} 小时后才抽。
@@ -166,9 +173,17 @@ function ProgressPanel({ d }: { d: QualityOverview }) {
           <div className="h-2 overflow-hidden rounded-(--semantic-radius-pill) bg-muted" role="progressbar" aria-label="复核进度" aria-valuemin={0} aria-valuemax={sampled} aria-valuenow={reviewed}>
             <div className="h-full rounded-(--semantic-radius-pill) bg-(--semantic-color-action-primary)" style={{ width: `${Math.min(100, (reviewed / sampled) * 100)}%` }} />
           </div>
-          <p className="text-sm text-pretty text-muted-foreground">
-            每名客服 {s.perPerson} 段、每家店的 AI {s.aiPerShop} 段随机抽；这周复核上限 {cap} 段（每位复核人 {s.reviewerCap} 段）。按一段 1.5 分钟估，这周约 {Math.round((minutes / 60) * 10) / 10} 小时。
-          </p>
+          <PropGrid cols={3}>
+            <Prop label="这周复核上限" numeric>
+              {cap} 段
+            </Prop>
+            <Prop label="每位复核人" numeric>
+              {s.reviewerCap} 段
+            </Prop>
+            <Prop label="预计工时" numeric>
+              约 {Math.round((minutes / 60) * 10) / 10} 小时
+            </Prop>
+          </PropGrid>
         </>
       )}
     </section>
@@ -212,12 +227,12 @@ function ComparePanel({ d }: { d: QualityOverview["aiVsHuman"] }) {
           : "AI 不如人工，两边区间不重叠。";
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={ScaleIcon} hue="purple" title="AI 对人工" description={`近 ${d.weeks} 周 · 事实正确 · 只用随机抽样；AI 含客服原样发出的 AI 草稿，改后发出的不进对比`} />
+      <SectionHeader icon={ScaleIcon} hue="purple" title="AI 对人工" description={`近 ${d.weeks} 周的事实正确率，只用随机抽样`} hint="AI 含客服原样发出的 AI 草稿，改后发出的不进对比。浅色条是 95% 可信区间，样本越少越宽。" />
       <div className="grid gap-3">
         <BandRow name="AI" icon={BotIcon} band={d.ai} />
         <BandRow name="人工" icon={UsersIcon} band={d.human} />
       </div>
-      <p className="text-sm text-pretty text-muted-foreground">{verdict}浅色条是 95% 可信区间，样本越少越宽。</p>
+      <p className="text-sm text-pretty text-muted-foreground">{verdict}</p>
     </section>
   );
 }
@@ -242,7 +257,6 @@ function AttributionPanel({ counts }: { counts: QualityOverview["attribution"] }
   );
 }
 
-const num = "text-right tabular-nums";
 // 吸顶的列头与吸左的行头要不透明，滚过去的数字才不会透出来
 const stickyHead = "sticky top-0 z-1 bg-card";
 const stickyLeft = "sticky left-0 bg-card";
@@ -267,20 +281,20 @@ function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
   const sorted = [...rows].sort((a, b) => b.week.localeCompare(a.week));
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={CalendarRangeIcon} hue="green" title="近 4 周" description="按会话段结束的那一周算；合格率只算随机抽样" />
+      <SectionHeader icon={CalendarRangeIcon} hue="green" title="近 4 周" hint="按会话段结束的那一周算；合格率只算随机抽样" />
       <TableRegion caption="近 4 周每周的平台规则命中、事实正确合格率与没抽到的不合格初判，新的在前">
         <TableHeader className={stickyHead}>
           <TableRow>
             <TableHead scope="col" className={stickyLeft}>
               周
             </TableHead>
-            <TableHead scope="col" className={num}>
+            <TableHead scope="col" numeric>
               平台规则命中
             </TableHead>
-            <TableHead scope="col" className={num}>
+            <TableHead scope="col" numeric>
               事实正确合格率
             </TableHead>
-            <TableHead scope="col" className={num}>
+            <TableHead scope="col" numeric>
               没抽到的不合格初判
             </TableHead>
           </TableRow>
@@ -291,11 +305,11 @@ function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
               <TableHead scope="row" className={cn(stickyLeft, "text-foreground tabular-nums")}>
                 {weekText(r.week)}
               </TableHead>
-              <TableCell className={num}>{r.ruleHits}</TableCell>
-              <TableCell className={num}>
+              <TableCell numeric>{r.ruleHits}</TableCell>
+              <TableCell numeric>
                 {r.judged ? pct(r.correct / r.judged) : "—"} <span className="text-xs text-muted-foreground">（{r.judged} 段）</span>
               </TableCell>
-              <TableCell className={num}>{r.unsampledFails}</TableCell>
+              <TableCell numeric>{r.unsampledFails}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -317,7 +331,7 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   return (
     <section className={cn(SURFACE, PANEL, "@container")}>
-      <SectionHeader icon={UsersIcon} hue="green" title="按人" description="这一周 · 按姓名排序，不排名；只有你和本人看得到各自的结果；答对、答错只算随机抽样" />
+      <SectionHeader icon={UsersIcon} hue="green" title="按人" description="这一周，按姓名排序，不排名" hint="只有你和本人看得到各自的结果；答对、答错只算随机抽样" />
       <TableRegion caption="按人统计的抽检、复核结果与平台规则命中，按姓名排序" className="@max-xl:hidden">
         <TableHeader className={stickyHead}>
           <TableRow>
@@ -325,7 +339,7 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
               客服
             </TableHead>
             {MEMBER_COLS.map((c) => (
-              <TableHead key={c.key} scope="col" className={num}>
+              <TableHead key={c.key} scope="col" numeric>
                 {c.label}
               </TableHead>
             ))}
@@ -338,7 +352,7 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
                 {m.name}
               </TableHead>
               {MEMBER_COLS.map((c) => (
-                <TableCell key={c.key} className={cn(num, c.alert && m[c.key] > 0 && "text-destructive")}>
+                <TableCell key={c.key} numeric className={cn(c.alert && m[c.key] > 0 && "text-destructive")}>
                   {m[c.key]}
                 </TableCell>
               ))}
@@ -383,7 +397,8 @@ function UnsampledPanel({ week, count }: { week: string; count: number }) {
         icon={CircleHelpIcon}
         hue="orange"
         title="没抽到的不合格初判"
-        description={`这一周 ${count} 段 · AI 对每个结束的会话段都初判一次；没被抽中的只看趋势，不通知人、不进合格率，要处理时打开会话看`}
+        description={`这一周 ${count} 段`}
+        hint="AI 对每个结束的会话段都初判一次；没被抽中的只看趋势，不通知人、不进合格率，要处理时打开会话看"
       />
       {q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -394,21 +409,20 @@ function UnsampledPanel({ week, count }: { week: string; count: number }) {
       ) : (
         <ul className="grid divide-y divide-border" aria-label="没抽到的不合格初判">
           {q.data.items.map((i) => (
-            <li key={i.segmentId} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
-              <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium [overflow-wrap:anywhere]">
-                {i.buyerName} · {i.shop.name}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {i.subject === "ai" ? "AI 自动回复" : (i.memberName ?? "已移除的成员")} · {format(parseISO(i.segmentEndedAt), "M 月 d 日 HH:mm")}
-                </span>
-                {i.confidence !== null && <span className="text-xs font-normal text-muted-foreground tabular-nums">置信度 {pctConfidence(i.confidence)}</span>}
-              </p>
-              <Button asChild variant="outline" size="sm" className="row-span-3 pointer-coarse:min-h-11">
+            // 四角：左上买家，右上置信度，左下店铺、被抽的人和时间，右下「打开会话」；回复与 AI 理由是长文本，各占一整行
+            <li key={i.segmentId} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
+              <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{i.buyerName}</p>
+              <span className="text-xs text-muted-foreground tabular-nums">{i.confidence !== null && `置信度 ${pctConfidence(i.confidence)}`}</span>
+              <span className="min-w-0 type-note [overflow-wrap:anywhere]">
+                <Facts items={[i.shop.name, i.subject === "ai" ? "AI 自动回复" : (i.memberName ?? "已移除的成员"), format(parseISO(i.segmentEndedAt), "M 月 d 日 HH:mm")]} />
+              </span>
+              <Button asChild variant="ghost" size="sm" className="-me-2 pointer-coarse:min-h-11">
                 <Link href={`/wb/${i.conversationId}`} target="_blank" rel="noopener">
                   打开会话
                 </Link>
               </Button>
-              {i.reply && <p className="text-sm [overflow-wrap:anywhere]">回复：{i.reply}</p>}
-              {i.reason && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">AI：{i.reason}</p>}
+              {i.reply && <p className="col-span-full text-sm [overflow-wrap:anywhere]">回复：{i.reply}</p>}
+              {i.reason && <p className="col-span-full text-sm text-muted-foreground [overflow-wrap:anywhere]">AI：{i.reason}</p>}
             </li>
           ))}
           {q.data.total > q.data.items.length && <li className="py-3 text-sm text-muted-foreground last:pb-0">只列最近的 {q.data.items.length} 段，共 {q.data.total} 段。</li>}
@@ -429,7 +443,7 @@ function AiIssuesPanel({ open }: { open: number }) {
   const q = useQuery({ queryKey: ["quality", "ai-issues", "open"], queryFn: () => api.get<QualityAiIssueList>("/api/v1/quality/ai-issues?status=open") });
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={BotIcon} hue="purple" title="AI 问题清单" description={`复核确认「AI 没按知识回答」时自动记一条；待处理 ${open} 条。改好接待设置或问答后标已处理`} />
+      <SectionHeader icon={BotIcon} hue="purple" title="AI 问题清单" description={`待处理 ${open} 条`} hint="复核确认「AI 没按知识回答」时自动记一条；改好接待设置或问答后标已处理" />
       {q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data ? (
@@ -463,17 +477,17 @@ function IssueRow({ issue }: { issue: QualityAiIssue }) {
     },
   });
   return (
-    <article className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5" aria-label={`${issue.shop.name} 的 AI 问题`}>
-      <p className="text-sm font-medium [overflow-wrap:anywhere]">
-        {issue.buyerName} · {issue.shop.name}
-        {issue.replySource && <span className="ms-2 text-xs font-normal text-muted-foreground">{REPLY_SOURCE_LABEL[issue.replySource]}</span>}
-      </p>
-      <Button type="button" variant="outline" size="sm" className="row-span-3 pointer-coarse:min-h-11" aria-disabled={resolve.isPending || undefined} onClick={() => !resolve.isPending && resolve.mutate()}>
+    <article className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5" aria-label={`${issue.shop.name} 的 AI 问题`}>
+      <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{issue.buyerName}</p>
+      <Button type="button" variant="outline" size="sm" className="row-span-2 self-center pointer-coarse:min-h-11" aria-disabled={resolve.isPending || undefined} onClick={() => !resolve.isPending && resolve.mutate()}>
         {resolve.isPending && <Spinner />}
         已处理
       </Button>
-      {issue.question && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">买家：{issue.question}</p>}
-      {issue.reply && <p className="text-sm [overflow-wrap:anywhere]">AI：{issue.reply}</p>}
+      <span className="min-w-0 type-note [overflow-wrap:anywhere]">
+        <Facts items={[issue.shop.name, issue.replySource && REPLY_SOURCE_LABEL[issue.replySource]]} />
+      </span>
+      {issue.question && <p className="col-span-full text-sm text-muted-foreground [overflow-wrap:anywhere]">买家：{issue.question}</p>}
+      {issue.reply && <p className="col-span-full text-sm [overflow-wrap:anywhere]">AI：{issue.reply}</p>}
       {issue.note && (
         <p className="col-span-full text-sm text-pretty [overflow-wrap:anywhere]">
           <span className="font-medium">{issue.createdByName} 的说明：</span>

@@ -185,11 +185,11 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
               <Notice tone="info">这条问答目前「{QA_STATUS_LABEL[qa.status]}」，AI 出稿不会引用；保存只改内容，不改状态。</Notice>
             )}
             {review && qa?.sourceDocument && (
-              <details className="group rounded-md border border-border">
+              <details className="group rounded-md bg-well">
                 <summary className="state-layer focus-ring cursor-pointer list-none rounded-md px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
                   来源：《{qa.sourceDocument.name}》<span className="text-muted-foreground"> · 点开看原文片段</span>
                 </summary>
-                <p className="border-t border-border px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{qa.sourceExcerpt || "没有保存原文片段。"}</p>
+                <p className="border-t border-line px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{qa.sourceExcerpt || "没有保存原文片段。"}</p>
               </details>
             )}
             <FieldGroup>

@@ -24,6 +24,7 @@ import {
   type QuickReplyStage,
 } from "@/contracts/reception";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { TagList } from "@/components/common/overflow-list";
 import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -137,7 +138,7 @@ export function QuickRepliesPanel() {
 
   return (
     <Panel>
-      <PanelHeader title="快捷回复" description="工作台输入框打「/」就能选：先列全商户和全组的，再列你自己加的。点选后插入输入框，不会直接发送。">
+      <PanelHeader title="快捷回复" description="工作台输入框打「/」就能选" hint="先列全商户和全组的，再列你自己加的。点选后插入输入框，不会直接发送。">
         <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" disabled={!me.data} onClick={() => dialog.openFor()}>
           <PlusIcon />
           手写一条
@@ -222,10 +223,10 @@ function ReplySection({ scope, role, rows, onEdit, onDelete }: { scope: QuickRep
                 <TableHead scope="col" className="hidden w-44 @3xl:table-cell">
                   出处
                 </TableHead>
-                <TableHead scope="col" className="hidden w-32 @3xl:table-cell">
+                <TableHead scope="col" className="hidden w-40 @3xl:table-cell">
                   语言
                 </TableHead>
-                <TableHead scope="col" className="w-20 text-right">
+                <TableHead scope="col" numeric className="w-20">
                   本周用了
                 </TableHead>
                 <TableHead scope="col" className={cn("hidden w-32 @2xl:table-cell", !editable && "pr-0")}>
@@ -252,7 +253,7 @@ function ReplySection({ scope, role, rows, onEdit, onDelete }: { scope: QuickRep
 
 /** 出处：手写的写「手写」；来源被删了（label 为空）写明已删除 */
 const sourceText = (r: QuickReply) => (r.source.kind === "own" ? "手写" : (r.source.label ?? "出处已删除"));
-const langsText = (r: QuickReply) => ["默认", ...r.variants.map((v) => LANG_LABEL[v.lang])].join("、");
+const langs = (r: QuickReply) => ["默认", ...r.variants.map((v) => LANG_LABEL[v.lang])];
 
 function ReplyRow({ r, editable, onEdit, onDelete }: { r: QuickReply; editable: boolean; onEdit: () => void; onDelete: () => void }) {
   const owner = (
@@ -272,7 +273,7 @@ function ReplyRow({ r, editable, onEdit, onDelete }: { r: QuickReply; editable: 
         {/* 窄屏不留出处、语言、谁加的三列，写在标题下面 */}
         <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground @3xl:hidden">
           <span className="[overflow-wrap:anywhere]">{sourceText(r)}</span>
-          <span>{langsText(r)}</span>
+          <span>{langs(r).join("、")}</span>
           <span className="@2xl:hidden">
             {r.ownerName ?? "—"} 加的 · {QUICK_REPLY_SCOPE_LABEL[r.scope]}
           </span>
@@ -280,8 +281,10 @@ function ReplyRow({ r, editable, onEdit, onDelete }: { r: QuickReply; editable: 
         {r.idle && <p className="mt-1 text-xs text-(--console-text-warning)">近 {QUICK_REPLY_IDLE_WEEKS} 周没人用，可以取消</p>}
       </TableCell>
       <TableCell className="hidden text-sm whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{sourceText(r)}</TableCell>
-      <TableCell className="hidden text-sm whitespace-normal @3xl:table-cell">{langsText(r)}</TableCell>
-      <TableCell className="text-right tabular-nums">{r.weekUses}</TableCell>
+      <TableCell className="hidden text-sm whitespace-normal @3xl:table-cell">
+        <TagList items={langs(r)} max={3} className="flex-nowrap" />
+      </TableCell>
+      <TableCell numeric>{r.weekUses}</TableCell>
       <TableCell className={cn("hidden text-sm whitespace-normal @2xl:table-cell", !editable && "pr-0")}>{owner}</TableCell>
       {editable && (
         <TableCell className="pr-0">

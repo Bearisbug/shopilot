@@ -9,8 +9,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PRODUCT_IMPORT_ROWS_MAX, PRODUCT_IMPORT_TEXT_MAX, type ListingSyncResult, type Product, type ProductImportResult, type UnmappedListings } from "@/contracts/products";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { MoreMenu } from "@/components/common/more-menu";
 import { Notice } from "@/components/orders/order-ui";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, LoadingRows, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -89,7 +90,7 @@ export function ProductsTab() {
       {admin && <ViewSwitch bindings={false} onChange={setBindings} />}
       <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-products-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1.5">
             <h2 id="kb-products-title" className="flex items-baseline gap-2 type-section-title">
               产品清单
               {products.data && (
@@ -98,7 +99,7 @@ export function ProductsTab() {
                 </span>
               )}
             </h2>
-            <p className="mt-0.5 max-w-prose text-xs text-pretty text-muted-foreground">官方产品名称与物料编码一一对应；平台商品的卖家 SKU 等于物料编码时自动对应到产品，AI 据此识别买家问的是哪个产品</p>
+            <HintIcon label="产品清单说明">官方产品名称与物料编码一一对应；平台商品的卖家 SKU 等于物料编码时自动对应到产品，AI 据此识别买家问的是哪个产品</HintIcon>
           </div>
           {admin && (
             <div className="flex flex-wrap items-center gap-2">
@@ -160,9 +161,9 @@ export function ProductsTab() {
                 <TableHead>官方产品名称</TableHead>
                 <TableHead className="hidden w-[20%] @2xl:table-cell">产品系列 · 类目</TableHead>
                 <TableHead className="hidden w-[22%] @3xl:table-cell">别名</TableHead>
-                <TableHead className="hidden w-24 text-right @xl:table-cell">平台商品</TableHead>
+                <TableHead numeric className="hidden w-24 @xl:table-cell">平台商品</TableHead>
                 {admin && (
-                  <TableHead className="w-10 @xl:w-20">
+                  <TableHead className="w-12">
                     <span className="sr-only">操作</span>
                   </TableHead>
                 )}
@@ -185,22 +186,25 @@ export function ProductsTab() {
                     <div className="mt-0.5 text-xs @2xl:hidden" onClick={(e) => e.stopPropagation()}>
                       <SeriesCell product={p} onFill={admin ? () => setEditing({ product: p, focus: "series" }) : undefined} />
                     </div>
-                    {p.aliases.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere] @3xl:hidden">别名：{p.aliases.join("、")}</p>}
+                    {p.aliases.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere] @3xl:hidden">别名 {p.aliases.join("、")}</p>}
                   </TableCell>
                   <TableCell className="hidden py-3 whitespace-normal @2xl:table-cell" onClick={(e) => e.stopPropagation()}>
                     <SeriesCell product={p} onFill={admin ? () => setEditing({ product: p, focus: "series" }) : undefined} />
                   </TableCell>
                   <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{p.aliases.join("、") || "—"}</TableCell>
-                  <TableCell className="hidden py-3 text-right tabular-nums @xl:table-cell">{p.listingCount}</TableCell>
+                  <TableCell numeric className="hidden py-3 @xl:table-cell">{p.listingCount}</TableCell>
                   {admin && (
                     <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex flex-col items-end gap-1 @xl:flex-row @xl:justify-end">
-                        <Button variant="ghost" size="icon-sm" aria-label={`修改「${p.name}」`} onClick={() => setEditing({ product: p })}>
-                          <PencilIcon />
-                        </Button>
-                        <Button variant="ghost" size="icon-sm" aria-label={`删除「${p.name}」`} onClick={() => setDeleting(p)}>
-                          <Trash2Icon />
-                        </Button>
+                      {/* 整行点开看产品档案；修改与删除收进「更多」，删除照旧走确认框 */}
+                      <div className="flex justify-end">
+                        <MoreMenu
+                          label={`「${p.name}」更多操作`}
+                          className="pointer-coarse:size-11"
+                          actions={[
+                            { label: "修改", icon: PencilIcon, run: () => setEditing({ product: p }) },
+                            { label: "删除", icon: Trash2Icon, destructive: true, run: () => setDeleting(p) },
+                          ]}
+                        />
                       </div>
                     </TableCell>
                   )}
@@ -267,12 +271,12 @@ function UnmappedPanel({ onBind }: { onBind: () => void }) {
   return (
     <Panel className="@container flex min-w-0 flex-col gap-3" aria-labelledby="kb-unmapped-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-1.5">
           <h2 id="kb-unmapped-title" className="flex items-baseline gap-2 type-section-title">
             未对应的平台商品
             {q.data && <span className="text-sm font-normal text-muted-foreground tabular-nums">{q.data.total}</span>}
           </h2>
-          <p className="mt-0.5 max-w-prose text-xs text-pretty text-muted-foreground">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</p>
+          <HintIcon label="未对应的平台商品说明">这些平台商品的卖家 SKU 不在产品清单里：要么平台上没填物料编码，要么清单里还没有这个编码。只列拉过商品目录的店</HintIcon>
         </div>
         {q.data && q.data.total > 0 && (
           <Button variant="outline" size="sm" onClick={onBind}>
@@ -295,7 +299,7 @@ function UnmappedPanel({ onBind }: { onBind: () => void }) {
       ) : (
         <ul className="flex flex-col">
           {q.data.shops.map((g) => (
-            <li key={g.shop.id} className="border-b border-border last:border-0">
+            <li key={g.shop.id} className="border-b border-line last:border-0">
               <details className="group">
                 <summary className="state-layer focus-ring flex cursor-pointer list-none items-center gap-2 rounded-sm px-1 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
                   <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--semantic-motion-duration-fast) group-open:rotate-90" aria-hidden />

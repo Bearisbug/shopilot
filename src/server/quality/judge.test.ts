@@ -182,24 +182,27 @@ describe.skipIf(!process.env.DATABASE_URL || !stubModes)("全量初判写库（�
   });
 
   it("没抽到的不合格初判：列表给不合格、没被抽中的段与本月用量；被抽中后不再列", async () => {
-    const week = localWeekStart(new Date(now.getTime() - HOUR), TZ);
-    const list = await listUnsampledFails(admin, week);
+    // 列表按段结束那天所在的周取；seg.fail（1 小时前结束）与 seg.fresh（10 分钟前结束）在周一 0 点前后跑时分属两周，按各自的周查再合并，新的周在前
+    const weeks = [...new Set([localWeekStart(new Date(now.getTime() - 10 * MIN), TZ), localWeekStart(new Date(now.getTime() - HOUR), TZ)])];
+    const unsampled = async () => (await Promise.all(weeks.map((w) => listUnsampledFails(admin, w)))).flatMap((l) => l.items.map((i) => i.segmentId));
+    const lists = await Promise.all(weeks.map((w) => listUnsampledFails(admin, w)));
+    const items = lists.flatMap((l) => l.items);
     // seg.fresh 在「第二天」那轮判成了不合格；新的在前
-    expect(list.items.map((i) => i.segmentId)).toEqual([seg.fresh, seg.fail]);
-    expect(list.items[1]).toMatchObject({ confidence: 0.8, reply: "运费 8 元", memberName: "初判测试客服", subject: "member", reason: "替身：回复里的 8 在问答里找不到" });
-    expect(list.total).toBe(2);
-    expect(list.usage).toMatchObject({ dailyCap: QUALITY_JUDGE_DAILY_CAP, costIdle: 0, costPeak: 0 });
-    expect(list.usage.judged).toBeGreaterThanOrEqual(QUALITY_JUDGE_DAILY_CAP);
+    expect(items.map((i) => i.segmentId)).toEqual([seg.fresh, seg.fail]);
+    expect(items[1]).toMatchObject({ confidence: 0.8, reply: "运费 8 元", memberName: "初判测试客服", subject: "member", reason: "替身：回复里的 8 在问答里找不到" });
+    expect(lists.reduce((n, l) => n + l.total, 0)).toBe(2);
+    expect(lists[0].usage).toMatchObject({ dailyCap: QUALITY_JUDGE_DAILY_CAP, costIdle: 0, costPeak: 0 });
+    expect(lists[0].usage.judged).toBeGreaterThanOrEqual(QUALITY_JUDGE_DAILY_CAP);
 
-    const overview = await qualityOverview(admin, week);
-    expect(overview.unsampledFails).toBe(2);
-    expect(overview.weekly.find((w) => w.week === week)?.unsampledFails).toBe(2);
+    const overviews = await Promise.all(weeks.map((w) => qualityOverview(admin, w)));
+    expect(overviews.reduce((n, o) => n + o.unsampledFails, 0)).toBe(2);
+    expect(overviews.reduce((n, o, k) => n + (o.weekly.find((w) => w.week === weeks[k])?.unsampledFails ?? 0), 0)).toBe(2);
 
     const j = await judgementOf(seg.fail);
     await db()
       .insert(schema.qualitySample)
       .values({ merchantId, shopId, conversationId: j.conversationId, segmentId: seg.fail, memberId, day: j.day, segmentEndedAt: j.segmentEndedAt, ruleHits: [], ruleCheckedAt: now });
-    expect((await listUnsampledFails(admin, week)).items.map((i) => i.segmentId)).toEqual([seg.fresh]);
+    expect(await unsampled()).toEqual([seg.fresh]);
   });
 
   it("按周抽样：随机抽完后，全量初判拿不准（结论拿不准或置信度低于 60%）的段补成重点抽查「AI 初判拿不准」", async () => {

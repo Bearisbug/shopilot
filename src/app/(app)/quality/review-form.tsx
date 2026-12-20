@@ -273,7 +273,6 @@ export function ReviewForm({
             取消
           </Button>
         )}
-        <span className="text-xs text-muted-foreground">首版用于辅导，不计入考核</span>
       </div>
     </form>
   );

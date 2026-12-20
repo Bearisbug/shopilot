@@ -143,17 +143,19 @@ function MineCard({ item, tz, kind }: { item: QualityMineItem; tz: string; kind:
 
   return (
     <article className="grid grid-cols-[minmax(0,1fr)] gap-3" aria-label={`${item.buyerName} 的复核结果`}>
-      <div className="flex flex-wrap items-center gap-2">
-        {kind === "attention" ? <Tag tone="error">要你看</Tag> : kind === "hint" ? <Tag>{r.attribution ? ATTRIBUTION_LABEL[r.attribution] : "提示"}</Tag> : null}
-        <ReviewTags review={r} />
-        {kind === "attention" && <Tag>不计入考核</Tag>}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <PlatformBadge platform={item.shop.platform} market={item.shop.market} />
-        <span className="[overflow-wrap:anywhere]">{item.shop.name}</span>
-        <span className="font-medium [overflow-wrap:anywhere]">{item.buyerName}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">{inTz(item.segmentEndedAt, tz, "MM-dd HH:mm")}</span>
-        <span className="text-xs text-muted-foreground">{r.reviewerName} 复核</span>
+      {/* 四角同平台规则命中的卡：左上买家，右上复核结论；下一行店铺、时间、复核人。所在的区块已经说明是不是「要你看的」，卡上不再重复 */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5">
+        <h3 className="type-section-title min-w-0 [overflow-wrap:anywhere]">{item.buyerName}</h3>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {kind === "hint" && <Tag>{r.attribution ? ATTRIBUTION_LABEL[r.attribution] : "提示"}</Tag>}
+          <ReviewTags review={r} />
+        </div>
+        <p className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <PlatformBadge platform={item.shop.platform} market={item.shop.market} />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{item.shop.name}</span>
+          <span className="tabular-nums">{inTz(item.segmentEndedAt, tz, "MM-dd HH:mm")}</span>
+          <span>{r.reviewerName} 复核</span>
+        </p>
       </div>
 
       {item.rules.length > 0 && (
