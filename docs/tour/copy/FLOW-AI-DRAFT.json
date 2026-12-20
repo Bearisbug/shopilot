@@ -1,10 +1,6 @@
 {
   "flow": "FLOW-AI-DRAFT",
-  "fingerprint": "fb8e28323fef83ca",
-  "name": "AI 出稿",
-  "steps": {
-    "S10": {
-      "text": "在工作台看到 AI 草稿，下方列出依据和经验卡"
-    }
-  }
+  "fingerprint": "9a16c7432a72a0f0",
+  "name": "出稿前检查与检索",
+  "steps": {}
 }

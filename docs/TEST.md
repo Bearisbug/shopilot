@@ -12,7 +12,7 @@
 | Owner | 实现会话 |
 | 关联设计文档 | `docs/DESIGN.md`（v1.64） |
 | 被测系统 | Shopilot（本仓库）：Next.js Web 与 API、Worker 进程、同进程挂载的模拟平台与开发页 |
-| 最后更新 | 2026-12-16 |
+| 最后更新 | 2026-12-20 |
 
 <details>
 <summary>展开测试文档变更记录</summary>
@@ -21,6 +21,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-20 | DESIGN v1.69 拆开分支过多的链路卡，`TC-KB-088`、`TC-KB-089` 的覆盖改指 `FLOW-KB-CARD-EDIT` 与 `FLOW-KB-LEARN` 拆后的步骤号，用例步骤与预期不变。 | 文档维护 |
 | 2026-12-16 | `TC-KB-012` 第 8 步按现行页面核对「问答或资料」和「引用的资料 0」。只改两处文字，站点过滤和引用数量要求不变。 | 实现会话 |
 | 2026-12-16 | v1.65。新增 `TC-OPS-060`、`TC-OPS-061`、`TC-OPS-062`、`TC-OPS-063`、`TC-KB-102`、`TC-KB-103`，核对售前观察期、按日筛选、场景对比、原话、系列和颜色。 | 实现会话 |
 | 2026-12-16 | v1.64。新增 `TC-OPS-059`、`TC-KB-100`、`TC-KB-101`，核对有订单却找不到产品、按店铺关联卖家 SKU、历史统计、权限和并发保存。 | 实现会话 |
@@ -6018,7 +6019,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-KB-088` AI 改卡对比 — 对应 `REQ-KB-011`、`REQ-KB-013`、`PAGE-RECEPTION-KB` · 级别: 回归 · 执行者: 皆可
 
-前置：同 `TC-KB-086` 前置。（覆盖 `FLOW-KB-CARD` S7、`FLOW-KB-LEARN` S4、`PAGE-RECEPTION-KB`。）
+前置：同 `TC-KB-086` 前置。（覆盖 `FLOW-KB-CARD-EDIT` S2、`FLOW-KB-LEARN` S6、`PAGE-RECEPTION-KB`。）
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
@@ -6031,7 +6032,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-KB-089` 写卡每步问答 — 对应 `REQ-KB-011` · 级别: 回归 · 执行者: 皆可
 
-前置：同 `TC-KB-086` 前置。（覆盖 `FLOW-KB-CARD` S2、S6。）
+前置：同 `TC-KB-086` 前置。（覆盖 `FLOW-KB-CARD` S2、`FLOW-KB-CARD-EDIT` S1。）
 
 | # | 操作 | 预期 |
 | --- | --- | --- |

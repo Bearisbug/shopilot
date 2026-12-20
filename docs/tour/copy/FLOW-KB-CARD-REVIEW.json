@@ -1,6 +1,6 @@
 {
   "flow": "FLOW-KB-CARD-REVIEW",
-  "fingerprint": "e77050187daf2a00",
+  "fingerprint": "1ea4f49446af3c0d",
   "name": "按卡定时体检",
   "steps": {
     "S5": {
@@ -8,12 +8,6 @@
     },
     "S6": {
       "text": "在卡详情的「体检记录」里看历次体检"
-    },
-    "S8": {
-      "text": "看到自动改卡暂停的横幅，点「恢复自动生效」"
-    },
-    "S9": {
-      "text": "在看板看最近 12 周的 AI 质量曲线"
     }
   }
 }

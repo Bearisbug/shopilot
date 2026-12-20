@@ -1,16 +1,6 @@
 {
   "flow": "FLOW-FEISHU-CARD",
-  "fingerprint": "297871b9fc580bbe",
+  "fingerprint": "c94306a37ad1fb81",
   "name": "飞书待认领卡",
-  "steps": {
-    "S8": {
-      "text": "没登录的先登录，登录后回到这个会话"
-    },
-    "S9": {
-      "text": "会话属于另一个商户时自动切换过去"
-    },
-    "S10": {
-      "text": "打开会话即认领，提示「已认领」"
-    }
-  }
+  "steps": {}
 }

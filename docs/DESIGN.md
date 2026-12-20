@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.69 | FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-FEISHU-CARD、FLOW-FEISHU-CLAIM、FLOW-WB-MEDIA、FLOW-WB-MEDIA-SEND、FLOW-DRAFT-COMPARE、RULE-KB-003、RULE-KB-004、RULE-KB-005、RULE-KB-006、RULE-KB-007、REQ-CONV-013 | 分支过多的六张链路卡按步骤拆成前后两张，会话学习的诊断拆成三步，改卡、学习任务审核与发图片视频补上校验失败或卡已满的分支 | 文档 |
 | 2026-12-20 | v1.68 | FLOW-AI-DRAFT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE | 出稿、发图片视频和预翻译三条链路里分支过多的步骤各拆成两步，后续步骤顺延 | 文档 |
 | 2026-12-20 | v1.67 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-FEISHU-CARD、FLOW-WB-PRODUCT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE、FLOW-TICKET-FORWARD、FLOW-DRAFT-COMPARE、FLOW-TODAY、API-KB-023、API-CONV-012、API-DASH-001、API-DASH-006 | 按代码列出链路用到的 69 个接口会返回的错误，链路卡补上对应分支，纠正两处删除接口误写的幂等和翻译超时的错误类型 | 文档 |
 | 2026-12-20 | v1.66 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-FEISHU-CARD | 链路卡的失败与并发分支补上指向非功能需求和竞态表的依据，非功能需求补资料入库与删除重试两条，竞态表补改卡期间卡被下架一条 | 文档 |
@@ -66,9 +67,12 @@
 | FLOW-PRODUCT-DICT | [维护产品清单](#flow-product-dict--维护产品清单) | 知识库 | 已实现 | REQ-KB-007 |
 | FLOW-KB-QA | [维护问答](#flow-kb-qa--维护问答) | 知识库 | 已实现 | REQ-KB-008 |
 | FLOW-KB-QA-REVIEW | [整理与审核问答](#flow-kb-qa-review--整理与审核问答) | 知识库 | 已实现 | REQ-KB-009 |
-| FLOW-KB-CARD | [维护经验卡](#flow-kb-card--维护经验卡) | 知识库 | 已实现 | REQ-KB-011 |
+| FLOW-KB-CARD | [新建与查看经验卡](#flow-kb-card--新建与查看经验卡) | 知识库 | 已实现 | REQ-KB-011 |
+| FLOW-KB-CARD-EDIT | [修改与下架经验卡](#flow-kb-card-edit--修改与下架经验卡) | 知识库 | 已实现 | REQ-KB-011 |
 | FLOW-KB-LEARN | [会话学习](#flow-kb-learn--会话学习) | 知识库 | 已实现 | REQ-KB-013 |
-| FLOW-KB-CARD-REVIEW | [按卡定时体检](#flow-kb-card-review--按卡定时体检) | 知识库 | 已实现 | REQ-KB-014、REQ-KB-015 |
+| FLOW-KB-LEARN-REVIEW | [审核学习任务](#flow-kb-learn-review--审核学习任务) | 知识库 | 已实现 | REQ-KB-013 |
+| FLOW-KB-CARD-REVIEW | [按卡定时体检](#flow-kb-card-review--按卡定时体检) | 知识库 | 已实现 | REQ-KB-014 |
+| FLOW-AI-QUALITY | [AI 质量周指标](#flow-ai-quality--ai-质量周指标) | 知识库 | 已实现 | REQ-KB-015 |
 | FLOW-BILLING | 用量与套餐 | 运营 | 已实现 | REQ-BILL-001、REQ-BILL-002、REQ-BILL-003、REQ-BILL-004、REQ-BILL-005 |
 | FLOW-SETTINGS | 商户设置 | 运营 | 已实现 | REQ-SET-001、REQ-SET-002、REQ-SET-003、REQ-SET-004、REQ-SET-005、REQ-SET-006 |
 | FLOW-FEISHU-SETUP | 配置飞书推送 | 运营 | 已实现 | REQ-FEISHU-001、REQ-FEISHU-002 |
@@ -88,13 +92,16 @@
 | FLOW-QUALITY | 复核接待质量 | 运营 | 已实现 | REQ-OPS-001 |
 | FLOW-NAV | 切换工作区 | 接待 | 已实现 | REQ-OPS-003 |
 | FLOW-INBOUND | 接收买家消息 | 接待 | 已实现 | REQ-CONV-001、REQ-CONV-006、REQ-CONV-007、REQ-CONV-010、REQ-CONV-011、REQ-CONV-013 |
-| FLOW-AI-DRAFT | [AI 出稿](#flow-ai-draft--ai-出稿) | 接待 | 已实现 | REQ-AI-001、REQ-AI-002、REQ-AI-004、REQ-AI-005、REQ-KB-006、REQ-AI-007、REQ-KB-010 |
+| FLOW-AI-DRAFT | [出稿前检查与检索](#flow-ai-draft--出稿前检查与检索) | 接待 | 已实现 | REQ-AI-001、REQ-AI-004、REQ-AI-005、REQ-KB-006、REQ-KB-010 |
+| FLOW-AI-GENERATE | [AI 生成草稿](#flow-ai-generate--ai-生成草稿) | 接待 | 已实现 | REQ-AI-001、REQ-AI-002、REQ-AI-004、REQ-AI-005、REQ-KB-006、REQ-AI-007 |
 | FLOW-AI-CARD | [按经验卡出稿](#flow-ai-card--按经验卡出稿) | 接待 | 已实现 | REQ-KB-012 |
 | FLOW-WB-HANDLE | 接待会话 | 接待 | 已实现 | REQ-CONV-002、REQ-CONV-003、REQ-CONV-004、REQ-CONV-005、REQ-CONV-008、REQ-CONV-009、REQ-AI-003、REQ-CONV-012、REQ-CONV-017 |
 | FLOW-WB-PRODUCT | [发送店铺商品](#flow-wb-product--发送店铺商品) | 接待 | 已实现 | REQ-CONV-014 |
-| FLOW-WB-MEDIA | [发送图片与视频](#flow-wb-media--发送图片与视频) | 接待 | 已实现 | REQ-CONV-015 |
+| FLOW-WB-MEDIA | [添加图片与视频](#flow-wb-media--添加图片与视频) | 接待 | 已实现 | REQ-CONV-015 |
+| FLOW-WB-MEDIA-SEND | [发出图片与视频](#flow-wb-media-send--发出图片与视频) | 接待 | 已实现 | REQ-CONV-015 |
 | FLOW-WB-PRETRANSLATE | [发送前预翻译](#flow-wb-pretranslate--发送前预翻译) | 接待 | 已实现 | REQ-CONV-016 |
-| FLOW-FEISHU-CARD | [飞书待认领卡](#flow-feishu-card--飞书待认领卡) | 接待 | 已实现 | REQ-FEISHU-003、REQ-FEISHU-004、REQ-FEISHU-005、REQ-FEISHU-006 |
+| FLOW-FEISHU-CARD | [飞书待认领卡](#flow-feishu-card--飞书待认领卡) | 接待 | 已实现 | REQ-FEISHU-003、REQ-FEISHU-004、REQ-FEISHU-005 |
+| FLOW-FEISHU-CLAIM | [从飞书卡认领](#flow-feishu-claim--从飞书卡认领) | 接待 | 已实现 | REQ-FEISHU-006 |
 | FLOW-SEARCH | 全局搜索 | 接待 | 已实现 | REQ-SEARCH-001 |
 | FLOW-ORDER | 订单与售后 | 售后 | 已实现 | REQ-ORD-001、REQ-ORD-002、REQ-ORD-003、REQ-ORD-004、REQ-ORD-005 |
 | FLOW-INVOICE | 开票 | 售后 | 已实现 | REQ-ORD-006、REQ-AI-006 |
@@ -612,15 +619,15 @@
 | S5 | `src/app/(app)/reception/knowledge/review-tab.tsx#ReviewTab`；`src/app/(app)/reception/knowledge/qa-dialog.tsx#QaDialog`；`src/server/knowledge/qa.ts#approveQa`；`src/server/knowledge/qa.ts#rejectQa` |
 | S6 | `src/app/(app)/reception/knowledge/knowledge-client.tsx#KnowledgePage`；`src/server/knowledge/qa.ts#publishedQaCounts` |
 
-### FLOW-KB-CARD · 维护经验卡
+### FLOW-KB-CARD · 新建与查看经验卡
 
 #### 概要
 
 - **执行者**：管理员、组长（ROLE-Admin、ROLE-Lead）
 - **触发**：在知识库页「经验卡」页签新建或打开一张卡（PAGE-RECEPTION-KB）
 - **进入条件**：有 `knowledge.manage` 权限
-- **结果**：卡保存即发布，下一次出稿就能用；每次改动留版本
-- **不管**：会话学卡、便签摆法与按店拆分成功率，步骤不存回复范本
+- **结果**：卡保存即发布，写第 1 版，下一次出稿就能用
+- **不管**：改卡、下架与删除；会话学卡、便签摆法与按店拆分成功率，步骤不存回复范本
 
 #### 主流程
 
@@ -629,15 +636,10 @@
 3. S3 保存前可点「测试这张卡」，按出稿链路试答（API-KB-012） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-dialog.tsx〕
 4. S4 保存即发布，写第 1 版并生成检索向量 〔无界面〕
 5. S5 打开详情看流程图、成功率与改卡对比（API-KB-031） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-drawer.tsx、src/app/(app)/reception/knowledge/card-flow.tsx〕
-6. S6 改卡，带版本号提交，每步问答（API-KB-032） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-dialog.tsx〕
-7. S7 看 AI 改卡的原因、好处与改前改后对比，标为已看（API-KB-037） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-drawer.tsx、src/app/(app)/reception/knowledge/card-flow.tsx〕
-8. S8 退回上一版或指定旧版本（API-KB-036） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-drawer.tsx〕
-9. S9 下架或恢复（API-KB-034、API-KB-035） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/cards-tab.tsx〕
-10. S10 删除卡（API-KB-033） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/cards-tab.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S1–S10
+> 分支未与用户逐类核对：S1–S5
 
 ##### S1 筛选
 
@@ -681,22 +683,65 @@
 | 边界 | 组长看体检记录 | 只列负责店铺的体检（理由里有买家对话的内容） | §10 行级可见性 | 不测：代码仓 card-review.test.ts 覆盖 |
 | 边界 | 卡被 AI 改过 | 详情展示原因、好处与改前改后流程图对比 | 字段 experience_card_version.benefits；API-KB-031 | 无用例 |
 
-##### S6 改卡
+#### 待决策
+
+无。
+
+另见：§28 标签字典待定；§28 Agent 改卡先于人工看到就影响自动回复
+
+#### 关联
+
+- **契约锚点**：API-KB-029；API-KB-030；API-KB-031；API-KB-012；ENT-ExperienceCard；ENT-CardVersion；迁移 ENT-ExperienceCard [*]→published「create」；RULE-KB-006；RULE-KB-008；ADR-017
+- **上游**：FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-CARD-REVIEW
+- **下游**：FLOW-AI-CARD、FLOW-KB-CARD-EDIT
+- **守住的不变量**：INV-KB-008
+- **不在本链路的错误**：/errors/forbidden、/errors/not-found
+
+| 步骤 | 位置 |
+| --- | --- |
+| S1 | `src/app/(app)/reception/knowledge/cards-tab.tsx#CardsTab`；`src/app/(app)/reception/knowledge/cards-ui.tsx#useCardParams`；`src/server/knowledge/cards.ts#listCards` |
+| S2–S4 | `src/app/(app)/reception/knowledge/card-dialog.tsx#CardDialog`；`src/lib/card-form.ts#formToContent`；`src/server/knowledge/cards.ts#createCard`；`src/server/knowledge/card-store.ts#insertCard`；`src/server/knowledge/ask.ts#askKnowledge` |
+| S5 | `src/app/(app)/reception/knowledge/card-drawer.tsx#CardDrawer`；`src/app/(app)/reception/knowledge/cards-ui.tsx#adoptionRate`；`src/server/knowledge/cards.ts#getCard` |
+
+### FLOW-KB-CARD-EDIT · 修改与下架经验卡
+
+#### 概要
+
+- **执行者**：管理员、组长（ROLE-Admin、ROLE-Lead）
+- **触发**：打开已有的卡改动、回退、下架或删除（PAGE-RECEPTION-KB）
+- **进入条件**：有 `knowledge.manage` 权限，卡已发布或已下架
+- **结果**：改动与回退写新版本，下架或删除后不再参与出稿
+- **不管**：新建与测试卡；会话学卡与按卡体检
+
+#### 主流程
+
+1. S1 改卡，带版本号提交，每步问答（API-KB-032） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-dialog.tsx〕
+2. S2 看 AI 改卡的原因、好处与改前改后对比，标为已看（API-KB-037） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-drawer.tsx、src/app/(app)/reception/knowledge/card-flow.tsx〕
+3. S3 退回上一版或指定旧版本（API-KB-036） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-drawer.tsx〕
+4. S4 下架或恢复（API-KB-034、API-KB-035） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/cards-tab.tsx〕
+5. S5 删除卡（API-KB-033） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/cards-tab.tsx〕
+
+#### 分支
+
+> 分支未与用户逐类核对：S1–S5
+
+##### S1 改卡
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 并发 | 别人刚改过同一张卡 | 409 `/errors/conflict`〔提示：这张经验卡刚被别人改过〕 | `/errors/conflict`；竞态「两人同时改同一张经验卡」；INV-KB-007 | TC-KB-059 |
+| 失败 | 改后没写调用条件或步骤、超过上限，或选的产品、问答已删除 | 422 `/errors/validation` | `/errors/validation`；API-KB-032 | 无用例 |
 | 边界 | 改的是 Agent 改过、还没人看过的卡 | 存为新版本，同时清掉「还没人看过」 | 字段 experience_card.agent_unseen；API-KB-032 | 无用例 |
 | 边界 | 标题与调用条件没变 | 沿用原检索向量 | 字段 experience_card.embedding | 不测：代码仓 card-core.test.ts 覆盖 |
 | 边界 | 内容一点没变 | 不写新版本 | API-KB-032；INV-KB-008 | TC-KB-059 |
 
-##### S7 标为已看
+##### S2 标为已看
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 并发 | 看的时候 Agent 又写了一版 | 409 `/errors/conflict`，重新加载后再看 | `/errors/conflict`；API-KB-037 | 无用例 |
 
-##### S8 回退
+##### S3 回退
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -705,7 +750,7 @@
 | 失败 | 要回退的版本不存在 | 404 `/errors/not-found` | `/errors/not-found`；API-KB-036 | 无用例 |
 | 边界 | 旧版本关联的产品或问答已删除 | 回退后不再带上它们 | API-KB-036 | 无用例 |
 
-##### S9 下架与恢复
+##### S4 下架与恢复
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -713,7 +758,7 @@
 | 边界 | 下架或恢复 | 只改状态，版本号不变、不写版本 | API-KB-034；API-KB-035 | TC-KB-060 |
 | 失败 | 状态不允许这个操作 | 409 `/errors/conflict` | `/errors/conflict`；API-KB-034 | TC-KB-060 |
 
-##### S10 删除
+##### S5 删除
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -724,50 +769,44 @@
 
 无。
 
-另见：§28 标签字典待定；§28 Agent 改卡先于人工看到就影响自动回复
+另见：§28 Agent 改卡先于人工看到就影响自动回复
 
 #### 关联
 
-- **契约锚点**：API-KB-029；API-KB-030；API-KB-031；API-KB-032；API-KB-033；API-KB-034；API-KB-035；API-KB-036；API-KB-037；API-KB-012；ENT-ExperienceCard；ENT-CardVersion；迁移 ENT-ExperienceCard [*]→published「create」；RULE-KB-006；RULE-KB-008；ADR-017
-- **上游**：FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
-- **下游**：FLOW-AI-CARD
+- **契约锚点**：API-KB-032；API-KB-033；API-KB-034；API-KB-035；API-KB-036；API-KB-037；ENT-ExperienceCard；ENT-CardVersion；迁移 ENT-ExperienceCard published→archived；RULE-KB-005；RULE-KB-006；ADR-017
+- **上游**：FLOW-KB-CARD
+- **下游**：—
 - **守住的不变量**：INV-KB-007、INV-KB-008
 - **不在本链路的错误**：/errors/forbidden
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1 | `src/app/(app)/reception/knowledge/cards-tab.tsx#CardsTab`；`src/app/(app)/reception/knowledge/cards-ui.tsx#useCardParams`；`src/server/knowledge/cards.ts#listCards` |
-| S2–S4 | `src/app/(app)/reception/knowledge/card-dialog.tsx#CardDialog`；`src/lib/card-form.ts#formToContent`；`src/server/knowledge/cards.ts#createCard`；`src/server/knowledge/card-store.ts#insertCard`；`src/server/knowledge/ask.ts#askKnowledge` |
-| S5 | `src/app/(app)/reception/knowledge/card-drawer.tsx#CardDrawer`；`src/app/(app)/reception/knowledge/cards-ui.tsx#adoptionRate`；`src/server/knowledge/cards.ts#getCard` |
-| S6 | `src/app/(app)/reception/knowledge/card-dialog.tsx#CardDialog`；`src/server/knowledge/cards.ts#updateCard`；`src/server/knowledge/card-store.ts#writeCardVersion` |
-| S7–S8 | `src/app/(app)/reception/knowledge/card-drawer.tsx#CardDrawer`；`src/lib/card-form.ts#diffCards`；`src/server/knowledge/cards.ts#markCardSeen`；`src/server/knowledge/cards.ts#rollbackCard` |
-| S9–S10 | `src/app/(app)/reception/knowledge/cards-tab.tsx#CardsTab`；`src/server/knowledge/cards.ts#archiveCard`；`src/server/knowledge/cards.ts#restoreCard`；`src/server/knowledge/cards.ts#deleteCard` |
+| S1 | `src/app/(app)/reception/knowledge/card-dialog.tsx#CardDialog`；`src/server/knowledge/cards.ts#updateCard`；`src/server/knowledge/card-store.ts#writeCardVersion` |
+| S2–S3 | `src/app/(app)/reception/knowledge/card-drawer.tsx#CardDrawer`；`src/lib/card-form.ts#diffCards`；`src/server/knowledge/cards.ts#markCardSeen`；`src/server/knowledge/cards.ts#rollbackCard` |
+| S4–S5 | `src/app/(app)/reception/knowledge/cards-tab.tsx#CardsTab`；`src/server/knowledge/cards.ts#archiveCard`；`src/server/knowledge/cards.ts#restoreCard`；`src/server/knowledge/cards.ts#deleteCard` |
 
 ### FLOW-KB-LEARN · 会话学习
 
 #### 概要
 
-- **执行者**：员工提交学习，管理员、组长审核（ROLE-Agent、ROLE-Lead）
+- **执行者**：员工提交学习，系统任务挑段并分析（ROLE-Agent）
 - **触发**：员工在工作台勾选消息点「提交学习」，或 Agent 每天挑会话（PAGE-WB）
 - **进入条件**：会话在提交人可见范围内；Agent 只挑最近 7 天已结束的段
-- **结果**：新卡审核、复测后发布；Agent 改已有卡复测通过、规则允许时即生效
-- **不管**：从会话补问答、标签字典与按卡定时体检
+- **结果**：Agent 改已有卡复测通过、规则允许时即生效；其余结论结束或进待审核
+- **不管**：审核与发布；从会话补问答、标签字典与按卡定时体检
 
 #### 主流程
 
 1. S1 员工点「提交学习」勾选 1–20 条消息，可附备注（API-CONV-018） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/conversation-pane.tsx、src/app/(app)/wb/learning-bar.tsx〕
 2. S2 Agent 每天挑最近 7 天已结束、有人工处理的段 〔无界面〕
 3. S3 快照消息与前后对话，按卖家 SKU 等识别产品 〔无界面〕
-4. S4 Agent 查证自测交回结论，改卡写明原因与好处 〔无界面〕
-5. S5 新卡做内部测试：比较加卡前后的回答 〔无界面〕
-6. S6 审核人在「学习」页签打开任务，看材料与 Agent 过程（API-KB-039） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/learning/learning-tab.tsx、src/app/(app)/reception/knowledge/learning/learning-drawer.tsx〕
-7. S7 改拟发布的卡后复测（API-KB-040） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/learning/learning-drawer.tsx〕
-8. S8 复测通过后发布，建卡或写新版本（API-KB-041） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/learning/learning-drawer.tsx〕
-9. S9 员工在会话里看到「已提交学习」与结论（API-CONV-019） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
+4. S4 Agent 查证、自测后交回诊断与建议的卡 〔无界面〕
+5. S5 按诊断结束任务或转待审核，新卡转内部测试 〔无界面〕
+6. S6 改已有卡写明原因与好处，复测通过且规则允许即生效 〔无界面〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S1–S9
+> 分支未与用户逐类核对：S1–S6
 
 ##### S1 提交
 
@@ -795,17 +834,10 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 没识别到产品或对到多个 | 不卡流程，照常分析；待审核时抽屉提示「待确认产品」，审核人在建议内容里改选产品 | 字段 learning_task.product_status | TC-KB-067 |
 
-##### S4 诊断
+##### S4 Agent 分析
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 已有内容覆盖 | 任务结束，结论「无需更新」 | 迁移 ENT-LearningTask analyzing→closed「covered」 | TC-KB-070 |
-| 边界 | 知识缺失 | 任务结束，结论「建议补问答」 | 迁移 ENT-LearningTask analyzing→closed「need_qa」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
-| 边界 | 证据不足 | 任务结束，不出候选，写明缺什么 | 迁移 ENT-LearningTask analyzing→closed「insufficient」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
-| 边界 | 两条内容说法相反 | 进待审核，不带拟发布内容，审核人定 | 迁移 ENT-LearningTask analyzing→pending_review「conflict」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
-| 边界 | AI 建议改已有卡 | 直接复测，通过即写新版本标未看，写明原因与好处 | RULE-KB-006；迁移 ENT-LearningTask analyzing→published「agent_update」；字段 experience_card_version.benefits | `TC-KB-068`、`TC-KB-097` |
-| 边界 | 改卡复测通过但不允许自动生效 | 进待审核，建议栏写明原因 | RULE-KB-007；迁移 ENT-LearningTask analyzing→pending_review「held」 | TC-KB-076 |
-| 失败 | Agent 改卡复测没通过 | 任务结束，记「复测没通过」与原因 | 迁移 ENT-LearningTask analyzing→closed「retest_failed」；§15 复测最多 3 个回归用例 | TC-KB-069 |
 | 失败 | Agent 出错、超时或超出用量上限 | 任务标分析失败，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「fail」；API-KB-042；§15 Agent 每次最长 3 分钟 | 不测：替身不会分析失败，代码仓 runtime.test.ts 覆盖 |
 | 失败 | Agent 没有提交结论就结束 | 任务标分析失败，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「fail」；字段 agent_run.error；§15 到上限后工具只提示直接提交 | 不测：代码仓 runtime.test.ts 覆盖 |
 | 边界 | Agent 提交的卡不完整或跳转不对 | 退回让 Agent 改好再交，只认第一次合规的提交 | 字段 agent_run.steps；ADR-019 | 不测：代码仓 runtime.test.ts 覆盖 |
@@ -813,36 +845,95 @@
 | 边界 | 要查证客服说的产品参数、功能对不对 | Agent 联网搜索，查到的说法与网页链接写进建议；卡里仍不写事实 | ADR-021；§15 联网搜索每次分析 ≤ 3 次 | `TC-KB-084` |
 | 边界 | 网页说的退换、保修、物流或价格与本商户的问答、卡不同 | 以本商户的问答和卡为准，网页说法不算依据 | ADR-021 | 不测：网页内容由真实搜索决定，替身给不出 |
 | 失败 | 联网搜索出错、超时或余额不足 | 这次搜索交回出错，Agent 照常分析 | §17 DeepSeek Search；§15 每次 5 条结果、10 秒超时、不重试 | 不测：代码仓 web.test.ts 覆盖 |
+| 失败 | 分析中超过 15 分钟没有动静 | 标分析失败「分析任务中断」，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「stale」；§15 分析中超过 15 分钟的学习任务标失败 | 不测：代码仓 learning.test.ts 覆盖 |
+
+##### S5 诊断结论
+
+| 类型 | 分支 | 结果 | 依据 | 测试 |
+| --- | --- | --- | --- | --- |
+| 边界 | 已有内容覆盖 | 任务结束，结论「无需更新」 | 迁移 ENT-LearningTask analyzing→closed「covered」 | TC-KB-070 |
+| 边界 | 知识缺失 | 任务结束，结论「建议补问答」 | 迁移 ENT-LearningTask analyzing→closed「need_qa」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
+| 边界 | 证据不足 | 任务结束，不出候选，写明缺什么 | 迁移 ENT-LearningTask analyzing→closed「insufficient」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
+| 边界 | 两条内容说法相反 | 进待审核，不带拟发布内容，审核人定 | 迁移 ENT-LearningTask analyzing→pending_review「conflict」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
+
+##### S6 改已有卡
+
+| 类型 | 分支 | 结果 | 依据 | 测试 |
+| --- | --- | --- | --- | --- |
+| 边界 | AI 建议改已有卡 | 直接复测，通过即写新版本标未看，写明原因与好处 | RULE-KB-006；迁移 ENT-LearningTask analyzing→published「agent_update」；字段 experience_card_version.benefits | `TC-KB-068`、`TC-KB-097` |
+| 边界 | 改卡复测通过但不允许自动生效 | 进待审核，建议栏写明原因 | RULE-KB-007；迁移 ENT-LearningTask analyzing→pending_review「held」 | TC-KB-076 |
+| 失败 | Agent 改卡复测没通过 | 任务结束，记「复测没通过」与原因 | 迁移 ENT-LearningTask analyzing→closed「retest_failed」；§15 复测最多 3 个回归用例 | TC-KB-069 |
 | 边界 | AI 改已有卡时动了适用范围 | 产品、阶段、站点、标签、关联问答一律沿用原卡，只改标题、条件、步骤与沟通提示 | RULE-KB-006；字段 learning_task.proposal | 不测：代码仓 learning.test.ts 覆盖 |
 | 并发 | 分析与复测期间要改的卡被人或别的任务改过 | 这次不写入，标分析失败并写明卡已是第几版，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「changed」；竞态「两人同时改同一张经验卡」 | 不测：代码仓 learning.test.ts 覆盖 |
 | 并发 | 分析期间要改的卡被下架或删除 | 这次的内容当作新卡进待审核，审核人重新复测 | 迁移 ENT-LearningTask analyzing→pending_review「propose」；竞态「分析期间要改的卡被下架或删除」 | 不测：代码仓 learning.test.ts 覆盖 |
-| 失败 | 分析中超过 15 分钟没有动静 | 标分析失败「分析任务中断」，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「stale」；§15 分析中超过 15 分钟的学习任务标失败 | 不测：代码仓 learning.test.ts 覆盖 |
 
-##### S5 内部测试
+#### 待决策
+
+无。
+
+另见：§28 Agent 改卡先于人工看到就影响自动回复
+
+#### 关联
+
+- **契约锚点**：API-CONV-018；ENT-LearningTask；ENT-AgentRun；迁移 ENT-LearningTask [*]→analyzing「submit」；RULE-KB-006；RULE-KB-007；ADR-019；ADR-020；ADR-021
+- **上游**：FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-DRAFT-COMPARE、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY
+- **下游**：FLOW-KB-CARD、FLOW-KB-LEARN-REVIEW
+- **守住的不变量**：INV-KB-008
+
+| 步骤 | 位置 |
+| --- | --- |
+| S1 | `src/app/(app)/wb/conversation-pane.tsx#ConversationPane`；`src/app/(app)/wb/learning-bar.tsx#LearningBar`；`src/server/knowledge/learning.ts#submitLearning`；`src/server/knowledge/learning.ts#takeSubmitQuota` |
+| S2 | `src/server/knowledge/learning-analyze.ts#pickLearning`；`src/server/knowledge/learning-analyze.ts#pickCandidates` |
+| S3–S6 | `src/server/knowledge/learning.ts#submitLearning`；`src/server/products/dictionary.ts#identifyProductsWithBasis`；`src/server/knowledge/learning-analyze.ts#analyzeLearning`；`src/server/agent/runtime.ts#runAgent`；`src/server/agent/tools/knowledge.ts#learnTools`；`src/server/agent/tools/web.ts#webSearchTool`；`src/server/ai/simulate.ts#simulateDraft`；`src/server/knowledge/learning-analyze.ts#applyAgentEdit` |
+
+### FLOW-KB-LEARN-REVIEW · 审核学习任务
+
+#### 概要
+
+- **执行者**：管理员、组长审核（ROLE-Admin、ROLE-Lead）
+- **触发**：在知识库「学习」页签打开待审核任务（PAGE-RECEPTION-KB）
+- **进入条件**：学习任务待审核（新卡、内容冲突或没能自动生效的改卡）
+- **结果**：复测通过后发布，建卡或写新版本；驳回或无需更新时任务结束
+- **不管**：提交学习与 Agent 分析、从会话补问答、按卡定时体检
+
+#### 主流程
+
+1. S1 新卡做内部测试：比较加卡前后的回答 〔无界面〕
+2. S2 审核人在「学习」页签打开任务，看材料与 Agent 过程（API-KB-039） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/learning/learning-tab.tsx、src/app/(app)/reception/knowledge/learning/learning-drawer.tsx〕
+3. S3 改拟发布的卡后复测（API-KB-040） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/learning/learning-drawer.tsx〕
+4. S4 复测通过后发布，建卡或写新版本（API-KB-041） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/learning/learning-drawer.tsx〕
+5. S5 员工在会话里看到「已提交学习」与结论（API-CONV-019） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
+
+#### 分支
+
+> 分支未与用户逐类核对：S1–S5
+
+##### S1 内部测试
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 新卡 | 用现有知识与加上这张卡各试答一次，并排给审核人看 | 字段 learning_task.test；ADR-017 | TC-KB-067 |
 | 边界 | 同一任务里对同一段对话模拟出稿多次 | 改写、资料检索与问题向量化只做一次，之后复用；问答与卡每次照挑 | §12 同一任务里站点、问题与对话相同的模拟出稿只改写、检索资料与问题向量化一次 | 不测：代码仓 knowledge.test.ts 覆盖 |
 
-##### S6 打开任务
+##### S2 打开任务
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 失败 | 员工打开「学习」页签 | 403 `/errors/forbidden` | `/errors/forbidden`；API-KB-038 | TC-PERM-009 |
 | 边界 | 任务分析过 | 「Agent 过程」列每次分析的工具步骤、用时、轮数与 token | API-KB-039；字段 agent_run.steps | `TC-KB-080`、`TC-KB-082`、`TC-KB-083` |
 
-##### S7 复测
+##### S3 复测
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
+| 失败 | 拟发布的卡没写调用条件或步骤、超过上限，或选的产品、问答、要改的卡已删除 | 422 `/errors/validation` | `/errors/validation`；API-KB-040 | 无用例 |
 | 失败 | 原问题的新回答没用到这张卡 | 复测不通过，任务仍待审核 | 字段 learning_task.retest；API-KB-040；§15 同步返回，服务端 ≤ 60 秒 | 无用例 |
 | 失败 | 以前测过的问题答得更差 | 复测不通过，列出变差的问题与理由 | 字段 learning_task.retest；API-KB-040；§15 复测最多 3 个回归用例 | TC-KB-069 |
 | 失败 | AI 出错或超时 | 502 `/errors/ai-unavailable` | `/errors/ai-unavailable`；API-KB-040 | 无用例 |
 | 并发 | 别人刚处理了同一个任务 | 409 `/errors/conflict` | `/errors/conflict`；竞态「两人同时处理同一个学习任务」 | 无用例 |
 | 失败 | 同一商户一分钟内复测超过 10 次 | 429 `/errors/rate-limited`〔提示：每分钟最多复测 10 次〕 | `/errors/rate-limited`；API-KB-040；§15 每商户每分钟 10 次，超出 429 | 不测：代码仓 learning.test.ts 覆盖 |
 
-##### S8 发布
+##### S4 发布
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -850,11 +941,12 @@
 | 边界 | 复测没通过，或复测后又改了内容 | 界面上「发布」不可点 | API-KB-041 | TC-KB-067 |
 | 边界 | 待审核的任务 | AI 写的新卡、内容冲突与没能自动生效的改卡 | RULE-KB-006；RULE-KB-007；迁移 ENT-LearningTask analyzing→published「agent_update」 | TC-KB-068 |
 | 失败 | 发布时要改的卡在复测后被别人或 Agent 改过 | 409 `retest_required`〔提示：要改的经验卡在复测后被改过，请重新复测〕 | `/errors/conflict`；API-KB-041 | TC-KB-075 |
+| 失败 | 发布新卡时商户已有 2,000 张卡 | 409 `/errors/not-allowed`〔提示：经验卡已满 2,000 张〕 | `/errors/not-allowed`；API-KB-041 | 无用例 |
 | 边界 | 发布时带要改的卡 | 写明改哪张卡第几版，给它写新版本 | 字段 experience_card_version.learning_task_id；API-KB-041 | TC-KB-075 |
 | 边界 | 审核人发布 AI 写的新卡 | 新卡来源记为成员（审核人） | 字段 experience_card.source | TC-KB-067 |
 | 边界 | 无需更新或驳回 | 任务结束，材料与结论一直保留 | 迁移 ENT-LearningTask pending_review→closed「close」；API-KB-043 | TC-KB-070 |
 
-##### S9 看结论
+##### S5 看结论
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -866,33 +958,31 @@
 
 无。
 
-另见：§28 Agent 改卡先于人工看到就影响自动回复
+另见：无
 
 #### 关联
 
-- **契约锚点**：API-CONV-018；API-CONV-019；API-KB-038；API-KB-039；API-KB-040；API-KB-041；API-KB-042；API-KB-043；ENT-LearningTask；ENT-AgentRun；迁移 ENT-LearningTask [*]→analyzing「submit」；RULE-KB-006；RULE-KB-007；ADR-017；ADR-019；ADR-020；ADR-021
-- **上游**：FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-DRAFT-COMPARE、FLOW-KB-CARD-REVIEW
+- **契约锚点**：API-CONV-019；API-KB-038；API-KB-039；API-KB-040；API-KB-041；API-KB-042；API-KB-043；ENT-LearningTask；RULE-KB-006；RULE-KB-007；ADR-017
+- **上游**：FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
 - **下游**：FLOW-KB-CARD
 - **守住的不变量**：INV-KB-008、INV-KB-009
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1 | `src/app/(app)/wb/conversation-pane.tsx#ConversationPane`；`src/app/(app)/wb/learning-bar.tsx#LearningBar`；`src/server/knowledge/learning.ts#submitLearning`；`src/server/knowledge/learning.ts#takeSubmitQuota` |
-| S2 | `src/server/knowledge/learning-analyze.ts#pickLearning`；`src/server/knowledge/learning-analyze.ts#pickCandidates` |
-| S3–S5 | `src/server/knowledge/learning.ts#submitLearning`；`src/server/products/dictionary.ts#identifyProductsWithBasis`；`src/server/knowledge/learning-analyze.ts#analyzeLearning`；`src/server/agent/runtime.ts#runAgent`；`src/server/agent/tools/knowledge.ts#learnTools`；`src/server/agent/tools/web.ts#webSearchTool`；`src/server/ai/simulate.ts#simulateDraft` |
-| S6 | `src/app/(app)/reception/knowledge/learning/learning-tab.tsx#LearningTab`；`src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#LearningDrawer`；`src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#AgentRuns`；`src/server/knowledge/learning.ts#listLearning`；`src/server/knowledge/learning.ts#getLearning` |
-| S7–S8 | `src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#LearningDrawer`；`src/app/(app)/reception/knowledge/card-fields.tsx#CardFields`；`src/server/knowledge/learning.ts#retestLearning`；`src/server/knowledge/retest.ts#retestProposal`；`src/server/knowledge/learning.ts#publishLearning`；`src/server/knowledge/learning.ts#closeLearning` |
-| S9 | `src/app/(app)/wb/timeline.tsx#Timeline`；`src/app/(app)/wb/learning-bar.tsx#useLearnedMessages`；`src/server/knowledge/learning.ts#conversationLearning` |
+| S1 | `src/server/knowledge/learning-analyze.ts#analyzeLearning`；`src/server/ai/simulate.ts#simulateDraft` |
+| S2 | `src/app/(app)/reception/knowledge/learning/learning-tab.tsx#LearningTab`；`src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#LearningDrawer`；`src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#AgentRuns`；`src/server/knowledge/learning.ts#listLearning`；`src/server/knowledge/learning.ts#getLearning` |
+| S3–S4 | `src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#LearningDrawer`；`src/app/(app)/reception/knowledge/card-fields.tsx#CardFields`；`src/server/knowledge/learning.ts#retestLearning`；`src/server/knowledge/retest.ts#retestProposal`；`src/server/knowledge/learning.ts#publishLearning`；`src/server/knowledge/learning.ts#closeLearning` |
+| S5 | `src/app/(app)/wb/timeline.tsx#Timeline`；`src/app/(app)/wb/learning-bar.tsx#useLearnedMessages`；`src/server/knowledge/learning.ts#conversationLearning` |
 
 ### FLOW-KB-CARD-REVIEW · 按卡定时体检
 
 #### 概要
 
-- **执行者**：系统任务体检卡、算周指标，管理员恢复（ROLE-Admin、ROLE-Lead）
-- **触发**：每天 19:40 UTC 体检，每周一 00:30 UTC 算周指标
+- **执行者**：系统任务体检卡，管理员、组长审核（ROLE-Admin、ROLE-Lead）
+- **触发**：每天 19:40 UTC 体检
 - **进入条件**：卡已发布，近 7 天有草稿用到它
-- **结果**：卡按一周的使用证据改好；指标连续回落时 Agent 改卡转为先审
-- **不管**：跨会话归纳新卡；卡的下架与合并建议
+- **结果**：卡按一周的使用证据改好
+- **不管**：跨会话归纳新卡；卡的下架与合并建议、AI 质量周指标
 
 #### 主流程
 
@@ -902,13 +992,10 @@
 4. S4 按 RULE-KB-007 直接生效或进待审核 〔无界面〕
 5. S5 审核人处理按卡体检的待审核任务（API-KB-041） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/learning/learning-drawer.tsx〕
 6. S6 在卡抽屉看体检记录（API-KB-031） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/card-drawer.tsx〕
-7. S7 每周算 AI 质量，连续回落就暂停自动生效 〔无界面〕
-8. S8 管理员看到暂停横幅后恢复（API-KB-044） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/cards-tab.tsx〕
-9. S9 在看板看 AI 质量周曲线（API-KB-045） 〔界面：Web 看板页｜src/app/(app)/dashboard/ai-quality-panel.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S1–S9
+> 分支未与用户逐类核对：S1–S6
 
 ##### S1 挑卡
 
@@ -968,7 +1055,48 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 卡体检过 | 列最近 10 次的结论与理由，改了卡的链到版本 | API-KB-031；字段 experience_card_version.learning_task_id | TC-KB-072、TC-KB-074、TC-KB-079 |
 
-##### S7 周指标
+#### 待决策
+
+无。
+
+另见：§28 后续批次
+
+#### 关联
+
+- **契约锚点**：API-KB-031；API-KB-039；API-KB-040；API-KB-041；ENT-LearningTask；ENT-AgentRun；迁移 ENT-LearningTask [*]→analyzing「review」；RULE-KB-007；ADR-018；ADR-019；ADR-020；ADR-021
+- **上游**：FLOW-AI-CARD、FLOW-DRAFT-COMPARE、FLOW-AI-QUALITY
+- **下游**：FLOW-KB-CARD、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW
+- **守住的不变量**：INV-KB-008、INV-KB-009、INV-KB-010
+- **不在本链路的错误**：/errors/forbidden、/errors/not-found、/errors/validation、/errors/not-allowed
+
+| 步骤 | 位置 |
+| --- | --- |
+| S1 | `src/server/knowledge/card-review.ts#pickCardsForReview`；`src/server/knowledge/card-review.ts#reviewCards` |
+| S2–S4 | `src/server/knowledge/learning-analyze.ts#analyzeLearning`；`src/server/knowledge/learning-analyze.ts#analyzeCardReview`；`src/server/agent/runtime.ts#runAgent`；`src/server/agent/tools/knowledge.ts#reviewTools`；`src/server/agent/tools/web.ts#webSearchTool`；`src/server/knowledge/card-review.ts#loadReviewCases`；`src/server/knowledge/retest.ts#retestProposal`；`src/server/knowledge/card-review.ts#sentCases`；`src/server/knowledge/agent-apply.ts#agentApplyAllowed` |
+| S5 | `src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#LearningDrawer`；`src/server/knowledge/learning.ts#publishLearning` |
+| S6 | `src/app/(app)/reception/knowledge/card-drawer.tsx#CardDrawer`；`src/server/knowledge/cards.ts#getCard` |
+
+### FLOW-AI-QUALITY · AI 质量周指标
+
+#### 概要
+
+- **执行者**：系统任务算周指标，管理员恢复（ROLE-Admin）
+- **触发**：每周一 00:30 UTC 算上一周的 AI 质量
+- **进入条件**：商户状态为启用
+- **结果**：指标连续两周回落时暂停 Agent 自动生效，管理员恢复前改卡先审
+- **不管**：按卡体检与改卡；看板的其他指标
+
+#### 主流程
+
+1. S1 每周算 AI 质量，连续回落就暂停自动生效 〔无界面〕
+2. S2 管理员看到暂停横幅后恢复（API-KB-044） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/cards-tab.tsx〕
+3. S3 在看板看 AI 质量周曲线（API-KB-045） 〔界面：Web 看板页｜src/app/(app)/dashboard/ai-quality-panel.tsx〕
+
+#### 分支
+
+> 分支未与用户逐类核对：S1–S3
+
+##### S1 周指标
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -977,7 +1105,7 @@
 | 边界 | 已经暂停 | 只记周指标，不重复通知 | 迁移 ENT-Merchant running→paused「brake」 | TC-KB-078 |
 | 边界 | 同一周重算 | 覆盖这一周的数字 | 字段 ai_quality_week.week_start | TC-KB-078 |
 
-##### S8 恢复
+##### S2 恢复
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -985,7 +1113,7 @@
 | 边界 | 没有暂停时恢复 | 照常返回，不写审计 | API-KB-044 | TC-KB-078 |
 | 失败 | 组长调恢复接口 | 403 `/errors/forbidden` | `/errors/forbidden`；API-KB-044 | TC-PERM-010 |
 
-##### S9 看板
+##### S3 看板
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -996,35 +1124,30 @@
 
 无。
 
-另见：§28 后续批次
+另见：无
 
 #### 关联
 
-- **契约锚点**：API-KB-031；API-KB-039；API-KB-040；API-KB-041；API-KB-044；API-KB-045；ENT-LearningTask；ENT-AiQualityWeek；ENT-AgentRun；迁移 ENT-LearningTask [*]→analyzing「review」；迁移 ENT-Merchant running→paused「brake」；RULE-KB-007；ADR-018；ADR-019；ADR-020；ADR-021
-- **上游**：FLOW-AI-CARD、FLOW-DRAFT-COMPARE
-- **下游**：FLOW-KB-CARD、FLOW-KB-LEARN
-- **守住的不变量**：INV-KB-008、INV-KB-009、INV-KB-010
-- **不在本链路的错误**：/errors/not-found、/errors/validation、/errors/not-allowed
+- **契约锚点**：API-KB-044；API-KB-045；ENT-AiQualityWeek；迁移 ENT-Merchant running→paused「brake」；RULE-KB-007；ADR-018
+- **上游**：FLOW-DRAFT-COMPARE
+- **下游**：FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
+- **守住的不变量**：—
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1 | `src/server/knowledge/card-review.ts#pickCardsForReview`；`src/server/knowledge/card-review.ts#reviewCards` |
-| S2–S4 | `src/server/knowledge/learning-analyze.ts#analyzeLearning`；`src/server/knowledge/learning-analyze.ts#analyzeCardReview`；`src/server/agent/runtime.ts#runAgent`；`src/server/agent/tools/knowledge.ts#reviewTools`；`src/server/agent/tools/web.ts#webSearchTool`；`src/server/knowledge/card-review.ts#loadReviewCases`；`src/server/knowledge/retest.ts#retestProposal`；`src/server/knowledge/card-review.ts#sentCases`；`src/server/knowledge/agent-apply.ts#agentApplyAllowed` |
-| S5 | `src/app/(app)/reception/knowledge/learning/learning-drawer.tsx#LearningDrawer`；`src/server/knowledge/learning.ts#publishLearning` |
-| S6 | `src/app/(app)/reception/knowledge/card-drawer.tsx#CardDrawer`；`src/server/knowledge/cards.ts#getCard` |
-| S7 | `src/server/analysis/quality.ts#qualityWeekly`；`src/server/analysis/quality.ts#computeQualityWeek`；`src/server/analysis/quality.ts#checkBrake` |
-| S8 | `src/app/(app)/reception/knowledge/cards-tab.tsx#CardsTab`；`src/server/analysis/quality.ts#resumeAutoapply` |
-| S9 | `src/app/(app)/dashboard/ai-quality-panel.tsx#AiQualityPanel`；`src/server/analysis/quality.ts#agentStatus` |
+| S1 | `src/server/analysis/quality.ts#qualityWeekly`；`src/server/analysis/quality.ts#computeQualityWeek`；`src/server/analysis/quality.ts#checkBrake` |
+| S2 | `src/app/(app)/reception/knowledge/cards-tab.tsx#CardsTab`；`src/server/analysis/quality.ts#resumeAutoapply` |
+| S3 | `src/app/(app)/dashboard/ai-quality-panel.tsx#AiQualityPanel`；`src/server/analysis/quality.ts#agentStatus` |
 
-### FLOW-AI-DRAFT · AI 出稿
+### FLOW-AI-DRAFT · 出稿前检查与检索
 
 #### 概要
 
 - **执行者**：系统出稿任务，替负责该店的员工准备回复（ROLE-Agent）
 - **触发**：买家在 AI 接待中的会话里发来新消息
 - **进入条件**：会话由 AI 接待，或影子模式下待认领
-- **结果**：生成一份草稿，自动模式直接发出，客服能看到依据与用到的卡
-- **不管**：草稿处置、资料维护，不按问答其他语言版本检索
+- **结果**：通过检查后检索问答、资料与候选卡，交给模型出稿
+- **不管**：组提示词与模型出稿；草稿处置、资料维护，不按问答其他语言版本检索
 
 #### 主流程
 
@@ -1035,14 +1158,10 @@
 5. S5a 用改写后的问题检索问答与资料 〔无界面〕
 6. S5b 用买家原话检索问答与资料 〔无界面〕
 7. S6 按问题相关性重排候选，保留问答 6 条、资料 8 段、经验卡 3 张 〔无界面〕
-8. S7 按回复语言组提示词，带上订单事实、资料片段与候选经验卡 〔无界面〕
-9. S8 请 DeepSeek 出稿，按置信度决定是否转人工 〔无界面〕
-10. S9 按模式存草稿、存影子回复或直接发给买家 〔无界面〕
-11. S10 员工在工作台看到草稿、依据与用到的经验卡（API-CONV-002） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/composer.tsx、src/app/(app)/wb/wb-shared.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S4–S10
+> 分支未与用户逐类核对：S4–S6
 
 ##### S1 排出稿任务
 
@@ -1096,7 +1215,47 @@
 | 边界 | 两路返回同一分块 | 只保留一次 | 字段 draft.retrieval | TC-KB-017 |
 | 边界 | 两路命中同一条问答 | 只保留一次，问答编号在资料之前 | 字段 draft.retrieval | TC-KB-053 |
 
-##### S7 组提示词
+#### 待决策
+
+无。
+
+另见：§28 检索没有重排
+
+#### 关联
+
+- **契约锚点**：ADR-014；ADR-016；ADR-017；ADR-022；RULE-KB-001；RULE-KB-002；RULE-KB-004；RULE-KB-005
+- **上游**：FLOW-INBOUND、FLOW-PRODUCT-DICT、FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW
+- **下游**：FLOW-AI-GENERATE、FLOW-WB-HANDLE、FLOW-FEISHU-CARD、FLOW-DRAFT-COMPARE、FLOW-AI-CARD、FLOW-KB-LEARN
+- **守住的不变量**：INV-KB-002、INV-KB-004
+
+| 步骤 | 位置 |
+| --- | --- |
+| S1 | `src/server/conversations/ingest.ts#enqueueDraft`；`src/server/conversations/ingest.ts#ingestMessage` |
+| S2–S3 | `src/server/ai/draft.ts#generateDraft`；`src/server/conversations/hours.ts#hitKeyword`；`src/server/billing/usage.ts#reserveDraft` |
+| S4–S6 | `src/server/knowledge/retrieve.ts#retrieveForDraft`；`src/server/knowledge/qa-retrieve.ts#retrieveQa`；`src/server/products/dictionary.ts#identifyProducts` |
+
+### FLOW-AI-GENERATE · AI 生成草稿
+
+#### 概要
+
+- **执行者**：系统出稿任务，替负责该店的员工准备回复（ROLE-Agent）
+- **触发**：检索完成后组提示词请模型出稿
+- **进入条件**：会话由 AI 接待，或影子模式下待认领
+- **结果**：生成一份草稿，自动模式直接发出，客服能看到依据与用到的卡
+- **不管**：检索与重排；草稿处置、资料维护
+
+#### 主流程
+
+1. S1 按回复语言组提示词，带上订单事实、资料片段与候选经验卡 〔无界面〕
+2. S2 请 DeepSeek 出稿，按置信度决定是否转人工 〔无界面〕
+3. S3 按模式存草稿、存影子回复或直接发给买家 〔无界面〕
+4. S4 员工在工作台看到草稿、依据与用到的经验卡（API-CONV-002） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/composer.tsx、src/app/(app)/wb/wb-shared.tsx〕
+
+#### 分支
+
+> 分支未与用户逐类核对：S1–S4
+
+##### S1 组提示词
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1105,7 +1264,7 @@
 | 边界 | 买家先和 Shopee 商店 AI 助手聊过再转人工 | 常见问题记录展开成逐条发言交给模型，还在拉取的最多等 4 秒 | 字段 message.payload；场景「出稿看到常见问题记录里的买家原话」；§15 出稿与飞书构卡前最多等 4 秒 | TC-AI-035 |
 | 边界 | 常见问题记录没拉到 | 告诉模型买家聊过但记录没取到，照常出稿 | 字段 message.payload；场景「常见问题记录拉不到」 | 无用例 |
 
-##### S8 请 DeepSeek 出稿
+##### S2 请 DeepSeek 出稿
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1116,7 +1275,7 @@
 | 边界 | 模型判定资料不足 | 不论阈值一律转人工，原因记「置信度低于阈值」 | RULE-KB-003；场景「资料不足时转人工」 | TC-KB-027 |
 | 边界 | 模型给的编号不在检索结果里 | 忽略该编号，不显示为依据 | 字段 draft.citations | 不测：单元测试 retrieve.test.ts 覆盖 |
 
-##### S9 按模式存草稿或发送
+##### S3 按模式存草稿或发送
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1128,7 +1287,7 @@
 | 失败 | 影子回复翻译出错或超时 | 重试 1 次仍失败就不存译文，影子回复照常显示原文 | §15 仍失败只显示原文，影子回复不受影响；字段 draft.translation | 不测：AI 替身翻译不会失败，代码仓 translate.test.ts 覆盖 |
 | 边界 | 自动模式且置信度达标 | 直接发给买家，依据不随消息发出 | 迁移 ENT-Conversation bot→bot；INV-AI-001 | TC-AI-007 |
 
-##### S10 员工看到草稿与依据
+##### S4 员工看到草稿与依据
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1144,23 +1303,20 @@
 
 无。
 
-另见：§28 检索没有重排
+另见：无
 
 #### 关联
 
-- **契约锚点**：API-CONV-002；ENT-Draft；迁移 ENT-Draft [*]→generated；ADR-014；ADR-016；ADR-017；ADR-022；RULE-KB-001；RULE-KB-002；RULE-KB-003；RULE-KB-004；RULE-KB-005
-- **上游**：FLOW-INBOUND、FLOW-PRODUCT-DICT、FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW
-- **下游**：FLOW-WB-HANDLE、FLOW-FEISHU-CARD、FLOW-DRAFT-COMPARE、FLOW-AI-CARD、FLOW-KB-LEARN
-- **守住的不变量**：INV-KB-002、INV-KB-004、INV-AI-001
+- **契约锚点**：API-CONV-002；ENT-Draft；迁移 ENT-Draft [*]→generated；RULE-KB-003；RULE-KB-004
+- **上游**：FLOW-AI-DRAFT
+- **下游**：FLOW-WB-HANDLE
+- **守住的不变量**：INV-KB-004、INV-AI-001
 - **不在本链路的错误**：/errors/not-found、/errors/validation
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1 | `src/server/conversations/ingest.ts#enqueueDraft`；`src/server/conversations/ingest.ts#ingestMessage` |
-| S2–S3 | `src/server/ai/draft.ts#generateDraft`；`src/server/conversations/hours.ts#hitKeyword`；`src/server/billing/usage.ts#reserveDraft` |
-| S4–S6 | `src/server/knowledge/retrieve.ts#retrieveForDraft`；`src/server/knowledge/qa-retrieve.ts#retrieveQa`；`src/server/products/dictionary.ts#identifyProducts` |
-| S7–S9 | `src/server/ai/draft.ts#generateDraft`；`src/server/ai/language.ts#replyLanguage`；`src/server/ai/client.ts#chat`；`src/server/ai/draft.ts#handoff`；`src/server/ai/translate.ts#translateDraft` |
-| S10 | `src/app/(app)/wb/composer.tsx#DraftCard`；`src/app/(app)/wb/wb-shared.tsx#Citations`；`src/app/(app)/wb/timeline.tsx#ShadowDraft` |
+| S1–S3 | `src/server/ai/draft.ts#generateDraft`；`src/server/ai/language.ts#replyLanguage`；`src/server/ai/client.ts#chat`；`src/server/ai/draft.ts#handoff`；`src/server/ai/translate.ts#translateDraft` |
+| S4 | `src/app/(app)/wb/composer.tsx#DraftCard`；`src/app/(app)/wb/wb-shared.tsx#Citations`；`src/app/(app)/wb/timeline.tsx#ShadowDraft` |
 
 ### FLOW-AI-CARD · 按经验卡出稿
 
@@ -1260,11 +1416,11 @@
 
 #### 概要
 
-- **执行者**：系统推送任务；点卡认领的是成员（ROLE-Agent）
+- **执行者**：系统推送任务，发到店铺对应的飞书群（ROLE-Agent）
 - **触发**：会话进入待认领，或待认领超过提醒时长
 - **进入条件**：商户连了飞书，这类推送开着，店铺有群可发
-- **结果**：飞书群收到卡片，成员点「认领」即在工作台认领这个会话
-- **不管**：卡片状态更新、私聊、@人、飞书登录、在飞书里回复买家
+- **结果**：飞书群收到待认领卡或超时卡，带最近消息与总结
+- **不管**：点卡认领；卡片状态更新、私聊、@人、在飞书里回复买家
 
 #### 主流程
 
@@ -1274,14 +1430,10 @@
 4. S4 读本段最近 5 条消息，补中文译文，上传图片 〔无界面〕
 5. S5 请 DeepSeek 写一两句总结 〔无界面〕
 6. S6 按接法把卡片发到店铺对应的群 〔无界面〕
-7. S7 成员在飞书群里点卡片上的「认领」 〔无界面〕
-8. S8 没登录时先登录，登录后回到卡片链接 〔界面：Web 登录页｜src/app/(auth)/login/login-form.tsx〕
-9. S9 当前商户不是卡片所属商户时自动切换（API-AUTH-007） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/card-landing.tsx〕
-10. S10 带版本认领并提示「已认领」（API-CONV-004） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/card-landing.tsx、src/app/(app)/wb/conversation-pane.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S1–S10
+> 分支未与用户逐类核对：S1–S6
 
 ##### S1 进入待认领
 
@@ -1335,21 +1487,63 @@
 | 失败 | 应用凭证失效 | 记失败，设置页显示凭证已失效 | 迁移 ENT-FeishuDelivery queued→failed；字段 feishu_integration.status；§15 凭证、权限、机器人不在群里、签名错误直接记失败 | 不测：替身凭证不会失效，代码仓 feishu.test.ts 覆盖 |
 | 失败 | 机器人不在群里或签名不对 | 不重试，记失败，设置页显示原因 | 迁移 ENT-FeishuDelivery queued→failed；§15 凭证、权限、机器人不在群里、签名错误直接记失败 | TC-FEISHU-003 |
 
-##### S8 登录
+#### 待决策
+
+无。
+
+另见：§7 飞书推送（本组表结构 2026-10-16 用户确认直接上线；§28 真实飞书只做过只读校验
+
+#### 关联
+
+- **契约锚点**：API-SET-017；API-SET-024；ENT-FeishuDelivery；ENT-FeishuTarget；迁移 ENT-FeishuDelivery [*]→queued；迁移 ENT-FeishuDelivery queued→sent；ADR-015
+- **上游**：FLOW-INBOUND、FLOW-AI-DRAFT、FLOW-FEISHU-SETUP、FLOW-TEAM、FLOW-WB-HANDLE
+- **下游**：FLOW-FEISHU-CLAIM
+- **守住的不变量**：INV-FEISHU-003、INV-FEISHU-002
+- **不在本链路的错误**：/errors/forbidden、/errors/not-found、/errors/not-allowed、/errors/platform-credentials、/errors/platform、/errors/platform-timeout
+
+| 步骤 | 位置 |
+| --- | --- |
+| S1–S2 | `src/server/feishu/deliver.ts#queueFeishuCard`；`src/server/conversations/ingest.ts#runFollowUp`；`src/server/ai/draft.ts#handoff`；`src/server/conversations/jobs.ts#remindUnclaimed`；`src/server/team/service.ts#disableMember`；`src/server/conversations/actions.ts#unclaim` |
+| S3 | `src/server/feishu/deliver.ts#deliverFeishuCard` |
+| S4–S5 | `src/server/feishu/content.ts#cardContent`；`src/server/feishu/card.ts#conversationCard` |
+| S6 | `src/server/feishu/deliver.ts#sendCard`；`src/server/feishu/client.ts#liveFeishu` |
+
+### FLOW-FEISHU-CLAIM · 从飞书卡认领
+
+#### 概要
+
+- **执行者**：飞书群里的成员（ROLE-Agent）
+- **触发**：在飞书群里点待认领卡或超时卡上的「认领」
+- **进入条件**：飞书群里有这个会话的待认领卡或超时卡
+- **结果**：在工作台认领这个会话并提示「已认领」
+- **不管**：卡片推送与内容；飞书登录、在飞书里回复买家
+
+#### 主流程
+
+1. S1 成员在飞书群里点卡片上的「认领」 〔无界面〕
+2. S2 没登录时先登录，登录后回到卡片链接 〔界面：Web 登录页｜src/app/(auth)/login/login-form.tsx〕
+3. S3 当前商户不是卡片所属商户时自动切换（API-AUTH-007） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/card-landing.tsx〕
+4. S4 带版本认领并提示「已认领」（API-CONV-004） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/card-landing.tsx、src/app/(app)/wb/conversation-pane.tsx〕
+
+#### 分支
+
+> 分支未与用户逐类核对：S1–S4
+
+##### S2 登录
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 商户要求两步验证而本人没开 | 先在账号安全页开启，开好回到卡片链接 | `/errors/two-factor-required`；API-AUTH-008 | TC-FEISHU-014 |
 | 边界 | 本人开了两步验证 | 输验证码后回到卡片链接 | API-AUTH-008 | TC-FEISHU-014 |
 
-##### S9 切换商户
+##### S3 切换商户
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 失败 | 本人不是卡片所属商户的启用成员 | 403 `/errors/forbidden`〔提示：看不到这个会话〕 | `/errors/forbidden`；API-AUTH-007 | TC-FEISHU-015 |
 | 边界 | 本人是该商户的启用成员 | 自动切换并提示已切换，再接着认领 | API-AUTH-007 | TC-FEISHU-015 |
 
-##### S10 认领
+##### S4 认领
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1364,24 +1558,20 @@
 
 无。
 
-另见：§7 飞书推送（本组表结构 2026-10-16 用户确认直接上线；§28 真实飞书只做过只读校验
+另见：无
 
 #### 关联
 
-- **契约锚点**：API-SET-017；API-SET-024；API-CONV-004；API-AUTH-007；ENT-FeishuDelivery；ENT-FeishuTarget；迁移 ENT-FeishuDelivery [*]→queued；迁移 ENT-FeishuDelivery queued→sent；ADR-015
-- **上游**：FLOW-INBOUND、FLOW-AI-DRAFT、FLOW-FEISHU-SETUP、FLOW-TEAM、FLOW-WB-HANDLE
+- **契约锚点**：API-CONV-004；API-AUTH-007
+- **上游**：FLOW-FEISHU-CARD
 - **下游**：FLOW-WB-HANDLE
-- **守住的不变量**：INV-FEISHU-003、INV-FEISHU-002
-- **不在本链路的错误**：/errors/not-allowed、/errors/validation、/errors/platform-credentials、/errors/platform、/errors/platform-timeout
+- **守住的不变量**：—
+- **不在本链路的错误**：/errors/not-allowed、/errors/validation
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1–S2 | `src/server/feishu/deliver.ts#queueFeishuCard`；`src/server/conversations/ingest.ts#runFollowUp`；`src/server/ai/draft.ts#handoff`；`src/server/conversations/jobs.ts#remindUnclaimed`；`src/server/team/service.ts#disableMember`；`src/server/conversations/actions.ts#unclaim` |
-| S3 | `src/server/feishu/deliver.ts#deliverFeishuCard` |
-| S4–S5 | `src/server/feishu/content.ts#cardContent`；`src/server/feishu/card.ts#conversationCard` |
-| S6 | `src/server/feishu/deliver.ts#sendCard`；`src/server/feishu/client.ts#liveFeishu` |
-| S8 | `src/app/(auth)/login/login-form.tsx#LoginForm`；`src/app/(app)/account/security/account-security-client.tsx#SetupSteps` |
-| S9–S10 | `src/app/(app)/wb/card-landing.tsx#CardLanding` |
+| S2 | `src/app/(auth)/login/login-form.tsx#LoginForm`；`src/app/(app)/account/security/account-security-client.tsx#SetupSteps` |
+| S3–S4 | `src/app/(app)/wb/card-landing.tsx#CardLanding` |
 
 ### FLOW-WB-PRODUCT · 发送店铺商品
 
@@ -1470,29 +1660,25 @@
 | S4 | `src/app/(app)/wb/products-tab.tsx#ProductRow`；`src/server/conversations/actions.ts#sendMessage` |
 | S5 | `src/server/conversations/send.ts#sendOutbound`；`src/server/platforms/shopee.ts#shopeeSendItem`；`src/server/platforms/tiktok.ts#tiktokSendProductCard` |
 
-### FLOW-WB-MEDIA · 发送图片与视频
+### FLOW-WB-MEDIA · 添加图片与视频
 
 #### 概要
 
 - **执行者**：处理这个会话的成员（ROLE-Agent）
-- **触发**：在输入框粘贴、拖入图片或视频，或用附件按钮选文件，再点发送
+- **触发**：在输入框粘贴、拖入图片或视频，或用附件按钮选文件
 - **进入条件**：会话能回复买家
-- **结果**：买家收到图片或视频，时间线可预览与播放
-- **不管**：PDF 等文件、图片编辑
+- **结果**：合规的图片与视频按顺序进附件条并传好，可以发送
+- **不管**：发出与时间线显示；PDF 等文件、图片编辑
 
 #### 主流程
 
 1. S1 粘贴、拖入或选择图片与视频 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
 2. S2 按平台规则检查，合规的按加入顺序放进附件条 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
 3. S3 每个附件加入后立即上传（API-CONV-010） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
-4. S4 点发送：有文字先发文字，再按附件顺序逐条提交（API-CONV-007） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
-5. S5 图片直接调平台发出，视频先显示发送中并排后台任务 〔无界面〕
-6. S6 后台任务把视频传到平台再发出：Shopee 等平台处理完，TikTok 分块上传 〔无界面〕
-7. S7 时间线显示图片或可播放的视频 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S1–S7
+> 分支未与用户逐类核对：S1–S3
 
 ##### S1 加入附件
 
@@ -1521,12 +1707,50 @@
 | 失败 | 图片超过 10 MB 或视频超过 100 MB | 413 `/errors/too-large`〔提示：视频不能超过 100 MB，图片不能超过 10 MB〕 | `/errors/too-large`；API-CONV-010 | TC-CONV-077 |
 | 失败 | 视频不是 MP4、MOV、WebM | 415 `/errors/unsupported-type`〔提示：只支持 JPG、PNG、WebP 图片和 MP4、MOV、WebM 视频〕 | `/errors/unsupported-type`；API-CONV-010 | 无用例 |
 | 边界 | 视频加入附件条 | 浏览器先读出视频的显示宽高，随文件一起上传 | API-CONV-010 | TC-CONV-078 |
-| 边界 | 浏览器 3 秒内读不出宽高 | 不带宽高照常上传，时间线按早先没有宽高的视频显示 | API-CONV-010 | 不测：要构造浏览器解不开的视频，见 S7 没有宽高的分支 |
+| 边界 | 浏览器 3 秒内读不出宽高 | 不带宽高照常上传，时间线按早先没有宽高的视频显示 | API-CONV-010 | 不测：要构造浏览器解不开的视频，见 FLOW-WB-MEDIA-SEND S4 |
 | 失败 | 带的宽高不是 1–8,192 的整数，或只带了一个 | 422 `/errors/validation`〔提示：视频宽高要是 1–8192 的整数，两个要一起给〕 | `/errors/validation`；API-CONV-010 | 不测：代码仓 image.test.ts 覆盖 |
 | 失败 | 上传没成功 | 缩略图标「上传失败」，点一下重新上传 | API-CONV-010；§15 输入框附件 | 无用例 |
 | 边界 | 还有没传完或上传失败的附件 | 发送按钮不可用，跳过它会打乱顺序 | §15 输入框附件 | 无用例 |
 
-##### S4 按顺序发送
+#### 待决策
+
+无。
+
+另见：§28 Shopee 聊天视频上限与 CDN 地址拼法未实测
+
+#### 关联
+
+- **契约锚点**：API-CONV-010
+- **上游**：FLOW-WB-HANDLE
+- **下游**：FLOW-WB-MEDIA-SEND
+- **守住的不变量**：—
+
+| 步骤 | 位置 |
+| --- | --- |
+| S1–S3 | `src/app/(app)/wb/composer-attachments.tsx#useAttachments`；`src/app/(app)/wb/composer-attachments.tsx#AttachmentStrip`；`src/app/(app)/wb/composer-attachments.tsx#videoSize`；`src/lib/attachments.ts#acceptFiles`；`src/app/api/v1/files/route.ts#POST`；`src/server/files/image.ts#videoInfo`；`src/server/files/image.ts#videoDims` |
+
+### FLOW-WB-MEDIA-SEND · 发出图片与视频
+
+#### 概要
+
+- **执行者**：处理这个会话的成员（ROLE-Agent）
+- **触发**：附件条里都传好后点发送
+- **进入条件**：会话能回复买家，附件都已上传
+- **结果**：买家收到图片或视频，时间线可预览与播放
+- **不管**：加入与上传附件、图片编辑
+
+#### 主流程
+
+1. S1 点发送：有文字先发文字，再按附件顺序逐条提交（API-CONV-007） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
+2. S2 图片直接调平台发出，视频先显示发送中并排后台任务 〔无界面〕
+3. S3 后台任务把视频传到平台再发出：Shopee 等平台处理完，TikTok 分块上传 〔无界面〕
+4. S4 时间线显示图片或可播放的视频 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
+
+#### 分支
+
+> 分支未与用户逐类核对：S1–S4
+
+##### S1 按顺序发送
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1538,17 +1762,18 @@
 | 边界 | 附件里有视频 | 视频进了时间线就移出附件条，等它发出或失败后才发下一条，最多等 150 秒 | §15 输入框附件 | TC-CONV-077 |
 | 边界 | 结果未知后再点发送 | 每个附件用自己的发送幂等键，不会发两遍 | API-CONV-007 | 不测：接口幂等由 TC-CONV-020 覆盖 |
 
-##### S5 受理
+##### S2 受理
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | Shopee 会话提交 MOV（含后缀 .mp4 的 QuickTime 文件） | 受理，照常传到 Shopee 发出 | API-CONV-007 | TC-CONV-079 |
+| 失败 | 提交的图片或视频文件不存在 | 422 `/errors/validation`〔提示：图片不存在，请重新上传〕 | `/errors/validation`；API-CONV-007 | 无用例 |
 | 失败 | Shopee 会话提交 WebM 视频 | 415 `/errors/unsupported-type`〔提示：Shopee 只能发 MP4、MOV 视频〕 | `/errors/unsupported-type`；API-CONV-007 | TC-CONV-079 |
 | 失败 | Shopee 会话提交超过 30 MB 的视频 | 413 `/errors/too-large`〔提示：Shopee 视频不能超过 30 MB〕 | `/errors/too-large`；API-CONV-007 | TC-CONV-079 |
 | 失败 | 平台拒收图片 | 502 `/errors/platform`，图片存成失败气泡 | `/errors/platform`；API-CONV-007 | 无用例 |
 | 失败 | 发图片时平台 10 秒没响应 | 504 `/errors/platform-timeout`，图片存成失败气泡 | `/errors/platform-timeout`；API-CONV-007 | 无用例 |
 
-##### S6 传视频到平台
+##### S3 传视频到平台
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1558,7 +1783,7 @@
 | 失败 | TikTok 分块上传失败或拒收视频 | 消息标发送失败，带平台原话，可在气泡点重试 | 迁移 ENT-Message sending→failed「platform_error」；§15 TikTok 发视频 | 不测：代码仓 video-tiktok.test.ts 覆盖 |
 | 边界 | 上传中平台回声先到 | 认作本方出站，不重复显示 | 迁移 ENT-InboundEvent processing→ignored | 不测：代码仓 video-tiktok.test.ts 覆盖 |
 
-##### S7 时间线显示
+##### S4 时间线显示
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1577,19 +1802,18 @@
 
 #### 关联
 
-- **契约锚点**：API-CONV-010；API-CONV-007；API-CONV-015；迁移 ENT-Message [*]→sending；迁移 ENT-Message sending→sent
-- **上游**：FLOW-WB-HANDLE
+- **契约锚点**：API-CONV-007；API-CONV-015；迁移 ENT-Message [*]→sending；迁移 ENT-Message sending→sent
+- **上游**：FLOW-WB-MEDIA
 - **下游**：—
 - **守住的不变量**：—
 - **不在本链路的错误**：/errors/forbidden、/errors/not-found、/errors/conflict、/errors/not-allowed、/errors/ai-unavailable
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1–S3 | `src/app/(app)/wb/composer-attachments.tsx#useAttachments`；`src/app/(app)/wb/composer-attachments.tsx#AttachmentStrip`；`src/app/(app)/wb/composer-attachments.tsx#videoSize`；`src/lib/attachments.ts#acceptFiles`；`src/app/api/v1/files/route.ts#POST`；`src/server/files/image.ts#videoInfo`；`src/server/files/image.ts#videoDims` |
-| S4 | `src/app/(app)/wb/composer.tsx#Composer`；`src/lib/attachments.ts#runPlan` |
-| S4–S5 | `src/server/conversations/actions.ts#sendMessage`；`src/server/conversations/send.ts#queueVideo` |
-| S6 | `src/server/conversations/send.ts#deliverQueuedVideo`；`src/server/platforms/shopee.ts#shopeeSendVideo`；`src/server/conversations/send.ts#shopeeVideoMedia`；`src/server/platforms/tiktok.ts#tiktokSendVideo`；`src/server/conversations/ingest.ts#matchEcho` |
-| S7 | `src/app/(app)/wb/timeline.tsx#Timeline`；`src/app/(app)/wb/timeline.tsx#ChatVideo` |
+| S1 | `src/app/(app)/wb/composer.tsx#Composer`；`src/lib/attachments.ts#runPlan` |
+| S1–S2 | `src/server/conversations/actions.ts#sendMessage`；`src/server/conversations/send.ts#queueVideo` |
+| S3 | `src/server/conversations/send.ts#deliverQueuedVideo`；`src/server/platforms/shopee.ts#shopeeSendVideo`；`src/server/conversations/send.ts#shopeeVideoMedia`；`src/server/platforms/tiktok.ts#tiktokSendVideo`；`src/server/conversations/ingest.ts#matchEcho` |
+| S4 | `src/app/(app)/wb/timeline.tsx#Timeline`；`src/app/(app)/wb/timeline.tsx#ChatVideo` |
 
 ### FLOW-WB-PRETRANSLATE · 发送前预翻译
 
@@ -1836,7 +2060,7 @@
 
 - **契约锚点**：API-DASH-001；API-DASH-007；ENT-DraftReview；ENT-Draft
 - **上游**：FLOW-AI-DRAFT、FLOW-WB-HANDLE
-- **下游**：FLOW-DASHBOARD、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
+- **下游**：FLOW-DASHBOARD、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY
 - **守住的不变量**：—
 - **不在本链路的错误**：/errors/forbidden
 
@@ -2042,7 +2266,7 @@
 
 ### RULE-KB-003 · 资料不足时一律转人工
 
-适用链路：FLOW-AI-DRAFT、FLOW-KB-TEST
+适用链路：FLOW-AI-GENERATE、FLOW-KB-TEST
 
 - IF 模型判定订单事实与资料都不足以回答
 - THEN 不论商户阈值设多少，一律转人工，原因记「置信度低于阈值」
@@ -2051,7 +2275,7 @@
 
 ### RULE-KB-004 · 只有已发布问答按条件参与检索
 
-适用链路：FLOW-AI-DRAFT、FLOW-KB-TEST
+适用链路：FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-KB-TEST
 
 | 问答状态与向量 | 适用站点 | 阶段 | 产品 | 结果 |
 | --- | --- | --- | --- | --- |
@@ -2063,7 +2287,7 @@
 
 ### RULE-KB-005 · 只有已发布、条件对得上的经验卡参与出稿
 
-适用链路：FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-KB-CARD、FLOW-KB-LEARN
+适用链路：FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN
 
 | 卡状态与向量 | 适用站点 | 阶段 | 产品 | 结果 |
 | --- | --- | --- | --- | --- |
@@ -2075,7 +2299,7 @@
 
 ### RULE-KB-006 · 经验卡怎样生效
 
-适用链路：FLOW-KB-CARD、FLOW-KB-LEARN
+适用链路：FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW
 
 | 谁写的 | 新卡还是改已有卡 | 结果 |
 | --- | --- | --- |
@@ -2091,7 +2315,7 @@
 
 ### RULE-KB-007 · Agent 改卡什么时候能直接生效
 
-适用链路：FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
+适用链路：FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY
 
 | 自动生效 | 这张卡今天 Agent 改过 | 商户今天 Agent 直接生效次数 | 结果 |
 | --- | --- | --- | --- |
@@ -2540,7 +2764,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-CONV-012：未处置的草稿保留，关联工单的负责人不变，见 11.1 `unclaim`
 - REQ-CONV-013：推送只带成员消息 ID，入库后由内部任务 `shopee.bundle` 按 ID 拉回，见 12.11
 - REQ-CONV-013：拉不到时卡片提示到卖家中心查看，不影响会话处理
-- REQ-CONV-013：AI 出稿与飞书卡片把记录展开成逐条发言，见 FLOW-AI-DRAFT、FLOW-FEISHU-CARD
+- REQ-CONV-013：AI 出稿与飞书卡片把记录展开成逐条发言，见 FLOW-AI-GENERATE、FLOW-FEISHU-CARD
 - REQ-CONV-014：每店最多列 500 件在售商品，可按名称、商品 ID、卖家 SKU 搜索，见 FLOW-WB-PRODUCT
 - REQ-CONV-014：TikTok 客服接口不支持超链接，TikTok 店只发商品卡
 - REQ-CONV-015：一次最多放 9 个附件，剪贴板同时带文字时按文字粘贴；先发文字再按附件顺序发，某条失败就停下
