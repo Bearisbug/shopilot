@@ -24,6 +24,7 @@ import { useState } from "react";
 import type { Me } from "@/contracts/auth";
 import type { BillingResponse } from "@/contracts/billing";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
+import { Facts } from "@/components/common/facts";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
@@ -110,7 +111,7 @@ export function BillingClient({ me }: { me: Me }) {
       </PageActions>
       <PageHeader
         title="用量与套餐"
-        facts={d ? `${d.subscription.planName} · ${CYCLE_LABEL[d.subscription.cycle]} · 计费周期 ${inTz(d.period.start, tz, "MM-dd")} 至 ${inTz(d.period.end, tz, "MM-dd")}` : " "}
+        facts={d ? <Facts items={[d.subscription.planName, CYCLE_LABEL[d.subscription.cycle], `计费周期 ${inTz(d.period.start, tz, "MM-dd")} 至 ${inTz(d.period.end, tz, "MM-dd")}`]} /> : " "}
       />
       {data.isError ? (
         <ErrorState error={data.error} onRetry={() => data.refetch()} />
@@ -543,7 +544,7 @@ function PlanPanel({ d, tz }: { d: BillingResponse; tz: string }) {
         ))}
         <li>
           <button type="button" onClick={() => openDialog("alerts")} className="state-layer focus-ring flex w-12 flex-col items-center gap-1.5 rounded-md text-xs">
-            <span className="flex size-11 items-center justify-center rounded-full border border-dashed border-input text-muted-foreground">
+            <span className="flex size-11 items-center justify-center rounded-full bg-well text-muted-foreground">
               <PlusIcon className="size-4" />
             </span>
             {d.alerts.recipients.length ? "调整" : "添加"}
