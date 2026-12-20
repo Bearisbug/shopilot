@@ -24,7 +24,7 @@ import {
   type TicketTypesResponse,
 } from "@/contracts/reception";
 import { PageActions } from "@/components/shell/app-shell";
-import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -121,7 +121,7 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
         <div role="table" aria-label="工单类型设置">
           <div role="rowgroup" className="hidden lg:block">
             <div role="row" className={cn(ROW_GRID, "border-b border-border py-2 text-sm font-medium text-muted-foreground")}>
-              <span role="columnheader">类型 · 触发 · 时限来源</span>
+              <span role="columnheader">类型</span>
               <span role="columnheader">商户时限</span>
               <span role="columnheader">默认负责人</span>
               <span role="columnheader">提醒</span>
@@ -138,22 +138,21 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
               return (
                 <li key={r.type} role="row" className={cn(ROW_GRID, "gap-y-3 border-b border-border py-4 last:border-0 lg:items-start")}>
                   <div role="cell" className="col-span-full min-w-0 lg:col-span-1">
+                    {/* 触发方式与时限来源是平台字段名这类低频细节，收进类型名旁的「i」；悬停、键盘聚焦和读屏都能拿到 */}
                     <p className={cn(CONTROL_LINE, "flex-wrap gap-x-2 font-medium")}>
-                      {label}
+                      <span className="inline-flex items-center gap-1.5">
+                        {label}
+                        <HintIcon label={`${label}的触发方式与时限来源`}>
+                          <dl className="grid gap-1 text-pretty [overflow-wrap:anywhere]">
+                            <dt className="font-medium">触发</dt>
+                            <dd>{r.trigger}</dd>
+                            <dt className="mt-1 font-medium">时限来源</dt>
+                            <dd>{r.dueSourceLabel}</dd>
+                          </dl>
+                        </HintIcon>
+                      </span>
                       <UnsavedMark show={changed} />
                     </p>
-                    {/* 小标题一列、内容一列；sm 以下小标题排进行内，把宽度留给内容。平台字段名这类长串可在任意处断行 */}
-                    <dl className="mt-0.5 flex flex-col gap-1 text-xs leading-relaxed">
-                      {[
-                        ["触发", r.trigger],
-                        ["时限来源", r.dueSourceLabel],
-                      ].map(([term, text]) => (
-                        <div key={term} className="text-pretty [overflow-wrap:anywhere] sm:grid sm:grid-cols-[3.5rem_minmax(0,1fr)] sm:gap-x-2">
-                          <dt className="me-1.5 inline text-muted-foreground sm:me-0">{term}</dt>
-                          <dd className="inline">{text}</dd>
-                        </div>
-                      ))}
-                    </dl>
                   </div>
                   <div role="cell" className="min-w-0">
                     <CellLabel>商户时限</CellLabel>

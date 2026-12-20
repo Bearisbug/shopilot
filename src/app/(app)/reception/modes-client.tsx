@@ -121,7 +121,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
 
       {shops.length > 0 && (
         <Panel>
-          <PanelHeader title="放量阶梯" description={`${shops.length} 家店当前所处的阶段；按「影子 → 辅助 → 部分时段自动 → 全店自动」逐步放开，升档由管理员在下方手动保存`} />
+          <PanelHeader title="放量阶梯" description={`${shops.length} 家店当前所处的阶段`} hint="按「影子 → 辅助 → 部分时段自动 → 全店自动」逐步放开，升档由管理员在下方手动保存" />
           {/* 四档：窄屏一档一行，md 起四列，档与档之间一条细线。每档数字一列、文字一列，店名再长也在文字列里换行 */}
           <ol className="grid grid-cols-1 divide-y divide-border md:grid-cols-4 md:divide-x md:divide-y-0">
             {LADDER.map((l) => {
