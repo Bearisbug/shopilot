@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.73 | REQ-OPS-001、PAGE-QUALITY、API-NAV-001、API-QA-001、API-QA-002、API-QA-003、API-QA-004、API-QA-005、API-QA-006、API-QA-007、API-QA-008、API-QA-009、API-QA-010、API-QA-011、API-QA-012、API-QA-013、API-QA-014、API-QA-015 | 质检按周抽，规则全量检查可辅导关闭，复核后自动出学习任务、问题清单与通知 | 功能 |
 | 2026-12-20 | v1.72 | REQ-OPS-002、REQ-DASH-002、ENT-IssueSubcategory、ENT-VocFeature、ENT-VocNeed、ENT-VocCompetitor、ENT-IssueReextractRun、API-VOC-001、API-VOC-020、API-VOC-021、API-VOC-022 | 问题提取一次抽出二级、客户诉求、功能口碑、买家要的功能与竞品，纠错可改二级并回灌提取，旧段可分批重提取 | 功能 |
 | 2026-12-20 | v1.71 | FLOW-VOC、REQ-OPS-002、API-VOC-001、API-VOC-002、API-VOC-003、API-VOC-004、API-VOC-005、API-VOC-006、API-VOC-007、API-VOC-008、API-VOC-009、API-VOC-010、API-DASH-008、API-NAV-001、PAGE-VOC、PAGE-VOC-SHARE、REQ-SET-002、REQ-DASH-005 | 买家之声改按每千单发货判突增，突增交给负责团队，可出专题、带遮蔽原话分享并每周一推送 | 功能 |
 | 2026-12-20 | v1.70 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-AI-CARD、FLOW-WB-PRODUCT、FLOW-DASHBOARD、API-CONV-004、API-CONV-007、API-CONV-015、API-SET-024、API-DASH-001 | 非功能需求补四条容错供失败分支引用，认领、发消息、重发与飞书测试卡按代码补齐错误，两处疑似缺陷记为待确认 | 文档 |
@@ -2679,7 +2680,23 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-AI-005：超量策略为「停止」时跳过出稿，转人工原因记「用量上限」
 - REQ-AI-005：无对外 API，见 11.2 `create` 守卫与 §16「额度临界时并发出稿」，策略由 `API-BILL-005` 设置
 - REQ-KB-006：无对外 API，见 12.8，依据经 `API-CONV-002` 返回工作台
-- REQ-OPS-001：质检取真实会话。每人每日默认抽五段，团队每日最多四十段。只为正常商户做事实初判。同一样本十分钟内只发起一次，手动和定时共用这个限制。每十分钟检查一次，按商户当地日期抽取已结算的会话。所有商户每轮合计最多初判二十条，失败保留未检状态，不自动重复计费。平台规则与事实复核分列，首版用于辅导，不自动扣分。组长限负责的店铺，管理员限当前商户。记录复核对象、结论、依据、复核人和时间。
+- REQ-OPS-001：质检取真实会话，按周抽样。每周一中午（商户当地时间）抽上一周（周一至周日）结束的会话段，每名客服 5 段，每家店的 AI 5 段，只补最近 2 周。数值集中在 `src/contracts/quality.ts`
+- REQ-OPS-001：每位复核人每周最多复核 40 段。复核人按启用的组长数算，没有组长时按管理员数，至少算 1 人。随机抽样先占名额，剩下的名额最多补 10 段重点抽查
+- REQ-OPS-001：一周结束满 12 小时才抽那一周。「12 小时未回复」要看买家最后一句之后 12 小时内有没有回复，周日深夜结束的段要到周一中午才能判定，提前抽会漏判或错判
+- REQ-OPS-001：AI 全自动回复、段内没有成员回复的会话段按店铺归到「这家店的 AI」，同样随机抽。被抽对象是 AI 时，归属只能选「知识错了或缺了」或「AI 没按知识回答」
+- REQ-OPS-001：重点抽查有三种原因：买家在本店 30 天内有一笔达到金额门槛的订单、这段转过人工、买家之声突增时加抽。重点抽查只用来找问题，不进合格率和「AI 对人工」对比
+- REQ-OPS-001：平台规则对所有结束满 12 小时的会话段检查，不论是否抽中，命中即记一条命中记录、立即生效，不用复核。每轮最多查 300 段，首次从 14 天前查起
+- REQ-OPS-001：客服发出的命中通知本人和负责该店的组长；AI 发出的通知管理员，提示检查这家店的接待设置；没人回复的「12 小时未回复」通知组长
+- REQ-OPS-001：组长或管理员可以把客服的命中标成「已一对一辅导」，命中随之关闭；也可以报「规则判错」，命中改成误判，不再计数并写审计。客服可以对本人的命中点「觉得判错了？告诉组长」，通知组长
+- REQ-OPS-001：复核选了答错和归属后自动执行一次：归到知识的，用复核人身份调 `API-CONV-018` 生成学习任务；归到 AI 的，记进 AI 问题清单并通知管理员；归到本人的通知这位客服，附说明和对照的问答
+- REQ-OPS-001：归到团队的只记成团队问题，不自动通知。改判换了归属时按新归属再执行一次，之前生成的学习任务和问题保留。生成学习任务失败不影响复核保存，详情上显示失败原因
+- REQ-OPS-001：客服原样发出的 AI 草稿答错时归给 AI，客服只收到一条提示，不记在个人名下
+- REQ-OPS-001：只为正常商户做事实初判。同一样本十分钟内只发起一次，手动和定时共用这个限制。每十分钟检查一次，所有商户每轮合计最多初判二十条，失败保留未检状态，不自动重复计费。没抽中的会话段不做初判
+- REQ-OPS-001：首版用于辅导，不自动扣分，不计入考核。组长限负责的店铺，管理员限当前商户。记录复核对象、结论、依据、复核人和时间。合格率只算随机抽样里复核为答对、答错的样本
+- REQ-OPS-001：概览按会话段结束的那一周算，默认看最近抽过的一周：复核进度（已复核 / 抽中，按每段 1.5 分钟估工时）、合格率、待复核（随机与重点分开）、平台规则命中（客服与 AI 分开）、归属分布、按人
+- REQ-OPS-001：「AI 对人工」取近 4 周随机抽样，被检查的回复是 AI 自动发送或原样发出的 AI 草稿算 AI，人工撰写算人工，改后发出的不进对比。两边给 95% Wilson 区间，区间重叠时写样本还不够分出高低
+- REQ-OPS-001：客服的「我的质检」看近 4 周：被抽检数、合格率、平台规则命中。要你看的（本人命中、确认违规、答错且归到本人）在前，不记在你名下的提示另列。每条可点「我知道了」记已读，有问答依据时可打开那条问答
+- REQ-OPS-001：底栏「质检」给管理员和组长显示待复核数，页签上显示待复核数和未关闭的命中数
 - REQ-OPS-002：买家之声按产品、市场和售后查看，统计限负责店铺；纠错必须保存，重算时剔除误判。已纠正到的类别删除时归入「其他」。仅管理员和组长可追溯原文。专题最多展示从起始周至今（停止后截至停止时）的最近 26 个完整周。对外只分享脱敏汇总，可撤销，不带身份、订单号、原始会话或内部链接。
 - REQ-OPS-002：产品、市场、售后、专题报告可按商户当地日期查看，切页保留时间。已分享的汇总不随筛选改动
 - REQ-OPS-002：按产品类目比较买家明确提到的使用场景，点场景看需求、原话和译文。国家仍可筛选
@@ -4243,7 +4260,7 @@ Agent 运行视图（`API-KB-039`）：
 | `API-SET-024` | `POST /api/v1/feishu/targets/{id}/test` | REQ-FEISHU-002 | — | 200 `{ ok, stub, imageUpload: ok\|failed\|skipped, imageError? }`：同步发一张测试卡片并记一行投递记录（`kind = test`）；应用接法先上传一张测试图片，失败只写进卡片与 `imageError`；审计 `EVT:feishu_test_sent` | 422 `/errors/platform-credentials`；502 `/errors/platform`（签名不对、机器人不在群里等，`detail` 带飞书的原因）；504 `/errors/platform-timeout`；404 `/errors/not-found`；409 `/errors/not-allowed`（还没连飞书，`code: feishu_not_connected`）；403 `/errors/forbidden`（不是管理员） | 不重试；前端超时 40 秒 |
 | `API-NOTIF-001` | `GET /api/v1/notifications` | REQ-NOTIF-001 | `?type=all\|conversation\|ticket\|shop\|usage&cursor=` | `{ items[{ id, type, title, body, link, createdAt, readAt }], unread }` | — | no-store |
 | `API-NOTIF-002` | `POST /api/v1/notifications/read` | REQ-NOTIF-001 | `{ ids[] }` 或 `{ all: true }` | 200 `{ unread }` | — | 幂等 |
-| `API-NAV-001` | `GET /api/v1/nav-summary` | REQ-CONV-002、REQ-TKT-004、REQ-NOTIF-001 | — | `{ counts{ queue, ai, mine, team, done }（与 `API-CONV-001` 同口径，员工的 team 只计平台后台处理的会话）, ticketsBadge(6 小时内到期 + 已超时), shopsAttention（需处理的店数，仅管理员，与 `/shops` 的「需处理」同一判定）, unreadNotifications }` | — | no-store；前端 10 秒轮询 |
+| `API-NAV-001` | `GET /api/v1/nav-summary` | REQ-CONV-002、REQ-TKT-004、REQ-NOTIF-001 | — | `{ counts{ queue, ai, mine, team, done }（与 `API-CONV-001` 同口径，员工的 team 只计平台后台处理的会话）, ticketsBadge(6 小时内到期 + 已超时), shopsAttention（需处理的店数，仅管理员，与 `/shops` 的「需处理」同一判定）, qualityTodo（质检待复核数，同 `API-QA-015`，员工为 0）, unreadNotifications }` | — | no-store；前端 10 秒轮询 |
 | `API-SEARCH-001` | `GET /api/v1/search` | REQ-SEARCH-001 | `q` 去空格后 2 至 100 字。`type` 可选全部、买家、消息、会话、订单或工单。买家查询可带平台和店铺 | 返回会话、仅有订单的买家、订单、工单及各类命中数。只查会话时不含仅有订单的买家。每类最多 20 条，均按当前成员的权限过滤 | 422 `/errors/validation`（关键词或筛选无效） | no-store |
 
 ### 8.11 模拟平台接口（只在 `MOCK_PLATFORM=1` 时挂载）
@@ -4407,6 +4424,31 @@ Agent 运行视图（`API-KB-039`）：
 - **API-DASH-009** 读写考核目标
   - 错误：403 /errors/forbidden、422 /errors/validation
 
+### 质检
+
+角色在服务里校验，路由只要求登录成员。组长限负责的店铺，管理员限当前商户；不在范围内的样本、命中与问题一律 404。
+
+| ID | 方法 路径 | 实现 | 请求 | 响应 | 特有错误 | 幂等 / 缓存 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `API-QA-001` | `GET /api/v1/quality/samples` | REQ-OPS-001 | `?view=todo\|done&weeks=1\|4`（按抽样时间往回算） | `{ view, weeks, items[], counts{ todo, done } }`；每行带抽样来源、重点原因和被抽对象（客服或 AI） | 403 `/errors/forbidden` | no-store |
+| `API-QA-002` | `GET /api/v1/quality/samples/{id}` | REQ-OPS-001 | — | 整段原文、规则命中、初判、被检查回复的来源 `replySource`、改进动作 `followUp`；员工只能看本人已复核的 | 404 `/errors/not-found` | no-store |
+| `API-QA-003` | `PUT /api/v1/quality/samples/{id}/review` | REQ-OPS-001 | `{ version, rule, fact, attribution, note }` | 200 样本详情；保存后按归属执行一次改进动作 | 403 `/errors/forbidden`（自己被抽中）；409 `/errors/conflict`；422 `/errors/validation` | 幂等键可选 |
+| `API-QA-004` | `POST /api/v1/quality/samples/{id}/fact-check` | REQ-OPS-001 | — | 200 样本详情 | 409 `/errors/not-allowed`（已初判，或 `code: fact_recheck_too_soon`） | 幂等键可选 |
+| `API-QA-005` | `POST /api/v1/quality/samples/{id}/read` | REQ-OPS-001 | — | 200 `{ readAt }`；重复调用不改时间 | 404 `/errors/not-found`（不是本人或还没复核） | 幂等 |
+| `API-QA-006` | `GET /api/v1/quality/overview` | REQ-OPS-001 | `?week=yyyy-MM-dd`（某周的周一，不给取最近抽过的一周） | 复核进度、合格率、待复核、规则命中、归属分布、按人、近 4 周与「AI 对人工」区间 | 403 `/errors/forbidden`；422 `/errors/validation` | no-store |
+| `API-QA-007` | `GET /api/v1/quality/mine` | REQ-OPS-001 | — | 本人近 4 周已复核的样本（带已读时间）与本人的平台规则命中 | — | no-store |
+| `API-QA-008` | `GET /api/v1/quality/hits` | REQ-OPS-001 | `?status=open\|all&weeks=1\|4` | `{ items[], counts{ open, total } }`；每条带规则、店铺、发出方、摘录、状态、关闭人和时间 | 403 `/errors/forbidden` | no-store |
+| `API-QA-009` | `GET /api/v1/quality/hits/{id}` | REQ-OPS-001 | — | 这条命中与所在会话段的原文；客服只能看本人的 | 404 `/errors/not-found` | no-store |
+| `API-QA-010` | `POST /api/v1/quality/hits/{id}/coach` | REQ-OPS-001 | — | 200 命中；改成已辅导并关闭 | 403 `/errors/forbidden`（自己的命中）；409 `/errors/not-allowed`（不是客服发出或已关闭） | 幂等键可选 |
+| `API-QA-011` | `POST /api/v1/quality/hits/{id}/report` | REQ-OPS-001 | — | 200 命中；改成误判，写审计 `quality.rule_reported` | 409 `/errors/not-allowed`（已关闭） | 幂等键可选 |
+| `API-QA-012` | `POST /api/v1/quality/hits/{id}/dispute` | REQ-OPS-001 | — | 200 命中；通知负责该店的组长，同一条只记第一次 | 404 `/errors/not-found`（不是本人的） | 幂等 |
+| `API-QA-013` | `GET /api/v1/quality/ai-issues` | REQ-OPS-001 | `?status=open\|resolved` | `{ items[], counts{ open, resolved } }`；每条带买家问题、AI 的回复、复核说明与来源样本 | 403 `/errors/forbidden` | no-store |
+| `API-QA-014` | `POST /api/v1/quality/ai-issues/{id}/resolve` | REQ-OPS-001 | — | 200 问题；标成已处理 | 409 `/errors/not-allowed`（已处理） | 幂等键可选 |
+| `API-QA-015` | `GET /api/v1/quality/summary` | REQ-OPS-001 | — | `{ todo, openHits }`，给底栏和页签；员工两个数都是 0 | — | no-store |
+
+- 服务函数 `addFocusSamples(merchantId, segmentIds, reason)` 给买家之声突增加抽，无对外 API
+- 只收已结束、非回补、买家会话里有本方回复的段，跳过已抽中的。每商户每周最多加 20 段，返回加上的与跳过的段及原因
+
 ### 店铺卖家 SKU 与买家之声
 
 - **API-KB-021** 现有产品清单导入仍检查单次行数和产品总数。
@@ -4523,12 +4565,16 @@ Agent 运行视图（`API-KB-039`）：
 
 ### 质检与买家之声
 
-质检与买家之声用以下十三张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果。时间按各表列出的业务事件记录。
+质检与买家之声用到以下十七张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果和本人的命中。时间按各表列出的业务事件记录。
 
 | 记录 | 唯一性与范围 | 保存内容 | 可见范围 |
 | --- | --- | --- | --- |
-| 抽样日 quality_day | 商户、当地日期组成主键 | 可抽数、已抽数、抽样时间，同一天不重复抽 | 内部汇总 |
-| 质检样本 quality_sample | 每段会话至多一条 | 店铺、会话、回复成员、命中摘录、事实依据与状态、复核结论、复核人与时间、版本 | 含会话内容和姓名，不公开 |
+| 抽样日 quality_day | 商户、当地日期组成主键 | 按天抽样时期的记录，只读保留 | 内部汇总 |
+| 抽样周 quality_week | 商户、当地周一组成主键 | 可抽段数、随机抽中数、重点抽查数、当周复核上限、抽样时间，同一周不重复抽 | 内部汇总 |
+| 质检样本 quality_sample | 每段会话至多一条 | 店铺、会话、被抽对象（客服或 AI）、回复成员、抽样来源与重点原因、命中摘录、事实依据与状态、复核结论、复核人与时间、客服已读时间、改进动作、版本 | 含会话内容和姓名，不公开 |
+| 规则命中 quality_rule_hit | 同一段、同一条消息、同一条规则只记一次 | 店铺、会话段、消息、规则、发出方（客服、AI 或没人回复）、成员、摘录、状态（未关闭、已辅导、误判）、关闭人与时间、客服提出异议的时间 | 经办团队与本人 |
+| 规则检查进度 quality_rule_scan | 每商户一行 | 已检查到的会话段结束时间 | 内部 |
+| AI 问题 quality_ai_issue | 每条样本至多一条 | 店铺、来源样本、会话段、被检查的消息、买家问题、AI 的回复、回复来源、复核说明、状态、记录人与处理人和时间 | 管理员与经办组长 |
 | 归类纠正 voc_correction | 每段会话至多一条 | 类别、二级、是否改产品、产品、是否剔除、经办人和时间 | 经办团队 |
 | 二级类别 issue_subcategory | 同一一级下名称唯一 | 所属一级、名称、顺序 | 管理员维护，组长只读 |
 | 功能清单 voc_feature | 商户、类目、名称唯一 | 产品类目、功能名、顺序 | 管理员维护，组长只读 |
@@ -4767,7 +4813,7 @@ Agent 运行视图（`API-KB-039`）：
 | 账单类别 | `kind` | `billing_statement.kind` | enum | 是 | `subscription` / `topup` / `overage` | — | — |
 | 账单状态 | `status` | `billing_statement.status` | enum | 是 | `paid` / `failed`（模拟支付，创建即终态） | — | — |
 | 账单开票资料 | `invoiceInfo` | `billing_statement.invoice_info` | jsonb | 否 | 生成账单时商户开票资料的快照；之后改资料不影响已生成账单 | — | 高 |
-| 通知事件 | `event` | `notification_rule.event` | enum | 是 | `unclaimed_timeout` / `handoff` / `auth_expiring` / `shop_disconnected` / `platform_metric_low` / `ticket_due_soon` / `ticket_overdue` / `ticket_assigned` / `usage_threshold` / `agent_autoapply_paused`（迁移 0018 起） / `voc_spike` | — | — |
+| 通知事件 | `event` | `notification_rule.event` | enum | 是 | `unclaimed_timeout` / `handoff` / `auth_expiring` / `shop_disconnected` / `platform_metric_low` / `ticket_due_soon` / `ticket_overdue` / `ticket_assigned` / `usage_threshold` / `agent_autoapply_paused`（迁移 0018 起）/ `quality_rule_hit` / `quality_result` / `quality_ai_issue`（质检，本轮起）/ `voc_spike` | — | — |
 | 通知类型 | `type` | `notification.type` | enum | 是 | `conversation` / `ticket` / `shop` / `usage` / `team` / `voc` | — | — |
 | 通知去重键 | — | `notification.dedupe_key` | text | 是 | `<event>:<对象 ID>:<阈值>`；同成员同键 10 分钟内只建一条 | — | — |
 | 审计操作人来源 | `actorSource` | `audit_log.actor_source` | enum | 是 | `page` / `system` / `webhook` | — | — |
@@ -5009,6 +5055,9 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-VOC-007` | ✓ | 本人 | — | 改建议和定稿限管理员与生成这份专题的组长 |
 | `API-VOC-003` | ✓ | — | — | 改问题类别的归属团队只给管理员，聚类建议确认后新建类别走 `API-DASH-004` |
 | `API-VOC-021`、`API-VOC-022` | ✓ | — | — | `reception.manage`：二级与功能清单只给管理员维护 |
+| `API-QA-001`、`API-QA-003`、`API-QA-004`、`API-QA-006`、`API-QA-008`、`API-QA-010`、`API-QA-011`、`API-QA-013`、`API-QA-014` | ✓ | 范围 | — | 质检复核只给管理员与组长，在服务里校验；自己被抽中的样本、自己的命中不能自己判 |
+| `API-QA-002`、`API-QA-009` | ✓ | 范围 | 本人 | 员工只看本人已复核的样本与本人的命中 |
+| `API-QA-005`、`API-QA-007`、`API-QA-012`、`API-QA-015` | 本人 | 本人 | 本人 | 本人的结果、已读与异议；底栏计数员工为 0 |
 | `API-KB-029`、`API-KB-030`、`API-KB-031`、`API-KB-032`、`API-KB-033`、`API-KB-034`、`API-KB-035`、`API-KB-036`、`API-KB-037`、`API-KB-038`、`API-KB-039`、`API-KB-040`、`API-KB-041`、`API-KB-042`、`API-KB-043` | ✓ | ✓ | — | `knowledge.manage`；经验卡全商户共享，组长可写卡、审核与发布；学习任务带买家对话，组长只看负责店铺的任务（同工作台范围） |
 | `API-KB-044` | ✓ | — | — | `reception.manage`：恢复自动生效只给管理员 |
 | `API-KB-045` | ✓ | ✓ | — | `knowledge.manage`；周指标是全商户口径，只有比率与样本数，不含会话 |
@@ -6556,6 +6605,7 @@ sequenceDiagram
 | `PAGE-DASHBOARD` | `/dashboard`（`?tab=`、`?range=` 或 `?from=&to=`、`&shopId=`） | 管理员、组长 | `API-DASH-001`、`API-DASH-002`、`API-DASH-003`、`API-DASH-004`、`API-DASH-005`、`API-DASH-006`、`API-DASH-007`、`API-KB-045` | 原「看板」改名「数据」已实现；8 个主题页签与店铺筛选排第二批待实现，详见表下 |
 | `PAGE-VOC` | `/voc`，页签 `?tab=product \| market \| aftersale \| topics`，选中突增 `&spike=` | 管理员、组长 | `API-VOC-001`、`API-VOC-002`、`API-VOC-003`、`API-VOC-004`、`API-VOC-005`、`API-VOC-006`、`API-VOC-007`、`API-VOC-008`、`API-VOC-009`、`API-VOC-010`、`API-CONV-018` | 区块顺序见表下「买家之声页」；组长没分配店铺时显示专门空状态 |
 | `PAGE-VOC-SHARE` | `/voc-share/<token>` | 公开，持有效链接 | — | 链接不存在、分享已停止时只说明原因 |
+| `PAGE-QUALITY` | `/quality`（`?tab=review \| hits \| overview \| mine \| rules`、`&view=`、`&weeks=`、`&sample=`） | 管理员、组长；员工只有「我的质检」 | `API-QA-001`、`API-QA-002`、`API-QA-003`、`API-QA-004`、`API-QA-005`、`API-QA-006`、`API-QA-007`、`API-QA-008`、`API-QA-009`、`API-QA-010`、`API-QA-011`、`API-QA-012`、`API-QA-013`、`API-QA-014`、`API-QA-015` | 页签带待复核数与未关闭命中数；还没抽到、都复核完、本周没有命中各有空态；命中卡片可展开原文；概览样本不足时「AI 对人工」写区间重叠、分不出高低；员工的命中卡给「觉得判错了？告诉组长」 |
 | `PAGE-RECEPTION` | `/reception` | 管理员 | `API-RCP-001`、`API-RCP-002` | Shopee 店 auto 置灰附原因 |
 | `PAGE-RECEPTION-HOURS` | `/reception/hours` | 管理员 | `API-RCP-001`、`API-RCP-003` | 关键词满 30 个 |
 | `PAGE-RECEPTION-PROMPTS` | `/reception/prompts` | 管理员 | `API-RCP-001`、`API-RCP-004`、`API-RCP-005`、`API-RCP-008`、`API-RCP-009`、`API-RCP-010` | 护栏只读；快捷回复编辑弹窗按语言分页签增删版本，同一语言只能一个，「语言版本」下拉按 RULE-KB-009 列可选语言，已写好的版本保留 |
@@ -7196,6 +7246,7 @@ flowchart LR
 | `shopee.bundle` | Shopee 常见问题记录入库后入队；历史补拉脚本 `scripts/shopee-bundles.ts` | `singletonKey = 消息 ID` | 1 分钟 | 超时与 5xx 重试 4 次指数退避（起步 15 秒）；授权失效、无权限、参数错、查不到直接记取不到 | 同上 |
 | `message.video_send` | `API-CONV-007` 发视频后入队 | `singletonKey = 消息 ID` | 10 分钟 | 不重试，失败记发送失败，客服点重试（`API-CONV-015`） | 同上 |
 | `issue.extract` | 每 10 分钟；历史补算脚本 `scripts/issues-backfill.ts --from --to [--merchant] [--rate] [--force]` | 单实例；每轮 ≤ 50 段，并发 4 | 10 分钟 | 不重试，没提取上的段下轮再取；不计商户出稿用量 | 同上 |
+| `quality.sweep` | 每 10 分钟 | 单实例；逐商户补抽到期的周、检查 ≤ 300 段的平台规则，再给全部商户合计 ≤ 20 条样本做事实初判 | 10 分钟 | 不重试；抽样或规则检查出错的商户下轮再做，不影响其他商户 | 同上 |
 | `draft.compare` | 每 10 分钟（每小时第 3、13、23、33、43、53 分钟）；历史补算脚本 `scripts/draft-compare-backfill.ts --from --to [--merchant] [--rate]` | 单实例；每轮 ≤ 50 份，并发 4 | 10 分钟 | 不重试，没比上的下轮再取；不计商户出稿用量 | 同上 |
 | `learning.pick` | 每天 19:20 UTC | 单实例；每商户 ≤ 20 段 | 10 分钟 | 不重试，第二天再挑；已有任务的段不再挑 | 同上 |
 | `card.review` | 每天 19:40 UTC | 单实例；每商户 ≤ 10 张卡，建体检任务后排 `learning.analyze` | 10 分钟 | 不重试，第二天再体检；同一张卡一天只建一个任务 | 同上 |
@@ -8716,6 +8767,17 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   When 主管保存复核后客服打开本人的质检
   Then 可以看到结论和依据，客服不能改判
   And 同一样本十分钟内不会重复发起事实初判
+
+场景: 平台规则全量检查与辅导 (REQ-OPS-001)
+  Given 一段没被抽中的会话里客服发了 WhatsApp 号码，结束已满 12 小时
+  When 质检定时任务跑完一轮
+  Then 「平台规则命中」页签出现这条命中，客服本人和组长各收到一条通知
+  And 组长点「已一对一辅导」后命中关闭，不再计入未关闭数
+
+场景: 复核归属触发改进动作 (REQ-OPS-001)
+  Given 一条 AI 全自动回复的样本被判答错
+  When 组长选「AI 没按知识回答」并保存
+  Then AI 问题清单多一条，管理员收到通知，详情显示改进动作
 
 场景: 按颜色区分同一产品 (REQ-KB-007)
   Given 管理员设置 MEET 2 属于 MEET 系列和网络摄像头类目

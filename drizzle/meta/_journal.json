@@ -211,6 +211,13 @@
       "when": 1797766887765,
       "tag": "0029_voc_ai_facets",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797767285002,
+      "tag": "0030_quality_weekly",
+      "breakpoints": true
     }
   ]
 }

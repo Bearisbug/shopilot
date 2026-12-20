@@ -5,7 +5,7 @@ import { env } from "../env";
 import type { NotificationEvent } from "../merchants/defaults";
 import { sendEmail } from "./outbox";
 
-const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "usage" | "voc"> = {
+const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "usage" | "voc" | "team"> = {
   unclaimed_timeout: "conversation",
   handoff: "conversation",
   auth_expiring: "shop",
@@ -17,6 +17,9 @@ const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "u
   usage_threshold: "usage",
   agent_autoapply_paused: "usage",
   voc_spike: "voc",
+  quality_rule_hit: "team",
+  quality_result: "team",
+  quality_ai_issue: "team",
 };
 
 export async function notify(
