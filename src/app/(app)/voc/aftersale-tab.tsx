@@ -1,8 +1,8 @@
 "use client";
 
 // 售后页签（PAGE-VOC，FLOW-VOC）：给客服组长看。先看变化，再看结构，再看产品：
-// 四张统计卡 → ① 哪里变了（突增列表与详情、问题率前几位、分母说明）→ ② 问题结构（占比对前 4 周、「其他」的聚类建议）→ ③ 产品 × 问题类别（按问题率着色）。
-// 点类别名看原文（AI 线可换成二级抽屉），点格子或问题率前几位的名称打开格子抽屉。只读 API-VOC 概览的数据，不另算口径。
+// 四张统计卡 → ① 哪里变了（突增列表与详情、问题率前几位、分母说明）→ ② 问题结构（占比对前 4 周、「其他」的聚类建议）→ ③ 产品 × 问题类别（按问题率着色）→ 客户诉求。
+// 点类别名打开二级抽屉（aftersale-facets.tsx，从那里再看原文），点格子或问题率前几位的名称打开格子抽屉。只读 API-VOC 概览的数据，不另算口径。
 import { EyeIcon, LayoutGridIcon, LightbulbIcon, ListChecksIcon, MessageSquareTextIcon, PieChartIcon, TrendingUpIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { SpikePanel, TeamSelect, spikeRule } from "./spike-panel";
 import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, VocPanel } from "./voc-parts";
 import { cellName, fmtRate, pct, structureRows, type Evidence, type VocNames } from "./voc-lib";
 import { spanText } from "./voc-range";
+import { AppealsPanel, SubcategorySheet } from "./aftersale-facets";
 
 /** 产品 × 类别矩阵最多列几类（按时段内段数取前几） */
 const MATRIX_CATEGORIES = 6;
@@ -35,13 +36,12 @@ type Props = {
   /** 管理员：能改类别交给哪个团队，能把聚类建议新建为问题类别 */
   canManage: boolean;
   onEvidence: (e: Evidence) => void;
-  /** 点问题结构里的类别名；不传时直接看这类的原文（AI 线挂二级抽屉时传进来） */
-  onCategory?: (categoryId: string) => void;
 };
 
-export function AftersaleTab({ d, names, query, canManage, onEvidence, onCategory }: Props) {
+export function AftersaleTab({ d, names, query, canManage, onEvidence }: Props) {
   const [cell, setCell] = useState<Cell | null>(null);
   const [clusters, setClusters] = useState(false);
+  const [sub, setSub] = useState<string | null>(null);
   const t = d.totals;
   const confirmed = d.spikes.filter((s) => s.state === "confirm").length;
   const other = d.structure?.find((r) => d.filters.categories.find((c) => c.id === r.categoryId)?.builtin);
@@ -92,10 +92,21 @@ export function AftersaleTab({ d, names, query, canManage, onEvidence, onCategor
       >
         <TopRates d={d} names={names} onCell={setCell} />
       </SpikePanel>
-      <StructurePanel d={d} names={names} canManage={canManage} onCategory={onCategory ?? ((categoryId) => onEvidence({ categoryId }))} onClusters={() => setClusters(true)} />
+      <StructurePanel d={d} names={names} canManage={canManage} onCategory={setSub} onClusters={() => setClusters(true)} />
       <MatrixPanel d={d} names={names} onCell={setCell} />
       <CellSheet cell={cell} d={d} names={names} onClose={() => setCell(null)} onEvidence={onEvidence} />
       <ClusterDialog open={clusters} onOpenChange={setClusters} query={query} canManage={canManage} />
+      <AppealsPanel query={query} />
+      <SubcategorySheet
+        query={query}
+        categoryId={sub}
+        names={names}
+        onClose={() => setSub(null)}
+        onEvidence={(categoryId) => {
+          setSub(null);
+          onEvidence({ categoryId });
+        }}
+      />
     </div>
   );
 }
@@ -205,7 +216,7 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
       <PanelHead
         icon={ListChecksIcon}
         title="② 问题结构"
-        description={`问题类别的占比，${one ? `本周对前 ${VOC_SPIKE.baseline} 周均值` : `这段时间对开始前 ${VOC_SPIKE.baseline} 周的均值`}；变化达到 ${VOC_SHARE_DELTA_PP} 个百分点标「变了」。占比只说明结构变了：某类占比升，可能是它真变多，也可能是别的类变少，要回到问题率核对。点类别名看原文。`}
+        description={`问题类别的占比，${one ? `本周对前 ${VOC_SPIKE.baseline} 周均值` : `这段时间对开始前 ${VOC_SPIKE.baseline} 周的均值`}；变化达到 ${VOC_SHARE_DELTA_PP} 个百分点标「变了」。占比只说明结构变了：某类占比升，可能是它真变多，也可能是别的类变少，要回到问题率核对。点类别名看二级拆分和原文。`}
       />
       {rows.length === 0 && !rest ? (
         <p className="text-sm text-muted-foreground">这段时间没有计入统计的问题。</p>
@@ -230,7 +241,7 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
                 return (
                   <TableRow key={r.categoryId} className={cn(STACK.row, "@max-3xl:grid-cols-2 @sm:@max-3xl:grid-cols-4")}>
                     <TableCell className="col-span-full pl-0 whitespace-normal @3xl:min-w-32">
-                      <NameButton text={names.category(r.categoryId)} label={`看「${names.category(r.categoryId)}」`} onClick={() => onCategory(r.categoryId)} />
+                      <NameButton text={names.category(r.categoryId)} label={`查看「${names.category(r.categoryId)}」的二级拆分`} onClick={() => onCategory(r.categoryId)} />
                     </TableCell>
                     {cells(r, r.changed)}
                     <TableCell className="pr-0 text-right">

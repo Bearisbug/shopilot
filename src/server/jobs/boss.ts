@@ -53,6 +53,8 @@ export const QUEUES = {
   "merchant.purge": { policy: "stately" as const, expireInSeconds: 1800, retryLimit: 0 },
   // 看板问题提取：每轮最多 50 段、4 路并发，每段 AI 限时 15 秒
   "issue.extract": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
+  // 历史重提取：每批 50 段、逐段限速；按运行 id 去重（一个运行同时最多一批在跑、一批在排）
+  "issue.reextract": { policy: "stately" as const, expireInSeconds: 900, retryLimit: 0 },
   // AI 草稿与人工回复对比：每轮最多 50 份、4 路并发，每份 AI 限时 15 秒
   "draft.compare": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // 会话学习：每个任务一次分析（DeepSeek 60 秒 + 内部测试或复测的模拟出稿），失败记到任务上由审核人重新分析，任务本身不重试

@@ -130,9 +130,11 @@ export type VocSegmentQuery = z.infer<typeof vocSegmentQuery>;
 export const vocTopicReportQuery = z.object(dates).superRefine(checkDates);
 export type VocTopicReportQuery = z.infer<typeof vocTopicReportQuery>;
 
-/** 纠错：给出改成的类别、产品（null = 未识别产品）、是否不是买家的问题；和 AI 原标签相同的项不记，全部相同等于撤销 */
+/** 纠错：给出改成的类别、二级、产品（null = 未识别产品）、是否不是买家的问题；和 AI 原标签相同的项不记，全部相同等于撤销 */
 export const vocCorrectionBody = z.object({
   categoryId: uuid.optional(),
+  /** 二级：必须是改后一级下的；不给时二级沿用 AI 的（改了一级则为未细分） */
+  subcategoryId: uuid.optional(),
   productId: uuid.nullable().optional(),
   notBuyer: z.boolean().default(false),
 });
@@ -314,7 +316,7 @@ export type VocOverview = {
   coverage?: VocCoverage;
 };
 
-export type VocCorrectionView = { categoryId: string | null; productSet: boolean; productId: string | null; notBuyer: boolean; by: string | null; at: string };
+export type VocCorrectionView = { categoryId: string | null; subcategoryId?: string | null; productSet: boolean; productId: string | null; notBuyer: boolean; by: string | null; at: string };
 export type VocSegmentItem = {
   /** 仅在按场景或顾虑查看原文时展示与筛选直接对应的买家消息 */
   buyerQuote?: { text: string; translation: string | null };
@@ -329,9 +331,11 @@ export type VocSegmentItem = {
   summary: string | null;
   /** 现在算在哪：纠错后的标签；notBuyer 的段不在统计里 */
   categoryId: string;
+  /** 纠错后的二级；为空是未细分 */
+  subcategoryId?: string | null;
   productId: string | null;
   /** AI 与自动认产品给的原标签 */
-  auto: { categoryId: string; productId: string | null };
+  auto: { categoryId: string; productId: string | null; subcategoryId?: string | null };
   correction: VocCorrectionView | null;
 };
 export type VocSegmentList = { items: VocSegmentItem[]; nextCursor: number | null; total: number };

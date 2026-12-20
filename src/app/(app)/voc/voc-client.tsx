@@ -22,6 +22,7 @@ import { num } from "../dashboard/dashboard-lib";
 import { AftersaleTab } from "./aftersale-tab";
 import { EvidenceSheet } from "./evidence-sheet";
 import { MarketTab } from "./market-tab";
+import { ProductFacets } from "./product-facets";
 import { ProductTab } from "./product-tab";
 import { ShareDialog, type ShareTarget } from "./share-dialog";
 import { sharesQuery } from "./shares-panel";
@@ -163,7 +164,7 @@ export function VocClient({ me }: { me: Me }) {
             ) : (
               <>
                 <TabsContent value="product">
-                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} canManageProducts={me.active.permissions.includes("products.manage")} canManage={canManage} />
+                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} canManageProducts={me.active.permissions.includes("products.manage")} canManage={canManage} insightPanels={<ProductFacets query={query} names={names} />} />
                 </TabsContent>
                 <TabsContent value="market">
                   {marketWaiting ? <PanelSkeleton rows={5} /> : <MarketTab d={d} names={names} query={query} onMarket={(code) => params.setFilter({ market: code })} onEvidence={params.openEvidence} />}

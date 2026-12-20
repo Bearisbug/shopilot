@@ -1,12 +1,31 @@
 // 看板「问题提取」：会话段里买家停止发言 30 分钟后，由 DeepSeek 写一句中文问题总结并归到商户的一个问题类别；
+// 同一次调用里还抽出二级类别、客户诉求，以及买家之声用的功能口碑、买家要的功能、竞品（FLOW-VOC、REQ-OPS-002）。
 // 买家之后又发言，再停 30 分钟会重新提取。与飞书卡片的 AI 总结一样不计入商户的出稿用量。
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { charCount } from "@/contracts/reception";
-import { ISSUE_OTHER, ISSUE_SUMMARY_MAX, type IssueCategory } from "@/contracts/issues";
-import { chat, parseJson } from "@/server/ai/client";
+import {
+  EMPTY_FACETS,
+  ISSUE_APPEALS,
+  ISSUE_APPEAL_CODES,
+  ISSUE_EXTRACT_VERSION,
+  ISSUE_OTHER,
+  ISSUE_SUMMARY_MAX,
+  type CompetitorLean,
+  type FeatureAttitude,
+  type IssueAppeal,
+  type IssueCategory,
+  type IssueFacets,
+  type IssueSubcategory,
+  type NeedVerdict,
+} from "@/contracts/issues";
+import { VOC_FACET_LIMITS } from "@/contracts/voc-facets";
+import { chat, parseJson, type ChatMessage } from "@/server/ai/client";
 import { db, schema } from "@/server/db/client";
 import { transcript } from "@/server/feishu/content";
+import { keywordTerms } from "@/server/knowledge/retrieve";
 import { categoriesOf, otherCategoryId } from "./categories";
+import { facetKey, featuresOf, recentCompetitors, recentNeeds, resolveCompetitors, resolveNeeds, subcategoriesOf, type FeatureRef } from "./catalog";
+import { getRecentCorrectionsForPrompt, type CorrectionExample } from "./correction-examples";
 
 const G = schema.segment;
 const M = schema.message;
@@ -19,6 +38,18 @@ const SWEEP_CONCURRENCY = 4;
 const SWEEP_DAYS = 8;
 /** 给 AI 看的最近消息条数 */
 const TRANSCRIPT_MESSAGES = 30;
+/** 提示词里带的人工纠错示例、已有需求与竞品、问答参考的条数 */
+const PROMPT_EXAMPLES = 8;
+const PROMPT_NEEDS = 40;
+const PROMPT_COMPETITORS = 40;
+const PROMPT_QA = 3;
+/** 问答参考：买家原话切出的关键词最多取几个，一条问答至少命中几个才算相关 */
+const QA_TERMS = 16;
+const QA_MIN_HITS = 2;
+/** 模型输出上限：总结、类别之外还有功能、需求、竞品与原话 */
+const MAX_TOKENS = 700;
+const NAME_MAX = 40;
+const QUOTE_MAX = 200;
 
 const squash = (s: string) => s.replace(/[\s（）()、，,]/g, "");
 
@@ -33,27 +64,145 @@ export function parseIssue(content: string, categories: IssueCategory[]): { summ
   return { summary, categoryId: (hit ?? other)!.id };
 }
 
-function prompt(categories: IssueCategory[]): string {
-  return [
-    "你是电商客服数据分析助手。阅读一段买家与店铺的对话，找出买家这次来咨询的主要问题。",
-    '只输出 JSON：{"summary": "…", "category": "…"}。',
-    "summary：一句简体中文，不超过 40 个字，写买家想要什么或遇到了什么问题，例如「买家询问 Tiny 3 是否有现货」；不写买家姓名、订单号、电话、地址。",
-    `category：从下面的类别里选一个最贴切的，原样照抄类别名；都不贴切时选「${ISSUE_OTHER}」。`,
-    `类别：${categories.map((c) => c.name).join("、")}`,
-  ].join("\n");
+/** 一次提取要给 AI 的清单 */
+export type PromptContext = {
+  categories: IssueCategory[];
+  subcategories: IssueSubcategory[];
+  features: FeatureRef[];
+  needs: Array<{ id: string; name: string }>;
+  competitors: Array<{ id: string; name: string; aliases: string[] }>;
+  examples: CorrectionExample[];
+  /** 问答库里和买家原话相关的几条（问：… 答：…） */
+  qa: string[];
+};
+
+/** 模型输出里需求、竞品还只是名字，写库前再换成条目 id */
+export type ParsedExtraction = {
+  summary: string | null;
+  categoryId: string;
+  subcategoryId: string | null;
+  appeal: IssueAppeal;
+  features: IssueFacets["features"];
+  needs: Array<{ name: string; verdict: NeedVerdict; quote: string | null; quoteZh: string | null }>;
+  competitors: Array<{ name: string; aspects: string[]; lean: CompetitorLean; quote: string | null; quoteZh: string | null }>;
+};
+
+const str = (v: unknown, max: number) => {
+  const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+  return t ? [...t].slice(0, max).join("") : null;
+};
+const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : []);
+const oneOf = <T extends string>(v: unknown, xs: readonly T[], fallback: T): T => (typeof v === "string" && (xs as readonly string[]).includes(v) ? (v as T) : fallback);
+
+/**
+ * 完整输出 → 写库的结果。二级只认所选一级下的；诉求不在清单里记 other；功能名按清单（忽略空白、标点、大小写）认，认不出记清单外；
+ * 需求的 verdict 只有在 basis 是 agent（客服在会话里明确说了）或 qa（问答库写了）时才算 cannot，否则一律 unknown（买家问有没有）；
+ * 各项超过上限的截掉，同名的只留第一个
+ */
+export function parseExtraction(content: string, ctx: PromptContext): ParsedExtraction {
+  const base = parseIssue(content, ctx.categories);
+  const j = parseJson(content);
+  const subName = str(j.subcategory, NAME_MAX);
+  const sub = subName ? ctx.subcategories.find((s) => s.categoryId === base.categoryId && facetKey(s.name) === facetKey(subName)) : undefined;
+  const byKey = new Map(ctx.features.map((f) => [facetKey(f.name), f]));
+  const seen = new Set<string>();
+  const once = (k: string) => (k && !seen.has(k) ? (seen.add(k), true) : false);
+  const features = list(j.features).flatMap((f) => {
+    const name = str(f.name, NAME_MAX);
+    if (!name) return [];
+    const hit = byKey.get(facetKey(name));
+    if (!once(`f:${hit?.id ?? facetKey(name)}`)) return [];
+    return [{ id: hit?.id ?? null, name: hit?.name ?? name, attitude: oneOf<FeatureAttitude>(f.attitude, ["ask", "praise", "complain"], "ask") }];
+  });
+  const needs = list(j.needs).flatMap((n) => {
+    const name = str(n.name, NAME_MAX);
+    if (!name || !once(`n:${facetKey(name)}`)) return [];
+    const basis = oneOf(n.basis, ["agent", "qa", "none"], "none");
+    const verdict: NeedVerdict = n.verdict === "cannot" && basis !== "none" ? "cannot" : "unknown";
+    return [{ name, verdict, quote: str(n.quote, QUOTE_MAX), quoteZh: str(n.quote_zh, QUOTE_MAX) }];
+  });
+  const competitors = list(j.competitors).flatMap((c) => {
+    const name = str(c.name, NAME_MAX);
+    if (!name || !once(`c:${facetKey(name)}`)) return [];
+    const aspects = (Array.isArray(c.aspects) ? c.aspects : []).map((a) => str(a, 10)).filter((a): a is string => !!a).slice(0, 3);
+    return [{ name, aspects, lean: oneOf<CompetitorLean>(c.lean, ["us", "them", "none"], "none"), quote: str(c.quote, QUOTE_MAX), quoteZh: str(c.quote_zh, QUOTE_MAX) }];
+  });
+  return {
+    ...base,
+    subcategoryId: sub?.id ?? null,
+    appeal: oneOf<IssueAppeal>(j.appeal, ISSUE_APPEAL_CODES, "other"),
+    features: features.slice(0, VOC_FACET_LIMITS.features),
+    needs: needs.slice(0, VOC_FACET_LIMITS.needs),
+    competitors: competitors.slice(0, VOC_FACET_LIMITS.competitors),
+  };
 }
 
-type ExtractResult = "done" | "no_buyer" | "failed";
+/** 系统提示词。每一节以固定的「标题：」开头，替身按它认清单（client.ts stubIssue） */
+export function prompt(ctx: PromptContext): string {
+  const subsOf = (c: IssueCategory) => ctx.subcategories.filter((s) => s.categoryId === c.id).map((s) => s.name);
+  const featureCats = [...new Set(ctx.features.map((f) => f.category))];
+  const lines = [
+    "你是电商客服数据分析助手。阅读一段买家与店铺的对话，找出买家这次来咨询的主要问题，并按下面的清单打标。",
+    '只输出 JSON：{"summary": "…", "category": "…", "subcategory": "…或 null", "appeal": "…", "features": [{"name": "…", "attitude": "ask|praise|complain"}], "needs": [{"name": "…", "verdict": "cannot|unknown", "basis": "agent|qa|none", "quote": "…", "quote_zh": "…或 null"}], "competitors": [{"name": "…", "aspects": ["…"], "lean": "us|them|none", "quote": "…", "quote_zh": "…或 null"}]}。',
+    "summary：一句简体中文，不超过 40 个字，写买家想要什么或遇到了什么问题，例如「买家询问 Tiny 3 是否有现货」；不写买家姓名、订单号、电话、地址。",
+    `category：从下面的类别里选一个最贴切的，原样照抄类别名；都不贴切时选「${ISSUE_OTHER}」。`,
+    `类别：${ctx.categories.map((c) => c.name).join("、")}`,
+    "subcategory：所选类别下面列了二级时，从中选一个原样照抄；没列二级或都不贴切时填 null。",
+    ...ctx.categories.filter((c) => subsOf(c).length).map((c) => `二级：${c.name}：${subsOf(c).join("、")}`),
+    "appeal：买家想要店铺做什么（和 category 分开判断），从下面选一个代码；都不是时填 other。",
+    `诉求：${ISSUE_APPEALS.map((a) => `${a.code}=${a.name}`).join("、")}`,
+    "features：买家提到的产品功能，最多 6 个，没提到就是空数组。name 优先照抄下面功能清单里的名字，清单里没有时写一个简短的中文功能名；attitude：ask 问有没有或怎么用，praise 夸，complain 抱怨。",
+    ...featureCats.map((cat) => `功能清单：${cat}：${ctx.features.filter((f) => f.category === cat).map((f) => f.name).join("、")}`),
+    "needs：买家想要、但不确定产品有没有的功能或用法（如「能不能竖屏直播」），最多 3 个，没有就是空数组。name 是一个简短的中文需求名；和下面已有需求是同一件事时原样照抄已有的名字。",
+    "verdict 填 cannot 只限两种依据：客服或 AI 在对话里明确说做不到（basis 填 agent），或下面的问答参考写了不支持（basis 填 qa）；其余拿不准的一律填 unknown，basis 填 none。",
+    "quote：买家说这件事的原话（保留原文语言，去掉姓名、电话、订单号）；quote_zh：原话不是中文时的中文翻译，是中文时填 null。",
+    ...(ctx.needs.length ? [`已有需求：${ctx.needs.map((n) => n.name).join("、")}`] : []),
+    "competitors：买家明确说出名字、拿来和我们的产品比的竞品，最多 3 个，没说出竞品名就是空数组。name 写品牌加型号；和下面已有竞品是同一个时原样照抄。aspects 是比的方面（如画质、价格），每个不超过 6 个字；lean：买家觉得我们好填 us，觉得对方好填 them，没说倾向填 none。quote、quote_zh 同 needs。",
+    ...(ctx.competitors.length ? [`已有竞品：${ctx.competitors.map((c) => c.name).join("、")}`] : []),
+  ];
+  if (ctx.qa.length) lines.push("问答参考（判断产品能不能做到时，只认这里和对话里客服说的）：", ...ctx.qa.map((x, i) => `${i + 1}. ${x}`));
+  if (ctx.examples.length) {
+    lines.push("人工改过的例子（之前 AI 归错、组长改对的，同类情况照改后的归）：");
+    for (const e of ctx.examples) {
+      const to = e.notBuyer ? "不是买家的问题，category 选「其他」" : `应归「${e.category ?? e.aiCategory ?? ISSUE_OTHER}${e.subcategory ? ` / ${e.subcategory}` : ""}」`;
+      lines.push(`- 「${e.summary}」：AI 归了「${e.aiCategory ?? ISSUE_OTHER}」，${to}`);
+    }
+  }
+  return lines.join("\n");
+}
 
-/** 提取一个会话段的问题；AI 超时、出错或输出不合规时不写库，留给下一轮 */
-async function extractIssue(segmentId: string, now = new Date()): Promise<ExtractResult> {
+/** 问答库里和买家原话相关的几条已发布问答：按命中的关键词数排，至少命中 QA_MIN_HITS 个 */
+async function qaReference(merchantId: string, buyerText: string): Promise<string[]> {
+  const terms = keywordTerms(buyerText).slice(0, QA_TERMS);
+  if (terms.length < QA_MIN_HITS) return [];
+  const Q = schema.knowledgeQa;
+  const doc = sql`(array_to_string(${Q.questions}, ' ') || ' ' || ${Q.answer})`;
+  const score = sql<number>`(${sql.join(
+    terms.map((t) => sql`(case when ${doc} ilike ${`%${t.replace(/[\\%_]/g, (x) => `\\${x}`)}%`} then 1 else 0 end)`),
+    sql` + `,
+  )})`;
+  const rows = await db()
+    .select({ questions: Q.questions, answer: Q.answer, score })
+    .from(Q)
+    .where(and(eq(Q.merchantId, merchantId), eq(Q.status, "published"), sql`${score} >= ${QA_MIN_HITS}`))
+    .orderBy(sql`${score} desc`)
+    .limit(PROMPT_QA);
+  return rows.map((r) => `问：${r.questions.join(" / ")} 答：${r.answer.replace(/\s+/g, " ").slice(0, 300)}`);
+}
+
+/** 一段要发给 AI 的内容；段里没有买家消息时为 no_buyer */
+export async function buildExtraction(segmentId: string): Promise<
+  | { kind: "missing" }
+  | { kind: "no_buyer"; merchantId: string }
+  | { kind: "ok"; merchantId: string; messages: ChatMessage[]; text: string; ctx: PromptContext }
+> {
   const [row] = await db()
     .select({ seg: G, shopId: schema.conversation.shopId })
     .from(G)
     .innerJoin(schema.conversation, eq(schema.conversation.id, G.conversationId))
     .where(eq(G.id, segmentId))
     .limit(1);
-  if (!row) return "failed";
+  if (!row) return { kind: "missing" };
   const { seg, shopId } = row;
   const msgs = await db()
     .select()
@@ -62,26 +211,60 @@ async function extractIssue(segmentId: string, now = new Date()): Promise<Extrac
     .orderBy(sql`${M.sentAt} desc`, sql`${M.createdAt} desc`)
     .limit(TRANSCRIPT_MESSAGES * 2);
   const recent = msgs.reverse();
-  if (!recent.some((m) => m.senderRole === "buyer")) {
+  if (!recent.some((m) => m.senderRole === "buyer")) return { kind: "no_buyer", merchantId: seg.merchantId };
+  const buyerText = recent
+    .filter((m) => m.senderRole === "buyer")
+    .map((m) => [m.text, m.translation].filter(Boolean).join(" "))
+    .join("\n");
+  const [categories, subcategories, features, needs, competitors, examples, qa, text] = await Promise.all([
+    categoriesOf(seg.merchantId),
+    subcategoriesOf(seg.merchantId),
+    featuresOf(seg.merchantId),
+    recentNeeds(seg.merchantId, PROMPT_NEEDS),
+    recentCompetitors(seg.merchantId, PROMPT_COMPETITORS),
+    getRecentCorrectionsForPrompt(seg.merchantId, PROMPT_EXAMPLES),
+    qaReference(seg.merchantId, buyerText),
+    transcript(shopId, recent.slice(-TRANSCRIPT_MESSAGES)),
+  ]);
+  const ctx: PromptContext = { categories, subcategories, features, needs, competitors, examples, qa };
+  return {
+    kind: "ok",
+    merchantId: seg.merchantId,
+    text,
+    ctx,
+    messages: [
+      { role: "system", content: prompt(ctx) },
+      { role: "user", content: text },
+    ],
+  };
+}
+
+export type ExtractResult = "done" | "no_buyer" | "failed";
+
+/** 提取一个会话段的问题；AI 超时、出错或输出不合规时不写库，留给下一轮 */
+export async function extractIssue(segmentId: string, now = new Date()): Promise<ExtractResult> {
+  const built = await buildExtraction(segmentId);
+  if (built.kind === "missing") return "failed";
+  if (built.kind === "no_buyer") {
     await db()
       .update(G)
-      .set({ issueSummary: null, issueCategoryId: await otherCategoryId(seg.merchantId), issueExtractedAt: now })
-      .where(eq(G.id, seg.id));
+      .set({ issueSummary: null, issueCategoryId: await otherCategoryId(built.merchantId), issueSubcategoryId: null, issueAppeal: null, issueFacets: EMPTY_FACETS, issueExtractedAt: now, issueExtractVersion: ISSUE_EXTRACT_VERSION })
+      .where(eq(G.id, segmentId));
     return "no_buyer";
   }
-  const categories = await categoriesOf(seg.merchantId);
-  const text = await transcript(shopId, recent.slice(-TRANSCRIPT_MESSAGES));
   try {
-    const res = await chat(
-      "issue",
-      [
-        { role: "system", content: prompt(categories) },
-        { role: "user", content: text },
-      ],
-      { json: true, maxTokens: 200, stubHint: text },
-    );
-    const parsed = parseIssue(res.content, categories);
-    await db().update(G).set({ issueSummary: parsed.summary, issueCategoryId: parsed.categoryId, issueExtractedAt: now }).where(eq(G.id, seg.id));
+    const res = await chat("issue", built.messages, { json: true, maxTokens: MAX_TOKENS, stubHint: built.text });
+    const p = parseExtraction(res.content, built.ctx);
+    const [needIds, competitorIds] = await Promise.all([resolveNeeds(built.merchantId, p.needs.map((n) => n.name), now), resolveCompetitors(built.merchantId, p.competitors.map((c) => c.name), now)]);
+    const facets: IssueFacets = {
+      features: p.features,
+      needs: p.needs.flatMap((n) => (needIds.has(n.name) ? [{ id: needIds.get(n.name)!, verdict: n.verdict, quote: n.quote, quoteZh: n.quoteZh }] : [])),
+      competitors: p.competitors.flatMap((c) => (competitorIds.has(c.name) ? [{ id: competitorIds.get(c.name)!, aspects: c.aspects, lean: c.lean, quote: c.quote, quoteZh: c.quoteZh }] : [])),
+    };
+    await db()
+      .update(G)
+      .set({ issueSummary: p.summary, issueCategoryId: p.categoryId, issueSubcategoryId: p.subcategoryId, issueAppeal: p.appeal, issueFacets: facets, issueExtractedAt: now, issueExtractVersion: ISSUE_EXTRACT_VERSION })
+      .where(eq(G.id, segmentId));
     return "done";
   } catch (err) {
     console.warn(JSON.stringify({ t: new Date().toISOString(), level: "warn", msg: "issue extract failed", segmentId, err: err instanceof Error ? err.message : String(err) }));
@@ -90,7 +273,7 @@ async function extractIssue(segmentId: string, now = new Date()): Promise<Extrac
 }
 
 /** 段内最后一条买家消息的时刻 */
-const lastBuyerAt = sql<Date>`(select max(m.sent_at) from message m where m.conversation_id = ${G.conversationId} and m.segment_id = ${G.id} and m.sender_role = 'buyer')`;
+export const lastBuyerAt = sql<Date>`(select max(m.sent_at) from message m where m.conversation_id = ${G.conversationId} and m.segment_id = ${G.id} and m.sender_role = 'buyer')`;
 
 /** 定时补扫：最近几天开始、买家已停 30 分钟、还没提取或提取后买家又发过言的段（回补段、达人会话不提取） */
 export async function sweepIssues(now = new Date()) {

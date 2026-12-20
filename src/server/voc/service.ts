@@ -89,6 +89,8 @@ export type Labeled = {
   summary: string | null;
   auto: AutoLabels;
   categoryId: string;
+  /** 纠错后的二级；为空是未细分 */
+  subcategoryId: string | null;
   productId: string | null;
   /** 改后标签没有产品时的原因；有产品为 null */
   unmatched: keyof VocUnmatchedReasons | null;
@@ -154,6 +156,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       handedOff: G.handedOff,
       summary: G.issueSummary,
       categoryId: G.issueCategoryId,
+      subcategoryId: G.issueSubcategoryId,
       extracted: sql<boolean>`${G.issueExtractedAt} is not null`,
       shopId: C.shopId,
       buyerName: C.buyerName,
@@ -184,7 +187,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       .where(and(inSpan, inArray(M.type, ["product_card", "order_card"])))
       .orderBy(asc(M.sentAt)),
     db()
-      .select({ segmentId: VC.segmentId, categoryId: VC.categoryId, productSet: VC.productSet, productId: VC.productId, notBuyer: VC.notBuyer, at: VC.correctedAt, by: schema.user.name })
+      .select({ segmentId: VC.segmentId, categoryId: VC.categoryId, subcategoryId: VC.subcategoryId, productSet: VC.productSet, productId: VC.productId, notBuyer: VC.notBuyer, at: VC.correctedAt, by: schema.user.name })
       .from(VC)
       .innerJoin(G, eq(G.id, VC.segmentId))
       .leftJoin(schema.membership, eq(schema.membership.id, VC.correctedBy))
@@ -274,9 +277,9 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       productId = productsOfItems(items, r.shopId, idx)[0] ?? null;
     }
     const reason = clue ? "unlinked" : missed ? "noOrder" : "insufficient";
-    const auto: AutoLabels = { categoryId: r.categoryId ?? other, productId };
+    const auto: AutoLabels = { categoryId: r.categoryId ?? other, productId, subcategoryId: r.subcategoryId };
     const c = corrBySeg.get(r.id);
-    const row: CorrectionRow | null = c ? { categoryId: c.categoryId, productSet: c.productSet, productId: c.productId, notBuyer: c.notBuyer } : null;
+    const row: CorrectionRow | null = c ? { categoryId: c.categoryId, subcategoryId: c.subcategoryId, productSet: c.productSet, productId: c.productId, notBuyer: c.notBuyer } : null;
     const eff = effectiveLabels(auto, row);
     const t = r.startedAt.getTime();
     const presaleOrdered = r.stage === "presale" && orders.some((o) => o.at.getTime() >= t && o.at.getTime() < t + VOC_PRESALE_ORDER_DAYS * DAY);
@@ -295,6 +298,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       summary: r.summary,
       auto,
       categoryId: eff.categoryId,
+      subcategoryId: eff.subcategoryId,
       productId: eff.productId,
       unmatched: eff.productId ? null : row?.productSet ? "manual" : reason,
       excluded: eff.excluded,
@@ -707,6 +711,7 @@ function toItem(s: EvidenceSegment): VocSegmentItem {
     stage: s.stage,
     summary: s.summary,
     categoryId: s.categoryId,
+    subcategoryId: s.subcategoryId,
     productId: s.productId,
     auto: s.auto,
     correction: s.correction,
@@ -781,6 +786,14 @@ export async function saveVocCorrection(ctx: MemberContext, id: string, body: Vo
       .limit(1);
     if (!hit) throw validation("产品不在产品清单里，请刷新后重选。", { productId: "产品不存在" });
   }
+  if (body.subcategoryId) {
+    const [hit] = await db()
+      .select({ id: schema.issueSubcategory.id })
+      .from(schema.issueSubcategory)
+      .where(and(eq(schema.issueSubcategory.id, body.subcategoryId), eq(schema.issueSubcategory.merchantId, scope.merchantId), eq(schema.issueSubcategory.categoryId, body.categoryId ?? s.categoryId)))
+      .limit(1);
+    if (!hit) throw validation("二级不在所选的问题类别下，请刷新后重选。", { subcategoryId: "二级不存在" });
+  }
   const row = normalizeCorrection(s.auto, body);
   await db().transaction(async (tx) => {
     if (!row) {
@@ -792,7 +805,7 @@ export async function saveVocCorrection(ctx: MemberContext, id: string, body: Vo
         .values({ merchantId: scope.merchantId, segmentId: id, ...set })
         .onConflictDoUpdate({ target: VC.segmentId, set });
     }
-    const parts = row ? [row.categoryId && "问题类别", row.productSet && "产品", row.notBuyer && "不是买家的问题"].filter(Boolean).join("、") : "";
+    const parts = row ? [row.categoryId && "问题类别", row.subcategoryId && "二级", row.productSet && "产品", row.notBuyer && "不是买家的问题"].filter(Boolean).join("、") : "";
     await audit(
       ctx.actor,
       {
@@ -801,7 +814,7 @@ export async function saveVocCorrection(ctx: MemberContext, id: string, body: Vo
         summary: row ? `买家之声纠错：改了${parts}` : "买家之声撤销纠错",
         targetType: "segment",
         targetId: id,
-        data: row ? { category_id: row.categoryId, product_set: row.productSet, product_id: row.productId, not_buyer: row.notBuyer } : undefined,
+        data: row ? { category_id: row.categoryId, subcategory_id: row.subcategoryId, product_set: row.productSet, product_id: row.productId, not_buyer: row.notBuyer } : undefined,
       },
       tx,
     );

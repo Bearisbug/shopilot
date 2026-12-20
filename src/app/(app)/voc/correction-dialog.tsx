@@ -1,8 +1,8 @@
 "use client";
 
-// 标不符合（FLOW-VOC、REQ-OPS-002）：改问题类别、产品（含未识别产品），或标「不是买家的问题」从统计里剔除。
+// 标不符合（FLOW-VOC、REQ-OPS-002）：改问题类别、二级、产品（含未识别产品），或标「不是买家的问题」从统计里剔除。
 // 和 AI 原标签相同的项服务端不记，全部相同等于撤销；保存后 invalidate ["voc"]，统计、原文列表、专题一起按改后标签重算。
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import type { IssueCategoryList } from "@/contracts/issues";
 import { VOC_NO_PRODUCT, type VocCorrectionBody, type VocOverview, type VocSegmentItem } from "@/contracts/voc";
 import { api, errorText, newKey } from "@/lib/api";
 import { NO_PRODUCT_LABEL, type VocNames } from "./voc-lib";
+
+/** 二级选「未细分」时的取值 */
+const NO_SUB = "none";
 
 export function CorrectionDialog({ seg, d, names, open, onOpenChange }: { seg: VocSegmentItem; d: VocOverview; names: VocNames; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
@@ -34,11 +38,19 @@ export function CorrectionDialog({ seg, d, names, open, onOpenChange }: { seg: V
 // 对话框每次打开重新取当前标签作初值
 function CorrectionForm({ seg, d, names, close }: { seg: VocSegmentItem; d: VocOverview; names: VocNames; close: () => void }) {
   const qc = useQueryClient();
-  const [categoryId, setCategoryId] = useState(seg.categoryId);
+  const [categoryId, setCategoryIdRaw] = useState(seg.categoryId);
+  const [subcategoryId, setSubcategoryId] = useState(seg.subcategoryId ?? NO_SUB);
+  // 二级挂在一级下：换了一级就回到「未细分」
+  const setCategoryId = (id: string) => {
+    setCategoryIdRaw(id);
+    if (id !== categoryId) setSubcategoryId(NO_SUB);
+  };
+  const cats = useQuery({ queryKey: ["voc", "issue-categories"], queryFn: () => api.get<IssueCategoryList>("/api/v1/issue-categories") });
+  const subs = cats.data?.items.find((c) => c.id === categoryId)?.subcategories ?? [];
   const [productId, setProductId] = useState(seg.productId ?? VOC_NO_PRODUCT);
   const [notBuyer, setNotBuyer] = useState(seg.correction?.notBuyer ?? false);
   const [key, setKey] = useState(newKey);
-  const unchanged = categoryId === seg.categoryId && productId === (seg.productId ?? VOC_NO_PRODUCT) && notBuyer === (seg.correction?.notBuyer ?? false);
+  const unchanged = categoryId === seg.categoryId && subcategoryId === (seg.subcategoryId ?? NO_SUB) && productId === (seg.productId ?? VOC_NO_PRODUCT) && notBuyer === (seg.correction?.notBuyer ?? false);
   const known = d.filters.categories.some((c) => c.id === categoryId);
 
   const save = useMutation({
@@ -59,7 +71,7 @@ function CorrectionForm({ seg, d, names, close }: { seg: VocSegmentItem; d: VocO
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (unchanged || save.isPending) return;
-    save.mutate({ categoryId, productId: productId === VOC_NO_PRODUCT ? null : productId, notBuyer });
+    save.mutate({ categoryId, ...(subcategoryId === NO_SUB ? {} : { subcategoryId }), productId: productId === VOC_NO_PRODUCT ? null : productId, notBuyer });
   };
 
   return (
@@ -83,6 +95,26 @@ function CorrectionForm({ seg, d, names, close }: { seg: VocSegmentItem; d: VocO
               </SelectContent>
             </Select>
           </Field>
+          {subs.length > 0 && (
+            <Field>
+              <FieldLabel htmlFor="voc-correction-subcategory">二级</FieldLabel>
+              <Select value={subcategoryId} onValueChange={setSubcategoryId}>
+                <SelectTrigger id="voc-correction-subcategory" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {/* 原来有二级、一级没换时只能改成别的二级（「二级错了」），不能改回未细分 */}
+                  {(categoryId !== seg.categoryId || !seg.subcategoryId) && <SelectItem value={NO_SUB}>未细分</SelectItem>}
+                  {subs.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.name}
+                      {x.id === seg.auto.subcategoryId ? "（AI 原标签）" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           <Field>
             <FieldLabel htmlFor="voc-correction-product">产品</FieldLabel>
             <Select value={productId} onValueChange={setProductId}>

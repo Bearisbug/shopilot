@@ -95,20 +95,24 @@ export function productsOfItems(items: OrderItem[], shopId: string, idx: SkuInde
   return out;
 }
 
-export type AutoLabels = { categoryId: string; productId: string | null };
-export type CorrectionRow = { categoryId: string | null; productSet: boolean; productId: string | null; notBuyer: boolean };
+/** subcategoryId：AI 给的二级，没有或旧版提取为 null */
+export type AutoLabels = { categoryId: string; productId: string | null; subcategoryId?: string | null };
+export type CorrectionRow = { categoryId: string | null; productSet: boolean; productId: string | null; notBuyer: boolean; subcategoryId?: string | null };
 
-/** 纠错后的标签：没改的项沿用原标签 */
-export function effectiveLabels(auto: AutoLabels, c: CorrectionRow | null | undefined): AutoLabels & { excluded: boolean } {
-  return { categoryId: c?.categoryId ?? auto.categoryId, productId: c?.productSet ? c.productId : auto.productId, excluded: c?.notBuyer ?? false };
+/** 纠错后的标签：没改的项沿用原标签；改了一级又没选二级时二级为空（未细分），不沿用原一级下的二级 */
+export function effectiveLabels(auto: AutoLabels, c: CorrectionRow | null | undefined): Required<AutoLabels> & { excluded: boolean } {
+  const categoryId = c?.categoryId ?? auto.categoryId;
+  const subcategoryId = c?.subcategoryId ?? (categoryId === auto.categoryId ? (auto.subcategoryId ?? null) : null);
+  return { categoryId, subcategoryId, productId: c?.productSet ? c.productId : auto.productId, excluded: c?.notBuyer ?? false };
 }
 
 /** 提交的纠错 → 要存的行；和原标签相同的项不记，全部相同返回 null（删掉纠错） */
 export function normalizeCorrection(auto: AutoLabels, body: VocCorrectionBody): CorrectionRow | null {
   const categoryId = body.categoryId && body.categoryId !== auto.categoryId ? body.categoryId : null;
+  const subcategoryId = body.subcategoryId && body.subcategoryId !== auto.subcategoryId ? body.subcategoryId : null;
   const productSet = body.productId !== undefined && body.productId !== auto.productId;
-  const row = { categoryId, productSet, productId: productSet ? (body.productId ?? null) : null, notBuyer: body.notBuyer };
-  return !row.categoryId && !row.productSet && !row.notBuyer ? null : row;
+  const row = { categoryId, subcategoryId, productSet, productId: productSet ? (body.productId ?? null) : null, notBuyer: body.notBuyer };
+  return !row.categoryId && !row.subcategoryId && !row.productSet && !row.notBuyer ? null : row;
 }
 
 /** 每千单：订单不足 VOC_MIN_ORDERS 单时不算 */

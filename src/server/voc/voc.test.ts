@@ -131,18 +131,18 @@ describe("纠错合并", () => {
   it("normalizeCorrection：和原标签相同的项不记，全部相同返回 null；productId: null 表示改成未识别产品", () => {
     expect(normalizeCorrection(auto, { categoryId: "cat-ai", productId: "prod-ai", notBuyer: false })).toBeNull();
     expect(normalizeCorrection(auto, { notBuyer: false })).toBeNull();
-    expect(normalizeCorrection(auto, { categoryId: "cat-new", productId: "prod-ai", notBuyer: false })).toEqual({ categoryId: "cat-new", productSet: false, productId: null, notBuyer: false });
-    expect(normalizeCorrection(auto, { productId: null, notBuyer: false })).toEqual({ categoryId: null, productSet: true, productId: null, notBuyer: false });
-    expect(normalizeCorrection(auto, { productId: "prod-new", notBuyer: false })).toEqual({ categoryId: null, productSet: true, productId: "prod-new", notBuyer: false });
-    expect(normalizeCorrection(auto, { categoryId: "cat-ai", notBuyer: true })).toEqual({ categoryId: null, productSet: false, productId: null, notBuyer: true });
+    expect(normalizeCorrection(auto, { categoryId: "cat-new", productId: "prod-ai", notBuyer: false })).toEqual({ categoryId: "cat-new", subcategoryId: null, productSet: false, productId: null, notBuyer: false });
+    expect(normalizeCorrection(auto, { productId: null, notBuyer: false })).toEqual({ categoryId: null, subcategoryId: null, productSet: true, productId: null, notBuyer: false });
+    expect(normalizeCorrection(auto, { productId: "prod-new", notBuyer: false })).toEqual({ categoryId: null, subcategoryId: null, productSet: true, productId: "prod-new", notBuyer: false });
+    expect(normalizeCorrection(auto, { categoryId: "cat-ai", notBuyer: true })).toEqual({ categoryId: null, subcategoryId: null, productSet: false, productId: null, notBuyer: true });
     // 原本就没认出产品，再选「未识别产品」不算改
     expect(normalizeCorrection({ categoryId: "cat-ai", productId: null }, { productId: null, notBuyer: false })).toBeNull();
   });
 
   it("effectiveLabels：没改的项沿用原标签，notBuyer 让 excluded 为 true", () => {
-    expect(effectiveLabels(auto, null)).toEqual({ categoryId: "cat-ai", productId: "prod-ai", excluded: false });
-    expect(effectiveLabels(auto, normalizeCorrection(auto, { productId: null, notBuyer: false }))).toEqual({ categoryId: "cat-ai", productId: null, excluded: false });
-    expect(effectiveLabels(auto, normalizeCorrection(auto, { categoryId: "cat-new", notBuyer: true }))).toEqual({ categoryId: "cat-new", productId: "prod-ai", excluded: true });
+    expect(effectiveLabels(auto, null)).toEqual({ categoryId: "cat-ai", subcategoryId: null, productId: "prod-ai", excluded: false });
+    expect(effectiveLabels(auto, normalizeCorrection(auto, { productId: null, notBuyer: false }))).toEqual({ categoryId: "cat-ai", subcategoryId: null, productId: null, excluded: false });
+    expect(effectiveLabels(auto, normalizeCorrection(auto, { categoryId: "cat-new", notBuyer: true }))).toEqual({ categoryId: "cat-new", subcategoryId: null, productId: "prod-ai", excluded: true });
   });
 });
 
@@ -252,6 +252,7 @@ describe("买家之声接口的权限", () => {
     const dir = path.resolve(import.meta.dirname, "../../app/api/v1/voc");
     const expected: Record<string, string[]> = {
       "route.ts": ["GET"],
+      "facets/route.ts": ["GET"],
       "segments/route.ts": ["GET"],
       "segments/[id]/route.ts": ["GET"],
       "segments/[id]/correction/route.ts": ["DELETE", "PUT"],

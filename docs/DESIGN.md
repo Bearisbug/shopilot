@@ -25,7 +25,8 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
-| 2026-12-20 | v1.7x-voc | FLOW-VOC、REQ-OPS-002、API-VOC-001、API-VOC-002、API-VOC-003、API-VOC-004、API-VOC-005、API-VOC-006、API-VOC-007、API-VOC-008、API-VOC-009、API-VOC-010、API-DASH-008、API-NAV-001、PAGE-VOC、PAGE-VOC-SHARE、REQ-SET-002、REQ-DASH-005 | 买家之声改按每千单发货判突增，突增交给负责团队，可出专题、带遮蔽原话分享并每周一推送 | 功能 |
+| 2026-12-20 | v1.72 | REQ-OPS-002、REQ-DASH-002、ENT-IssueSubcategory、ENT-VocFeature、ENT-VocNeed、ENT-VocCompetitor、ENT-IssueReextractRun、API-VOC-001、API-VOC-020、API-VOC-021、API-VOC-022 | 问题提取一次抽出二级、客户诉求、功能口碑、买家要的功能与竞品，纠错可改二级并回灌提取，旧段可分批重提取 | 功能 |
+| 2026-12-20 | v1.71 | FLOW-VOC、REQ-OPS-002、API-VOC-001、API-VOC-002、API-VOC-003、API-VOC-004、API-VOC-005、API-VOC-006、API-VOC-007、API-VOC-008、API-VOC-009、API-VOC-010、API-DASH-008、API-NAV-001、PAGE-VOC、PAGE-VOC-SHARE、REQ-SET-002、REQ-DASH-005 | 买家之声改按每千单发货判突增，突增交给负责团队，可出专题、带遮蔽原话分享并每周一推送 | 功能 |
 | 2026-12-20 | v1.70 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-AI-CARD、FLOW-WB-PRODUCT、FLOW-DASHBOARD、API-CONV-004、API-CONV-007、API-CONV-015、API-SET-024、API-DASH-001 | 非功能需求补四条容错供失败分支引用，认领、发消息、重发与飞书测试卡按代码补齐错误，两处疑似缺陷记为待确认 | 文档 |
 | 2026-12-20 | v1.69 | FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-FEISHU-CARD、FLOW-FEISHU-CLAIM、FLOW-WB-MEDIA、FLOW-WB-MEDIA-SEND、FLOW-DRAFT-COMPARE、RULE-KB-003、RULE-KB-004、RULE-KB-005、RULE-KB-006、RULE-KB-007、REQ-CONV-013 | 分支过多的六张链路卡按步骤拆成前后两张，会话学习的诊断拆成三步，改卡、学习任务审核与发图片视频补上校验失败或卡已满的分支 | 文档 |
 | 2026-12-20 | v1.68 | FLOW-AI-DRAFT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE | 出稿、发图片视频和预翻译三条链路里分支过多的步骤各拆成两步，后续步骤顺延 | 文档 |
@@ -2727,6 +2728,14 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：确认突增的会话交质检加抽，只用来找问题，不算合格率
 - REQ-OPS-002：问题提取可取商户最近 10 条纠错记录当示例
 - REQ-OPS-002：周一推送、质检加抽与纠错示例无对外 API，见 §17 内部任务 `voc.weekly`
+- REQ-OPS-002：问题类别分两级。二级挂在一级下，由管理员维护，每个一级最多 12 个；没设或归不进二级的段显示为「未细分」
+- REQ-OPS-002：客户诉求是买家想要店铺做什么，按固定清单每段打一个：查进度、指导使用、退款、换货、维修或保修、补发配件、优惠咨询、其他
+- REQ-OPS-002：功能清单按产品类目预置、管理员可增删。买家每提到一个功能记一次问、夸或抱怨，清单外的名字单独标出
+- REQ-OPS-002：买家要的功能按同一件事归并。只有客服在会话里明确说做不到、或问答库写了不支持时才标「做不到」，其余标「买家问有没有」
+- REQ-OPS-002：竞品只算买家说出名字的，同一品牌型号的不同写法归一。记比的方面和买家倾向（我们好、对方好、没结论）
+- REQ-OPS-002：二级、诉求、功能、需求、竞品与问题类别在同一次 AI 调用里抽出。提示词带最近 8 条改过类别或二级的人工纠错当示例
+- REQ-OPS-002：纠错可以改二级，二级必须属于改后的一级。只改一级时二级算「未细分」
+- REQ-OPS-002：提示词升级后，旧段按商户和时间段分批重提取。可停可续，重跑不重复调用 AI，执行前先估算 token 与费用
 - REQ-OPS-003：桌面底栏的当前模块展开分组。手机底栏以图标和名称显示常用入口，其他功能收到更多，分组紧邻当前内容。保留原有地址、账号切换、搜索、通知和权限检查。底栏保留全局搜索，工作台的列表上方也能找买家，页面操作放在标题旁。工作台主区保留会话列表、对话和买家资料。会话头空间不足时先收起头像，保留买家名、店铺名和操作入口。加载完成时，买家信息、认领操作和消息区上沿保持原位。接待时限另起一行时也一样。单栏下，如果操作图标会挤掉店名，先收进「更多操作」。仍然放不下的长名称用省略号标明，点买家信息可查看详情。会话摘要最多两行，超时提示独立于姓名，手机也能看清接待状态与译文预览。窄屏的订单状态和买家之声产品指标分行展示。知识库从接待设置独立，管理操作沿用原权限。无管理权限的成员只读本人可服务站点的已发布问答和经验卡。无效分页参数须提示刷新重试。
 - REQ-OPS-003：工作区导航沿用 Ofcourt 后台的 affectUI 浅彩色板。亮色下用带色的浅底，深色下用对应的暗底。同一模块在底栏、分组和更多菜单中沿用同一色相，以底色和字重标明当前所在位置。待办数与未读提示在两种模式下均清楚可见。系统强制配色时，未读和待办圆点采用系统前景色。底栏、手机分组和展开菜单的键盘焦点都使用清晰的内描边。手机底栏的数字留在对应入口内，超过 99 项时显示「99+」。桌面宽度不足时先把其他模块收进带文字的「更多」，空间允许就保留工作台、工单和订单三个常用入口。「更多」展开时有状态反馈，当前所在的菜单项带勾。屏幕宽度切换到另一种导航布局时，自动关闭原布局的菜单。
 - REQ-OPS-003、REQ-ORD-003：工单和订单页的四项统计使用相同的布局。桌面在标题旁用浅彩图标，手机优先保留数字和完整标题。标题有一行或两行时，同排的数字仍在一条线上。320 像素宽度下，常见的 18 位数字订单号完整显示在一行，较长的编号可以换行，不能截断。
@@ -2846,6 +2855,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-DASH-001：各指标口径见 §3 与 §8.9 `API-DASH-001` 表下说明
 - REQ-DASH-002：类别由管理员维护，内置「其他」，新商户带 8 个默认类别
 - REQ-DASH-002：买家停止发言 30 分钟后由内部任务 `issue.extract` 提取，不计商户出稿用量
+- REQ-DASH-002：同一次调用还给出二级类别、客户诉求、提到的功能、买家要的功能与竞品，供买家之声统计（见 REQ-OPS-002）
 - REQ-DASH-002：与转人工原因并成「问题与转人工原因」面板，可切「全部问题 / 转人工的」
 - REQ-DASH-004：五块版式共用：页头、待办与简报并排、店铺卡、我的指标、AI 做了什么
 - REQ-DASH-004：只看今天与本月，每次打开页面时重算，不做实时推送，简报用固定句式拼出
@@ -2971,6 +2981,11 @@ flowchart LR
 | `ENT-PromptTemplate` | 阶段提示词 | 商户 × 阶段，保留 10 个版本 |
 | `ENT-QuickReply` | 快捷回复 | 商户级 |
 | `ENT-IssueCategory` | 问题类别 | 商户级；内置「其他」，看板问题提取用 |
+| `ENT-IssueSubcategory` | 二级问题类别 | 挂在一个问题类别下，商户维护；一级删除时一起删除 |
+| `ENT-VocFeature` | 功能清单 | 商户 × 产品类目；按类目预置，管理员增删 |
+| `ENT-VocNeed` | 买家要的功能 | 商户级；提取时按归并键沿用或新建 |
+| `ENT-VocCompetitor` | 竞品 | 商户级；名字归一，其他写法记为别名 |
+| `ENT-IssueReextractRun` | 历史重提取运行 | 商户 × 时间段；游标与计数，可停可续 |
 | `ENT-AssessmentTarget` | 考核目标线 | 商户 × 平台 × 指标：人工首响上限与 12 小时回复率下限 |
 | `ENT-KnowledgeIndex` | 检索服务实例 | 每商户一个，首次入库时创建 |
 | `ENT-KnowledgeCategory` | 资料分类 | 商户级；内置「未分类」 |
@@ -4070,6 +4085,9 @@ erDiagram
 | `API-VOC-008` | `POST /api/v1/voc/shares` | REQ-OPS-002 | kind 取 summary、topic 或 spike，都可带发给谁 `recipients` | 201 分享记录与免登录链接 | 404 专题不存在或不在范围 | 每次生成新链接 |
 | `API-VOC-009` | `GET /api/v1/voc/shares` | REQ-OPS-002 | — | 200 分享列表，带类型、发给谁、打开次数与停止时间 | 403 员工无权访问 | no-store |
 | `API-VOC-010` | `GET /api/v1/voc/topics/{id}` | REQ-OPS-002 | 可带日期范围 | 200 跟踪专题报告，另带逐周问题率、这周比上周、场景、售前顾虑与原话 | 404 不存在或不在范围 | no-store |
+| `API-VOC-020` | `GET /api/v1/voc/facets` | REQ-OPS-002 | 同 API-VOC-001 | 200 功能口碑、买家要的功能、竞品、客户诉求、二级拆分与清单 | 403 员工无权访问，422 筛选无效 | no-store |
+| `API-VOC-021` | `POST /api/v1/issue-categories/{id}/subcategories`、`PATCH`、`DELETE /api/v1/issue-subcategories/{id}` | REQ-OPS-002 | `{ name }`（1..20 字） | 201 新二级，200 改名后的二级，200 删除时改为未细分的段数 | 404 不存在，409 同名或满 12 个，422 名称无效 | 新增带幂等键 |
+| `API-VOC-022` | `POST /api/v1/feature-catalog`、`PATCH`、`DELETE /api/v1/feature-catalog/{id}` | REQ-OPS-002 | 新增 `{ category, name }`，改名 `{ name }` | 201 新功能，200 改名后的功能，204 已删除 | 404 不存在，409 同类目同名，422 名称无效 | 新增带幂等键 |
 | `API-KB-029` | `GET /api/v1/knowledge/cards` | REQ-KB-011 | `?status=&stage=&productId=<id>\|none&market=&q=&unseen=1&cursor=&limit=`（`unseen=1` 只列 Agent 改过、还没人看过的卡，不限状态） | `{ items[经验卡视图], counts{ published, archived }, unseenCount, nextCursor }`，按更新时间倒序；`unseenCount` 只数已发布的卡 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-030` | `POST /api/v1/knowledge/cards` | REQ-KB-011 | 卡内容（字段与上限见表下） | 201 `{ card }`（已发布，第 1 版），同步向量化，失败也照常发布；审计 `EVT:knowledge_card_created` | 422 `/errors/validation`（产品或问答不属于本商户、跳转步号不对）；409 `/errors/not-allowed`（`code: card_quota`，满 2,000 张） | 幂等键 |
 | `API-KB-031` | `GET /api/v1/knowledge/cards/{id}` | REQ-KB-011、REQ-KB-014 | — | `{ card, versions[{ version, snapshot, author: member\|agent, memberName, learningTaskId, note, benefits?, retest?, seenByName, seenAt, createdAt }], reviews[{ taskId, createdAt, status, result, reason, version? }] }`，版本倒序最多 50 个，体检记录倒序最多 10 次 | 404 `/errors/not-found` | no-store |
@@ -4475,19 +4493,48 @@ Agent 运行视图（`API-KB-039`）：
 - 推送任务调 `requestFocusSamples` 把确认突增的会话段交质检加抽，质检接口合入前不加抽
 - 问题提取调 `getRecentCorrectionsForPrompt(merchantId, limit = 10)` 取最近的纠错当示例
 
+### 买家之声的 AI 抽取
+
+- **API-VOC-020** 返回产品页、售后页里靠 AI 抽取的几块。段的范围、纠错合并与店铺权限同 API-VOC-001。
+  - 功能口碑 `features` 按产品列功能的问、夸、抱怨和前一段抱怨。认不出产品的段不计入
+  - 抱怨比前一段涨一半以上，且不少于 max(3, 1.5 × 周数) 次，标抱怨在涨。问、夸、抱怨合计不足 15 次标样本少
+  - 买家要的功能 `needs` 带涉及产品、本期与前一段段数和最近一句原话及译文。本期任一段标做不到，整行就标做不到
+  - 需求比前一段涨 40% 以上，且不少于 max(3, 2 × 周数) 段，标在涨。本期不足 5 段标样本少
+  - 竞品 `competitors` 带比的方面前 3 项、三种倾向的占比和提到它最多的产品类目
+  - 客户诉求 `appeals`、二级拆分 `subcategories` 都按本期平均每周比本期开始前 4 个整周的平均每周
+  - `legacy` 是本期仍为旧版提取的段数。这些段没有二级、诉求、功能、需求和竞品，页面写明会少算
+  - `canManage` 表示当前成员能维护二级和功能清单
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-VOC-021** 管理员（`reception.manage`）维护二级。删除后段上的二级与纠错里改成它的二级置空，不重新提取
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/duplicate、409 /errors/not-allowed、422 /errors/validation
+- **API-VOC-022** 管理员维护功能清单。改名后已提取的段按功能编号显示新名字，删除后这些段的提及算清单外
+  - 某个在用类目没有功能时，读取或提取前按类目名匹配预置组补齐。把一个类目删空会重新放回预置
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/duplicate、422 /errors/validation
+- 提取输出 JSON 增加 `subcategory`、`appeal`、`features[]`、`needs[]`、`competitors[]`，上限分别为 6、3、3 项
+  - 需求的 `verdict` 为 `cannot` 时还要 `basis` 为 `agent` 或 `qa`，否则按 `unknown` 写库
+  - 提示词带问答库里与买家原话至少命中两个关键词的前 3 条已发布问答，以及最近 40 个需求名和竞品名供 AI 沿用
+- 历史重提取由脚本 `pnpm issues:reextract` 建运行，交给 `issue.reextract` 每批 50 段，默认每秒 2 段
+  - 只挑提取版本不是当前版本的段。停止后等当前一批做完，接着跑从游标继续，重置游标会再试失败的段
+  - `pnpm issues:estimate` 只拼提示词、不调 AI，按抽样段的字数估算 token 与费用
+
 ## 9. 数据字典
 
 约定：API 名为 camelCase，DB 名为 snake_case，一一对应，下表只在两者不同时都写出。主键一律 `id`（uuid v7；Better Auth 表为 text）。每张业务表都有 `merchant_id uuid not null`、`created_at timestamptz not null default now()`、`updated_at timestamptz`，下表不重复列。时间一律存 UTC，按商户时区展示与切日。枚举只增不改义；前端遇到未知枚举值显示「未知（原值）」且不崩溃。PII 级别：高 = 姓名、邮箱、地址、电话、税号；中 = 买家平台 ID、IP、聊天正文；— = 无。
 
 ### 质检与买家之声
 
-质检与买家之声用以下八张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果。时间按各表列出的业务事件记录。
+质检与买家之声用以下十三张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果。时间按各表列出的业务事件记录。
 
 | 记录 | 唯一性与范围 | 保存内容 | 可见范围 |
 | --- | --- | --- | --- |
 | 抽样日 quality_day | 商户、当地日期组成主键 | 可抽数、已抽数、抽样时间，同一天不重复抽 | 内部汇总 |
 | 质检样本 quality_sample | 每段会话至多一条 | 店铺、会话、回复成员、命中摘录、事实依据与状态、复核结论、复核人与时间、版本 | 含会话内容和姓名，不公开 |
-| 归类纠正 voc_correction | 每段会话至多一条 | 类别、是否改产品、产品、是否剔除、经办人和时间 | 经办团队 |
+| 归类纠正 voc_correction | 每段会话至多一条 | 类别、二级、是否改产品、产品、是否剔除、经办人和时间 | 经办团队 |
+| 二级类别 issue_subcategory | 同一一级下名称唯一 | 所属一级、名称、顺序 | 管理员维护，组长只读 |
+| 功能清单 voc_feature | 商户、类目、名称唯一 | 产品类目、功能名、顺序 | 管理员维护，组长只读 |
+| 需求 voc_need | 商户、归并键唯一 | 需求名、归并键、最近出现时间 | 经办团队 |
+| 竞品 voc_competitor | 商户、归并键唯一 | 竞品名、归并键、其他写法、最近出现时间 | 经办团队 |
+| 重提取运行 issue_reextract_run | 每次运行一行 | 商户、起止时刻、状态、游标、成功与失败数、完成时间 | 内部运维 |
 | 专题 voc_topic | 按商户、专题编号区分 | 标题、产品或类别或市场、起始周、创建人和时间、停止时间 | 经办团队 |
 | 分享 voc_share | 每次生成唯一链接 | 类型分汇总、跟踪专题、突增专题，存汇总快照或专题编号 `topic_id` 或突增专题编号 `report_id`，另存发给谁 `recipients`、店铺范围、创建人、创建和撤销时间、查看次数和最近查看时间 | 持有效链接只能看脱敏内容与遮蔽后的原话 |
 | 类别归属团队 voc_category_team | 每个问题类别至多一条，管理员改过才有 | 归属团队 product、market、ops 或 cs，改的人与时间；没有这一行时按类别名给默认团队 | 经办团队 |
@@ -4590,6 +4637,10 @@ Agent 运行视图（`API-KB-039`）：
 | 问题总结 | `summary` | `segment.issue_summary` | text | 否 | AI 写的一句中文问题，≤ 60 字 | — | 中 |
 | 问题类别 | `categoryId` | `segment.issue_category_id` | uuid | 否 | 类别删除时由接口改归「其他」；AI 归不进任何类别时也落「其他」 | — | — |
 | 问题提取时间 | — | `segment.issue_extracted_at` | timestamptz | 否 | 为空或早于段内最后一条买家消息时，`issue.extract` 会再提取 | — | — |
+| 二级类别 | `subcategoryId` | `segment.issue_subcategory_id` | uuid | 否 | 必须在本段一级下；二级删除时置空，即未细分 | — | — |
+| 客户诉求 | — | `segment.issue_appeal` | text | 否 | `progress` / `howto` / `refund` / `exchange` / `repair` / `parts` / `promo` / `other` | — | — |
+| 抽取结果 | — | `segment.issue_facets` | jsonb | 否 | 功能（编号或名字、态度）、需求与竞品（编号、原话与译文）；原话去掉姓名、电话、订单号 | — | 中 |
+| 提取版本 | — | `segment.issue_extract_version` | int | 否 | 写这次结果的提示词版本；为空是旧版，重提取按它挑段 | — | — |
 | 问题类别名 | `name` | `issue_category.name` | text | 是 | 1..20 字，同商户唯一；每商户最多 30 个 | — | — |
 | 内置类别 | `builtin` | `issue_category.builtin` | boolean | 是 | 每商户一个内置「其他」，不能改名、删除 | — | — |
 | 类别顺序 | — | `issue_category.position` | int | 是 | 新类别排在「其他」之前的最后 | — | — |
@@ -4952,11 +5003,12 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-KB-001`、`API-KB-002`、`API-KB-003`、`API-KB-004`、`API-KB-005`、`API-KB-006`、`API-KB-007`、`API-KB-008`、`API-KB-009`、`API-KB-010`、`API-KB-011`、`API-KB-012` | ✓ | ✓ | — | `knowledge.manage`；资料全商户共享，组长可管理全部资料；测试问答的店铺下拉只列本人可见的店铺 |
 | `API-KB-013`、`API-KB-014`、`API-KB-015`、`API-KB-016`、`API-KB-017`、`API-KB-018`、`API-KB-019`、`API-KB-026`、`API-KB-027`、`API-KB-028`、`API-KB-020`、`API-KB-024` | ✓ | ✓ | — | `knowledge.manage`；问答与产品清单全商户共享，组长可录入、审核与发布问答 |
 | `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047` | ✓ | — | — | `products.manage`，只给管理员 |
-| `API-VOC-001` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺 |
+| `API-VOC-001`、`API-VOC-020` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺 |
 | `API-VOC-002`、`API-VOC-004`、`API-VOC-006`、`API-VOC-009`、`API-VOC-010` | ✓ | 范围 | — | 同 `API-VOC-001`，组长只看负责店铺的数据、专题与分享 |
 | `API-VOC-005`、`API-VOC-008` | ✓ | 范围 | — | 生成突增专题和分享只给组长与管理员，组长只能用负责店铺的数据 |
 | `API-VOC-007` | ✓ | 本人 | — | 改建议和定稿限管理员与生成这份专题的组长 |
 | `API-VOC-003` | ✓ | — | — | 改问题类别的归属团队只给管理员，聚类建议确认后新建类别走 `API-DASH-004` |
+| `API-VOC-021`、`API-VOC-022` | ✓ | — | — | `reception.manage`：二级与功能清单只给管理员维护 |
 | `API-KB-029`、`API-KB-030`、`API-KB-031`、`API-KB-032`、`API-KB-033`、`API-KB-034`、`API-KB-035`、`API-KB-036`、`API-KB-037`、`API-KB-038`、`API-KB-039`、`API-KB-040`、`API-KB-041`、`API-KB-042`、`API-KB-043` | ✓ | ✓ | — | `knowledge.manage`；经验卡全商户共享，组长可写卡、审核与发布；学习任务带买家对话，组长只看负责店铺的任务（同工作台范围） |
 | `API-KB-044` | ✓ | — | — | `reception.manage`：恢复自动生效只给管理员 |
 | `API-KB-045` | ✓ | ✓ | — | `knowledge.manage`；周指标是全商户口径，只有比率与样本数，不含会话 |
@@ -7006,7 +7058,8 @@ flowchart LR
 | 容量 | 时间线图片与视频 | 缩略图按宽高等比缩进 240 × 256，对话栏更窄时按栏宽再缩；视频没有宽高时先按竖屏 9:16 占位，封面或视频读出尺寸后调整一次，之后不再变 |
 | 容量 | 输入框附件 | 一次最多放 9 个，按会话存在页面内存里（切会话保留、刷新清空）；发送时先文字后附件、上一条返回才发下一条，视频等发出或失败（前端最多等 150 秒）再发下一条；某条失败就停下 |
 | 容量 | 店铺商品目录（`API-CONV-017`） | 每店最多列 500 件在售商品，整店目录在 Web 进程内存缓存 10 分钟，同一店同时只取一次；逐个补规格或主图并发 6 |
-| 容量 | 问题提取（`issue.extract`） | 每 10 分钟一轮，只看 8 天内、买家停止发言满 30 分钟、非回补非达人的段；每轮 ≤ 50 段，并发 4，每段 15 秒，失败下轮再提取 |
+| 容量 | 问题提取（`issue.extract`） | 每 10 分钟一轮，只看 8 天内、买家停止发言满 30 分钟、非回补非达人的段；每轮 ≤ 50 段，并发 4，每段 15 秒、输出 ≤ 700 token，失败下轮再提取 |
+| 容量 | 历史重提取（`issue.reextract`） | 每批 50 段，逐段默认每秒 2 段，任务 15 分钟过期；同一运行最多一批在跑、一批在排 |
 | 容量 | 草稿对比（`draft.compare`） | 每 10 分钟一轮，只看 8 天内、生成满 15 分钟的草稿；每轮 ≤ 50 份，并发 4，每份 15 秒，失败下轮再比；人工回复最多取 3 条、上下文 6 条；不计商户出稿用量 |
 | 刷新 | 工作台列表 / 会话详情 / 导航摘要轮询 | 3 秒 / 2 秒 / 10 秒；标签页不可见时暂停 |
 | 延迟 | 侧栏切换页面 | 链接已预取时，点击到出现新页面 ≤ 100 ms；还没预取完时先出骨架，不等页面脚本。做法：侧栏一级链接与工作台子视图链接整页预取（进入视口即取，缓存 5 分钟；页面是客户端外壳、数据由客户端请求取，缓存不会给出旧数据），`(app)` 与接待设置各有加载骨架，页头与真实页面对位。2026-10-21 本机生产构建、模拟慢网（延迟 150 ms、下行 1.5 Mbps）各 3 轮中位数：首次进入点击→地址变化 414–817 ms → 30–57 ms、点击→内容就绪 637–1,057 ms → 245–323 ms；再次进入约 190 ms → 33–41 ms。改前生产实测首次进入 890–2,058 ms，上线后复测 |
@@ -8970,6 +9023,7 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 | 已决 | 看板人工首响只算从工作时间内开始等待的段（`segment.first_reply_in_hours`，首次人工回复时按首条买家消息时刻判定）；平台口径指标存 7 天、30 天、本月、上月四个窗口，「近 90 天」显示近 30 天并注明 | 实现 | 已定（v1.4） |
 | 已决 | 工作时间外开始、上班前已回复的段不进首响样本：按 v1.21「也进样本」的写法，默认排班下晚上、周末的秒回都记 0 秒，把平均与中位拉低 | 协调会话 | 已定（v1.23，2026-10-20 代用户按此实现，待用户确认） |
 | 风险 | 问题提取每段调一次 DeepSeek，费用由 Shopilot 承担、不计商户出稿用量；按 §2 日均约 2,000 段每天约 2,000 次 | 用户 | 定价时 |
+| 风险 | 历史重提取按段数一次性调用 DeepSeek，输出单价未登记，跑之前先用 `pnpm issues:estimate` 估算并经用户同意 | 用户 | 重提取前 |
 | 已决 | 下一轮口径改动：草稿采纳率改为直接发送 ÷ 生成、AI 解决率加 72 小时观察期、问题类型改两级（Vin 2026-11-30 已同意，本轮不实现） | 产品 | 下一轮开工前 |
 | 风险 | 买家之声问题率的发货订单按下单那周计：订单表没有发货时间，下单和发货跨周时分母会算到下单那周 | 实现 | 订单同步带回发货时间时 |
 | 风险 | 确认突增交质检加抽依赖质检线的加抽接口，合入前推送照常、不加抽 | 实现 | 质检加抽接口合入时 |
