@@ -29,7 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { emptyBranch, emptyStep, gotoFixes, movedNo, removedNo, type CardFormValues } from "@/lib/card-form";
+import { emptyBranch, emptyStep, gotoFixes, movedNo, removedNo, type CardFormValues, type CardStepValues } from "@/lib/card-form";
 import { cn } from "@/lib/utils";
 import { LANG_LABEL } from "../../wb/wb-shared";
 import { QaPicker } from "./cards-ui";
@@ -41,13 +41,11 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
   const conditions = useFieldArray({ control: form.control, name: "conditions" });
   const steps = useFieldArray({ control: form.control, name: "steps" });
   const errors = form.formState.errors;
-  // 步骤挪位或删掉后（字段数组已更新），把分支里的跳步编号换成新的；跳到被删那步的清空并标红
-  const fixGotos = (renumber: (n: number) => number | undefined) => {
-    for (const f of gotoFixes(form.getValues("steps"), renumber)) {
-      const path = `steps.${f.step}.branches.${f.branch}.goto` as const;
-      form.setValue(path, f.goto, { shouldDirty: true });
-      if (f.lost) form.setError(path, { message: "跳到的那一步删掉了，请重选" });
-    }
+  // 步骤挪位或删掉：先把分支里的跳步编号换成新的，再整个数组一次写回（分步 setValue 会被字段数组的更新盖掉）；跳到被删那步的清空并标红
+  const applySteps = (next: CardStepValues[], renumber: (n: number) => number | undefined) => {
+    const fixes = gotoFixes(next, renumber);
+    steps.replace(next.map((s, i) => ({ ...s, branches: s.branches.map((b, j) => { const f = fixes.find((x) => x.step === i && x.branch === j); return f ? { ...b, goto: f.goto } : b; }) })));
+    for (const f of fixes) if (f.lost) form.setError(`steps.${f.step}.branches.${f.branch}.goto`, { message: "跳到的那一步删掉了，请重选" });
   };
   return (
       <FieldGroup>
@@ -134,13 +132,11 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
                 index={i}
                 count={steps.fields.length}
                 onMove={(to) => {
-                  steps.move(i, to);
-                  fixGotos(movedNo(i, to));
+                  const next = form.getValues("steps").slice();
+                  next.splice(to, 0, ...next.splice(i, 1));
+                  applySteps(next, movedNo(i, to));
                 }}
-                onRemove={() => {
-                  steps.remove(i);
-                  fixGotos(removedNo(i));
-                }}
+                onRemove={() => applySteps(form.getValues("steps").filter((_, k) => k !== i), removedNo(i))}
               />
             ))}
           </ol>
