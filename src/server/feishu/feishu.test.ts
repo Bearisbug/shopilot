@@ -10,6 +10,20 @@ import { can, permissionsFor, type Role } from "@/lib/permissions";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
+// 每周一买家之声推送：突增计算换成固定的一条确认突增，只测飞书开关
+const vocDigest = vi.hoisted(() =>
+  vi.fn(async () => ({
+    week: { start: "2026-12-07", end: "2026-12-13" },
+    judgedToday: true,
+    spikes: [{ key: "c1:*", name: "全部产品 的 连接故障", team: "产品团队", state: "confirm" as const, rate: 3.2, baseRate: 1.1, ratio: 2.9, count: 12, base: 4, href: "/voc?tab=product&spike=c1:*" }],
+    structure: [],
+    other: null,
+    href: "/voc",
+    confirmed: [],
+    segmentIds: new Map<string, string[]>(),
+  })),
+);
+vi.mock("@/server/voc/digest", () => ({ vocDigest }));
 
 describe("飞书设置接口权限（settings.manage）", () => {
   it("只有管理员有 settings.manage", () => {
@@ -207,6 +221,26 @@ describe.skipIf(!process.env.DATABASE_URL)("飞书推送（需要数据库）", 
       const v = await settings.updateFeishuToggles(A.admin, { notifyOverdue: false });
       expect(v).toMatchObject({ notifyUnclaimed: true, notifyOverdue: false });
       await settings.updateFeishuToggles(A.admin, { notifyOverdue: true });
+    });
+
+    it("每周一买家之声突增推送默认关：关着时只发站内通知不发卡，管理员打开后往默认群发汇总卡", async () => {
+      const { pushMerchant } = await import("@/server/voc/push");
+      expect((await settings.feishuView(A.admin)).notifyVocWeekly).toBe(false);
+      const sent = vi.spyOn(stubFeishu, "sendToChat");
+      const first = await pushMerchant({ id: A.merchant.id, timezone: "Asia/Ho_Chi_Minh" });
+      expect(first).toMatchObject({ spikes: 1, feishu: false });
+      expect(sent).not.toHaveBeenCalled();
+
+      const v = await settings.updateFeishuToggles(A.admin, { notifyVocWeekly: true });
+      expect(v.notifyVocWeekly).toBe(true);
+      // 同一周只推一次：换一周再推
+      vocDigest.mockResolvedValueOnce({ ...(await vocDigest()), week: { start: "2026-12-14", end: "2026-12-20" } });
+      const second = await pushMerchant({ id: A.merchant.id, timezone: "Asia/Ho_Chi_Minh" });
+      expect(second).toMatchObject({ spikes: 1, feishu: true });
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(sent.mock.calls[0][2])).toContain("全部产品 的 连接故障");
+      sent.mockRestore();
+      await settings.updateFeishuToggles(A.admin, { notifyVocWeekly: false });
     });
   });
 

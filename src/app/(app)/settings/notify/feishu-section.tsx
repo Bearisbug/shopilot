@@ -6,7 +6,7 @@ import { CircleCheckIcon, MessagesSquareIcon, RefreshCwIcon, SendIcon, TriangleA
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { FeishuChatList, FeishuMethod, FeishuTargetView, FeishuTestResult, FeishuView } from "@/contracts/feishu";
+import type { FeishuChatList, FeishuMethod, FeishuTargetView, FeishuTestResult, FeishuToggleBody, FeishuView } from "@/contracts/feishu";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { PasswordInput } from "@/components/forms/password-input";
@@ -245,10 +245,15 @@ function Connected({ view, tz, onEdit }: { view: FeishuView; tz: string; onEdit:
     onError: (e) => toast.error(errorText(e)),
   });
   const toggle = useMutation({
-    mutationFn: (patch: { notifyUnclaimed?: boolean; notifyOverdue?: boolean }) => api.patch<FeishuView>("/api/v1/feishu", patch),
+    mutationFn: (patch: FeishuToggleBody) => api.patch<FeishuView>("/api/v1/feishu", patch),
     onSuccess: (next, patch) => {
       qc.setQueryData(KEY, next);
-      const [label, on] = patch.notifyUnclaimed !== undefined ? ["待认领时推送", patch.notifyUnclaimed] : ["待认领超时推送", patch.notifyOverdue];
+      const [label, on] =
+        patch.notifyUnclaimed !== undefined
+          ? ["待认领时推送", patch.notifyUnclaimed]
+          : patch.notifyOverdue !== undefined
+            ? ["待认领超时推送", patch.notifyOverdue]
+            : ["每周一买家之声突增推送", patch.notifyVocWeekly];
       toast.success(`${label}已${on ? "打开" : "关闭"}`);
     },
     onError: (e) => toast.error(errorText(e)),
@@ -298,6 +303,14 @@ function Connected({ view, tz, onEdit }: { view: FeishuView; tz: string; onEdit:
           checked={view.notifyOverdue}
           disabled={toggle.isPending}
           onChange={(x) => toggle.mutate({ notifyOverdue: x })}
+        />
+        <ToggleRow
+          id="feishu-voc-weekly"
+          label="每周一买家之声突增推送"
+          desc="商户当地周一 9 点往默认群推一张汇总卡，列上一周确认的突增和交给哪个团队；默认关"
+          checked={view.notifyVocWeekly}
+          disabled={toggle.isPending}
+          onChange={(x) => toggle.mutate({ notifyVocWeekly: x })}
         />
       </ul>
 
