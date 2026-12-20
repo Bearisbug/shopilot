@@ -92,11 +92,11 @@ describe("自选起止日（datesRange）", () => {
     }
   });
 
-  it("判突增只用过完的整周：本期没有过完的整周时为空；截止到今天时今天所在周不算；往前多取基线周，并计入要加载的时段", () => {
+  it("判突增只用过完的整周：本期没有过完的整周时为空；截止到今天时今天所在周不算；往前多取基线周与趋势周（共 12 周），并计入要加载的时段", () => {
     const r = datesRange(KL, "2026-12-02", "2026-12-15", NOW);
-    expect(r.spikeWeeks.map((w) => w.start)).toEqual(["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07"]);
+    expect(r.spikeWeeks.map((w) => w.start)).toEqual(Array.from({ length: 12 }, (_, i) => plusDays("2026-09-21", 7 * i)));
     expect(r.spikeWeeks.every((w) => w.end === undefined)).toBe(true);
-    expect(r.load).toEqual({ start: new Date("2026-11-01T16:00:00Z"), end: r.span.end });
+    expect(r.load).toEqual({ start: new Date("2026-09-20T16:00:00Z"), end: r.span.end });
     expect(datesRange(KL, "2026-12-09", "2026-12-15", NOW).spikeWeeks).toEqual([]);
     expect(spikeWeeksUntil("2026-12-07", "2026-12-13").at(-1)?.start).toBe("2026-12-07");
     expect(spikeWeeksUntil("2026-12-08", "2026-12-13")).toEqual([]);
@@ -144,7 +144,7 @@ describe("自选起止日（datesRange）", () => {
 });
 
 describe("完整周模式（weeksRange）与改版前一致", () => {
-  it("本期是最近 n 个完整周、不带 end；上期是再往前 n 周；判突增取最近 6 个完整周；时段说明照旧", () => {
+  it("本期是最近 n 个完整周、不带 end；上期是再往前 n 周；判突增取最近 12 个完整周（基线 4 周 + 趋势 8 周）；时段说明照旧", () => {
     for (const n of [4, 8, 12]) {
       const r = resolveRange(KL, { weeks: n }, NOW);
       const all = completeWeeks(KL, 2 * n, NOW);
@@ -153,8 +153,8 @@ describe("完整周模式（weeksRange）与改版前一致", () => {
       expect(r.prev.groups).toEqual(all.slice(0, n));
       expect(r.span).toEqual(weeksSpan(r.weeks, KL));
       expect(r.prev.span).toEqual(weeksSpan(all.slice(0, n), KL));
-      expect(r.spikeWeeks).toEqual(completeWeeks(KL, 6, NOW));
-      expect(r.load).toEqual(weeksSpan(completeWeeks(KL, Math.max(2 * n, 6), NOW), KL));
+      expect(r.spikeWeeks).toEqual(completeWeeks(KL, 12, NOW));
+      expect(r.load).toEqual(weeksSpan(completeWeeks(KL, Math.max(2 * n, 12), NOW), KL));
       expect(rangeGroups(r)).toEqual({ groups: all, cur: n });
     }
     const r4 = weeksRange(KL, 4, NOW);
@@ -188,9 +188,9 @@ describe("跟踪专题按日期看（topicDateWindow）", () => {
 });
 
 describe("契约：自选起止日", () => {
-  it("vocQuery：起止日一起给、格式 YYYY-MM-DD、真实日子、不倒序、最长 182 天；不给时照旧 8 周", () => {
-    expect(vocQuery.parse({})).toEqual({ weeks: 8 });
-    expect(vocQuery.parse({ from: "2026-12-01", to: "2026-12-15" })).toEqual({ weeks: 8, from: "2026-12-01", to: "2026-12-15" });
+  it("vocQuery：起止日一起给、格式 YYYY-MM-DD、真实日子、不倒序、最长 182 天；不给时默认 4 周", () => {
+    expect(vocQuery.parse({})).toEqual({ weeks: 4 });
+    expect(vocQuery.parse({ from: "2026-12-01", to: "2026-12-15" })).toEqual({ weeks: 4, from: "2026-12-01", to: "2026-12-15" });
     expect(vocQuery.safeParse({ from: "2026-12-15", to: "2026-12-15" }).success).toBe(true);
     for (const bad of [
       { from: "2026-12-01" },
@@ -205,9 +205,9 @@ describe("契约：自选起止日", () => {
   });
 
   it("原文列表、汇总分享、专题报告用同一套起止日规则；专题分享不收起止日也不受影响", () => {
-    expect(vocSegmentQuery.parse({ from: "2026-12-01", to: "2026-12-15", week: "1" })).toEqual({ weeks: 8, from: "2026-12-01", to: "2026-12-15", week: 1 });
+    expect(vocSegmentQuery.parse({ from: "2026-12-01", to: "2026-12-15", week: "1" })).toEqual({ weeks: 4, from: "2026-12-01", to: "2026-12-15", week: 1 });
     expect(vocSegmentQuery.safeParse({ from: "2026-12-01" }).success).toBe(false);
-    expect(vocShareBody.parse({ kind: "summary", title: "汇总", from: "2026-12-01", to: "2026-12-15" })).toEqual({ kind: "summary", title: "汇总", weeks: 8, from: "2026-12-01", to: "2026-12-15" });
+    expect(vocShareBody.parse({ kind: "summary", title: "汇总", from: "2026-12-01", to: "2026-12-15" })).toEqual({ kind: "summary", title: "汇总", recipients: [], weeks: 4, from: "2026-12-01", to: "2026-12-15" });
     expect(vocShareBody.safeParse({ kind: "summary", title: "汇总", to: "2026-12-15" }).success).toBe(false);
     expect(vocShareBody.safeParse({ kind: "topic", title: "专题", topicId: "00000000-0000-0000-0000-000000000001" }).success).toBe(true);
     expect(vocTopicReportQuery.parse({})).toEqual({});

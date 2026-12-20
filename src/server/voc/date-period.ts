@@ -2,7 +2,7 @@
 // 一段按开始那天（商户时区）只落进一个分组；上期紧挨着本期、天数相同，两期的日子不重叠，所以同一段不会同时算进两期。
 // 日期只按日历比较（YYYY-MM-DD 字符串），本地 0 点换成时刻才用商户时区，夏令时那天照样是一整天。
 import { TZDate } from "@date-fns/tz";
-import { VOC_MAX_DAYS, VOC_SPIKE, vocDays, type VocWeek } from "@/contracts/voc";
+import { VOC_MAX_DAYS, VOC_SPIKE, VOC_TREND_WEEKS, vocDays, type VocWeek } from "@/contracts/voc";
 import { validation } from "@/server/http/problem";
 import { completeWeeks, localDay, weeksSpan } from "./calc";
 
@@ -64,7 +64,8 @@ export function dayGroups(from: string, to: string): VocWeek[] {
 }
 
 const spanOf = (a: Span, b: Span): Span => ({ start: a.start < b.start ? a.start : b.start, end: a.end > b.end ? a.end : b.end });
-const SPIKE_WEEKS = VOC_SPIKE.baseline + VOC_SPIKE.confirm;
+/** 判突增加载的整周：趋势图画 VOC_TREND_WEEKS 周，最早那周的突增线还要前 baseline 周 */
+const SPIKE_WEEKS = VOC_TREND_WEEKS + VOC_SPIKE.baseline;
 
 /** 判突增的完整周：截到 lastFull 那天为止最后一个过完的整周，它要在 from 之后开始；往前多取基线与确认要用的周 */
 export function spikeWeeksUntil(from: string, lastFull: string): VocWeek[] {

@@ -5,15 +5,54 @@ import { charCount } from "./reception";
 // 买家之声契约（FLOW-VOC、REQ-OPS-002）：前后端共用。
 // 计数单位是会话段：统计范围内开始、AI 已提取问题、买家会话（不含达人、回补段）；纠错标「不是买家的问题」的段剔除。
 
-/** 统计时段可选：最近几个完整自然周（周一开始，按商户时区） */
-export const VOC_WEEK_OPTIONS = [4, 8, 12] as const;
-export const VOC_DEFAULT_WEEKS = 8;
+/** 统计时段可选：最近几个完整自然周（周一开始，按商户时区）；1 周即「最近整周」 */
+export const VOC_WEEK_OPTIONS = [1, 4, 8, 12] as const;
+/** 没选时间时各页签的默认时段：售后看最近整周，产品、市场看近 4 周对比前 4 周 */
+export const VOC_DEFAULT_WEEKS = 4;
+export const VOC_TAB_DEFAULT_WEEKS = { product: 4, market: 4, aftersale: 1, topics: 4 } as const;
 /** 自选起止日（商户当地日历，含首尾）最长多少天 */
 export const VOC_MAX_DAYS = 182;
 /** 跟踪专题最多显示的周数（从起始周往后） */
 export const VOC_TOPIC_MAX_WEEKS = 26;
-/** 突增：最近一周的段数 ≥ minCount 且 ≥ 前 baseline 周平均的 multiple 倍；连续 confirm 周都算才标「确认」，只有一周标「观察」 */
+/**
+ * 突增：最近一周的问题率 ≥ 前 baseline 周均值（已判突增的周不进基线）的 multiple 倍，且去重会话 ≥ minCount 段；连续 confirm 周都算才标「确认」，只有一周标「观察」。
+ * 发货量不够算问题率的格子按段数判（basis = count）
+ */
 export const VOC_SPIKE = { baseline: 4, multiple: 2, minCount: 10, confirm: 2 } as const;
+/** 问题率分母：近几周平均每周发货订单（含当周） */
+export const VOC_RATE_WINDOW = 4;
+/** 问题结构：占比对前 4 周均值变化达到几个百分点标「变了」 */
+export const VOC_SHARE_DELTA_PP = 3;
+/** 转人工比例比前几周高出几个百分点算「明显升了：AI 答不上来」 */
+export const VOC_HANDOFF_UP_PP = 10;
+/** 问题率前几位列几项 */
+export const VOC_TOP_RATES = 5;
+/** 突增详情的趋势图画几周 */
+export const VOC_TREND_WEEKS = 8;
+/** 跟踪专题「这周比上周」：变化不到这个比例不写 */
+export const VOC_MOVE_MIN = 0.15;
+/** 突增专题与分享里的买家原话条数 */
+export const VOC_REPORT_QUOTES = 3;
+export const VOC_SHARE_QUOTES = 2;
+/** 突增专题建议：最多几条、每条最多几个字 */
+export const VOC_ADVICE_MAX = 8;
+export const VOC_ADVICE_CHARS = 200;
+
+/** 突增交给哪个团队：按问题类别归属，管理员可改 */
+export const VOC_TEAMS = ["product", "market", "ops", "cs"] as const;
+export type VocTeam = (typeof VOC_TEAMS)[number];
+export const VOC_TEAM_LABEL: Record<VocTeam, string> = { product: "产品", market: "市场", ops: "运营", cs: "客服组长" };
+/** 确认的突增交给负责团队后，他们先做什么 */
+export const VOC_TEAM_ACTION: Record<VocTeam, string> = {
+  product: "交给产品：排查是不是固件、批次或设计的问题",
+  market: "交给市场：核对商品页和活动规则",
+  ops: "交给运营：核对物流商、仓库或售后流程",
+  cs: "交给客服组长：复盘这些会话的处理过程",
+};
+/** 分享时「发给谁」的选项（只做记录，链接由分享人自己发） */
+export const VOC_SHARE_TO = ["product", "market", "ops"] as const;
+export type VocShareTo = (typeof VOC_SHARE_TO)[number];
+export const VOC_SHARE_TO_LABEL: Record<VocShareTo, string> = { product: "产品团队", market: "市场团队", ops: "运营团队" };
 /** 售中、售后段没有商品卡和订单卡时，取买家在本店段开始前多少天内的最近一单认产品 */
 export const VOC_ORDER_LOOKBACK_DAYS = 90;
 /** 售前段问完多少天内在本店下单算「下单了」；下单率只算段开始已满这么多天（7 × 24 小时）的售前段 */
@@ -31,7 +70,7 @@ const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, "编号格式不对");
 const weeks = z.coerce
   .number()
   .int()
-  .refine((n) => (VOC_WEEK_OPTIONS as readonly number[]).includes(n), "统计时段只能是 4、8 或 12 周")
+  .refine((n) => (VOC_WEEK_OPTIONS as readonly number[]).includes(n), "统计时段只能是 1、4、8 或 12 周")
   .default(VOC_DEFAULT_WEEKS);
 const market = z.string().regex(/^[A-Z]{2}$/, "市场代码不对");
 
@@ -119,11 +158,22 @@ export const vocTopicBody = z
   .strict();
 export type VocTopicBody = z.infer<typeof vocTopicBody>;
 
-/** 分享：summary 是当前筛选下的汇总（分享时定格），topic 是跟踪专题（每周随数据更新）；title 只在本商户的分享列表里显示，不出现在分享网页上 */
+/** 发给谁：只做记录，不发消息；突增专题默认是负责团队 */
+const recipients = z
+  .array(z.enum(VOC_SHARE_TO))
+  .max(VOC_SHARE_TO.length)
+  .refine((a) => new Set(a).size === a.length, "发给谁不能重复")
+  .default([]);
+
+/**
+ * 分享：summary 是当前筛选下的汇总（分享时定格），topic 是跟踪专题（每周随数据更新），spike 是突增专题（生成时已定稿）；
+ * title 只在本商户的分享列表里显示，不出现在分享网页上
+ */
 export const vocShareBody = z
   .discriminatedUnion("kind", [
-    z.object({ kind: z.literal("summary"), title, weeks, ...dates, productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(), market: market.optional() }),
-    z.object({ kind: z.literal("topic"), title, topicId: uuid }),
+    z.object({ kind: z.literal("summary"), title, recipients, weeks, ...dates, productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(), market: market.optional() }),
+    z.object({ kind: z.literal("topic"), title, recipients, topicId: uuid }),
+    z.object({ kind: z.literal("spike"), title, recipients, reportId: uuid }),
   ])
   .superRefine((v, ctx) => {
     if (v.kind === "summary") checkDates(v, ctx);
@@ -132,7 +182,8 @@ export type VocShareBody = z.infer<typeof vocShareBody>;
 
 /** 一组：start 是第一天；自选日期时 end 是这组最后一天（首尾两组可以不满一周），完整周不带 end */
 export type VocWeek = { start: string; label: string; end?: string };
-export type VocCategoryRef = { id: string; name: string; builtin: boolean };
+/** team：突增交给哪个团队（管理员没改过时按类别名给默认值） */
+export type VocCategoryRef = { id: string; name: string; builtin: boolean; team: VocTeam };
 /** category、series：产品清单里填的类目和系列，没填为 null */
 export type VocProductRef = { id: string; name: string; code: string; category?: string | null; series?: string | null };
 export type VocMarketRef = { code: string; label: string };
@@ -140,8 +191,21 @@ export type VocStage = "presale" | "insale" | "aftersale" | "unknown";
 
 /** weekly 与 weeks 一一对应；prevTotal 是紧挨着的前一个同长时段，数据不够时为 null */
 export type VocCategoryRow = { categoryId: string; weekly: number[]; total: number; prevTotal: number | null };
-/** productId 为空是没认出产品的段；perThousand = 段数 ÷ 时段内含该产品的有效订单 × 1000，订单不足 VOC_MIN_ORDERS 单时为空 */
-export type VocProductRow = { productId: string | null; weekly: number[]; total: number; prevTotal: number | null; orders: number; perThousand: number | null; byCategory: Record<string, number> };
+/**
+ * productId 为空是没认出产品的段；perThousand = 段数 ÷ 时段内含该产品的有效订单 × 1000，订单不足 VOC_MIN_ORDERS 单时为空。
+ * shippedAvg：本期（往前多算 3 周）平均每周发货订单，发货不足 VOC_MIN_ORDERS 单为空；rates：各类问题率（‰，每周平均），算不了的类别为 null
+ */
+export type VocProductRow = {
+  productId: string | null;
+  weekly: number[];
+  total: number;
+  prevTotal: number | null;
+  orders: number;
+  perThousand: number | null;
+  byCategory: Record<string, number>;
+  shippedAvg?: number | null;
+  rates?: Record<string, number | null>;
+};
 /**
  * presale：售前段；presaleOrdered：其中问完 7 天内在本店下了单的（含还没满 7 天的段，只为兼容保留）。
  * eligible：售前段里开始已满 168 小时的；converted：其中同店同一买家在这 168 小时内下了单的。显示下单率一律用 converted ÷ eligible
@@ -158,8 +222,49 @@ export type VocMarketRow = {
   converted?: number;
   byCategory: Record<string, number>;
 };
-/** productId 为空表示这个问题类别整体（全部产品） */
-export type VocSpike = { categoryId: string; productId: string | null; count: number; base: number; state: "observe" | "confirm" };
+/** 突增趋势图的一周：count 段数，rate 本品问题率（‰）、peers 同类目其他型号平均（‰），line 突增线（基线 × 倍数，basis = rate 时是 ‰，count 时是段数）；算不了为 null */
+export type VocTrendPoint = { start: string; label: string; count: number; rate: number | null; peers: number | null; line: number | null };
+
+/**
+ * 突增（判定那周 = 最后一个完整周）。productId 为空表示这个问题类别整体（全部产品）。
+ * count 去重会话段数，base 前 4 周平均段数（已剔除判过突增的周）；basis = rate 时按问题率判，rate、baseRate 是 ‰；发货量不够时 basis = count，按段数判，rate、baseRate 为 null。
+ * ratio：倍数（rate ÷ baseRate 或 count ÷ base；基线为 0 时为 null）。
+ * spread：全部产品那条才有：of 个有数据的产品里 up 个这周自己也升了；column = 一半以上一起升（整列偏高），此时这一类不再逐个产品列出。
+ * peers：同类目（产品清单里的类目）其他型号同周问题率与基线；没有可比型号为 null。
+ * handoff：这一格的转人工比例，判定那周对前 4 周；该周没有段为 null
+ */
+export type VocSpike = {
+  key: string;
+  categoryId: string;
+  productId: string | null;
+  count: number;
+  base: number;
+  state: "observe" | "confirm";
+  basis: "rate" | "count";
+  rate: number | null;
+  baseRate: number | null;
+  ratio: number | null;
+  team: VocTeam;
+  spread?: { up: number; of: number; column: boolean };
+  peers: { rate: number; base: number; up: boolean } | null;
+  handoff: { now: number; base: number | null } | null;
+  trend: VocTrendPoint[];
+  /** 这条突增这一周已生成的突增专题 */
+  reportId?: string | null;
+};
+/** 「网络摄像头 C2 的使用与技术支持」：前半段以字母数字结尾时，「的」前留一个空格 */
+export const ofName = (a: string, b: string) => `${a}${/[A-Za-z0-9]$/.test(a) ? " " : ""}的${b}`;
+/** 突增的键：类别:产品（全部产品写 *） */
+export const vocSpikeKey = (categoryId: string, productId: string | null) => `${categoryId}:${productId ?? "*"}`;
+
+/** 问题率前几位一行：rate 本期 ‰（每周平均），base 本期开始前 4 周 ‰，count 去重会话 */
+export type VocTopRate = { productId: string; categoryId: string; rate: number; base: number | null; ratio: number | null; count: number };
+
+/**
+ * 问题结构一行：share 本期占比（0–1），baseShare 本期开始前 4 周各周占比的均值；deltaPp 变化的百分点；changed = |deltaPp| ≥ VOC_SHARE_DELTA_PP。
+ * 前 4 周没有数据时 baseShare、deltaPp 为 null
+ */
+export type VocStructureRow = { categoryId: string; count: number; share: number; baseShare: number | null; deltaPp: number | null; changed: boolean };
 
 /**
  * 没认出产品的段按原因分开数，一段只算一个原因，按下面的先后取第一个符合的：
@@ -181,7 +286,12 @@ export type VocTotals = {
   unmatchedProduct: number;
   /** unmatchedProduct 按原因分开，四项合计等于它；接口每次都返回 */
   unmatchedReasons?: VocUnmatchedReasons;
+  /** 同一买家同一订单同一类问题在同一周里反复问、去重时少算的段 */
+  duplicates?: number;
 };
+
+/** 问题率的分母说明：近 4 周发货订单、其中对得上产品清单的 */
+export type VocCoverage = { shipped: number; mapped: number };
 
 export type VocOverview = {
   /** 只在市场页按需统计，避免其他页签读取消息正文 */
@@ -197,6 +307,11 @@ export type VocOverview = {
   products: VocProductRow[];
   markets: VocMarketRow[];
   spikes: VocSpike[];
+  /** 判突增的那周（最后一个完整周）的周一；没有完整周为 null */
+  spikeWeek?: string | null;
+  topRates?: VocTopRate[];
+  structure?: VocStructureRow[];
+  coverage?: VocCoverage;
 };
 
 export type VocCorrectionView = { categoryId: string | null; productSet: boolean; productId: string | null; notBuyer: boolean; by: string | null; at: string };
@@ -227,12 +342,104 @@ export type VocTopicTarget = { kind: "product"; productId: string; label: string
 /** canStop：当前成员能结束跟踪（管理员或建专题的人，且还没结束） */
 export type VocTopic = { id: string; title: string; target: VocTopicTarget; fromWeek: string; createdBy: string | null; createdAt: string; stoppedAt: string | null; canStop: boolean };
 export type VocTopicList = { items: VocTopic[] };
-export type VocTopicReport = { topic: VocTopic; weeks: VocWeek[]; weekly: number[]; total: number; categories: VocCategoryRow[]; products: VocProductRow[]; markets: VocMarketRow[]; categoryNames: Record<string, string>; productNames: Record<string, string> };
+/**
+ * 跟踪专题报告。rates：产品专题才有，每类问题逐周问题率（‰，算不了为 null），states 是那周这一格判的突增；
+ * moves：最后一周比前一周变化达到 VOC_MOVE_MIN 的几类（产品专题比问题率，其余比段数）；
+ * scenes、concerns：跟踪期内买家说出的使用场景、售前顾虑前几项；quotes：遮蔽后的买家原话
+ */
+export type VocTopicReport = {
+  topic: VocTopic;
+  weeks: VocWeek[];
+  weekly: number[];
+  total: number;
+  categories: VocCategoryRow[];
+  products: VocProductRow[];
+  markets: VocMarketRow[];
+  categoryNames: Record<string, string>;
+  productNames: Record<string, string>;
+  rates?: Array<{ categoryId: string; weekly: Array<number | null>; states: Array<"observe" | "confirm" | null> }>;
+  moves?: VocMove[];
+  scenes?: Array<{ name: string; count: number; share: number }>;
+  concerns?: Array<{ name: string; count: number; rate: number | null }>;
+  quotes?: VocQuote[];
+};
+/** 这周比上周：unit = rate 时 now、prev 是 ‰，count 时是段数 */
+export type VocMove = { categoryId: string; name: string; now: number; prev: number; change: number; unit: "rate" | "count" };
 
-/** 分享网页上看得到的全部内容：只有数字与类别、产品、市场名；不含会话文字、买家、店铺、订单号、链接；title 按类型固定生成，不用用户填的标题 */
+/** 发到店外的一句买家原话：姓名、订单号、电话、邮箱、地址已遮掉，不带会话链接 */
+export type VocQuote = { text: string; translation: string | null; platform: "shopee" | "tiktok"; market: string; date: string };
+
+/** 突增专题的内容，生成时按当时的数字定稿，之后参数、纠错变了也不改 */
+export type VocReportSnapshot = {
+  spike: VocSpike;
+  /** 判定那周 */
+  week: VocWeek;
+  categoryName: string;
+  productName: string | null;
+  /** 整列偏高：每个产品那周的问题率与基线（‰），up = 自己也到了倍数 */
+  products?: Array<{ name: string; rate: number | null; base: number | null; up: boolean }>;
+  /** 集中在哪：问题二级前几项（有二级时才有） */
+  concentration?: Array<{ name: string; count: number; usual: number | null }>;
+  quotes: VocQuote[];
+};
+/** 突增专题：draft 时组长可以改建议，final 后只读；canEdit 当前成员能改（管理员或生成的人，且还没定稿） */
+export type VocSpikeReport = {
+  id: string;
+  key: string;
+  week: string;
+  categoryId: string | null;
+  productId: string | null;
+  title: string;
+  team: VocTeam;
+  status: "draft" | "final";
+  advice: string[];
+  snapshot: VocReportSnapshot;
+  createdBy: string | null;
+  createdAt: string;
+  finalizedAt: string | null;
+  canEdit: boolean;
+};
+export type VocSpikeReportList = { items: Array<Omit<VocSpikeReport, "snapshot" | "advice"> & { ratio: number | null; count: number; state: "observe" | "confirm" }> };
+
+/** 从确认的突增生成突增专题：key 是判定那周（最后一个完整周）的一条确认突增 */
+export const vocReportBody = z.object({ key: z.string().regex(/^[0-9a-f-]{36}:([0-9a-f-]{36}|\*)$/i, "突增编号不对") }).strict();
+export type VocReportBody = z.infer<typeof vocReportBody>;
+/** 改建议、定稿：final = true 定稿，之后不能再改 */
+export const vocReportPatch = z
+  .object({
+    advice: z
+      .array(
+        z
+          .string()
+          .trim()
+          .refine((x) => charCount(x) >= 1, "建议不能是空的")
+          .refine((x) => charCount(x) <= VOC_ADVICE_CHARS, `每条建议最多 ${VOC_ADVICE_CHARS} 个字`),
+      )
+      .max(VOC_ADVICE_MAX, `建议最多 ${VOC_ADVICE_MAX} 条`)
+      .optional(),
+    final: z.literal(true).optional(),
+  })
+  .strict();
+export type VocReportPatch = z.infer<typeof vocReportPatch>;
+
+/** 管理员改问题类别交给哪个团队 */
+export const vocTeamBody = z.object({ categoryId: uuid, team: z.enum(VOC_TEAMS) }).strict();
+export type VocTeamBody = z.infer<typeof vocTeamBody>;
+
+/**
+ * 「其他」的聚类建议：按「其他」里会话段的 AI 问题总结分组，每组给一个建议名、段数、几条总结样例；
+ * 管理员确认后新建成问题类别（之后的提取才会用上）
+ */
+export type VocClusterSuggestion = { name: string; count: number; samples: string[]; segmentIds: string[] };
+export type VocClusterList = { otherCount: number; items: VocClusterSuggestion[] };
+
+/**
+ * 分享网页上看得到的全部内容：数字与类别、产品、市场名，加上遮蔽后的买家原话；不含买家、店铺、订单号、会话链接；title 按类型固定生成，不用用户填的标题。
+ * spikes、topRates、quotes 是改版后的汇总才有；topic 的 rates、moves、scenes、concerns 每次打开重算；report 是突增专题的定稿内容
+ */
 export type VocShareView = {
   title: string;
-  kind: "summary" | "topic";
+  kind: "summary" | "topic" | "spike";
   periodLabel: string;
   filterLabel: string | null;
   generatedAt: string;
@@ -243,6 +450,30 @@ export type VocShareView = {
   products: Array<{ name: string; total: number; perThousand: number | null }>;
   /** eligible、converted 含义同 VocMarketRow；改版前定格的汇总分享没有这两项，专题分享每次打开重算，会带上 */
   markets: Array<{ label: string; total: number; presale: number; presaleOrdered: number; eligible?: number; converted?: number }>;
+  spikes?: Array<{ name: string; state: "observe" | "confirm"; team: string; rate: number | null; baseRate: number | null; count: number; base: number }>;
+  topRates?: Array<{ name: string; rate: number; count: number }>;
+  quotes?: VocQuote[];
+  rates?: Array<{ name: string; weekly: Array<number | null>; states: Array<"observe" | "confirm" | null> }>;
+  moves?: Array<{ name: string; now: number; prev: number; change: number; unit: "rate" | "count" }>;
+  scenes?: Array<{ name: string; count: number; share: number }>;
+  concerns?: Array<{ name: string; count: number; rate: number | null }>;
+  report?: { snapshot: VocReportSnapshot; advice: string[]; team: string; finalizedAt: string | null };
+  /** 发给谁（分享人记下的） */
+  to?: string[];
 };
-export type VocShare = { id: string; kind: "summary" | "topic"; title: string; topicId: string | null; url: string; createdBy: string | null; createdAt: string; revokedAt: string | null; views: number; lastViewedAt: string | null };
+export type VocShare = {
+  id: string;
+  kind: "summary" | "topic" | "spike";
+  title: string;
+  topicId: string | null;
+  reportId?: string | null;
+  /** 发给谁（分享人记下的） */
+  recipients?: VocShareTo[];
+  url: string;
+  createdBy: string | null;
+  createdAt: string;
+  revokedAt: string | null;
+  views: number;
+  lastViewedAt: string | null;
+};
 export type VocShareList = { items: VocShare[] };

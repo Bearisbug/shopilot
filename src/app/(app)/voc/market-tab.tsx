@@ -1,17 +1,20 @@
 "use client";
 
-// 市场页签（PAGE-VOC，FLOW-VOC、REQ-OPS-002）：先看四个数（提到使用场景、售前段、满 7 天下单率、涨得快的场景），
+// 市场页签（PAGE-VOC，FLOW-VOC、REQ-OPS-002）：页首是样本说明，先看四个数（提到使用场景、售前段、满 7 天下单率、涨得快的场景），
 // 再看类目 × 场景、售前顾虑、活动与咨询的突增，最后是按国家的比较。场景与顾虑来自概览里的 insights，没算出来时说明，不画成 0。
-// 点市场名等于在顶上选这个市场；点场景、顾虑、突增进原文抽屉。
+// 点市场名等于在顶上选这个市场；点场景或需求打开场景抽屉，点顾虑、突增进原文抽屉。
 import { GlobeIcon, MapPinnedIcon, ShoppingBagIcon, TimerIcon, TrendingUpIcon } from "lucide-react";
+import { useState } from "react";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { VOC_SCENES, VOC_SCENE_MIN, type VocInsightEvidence, type VocInsights } from "@/contracts/voc-insights";
+import { VOC_SCENES, VOC_SCENE_MIN, type VocInsightEvidence, type VocInsights, type VocSceneGroup, type VocSceneRow } from "@/contracts/voc-insights";
 import { VOC_PRESALE_ORDER_DAYS, type VocMarketRow, type VocOverview, type VocQuery } from "@/contracts/voc";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { ConcernPanel } from "./market-presale";
-import { NeedsPanel, ScenePanel, groupName, pct } from "./market-scenes";
+import { NeedsPanel } from "./market-needs";
+import { ScenePanel, groupKey, groupName, pct, periodDates } from "./market-scenes";
 import { ActivitySpikes } from "./market-spikes";
+import { SceneSheet, type ScenePick } from "./scene-sheet";
 import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, TopTags, VocEmpty, VocPanel } from "./voc-parts";
 import { topCategories, type Evidence, type VocNames } from "./voc-lib";
 
@@ -26,22 +29,26 @@ type Props = {
 export function MarketTab({ d, names, query, onMarket, onEvidence }: Props) {
   const ins = d.insights;
   const single = ins?.groups.length === 1 && ins.totals.sceneSegments > 0;
+  const [scene, setScene] = useState<ScenePick | null>(null);
+  const onScene = (g: VocSceneGroup, r: VocSceneRow) => setScene({ group: groupKey(g), scene: r.scene });
   return (
     <div className="@container flex flex-col gap-4">
+      <SampleNote d={d} />
       {ins ? (
         <>
           <Figures ins={ins} />
           <div className={cn("grid min-w-0 grid-cols-1 items-start gap-4", single && "@7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
-            <ScenePanel insights={ins} weeks={d.weeks} onEvidence={onEvidence} />
-            {single && <NeedsPanel insights={ins} onEvidence={onEvidence} />}
+            <ScenePanel insights={ins} weeks={d.weeks} onScene={onScene} />
+            {single && <NeedsPanel insights={ins} names={names} onScene={onScene} />}
           </div>
           <div className="grid grid-cols-1 items-start gap-4 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <ConcernPanel insights={ins} onEvidence={onEvidence} />
             <div className="flex min-w-0 flex-col gap-4">
-              {!single && <NeedsPanel insights={ins} onEvidence={onEvidence} />}
+              {!single && <NeedsPanel insights={ins} names={names} onScene={onScene} />}
               <ActivitySpikes d={d} names={names} onEvidence={onEvidence} />
             </div>
           </div>
+          <SceneSheet pick={scene} insights={ins} names={names} onClose={() => setScene(null)} onEvidence={onEvidence} />
         </>
       ) : (
         <>
@@ -52,6 +59,19 @@ export function MarketTab({ d, names, query, onMarket, onEvidence }: Props) {
         </>
       )}
       <MarketTable d={d} names={names} query={query} onMarket={onMarket} />
+    </div>
+  );
+}
+
+/** 页首样本说明：统计时段对比前期、去重会话数，以及样本偏向哪些买家 */
+function SampleNote({ d }: { d: VocOverview }) {
+  const range = d.weeks.length > 0 ? periodDates(d.weeks) : null;
+  return (
+    <div className="grid gap-1 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-sunken) px-4 py-3 text-sm">
+      <p className="font-medium tabular-nums [overflow-wrap:anywhere]">
+        {range ? `本期（${range.current}）对比前期（${range.prior}），` : ""}去重会话 {num(d.totals.segments)} 段
+      </p>
+      <p className="text-pretty text-muted-foreground">样本是来问客服的买家，售前犹豫的、用出问题的多。场景只在买家自己说出来时才记，没说的不猜。</p>
     </div>
   );
 }

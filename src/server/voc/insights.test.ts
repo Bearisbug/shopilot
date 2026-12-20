@@ -2,7 +2,7 @@
 // 全是纯函数，不连数据库；只取买家文字消息（客服推荐、商品卡标题不进来）由 segmentSignals 的查询保证，库里的部分随主控集成后的接口测试覆盖。
 import { describe, expect, it } from "vitest";
 import { VOC_SCENE_MIN, vocInsightPick } from "@/contracts/voc-insights";
-import { buildInsights, classifySegment, concernsIn, matchesPick, presaleMaturity, risingShare, scenesIn, type InsightSeg, type SegmentSignal } from "./insights";
+import { buildInsights, classifySegment, concernsIn, matchesPick, presaleMaturity, risingShare, scenesIn, topNeeds, type InsightSeg, type SegmentSignal } from "./insights";
 
 const NOW = new Date("2026-12-16T04:00:00Z");
 const DAY = 86_400_000;
@@ -163,7 +163,9 @@ describe("类目 × 场景：样本门槛 15、涨 4 个百分点、无基线不
     expect(cam).toMatchObject({ kind: "category", total: 30, prevTotal: 30, prevState: "ok" });
     expect(cam.rows.find((x) => x.scene === "live")).toMatchObject({ count: 15, prevCount: 12, share: 0.5, prevShare: 0.4, small: false, rising: true });
     expect(cam.rows.find((x) => x.scene === "meeting")).toMatchObject({ count: 15, prevCount: 18, rising: false });
-    expect(cam.rows.find((x) => x.scene === "live")?.needs).toEqual([{ summary: "想看清直播商品细节", count: 15 }]);
+    expect(cam.rows.find((x) => x.scene === "live")?.needs).toEqual([
+      { summary: "想看清直播商品细节", count: 15, prevCount: 0, rising: true, productIds: ["p1"], quote: { text: `原话 ${live[0].id}`, translation: null, date: "2026-12-06" } },
+    ]);
     expect(cam.rows.find((x) => x.scene === "meeting")?.needs).toEqual([]);
     expect(r.totals).toMatchObject({ segments: 74, sceneSegments: 69, prevSceneSegments: 30, risingScenes: 1 });
   });
@@ -287,5 +289,26 @@ describe("原文同口径筛段", () => {
     expect(vocInsightPick.safeParse({ scene: "live", concern: "price", productCategory: "" }).success).toBe(true);
     expect(vocInsightPick.safeParse({ scene: "other" }).success).toBe(false);
     expect(vocInsightPick.safeParse({ concern: "x" }).success).toBe(false);
+  });
+});
+
+describe("需求摘要：归并写法差异、比上一期、涉及产品与原话", () => {
+  it("去首尾标点、不分大小写归并；本期 ≥ 3 段且比上期多 40% 以上才算在涨", () => {
+    const signals = new Map<string, SegmentSignal>();
+    const cur = [
+      withScene(signals, seg({ summary: "Need longer cable." }), "live"),
+      withScene(signals, seg({ summary: "need longer cable", productId: "p2" }), "live"),
+      withScene(signals, seg({ summary: " need longer cable！", startedAt: NOW }), "live"),
+      withScene(signals, seg({ summary: "想要遥控" }), "live"),
+    ];
+    const prev = [seg({ summary: "need longer cable" }), seg({ summary: "想要遥控" }), seg({ summary: "想要遥控" })];
+    const needs = topNeeds(cur, prev, signals);
+    expect(needs.map((x) => [x.summary, x.count, x.prevCount, x.rising])).toEqual([
+      [" need longer cable！".trim(), 3, 1, true],
+      ["想要遥控", 1, 2, false],
+    ]);
+    expect(needs[0].productIds?.sort()).toEqual(["p1", "p2"]);
+    expect(needs[0].quote?.text).toBe(`原话 ${cur[2].id}`);
+    expect(topNeeds(cur, null, signals)[0]).toMatchObject({ prevCount: null, rising: false });
   });
 });

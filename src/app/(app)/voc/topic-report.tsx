@@ -1,6 +1,7 @@
 "use client";
 
-// 一个跟踪专题的报告（FLOW-VOC、REQ-OPS-002）：逐周段数，以及问题类别、产品、市场的构成；能分享这个专题、结束跟踪。
+// 一个跟踪专题的报告（FLOW-VOC、REQ-OPS-002）：逐周段数、每周问题率（产品专题）、这周比上周、买家拿它做什么、售前在问，
+// 以及问题类别、产品、市场的构成和遮蔽后的买家原话；能分享这个专题、结束跟踪。旧接口没有的新块不显示。
 // 结束跟踪走 POST /api/v1/voc/topics/{id}/stop：只有管理员或建专题的人能结束，结束后停在最后一个完整周、不能恢复。
 // 给了 range 时报告带 ?from&to，只算跟踪期里落在这段日期的部分；跟踪起止和已分享的专题网页不变。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +13,8 @@ import { ErrorState } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { VocTopic, VocTopicReport } from "@/contracts/voc";
+import { QuoteList, percent, permille } from "@/components/voc/spike-report-content";
+import { VOC_MOVE_MIN, VOC_PRESALE_ORDER_DAYS, type VocTopic, type VocTopicReport } from "@/contracts/voc";
 import { api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -99,11 +101,25 @@ export function TopicReportPanel({ id, tz, range, onClearRange, onShare }: Props
             <p className="mb-3 text-xs text-muted-foreground tabular-nums">共 {num(r.total)} 段；纠错剔除的段不算。</p>
             <WeeklyChart weeks={r.weeks} series={[{ label: "段数", data: r.weekly }]} label={`专题「${t.title}」逐周段数`} height={200} />
           </section>
+          {r.rates && r.rates.length > 0 && <RatesBlock r={r} />}
+          {r.moves && <MovesBlock r={r} />}
+          {(r.scenes || r.concerns) && (
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+              {r.scenes && <ScenesBlock r={r} />}
+              {r.concerns && <ConcernsBlock r={r} />}
+            </div>
+          )}
           {t.target.kind !== "category" && <CategoryBlock r={r} />}
           <div className="grid grid-cols-1 gap-x-6 gap-y-5 xl:grid-cols-2">
             {t.target.kind !== "product" && <ProductBlock r={r} />}
             {t.target.kind !== "market" && <MarketBlock r={r} />}
           </div>
+          {r.quotes && (
+            <section className="min-w-0" aria-label="买家原话">
+              <h3 className="mb-2 text-sm font-semibold">买家原话</h3>
+              <QuoteList quotes={r.quotes} />
+            </section>
+          )}
         </div>
       )}
 
@@ -234,6 +250,120 @@ function MarketBlock({ r }: { r: VocTopicReport }) {
             ))}
           </TableBody>
         </Table>
+      )}
+    </section>
+  );
+}
+
+/** 每周问题率：行是问题类别、列是各周（‰）；判了突增的格子标色加粗，确认红、观察黄，读屏另读出状态 */
+function RatesBlock({ r }: { r: VocTopicReport }) {
+  const rows = r.rates ?? [];
+  return (
+    <section className="min-w-0" aria-label="每周问题率">
+      <h3 className="mb-1 text-sm font-semibold">每周问题率</h3>
+      <p className="mb-3 text-xs text-pretty text-muted-foreground">每千单发货有几段会话问这类问题（‰）；发货量不够时算不了，显示「—」。标色的那周判了突增：红色是确认，黄色是观察。</p>
+      <Table scrollLabel="每周问题率" className="tabular-nums">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="sticky left-0 z-1 bg-card pl-0">问题类别</TableHead>
+            {r.weeks.map((w, i) => (
+              <TableHead key={w.start} className="text-right">
+                <span className="block">{w.label}</span>
+                <span className="block font-normal text-muted-foreground">第 {i + 1} 周</span>
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.categoryId}>
+              <TableCell className="sticky left-0 z-1 max-w-48 min-w-28 bg-card pl-0 whitespace-normal">
+                <Clip text={r.categoryNames[row.categoryId] ?? "已删除的类别"} className="font-medium" />
+              </TableCell>
+              {r.weeks.map((w, i) => {
+                const v = row.weekly[i] ?? null;
+                const st = row.states[i] ?? null;
+                return (
+                  <TableCell key={w.start} className={cn("text-right last:pr-0", v === null && "text-muted-foreground", st === "observe" && "font-medium text-(--console-text-warning)", st === "confirm" && "font-semibold text-destructive")}>
+                    {v === null ? "—" : permille(v)}
+                    {st && <span className="sr-only">{st === "confirm" ? "，确认突增" : "，观察中"}</span>}
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}
+
+/** 这周比上周：最后一周对前一周变化达到 VOC_MOVE_MIN 的几类 */
+function MovesBlock({ r }: { r: VocTopicReport }) {
+  const moves = r.moves ?? [];
+  return (
+    <section className="min-w-0" aria-label="这周比上周">
+      <h3 className="mb-2 text-sm font-semibold">这周比上周</h3>
+      {moves.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {moves.map((m) => (
+            <li key={m.categoryId} className="flex flex-wrap gap-x-2">
+              <span className="[overflow-wrap:anywhere]">
+                {m.name}
+                {m.change > 0 ? "升" : "降"}了 {Math.round(Math.abs(m.change) * 100)}%
+              </span>
+              <span className="text-muted-foreground tabular-nums">{m.unit === "rate" ? `${permille(m.prev)}‰ → ${permille(m.now)}‰` : `${num(m.prev)} 段 → ${num(m.now)} 段`}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">各类问题和上周差不到 {Math.round(VOC_MOVE_MIN * 100)}%。</p>
+      )}
+    </section>
+  );
+}
+
+function ScenesBlock({ r }: { r: VocTopicReport }) {
+  const rows = (r.scenes ?? []).slice(0, 5);
+  return (
+    <section className="min-w-0" aria-label="买家拿它做什么">
+      <h3 className="mb-2 text-sm font-semibold">买家拿它做什么</h3>
+      {rows.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {rows.map((x) => (
+            <li key={x.name} className="flex flex-wrap gap-x-2">
+              <span className="[overflow-wrap:anywhere]">{x.name}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {percent(x.share)}（{num(x.count)} 段）
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">买家没说用在哪。</p>
+      )}
+    </section>
+  );
+}
+
+function ConcernsBlock({ r }: { r: VocTopicReport }) {
+  const rows = (r.concerns ?? []).slice(0, 5);
+  return (
+    <section className="min-w-0" aria-label="售前在问">
+      <h3 className="mb-2 text-sm font-semibold">售前在问</h3>
+      {rows.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {rows.map((x) => (
+            <li key={x.name} className="flex flex-wrap gap-x-2">
+              <span className="[overflow-wrap:anywhere]">{x.name}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {num(x.count)} 段{x.rate !== null && `，问完 ${VOC_PRESALE_ORDER_DAYS} 天内下单 ${percent(x.rate)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">这段时间没有售前咨询。</p>
       )}
     </section>
   );

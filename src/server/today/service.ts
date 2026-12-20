@@ -19,6 +19,7 @@ import {
   type TodayShop,
   type TodayShopStatus,
   type TodayTodo,
+  type TodayVoc,
 } from "@/contracts/today";
 import { duration } from "@/lib/format";
 import { HANDOFF_LABEL } from "@/server/ai/draft";
@@ -31,6 +32,8 @@ import { db, schema } from "@/server/db/client";
 import { visibleShops } from "@/server/orders/scope";
 import { issuesOf } from "@/server/shops/service";
 import { visibleTickets } from "@/server/tickets/scope";
+import { vocDigest, type VocDigest } from "@/server/voc/digest";
+import { vocScope } from "@/server/voc/service";
 import { assessmentTargets } from "./targets";
 
 type Span = { start: Date; end: Date };
@@ -365,6 +368,27 @@ function ticketsClause(due6h: number, overdue: number): Part[] {
   return out;
 }
 
+/* ---------- 买家之声 ---------- */
+
+/** 今日看板的「买家之声这周的变化」：只给页面要的字段 */
+function todayVoc(d: VocDigest): TodayVoc {
+  return { week: d.week, judgedToday: d.judgedToday, spikes: d.spikes, structure: d.structure, other: d.other, href: d.href };
+}
+
+/** 判定那周之后的周一，日报加一行确认突增：交给谁、问题率与前 4 周（按段数判的写段数） */
+function vocBriefLine(d: VocDigest): TodayBriefLine | null {
+  if (!d.judgedToday) return null;
+  const confirmed = d.spikes.filter((s) => s.state === "confirm");
+  if (!confirmed.length) return [t("买家之声上周没有确认的突增。")];
+  const parts: Part[] = [t("确认突增：")];
+  confirmed.slice(0, 2).forEach((s, i) => {
+    const figure = s.rate !== null && s.baseRate !== null ? `${s.rate}‰，前 4 周 ${s.baseRate}‰` : `${s.count} 段，前 4 周平均 ${s.base} 段`;
+    parts.push(...(i ? [t("；")] : []), b(s.name, "warning"), t(`，已推给${s.team}（${figure}）`));
+  });
+  parts.push(t(confirmed.length > 2 ? `；另有 ${confirmed.length - 2} 条，见下方买家之声。` : "。"));
+  return parts;
+}
+
 /* ---------- 入口 ---------- */
 
 export async function today(ctx: MemberContext): Promise<TodayResponse> {
@@ -511,7 +535,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
   // 组长、管理员：今天对昨天
   const yesterday = range("yesterday");
   const month = range("this_month");
-  const [cur, prev, reasons, runs, recent, backlog, counts, rc, targets, monthSeg, unmapped] = await Promise.all([
+  const [cur, prev, reasons, runs, recent, backlog, counts, rc, targets, monthSeg, unmapped, digest] = await Promise.all([
     periodValues(ctx, day, todaySeg, tickets),
     periodValues(ctx, yesterday, segStats(scope, yesterday)),
     handoffReasons(ctx, day),
@@ -529,6 +553,11 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
           .where(and(eq(schema.productListing.merchantId, ctx.merchant.id), isNull(schema.productListing.productId)))
           .then((r) => r[0])
       : null,
+    // 买家之声这周的变化算不出来时看板照常出，只是不带这一块
+    vocDigest(vocScope(ctx), nowDate).catch((err) => {
+      console.warn(JSON.stringify({ t: new Date().toISOString(), level: "warn", msg: "today voc digest failed", merchantId: ctx.merchant.id, err: err instanceof Error ? err.message : String(err) }));
+      return null;
+    }),
   ]);
   const soon = waiting.filter((w) => w.deadline > now && w.deadline - now <= SOON_MS).length;
   const late = waiting.filter((w) => w.deadline <= now).length;
@@ -545,7 +574,9 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       ? { aiSegments: monthSeg.aiSegments, aiShare: ratio(monthSeg.aiSegments, monthSeg.segments), aiResolved: monthSeg.aiResolved, savedMinutes: monthSeg.aiResolved * SAVED_MINUTES_PER_SEGMENT }
       : null,
   };
-  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, pendingQueue: null, assessmentProgress: null, assessmentTargets: targets };
+  const voc = digest && todayVoc(digest);
+  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, pendingQueue: null, assessmentProgress: null, assessmentTargets: targets, voc };
+  const vocLine = digest && vocBriefLine(digest);
 
   if (role === "lead") {
     // 超时未回：处理中、买家已等过接待时限（工作台标红的同一判定，只在工作时间内算）
@@ -571,6 +602,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
               ]
             : [t("当前没有等待回复的会话。")],
           kbLine,
+          ...(vocLine ? [vocLine] : []),
         ];
     return { ...base, todos, briefing };
   }
@@ -605,6 +637,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
           ? [t("授权 7 天内到期 "), b(expiring.length, expiring.length ? "warning" : undefined), t(" 家、授权或同步异常 "), b(broken.length, broken.length ? "error" : undefined), t(` 家：${names}。`)]
           : [t("全部 "), b(shops.length), t(" 家店授权与同步正常。")],
         saved.aiResolved ? [t("本月 AI 独立解决 "), b(saved.aiResolved), t(` 段，按每段 ${SAVED_MINUTES_PER_SEGMENT} 分钟折算节省人工 `), b(duration(saved.savedMinutes * 60)), t("。")] : [t("本月还没有 AI 独立解决的会话。")],
+        ...(vocLine ? [vocLine] : []),
       ];
   return { ...base, todos, briefing };
 }

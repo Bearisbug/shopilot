@@ -89,9 +89,12 @@ export function rangeOf(q: { weeks: number; from?: string; to?: string }, tz: st
   return q.from && q.to ? { from: q.from, to: q.to } : lastWeeks(tz, q.weeks, 0, now);
 }
 
+/** 最近几个完整周的名称：1 周就是「最近整周」，其余写「近 n 周」 */
+export const weeksName = (n: number) => (n === 1 ? "最近整周" : `近 ${n} 周`);
+
 /** 筛选按钮与空态里的时段名：近几周、最近整周、上一周，其余写起止日 */
 export function rangeName(q: { weeks: number; from?: string; to?: string }, tz: string, now = new Date()): string {
-  if (!q.from || !q.to) return `近 ${q.weeks} 周`;
+  if (!q.from || !q.to) return weeksName(q.weeks);
   const r = { from: q.from, to: q.to };
   return datePresets(tz, now).find((p) => p.range.from === r.from && p.range.to === r.to)?.label ?? dateText(r);
 }

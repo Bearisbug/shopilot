@@ -3,8 +3,21 @@ import { TZDate } from "@date-fns/tz";
 import { addWeeks, format, startOfWeek } from "date-fns";
 import { usePathname, useSearchParams } from "next/navigation";
 import { VOC_CONCERN_CODES, VOC_SCENE_CODES } from "@/contracts/voc-insights";
-import { VOC_DEFAULT_WEEKS, VOC_NO_PRODUCT, VOC_WEEK_OPTIONS, type VocOverview, type VocQuery, type VocStage, type VocWeek } from "@/contracts/voc";
-import { dateText, readRange, todayIn, weekEnd as rangeWeekEnd, weekSpan, type DateRangeYmd } from "./voc-range";
+import {
+  VOC_HANDOFF_UP_PP,
+  VOC_NO_PRODUCT,
+  VOC_TAB_DEFAULT_WEEKS,
+  VOC_WEEK_OPTIONS,
+  ofName,
+  type VocCategoryRef,
+  type VocOverview,
+  type VocQuery,
+  type VocSpike,
+  type VocStage,
+  type VocStructureRow,
+  type VocWeek,
+} from "@/contracts/voc";
+import { dateText, readRange, todayIn, weekEnd as rangeWeekEnd, weekSpan, weeksName, type DateRangeYmd } from "./voc-range";
 
 export const VOC_TABS = ["product", "market", "aftersale", "topics"] as const;
 export type VocTab = (typeof VOC_TABS)[number];
@@ -16,11 +29,53 @@ export const NO_PRODUCT_LABEL = "未识别产品";
 export type Evidence = { categoryId?: string; productId?: string; week?: number; scene?: string; productCategory?: string; concern?: string };
 
 const UUID = /^[0-9a-f-]{36}$/i;
+const SPIKE_KEY = /^[0-9a-f-]{36}:([0-9a-f-]{36}|\*)$/i;
 const uuidOr = (v: string | null) => (v && UUID.test(v) ? v : undefined);
 const productOr = (v: string | null) => (v === VOC_NO_PRODUCT ? v : uuidOr(v));
 const knownCode = (options: readonly string[], v: string | null) => (v && options.includes(v) ? v : undefined);
 
 const CLOSED = { ev: null, evc: null, evp: null, evw: null, evs: null, evpc: null, evcn: null, seg: null };
+
+/** 没选时间时这个页签看几周：售后看最近整周，产品、市场、专题看近 4 周 */
+export const defaultWeeks = (tab: VocTab): number => VOC_TAB_DEFAULT_WEEKS[tab];
+
+/** 这个页签的默认时段名，如「最近整周」「近 4 周」 */
+export const defaultRangeName = (tab: VocTab): string => weeksName(defaultWeeks(tab));
+
+/** 地址里的突增键（类别:产品，全部产品写 *）；格式不对时为 null */
+export const parseSpike = (v: string | null): string | null => (v && SPIKE_KEY.test(v) ? v : null);
+
+/** 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面 */
+function useUrl() {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const build = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    return next;
+  };
+  const write = (next: URLSearchParams, mode: "push" | "replace") => {
+    const qs = next.toString();
+    window.history[`${mode}State`](null, "", qs ? `${pathname}?${qs}` : pathname);
+  };
+  return { params, build, write, go: (patch: Record<string, string | null>, mode: "push" | "replace") => write(build(patch), mode) };
+}
+
+/**
+ * 选中的突增（URL 参数 spike）：产品、市场、售后三页共用，选中一条用 replace；
+ * 出专题分析后 openReport 进「专题与分享」页签看那一份（push，后退回到突增）
+ */
+export function useSpikeSelection() {
+  const { params, go } = useUrl();
+  return {
+    spike: parseSpike(params.get("spike")),
+    setSpike: (key: string) => go({ spike: key }, "replace"),
+    openReport: (id: string) => go({ ...CLOSED, tab: "topics", report: id }, "push"),
+  };
+}
 
 /** 改筛选：weeks 和 range 二选一，选了哪个就清掉另一个；weeks 为 null 是清掉所选时间、回到默认（专题看整个跟踪期） */
 export type FilterPatch = { weeks?: number | null; range?: DateRangeYmd; product?: string | null; market?: string | null };
@@ -29,12 +84,12 @@ export type FilterPatch = { weeks?: number | null; range?: DateRangeYmd; product
  * 筛选、页签、原文抽屉与选中的专题都写进 URL（INT-020）：切页签、打开抽屉、选专题进历史（push），改筛选、关抽屉回原地址（replace）。
  * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，点下去立刻切换。
  * 用地址作唯一状态来源，刷新、后退和直接打开分享的筛选地址都按对应历史记录还原。
- * 非法值：时段周数回默认 8 周、产品与市场不筛、页签「产品」；起止日有问题时不回退，给 rangeError 说明原因。
- * 地址里明确写了 weeks（手选的近几周，或带 weeks=8 的旧链接）时 weeksPinned 为真：专题按这几周看；没写时专题看整个跟踪期
+ * 没写时间或周数不合法时按页签取默认（售后最近整周，其余近 4 周）；产品与市场不合法时不筛、页签不合法时为「产品」；起止日有问题时不回退，给 rangeError 说明原因。
+ * 地址里明确写了 weeks（手选的近几周，或带 weeks 的旧链接）时 weeksPinned 为真：四个页签共用这段时间，专题也按它看；没写时专题看整个跟踪期
  */
 export function useVocParams(tz: string) {
-  const params = useSearchParams();
-  const pathname = usePathname();
+  const { params, build, write, go } = useUrl();
+  const spikes = useSpikeSelection();
   const f = params;
   const rawWeeks = Number(f.get("weeks"));
   const market = f.get("market");
@@ -43,7 +98,7 @@ export function useVocParams(tz: string) {
   const dates = readRange(f.get("from"), f.get("to"), todayIn(tz));
   const weeksOk = f.has("weeks") && (VOC_WEEK_OPTIONS as readonly number[]).includes(rawWeeks);
   const query: VocQuery = {
-    weeks: weeksOk ? rawWeeks : VOC_DEFAULT_WEEKS,
+    weeks: weeksOk ? rawWeeks : defaultWeeks(tab),
     productId: productOr(f.get("product")),
     market: market && /^[A-Z]{2}$/.test(market) ? market : undefined,
     ...(dates.range ?? {}),
@@ -61,19 +116,6 @@ export function useVocParams(tz: string) {
           concern: knownCode(VOC_CONCERN_CODES, params.get("evcn")),
         }
       : null;
-  const build = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === null) next.delete(k);
-      else next.set(k, v);
-    }
-    return next;
-  };
-  const write = (next: URLSearchParams, mode: "push" | "replace") => {
-    const qs = next.toString();
-    window.history[`${mode}State`](null, "", qs ? `${pathname}?${qs}` : pathname);
-  };
-  const go = (patch: Record<string, string | null>, mode: "push" | "replace") => write(build(patch), mode);
   /** 改筛选一律顺带关掉原文抽屉：抽屉里的周序号和限定条件只对原来的筛选有效 */
   const filter = (patch: Record<string, string | null>) => {
     const next = build({ ...CLOSED, ...patch });
@@ -89,6 +131,7 @@ export function useVocParams(tz: string) {
     weeksPinned: weeksOk && !dates.range,
     segment: evidence ? (uuidOr(params.get("seg")) ?? null) : null,
     topic: uuidOr(params.get("topic")) ?? null,
+    ...spikes,
     /** 改筛选：手选的近几周照写进 URL（含默认的 8 周），清掉所选时间时 weeks、from、to 都不留 */
     setFilter: (patch: FilterPatch) =>
       filter({
@@ -204,4 +247,57 @@ export function recentMondays(tz: string, back: number, now = new Date()): strin
   const local = new TZDate(now.getTime(), tz);
   const monday = startOfWeek(new TZDate(local.getFullYear(), local.getMonth(), local.getDate(), 0, 0, 0, tz), { weekStartsOn: 1 });
   return Array.from({ length: back + 1 }, (_, i) => format(addWeeks(monday, -i), "yyyy-MM-dd"));
+}
+
+export { ofName };
+
+/** 突增、格子的名称：「产品 的 类别」，全部产品那条写「全部产品 的 类别」 */
+export const cellName = (names: VocNames, categoryId: string, productId: string | null) => ofName(productId === null ? "全部产品" : names.product(productId), names.category(categoryId));
+
+/** ‰ 与倍数保留一位小数 */
+export const fmtRate = (n: number) => n.toFixed(1);
+
+/** 比例（0–1）写成百分数 */
+export const pct = (n: number) => `${Math.round(n * 100)}%`;
+
+/** 转人工比例比前几周高出 VOC_HANDOFF_UP_PP 个百分点以上：AI 答不上来 */
+// 百分点先按 0.0001 取整再比，免得 0.35 − 0.25 这类浮点误差（9.999…）落在门槛下面
+export const handoffUp = (h: VocSpike["handoff"]) => Boolean(h && h.base !== null && Math.round((h.now - h.base) * 1e6) / 1e4 >= VOC_HANDOFF_UP_PP);
+
+/** 突增列表顺序：确认在前，同一状态按倍数从高到低（没有倍数的排后），再按段数 */
+export function sortSpikes(list: VocSpike[]): VocSpike[] {
+  return [...list].sort((a, b) => (a.state === b.state ? (b.ratio ?? -1) - (a.ratio ?? -1) || b.count - a.count : a.state === "confirm" ? -1 : 1));
+}
+
+/** 「其他」（内置类别）和名称含「投诉」「纠纷」的类别始终单独成行 */
+export const fixedCategory = (c: VocCategoryRef | undefined) => Boolean(c && (c.builtin || /投诉|纠纷|投訴|糾紛/u.test(c.name)));
+
+/** 问题结构「其余 N 类合计」：占比相加；任何一类没有前 4 周数据时前 4 周与变化为 null */
+export type StructureRest = { categoryIds: string[]; count: number; share: number; baseShare: number | null; deltaPp: number | null };
+
+/**
+ * 问题结构显示哪些行：占比前 top 类（不含固定行）+ 变了的 + 固定行（内置「其他」、投诉与纠纷），其余合成一行。
+ * 固定行排在最后，其余按本期占比从高到低
+ */
+export function structureRows(rows: VocStructureRow[], categories: VocCategoryRef[], top = 5): { rows: VocStructureRow[]; rest: StructureRest | null } {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const fixed = (r: VocStructureRow) => fixedCategory(byId.get(r.categoryId));
+  const big = new Set(
+    rows
+      .filter((r) => !fixed(r))
+      .sort((a, b) => b.share - a.share)
+      .slice(0, top)
+      .map((r) => r.categoryId),
+  );
+  const shown = rows.filter((r) => big.has(r.categoryId) || r.changed || fixed(r));
+  const others = rows.filter((r) => !shown.includes(r));
+  const order = (r: VocStructureRow) => (fixed(r) ? 1 : 0);
+  const sum = (f: (r: VocStructureRow) => number) => others.reduce((s, r) => s + f(r), 0);
+  const baseKnown = others.every((r) => r.baseShare !== null);
+  const share = sum((r) => r.share);
+  const baseShare = baseKnown ? sum((r) => r.baseShare ?? 0) : null;
+  return {
+    rows: [...shown].sort((a, b) => order(a) - order(b) || b.share - a.share),
+    rest: others.length ? { categoryIds: others.map((r) => r.categoryId), count: sum((r) => r.count), share, baseShare, deltaPp: baseShare === null ? null : (share - baseShare) * 100 } : null,
+  };
 }

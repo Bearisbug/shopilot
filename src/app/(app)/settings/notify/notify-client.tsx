@@ -29,6 +29,7 @@ const EVENT_TEXT: Record<NotificationRuleRow["event"], { label: string; desc: st
   ticket_assigned: { label: "工单指派或改派给我", desc: "通知新的负责人" },
   usage_threshold: { label: "出稿用量跨过提醒阈值", desc: "阈值与接收人在用量与套餐里设置" },
   agent_autoapply_paused: { label: "Agent 自动改卡暂停", desc: "AI 质量周指标连续两周回落时，Agent 改卡改为先审；管理员在知识库「经验卡」页签恢复" },
+  voc_spike: { label: "买家之声确认突增", desc: "每周一判定上一周，一条突增一条通知，发给范围内有这条突增的组长与管理员" },
 };
 
 export function NotifyClient({ me }: { me: Me }) {

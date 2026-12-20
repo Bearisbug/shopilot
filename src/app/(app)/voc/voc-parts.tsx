@@ -79,7 +79,8 @@ export function ScopeTags({ items }: { items: string[] }) {
   );
 }
 
-export type Figure = { label: string; value: React.ReactNode; note: React.ReactNode; icon: LucideIcon; hue: Hue; tone?: "error" };
+/** tone：说明用错误色（如有确认的突增）或警示色（如「其他」占比升了） */
+export type Figure = { label: string; value: React.ReactNode; note: React.ReactNode; icon: LucideIcon; hue: Hue; tone?: "error" | "warn" };
 
 /**
  * 数字条：一块面板里并排几个数，格与格之间用细线分开；每格三行（名称、数字、说明），同排各格经子网格逐行对齐。
@@ -101,7 +102,7 @@ export function FigureStrip({ label, items, compact }: { label: string; items: F
               {f.label}
             </dt>
             <dd className={cn("text-2xl leading-8 font-semibold tracking-tight tabular-nums sm:mt-1", compact ? "max-sm:text-xl" : "col-start-2 row-span-2 row-start-1 sm:col-auto sm:row-auto")}>{f.value}</dd>
-            <dd className={cn("text-xs leading-5 text-pretty tabular-nums", f.tone === "error" ? "text-destructive" : "text-muted-foreground")}>{f.note}</dd>
+            <dd className={cn("text-xs leading-5 text-pretty tabular-nums", f.tone === "error" ? "text-destructive" : f.tone === "warn" ? "text-(--console-text-warning)" : "text-muted-foreground")}>{f.note}</dd>
           </div>
         ))}
       </dl>

@@ -56,6 +56,19 @@ export type VocInsightPick = z.infer<typeof vocInsightPick>;
 /** 打开原文抽屉时附带的限定，和 vocInsightPick 同义 */
 export type VocInsightEvidence = { scene?: string; productCategory?: string; concern?: string };
 
+/**
+ * 买家在某个场景里想解决的问题（需求摘要）：prevCount 上一期同一摘要的段数（上一期没有数据为 null）；rising = 比上一期多 40% 以上且本期不少于 3 段；
+ * productIds 涉及哪些产品（认出产品的段）；quote 一句买家原话与译文
+ */
+export type VocNeed = {
+  summary: string;
+  count: number;
+  prevCount?: number | null;
+  rising?: boolean;
+  productIds?: string[];
+  quote?: { text: string; translation: string | null; date: string } | null;
+};
+
 export type VocSceneRow = {
   scene: VocSceneCode;
   count: number;
@@ -68,8 +81,8 @@ export type VocSceneRow = {
   /** 本期不足 VOC_SCENE_MIN 段 */
   small: boolean;
   rising: boolean;
-  /** 本类目、场景里最常见的需求摘要，完全相同才合并 */
-  needs: { summary: string; count: number }[];
+  /** 本类目、场景里最常见的需求摘要，去掉首尾标点与大小写差异后相同才合并 */
+  needs: VocNeed[];
 };
 
 /**

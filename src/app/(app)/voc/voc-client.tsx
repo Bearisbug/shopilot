@@ -2,7 +2,7 @@
 
 // PAGE-VOC（/voc）：买家之声（FLOW-VOC、REQ-OPS-002）。页头 → 筛选（时间、产品、市场）→ 产品、市场、售后、专题与分享四个页签；
 // 点类别、突增、格子打开原文抽屉，原文里能标不符合；右上「分享汇总」把当前筛选下的脱敏汇总生成分享网页。
-// 时间四个页签共用，加载中、出错、没数据时也能改；专题只在手选了时间（近几周或起止日）时按日期看，没选时看整个跟踪期。
+// 没手选时间时按页签取默认（售后最近整周，产品、市场近 4 周）；手选了的时间四个页签共用，加载中、出错、没数据时也能改；专题只在手选了时间（近几周或起止日）时按日期看，没选时看整个跟踪期。
 // 换时间后新数据到之前，数据页签显示加载占位，不拿上一段时间的数字凑数；只换产品、市场时压暗上一组数据，期间不能看原文、不能分享。
 // 组长只看负责店铺、管理员看本商户，员工进不来（页面按 dashboard.view 拦，服务端按角色再拦）。
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { KbTabList } from "@/components/knowledge/kb-tab-list";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { VOC_DEFAULT_WEEKS, VOC_NO_PRODUCT, type VocOverview, type VocTopic } from "@/contracts/voc";
+import { VOC_NO_PRODUCT, type VocOverview, type VocTopic } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ import { ShareDialog, type ShareTarget } from "./share-dialog";
 import { sharesQuery } from "./shares-panel";
 import { TopicsPanel, topicsQuery } from "./topics-panel";
 import { PanelSkeleton, ScopeTags, VocEmpty, VocPanel, VocSkeleton } from "./voc-parts";
-import { NO_PRODUCT_LABEL, TAB_LABEL, VOC_TABS, namesOf, overviewQs, periodLabel, samePeriod, useVocParams, withoutInsights, type VocNames, type VocParams, type VocTab } from "./voc-lib";
+import { NO_PRODUCT_LABEL, TAB_LABEL, VOC_TABS, defaultRangeName, namesOf, overviewQs, periodLabel, samePeriod, useVocParams, withoutInsights, type VocNames, type VocParams, type VocTab } from "./voc-lib";
 import { dateText, dayCount, rangeName, rangeOf, tzOffset } from "./voc-range";
 import { VocRangePicker } from "./voc-range-picker";
 
@@ -49,6 +49,8 @@ export function VocClient({ me }: { me: Me }) {
   // 市场页签要带场景洞察，另三个页签不带
   const qs = overviewQs(query, tab === "market");
   const noShops = me.active.role === "lead" && me.active.shopIds?.length === 0;
+  // 管理员能改类别交给哪个团队、把「其他」的聚类建议建成新类别；组长只看
+  const canManage = me.active.role === "admin";
   const qc = useQueryClient();
   const data = useQuery({
     queryKey: ["voc", "overview", qs],
@@ -75,7 +77,7 @@ export function VocClient({ me }: { me: Me }) {
   const [share, setShare] = useState<{ open: boolean; target: ShareTarget; key: number } | null>(null);
   const openShare = (target: ShareTarget) => setShare((s) => ({ open: true, target, key: (s?.key ?? 0) + 1 }));
   const range = query.from && query.to ? { from: query.from, to: query.to } : null;
-  // 手选了时间（含点了默认的近 8 周）也算筛选过：给「恢复默认」；链接里的日期用不了时同样给
+  // 手选了时间（含点了和页签默认相同的周数）也算筛选过：给「恢复默认」；链接里的日期用不了时同样给
   const timeChosen = weeksPinned || Boolean(range) || Boolean(rangeError);
   const filtered = timeChosen || Boolean(query.productId) || Boolean(query.market);
   // 专题：手选了时间时只看和它重叠的部分，近几周按商户时区换成起止日；没选时看整个跟踪期
@@ -124,7 +126,7 @@ export function VocClient({ me }: { me: Me }) {
         </VocPanel>
       ) : rangeError ? (
         <VocPanel className="max-w-2xl">
-          <VocEmpty icon={CalendarXIcon} title="链接里的日期用不了" description={`${rangeError}请在上方重新选时间，或恢复默认的近 ${VOC_DEFAULT_WEEKS} 周。`}>
+          <VocEmpty icon={CalendarXIcon} title="链接里的日期用不了" description={`${rangeError}请在上方重新选时间，或恢复默认的${defaultRangeName(tab)}。`}>
             {reset}
           </VocEmpty>
         </VocPanel>
@@ -161,13 +163,13 @@ export function VocClient({ me }: { me: Me }) {
             ) : (
               <>
                 <TabsContent value="product">
-                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} canManageProducts={me.active.permissions.includes("products.manage")} />
+                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} canManageProducts={me.active.permissions.includes("products.manage")} canManage={canManage} />
                 </TabsContent>
                 <TabsContent value="market">
                   {marketWaiting ? <PanelSkeleton rows={5} /> : <MarketTab d={d} names={names} query={query} onMarket={(code) => params.setFilter({ market: code })} onEvidence={params.openEvidence} />}
                 </TabsContent>
                 <TabsContent value="aftersale">
-                  <AftersaleTab d={d} names={names} onEvidence={params.openEvidence} />
+                  <AftersaleTab d={d} names={names} query={query} canManage={canManage} onEvidence={params.openEvidence} />
                 </TabsContent>
               </>
             )}

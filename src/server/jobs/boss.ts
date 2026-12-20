@@ -65,6 +65,8 @@ export const QUEUES = {
   "quality.sweep": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // AI 质量周指标：逐商户算上一周并判断是否暂停 Agent 自动改卡；不重试，重跑覆盖同一周
   "ai.quality_weekly": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
+  // 买家之声每周一推送：每小时一轮，只在商户当地周一 9 点那轮推上一周确认的突增，voc_push 保证一周一次；不重试
+  "voc.weekly": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
 } as const;
 
 export type QueueName = keyof typeof QUEUES;
@@ -95,6 +97,7 @@ export const SCHEDULES: Partial<Record<QueueName, string>> = {
   "card.review": "40 19 * * *",
   "quality.sweep": "6-59/10 * * * *",
   "ai.quality_weekly": "30 0 * * 1",
+  "voc.weekly": "12 * * * *",
 };
 
 /** pg-boss 定时投递用的内部队列名（pg-boss 未导出该常量） */

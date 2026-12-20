@@ -940,7 +940,7 @@ export const notification = pgTable(
     id: id(),
     merchantId: merchantRef(),
     membershipId: uuid("membership_id").notNull().references(() => membership.id, { onDelete: "cascade" }),
-    type: text("type", { enum: ["conversation", "ticket", "shop", "usage", "team"] }).notNull(),
+    type: text("type", { enum: ["conversation", "ticket", "shop", "usage", "team", "voc"] }).notNull(),
     event: text("event").notNull(),
     title: text("title").notNull(),
     body: text("body"),
@@ -1679,9 +1679,12 @@ export const vocShare = pgTable(
     id: id(),
     merchantId: merchantRef(),
     token: text("token").notNull().unique(),
-    kind: text("kind", { enum: ["summary", "topic"] }).notNull(),
+    kind: text("kind", { enum: ["summary", "topic", "spike"] }).notNull(),
     title: text("title").notNull(),
     topicId: uuid("topic_id").references(() => vocTopic.id, { onDelete: "cascade" }),
+    reportId: uuid("report_id").references(() => vocSpikeReport.id, { onDelete: "cascade" }),
+    /** 发给谁（产品、市场、运营团队）：只做记录 */
+    recipients: text("recipients", { enum: ["product", "market", "ops"] }).array(),
     shopIds: uuid("shop_ids").array(),
     snapshot: jsonb("snapshot"),
     createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
@@ -1691,4 +1694,56 @@ export const vocShare = pgTable(
     lastViewedAt: ts("last_viewed_at"),
   },
   (t) => [index("voc_share_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+/** 问题类别的突增交给哪个团队：管理员改过才有一行，没有时按类别名给默认值 */
+export const vocCategoryTeam = pgTable("voc_category_team", {
+  categoryId: uuid("category_id")
+    .primaryKey()
+    .references(() => issueCategory.id, { onDelete: "cascade" }),
+  merchantId: merchantRef(),
+  team: text("team", { enum: ["product", "market", "ops", "cs"] }).notNull(),
+  updatedBy: uuid("updated_by").references(() => membership.id, { onDelete: "set null" }),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * 突增专题：组长、管理员从判定那周的一条确认突增一键生成，同一商户同一周同一条只生成一次。
+ * snapshot 是生成时的数字与遮蔽后的原话，之后不变；建议在定稿前可改，final 后只读
+ */
+export const vocSpikeReport = pgTable(
+  "voc_spike_report",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    spikeKey: text("spike_key").notNull(),
+    /** 判定那周的周一（商户时区） */
+    week: date("week", { mode: "string" }).notNull(),
+    categoryId: uuid("category_id").references(() => issueCategory.id, { onDelete: "set null" }),
+    productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
+    team: text("team", { enum: ["product", "market", "ops", "cs"] }).notNull(),
+    title: text("title").notNull(),
+    status: text("status", { enum: ["draft", "final"] }).notNull().default("draft"),
+    advice: jsonb("advice").$type<string[]>().notNull().default([]),
+    snapshot: jsonb("snapshot").notNull(),
+    /** 生成人当时的店铺范围，null = 全部店铺 */
+    shopIds: uuid("shop_ids").array(),
+    createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    finalizedAt: ts("finalized_at"),
+  },
+  (t) => [uniqueIndex("voc_spike_report_uq").on(t.merchantId, t.week, t.spikeKey), index("voc_spike_report_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+/** 每周一判定上一周的确认突增并推送：每商户每周一行，有这一行就不再推 */
+export const vocPush = pgTable(
+  "voc_push",
+  {
+    merchantId: merchantRef(),
+    week: date("week", { mode: "string" }).notNull(),
+    spikes: jsonb("spikes").$type<string[]>().notNull().default([]),
+    pushedAt: ts("pushed_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.week] })],
 );

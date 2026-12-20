@@ -1,17 +1,20 @@
 "use client";
 
-// 产品页签（PAGE-VOC，FLOW-VOC）：每个产品的问题段数、环比、有效订单、每千单与最多的三类问题；认不出产品的段单列一行，表格下面按原因拆开（API-VOC-001）。
-// 顶上只看一个产品时，先显示它的类别构成与逐周趋势。点产品名等于在顶上选这个产品。
+// 产品页签（PAGE-VOC，FLOW-VOC）：给产品团队看。样本说明 → 四张统计卡 → 产品问题预警（交给产品的突增，列表与详情三页共用）
+// → 功能口碑、未满足的需求、竞品（AI 线的数据，挂在预警后面）→ 按产品表：每个产品的问题段数、环比、有效订单、每千单与最多的三类问题；
+// 认不出产品的段单列一行，表格下面按原因拆开（API-VOC-001）。顶上只看一个产品时，按产品表前先显示它的类别构成与逐周趋势。点产品名等于在顶上选这个产品。
 // 管理员多一个「关联店铺 SKU」入口，去知识库产品页签把卖家 SKU 对应到产品（FLOW-PRODUCT-DICT S7）；是不是管理员由父级传进来。
-import { LayersIcon, PackageIcon, PackageSearchIcon } from "lucide-react";
+import { BoxesIcon, LayersIcon, LightbulbIcon, PackageIcon, PackageSearchIcon, ScaleIcon, SirenIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { VOC_MIN_ORDERS, VOC_NO_PRODUCT, VOC_ORDER_LOOKBACK_DAYS, type VocOverview, type VocProductRow, type VocQuery } from "@/contracts/voc";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
-import { CellLabel, Change, Clip, NameButton, PanelHead, STACK, ShareBar, TopTags, VocPanel, WeeklyChart } from "./voc-parts";
-import { NO_PRODUCT_LABEL, topCategories, type Evidence, type VocNames } from "./voc-lib";
+import { SpikePanel, spikeRule } from "./spike-panel";
+import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, ShareBar, TopTags, VocPanel, WeeklyChart, type Figure } from "./voc-parts";
+import { NO_PRODUCT_LABEL, periodLabel, topCategories, type Evidence, type VocNames } from "./voc-lib";
+import { compareRange, dateText, spanText, weekEnd } from "./voc-range";
 
 /** 单个产品的周趋势里单列的类别数，其余合成「其余类别」 */
 const TREND_TOP = 5;
@@ -29,6 +32,16 @@ const REASONS: ReadonlyArray<{ key: keyof Reasons; label: string; note: string }
 /** 没有原因分布时的说明：只讲认产品的办法，不替某一段下结论 */
 const REASONS_UNKNOWN = `认产品先看会话里的商品卡、订单卡，售中、售后段再看开始前 ${VOC_ORDER_LOOKBACK_DAYS} 天内买家在本店的最近一单；都认不出，或纠错时选了「${NO_PRODUCT_LABEL}」的段归在这里。`;
 
+/**
+ * 产品页后三张统计卡的数字，由 AI 线（功能口碑、未满足的需求、竞品抽取）给；没给的卡显示「—」和「还没有统计」。
+ * needs：买家要、产品没有的功能（几项、共几段、几项在涨）；features：提到具体功能的次数；competitors：拿来和竞品比的段数与竞品个数
+ */
+export type ProductInsightFigures = {
+  needs?: { items: number; segments: number; rising: number };
+  features?: { mentions: number };
+  competitors?: { segments: number; brands: number };
+};
+
 type Props = {
   d: VocOverview;
   names: VocNames;
@@ -37,14 +50,70 @@ type Props = {
   onEvidence: (e: Evidence) => void;
   /** 当前成员有 products.manage（管理员）时传 true，显示「关联店铺 SKU」入口；不传不显示 */
   canManageProducts?: boolean;
+  /** 管理员：突增详情里能改类别交给哪个团队 */
+  canManage?: boolean;
+  /** 后三张统计卡的数字（AI 线给） */
+  insights?: ProductInsightFigures;
+  /** 功能口碑、未满足的需求、竞品三块面板（AI 线给），放在产品问题预警后面 */
+  insightPanels?: React.ReactNode;
 };
 
-export function ProductTab({ d, names, query, onProduct, onEvidence, canManageProducts }: Props) {
+const NOT_YET = "还没有统计";
+
+export function ProductTab({ d, names, query, onProduct, onEvidence, canManageProducts, canManage, insights, insightPanels }: Props) {
   const rows = d.products.filter((p) => p.total > 0 || (p.prevTotal ?? 0) > 0);
   const known = rows.filter((p) => p.productId !== null).sort((a, b) => b.total - a.total);
   const unmatched = rows.find((p) => p.productId === null);
+  const mine = d.spikes.filter((s) => s.team === "product");
+  const confirmed = mine.filter((s) => s.state === "confirm").length;
+  const observing = mine.length - confirmed;
+  const figures: Figure[] = [
+    {
+      label: "产品问题预警",
+      value: confirmed,
+      note: `确认的推给产品；${observing ? `另有 ${observing} 项观察中` : "没有观察中的"}`,
+      icon: SirenIcon,
+      hue: "pink",
+      tone: confirmed ? "error" : undefined,
+    },
+    {
+      label: "买家要、产品没有的功能",
+      value: insights?.needs ? `${num(insights.needs.items)} 项` : "—",
+      note: insights?.needs ? `共 ${num(insights.needs.segments)} 段，${insights.needs.rising} 项在涨` : NOT_YET,
+      icon: LightbulbIcon,
+      hue: "orange",
+    },
+    {
+      label: "提到具体功能",
+      value: insights?.features ? `${num(insights.features.mentions)} 次` : "—",
+      note: insights?.features ? "问有没有、夸、抱怨都算，只算客服会话" : NOT_YET,
+      icon: BoxesIcon,
+      hue: "teal",
+    },
+    {
+      label: "拿来和竞品比",
+      value: insights?.competitors ? `${num(insights.competitors.segments)} 段` : "—",
+      note: insights?.competitors ? `${insights.competitors.brands} 个竞品，只算买家说出竞品名的` : NOT_YET,
+      icon: ScaleIcon,
+      hue: "purple",
+    },
+  ];
   return (
     <div className="flex flex-col gap-4">
+      <SampleNote d={d} productName={query.productId ? names.product(query.productId) : null} />
+      <FigureStrip label="产品概览" items={figures} />
+      <SpikePanel
+        d={d}
+        names={names}
+        onEvidence={onEvidence}
+        team="product"
+        canManage={canManage}
+        icon={SirenIcon}
+        title="产品问题预警"
+        description={`交给产品的问题类别（默认是故障、使用、质量、保修）的突增，判法和售后页一样。${spikeRule(d)}「确认」的推给产品，同时抄送组长。`}
+      />
+      {/* 功能口碑、未满足的需求、竞品对比由 AI 线挂载在这里（insightPanels），顺序同原型：功能口碑 → 买家要、产品没有的功能 → 竞品 */}
+      {insightPanels}
       {query.productId && <SingleProduct d={d} names={names} productId={query.productId} onEvidence={onEvidence} />}
       <VocPanel className="@container">
         <PanelHead
@@ -207,5 +276,23 @@ function SingleProduct({ d, names, productId, onEvidence }: { d: VocOverview; na
         </div>
       )}
     </VocPanel>
+  );
+}
+
+/** 页首样本说明：时段对比前一段、去重会话数；来问客服的买家不代表全部买家 */
+function SampleNote({ d, productName }: { d: VocOverview; productName: string | null }) {
+  const first = d.weeks[0];
+  const last = d.weeks[d.weeks.length - 1];
+  const prev = first && last ? dateText(compareRange({ from: first.start, to: weekEnd(last) })) : null;
+  return (
+    <div className="grid gap-1.5 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-sunken) px-4 py-3 text-sm">
+      <p className="font-medium text-pretty tabular-nums">
+        {productName ? `${productName}，` : ""}
+        {spanText(d.weeks)}（{periodLabel(d.weeks)}）{prev ? `对比前 ${spanText(d.weeks)}（${prev}）` : ""}，去重会话 {num(d.totals.segments)} 段
+      </p>
+      <p className="max-w-[84ch] text-pretty text-(--semantic-color-text-secondary)">
+        样本是来问客服的买家：售前犹豫的、用出问题的多，用得满意的很少来聊。所以「提得多」不等于「用得多」，抱怨多不多还要看售后页按发货量算的问题率。
+      </p>
+    </div>
   );
 }
