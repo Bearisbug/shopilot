@@ -35,6 +35,9 @@ export const NOTIFICATION_EVENTS = [
   { event: "ticket_assigned", label: "工单指派或改派给我", inApp: true, email: false },
   { event: "usage_threshold", label: "出稿用量跨过提醒阈值", inApp: true, email: true },
   { event: "agent_autoapply_paused", label: "Agent 自动改卡暂停", inApp: true, email: false },
+  { event: "quality_rule_hit", label: "质检：平台规则命中", inApp: true, email: false },
+  { event: "quality_result", label: "质检：复核结果要我看", inApp: true, email: false },
+  { event: "quality_ai_issue", label: "质检：AI 回答记进问题清单", inApp: true, email: false },
 ] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]["event"];

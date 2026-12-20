@@ -3,6 +3,7 @@ import type { NavSummary } from "@/contracts/nav";
 import { db, schema } from "@/server/db/client";
 import { route } from "@/server/http/route";
 import { viewCounts } from "@/server/conversations/queries";
+import { qualitySummary } from "@/server/quality/service";
 import { countShopsNeedingAttention } from "@/server/shops/service";
 import { OPEN_STATUSES, visibleTickets } from "@/server/tickets/scope";
 
@@ -23,6 +24,7 @@ export const GET = route({
       .where(and(eq(schema.notification.membershipId, ctx.membership.id), isNull(schema.notification.readAt)));
     let shopsAttention = 0;
     if (ctx.can("shops.manage")) shopsAttention = await countShopsNeedingAttention(ctx.merchant.id);
-    return { counts, ticketsBadge: tb.n, shopsAttention, unreadNotifications: un.n };
+    const { todo: qualityTodo } = await qualitySummary(ctx);
+    return { counts, ticketsBadge: tb.n, shopsAttention, qualityTodo, unreadNotifications: un.n };
   },
 });

@@ -75,7 +75,7 @@ export function navModules({ permissions, role, summary }: NavContext): NavModul
     });
   if (can("dashboard.view")) out.push({ id: "dashboard", label: "看板", href: "/dashboard", groups: [] });
   out.push({ id: "knowledge", label: "知识库", href: "/knowledge", groups: [] });
-  out.push({ id: "quality", label: "质检", href: "/quality", groups: [] });
+  out.push({ id: "quality", label: "质检", href: "/quality", badge: role === "agent" ? undefined : summary?.qualityTodo, groups: [] });
   if (role !== "agent") out.push({ id: "voc", label: "买家之声", href: "/voc", groups: [] });
   if (can("reception.manage"))
     out.push({

@@ -1560,6 +1560,16 @@ export type QualityRuleHitRow = {
 /** 事实初判的依据：引用到的已发布问答在初判当时的快照 */
 export type QualityEvidenceRow = { n: number; qaId: string; question: string; answer: string };
 
+/** 复核后的改进动作：学习任务、AI 问题、是否通知了被抽客服 */
+export type QualityFollowUpRow = {
+  attribution: "person" | "team" | "knowledge" | "ai";
+  learningTaskId: string | null;
+  learningError: string | null;
+  aiIssueId: string | null;
+  notifiedMember: boolean;
+  at: string;
+};
+
 /** 质检抽样日：商户 × 商户时区的一天一行；有这一行就表示那天已经抽过，不再重抽 */
 export const qualityDay = pgTable(
   "quality_day",
@@ -1616,6 +1626,16 @@ export const qualitySample = pgTable(
     reviewedByName: text("reviewed_by_name"),
     reviewedAt: ts("reviewed_at"),
     version: integer("version").notNull().default(1),
+    /** 被抽对象：段内回复最多的成员，或这家店的 AI（段内没有成员回复、只有 AI 自动回复，memberId 为空） */
+    subject: text("subject", { enum: ["member", "ai"] }).notNull().default("member"),
+    /** 抽样来源：随机抽样进合格率；重点抽查只用来找问题，focusReason 写原因、focusDetail 写补充说明 */
+    source: text("source", { enum: ["random", "focus"] }).notNull().default("random"),
+    focusReason: text("focus_reason", { enum: ["high_amount", "handed_off", "voc_spike"] }),
+    focusDetail: text("focus_detail"),
+    /** 被抽客服在「我的质检」点「我知道了」的时间 */
+    readAt: ts("read_at"),
+    /** 复核后按归属自动执行的改进动作（最近一次复核） */
+    followUp: jsonb("follow_up").$type<QualityFollowUpRow | null>(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1623,6 +1643,110 @@ export const qualitySample = pgTable(
     index("quality_sample_member_idx").on(t.memberId, t.reviewedAt),
     index("quality_sample_fact_pending_idx").on(t.factStatus, t.createdAt),
   ],
+);
+
+/** 质检抽样周：商户 × 商户时区的一周（周一）一行；有这一行就表示那周已经抽过，不再重抽 */
+export const qualityWeek = pgTable(
+  "quality_week",
+  {
+    merchantId: merchantRef(),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    /** 那周可抽的会话段（已结束、非回补、买家会话、有本方回复）、随机抽中与重点抽查的段数、当周复核上限 */
+    eligible: integer("eligible").notNull().default(0),
+    randomSampled: integer("random_sampled").notNull().default(0),
+    focusSampled: integer("focus_sampled").notNull().default(0),
+    cap: integer("cap").notNull().default(0),
+    sampledAt: ts("sampled_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.weekStart] })],
+);
+
+/** 平台规则全量检查的进度：每商户一行，结束时间早于 scannedTo 的会话段都查过了 */
+export const qualityRuleScan = pgTable("quality_rule_scan", {
+  merchantId: uuid("merchant_id")
+    .primaryKey()
+    .references(() => merchant.id, { onDelete: "cascade" }),
+  scannedTo: ts("scanned_to").notNull(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** 平台规则命中：对所有结束的会话段检查，命中即生效、不用复核。组长标「已一对一辅导」关闭，或报规则误判；客服可提出异议 */
+export const qualityRuleHit = pgTable(
+  "quality_rule_hit",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shop.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    segmentId: uuid("segment_id")
+      .notNull()
+      .references(() => segment.id, { onDelete: "cascade" }),
+    /** 命中的消息；no_reply_12h 记没等到回复的那条买家消息 */
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => message.id, { onDelete: "cascade" }),
+    rule: text("rule", { enum: ["off_platform", "review_incentive", "abusive", "no_reply_12h"] }).notNull(),
+    senderRole: text("sender_role", { enum: ["buyer", "agent", "ai", "platform_human"] }).notNull(),
+    /** 算谁的：客服发出、AI 发出；「12 小时未回复」按这段由谁接待算，没人回复为 none */
+    side: text("side", { enum: ["agent", "ai", "none"] }).notNull(),
+    memberId: uuid("member_id").references(() => membership.id, { onDelete: "set null" }),
+    excerpt: text("excerpt").notNull(),
+    at: ts("at").notNull(),
+    /** 会话段结束的那天（商户时区） */
+    day: date("day", { mode: "string" }).notNull(),
+    segmentEndedAt: ts("segment_ended_at").notNull(),
+    status: text("status", { enum: ["open", "coached", "dismissed"] }).notNull().default("open"),
+    closedBy: uuid("closed_by").references(() => membership.id, { onDelete: "set null" }),
+    closedByName: text("closed_by_name"),
+    closedAt: ts("closed_at"),
+    disputedAt: ts("disputed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("quality_rule_hit_uq").on(t.segmentId, t.messageId, t.rule),
+    index("quality_rule_hit_merchant_day_idx").on(t.merchantId, t.day),
+    index("quality_rule_hit_member_idx").on(t.memberId, t.day),
+  ],
+);
+
+/** AI 问题清单：复核确认「AI 没按知识回答」时记一条，管理员处理后标已处理 */
+export const qualityAiIssue = pgTable(
+  "quality_ai_issue",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shop.id, { onDelete: "cascade" }),
+    sampleId: uuid("sample_id")
+      .notNull()
+      .unique()
+      .references(() => qualitySample.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    segmentId: uuid("segment_id")
+      .notNull()
+      .references(() => segment.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id"),
+    /** 买家问的那句、AI 的回复与来源、复核说明（当作正确答案的提示） */
+    question: text("question"),
+    reply: text("reply"),
+    replySource: text("reply_source"),
+    note: text("note"),
+    status: text("status", { enum: ["open", "resolved"] }).notNull().default("open"),
+    createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
+    createdByName: text("created_by_name").notNull(),
+    resolvedBy: uuid("resolved_by").references(() => membership.id, { onDelete: "set null" }),
+    resolvedByName: text("resolved_by_name"),
+    resolvedAt: ts("resolved_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("quality_ai_issue_merchant_idx").on(t.merchantId, t.status, t.createdAt)],
 );
 
 // ---------- 买家之声（FLOW-VOC、REQ-OPS-002） ----------

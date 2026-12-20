@@ -15,6 +15,7 @@ const SUMMARY: NavSummary = {
   counts: { queue: 3, ai: 2, mine: 1, team: 0, done: 9 },
   ticketsBadge: 4,
   shopsAttention: 1,
+  qualityTodo: 6,
   unreadNotifications: 0,
 };
 
@@ -37,6 +38,11 @@ describe("navModules：按角色权限给出底栏模块", () => {
     expect(admin.href).toBe("/shops");
     expect(admin.groups.map((g) => g.key)).toEqual(["shops", "team", "billing", "settings"]);
     expect(pick(mods, "reception").groups.map((g) => g.key)).toEqual(["modes", "hours", "prompts", "tickets"]);
+  });
+  it("质检入口给管理员和组长挂待复核数，员工不挂", () => {
+    expect(pick(modulesFor("admin", true, SUMMARY), "quality").badge).toBe(6);
+    expect(pick(modulesFor("lead", false, SUMMARY), "quality").badge).toBe(6);
+    expect(pick(modulesFor("agent", false, SUMMARY), "quality").badge).toBeUndefined();
   });
   it("工作台分组依次是待认领、AI 草稿、我处理中、他人处理中、已结束", () => {
     const wb = pick(modulesFor("agent", false), "wb");

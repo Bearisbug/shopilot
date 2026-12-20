@@ -3,12 +3,31 @@
 import { z } from "zod";
 import type { PlatformKey } from "./shops";
 
-/** 每人每天最多抽几段、全队（当前商户）每天最多抽几段 */
+/* ---------- 抽样与复核口径（12-07 原型推荐值，Vin 回复后只改这里） ---------- */
+
+/** 每周一抽上一周：每名客服、每家店的 AI 各随机抽几段 */
 export const QUALITY_PER_PERSON = 5;
-export const QUALITY_TEAM_CAP = 40;
-/** 打开质检页时补抽最近几天；某天结束满几小时才抽（给「12 小时未回复」留足时间） */
-export const QUALITY_LOOKBACK_DAYS = 7;
+export const QUALITY_AI_PER_SHOP = 5;
+/** 每位复核人每周最多复核几段；复核人按启用的组长数算，没有组长按管理员数，至少 1 人 */
+export const QUALITY_REVIEWER_CAP = 40;
+/** 随机抽样之后，复核上限里最多再补几段重点抽查 */
+export const QUALITY_FOCUS_PER_WEEK = 10;
+/** 买家之声突增加抽：每商户每周最多加几段 */
+export const QUALITY_VOC_FOCUS_PER_WEEK = 20;
+/** 重点抽查「金额高」：买家在本店 30 天内有一笔订单达到这个金额（按币种）；表里没有的币种不按金额抽 */
+export const QUALITY_FOCUS_AMOUNT: Record<string, number> = { MYR: 500, SGD: 150, THB: 4000, PHP: 6000, IDR: 1_500_000, VND: 2_500_000, USD: 100, CNY: 700 };
+export const QUALITY_FOCUS_ORDER_DAYS = 30;
+/** 一周结束满几小时才抽那一周、才检查平台规则：「12 小时未回复」要等买家最后一句之后 12 小时才判得了 */
 export const QUALITY_SETTLE_HOURS = 12;
+/** 定时任务补抽最近几周 */
+export const QUALITY_LOOKBACK_WEEKS = 2;
+/** 平台规则全量检查：每商户每轮最多查几段；第一次从几天前查起 */
+export const QUALITY_RULE_SCAN_BATCH = 300;
+export const QUALITY_RULE_SCAN_START_DAYS = 14;
+/** 概览估工时：复核一段按几分钟算 */
+export const QUALITY_REVIEW_MINUTES = 1.5;
+/** 「AI 对人工」看近几周 */
+export const QUALITY_COMPARE_WEEKS = 4;
 /** 复核说明的字数上限 */
 export const QUALITY_NOTE_MAX = 500;
 
@@ -102,13 +121,27 @@ export type QualityReview = {
 
 export type QualityShopRef = { id: string; name: string; platform: PlatformKey; market: string };
 
+/** 抽样来源：只有随机抽样进合格率与「AI 对人工」；重点抽查只用来找问题 */
+export const SAMPLE_SOURCES = ["random", "focus"] as const;
+export type QualitySampleSource = (typeof SAMPLE_SOURCES)[number];
+export const FOCUS_REASONS = ["high_amount", "handed_off", "voc_spike"] as const;
+export type QualityFocusReason = (typeof FOCUS_REASONS)[number];
+export const FOCUS_REASON_LABEL: Record<QualityFocusReason, string> = { high_amount: "订单金额高", handed_off: "转过人工", voc_spike: "买家之声突增" };
+/** 被抽对象：段内回复最多的成员，或这家店的 AI（段内没有成员回复、只有 AI 自动回复） */
+export type QualitySubject = "member" | "ai";
+
 export type QualitySampleItem = {
   id: string;
   day: string;
   shop: QualityShopRef;
   buyerName: string;
+  subject: QualitySubject;
   memberId: string | null;
   memberName: string | null;
+  source: QualitySampleSource;
+  focusReason: QualityFocusReason | null;
+  /** 重点抽查的补充说明（如买家之声的突增描述、订单金额） */
+  focusDetail: string | null;
   segmentEndedAt: string;
   ruleHits: number;
   fact: { status: QualityFactStatus; verdict: QualityFactVerdict | null };
@@ -116,7 +149,7 @@ export type QualitySampleItem = {
 };
 
 export type QualitySampleList = {
-  days: number;
+  weeks: number;
   view: "todo" | "done";
   items: QualitySampleItem[];
   counts: { todo: number; done: number };
@@ -134,6 +167,19 @@ export type QualityMessage = {
   source: QualityReplySource | null;
 };
 
+/** 复核选了归属后自动执行的改进动作，按最近一次复核的归属记 */
+export type QualityFollowUp = {
+  attribution: QualityAttribution;
+  /** 归到知识：生成的学习任务；生成失败时写原因 */
+  learningTaskId: string | null;
+  learningError: string | null;
+  /** 归到 AI：记进 AI 问题清单的那一条 */
+  aiIssueId: string | null;
+  /** 通知过被抽的客服（归到本人；或原样发出的 AI 草稿答错，只给提示） */
+  notifiedMember: boolean;
+  at: string;
+};
+
 export type QualitySampleDetail = QualitySampleItem & {
   conversationId: string;
   segmentStartedAt: string;
@@ -143,15 +189,71 @@ export type QualitySampleDetail = QualitySampleItem & {
   transcriptTruncated: boolean;
   rules: QualityRuleHit[];
   factDetail: QualityFact;
-  /** 这段能选哪些归属：没有 AI 发出或 AI 草稿的段不能选「AI」 */
+  /** 初判指出的那条回复的来源；还没初判或没指出时为 null */
+  replySource: QualityReplySource | null;
+  /** 这段能选哪些归属：被抽对象是 AI 时只能归知识或 AI；没有 AI 发出或 AI 草稿的段不能选「AI」 */
   attributions: QualityAttribution[];
   /** 初判指出的回复按它的来源建议归属：AI 发出或 AI 草稿原样发出的归 AI，其余归本人 */
   suggestedAttribution: QualityAttribution;
+  followUp: QualityFollowUp | null;
   version: number;
   canReview: boolean;
   /** 不能复核的原因（自己被抽的样本、员工身份） */
   cannotReviewReason: string | null;
 };
+
+/* ---------- 平台规则命中（全量检查，命中即生效） ---------- */
+
+export const HIT_STATUSES = ["open", "coached", "dismissed"] as const;
+export type QualityHitStatus = (typeof HIT_STATUSES)[number];
+export const HIT_STATUS_LABEL: Record<QualityHitStatus, string> = { open: "未关闭", coached: "已辅导，已关闭", dismissed: "规则误判" };
+/** 命中算谁的：客服发出、AI 发出；「12 小时未回复」按这段由谁接待算，没人回复记 none */
+export type QualityHitSide = "agent" | "ai" | "none";
+
+export type QualityHitItem = {
+  id: string;
+  rule: QualityRuleId;
+  shop: QualityShopRef;
+  buyerName: string;
+  side: QualityHitSide;
+  memberId: string | null;
+  memberName: string | null;
+  excerpt: string;
+  at: string;
+  messageId: string;
+  segmentEndedAt: string;
+  status: QualityHitStatus;
+  closedByName: string | null;
+  closedAt: string | null;
+  disputedAt: string | null;
+  /** 当前成员能不能标辅导、报误判（组长与管理员、不是自己的命中、未关闭） */
+  canCoach: boolean;
+  canReport: boolean;
+};
+
+export type QualityHitList = { weeks: number; status: "open" | "all"; items: QualityHitItem[]; counts: { open: number; total: number } };
+export type QualityHitDetail = { hit: QualityHitItem; transcript: QualityMessage[]; transcriptTruncated: boolean };
+
+/* ---------- AI 问题清单 ---------- */
+
+export type QualityAiIssue = {
+  id: string;
+  sampleId: string;
+  shop: QualityShopRef;
+  buyerName: string;
+  question: string | null;
+  reply: string | null;
+  replySource: QualityReplySource | null;
+  note: string | null;
+  status: "open" | "resolved";
+  createdByName: string;
+  createdAt: string;
+  resolvedByName: string | null;
+  resolvedAt: string | null;
+};
+export type QualityAiIssueList = { status: "open" | "resolved"; items: QualityAiIssue[]; counts: { open: number; resolved: number } };
+
+/* ---------- 概览 ---------- */
 
 export type QualityMemberRow = {
   memberId: string;
@@ -161,61 +263,86 @@ export type QualityMemberRow = {
   correct: number;
   incorrect: number;
   noBasis: number;
-  ruleConfirmed: number;
+  ruleHits: number;
 };
 
+/** 合格率与 95% Wilson 区间；total = 0 时 rate 为 null、区间是 [0, 1] */
+export type QualityRateBand = { pass: number; total: number; rate: number | null; low: number; high: number };
+
 export type QualityOverview = {
-  days: number;
-  from: string;
-  to: string;
+  /** 概览看的这一周（周一）与可选的其他周（新的在前） */
+  week: string;
+  weekEnd: string;
+  weeksAvailable: string[];
   scopeLabel: string;
   totals: {
     sampled: number;
     reviewed: number;
     pending: number;
+    pendingRandom: number;
+    pendingFocus: number;
     correct: number;
     incorrect: number;
     noBasis: number;
-    ruleHitSamples: number;
-    ruleConfirmed: number;
-    ruleDismissed: number;
-    /** 待复核里 AI 初判不合格的、还没初判或初判失败的 */
-    pendingAiFail: number;
-    pendingUnchecked: number;
+    ruleHits: number;
+    ruleHitsAgent: number;
+    ruleHitsAi: number;
+    ruleHitsNone: number;
+    ruleHitsOpen: number;
   };
-  /** 答对 /（答对 + 答错）；没有复核过有依据的样本时为 null，不显示成 100% */
+  /** 随机抽样里答对 /（答对 + 答错）；没有时为 null，不显示成 100% */
   correctRate: number | null;
+  progress: { sampled: number; reviewed: number; cap: number; minutes: number };
+  attribution: Record<QualityAttribution, number>;
+  /** 近 4 周随机抽样：AI（自动发送、原样发出的草稿）对人工（人工撰写）；改后发出的不进对比 */
+  aiVsHuman: { weeks: number; ai: QualityRateBand; human: QualityRateBand; overlap: boolean };
   members: QualityMemberRow[];
-  daily: Array<{ day: string; sampled: number; reviewed: number }>;
-  sampling: { perPerson: number; teamCap: number; settleHours: number };
+  weekly: Array<{ week: string; ruleHits: number; correct: number; judged: number }>;
+  aiIssuesOpen: number;
+  sampling: { perPerson: number; aiPerShop: number; reviewerCap: number; settleHours: number };
 };
+
+/* ---------- 我的质检 ---------- */
 
 export type QualityMineItem = {
   id: string;
   day: string;
   shop: QualityShopRef;
   buyerName: string;
+  source: QualitySampleSource;
   segmentEndedAt: string;
   review: QualityReview;
   rules: QualityRuleHit[];
   evidence: QualityEvidence[];
+  factReason: string | null;
+  replySource: QualityReplySource | null;
   /** 平台规则确认违规，或事实答错且归到本人 */
   needsAttention: boolean;
+  readAt: string | null;
 };
 
 export type QualityMine = {
-  days: number;
-  totals: { reviewed: number; correct: number; incorrect: number; noBasis: number; ruleConfirmed: number; needsAttention: number };
+  weeks: number;
+  totals: { sampled: number; reviewed: number; correct: number; incorrect: number; noBasis: number; ruleHits: number; needsAttention: number; unread: number };
+  /** 随机抽样里答对 /（答对 + 答错） */
   correctRate: number | null;
   items: QualityMineItem[];
+  hits: QualityHitItem[];
 };
 
-const zDays = z.enum(["7", "30"]).default("7").transform(Number);
+export type QualitySummary = { todo: number; openHits: number };
 
-export const qualityListQuery = z.object({ view: z.enum(["todo", "done"]).default("todo"), days: zDays });
+const zWeeks = z.enum(["1", "4"]).default("1").transform(Number);
+
+export const qualityListQuery = z.object({ view: z.enum(["todo", "done"]).default("todo"), weeks: zWeeks });
 export type QualityListQuery = z.infer<typeof qualityListQuery>;
 
-export const qualityOverviewQuery = z.object({ days: zDays });
+export const qualityOverviewQuery = z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "周写成 yyyy-MM-dd").optional() });
+
+export const qualityHitsQuery = z.object({ status: z.enum(["open", "all"]).default("open"), weeks: zWeeks });
+export type QualityHitsQuery = z.infer<typeof qualityHitsQuery>;
+
+export const qualityAiIssuesQuery = z.object({ status: z.enum(["open", "resolved"]).default("open") });
 
 export const qualityReviewBody = z
   .object({

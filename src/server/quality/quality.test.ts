@@ -1,10 +1,12 @@
 // 质检复核服务与接口（FLOW-QUALITY、REQ-OPS-001）。
-// 不要数据库：复核提交校验（答错要选归属、非答错不选归属、答错或确认违规要写说明、说明字数上限、版本号）；6 个路由文件导出的方法、auth: "member" 且不带 perm。
+// 不要数据库：复核提交校验（答错要选归属、非答错不选归属、答错或确认违规要写说明、说明字数上限、版本号）；16 个路由文件导出的方法、auth: "member" 且不带 perm。
 // 要数据库：员工调列表、概览、复核、初判都 403；组长只看负责店铺、读别的店 404；有规则命中不判规则、没命中却判规则、纯人工段归给 AI 都 422；
 // 组长复核自己被抽到的样本 403；已初判过再触发 409；保存后记复核人、时间、版本 +1 并写审计，旧版本再提交 409；
 // 员工的本人结果只含自己已复核的、需要关注的判定正确，读别人或自己未复核的样本 404；概览里未复核和「没有依据」都不进正确率，没有复核时正确率为 null。
+// 复核后的改进动作：归本人通知客服；归 AI 记进问题清单、通知管理员，原样发出草稿的客服收到提示；归知识生成学习任务（入队被替换），同一归属再保存不重复生成；
+// 「我知道了」只记第一次；AI 问题处理一次；被抽对象是 AI 时只能归知识或 AI；待复核数员工为 0。
 // 怎么跑：set -a && . ./.env && set +a && pnpm exec vitest run src/server/quality（没有 DATABASE_URL 时只跑前两组）；造的商户、账号在 afterAll 删除。
-// 预先为 dueDays 的每一天插 quality_day 行，打开列表与概览时不再抽样，样本全部直接插入。
+// 预先为 dueWeeks 的每一周插 quality_week 行，打开列表与概览时不再抽样，样本全部直接插入。
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -12,7 +14,11 @@ import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn(async () => "job") }));
+vi.mock("@/server/jobs/boss", () => ({ enqueue }));
 import { QUALITY_NOTE_MAX, qualityReviewBody, type QualityReviewBody } from "@/contracts/quality";
+import { shiftDay } from "./sampling";
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 
 describe("复核提交校验（qualityReviewBody）", () => {
@@ -38,7 +44,7 @@ describe("复核提交校验（qualityReviewBody）", () => {
 });
 
 describe("质检接口的路由文件", () => {
-  it("6 个接口都只要求登录成员（auth: \"member\"），不带 perm，角色在服务里校验", async () => {
+  it("16 个接口都只要求登录成员（auth: \"member\"），不带 perm，角色在服务里校验", async () => {
     const api = path.resolve(import.meta.dirname, "../../app/api/v1/quality");
     const expected: Record<string, string[]> = {
       "samples/route.ts": ["GET"],
@@ -47,6 +53,15 @@ describe("质检接口的路由文件", () => {
       "samples/[id]/fact-check/route.ts": ["POST"],
       "overview/route.ts": ["GET"],
       "mine/route.ts": ["GET"],
+      "samples/[id]/read/route.ts": ["POST"],
+      "hits/route.ts": ["GET"],
+      "hits/[id]/route.ts": ["GET"],
+      "hits/[id]/coach/route.ts": ["POST"],
+      "hits/[id]/report/route.ts": ["POST"],
+      "hits/[id]/dispute/route.ts": ["POST"],
+      "ai-issues/route.ts": ["GET"],
+      "ai-issues/[id]/resolve/route.ts": ["POST"],
+      "summary/route.ts": ["GET"],
     };
     for (const [file, methods] of Object.entries(expected)) {
       const src = await readFile(path.join(api, file), "utf8");
@@ -62,15 +77,17 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
   const { encrypt } = await import("@/server/core/crypto");
   const { provisionMerchant } = await import("@/server/merchants/provision");
   const { Problem } = await import("@/server/http/problem");
-  const { dueDays } = await import("./sampling");
-  const { getSample, listSamples, myQuality, qualityOverview, reviewSample, runFactCheck } = await import("./service");
+  const { dueWeeks, localWeekStart } = await import("./sampling");
+  const { getSample, listAiIssues, listSamples, markSampleRead, myQuality, qualityOverview, qualitySummary, resolveAiIssue, reviewSample, runFactCheck } = await import("./service");
   type MemberContext = import("@/server/auth/context").MemberContext;
   type Merchant = typeof schema.merchant.$inferSelect;
 
   const TZ = "Asia/Kuala_Lumpur";
   const MIN = 60_000;
-  /** 两天前：已结算（过了 12 小时），在 7 天范围内 */
-  const BASE = Date.now() - 2 * 24 * 3600_000;
+  /** 两天前那天当地 10 点：所有样本落在同一天、同一周 */
+  const twoDaysAgo = new TZDate(Date.now() - 2 * 24 * 3600_000, TZ);
+  const BASE = new TZDate(twoDaysAgo.getFullYear(), twoDaysAgo.getMonth(), twoDaysAgo.getDate(), 10, 0, 0, TZ).getTime();
+  const WEEK = localWeekStart(new Date(BASE), TZ);
   const userIds: string[] = [];
   let merchantId = "";
   let admin: MemberContext;
@@ -167,6 +184,12 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     return row.id;
   }
 
+  const noticesOf = (membershipId: string, event: string) =>
+    db()
+      .select()
+      .from(schema.notification)
+      .where(and(eq(schema.notification.membershipId, membershipId), eq(schema.notification.event, event as typeof schema.notification.$inferSelect.event)));
+
   beforeAll(async () => {
     const ownerId = `test-${randomUUID()}`;
     await db().insert(schema.user).values({ id: ownerId, name: "质检测试管理员", email: `${ownerId}@test.invalid` });
@@ -194,9 +217,9 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     agent1 = await addMember(merchant, "agent", "质检测试员工一", [shopA]);
     agent2 = await addMember(merchant, "agent", "质检测试员工二", [shopA]);
 
-    // 这些天都算已抽过，打开列表与概览时不再从会话里抽
-    const due = dueDays(new Date(), TZ);
-    if (due.length) await db().insert(schema.qualityDay).values(due.map((day) => ({ merchantId, day }))).onConflictDoNothing();
+    // 这些周都算已抽过，打开列表与概览时不再从会话里抽
+    const due = dueWeeks(new Date(), TZ);
+    if (due.length) await db().insert(schema.qualityWeek).values(due.map((weekStart) => ({ merchantId, weekStart, cap: 40 }))).onConflictDoNothing();
 
     const s1 = await closedSegment(shopA, "shopee", 0, agent1.membership.id, "Buyer A1");
     ids.a1 = await addSample(shopA, agent1.membership.id, s1, {
@@ -228,8 +251,9 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
 
   it("员工调列表、概览、复核、初判都是 403", async () => {
     for (const run of [
-      () => listSamples(agent1, { view: "todo", days: 7 }),
-      () => qualityOverview(agent1, 7),
+      () => listSamples(agent1, { view: "todo", weeks: 1 }),
+      () => qualityOverview(agent1, WEEK),
+      () => listAiIssues(agent1, "open"),
       () => reviewSample(agent1, ids.a3, body({ fact: "correct" })),
       () => runFactCheck(agent1, ids.a1),
     ]) {
@@ -238,7 +262,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
   });
 
   it("组长只看负责的 A 店，按会话段结束时间倒序；管理员看全部；读 B 店、不存在或格式不对的样本 404", async () => {
-    const l = await listSamples(lead, { view: "todo", days: 7 });
+    const l = await listSamples(lead, { view: "todo", weeks: 1 });
     expect(l.items.map((x) => x.id)).toEqual([ids.l1, ids.a3, ids.a2, ids.a1]);
     expect(new Set(l.items.map((x) => x.shop.id))).toEqual(new Set([shopA]));
     expect(l.counts).toEqual({ todo: 4, done: 0 });
@@ -246,7 +270,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(a1).toMatchObject({ buyerName: "Buyer A1", memberName: "质检测试员工一", ruleHits: 1, fact: { status: "pending", verdict: null }, review: null });
     expect(l.items.find((x) => x.id === ids.a2)!.fact).toEqual({ status: "checked", verdict: "fail" });
 
-    const a = await listSamples(admin, { view: "todo", days: 7 });
+    const a = await listSamples(admin, { view: "todo", weeks: 1 });
     expect(a.items).toHaveLength(5);
     expect(a.items.map((x) => x.id)).toContain(ids.b1);
 
@@ -255,35 +279,24 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
   });
 
   it("还没有复核时正确率为 null；待复核里分出 AI 判不合格的与没检查过的", async () => {
-    const o = await qualityOverview(lead, 7);
+    const o = await qualityOverview(lead, WEEK);
     expect(o.scopeLabel).toBe("负责的 1 家店");
-    expect(o.totals).toEqual({
-      sampled: 4,
-      reviewed: 0,
-      pending: 4,
-      correct: 0,
-      incorrect: 0,
-      noBasis: 0,
-      ruleHitSamples: 1,
-      ruleConfirmed: 0,
-      ruleDismissed: 0,
-      pendingAiFail: 1,
-      pendingUnchecked: 2,
-    });
+    expect(o.week).toBe(WEEK);
+    expect(o.totals).toMatchObject({ sampled: 4, reviewed: 0, pending: 4, pendingRandom: 4, pendingFocus: 0, correct: 0, incorrect: 0, noBasis: 0 });
     expect(o.correctRate).toBeNull();
-    expect(o.daily).toHaveLength(7);
-    expect(o.daily[0].day).toBe(o.from);
-    expect(o.daily[6].day).toBe(o.to);
-    expect(o.daily.reduce((n, d) => n + d.sampled, 0)).toBe(4);
+    expect(o.progress).toMatchObject({ sampled: 4, reviewed: 0, minutes: 6 });
+    expect(o.weekly).toHaveLength(4);
+    expect(o.weekly.at(-1)).toEqual({ week: WEEK, ruleHits: 0, correct: 0, judged: 0 });
+    expect(o.aiVsHuman).toMatchObject({ weeks: 4, ai: { total: 0, rate: null }, human: { total: 0, rate: null }, overlap: true });
     const names = o.members.map((m) => m.name);
     expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, "zh")));
     expect(o.members.find((m) => m.memberId === agent1.membership.id)).toMatchObject({ sampled: 2, reviewed: 0 });
-    expect(o.sampling).toEqual({ perPerson: 5, teamCap: 40, settleHours: 12 });
+    expect(o.sampling).toEqual({ perPerson: 5, aiPerShop: 5, reviewerCap: 40, settleHours: 12 });
 
-    const all = await qualityOverview(admin, 30);
+    const all = await qualityOverview(admin, WEEK);
     expect(all.scopeLabel).toBe("全部店铺");
     expect(all.totals.sampled).toBe(5);
-    expect(all.daily).toHaveLength(30);
+    expect(await problemOf(qualityOverview(admin, shiftDay(WEEK, 1)))).toMatchObject({ type: "validation" });
   });
 
   it("详情：AI 草稿原样发出的回复建议归 AI；纯人工段不给 AI 选项；自己被抽到的不能复核", async () => {
@@ -349,6 +362,10 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(logs[0]).toMatchObject({ module: "team", targetType: "quality_sample", actorMembershipId: lead.membership.id });
     expect(logs[0].data).toEqual({ rule: "confirmed", fact: "incorrect", attribution: "person", previous: { rule: null, fact: null, attribution: null } });
 
+    // 归本人：通知客服本人，改进动作记下已通知
+    expect(row.followUp).toMatchObject({ attribution: "person", learningTaskId: null, aiIssueId: null, notifiedMember: true });
+    expect(await noticesOf(agent1.membership.id, "quality_result")).toHaveLength(1);
+
     const stale = await problemOf(reviewSample(admin, ids.a1, body({ version: 1, rule: "dismissed", fact: "correct" })));
     expect(stale).toMatchObject({ type: "conflict", detail: "这条样本刚被别人复核过，请看最新结果。" });
   });
@@ -358,9 +375,11 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(mine.items.map((x) => x.id)).toEqual([ids.a1]);
     expect(mine.items[0]).toMatchObject({ needsAttention: true, buyerName: "Buyer A1", review: { fact: "incorrect", attribution: "person" } });
     expect(mine.items[0].rules).toHaveLength(1);
-    expect(mine.totals).toEqual({ reviewed: 1, correct: 0, incorrect: 1, noBasis: 0, ruleConfirmed: 1, needsAttention: 1 });
+    expect(mine.totals).toEqual({ sampled: 2, reviewed: 1, correct: 0, incorrect: 1, noBasis: 0, ruleHits: 0, needsAttention: 1, unread: 1 });
+    expect(mine.items[0]).toMatchObject({ source: "random", replySource: null, readAt: null });
     expect(mine.correctRate).toBe(0);
-    expect(mine.days).toBe(30);
+    expect(mine.weeks).toBe(4);
+    expect(mine.hits).toEqual([]);
 
     const other = await myQuality(agent2);
     expect(other.items).toEqual([]);
@@ -376,13 +395,18 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(d2.review).toMatchObject({ fact: "correct", attribution: null, note: null, reviewerName: "质检测试管理员" });
     await reviewSample(admin, ids.a3, body({ fact: "no_basis", note: "   " }));
 
-    const o = await qualityOverview(lead, 7);
-    expect(o.totals).toMatchObject({ sampled: 4, reviewed: 3, pending: 1, correct: 1, incorrect: 1, noBasis: 1, ruleConfirmed: 1, ruleDismissed: 0, pendingAiFail: 0, pendingUnchecked: 1 });
+    const o = await qualityOverview(lead, WEEK);
+    expect(o.totals).toMatchObject({ sampled: 4, reviewed: 3, pending: 1, pendingRandom: 1, correct: 1, incorrect: 1, noBasis: 1 });
     expect(o.correctRate).toBe(0.5);
-    expect(o.members.find((m) => m.memberId === agent1.membership.id)).toMatchObject({ sampled: 2, reviewed: 2, correct: 1, incorrect: 1, ruleConfirmed: 1 });
+    expect(o.attribution).toEqual({ person: 1, team: 0, knowledge: 0, ai: 0 });
+    expect(o.weekly.at(-1)).toMatchObject({ week: WEEK, correct: 1, judged: 2 });
+    // a2 是原样发出的 AI 草稿答对，算 AI；a1 被抽的是客服、初判没指出哪句，算人工
+    expect(o.aiVsHuman.ai).toMatchObject({ pass: 1, total: 1, rate: 1 });
+    expect(o.aiVsHuman.human).toMatchObject({ pass: 0, total: 1, rate: 0 });
+    expect(o.members.find((m) => m.memberId === agent1.membership.id)).toMatchObject({ sampled: 2, reviewed: 2, correct: 1, incorrect: 1 });
     expect(o.members.find((m) => m.memberId === agent2.membership.id)).toMatchObject({ sampled: 1, reviewed: 1, noBasis: 1 });
 
-    const done = await listSamples(lead, { view: "done", days: 7 });
+    const done = await listSamples(lead, { view: "done", weeks: 1 });
     expect(done.items.map((x) => x.id)).toEqual([ids.a3, ids.a2, ids.a1]);
     expect(done.counts).toEqual({ todo: 1, done: 3 });
   });
@@ -405,8 +429,8 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
 
     // 组长从 A 店调到 B 店：列表只剩 B 店，A 店的样本详情 404，本人在 A 店被抽的也不再给
     const movedLead = { ...lead, shopIds: [shopB] };
-    const todo = await listSamples(movedLead, { view: "todo", days: 7 });
-    const done = await listSamples(movedLead, { view: "done", days: 7 });
+    const todo = await listSamples(movedLead, { view: "todo", weeks: 1 });
+    const done = await listSamples(movedLead, { view: "done", weeks: 1 });
     expect(new Set([...todo.items, ...done.items].map((x) => x.shop.id))).toEqual(new Set([shopB]));
     expect((await problemOf(getSample(movedLead, ids.a1))).type).toBe("not-found");
     expect((await problemOf(reviewSample(movedLead, ids.a2, body({ fact: "correct" })))).type).toBe("not-found");
@@ -435,5 +459,64 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     } finally {
       retrieve.mockRestore();
     }
+  });
+
+  it("归 AI：记进 AI 问题清单、通知管理员，原样发出草稿的客服收到提示；处理一次后再处理 409，员工 403", async () => {
+    const seg = await closedSegment(shopA, "shopee", 60, agent2.membership.id, "Buyer A5", "sent");
+    const id = await addSample(shopA, agent2.membership.id, seg, { factStatus: "checked", factVerdict: "fail", factMessageId: seg.replyId, factCheckedAt: new Date() });
+    const d = await reviewSample(lead, id, body({ fact: "incorrect", attribution: "ai", note: "运费要按满 50 包邮回答" }));
+    expect(d.followUp).toMatchObject({ attribution: "ai", notifiedMember: true });
+    expect(d.replySource).toBe("ai_draft_as_is");
+
+    const [issue] = await db().select().from(schema.qualityAiIssue).where(eq(schema.qualityAiIssue.sampleId, id));
+    expect(issue).toMatchObject({ id: d.followUp!.aiIssueId, question: "运费多少？", reply: "包邮", replySource: "ai_draft_as_is", note: "运费要按满 50 包邮回答", status: "open", createdByName: "质检测试组长" });
+    expect(await noticesOf(admin.membership.id, "quality_ai_issue")).toHaveLength(1);
+    const [hint] = await noticesOf(agent2.membership.id, "quality_result");
+    expect(hint.body).toContain("AI 草稿");
+
+    const list = await listAiIssues(lead, "open");
+    expect(list.items.map((x) => x.id)).toEqual([issue.id]);
+    expect(list.counts).toEqual({ open: 1, resolved: 0 });
+    expect((await qualityOverview(lead, WEEK)).aiIssuesOpen).toBe(1);
+
+    expect(await problemOf(resolveAiIssue(agent1, issue.id))).toMatchObject({ type: "forbidden" });
+    expect(await resolveAiIssue(lead, issue.id)).toMatchObject({ status: "resolved", resolvedByName: "质检测试组长" });
+    expect(await problemOf(resolveAiIssue(admin, issue.id))).toMatchObject({ type: "not-allowed" });
+    expect((await listAiIssues(lead, "open")).items).toEqual([]);
+  });
+
+  it("归知识：用会话里的买家问题与回复生成学习任务并入队；同一归属再保存不重复生成", async () => {
+    enqueue.mockClear();
+    const seg = await closedSegment(shopA, "shopee", 70, agent2.membership.id, "Buyer A6");
+    const id = await addSample(shopA, agent2.membership.id, seg);
+    const d = await reviewSample(lead, id, body({ fact: "incorrect", attribution: "knowledge", note: "问答里没写偏远地区运费" }));
+    expect(d.followUp).toMatchObject({ attribution: "knowledge", learningError: null, notifiedMember: false });
+    const taskId = d.followUp!.learningTaskId!;
+    const [task] = await db().select().from(schema.learningTask).where(eq(schema.learningTask.id, taskId));
+    expect(task).toMatchObject({ conversationId: seg.conversationId, source: "member", submittedBy: lead.membership.id, note: "质检复核：问答里没写偏远地区运费", testQuestion: "运费多少？" });
+    expect(enqueue).toHaveBeenCalledWith("learning.analyze", { taskId }, { singletonKey: taskId });
+
+    await reviewSample(lead, id, body({ version: d.version, fact: "incorrect", attribution: "knowledge", note: "改一下说明" }));
+    expect(await db().select().from(schema.learningTask).where(eq(schema.learningTask.conversationId, seg.conversationId))).toHaveLength(1);
+
+    // 「我知道了」：本人已复核的样本才记，只记第一次；别人、未复核的 404
+    const first = await markSampleRead(agent2, id);
+    expect((await markSampleRead(agent2, id)).readAt).toBe(first.readAt);
+    expect((await problemOf(markSampleRead(agent1, id))).type).toBe("not-found");
+    expect((await problemOf(markSampleRead(agent2, ids.b1))).type).toBe("not-found");
+    expect((await myQuality(agent2)).items.find((x) => x.id === id)?.readAt).toBe(first.readAt);
+  });
+
+  it("被抽对象是 AI 时只能归知识或 AI；待复核数组长与列表一致、员工为 0", async () => {
+    const seg = await closedSegment(shopA, "shopee", 80, agent2.membership.id, "Buyer A7");
+    const id = await addSample(shopA, agent2.membership.id, seg, { subject: "ai", memberId: null });
+    const d = await getSample(lead, id);
+    expect(d.attributions).toEqual(["knowledge", "ai"]);
+    expect(d.suggestedAttribution).toBe("ai");
+    expect(await problemOf(reviewSample(lead, id, body({ fact: "incorrect", attribution: "person", note: "说错了" })))).toMatchObject({ type: "validation", detail: "被抽的是 AI，只能归到知识或 AI。" });
+
+    const todo = await listSamples(lead, { view: "todo", weeks: 4 });
+    expect(await qualitySummary(lead)).toEqual({ todo: todo.counts.todo, openHits: 0 });
+    expect(await qualitySummary(agent1)).toEqual({ todo: 0, openHits: 0 });
   });
 });
