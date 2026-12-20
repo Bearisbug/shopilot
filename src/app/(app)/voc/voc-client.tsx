@@ -167,7 +167,7 @@ export function VocClient({ me }: { me: Me }) {
                   {marketWaiting ? <PanelSkeleton rows={5} /> : <MarketTab d={d} names={names} query={query} onMarket={(code) => params.setFilter({ market: code })} onEvidence={params.openEvidence} />}
                 </TabsContent>
                 <TabsContent value="aftersale">
-                  <AftersaleTab d={d} names={names} onEvidence={params.openEvidence} />
+                  <AftersaleTab d={d} names={names} onEvidence={params.openEvidence} query={query} />
                 </TabsContent>
               </>
             )}

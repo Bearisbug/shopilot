@@ -1,16 +1,18 @@
 "use client";
 
-// 售后页签（PAGE-VOC，FLOW-VOC）：先看总数与环比，再看问题类别的逐周分布，再看最近整周的突增，最后看产品 × 类别；
-// 点类别、突增、格子都打开原文抽屉（只读 API-VOC 概览的数据，不另算口径）。被起止日截掉的残周不判断突增。
+// 售后页签（PAGE-VOC，FLOW-VOC）：先看总数与环比，再看问题类别的逐周分布，再看最近整周的突增，再看产品 × 类别，最后是客户诉求；
+// 点类别打开二级抽屉（aftersale-facets.tsx，从那里再看原文），点突增、格子打开原文抽屉（只读 API-VOC 概览的数据，不另算口径）。被起止日截掉的残周不判断突增。
 import { LayoutGridIcon, ListChecksIcon, MessageSquareTextIcon, PencilLineIcon, TimerIcon, TrendingUpIcon } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { VOC_NO_PRODUCT, VOC_SPIKE, type VocOverview, type VocSpike } from "@/contracts/voc";
+import { VOC_NO_PRODUCT, VOC_SPIKE, type VocOverview, type VocQuery, type VocSpike } from "@/contracts/voc";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, Spark, SpikeTag, VocPanel } from "./voc-parts";
 import { weekEnd, type Evidence, type VocNames } from "./voc-lib";
 import { isFullWeek, lastFullWeek, spanText } from "./voc-range";
+import { AppealsPanel, SubcategorySheet } from "./aftersale-facets";
 
 /** 产品 × 类别矩阵最多列几类（按时段内段数取前几） */
 const MATRIX_CATEGORIES = 6;
@@ -21,8 +23,9 @@ const heat = (v: number, max: number) => `color-mix(in oklab, var(--semantic-col
 
 type Props = { d: VocOverview; names: VocNames; onEvidence: (e: Evidence) => void };
 
-export function AftersaleTab({ d, names, onEvidence }: Props) {
+export function AftersaleTab({ d, names, onEvidence, query }: Props & { query: VocQuery }) {
   const t = d.totals;
+  const [sub, setSub] = useState<string | null>(null);
   const confirmed = d.spikes.filter((s) => s.state === "confirm").length;
   return (
     <div className="@container flex flex-col gap-4">
@@ -50,20 +53,31 @@ export function AftersaleTab({ d, names, onEvidence }: Props) {
       />
       {/* 页面够宽时类别表和突增清单并排；类别表那一栏留够表格模式的宽度（不到 48rem 会改成堆叠） */}
       <div className="grid grid-cols-1 items-start gap-4 @7xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <CategoryPanel d={d} names={names} onEvidence={onEvidence} />
+        <CategoryPanel d={d} names={names} onEvidence={onEvidence} onCategory={setSub} />
         <SpikePanel d={d} names={names} onEvidence={onEvidence} />
       </div>
       <MatrixPanel d={d} names={names} onEvidence={onEvidence} />
+      <AppealsPanel query={query} />
+      <SubcategorySheet
+        query={query}
+        categoryId={sub}
+        names={names}
+        onClose={() => setSub(null)}
+        onEvidence={(categoryId) => {
+          setSub(null);
+          onEvidence({ categoryId });
+        }}
+      />
     </div>
   );
 }
 
-function CategoryPanel({ d, names, onEvidence }: Props) {
+function CategoryPanel({ d, names, onCategory }: Props & { onCategory: (id: string) => void }) {
   const rows = d.categories.filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
   const total = rows.reduce((s, r) => s + r.total, 0);
   return (
     <VocPanel className="@container">
-      <PanelHead icon={ListChecksIcon} title="问题类别" description={`统计时段里每类问题的段数；环比和紧挨着的前 ${spanText(d.weeks)}比。点类别名看原文。`} />
+      <PanelHead icon={ListChecksIcon} title="问题类别" description={`统计时段里每类问题的段数；环比和紧挨着的前 ${spanText(d.weeks)}比。点类别名看二级拆分和原文。`} />
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有计入统计的问题。</p>
       ) : (
@@ -81,7 +95,7 @@ function CategoryPanel({ d, names, onEvidence }: Props) {
             {rows.map((r) => (
               <TableRow key={r.categoryId} className={cn(STACK.row, "@max-3xl:grid-cols-4")}>
                 <TableCell className="col-span-full pl-0 whitespace-normal @3xl:min-w-32">
-                  <NameButton text={names.category(r.categoryId)} label={`查看「${names.category(r.categoryId)}」的原文`} onClick={() => onEvidence({ categoryId: r.categoryId })} />
+                  <NameButton text={names.category(r.categoryId)} label={`查看「${names.category(r.categoryId)}」的二级拆分`} onClick={() => onCategory(r.categoryId)} />
                 </TableCell>
                 <TableCell>
                   <CellLabel>各周</CellLabel>

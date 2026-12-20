@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { CellLabel, Change, Clip, NameButton, PanelHead, STACK, ShareBar, TopTags, VocPanel, WeeklyChart } from "./voc-parts";
 import { NO_PRODUCT_LABEL, topCategories, type Evidence, type VocNames } from "./voc-lib";
+import { ProductFacets } from "./product-facets";
 
 /** 单个产品的周趋势里单列的类别数，其余合成「其余类别」 */
 const TREND_TOP = 5;
@@ -87,6 +88,7 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
           </>
         )}
       </VocPanel>
+      <ProductFacets query={query} names={names} />
     </div>
   );
 }
