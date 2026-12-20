@@ -4,6 +4,7 @@ import { ClipboardListIcon, ClockIcon, LibraryBigIcon, MessageSquareQuoteIcon, S
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Facts } from "@/components/common/facts";
 import { PageHeader, PageScroll } from "@/components/shell/page";
 import { useMarkerSlide } from "@/components/ui/marker-slide";
 import { useCan } from "@/hooks/use-me";
@@ -119,7 +120,8 @@ export function ReceptionFrame({ facts, dirty = false, children }: { facts?: Rea
   const slide = useMarkerSlide<HTMLUListElement>('a[aria-current="page"]', "reception-nav");
   return (
     <PageScroll>
-      <PageHeader title="接待设置" facts={facts ?? EMPTY_FACTS} className={HEADER_LAYOUT}>
+      {/* 各分组传来的事实按「 · 」分项，排成间距分隔、整项换行的一行，与商户设置相同 */}
+      <PageHeader title="接待设置" facts={typeof facts === "string" ? <Facts items={facts.split(" · ")} /> : (facts ?? EMPTY_FACTS)} className={HEADER_LAYOUT}>
         <UnsavedMark show={dirty} />
       </PageHeader>
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)] xl:gap-6">

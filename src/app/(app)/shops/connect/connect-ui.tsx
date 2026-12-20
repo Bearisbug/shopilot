@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ClipboardListIcon, CopyIcon, Music2Icon, SaveIcon, ShieldCheckIcon, ShoppingBagIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { ASSIST_STEPS, assistBody, type AssistBody, type ConnectDraft, type DraftBody, type PlatformKey } from "@/contracts/shops";
+import { Facts } from "@/components/common/facts";
 import { MiddleTruncate } from "@/components/common/truncate";
 import { PageActions, PageActionSlot } from "@/components/shell/app-shell";
 import { useDialogParam } from "@/components/shell/global-dialogs";
@@ -94,20 +95,8 @@ export function ConnectHeader({ subtitle, back = "/shops" }: { subtitle: React.R
       </Button>
       <div className="min-w-0 flex-[1_1_14rem]">
         <h1 className="type-page-title">接入平台应用</h1>
-        {/* 按「 · 」分段，窄屏优先在段与段之间换行，不把一个词组拆成孤字 */}
-        <p className="mt-1 text-sm text-muted-foreground">
-          {typeof subtitle === "string"
-            ? subtitle.split(" · ").map((part, i) => (
-                <Fragment key={i}>
-                  {i > 0 && " "}
-                  <span className="inline-block">
-                    {i > 0 && "· "}
-                    {part}
-                  </span>
-                </Fragment>
-              ))
-            : subtitle}
-        </p>
+        {/* 按「 · 」分项，项间留白、整项换行，窄屏不会把分隔点甩到行首 */}
+        <div className="mt-1 text-sm text-muted-foreground">{typeof subtitle === "string" ? <Facts items={subtitle.split(" · ")} /> : subtitle}</div>
       </div>
       <PageActionSlot />
     </div>

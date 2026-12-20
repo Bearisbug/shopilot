@@ -12,6 +12,7 @@ import type { z } from "zod";
 import type { Me } from "@/contracts/auth";
 import { salesLeadBody, type BillingResponse, type Cycle, type PlanItem, type PlansResponse, type SubscriptionView } from "@/contracts/billing";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { ErrorState, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
@@ -120,7 +121,7 @@ export function PlansClient({ me }: { me: Me }) {
         <PageHeader
           className="flex-1"
           title="全部套餐"
-          facts={cur ? `当前${cur.planName} · ${CYCLE_LABEL[cur.cycle]} · 已接入 ${d.shopsUsed} 家店${b ? ` · 本期出稿 ${num(b.usage.used)} 次` : ""}` : " "}
+          facts={cur ? <Facts items={[`当前${cur.planName}`, CYCLE_LABEL[cur.cycle], `已接入 ${d.shopsUsed} 家店`, b && `本期出稿 ${num(b.usage.used)} 次`]} /> : " "}
         >
           <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-full" value={cycle} onValueChange={setCycle} aria-label="付费周期">
             <ToggleGroupItem value="monthly" className="px-3 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">

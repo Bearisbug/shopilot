@@ -155,7 +155,7 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
   });
 
   const customCount = PROMPT_STAGE_KEYS.filter((s) => !prompts.stages[s].isDefault).length;
-  const facts = `品牌语气${prompts.brandVoice ? "已填" : "未填"} · 阶段提示词 3 段（${customCount ? `${customCount} 段已自定义` : "都是内置默认"}）+ 未确认 1 段（固定）· 护栏锁定`;
+  const facts = `品牌语气${prompts.brandVoice ? "已填" : "未填"} · 阶段提示词 3 段（${customCount ? `${customCount} 段已自定义` : "都是内置默认"}）+ 未确认 1 段（固定） · 护栏锁定`;
 
   return (
     <ReceptionFrame facts={facts} dirty={isDirty}>
