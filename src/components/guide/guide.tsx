@@ -356,6 +356,7 @@ function TaskRow({ task, status, open, onToggle, onShowMe, onSkip }: { task: Gui
         <div className="min-h-0 overflow-hidden">
           <div className="grid gap-3 ps-10 pe-3 pb-3">
             <p className="-mt-1 text-[0.8125rem] leading-[1.5] text-pretty text-muted-foreground">{task.body}</p>
+            <p className="-mt-2 text-[0.8125rem] leading-[1.5] text-pretty text-muted-foreground">{task.doneWhen}</p>
             <div className="flex items-center gap-1">
               <Button size="sm" onClick={onShowMe} className="pointer-coarse:h-10">
                 带我去
