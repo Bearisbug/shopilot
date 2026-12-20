@@ -6,16 +6,19 @@ import Link from "next/link";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { InvoiceListItem, InvoicesResponse, InvoiceSummary } from "@/contracts/orders";
+import { Facts } from "@/components/common/facts";
 import { SendStatus, useOrdersInvalidate } from "@/components/orders/order-ui";
 import { PdfPreview } from "@/components/orders/pdf-preview";
 import { PageActions } from "@/components/shell/app-shell";
-import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, LoadingRows, PageHeader, PageScroll } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText, newKey } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { OrdersDialogs } from "../orders-dialogs";
 import { pillClass, useUrlParams } from "../orders-frame";
 
@@ -61,17 +64,8 @@ export function InvoicesClient({ me }: { me: Me }) {
       </PageActions>
       <PageHeader
         title="订单与开票"
-        // 每项一个元素、各自不折行（I18N-011）：窄屏整项换行，不会把一项的末尾几个字甩到下一行
-        facts={
-          first ? (
-            <span className="flex flex-wrap gap-x-3">
-              <span className="whitespace-nowrap">本月开票 {first.stats.thisMonth} 张</span>
-              <span className="whitespace-nowrap">累计 {first.stats.total} 张</span>
-            </span>
-          ) : (
-            " "
-          )
-        }
+        // 每项一个元素（I18N-011）：窄屏整项换行，不会把一项的末尾几个字甩到下一行
+        facts={first ? <Facts items={[`本月开票 ${first.stats.thisMonth} 张`, `累计 ${first.stats.total} 张`]} /> : " "}
         className="sticky top-0 z-10 bg-background pb-2"
       />
       {bounced.length > 0 && (
@@ -97,10 +91,11 @@ export function InvoicesClient({ me }: { me: Me }) {
         </ul>
       )}
       <section aria-labelledby="invoices-title" className="@container min-w-0 rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
-        {/* 标题与筛选同一行（窄屏也放得下），说明独占一行：窄屏比「标题块 + 筛选各占一行」省一行，宽屏对齐不变 */}
+        {/* 标题与筛选同一行（窄屏也放得下）；编号规则这类低频口径收进标题旁的「i」 */}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-3 md:px-4">
-          <h2 id="invoices-title" className="text-lg leading-tight font-semibold">
+          <h2 id="invoices-title" className="type-section-title flex items-center gap-1.5">
             发票记录
+            <HintIcon label="发票记录说明">编号 INV / RCT-年份-6 位序号，两类各自连续；聊天、邮件分别记录发送结果</HintIcon>
           </h2>
           <Select value={kind} onValueChange={(v) => update({ kind: v === "all" ? null : v })}>
             <SelectTrigger size="sm" aria-label="按类型筛选" className={pillClass(kind !== "all")}>
@@ -112,7 +107,6 @@ export function InvoicesClient({ me }: { me: Me }) {
               <SelectItem value="receipt">Receipt</SelectItem>
             </SelectContent>
           </Select>
-          <p className="col-span-2 mt-1 text-xs text-pretty text-muted-foreground">编号 INV / RCT-年份-6 位序号，两类各自连续；聊天、邮件分别记录发送结果</p>
         </div>
         {list.isError && !first ? (
           <div className="border-t border-border">
@@ -144,7 +138,7 @@ export function InvoicesClient({ me }: { me: Me }) {
                   <TableHead className="pl-4">编号</TableHead>
                   <TableHead className="hidden @5xl:table-cell">类型</TableHead>
                   <TableHead>买家 / 订单</TableHead>
-                  <TableHead className="text-right">金额</TableHead>
+                  <TableHead numeric>金额</TableHead>
                   <TableHead className="pl-4">发送</TableHead>
                   <TableHead className="hidden @5xl:table-cell">开具时间</TableHead>
                   <TableHead className="w-44 pr-4 @5xl:w-64">
@@ -181,7 +175,7 @@ export function InvoicesClient({ me }: { me: Me }) {
                       <span className="block truncate text-xs text-muted-foreground tabular-nums">{i.externalOrderId ?? "—"}</span>
                       <span className="block truncate text-xs text-muted-foreground">{i.shop.name}</span>
                     </TableCell>
-                    <TableCell className="py-3 text-right align-top font-medium whitespace-nowrap tabular-nums @max-3xl:col-start-2 @max-3xl:row-start-1">{money(i.amount, i.currency)}</TableCell>
+                    <TableCell numeric className="py-3 align-top font-medium whitespace-nowrap @max-3xl:col-start-2 @max-3xl:row-start-1">{money(i.amount, i.currency)}</TableCell>
                     <TableCell className="max-w-56 min-w-32 py-3 pl-4 align-top whitespace-normal @max-3xl:col-span-full @max-3xl:max-w-none @5xl:min-w-44">
                       <SendStatus channel="聊天" status={i.chatStatus} error={i.chatError} />
                       <SendStatus channel="邮件" status={i.emailStatus} error={i.emailStatus === "failed" ? i.emailError : null} />
@@ -204,12 +198,17 @@ export function InvoicesClient({ me }: { me: Me }) {
                             预览
                           </Button>
                         </PdfPreview>
-                        <Button asChild variant="outline" size="sm" className={ROW_ACTION}>
-                          <a href={i.pdfUrl} download aria-label={`下载 ${i.number} 的 PDF`}>
-                            <DownloadIcon />
-                            PDF
-                          </a>
-                        </Button>
+                        {/* 预览是这一行的主操作；下载用图标按钮，名称在悬停提示和读屏里 */}
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button asChild variant="ghost" size="icon-sm" className={cn("text-muted-foreground", ROW_ACTION, "@max-3xl:min-w-11")}>
+                              <a href={i.pdfUrl} download aria-label={`下载 ${i.number} 的 PDF`}>
+                                <DownloadIcon />
+                              </a>
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>下载 PDF</TooltipContent>
+                        </Tooltip>
                         {RESENDABLE.has(i.emailStatus) && (
                           <Button variant="outline" size="sm" className={ROW_ACTION} disabled={resend.isPending && resend.variables?.id === i.id} onClick={() => resend.mutate(i)} aria-label={`重发 ${i.number} 的邮件`}>
                             {resend.isPending && resend.variables?.id === i.id ? <Spinner /> : <SendIcon />}
