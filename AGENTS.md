@@ -1,23 +1,26 @@
 # Shopilot
 
-多商户聚合客服 SaaS：商户接入自建的 Shopee / TikTok Shop 应用，客服在一个工作台处理全部店铺的买家会话，AI 按店铺接待模式起草或代发。Next.js 16 全栈（页面、API、平台回调）+ 独立 Worker 进程（pg-boss）+ PostgreSQL。本期只接模拟平台（`src/mock`），不部署。
+多商户聚合客服 SaaS：商户接入自建的 Shopee / TikTok Shop 应用，客服在一个工作台处理全部店铺的买家会话，AI 按店铺接待模式起草或代发。Next.js 16 全栈（页面、API、平台回调）+ 独立 Worker 进程（pg-boss）+ PostgreSQL。
 
-- 设计：`docs/DESIGN.md`；测试：`docs/TEST.md`；视觉：`brand/DESIGN.md`。
-- 原型与依据材料：`docs/` 下的 `roles.md`、`ui-interactions.md`、`ui-feasibility.md`、`requirements-ui-impact.md`、`platform-api/`；原型生成脚本 `design/quilt/`（Python，不属于应用代码）。
-- 本机：`docker compose up -d` 起数据库，`pnpm dev` 起 Web（http://127.0.0.1:3360）与 Worker。
+- [开发入口](README.md)按任务列出代码、设计和验收。当前计划见本机 `docs/implementation-handoff.md`。历史原型只供回查。
 - 现网 Obsbot v2（`~/Documents/Projects/Bots/Obsbot`）只作逻辑参考，不改、不连它的生产机。客服不主动发起会话：不实现主动联系买家、重新打开并联系、TikTok Create Conversation。
 
+## 远端开发机 vn-mini（spr）
+
+- 2026-11-10 起，数据库、`pnpm dev`、类型检查、lint、测试、无头截图都在越南 Mac mini 跑（ssh 别名 `vn-mini`，`100.99.183.49`，账户 `phamkhanh`，16 GB 内存），本机只改代码和管 git，不在本机起 node、tsc、postgres、浏览器。
+- 命令是 `~/.local/bin/spr`：`spr '<命令>'` 先把代码 rsync 到远端 `~/shopilot` 再执行（如 `spr 'pnpm -s typecheck'`）；`spr sync` 只同步；`spr pull <相对路径>` 把远端生成的文件（drizzle 迁移、截图）拉回本机再提交；`spr up|down|log` 管远端 tmux 会话里的开发服务；`spr tunnel` 把本机 `127.0.0.1:3360` 转到远端。
+- 不同步：`.git`、`node_modules`、`.next`、`data`、`docs`、`design`、`.env*`。远端 `.env` 是在远端单独生成的，`AI_MODE=stub`。
+- 2026-12-01 评估过改用通用命令 `offload`（mutagen 同步），没有采用：`spr` 已经带数据库、开发服务和端口转发，`offload` 的远端没有 `.env` 和数据库。本项目继续只用 `spr`，不要再给它建 `offload` 同步。
+
 ## 功能开发纪律
-<!-- project-workflow:功能开发纪律 rev 2026-10-15 -->
-本项目以设计文档 `docs/DESIGN.md` 为单一事实源，以测试文档 `docs/TEST.md` 为验收执行脚本与台账。适用范围看改动本身、不看措辞：新增功能、修复用户可观察的行为错误，或改动会改变对外行为、接口、数据模型，即适用；拿不准时按适用处理。适用时先加载 `project-workflow` 技能并按它执行：先做影响分析，再更新设计文档，再改实现代码，再同步测试文档中受影响的用例，按测试文档执行测试并在其执行记录中登记轮次；只改代码而未同步两份文档、或未执行并登记测试，视为未完成。修复用户可观察的行为错误时，测试文档里必须有一条标「源自缺陷」的用例，先在未修复的版本上失败一轮，修复后在复测轮通过；性能缺陷与只能在线上复现的缺陷按技能里的例外处理。设计文档写给人读：每一行不看代码也能判断对不对。读设计文档先看「L1. 链路总览」，按 ID 定位用 `design-doc` 技能的 `impact.mjs`，命中后按块读，不用裸 grep；不用 `@` 导入设计文档。动 `docs/DESIGN.md` 前加载 `design-doc`，动 `docs/TEST.md` 前加载 `test-doc`，改完跑各自的 `check.sh`；只做纯文本替换、且不新增 TC 与 RUN 时可以不加载。派给 subagent 时，在任务里写明要加载的技能（subagent 不继承）。技能不可用时停下告知用户，不要凭记忆补流程。
+日常功能和修复从相关代码与测试入手，按需查 `docs/DESIGN.md` 的具体规则或 `docs/TEST.md` 的用例。业务规则或对外契约变化时同步对应条目。一般改动只验证受影响范围，不要求同时更新两份文档、建卡或登记 RUN。正式验收按项目要求执行，不可逆变更先取得明确授权。
 
 ## 密钥纪律
 <!-- project-workflow:密钥纪律 rev 2026-10 -->
 适用范围看动作与文件：新增、存放、读取、轮换任何密钥（第三方 API key、平台 token、数据库口令、私钥），或往 `.env*`、`.env.example` 里加密钥键，即适用。动手前加载 `project-workflow` 技能，按其「密钥纪律」执行（集中层、会话与解锁、入库范围都以它为准）。密钥值不出现在聊天、代码、文档、commit、日志的任何位置，主密码与解锁只由人执行；发现仓内明文密钥立即停下提示轮换（git 历史同样已泄漏）。派给 subagent 时，在任务里写明要加载 `project-workflow`（subagent 不继承）。技能不可用时停下告知用户。
 
 ## 前端实现纪律
-<!-- ui-constraints:前端实现纪律 rev 2026-10 -->
-本项目任何 Web 前端改动——新建页面/组件、调样式、修 UI 缺陷、按截图还原、逐条体验优化——动码前必须加载 `ui-constraints` 技能并按它执行，交付前做它要求的真实浏览器验证。适用范围看**改到哪个文件**、不看措辞：碰 `.tsx/.jsx/.vue/.svelte/.css/.scss/.html` 或任何组件、样式文件即适用，「就改一行」「随手调一下」同样适用，拿不准时按适用处理；React Native / Expo 等原生 App 的界面文件不在本段范围，归 `mobile-ui-constraints`。长会话中每进入一次新的前端改动，都要重新按该技能查一遍规则，不要凭上一轮的记忆推进。把前端工作派给 subagent 时，任务里必须写明要加载 `ui-constraints`（subagent 不继承）。技能不可用时停下告知用户，不要凭记忆拼一套前端约束。
+局部文案、颜色、字号、间距等沿用现有组件，做针对性检查即可，不加载 UI 技能或重查规则卡。交互修复复现并验证受影响路径。新页面、布局重构或专项审查按需使用 `ui-constraints`，涉及可访问性、共享样式或业务行为时核对受影响范围。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

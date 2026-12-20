@@ -1,8 +1,8 @@
 # Quilt 原型功能与实现路径对照
 
-核对日期 2026-10-09，2026-10-11 按 5 条新需求与三种角色更新（需求分析见 [requirements-ui-impact.md](requirements-ui-impact.md)，角色见 [roles.md](roles.md)）。原型在 Quilt 项目「Shopilot」，生成脚本在 `design/quilt/`。每个功能写明靠哪个平台接口或 Shopilot 自身数据实现；接口细节查 [platform-api](platform-api/README.md)，权限现状查《Shopilot 平台能力清单 2026-10-09》。
+> 2026-10-11 的 Quilt 原型快照。查当前功能请从[链路总览](DESIGN.md#l1-链路总览)进入，查权限见[角色表](roles.md)。
 
-规则：原型上出现的功能必须能落到本表的一行；落不到的不画，待确认的不画，写进文末「未画的」。
+原型脚本在 `design/quilt/`。本机另存需求分析 `requirements-ui-impact.md`、逐接口参考 `platform-api/` 和《Shopilot 平台能力清单 2026-10-09》。
 
 ## 平台差异怎么在 UI 上体现
 
@@ -16,7 +16,7 @@
 
 定义不同的指标（回复率、满意度）不跨平台合并，每个数旁边写口径。原型里 `/wb` 与 `/wb/tiktok` 是同一页面在两个平台下的样子；接入向导两个平台都是 4 步（选择平台 → 应用凭证 → 授权店铺 → 检查并完成），Shopee（`/shops/connect/shopee/*`）与 TikTok Shop（`/shops/connect/tiktok/*`）每步内容不同，因为两边的凭证和授权方式不同。
 
-每个可点元素做什么、调哪个接口，逐条列在 [ui-interactions.md](ui-interactions.md)（由脚本从原型生成）。
+每个可点元素做什么、调哪个接口，逐条列在本机的 `ui-interactions.md`（由脚本从原型生成）。
 
 ## 聚合客服工作台 /wb
 
