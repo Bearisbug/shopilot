@@ -1,0 +1,345 @@
+{
+  "test": "TC-AUTH-031",
+  "run": "RUN-226",
+  "build": "d3a70b9",
+  "observedAt": "2026-12-15T21:02:04.364Z",
+  "browser": "156.0.8078.4",
+  "rows": [
+    {
+      "profile": "desktop-normal",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -140.25,
+        "height": 280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        510.5,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-normal",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 140.25,
+        "height": -280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        791,
+        510.5
+      ]
+    },
+    {
+      "profile": "desktop-normal",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -140.25,
+        "height": 280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        510.5,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-normal",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 140.25,
+        "height": -280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        791,
+        510.5
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -140.25,
+        "height": 280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        510.5,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 140.25,
+        "height": -280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.7,
+      "geometryAnimated": false,
+      "heights": [
+        791,
+        510.5
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -140.25,
+        "height": 280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        510.5,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 140.25,
+        "height": -280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.7,
+      "geometryAnimated": false,
+      "heights": [
+        791,
+        510.5
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -124.75,
+        "height": 281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        522.5,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 124.75,
+        "height": -281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        804,
+        522.5
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -124.75,
+        "height": 281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        522.5,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 124.75,
+        "height": -281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        804,
+        522.5
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -124.75,
+        "height": 281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        522.5,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 124.75,
+        "height": -281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        804,
+        522.5
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -124.75,
+        "height": 281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.7,
+      "geometryAnimated": false,
+      "heights": [
+        522.5,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 124.75,
+        "height": -281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        804,
+        522.5
+      ]
+    }
+  ]
+}

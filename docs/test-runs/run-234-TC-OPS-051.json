@@ -1,0 +1,568 @@
+{
+  "source": "Storybook / Chromium / vn-mini",
+  "units": "CSS px",
+  "cases": [
+    {
+      "id": "review-qualityreview--overview",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "columns": true,
+      "diff": 639,
+      "leftHeight": 448,
+      "rightHeight": 1087,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        2325,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--overview",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "columns": true,
+      "diff": 539,
+      "leftHeight": 548,
+      "rightHeight": 1087,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        1927,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--overview",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "columns": true,
+      "diff": 519,
+      "leftHeight": 568,
+      "rightHeight": 1087,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        1907,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--overview",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "columns": false,
+      "diff": 1004.3,
+      "leftHeight": 2475,
+      "rightHeight": 984.3,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--overview",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "columns": false,
+      "diff": 1194.5,
+      "leftHeight": 3175.5,
+      "rightHeight": 1174.5,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--overview",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "columns": false,
+      "diff": 1291.3,
+      "leftHeight": 3692.8,
+      "rightHeight": 1271.3,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--long-content",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "columns": true,
+      "diff": 2176.5,
+      "leftHeight": 448,
+      "rightHeight": 2624.5,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        2007,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--long-content",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "columns": true,
+      "diff": 2076.5,
+      "leftHeight": 548,
+      "rightHeight": 2624.5,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        1596,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--long-content",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "columns": true,
+      "diff": 2056.5,
+      "leftHeight": 568,
+      "rightHeight": 2624.5,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        1160,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--long-content",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "columns": false,
+      "diff": 1870.8,
+      "leftHeight": 1967.5,
+      "rightHeight": 1850.8,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--long-content",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "columns": false,
+      "diff": 2972.3,
+      "leftHeight": 3027.8,
+      "rightHeight": 2952.3,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--long-content",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "columns": false,
+      "diff": 3594.5,
+      "leftHeight": 3743,
+      "rightHeight": 3574.5,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--short-conversation",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "columns": true,
+      "diff": 393.3,
+      "leftHeight": 201.5,
+      "rightHeight": 594.8,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--short-conversation",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "columns": true,
+      "diff": 393.3,
+      "leftHeight": 201.5,
+      "rightHeight": 594.8,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--short-conversation",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "columns": true,
+      "diff": 393.3,
+      "leftHeight": 201.5,
+      "rightHeight": 594.8,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ],
+      "first": [
+        88,
+        152,
+        88,
+        88,
+        88,
+        88
+      ],
+      "maxHeight": 152,
+      "overRow": 0,
+      "tagEndGap": 235
+    },
+    {
+      "id": "review-qualityreview--short-conversation",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "columns": false,
+      "diff": 614.8,
+      "leftHeight": 201.5,
+      "rightHeight": 594.8,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--short-conversation",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "columns": false,
+      "diff": 662.3,
+      "leftHeight": 193.5,
+      "rightHeight": 642.3,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--short-conversation",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "columns": false,
+      "diff": 696.3,
+      "leftHeight": 216.3,
+      "rightHeight": 676.3,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--reviewed",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "columns": true,
+      "diff": 337.5,
+      "leftHeight": 448,
+      "rightHeight": 785.5,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        2325,
+        0
+      ],
+      "first": [
+        112,
+        112,
+        112,
+        88,
+        88,
+        112
+      ],
+      "maxHeight": 112,
+      "overRow": 0
+    },
+    {
+      "id": "review-qualityreview--reviewed",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "columns": true,
+      "diff": 237.5,
+      "leftHeight": 548,
+      "rightHeight": 785.5,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        1927,
+        0
+      ],
+      "first": [
+        112,
+        112,
+        112,
+        88,
+        88,
+        112
+      ],
+      "maxHeight": 112,
+      "overRow": 0
+    },
+    {
+      "id": "review-qualityreview--reviewed",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "columns": true,
+      "diff": 217.5,
+      "leftHeight": 568,
+      "rightHeight": 785.5,
+      "overflow": [
+        "auto",
+        "visible"
+      ],
+      "scrollRanges": [
+        1907,
+        0
+      ],
+      "first": [
+        112,
+        112,
+        112,
+        88,
+        88,
+        112
+      ],
+      "maxHeight": 112,
+      "overRow": 0
+    },
+    {
+      "id": "review-qualityreview--reviewed",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "columns": false,
+      "diff": 654.8,
+      "leftHeight": 2475,
+      "rightHeight": 634.8,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--reviewed",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "columns": false,
+      "diff": 888.3,
+      "leftHeight": 3175.5,
+      "rightHeight": 868.3,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "review-qualityreview--reviewed",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "columns": false,
+      "diff": 944.3,
+      "leftHeight": 3692.8,
+      "rightHeight": 924.3,
+      "overflow": [
+        "visible",
+        "visible"
+      ],
+      "scrollRanges": [
+        0,
+        0
+      ]
+    }
+  ],
+  "errors": []
+}

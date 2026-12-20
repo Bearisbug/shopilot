@@ -68,12 +68,12 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
             <Table className={STACK.table}>
               <TableHeader className={STACK.head}>
                 <TableRow>
-                  <TableHead className="pl-0">产品</TableHead>
+                  <TableHead className="w-[36%] pl-0">产品</TableHead>
                   <TableHead className="text-right">段数</TableHead>
                   <TableHead className="text-right">环比</TableHead>
                   <TableHead className="text-right">有效订单</TableHead>
                   <TableHead className="text-right">每千单</TableHead>
-                  <TableHead className="pr-0 pl-6">最多的三类问题</TableHead>
+                  <TableHead className="w-[30%] pr-0 pl-6">最多的三类问题</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className={STACK.body}>
@@ -124,10 +124,10 @@ function ProductRow({ p, names, current, onProduct }: { p: VocProductRow; names:
   const top = topCategories(p.byCategory).map(([id, count]) => ({ name: names.category(id), count }));
   return (
     <TableRow className={cn(STACK.row, "@max-3xl:grid-cols-2 @sm:@max-3xl:grid-cols-4")}>
-      <TableCell className="col-span-full pl-0 whitespace-normal @3xl:max-w-64 @3xl:min-w-40">
+      <TableCell className="col-span-full pl-0 whitespace-normal @3xl:min-w-40">
         {current ? <Clip text={name} className="font-medium" /> : <NameButton text={name} label={`只看「${name}」`} onClick={() => onProduct(p.productId ?? VOC_NO_PRODUCT)} />}
       </TableCell>
-      <TableCell className="text-right tabular-nums">
+      <TableCell className="text-right font-medium tabular-nums">
         <CellLabel>段数</CellLabel>
         {num(p.total)}
       </TableCell>
@@ -135,7 +135,7 @@ function ProductRow({ p, names, current, onProduct }: { p: VocProductRow; names:
         <CellLabel>环比</CellLabel>
         <Change total={p.total} prev={p.prevTotal} />
       </TableCell>
-      <TableCell className="text-right tabular-nums">
+      <TableCell className="text-right text-muted-foreground tabular-nums">
         <CellLabel>有效订单</CellLabel>
         {p.productId === null ? <span className="text-muted-foreground">—</span> : num(p.orders)}
       </TableCell>
@@ -193,15 +193,15 @@ function SingleProduct({ d, names, productId, onEvidence }: { d: VocOverview; na
                     <TableCell aria-hidden="true" className="max-sm:hidden">
                       <ShareBar value={r.total} max={max} />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{num(r.total)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{num(r.total)}</TableCell>
                     <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{Math.round((r.total / total) * 100)}%</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-          <div className="min-w-0">
-            <h3 className="mb-2 text-sm font-semibold">逐周段数</h3>
+          <div className="min-w-0 lg:border-s lg:border-border lg:ps-6">
+            <h3 className="flex min-h-9 items-center text-sm font-semibold">逐周段数</h3>
             <WeeklyChart weeks={d.weeks} series={series} label={`${name}逐周问题段数`} />
           </div>
         </div>

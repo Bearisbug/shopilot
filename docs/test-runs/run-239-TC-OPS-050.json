@@ -1,0 +1,695 @@
+{
+  "environment": "vn-mini · isolated Shopilot · synthetic merchant · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "storybookSha256": "d69215df649d56c47314b4793cee300e45e9e33cfa5c227d6e4b385e896b7ae0",
+  "case": "TC-OPS-050",
+  "retestOf": 232,
+  "delayPerRequestMs": 180,
+  "units": "ms",
+  "trials": {
+    "before1": [
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 0,
+        "active": 234,
+        "ready": 234,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api knowledge/categories",
+          "api knowledge/documents"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 1,
+        "active": 231,
+        "ready": 231,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api knowledge/agent-status",
+          "api products",
+          "api knowledge/cards"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 2,
+        "active": 36,
+        "ready": 36,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api knowledge/qa"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 3,
+        "active": 222,
+        "ready": 222,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 4,
+        "active": 226,
+        "ready": 226,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 5,
+        "active": 38,
+        "ready": 38,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 1,
+        "i": 0,
+        "active": 32,
+        "ready": 32,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/overview"
+        ]
+      },
+      {
+        "key": "quality",
+        "index": 3,
+        "i": 1,
+        "active": 36,
+        "ready": 36,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 0,
+        "i": 2,
+        "active": 31,
+        "ready": 31,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/samples"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 1,
+        "i": 0,
+        "active": 31,
+        "ready": 31,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api voc/topics",
+          "api voc/shares"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 3,
+        "i": 1,
+        "active": 26,
+        "ready": 26,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "voc",
+        "index": 0,
+        "i": 2,
+        "active": 31,
+        "ready": 31,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "tickets",
+        "active": 223,
+        "rsc": 1,
+        "req": [
+          "api tickets"
+        ]
+      },
+      {
+        "key": "orders",
+        "active": 223,
+        "rsc": 1,
+        "req": [
+          "api orders"
+        ]
+      }
+    ],
+    "after1": [
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 0,
+        "active": 34,
+        "ready": 34,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api knowledge/documents",
+          "api knowledge/categories"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 1,
+        "active": 41,
+        "ready": 41,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api knowledge/agent-status",
+          "api knowledge/cards"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 2,
+        "active": 37,
+        "ready": 37,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api products",
+          "api knowledge/qa"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 3,
+        "active": 35,
+        "ready": 35,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 4,
+        "active": 37,
+        "ready": 37,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 5,
+        "active": 33,
+        "ready": 33,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 1,
+        "i": 0,
+        "active": 33,
+        "ready": 33,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/overview"
+        ]
+      },
+      {
+        "key": "quality",
+        "index": 3,
+        "i": 1,
+        "active": 40,
+        "ready": 40,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 0,
+        "i": 2,
+        "active": 34,
+        "ready": 34,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/samples"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 1,
+        "i": 0,
+        "active": 30,
+        "ready": 30,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api voc/topics",
+          "api voc/shares"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 3,
+        "i": 1,
+        "active": 37,
+        "ready": 37,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "voc",
+        "index": 0,
+        "i": 2,
+        "active": 31,
+        "ready": 31,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "tickets",
+        "active": 8,
+        "rsc": 0,
+        "req": [
+          "api tickets"
+        ]
+      },
+      {
+        "key": "orders",
+        "active": 9,
+        "rsc": 0,
+        "req": [
+          "api orders"
+        ]
+      }
+    ],
+    "before2": [
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 0,
+        "active": 235,
+        "ready": 235,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api knowledge/categories",
+          "api knowledge/documents"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 1,
+        "active": 230,
+        "ready": 230,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api knowledge/agent-status",
+          "api products",
+          "api knowledge/cards"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 2,
+        "active": 40,
+        "ready": 40,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api knowledge/qa"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 3,
+        "active": 223,
+        "ready": 223,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 4,
+        "active": 223,
+        "ready": 223,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 5,
+        "active": 36,
+        "ready": 36,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 1,
+        "i": 0,
+        "active": 30,
+        "ready": 30,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/overview"
+        ]
+      },
+      {
+        "key": "quality",
+        "index": 3,
+        "i": 1,
+        "active": 35,
+        "ready": 35,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 0,
+        "i": 2,
+        "active": 35,
+        "ready": 35,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/samples"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 1,
+        "i": 0,
+        "active": 31,
+        "ready": 31,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api voc/topics",
+          "api voc/shares"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 3,
+        "i": 1,
+        "active": 33,
+        "ready": 33,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "voc",
+        "index": 0,
+        "i": 2,
+        "active": 31,
+        "ready": 31,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "tickets",
+        "active": 231,
+        "rsc": 1,
+        "req": [
+          "api tickets"
+        ]
+      },
+      {
+        "key": "orders",
+        "active": 229,
+        "rsc": 1,
+        "req": [
+          "api orders"
+        ]
+      }
+    ],
+    "after2": [
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 0,
+        "active": 32,
+        "ready": 32,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api knowledge/documents",
+          "api knowledge/categories"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 1,
+        "active": 34,
+        "ready": 34,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api knowledge/agent-status",
+          "api knowledge/cards"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 2,
+        "active": 32,
+        "ready": 32,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api products",
+          "api knowledge/qa"
+        ]
+      },
+      {
+        "key": "kb",
+        "index": 4,
+        "i": 3,
+        "active": 31,
+        "ready": 31,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 1,
+        "i": 4,
+        "active": 33,
+        "ready": 33,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "kb",
+        "index": 0,
+        "i": 5,
+        "active": 34,
+        "ready": 34,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 1,
+        "i": 0,
+        "active": 38,
+        "ready": 38,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/overview"
+        ]
+      },
+      {
+        "key": "quality",
+        "index": 3,
+        "i": 1,
+        "active": 37,
+        "ready": 37,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "quality",
+        "index": 0,
+        "i": 2,
+        "active": 35,
+        "ready": 35,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api quality/samples"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 1,
+        "i": 0,
+        "active": 36,
+        "ready": 36,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api voc/topics",
+          "api voc/shares"
+        ]
+      },
+      {
+        "key": "voc",
+        "index": 3,
+        "i": 1,
+        "active": 38,
+        "ready": 38,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "voc",
+        "index": 0,
+        "i": 2,
+        "active": 37,
+        "ready": 37,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "tickets",
+        "active": 8,
+        "rsc": 0,
+        "req": [
+          "api tickets"
+        ]
+      },
+      {
+        "key": "orders",
+        "active": 8,
+        "rsc": 0,
+        "req": [
+          "api orders"
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "test": "knowledge-back-forward-reload",
+      "back": "docs",
+      "forward": "cards"
+    },
+    {
+      "test": "orders-platform-reload",
+      "platform": "shopee"
+    },
+    {
+      "test": "tickets-platform-reload",
+      "platform": "shopee"
+    },
+    {
+      "test": "browser",
+      "faults": []
+    }
+  ]
+}

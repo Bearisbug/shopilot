@@ -2,7 +2,7 @@
 
 // 商户设置 → 通知 → 飞书：选接法（飞书应用 / 群自定义机器人）、设默认群与店铺群、两个推送开关、发测试卡片、断开。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCwIcon, SendIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, MessagesSquareIcon, RefreshCwIcon, SendIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,8 +10,9 @@ import type { FeishuChatList, FeishuMethod, FeishuTargetView, FeishuTestResult, 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { PasswordInput } from "@/components/forms/password-input";
-import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
+import { CardContent, CardFooter } from "@/components/ui/card-clean";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { Disclosure } from "../../shops/connect/connect-ui";
+import { SettingsCard, settingsReads } from "../settings-frame";
 
 const KEY = ["feishu"] as const;
 const FOLLOW = "__follow__";
@@ -53,41 +55,48 @@ const HOOK_FIELDS: Array<[string, string]> = [
 ];
 
 export function FeishuSection({ tz }: { tz: string }) {
-  const view = useQuery({ queryKey: KEY, queryFn: () => api.get<FeishuView>("/api/v1/feishu") });
+  const view = useQuery(settingsReads.feishu.query);
   const [editing, setEditing] = useState(false);
   if (view.isError) {
     return (
-      <Panel>
-        <ErrorState error={view.error} onRetry={() => view.refetch()} />
-      </Panel>
+      <SettingsCard>
+        <CardContent className="text-sm">
+          <ErrorState error={view.error} onRetry={() => view.refetch()} />
+        </CardContent>
+      </SettingsCard>
     );
   }
   if (!view.data) {
     return (
-      <Panel>
+      <SettingsCard>
         <LoadingRows rows={4} />
-      </Panel>
+      </SettingsCard>
     );
   }
   const v = view.data;
   return (
-    <Panel>
-      <PanelHeader title="飞书群推送" description="会话进入待认领、待认领超时时往飞书群发一张卡片，点卡片上的「认领」直接在 Shopilot 认领。只发卡片，不在飞书里回复买家。本节改动即时保存。" />
-      {v.mode === "stub" && (
-        <p className="mb-4 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-          本机替身模式：卡片不会发到飞书，在
-          <Link href="/dev/outbox?tab=feishu" className="focus-ring mx-1 rounded-sm font-medium text-(--semantic-color-text-link)">
-            开发发件箱
-          </Link>
-          查看。App Secret 含 bad 时校验失败，Webhook 地址末段含 bad 时签名失败。
-        </p>
-      )}
-      {!v.connection || editing ? (
-        <ConnectForm view={v} onDone={() => setEditing(false)} onCancel={v.connection ? () => setEditing(false) : undefined} />
-      ) : (
-        <Connected view={v} tz={tz} onEdit={() => setEditing(true)} />
-      )}
-    </Panel>
+    <SettingsCard
+      icon={MessagesSquareIcon}
+      title="飞书群推送"
+      description="会话进入待认领、待认领超时时往飞书群发一张卡片，点卡片上的「认领」直接在 Shopilot 认领。只发卡片，不在飞书里回复买家。本节改动即时保存。"
+    >
+      <CardContent className="border-t border-border pt-4 text-sm">
+        {v.mode === "stub" && (
+          <p className="mb-4 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+            本机替身模式：卡片不会发到飞书，在
+            <Link href="/dev/outbox?tab=feishu" className="focus-ring mx-1 rounded-sm font-medium text-(--semantic-color-text-link)">
+              开发发件箱
+            </Link>
+            查看。App Secret 含 bad 时校验失败，Webhook 地址末段含 bad 时签名失败。
+          </p>
+        )}
+        {!v.connection || editing ? (
+          <ConnectForm view={v} onDone={() => setEditing(false)} onCancel={v.connection ? () => setEditing(false) : undefined} />
+        ) : (
+          <Connected view={v} tz={tz} onEdit={() => setEditing(true)} />
+        )}
+      </CardContent>
+    </SettingsCard>
   );
 }
 
@@ -148,13 +157,14 @@ function ConnectForm({ view, onDone, onCancel }: { view: FeishuView; onDone: () 
         submit();
       }}
     >
-      <RadioGroup value={method} onValueChange={(x) => setMethod(x as FeishuMethod)} aria-label="接法" className="flex flex-col gap-3">
+      <RadioGroup value={method} onValueChange={(x) => setMethod(x as FeishuMethod)} aria-label="接法" className="flex flex-col gap-1">
         {METHODS.map((o) => (
-          <div key={o.value} className="flex items-start gap-3">
+          // 选中的接法铺模块浅色底。底色向两侧各多出 8px，单选圆点仍和下面字段的左缘对齐
+          <div key={o.value} className="-mx-2 flex items-start gap-3 rounded-md px-2 py-2.5 has-data-[state=checked]:bg-(--nav-soft)">
             <RadioGroupItem value={o.value} id={`feishu-method-${o.value}`} className="mt-0.5" />
-            <Label htmlFor={`feishu-method-${o.value}`} className="flex flex-col items-start gap-0.5 font-normal">
+            <Label htmlFor={`feishu-method-${o.value}`} className="flex min-w-0 flex-col items-start gap-0.5 font-normal">
               <span className="text-sm font-medium">{o.label}</span>
-              <span className="text-xs text-muted-foreground">{o.desc}</span>
+              <span className="text-xs leading-relaxed text-pretty text-muted-foreground">{o.desc}</span>
             </Label>
           </div>
         ))}
@@ -192,7 +202,7 @@ function ConnectForm({ view, onDone, onCancel }: { view: FeishuView; onDone: () 
           {formError}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+      <CardFooter className="justify-end border-t border-border pt-4">
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel} disabled={save.isPending}>
             取消
@@ -202,7 +212,7 @@ function ConnectForm({ view, onDone, onCancel }: { view: FeishuView; onDone: () 
           {save.isPending && <Spinner />}
           {method === "app" ? "校验并保存" : "使用群自定义机器人"}
         </Button>
-      </div>
+      </CardFooter>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
@@ -251,12 +261,15 @@ function Connected({ view, tz, onEdit }: { view: FeishuView; tz: string; onEdit:
         <div className="min-w-0">
           <p className="text-sm font-medium">{c.method === "app" ? `飞书应用 ${c.appId}` : "群自定义机器人"}</p>
           {invalid ? (
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-destructive">
-              <TriangleAlertIcon className="size-3.5" aria-hidden />
+            <p className="mt-0.5 flex items-start gap-1 text-xs text-destructive">
+              <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
               凭证已失效，卡片发不出去；点「更换」重新填写 App Secret
             </p>
           ) : (
-            <p className="mt-0.5 text-xs text-muted-foreground">{c.method === "app" ? (c.verifiedAt ? `校验通过 · ${inTz(c.verifiedAt, tz, "yyyy-MM-dd HH:mm")}` : "已连接") : "每个群各自填写机器人地址与签名密钥"}</p>
+            <p className="mt-0.5 flex items-start gap-1 text-xs text-muted-foreground">
+              {c.method === "app" && <CircleCheckIcon className="mt-px size-3.5 shrink-0 text-(--semantic-color-feedback-success)" aria-hidden />}
+              {c.method === "app" ? (c.verifiedAt ? `校验通过 · ${inTz(c.verifiedAt, tz, "yyyy-MM-dd HH:mm")}` : "已连接") : "每个群各自填写机器人地址与签名密钥"}
+            </p>
           )}
         </div>
         <div className="flex gap-2">
@@ -291,8 +304,8 @@ function Connected({ view, tz, onEdit }: { view: FeishuView; tz: string; onEdit:
       <Targets view={view} />
 
       {view.lastFailure && (
-        <p role="status" className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-xs">
-          <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
+        <p role="status" className="flex items-start gap-2 rounded-md bg-(--semantic-color-feedback-warning-soft) px-3 py-2 text-xs">
+          <TriangleAlertIcon className="mt-px size-3.5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
           <span className="min-w-0 [overflow-wrap:anywhere]">
             最近一次推送失败（{inTz(view.lastFailure.at, tz, "MM-dd HH:mm")}
             {view.lastFailure.targetName ? ` · ${view.lastFailure.targetName}` : ""}）：{view.lastFailure.error}
@@ -316,10 +329,10 @@ function Connected({ view, tz, onEdit }: { view: FeishuView; tz: string; onEdit:
 
 function ToggleRow({ id, label, desc, checked, disabled, onChange }: { id: string; label: string; desc: string; checked: boolean; disabled: boolean; onChange: (v: boolean) => void }) {
   return (
-    <li className="flex items-center justify-between gap-4 py-3">
+    <li className="flex items-center justify-between gap-6 py-3.5">
       <Label htmlFor={id} className="flex min-w-0 flex-col items-start gap-0.5 font-normal">
         <span className="text-sm font-medium">{label}</span>
-        <span className="text-xs text-muted-foreground">{desc}</span>
+        <span className="text-xs leading-relaxed text-pretty text-muted-foreground">{desc}</span>
       </Label>
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </li>
@@ -348,13 +361,13 @@ function Targets({ view }: { view: FeishuView }) {
     })),
   ];
   return (
-    <section aria-labelledby="feishu-targets-title" className="flex flex-col gap-2 border-t border-border pt-5">
+    <section aria-labelledby="feishu-targets-title" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h3 id="feishu-targets-title" className="text-sm font-semibold">
             推送到哪个群
           </h3>
-          <p className="text-xs text-muted-foreground">没有单独指定群的店铺推到默认群；没有默认群也没有指定群的店不推。</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">没有单独指定群的店铺推到默认群；没有默认群也没有指定群的店不推。</p>
         </div>
         {app && (
           <Button variant="ghost" size="sm" disabled={chats.isFetching} onClick={() => chats.refetch()}>

@@ -9,40 +9,50 @@ import { VOC_NO_PRODUCT, VOC_SPIKE, type VocOverview, type VocSpike } from "@/co
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, Spark, SpikeTag, VocPanel } from "./voc-parts";
-import { change, weekEnd, type Evidence, type VocNames } from "./voc-lib";
+import { weekEnd, type Evidence, type VocNames } from "./voc-lib";
 import { isFullWeek, lastFullWeek, spanText } from "./voc-range";
 
 /** 产品 × 类别矩阵最多列几类（按时段内段数取前几） */
 const MATRIX_CATEGORIES = 6;
 /** 矩阵横向滚动时产品名一列钉在左边；左侧补一条同底色的边，盖住格子间距里露出的内容 */
 const STICKY = "sticky left-0 z-1 bg-card pl-0 shadow-[-0.25rem_0_0_var(--card)]";
+/** 矩阵格子的底色：段数越多模块色越深，最深一格 52% */
+const heat = (v: number, max: number) => `color-mix(in oklab, var(--semantic-color-dashboard-pink-solid) ${Math.round(8 + (v / max) * 44)}%, transparent)`;
 
 type Props = { d: VocOverview; names: VocNames; onEvidence: (e: Evidence) => void };
 
 export function AftersaleTab({ d, names, onEvidence }: Props) {
   const t = d.totals;
-  const c = change(t.segments, t.prevSegments);
   const confirmed = d.spikes.filter((s) => s.state === "confirm").length;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <FigureStrip
         label="售后概览"
         items={[
           {
             label: "问题会话段",
             value: num(t.segments),
-            note: t.prevSegments === null ? "前一段时间数据不够，不比" : `前 ${spanText(d.weeks)} ${num(t.prevSegments)} 段，${c?.text ?? "—"}`,
+            note:
+              t.prevSegments === null ? (
+                "前一段时间数据不够，不比"
+              ) : (
+                <>
+                  前 {spanText(d.weeks)} {num(t.prevSegments)} 段，<Change total={t.segments} prev={t.prevSegments} />
+                </>
+              ),
             icon: MessageSquareTextIcon,
             hue: "pink",
-            tone: c?.up ? "warn" : undefined,
           },
           { label: "最近整周确认的突增", value: confirmed, note: `另有 ${d.spikes.length - confirmed} 项观察中`, icon: TrendingUpIcon, hue: "orange", tone: confirmed ? "error" : undefined },
           { label: "已纠错", value: num(t.corrected), note: `其中 ${num(t.excluded)} 段不是买家的问题，已从统计里剔除`, icon: PencilLineIcon, hue: "teal" },
           { label: "还没提取问题", value: num(t.unextracted), note: "买家停止发言 30 分钟后由 AI 提取，提取后计入统计", icon: TimerIcon, hue: "purple" },
         ]}
       />
-      <CategoryPanel d={d} names={names} onEvidence={onEvidence} />
-      <SpikePanel d={d} names={names} onEvidence={onEvidence} />
+      {/* 页面够宽时类别表和突增清单并排；类别表那一栏留够表格模式的宽度（不到 48rem 会改成堆叠） */}
+      <div className="grid grid-cols-1 items-start gap-4 @7xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <CategoryPanel d={d} names={names} onEvidence={onEvidence} />
+        <SpikePanel d={d} names={names} onEvidence={onEvidence} />
+      </div>
       <MatrixPanel d={d} names={names} onEvidence={onEvidence} />
     </div>
   );
@@ -60,7 +70,7 @@ function CategoryPanel({ d, names, onEvidence }: Props) {
         <Table className={STACK.table}>
           <TableHeader className={STACK.head}>
             <TableRow>
-              <TableHead className="pl-0">类别</TableHead>
+              <TableHead className="w-[38%] pl-0">类别</TableHead>
               <TableHead>各周</TableHead>
               <TableHead className="text-right">合计</TableHead>
               <TableHead className="text-right">占比</TableHead>
@@ -70,14 +80,14 @@ function CategoryPanel({ d, names, onEvidence }: Props) {
           <TableBody className={STACK.body}>
             {rows.map((r) => (
               <TableRow key={r.categoryId} className={cn(STACK.row, "@max-3xl:grid-cols-4")}>
-                <TableCell className="col-span-full pl-0 whitespace-normal @3xl:max-w-56 @3xl:min-w-32">
+                <TableCell className="col-span-full pl-0 whitespace-normal @3xl:min-w-32">
                   <NameButton text={names.category(r.categoryId)} label={`查看「${names.category(r.categoryId)}」的原文`} onClick={() => onEvidence({ categoryId: r.categoryId })} />
                 </TableCell>
                 <TableCell>
                   <CellLabel>各周</CellLabel>
                   <Spark weeks={d.weeks} values={r.weekly} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-right font-medium tabular-nums">
                   <CellLabel>合计</CellLabel>
                   {num(r.total)}
                 </TableCell>
@@ -107,7 +117,7 @@ function SpikePanel({ d, names, onEvidence }: Props) {
   const last = lastIndex >= 0 ? d.weeks[lastIndex] : null;
   const list = [...d.spikes].sort((a, b) => (a.state === b.state ? b.count - a.count : a.state === "confirm" ? -1 : 1));
   return (
-    <VocPanel>
+    <VocPanel className="@container">
       <PanelHead
         icon={TrendingUpIcon}
         title="突增"
@@ -120,16 +130,16 @@ function SpikePanel({ d, names, onEvidence }: Props) {
       {!last ? null : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">最近整周没有突增。</p>
       ) : (
-        <ul className="flex flex-col" aria-label="突增">
+        <ul className="-my-3 grid grid-cols-1 gap-x-8 @4xl:grid-cols-2" aria-label="突增">
           {list.map((s) => (
-            <li key={`${s.categoryId}:${s.productId ?? "*"}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3 first:pt-0 last:border-0 last:pb-0">
+            <li key={`${s.categoryId}:${s.productId ?? "*"}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border py-3 first:border-t-0 @4xl:[&:nth-child(2)]:border-t-0">
               <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                 <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
                   <SpikeTag state={s.state} />
                   <Clip text={spikeName(s, names)} />
                 </span>
                 <span className="text-xs text-pretty text-muted-foreground tabular-nums">
-                  最近整周 {num(s.count)} 段，前 {VOC_SPIKE.baseline} 周平均 {s.base} 段
+                  最近整周 <span className="font-medium text-foreground">{num(s.count)}</span> 段，前 {VOC_SPIKE.baseline} 周平均 {s.base} 段
                 </span>
               </div>
               <Button variant="outline" size="sm" aria-label={`看「${spikeName(s, names)}」最近整周的原文`} onClick={() => onEvidence({ categoryId: s.categoryId, productId: s.productId ?? undefined, week: lastIndex })}>
@@ -190,7 +200,7 @@ function MatrixPanel({ d, names, onEvidence }: Props) {
                     return (
                       <TableCell key={c} className="p-0">
                         {v === 0 ? (
-                          <span className="flex h-11 items-center justify-center rounded-md text-sm text-muted-foreground tabular-nums">0</span>
+                          <span className="flex h-11 items-center justify-center rounded-md bg-muted text-sm text-muted-foreground tabular-nums">0</span>
                         ) : (
                           <button
                             type="button"
@@ -200,7 +210,7 @@ function MatrixPanel({ d, names, onEvidence }: Props) {
                               "focus-ring flex h-11 w-full items-center justify-center rounded-md text-sm tabular-nums transition-opacity duration-(--semantic-motion-duration-fast) hover:opacity-80",
                               s && (s.state === "confirm" ? "ring-2 ring-destructive" : "ring-2 ring-(--semantic-color-feedback-warning)"),
                             )}
-                            style={{ backgroundColor: `color-mix(in oklab, var(--semantic-color-dashboard-pink-solid) ${Math.round(8 + (v / max) * 44)}%, transparent)` }}
+                            style={{ backgroundColor: heat(v, max) }}
                           >
                             {num(v)}
                           </button>
@@ -221,7 +231,10 @@ function MatrixPanel({ d, names, onEvidence }: Props) {
               <span className="size-3 rounded-sm ring-2 ring-(--semantic-color-feedback-warning)" aria-hidden />
               观察中的突增
             </span>
-            <span className="tabular-nums">最深一格 {num(max)} 段</span>
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <span className="size-3 rounded-sm" style={{ backgroundColor: heat(max, max) }} aria-hidden />
+              最深一格 {num(max)} 段
+            </span>
           </p>
         </>
       )}

@@ -23,7 +23,7 @@ import { ApiError, api, errorText } from "@/lib/api";
 import { inTz, PLATFORM_LABEL } from "@/lib/format";
 import { EMPTY_PROFILE, MARKET_TAX, mergeProfile, missingProfile, type ProfileFields } from "@/lib/invoice";
 import { cn } from "@/lib/utils";
-import { SettingsFrame, useQueryParam } from "../settings-frame";
+import { SettingsFrame, settingsReads, useQueryParam } from "../settings-frame";
 import { InvoicePreview, PAPER, type InvoiceView } from "./invoice-preview";
 
 type Shop = Me["active"]["shops"][number];
@@ -31,10 +31,10 @@ type Kind = "invoice" | "receipt";
 const KEY = ["invoice-profile"];
 
 export function InvoiceProfileClient({ me }: { me: Me }) {
-  const q = useQuery({ queryKey: KEY, queryFn: () => api.get<InvoiceProfilesResponse>("/api/v1/invoice-profile") });
+  const q = useQuery(settingsReads.invoiceProfile.query);
   if (q.isError || !q.data) {
     return (
-      <SettingsFrame me={me} wide>
+      <SettingsFrame me={me}>
         <Panel>{q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : <LoadingRows rows={8} />}</Panel>
       </SettingsFrame>
     );
@@ -84,7 +84,7 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
   const facts = `${missing.length ? `商户默认还缺${missing.join("、")}` : "商户默认已填好"} · ${data.shops.length} 家店单独设置`;
 
   return (
-    <SettingsFrame me={me} facts={facts} wide>
+    <SettingsFrame me={me} facts={facts}>
       <div className="@container">
         <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] @6xl:grid-cols-[minmax(0,56rem)_minmax(0,32rem)]">
           <div className="flex min-w-0 flex-col gap-4">

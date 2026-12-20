@@ -1,0 +1,155 @@
+{
+  "case": "TC-OPS-056",
+  "environment": "vn-mini · isolated Storybook · Chromium",
+  "date": "2026-12-16",
+  "width": 1440,
+  "unit": "Ratio of contrast between text and its composite background",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "minimum": 4.5,
+  "checks": [
+    {
+      "id": "review-qualityreview--overview",
+      "mode": "light",
+      "flaggedExamples": [
+        {
+          "ratio": 4.22,
+          "fg": "rgb(196, 50, 10)",
+          "bg": [
+            236,
+            222,
+            222
+          ],
+          "class": "text-xs bg-(--semantic-color-feedback-error-soft) text-destructive",
+          "label": "平台规则命中"
+        },
+        {
+          "ratio": 4.31,
+          "fg": "rgb(178, 94, 0)",
+          "bg": [
+            253,
+            244,
+            239
+          ],
+          "class": "text-xs bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)",
+          "label": "AI 检查失败"
+        }
+      ]
+    },
+    {
+      "id": "review-qualityreview--overview",
+      "mode": "dark",
+      "flaggedExamples": [
+        {
+          "ratio": 3.7,
+          "fg": "rgb(255, 138, 122)",
+          "bg": [
+            87,
+            74,
+            78
+          ],
+          "class": "text-xs bg-(--semantic-color-feedback-error-soft) text-destructive",
+          "label": "平台规则命中"
+        }
+      ]
+    },
+    {
+      "id": "workbench-screen--overview",
+      "mode": "light",
+      "flaggedExamples": [
+        {
+          "ratio": 3.33,
+          "fg": "rgba(0, 0, 0, 0.45)",
+          "bg": [
+            247,
+            247,
+            247
+          ],
+          "class": "text-(--semantic-color-text-secondary)",
+          "label": "买家要求转人工客服，请尽快回复"
+        },
+        {
+          "ratio": 3.33,
+          "fg": "rgba(0, 0, 0, 0.45)",
+          "bg": [
+            247,
+            247,
+            247
+          ],
+          "class": "tabular-nums",
+          "label": "消息时间"
+        }
+      ]
+    },
+    {
+      "id": "workbench-screen--overview",
+      "mode": "dark",
+      "flaggedExamples": []
+    },
+    {
+      "id": "voc-buyervoice--overview",
+      "mode": "light",
+      "flaggedExamples": [
+        {
+          "ratio": 4.31,
+          "fg": "rgb(178, 94, 0)",
+          "bg": [
+            253,
+            244,
+            239
+          ],
+          "class": "text-xs bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)",
+          "label": "观察"
+        }
+      ]
+    },
+    {
+      "id": "voc-buyervoice--overview",
+      "mode": "dark",
+      "flaggedExamples": []
+    },
+    {
+      "id": "stats-dashboard--overview",
+      "mode": "light",
+      "flaggedExamples": [
+        {
+          "ratio": 4.37,
+          "fg": "rgb(30, 138, 79)",
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "class": "text-xs text-(--semantic-color-feedback-success)",
+          "label": "达标"
+        }
+      ]
+    },
+    {
+      "id": "stats-dashboard--overview",
+      "mode": "dark",
+      "flaggedExamples": []
+    },
+    {
+      "id": "stats-today--overview",
+      "mode": "light",
+      "flaggedExamples": [
+        {
+          "ratio": 4.37,
+          "fg": "rgb(30, 138, 79)",
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "class": "text-(--semantic-color-feedback-success)",
+          "label": "达标"
+        }
+      ]
+    },
+    {
+      "id": "stats-today--overview",
+      "mode": "dark",
+      "flaggedExamples": []
+    }
+  ]
+}

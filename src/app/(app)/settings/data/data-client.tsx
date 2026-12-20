@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { inTz, PLATFORM_LABEL, relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { SettingRow, SettingsFrame } from "../settings-frame";
+import { SettingRow, SettingsFrame, settingsReads } from "../settings-frame";
 
 const RETENTION = [
   { value: 180, label: "180 天" },
@@ -36,8 +36,7 @@ const EXPORT_STATUS: Record<ExportItem["status"], { label: string; tone?: "succe
 
 export function DataClient({ me }: { me: Me }) {
   const policy = useQuery({
-    queryKey: ["data-policy"],
-    queryFn: () => api.get<DataPolicyView>("/api/v1/data-policy"),
+    ...settingsReads.dataPolicy.query,
     // 有排队或打包中的导出时每 5 秒刷新一次
     refetchInterval: (q) => (q.state.data?.exports.some((x) => x.status === "queued" || x.status === "running") ? 5_000 : false),
   });
@@ -263,7 +262,7 @@ function Exports({ me, items }: { me: Me; items: ExportItem[] }) {
                   <TableCell className="whitespace-normal">
                     <span
                       className={cn(
-                        s.tone === "success" && "text-(--semantic-color-feedback-success)",
+                        s.tone === "success" && "text-(--console-text-success)",
                         s.tone === "error" && "text-destructive",
                         s.tone === "muted" && "text-muted-foreground",
                       )}

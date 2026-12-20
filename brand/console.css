@@ -2,6 +2,9 @@
    这里只写引用和由引用混出的派生色，取值在 tokens.console.css，作用域与它相同；在 affectui.css 之后引入。 */
 :root:has([data-shopilot-app]) {
   --secondary: var(--semantic-color-surface-sunken);
+  /* affectUI 的说明和第二行文字读 --aui-muted。Clean 的原值与 text.secondary 同一档，只够图标和装饰用；
+     工作区改绑到要读的小字那一档 text.supporting，卡片说明、页脚和空状态正文才够 4.5:1。 */
+  --aui-muted: var(--semantic-color-text-supporting);
   --aui-danger: var(--semantic-color-feedback-error);
   --aui-danger-soft: var(--semantic-color-feedback-error-soft);
   --aui-warning: var(--semantic-color-feedback-warning);
@@ -18,7 +21,17 @@
   --console-text-success: color-mix(in oklab, var(--semantic-color-feedback-success) 85%, var(--semantic-color-text-primary));
   --console-text-warning: color-mix(in oklab, var(--semantic-color-feedback-warning) 85%, var(--semantic-color-text-primary));
   --console-text-info: color-mix(in oklab, var(--semantic-color-feedback-info) 85%, var(--semantic-color-text-primary));
+  --console-text-error: color-mix(in oklab, var(--semantic-color-feedback-error) 85%, var(--semantic-color-text-primary));
   --console-text-blue: color-mix(in oklab, var(--semantic-color-dashboard-blue-text) 85%, var(--semantic-color-text-primary));
   --console-text-amber: color-mix(in oklab, var(--semantic-color-dashboard-amber-text) 85%, var(--semantic-color-text-primary));
   --console-text-cyan: color-mix(in oklab, var(--semantic-color-dashboard-cyan-text) 85%, var(--semantic-color-text-primary));
+}
+
+/* Clean 徽章的状态字是 11、12px 的小字：信息、成功、警告三种改读上面的小字语义前景，圆点和图标跟着文字色，浅底不变；
+   失败与中性沿用组件的取值。走组件公开的 --ui-bdgc-* 变量，不改它的样式。
+   选择器带着工作区作用域，挂到 body 的浮层里也生效，并且比组件自带的亮、暗两组声明优先，不靠样式表的先后。 */
+:root:has([data-shopilot-app]) .ui-bdgc {
+  --ui-bdgc-info-fg: var(--console-text-info);
+  --ui-bdgc-success-fg: var(--console-text-success);
+  --ui-bdgc-warning-fg: var(--console-text-warning);
 }

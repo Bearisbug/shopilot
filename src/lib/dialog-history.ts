@@ -25,6 +25,16 @@ export function pushDialog(url: string) {
 }
 
 /**
+ * 原地换掉当前这条历史的地址（筛选、页签等同页参数），不向服务器要页面：走原生 history，Next 把新地址同步给 useSearchParams。
+ * 当前条目的来源标记带到新地址，之后关弹层仍是后退一步。不能把整份 history.state 传回去：
+ * 里面有 Next 自己的标记，带着它 Next 当成内部调用，不同步地址
+ */
+export function replaceInPlace(url: string) {
+  const from = window.history.state?.[KEY];
+  window.history.replaceState(from == null ? null : { [KEY]: from }, "", url);
+}
+
+/**
  * 一次 push 是不是在本页打开弹层、抽屉：cur 是当前参数，next 是要去的参数。只新增了参数、原有参数一个没动才算；
  * 改掉或去掉原有参数的是换到另一个对象，views 里的参数（页签）变了是换视图，这两种照常 push
  */

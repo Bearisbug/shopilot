@@ -49,10 +49,10 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
                   <>
                     <p className="flex min-w-0 items-center gap-2">
                       <span className="min-w-0 truncate leading-5 font-semibold">{item.buyerName}</span>
-                      <PlatformTag platform={item.shop.platform} market={item.shop.market} className="hidden @min-[60rem]/wb:inline-flex" />
+                      <PlatformTag platform={item.shop.platform} market={item.shop.market} className="hidden border-0 bg-muted @min-[60rem]/wb:inline-flex" />
                     </p>
-                    <p className="flex min-w-0 items-center gap-1.5 text-xs leading-5 text-foreground/65 @min-[60rem]/wb:mt-0.5">
-                      <PlatformTag platform={item.shop.platform} market={item.shop.market} className="border-0 px-0 text-foreground/65 @min-[60rem]/wb:hidden" />
+                    <p className="flex min-w-0 items-center gap-1.5 text-xs leading-5 text-muted-foreground @min-[60rem]/wb:mt-0.5">
+                      <PlatformTag platform={item.shop.platform} market={item.shop.market} className="border-0 px-0 @min-[60rem]/wb:hidden" />
                       <span className="min-w-0 truncate">{item.shop.name}</span>
                     </p>
                   </>
@@ -109,17 +109,43 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
       </section>
       {withBuyer && (
         <aside aria-hidden className="hidden min-h-0 w-[clamp(17rem,30vw,30rem)] shrink-0 flex-col border-l border-border bg-card @min-[60rem]/wb:flex">
-          {/* 顶上一条与真实右栏同高的横向页签条 */}
-          <div className="flex h-11 shrink-0 items-center gap-6 border-b px-4">
-            <Skeleton className={cn(bar, "h-4 w-10")} />
-            <Skeleton className={cn(bar, "h-4 w-10")} />
-            <Skeleton className={cn(bar, "h-4 w-10")} />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
-            <Skeleton className={cn(bar, "h-6 w-40")} />
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className={cn(bar, "h-12 w-full rounded-md")} />
+          {/* 顶上一条与真实右栏同高、同内边距的页签条：三枚等分，各画一条字 */}
+          <div className="flex h-11 shrink-0 items-center gap-1 border-b px-3">
+            {["w-16", "w-8", "w-14"].map((w) => (
+              <div key={w} className="flex flex-1 justify-center">
+                <Skeleton className={cn(bar, "h-4", w)} />
+              </div>
             ))}
+          </div>
+          {/* 内容区同真实右栏（buyer-panel 的 TabsContent 与 BuyerTab）：浅灰底、12px 内边距、面板间距 12px。
+              overflow 用 hidden 不用 clip：只有滚动容器才留滚动条的位置，骨架面板才和真实面板同宽（真实内容区是 .scroll-y，滚动条按 thin 留位）。
+              白色面板依次对应买家、本段阶段、工单、订单；面板的圆角、投影、内边距同 products-tab 的 PANEL_CARD，各条的行高同真实内容 */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden bg-background p-3 [scrollbar-gutter:stable] [scrollbar-width:thin]">
+            <div className="flex items-start gap-3 rounded-(--semantic-radius-lg) bg-card p-4 shadow-field forced-colors:outline">
+              <Skeleton className={cn(bar, "size-10 shrink-0 rounded-full")} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
+                <Skeleton className={cn(bar, "h-5 w-28")} />
+                <Skeleton className={cn(bar, "h-4 w-44 max-w-full")} />
+              </div>
+            </div>
+            <div className="rounded-(--semantic-radius-lg) bg-card p-4 shadow-field forced-colors:outline">
+              <Skeleton className={cn(bar, "my-0.5 h-4 w-16")} />
+              <Skeleton className={cn(bar, "mt-3 h-8 w-full pointer-coarse:h-12")} />
+              <Skeleton className={cn(bar, "mt-2.5 mb-0.5 h-4 w-3/5")} />
+            </div>
+            <div className="rounded-(--semantic-radius-lg) bg-card p-4 shadow-field forced-colors:outline">
+              <Skeleton className={cn(bar, "my-0.5 h-4 w-10")} />
+              <Skeleton className={cn(bar, "mt-2.5 mb-0.5 h-4 w-2/5")} />
+            </div>
+            <div className="mt-1 flex h-8 shrink-0 items-center justify-between gap-2 px-1">
+              <Skeleton className={cn(bar, "h-4 w-10")} />
+              <Skeleton className={cn(bar, "h-8 w-44")} />
+            </div>
+            <div className="flex flex-col gap-3 rounded-(--semantic-radius-lg) bg-card p-4 shadow-field forced-colors:outline">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Skeleton key={i} className={cn(bar, "h-12 w-full")} />
+              ))}
+            </div>
           </div>
         </aside>
       )}

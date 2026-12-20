@@ -1,0 +1,1556 @@
+{
+  "environment": "vn-mini · isolated Shopilot · synthetic merchant · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "storybookSha256": "d69215df649d56c47314b4793cee300e45e9e33cfa5c227d6e4b385e896b7ae0",
+  "case": "TC-SET-018",
+  "retestOf": 233,
+  "delayPerRequestMs": 180,
+  "readyMs": "Click until target path and selected menu match, content loaded. Settings and settingsPhone start after 2400 ms. Cold starts after 60 ms.",
+  "byMode": {
+    "settings": {
+      "before1": {
+        "width": 1440,
+        "touch": false,
+        "rounds": 2,
+        "dwell": 420,
+        "opening": 41,
+        "requestsIncludingPreparation": 93,
+        "requestsAfterClicks": 33,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 232.6,
+            "selected": 232.6,
+            "ready": 534.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/invoice",
+              "api merchant",
+              "api invoice-profile"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 205.9,
+            "selected": 205.9,
+            "ready": 434.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 216.7,
+            "selected": 216.7,
+            "ready": 452.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api merchant",
+              "api members",
+              "api security-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 217.8,
+            "selected": 217.8,
+            "ready": 433.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 223.1,
+            "selected": 223.1,
+            "ready": 447.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api merchant",
+              "api members",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 43.7,
+            "selected": 43.7,
+            "ready": 43.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "invoice",
+            "i": 1,
+            "path": 201.5,
+            "selected": 201.5,
+            "ready": 201.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/invoice",
+              "api invoice-profile"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 1,
+            "path": 203.7,
+            "selected": 203.7,
+            "ready": 203.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api merchant",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 1,
+            "path": 215.6,
+            "selected": 215.6,
+            "ready": 215.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api members",
+              "api security-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 1,
+            "path": 207.9,
+            "selected": 207.9,
+            "ready": 207.9,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 1,
+            "path": 207.7,
+            "selected": 207.7,
+            "ready": 207.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api merchant",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 1,
+            "path": 38.8,
+            "selected": 38.8,
+            "ready": 38.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api members",
+              "api audit-logs"
+            ],
+            "overflow": false
+          }
+        ]
+      },
+      "after1": {
+        "width": 1440,
+        "touch": false,
+        "rounds": 2,
+        "dwell": 420,
+        "opening": 47,
+        "requestsIncludingPreparation": 66,
+        "requestsAfterClicks": 0,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 47.7,
+            "selected": 47.7,
+            "ready": 47.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 51.8,
+            "selected": 51.8,
+            "ready": 51.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 34.8,
+            "selected": 34.8,
+            "ready": 34.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 42.1,
+            "selected": 42.1,
+            "ready": 42.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 44.6,
+            "selected": 44.6,
+            "ready": 44.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 29.8,
+            "selected": 29.8,
+            "ready": 29.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "invoice",
+            "i": 1,
+            "path": 42,
+            "selected": 42,
+            "ready": 42,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 1,
+            "path": 44.5,
+            "selected": 44.5,
+            "ready": 44.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 1,
+            "path": 41.2,
+            "selected": 41.2,
+            "ready": 41.2,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 1,
+            "path": 42.8,
+            "selected": 42.8,
+            "ready": 42.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 1,
+            "path": 34.1,
+            "selected": 34.1,
+            "ready": 34.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 1,
+            "path": 34.1,
+            "selected": 34.1,
+            "ready": 34.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          }
+        ]
+      },
+      "before2": {
+        "width": 1440,
+        "touch": false,
+        "rounds": 2,
+        "dwell": 420,
+        "opening": 41,
+        "requestsIncludingPreparation": 93,
+        "requestsAfterClicks": 33,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 253.5,
+            "selected": 253.5,
+            "ready": 486.4,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/invoice",
+              "api merchant",
+              "api invoice-profile"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 230.4,
+            "selected": 230.4,
+            "ready": 466.9,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 230,
+            "selected": 230,
+            "ready": 468.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api merchant",
+              "api members",
+              "api security-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 221.1,
+            "selected": 221.1,
+            "ready": 436.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 231.8,
+            "selected": 231.8,
+            "ready": 451,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api merchant",
+              "api members",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 46.5,
+            "selected": 46.5,
+            "ready": 46.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "invoice",
+            "i": 1,
+            "path": 228.2,
+            "selected": 228.2,
+            "ready": 228.2,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/invoice",
+              "api invoice-profile"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 1,
+            "path": 230.9,
+            "selected": 230.9,
+            "ready": 230.9,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api merchant",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 1,
+            "path": 223.9,
+            "selected": 223.9,
+            "ready": 223.9,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api members",
+              "api security-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 1,
+            "path": 224.7,
+            "selected": 224.7,
+            "ready": 224.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 1,
+            "path": 225.3,
+            "selected": 225.3,
+            "ready": 225.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api merchant",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 1,
+            "path": 47.5,
+            "selected": 47.5,
+            "ready": 47.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api members",
+              "api audit-logs"
+            ],
+            "overflow": false
+          }
+        ]
+      },
+      "after2": {
+        "width": 1440,
+        "touch": false,
+        "rounds": 2,
+        "dwell": 420,
+        "opening": 47,
+        "requestsIncludingPreparation": 66,
+        "requestsAfterClicks": 0,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 51.7,
+            "selected": 51.7,
+            "ready": 51.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 55.5,
+            "selected": 55.5,
+            "ready": 55.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 52.5,
+            "selected": 52.5,
+            "ready": 52.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 47.8,
+            "selected": 47.8,
+            "ready": 47.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 50,
+            "selected": 50,
+            "ready": 50,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 50.6,
+            "selected": 50.6,
+            "ready": 50.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "invoice",
+            "i": 1,
+            "path": 53.8,
+            "selected": 53.8,
+            "ready": 53.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 1,
+            "path": 48.1,
+            "selected": 48.1,
+            "ready": 48.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 1,
+            "path": 45.6,
+            "selected": 45.6,
+            "ready": 45.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 1,
+            "path": 45.3,
+            "selected": 45.3,
+            "ready": 45.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 1,
+            "path": 47.2,
+            "selected": 47.2,
+            "ready": 47.2,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 1,
+            "path": 49.6,
+            "selected": 49.6,
+            "ready": 49.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          }
+        ]
+      }
+    },
+    "settingsPhone": {
+      "before1": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 33,
+        "requestsIncludingPreparation": 55,
+        "requestsAfterClicks": 15,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 214.7,
+            "selected": 214.7,
+            "ready": 430.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/invoice",
+              "api merchant",
+              "api invoice-profile"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 217.1,
+            "selected": 217.1,
+            "ready": 418.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 207.9,
+            "selected": 207.9,
+            "ready": 421.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api members",
+              "api security-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 217.4,
+            "selected": 217.4,
+            "ready": 417.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api merchant",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 216.8,
+            "selected": 216.8,
+            "ready": 416.4,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 33,
+            "selected": 33,
+            "ready": 33,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api audit-logs"
+            ],
+            "overflow": false
+          }
+        ]
+      },
+      "after1": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 39,
+        "requestsIncludingPreparation": 46,
+        "requestsAfterClicks": 0,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 36.1,
+            "selected": 36.1,
+            "ready": 36.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 43.1,
+            "selected": 43.1,
+            "ready": 43.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 44.3,
+            "selected": 44.3,
+            "ready": 44.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 42.8,
+            "selected": 42.8,
+            "ready": 42.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 46.8,
+            "selected": 46.8,
+            "ready": 46.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 32.8,
+            "selected": 32.8,
+            "ready": 32.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          }
+        ]
+      },
+      "before2": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 33,
+        "requestsIncludingPreparation": 56,
+        "requestsAfterClicks": 16,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 239.4,
+            "selected": 239.4,
+            "ready": 475.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/invoice",
+              "api merchant",
+              "api invoice-profile"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 228.2,
+            "selected": 228.2,
+            "ready": 458.4,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 231.2,
+            "selected": 231.2,
+            "ready": 446.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api members",
+              "api security-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 226.6,
+            "selected": 226.6,
+            "ready": 435.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api merchant",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 231.9,
+            "selected": 231.9,
+            "ready": 448.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 43.6,
+            "selected": 43.6,
+            "ready": 43.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api members",
+              "api audit-logs"
+            ],
+            "overflow": false
+          }
+        ]
+      },
+      "after2": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 39,
+        "requestsIncludingPreparation": 46,
+        "requestsAfterClicks": 0,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 33.6,
+            "selected": 33.6,
+            "ready": 33.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 49.3,
+            "selected": 49.3,
+            "ready": 49.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 44.4,
+            "selected": 44.4,
+            "ready": 44.4,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 43.2,
+            "selected": 43.2,
+            "ready": 43.2,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 44.9,
+            "selected": 44.9,
+            "ready": 44.9,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 32.8,
+            "selected": 32.8,
+            "ready": 32.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          }
+        ]
+      }
+    },
+    "cold": {
+      "before1": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 13,
+        "requestsIncludingPreparation": 55,
+        "requestsAfterClicks": 21,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 230.3,
+            "selected": 230.3,
+            "ready": 461.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 7,
+            "after": [
+              "rsc /settings/invoice",
+              "api invoice-profile",
+              "rsc /shops",
+              "rsc /team",
+              "rsc /billing",
+              "rsc /wb",
+              "rsc /tickets",
+              "rsc /orders"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 226.9,
+            "selected": 226.9,
+            "ready": 471.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 230,
+            "selected": 230,
+            "ready": 438.2,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api merchant",
+              "api security-policy",
+              "api members"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 222.5,
+            "selected": 222.5,
+            "ready": 434.2,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 231.9,
+            "selected": 231.9,
+            "ready": 442.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 43.6,
+            "selected": 43.6,
+            "ready": 43.6,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api merchant",
+              "api audit-logs"
+            ],
+            "overflow": false
+          }
+        ]
+      },
+      "after1": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 13,
+        "requestsIncludingPreparation": 46,
+        "requestsAfterClicks": 10,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 242.9,
+            "selected": 242.9,
+            "ready": 242.9,
+            "matched": true,
+            "busy": 0,
+            "rsc": 6,
+            "after": [
+              "api invoice-profile",
+              "rsc /settings/invoice",
+              "rsc /settings/notify",
+              "rsc /settings/security",
+              "rsc /shops",
+              "rsc /team",
+              "rsc /billing"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 31.9,
+            "selected": 31.9,
+            "ready": 126.2,
+            "matched": true,
+            "busy": 0,
+            "rsc": 3,
+            "after": [
+              "rsc /wb",
+              "rsc /tickets",
+              "rsc /orders"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 35.5,
+            "selected": 35.5,
+            "ready": 45,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 25.6,
+            "selected": 25.6,
+            "ready": 119.1,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 51.4,
+            "selected": 51.4,
+            "ready": 58.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 33.3,
+            "selected": 33.3,
+            "ready": 33.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          }
+        ]
+      },
+      "before2": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 13,
+        "requestsIncludingPreparation": 55,
+        "requestsAfterClicks": 21,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 224.6,
+            "selected": 224.6,
+            "ready": 457.4,
+            "matched": true,
+            "busy": 0,
+            "rsc": 7,
+            "after": [
+              "rsc /settings/invoice",
+              "api invoice-profile",
+              "rsc /shops",
+              "rsc /team",
+              "rsc /billing",
+              "rsc /wb",
+              "rsc /tickets",
+              "rsc /orders"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 227.4,
+            "selected": 227.4,
+            "ready": 466.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/notify",
+              "api feishu",
+              "api notification-rules"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 231.1,
+            "selected": 231.1,
+            "ready": 448.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/security",
+              "api merchant",
+              "api security-policy",
+              "api members"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 225.5,
+            "selected": 225.5,
+            "ready": 437.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/data",
+              "api data-policy"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 234.5,
+            "selected": 234.5,
+            "ready": 451,
+            "matched": true,
+            "busy": 0,
+            "rsc": 1,
+            "after": [
+              "rsc /settings/audit",
+              "api audit-logs"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 51,
+            "selected": 51,
+            "ready": 51,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [
+              "api merchant",
+              "api audit-logs"
+            ],
+            "overflow": false
+          }
+        ]
+      },
+      "after2": {
+        "width": 390,
+        "touch": true,
+        "rounds": 1,
+        "dwell": 0,
+        "opening": 13,
+        "requestsIncludingPreparation": 46,
+        "requestsAfterClicks": 11,
+        "clicks": [
+          {
+            "sub": "invoice",
+            "i": 0,
+            "path": 246.8,
+            "selected": 246.8,
+            "ready": 246.8,
+            "matched": true,
+            "busy": 0,
+            "rsc": 6,
+            "after": [
+              "api invoice-profile",
+              "rsc /settings/invoice",
+              "rsc /settings/notify",
+              "rsc /settings/security",
+              "rsc /shops",
+              "rsc /team",
+              "rsc /billing"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "notify",
+            "i": 0,
+            "path": 32.3,
+            "selected": 32.3,
+            "ready": 139.3,
+            "matched": true,
+            "busy": 0,
+            "rsc": 4,
+            "after": [
+              "rsc /settings/data",
+              "rsc /wb",
+              "rsc /tickets",
+              "rsc /orders"
+            ],
+            "overflow": false
+          },
+          {
+            "sub": "security",
+            "i": 0,
+            "path": 36.8,
+            "selected": 36.8,
+            "ready": 44.7,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "data",
+            "i": 0,
+            "path": 35.4,
+            "selected": 35.4,
+            "ready": 134,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "audit",
+            "i": 0,
+            "path": 44.7,
+            "selected": 44.7,
+            "ready": 68.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          },
+          {
+            "sub": "profile",
+            "i": 0,
+            "path": 44.5,
+            "selected": 44.5,
+            "ready": 44.5,
+            "matched": true,
+            "busy": 0,
+            "rsc": 0,
+            "after": [],
+            "overflow": false
+          }
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "test": "another-tab",
+      "saved": 200,
+      "revalidated": true
+    },
+    {
+      "test": "save-switch-reload",
+      "confirmedByServer": true
+    },
+    {
+      "test": "three-rapid-back-reload",
+      "last": "audit",
+      "back": "security"
+    },
+    {
+      "test": "restore",
+      "restored": true
+    },
+    {
+      "test": "no-permission",
+      "reads": []
+    },
+    {
+      "test": "2g-saveData",
+      "got": [
+        "GET api merchant",
+        "GET api members",
+        "GET api audit-logs"
+      ],
+      "extra": [],
+      "prefetch": []
+    },
+    {
+      "test": "2g-explicit-click",
+      "read": true
+    },
+    {
+      "test": "browser",
+      "faults": []
+    }
+  ]
+}

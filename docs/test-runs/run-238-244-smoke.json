@@ -1,0 +1,566 @@
+{
+  "environment": "vn-mini · isolated Shopilot · synthetic merchant · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "storybookSha256": "d69215df649d56c47314b4793cee300e45e9e33cfa5c227d6e4b385e896b7ae0",
+  "runs": [
+    "RUN-238",
+    "RUN-239",
+    "RUN-240",
+    "RUN-241",
+    "RUN-242",
+    "RUN-243",
+    "RUN-244"
+  ],
+  "smoke": [
+    {
+      "test": "TC-AI-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "recordedAt": "2026-12-15T23:03:37.639Z"
+    },
+    {
+      "test": "TC-AUTH-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    },
+    {
+      "test": "TC-AUTH-004",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    },
+    {
+      "test": "TC-FEISHU-005",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "recordedAt": "2026-12-15T23:03:37.639Z"
+    },
+    {
+      "test": "TC-FEISHU-011",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "recordedAt": "2026-12-15T23:03:37.639Z"
+    },
+    {
+      "test": "TC-KB-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "recordedAt": "2026-12-15T23:04:22.684Z"
+    },
+    {
+      "test": "TC-KB-024",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T23:04:22.684Z"
+    },
+    {
+      "test": "TC-KB-047",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "recordedAt": "2026-12-15T23:04:22.684Z"
+    },
+    {
+      "test": "TC-KB-053",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "recordedAt": "2026-12-15T23:04:22.684Z"
+    },
+    {
+      "test": "TC-KB-058",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "recordedAt": "2026-12-15T23:04:22.684Z"
+    },
+    {
+      "test": "TC-KB-061",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T23:04:22.684Z"
+    },
+    {
+      "test": "TC-KB-066",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T23:02:41.905Z"
+    },
+    {
+      "test": "TC-KB-067",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recordedAt": "2026-12-15T23:02:41.905Z"
+    },
+    {
+      "test": "TC-KB-068",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T23:02:41.905Z"
+    },
+    {
+      "test": "TC-KB-072",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "recordedAt": "2026-12-15T23:02:41.905Z"
+    },
+    {
+      "test": "TC-ORD-015",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T23:03:37.639Z"
+    },
+    {
+      "test": "TC-PERM-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    },
+    {
+      "test": "TC-PERM-002",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    },
+    {
+      "test": "TC-PERM-005",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    },
+    {
+      "test": "TC-SHOP-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    },
+    {
+      "test": "TC-SITE-007",
+      "result": "通过",
+      "checks": 11
+    },
+    {
+      "test": "TC-TKT-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedAt": "2026-12-15T23:03:37.639Z"
+    },
+    {
+      "test": "TC-TODAY-001",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    },
+    {
+      "test": "TC-TODAY-006",
+      "result": "通过",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "recordedAt": "2026-12-15T22:59:47.021Z"
+    }
+  ],
+  "siteChecks": [
+    "SITE-007 question zh",
+    "SITE-007 demo zh",
+    "SITE-007 conversation zh",
+    "SITE-007 zhsignup",
+    "SITE-007 zhlogin",
+    "SITE-007 question en",
+    "SITE-007 demo en",
+    "SITE-007 conversation en",
+    "SITE-007 ensignup",
+    "SITE-007 enlogin",
+    "SITE-007 public"
+  ],
+  "blocked": [
+    {
+      "test": "TC-AI-002",
+      "reason": "真实 DeepSeek 调用会产生费用，本轮仅使用模拟模型。"
+    }
+  ],
+  "storybook": {
+    "scenes": 91,
+    "screenshots": 344,
+    "viewports": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "schemes": [
+      "light",
+      "dark"
+    ],
+    "probePass": 725,
+    "probeFlagged": [
+      {
+        "id": "settings-invoice--overview",
+        "vp": "768x1024",
+        "scheme": "dark",
+        "counts": {
+          "clipped": 0,
+          "scrollers": 0,
+          "textOver": 0,
+          "lightBlocks": 1
+        }
+      },
+      {
+        "id": "settings-invoice--overview",
+        "vp": "390x844",
+        "scheme": "dark",
+        "counts": {
+          "clipped": 0,
+          "scrollers": 0,
+          "textOver": 0,
+          "lightBlocks": 1
+        }
+      },
+      {
+        "id": "settings-invoice--overview",
+        "vp": "320x568",
+        "scheme": "dark",
+        "counts": {
+          "clipped": 0,
+          "scrollers": 0,
+          "textOver": 0,
+          "lightBlocks": 1
+        }
+      }
+    ],
+    "manualReview": "3 处均为开票资料打印标志的 176 × 64 纸色预览底，标志已加载，周围保持暗色。见 RUN-244。",
+    "manager": {
+      "results": [
+        {
+          "type": "open",
+          "name": "Review / QualityReview - 复核三栏：AI 初判合格 ⋅ Storybook",
+          "theme": "system",
+          "bg": "rgb(247, 247, 247)",
+          "text": 5741,
+          "over": 0,
+          "url": "review-qualityreview--overview"
+        },
+        {
+          "type": "dark",
+          "name": "Review / QualityReview - 复核三栏：AI 初判合格 ⋅ Storybook",
+          "theme": "dark",
+          "bg": "rgb(22, 22, 24)",
+          "text": 5741,
+          "over": 0,
+          "url": "review-qualityreview--overview"
+        },
+        {
+          "type": "knowledge",
+          "name": "Review / KnowledgeReview - 待审核 80 条 ⋅ Storybook",
+          "theme": "dark",
+          "bg": "rgb(22, 22, 24)",
+          "text": 4900,
+          "over": 0,
+          "url": "review-knowledgereview--overview"
+        }
+      ],
+      "errors": [],
+      "blocked": []
+    },
+    "scenesByGroup": {
+      "orders": 4,
+      "settings": 12,
+      "stats": 2,
+      "tickets": 6,
+      "voc": 2,
+      "workbench": 11,
+      "components": 31,
+      "review": 23
+    },
+    "geometry": 62
+  },
+  "application": [
+    {
+      "page": "quality?sample=qs-001",
+      "title": "质检 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "knowledge?tab=review",
+      "title": "知识库 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "knowledge",
+      "title": "知识库 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "orders",
+      "title": "订单与开票 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "tickets",
+      "title": "工单 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "dashboard",
+      "title": "看板 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "wb/sample?view=done&side=products",
+      "title": "工作台 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "settings",
+      "title": "商户设置 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "settings/invoice",
+      "title": "商户设置 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "settings/notify",
+      "title": "商户设置 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "settings/security",
+      "title": "商户设置 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "settings/data",
+      "title": "商户设置 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    },
+    {
+      "page": "settings/audit",
+      "title": "商户设置 · Shopilot",
+      "okPath": true,
+      "pass": 8,
+      "fail": [],
+      "console": [],
+      "cut": 0
+    }
+  ],
+  "checks": {
+    "build": 135,
+    "typecheck": true,
+    "lintErrors": 0,
+    "lintWarnings": 2,
+    "storyLintErrors": 0,
+    "vitest": {
+      "files": 80,
+      "passed": 714,
+      "failed": 0
+    }
+  }
+}

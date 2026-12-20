@@ -132,18 +132,22 @@ export function AttachmentStrip({ list, locked, onRemove, onRetryUpload }: { lis
   return (
     <ul aria-label="待发送的附件，按发送顺序排列" className="flex flex-wrap gap-2 px-3 pb-2">
       {list.map((a, i) => (
-        <li key={a.key} className="relative size-14 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
+        <li key={a.key} className="relative size-14 shrink-0 overflow-hidden rounded-md border border-foreground/8 bg-muted">
           {a.kind === "image" ? (
             // eslint-disable-next-line @next/next/no-img-element -- 本地文件的 blob 地址，不经图片优化
             <img src={a.preview} alt={label(a, i)} className="size-full object-cover" />
           ) : (
             <>
               <video src={a.preview} muted playsInline preload="metadata" aria-label={label(a, i)} className="size-full object-cover" />
-              <FilmIcon aria-hidden className="absolute bottom-1 left-1 size-3.5 text-background drop-shadow" />
+              {/* 视频标记垫一块深色底，画面再亮也看得清（和时间线里视频时长的小签同一做法） */}
+              <span aria-hidden className="absolute bottom-0.5 start-0.5 grid size-5 place-items-center rounded-sm bg-(--semantic-color-surface-inverse)/70 text-(--semantic-color-text-on-inverse)">
+                <FilmIcon className="size-3" />
+              </span>
             </>
           )}
+          {/* 状态盖在缩略图上，用面板色半透明底：上传中 70% 配主色字，失败 85% 配错误色图标，图片再亮再暗都看得清 */}
           {(a.state === "uploading" || a.state === "sending") && (
-            <span role="status" className="absolute inset-0 flex items-center justify-center gap-1 bg-background/70 text-[11px] tabular-nums text-muted-foreground">
+            <span role="status" className="absolute inset-0 flex items-center justify-center gap-1 bg-card/70 text-xs font-medium tabular-nums text-foreground">
               <LoaderCircleIcon aria-hidden className="size-4 animate-spin" />
               <span className={a.progress !== null && a.state === "uploading" ? undefined : "sr-only"}>
                 {a.state === "sending" ? "发送中" : a.progress !== null ? `${Math.round(a.progress * 100)}%` : "上传中"}
@@ -154,11 +158,11 @@ export function AttachmentStrip({ list, locked, onRemove, onRetryUpload }: { lis
             <Tooltip>
               <TooltipTrigger asChild>
                 {a.state === "upload_failed" ? (
-                  <button type="button" onClick={() => onRetryUpload(a.key)} aria-label={`${label(a, i)}上传失败，重新上传`} className="focus-ring absolute inset-0 flex items-center justify-center bg-destructive/15 text-destructive">
+                  <button type="button" onClick={() => onRetryUpload(a.key)} aria-label={`${label(a, i)}上传失败，重新上传`} className="focus-ring absolute inset-0 flex cursor-pointer items-center justify-center bg-card/85 text-destructive">
                     <RotateCwIcon aria-hidden className="size-4" />
                   </button>
                 ) : (
-                  <span tabIndex={0} aria-label={`${label(a, i)}没有发出`} className="focus-ring absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[11px] text-destructive-foreground">
+                  <span tabIndex={0} aria-label={`${label(a, i)}没有发出`} className="focus-ring absolute inset-x-0 bottom-0 border-t border-foreground/8 bg-card py-0.5 text-center text-xs font-medium text-destructive">
                     没发出
                   </span>
                 )}
@@ -173,7 +177,8 @@ export function AttachmentStrip({ list, locked, onRemove, onRetryUpload }: { lis
             aria-label={`移除${label(a, i)}`}
             disabled={locked}
             onClick={() => onRemove(a.key)}
-            className="absolute top-0.5 right-0.5 size-5 rounded-full bg-background/90 [&_svg]:size-3"
+            // 贴右上角留 2px：缩略图圆角 7px，这里取 5px（rounded-sm），两层圆角同心
+            className="absolute top-0.5 end-0.5 size-5 rounded-sm bg-card/90 [&_svg]:size-3"
           >
             <XIcon />
           </Button>

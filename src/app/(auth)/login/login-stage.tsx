@@ -5,7 +5,7 @@ import { LoginFrame } from "./login-frame";
 
 // 全部认证页共用的外壳（PAGE-LOGIN、PAGE-SIGNUP 等）：钉在视口上的衬底，上面一张居中卡片，卡片顶部是方形标志。
 // 页面随文档滚动：卡片比视口高、软键盘弹起、报错把表单撑长时，整页上下滚，卡片不压缩也不裁切。
-// 外壳在 (auth) 的布局里，认证页之间跳转时不重新挂载：衬底的光不重播，卡片和标志留在原位，只换卡片里的内容（LoginFrame）。
+// 外壳在 (auth) 的布局里，认证页之间跳转时不重新挂载：衬底的光不重播，只换卡片里的内容（LoginFrame）。
 // 卡片的边由投影里那圈细环画出，四周的留白不小于投影的外扩量。
 // lazyLogo：外壳由服务端渲染、却不一定显示时（随每个路由下发的 404 兜底页）传 true，没显示它的页面不会去取这张标志。
 export function LoginStage({ children, lazyLogo }: { children: React.ReactNode; lazyLogo?: boolean }) {

@@ -3,18 +3,16 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { DownloadIcon, ScrollTextIcon } from "lucide-react";
 import type { Me } from "@/contracts/auth";
-import { AUDIT_MODULE_LABEL, AUDIT_MODULES, AUDIT_SOURCE_LABEL, type AuditList } from "@/contracts/settings";
-import type { MembersResponse } from "@/contracts/team";
+import { AUDIT_MODULE_LABEL, AUDIT_MODULES, AUDIT_SOURCE_LABEL } from "@/contracts/settings";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { SettingsFrame, useQueryParam } from "../settings-frame";
+import { auditLogsQuery, SettingsFrame, settingsReads, useQueryParam } from "../settings-frame";
 
 const RANGES = [
   { value: "7d", label: "近 7 天" },
@@ -47,23 +45,18 @@ export function AuditClient({ me }: { me: Me }) {
   const range = RANGES.some((r) => r.value === rangeRaw) ? rangeRaw : "30d";
   const actor = actorRaw === "all" || actorRaw === "system" || actorRaw === "webhook" || /^[0-9a-f-]{36}$/i.test(actorRaw) ? actorRaw : "all";
 
-  const members = useQuery({
-    queryKey: ["members", "week", "all", "all"],
-    queryFn: () => api.get<MembersResponse>("/api/v1/members?period=week&role=all&status=all"),
-  });
-  const qs = new URLSearchParams({ range, ...(moduleId !== "all" ? { module: moduleId } : {}), ...(actor !== "all" ? { actor } : {}) });
-  const logs = useInfiniteQuery({
-    queryKey: ["audit-logs", qs.toString()],
-    queryFn: ({ pageParam }) => api.get<AuditList>(`/api/v1/audit-logs?${qs.toString()}&limit=50${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`),
-    initialPageParam: "",
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
+  const members = useQuery(settingsReads.members.query);
+  const current = { range, moduleId, actor };
+  const qsOf = (f: typeof current) => new URLSearchParams({ range: f.range, ...(f.moduleId !== "all" ? { module: f.moduleId } : {}), ...(f.actor !== "all" ? { actor: f.actor } : {}) });
+  const qs = qsOf(current);
+  const logs = useInfiniteQuery(auditLogsQuery(qs.toString()));
+
   const items = logs.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = moduleId !== "all" || actor !== "all";
   const rangeLabel = RANGES.find((r) => r.value === range)?.label;
 
   return (
-    <SettingsFrame me={me} wide facts={`${rangeLabel} · ${moduleId === "all" ? "全部模块" : AUDIT_MODULE_LABEL[moduleId as keyof typeof AUDIT_MODULE_LABEL]} · 审计日志不随保存期限删除`}>
+    <SettingsFrame me={me} facts={`${rangeLabel} · ${moduleId === "all" ? "全部模块" : AUDIT_MODULE_LABEL[moduleId as keyof typeof AUDIT_MODULE_LABEL]} · 审计日志不随保存期限删除`}>
       <PageActions>
         <Button asChild variant="outline">
           <a href={`/api/v1/audit-logs?${qs.toString()}&format=csv`} download>
@@ -76,18 +69,26 @@ export function AuditClient({ me }: { me: Me }) {
         <PanelHeader title="审计日志" description="配置、成员、店铺、工单、订单与售后等操作都会记录；系统任务与平台推送也会留痕" />
         <div className="flex flex-wrap items-center gap-2 border-t border-border py-3">
           <FilterSelect label="按操作人筛选" value={actor} onChange={setActor} active={actor !== "all"} className="max-w-44">
-            <SelectItem value="all">全部操作人</SelectItem>
+            <SelectItem value="all">
+              全部操作人
+            </SelectItem>
             {(members.data?.members ?? []).map((m) => (
               <SelectItem key={m.membershipId} value={m.membershipId}>
                 {m.name}
                 {m.status === "disabled" ? "（已停用）" : ""}
               </SelectItem>
             ))}
-            <SelectItem value="system">系统</SelectItem>
-            <SelectItem value="webhook">平台</SelectItem>
+            <SelectItem value="system">
+              系统
+            </SelectItem>
+            <SelectItem value="webhook">
+              平台
+            </SelectItem>
           </FilterSelect>
           <FilterSelect label="按模块筛选" value={moduleId} onChange={setModule} active={moduleId !== "all"}>
-            <SelectItem value="all">全部模块</SelectItem>
+            <SelectItem value="all">
+              全部模块
+            </SelectItem>
             {AUDIT_MODULES.map((m) => (
               <SelectItem key={m} value={m}>
                 {AUDIT_MODULE_LABEL[m]}

@@ -1,0 +1,15 @@
+{
+  "case": "TC-CONV-112",
+  "date": "2026-12-16",
+  "environment": "vn-mini · preaudit · Chromium",
+  "checks": [
+    {
+      "test": "closed",
+      "closed": true,
+      "old": true,
+      "tip": false,
+      "buttons": 6,
+      "safe": true
+    }
+  ]
+}

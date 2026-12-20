@@ -18,7 +18,7 @@ function requestId() {
   return `req_${crypto.randomUUID().replace(/-/g, "")}`;
 }
 
-async function once<T>(method: string, url: string, body: unknown, opts: { idempotencyKey?: string; timeoutMs: number; raw?: boolean; signal?: AbortSignal }): Promise<T> {
+async function once<T>(method: string, url: string, body: unknown, opts: { idempotencyKey?: string; timeoutMs: number; raw?: boolean; signal?: AbortSignal; priority?: RequestPriority }): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs);
   opts.signal?.addEventListener("abort", () => ctrl.abort(), { once: true });
@@ -35,6 +35,7 @@ async function once<T>(method: string, url: string, body: unknown, opts: { idemp
       },
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       signal: ctrl.signal,
+      priority: opts.priority,
     });
     if (!res.ok) {
       const ct = res.headers.get("content-type") ?? "";
@@ -44,11 +45,13 @@ async function once<T>(method: string, url: string, body: unknown, opts: { idemp
       // 限频等响应带 Retry-After：放进 extra.retryAfter（秒），页面据此倒计时
       const retryAfter = Number(res.headers.get("retry-after"));
       if (retryAfter > 0 && problem.extra?.retryAfter === undefined) problem.extra = { ...problem.extra, retryAfter };
-      if (res.status === 401 && typeof window !== "undefined" && !url.startsWith("/api/auth") && !window.location.pathname.startsWith("/login")) {
+      // 低优先级的是推测读取（用户还没点开）：登录过期、要二次验证时只报错，不替用户跳走；前台的下一次读取照常带去
+      const speculative = opts.priority === "low";
+      if (!speculative && res.status === 401 && typeof window !== "undefined" && !url.startsWith("/api/auth") && !window.location.pathname.startsWith("/login")) {
         const next = encodeURIComponent(window.location.pathname + window.location.search);
         window.location.assign(`/login?next=${next}&reason=expired`);
       }
-      if (problem.type === "/errors/two-factor-required" && typeof window !== "undefined" && window.location.pathname !== "/account/security") {
+      if (!speculative && problem.type === "/errors/two-factor-required" && typeof window !== "undefined" && window.location.pathname !== "/account/security") {
         window.location.assign(`/account/security?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       }
       throw new ApiError(problem);
@@ -68,11 +71,13 @@ async function once<T>(method: string, url: string, body: unknown, opts: { idemp
 }
 
 export const api = {
-  async get<T>(url: string): Promise<T> {
+  /** priority 交给 fetch，重试沿用同一档；"low" 只给推测读取（预取），失败不自动重试，留给前台的下一次读取 */
+  async get<T>(url: string, opts?: { priority?: RequestPriority }): Promise<T> {
+    const o = { timeoutMs: 15_000, priority: opts?.priority };
     try {
-      return await once<T>("GET", url, undefined, { timeoutMs: 15_000 });
+      return await once<T>("GET", url, undefined, o);
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return once<T>("GET", url, undefined, { timeoutMs: 15_000 });
+      if (o.priority !== "low" && e instanceof ApiError && (e.status === 0 || e.status >= 500)) return once<T>("GET", url, undefined, o);
       throw e;
     }
   },

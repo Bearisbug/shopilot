@@ -121,7 +121,7 @@ export function ConversationSearch({
       </InputGroup>
       <div className="ml-auto flex max-w-full min-w-0 items-center gap-1">
         {loading && <Spinner className="size-3.5 shrink-0 text-muted-foreground" />}
-        <span role="status" className="mr-0.5 min-w-0 text-xs leading-4 text-foreground/70 empty:hidden">
+        <span role="status" className="mr-0.5 min-w-0 text-xs leading-4 text-muted-foreground empty:hidden">
           {status}
         </span>
         <Button variant="ghost" size="icon-sm" aria-label="更早一处（回车）" disabled={items.length < 2} onClick={() => step(1)} className="max-md:size-11">

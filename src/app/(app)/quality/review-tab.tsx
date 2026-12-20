@@ -5,10 +5,11 @@
 // 列表按待复核 / 已复核与近 7 / 30 天切换，都进地址栏；在待复核里保存后自动打开下一条。
 // 宽屏列表限高、自己滚（RESP-017）；用户点开一条或保存后跳到下一条时，焦点移到新详情的标题，后台刷新与首次自动选中不移焦（A11Y-048）。
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, CircleCheckIcon, ClipboardListIcon } from "lucide-react";
+import { ArrowLeftIcon, CircleCheckIcon, ClipboardListIcon, Music2Icon, ShoppingBagIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import type { QualitySampleItem, QualitySampleList } from "@/contracts/quality";
 import { EmptyState, ErrorState } from "@/components/shell/page";
+import { Avatar } from "@/components/ui/avatar-clean";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -16,7 +17,7 @@ import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DaysToggle, FactTag, IconChip, ReviewTags, SURFACE, TOUCH_TOGGLE, Tag, skeletonBar, useQualityParams } from "./quality-parts";
-import { SampleDetail, sampleTitleId } from "./sample-detail";
+import { SampleDetail, fillHeightRef, sampleTitleId } from "./sample-detail";
 
 const NARROW = "(width < 64rem)";
 
@@ -153,15 +154,15 @@ export function ReviewTab({ tz }: { tz: string }) {
   };
 
   return (
-    <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-4", (selected || hasItems) && "lg:grid-cols-[20rem_minmax(0,1fr)]")}>
+    <div ref={fillHeightRef} className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-4", (selected || hasItems) && "lg:grid-cols-[20rem_minmax(0,1fr)]")}>
       {showList && (
         <section
           ref={listRef}
           tabIndex={-1}
           aria-labelledby={titleId}
-          className={cn(SURFACE, "focus-ring flex min-w-0 scroll-mt-4 flex-col lg:sticky lg:top-0 lg:max-h-[calc(100dvh-6rem)]")}
+          className={cn(SURFACE, "focus-ring flex min-w-0 scroll-mt-4 flex-col lg:sticky lg:top-0 lg:max-h-(--fill-h)")}
         >
-          <div className="grid shrink-0 gap-3 p-3 md:p-4 md:pb-3">
+          <div className="grid shrink-0 gap-3 p-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] md:p-4 md:pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={titleId} className="flex items-center gap-2 text-base font-semibold">
                 <IconChip icon={ClipboardListIcon} hue="green" />
@@ -171,40 +172,45 @@ export function ReviewTab({ tz }: { tz: string }) {
             </div>
             <ToggleGroup
               type="single"
-              variant="outline"
               size="sm"
+              spacing={1}
               value={view}
               onValueChange={(v) => v && switchList({ view: v === "todo" ? null : v })}
               aria-label="待复核或已复核"
-              className="w-full"
+              className="w-full rounded-md bg-background p-0.5"
             >
-              <ToggleGroupItem value="todo" className={cn("flex-1", TOUCH_TOGGLE)}>
-                待复核{list.data && <span className="tabular-nums">{list.data.counts.todo}</span>}
+              <ToggleGroupItem value="todo" className={cn(SEGMENT, TOUCH_TOGGLE)}>
+                待复核{list.data && <span className={SEGMENT_COUNT}>{list.data.counts.todo}</span>}
               </ToggleGroupItem>
-              <ToggleGroupItem value="done" className={cn("flex-1", TOUCH_TOGGLE)}>
-                已复核{list.data && <span className="tabular-nums">{list.data.counts.done}</span>}
+              <ToggleGroupItem value="done" className={cn(SEGMENT, TOUCH_TOGGLE)}>
+                已复核{list.data && <span className={SEGMENT_COUNT}>{list.data.counts.done}</span>}
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
-          <div ref={listScrollRef} className="scroll-y min-h-0 flex-1 px-1.5 pb-1.5 md:px-2 md:pb-2">
+          {/* 列表铺在比面板低一档的底上，四周留出的空隙容得下选中行的投影；空态、错误态再缩进一档，左缘对齐上面的标题 */}
+          <div ref={listScrollRef} className="scroll-y min-h-0 flex-1 rounded-b-(--semantic-radius-lg) bg-background p-1 md:p-2">
             {list.isError && !list.data ? (
-              <ErrorState error={list.error} onRetry={() => list.refetch()} />
+              <div className="px-2">
+                <ErrorState error={list.error} onRetry={() => list.refetch()} />
+              </div>
             ) : !list.data ? (
               <ListSkeleton />
             ) : !hasItems ? (
-              view === "todo" ? (
-                <EmptyState
-                  icon={CircleCheckIcon}
-                  title={list.data.counts.done ? "这段时间抽到的会话都复核完了" : "这段时间还没有抽到会话"}
-                  description="每天中午过后抽前一天结束的会话段，抽到的会列在这里。"
-                  action={list.data.counts.done > 0 && <Button variant="outline" onClick={() => switchList({ view: "done" })}>查看已复核 {list.data.counts.done}</Button>}
-                />
-              ) : (
-                <EmptyState icon={ClipboardListIcon} title="这段时间还没有复核过的会话" description="复核过的会话会列在这里，可以打开改判。" />
-              )
+              <div className="px-2">
+                {view === "todo" ? (
+                  <EmptyState
+                    icon={CircleCheckIcon}
+                    title={list.data.counts.done ? "这段时间抽到的会话都复核完了" : "这段时间还没有抽到会话"}
+                    description="每天中午过后抽前一天结束的会话段，抽到的会列在这里。"
+                    action={list.data.counts.done > 0 && <Button variant="outline" onClick={() => switchList({ view: "done" })}>查看已复核 {list.data.counts.done}</Button>}
+                  />
+                ) : (
+                  <EmptyState icon={ClipboardListIcon} title="这段时间还没有复核过的会话" description="复核过的会话会列在这里，可以打开改判。" />
+                )}
+              </div>
             ) : (
               // 换筛选时旧列表留在原位、压淡，新数据到了直接换；后台刷新不动透明度
-              <ul className={cn("grid gap-0.5", list.isPlaceholderData && "opacity-60")} aria-busy={list.isPlaceholderData}>
+              <ul className={cn("grid gap-1", list.isPlaceholderData && "opacity-60")} aria-busy={list.isPlaceholderData}>
                 {items.map((it) => (
                   <li key={it.id}>
                     <SampleRow item={it} tz={tz} current={it.id === selected} onPick={() => pick(it.id)} />
@@ -231,44 +237,69 @@ export function ReviewTab({ tz }: { tz: string }) {
   );
 }
 
+// 待复核 / 已复核：一条浅底轨道，当前那一段是面板底加卡片投影；强制配色下底色和投影都没了，改用系统高亮色描边
+const SEGMENT =
+  "flex-1 rounded-sm text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-field forced-colors:data-[state=on]:not-focus-visible:outline-2 forced-colors:data-[state=on]:not-focus-visible:-outline-offset-2 forced-colors:data-[state=on]:not-focus-visible:outline-[Highlight]";
+const SEGMENT_COUNT = "text-xs font-normal text-muted-foreground tabular-nums";
+
+// 一行两列：头像一列，文字一列。选中的一行是面板底浮起来，加一圈模块色细线，细线画在行内，前后行不动；
+// 强制配色下底色、投影和细线都没了，改用系统高亮色描边
+const ROW =
+  "state-layer focus-ring grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 rounded-md px-2 py-2.5 text-left [--focus-ring-offset:-2px] aria-current:bg-card aria-current:shadow-(--aui-shadow-card) aria-current:inset-ring aria-current:inset-ring-(--nav-ink)/60 forced-colors:aria-current:not-focus-visible:outline-2 forced-colors:aria-current:not-focus-visible:-outline-offset-2 forced-colors:aria-current:not-focus-visible:outline-[Highlight]";
+
 function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz: string; current: boolean; onPick: () => void }) {
+  const ShopIcon = item.shop.platform === "shopee" ? ShoppingBagIcon : Music2Icon;
   return (
     <button
       type="button"
       onClick={onPick}
       data-sample={item.id}
       aria-current={current || undefined}
-      className="state-layer focus-ring grid w-full gap-1.5 rounded-md px-2 py-2.5 text-left [--focus-ring-offset:-2px] aria-current:bg-(--semantic-color-surface-selected)"
+      className={ROW}
     >
+      {/* 头像是按买家名取的色块和首字，名字就在右边，读屏不重复读；上下各收 2px，行高仍由名字那一行定 */}
+      <Avatar name={item.buyerName} size={24} aria-hidden className="-my-0.5 self-center" />
       <span className="flex min-w-0 items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-sm font-medium">{item.buyerName}</span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{inTz(item.segmentEndedAt, tz, "MM-dd HH:mm")}</span>
       </span>
-      <span className="flex min-w-0 flex-wrap gap-x-3 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-        <span>{item.memberName ?? "成员已不在团队"}</span>
-        <span>{item.shop.name}</span>
-      </span>
-      <span className="flex flex-wrap gap-1">
-        {item.ruleHits > 0 && <Tag tone="error">平台规则命中 {item.ruleHits}</Tag>}
-        <FactTag status={item.fact.status} verdict={item.fact.verdict} />
-        {item.review && <ReviewTags review={item.review} />}
+      {/* 客服和店铺排在一行里，店铺前有平台图形，写不下就截断，全名在详情头部。只有一枚状态时跟在这行末尾，放不下时整组状态另起一行，一枚一枚折 */}
+      <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span className="flex min-w-0 flex-[1_1_7rem] items-center gap-2 text-xs text-muted-foreground">
+          <span className="max-w-[60%] shrink-0 truncate">{item.memberName ?? "成员已不在团队"}</span>
+          <span className="flex min-w-0 items-center gap-1">
+            <ShopIcon aria-hidden className="size-3 shrink-0 text-(--semantic-color-text-secondary)" />
+            <span className="min-w-0 truncate">{item.shop.name}</span>
+          </span>
+        </span>
+        <span className="flex max-w-full min-w-0 flex-wrap gap-1">
+          {item.ruleHits > 0 && <Tag tone="error">平台规则命中 {item.ruleHits}</Tag>}
+          <FactTag status={item.fact.status} verdict={item.fact.verdict} />
+          {item.review && <ReviewTags review={item.review} />}
+        </span>
       </span>
     </button>
   );
 }
 
+// 列表底是浅灰，骨架条用线色才看得出来
+const BONE = cn(skeletonBar, "bg-border");
+
 /** 列表加载态：与列表项版面对位 */
 function ListSkeleton() {
   return (
-    <div className="grid gap-0.5" aria-busy="true" aria-label="正在加载抽到的会话">
+    <div className="grid gap-1" aria-busy="true" aria-label="正在加载抽到的会话">
       {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="grid gap-1.5 px-2 py-2.5" aria-hidden>
+        <div key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 px-2 py-2.5" aria-hidden>
+          <Skeleton className={cn(BONE, "-my-0.5 size-6 self-center rounded-full")} />
           <div className="flex justify-between gap-2">
-            <Skeleton className={cn(skeletonBar, "h-5 w-28")} />
-            <Skeleton className={cn(skeletonBar, "h-4 w-16")} />
+            <Skeleton className={cn(BONE, "h-5 w-28")} />
+            <Skeleton className={cn(BONE, "h-4 w-16")} />
           </div>
-          <Skeleton className={cn(skeletonBar, "h-4 w-40")} />
-          <Skeleton className={cn(skeletonBar, "h-5 w-32")} />
+          <div className="col-start-2 flex items-center justify-between gap-2">
+            <Skeleton className={cn(BONE, "h-4 w-32")} />
+            <Skeleton className={cn(BONE, "h-5 w-20")} />
+          </div>
         </div>
       ))}
     </div>

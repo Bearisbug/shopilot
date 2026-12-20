@@ -1,0 +1,63 @@
+{
+  "case": "TC-SET-020",
+  "date": "2026-12-16",
+  "environment": "vn-mini · preaudit · Chromium",
+  "checks": [
+    {
+      "test": "setting-1440",
+      "actionGap": 400,
+      "save": true,
+      "control": 1.345,
+      "track": 1.345,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "setting-1728",
+      "actionGap": 688,
+      "save": true,
+      "control": 1.905,
+      "track": 1.905,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "setting-390",
+      "actionGap": 0,
+      "save": true,
+      "control": 1.345,
+      "track": 1.345,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "nav-audit390",
+      "before": true,
+      "resized": false
+    },
+    {
+      "test": "nav-data390",
+      "before": true,
+      "resized": false
+    },
+    {
+      "test": "setting-320",
+      "actionGap": -211.4,
+      "save": true,
+      "control": 1.905,
+      "track": 1.905,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "nav-audit320",
+      "before": true,
+      "resized": false
+    },
+    {
+      "test": "nav-data320",
+      "before": true,
+      "resized": false
+    }
+  ]
+}

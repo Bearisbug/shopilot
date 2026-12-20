@@ -1,0 +1,250 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-252",
+  "case": "TC-SET-020",
+  "retestOf": "RUN-248",
+  "result": "通过",
+  "unit": "CSS 像素",
+  "form": [
+    {
+      "test": "setting-1440",
+      "actionGap": 0,
+      "save": true,
+      "control": 3.675,
+      "track": 1.345,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "setting-1728",
+      "actionGap": 0,
+      "save": true,
+      "control": 3.716,
+      "track": 1.905,
+      "width": 32,
+      "over": 0
+    }
+  ],
+  "phone": [
+    {
+      "test": "nav-audit390",
+      "before": true,
+      "resized": true
+    },
+    {
+      "test": "nav-data390",
+      "before": true,
+      "resized": true
+    },
+    {
+      "test": "nav-audit320",
+      "before": true,
+      "resized": true
+    },
+    {
+      "test": "nav-data320",
+      "before": true,
+      "resized": true
+    }
+  ],
+  "checks": 42,
+  "navigation": [
+    {
+      "width": 1728,
+      "minMaxLeft": [
+        196,
+        196
+      ],
+      "minMaxTop": [
+        90,
+        90
+      ],
+      "missingFrames": 0,
+      "frames": 349
+    },
+    {
+      "width": 1440,
+      "minMaxLeft": [
+        52,
+        52
+      ],
+      "minMaxTop": [
+        90,
+        90
+      ],
+      "missingFrames": 0,
+      "frames": 354
+    },
+    {
+      "width": 1180,
+      "minMaxLeft": [
+        24,
+        24
+      ],
+      "minMaxTop": [
+        90,
+        90
+      ],
+      "missingFrames": 0,
+      "frames": 349
+    }
+  ],
+  "before": [
+    {
+      "width": 1728,
+      "minMaxLeft": [
+        24,
+        368
+      ]
+    },
+    {
+      "width": 1440,
+      "minMaxLeft": [
+        24,
+        224
+      ]
+    },
+    {
+      "width": 1180,
+      "minMaxLeft": [
+        24,
+        94
+      ]
+    }
+  ],
+  "firstVisit": [
+    {
+      "test": "enter-1728",
+      "width": 1728,
+      "skeleton": [
+        196
+      ],
+      "title": 196,
+      "ok": true,
+      "a": [
+        [
+          1090,
+          196,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2094,
+          null,
+          196,
+          196,
+          440,
+          420
+        ],
+        [
+          2134,
+          null,
+          196,
+          196,
+          null,
+          420
+        ]
+      ]
+    },
+    {
+      "test": "enter-1440",
+      "width": 1440,
+      "skeleton": [
+        52
+      ],
+      "title": 52,
+      "ok": true,
+      "a": [
+        [
+          1071,
+          52,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2068,
+          null,
+          52,
+          52,
+          276,
+          276
+        ],
+        [
+          2083,
+          null,
+          52,
+          52,
+          296,
+          276
+        ],
+        [
+          2101,
+          null,
+          52,
+          52,
+          null,
+          276
+        ]
+      ]
+    }
+  ],
+  "slowNetwork": [
+    {
+      "width": 1728,
+      "idle": 0,
+      "x": [
+        196
+      ],
+      "heading": [
+        196
+      ],
+      "right": [
+        420
+      ],
+      "gaps": 0,
+      "ok": true
+    },
+    {
+      "width": 1440,
+      "idle": 0,
+      "x": [
+        52
+      ],
+      "heading": [
+        52
+      ],
+      "right": [
+        276
+      ],
+      "gaps": 0,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "idle": 0,
+      "x": [
+        12
+      ],
+      "heading": [
+        12
+      ],
+      "right": [
+        12
+      ],
+      "gaps": 0,
+      "ok": true
+    }
+  ],
+  "slowNetworkConditions": {
+    "saveData": true,
+    "effectiveType": "2g",
+    "apiDelay": 920,
+    "scriptDelay": 1480
+  }
+}

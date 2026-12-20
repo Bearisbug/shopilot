@@ -3,7 +3,7 @@
 // 工单页面共用的小块：时限条与剩余时间、负责人、来源标签、类型图标。
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
-import { ArrowLeftRightIcon, BanIcon, CircleCheckIcon, CircleDashedIcon, CircleDotIcon, ClipboardCheckIcon, HourglassIcon, PackageSearchIcon, ReceiptTextIcon, TriangleAlertIcon, TruckIcon, Undo2Icon, XCircleIcon, type LucideIcon } from "lucide-react";
+import { ArrowLeftRightIcon, BanIcon, CircleCheckIcon, CircleDashedIcon, CircleDotIcon, ClipboardCheckIcon, HourglassIcon, PackageSearchIcon, ReceiptTextIcon, TriangleAlertIcon, TruckIcon, Undo2Icon, UserRoundIcon, XCircleIcon, type LucideIcon } from "lucide-react";
 import { OPEN_TICKET_STATUSES, statusText, type TicketItem, type TicketStatus, type TicketType } from "@/contracts/tickets";
 import { cn } from "@/lib/utils";
 
@@ -85,7 +85,7 @@ export function dueLevel(r: { sec: number; overdue: boolean } | null): "overdue"
   return r.sec <= SOON_SEC ? "soon" : "normal";
 }
 
-const DUE_TONE = { overdue: "text-destructive", soon: "text-(--semantic-color-feedback-warning)", normal: "text-muted-foreground" } as const;
+const DUE_TONE = { overdue: "text-destructive", soon: "text-(--console-text-warning)", normal: "text-muted-foreground" } as const;
 
 const DUE_FILL = { overdue: "bg-(--semantic-color-feedback-error)", soon: "bg-(--semantic-color-feedback-warning)", normal: "bg-primary" } as const;
 
@@ -122,19 +122,19 @@ export function DueBar({ ticket, now, className }: { ticket: Pick<TicketItem, "d
   );
 }
 
-/** 列表与看板的时限单元：条 +「剩 3 小时 20 分」+ 来源 */
+/** 列表的时限单元：首行「剩 3 小时 20 分」+ 来源，下面是时限条。首行行高 20px，和同一行其他列的首行落在同一条基线上 */
 export function DueCell({ ticket, now, inline }: { ticket: TicketItem; now: number; inline?: boolean }) {
   const open = OPEN_TICKET_STATUSES.includes(ticket.status);
   const r = open ? remaining(ticket.dueAt, now) : null;
-  if (!r) return <span className="text-sm text-muted-foreground">{open && ticket.status === "waiting" ? "等待中不计时" : "—"}</span>;
+  if (!r) return <span className="text-xs leading-5 text-muted-foreground">{open && ticket.status === "waiting" ? "等待中不计时" : "—"}</span>;
   const source = ticket.dueSource ? DUE_SOURCE_LABEL[ticket.dueSource] : "";
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <DueBar ticket={ticket} now={now} />
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+    <div className="flex min-w-0 flex-col gap-1">
+      <p className="flex flex-wrap items-center gap-x-2 text-xs leading-5">
         <DueStatus dueAt={ticket.dueAt} now={now} className="font-medium" />
         {inline && source ? <span className="text-muted-foreground">{source}</span> : null}
       </p>
+      <DueBar ticket={ticket} now={now} />
       {!inline && <p className="text-xs text-muted-foreground">{source}</p>}
     </div>
   );
@@ -149,12 +149,26 @@ export function Initial({ name, className }: { name: string; className?: string 
   );
 }
 
+/** 列表里的头像位：直径 24px，上下各让出 2px，只占一行文字的 20px 高，名字和同一行其他列的首行落在同一条基线上 */
+const ROW_AVATAR = "-my-0.5 size-6";
+
 export function AssigneeCell({ assignee, small }: { assignee: TicketItem["assignee"]; small?: boolean }) {
-  if (!assignee) return <span className="text-sm text-muted-foreground">未指派</span>;
+  if (!assignee) {
+    if (small) return <span className="text-sm text-muted-foreground">未指派</span>;
+    // 留出和头像等宽的空位，「未指派」与有负责人的名字左缘对齐
+    return (
+      <span className="flex items-center gap-2 text-sm text-muted-foreground">
+        <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center rounded-full bg-secondary text-(--aui-muted)", ROW_AVATAR)}>
+          <UserRoundIcon className="size-3.5" />
+        </span>
+        未指派
+      </span>
+    );
+  }
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <Initial name={assignee.name} className={small ? "size-6" : undefined} />
-      <span className={cn("truncate", small ? "text-xs" : "text-sm")}>{assignee.name}</span>
+    <span className="flex max-w-full min-w-0 items-center gap-2">
+      <Initial name={assignee.name} className={small ? "size-6" : ROW_AVATAR} />
+      <span className={cn("truncate", small ? "text-xs" : "text-sm")} title={assignee.name}>{assignee.name}</span>
     </span>
   );
 }

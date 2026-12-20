@@ -1,0 +1,560 @@
+{
+  "environment": "vn-mini · isolated Shopilot · synthetic merchant · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "storybookSha256": "d69215df649d56c47314b4793cee300e45e9e33cfa5c227d6e4b385e896b7ae0",
+  "case": "TC-OPS-053",
+  "retestOf": 237,
+  "unit": "CSS px",
+  "checks": [
+    {
+      "test": "settings-merchant--overview",
+      "width": 320,
+      "documentOverflow": 0,
+      "end": true,
+      "scroll": 445,
+      "delta": 445,
+      "active": true,
+      "style": "ellipsis",
+      "blurred": true,
+      "unchanged": true
+    },
+    {
+      "test": "components-forms--overview",
+      "width": 320,
+      "documentOverflow": 0,
+      "end": true,
+      "scroll": 307,
+      "delta": 307,
+      "active": true,
+      "style": "ellipsis",
+      "blurred": true,
+      "unchanged": true
+    },
+    {
+      "test": "horizontal-tags",
+      "width": 320,
+      "documentOverflow": 0,
+      "max": 2220,
+      "x": 2220,
+      "lastVisible": true
+    },
+    {
+      "test": "paper",
+      "width": 320,
+      "documentOverflow": 0,
+      "loaded": true,
+      "widthPaper": 176,
+      "heightPaper": 64,
+      "inside": true,
+      "bg": "oklab(0.904121 0.000171985 -0.000436769)",
+      "theme": "rgb(22, 22, 24)"
+    },
+    {
+      "test": "paper",
+      "width": 390,
+      "documentOverflow": 0,
+      "loaded": true,
+      "widthPaper": 176,
+      "heightPaper": 64,
+      "inside": true,
+      "bg": "oklab(0.904121 0.000171985 -0.000436769)",
+      "theme": "rgb(22, 22, 24)"
+    },
+    {
+      "test": "paper",
+      "width": 768,
+      "documentOverflow": 0,
+      "loaded": true,
+      "widthPaper": 176,
+      "heightPaper": 64,
+      "inside": true,
+      "bg": "oklab(0.904121 0.000171985 -0.000436769)",
+      "theme": "rgb(22, 22, 24)"
+    },
+    {
+      "test": "paper",
+      "width": 1440,
+      "documentOverflow": 0,
+      "loaded": true,
+      "widthPaper": 176,
+      "heightPaper": 64,
+      "inside": true,
+      "bg": "oklab(0.904121 0.000171985 -0.000436769)",
+      "theme": "rgb(22, 22, 24)"
+    },
+    {
+      "test": "legend",
+      "width": 320,
+      "documentOverflow": 0,
+      "count": 28,
+      "longest": 23,
+      "maxOver": 0,
+      "swatches": true
+    },
+    {
+      "test": "amount",
+      "width": 320,
+      "documentOverflow": 0,
+      "lines": 1,
+      "inside": true,
+      "margin": 83,
+      "overflow": 0
+    },
+    {
+      "test": "amount",
+      "width": 390,
+      "documentOverflow": 0,
+      "lines": 1,
+      "inside": true,
+      "margin": 23,
+      "overflow": 0
+    },
+    {
+      "test": "amount",
+      "width": 768,
+      "documentOverflow": 0,
+      "lines": 1,
+      "inside": true,
+      "margin": 26,
+      "overflow": 0
+    },
+    {
+      "test": "amount",
+      "width": 1440,
+      "documentOverflow": 0,
+      "lines": 1,
+      "inside": true,
+      "margin": 52,
+      "overflow": 0
+    },
+    {
+      "test": "components-menus--command-palette-open",
+      "width": 320,
+      "documentOverflow": 0,
+      "inside": true,
+      "overflow": 0,
+      "dividers": [
+        true
+      ]
+    },
+    {
+      "test": "components-pickers--select-open",
+      "width": 320,
+      "documentOverflow": 0,
+      "inside": true,
+      "overflow": 0,
+      "dividers": [
+        true
+      ]
+    }
+  ],
+  "longTagsBefore": [
+    {
+      "test": "tags",
+      "width": 320,
+      "documentOverflow": 0,
+      "max": 2712,
+      "x": 2712,
+      "len": 61,
+      "tag": [
+        467.0625,
+        -184.53125,
+        282.53125
+      ],
+      "viewport": [
+        262,
+        29,
+        291
+      ],
+      "lastLabel": [
+        340.25,
+        -65.71875,
+        274.53125
+      ],
+      "tailInView": true
+    },
+    {
+      "test": "tags",
+      "width": 390,
+      "documentOverflow": 0,
+      "max": 2642,
+      "x": 2642,
+      "len": 61,
+      "tag": [
+        467.0625,
+        -114.53125,
+        352.53125
+      ],
+      "viewport": [
+        332,
+        29,
+        361
+      ],
+      "lastLabel": [
+        340.25,
+        4.28125,
+        344.53125
+      ],
+      "tailInView": true
+    },
+    {
+      "test": "tags",
+      "width": 768,
+      "documentOverflow": 0,
+      "max": 2656,
+      "x": 2656,
+      "len": 61,
+      "tag": [
+        467.0625,
+        -116.53125,
+        350.53125
+      ],
+      "viewport": [
+        318,
+        41,
+        359
+      ],
+      "lastLabel": [
+        340.25,
+        2.28125,
+        342.53125
+      ],
+      "tailInView": true
+    },
+    {
+      "test": "tags",
+      "width": 1440,
+      "documentOverflow": 0,
+      "max": 2320,
+      "x": 2320,
+      "len": 61,
+      "tag": [
+        467.0625,
+        219.46875,
+        686.53125
+      ],
+      "viewport": [
+        654,
+        41,
+        695
+      ],
+      "lastLabel": [
+        340.25,
+        338.28125,
+        678.53125
+      ],
+      "tailInView": true
+    }
+  ],
+  "longTagsAfter": [
+    {
+      "test": "tags",
+      "width": 320,
+      "documentOverflow": 0,
+      "max": 2220,
+      "x": 2220,
+      "len": 61,
+      "tag": [
+        246,
+        37.4375,
+        283.4375
+      ],
+      "viewport": [
+        262,
+        29,
+        291
+      ],
+      "lastLabel": [
+        112.796875,
+        156.25,
+        269.046875
+      ],
+      "tailInView": true,
+      "wholeVisible": true,
+      "items": [
+        [
+          246,
+          40,
+          0
+        ],
+        [
+          246,
+          40,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          246,
+          72,
+          0
+        ],
+        [
+          246,
+          40,
+          0
+        ],
+        [
+          246,
+          40,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          246,
+          72,
+          0
+        ]
+      ]
+    },
+    {
+      "test": "tags",
+      "width": 390,
+      "documentOverflow": 0,
+      "max": 2339,
+      "x": 2339,
+      "len": 61,
+      "tag": [
+        316,
+        37.40625,
+        353.40625
+      ],
+      "viewport": [
+        332,
+        29,
+        361
+      ],
+      "lastLabel": [
+        170.484375,
+        156.21875,
+        326.703125
+      ],
+      "tailInView": true,
+      "wholeVisible": true,
+      "items": [
+        [
+          262,
+          28,
+          0
+        ],
+        [
+          254,
+          28,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          316,
+          40,
+          0
+        ],
+        [
+          262,
+          28,
+          0
+        ],
+        [
+          254,
+          28,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          316,
+          40,
+          0
+        ]
+      ]
+    },
+    {
+      "test": "tags",
+      "width": 768,
+      "documentOverflow": 0,
+      "max": 2325,
+      "x": 2325,
+      "len": 61,
+      "tag": [
+        302,
+        49.40625,
+        351.40625
+      ],
+      "viewport": [
+        318,
+        41,
+        359
+      ],
+      "lastLabel": [
+        170.484375,
+        168.21875,
+        338.703125
+      ],
+      "tailInView": true,
+      "wholeVisible": true,
+      "items": [
+        [
+          262,
+          28,
+          0
+        ],
+        [
+          254,
+          28,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          302,
+          40,
+          0
+        ],
+        [
+          262,
+          28,
+          0
+        ],
+        [
+          254,
+          28,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          302,
+          40,
+          0
+        ]
+      ]
+    },
+    {
+      "test": "tags",
+      "width": 1440,
+      "documentOverflow": 0,
+      "max": 2320,
+      "x": 2320,
+      "len": 61,
+      "tag": [
+        467.0625,
+        219.46875,
+        686.53125
+      ],
+      "viewport": [
+        654,
+        41,
+        695
+      ],
+      "lastLabel": [
+        340.25,
+        338.28125,
+        678.53125
+      ],
+      "tailInView": true,
+      "wholeVisible": true,
+      "items": [
+        [
+          262,
+          28,
+          0
+        ],
+        [
+          254,
+          28,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          467,
+          28,
+          0
+        ],
+        [
+          262,
+          28,
+          0
+        ],
+        [
+          254,
+          28,
+          0
+        ],
+        [
+          223,
+          28,
+          0
+        ],
+        [
+          236,
+          28,
+          0
+        ],
+        [
+          467,
+          28,
+          0
+        ]
+      ]
+    }
+  ]
+}

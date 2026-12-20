@@ -2,7 +2,7 @@
 
 // 买家之声各页签共用的部件（PAGE-VOC）：面板与面板标题、模块色图标签、空态、数字条、窄容器里的表格堆叠、
 // 截断的名称、环比、突增标签、最多的几类问题、每周迷你条、每周堆叠柱状图、加载占位。
-import type { LucideIcon } from "lucide-react";
+import { ArrowDownRightIcon, ArrowUpRightIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { useClamped } from "@/components/orders/order-items";
@@ -31,22 +31,23 @@ export function ToneIcon({ icon: Icon, hue = "pink", className }: { icon: Lucide
   );
 }
 
+/** 面板：卡片投影；面板里所有表格的表头统一成 12px 中等字重、36px 高 */
 export function VocPanel({ className, ...rest }: React.ComponentProps<typeof Panel>) {
-  return <Panel className={cn("min-w-0 p-4 shadow-(--aui-shadow-card) md:p-5", className)} {...rest} />;
+  return <Panel className={cn("min-w-0 p-4 shadow-(--aui-shadow-card) md:p-5 [&_thead_th]:h-9 [&_thead_th]:text-xs [&_thead_th]:font-medium", className)} {...rest} />;
 }
 
-/** 面板标题：图标签与标题同排，操作靠右；说明另起一行，限制行长 */
+/** 面板标题：图标签在左，标题与说明叠在它右侧，说明限制行长（手机上说明顶格，留出行宽）；操作靠右，放不下时折到下一行 */
 export function PanelHead({ icon, title, description, children }: { icon?: LucideIcon; title: string; description?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="mb-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
           {icon && <ToneIcon icon={icon} />}
-          <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
+          <h2 className="min-w-0 text-base leading-6 font-semibold [overflow-wrap:anywhere]">{title}</h2>
         </div>
         {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
-      {description && <p className="mt-1.5 max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground">{description}</p>}
+      {description && <p className={cn("mt-1 max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground", icon && "sm:ps-8.5")}>{description}</p>}
     </div>
   );
 }
@@ -78,9 +79,12 @@ export function ScopeTags({ items }: { items: string[] }) {
   );
 }
 
-export type Figure = { label: string; value: React.ReactNode; note: React.ReactNode; icon: LucideIcon; hue: Hue; tone?: "warn" | "error" };
+export type Figure = { label: string; value: React.ReactNode; note: React.ReactNode; icon: LucideIcon; hue: Hue; tone?: "error" };
 
-/** 数字条：一块面板里并排几个数，格与格之间用细线分开；手机上每个数一行，名称和说明在左、数字在右 */
+/**
+ * 数字条：一块面板里并排几个数，格与格之间用细线分开；每格三行（名称、数字、说明），同排各格经子网格逐行对齐。
+ * 手机上每个数一行，名称和说明在左、数字在右
+ */
 export function FigureStrip({ label, items, compact }: { label: string; items: Figure[]; compact?: boolean }) {
   return (
     <section aria-label={label} className="overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
@@ -88,17 +92,16 @@ export function FigureStrip({ label, items, compact }: { label: string; items: F
         {items.map((f) => (
           <div
             key={f.label}
-            className={cn(
-              "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 bg-card px-4 py-3 sm:block sm:px-5 sm:py-4",
+            className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 bg-card px-4 py-3 sm:row-span-3 sm:grid-cols-1 sm:grid-rows-[auto_auto_1fr] sm:items-start sm:px-5 sm:py-4 sm:supports-[grid-template-rows:subgrid]:grid-rows-subgrid",
               compact && "grid-cols-1 grid-rows-[auto_auto_1fr] items-start gap-y-0.5 px-3 max-sm:[&_dt]:gap-1.5 max-sm:[&_dt]:text-xs",
             )}
           >
-            <dt className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+            <dt className="flex items-start gap-2 text-[13px] leading-6 font-medium text-muted-foreground">
               <ToneIcon icon={f.icon} hue={f.hue} />
               {f.label}
             </dt>
-            <dd className={cn("text-2xl font-semibold tabular-nums sm:mt-2", compact ? "max-sm:text-xl" : "col-start-2 row-span-2 row-start-1")}>{f.value}</dd>
-            <dd className={cn("text-xs text-pretty tabular-nums sm:mt-1", f.tone === "warn" ? "text-(--semantic-color-feedback-warning)" : f.tone === "error" ? "text-destructive" : "text-muted-foreground")}>{f.note}</dd>
+            <dd className={cn("text-2xl leading-8 font-semibold tracking-tight tabular-nums sm:mt-1", compact ? "max-sm:text-xl" : "col-start-2 row-span-2 row-start-1 sm:col-auto sm:row-auto")}>{f.value}</dd>
+            <dd className={cn("text-xs leading-5 text-pretty tabular-nums", f.tone === "error" ? "text-destructive" : "text-muted-foreground")}>{f.note}</dd>
           </div>
         ))}
       </dl>
@@ -127,7 +130,7 @@ export const STACK_SM = {
 
 /** 堆叠时每格上方的列名；sm 对应 STACK_SM */
 export function CellLabel({ children, sm }: { children: React.ReactNode; sm?: boolean }) {
-  return <span className={cn("block text-xs text-muted-foreground", sm ? "@md:hidden" : "@3xl:hidden")}>{children}</span>;
+  return <span className={cn("block text-xs font-normal text-muted-foreground", sm ? "@md:hidden" : "@3xl:hidden")}>{children}</span>;
 }
 
 /** 名称最多两行；被截断时可聚焦，悬停或键盘聚焦弹出全名，读屏读到的始终是全名 */
@@ -146,15 +149,15 @@ export function Clip({ text, className }: { text: string; className?: string }) 
   );
 }
 
-/** 可点的名称（类别、产品、市场）：同样最多两行，截断时悬停或聚焦弹出全名 */
+/** 可点的名称（类别、产品、市场）：墨色字加一条常显的细下划线表示可点；同样最多两行，截断时悬停或聚焦弹出全名 */
 export function NameButton({ text, label, onClick }: { text: string; label: string; onClick: () => void }) {
   const { ref, clamped } = useClamped<HTMLSpanElement>(text);
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={clamped && open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <Button variant="link" className="h-auto max-w-full justify-start px-0 py-0.5 text-left whitespace-normal" aria-label={label} onClick={onClick}>
-          <span ref={ref} className="line-clamp-2 [overflow-wrap:anywhere]">
+        <Button variant="link" className="h-auto max-w-full justify-start px-0 py-0.5 text-left whitespace-normal text-foreground" aria-label={label} onClick={onClick}>
+          <span ref={ref} className="line-clamp-2 underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 [overflow-wrap:anywhere]">
             {text}
           </span>
         </Button>
@@ -164,11 +167,18 @@ export function NameButton({ text, label, onClick }: { text: string; label: stri
   );
 }
 
-/** 环比：问题变多标警示色；前一段数据不够时写「—」 */
+/** 环比：变多配上行箭头和警示色，变少配下行箭头，持平只有文字；前一段数据不够时写「—」 */
 export function Change({ total, prev, className }: { total: number; prev: number | null; className?: string }) {
   const c = change(total, prev);
   if (!c) return <span className={cn("text-muted-foreground", className)}>—</span>;
-  return <span className={cn("tabular-nums", c.up ? "text-(--semantic-color-feedback-warning)" : "text-muted-foreground", className)}>{c.text}</span>;
+  // change() 只给「是否变多」，持平靠它返回的文案认
+  const Arrow = c.up ? ArrowUpRightIcon : c.text === "持平" ? null : ArrowDownRightIcon;
+  return (
+    <span className={cn("inline-flex items-baseline gap-0.5 font-medium tabular-nums", c.up ? "text-(--console-text-warning)" : "text-muted-foreground", className)}>
+      {Arrow && <Arrow aria-hidden className="size-3.5 shrink-0 self-center" />}
+      {c.text}
+    </span>
+  );
 }
 
 /** 突增：连续两周都算标「确认」，只有最近一周标「观察」 */
@@ -176,29 +186,29 @@ export function SpikeTag({ state }: { state: "observe" | "confirm" }) {
   return state === "confirm" ? (
     <Badge variant="destructive">确认</Badge>
   ) : (
-    <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)">观察</Badge>
+    <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)">观察</Badge>
   );
 }
 
-/** 段数最多的几类问题：一类一个标签，名称在前、段数在后 */
+/** 段数最多的几类问题：一类一个标签，名称在前、段数在后；排第一的用模块色浅底，其余用中性浅底 */
 export function TopTags({ items }: { items: Array<{ name: string; count: number }> }) {
   if (!items.length) return <span className="text-muted-foreground">—</span>;
   return (
     <ul className="flex flex-wrap gap-1.5">
       {items.map((it, i) => (
-        <li key={i} className="inline-flex max-w-full items-baseline gap-1.5 rounded-sm bg-(--semantic-color-dashboard-pink-soft) px-1.5 py-0.5 text-xs">
+        <li key={i} className={cn("inline-flex max-w-full items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 text-xs", i === 0 ? "bg-(--semantic-color-dashboard-pink-soft)" : "bg-secondary")}>
           <span className="min-w-0 [overflow-wrap:anywhere]">{it.name}</span>
-          <span className="font-semibold text-(--semantic-color-dashboard-pink-text) tabular-nums">{num(it.count)}</span>
+          <span className={cn("font-medium tabular-nums", i === 0 ? "text-(--semantic-color-dashboard-pink-text)" : "text-muted-foreground")}>{num(it.count)}</span>
         </li>
       ))}
     </ul>
   );
 }
 
-/** 占比条：浅底上一段模块色，长度按最大的一项归一 */
+/** 占比条：中性浅轨上一段模块色，长度按最大的一项归一 */
 export function ShareBar({ value, max }: { value: number; max: number }) {
   return (
-    <span aria-hidden="true" className="block h-2 min-w-12 rounded-full bg-(--semantic-color-dashboard-pink-soft)">
+    <span aria-hidden="true" className="block h-1.5 min-w-12 rounded-full bg-muted">
       <span className="block h-full rounded-full bg-(--semantic-color-dashboard-pink-solid)" style={{ width: `${Math.max(4, (value / Math.max(1, max)) * 100)}%` }} />
     </span>
   );

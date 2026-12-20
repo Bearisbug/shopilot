@@ -1,0 +1,376 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-253",
+  "cases": [
+    "TC-OPS-054",
+    "TC-OPS-055",
+    "TC-OPS-051",
+    "TC-OPS-052",
+    "TC-OPS-053",
+    "TC-KB-098",
+    "TC-SET-018",
+    "TC-CONV-110",
+    "TC-OPS-050",
+    "TC-CONV-075",
+    "TC-CONV-096",
+    "TC-CONV-107",
+    "TC-CONV-108"
+  ],
+  "result": "通过",
+  "storybook": {
+    "stories": 92,
+    "screenshots": 348,
+    "viewports": 736,
+    "probePass": 733,
+    "reviewed": [
+      {
+        "scenario": "settings-invoice--overview",
+        "viewport": "768x1024",
+        "scheme": "dark",
+        "luminance": 0.74
+      },
+      {
+        "scenario": "settings-invoice--overview",
+        "viewport": "390x844",
+        "scheme": "dark",
+        "luminance": 0.74
+      },
+      {
+        "scenario": "settings-invoice--overview",
+        "viewport": "320x568",
+        "scheme": "dark",
+        "luminance": 0.74
+      }
+    ],
+    "exception": "3 个提示均为发票标志的打印纸底，按 TC-OPS-053 第 3 步核对。",
+    "layout": 776,
+    "textSamples": 92668,
+    "lowContrast": 0,
+    "overflow": 0,
+    "consoleErrors": 0
+  },
+  "application": {
+    "routes": [
+      "/quality?sample=qs-001",
+      "/knowledge?tab=review",
+      "/knowledge",
+      "/orders",
+      "/tickets",
+      "/dashboard",
+      "/today",
+      "/voc",
+      "/wb",
+      "/wb/current",
+      "/settings",
+      "/settings/invoice",
+      "/settings/notify",
+      "/settings/security",
+      "/settings/data",
+      "/settings/audit"
+    ],
+    "screenshots": 48,
+    "checks": 128,
+    "passed": 128,
+    "consoleErrors": 0
+  },
+  "chrome": {
+    "quality": {
+      "title": "review-qualityreview--overview",
+      "left": {
+        "top": 126,
+        "base": 868,
+        "y": 0,
+        "max": 1863
+      },
+      "right": {
+        "top": 126,
+        "base": 868,
+        "y": 0,
+        "max": 437
+      },
+      "leftAfter": {
+        "top": 126,
+        "base": 868,
+        "y": 1863,
+        "max": 1863
+      },
+      "rightAfter": {
+        "top": 126,
+        "base": 868,
+        "y": 0,
+        "max": 437
+      }
+    },
+    "knowledge": {
+      "title": "review-knowledgereview--overview",
+      "start": {
+        "open": false,
+        "active": false,
+        "height": 148
+      },
+      "after": {
+        "open": true,
+        "active": true,
+        "height": 275
+      },
+      "end": {
+        "open": false,
+        "active": true,
+        "height": 148
+      }
+    },
+    "viewports": 16,
+    "consoleErrors": 0
+  },
+  "affectUiCleanSource": {
+    "empty-state-clean.tsx": "c9f8ba6b99551e65bfc012d1a333c9a97f708a768f4554f5675c84da3155f0d5",
+    "card-clean.tsx": "29b957e3965d2a1ec1a2b87f19ce1151cd44e66f69f4e241692c7d71cb97aad9",
+    "badge-clean.tsx": "1b4e928a5592945a45a02de8a928fffba1c4a330a4820034ec79e41a3f7de695",
+    "avatar-clean.tsx": "5b9c102f35073d81a669042d50dd93e096b968ef6ff4f6b46d74fd3f3b3ddc15"
+  },
+  "previewZipSha256": "442e15395b79aba7359904f61e2612a731a6e2e102c2cdddb0d4d4e2d0b5fd7a",
+  "networkDelayMs": 180,
+  "timing": "从按下到选中且出现面板内容的首个采样帧。重复访问已缓存页面。",
+  "timings": [
+    {
+      "area": "buyer",
+      "medianMs": 32.5,
+      "panelMs": [
+        33,
+        33,
+        33,
+        32,
+        31,
+        32
+      ],
+      "pageRequests": 0
+    },
+    {
+      "area": "knowledge",
+      "medianMs": 34.0,
+      "panelMs": [
+        33,
+        35,
+        35,
+        36,
+        33,
+        33
+      ],
+      "pageRequests": 0
+    },
+    {
+      "area": "settings",
+      "medianMs": 40.5,
+      "panelMs": [
+        55,
+        50,
+        49,
+        48,
+        40,
+        41,
+        49,
+        33,
+        34,
+        31,
+        33,
+        29
+      ],
+      "pageRequests": 0
+    }
+  ],
+  "permissionsAndSaving": [
+    {
+      "test": "shop-scope",
+      "hover": 1,
+      "flips": 1,
+      "refresh": true,
+      "shopChanged": true,
+      "originalProducts": 3,
+      "oldContent": false
+    },
+    {
+      "test": "disabled-catalog",
+      "seeded": true,
+      "denied": true,
+      "reads": 0
+    },
+    {
+      "test": "save",
+      "put": 200,
+      "persisted": true
+    },
+    {
+      "test": "restored",
+      "ok": true
+    },
+    {
+      "test": "employee",
+      "denied": true,
+      "restrictedReads": 0
+    }
+  ],
+  "aligned": [
+    {
+      "view": "light-1440",
+      "widths": [
+        768,
+        780,
+        795,
+        800,
+        803,
+        808,
+        820,
+        832,
+        844,
+        896,
+        959,
+        960,
+        1023,
+        1024,
+        1088,
+        1098,
+        1104,
+        1110,
+        1120,
+        1152,
+        1180,
+        1280,
+        1440,
+        1920
+      ],
+      "delayMs": 3235,
+      "maxShift": 0
+    },
+    {
+      "view": "light-390",
+      "widths": [
+        320,
+        390,
+        464,
+        560
+      ],
+      "delayMs": 3060,
+      "maxShift": 0
+    },
+    {
+      "view": "dark-1440",
+      "widths": [
+        768,
+        780,
+        795,
+        800,
+        803,
+        808,
+        820,
+        832,
+        844,
+        896,
+        959,
+        960,
+        1023,
+        1024,
+        1088,
+        1098,
+        1104,
+        1110,
+        1120,
+        1152,
+        1180,
+        1280,
+        1440,
+        1920
+      ],
+      "delayMs": 3276,
+      "maxShift": 0
+    },
+    {
+      "view": "dark-390",
+      "widths": [
+        320,
+        390,
+        464,
+        560
+      ],
+      "delayMs": 3067,
+      "maxShift": 0
+    }
+  ],
+  "sampledInteractions": [
+    "buyer-no-preference",
+    "settings-no-preference",
+    "quality-no-preference",
+    "knowledge-no-preference",
+    "buyer-reduce",
+    "settings-reduce",
+    "quality-reduce",
+    "knowledge-reduce"
+  ],
+  "chatInteractions": [
+    "idle",
+    "hover",
+    "open-cached",
+    "delay-2-desktop",
+    "delay-0-phone",
+    "other-tab",
+    "delay-2-desktop-reduced",
+    "return-early"
+  ],
+  "themeChecks": [
+    {
+      "page": "theme-quality",
+      "states": 6,
+      "ok": true
+    },
+    {
+      "page": "theme-profile",
+      "states": 6,
+      "ok": true
+    },
+    {
+      "page": "theme-orders",
+      "states": 6,
+      "ok": true
+    },
+    {
+      "page": "theme-notification",
+      "states": 6,
+      "ok": true
+    }
+  ],
+  "otherChecks": [
+    "theme-1440-light-auto",
+    "theme-1440-dark-auto",
+    "theme-1440-light-dark",
+    "theme-1440-dark-light",
+    "theme-1440-dark-system",
+    "theme-768-dark-auto",
+    "theme-390-light-auto",
+    "theme-320-dark-auto",
+    "theme-1728-light-auto",
+    "theme-live",
+    "components-pagestates--overview-390",
+    "components-pagestates--overview-320",
+    "components-forms--overview-390",
+    "components-forms--overview-320",
+    "settings-merchant--overview-390",
+    "settings-merchant--overview-320",
+    "components-tabs--overview-390",
+    "components-tabs--overview-320",
+    "components-overlays--dialog-long-open-390",
+    "components-overlays--dialog-long-open-320",
+    "components-menus--command-palette-open-390",
+    "components-menus--command-palette-open-320",
+    "components-pickers--select-open-390",
+    "components-pickers--select-open-320",
+    "workbench-composer--overview-390",
+    "workbench-composer--overview-320",
+    "workbench-buyerpanel--products-390",
+    "workbench-buyerpanel--products-320",
+    "tickets-parts--overview-390",
+    "tickets-parts--overview-320",
+    "settings-invoice--overview-390",
+    "settings-invoice--overview-320"
+  ]
+}

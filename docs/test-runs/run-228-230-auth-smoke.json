@@ -1,0 +1,363 @@
+{
+  "smoke": [
+    {
+      "test": "TC-AI-001",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:15.270Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "test": "TC-AUTH-001",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:01.076Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-AUTH-004",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:08.331Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-FEISHU-005",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:15.270Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "test": "TC-FEISHU-011",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:15.270Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "test": "TC-KB-001",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:38:02.605Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "browser": "Google Chrome",
+      "pdfViewerEnabled": true
+    },
+    {
+      "test": "TC-KB-024",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:12.081Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-KB-047",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:30.637Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "test": "TC-KB-053",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:31.111Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "test": "TC-KB-058",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:43.382Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "test": "TC-KB-061",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:44.717Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-KB-066",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:35:27.872Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-KB-067",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:35:04.414Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "test": "TC-KB-068",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:38:46.623Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-KB-072",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:39:03.092Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "test": "TC-ORD-015",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:15.270Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-PERM-001",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:13.897Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-PERM-002",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:18.352Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "test": "TC-PERM-005",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:18.974Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "test": "TC-SHOP-001",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:02.304Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "test": "TC-SITE-007",
+      "result": "通过",
+      "checks": 11
+    },
+    {
+      "test": "TC-TKT-001",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:34:15.270Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "test": "TC-TODAY-001",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:20.160Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "test": "TC-TODAY-006",
+      "result": "通过",
+      "startedAt": "2026-12-15T21:37:09.846Z",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "extra": 126,
+  "clipErrors": 0,
+  "pageErrors": 0,
+  "sourceSha256": "17efd73ffbe504396a4223bfef166b818fb0290f6e8e562b232d02260dfbe808",
+  "runs": [
+    "RUN-228",
+    "RUN-229",
+    "RUN-230"
+  ],
+  "blocked": [
+    {
+      "test": "TC-AI-002",
+      "reason": "真实模型调用需要付费，本轮使用模拟模型。"
+    }
+  ],
+  "checksByArea": {
+    "SITE-007": 11,
+    "027": 64,
+    "028": 6,
+    "029": 24,
+    "030": 16,
+    "clip": 16
+  },
+  "authProbe": {
+    "login": {
+      "darkApplied": true,
+      "pass": [
+        "1440x900 light",
+        "768x1024 light",
+        "390x844 light",
+        "320x568 light",
+        "1440x900 dark",
+        "768x1024 dark",
+        "390x844 dark",
+        "320x568 dark"
+      ],
+      "fail": []
+    },
+    "signup": {
+      "darkApplied": true,
+      "pass": [
+        "1440x900 light",
+        "768x1024 light",
+        "390x844 light",
+        "320x568 light",
+        "1440x900 dark",
+        "768x1024 dark",
+        "390x844 dark",
+        "320x568 dark"
+      ],
+      "fail": []
+    }
+  }
+}

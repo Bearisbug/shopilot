@@ -1,0 +1,56 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-250",
+  "case": "TC-OPS-056",
+  "retestOf": "RUN-246",
+  "result": "通过",
+  "width": 1440,
+  "threshold": 4.5,
+  "unit": "文字与实际背景的最低对比度",
+  "checks": [
+    {
+      "scene": "review-qualityreview",
+      "label": "平台规则命中",
+      "lightMin": 6.06,
+      "darkMin": 6.21
+    },
+    {
+      "scene": "review-qualityreview",
+      "label": "AI 检查失败",
+      "lightMin": 5.38,
+      "darkMin": 8.02
+    },
+    {
+      "scene": "workbench-screen",
+      "label": "买家要求转",
+      "lightMin": 6.93,
+      "darkMin": 9.77
+    },
+    {
+      "scene": "workbench-screen",
+      "label": "时间",
+      "lightMin": 6.93,
+      "darkMin": 9.2
+    },
+    {
+      "scene": "voc-buyervoice",
+      "label": "观察",
+      "lightMin": 5.71,
+      "darkMin": 7.45
+    },
+    {
+      "scene": "stats-dashboard",
+      "label": "达标",
+      "lightMin": 5.8,
+      "darkMin": 11.3
+    },
+    {
+      "scene": "stats-today",
+      "label": "达标",
+      "lightMin": 5.8,
+      "darkMin": 11.3
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { FolderCogIcon, InfoIcon, LibraryBigIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -104,6 +104,21 @@ function useQaExtract() {
 
 const extracting = (d: Pick<KnowledgeDocument, "qaExtract">) => d.qaExtract.status === "running";
 
+/** 资料列表的查询，资料页签和指到页签时的预取共用。speculative：还没点开、提前取的那一次，请求排在页面自己的请求后面 */
+const docsListQuery = (qs: string, speculative = false) =>
+  infiniteQueryOptions({
+    queryKey: [...docsKey, qs],
+    queryFn: ({ pageParam }) => {
+      const url = `/api/v1/knowledge/documents?${qs}${pageParam ? `${qs ? "&" : ""}cursor=${encodeURIComponent(pageParam)}` : ""}`;
+      return speculative ? api.get<KnowledgeDocumentList>(url, { priority: "low" }) : api.get<KnowledgeDocumentList>(url);
+    },
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+
+/** 资料页签用到的筛选参数：地址里带着任何一个时，点开要的不是默认列表 */
+const DOC_FILTER_KEYS = ["category", "market", "state", "q"];
+
 /** 管理视图的页签：知识库原有页签加快捷回复（快捷回复只有 reception.manage 能改，其余只读） */
 type Tab = KbTab | "quick";
 
@@ -116,6 +131,17 @@ export function KnowledgePage({ me }: { me: Me }) {
   const qaDialog = useQaDialog();
   const card = useCardParams();
   const go = (t: Tab) => update({ tab: t === "qa" ? null : t }, "push");
+  const qc = useQueryClient();
+  // 指到或聚焦「资料」页签时先取默认列表第一屏，点开直接显示；只发一次、失败不重试，缓存里已有列表或预取失败过的不再取，资料页签打开后仍按自己的规则刷新。
+  // 页签由 Radix 渲染，id 以「-trigger-页签值」结尾
+  const warmDocs = (e: React.SyntheticEvent) => {
+    if (tab === "docs" || !(e.target as Element).closest('[role="tab"]')?.id.endsWith("-trigger-docs")) return;
+    const cur = new URLSearchParams(window.location.search);
+    if (DOC_FILTER_KEYS.some((k) => cur.has(k))) return;
+    const options = docsListQuery("", true);
+    const state = qc.getQueryState(options.queryKey);
+    if (state?.data === undefined && state?.status !== "error") void qc.prefetchInfiniteQuery({ ...options, retry: false });
+  };
   const TABS: Array<{ value: Tab; label: React.ReactNode }> = [
     { value: "qa", label: "问答" },
     {
@@ -149,7 +175,7 @@ export function KnowledgePage({ me }: { me: Me }) {
   ];
   return (
     <KnowledgeFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
-      <Tabs value={tab} onValueChange={(v) => go(v as Tab)} className="gap-4">
+      <Tabs value={tab} onValueChange={(v) => go(v as Tab)} onPointerOver={warmDocs} onFocus={warmDocs} className="gap-4">
         <KbTabList tabs={TABS} value={tab} label="知识库" />
         <TabsContent value="qa">
           <QaTab me={me} onNew={qaDialog.openNew} onOpen={qaDialog.openFor} />
@@ -229,10 +255,7 @@ function DocsTab({ me, onGoReview }: { me: Me; onGoReview: () => void }) {
   const waitCategories = rawCategory !== null && !categories.data && !categories.isError;
 
   const list = useInfiniteQuery({
-    queryKey: [...docsKey, qs],
-    queryFn: ({ pageParam }) => api.get<KnowledgeDocumentList>(`/api/v1/knowledge/documents?${qs}${pageParam ? `${qs ? "&" : ""}cursor=${encodeURIComponent(pageParam)}` : ""}`),
-    initialPageParam: "",
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    ...docsListQuery(qs),
     enabled: !waitCategories,
     // 有排队或解析中的资料时每 5 秒刷新（§15），标签页在后台时不刷
     refetchInterval: (q) => {

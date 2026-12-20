@@ -1,0 +1,97 @@
+{
+  "latencyMs": 180,
+  "environment": "vn-mini / Chromium / isolated / d3a70b9 + v1.60",
+  "results": [
+    {
+      "key": "kb",
+      "index": 4,
+      "i": 0,
+      "active": 227,
+      "ready": 227,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": [
+        "api knowledge/categories",
+        "api knowledge/documents"
+      ]
+    },
+    {
+      "key": "kb",
+      "index": 1,
+      "i": 1,
+      "active": 219,
+      "ready": 219,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": [
+        "api knowledge/agent-status",
+        "api products",
+        "api knowledge/cards"
+      ]
+    },
+    {
+      "key": "kb",
+      "index": 0,
+      "i": 2,
+      "active": 28,
+      "ready": 28,
+      "sel": false,
+      "forms": 1,
+      "rsc": 0,
+      "api": [
+        "api knowledge/qa"
+      ]
+    },
+    {
+      "key": "kb",
+      "index": 4,
+      "i": 3,
+      "active": 223,
+      "ready": 223,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": []
+    },
+    {
+      "key": "kb",
+      "index": 1,
+      "i": 4,
+      "active": 218,
+      "ready": 218,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": []
+    },
+    {
+      "key": "kb",
+      "index": 0,
+      "i": 5,
+      "active": 31,
+      "ready": 31,
+      "sel": false,
+      "forms": 1,
+      "rsc": 0,
+      "api": []
+    },
+    {
+      "key": "tickets",
+      "active": 239,
+      "rsc": 1,
+      "req": [
+        "api tickets"
+      ]
+    },
+    {
+      "key": "orders",
+      "active": 223,
+      "rsc": 1,
+      "req": [
+        "api orders"
+      ]
+    }
+  ]
+}

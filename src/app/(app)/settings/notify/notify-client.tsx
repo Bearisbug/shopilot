@@ -1,20 +1,21 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, ShieldCheckIcon } from "lucide-react";
+import { BellRingIcon, CheckIcon, ShieldCheckIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { NotificationRuleRow, NotificationRules } from "@/contracts/settings";
 import { PageActions } from "@/components/shell/app-shell";
-import { ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
+import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
+import { CardContent } from "@/components/ui/card-clean";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errorText } from "@/lib/api";
-import { SettingsFrame } from "../settings-frame";
+import { SettingsCard, SettingsFrame, settingsReads } from "../settings-frame";
 import { FeishuSection } from "./feishu-section";
 
 const EVENT_TEXT: Record<NotificationRuleRow["event"], { label: string; desc: string }> = {
@@ -31,38 +32,39 @@ const EVENT_TEXT: Record<NotificationRuleRow["event"], { label: string; desc: st
 };
 
 export function NotifyClient({ me }: { me: Me }) {
-  const rules = useQuery({ queryKey: ["notification-rules"], queryFn: () => api.get<NotificationRules>("/api/v1/notification-rules") });
+  const rules = useQuery(settingsReads.notificationRules.query);
   const facts = rules.data
     ? `通知规则 ${rules.data.rules.length} 条 · 站内开 ${rules.data.rules.filter((r) => r.inApp).length} 条 · 邮件开 ${rules.data.rules.filter((r) => r.email).length} 条`
     : undefined;
   return (
     <SettingsFrame me={me} facts={facts}>
       {rules.isError ? (
-        <Panel>
-          <ErrorState error={rules.error} onRetry={() => rules.refetch()} />
-        </Panel>
+        <SettingsCard>
+          <CardContent className="text-sm">
+            <ErrorState error={rules.error} onRetry={() => rules.refetch()} />
+          </CardContent>
+        </SettingsCard>
       ) : !rules.data ? (
-        <Panel>
+        <SettingsCard>
           <LoadingRows rows={9} />
-        </Panel>
+        </SettingsCard>
       ) : (
         <RulesEditor key={JSON.stringify(rules.data.rules)} saved={rules.data.rules} />
       )}
       <FeishuSection tz={me.active.timezone} />
-      <Panel>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold">我的通知</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">浏览器桌面通知与提示音只对你自己生效，在账号安全页设置</p>
-          </div>
+      <SettingsCard
+        icon={UserRoundIcon}
+        title="我的通知"
+        description="浏览器桌面通知与提示音只对你自己生效，在账号安全页设置"
+        wideAction={
           <Button asChild variant="outline" size="sm">
             <Link href="/account/security">
               <ShieldCheckIcon />
               去账号安全
             </Link>
           </Button>
-        </div>
-      </Panel>
+        }
+      />
     </SettingsFrame>
   );
 }
@@ -84,42 +86,44 @@ function RulesEditor({ saved }: { saved: NotificationRuleRow[] }) {
   const set = (event: string, key: "inApp" | "email", value: boolean) => setRows((prev) => prev.map((r) => (r.event === event ? { ...r, [key]: value } : r)));
 
   return (
-    <Panel>
+    <SettingsCard icon={BellRingIcon} title="通知规则" description="站内通知进右上角铃铛；邮件写入发件箱。同一事件 10 分钟内不重复提醒同一个人。">
       <PageActions>
         <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? <Spinner /> : <CheckIcon />}
           保存
         </Button>
       </PageActions>
-      <PanelHeader title="通知规则" description="站内通知进右上角铃铛；邮件写入发件箱。同一事件 10 分钟内不重复提醒同一个人。" />
-      <Table className="border-t border-border">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="pl-0">事件</TableHead>
-            <TableHead className="w-16 text-center sm:w-20">站内</TableHead>
-            <TableHead className="w-16 pr-0 text-center sm:w-20">邮件</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r) => {
-            const text = EVENT_TEXT[r.event] ?? { label: `未知（${r.event}）`, desc: "" };
-            return (
-              <TableRow key={r.event}>
-                <TableCell className="py-3 pl-0 whitespace-normal">
-                  <p className="font-medium">{text.label}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">{text.desc}</p>
-                </TableCell>
-                <TableCell className="text-center">
-                  <Switch checked={r.inApp} onCheckedChange={(v) => set(r.event, "inApp", v)} aria-label={`${text.label} · 站内`} />
-                </TableCell>
-                <TableCell className="pr-0 text-center">
-                  <Switch checked={r.email} onCheckedChange={(v) => set(r.event, "email", v)} aria-label={`${text.label} · 邮件`} />
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Panel>
+      <CardContent className="text-sm">
+        {/* 两列开关各占等宽的一列，表头是小号的列名，和开关上下对齐 */}
+        <Table className="border-t border-border">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="h-9 pl-0 text-xs font-medium">事件</TableHead>
+              <TableHead className="h-9 w-16 text-center text-xs font-medium sm:w-20">站内</TableHead>
+              <TableHead className="h-9 w-16 pr-0 text-center text-xs font-medium sm:w-20">邮件</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => {
+              const text = EVENT_TEXT[r.event] ?? { label: `未知（${r.event}）`, desc: "" };
+              return (
+                <TableRow key={r.event}>
+                  <TableCell className="py-3 pl-0 whitespace-normal">
+                    <p className="font-medium">{text.label}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">{text.desc}</p>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Switch checked={r.inApp} onCheckedChange={(v) => set(r.event, "inApp", v)} aria-label={`${text.label} · 站内`} />
+                  </TableCell>
+                  <TableCell className="pr-0 text-center">
+                    <Switch checked={r.email} onCheckedChange={(v) => set(r.event, "email", v)} aria-label={`${text.label} · 邮件`} />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </SettingsCard>
   );
 }

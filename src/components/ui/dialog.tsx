@@ -88,8 +88,9 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        data-close-button={showCloseButton ? "" : undefined}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-full max-w-[calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right)))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-float p-4 text-sm text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] sm:max-w-sm",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-full max-w-[calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right)))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-field p-4 text-sm text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] sm:max-w-sm",
           overlay.className
         )}
         {...props}
@@ -161,8 +162,10 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
+      // 右上角有关闭按钮时标题右侧让出 2rem，长标题不排到按钮底下。选择器整体包在 :where 里、不加优先级：
+      // 标题自带的 pr-*、sr-only 照常生效；所在 DialogHeader 已写 pr-* 的不再让一次
       className={cn(
-        "text-lg leading-snug font-semibold",
+        "text-lg leading-snug font-semibold [:where([data-close-button]_&:not([data-slot=dialog-header][class*='pr-']_*))]:pr-8",
         className
       )}
       {...props}

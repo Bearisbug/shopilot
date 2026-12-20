@@ -1,0 +1,81 @@
+{
+  "environment": "vn-mini · isolated Shopilot · synthetic merchant · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "storybookSha256": "d69215df649d56c47314b4793cee300e45e9e33cfa5c227d6e4b385e896b7ae0",
+  "case": "TC-OPS-052",
+  "retestOf": 236,
+  "unit": "CSS px",
+  "scenes": [
+    {
+      "id": "tickets-parts--overview",
+      "width": 390,
+      "height": 844,
+      "over": 0
+    },
+    {
+      "id": "tickets-parts--overview",
+      "width": 320,
+      "height": 568,
+      "over": 0
+    },
+    {
+      "id": "components-overlays--dialog-long-open",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "titleClearance": 14.5
+    },
+    {
+      "id": "components-overlays--dialog-long-open",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "titleClearance": 15
+    },
+    {
+      "id": "workbench-composer--overview",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "draft": [
+        2,
+        2
+      ],
+      "touch": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "id": "workbench-composer--overview",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "draft": [
+        2,
+        2
+      ],
+      "touch": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "id": "workbench-buyerpanel--products",
+      "width": 390,
+      "height": 844,
+      "over": 0
+    },
+    {
+      "id": "workbench-buyerpanel--products",
+      "width": 320,
+      "height": 568,
+      "over": 0
+    }
+  ]
+}

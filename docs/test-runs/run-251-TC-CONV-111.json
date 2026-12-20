@@ -1,0 +1,171 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-251",
+  "case": "TC-CONV-111",
+  "retestOf": "RUN-247",
+  "result": "通过",
+  "sequence": [
+    "改前",
+    "改后",
+    "改前",
+    "改后"
+  ],
+  "delayMs": 180,
+  "unit": "右栏切换六次的额外会话页面请求数及每次切换耗时",
+  "checks": [
+    [
+      {
+        "entry": "clicked",
+        "extraRequests": 2,
+        "milliseconds": [
+          31,
+          29,
+          36,
+          36,
+          35,
+          36
+        ]
+      },
+      {
+        "entry": "direct",
+        "extraRequests": 0,
+        "milliseconds": [
+          32,
+          25,
+          28,
+          33,
+          33,
+          30
+        ]
+      },
+      {
+        "entry": "hovered",
+        "extraRequests": 4,
+        "milliseconds": [
+          37,
+          35,
+          36,
+          31,
+          35,
+          33
+        ]
+      }
+    ],
+    [
+      {
+        "entry": "clicked",
+        "extraRequests": 0,
+        "milliseconds": [
+          35,
+          35,
+          42,
+          35,
+          34,
+          39
+        ]
+      },
+      {
+        "entry": "direct",
+        "extraRequests": 0,
+        "milliseconds": [
+          30,
+          31,
+          31,
+          34,
+          32,
+          31
+        ]
+      },
+      {
+        "entry": "hovered",
+        "extraRequests": 0,
+        "milliseconds": [
+          32,
+          33,
+          33,
+          34,
+          32,
+          32
+        ]
+      }
+    ],
+    [
+      {
+        "entry": "clicked",
+        "extraRequests": 2,
+        "milliseconds": [
+          35,
+          36,
+          42,
+          41,
+          36,
+          36
+        ]
+      },
+      {
+        "entry": "direct",
+        "extraRequests": 0,
+        "milliseconds": [
+          30,
+          35,
+          33,
+          36,
+          37,
+          37
+        ]
+      },
+      {
+        "entry": "hovered",
+        "extraRequests": 4,
+        "milliseconds": [
+          34,
+          35,
+          33,
+          35,
+          34,
+          35
+        ]
+      }
+    ],
+    [
+      {
+        "entry": "clicked",
+        "extraRequests": 0,
+        "milliseconds": [
+          35,
+          31,
+          38,
+          33,
+          29,
+          31
+        ]
+      },
+      {
+        "entry": "direct",
+        "extraRequests": 0,
+        "milliseconds": [
+          32,
+          32,
+          32,
+          31,
+          33,
+          31
+        ]
+      },
+      {
+        "entry": "hovered",
+        "extraRequests": 0,
+        "milliseconds": [
+          33,
+          33,
+          31,
+          36,
+          33,
+          37
+        ]
+      }
+    ]
+  ]
+}

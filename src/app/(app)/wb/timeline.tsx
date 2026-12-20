@@ -6,7 +6,6 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "r
 import { toast } from "sonner";
 import type { BuyerOrder, DraftItem, FaqRecord, FaqRecordItem, MessageItem, ProductCardInfo } from "@/contracts/conversations";
 import { STATUS_GROUP_LABEL, type StatusGroup } from "@/contracts/orders";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -312,7 +311,7 @@ export function Timeline({
               <div ref={moreRef} className="flex flex-col items-center gap-1.5">
                 {loadError && !loadingMore ? (
                   <>
-                    <p className="text-xs text-foreground/65">更早的消息没加载出来</p>
+                    <p className="text-xs text-muted-foreground">更早的消息没加载出来</p>
                     <Button variant="outline" size="xs" onClick={loadMore}>
                       重试
                     </Button>
@@ -329,10 +328,13 @@ export function Timeline({
               const groupEnd = i === messages.length - 1 || !joined[i + 1];
               const row = <MessageRow m={m} ctx={ctx} onRetry={onRetry} retrying={retryingId === m.id} groupEnd={groupEnd} />;
               return (
-                <div key={m.id} className={cn("flex flex-col gap-3", joined[i] && i !== unreadAt ? "mt-1" : "mt-5 first:mt-0")}>
+                // 组内相邻两条间距 2px，组与组之间 12px
+                <div key={m.id} className={cn("flex flex-col gap-3", joined[i] && i !== unreadAt ? "mt-0.5" : "mt-3 first:mt-0")}>
                   {sep && (
-                    <p className="my-1 self-center rounded-full bg-foreground/5 px-2.5 py-0.5 text-xs text-foreground/65 tabular-nums">
+                    <p className="my-1 flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
+                      <span aria-hidden className="h-(--semantic-layout-hairline) flex-1 bg-foreground/8" />
                       {dayLabel(m.sentAt, tz, now)}
+                      <span aria-hidden className="h-(--semantic-layout-hairline) flex-1 bg-foreground/8" />
                     </p>
                   )}
                   {i === unreadAt && <UnreadDivider count={unseen} />}
@@ -340,7 +342,8 @@ export function Timeline({
                     {select ? (
                       <div className="flex items-start gap-2">
                         <Checkbox
-                          className="mt-2"
+                          // 与消息首行文字的中线对齐：气泡和卡片首行中线在 23px 上下，居中的系统提示在 10px
+                          className={m.senderRole === "system" && !solo(m) ? "mt-0.5" : "mt-3.5"}
                           checked={select.picked.has(m.id)}
                           disabled={!select.picked.has(m.id) && select.full}
                           onCheckedChange={() => select.toggle(m.id)}
@@ -373,7 +376,7 @@ export function Timeline({
             <Button
               size="icon"
               variant="outline"
-              className="absolute right-4 bottom-3 rounded-full bg-card shadow-sm animate-in fade-in zoom-in-90 motion-reduce:zoom-in-100"
+              className="absolute right-4 bottom-3 rounded-full bg-card shadow-float animate-in fade-in zoom-in-90 motion-reduce:zoom-in-100"
               aria-label={unseen ? `回到最新消息，有 ${unseen} 条新消息` : "回到最新消息"}
               onClick={toLatest}
             >
@@ -441,11 +444,12 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
     const zh = platformNoticeText(m.text);
     if (zh) {
       return (
-        <div className="flex flex-col items-center gap-0.5 self-center px-6 text-center text-xs [overflow-wrap:anywhere]">
-          <p className="font-medium text-(--semantic-color-text-secondary)">
-            {zh} · <span className="tabular-nums">{time}</span>
+        // 两行同用辅助文字色（对底色 4.5:1 以上），轻重靠字重分：中文说明加粗，时间与平台原文用常规字重
+        <div className="flex flex-col items-center gap-0.5 self-center px-6 text-center text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="font-medium">
+            {zh} · <span className="font-normal tabular-nums">{time}</span>
           </p>
-          <p lang="en" className="text-muted-foreground">
+          <p lang="en">
             <span className="mr-1 font-medium">原文</span>
             {m.text}
           </p>
@@ -473,19 +477,20 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
         </Bubble>
       )}
       {caption && (
-        <Bubble m={m} className="mt-1" joinedBelow={!groupEnd}>
+        <Bubble m={m} className="mt-0.5" joinedBelow={!groupEnd}>
           <span data-search-text className="whitespace-pre-wrap">
             <Linked text={caption} />
           </span>
         </Bubble>
       )}
       {(groupEnd || (ours && m.sendStatus !== null && m.sendStatus !== "sent")) && (
-        <span className="mt-1.5 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+        // 发送人加粗、时间和状态用常规字重；名字太长时在这一行里折行，时间和状态不被挤出去
+        <span className={cn("mt-1 flex max-w-full flex-wrap items-center gap-x-1.5 px-1 text-xs text-muted-foreground", ours && "justify-end")}>
           {m.senderRole === "ai" && <AiTag />}
-          {ours && m.senderName && m.senderRole !== "ai" && <span>{m.senderName}</span>}
-          <span className="tabular-nums">{time}</span>
+          {ours && m.senderName && m.senderRole !== "ai" && <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{m.senderName}</span>}
+          <span className="shrink-0 tabular-nums">{time}</span>
           {ours && m.sendStatus && (
-            <span className={cn(m.sendStatus === "failed" && "font-medium text-destructive")}>
+            <span className={cn("shrink-0 whitespace-nowrap", m.sendStatus === "failed" && "font-medium text-destructive")}>
               · {STATUS_TEXT[m.sendStatus]}
             </span>
           )}
@@ -505,24 +510,24 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
 }
 
 /**
- * 聊天气泡：对方在左，白底加细描边；我方在右，浅蓝底、不描边。发送方一侧的上角收小，下面还接着同组消息时（joinedBelow）这一侧的下角也收小。
- * 双语消息外语原句在上、退一档显示，分隔线下面是中文：买家消息的中文是译文（标来源），我方消息的中文是发送前写的原文
+ * 聊天气泡：对方在左，面板底色加细描边；我方在右，浅蓝底配同色细边。发送方一侧的上角收小，下面还接着同组消息时（joinedBelow）这一侧的下角也收小。
+ * 双语消息正文在上，细线下面是中文。原文用主色，译文和来源小签退一档：买家消息的正文是原文、中文是译文（标来源）；
+ * 我方消息带「原文」时，正文是发出去的译文，中文是发送前写的原文
  */
 function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; className?: string; joinedBelow?: boolean; children: React.ReactNode }) {
   const ours = m.direction === "out";
-  const zh = m.translation ?? m.originalText;
   return (
     <div
       className={cn(
         "max-w-full min-w-0 rounded-xl border px-3.5 py-2.5 text-sm leading-6 text-foreground [overflow-wrap:anywhere]",
-        ours ? "rounded-tr-sm border-transparent bg-(--semantic-color-dashboard-blue-soft)" : "rounded-tl-sm border-border bg-card shadow-field",
-        joinedBelow && (ours ? "rounded-br-md" : "rounded-bl-md"),
+        ours ? "rounded-tr-sm border-(--semantic-color-dashboard-blue-strong) bg-(--semantic-color-dashboard-blue-soft)" : "rounded-tl-sm border-foreground/8 bg-card shadow-field",
+        joinedBelow && (ours ? "rounded-br-sm" : "rounded-bl-sm"),
         className,
       )}
     >
-      {zh ? <div className="text-foreground/70">{children}</div> : children}
+      {m.originalText ? <div className="text-muted-foreground">{children}</div> : children}
       {m.translation && (
-        <ZhLine icon={LanguagesIcon} label={`译 · ${m.translationSource === "platform" ? "Shopee" : "Shopilot"}`}>
+        <ZhLine icon={LanguagesIcon} label={`译 · ${m.translationSource === "platform" ? "Shopee" : "Shopilot"}`} weak>
           {m.translation}
         </ZhLine>
       )}
@@ -535,16 +540,25 @@ function Bubble({ m, className, joinedBelow, children }: { m: MessageItem; class
   );
 }
 
-/** 双语气泡分隔线下的中文：来源标签在前，正文用主色字 */
-function ZhLine({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string }>; label: string; children: string }) {
+/** 双语气泡细线下的中文：来源小签浮在首行右端，正文和上面的句子左缘对齐；weak 时整行退一档 */
+function ZhLine({ icon, label, weak, children }: { icon: React.ComponentType<{ className?: string }>; label: string; weak?: boolean; children: string }) {
   return (
-    <p lang="zh-CN" className="mt-2 border-t border-foreground/10 pt-2 leading-6 whitespace-pre-wrap">
-      <Badge variant="secondary" className="mr-1.5 gap-1 bg-foreground/6 align-[0.0625rem] font-medium text-foreground/65">
-        <Icon className="size-3" aria-hidden="true" />
+    <p lang="zh-CN" className={cn("mt-2 flow-root border-t border-foreground/8 pt-2 leading-6 whitespace-pre-wrap", weak && "text-muted-foreground")}>
+      <SourceTag icon={icon} className="float-end ms-3 h-6">
         {label}
-      </Badge>
+      </SourceTag>
       <span data-search-text>{children}</span>
     </p>
+  );
+}
+
+/** 译文、原文的来源小签：不铺底的小字，图标只作装饰；读屏和文档顺序里它仍在正文前面 */
+function SourceTag({ icon: Icon, className, children }: { icon: React.ComponentType<{ className?: string }>; className?: string; children: React.ReactNode }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground", className)}>
+      <Icon className="size-3 shrink-0 text-(--semantic-color-text-secondary)" aria-hidden="true" />
+      {children}
+    </span>
   );
 }
 
@@ -564,31 +578,40 @@ function Linked({ text }: { text: string }) {
 }
 
 // 卡片宽度随对话栏自适应：首选 30rem，放不下时占满消息列（消息列宽度见 MessageRow）
-const CARD_CLASS = "flex w-120 max-w-full items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-left shadow-field";
-// 卡片只给标题前的图标上色，卡面保持白底：订单青绿、物流蓝、退货退款橙、优惠券琥珀
+const CARD_CLASS = "flex w-120 max-w-full items-center gap-3 rounded-xl border border-foreground/8 bg-card px-3.5 py-3 text-left shadow-field";
+// 卡面保持面板底色，只有标题前的图标块带浅彩底和同色图标：订单青绿、物流蓝、退货退款橙、优惠券琥珀
 const CARD_TONE = {
-  order: "text-(--semantic-color-dashboard-teal-text)",
-  logistics: "text-(--semantic-color-dashboard-blue-text)",
-  refund: "text-(--semantic-color-dashboard-orange-text)",
-  coupon: "text-(--semantic-color-dashboard-amber-text)",
-  plain: "text-foreground/60",
+  order: "bg-(--semantic-color-dashboard-teal-soft) text-(--semantic-color-dashboard-teal-text)",
+  logistics: "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)",
+  refund: "bg-(--semantic-color-dashboard-orange-soft) text-(--semantic-color-dashboard-orange-text)",
+  coupon: "bg-(--semantic-color-dashboard-amber-soft) text-(--semantic-color-dashboard-amber-text)",
+  plain: "bg-muted text-muted-foreground",
 } as const;
 type CardTone = keyof typeof CARD_TONE;
 
+/** 卡片标题前的图标块。md = 32px（单行卡），sm = 24px（带明细的卡的标题行） */
+function CardIcon({ icon: Icon, tone, size = "sm" }: { icon: React.ComponentType<{ className?: string }>; tone: CardTone; size?: "sm" | "md" }) {
+  return (
+    <span className={cn("grid shrink-0 place-items-center", size === "md" ? "size-8 rounded-md" : "size-6 rounded-sm", CARD_TONE[tone])}>
+      <Icon className={size === "md" ? "size-4" : "size-3.5"} />
+    </span>
+  );
+}
+
 /** 卡片消息：标题一行，下面每个非空的 sub 各占一行；带 link 时整张卡片在新标签页打开链接 */
-function CardBox({ icon: Icon, tone = "plain", title, sub = [], link = null }: { icon: React.ComponentType<{ className?: string }>; tone?: CardTone; title: string; sub?: Array<string | null | undefined>; link?: CardLink | null }) {
+function CardBox({ icon, tone = "plain", title, sub = [], link = null }: { icon: React.ComponentType<{ className?: string }>; tone?: CardTone; title: string; sub?: Array<string | null | undefined>; link?: CardLink | null }) {
   const body = (
     <>
-      <Icon className={cn("size-5 shrink-0", CARD_TONE[tone])} />
+      <CardIcon icon={icon} tone={tone} size="md" />
       <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">
-        <span className="block font-medium tabular-nums">{title}</span>
+        <span className="block text-sm leading-5 font-medium tabular-nums">{title}</span>
         {sub.filter(Boolean).map((line, i) => (
-          <span key={i} className="block text-foreground/65">
+          <span key={i} className="block text-muted-foreground">
             {line}
           </span>
         ))}
       </span>
-      {link && <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      {link && <ExternalLinkIcon className="size-4 shrink-0 text-(--semantic-color-text-secondary)" aria-hidden="true" />}
     </>
   );
   if (!link) return <div className={CARD_CLASS}>{body}</div>;
@@ -636,9 +659,9 @@ function ProductCardBody({ productId, info, fallbackName, platform }: { productI
         <span ref={titleRef} className="line-clamp-2 text-sm leading-snug font-medium [overflow-wrap:anywhere]">
           {title}
         </span>
-        <span className={cn("mt-1 block truncate text-xs tabular-nums", price ? "font-medium text-foreground/80" : "text-muted-foreground")}>{price ?? "商品卡片"}</span>
+        <span className={cn("mt-1 block truncate text-xs tabular-nums", price ? "font-medium text-foreground" : "text-muted-foreground")}>{price ?? "商品卡片"}</span>
       </span>
-      {info?.url && <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      {info?.url && <ExternalLinkIcon className="size-4 shrink-0 text-(--semantic-color-text-secondary)" aria-hidden="true" />}
     </>
   );
   if (!info?.url) return <div className={CARD_CLASS}>{body}</div>;
@@ -656,20 +679,21 @@ function ProductCardBody({ productId, info, fallbackName, platform }: { productI
 }
 
 /** 订单、物流、退货退款卡：标题一行，订单商品明细，底部补充信息；整张卡片在新标签页打开卖家后台的订单页。订单镜像里没有这单时退回只有标题的卡片 */
-const STACK_CLASS = "flex w-120 max-w-full flex-col gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left shadow-field";
-const STACK_HEAD = "flex items-center gap-1.5 text-xs font-medium tabular-nums";
+const STACK_CLASS = "flex w-120 max-w-full flex-col gap-2.5 rounded-xl border border-foreground/8 bg-card px-3.5 py-3 text-left shadow-field";
+// 标题比明细高一档：14px 加粗，前面是图标块
+const STACK_HEAD = "flex items-center gap-2 text-sm leading-5 font-medium tabular-nums";
 
 /**
  * 卡片里有「还有 N 件」按钮与可聚焦的商品名，整张卡片不能套成一个链接：键盘与读屏经标题行的链接打开，
  * 卡片其余位置的点击转给这个链接；点到卡片里的按钮由按钮自己处理，拖选文字不算点击。
  */
-function StackCard({ icon: Icon, tone, title, link, children }: { icon: React.ComponentType<{ className?: string }>; tone: CardTone; title: string; link: CardLink | null; children: React.ReactNode }) {
+function StackCard({ icon, tone, title, link, children }: { icon: React.ComponentType<{ className?: string }>; tone: CardTone; title: string; link: CardLink | null; children: React.ReactNode }) {
   const linkRef = useRef<HTMLAnchorElement>(null);
   const head = (
     <>
-      <Icon className={cn("size-4 shrink-0", CARD_TONE[tone])} />
+      <CardIcon icon={icon} tone={tone} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{title}</span>
-      {link && <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      {link && <ExternalLinkIcon className="size-4 shrink-0 text-(--semantic-color-text-secondary)" aria-hidden="true" />}
     </>
   );
   if (!link)
@@ -700,7 +724,7 @@ function CardFoot({ lines, title }: { lines: Array<string | null | undefined>; t
   const shown = lines.filter(Boolean);
   if (!shown.length) return null;
   return (
-    <span title={title} className="border-t border-border pt-2 text-xs leading-5 text-foreground/70 [overflow-wrap:anywhere]">
+    <span title={title} className="border-t border-foreground/8 pt-2 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
       {shown.map((line, i) => (
         <span key={i} className="block tabular-nums">
           {line}
@@ -718,10 +742,10 @@ function OrderCard({ orderId, order, link, platform }: { orderId: string; order:
   return (
     <StackCard icon={PackageIcon} tone="order" title={`订单 ${orderId}`} link={link}>
       <OrderItems items={order.items} currency={order.currency} />
-      {/* 状态在左、合计在右；放不下时合计整段换到下一行，金额不截断 */}
-      <span title={order.status} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-t border-border pt-2 text-xs leading-5 [overflow-wrap:anywhere]">
-        <span className="min-w-0 text-foreground/70">当前：{label}</span>
-        <span className="font-semibold whitespace-nowrap tabular-nums">合计 {money(order.total, order.currency)}</span>
+      {/* 状态在左、合计在右；放不下时合计整段换到下一行，金额不截断。合计是这张卡要读的数，比状态高一档 */}
+      <span title={order.status} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-t border-foreground/8 pt-2 text-xs leading-5 [overflow-wrap:anywhere]">
+        <span className="min-w-0 text-muted-foreground">当前：{label}</span>
+        <span className="text-sm leading-5 font-semibold whitespace-nowrap tabular-nums">合计 {money(order.total, order.currency)}</span>
       </span>
     </StackCard>
   );
@@ -787,11 +811,11 @@ function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
   return (
     <div className={STACK_CLASS}>
       <p className={STACK_HEAD}>
-        <BotMessageSquareIcon className="size-4 shrink-0 text-foreground/60" aria-hidden="true" />
+        <CardIcon icon={BotMessageSquareIcon} tone="plain" />
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          常见问题记录<span className="font-normal text-foreground/65"> · Shopee 商店 AI 助手</span>
+          常见问题记录<span className="text-xs font-normal text-muted-foreground"> · Shopee 商店 AI 助手</span>
         </span>
-        {count > 0 && <span className="shrink-0 font-normal text-foreground/65">{count} 条</span>}
+        {count > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground">{count} 条</span>}
       </p>
       {record.status === "pending" ? (
         <div role="status" aria-label="正在从 Shopee 拉取常见问题记录" className="flex flex-col gap-2">
@@ -799,21 +823,21 @@ function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
           <Skeleton className="h-4 w-1/2 bg-muted motion-reduce:animate-none" />
         </div>
       ) : items.length === 0 ? (
-        <p className="text-xs text-foreground/65">没有取到记录内容，请到 Shopee 卖家中心查看</p>
+        <p className="text-xs text-muted-foreground">没有取到记录内容，请到 Shopee 卖家中心查看</p>
       ) : (
         <>
-          <ol id={listId} className="flex flex-col divide-y divide-border">
+          <ol id={listId} className="flex flex-col divide-y divide-foreground/8">
             {shown.map((x) => (
-              <li key={x.id} className="flex flex-col gap-0.5 py-1.5 first:pt-0 last:pb-0">
+              <li key={x.id} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
                 <span className="text-xs text-muted-foreground">
-                  {FAQ_ROLE[x.role]} · <span className="tabular-nums">{inTz(x.sentAt, tz, "HH:mm")}</span>
+                  <span className="font-medium">{FAQ_ROLE[x.role]}</span> · <span className="tabular-nums">{inTz(x.sentAt, tz, "HH:mm")}</span>
                 </span>
-                <span className={cn("text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", x.kind !== "text" && "text-foreground/65")}>{faqItemText(x)}</span>
+                <span className={cn("text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", x.kind !== "text" && "text-muted-foreground")}>{faqItemText(x)}</span>
                 {x.translation && (
-                  <span className="text-xs leading-5 text-foreground/70 [overflow-wrap:anywhere]">
-                    <Badge variant="outline" className="mr-1.5 font-normal text-muted-foreground">
+                  <span className="flow-root text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+                    <SourceTag icon={LanguagesIcon} className="float-end ms-3 h-5">
                       译 · {x.translationSource === "shopilot" ? "Shopilot" : "Shopee"}
-                    </Badge>
+                    </SourceTag>
                     {x.translation}
                   </span>
                 )}
@@ -856,7 +880,7 @@ function ChatImage({ id, url, width, height, ctx }: { id: string; url: string; w
         height={height}
         unoptimized
         onError={() => ctx.markFailed(id)}
-        className="h-auto max-w-full rounded-xl border border-border object-cover"
+        className="h-auto max-w-full rounded-xl border border-foreground/8 object-cover"
         style={fitBox(width, height, THUMB_W, THUMB_H)}
       />
     </button>
@@ -887,7 +911,7 @@ function ChatVideo({ id, url, cover, width, height, duration, ctx }: { id: strin
       aria-label={duration ? `播放视频，时长 ${Math.round(duration)} 秒` : "播放视频"}
       aria-haspopup="dialog"
       onClick={(e) => ctx.openMedia(id, e.currentTarget)}
-      className="focus-ring relative block max-w-full overflow-hidden rounded-xl border border-border bg-(--semantic-color-surface-inverse)"
+      className="focus-ring relative block max-w-full overflow-hidden rounded-xl border border-foreground/8 bg-(--semantic-color-surface-inverse)"
       style={fitBox(box.w, box.h, THUMB_W, THUMB_H)}
     >
       {cover && !coverFailed ? (
@@ -961,7 +985,7 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
     case "sticker": {
       // 早先入库的贴纸没有地址，只能显示文字
       const url = typeof p.url === "string" ? p.url : null;
-      return url ? <ChatSticker id={m.id} url={url} width={Number(p.width) || STICKER_MAX} height={Number(p.height) || STICKER_MAX} ctx={ctx} /> : <span className="text-foreground/65">[表情]</span>;
+      return url ? <ChatSticker id={m.id} url={url} width={Number(p.width) || STICKER_MAX} height={Number(p.height) || STICKER_MAX} ctx={ctx} /> : <span className="text-muted-foreground">[表情]</span>;
     }
     case "video": {
       const url = typeof p.url === "string" ? p.url : null;
@@ -972,15 +996,16 @@ function Content({ m, ctx }: { m: MessageItem; ctx: Ctx }) {
       );
     }
     default:
-      return <span className="text-foreground/65">{m.text ?? "[这类消息请到平台后台查看]"}</span>;
+      return <span className="text-muted-foreground">{m.text ?? "[这类消息请到平台后台查看]"}</span>;
   }
 }
 
 /** 影子回复：只给管理员、组长，折叠只读（REQ-AI-001）；不是商户语言时原文下方带译文，「复制」复制原文（REQ-AI-007） */
 function ShadowDraft({ d, tz }: { d: DraftItem; tz: string }) {
   return (
-    <details className="max-w-[min(85%,42rem)] self-end rounded-xl border border-dashed border-(--semantic-color-dashboard-cyan-solid)/60 bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]">
-      <summary className="focus-ring cursor-pointer rounded-sm text-xs leading-5 text-foreground/70">
+    // 虚线框表示没发出去；框里的「复制」不再加边框，-ms-2 抵消按钮的左内边距，文字和正文左缘对齐
+    <details className="max-w-[min(85%,42rem)] self-end rounded-xl rounded-tr-sm border border-dashed border-(--semantic-color-dashboard-cyan-solid)/60 bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]">
+      <summary className="focus-ring cursor-pointer rounded-sm text-xs leading-5 text-muted-foreground">
         <AiTag className="mr-1.5 align-middle" />
         AI 影子回复（未发送）·{" "}
         <span className="whitespace-nowrap">
@@ -990,10 +1015,10 @@ function ShadowDraft({ d, tz }: { d: DraftItem; tz: string }) {
       </summary>
       <p className="mt-2 leading-6 whitespace-pre-wrap">{d.text}</p>
       {d.translation && (
-        <p className="mt-2 border-t border-foreground/10 pt-2 text-xs leading-5 whitespace-pre-wrap text-foreground/70">
-          <Badge variant="secondary" className="mr-1.5 bg-foreground/6 font-medium text-foreground/65">
+        <p className="mt-2 flow-root border-t border-foreground/8 pt-2 text-xs leading-5 whitespace-pre-wrap text-muted-foreground">
+          <SourceTag icon={LanguagesIcon} className="float-end ms-3 h-5">
             译 · Shopilot
-          </Badge>
+          </SourceTag>
           {d.translation}
         </p>
       )}
@@ -1001,8 +1026,8 @@ function ShadowDraft({ d, tz }: { d: DraftItem; tz: string }) {
       <DraftCardLine card={d.card} className="mt-1" />
       <Button
         size="xs"
-        variant="outline"
-        className="mt-2 bg-card"
+        variant="ghost"
+        className="mt-1.5 -ms-2"
         onClick={() =>
           navigator.clipboard
             .writeText(d.text)

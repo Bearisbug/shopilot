@@ -1,0 +1,352 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-252",
+  "case": "TC-OPS-058",
+  "retestOf": "RUN-248",
+  "result": "通过",
+  "unit": "CSS 像素",
+  "sizes": {
+    "identity-390": {
+      "top": 302,
+      "relative": 0.3578199052132701,
+      "header": 250,
+      "over": 0,
+      "expand": true,
+      "first": 346
+    },
+    "names-390": {
+      "before": {
+        "expanded": "false",
+        "over": 0,
+        "fields": [
+          [
+            107,
+            40,
+            80,
+            282,
+            282
+          ],
+          [
+            114,
+            56,
+            168,
+            282,
+            282
+          ]
+        ],
+        "focus": false
+      },
+      "opened": {
+        "expanded": "true",
+        "over": 0,
+        "fields": [
+          [
+            107,
+            80,
+            80,
+            282,
+            282
+          ],
+          [
+            114,
+            168,
+            168,
+            282,
+            282
+          ]
+        ],
+        "focus": true
+      },
+      "closed": {
+        "expanded": "false",
+        "over": 0,
+        "fields": [
+          [
+            107,
+            40,
+            80,
+            282,
+            282
+          ],
+          [
+            114,
+            56,
+            168,
+            282,
+            282
+          ]
+        ],
+        "focus": true
+      },
+      "again": {
+        "top": 302,
+        "relative": 0.3578199052132701,
+        "header": 250,
+        "over": 0,
+        "expand": true,
+        "first": 346
+      }
+    },
+    "identity-320": {
+      "top": 322,
+      "relative": 0.5669014084507042,
+      "header": 270,
+      "over": 0,
+      "expand": true,
+      "first": 366
+    },
+    "names-320": {
+      "before": {
+        "expanded": "false",
+        "over": 0,
+        "fields": [
+          [
+            107,
+            40,
+            100,
+            212,
+            212
+          ],
+          [
+            114,
+            56,
+            196,
+            212,
+            212
+          ]
+        ],
+        "focus": false
+      },
+      "opened": {
+        "expanded": "true",
+        "over": 0,
+        "fields": [
+          [
+            107,
+            100,
+            100,
+            212,
+            212
+          ],
+          [
+            114,
+            196,
+            196,
+            212,
+            212
+          ]
+        ],
+        "focus": true
+      },
+      "closed": {
+        "expanded": "false",
+        "over": 0,
+        "fields": [
+          [
+            107,
+            40,
+            100,
+            212,
+            212
+          ],
+          [
+            114,
+            56,
+            196,
+            212,
+            212
+          ]
+        ],
+        "focus": true
+      },
+      "again": {
+        "top": 322,
+        "relative": 0.5669014084507042,
+        "header": 270,
+        "over": 0,
+        "expand": true,
+        "first": 366
+      }
+    }
+  },
+  "touch": {
+    "touch-320": {
+      "closed": {
+        "top": 350,
+        "first": 394,
+        "screen": 568,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      },
+      "open": {
+        "top": 550,
+        "first": 594,
+        "screen": 568,
+        "btn": 44,
+        "open": "true",
+        "width": 0,
+        "explicit": true
+      },
+      "back": {
+        "top": 350,
+        "first": 394,
+        "screen": 568,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "resize-320": {
+      "desktop": true,
+      "restored": {
+        "top": 350,
+        "first": 394,
+        "screen": 568,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "short-320": {
+      "hasToggle": false
+    },
+    "touch-390": {
+      "closed": {
+        "top": 330,
+        "first": 374,
+        "screen": 844,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      },
+      "open": {
+        "top": 482,
+        "first": 526,
+        "screen": 844,
+        "btn": 44,
+        "open": "true",
+        "width": 0,
+        "explicit": true
+      },
+      "back": {
+        "top": 330,
+        "first": 374,
+        "screen": 844,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "resize-390": {
+      "desktop": true,
+      "restored": {
+        "top": 330,
+        "first": 374,
+        "screen": 844,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "short-390": {
+      "hasToggle": false
+    },
+    "touch-430": {
+      "closed": {
+        "top": 330,
+        "first": 374,
+        "screen": 860,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      },
+      "open": {
+        "top": 462,
+        "first": 506,
+        "screen": 860,
+        "btn": 44,
+        "open": "true",
+        "width": 0,
+        "explicit": true
+      },
+      "back": {
+        "top": 330,
+        "first": 374,
+        "screen": 860,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "resize-430": {
+      "desktop": true,
+      "restored": {
+        "top": 330,
+        "first": 374,
+        "screen": 860,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "short-430": {
+      "hasToggle": false
+    },
+    "touch-600": {
+      "closed": {
+        "top": 306,
+        "first": 350,
+        "screen": 940,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      },
+      "open": {
+        "top": 362,
+        "first": 406,
+        "screen": 940,
+        "btn": 44,
+        "open": "true",
+        "width": 0,
+        "explicit": true
+      },
+      "back": {
+        "top": 306,
+        "first": 350,
+        "screen": 940,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "resize-600": {
+      "desktop": true,
+      "restored": {
+        "top": 306,
+        "first": 350,
+        "screen": 940,
+        "btn": 44,
+        "open": "false",
+        "width": 0,
+        "explicit": true
+      }
+    },
+    "short-600": {
+      "hasToggle": false
+    }
+  }
+}

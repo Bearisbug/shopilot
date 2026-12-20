@@ -1,0 +1,103 @@
+{
+  "source": "Storybook / Chromium / vn-mini",
+  "units": "CSS px",
+  "cases": [
+    {
+      "id": "tickets-parts--overview",
+      "width": 390,
+      "height": 844,
+      "over": 2,
+      "wide": [
+        [
+          "SPAN",
+          "flex min-w-0 items-center gap-2",
+          1.5
+        ],
+        [
+          "SPAN",
+          "truncate text-xs",
+          1.5
+        ]
+      ]
+    },
+    {
+      "id": "tickets-parts--overview",
+      "width": 320,
+      "height": 568,
+      "over": 0
+    },
+    {
+      "id": "components-overlays--dialog-long-open",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "titleClearance": -13.4
+    },
+    {
+      "id": "components-overlays--dialog-long-open",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "titleClearance": -21.6
+    },
+    {
+      "id": "workbench-composer--overview",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "draft": [
+        3,
+        1
+      ],
+      "touch": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "id": "workbench-composer--overview",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "draft": [
+        2,
+        2
+      ],
+      "touch": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "id": "workbench-buyerpanel--products",
+      "width": 390,
+      "height": 844,
+      "over": 1,
+      "wide": [
+        [
+          "P",
+          "max-w-prose text-sm text-balance text-muted-foregroun",
+          1.2
+        ]
+      ]
+    },
+    {
+      "id": "workbench-buyerpanel--products",
+      "width": 320,
+      "height": 568,
+      "over": 71,
+      "wide": [
+        [
+          "P",
+          "max-w-prose text-sm text-balance text-muted-foregroun",
+          71.2
+        ]
+      ]
+    }
+  ],
+  "errors": []
+}

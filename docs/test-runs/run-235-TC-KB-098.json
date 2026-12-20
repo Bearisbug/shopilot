@@ -1,0 +1,255 @@
+{
+  "source": "Storybook / Chromium / vn-mini",
+  "units": "CSS px",
+  "cases": [
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "group": [
+        237,
+        237,
+        237
+      ],
+      "edge": 1371.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "group": [
+        237,
+        237,
+        237
+      ],
+      "edge": 923.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "group": [
+        365,
+        365,
+        365
+      ],
+      "edge": -89.1,
+      "actions": 3,
+      "itemOverflow": 8
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "group": [
+        419,
+        419,
+        459
+      ],
+      "edge": 104.6,
+      "actions": 3,
+      "itemOverflow": 8
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "group": [
+        374,
+        374,
+        374
+      ],
+      "edge": 1371.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "group": [
+        413,
+        413,
+        413
+      ],
+      "edge": 923.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "group": [
+        814,
+        814,
+        814
+      ],
+      "edge": -89.1,
+      "actions": 3,
+      "itemOverflow": 8
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "group": [
+        946,
+        946,
+        986
+      ],
+      "edge": 104.6,
+      "actions": 3,
+      "itemOverflow": 8
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "group": [
+        295,
+        295,
+        295
+      ],
+      "edge": 1371.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "group": [
+        295,
+        295,
+        295
+      ],
+      "edge": 923.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "group": [
+        583,
+        583,
+        583
+      ],
+      "edge": -89.1,
+      "actions": 3,
+      "itemOverflow": 8
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "group": [
+        653,
+        653,
+        693
+      ],
+      "edge": 104.6,
+      "actions": 3,
+      "itemOverflow": 8
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "group": [
+        1721,
+        1721,
+        1721
+      ],
+      "edge": 1371.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "group": [
+        1838,
+        1838,
+        1838
+      ],
+      "edge": 923.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "group": [
+        4015,
+        4015,
+        4015
+      ],
+      "edge": -89.1,
+      "actions": 3,
+      "itemOverflow": 230
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "group": [
+        4877,
+        4877,
+        4917
+      ],
+      "edge": 104.6,
+      "actions": 3,
+      "itemOverflow": 300
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 1728,
+      "height": 920,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 1280,
+      "height": 800,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 390,
+      "height": 844,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 320,
+      "height": 568,
+      "over": 0
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,844 @@
+{
+  "test": "TC-AUTH-031",
+  "run": "RUN-228",
+  "build": "d3a70b9 + v1.60",
+  "observedAt": "2026-12-15T21:32:11.477Z",
+  "browser": "156.0.8078.4",
+  "rows": [
+    {
+      "profile": "desktop-normal",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": -24.14,
+        "height": 48.28,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        510.5,
+        513.17,
+        524.14,
+        551.5,
+        599.78,
+        645.77,
+        678.69,
+        702.67,
+        720.89,
+        735.25,
+        746.95,
+        756.36,
+        764.09,
+        770.48,
+        775.75,
+        779.98,
+        783.39,
+        786.05,
+        788.06,
+        789.53,
+        790.45,
+        790.92,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-normal",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": 24.3,
+        "height": -48.58,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        791,
+        788.28,
+        777.36,
+        750,
+        701.42,
+        655.73,
+        622.81,
+        598.81,
+        580.61,
+        566.16,
+        554.55,
+        545.13,
+        537.34,
+        530.97,
+        525.73,
+        521.52,
+        518.11,
+        515.44,
+        513.41,
+        511.95,
+        511.03,
+        510.56,
+        510.5
+      ]
+    },
+    {
+      "profile": "desktop-normal",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": -24.15,
+        "height": 48.29,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        510.5,
+        513.17,
+        524.16,
+        551.55,
+        599.84,
+        645.81,
+        678.72,
+        702.58,
+        720.91,
+        735.27,
+        746.89,
+        756.38,
+        764.14,
+        770.5,
+        775.73,
+        779.98,
+        783.38,
+        786.05,
+        788.08,
+        789.52,
+        790.45,
+        790.92,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-normal",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": 24.26,
+        "height": -48.52,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        791,
+        788.31,
+        777.33,
+        750.19,
+        701.67,
+        655.69,
+        622.95,
+        598.92,
+        580.59,
+        566.22,
+        554.53,
+        545.11,
+        537.34,
+        531,
+        525.77,
+        521.5,
+        518.11,
+        515.44,
+        513.42,
+        511.97,
+        511.03,
+        510.56,
+        510.5
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -140.25,
+        "height": 280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        510.5,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 140.25,
+        "height": -280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        791,
+        510.5
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -140.25,
+        "height": 280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        510.5,
+        791
+      ]
+    },
+    {
+      "profile": "desktop-reduce",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 140.25,
+        "height": -280.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        791,
+        510.5
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": -24.35,
+        "height": 48.72,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        522.5,
+        525.2,
+        536.14,
+        563.53,
+        612.25,
+        658.14,
+        691.2,
+        715.3,
+        733.69,
+        748.09,
+        759.77,
+        769.22,
+        777.02,
+        783.39,
+        788.69,
+        792.95,
+        796.34,
+        799.02,
+        801.06,
+        802.52,
+        803.45,
+        803.92,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": 24.25,
+        "height": -48.48,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        804,
+        801.3,
+        790.27,
+        762.75,
+        714.27,
+        668.14,
+        635.31,
+        611.2,
+        592.81,
+        578.33,
+        566.73,
+        557.22,
+        549.47,
+        543.06,
+        537.81,
+        533.53,
+        530.14,
+        527.45,
+        525.42,
+        523.97,
+        523.03,
+        522.56,
+        522.5
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": -24.35,
+        "height": 48.7,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        522.5,
+        525.19,
+        536.22,
+        563.47,
+        612.17,
+        658.3,
+        691.33,
+        715.39,
+        733.56,
+        748.14,
+        759.75,
+        769.25,
+        777.02,
+        783.42,
+        788.67,
+        792.94,
+        796.34,
+        799.03,
+        801.06,
+        802.52,
+        803.45,
+        803.92,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-normal",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 20,
+      "maxSingleFrameJump": {
+        "top": 24.24,
+        "height": -48.45,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": -0.6
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": true,
+      "heights": [
+        804,
+        801.3,
+        790.28,
+        762.81,
+        714.36,
+        668.22,
+        635.36,
+        611.23,
+        592.84,
+        578.42,
+        566.69,
+        557.23,
+        549.44,
+        543.06,
+        537.81,
+        533.55,
+        530.13,
+        527.45,
+        525.42,
+        523.97,
+        523.03,
+        522.56,
+        522.5
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 1,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -124.75,
+        "height": 281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.7,
+      "geometryAnimated": false,
+      "heights": [
+        522.5,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 1,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 124.75,
+        "height": -281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        804,
+        522.5
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 2,
+      "to": "/signup",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": -124.75,
+        "height": 281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.8,
+      "geometryAnimated": false,
+      "heights": [
+        522.5,
+        804
+      ]
+    },
+    {
+      "profile": "mobile-reduce",
+      "round": 2,
+      "to": "/login",
+      "geometryChangeFrames": 1,
+      "maxSingleFrameJump": {
+        "top": 124.75,
+        "height": -281.5,
+        "left": 0,
+        "scrollY": 0,
+        "opacity": 0
+      },
+      "emptyCardFrames": 0,
+      "urlContentMismatchFrames": 0,
+      "maxFrameMs": 16.7,
+      "geometryAnimated": false,
+      "heights": [
+        804,
+        522.5
+      ]
+    }
+  ],
+  "sourceSha256": "17efd73ffbe504396a4223bfef166b818fb0290f6e8e562b232d02260dfbe808",
+  "keyboardBenchmark": {
+    "latencyMs": 260,
+    "order": [
+      {
+        "tag": "finalA",
+        "domChangeMs": [
+          36,
+          25,
+          30,
+          28
+        ],
+        "routeRequestsAfterClick": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "heightSamples": [
+          23,
+          23,
+          23,
+          23
+        ],
+        "maxFrameMs": [
+          21,
+          22,
+          23,
+          23
+        ]
+      },
+      {
+        "tag": "baselineA",
+        "domChangeMs": [
+          550,
+          272,
+          278,
+          277
+        ],
+        "routeRequestsAfterClick": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "heightSamples": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "maxFrameMs": [
+          25,
+          25,
+          25,
+          24
+        ]
+      },
+      {
+        "tag": "finalB",
+        "domChangeMs": [
+          36,
+          26,
+          26,
+          27
+        ],
+        "routeRequestsAfterClick": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "heightSamples": [
+          23,
+          23,
+          23,
+          23
+        ],
+        "maxFrameMs": [
+          23,
+          23,
+          24,
+          24
+        ]
+      },
+      {
+        "tag": "baselineB",
+        "domChangeMs": [
+          555,
+          277,
+          276,
+          279
+        ],
+        "routeRequestsAfterClick": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "heightSamples": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "maxFrameMs": [
+          21,
+          17,
+          17,
+          17
+        ]
+      }
+    ],
+    "medianBeforeMs": 277.5,
+    "medianAfterMs": 27.5,
+    "measurement": "发布构建打开登录页后等待 1350 毫秒，再设置网络延迟，按回车切换。记录首次观察到新表单标题的时间，包含预取命中的情形，不将其视为首次打开页面的耗时。"
+  },
+  "navigation": [
+    {
+      "width": 1440,
+      "height": 900,
+      "staggerMs": [
+        0,
+        60,
+        120
+      ],
+      "checks": {
+        "one": true,
+        "aligned": true,
+        "noOverflow": true,
+        "steady": true,
+        "clean": true,
+        "kbd": true,
+        "normal": true,
+        "rapid": true,
+        "rest": true
+      }
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "staggerMs": [
+        0,
+        60,
+        120
+      ],
+      "checks": {
+        "one": true,
+        "aligned": true,
+        "noOverflow": true,
+        "steady": true,
+        "clean": true,
+        "kbd": true,
+        "normal": true,
+        "rapid": true,
+        "rest": true
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "staggerMs": [
+        0,
+        60,
+        120
+      ],
+      "checks": {
+        "one": true,
+        "aligned": true,
+        "noOverflow": true,
+        "steady": true,
+        "clean": true,
+        "kbd": true,
+        "normal": true,
+        "rapid": true,
+        "rest": true
+      }
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "staggerMs": [
+        0,
+        60,
+        120
+      ],
+      "checks": {
+        "one": true,
+        "aligned": true,
+        "noOverflow": true,
+        "steady": true,
+        "clean": true,
+        "kbd": true,
+        "normal": true,
+        "rapid": true,
+        "rest": true
+      }
+    },
+    {
+      "width": 568,
+      "height": 320,
+      "staggerMs": [
+        0,
+        60,
+        120
+      ],
+      "checks": {
+        "one": true,
+        "aligned": true,
+        "noOverflow": true,
+        "steady": true,
+        "clean": true,
+        "kbd": true,
+        "normal": true,
+        "rapid": true,
+        "rest": true
+      }
+    }
+  ],
+  "delayedResponse": [
+    {
+      "from": "login",
+      "to": "signup",
+      "width": 1440,
+      "font": 1,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "login",
+      "to": "signup",
+      "width": 390,
+      "font": 1,
+      "reduced": true,
+      "animation": "none",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "login",
+      "to": "signup",
+      "width": 320,
+      "font": 1.6,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "login",
+      "to": "signup",
+      "width": 320,
+      "font": 2,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "login",
+      "to": "signup",
+      "width": 390,
+      "font": 2,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "signup",
+      "to": "login",
+      "width": 1440,
+      "font": 1,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "signup",
+      "to": "login",
+      "width": 390,
+      "font": 1,
+      "reduced": true,
+      "animation": "none",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "signup",
+      "to": "login",
+      "width": 320,
+      "font": 1.6,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "signup",
+      "to": "login",
+      "width": 320,
+      "font": 2,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    },
+    {
+      "from": "signup",
+      "to": "login",
+      "width": 390,
+      "font": 2,
+      "reduced": false,
+      "animation": "spin",
+      "shift": 0,
+      "oldForm": 1,
+      "pass": true
+    }
+  ]
+}

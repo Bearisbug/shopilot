@@ -314,15 +314,15 @@ const fmtRate = (v: number | null | undefined) => (v === null || v === undefined
 function MetricStatus({ m }: { m: DashboardPlatformMetric }) {
   if (m.status === "met")
     return (
-      <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-(--semantic-color-feedback-success)">
-        <CircleCheckIcon className="size-3.5" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-(--console-text-success)">
+        <CircleCheckIcon className="size-3.5 text-(--semantic-color-feedback-success)" aria-hidden="true" />
         达标
       </span>
     );
   if (m.status === "below")
     return (
-      <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-(--semantic-color-feedback-warning)">
-        <TriangleAlertIcon className="size-3.5" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-(--console-text-warning)">
+        <TriangleAlertIcon className="size-3.5 text-(--semantic-color-feedback-warning)" aria-hidden="true" />
         低于目标
       </span>
     );

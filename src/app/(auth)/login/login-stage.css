@@ -43,7 +43,7 @@ html:has(.login-stage) {
   }
 }
 
-/* 换页、换步骤时新内容的衔接：只淡入，不位移、不模糊，卡片本身不动。
+/* 换步骤、换到登录和注册以外的认证页时新内容的衔接：只淡入，不位移、不模糊。
    起点不是全透明，过程中每一帧都看得到表单，不会出现只有标志的空卡。减少动态效果时直接是终态。 */
 @media (prefers-reduced-motion: no-preference) {
   .auth-swap {
@@ -54,6 +54,39 @@ html:has(.login-stage) {
 @keyframes auth-swap {
   from {
     opacity: 0.4;
+  }
+}
+
+/* 登录和注册互换（login-frame.tsx）：高度过渡的同时，标题一组、表单、底部入口依次上移淡入，和高度同时落定。
+   时长是不带单位的毫秒数，脚本读的就是这个数：带单位的写法会被压缩器从 360ms 改写成 .36s，脚本按毫秒读就成了 0.36。
+   这几个量只在允许动效时存在，脚本读不到时长就不做过渡。曲线起步慢、收尾缓；品牌 token 的 standard 起步最快，不用在这里。 */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-frame {
+    --auth-shift-ms: 360;
+    --auth-shift-easing: cubic-bezier(0.3, 0, 0, 1);
+    --auth-rise-step: 60ms;
+  }
+
+  /* 从标题所在的块认起，它和后面的兄弟各是一组，不按第几个子元素数：登录页比注册页多包一层。
+     起点留四成不透明，等着上场的几组也看得见。作用域止于 .auth-swap：两步验证各屏仍是短淡入。 */
+  @scope (.auth-rise) to (.auth-swap) {
+    :has(> h1),
+    :has(> h1) ~ * {
+      animation: auth-rise calc(var(--auth-shift-ms) * 1ms - 2 * var(--auth-rise-step)) var(--auth-shift-easing) backwards;
+    }
+    :has(> h1) ~ form {
+      animation-delay: var(--auth-rise-step);
+    }
+    :has(> h1) ~ form ~ * {
+      animation-delay: calc(2 * var(--auth-rise-step));
+    }
+  }
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0.4;
+    translate: 0 0.5rem;
   }
 }
 

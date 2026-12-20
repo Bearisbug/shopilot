@@ -4,12 +4,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, ClipboardListIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { Me } from "@/contracts/auth";
 import { OPEN_TICKET_STATUSES, STATUS_LABEL, TICKET_STATUSES, TICKET_TYPES, TYPE_LABEL, statusText, type TicketItem, type TicketList, type TicketStatus, type TicketType } from "@/contracts/tickets";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { PlatformBadge } from "@/components/common/platform-badge";
-import { ListTools } from "@/components/orders/list-controls";
+import { ListTools, filterClass } from "@/components/orders/list-controls";
 import { EmptyState, ErrorState, LoadingRows, PageScroll } from "@/components/shell/page";
 import { AssigneeCell, DueCell, DueStatus, StatusTag, TYPE_ICON, isPendingCancel } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { ticketsListQuery, ticketsQs } from "@/lib/list-queries";
 import { platformStatusText, ticketDescriptionText } from "@/lib/ticket-text";
 import { cn } from "@/lib/utils";
-import { TicketsFrame, ticketsPoll, useQueryParam } from "./tickets-shared";
+import { TicketsFrame, replaceUrl, ticketsPoll, useQueryParam } from "./tickets-shared";
 
 export function TicketsClient({ me }: { me: Me }) {
   const isAgent = me.active.role === "agent";
@@ -29,15 +29,9 @@ export function TicketsClient({ me }: { me: Me }) {
   const [status, setStatus] = useQueryParam("status", "all");
   const [platform, setPlatform] = useQueryParam("platform", "all");
   const [scope, setScope] = useQueryParam("scope", isAgent ? "mine" : "all");
-  const qs = new URLSearchParams({ type, status, platform, ...(isAgent ? {} : { scope }) }).toString();
+  const qs = ticketsQs({ type, status, platform, scope }, isAgent);
 
-  const list = useInfiniteQuery({
-    queryKey: ["tickets", "list", qs],
-    queryFn: ({ pageParam }) => api.get<TicketList>(`/api/v1/tickets?${qs}${pageParam ? `&cursor=${pageParam}` : ""}`),
-    initialPageParam: "",
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    refetchInterval: ticketsPoll,
-  });
+  const list = useInfiniteQuery({ ...ticketsListQuery(qs), refetchInterval: ticketsPoll });
   const first = list.data?.pages[0];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const now = list.dataUpdatedAt;
@@ -47,38 +41,41 @@ export function TicketsClient({ me }: { me: Me }) {
     status !== "all" && STATUS_LABEL[status as TicketStatus],
     platform === "shopee" ? "Shopee" : platform === "tiktok" ? "TikTok Shop" : null,
   ].filter((x): x is string => !!x);
-  const router = useRouter();
-  const params = useSearchParams();
   const clear = () => {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(window.location.search);
     for (const key of ["type", "status", "platform"]) next.delete(key);
-    router.replace(next.size ? `/tickets?${next}` : "/tickets", { scroll: false });
+    replaceUrl(next.size ? `/tickets?${next}` : "/tickets");
   };
 
   return (
     <PageScroll>
       <TicketsFrame stats={first?.stats} loading={!first && !list.isError}>
-        <section aria-label="工单列表" className="@container mt-3 min-w-0 rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
+        <section aria-label="工单列表" className="@container mt-3 min-w-0 overflow-hidden rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
           <ListTools
             active={active}
             clear={filtered && (!first || items.length > 0) ? clear : undefined}
             exportHref={`/api/v1/tickets?${qs}&format=csv`}
             primary={
               !isAgent && (
+                // 分段控件：浅灰底托里两项各自成块，选中项浅蓝底加蓝字。窄屏每项高 40px，上下各补 2px 热区凑满 44px
                 <ToggleGroup
                   type="single"
-                  variant="outline"
                   size="sm"
-                  spacing={0}
+                  spacing={0.5}
                   value={scope}
                   onValueChange={(v) => v && setScope(v)}
                   aria-label="我的或全部工单"
+                  className="bg-(--aui-subtle) p-0.5 data-[size=sm]:rounded-(--semantic-radius-md)"
                 >
                   {[
                     { v: "mine", label: "我的" },
                     { v: "all", label: "全部" },
                   ].map((o) => (
-                    <ToggleGroupItem key={o.v} value={o.v} className="min-w-11 px-3 text-xs font-normal max-md:min-h-11 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
+                    <ToggleGroupItem
+                      key={o.v}
+                      value={o.v}
+                      className="min-w-11 rounded-(--semantic-radius-sm) px-3 text-sm font-normal text-muted-foreground max-md:min-h-10 max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-0.5 data-[state=on]:bg-(--aui-info-soft) data-[state=on]:font-medium data-[state=on]:text-(--console-text-info)"
+                    >
                       {o.label}
                     </ToggleGroupItem>
                   ))}
@@ -100,7 +97,7 @@ export function TicketsClient({ me }: { me: Me }) {
             />
           </ListTools>
           {list.isError && !first ? (
-            <div className="border-t border-border">
+            <div className="border-t border-border px-3 md:px-4">
               <ErrorState error={list.error} onRetry={() => list.refetch()} />
             </div>
           ) : !first ? (
@@ -108,7 +105,7 @@ export function TicketsClient({ me }: { me: Me }) {
               <LoadingRows />
             </div>
           ) : items.length === 0 ? (
-            <div className="border-t border-border">
+            <div className="border-t border-border px-3 md:px-4">
               {filtered ? (
                 <EmptyState
                   icon={ClipboardListIcon}
@@ -153,15 +150,11 @@ export function TicketsClient({ me }: { me: Me }) {
   );
 }
 
-/** 下拉筛选：选了具体值时用选中色，回到「全部」恢复描边 */
+/** 下拉筛选：选了具体值时用选中色，回到「全部」恢复原样 */
 function FilterSelect({ label, value, onChange, allLabel, options }: { label: string; value: string; onChange: (v: string) => void; allLabel: string; options: Array<{ value: string; label: string }> }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger
-        size="sm"
-        aria-label={label}
-        className={cn("max-md:min-h-11", value !== "all" && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)")}
-      >
+      <SelectTrigger size="sm" aria-label={label} className={filterClass(value !== "all")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -189,7 +182,7 @@ function UpdatedAt({ iso, tz, now }: { iso: string; tz: string; now: number }) {
   const today = inTz(new Date(now), tz, "yyyy-MM-dd");
   const date = day === today ? null : day.slice(0, 4) === today.slice(0, 4) ? inTz(iso, tz, "MM/dd") : inTz(iso, tz, "yyyy/MM/dd");
   return (
-    <time dateTime={iso} className="text-xs text-muted-foreground tabular-nums">
+    <time dateTime={iso} className="text-xs leading-5 text-muted-foreground tabular-nums">
       {date && `${date} `}{inTz(iso, tz, "HH:mm")}
     </time>
   );
@@ -198,19 +191,20 @@ function UpdatedAt({ iso, tz, now }: { iso: string; tz: string; now: number }) {
 /**
  * 列随容器宽度递增：672px 以下每张工单一块；起先是工单、对象、时限三列，896px 加负责人，1152px 加状态与更新时间。
  * 还没成列的状态、负责人、更新时间留在「对象」下面一行，任何宽度都不丢信息。
+ * 除「对象」外各列定宽，多出来的宽度都给「对象」；各列首行行高同为 20px，文字落在同一条基线上。
  */
 function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz: string }) {
   const router = useRouter();
   return (
     <Table className="border-t border-border @max-2xl:block">
-      <TableHeader className="bg-muted @max-2xl:hidden">
+      <TableHeader className="@max-2xl:hidden [&_th]:h-9 [&_th]:text-xs [&_th]:font-medium">
         <TableRow>
           <TableHead className="w-36 pl-4">工单</TableHead>
           <TableHead className="min-w-48">对象</TableHead>
           <TableHead className="hidden w-60 @6xl:table-cell">状态</TableHead>
           <TableHead className="w-44 @max-4xl:pr-4">时限</TableHead>
           <TableHead className="hidden w-40 @4xl:table-cell @max-6xl:pr-4">负责人</TableHead>
-          <TableHead className="hidden pr-4 text-right @6xl:table-cell">最后更新时间</TableHead>
+          <TableHead className="hidden w-28 pr-4 text-right @6xl:table-cell">最后更新时间</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody className="@max-2xl:block">
@@ -223,17 +217,17 @@ function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz:
           const detail = stageDetail(t, tz);
           return (
             <TableRow key={t.id} className="state-layer cursor-pointer @max-2xl:grid @max-2xl:grid-cols-1 @max-2xl:gap-y-1 @max-2xl:px-3 @max-2xl:py-3 @max-2xl:[&_td]:p-0" onClick={() => router.push(`/tickets/${t.id}`)}>
-              <TableCell className="py-3 pl-4 align-top @max-2xl:flex @max-2xl:flex-wrap @max-2xl:items-center @max-2xl:gap-x-2 @max-2xl:gap-y-1">
+              <TableCell className="py-2.5 pl-4 align-top @max-2xl:flex @max-2xl:flex-wrap @max-2xl:items-center @max-2xl:gap-x-2 @max-2xl:gap-y-1">
                 <Link href={`/tickets/${t.id}`} onClick={(e) => e.stopPropagation()} className={cn("focus-ring rounded-sm font-semibold tabular-nums", dead && "text-muted-foreground line-through")}>
                   {t.number}
                 </Link>
-                <span className={cn("flex items-center gap-1 text-xs @2xl:mt-1", pendingCancel ? "font-semibold text-(--semantic-color-feedback-warning)" : "text-muted-foreground")}>
+                <span className={cn("flex items-center gap-1 text-xs @2xl:mt-1", pendingCancel ? "font-semibold text-(--console-text-warning)" : "text-muted-foreground")}>
                   <TypeIcon className="size-3.5 shrink-0" aria-hidden />
                   {TYPE_LABEL[t.type]}
                 </span>
                 <DueStatus dueAt={OPEN_TICKET_STATUSES.includes(t.status) ? t.dueAt : null} now={now} className="ml-auto text-xs font-medium @2xl:hidden" />
               </TableCell>
-              <TableCell className="min-w-0 py-3 align-top whitespace-normal @2xl:max-w-96">
+              <TableCell className="min-w-0 py-2.5 align-top whitespace-normal">
                 <p className="line-clamp-1 font-medium break-all">{t.buyerName ?? description ?? TYPE_LABEL[t.type]}</p>
                 <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                   <PlatformBadge platform={t.shop.platform} market={t.shop.market} className="shrink-0" />
@@ -250,21 +244,22 @@ function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz:
                   </span>
                 </p>
               </TableCell>
-              <TableCell className="hidden py-3 align-top @6xl:table-cell">
-                <StatusTag ticket={t} />
+              <TableCell className="hidden py-2.5 align-top @6xl:table-cell">
+                <StatusTag ticket={t} className="align-top" />
                 {detail && (
                   <p title={t.platformStatus ?? undefined} className="mt-1 max-w-60 truncate text-xs text-muted-foreground">
                     {detail}
                   </p>
                 )}
               </TableCell>
-              <TableCell className="py-3 align-top @max-2xl:hidden @max-4xl:pr-4">
+              <TableCell className="py-2.5 align-top @max-2xl:hidden @max-4xl:pr-4">
                 <DueCell ticket={t} now={now} inline />
               </TableCell>
-              <TableCell className="hidden py-3 align-top @4xl:table-cell @max-6xl:pr-4">
+              {/* 长名字最多把这一列撑到 13rem，再长就截断 */}
+              <TableCell className="hidden max-w-52 py-2.5 align-top @4xl:table-cell @max-6xl:pr-4">
                 <AssigneeCell assignee={t.assignee} />
               </TableCell>
-              <TableCell className="hidden py-3 pr-4 text-right align-top @6xl:table-cell">
+              <TableCell className="hidden py-2.5 pr-4 text-right align-top @6xl:table-cell">
                 <UpdatedAt iso={t.updatedAt} tz={tz} now={now} />
               </TableCell>
             </TableRow>

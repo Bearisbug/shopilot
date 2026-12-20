@@ -72,9 +72,14 @@ export function LoginForm({ next, email: presetEmail, notice }: { next: string |
   const [swapped, setSwapped] = useState(false);
   const swap = swapped ? "auth-swap" : undefined;
 
-  // 进页面时把焦点放进第一个要填的框：邮箱已预填就落在密码。只在鼠标键盘设备上做，触屏上聚焦会直接弹出软键盘
+  // 进页面时把焦点放进第一个要填的框：邮箱已预填就落在密码。只在鼠标键盘设备上做，触屏上聚焦会直接弹出软键盘。
+  // 聚焦本身不带滚动：短窗口里从注册页底部切过来时，视口正由 LoginFrame 平滑带回页首，浏览器为了露出输入框的那一下会一帧跳过去。
+  // 页面停在页首时（直接打开）再把这个框露出来，窗口很矮、落在密码框时它可能在视口下方
   useEffect(() => {
-    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) form.setFocus(form.getValues("email") ? "password" : "email");
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const el = document.getElementById(form.getValues("email") ? "password" : "email");
+    el?.focus({ preventScroll: true });
+    if (!window.scrollY) el?.scrollIntoView({ block: "nearest" });
   }, [form]);
 
   useEffect(() => {

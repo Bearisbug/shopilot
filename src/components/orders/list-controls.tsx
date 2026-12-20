@@ -1,7 +1,7 @@
 "use client";
 
 // 工单与订单的统计、筛选和导出共用同一套窄屏布局。
-import { ArrowUpRightIcon, ChevronDownIcon, DownloadIcon, SlidersHorizontalIcon, XIcon, type LucideIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronDownIcon, CircleAlertIcon, DownloadIcon, SlidersHorizontalIcon, TriangleAlertIcon, XIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 type Figure = {
   label: string;
   icon: LucideIcon;
-  hue: "blue" | "teal" | "orange" | "purple" | "pink" | "green";
   /** 统计还没返回时不传：标签照常显示，数字和说明用占位条，返回后各行高度不变 */
   value?: number;
   note?: React.ReactNode;
@@ -21,48 +20,61 @@ type Figure = {
   linkLabel?: string;
 };
 
-const TONE = { warn: "text-(--semantic-color-feedback-warning)", error: "text-(--semantic-color-feedback-error)" } as const;
+/** 要人处理的数字：图标底换成对应的浅色，数字与说明同色，说明行首带图形，不只靠颜色区分 */
+const TONE = {
+  warn: { text: "text-(--console-text-warning)", tile: "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)", Mark: TriangleAlertIcon },
+  error: { text: "text-(--semantic-color-feedback-error)", tile: "bg-(--semantic-color-feedback-error-soft) text-(--semantic-color-feedback-error)", Mark: CircleAlertIcon },
+} as const;
 const BAR = "animate-none rounded-sm bg-muted motion-safe:animate-pulse";
+
+/** 筛选下拉的外观：选了具体值时浅蓝底加蓝字，回到「全部」恢复原样 */
+export function filterClass(active: boolean) {
+  return cn("max-md:min-h-11", active && "bg-(--aui-info-soft) font-medium text-(--console-text-info)");
+}
 
 export function ListSummary({ label, unit, figures }: { label: string; unit: string; figures: Figure[] }) {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   return (
-    <section aria-label={label} aria-busy={figures.some((f) => f.value === undefined) || undefined} className="relative rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
-      {/* 窄屏右侧留出开关的位置：开关绝对定位在首行，展开成两列时不随内容下移 */}
-      <div id={id} className={cn("grid pr-11 pl-1.5 md:grid-cols-4 md:px-0", expanded ? "grid-cols-2" : "grid-cols-4")}>
-        {figures.map(({ label, value, icon: Icon, hue, note, tone, href, linkLabel }, i) => {
+    <section aria-label={label} aria-busy={figures.some((f) => f.value === undefined) || undefined} className="@container relative rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
+      {/* 窄屏右侧留出开关的位置：开关绝对定位在首行，展开成两列时不随内容下移。容器不足 20rem 时四格放不下数字和单位，未展开也排两列 */}
+      <div id={id} className={cn("grid pr-11 pl-1.5 md:grid-cols-4 md:px-0", expanded ? "grid-cols-2" : "grid-cols-4 @max-xs:grid-cols-2")}>
+        {figures.map(({ label, value, icon: Icon, note, tone, href, linkLabel }, i) => {
           const hintId = linkLabel ? `${id}-hint-${i}` : undefined;
-          const color = `--semantic-color-dashboard-${hue}`;
           const ready = value !== undefined;
+          const Mark = tone && TONE[tone].Mark;
           const content = (
             <>
-              <span className="flex items-center gap-2 text-xs font-medium text-balance text-muted-foreground md:text-[13px]">
-                <Icon
-                  aria-hidden
-                  className="hidden size-6 shrink-0 rounded-sm p-1 md:block"
-                  style={{ color: `var(${color}-text)`, backgroundColor: `var(${color}-soft)` }}
-                />
+              <span className="flex items-center gap-2 text-xs text-balance text-muted-foreground md:text-[13px] md:leading-5">
+                {/* 图标底平时用当前模块的浅色，四格同一个色相 */}
+                <Icon aria-hidden className={cn("hidden size-6 shrink-0 rounded-sm p-1 md:block", tone ? TONE[tone].tile : "bg-(--nav-soft) text-(--nav-ink)")} />
                 {label}
               </span>
-              <span className={cn("flex flex-wrap items-baseline gap-x-1 text-xl font-semibold tabular-nums md:text-2xl", tone && TONE[tone])}>
+              <span className={cn("flex flex-wrap items-baseline gap-x-1 text-xl font-medium tabular-nums md:text-2xl md:tracking-[-0.01em]", tone && TONE[tone].text)}>
                 {ready ? (
                   <>
                     {value}
-                    <span className="text-xs font-normal text-muted-foreground">{unit}</span>
+                    <span className="text-xs font-normal tracking-normal text-muted-foreground">{unit}</span>
                     {href && <ArrowUpRightIcon className="size-3.5 self-center text-(--semantic-color-text-link)" aria-hidden />}
                   </>
                 ) : (
                   <Skeleton className={cn(BAR, "my-1 h-5 w-9 md:h-6")} />
                 )}
               </span>
-              <span className={cn("text-xs text-pretty [overflow-wrap:anywhere]", !expanded && "max-md:hidden", tone ? TONE[tone] : "text-muted-foreground")}>
-                {ready ? note : <Skeleton className={cn(BAR, "my-0.5 h-3 w-24 max-w-full")} />}
+              <span className={cn("flex items-start gap-1 text-xs text-pretty [overflow-wrap:anywhere]", !expanded && "max-md:hidden", tone ? TONE[tone].text : "text-muted-foreground")}>
+                {ready ? (
+                  <>
+                    {Mark && <Mark aria-hidden className="mt-px size-3.5 shrink-0" />}
+                    <span className="min-w-0">{note}</span>
+                  </>
+                ) : (
+                  <Skeleton className={cn(BAR, "my-0.5 h-3 w-24 max-w-full")} />
+                )}
               </span>
             </>
           );
           // 同排共享标题、数字、注释三行。窄屏标题换行时，整排数字仍在同一条基线上。
-          const cell = "relative row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] gap-y-0.5 px-1.5 py-2 supports-[grid-template-rows:subgrid]:grid-rows-subgrid md:px-4 md:py-3 md:before:absolute md:before:inset-y-4 md:before:left-0 md:before:border-l md:before:border-border md:first:before:hidden";
+          const cell = "relative row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] gap-y-0.5 px-1.5 py-2 supports-[grid-template-rows:subgrid]:grid-rows-subgrid md:gap-y-1 md:px-4 md:py-3 md:before:absolute md:before:inset-y-4 md:before:left-0 md:before:border-l md:before:border-border md:first:before:hidden";
           return href && ready ? (
             <Fragment key={label}>
               <Link href={href} aria-describedby={hintId} className={cn(cell, "state-layer focus-ring rounded-(--semantic-radius-md)")}>
@@ -93,7 +105,7 @@ export function ListTools({ primary, active, clear, exportHref, children }: {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 md:gap-y-2 md:px-4 md:py-3">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 md:gap-y-2 md:px-4 md:py-2.5">
       {primary}
       <Button type="button" size="sm" variant="outline" className="min-h-11 aria-expanded:bg-accent md:hidden" aria-label="筛选" aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         <SlidersHorizontalIcon />
@@ -111,7 +123,7 @@ export function ListTools({ primary, active, clear, exportHref, children }: {
           </Button>
         </div>
       )}
-      <Button asChild variant="outline" size="sm" className="ml-auto max-md:size-11">
+      <Button asChild variant="ghost" size="sm" className="ml-auto text-muted-foreground max-md:size-11">
         <a href={exportHref} download>
           <DownloadIcon />
           <span className="max-md:sr-only">导出</span>

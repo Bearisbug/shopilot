@@ -3,8 +3,7 @@
 // 知识库页共用的小块：地址参数、状态标签、站点选择、文件大小、分类查询、上传规则（PAGE-RECEPTION-KB）
 import { useQuery } from "@tanstack/react-query";
 import { CircleXIcon, ClockIcon, LoaderCircleIcon } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   KNOWLEDGE_EXTENSIONS,
   KNOWLEDGE_FILE_MAX,
@@ -16,40 +15,35 @@ import {
 } from "@/contracts/knowledge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
-import { closeDialog, opensDialog, pushDialog } from "@/lib/dialog-history";
+import { closeDialog, opensDialog, pushDialog, replaceInPlace } from "@/lib/dialog-history";
 import { cn } from "@/lib/utils";
 
 /** 页签的参数：页面的 tab、文档抽屉里的 docTab。push 改到它们是换视图，不是开弹层 */
 const VIEW_KEYS = ["tab", "docTab"];
 
 /**
- * 改地址参数。以浏览器当前地址为底、叠上还没生效的上一次改动：搜索框的延时写入可能晚于筛选的改动，
+ * 改地址参数。以浏览器当前地址为底（原生 history 写入后地址当即就变）：搜索框的延时写入可能晚于筛选的改动，
  * 用渲染时拿到的参数为底会把刚选的筛选改回去。
  * push 只新增参数、页签和原有参数都没动时，是在本页打开弹窗或抽屉（含抽屉里再开编辑弹窗）：压一条带来源标记的历史；
  * 换页签、换到另一个对象照常 push。replace 只有正好回到打开前的地址（关弹窗、关抽屉）才后退一步，
- * 筛选等其余改动换地址（见 lib/dialog-history）
+ * 筛选等其余改动换地址（见 lib/dialog-history）。地址都在本页内改，走原生 history，不重新请求页面；
+ * 连点同一个页签时地址没变，不再压一条历史
  */
 export function useUrlParams() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
-  const pending = useRef<string | null>(null);
-  useEffect(() => {
-    if (params.toString() === pending.current) pending.current = null;
-  }, [params]);
   const update = (patch: Record<string, string | null>, mode: "push" | "replace" = "replace") => {
-    const cur = new URLSearchParams(pending.current ?? window.location.search);
+    const cur = new URLSearchParams(window.location.search);
     const next = new URLSearchParams(cur);
     for (const [k, v] of Object.entries(patch)) {
       if (v === null || v === "") next.delete(k);
       else next.set(k, v);
     }
     const qs = next.toString();
-    pending.current = qs;
     const url = qs ? `${pathname}?${qs}` : pathname;
-    if (mode === "replace") closeDialog(url, (u) => router.replace(u, { scroll: false }));
+    if (mode === "replace") closeDialog(url, replaceInPlace);
     else if (opensDialog(cur, next, VIEW_KEYS)) pushDialog(url);
-    else router.push(url, { scroll: false });
+    else if (qs !== cur.toString()) window.history.pushState(null, "", url);
   };
   return { params, update };
 }

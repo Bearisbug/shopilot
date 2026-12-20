@@ -1,0 +1,75 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-249",
+  "case": "TC-SET-019",
+  "retestOf": "RUN-245",
+  "result": "通过",
+  "checks": [
+    {
+      "test": "keyboard-1440",
+      "trace": 3,
+      "before": {
+        "target": "A",
+        "href": "/settings/invoice",
+        "group": true,
+        "active": null,
+        "focus": true,
+        "ring": true,
+        "fullyVisible": true
+      },
+      "after": {
+        "target": "A",
+        "href": "/settings/invoice",
+        "group": true,
+        "active": "page",
+        "focus": true,
+        "ring": true,
+        "fullyVisible": true
+      },
+      "next": {
+        "target": "A",
+        "href": "/settings/notify",
+        "group": true,
+        "active": null,
+        "focus": true,
+        "ring": true,
+        "fullyVisible": true
+      },
+      "ok": true
+    },
+    {
+      "test": "keyboard-390",
+      "trace": 7,
+      "before": {
+        "target": "A",
+        "href": "/settings/invoice",
+        "group": true,
+        "active": null,
+        "focus": true,
+        "ring": true,
+        "fullyVisible": true
+      },
+      "after": {
+        "target": "A",
+        "href": "/settings/invoice",
+        "group": true,
+        "active": "page",
+        "focus": true,
+        "ring": true,
+        "fullyVisible": true
+      },
+      "next": {
+        "target": "A",
+        "href": "/settings/notify",
+        "group": true,
+        "active": null,
+        "focus": true,
+        "ring": true,
+        "fullyVisible": true
+      },
+      "ok": true
+    }
+  ]
+}

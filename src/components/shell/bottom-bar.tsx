@@ -27,7 +27,9 @@ import type { ConversationList, ConvView } from "@/contracts/conversations";
 import type { NavSummary } from "@/contracts/nav";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { autoPrefetch, constrainedNetwork } from "@/lib/constrained-network";
 import { openDialogClick } from "@/lib/dialog-history";
+import { ordersListQuery, ticketsDefaultQs, ticketsListQuery } from "@/lib/list-queries";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { activeGroupKey, conversationListKey, moduleOf, navModules, wbGroupHref, workspaceHrefs, type NavModule, type NavModuleId } from "./nav-modules";
@@ -190,7 +192,7 @@ function GroupLinks({ mod, compact = false, mobile = false, short = false }: { m
           <li key={g.key} className={cn("shrink-0", mobile && "min-w-11 grow")}>
             <Link
               href={mod.id === "wb" ? wbGroupHref(g.key, params) : g.href}
-              prefetch
+              prefetch={!constrainedNetwork()}
               aria-label={fullName ? undefined : count ? `${g.label}，${count} 项` : g.label}
               aria-describedby={fullName}
               aria-current={g.key === active ? "page" : undefined}
@@ -235,12 +237,38 @@ export function MobileGroups(props: NavProps) {
   );
 }
 
-function ModuleLink({ mod, active, iconOnly, compact, short }: { mod: NavModule; active: boolean; iconOnly: boolean; compact: boolean; short: boolean }) {
+/**
+ * 指到、聚焦或按下订单、工单入口时，先取不带筛选的列表首屏，和列表页同一份 key，进页面直接显示；页面代码仍由 Link 预取。
+ * 只取本角色有权限的那一个，只发一次、失败不重试；缓存里已有这份列表（包括翻过多页的）或预取失败过的不再取，留给列表页按自己的规则刷新
+ */
+function useWarmList({ me, permissions }: NavProps) {
+  const qc = useQueryClient();
+  return (id: NavModuleId) => {
+    if (!me || !permissions) return;
+    const unread = (queryKey: readonly unknown[]) => {
+      const state = qc.getQueryState(queryKey);
+      return state?.data === undefined && state?.status !== "error";
+    };
+    if (id === "orders" && permissions.includes("orders.use")) {
+      const options = ordersListQuery("", true);
+      if (unread(options.queryKey)) void qc.prefetchInfiniteQuery({ ...options, retry: false });
+    }
+    if (id === "tickets" && permissions.includes("tickets.own")) {
+      const options = ticketsListQuery(ticketsDefaultQs(me.active.role === "agent"), true);
+      if (unread(options.queryKey)) void qc.prefetchInfiniteQuery({ ...options, retry: false });
+    }
+  };
+}
+
+function ModuleLink({ mod, active, iconOnly, compact, short, warm }: { mod: NavModule; active: boolean; iconOnly: boolean; compact: boolean; short: boolean; warm: (id: NavModuleId) => void }) {
   const Icon = ICON[mod.id];
+  const intent = active ? undefined : () => warm(mod.id);
   const link = (
     <Link
       href={mod.href}
-      prefetch
+      prefetch={!constrainedNetwork()}
+      onPointerEnter={intent}
+      onFocus={intent}
       aria-current={active && !mod.groups.length ? "page" : undefined}
       aria-label={withCount(mod.label, active ? undefined : mod.badge)}
       style={navTone(mod.id)}
@@ -332,7 +360,7 @@ function MoreMenu({ mods, me, unread, mobile = false, iconOnly = false }: { mods
             const Icon = ICON[mod.id];
             return (
               <li key={mod.id}>
-                <Link href={mod.href} prefetch aria-current={current === mod.id ? "page" : undefined} style={navTone(mod.id)} className={row} onClick={() => setOpen(false)}>
+                <Link href={mod.href} prefetch={!constrainedNetwork()} aria-current={current === mod.id ? "page" : undefined} style={navTone(mod.id)} className={row} onClick={() => setOpen(false)}>
                   <Icon className="nav-glyph size-5 shrink-0" />
                   <span className="flex-1">{mod.label}</span>
                   {mod.badge ? <span className="text-xs tabular-nums">{countText(mod.badge)}</span> : null}
@@ -346,7 +374,7 @@ function MoreMenu({ mods, me, unread, mobile = false, iconOnly = false }: { mods
           <ul className="border-t pt-1">
             {extra.map(({ key, label, icon: Icon, count }) => (
               <li key={key}>
-                <Link href={dialogHref(key)} scroll={false} className={row} onClick={(e) => (setOpen(false), openDialogClick(e))}>
+                <Link href={dialogHref(key)} prefetch={autoPrefetch()} scroll={false} className={row} onClick={(e) => (setOpen(false), openDialogClick(e))}>
                   <Icon className="size-5 shrink-0 text-(--semantic-color-text-secondary)" />
                   <span className="flex-1 truncate">{label}</span>
                   {count ? <span className="text-xs tabular-nums">{countText(count)}</span> : null}
@@ -414,6 +442,7 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
   const dialogHref = useDialogHref();
   const navRef = useRef<HTMLDivElement>(null);
   const mods = useModules({ me, permissions, summary });
+  const warm = useWarmList({ me, permissions });
   const activeId = moduleOf(pathname);
   const c = summary?.counts;
   const idle = mods.filter((m) => m.id !== activeId);
@@ -440,9 +469,11 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
   const hidden = more ? mods.filter((m) => !shown.includes(m)) : [];
   // 收进「更多」的模块和「管理」合并掉的页面没有渲染成链接，Link 不会预取，这里各补一次。
   // 地址来自按权限算出的模块，本角色进不去的页面不在其中；已经渲染成链接的入口仍由 Link 预取，当前模块不用预取。
+  // 省流量模式或 2G 下不补，底栏的 Link 也都关掉预取，页面等点了再取。
   const router = useRouter();
   const prefetched = useRef(new Set<string>());
   useEffect(() => {
+    if (constrainedNetwork()) return;
     const desktop = Boolean(navRef.current?.getClientRects().length);
     const linked = new Set((desktop ? shown : primary).map((m) => m.href));
     const current = mods.find((m) => m.id === activeId);
@@ -467,7 +498,7 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
     >
       <Tooltip>
         <TooltipTrigger asChild>
-          <Link href={dialogHref("account")} scroll={false} onClick={openDialogClick} aria-label={account} className={cn(TOOL, "size-8 rounded-full bg-(--semantic-color-dashboard-teal-strong) text-sm font-semibold text-foreground max-md:hidden")}>
+          <Link href={dialogHref("account")} prefetch={autoPrefetch()} scroll={false} onClick={openDialogClick} aria-label={account} className={cn(TOOL, "size-8 rounded-full bg-(--semantic-color-dashboard-teal-strong) text-sm font-semibold text-foreground max-md:hidden")}>
             {me?.user.name.slice(0, 1).toUpperCase()}
           </Link>
         </TooltipTrigger>
@@ -481,7 +512,7 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
           <ul className={cn("mx-auto flex items-center gap-1", solo && "min-w-0")}>
             {shown.map((m) => (
               <li key={m.id} className={cn("flex items-center", m.id === activeId && solo ? "min-w-0" : "shrink-0")}>
-                <ModuleLink mod={m} active={m.id === activeId} iconOnly={iconOnly.has(m.id)} compact={solo} short={tight} />
+                <ModuleLink mod={m} active={m.id === activeId} iconOnly={iconOnly.has(m.id)} compact={solo} short={tight} warm={warm} />
               </li>
             ))}
             {/* 只剩当前模块和「更多」时分组可以横向滚动让出位置，「更多」的名称照常显示 */}
@@ -492,11 +523,14 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
       {primary.map((mod) => {
         const Icon = ICON[mod.id];
         const label = mod.id === "orders" ? "订单" : mod.label;
+        const intent = mod.id === activeId ? undefined : () => warm(mod.id);
         return (
           <Link
             key={mod.id}
             href={mod.href}
-            prefetch
+            prefetch={!constrainedNetwork()}
+            onPointerEnter={intent}
+            onFocus={intent}
             aria-current={mod.id === activeId ? "page" : undefined}
             style={navTone(mod.id)}
             className={cn(TAB, "md:hidden")}
@@ -519,11 +553,11 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
       <BarSearch />
       <MoreMenu mods={mods.filter((m) => !primary.includes(m))} me={me} unread={unread} mobile />
       <div className="hidden shrink-0 items-center gap-1 md:flex">
-        <Link href={dialogHref("notifications")} scroll={false} onClick={openDialogClick} className={TOOL} aria-label={unread ? `通知，${unread} 条未读` : "通知"}>
+        <Link href={dialogHref("notifications")} prefetch={autoPrefetch()} scroll={false} onClick={openDialogClick} className={TOOL} aria-label={unread ? `通知，${unread} 条未读` : "通知"}>
           <BellIcon className="size-5 text-(--semantic-color-dashboard-orange-text)" />
           {unread > 0 && <Dot />}
         </Link>
-        <Link href={dialogHref("help")} scroll={false} onClick={openDialogClick} className={TOOL} aria-label="帮助">
+        <Link href={dialogHref("help")} prefetch={autoPrefetch()} scroll={false} onClick={openDialogClick} className={TOOL} aria-label="帮助">
           <CircleHelpIcon className="size-5 text-(--semantic-color-dashboard-cyan-text)" />
         </Link>
         {/* 窄于 xl 时这段宽度留给模块名称。 */}

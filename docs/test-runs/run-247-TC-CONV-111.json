@@ -1,0 +1,93 @@
+{
+  "run": "RUN-247",
+  "case": "TC-CONV-111",
+  "result": "失败",
+  "environment": "vn-mini，隔离生产构建，本地模拟店铺",
+  "delayMs": 180,
+  "turns": [
+    "商品",
+    "历史会话",
+    "买家与订单",
+    "商品",
+    "历史会话",
+    "买家与订单"
+  ],
+  "unit": "毫秒，从按下到选中和面板可见",
+  "scenarios": [
+    {
+      "scenario": "clicked",
+      "turns": [
+        32,
+        35,
+        35,
+        36,
+        35,
+        37
+      ],
+      "requests": [
+        {
+          "target": "selected",
+          "side": "products",
+          "markedPrefetch": false
+        },
+        {
+          "target": "selected",
+          "side": "history",
+          "markedPrefetch": false
+        }
+      ],
+      "hoverRead": null
+    },
+    {
+      "scenario": "direct",
+      "turns": [
+        39,
+        31,
+        30,
+        32,
+        30,
+        32
+      ],
+      "requests": [],
+      "hoverRead": null
+    },
+    {
+      "scenario": "hovered",
+      "turns": [
+        41,
+        27,
+        36,
+        31,
+        32,
+        37
+      ],
+      "requests": [
+        {
+          "target": "selected",
+          "side": "products",
+          "markedPrefetch": false
+        },
+        {
+          "target": "hovered",
+          "side": "products",
+          "markedPrefetch": false
+        },
+        {
+          "target": "selected",
+          "side": "history",
+          "markedPrefetch": false
+        },
+        {
+          "target": "hovered",
+          "side": "history",
+          "markedPrefetch": false
+        }
+      ],
+      "hoverRead": [
+        "chat",
+        "buyer",
+        "page"
+      ]
+    }
+  ]
+}

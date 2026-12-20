@@ -4,13 +4,13 @@
 // 选中的专题写进 URL（?topic=），没选时默认看第一个；链接里的专题不存在时回到第一个并说明。
 // range 是顶上选的时间换成的起止日：有就只看专题和它重叠的部分，为空看整个跟踪期。
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, PlusIcon, TelescopeIcon } from "lucide-react";
+import { CheckIcon, GlobeIcon, ListChecksIcon, PackageIcon, PlusIcon, TelescopeIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Me } from "@/contracts/auth";
-import type { VocOverview, VocTopic, VocTopicList } from "@/contracts/voc";
+import type { VocOverview, VocTopic, VocTopicList, VocTopicTarget } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { SharesPanel } from "./shares-panel";
 import type { DateRangeYmd } from "./voc-range";
@@ -20,6 +20,12 @@ import { PanelHead, PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
 
 /** 跟踪专题列表的查询；页签条上预取时用同一份 */
 export const topicsQuery = { queryKey: ["voc", "topics"], queryFn: () => api.get<VocTopicList>("/api/v1/voc/topics") };
+
+/** 专题按跟踪对象配图标，和产品、售后、市场页签里对应面板的图标一致 */
+const KIND_ICON: Record<VocTopicTarget["kind"], LucideIcon> = { product: PackageIcon, category: ListChecksIcon, market: GlobeIcon };
+/** 选中的专题：模块色浅底加一圈同色细线，细线画在行内；强制配色下底色和细线都没了，改用系统高亮色描边 */
+const TOPIC =
+  "group state-layer focus-ring flex w-full items-start gap-2.5 rounded-md px-2 py-2.5 text-left aria-current:bg-(--semantic-color-dashboard-pink-soft) aria-current:inset-ring aria-current:inset-ring-(--semantic-color-dashboard-pink-strong) forced-colors:aria-current:not-focus-visible:outline-2 forced-colors:aria-current:not-focus-visible:-outline-offset-2 forced-colors:aria-current:not-focus-visible:outline-[Highlight]";
 
 type Props = { me: Me; d: VocOverview; selected: string | null; onSelect: (id: string) => void; range: DateRangeYmd | null; onClearRange: () => void; onShare: (t: VocTopic) => void };
 
@@ -50,29 +56,30 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
             <p className="text-sm text-pretty text-muted-foreground">还没有跟踪专题。新品上市、某类问题或某个市场要持续看时，建一个专题，每周一自动加上上一周。</p>
           ) : (
             <ul className="-mx-2 flex flex-col gap-1" aria-label="跟踪专题">
-              {items.map((t) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(t.id)}
-                    aria-current={t.id === current?.id || undefined}
-                    className="group state-layer focus-ring flex w-full flex-col gap-1 rounded-md px-2 py-2.5 text-left aria-current:bg-(--semantic-color-dashboard-pink-soft)"
-                  >
-                    <span className="flex min-w-0 items-start gap-2">
-                      <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{t.title}</span>
-                      {t.stoppedAt && (
-                        <Badge variant="secondary" className="shrink-0">
-                          已结束
-                        </Badge>
-                      )}
-                      <CheckIcon aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-(--semantic-color-dashboard-pink-text) group-aria-current:block" />
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
-                      {TARGET_KIND_LABEL[t.target.kind]}：{t.target.label} · {t.fromWeek} 起
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {items.map((t) => {
+                const KindIcon = KIND_ICON[t.target.kind];
+                return (
+                  <li key={t.id}>
+                    <button type="button" onClick={() => onSelect(t.id)} aria-current={t.id === current?.id || undefined} className={TOPIC}>
+                      <KindIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary) group-aria-current:text-(--semantic-color-dashboard-pink-text)" />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="flex min-w-0 items-start gap-2">
+                          <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{t.title}</span>
+                          {t.stoppedAt && (
+                            <Badge variant="secondary" className="shrink-0">
+                              已结束
+                            </Badge>
+                          )}
+                          <CheckIcon aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-(--semantic-color-dashboard-pink-text) group-aria-current:block" />
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+                          {TARGET_KIND_LABEL[t.target.kind]}：{t.target.label} · <span className="whitespace-nowrap">{t.fromWeek} 起</span>
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </VocPanel>

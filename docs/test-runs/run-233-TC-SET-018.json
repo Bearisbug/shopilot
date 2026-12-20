@@ -1,0 +1,1413 @@
+{
+  "latencyMs": 180,
+  "desktop": [
+    {
+      "width": 1440,
+      "touch": false,
+      "dwell": 420,
+      "rounds": 2,
+      "opening": [
+        "api nav-summary",
+        "api me",
+        "pre /settings",
+        "pre /settings",
+        "pre /settings",
+        "api merchant",
+        "pre /settings/invoice",
+        "pre /settings/notify",
+        "pre /settings/security",
+        "pre /settings/data",
+        "pre /settings/audit",
+        "pre /wb",
+        "pre /tickets",
+        "pre /orders",
+        "api members",
+        "api audit-logs",
+        "pre /dashboard",
+        "pre /knowledge",
+        "pre /quality",
+        "pre /voc",
+        "pre /reception",
+        "pre /shops",
+        "pre /team",
+        "pre /billing",
+        "pre /settings/invoice",
+        "pre /settings/notify",
+        "pre /settings/security",
+        "pre /settings/data",
+        "pre /settings/audit",
+        "pre /settings/audit",
+        "rsc /wb",
+        "rsc /tickets",
+        "rsc /orders",
+        "rsc /dashboard",
+        "rsc /knowledge",
+        "rsc /quality",
+        "rsc /voc",
+        "rsc /reception",
+        "rsc /shops",
+        "rsc /team",
+        "rsc /billing"
+      ],
+      "ts": 1797371810209,
+      "prefetched": 14,
+      "requests": [
+        {
+          "n": "api nav-summary",
+          "status": 200,
+          "at": 0,
+          "elapsed": 195
+        },
+        {
+          "n": "api me",
+          "status": 200,
+          "at": 0,
+          "elapsed": 204
+        },
+        {
+          "n": "pre /settings",
+          "status": 200,
+          "at": 10,
+          "elapsed": 187
+        },
+        {
+          "n": "pre /settings",
+          "status": 200,
+          "at": 10,
+          "elapsed": 188
+        },
+        {
+          "n": "pre /settings",
+          "status": 200,
+          "at": 10,
+          "elapsed": 188
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 213,
+          "elapsed": 211
+        },
+        {
+          "n": "pre /settings/invoice",
+          "status": 200,
+          "at": 215,
+          "elapsed": 197
+        },
+        {
+          "n": "pre /settings/notify",
+          "status": 200,
+          "at": 215,
+          "elapsed": 199
+        },
+        {
+          "n": "pre /settings/security",
+          "status": 200,
+          "at": 215,
+          "elapsed": 201
+        },
+        {
+          "n": "pre /settings/data",
+          "status": 200,
+          "at": 215,
+          "elapsed": 203
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 420,
+          "elapsed": 190
+        },
+        {
+          "n": "pre /wb",
+          "status": 200,
+          "at": 420,
+          "elapsed": 191
+        },
+        {
+          "n": "pre /tickets",
+          "status": 200,
+          "at": 420,
+          "elapsed": 192
+        },
+        {
+          "n": "pre /orders",
+          "status": 200,
+          "at": 420,
+          "elapsed": 192
+        },
+        {
+          "n": "api members",
+          "status": 200,
+          "at": 440,
+          "elapsed": 211
+        },
+        {
+          "n": "api audit-logs",
+          "status": 200,
+          "at": 440,
+          "elapsed": 197
+        },
+        {
+          "n": "pre /dashboard",
+          "status": 200,
+          "at": 613,
+          "elapsed": 185
+        },
+        {
+          "n": "pre /knowledge",
+          "status": 200,
+          "at": 613,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /quality",
+          "status": 200,
+          "at": 613,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /voc",
+          "status": 200,
+          "at": 614,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /reception",
+          "status": 200,
+          "at": 800,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /shops",
+          "status": 200,
+          "at": 800,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /team",
+          "status": 200,
+          "at": 800,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /billing",
+          "status": 200,
+          "at": 800,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /settings/invoice",
+          "status": 200,
+          "at": 989,
+          "elapsed": 188
+        },
+        {
+          "n": "pre /settings/notify",
+          "status": 200,
+          "at": 989,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /settings/security",
+          "status": 200,
+          "at": 989,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /settings/data",
+          "status": 200,
+          "at": 989,
+          "elapsed": 190
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 1181,
+          "elapsed": 191
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 1181,
+          "elapsed": 194
+        },
+        {
+          "n": "rsc /wb",
+          "status": 200,
+          "at": 1181,
+          "elapsed": 196
+        },
+        {
+          "n": "rsc /tickets",
+          "status": 200,
+          "at": 1181,
+          "elapsed": 197
+        },
+        {
+          "n": "rsc /orders",
+          "status": 200,
+          "at": 1381,
+          "elapsed": 188
+        },
+        {
+          "n": "rsc /dashboard",
+          "status": 200,
+          "at": 1381,
+          "elapsed": 190
+        },
+        {
+          "n": "rsc /knowledge",
+          "status": 200,
+          "at": 1381,
+          "elapsed": 192
+        },
+        {
+          "n": "rsc /quality",
+          "status": 200,
+          "at": 1381,
+          "elapsed": 193
+        },
+        {
+          "n": "rsc /voc",
+          "status": 200,
+          "at": 1578,
+          "elapsed": 192
+        },
+        {
+          "n": "rsc /reception",
+          "status": 200,
+          "at": 1578,
+          "elapsed": 193
+        },
+        {
+          "n": "rsc /shops",
+          "status": 200,
+          "at": 1578,
+          "elapsed": 194
+        },
+        {
+          "n": "rsc /team",
+          "status": 200,
+          "at": 1578,
+          "elapsed": 195
+        },
+        {
+          "n": "rsc /billing",
+          "status": 200,
+          "at": 1779,
+          "elapsed": 190
+        },
+        {
+          "n": "rsc /settings/invoice",
+          "status": 200,
+          "at": 3413,
+          "elapsed": 189
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 3624,
+          "elapsed": 312
+        },
+        {
+          "n": "api invoice-profile",
+          "status": 200,
+          "at": 3625,
+          "elapsed": 296
+        },
+        {
+          "n": "pre /settings/invoice",
+          "status": 200,
+          "at": 3633,
+          "elapsed": 280
+        },
+        {
+          "n": "pre /settings/invoice",
+          "status": 200,
+          "at": 3633,
+          "elapsed": 282
+        },
+        {
+          "n": "pre /settings/invoice",
+          "status": 200,
+          "at": 3633,
+          "elapsed": 282
+        },
+        {
+          "n": "rsc /settings/notify",
+          "status": 200,
+          "at": 4758,
+          "elapsed": 189
+        },
+        {
+          "n": "api feishu",
+          "status": 200,
+          "at": 4958,
+          "elapsed": 202
+        },
+        {
+          "n": "api notification-rules",
+          "status": 200,
+          "at": 4958,
+          "elapsed": 202
+        },
+        {
+          "n": "pre /settings/notify",
+          "status": 200,
+          "at": 4960,
+          "elapsed": 190
+        },
+        {
+          "n": "pre /settings/notify",
+          "status": 200,
+          "at": 4960,
+          "elapsed": 191
+        },
+        {
+          "n": "pre /settings/notify",
+          "status": 200,
+          "at": 4960,
+          "elapsed": 193
+        },
+        {
+          "n": "rsc /settings/security",
+          "status": 200,
+          "at": 6011,
+          "elapsed": 188
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 6219,
+          "elapsed": 202
+        },
+        {
+          "n": "api members",
+          "status": 200,
+          "at": 6219,
+          "elapsed": 214
+        },
+        {
+          "n": "api security-policy",
+          "status": 200,
+          "at": 6219,
+          "elapsed": 212
+        },
+        {
+          "n": "pre /account/security",
+          "status": 200,
+          "at": 6223,
+          "elapsed": 185
+        },
+        {
+          "n": "pre /team",
+          "status": 200,
+          "at": 6223,
+          "elapsed": 187
+        },
+        {
+          "n": "pre /settings/security",
+          "status": 200,
+          "at": 6223,
+          "elapsed": 188
+        },
+        {
+          "n": "pre /settings/security",
+          "status": 200,
+          "at": 6223,
+          "elapsed": 198
+        },
+        {
+          "n": "pre /account/security",
+          "status": 200,
+          "at": 6418,
+          "elapsed": 188
+        },
+        {
+          "n": "pre /settings/security",
+          "status": 200,
+          "at": 6423,
+          "elapsed": 186
+        },
+        {
+          "n": "rsc /settings/data",
+          "status": 200,
+          "at": 7253,
+          "elapsed": 188
+        },
+        {
+          "n": "api data-policy",
+          "status": 200,
+          "at": 7449,
+          "elapsed": 190
+        },
+        {
+          "n": "pre /settings/data",
+          "status": 200,
+          "at": 7455,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /settings/data",
+          "status": 200,
+          "at": 7455,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /settings/data",
+          "status": 200,
+          "at": 7455,
+          "elapsed": 186
+        },
+        {
+          "n": "rsc /settings/audit",
+          "status": 200,
+          "at": 8475,
+          "elapsed": 190
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 8696,
+          "elapsed": 206
+        },
+        {
+          "n": "api members",
+          "status": 200,
+          "at": 8697,
+          "elapsed": 215
+        },
+        {
+          "n": "api audit-logs",
+          "status": 200,
+          "at": 8697,
+          "elapsed": 203
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 8697,
+          "elapsed": 194
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 8697,
+          "elapsed": 195
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 8697,
+          "elapsed": 196
+        },
+        {
+          "n": "api audit-logs",
+          "status": 200,
+          "at": 9770,
+          "elapsed": 193
+        },
+        {
+          "n": "api nav-summary",
+          "status": 200,
+          "at": 10198,
+          "elapsed": 191
+        },
+        {
+          "n": "rsc /settings/invoice",
+          "status": 200,
+          "at": 10571,
+          "elapsed": 187
+        },
+        {
+          "n": "api invoice-profile",
+          "status": 200,
+          "at": 10767,
+          "elapsed": 192
+        },
+        {
+          "n": "rsc /settings/notify",
+          "status": 200,
+          "at": 11594,
+          "elapsed": 188
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 11808,
+          "elapsed": 199
+        },
+        {
+          "n": "api feishu",
+          "status": 200,
+          "at": 11808,
+          "elapsed": 200
+        },
+        {
+          "n": "api notification-rules",
+          "status": 200,
+          "at": 11808,
+          "elapsed": 198
+        },
+        {
+          "n": "rsc /settings/security",
+          "status": 200,
+          "at": 12628,
+          "elapsed": 191
+        },
+        {
+          "n": "api members",
+          "status": 200,
+          "at": 12843,
+          "elapsed": 220
+        },
+        {
+          "n": "api security-policy",
+          "status": 200,
+          "at": 12843,
+          "elapsed": 193
+        },
+        {
+          "n": "rsc /settings/data",
+          "status": 200,
+          "at": 13680,
+          "elapsed": 190
+        },
+        {
+          "n": "api data-policy",
+          "status": 200,
+          "at": 13893,
+          "elapsed": 194
+        },
+        {
+          "n": "rsc /settings/audit",
+          "status": 200,
+          "at": 14728,
+          "elapsed": 190
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 14941,
+          "elapsed": 193
+        },
+        {
+          "n": "api audit-logs",
+          "status": 200,
+          "at": 14941,
+          "elapsed": 193
+        },
+        {
+          "n": "api members",
+          "at": 15806,
+          "elapsed": null
+        },
+        {
+          "n": "api audit-logs",
+          "at": 15806,
+          "elapsed": null
+        }
+      ],
+      "faults": [],
+      "blocked": []
+    },
+    {
+      "sub": "invoice",
+      "i": 0,
+      "href": "/settings/invoice",
+      "path": 226.4,
+      "selected": 226.4,
+      "ready": 529.6,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "商户默认",
+        "按店覆盖",
+        "发票预览"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/invoice",
+        "api merchant",
+        "api invoice-profile"
+      ],
+      "at": 3405
+    },
+    {
+      "sub": "notify",
+      "i": 0,
+      "href": "/settings/notify",
+      "path": 202.1,
+      "selected": 202.1,
+      "ready": 418.8,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "通知规则",
+        "飞书群推送",
+        "我的通知"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/notify",
+        "api feishu",
+        "api notification-rules"
+      ],
+      "at": 4756
+    },
+    {
+      "sub": "security",
+      "i": 0,
+      "href": "/settings/security",
+      "path": 213.2,
+      "selected": 213.2,
+      "ready": 429.7,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "两步验证",
+        "登录策略",
+        "IP 限制"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/security",
+        "api merchant",
+        "api members",
+        "api security-policy"
+      ],
+      "at": 6008
+    },
+    {
+      "sub": "data",
+      "i": 0,
+      "href": "/settings/data",
+      "path": 202.3,
+      "selected": 202.3,
+      "ready": 402.1,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "数据保存期限",
+        "删除某位买家的数据",
+        "导出数据"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/data",
+        "api data-policy"
+      ],
+      "at": 7252
+    },
+    {
+      "sub": "audit",
+      "i": 0,
+      "href": "/settings/audit",
+      "path": 221.6,
+      "selected": 221.6,
+      "ready": 431,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "审计日志"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/audit",
+        "api merchant",
+        "api members",
+        "api audit-logs"
+      ],
+      "at": 8473
+    },
+    {
+      "sub": "profile",
+      "i": 0,
+      "href": "/settings",
+      "path": 30.3,
+      "selected": 30.3,
+      "ready": 30.3,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "商户资料",
+        "所有者操作"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 0,
+      "after": [
+        "api audit-logs"
+      ],
+      "at": 9741
+    },
+    {
+      "sub": "invoice",
+      "i": 1,
+      "href": "/settings/invoice",
+      "path": 201.6,
+      "selected": 201.6,
+      "ready": 201.6,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "商户默认",
+        "按店覆盖",
+        "发票预览"
+      ],
+      "overflow": false,
+      "dwelled": [
+        "api nav-summary"
+      ],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/invoice",
+        "api invoice-profile"
+      ],
+      "at": 10570
+    },
+    {
+      "sub": "notify",
+      "i": 1,
+      "href": "/settings/notify",
+      "path": 216.9,
+      "selected": 216.9,
+      "ready": 216.9,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "通知规则",
+        "飞书群推送",
+        "我的通知"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/notify",
+        "api merchant",
+        "api feishu",
+        "api notification-rules"
+      ],
+      "at": 11591
+    },
+    {
+      "sub": "security",
+      "i": 1,
+      "href": "/settings/security",
+      "path": 218.1,
+      "selected": 218.1,
+      "ready": 218.1,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "两步验证",
+        "登录策略",
+        "IP 限制"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/security",
+        "api members",
+        "api security-policy"
+      ],
+      "at": 12625
+    },
+    {
+      "sub": "data",
+      "i": 1,
+      "href": "/settings/data",
+      "path": 217.3,
+      "selected": 217.3,
+      "ready": 217.3,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "数据保存期限",
+        "删除某位买家的数据",
+        "导出数据"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/data",
+        "api data-policy"
+      ],
+      "at": 13676
+    },
+    {
+      "sub": "audit",
+      "i": 1,
+      "href": "/settings/audit",
+      "path": 217.3,
+      "selected": 217.3,
+      "ready": 217.3,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "审计日志"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/audit",
+        "api merchant",
+        "api audit-logs"
+      ],
+      "at": 14724
+    },
+    {
+      "sub": "profile",
+      "i": 1,
+      "href": "/settings",
+      "path": 33.1,
+      "selected": 33.1,
+      "ready": 33.1,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "商户资料",
+        "所有者操作"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 0,
+      "after": [
+        "api members",
+        "api audit-logs"
+      ],
+      "at": 15773
+    }
+  ],
+  "touch": [
+    {
+      "width": 390,
+      "touch": true,
+      "dwell": 0,
+      "rounds": 1,
+      "opening": [
+        "api nav-summary",
+        "api me",
+        "api merchant",
+        "pre /reception",
+        "pre /voc",
+        "pre /quality",
+        "pre /knowledge",
+        "pre /shops",
+        "pre /team",
+        "pre /billing",
+        "pre /settings/invoice",
+        "api members",
+        "api audit-logs",
+        "pre /settings/notify",
+        "pre /settings/security",
+        "pre /wb",
+        "pre /tickets",
+        "pre /orders",
+        "pre /dashboard",
+        "pre /settings/invoice",
+        "pre /settings/notify",
+        "pre /settings/security",
+        "rsc /shops",
+        "rsc /team",
+        "rsc /billing",
+        "rsc /wb",
+        "rsc /tickets",
+        "rsc /orders",
+        "pre /reception",
+        "pre /voc",
+        "pre /quality",
+        "pre /knowledge",
+        "pre /dashboard"
+      ],
+      "ts": 1797371811127,
+      "prefetched": 6,
+      "requests": [
+        {
+          "n": "api nav-summary",
+          "status": 200,
+          "at": 0,
+          "elapsed": 193
+        },
+        {
+          "n": "api me",
+          "status": 200,
+          "at": 0,
+          "elapsed": 196
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 206,
+          "elapsed": 195
+        },
+        {
+          "n": "pre /reception",
+          "status": 200,
+          "at": 206,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /voc",
+          "status": 200,
+          "at": 206,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /quality",
+          "status": 200,
+          "at": 206,
+          "elapsed": 190
+        },
+        {
+          "n": "pre /knowledge",
+          "status": 200,
+          "at": 206,
+          "elapsed": 190
+        },
+        {
+          "n": "pre /shops",
+          "status": 200,
+          "at": 398,
+          "elapsed": 193
+        },
+        {
+          "n": "pre /team",
+          "status": 200,
+          "at": 398,
+          "elapsed": 194
+        },
+        {
+          "n": "pre /billing",
+          "status": 200,
+          "at": 398,
+          "elapsed": 195
+        },
+        {
+          "n": "pre /settings/invoice",
+          "status": 200,
+          "at": 399,
+          "elapsed": 195
+        },
+        {
+          "n": "api members",
+          "status": 200,
+          "at": 421,
+          "elapsed": 218
+        },
+        {
+          "n": "api audit-logs",
+          "status": 200,
+          "at": 421,
+          "elapsed": 200
+        },
+        {
+          "n": "pre /settings/notify",
+          "status": 200,
+          "at": 596,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /settings/security",
+          "status": 200,
+          "at": 596,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /wb",
+          "status": 200,
+          "at": 597,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /tickets",
+          "status": 200,
+          "at": 597,
+          "elapsed": 186
+        },
+        {
+          "n": "pre /orders",
+          "status": 200,
+          "at": 784,
+          "elapsed": 193
+        },
+        {
+          "n": "pre /dashboard",
+          "status": 200,
+          "at": 784,
+          "elapsed": 193
+        },
+        {
+          "n": "pre /settings/invoice",
+          "status": 200,
+          "at": 785,
+          "elapsed": 193
+        },
+        {
+          "n": "pre /settings/notify",
+          "status": 200,
+          "at": 785,
+          "elapsed": 195
+        },
+        {
+          "n": "pre /settings/security",
+          "status": 200,
+          "at": 981,
+          "elapsed": 196
+        },
+        {
+          "n": "rsc /shops",
+          "status": 200,
+          "at": 981,
+          "elapsed": 198
+        },
+        {
+          "n": "rsc /team",
+          "status": 200,
+          "at": 983,
+          "elapsed": 196
+        },
+        {
+          "n": "rsc /billing",
+          "status": 200,
+          "at": 983,
+          "elapsed": 198
+        },
+        {
+          "n": "rsc /wb",
+          "status": 200,
+          "at": 1194,
+          "elapsed": 195
+        },
+        {
+          "n": "rsc /tickets",
+          "status": 200,
+          "at": 1194,
+          "elapsed": 197
+        },
+        {
+          "n": "rsc /orders",
+          "status": 200,
+          "at": 1194,
+          "elapsed": 198
+        },
+        {
+          "n": "pre /reception",
+          "status": 200,
+          "at": 1195,
+          "elapsed": 204
+        },
+        {
+          "n": "pre /voc",
+          "status": 200,
+          "at": 1405,
+          "elapsed": 187
+        },
+        {
+          "n": "pre /quality",
+          "status": 200,
+          "at": 1405,
+          "elapsed": 188
+        },
+        {
+          "n": "pre /knowledge",
+          "status": 200,
+          "at": 1405,
+          "elapsed": 189
+        },
+        {
+          "n": "pre /dashboard",
+          "status": 200,
+          "at": 1405,
+          "elapsed": 190
+        },
+        {
+          "n": "rsc /settings/invoice",
+          "status": 200,
+          "at": 2950,
+          "elapsed": 184
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 3145,
+          "elapsed": 197
+        },
+        {
+          "n": "api invoice-profile",
+          "status": 200,
+          "at": 3145,
+          "elapsed": 188
+        },
+        {
+          "n": "pre /settings/data",
+          "status": 200,
+          "at": 3146,
+          "elapsed": 184
+        },
+        {
+          "n": "pre /settings/data",
+          "status": 200,
+          "at": 3331,
+          "elapsed": 188
+        },
+        {
+          "n": "rsc /settings/notify",
+          "status": 200,
+          "at": 3711,
+          "elapsed": 187
+        },
+        {
+          "n": "api feishu",
+          "status": 200,
+          "at": 3912,
+          "elapsed": 200
+        },
+        {
+          "n": "api notification-rules",
+          "status": 200,
+          "at": 3912,
+          "elapsed": 194
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 3913,
+          "elapsed": 190
+        },
+        {
+          "n": "pre /settings/audit",
+          "status": 200,
+          "at": 4103,
+          "elapsed": 188
+        },
+        {
+          "n": "rsc /settings/security",
+          "status": 200,
+          "at": 4516,
+          "elapsed": 189
+        },
+        {
+          "n": "api members",
+          "status": 200,
+          "at": 4717,
+          "elapsed": 216
+        },
+        {
+          "n": "api security-policy",
+          "status": 200,
+          "at": 4717,
+          "elapsed": 205
+        },
+        {
+          "n": "pre /account/security",
+          "status": 200,
+          "at": 4725,
+          "elapsed": 191
+        },
+        {
+          "n": "pre /team",
+          "status": 200,
+          "at": 4725,
+          "elapsed": 193
+        },
+        {
+          "n": "pre /account/security",
+          "status": 200,
+          "at": 4920,
+          "elapsed": 187
+        },
+        {
+          "n": "rsc /settings/data",
+          "status": 200,
+          "at": 5308,
+          "elapsed": 192
+        },
+        {
+          "n": "api merchant",
+          "status": 200,
+          "at": 5516,
+          "elapsed": 197
+        },
+        {
+          "n": "api data-policy",
+          "status": 200,
+          "at": 5517,
+          "elapsed": 197
+        },
+        {
+          "n": "rsc /settings/audit",
+          "status": 200,
+          "at": 6091,
+          "elapsed": 188
+        },
+        {
+          "n": "api audit-logs",
+          "status": 200,
+          "at": 6293,
+          "elapsed": 188
+        },
+        {
+          "n": "api audit-logs",
+          "at": 6885,
+          "elapsed": null
+        }
+      ],
+      "faults": [],
+      "blocked": []
+    },
+    {
+      "sub": "invoice",
+      "i": 0,
+      "href": "/settings/invoice",
+      "path": 199.9,
+      "selected": 199.9,
+      "ready": 397.7,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "商户默认",
+        "按店覆盖",
+        "发票预览"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/invoice",
+        "api merchant",
+        "api invoice-profile"
+      ],
+      "at": 2945
+    },
+    {
+      "sub": "notify",
+      "i": 0,
+      "href": "/settings/notify",
+      "path": 202.8,
+      "selected": 202.8,
+      "ready": 418.5,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "通知规则",
+        "飞书群推送",
+        "我的通知"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/notify",
+        "api feishu",
+        "api notification-rules"
+      ],
+      "at": 3709
+    },
+    {
+      "sub": "security",
+      "i": 0,
+      "href": "/settings/security",
+      "path": 211.2,
+      "selected": 211.2,
+      "ready": 412.3,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "两步验证",
+        "登录策略",
+        "IP 限制"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/security",
+        "api members",
+        "api security-policy"
+      ],
+      "at": 4512
+    },
+    {
+      "sub": "data",
+      "i": 0,
+      "href": "/settings/data",
+      "path": 216.5,
+      "selected": 216.5,
+      "ready": 416.2,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "数据保存期限",
+        "删除某位买家的数据",
+        "导出数据"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/data",
+        "api merchant",
+        "api data-policy"
+      ],
+      "at": 5306
+    },
+    {
+      "sub": "audit",
+      "i": 0,
+      "href": "/settings/audit",
+      "path": 203.3,
+      "selected": 203.3,
+      "ready": 399.8,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "审计日志"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 1,
+      "after": [
+        "rsc /settings/audit",
+        "api audit-logs"
+      ],
+      "at": 6089
+    },
+    {
+      "sub": "profile",
+      "i": 0,
+      "href": "/settings",
+      "path": 33.1,
+      "selected": 33.1,
+      "ready": 33.1,
+      "matched": true,
+      "busy": 0,
+      "headings": [
+        "商户资料",
+        "所有者操作"
+      ],
+      "overflow": false,
+      "dwelled": [],
+      "rsc": 0,
+      "after": [
+        "api audit-logs"
+      ],
+      "at": 6856
+    }
+  ]
+}

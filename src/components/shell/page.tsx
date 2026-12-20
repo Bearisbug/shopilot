@@ -1,7 +1,7 @@
 "use client";
 
 import { PageActionSlot } from "./app-shell";
-import { LockIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Me } from "@/contracts/auth";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * 内容区自身滚动（RESP-007：滚动根槽位恒定）；负右边距与外壳主区的左右内边距（px-3 md:px-6）一致，滚动条贴视口右边。
+ * 左边多让 4px：面板带投影，贴左边的面板投影不被滚动容器裁掉（VIS-022）；内容的左缘和宽度不变。
  * scrollLabel：页面可能没有任何链接、按钮等可聚焦内容时传。内容超出一屏时容器自己进 Tab 序列并带这个名字，
  * 键盘聚焦后用方向键、翻页键滚动（A11Y-018）；放得下时不占 Tab 停靠点。溢出只跟着挂载时已有的直接子元素的尺寸重算，
  * 传 scrollLabel 的页面要让直接子元素保持是同一批节点，会变的内容放在它们里面。
@@ -39,7 +40,7 @@ export function PageScroll({ children, className, scrollLabel }: { children: Rea
       aria-label={region ? scrollLabel : undefined}
       tabIndex={region ? 0 : undefined}
       className={cn(
-        "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-6",
+        "scroll-y -mr-3 -ml-1 min-h-0 flex-1 pr-3 pb-8 pl-1 md:-mr-6 md:pr-6",
         // 容器贴着视口右边和底栏，焦点环内缩才不被外壳裁掉
         region && "focus-ring focus-visible:-outline-offset-2",
         className,
@@ -69,10 +70,14 @@ export function PageHeader({ title, facts, children, className }: { title: strin
   );
 }
 
-/** 面板：抬升层底色加容器圆角；只在需要分组时用 */
+/**
+ * 面板：affectUI Clean 卡片的表面，底色、圆角、投影直接读 --aui-surface、--aui-radius-lg、--aui-shadow-card，
+ * 边线是投影里的那圈 0.5px，调用处不再加 border 或第二层 shadow；强制颜色模式下投影不显示，改画一圈轮廓（A11Y-021）。
+ * 只在需要分组时用
+ */
 export function Panel({ children, className, as: As = "section", ...rest }: { children: React.ReactNode; className?: string; as?: "section" | "div" } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <As className={cn("rounded-(--semantic-radius-lg) bg-card p-5", className)} {...rest}>
+    <As className={cn("rounded-(--aui-radius-lg) bg-(--aui-surface) p-5 shadow-(--aui-shadow-card) forced-colors:outline", className)} {...rest}>
       {children}
     </As>
   );
@@ -91,13 +96,21 @@ export function PanelHeader({ title, description, children }: { title: string; d
   );
 }
 
+/**
+ * 统计卡：指标名、数值、说明三行，行距照 affectUI stat-card-clean（13/20 的指标名，数值最大 24px，说明 12px）。
+ * 外层网格给卡片等宽列。字号随卡片宽度调整，长金额可换行，保留小数位。tone 给说明上色并配图标，状态不只靠颜色。
+ */
 export function Stat({ label, value, note, tone }: { label: string; value: React.ReactNode; note?: React.ReactNode; tone?: "warn" | "error" }) {
+  const ToneIcon = tone === "warn" ? TriangleAlertIcon : tone === "error" ? CircleAlertIcon : null;
   return (
-    <Panel className="min-w-0">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-[1.875rem] leading-tight font-semibold tracking-tight tabular-nums">{value}</p>
+    <Panel className="@container min-w-0 px-4 pt-3.5 pb-4">
+      <p className="text-[13px] leading-5 text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-[length:clamp(1.25rem,15cqi,1.5rem)] leading-[1.3] font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]">{value}</p>
       {note && (
-        <p className={cn("mt-1 text-xs text-balance", tone === "warn" ? "text-(--semantic-color-feedback-warning)" : tone === "error" ? "text-destructive" : "text-muted-foreground")}>{note}</p>
+        <p className={cn("mt-1 flex items-start gap-1 text-xs leading-5", tone === "warn" ? "text-(--console-text-warning)" : tone === "error" ? "text-destructive" : "text-muted-foreground")}>
+          {ToneIcon && <ToneIcon className={cn("mt-0.75 size-3.5 shrink-0", tone === "warn" && "text-(--semantic-color-feedback-warning)")} aria-hidden />}
+          <span className="min-w-0 text-balance">{note}</span>
+        </p>
       )}
     </Panel>
   );
@@ -135,7 +148,7 @@ export function ErrorState({ error, onRetry, action }: { error: unknown; onRetry
       </span>
       <div className={STATE_TEXT}>
         <p className="font-medium text-balance">没有加载出来</p>
-        <p className="max-w-prose text-sm text-balance text-muted-foreground">
+        <p className="max-w-prose text-sm text-balance text-muted-foreground [overflow-wrap:anywhere]">
           {error instanceof ApiError ? errorText(error) : "网络或服务暂时不可用。"}
         </p>
         {(onRetry || action) && (
@@ -165,23 +178,35 @@ export function LoadingRows({ rows = 6 }: { rows?: number }) {
 
 /**
  * 路由切换时的加载态（loading.tsx）：页头占位和 PageHeader 同高同位，换成真实页面时标题不动；
- * aside 是接待设置的分组导航，宽屏竖排在左（列宽与 reception-frame 相同），窄屏在页头下横排。
+ * aside 是接待设置的分组导航，宽屏竖排在左（列宽与 reception-frame 相同），窄屏在页头下横排，
+ * 五枚等分这一行、每枚最宽 7rem，高度不随宽度变。
+ * settings 是商户设置：整块收进和 settings-frame 相同的居中限宽区域，页头下是同一套两栏网格，换成设置页时标题、分组导航和内容的左缘都不动（TC-SET-020）；
+ * 六枚导航占位和真实导航项同高，lg 起竖排在左侧 200px 列，窄屏在页头下横排、六等分这一行。限宽和列宽改动时与 settings-frame 一起改。
  */
-export function RouteSkeleton({ aside = false }: { aside?: boolean }) {
+export function RouteSkeleton({ aside = false, settings = false }: { aside?: boolean; settings?: boolean }) {
   const bar = "animate-none bg-muted motion-safe:animate-pulse";
   return (
     <PageScroll>
-      <div aria-busy="true">
+      <div aria-busy="true" className={settings ? "mx-auto xl:max-w-[calc(200px+1.5rem+48rem+1.5rem+20rem)]" : undefined}>
         <span className="sr-only">正在打开页面</span>
         <div className="pb-3 md:pb-4" aria-hidden>
           <Skeleton className={cn(bar, "h-9 w-40")} />
           <Skeleton className={cn(bar, "h-4 w-64 max-w-full md:mt-0.5 md:h-5")} />
         </div>
-        {aside ? (
+        {settings ? (
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-6" aria-hidden>
+            <div className="flex min-w-0 gap-1 lg:flex-col">
+              {Array.from({ length: 6 }, (_, i) => (
+                <Skeleton key={i} className={cn(bar, "h-10 w-full min-w-0")} />
+              ))}
+            </div>
+            <LoadingRows />
+          </div>
+        ) : aside ? (
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)] xl:gap-6" aria-hidden>
-            <div className="flex gap-1 overflow-hidden xl:flex-col">
+            <div className="flex min-w-0 gap-1 xl:flex-col">
               {Array.from({ length: 5 }, (_, i) => (
-                <Skeleton key={i} className={cn(bar, "h-9 w-28 shrink-0 xl:h-13.5 xl:w-full")} />
+                <Skeleton key={i} className={cn(bar, "h-9 w-28 min-w-0 xl:h-13.5 xl:w-full")} />
               ))}
             </div>
             <Panel as="div">

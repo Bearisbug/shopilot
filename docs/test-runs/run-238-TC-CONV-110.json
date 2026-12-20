@@ -1,0 +1,2000 @@
+{
+  "environment": "vn-mini · isolated Shopilot · synthetic merchant · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "storybookSha256": "d69215df649d56c47314b4793cee300e45e9e33cfa5c227d6e4b385e896b7ae0",
+  "case": "TC-CONV-110",
+  "retestOf": 231,
+  "delayPerRequestMs": 180,
+  "measure": "visible = next paint after selected tab changes. Page reads (rsc), preloads (pre) and other API calls (api) are counted separately.",
+  "seed": 513259,
+  "compared": [
+    "index",
+    "side",
+    "view",
+    "count"
+  ],
+  "fieldMismatches": 0,
+  "opSequence": [
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ],
+    [
+      1,
+      "products",
+      "done",
+      1
+    ],
+    [
+      0,
+      "buyer",
+      "done",
+      1
+    ],
+    [
+      2,
+      "history",
+      "done",
+      1
+    ]
+  ],
+  "comparison": {
+    "before1": {
+      "summary": {
+        "n": 100,
+        "median": 225.7,
+        "p95": 230.8,
+        "commit": 225,
+        "rsc": 200,
+        "pre": 3,
+        "products": 0,
+        "api": 33,
+        "faults": []
+      },
+      "visibleMs": [
+        229.7,
+        217.3,
+        225.8,
+        234,
+        227.4,
+        228.9,
+        228.7,
+        230.1,
+        226.5,
+        228.7,
+        224.8,
+        221.6,
+        218.9,
+        226.3,
+        233.3,
+        231.5,
+        225.4,
+        228.2,
+        226.4,
+        227.9,
+        221.4,
+        226.3,
+        228.1,
+        226.9,
+        225.7,
+        222.9,
+        229.1,
+        221.1,
+        221.8,
+        230.7,
+        227.7,
+        228.4,
+        224.8,
+        227,
+        229.6,
+        225.6,
+        225.1,
+        224.7,
+        228.2,
+        228,
+        220.9,
+        223.6,
+        229.4,
+        228.1,
+        225,
+        226.4,
+        227.5,
+        224.5,
+        229,
+        229.4,
+        224.7,
+        219,
+        232,
+        227.7,
+        229.3,
+        224.5,
+        224.1,
+        227.2,
+        228.9,
+        224.5,
+        220.2,
+        225.8,
+        228.3,
+        225.3,
+        228.6,
+        228.1,
+        224,
+        225.1,
+        224.4,
+        226.7,
+        224.9,
+        223.4,
+        230.8,
+        228.4,
+        220.8,
+        227.2,
+        225.5,
+        227.6,
+        225.7,
+        220.9,
+        220.9,
+        197.8,
+        206.1,
+        225.5,
+        201.7,
+        220.2,
+        224.4,
+        209.4,
+        227.1,
+        213,
+        219.5,
+        223.8,
+        224.6,
+        199.5,
+        205.1,
+        212.7,
+        202.3,
+        206.8,
+        249.8,
+        204.6
+      ]
+    },
+    "after1": {
+      "summary": {
+        "n": 100,
+        "median": 30.1,
+        "p95": 31.9,
+        "commit": 25.4,
+        "rsc": 0,
+        "pre": 3,
+        "products": 0,
+        "api": 11,
+        "faults": []
+      },
+      "visibleMs": [
+        30.2,
+        30,
+        29,
+        30,
+        25.4,
+        30.1,
+        31.1,
+        30.2,
+        29.4,
+        31.9,
+        29.9,
+        30.3,
+        29.5,
+        29.8,
+        30.4,
+        30.2,
+        29.8,
+        30.2,
+        30.4,
+        30,
+        28.9,
+        30.3,
+        30.3,
+        30.1,
+        26.1,
+        30,
+        30.2,
+        24.9,
+        30.5,
+        30.3,
+        33,
+        30.6,
+        28.9,
+        26.8,
+        30.1,
+        29.9,
+        26,
+        30.7,
+        30.3,
+        31.6,
+        32.3,
+        29.8,
+        30.5,
+        29.6,
+        29.9,
+        30.3,
+        30,
+        26.1,
+        30.1,
+        30.1,
+        27.9,
+        30.1,
+        30.3,
+        30.2,
+        29.4,
+        30.3,
+        30.3,
+        30.3,
+        30.4,
+        30.1,
+        29.5,
+        29.4,
+        30.3,
+        30.5,
+        26.9,
+        30.3,
+        28.3,
+        28,
+        30,
+        30.2,
+        30.6,
+        30.3,
+        30,
+        28.5,
+        32.3,
+        32.5,
+        32.8,
+        30.2,
+        31.5,
+        29.3,
+        29,
+        30.2,
+        29.7,
+        29.4,
+        28.9,
+        28.7,
+        30.4,
+        29.2,
+        29.7,
+        30.1,
+        30.2,
+        30,
+        29.4,
+        30.1,
+        31.1,
+        31.8,
+        29.9,
+        30.6,
+        30,
+        29.9
+      ]
+    },
+    "before2": {
+      "summary": {
+        "n": 100,
+        "median": 225.1,
+        "p95": 230.3,
+        "commit": 224.3,
+        "rsc": 200,
+        "pre": 3,
+        "products": 0,
+        "api": 33,
+        "faults": []
+      },
+      "visibleMs": [
+        231.2,
+        223.9,
+        218.9,
+        207.8,
+        210.8,
+        201.1,
+        204.4,
+        226.9,
+        222.5,
+        229.6,
+        221.2,
+        225.8,
+        229.5,
+        223.8,
+        217.9,
+        199.5,
+        220,
+        227,
+        220.3,
+        229,
+        220.3,
+        225.6,
+        227.5,
+        204.4,
+        208.3,
+        218.7,
+        200.4,
+        200.7,
+        197.6,
+        197.6,
+        201.5,
+        224.8,
+        222.6,
+        208.1,
+        222.7,
+        219.2,
+        230.2,
+        224.2,
+        226.6,
+        222.8,
+        217.3,
+        225,
+        228.7,
+        227.7,
+        224.8,
+        225.5,
+        225.3,
+        228.6,
+        221.3,
+        228.4,
+        224.2,
+        224.6,
+        228.8,
+        229,
+        224.5,
+        223.4,
+        225.4,
+        222.8,
+        225.9,
+        222.6,
+        222.2,
+        225.9,
+        231.7,
+        219.3,
+        230.3,
+        226.3,
+        221.2,
+        226.2,
+        225.1,
+        216,
+        226.7,
+        224,
+        230.5,
+        227.4,
+        222.6,
+        228,
+        223.4,
+        227.5,
+        228,
+        225.7,
+        224.2,
+        228.2,
+        227.7,
+        228,
+        225.3,
+        225,
+        226.6,
+        239,
+        225.1,
+        226.3,
+        229.3,
+        224,
+        226,
+        226.5,
+        232.4,
+        227.8,
+        223.9,
+        227.4,
+        229.9,
+        227.7
+      ]
+    },
+    "after2": {
+      "summary": {
+        "n": 100,
+        "median": 30.4,
+        "p95": 35.6,
+        "commit": 25.5,
+        "rsc": 0,
+        "pre": 3,
+        "products": 0,
+        "api": 11,
+        "faults": []
+      },
+      "visibleMs": [
+        35.4,
+        28,
+        31.5,
+        29,
+        30,
+        28.9,
+        29.2,
+        24.5,
+        31.5,
+        32.2,
+        30.4,
+        28.7,
+        33.1,
+        33.1,
+        30.9,
+        29.6,
+        25.2,
+        28.4,
+        36,
+        27.9,
+        29.9,
+        29.3,
+        32.4,
+        33.2,
+        28,
+        29.2,
+        29.3,
+        34.3,
+        32.8,
+        30.1,
+        31.9,
+        29.5,
+        30.7,
+        34.9,
+        30.4,
+        32.2,
+        30.2,
+        34.2,
+        32.9,
+        35.7,
+        29.8,
+        32.4,
+        35.5,
+        34.6,
+        29.7,
+        36.4,
+        31.4,
+        31.8,
+        30.2,
+        24.3,
+        29.9,
+        30.7,
+        27.9,
+        28.9,
+        30.3,
+        23.3,
+        30.2,
+        26.3,
+        30.6,
+        32.2,
+        30.2,
+        29.5,
+        30.4,
+        36.6,
+        32.3,
+        25.1,
+        24.5,
+        30.8,
+        31.1,
+        38.2,
+        30.4,
+        25.2,
+        34.7,
+        27.1,
+        30.2,
+        25.1,
+        30.1,
+        28.6,
+        30.1,
+        35.6,
+        29.6,
+        34.9,
+        27.7,
+        26.8,
+        34.7,
+        29,
+        29.1,
+        28.9,
+        31.1,
+        31.7,
+        33.7,
+        31.6,
+        31.2,
+        31.6,
+        30,
+        34.9,
+        32.5,
+        30.7,
+        33.6,
+        28.8
+      ]
+    }
+  },
+  "realTabs": {
+    "before1": [
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 0,
+        "active": 250,
+        "ready": 514,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api shops/:id/products"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 1,
+        "active": 229,
+        "ready": 229,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 2,
+        "active": 236,
+        "ready": 236,
+        "sel": false,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api conversations/:id/buyer"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 3,
+        "active": 233,
+        "ready": 233,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 4,
+        "active": 233,
+        "ready": 233,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 5,
+        "active": 213,
+        "ready": 213,
+        "sel": false,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api conversations/:id"
+        ]
+      }
+    ],
+    "after1": [
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 0,
+        "active": 35,
+        "ready": 294,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api shops/:id/products"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 1,
+        "active": 35,
+        "ready": 35,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api conversations/:id"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 2,
+        "active": 34,
+        "ready": 34,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api conversations/:id/buyer"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 3,
+        "active": 41,
+        "ready": 41,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 4,
+        "active": 29,
+        "ready": 29,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api conversations"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 5,
+        "active": 38,
+        "ready": 38,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      }
+    ],
+    "before2": [
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 0,
+        "active": 254,
+        "ready": 448,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api shops/:id/products"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 1,
+        "active": 228,
+        "ready": 228,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 2,
+        "active": 235,
+        "ready": 235,
+        "sel": false,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api conversations/:id/buyer"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 3,
+        "active": 233,
+        "ready": 233,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 4,
+        "active": 235,
+        "ready": 235,
+        "sel": true,
+        "forms": 1,
+        "rsc": 2,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 5,
+        "active": 229,
+        "ready": 229,
+        "sel": false,
+        "forms": 1,
+        "rsc": 2,
+        "api": [
+          "api conversations/:id"
+        ]
+      }
+    ],
+    "after2": [
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 0,
+        "active": 38,
+        "ready": 236,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api shops/:id/products"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 1,
+        "active": 29,
+        "ready": 29,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api conversations/:id"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 2,
+        "active": 33,
+        "ready": 33,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": [
+          "api conversations/:id/buyer"
+        ]
+      },
+      {
+        "key": "wb",
+        "index": 1,
+        "i": 3,
+        "active": 39,
+        "ready": 39,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 2,
+        "i": 4,
+        "active": 37,
+        "ready": 37,
+        "sel": true,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      },
+      {
+        "key": "wb",
+        "index": 0,
+        "i": 5,
+        "active": 39,
+        "ready": 39,
+        "sel": false,
+        "forms": 1,
+        "rsc": 0,
+        "api": []
+      }
+    ]
+  },
+  "recordings": {
+    "old": [
+      {
+        "type": "desktop-dark",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "steps": [
+          {
+            "mode": "click",
+            "round": 1,
+            "to": "products",
+            "leadMs": 0.1,
+            "selectedMs": 216.7,
+            "contentMs": 452.5,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 1,
+            "to": "history",
+            "leadMs": 0.1,
+            "selectedMs": 217.5,
+            "contentMs": 217.5,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 0,
+            "selectedMs": 207.3,
+            "contentMs": 207.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 2,
+            "to": "products",
+            "leadMs": 0.1,
+            "selectedMs": 217.8,
+            "contentMs": 217.8,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 2,
+            "to": "history",
+            "leadMs": 0.1,
+            "selectedMs": 204.7,
+            "contentMs": 204.7,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 0,
+            "selectedMs": 217.2,
+            "contentMs": 217.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 1,
+            "to": "products",
+            "leadMs": 317.7,
+            "selectedMs": 216.8,
+            "contentMs": 412.5,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 1,
+            "to": "history",
+            "leadMs": 315.7,
+            "selectedMs": 214.4,
+            "contentMs": 214.4,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 313,
+            "selectedMs": 213.1,
+            "contentMs": 213.1,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 2,
+            "to": "products",
+            "leadMs": 312.5,
+            "selectedMs": 206.2,
+            "contentMs": 206.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 2,
+            "to": "history",
+            "leadMs": 313.9,
+            "selectedMs": 213.1,
+            "contentMs": 213.1,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 321.9,
+            "selectedMs": 204.1,
+            "contentMs": 204.1,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          }
+        ]
+      },
+      {
+        "type": "mobile-dark",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "steps": [
+          {
+            "mode": "tap",
+            "round": 1,
+            "to": "products",
+            "leadMs": 0,
+            "selectedMs": 223.2,
+            "contentMs": 432.1,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 1,
+            "to": "history",
+            "leadMs": 0.1,
+            "selectedMs": 218.5,
+            "contentMs": 218.5,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 0,
+            "selectedMs": 236.5,
+            "contentMs": 236.5,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 2,
+            "to": "products",
+            "leadMs": 0,
+            "selectedMs": 225.2,
+            "contentMs": 225.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 2,
+            "to": "history",
+            "leadMs": 0,
+            "selectedMs": 214.3,
+            "contentMs": 214.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 0,
+            "selectedMs": 230.3,
+            "contentMs": 230.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 1,
+            "to": "products",
+            "leadMs": 319.2,
+            "selectedMs": 226.1,
+            "contentMs": 430.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 1,
+            "to": "history",
+            "leadMs": 319,
+            "selectedMs": 225.9,
+            "contentMs": 225.9,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 316.3,
+            "selectedMs": 217.2,
+            "contentMs": 217.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 2,
+            "to": "products",
+            "leadMs": 317.3,
+            "selectedMs": 221.7,
+            "contentMs": 221.7,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 2,
+            "to": "history",
+            "leadMs": 311.7,
+            "selectedMs": 231.5,
+            "contentMs": 231.5,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 315.9,
+            "selectedMs": 232,
+            "contentMs": 232,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          }
+        ]
+      }
+    ],
+    "new": [
+      {
+        "type": "desktop-dark",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "steps": [
+          {
+            "mode": "click",
+            "round": 1,
+            "to": "products",
+            "leadMs": 0,
+            "selectedMs": 34.2,
+            "contentMs": 234.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 1,
+            "to": "history",
+            "leadMs": 0,
+            "selectedMs": 31,
+            "contentMs": 31,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 0.1,
+            "selectedMs": 35.8,
+            "contentMs": 35.8,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 2,
+            "to": "products",
+            "leadMs": 0.1,
+            "selectedMs": 32.1,
+            "contentMs": 32.1,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 2,
+            "to": "history",
+            "leadMs": 0,
+            "selectedMs": 32.4,
+            "contentMs": 32.4,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "click",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 0.1,
+            "selectedMs": 28.8,
+            "contentMs": 28.8,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 1,
+            "to": "products",
+            "leadMs": 315.7,
+            "selectedMs": 28.3,
+            "contentMs": 28.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 1,
+            "to": "history",
+            "leadMs": 319.4,
+            "selectedMs": 27.2,
+            "contentMs": 27.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 321.4,
+            "selectedMs": 30.3,
+            "contentMs": 30.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 2,
+            "to": "products",
+            "leadMs": 313.6,
+            "selectedMs": 30.7,
+            "contentMs": 30.7,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 2,
+            "to": "history",
+            "leadMs": 321.9,
+            "selectedMs": 26.4,
+            "contentMs": 26.4,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "hover300",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 322,
+            "selectedMs": 28.8,
+            "contentMs": 28.8,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          }
+        ]
+      },
+      {
+        "type": "mobile-dark",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "steps": [
+          {
+            "mode": "tap",
+            "round": 1,
+            "to": "products",
+            "leadMs": 0,
+            "selectedMs": 48.6,
+            "contentMs": 215.4,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 1,
+            "to": "history",
+            "leadMs": 0.1,
+            "selectedMs": 47.8,
+            "contentMs": 47.8,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 0,
+            "selectedMs": 47.7,
+            "contentMs": 47.7,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 2,
+            "to": "products",
+            "leadMs": 0,
+            "selectedMs": 48.2,
+            "contentMs": 48.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 2,
+            "to": "history",
+            "leadMs": 0,
+            "selectedMs": 47.4,
+            "contentMs": 47.4,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "tap",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 0,
+            "selectedMs": 48.3,
+            "contentMs": 48.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 1,
+            "to": "products",
+            "leadMs": 311.9,
+            "selectedMs": 58.4,
+            "contentMs": 58.4,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 1,
+            "to": "history",
+            "leadMs": 317.1,
+            "selectedMs": 53.5,
+            "contentMs": 53.5,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 1,
+            "to": "buyer",
+            "leadMs": 318,
+            "selectedMs": 51.3,
+            "contentMs": 51.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 2,
+            "to": "products",
+            "leadMs": 316.2,
+            "selectedMs": 52.7,
+            "contentMs": 52.7,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 2,
+            "to": "history",
+            "leadMs": 316.6,
+            "selectedMs": 52.3,
+            "contentMs": 52.3,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          },
+          {
+            "mode": "touchHold300",
+            "round": 2,
+            "to": "buyer",
+            "leadMs": 315.3,
+            "selectedMs": 55.2,
+            "contentMs": 55.2,
+            "outcome": "content",
+            "timedOut": false,
+            "panelLost": false
+          }
+        ]
+      }
+    ]
+  },
+  "checks": [
+    {
+      "app": "TC-CONV-110",
+      "name": "hover/click dedup, rapid switch, local search",
+      "evidence": {
+        "count": 1,
+        "rsc": 0
+      }
+    },
+    {
+      "app": "TC-CONV-110",
+      "name": "manual refresh and keyboard",
+      "evidence": {
+        "calls": [
+          {
+            "matches": true,
+            "refresh": false
+          },
+          {
+            "matches": true,
+            "refresh": true
+          },
+          {
+            "matches": true,
+            "refresh": false
+          }
+        ],
+        "status": [
+          200,
+          200,
+          200
+        ]
+      }
+    },
+    {
+      "app": "TC-CONV-110",
+      "name": "no access to other shop, no catalogue requested",
+      "evidence": true
+    },
+    {
+      "app": "TC-CONV-110",
+      "name": "mobile hidden panel skipped, sheet opens, products ready, escape closes",
+      "evidence": {
+        "calls": 3,
+        "errors": []
+      }
+    }
+  ]
+}

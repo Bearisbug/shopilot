@@ -1,0 +1,31 @@
+{
+  "case": "TC-OPS-058",
+  "date": "2026-12-16",
+  "environment": "vn-mini · preaudit · Chromium",
+  "checks": [
+    {
+      "step": "identity-390",
+      "ok": true,
+      "data": {
+        "top": 446,
+        "relative": 0.5284360189573459,
+        "header": 394,
+        "over": 0,
+        "expand": false,
+        "first": 538
+      }
+    },
+    {
+      "step": "identity-320",
+      "ok": false,
+      "data": {
+        "top": 514,
+        "relative": 0.9049295774647887,
+        "header": 462,
+        "over": 0,
+        "expand": false,
+        "first": 622
+      }
+    }
+  ]
+}

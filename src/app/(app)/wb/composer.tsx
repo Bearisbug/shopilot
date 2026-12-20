@@ -190,11 +190,16 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
     }
   };
 
+  // 带「按卡建工单」时有四颗按钮。卡内宽度一行排不下四颗（触屏尺寸约 348px、桌面尺寸约 392px，阈值取 22rem 和 25rem）时排成两行各两颗、每颗撑满半行，
+  // 「忽略」不单独掉到第二行；排得下时和三颗按钮时一样是一行，「忽略」靠右
+  const four = draft.card?.action === "ticket";
+
   return (
-    <div role="group" aria-label="AI 草稿" className={cn(PANE_MEASURE, "mb-2 shrink-0 rounded-xl border border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-3")}>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground/70">
+    <div role="group" aria-label="AI 草稿" className={cn(PANE_MEASURE, "@container/draft mb-2 shrink-0 rounded-xl border border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-tint) px-3.5 py-3")}>
+      {/* 「草稿」是这张卡的标题，比后面的阶段和置信度高一档；行高与 AI 小签同为 20px，卡片高度不变 */}
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <AiTag />
-        <span className="font-medium text-foreground">草稿</span>
+        <span className="text-sm leading-5 font-medium text-foreground">草稿</span>
         <span aria-hidden>·</span>
         <span>{STAGE_LABEL[detail.segment?.stage ?? "unknown"]}</span>
         <span aria-hidden>·</span>
@@ -210,7 +215,12 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
         <Citations items={draft.citations} className="mt-2" />
         <DraftCardLine card={draft.card} className="mt-1" />
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2 max-md:gap-1 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2">
+      <div
+        className={cn(
+          "mt-2.5 flex flex-wrap items-center gap-2 max-md:gap-1 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2",
+          four && "max-md:@max-[22rem]/draft:grid max-md:@max-[22rem]/draft:grid-cols-2 md:@max-[25rem]/draft:grid md:@max-[25rem]/draft:grid-cols-2",
+        )}
+      >
         {/* 这个会话有提交在等结果时三个处置都停用，只有发起的那颗转圈；按卡建工单不是提交，照常可用 */}
         <Button size="sm" disabled={!can || busy !== null} onClick={sendDraft}>
           {busy === "draft" ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
@@ -224,19 +234,20 @@ export function DraftCard({ detail, draft, onEdit }: { detail: ConversationDetai
             // busy 是本次渲染时的状态：同一轮事件里刚占下提交、按钮还没来得及禁用时，按内存里的记录再把一道关
             if (!submitting.has(id)) onEdit(draft);
           }}
-          className="bg-card"
+          // 次级操作只留细边、不铺底：浅青卡面上不出现白块，暗色下不出现深块
+          className="bg-transparent"
         >
           改后发送
         </Button>
         {/* 卡上的分支要求建工单：打开建工单弹层，类型「内部确认」、关联本会话、说明预填（REQ-KB-012） */}
         {draft.card?.action === "ticket" && (
-          <Button size="sm" variant="outline" onClick={() => set({ dialog: "card-ticket" }, "push")} className="bg-card">
+          <Button size="sm" variant="outline" onClick={() => set({ dialog: "card-ticket" }, "push")} className="bg-transparent">
             <ClipboardPlusIcon />
             按卡建工单
           </Button>
         )}
         {/* 等待时转圈叠在文字原位、文字只是不可见：按钮不变宽、这一行不重排，名称仍是「忽略」 */}
-        <Button size="sm" variant="ghost" disabled={busy !== null} onClick={ignoreDraft} className="ml-auto">
+        <Button size="sm" variant="ghost" disabled={busy !== null} onClick={ignoreDraft} className={cn("ml-auto", four && "max-md:@max-[22rem]/draft:ml-0 md:@max-[25rem]/draft:ml-0")}>
           <span className={cn(busy === "ignore" && "opacity-0")}>忽略</span>
           {busy === "ignore" && <LoaderCircleIcon className="absolute inset-0 m-auto animate-spin" />}
         </Button>
@@ -410,8 +421,9 @@ export function Composer({
       </label>
       {/* 工具条在输入盒子上方（REQ-OPS-003）。有预览时右侧一组（预览、字数、发送）带固定的 flex-basis 参与换行：
           左侧工具加上这个宽度一行放不下，整组落到第二行并撑满；放得下就留在第一行，占剩余宽度。
-          换不换行只看左侧工具（平台、优惠券、语言）和这个 basis，和翻译状态无关：等待、失败、重试中、成功四种状态下行数相同 */}
-      <div className={cn("flex items-center gap-1 border-b px-3 py-1.5 max-md:py-0.5 @max-sm/composer:gap-0 @max-sm/composer:px-1 [&_[data-variant=ghost]]:text-foreground/70", pre.state.status !== "idle" && "flex-wrap")}>
+          换不换行只看左侧工具（平台、优惠券、语言）和这个 basis，和翻译状态无关：等待、失败、重试中、成功四种状态下行数相同。
+          工具条铺一层很浅的托盘底，和下面白底的文字区分成两块；上圆角比外框小 1px（外框的描边宽），底色不溢出外框 */}
+      <div className={cn("flex items-center gap-1 rounded-t-[calc(var(--aui-radius-lg)_-_1px)] border-b bg-(--aui-subtle) px-3 py-1.5 max-md:py-0.5 @max-sm/composer:gap-0 @max-sm/composer:px-1 [&_[data-variant=ghost]]:text-muted-foreground", pre.state.status !== "idle" && "flex-wrap")}>
         <Select
           value={sendLang}
           onValueChange={(v) => {
@@ -498,16 +510,18 @@ export function Composer({
             }}
           >
             {detail.readOnlyNotice && (
-              <p role="note" className="flex items-start gap-2 px-3 pt-2.5 text-xs leading-5 text-foreground/70">
-                <InfoIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+              <p role="note" className="flex items-start gap-2 px-3 pt-2.5 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+                <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 {detail.readOnlyNotice}
               </p>
             )}
+            {/* 改草稿的状态条：浅青底一行，和上面的草稿卡同色。左右各缩进 6px、内侧再留 6px，小签与下面文字区的左缘对齐；
+                高度等于关闭键（28px），和原来的一行提示同高，输入区不因此变高 */}
             {editing && (
-              <p className="flex items-center gap-2 px-3 pt-2 text-xs text-foreground/70">
+              <p className="mx-1.5 mt-2 flex items-center gap-2 rounded-sm bg-(--semantic-color-dashboard-cyan-tint) ps-1.5 text-xs text-muted-foreground">
                 <AiTag />
-                正在修改 AI 草稿，发送后记为「改后发送」
-                <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing} className="ml-auto">
+                <span className="min-w-0 [overflow-wrap:anywhere]">正在修改 AI 草稿，发送后记为「改后发送」</span>
+                <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing} className="ms-auto">
                   <XIcon />
                 </Button>
               </p>
@@ -598,7 +612,7 @@ function SendPreview({ state, lang, retrying, onRetry }: { state: Exclude<Pretra
     // 重试没返回时 state 是 pending：「重试」留在原处，键盘焦点不因按钮卸下而丢
     const retryable = failed || retrying;
     return (
-      <span className={cn("@container/preview flex min-w-0 flex-1 items-center gap-1.5 text-xs text-foreground/70", !retryable && "overflow-hidden")}>
+      <span className={cn("@container/preview flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground", !retryable && "overflow-hidden")}>
         {/* 预览区不到 200px 时让出标签：标签 48px + 半句 84px + 重试（触屏 44px）+ 间距 12px 要 188px，
             不够宽还留着标签，半句会被挤成逐字换行。让出后说明分两行排完，两行 32px 不超过按钮行高，工具栏不增高 */}
         <Tag className={cn(retryable && "@max-[12.5rem]/preview:hidden")}>将发送</Tag>
@@ -643,7 +657,7 @@ function SendPreview({ state, lang, retrying, onRetry }: { state: Exclude<Pretra
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button ref={previewRef} type="button" className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm text-left text-xs text-foreground/70 [contain:inline-size]">
+        <button ref={previewRef} type="button" className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm text-left text-xs text-muted-foreground [contain:inline-size]">
           {label}
           <span lang={lang} className="truncate">
             {state.text}
@@ -651,7 +665,7 @@ function SendPreview({ state, lang, retrying, onRetry }: { state: Exclude<Pretra
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" collisionPadding={12} className="w-80 max-w-[calc(100vw-1.5rem)] text-sm">
-        <p className="mb-1.5 text-xs font-medium text-foreground/65">将发送给买家的译文</p>
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">将发送给买家的译文</p>
         <p lang={lang} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
           {state.text}
         </p>

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { api, errorText, newKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { PANE_MEASURE } from "./wb-shared";
 
 export const conversationLearningKey = (id: string) => ["conversation-learning", id] as const;
 
@@ -46,38 +47,44 @@ export function LearningBar({ conversationId, picked, onCancel, onDone }: { conv
     <form
       noValidate
       aria-label="提交学习"
-      className="shrink-0 border-t border-border bg-card px-4 py-3"
+      className="shrink-0 border-t border-border bg-card py-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!blocked) submit.mutate();
       }}
     >
-      <p className="flex flex-wrap items-center gap-x-2 text-sm">
-        <GraduationCapIcon className="size-4 text-(--semantic-color-dashboard-blue-text)" aria-hidden />
-        <span className="font-medium">提交学习</span>
-        <span role="status" className="text-foreground/65 tabular-nums">
-          已选 {picked.size} / {LEARNING_MESSAGES_MAX} 条{picked.size >= LEARNING_MESSAGES_MAX ? "，已选满" : ""}
-        </span>
-      </p>
-      <p className="mt-0.5 text-xs leading-5 text-foreground/65">勾选能说明这次怎么处理的消息，买家和客服的都可以；AI 会连同前后几条对话一起分析。</p>
-      <div className="mt-2 flex flex-wrap items-start gap-2">
-        <div className="flex min-w-48 flex-1 flex-col gap-1">
-          <label htmlFor="learning-note" className="sr-only">
-            备注（选填）
-          </label>
-          <Input id="learning-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="备注（选填），例如 这次换货流程要记下来" aria-invalid={over || undefined} aria-describedby="learning-note-count" />
-          <span id="learning-note-count" className={cn("text-xs tabular-nums", over ? "font-medium text-destructive" : "text-muted-foreground")}>
-            {n} / {LEARNING_NOTE_MAX}
+      {/* 内容和时间线、输入框同宽同边（PANE_MEASURE），宽屏上备注框不横贯整栏 */}
+      <div className={PANE_MEASURE}>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-6">
+          <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)">
+            <GraduationCapIcon className="size-3.5" aria-hidden />
           </span>
+          <span className="font-medium">提交学习</span>
+          <span role="status" className="text-xs text-muted-foreground tabular-nums">
+            已选 {picked.size} / {LEARNING_MESSAGES_MAX} 条{picked.size >= LEARNING_MESSAGES_MAX ? "，已选满" : ""}
+          </span>
+        </p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">勾选能说明这次怎么处理的消息，买家和客服的都可以；AI 会连同前后几条对话一起分析。</p>
+        <div className="mt-2 flex flex-wrap items-start gap-2">
+          <div className="flex min-w-48 flex-1 flex-col gap-1">
+            <label htmlFor="learning-note" className="sr-only">
+              备注（选填）
+            </label>
+            <Input id="learning-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="备注（选填），例如 这次换货流程要记下来" aria-invalid={over || undefined} aria-describedby="learning-note-count" />
+            <span id="learning-note-count" className={cn("text-xs tabular-nums", over ? "font-medium text-destructive" : "text-muted-foreground")}>
+              {n} / {LEARNING_NOTE_MAX}
+            </span>
+          </div>
+          {/* 窄屏两颗按钮换到备注框下面时靠右排，提交留在最右 */}
+          <Button type="button" variant="outline" onClick={onCancel} className="ms-auto">
+            取消
+          </Button>
+          {/* aria-disabled：没选消息时仍能被读屏发现，按下后不失焦（A11Y-007、A11Y-013） */}
+          <Button type="submit" aria-disabled={blocked || undefined}>
+            {submit.isPending && <Spinner />}
+            提交
+          </Button>
         </div>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          取消
-        </Button>
-        {/* aria-disabled：没选消息时仍能被读屏发现，按下后不失焦（A11Y-007、A11Y-013） */}
-        <Button type="submit" aria-disabled={blocked || undefined}>
-          {submit.isPending && <Spinner />}
-          提交
-        </Button>
       </div>
     </form>
   );

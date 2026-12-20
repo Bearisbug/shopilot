@@ -1,0 +1,135 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-252",
+  "case": "TC-KB-099",
+  "retestOf": "RUN-248",
+  "result": "通过",
+  "unit": "CSS 像素",
+  "scrollPercent": 70,
+  "comparison": [
+    {
+      "test": "compare-1440",
+      "originsDelta": 0,
+      "midCompare": true,
+      "midAction": true,
+      "nextCompare": false,
+      "nextAction": false,
+      "mobileInOrder": null,
+      "ok": true
+    },
+    {
+      "test": "compare-1728",
+      "originsDelta": 0,
+      "midCompare": true,
+      "midAction": true,
+      "nextCompare": false,
+      "nextAction": false,
+      "mobileInOrder": null,
+      "ok": true
+    },
+    {
+      "test": "compare-1280",
+      "originsDelta": 0,
+      "midCompare": true,
+      "midAction": true,
+      "nextCompare": false,
+      "nextAction": false,
+      "mobileInOrder": null,
+      "ok": true
+    },
+    {
+      "test": "compare-768",
+      "originsDelta": 0,
+      "midCompare": true,
+      "midAction": true,
+      "nextCompare": false,
+      "nextAction": false,
+      "mobileInOrder": null,
+      "ok": true
+    },
+    {
+      "test": "compare-390",
+      "originsDelta": 2800,
+      "midCompare": false,
+      "midAction": false,
+      "nextCompare": false,
+      "nextAction": false,
+      "mobileInOrder": true,
+      "ok": true
+    },
+    {
+      "test": "compare-320",
+      "originsDelta": 3476,
+      "midCompare": false,
+      "midAction": false,
+      "nextCompare": false,
+      "nextAction": false,
+      "mobileInOrder": true,
+      "ok": true
+    }
+  ],
+  "bothLong": [
+    {
+      "test": "two-768",
+      "answer": 2086,
+      "found": {
+        "tail": true,
+        "over": 0,
+        "y": 565
+      },
+      "summary": {
+        "open": true,
+        "visible": true,
+        "after": 4
+      },
+      "ok": true
+    },
+    {
+      "test": "two-1440",
+      "answer": 2086,
+      "found": {
+        "tail": true,
+        "over": 0,
+        "y": 463
+      },
+      "summary": {
+        "open": true,
+        "visible": true,
+        "after": 4
+      },
+      "ok": true
+    },
+    {
+      "test": "two-1728",
+      "answer": 2086,
+      "found": {
+        "tail": true,
+        "over": 0,
+        "y": 508
+      },
+      "summary": {
+        "open": true,
+        "visible": true,
+        "after": 4
+      },
+      "ok": true
+    },
+    {
+      "test": "two-320",
+      "answer": 2086,
+      "found": {
+        "tail": true,
+        "over": 0,
+        "y": 262
+      },
+      "summary": {
+        "open": true,
+        "visible": true,
+        "after": 4
+      },
+      "ok": true
+    }
+  ]
+}

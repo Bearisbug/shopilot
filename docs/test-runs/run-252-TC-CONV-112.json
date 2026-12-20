@@ -1,0 +1,27 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-252",
+  "case": "TC-CONV-112",
+  "retestOf": "RUN-248",
+  "result": "通过",
+  "checks": [
+    {
+      "test": "closed",
+      "closed": true,
+      "old": false,
+      "tip": true,
+      "buttons": 6,
+      "safe": true
+    },
+    {
+      "test": "find",
+      "initial": 3,
+      "correct": true,
+      "zero": 0,
+      "listing": 3,
+      "calls": 0
+    }
+  ]
+}

@@ -7,12 +7,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useId, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { CARD_ACTION_LABEL } from "@/contracts/cards";
-import type { BuyerPanel, ConversationDetail, ConversationList, ConversationListItem, ConvView, DraftCardItem, DraftCitationItem, HandlingState, ProductCardInfo, SendBody, SendResult, Stage } from "@/contracts/conversations";
+import type { BuyerPanel, ConversationDetail, ConversationList, ConversationListItem, ConvView, DraftCardItem, DraftCitationItem, HandlingState, ProductCardInfo, SendBody, SendResult, ShopProducts, Stage } from "@/contracts/conversations";
 import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-me";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
-import { closeDialog, opensDialog, pushDialog } from "@/lib/dialog-history";
+import { closeDialog, opensDialog, pushDialog, replaceInPlace } from "@/lib/dialog-history";
 import { cn } from "@/lib/utils";
 
 export const VIEW_LABEL: Record<ConvView, string> = { queue: "待认领", ai: "AI 草稿", mine: "我处理中", team: "他人处理中", done: "已结束" };
@@ -55,6 +55,21 @@ export function useBuyer(id: string) {
 export function prefetchConversation(qc: QueryClient, id: string) {
   void qc.prefetchQuery(conversationQuery(id));
   void qc.prefetchQuery(buyerQuery(id));
+}
+
+/** 本店在售商品目录：按店铺存 5 分钟，「商品」页签与预取共用这一份；priority 只在预取时给 "low" */
+export const shopProductsQuery = (shopId: string, priority?: RequestPriority) =>
+  queryOptions({ queryKey: ["shop-products", shopId], queryFn: () => api.get<ShopProducts>(`/api/v1/shops/${shopId}/products`, { priority }), staleTime: 5 * 60_000 });
+
+/**
+ * 准备点开「商品」页签时先取本店目录，点开时沿用同一次读取；目录还新鲜或正在取就不再发。
+ * 这个会话不能列商品（没有权限、平台不支持）时不取；上一次没取到也不再试，这一次失败也不自动重试，都留给点开后的读取
+ */
+export function prefetchShopProducts(qc: QueryClient, d: ConversationDetail) {
+  if (!d.capabilities.productCard.enabled) return;
+  const q = shopProductsQuery(d.conversation.shop.id, "low");
+  if (qc.getQueryState(q.queryKey)?.status === "error") return;
+  void qc.prefetchQuery({ ...q, retry: false });
 }
 
 /** 会话列表缓存里的这一行：详情还没到时，会话头先用它占位 */
@@ -101,8 +116,12 @@ export function useProductProgress(id: string, ids: string[]) {
 
 export const listPoll = POLL(3_000);
 
+// 只有浏览器读的参数：换它们不用服务端重出页面
+const CLIENT_ONLY = new Set(["side"]);
+
 /**
  * 工作台的查询参数（view、platform、shop、dialog、panel）读写；参数微调用 replace（INT-020）。
+ * 只改 CLIENT_ONLY 里的参数（右栏页签 side）时原地换地址，选中项不等服务端。
  * push 只新增参数、原有参数一个没动时，是在当前会话上打开弹层、抽屉或订单侧栏（含侧栏里再开一层）：压一条带来源标记的历史；
  * 改掉或去掉了原有参数的照常 push。replace 只有正好回到打开前的地址（关弹层、关抽屉）才后退一步，
  * 筛选、页签等其余改动换地址（见 lib/dialog-history）
@@ -112,15 +131,19 @@ export function useWbParams() {
   const router = useRouter();
   const pathname = usePathname();
   const set = (patch: Record<string, string | null>, mode: "push" | "replace" = "replace") => {
-    const cur = new URLSearchParams(params.toString());
+    const local = mode === "replace" && Object.keys(patch).every((k) => CLIENT_ONLY.has(k));
+    // 原地换地址时以地址栏为准：连点时上一次的地址可能还没回到 params，这样跟随最后一次
+    const cur = new URLSearchParams(local ? window.location.search : params.toString());
     const next = new URLSearchParams(cur);
     for (const [k, v] of Object.entries(patch)) {
       if (v === null || v === "") next.delete(k);
       else next.set(k, v);
     }
     const qs = next.toString();
-    const url = qs ? `${pathname}?${qs}` : pathname;
-    if (mode === "replace") closeDialog(url, (u) => router.replace(u, { scroll: false }));
+    const path = local ? window.location.pathname : pathname;
+    const url = qs ? `${path}?${qs}` : path;
+    if (local) closeDialog(url, replaceInPlace);
+    else if (mode === "replace") closeDialog(url, (u) => router.replace(u, { scroll: false }));
     else if (opensDialog(cur, next)) pushDialog(url);
     else router.push(url, { scroll: false });
   };

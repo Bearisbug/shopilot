@@ -124,7 +124,7 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
           </Button>
         </p>
       ) : (
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @xl:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @xl:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
           {shown.map((m) => {
             const sample = metricSample(m);
             const delta = metricDelta(m, prev);
@@ -171,15 +171,15 @@ function actualText(p: AssessmentProgress) {
 function ProgressStatus({ status }: { status: AssessmentProgress["status"] }) {
   if (status === "met")
     return (
-      <span className="inline-flex items-center gap-1 font-medium text-(--semantic-color-feedback-success)">
-        <CircleCheckIcon className="size-4" aria-hidden />
+      <span className="inline-flex items-center gap-1 font-medium text-(--console-text-success)">
+        <CircleCheckIcon className="size-4 text-(--semantic-color-feedback-success)" aria-hidden />
         达标
       </span>
     );
   if (status === "missed")
     return (
-      <span className="inline-flex items-center gap-1 font-medium text-(--semantic-color-feedback-warning)">
-        <TriangleAlertIcon className="size-4" aria-hidden />
+      <span className="inline-flex items-center gap-1 font-medium text-(--console-text-warning)">
+        <TriangleAlertIcon className="size-4 text-(--semantic-color-feedback-warning)" aria-hidden />
         未达标
       </span>
     );

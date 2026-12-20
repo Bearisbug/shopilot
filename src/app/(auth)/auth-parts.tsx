@@ -1,10 +1,13 @@
 "use client";
 
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from "lucide-react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
+import { useContext } from "react";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { AuthReturnToTop } from "./login/login-frame";
 
 // 认证卡片里各页共用的部件：标题、字段、提示条、按钮与链接的样式、底部入口、加载占位。
 // 外壳（衬底、卡片、标志）在 login/login-stage.tsx。
@@ -72,13 +75,35 @@ export function AuthNotice({ tone, id, children }: { tone: "error" | "done" | "i
   );
 }
 
-/** 卡片底部去另一个认证页的入口，如「还没有商户？注册商户」。触屏上链接的命中区上下各外扩到 44px，外形不变。 */
-export function AuthFooter({ prompt, href, children }: { prompt: string; href: string; children: React.ReactNode }) {
+// 整页预取只给这两个不带参数的入口；带邀请令牌、邮箱、返回地址的链接保持默认预取。
+const fullPrefetch = new Set(["/login", "/signup"]);
+
+/** 底部入口点下去后、新页面到之前，链接后面的转圈，不占位。必须渲染在 <Link> 里面（useLinkStatus）；减少动态效果时不转。 */
+function AuthFooterPending() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
   return (
-    <p className="mt-6 text-center text-sm text-muted-foreground">
+    <>
+      <Spinner aria-hidden="true" className="absolute inset-y-0 start-full my-auto ms-1.5 motion-reduce:animate-none" />
+      <span className="sr-only">，正在打开</span>
+    </>
+  );
+}
+
+/**
+ * 卡片底部去另一个认证页的入口，如「还没有商户？注册商户」。链接是 inline-block：放不下时整个换行，转圈按这个盒子定位，不能改回行内。
+ * 转圈最多伸出段落 1.375rem，落在段落的 px-0.5 加卡片的 px-5 之内，不出卡片。触屏上链接的命中区上下各外扩到 44px。
+ */
+export function AuthFooter({ prompt, href, children }: { prompt: string; href: string; children: React.ReactNode }) {
+  // 登录和注册互换：Next 不滚到页首，换页开始时（onNavigate，带修饰键在新标签打开时不触发）交代 LoginFrame 把视口平滑带回新表单开头
+  const paired = fullPrefetch.has(href);
+  const returnToTop = useContext(AuthReturnToTop);
+  return (
+    <p className="mt-6 px-0.5 text-center text-sm text-muted-foreground">
       {prompt}
-      <Link href={href} className={cn(authLink, "relative pointer-coarse:before:absolute pointer-coarse:before:-inset-x-2 pointer-coarse:before:-inset-y-3")}>
+      <Link href={href} prefetch={paired ? true : null} scroll={!paired} onNavigate={paired ? returnToTop : undefined} className={cn(authLink, "relative inline-block has-[[data-slot=spinner]]:cursor-progress pointer-coarse:before:absolute pointer-coarse:before:-inset-x-2 pointer-coarse:before:-inset-y-3")}>
         {children}
+        <AuthFooterPending />
       </Link>
     </p>
   );

@@ -1,0 +1,80 @@
+{
+  "latencyMs": 180,
+  "environment": "vn-mini / Chromium / isolated / d3a70b9 + v1.60",
+  "results": [
+    {
+      "key": "wb",
+      "index": 1,
+      "i": 0,
+      "active": 259,
+      "ready": 521,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": [
+        "api shops/:id/products",
+        "api conversations/:id"
+      ]
+    },
+    {
+      "key": "wb",
+      "index": 2,
+      "i": 1,
+      "active": 231,
+      "ready": 231,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": []
+    },
+    {
+      "key": "wb",
+      "index": 0,
+      "i": 2,
+      "active": 227,
+      "ready": 227,
+      "sel": false,
+      "forms": 1,
+      "rsc": 2,
+      "api": [
+        "api conversations/:id/buyer",
+        "api conversations"
+      ]
+    },
+    {
+      "key": "wb",
+      "index": 1,
+      "i": 3,
+      "active": 226,
+      "ready": 226,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": []
+    },
+    {
+      "key": "wb",
+      "index": 2,
+      "i": 4,
+      "active": 225,
+      "ready": 225,
+      "sel": true,
+      "forms": 1,
+      "rsc": 2,
+      "api": []
+    },
+    {
+      "key": "wb",
+      "index": 0,
+      "i": 5,
+      "active": 230,
+      "ready": 230,
+      "sel": false,
+      "forms": 1,
+      "rsc": 2,
+      "api": [
+        "api conversations/:id"
+      ]
+    }
+  ]
+}

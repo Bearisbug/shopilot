@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, ClipboardListIcon, CopyIcon, EllipsisIcon, GraduationCapIcon, HandIcon, ImagePlusIcon, LoaderCircleIcon, PanelRightIcon, SearchIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, ClipboardListIcon, CopyIcon, EllipsisIcon, GraduationCapIcon, HandIcon, ImagePlusIcon, InfoIcon, LoaderCircleIcon, MessageSquareOffIcon, PanelRightIcon, SearchIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/shell/page";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMe } from "@/hooks/use-me";
 import { api, ApiError, errorText } from "@/lib/api";
@@ -101,7 +102,13 @@ export function ConversationPane({ id }: { id: string }) {
   if (gone || !q.data) {
     return (
       <section className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center bg-background p-6">
-        {gone ? <Gone id={id} lostTo={qc.getQueryData<string>(["claim-lost", id])} wasMine={!!q.data && q.data.conversation.claimedBy?.id === me.data?.active.membershipId} /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />}
+        {gone ? (
+          <Gone id={id} lostTo={qc.getQueryData<string>(["claim-lost", id])} wasMine={!!q.data && q.data.conversation.claimedBy?.id === me.data?.active.membershipId} />
+        ) : (
+          <div className="w-full max-w-md rounded-xl bg-card px-4 shadow-field">
+            <ErrorState error={q.error} onRetry={() => q.refetch()} />
+          </div>
+        )}
       </section>
     );
   }
@@ -290,30 +297,36 @@ export function ConversationPane({ id }: { id: string }) {
 function Gone({ id, lostTo, wasMine }: { id: string; lostTo?: string; wasMine: boolean }) {
   const { hrefFor } = useWbParams();
   return (
-    <div className="flex max-w-sm flex-col items-center gap-2 text-center">
-      <p className="font-medium">{lostTo ? `${lostTo} 已认领这个会话` : wasMine ? "这个会话已不在你名下" : "找不到或已删除"}</p>
-      <p className="text-sm leading-6 text-foreground/70">
-        {lostTo
-          ? "同事处理中的会话只有组长和管理员能查看，回到列表接待其他买家。"
-          : wasMine
-            ? "组长或管理员把它改派给了同事，或调整了你负责的店铺。同事处理中的会话只有组长和管理员能查看。"
-            : "会话可能已被删除，或不在你负责的店铺与可见范围内。"}
-      </p>
-      <Button asChild variant="outline" size="sm" className="mt-2">
-        <Link href={hrefFor()}>回到会话列表</Link>
-      </Button>
-      <UnsentReply id={id} className="mt-4 w-full text-left" />
+    <div className="flex w-full max-w-sm flex-col items-center">
+      <EmptyState
+        bare
+        icon={<MessageSquareOffIcon />}
+        title={lostTo ? `${lostTo} 已认领这个会话` : wasMine ? "这个会话已不在你名下" : "找不到或已删除"}
+        text={
+          lostTo
+            ? "同事处理中的会话只有组长和管理员能查看，回到列表接待其他买家。"
+            : wasMine
+              ? "组长或管理员把它改派给了同事，或调整了你负责的店铺。同事处理中的会话只有组长和管理员能查看。"
+              : "会话可能已被删除，或不在你负责的店铺与可见范围内。"
+        }
+        action={
+          <Button asChild variant="outline" size="sm">
+            <Link href={hrefFor()}>回到会话列表</Link>
+          </Button>
+        }
+      />
+      <UnsentReply id={id} className="mt-6 w-full bg-card text-left shadow-field" />
     </div>
   );
 }
 
-/** 输入框已经不在（会话被他人接手、已结束、看不到了）时，把没发出的回复留给本人复制 */
+/** 输入框已经不在（会话被他人接手、已结束、看不到了）时，把没发出的回复留给本人复制。底色由所在位置给：画布上是白卡，白色横带里是浅灰底 */
 function UnsentReply({ id, className }: { id: string; className?: string }) {
   const [text, setText] = useReplyText(id);
   if (!text.trim()) return null;
   return (
-    <div className={cn("rounded-lg border border-border bg-card px-3 py-2.5", className)}>
-      <p className="text-xs font-medium text-foreground/65">你未发出的回复</p>
+    <div className={cn("rounded-xl px-3 py-2.5", className)}>
+      <p className="text-xs font-medium text-muted-foreground">你未发出的回复</p>
       <p className="mt-1 line-clamp-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
       <div className="mt-2 flex gap-2">
         <Button
@@ -428,8 +441,8 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
                 <span className="min-w-0 truncate leading-5 font-semibold">{c.buyerName}</span>
                 <ChevronRightIcon className="size-4 shrink-0 text-foreground/60" aria-hidden="true" />
               </span>
-              <span className="flex w-full items-center gap-1.5 text-xs leading-5 text-foreground/65">
-                <PlatformTag platform={c.shop.platform} market={c.shop.market} className="border-0 px-0 text-foreground/65" />
+              <span className="flex w-full items-center gap-1.5 text-xs leading-5 text-muted-foreground">
+                <PlatformTag platform={c.shop.platform} market={c.shop.market} className="border-0 px-0" />
                 <span className="min-w-0 truncate" title={c.shop.name}>{c.shop.name}</span>
               </span>
             </button>
@@ -441,9 +454,10 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
                 </TooltipTrigger>
                 <TooltipContent>{c.buyerName}</TooltipContent>
               </Tooltip>
-              <PlatformTag platform={c.shop.platform} market={c.shop.market} />
+              {/* 平台签用浅底、不描边，和下面状态行的签是同一种做法 */}
+              <PlatformTag platform={c.shop.platform} market={c.shop.market} className="border-0 bg-muted" />
             </p>
-            <p className="mt-0.5 hidden truncate text-xs leading-5 text-foreground/65 @min-[60rem]/wb:block" title={c.shop.name}>{c.shop.name}</p>
+            <p className="mt-0.5 hidden truncate text-xs leading-5 text-muted-foreground @min-[60rem]/wb:block" title={c.shop.name}>{c.shop.name}</p>
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1 @max-[34rem]/head:gap-0.5">
@@ -539,7 +553,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
         </div>
       </div>
       {/* 状态行每个会话都有：处理状态在前，买家在等时接等待时长与接待时限，没在等时写买家最后发言的时间。切会话时会话头的高度不变 */}
-      <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-foreground/70 max-md:px-2 md:mt-2">
+      <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground max-md:px-2 md:mt-2">
         <Tag tone={stateTone}>{stateText}</Tag>
         {c.buyerKind === "affiliate" && <Tag>达人会话</Tag>}
         {c.waitingSinceSec !== null && (
@@ -557,7 +571,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
       {/* 认领成功的提示：悬在会话头下沿，不占高度、不接点击，买家名和「更多操作」菜单不被挡住。容器常驻，文字填进来时读屏才会播报 */}
       <div role="status" className="pointer-events-none absolute inset-x-0 top-full flex justify-center pt-2">
         {claimedId === c.id && (
-          <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-popover ps-2.5 pe-3.5 text-sm font-medium text-popover-foreground shadow-float duration-(--semantic-motion-duration-fast) motion-safe:animate-in motion-safe:fade-in">
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-popover ps-2.5 pe-3.5 text-sm font-medium text-popover-foreground shadow-float duration-(--semantic-motion-duration-fast) motion-safe:animate-in motion-safe:fade-in">
             <CircleCheckIcon className="size-4 shrink-0 text-(--semantic-color-feedback-success)" aria-hidden="true" />
             已认领
           </span>
@@ -599,8 +613,11 @@ function Footer({ d, dropTargetRef, editing, onDoneEditing, onCancelEditing }: {
     return (
       <div className="shrink-0 border-t border-border bg-card py-3">
         <div className={PANE_MEASURE}>
-          <p className="text-sm leading-6 text-foreground/70">{reason}</p>
-          <UnsentReply id={c.id} className="mt-2 bg-background" />
+          <p className="flex items-start gap-2 text-sm leading-6 text-muted-foreground">
+            <InfoIcon className="mt-1 size-4 shrink-0 text-(--semantic-color-text-secondary)" aria-hidden="true" />
+            <span className="min-w-0">{reason}</span>
+          </p>
+          <UnsentReply id={c.id} className="mt-2 bg-muted" />
         </div>
       </div>
     );

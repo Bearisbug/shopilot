@@ -1,0 +1,183 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "run": "RUN-252",
+  "case": "TC-OPS-057",
+  "retestOf": "RUN-248",
+  "result": "通过",
+  "tabs": [
+    {
+      "width": 1440,
+      "scheme": "light",
+      "label": "未认领",
+      "ratio": 6.93
+    },
+    {
+      "width": 1440,
+      "scheme": "light",
+      "label": "处理记录",
+      "ratio": 7.42
+    },
+    {
+      "width": 1440,
+      "scheme": "dark",
+      "label": "未认领",
+      "ratio": 8.28
+    },
+    {
+      "width": 1440,
+      "scheme": "dark",
+      "label": "处理记录",
+      "ratio": 9.2
+    },
+    {
+      "width": 768,
+      "scheme": "light",
+      "label": "未认领",
+      "ratio": 6.93
+    },
+    {
+      "width": 768,
+      "scheme": "light",
+      "label": "处理记录",
+      "ratio": 7.42
+    },
+    {
+      "width": 768,
+      "scheme": "dark",
+      "label": "未认领",
+      "ratio": 8.28
+    },
+    {
+      "width": 768,
+      "scheme": "dark",
+      "label": "处理记录",
+      "ratio": 9.2
+    },
+    {
+      "width": 390,
+      "scheme": "light",
+      "label": "未认领",
+      "ratio": 6.93
+    },
+    {
+      "width": 390,
+      "scheme": "light",
+      "label": "处理记录",
+      "ratio": 7.42
+    },
+    {
+      "width": 390,
+      "scheme": "dark",
+      "label": "未认领",
+      "ratio": 8.28
+    },
+    {
+      "width": 390,
+      "scheme": "dark",
+      "label": "处理记录",
+      "ratio": 9.2
+    },
+    {
+      "width": 320,
+      "scheme": "light",
+      "label": "未认领",
+      "ratio": 6.93
+    },
+    {
+      "width": 320,
+      "scheme": "light",
+      "label": "处理记录",
+      "ratio": 7.42
+    },
+    {
+      "width": 320,
+      "scheme": "dark",
+      "label": "未认领",
+      "ratio": 8.28
+    },
+    {
+      "width": 320,
+      "scheme": "dark",
+      "label": "处理记录",
+      "ratio": 9.2
+    }
+  ],
+  "switch": [
+    {
+      "width": 1440,
+      "outlineRatio": 3.675
+    },
+    {
+      "width": 1728,
+      "outlineRatio": 3.716
+    },
+    {
+      "width": 390,
+      "outlineRatio": 3.675
+    },
+    {
+      "width": 320,
+      "outlineRatio": 3.716
+    }
+  ],
+  "keyboard": [
+    {
+      "case": "controls-1440",
+      "focus": [
+        true,
+        true,
+        true
+      ],
+      "selected": [
+        "false",
+        "true",
+        "false"
+      ],
+      "writes": 0
+    },
+    {
+      "case": "controls-1728",
+      "focus": [
+        true,
+        true,
+        true
+      ],
+      "selected": [
+        "false",
+        "true",
+        "false"
+      ],
+      "writes": 0
+    },
+    {
+      "case": "controls-390",
+      "focus": [
+        true,
+        true,
+        true
+      ],
+      "selected": [
+        "false",
+        "true",
+        "false"
+      ],
+      "writes": 0
+    },
+    {
+      "case": "controls-320",
+      "focus": [
+        true,
+        true,
+        true
+      ],
+      "selected": [
+        "false",
+        "true",
+        "false"
+      ],
+      "writes": 0
+    }
+  ]
+}

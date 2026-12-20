@@ -1,0 +1,175 @@
+{
+  "case": "TC-OPS-057",
+  "date": "2026-12-16",
+  "environment": "vn-mini · preaudit · Chromium",
+  "checks": [
+    {
+      "width": 1440,
+      "dark": false,
+      "failures": [
+        {
+          "ratio": 4.29,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            247,
+            247,
+            247
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "未认领"
+        },
+        {
+          "ratio": 4.35,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "处理记录"
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "dark": true,
+      "failures": []
+    },
+    {
+      "width": 768,
+      "dark": false,
+      "failures": [
+        {
+          "ratio": 4.29,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            247,
+            247,
+            247
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "未认领"
+        },
+        {
+          "ratio": 4.35,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "处理记录"
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "dark": true,
+      "failures": []
+    },
+    {
+      "width": 390,
+      "dark": false,
+      "failures": [
+        {
+          "ratio": 4.29,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            247,
+            247,
+            247
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "未认领"
+        },
+        {
+          "ratio": 4.35,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "处理记录"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "dark": true,
+      "failures": []
+    },
+    {
+      "width": 320,
+      "dark": false,
+      "failures": [
+        {
+          "ratio": 4.29,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            247,
+            247,
+            247
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "未认领"
+        },
+        {
+          "ratio": 4.35,
+          "fg": "oklab(0 0 0 / 0.527059)",
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "class": "text-sm text-foreground/60",
+          "text": "处理记录"
+        }
+      ]
+    },
+    {
+      "width": 320,
+      "dark": true,
+      "failures": []
+    },
+    {
+      "test": "setting-1440",
+      "actionGap": 400,
+      "save": true,
+      "control": 1.345,
+      "track": 1.345,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "setting-1728",
+      "actionGap": 688,
+      "save": true,
+      "control": 1.905,
+      "track": 1.905,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "setting-390",
+      "actionGap": 0,
+      "save": true,
+      "control": 1.345,
+      "track": 1.345,
+      "width": 32,
+      "over": 0
+    },
+    {
+      "test": "setting-320",
+      "actionGap": -211.4,
+      "save": true,
+      "control": 1.905,
+      "track": 1.905,
+      "width": 32,
+      "over": 0
+    }
+  ]
+}

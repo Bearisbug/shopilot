@@ -1,0 +1,204 @@
+{
+  "environment": "vn-mini · 隔离商户与画册 · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "dc5cfaf897328e620ccc37bd76dcf8bb5efade4bbc55f833e17a40de233655ba",
+  "runs": [
+    "RUN-249",
+    "RUN-250",
+    "RUN-251",
+    "RUN-252"
+  ],
+  "smoke": [
+    {
+      "id": "TC-AI-001",
+      "status": "通过",
+      "steps": 8
+    },
+    {
+      "id": "TC-AUTH-001",
+      "status": "通过",
+      "steps": 6
+    },
+    {
+      "id": "TC-AUTH-004",
+      "status": "通过",
+      "steps": 6
+    },
+    {
+      "id": "TC-FEISHU-005",
+      "status": "通过",
+      "steps": 6
+    },
+    {
+      "id": "TC-FEISHU-011",
+      "status": "通过",
+      "steps": 5
+    },
+    {
+      "id": "TC-KB-001",
+      "status": "通过",
+      "steps": 10
+    },
+    {
+      "id": "TC-KB-024",
+      "status": "通过",
+      "steps": 8
+    },
+    {
+      "id": "TC-KB-047",
+      "status": "通过",
+      "steps": 6
+    },
+    {
+      "id": "TC-KB-053",
+      "status": "通过",
+      "steps": 6
+    },
+    {
+      "id": "TC-KB-058",
+      "status": "通过",
+      "steps": 10
+    },
+    {
+      "id": "TC-KB-061",
+      "status": "通过",
+      "steps": 7
+    },
+    {
+      "id": "TC-KB-066",
+      "status": "通过",
+      "steps": 7
+    },
+    {
+      "id": "TC-KB-067",
+      "status": "通过",
+      "steps": 11
+    },
+    {
+      "id": "TC-KB-068",
+      "status": "通过",
+      "steps": 8
+    },
+    {
+      "id": "TC-KB-072",
+      "status": "通过",
+      "steps": 10
+    },
+    {
+      "id": "TC-ORD-015",
+      "status": "通过",
+      "steps": 7
+    },
+    {
+      "id": "TC-PERM-001",
+      "status": "通过",
+      "steps": 6
+    },
+    {
+      "id": "TC-PERM-002",
+      "status": "通过",
+      "steps": 5
+    },
+    {
+      "id": "TC-PERM-005",
+      "status": "通过",
+      "steps": 4
+    },
+    {
+      "id": "TC-SHOP-001",
+      "status": "通过",
+      "steps": 9
+    },
+    {
+      "id": "TC-TKT-001",
+      "status": "通过",
+      "steps": 7
+    },
+    {
+      "id": "TC-TODAY-001",
+      "status": "通过",
+      "steps": 4
+    },
+    {
+      "id": "TC-TODAY-006",
+      "status": "通过",
+      "steps": 5
+    }
+  ],
+  "site": "TC-SITE-007",
+  "siteChecks": {
+    "zh": 17,
+    "en": 17
+  },
+  "blocked": {
+    "id": "TC-AI-002",
+    "reason": "真实出稿会产生费用。本轮使用模拟模型。"
+  },
+  "checks": {
+    "types": "通过",
+    "lint": {
+      "errors": 0,
+      "warnings": 3
+    },
+    "vitestTests": 714,
+    "vitestFiles": 80,
+    "staticRoutes": 135,
+    "cleanThemeChecks": 72
+  },
+  "storybook": {
+    "stories": 92,
+    "screenshots": 348,
+    "viewports": 736,
+    "probePass": 733,
+    "reviewed": [
+      {
+        "scenario": "settings-invoice--overview",
+        "viewport": "768x1024",
+        "scheme": "dark",
+        "luminance": 0.74
+      },
+      {
+        "scenario": "settings-invoice--overview",
+        "viewport": "390x844",
+        "scheme": "dark",
+        "luminance": 0.74
+      },
+      {
+        "scenario": "settings-invoice--overview",
+        "viewport": "320x568",
+        "scheme": "dark",
+        "luminance": 0.74
+      }
+    ],
+    "exception": "3 个提示均为发票标志的打印纸底，按 TC-OPS-053 第 3 步核对。",
+    "layout": 776,
+    "textSamples": 92668,
+    "lowContrast": 0,
+    "overflow": 0,
+    "consoleErrors": 0
+  },
+  "application": {
+    "routes": [
+      "/quality?sample=qs-001",
+      "/knowledge?tab=review",
+      "/knowledge",
+      "/orders",
+      "/tickets",
+      "/dashboard",
+      "/today",
+      "/voc",
+      "/wb",
+      "/wb/current",
+      "/settings",
+      "/settings/invoice",
+      "/settings/notify",
+      "/settings/security",
+      "/settings/data",
+      "/settings/audit"
+    ],
+    "screenshots": 48,
+    "checks": 128,
+    "passed": 128,
+    "consoleErrors": 0
+  }
+}

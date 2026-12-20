@@ -1,6 +1,6 @@
 "use client";
 
-// 今日看板的待处理队列、店铺卡与「AI 做了什么」：只接 API-DASH-008 的响应渲染。
+// 今日看板的待处理队列、店铺面板与「AI 做了什么」：只接 API-DASH-008 的响应渲染。
 import { BotIcon, CircleAlertIcon, InboxIcon, SparklesIcon, StoreIcon, TrendingUpIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
@@ -11,7 +11,7 @@ import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
 import { SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiSummary, type TodayQueueItem, type TodayResponse, type TodayShop } from "@/contracts/today";
 import { duration, inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Block, IconChip, Insufficient, STACK_BELOW_SM, SectionHeading, UnitValue, Vacant, stackLabels } from "../dashboard/board-parts";
+import { BLOCK_FRAME, Block, HueIcon, Insufficient, STACK_BELOW_SM, SectionHeading, UnitValue, Vacant, stackLabels } from "../dashboard/board-parts";
 import { num, pct, replyTime } from "../dashboard/dashboard-lib";
 
 /** 比率；样本不足时写「数据不足」，不写 0% 或 100% */
@@ -110,45 +110,58 @@ export function QueuePanel({ id, items, generatedAt, wbHref }: { id: string; ite
   );
 }
 
-// ---------- 店铺卡 ----------
+// ---------- 店铺面板 ----------
 
 function ShopStatus({ s }: { s: TodayShop }) {
   if (s.status === "ok") return null;
   const expiring = s.status === "expiring";
   const Icon = expiring ? TriangleAlertIcon : CircleAlertIcon;
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap", expiring ? "text-(--semantic-color-feedback-warning)" : "text-destructive")}>
-      <Icon className="size-3.5" aria-hidden />
+    <span className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap", expiring ? "text-(--console-text-warning)" : "text-destructive")}>
+      <Icon className={cn("size-3.5", expiring && "text-(--semantic-color-feedback-warning)")} aria-hidden />
       {expiring ? "授权快过期" : "同步失败"}
     </span>
   );
 }
 
+const SHOP_COLS = ["会话段", "等待回复", "AI 独立解决", "转人工", "人工首响平均", "12 小时回复率"] as const;
+// 店名一列、六项指标一列；表头行和每家店用同一组列宽，上下对在一条线上
+const SHOP_GRID = "grid grid-cols-1 gap-x-6 gap-y-3 @4xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]";
+
+/** 店铺行里的一项指标：面板够宽时项名只在表头出现一次，这里的项名留给读屏，数值靠右对着表头；变窄时每项带自己的项名、靠左 */
+function ShopFigure({ label, value, note }: { label: string; value: React.ReactNode; note?: React.ReactNode }) {
+  return (
+    <div className="min-w-0 @4xl:text-end">
+      <dt className="text-xs leading-5 text-muted-foreground @4xl:sr-only">{label}</dt>
+      <dd className="mt-0.5 text-lg leading-7 font-semibold tracking-tight tabular-nums @4xl:mt-0 @4xl:text-base @4xl:leading-6">{typeof value === "string" ? <UnitValue text={value} /> : value}</dd>
+      {note && <dd className="mt-0.5 text-xs leading-5 text-balance text-muted-foreground tabular-nums">{note}</dd>}
+    </div>
+  );
+}
+
 /**
- * 一店一卡，卡片整行宽。够宽时店名在左、六项指标在右排成一行，各卡用同一组列宽，上下几家店的同一项对在一列上；
+ * 一家店一行，所有店排在同一张面板里，行间一条细线。够宽时店名在左、六项指标在右排成一行，上下几家店的同一项对在一列上；
  * 变窄时店名在上，指标三列或两列。
  */
-function ShopCard({ s }: { s: TodayShop }) {
+function ShopRow({ s }: { s: TodayShop }) {
   return (
-    <div className="@container rounded-(--semantic-radius-lg) bg-card p-4 shadow-field md:p-5">
-      <div className="grid grid-cols-1 gap-x-6 gap-y-3 @4xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="min-w-0 leading-6 font-semibold [overflow-wrap:anywhere]">{s.name}</p>
-            <ShopStatus s={s} />
-          </div>
-          <PlatformBadge platform={s.platform} market={s.market} className="mt-1" />
-          {s.status !== "ok" && s.statusDetail && <p className="mt-1.5 text-xs leading-5 text-balance text-muted-foreground">{s.statusDetail}</p>}
+    <div className={SHOP_GRID}>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="min-w-0 leading-6 font-semibold [overflow-wrap:anywhere]">{s.name}</p>
+          <ShopStatus s={s} />
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @lg:grid-cols-3 @4xl:grid-cols-6">
-          <Figure label="会话段" value={num(s.segments)} />
-          <Figure label="等待回复" value={num(s.waiting)} />
-          <Figure label="AI 独立解决" value={num(s.aiResolved)} />
-          <Figure label="转人工" value={num(s.handedOff)} />
-          <Figure label="人工首响平均" value={replyTime(s.firstReplyAvgSec)} note={s.firstReplyAvgSec === null ? "今天还没有人工首响" : undefined} />
-          <Figure label="12 小时回复率" value={<RatioValue r={s.replied12h} />} note={sampleNote(s.replied12h.den, s.replied12h.rate !== null)} />
-        </dl>
+        <PlatformBadge platform={s.platform} market={s.market} className="mt-1" />
+        {s.status !== "ok" && s.statusDetail && <p className="mt-1.5 text-xs leading-5 text-pretty text-muted-foreground [overflow-wrap:anywhere]">{s.statusDetail}</p>}
       </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @lg:grid-cols-3 @4xl:grid-cols-6">
+        <ShopFigure label={SHOP_COLS[0]} value={num(s.segments)} />
+        <ShopFigure label={SHOP_COLS[1]} value={num(s.waiting)} />
+        <ShopFigure label={SHOP_COLS[2]} value={num(s.aiResolved)} />
+        <ShopFigure label={SHOP_COLS[3]} value={num(s.handedOff)} />
+        <ShopFigure label={SHOP_COLS[4]} value={replyTime(s.firstReplyAvgSec)} note={s.firstReplyAvgSec === null ? "今天还没有人工首响" : undefined} />
+        <ShopFigure label={SHOP_COLS[5]} value={<RatioValue r={s.replied12h} />} note={sampleNote(s.replied12h.den, s.replied12h.rate !== null)} />
+      </dl>
     </div>
   );
 }
@@ -157,29 +170,42 @@ export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: 
   return (
     <section aria-labelledby="today-shops" className="flex flex-col gap-3">
       <SectionHeading id="today-shops" title="店铺" description={`今天 0 点到现在 · ${d.scopeLabel}`} />
-      {d.shops.length === 0 ? (
-        <Vacant
-          className="rounded-(--semantic-radius-lg) bg-card shadow-field md:p-5"
-          icon={StoreIcon}
-          title={canConnect ? "还没有接入店铺" : "还没有你负责的店铺"}
-          description={canConnect ? "接入 Shopee 或 TikTok Shop 店铺后，每家店今天的会话进展会显示在这里。" : "管理员给你分配负责店铺后，这里显示每家店今天的会话进展。"}
-          action={
-            canConnect && (
-              <Button asChild>
-                <Link href="/shops/connect">去接入店铺</Link>
-              </Button>
-            )
-          }
-        />
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {d.shops.map((s) => (
-            <li key={s.shopId}>
-              <ShopCard s={s} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={cn(BLOCK_FRAME, "@container")}>
+        {d.shops.length === 0 ? (
+          <Vacant
+            className="bg-transparent p-0"
+            icon={StoreIcon}
+            title={canConnect ? "还没有接入店铺" : "还没有你负责的店铺"}
+            description={canConnect ? "接入 Shopee 或 TikTok Shop 店铺后，每家店今天的会话进展会显示在这里。" : "管理员给你分配负责店铺后，这里显示每家店今天的会话进展。"}
+            action={
+              canConnect && (
+                <Button asChild>
+                  <Link href="/shops/connect">去接入店铺</Link>
+                </Button>
+              )
+            }
+          />
+        ) : (
+          // 表头下和各行之间的细线是这一层的底色从缝里露出来，线宽取 brand 的 hairline
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-(--semantic-layout-hairline) bg-border">
+            <div aria-hidden className={cn(SHOP_GRID, "hidden bg-(--aui-surface) pb-2 text-xs leading-5 text-muted-foreground @4xl:grid")}>
+              <span>店铺</span>
+              <div className="grid grid-cols-6 gap-x-4 text-end">
+                {SHOP_COLS.map((c) => (
+                  <span key={c}>{c}</span>
+                ))}
+              </div>
+            </div>
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-(--semantic-layout-hairline)">
+              {d.shops.map((s) => (
+                <li key={s.shopId} className="bg-(--aui-surface) py-4 last:pb-0 @max-4xl:first:pt-0 @4xl:py-3">
+                  <ShopRow s={s} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -197,8 +223,8 @@ function savedTime(min: number) {
 function MonthValue({ v }: { v: NonNullable<TodayAiSummary["monthValue"]> }) {
   return (
     <div className="mb-5 rounded-md bg-(--semantic-color-dashboard-amber-tint) p-4">
-      <h3 className="flex items-center gap-2 text-sm leading-6 font-semibold">
-        <IconChip icon={TrendingUpIcon} hue="amber" />
+      <h3 className="flex items-center gap-1.5 text-sm leading-6 font-semibold">
+        <HueIcon icon={TrendingUpIcon} hue="amber" />
         本月价值摘要
       </h3>
       <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 @xl:grid-cols-3">

@@ -3,7 +3,22 @@
 // 质检页（/quality，FLOW-QUALITY、REQ-OPS-001）共用的部件：地址栏参数、查询键与取数、标签、会话原文、骨架。
 // 首版用于辅导，不计入考核；没初判、没有依据的样本只标状态，不显示成合格。
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlertIcon, CircleCheckIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  ImageIcon,
+  LanguagesIcon,
+  PackageIcon,
+  PaperclipIcon,
+  ReceiptTextIcon,
+  SmileIcon,
+  TicketPercentIcon,
+  TriangleAlertIcon,
+  TruckIcon,
+  Undo2Icon,
+  VideoIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   FACT_VERDICT_LABEL,
@@ -135,7 +150,8 @@ export function StatStrip({ label, items, className }: { label: string; items: S
 
 const TAG_ICON = { error: CircleAlertIcon, warn: TriangleAlertIcon, success: CircleCheckIcon } as const;
 
-/** 小标签：规则命中、初判状态、复核结论。有问题、待留意、通过三类除了底色还各带一个图形 */
+/** 小标签：规则命中、初判状态、复核结论。有问题、待留意、通过三类除了底色还各带一个图形。
+ *  三种彩色标签的字都是语义色混入 15% 正文色：浅底是半透明的，会透出行的悬停层和选中底，字用语义色原值时对比度不到 4.5∶1 */
 export function Tag({ children, tone = "neutral", className }: { children: React.ReactNode; tone?: "neutral" | "error" | "warn" | "success"; className?: string }) {
   const Icon = tone === "neutral" ? null : TAG_ICON[tone];
   return (
@@ -143,8 +159,8 @@ export function Tag({ children, tone = "neutral", className }: { children: React
       className={cn(
         "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs font-medium whitespace-nowrap",
         tone === "neutral" && "inset-ring inset-ring-border",
-        tone === "error" && "bg-(--semantic-color-feedback-error-soft) text-destructive",
-        tone === "warn" && "bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)",
+        tone === "error" && "bg-(--semantic-color-feedback-error-soft) text-(--console-text-error)",
+        tone === "warn" && "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)",
         tone === "success" && "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)",
         className,
       )}
@@ -204,6 +220,18 @@ const TYPE_TEXT: Record<string, string> = {
   coupon_card: "[优惠券]",
 };
 
+// 没有文字的消息在占位字前配一个图形，表里没有的类型用回形针
+const TYPE_ICON: Record<string, LucideIcon> = {
+  image: ImageIcon,
+  video: VideoIcon,
+  sticker: SmileIcon,
+  product_card: PackageIcon,
+  order_card: ReceiptTextIcon,
+  logistics_card: TruckIcon,
+  return_card: Undo2Icon,
+  coupon_card: TicketPercentIcon,
+};
+
 const msgText = (m: QualityMessage) => m.text?.trim() || TYPE_TEXT[m.type] || "[其他消息]";
 
 function senderLabel(m: QualityMessage, buyerName: string) {
@@ -223,41 +251,91 @@ function senderLabel(m: QualityMessage, buyerName: string) {
   }
 }
 
-/** 会话原文：买家在左，本方在右并标来源；marks 里的那几条（规则命中、初判指出）加框并写明原因 */
-export function Transcript({ messages, buyerName, tz, marks }: { messages: QualityMessage[]; buyerName: string; tz: string; marks?: Map<string, string> }) {
+// 超过这个字数的名字算超长。详情里它在消息头只写身份：买家和被抽客服的全名在详情头部，不在每条消息上再排一遍
+const LONG_NAME = 40;
+const SENDER_ROLE: Partial<Record<QualityMessage["from"], string>> = { buyer: "买家", agent: "客服", platform_human: "平台后台" };
+
+// 本方气泡按发送方分底色：客服浅蓝，AI 浅紫，平台后台和平台机器人用中性底
+const OURS_BUBBLE: Record<string, string> = {
+  agent: "bg-(--semantic-color-dashboard-blue-soft) inset-ring-(--semantic-color-dashboard-blue-strong)",
+  ai: "bg-(--semantic-color-dashboard-purple-soft) inset-ring-(--semantic-color-dashboard-purple-strong)",
+};
+
+// 系统消息：居中的一行小字，两侧各一条细线
+const SYSTEM_LINE =
+  "flex items-center gap-3 text-xs text-muted-foreground before:h-px before:min-w-4 before:flex-1 before:bg-border after:h-px after:min-w-4 after:flex-1 after:bg-border";
+
+/** 会话原文：买家在左，本方在右并标来源；marks 里的那几条（规则命中、初判指出）加框并写明原因。
+ *  同一方连着发的几条靠近排，名字只显示在第一条上，读屏仍逐条读到；没有文字的消息显示图形和占位字，译文在原文下方隔一条细线。
+ *  roleForLongNames 由详情传：超长的名字在消息头换成身份（买家、客服、平台后台） */
+export function Transcript({
+  messages,
+  buyerName,
+  tz,
+  marks,
+  roleForLongNames,
+}: {
+  messages: QualityMessage[];
+  buyerName: string;
+  tz: string;
+  marks?: Map<string, string>;
+  roleForLongNames?: boolean;
+}) {
   if (messages.length === 0) return <p className="text-sm text-muted-foreground">这段会话没有可显示的消息。</p>;
   return (
     <ol className="grid gap-3" aria-label="会话原文">
-      {messages.map((m) => {
+      {messages.map((m, i) => {
         const at = inTz(m.at, tz, "MM-dd HH:mm");
         if (m.from === "system") {
           return (
-            <li key={m.id} className="flex flex-wrap justify-center gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              <span>{msgText(m)}</span>
-              <span className="tabular-nums">{at}</span>
+            <li key={m.id} className={SYSTEM_LINE}>
+              <span className="flex min-w-0 flex-wrap justify-center gap-x-2 [overflow-wrap:anywhere]">
+                <span>{msgText(m)}</span>
+                <span className="tabular-nums">{at}</span>
+              </span>
             </li>
           );
         }
         const ours = m.from !== "buyer";
         const mark = marks?.get(m.id);
+        const name = senderLabel(m, buyerName);
+        const prev = messages[i - 1];
+        const sameSender = !!prev && prev.from === m.from && senderLabel(prev, buyerName) === name;
+        // 换成身份只改显示的字；是不是同一方仍按全名比，换了人照样再写一次
+        const label = roleForLongNames && name.length > LONG_NAME ? (SENDER_ROLE[m.from] ?? name) : name;
+        const AttachmentIcon = m.text?.trim() ? null : (TYPE_ICON[m.type] ?? PaperclipIcon);
         return (
-          <li key={m.id} className={cn("flex min-w-0 flex-col gap-1", ours ? "items-end" : "items-start")}>
+          // li 是定位元素，藏起来的名字才跟着这一条滚
+          <li key={m.id} className={cn("relative flex min-w-0 flex-col gap-1", ours ? "items-end" : "items-start", sameSender && "-mt-1.5")}>
             <span className={cn("flex max-w-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]", ours && "justify-end")}>
-              <span>{senderLabel(m, buyerName)}</span>
+              <span className={sameSender ? "sr-only" : "font-medium text-foreground"}>{label}</span>
               {m.source && <span>{REPLY_SOURCE_LABEL[m.source]}</span>}
               <span className="tabular-nums">{at}</span>
               {mark && <span className="font-medium text-(--semantic-color-text-link)">{mark}</span>}
             </span>
             <div
               className={cn(
-                "max-w-[min(32rem,90%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
-                // 原文放在凹陷底上：买家气泡用面板白底加细投影才看得出边界
-                ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-card shadow-field",
-                mark && "outline-2 outline-offset-2 outline-(--semantic-color-text-link)",
+                "max-w-[min(32rem,86%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
+                // 买家气泡是面板白底加细投影；本方气泡是浅彩底，边界用同色相深一档的内描边
+                ours ? cn("rounded-tr-sm inset-ring", OURS_BUBBLE[m.from] ?? "bg-accent inset-ring-border") : "rounded-tl-sm bg-card shadow-field",
+                // 强制配色下投影和内描边都画不出来，没加框的气泡补一圈系统色轮廓
+                mark ? "outline-2 outline-offset-2 outline-(--semantic-color-text-link)" : "forced-colors:outline",
               )}
             >
-              <p>{msgText(m)}</p>
-              {m.translation && <p className="mt-1 text-xs text-muted-foreground">{m.translation}</p>}
+              {AttachmentIcon ? (
+                <p className="flex items-center gap-1.5 text-muted-foreground">
+                  <AttachmentIcon aria-hidden className="size-4 shrink-0" />
+                  {msgText(m)}
+                </p>
+              ) : (
+                <p>{msgText(m)}</p>
+              )}
+              {m.translation && (
+                <p className="mt-1.5 flex gap-1.5 pt-1.5 text-xs text-muted-foreground shadow-[inset_0_var(--semantic-layout-hairline)_0_var(--border)]">
+                  <LanguagesIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                  <span className="min-w-0">{m.translation}</span>
+                </p>
+              )}
             </div>
           </li>
         );
@@ -268,14 +346,14 @@ export function Transcript({ messages, buyerName, tz, marks }: { messages: Quali
 
 const bar = "animate-none bg-muted motion-safe:animate-pulse";
 
-/** 会话原文的骨架：左右交替的气泡 */
+/** 会话原文的骨架：左右交替的气泡，高度和圆角同一行字的真实气泡 */
 export function TranscriptSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div className="grid gap-3" aria-hidden>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className={cn("flex flex-col gap-1", i % 2 ? "items-end" : "items-start")}>
-          <Skeleton className={cn(bar, "h-3.5 w-32")} />
-          <Skeleton className={cn(bar, "h-12 w-3/5")} />
+          <Skeleton className={cn(bar, "h-4 w-28 bg-border")} />
+          <Skeleton className={cn(bar, "h-10 rounded-lg bg-border", i % 2 ? "w-2/5 rounded-tr-sm" : "w-3/5 rounded-tl-sm")} />
         </div>
       ))}
     </div>

@@ -1,0 +1,564 @@
+{
+  "environment": "vn-mini · isolated Shopilot · synthetic merchant · Chromium",
+  "date": "2026-12-16",
+  "sourceSha256": "638c5976359306cbbe45d936f51761ab97b5993e50e31846ea717fd1a1a4b2ae",
+  "storybookSha256": "d69215df649d56c47314b4793cee300e45e9e33cfa5c227d6e4b385e896b7ae0",
+  "case": "TC-KB-098",
+  "retestOf": 235,
+  "unit": "CSS px",
+  "scenes": [
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "itemHeight": 151,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 171,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "itemHeight": 171,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 235,
+      "group": [
+        280,
+        280,
+        280
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "itemHeight": 353.6,
+      "group": [
+        439,
+        439,
+        439
+      ],
+      "edge": -146.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--overview",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "itemHeight": 412.4,
+      "group": [
+        497,
+        497,
+        497
+      ],
+      "edge": -76.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "itemHeight": 280,
+      "excerpt": 1339.8,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 339,
+      "excerpt": 1051.8,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "itemHeight": 378,
+      "excerpt": 891.8,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 461.5,
+      "excerpt": 680,
+      "group": [
+        507,
+        507,
+        507
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "itemHeight": 775.1,
+      "excerpt": 326,
+      "group": [
+        860,
+        860,
+        860
+      ],
+      "edge": -146.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--source-expanded",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "itemHeight": 892.4,
+      "excerpt": 256,
+      "group": [
+        977,
+        977,
+        977
+      ],
+      "edge": -76.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "itemHeight": 260.1,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 260.1,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "itemHeight": 281.6,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 362.9,
+      "group": [
+        408,
+        408,
+        408
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "itemHeight": 623.5,
+      "group": [
+        709,
+        709,
+        709
+      ],
+      "edge": -146.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--duplicate",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "itemHeight": 682.3,
+      "group": [
+        767,
+        767,
+        767
+      ],
+      "edge": -76.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 1728,
+      "height": 920,
+      "over": 0,
+      "itemHeight": 1729.5,
+      "excerpt": 1339.8,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 1440,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 2386.3,
+      "excerpt": 1051.8,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 1280,
+      "height": 800,
+      "over": 0,
+      "itemHeight": 2525.4,
+      "excerpt": 891.8,
+      "group": [
+        98,
+        98,
+        98
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 768,
+      "height": 900,
+      "over": 0,
+      "itemHeight": 3286.7,
+      "excerpt": 680,
+      "group": [
+        3332,
+        3332,
+        3332
+      ],
+      "edge": 0,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 390,
+      "height": 844,
+      "over": 0,
+      "itemHeight": 4032.6,
+      "excerpt": 326,
+      "group": [
+        4118,
+        4118,
+        4118
+      ],
+      "edge": -146.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--long-content",
+      "width": 320,
+      "height": 568,
+      "over": 0,
+      "itemHeight": 4866.5,
+      "excerpt": 256,
+      "group": [
+        4951,
+        4951,
+        4951
+      ],
+      "edge": -76.8,
+      "actions": 3,
+      "itemOverflow": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 1728,
+      "height": 920,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 1440,
+      "height": 900,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 1280,
+      "height": 800,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 768,
+      "height": 900,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 390,
+      "height": 844,
+      "over": 0
+    },
+    {
+      "id": "review-knowledgereview--rejected",
+      "width": 320,
+      "height": 568,
+      "over": 0
+    }
+  ],
+  "app": [
+    {
+      "test": "kb-source",
+      "width": 1728,
+      "folded": 151,
+      "expanded": {
+        "width": 1640,
+        "excerpt": 1339.75,
+        "height": 280,
+        "cut": 0,
+        "over": 0,
+        "buttons": 3,
+        "rowPositions": [
+          228,
+          228,
+          228
+        ],
+        "edge": 0
+      }
+    },
+    {
+      "test": "kb-source",
+      "width": 1440,
+      "folded": 171,
+      "expanded": {
+        "width": 1352,
+        "excerpt": 1051.75,
+        "height": 339,
+        "cut": 0,
+        "over": 0,
+        "buttons": 3,
+        "rowPositions": [
+          228,
+          228,
+          228
+        ],
+        "edge": 0
+      }
+    },
+    {
+      "test": "kb-source",
+      "width": 1280,
+      "folded": 171,
+      "expanded": {
+        "width": 1192,
+        "excerpt": 891.75,
+        "height": 378,
+        "cut": 0,
+        "over": 0,
+        "buttons": 3,
+        "rowPositions": [
+          228,
+          228,
+          228
+        ],
+        "edge": 0
+      }
+    },
+    {
+      "test": "kb-source",
+      "width": 768,
+      "folded": 235,
+      "expanded": {
+        "width": 680,
+        "excerpt": 680,
+        "height": 461.5,
+        "cut": 0,
+        "over": 0,
+        "buttons": 3,
+        "rowPositions": [
+          637,
+          637,
+          637
+        ],
+        "edge": 0
+      }
+    },
+    {
+      "test": "kb-source",
+      "width": 390,
+      "folded": 351.25,
+      "expanded": {
+        "width": 326,
+        "excerpt": 326,
+        "height": 772.75,
+        "cut": 0,
+        "over": 0,
+        "buttons": 3,
+        "rowPositions": [
+          994,
+          994,
+          994
+        ],
+        "edge": -148.34375
+      }
+    },
+    {
+      "test": "kb-source",
+      "width": 320,
+      "folded": 410,
+      "expanded": {
+        "width": 256,
+        "excerpt": 256,
+        "height": 890,
+        "cut": 0,
+        "over": 0,
+        "buttons": 3,
+        "rowPositions": [
+          1111,
+          1111,
+          1111
+        ],
+        "edge": -78.34375
+      }
+    },
+    {
+      "test": "rejected-mobile",
+      "pathname": "/knowledge"
+    },
+    {
+      "test": "console",
+      "faults": []
+    }
+  ],
+  "keyboard": {
+    "title": "review-knowledgereview--overview",
+    "heading": "待审核",
+    "before": false,
+    "expanded": true,
+    "collapsed": true
+  },
+  "keyboardProbe": {
+    "darkApplied": true,
+    "pass": [
+      "1440x900 light",
+      "768x1024 light",
+      "390x844 light",
+      "320x568 light",
+      "1440x900 dark",
+      "768x1024 dark",
+      "390x844 dark",
+      "320x568 dark"
+    ],
+    "fail": []
+  }
+}

@@ -49,7 +49,7 @@ function validate(d: Draft, hasHits: boolean): Partial<Record<FieldKey, string>>
   return errors;
 }
 
-/** 单选组：每项一整行可点，选中项底色标出。行距按鼠标收紧，触屏上每行加高 */
+/** 单选组：几项连成一组，外面一圈细线，项与项之间一条细线；每项一整行可点，选中项是浅蓝底。有错时外圈换成错误色，宽度不变。触屏上每行加高 */
 function Choice<T extends string>({
   name,
   legend,
@@ -81,15 +81,15 @@ function Choice<T extends string>({
         aria-labelledby={`${id}-legend`}
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
-        className="gap-0.5"
+        className={cn("gap-0 overflow-clip rounded-md ring", error ? "ring-destructive" : "ring-(--aui-border-strong)")}
       >
         {options.map((o) => (
           <Label
             key={o.value}
             htmlFor={`${id}-${o.value}`}
             className={cn(
-              "state-layer flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 leading-5 font-normal pointer-coarse:py-3",
-              value === o.value && "bg-(--semantic-color-surface-selected)",
+              "state-layer flex cursor-pointer items-start gap-2.5 px-3 py-2.5 leading-5 font-normal shadow-[inset_0_var(--semantic-layout-hairline)_0_var(--border)] first:shadow-none pointer-coarse:py-3",
+              value === o.value && "bg-(--semantic-color-dashboard-blue-soft)",
             )}
           >
             <RadioGroupItem id={`${id}-${o.value}`} value={o.value} className="mt-0.5" />
@@ -201,7 +201,7 @@ export function ReviewForm({
   };
 
   return (
-    <form ref={formRef} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-4" aria-label={prev ? "改判" : "复核"}>
+    <form ref={formRef} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-5" aria-label={prev ? "改判" : "复核"}>
       <SectionHeader level={3} icon={ClipboardCheckIcon} hue="green" title={prev ? "改判" : "复核"} />
       {hasHits && (
         <Choice
@@ -237,7 +237,7 @@ export function ReviewForm({
           <FieldLabel htmlFor={noteId}>
             说明{noteRequired ? "（必填）" : "（选填）"}
           </FieldLabel>
-          <span className={cn("text-xs tabular-nums", noteLen > QUALITY_NOTE_MAX ? "text-destructive" : "text-muted-foreground")}>
+          <span className={cn("shrink-0 text-xs tabular-nums", noteLen > QUALITY_NOTE_MAX ? "text-destructive" : "text-muted-foreground")}>
             {noteLen} / {QUALITY_NOTE_MAX}
           </span>
         </div>
@@ -262,13 +262,14 @@ export function ReviewForm({
           {server.detail}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button type="submit" aria-disabled={save.isPending || undefined}>
+      {/* 操作行和上面的字段之间隔一条细线；触屏上按钮加高到 44px */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-4 shadow-[inset_0_var(--semantic-layout-hairline)_0_var(--border)]">
+        <Button type="submit" className="pointer-coarse:min-h-11" aria-disabled={save.isPending || undefined}>
           {save.isPending && <Spinner />}
           保存复核
         </Button>
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="ghost" className="pointer-coarse:min-h-11" onClick={onCancel}>
             取消
           </Button>
         )}

@@ -1,0 +1,236 @@
+{
+  "test": "TC-AUTH-032",
+  "run": "RUN-229",
+  "build": "d3a70b9 + v1.60",
+  "sourceSha256": "17efd73ffbe504396a4223bfef166b818fb0290f6e8e562b232d02260dfbe808",
+  "browser": "156.0.8078.4",
+  "observedAt": "2026-12-15T21:31:51.486Z",
+  "rows": [
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "reduce": false,
+      "to": "/signup",
+      "positions": [
+        27,
+        26,
+        23,
+        18,
+        14,
+        11,
+        9,
+        7,
+        5,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "maxDelta": 5,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    },
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "reduce": false,
+      "to": "/login",
+      "positions": [
+        342,
+        339,
+        327,
+        296,
+        242,
+        190,
+        153,
+        126,
+        105,
+        86,
+        68,
+        54,
+        42,
+        33,
+        25,
+        19,
+        13,
+        9,
+        6,
+        4,
+        2,
+        1,
+        0
+      ],
+      "maxDelta": 54,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    },
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "reduce": true,
+      "to": "/signup",
+      "positions": [
+        27,
+        0
+      ],
+      "maxDelta": 27,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    },
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "reduce": true,
+      "to": "/login",
+      "positions": [
+        342,
+        0
+      ],
+      "maxDelta": 342,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    },
+    {
+      "viewport": [
+        568,
+        320
+      ],
+      "reduce": false,
+      "to": "/signup",
+      "positions": [
+        291,
+        288,
+        277,
+        249,
+        198,
+        151,
+        117,
+        92,
+        73,
+        58,
+        46,
+        36,
+        28,
+        21,
+        16,
+        11,
+        8,
+        5,
+        3,
+        2,
+        1,
+        0
+      ],
+      "maxDelta": 51,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    },
+    {
+      "viewport": [
+        568,
+        320
+      ],
+      "reduce": false,
+      "to": "/login",
+      "positions": [
+        567,
+        564,
+        554,
+        527,
+        479,
+        386,
+        294,
+        227,
+        179,
+        142,
+        113,
+        89,
+        70,
+        54,
+        41,
+        31,
+        22,
+        15,
+        10,
+        6,
+        3,
+        1,
+        0
+      ],
+      "maxDelta": 93,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    },
+    {
+      "viewport": [
+        568,
+        320
+      ],
+      "reduce": true,
+      "to": "/signup",
+      "positions": [
+        291,
+        0
+      ],
+      "maxDelta": 291,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    },
+    {
+      "viewport": [
+        568,
+        320
+      ],
+      "reduce": true,
+      "to": "/login",
+      "positions": [
+        567,
+        0
+      ],
+      "maxDelta": 567,
+      "visibleFirstInput": true,
+      "footerReachable": true,
+      "consoleErrors": 0
+    }
+  ],
+  "takeover": [
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "scrolledByTouchTo": 129,
+      "urlAfterBack": "/login",
+      "urlAfterForward": "/signup",
+      "footerReachable": true,
+      "passTest": true
+    },
+    {
+      "viewport": [
+        568,
+        320
+      ],
+      "scrolledByTouchTo": 309,
+      "urlAfterBack": "/login",
+      "urlAfterForward": "/signup",
+      "footerReachable": true,
+      "passTest": true
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NavSummary } from "@/contracts/nav";
 import { useMe } from "@/hooks/use-me";
+import { useWorkspaceTheme } from "@/hooks/use-workspace-theme";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BottomBar, MobileGroups, navTone } from "./bottom-bar";
@@ -58,6 +59,7 @@ const PAGE_TITLES: [prefix: string, title: string][] = [
 // 工作台三栏铺满主区。所有页面都从底栏搜索。
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  useWorkspaceTheme();
   const me = useMe();
   const summary = useNavSummary();
   const pathname = usePathname();

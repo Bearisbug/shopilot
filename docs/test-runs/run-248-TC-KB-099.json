@@ -1,0 +1,211 @@
+{
+  "case": "TC-KB-099",
+  "date": "2026-12-16",
+  "environment": "vn-mini · preaudit · Chromium",
+  "checks": [
+    {
+      "step": "compare-1440",
+      "ok": false,
+      "data": {
+        "start": {
+          "at": 0,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 1212,
+          "dy": 0,
+          "top": 98,
+          "bottom": 1894.25,
+          "actualH": 1796.25,
+          "otherY": 148,
+          "btnY": 110,
+          "other": true,
+          "action": true,
+          "over": 0
+        },
+        "mid": {
+          "at": 627,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 1212,
+          "dy": 0,
+          "top": -529,
+          "bottom": 1267.25,
+          "actualH": 1796.25,
+          "otherY": -479,
+          "btnY": -517,
+          "other": false,
+          "action": false,
+          "over": 0
+        }
+      }
+    },
+    {
+      "step": "compare-1280",
+      "ok": false,
+      "data": {
+        "start": {
+          "at": 0,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 1361,
+          "dy": 0,
+          "top": 98,
+          "bottom": 1933.25,
+          "actualH": 1835.25,
+          "otherY": 148,
+          "btnY": 110,
+          "other": true,
+          "action": true,
+          "over": 0
+        },
+        "mid": {
+          "at": 711,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 1361,
+          "dy": 0,
+          "top": -613,
+          "bottom": 1222.25,
+          "actualH": 1835.25,
+          "otherY": -563,
+          "btnY": -601,
+          "other": false,
+          "action": false,
+          "over": 0
+        }
+      }
+    },
+    {
+      "step": "compare-768",
+      "ok": false,
+      "data": {
+        "start": {
+          "at": 0,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 2855,
+          "dy": 0,
+          "top": 98,
+          "bottom": 3487.390625,
+          "actualH": 3389.390625,
+          "otherY": 164.890625,
+          "btnY": 110,
+          "other": true,
+          "action": true,
+          "over": 0
+        },
+        "mid": {
+          "at": 1656,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 2855,
+          "dy": 0,
+          "top": -1558,
+          "bottom": 1831.390625,
+          "actualH": 3389.390625,
+          "otherY": -1491.109375,
+          "btnY": -1546,
+          "other": false,
+          "action": false,
+          "over": 0
+        }
+      }
+    },
+    {
+      "step": "compare-1728",
+      "ok": false,
+      "data": {
+        "start": {
+          "at": 0,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 1047,
+          "dy": 0,
+          "top": 98,
+          "bottom": 1792.5,
+          "actualH": 1694.5,
+          "otherY": 148,
+          "btnY": 110,
+          "other": true,
+          "action": true,
+          "over": 0
+        },
+        "mid": {
+          "at": 528,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 1047,
+          "dy": 0,
+          "top": -430,
+          "bottom": 1264.5,
+          "actualH": 1694.5,
+          "otherY": -380,
+          "btnY": -418,
+          "other": false,
+          "action": false,
+          "over": 0
+        }
+      }
+    },
+    {
+      "step": "compare-390",
+      "ok": true,
+      "data": {
+        "start": {
+          "at": 0,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 3952,
+          "dy": 2735.5,
+          "top": 150,
+          "bottom": 4292.890625,
+          "actualH": 4142.890625,
+          "otherY": 2952.390625,
+          "btnY": 4232.890625,
+          "other": false,
+          "action": false,
+          "over": 0
+        },
+        "mid": {
+          "at": 2309,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 3952,
+          "dy": 2735.5,
+          "top": -2159,
+          "bottom": 1983.890625,
+          "actualH": 4142.890625,
+          "otherY": 643.390625,
+          "btnY": 1923.890625,
+          "other": true,
+          "action": false,
+          "over": 0
+        }
+      }
+    },
+    {
+      "step": "compare-320",
+      "ok": true,
+      "data": {
+        "start": {
+          "at": 0,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 5251,
+          "dy": 3407,
+          "top": 150,
+          "bottom": 5199.890625,
+          "actualH": 5049.890625,
+          "otherY": 3643.890625,
+          "btnY": 5139.890625,
+          "other": false,
+          "action": false,
+          "over": 0
+        },
+        "mid": {
+          "at": 3137,
+          "sc": "scroll-y -mr-3 min-h-0 flex-1 pr-3 pb-8 md:-mr-6 md:pr-",
+          "scrollable": 5251,
+          "dy": 3407,
+          "top": -2987,
+          "bottom": 2062.890625,
+          "actualH": 5049.890625,
+          "otherY": 506.890625,
+          "btnY": 2002.890625,
+          "other": true,
+          "action": false,
+          "over": 0
+        }
+      }
+    }
+  ]
+}

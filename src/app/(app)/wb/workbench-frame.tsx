@@ -8,7 +8,7 @@ import { ConversationPlaceholder } from "./conversation-placeholder";
 import { setPendingOpen, usePendingOpen } from "./wb-shared";
 
 // 工作台三栏（RESP-009：外壳定高，各栏自己滚动）：列表常驻，切换会话不重载列表；窄屏只显示列表或会话之一。
-// 会话列表与买家栏使用同一面板底色，栏间用细分隔线。主区左右不留边，本容器宽度约等于视口宽度。右栏是否并排按本容器宽度判断（@container/wb，见 BuyerColumn）
+// 会话列表的头部与买家栏使用同一面板底色，列表下方是画布底色的泳道，栏间用细分隔线。主区左右不留边，本容器宽度约等于视口宽度。右栏是否并排按本容器宽度判断（@container/wb，见 BuyerColumn）
 export function WorkbenchFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const selectedId = pathname.startsWith("/wb/") ? (pathname.split("/")[2] ?? null) : null;
