@@ -25,7 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
-| 2026-12-20 | v1.7x-kb | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-QA-VARIANT、FLOW-KB-QUICK、REQ-KB-011、REQ-KB-013、REQ-KB-016、REQ-KB-017、REQ-KB-018、REQ-KB-019、REQ-CONV-009、RULE-KB-006、RULE-KB-010、RULE-KB-011、RULE-KB-012、PAGE-KNOWLEDGE、API-KB-048、API-KB-049、API-KB-050、API-KB-051、API-KB-052、API-KB-053、API-KB-054 | 学习任务交客服确认并抽查，客服补语言版本，快捷回复分三级范围，产品带档案，卡步骤加话术 | 功能 |
+| 2026-12-20 | v1.7x-kb | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-QA-VARIANT、FLOW-KB-QUICK、REQ-KB-011、REQ-KB-013、REQ-KB-016、REQ-KB-017、REQ-KB-018、REQ-KB-019、REQ-CONV-009、RULE-KB-006、RULE-KB-010、RULE-KB-011、RULE-KB-012、PAGE-KNOWLEDGE、API-KB-048、API-KB-049、API-KB-050、API-KB-051、API-KB-052、API-KB-053、API-KB-054 | 学习任务交客服确认并抽查，客服补语言版本，快捷回复分三级范围，产品带档案，卡步骤加话术，同题限同店合成 | 功能 |
 | 2026-12-20 | v1.70 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-AI-CARD、FLOW-WB-PRODUCT、FLOW-DASHBOARD、API-CONV-004、API-CONV-007、API-CONV-015、API-SET-024、API-DASH-001 | 非功能需求补四条容错供失败分支引用，认领、发消息、重发与飞书测试卡按代码补齐错误，两处疑似缺陷记为待确认 | 文档 |
 | 2026-12-20 | v1.69 | FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-FEISHU-CARD、FLOW-FEISHU-CLAIM、FLOW-WB-MEDIA、FLOW-WB-MEDIA-SEND、FLOW-DRAFT-COMPARE、RULE-KB-003、RULE-KB-004、RULE-KB-005、RULE-KB-006、RULE-KB-007、REQ-CONV-013 | 分支过多的六张链路卡按步骤拆成前后两张，会话学习的诊断拆成三步，改卡、学习任务审核与发图片视频补上校验失败或卡已满的分支 | 文档 |
 | 2026-12-20 | v1.68 | FLOW-AI-DRAFT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE | 出稿、发图片视频和预翻译三条链路里分支过多的步骤各拆成两步，后续步骤顺延 | 文档 |
@@ -378,7 +378,7 @@
 | 边界 | 物料编码已存在 | 更新名称；别名列为空时不改原有别名 | API-KB-021 | TC-KB-043 |
 | 失败 | 一次超过 2,000 行 | 409 `/errors/not-allowed`〔提示：一次最多导入 2,000 行〕 | `/errors/not-allowed`；API-KB-021 | 无用例 |
 | 失败 | 导入后超过 5,000 个产品 | 409 `/errors/not-allowed`〔提示：产品清单最多 5,000 个〕 | `/errors/not-allowed`；API-KB-021 | 无用例 |
-| 失败 | 组长导入 | 403 `/errors/forbidden` | `/errors/forbidden`；API-KB-021 | TC-KB-046 |
+| 失败 | 组长导入 | 403 `/errors/forbidden` | `/errors/forbidden`；API-KB-021 | TC-KB-123 |
 
 ##### S3 重算对应
 
@@ -647,8 +647,8 @@
 | 边界 | Agent 自动生效已暂停 | 页签顶部显示暂停原因与日期 | RULE-KB-007；API-KB-045 | TC-KB-075、TC-KB-078 |
 | 边界 | 没有暂停 | 页签顶部写今天 Agent 已直接改卡几次 | RULE-KB-007；API-KB-045 | TC-KB-072、TC-KB-077 |
 | 边界 | 近 30 天有结果调用不到 30 次 | 卡面与详情写「样本不足」并附原始数 | RULE-KB-008；API-KB-029；API-KB-031 | 无用例 |
-| 边界 | 输入搜索词 | 按标题、调用条件与步骤正文匹配 | API-KB-029 | 无用例 |
-| 边界 | 员工打开经验卡 | 只读卡包，详情底部提示到工作台会话里「提交学习」 | §10 行级可见性 | 无用例 |
+| 边界 | 输入搜索词 | 按标题、调用条件与步骤正文匹配 | API-KB-029 | TC-KB-114 |
+| 边界 | 员工打开经验卡 | 只读卡包，详情底部提示到工作台会话里「提交学习」 | §10 行级可见性 | TC-KB-114 |
 
 ##### S2 写卡
 
@@ -659,8 +659,8 @@
 | 失败 | 选了别的商户的产品或问答 | 422 `/errors/validation` | `/errors/validation`；API-KB-030 | 不测：界面只列本商户的，代码仓测试覆盖 |
 | 失败 | 商户已有 2,000 张卡 | 409 `/errors/not-allowed`〔提示：经验卡已满 2,000 张〕 | `/errors/not-allowed`；API-KB-030 | 无用例 |
 | 边界 | 不选产品 | 存为通用卡，任何产品都可能用到 | 字段 experience_card.product_ids | TC-KB-061 |
-| 边界 | 分支选「结束」 | 按这一步回复后这张卡处理完，流程图画到「结束」 | 字段 experience_card.steps | 无用例 |
-| 边界 | 步骤带话术 | 保存时补中文释义，话术没改不重翻 | 字段 experience_card.steps；API-KB-030 | 无用例 |
+| 边界 | 分支选「结束」 | 按这一步回复后这张卡处理完，流程图画到「结束」 | 字段 experience_card.steps | TC-KB-113 |
+| 边界 | 步骤带话术 | 保存时补中文释义，话术没改不重翻 | 字段 experience_card.steps；API-KB-030 | TC-KB-113 |
 | 边界 | 已有整卡挂的问答迁移 | 上线时全挂到第 1 步，原记录与问答保留，作者可再挪步，详情不单列 | 字段 experience_card.qa_ids；字段 experience_card.steps | 无用例 |
 
 ##### S3 测试
@@ -685,8 +685,8 @@
 | 边界 | 卡做过体检 | 抽屉列最近 10 次体检记录 | API-KB-031；字段 learning_task.kind | TC-KB-072、TC-KB-074 |
 | 边界 | 组长看体检记录 | 只列负责店铺的体检（理由里有买家对话的内容） | §10 行级可见性 | 不测：代码仓 card-review.test.ts 覆盖 |
 | 边界 | 卡被 AI 改过 | 详情展示原因、好处与改前改后流程图对比 | 字段 experience_card_version.benefits；API-KB-031 | 无用例 |
-| 边界 | 卡有上一版 | 可切「改前改后 / 只看当前」，流程图标出改动、新增、删掉的步骤 | API-KB-031；字段 experience_card_version.note | 无用例 |
-| 边界 | 客服确认发布且被抽中、组长还没看 | 状态标「组长还没看过」 | 字段 experience_card.sampled；RULE-KB-010 | 无用例 |
+| 边界 | 卡有上一版 | 可切「改前改后 / 只看当前」，流程图标出改动、新增、删掉的步骤 | API-KB-031；字段 experience_card_version.note | TC-KB-114 |
+| 边界 | 客服确认发布且被抽中、组长还没看 | 状态标「组长还没看过」 | 字段 experience_card.sampled；RULE-KB-010 | TC-KB-107、TC-KB-110 |
 
 #### 待决策
 
@@ -739,7 +739,7 @@
 | 边界 | 改的是 Agent 改过、还没人看过的卡 | 存为新版本，同时清掉「还没人看过」 | 字段 experience_card.agent_unseen；API-KB-032 | 无用例 |
 | 边界 | 标题与调用条件没变 | 沿用原检索向量 | 字段 experience_card.embedding | 不测：代码仓 card-core.test.ts 覆盖 |
 | 边界 | 内容一点没变 | 不写新版本 | API-KB-032；INV-KB-008 | TC-KB-059 |
-| 边界 | 填了「这次改了什么」 | 写进新版本的改动说明，改前改后里显示 | 字段 experience_card_version.note；API-KB-032 | 无用例 |
+| 边界 | 填了「这次改了什么」 | 写进新版本的改动说明，改前改后里显示 | 字段 experience_card_version.note；API-KB-032 | TC-KB-113、TC-KB-114 |
 
 ##### S2 标为已看
 
@@ -763,8 +763,8 @@
 | 边界 | 下架 | 不再参与出稿，已有草稿照旧显示用过这张卡 | 迁移 ENT-ExperienceCard published→archived；RULE-KB-005 | TC-KB-060、TC-KB-064 |
 | 边界 | 下架或恢复 | 只改状态，版本号不变、不写版本 | API-KB-034；API-KB-035 | TC-KB-060 |
 | 失败 | 状态不允许这个操作 | 409 `/errors/conflict` | `/errors/conflict`；API-KB-034 | TC-KB-060 |
-| 边界 | 下架客服确认发布的卡 | 站内通知确认它的客服，链接到这张卡 | 字段 experience_card.confirmed_by；RULE-KB-010 | 无用例 |
-| 边界 | 有快捷回复来自这张卡 | 下架期间工作台「/」里不列这些快捷回复 | 字段 quick_reply.source_card_id；RULE-KB-012 | 无用例 |
+| 边界 | 下架客服确认发布的卡 | 站内通知确认它的客服，链接到这张卡 | 字段 experience_card.confirmed_by；RULE-KB-010 | TC-KB-110 |
+| 边界 | 有快捷回复来自这张卡 | 下架期间工作台「/」里不列这些快捷回复 | 字段 quick_reply.source_card_id；RULE-KB-012 | TC-KB-121 |
 
 ##### S5 删除
 
@@ -772,7 +772,7 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 删除用过的卡 | 草稿照旧显示卡名，点不开 | 字段 draft.card；API-KB-033 | 无用例 |
 | 边界 | 学习任务指向这张卡 | 任务里的关联置空，任务与材料保留 | 字段 learning_task.target_card_id；API-KB-033 | 无用例 |
-| 边界 | 有快捷回复来自这张卡 | 这些快捷回复随卡一起删除 | 字段 quick_reply.source_card_id；API-KB-033 | 无用例 |
+| 边界 | 有快捷回复来自这张卡 | 这些快捷回复随卡一起删除 | 字段 quick_reply.source_card_id；API-KB-033 | TC-KB-121 |
 
 #### 待决策
 
@@ -823,7 +823,7 @@
 | --- | --- | --- | --- | --- |
 | 失败 | 一条没选或超过 20 条 | 422 `/errors/validation` | `/errors/validation`；API-CONV-018 | 无用例 |
 | 失败 | 选的消息不属于这个会话 | 422 `/errors/validation` | `/errors/validation`；API-CONV-018 | TC-KB-066 |
-| 失败 | 会话不在本人可见范围 | 404 `/errors/not-found` | `/errors/not-found`；API-CONV-018 | TC-PERM-009 |
+| 失败 | 会话不在本人可见范围 | 404 `/errors/not-found` | `/errors/not-found`；API-CONV-018 | TC-PERM-012 |
 | 失败 | 同一会话一分钟内提交超过 5 次 | 429 `/errors/rate-limited`〔提示：同一个会话每分钟最多提交 5 次学习〕 | `/errors/rate-limited`；API-CONV-018 | TC-KB-066 |
 | 边界 | 选的消息前后还有对话 | 前后各带 5 条一起快照，最多 40 条 | 字段 learning_task.messages | 无用例 |
 
@@ -834,14 +834,14 @@
 | 边界 | 段里用卡的草稿被改后发送或弃用 | 优先挑，加 3 分 | 字段 draft.card_id | 无用例 |
 | 边界 | 草稿对比判为流程改变、事实更正或补充信息 | 优先挑，加 3 分 | 字段 draft_review.edit_class | 无用例 |
 | 边界 | 转过人工或关联过工单 | 各加 2 分，不到 2 分的段不挑 | 字段 segment.handed_off_at | TC-KB-071 |
-| 边界 | 一个商户可挑的段超过 10 段 | 按分数取前 10 段，同一问题的几段合成一个任务 | 迁移 ENT-LearningTask [*]→analyzing「pick」；字段 learning_task.merged_segment_ids | 无用例 |
+| 边界 | 一个商户可挑的段超过 10 段 | 按分数取前 10 段，同一问题的几段合成一个任务 | 迁移 ENT-LearningTask [*]→analyzing「pick」；字段 learning_task.merged_segment_ids | TC-KB-112 |
 | 边界 | 这一段已经有学习任务 | 不再挑 | 字段 learning_task.segment_id；竞态「同一段被挑两次」 | TC-KB-071 |
 
 ##### S3 识别产品
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 没识别到产品或对到多个 | 不卡流程，照常分析；待审核时抽屉提示「待确认产品」，审核人在建议内容里改选产品 | 字段 learning_task.product_status | TC-KB-067 |
+| 边界 | 没识别到产品或对到多个 | 不卡流程，照常分析；待审核时抽屉提示「待确认产品」，审核人在建议内容里改选产品 | 字段 learning_task.product_status | TC-KB-107 |
 
 ##### S4 Agent 分析
 
@@ -860,11 +860,11 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 已有内容覆盖 | 任务结束，结论「无需更新」 | 迁移 ENT-LearningTask analyzing→closed「covered」 | TC-KB-070 |
+| 边界 | 已有内容覆盖 | 任务结束，结论「无需更新」 | 迁移 ENT-LearningTask analyzing→closed「covered」 | TC-KB-122 |
 | 边界 | 知识缺失 | 任务结束，结论「建议补问答」 | 迁移 ENT-LearningTask analyzing→closed「need_qa」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
 | 边界 | 证据不足 | 任务结束，不出候选，写明缺什么 | 迁移 ENT-LearningTask analyzing→closed「insufficient」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
 | 边界 | 两条内容说法相反 | 进待审核，不带拟发布内容，审核人定 | 迁移 ENT-LearningTask analyzing→pending_review「conflict」 | 不测：替身不产出这个诊断，代码仓 learning.test.ts 覆盖 |
-| 边界 | AI 建议新建卡 | 交提交人或会话处理人确认，找不到或已停用时交组长 | RULE-KB-010；字段 learning_task.assignee_id；字段 learning_task.lead_reason | 无用例 |
+| 边界 | AI 建议新建卡 | 交提交人或会话处理人确认，找不到或已停用时交组长 | RULE-KB-010；字段 learning_task.assignee_id；字段 learning_task.lead_reason | TC-KB-107、TC-KB-111 |
 
 ##### S6 改已有卡
 
@@ -925,16 +925,16 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 新卡 | 用现有知识与加上这张卡各试答一次，并排给审核人看 | 字段 learning_task.test；ADR-017 | TC-KB-067 |
+| 边界 | 新卡 | 用现有知识与加上这张卡各试答一次，并排给审核人看 | 字段 learning_task.test；ADR-017 | TC-KB-107 |
 | 边界 | 同一任务里对同一段对话模拟出稿多次 | 改写、资料检索与问题向量化只做一次，之后复用；问答与卡每次照挑 | §12 同一任务里站点、问题与对话相同的模拟出稿只改写、检索资料与问题向量化一次 | 不测：代码仓 knowledge.test.ts 覆盖 |
 
 ##### S2 打开任务
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 员工打开学习任务列表 | 只列交给自己确认的和自己处理过、转走的 | RULE-KB-010；API-KB-038 | TC-PERM-009 |
-| 失败 | 员工打开不是交给自己的任务 | 404 `/errors/not-found`〔提示：学习任务不存在或已交给别人〕 | `/errors/not-found`；RULE-KB-010 | 无用例 |
-| 边界 | 任务在客服手里 | 组长看到「已等 n 个工作日」，可以收回自己发布或不发布 | RULE-KB-010；字段 learning_task.assigned_at | 无用例 |
+| 边界 | 员工打开学习任务列表 | 只列交给自己确认的和自己处理过、转走的 | RULE-KB-010；API-KB-038 | TC-PERM-012 |
+| 失败 | 员工打开不是交给自己的任务 | 404 `/errors/not-found`〔提示：学习任务不存在或已交给别人〕 | `/errors/not-found`；RULE-KB-010 | TC-KB-107 |
+| 边界 | 任务在客服手里 | 组长看到「已等 n 个工作日」，可以收回自己发布或不发布 | RULE-KB-010；字段 learning_task.assigned_at | TC-KB-106、TC-KB-107 |
 | 边界 | 任务分析过 | 「Agent 过程」列每次分析的工具步骤、用时、轮数与 token | API-KB-039；字段 agent_run.steps | `TC-KB-080`、`TC-KB-082`、`TC-KB-083` |
 
 ##### S3 复测
@@ -952,14 +952,14 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 还没复测通过，或复测后又改了内容 | 409 `/errors/conflict`〔提示：内容改过后还没复测通过，请先复测〕 | `/errors/conflict`；API-KB-041 | TC-KB-067 |
-| 边界 | 复测没通过，或复测后又改了内容 | 界面上「发布」不可点 | API-KB-041 | TC-KB-067 |
+| 失败 | 还没复测通过，或复测后又改了内容 | 409 `/errors/conflict`〔提示：内容改过后还没复测通过，请先复测〕 | `/errors/conflict`；API-KB-041 | TC-KB-107 |
+| 边界 | 复测没通过，或复测后又改了内容 | 界面上「发布」不可点 | API-KB-041 | TC-KB-107 |
 | 边界 | 待审核的任务 | AI 写的新卡、内容冲突与没能自动生效的改卡 | RULE-KB-006；RULE-KB-007；迁移 ENT-LearningTask analyzing→published「agent_update」 | TC-KB-068 |
 | 失败 | 发布时要改的卡在复测后被别人或 Agent 改过 | 409 `retest_required`〔提示：要改的经验卡在复测后被改过，请重新复测〕 | `/errors/conflict`；API-KB-041 | TC-KB-075 |
 | 失败 | 发布新卡时商户已有 2,000 张卡 | 409 `/errors/not-allowed`〔提示：经验卡已满 2,000 张〕 | `/errors/not-allowed`；API-KB-041 | 无用例 |
 | 边界 | 发布时带要改的卡 | 写明改哪张卡第几版，给它写新版本 | 字段 experience_card_version.learning_task_id；API-KB-041 | TC-KB-075 |
-| 边界 | 审核人发布 AI 写的新卡 | 新卡来源记为成员（审核人） | 字段 experience_card.source | TC-KB-067 |
-| 边界 | 无需更新或驳回 | 任务结束，材料与结论一直保留 | 迁移 ENT-LearningTask pending_review→closed「close」；API-KB-043 | TC-KB-070 |
+| 边界 | 审核人发布 AI 写的新卡 | 新卡来源记为成员（审核人） | 字段 experience_card.source | TC-KB-122 |
+| 边界 | 无需更新或驳回 | 任务结束，材料与结论一直保留 | 迁移 ENT-LearningTask pending_review→closed「close」；API-KB-043 | TC-KB-108、TC-KB-122 |
 
 ##### S5 看结论
 
@@ -973,8 +973,8 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 没选原因 | 422 `/errors/validation`〔提示：请选择或填写原因〕 | `/errors/validation`；API-KB-048 | 无用例 |
-| 边界 | 判「不该有这张卡」 | 选原因后任务结束，结论「已驳回」 | API-KB-043；迁移 ENT-LearningTask pending_review→closed「close」 | 无用例 |
+| 失败 | 没选原因 | 422 `/errors/validation`〔提示：请选择或填写原因〕 | `/errors/validation`；API-KB-048 | TC-KB-108 |
+| 边界 | 判「不该有这张卡」 | 选原因后任务结束，结论「已驳回」 | API-KB-043；迁移 ENT-LearningTask pending_review→closed「close」 | TC-KB-108 |
 
 ##### S7 超时转组长
 
@@ -987,9 +987,9 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 确认人发布新卡 | 卡记确认人，按卡 ID 固定抽 30% 进「抽查」 | RULE-KB-010；字段 experience_card.sampled | 无用例 |
-| 失败 | 员工标看过 | 403 `/errors/forbidden` | `/errors/forbidden`；API-KB-049 | 无用例 |
-| 失败 | 卡不是抽中的 | 409 `/errors/conflict` | `/errors/conflict`；API-KB-049 | 无用例 |
+| 边界 | 确认人发布新卡 | 卡记确认人，按卡 ID 固定抽 30% 进「抽查」 | RULE-KB-010；字段 experience_card.sampled | TC-KB-107 |
+| 失败 | 员工标看过 | 403 `/errors/forbidden` | `/errors/forbidden`；API-KB-049 | TC-KB-110 |
+| 失败 | 卡不是抽中的 | 409 `/errors/conflict` | `/errors/conflict`；API-KB-049 | TC-KB-110 |
 
 #### 待决策
 
@@ -2448,7 +2448,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | 全组 | 组长 | 负责店铺与组长加时的负责店铺有交集的成员，加管理员 | 加的人、管理员 |
 | 全商户 | 管理员 | 全部成员 | 加的人、管理员 |
 
-旧数据都是全商户。来源是问答时，内容读取时取问答当前的回复与已生效的语言版本；来源是经验卡某一步时，取那一步的话术，第一条作默认、其余作语言版本。来源的问答或卡下架期间这条不在「/」里出现，删除时这条随之删除。全组建议不超过 20 条，只提示不拦；加了满 4 周、近 4 周没人用的标「闲置，可以取消」。表外组合拒绝，返回 403。
+旧数据都是全商户。来源是问答时，内容读取时取问答当前的回复与已生效的语言版本；来源是经验卡某一步时，取那一步的话术，第一条作默认、其余作语言版本。来源的问答或卡下架期间这条不在「/」里出现，删除时这条随之删除。卡改版时，来自某一步的这条按那一步的正文找新步号，步骤挪动或前面插入、删掉步骤后跟着改；那一步改写或删掉时保留原步号。组按组长的负责店铺划分，管理员没有负责店铺，不能加全组的，只能加全商户或自己的。全组建议不超过 20 条，只提示不拦；加了满 4 周、近 4 周没人用的标「闲置，可以取消」。表外组合拒绝，返回 403。
 
 出处：字段 quick_reply.scope；字段 quick_reply.shop_ids；字段 quick_reply.source；API-RCP-008；API-RCP-009；API-RCP-010；API-CONV-014；API-KB-050
 
@@ -2847,7 +2847,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-KB-016：员工有待我确认、产品、问答、经验卡、快捷回复五个页签，缺省打开待我确认
 - REQ-KB-016：底栏待办数，组长与管理员是要你处理、语言版本与抽查未看之和，员工是待我确认
 - REQ-KB-017：员工只能补本人负责店铺站点的语言，不能改组长、管理员写的版本，见 RULE-KB-011
-- REQ-KB-018：只有管理员能改档案，组长、员工只读，员工的商品明细只列负责店铺
+- REQ-KB-018：只有管理员能改档案，组长、员工只读，组长、员工的商品明细只列负责店铺
 - REQ-KB-018：每天北京 08:30 由内部任务 `product.daily_sync` 同步各店商品价格与在售状态
 - REQ-KB-018：出稿识别出的产品最多 3 个，档案带进提示词，卖点与参数照档案说，不能说的话改用应该的说法
 - REQ-KB-019：范围、可见与改删见 RULE-KB-012，工作台打「/」先列全商户与全组的，再列自己的
@@ -4131,8 +4131,8 @@ erDiagram
 | `API-RCP-005` | `POST /api/v1/reception/prompts/{stage}/reset` | REQ-RCP-003 | — | 200 | — | 幂等 |
 | `API-RCP-006` | `GET /api/v1/reception/ticket-types` | REQ-RCP-004 | — | `{ types[{ type, trigger, dueSourceLabel, autoCreate, merchantDue, defaultAssignee, remind, platformDriven }], autoCloseDays, numberPrefix }` | — | no-store |
 | `API-RCP-007` | `PUT /api/v1/reception/ticket-types` | REQ-RCP-004 | `{ types[{ type, autoCreate?, merchantDue?, defaultAssignee?, remind? }], autoCloseDays: 3\|7\|14\|null }` | 200 | 409 `/errors/not-allowed`（改平台类时限） | 幂等 |
-| `API-RCP-008` | `POST /api/v1/quick-replies` | REQ-CONV-009、REQ-KB-019 | `{ title, stage, text?(≤2000), variants?[{ lang: ms\|en\|th\|vi\|id\|tl\|zh, text(1..2000) }], scope?: personal\|team\|merchant, sourceQaId?, sourceCardId?, sourceStep? }`（同一语言只能一个版本；手写时 `text` 必填，从问答或卡某一步加时不存内容；`scope` 缺省按角色：员工 personal、组长 team、管理员 merchant） | 201；`team` 时记下组长当时的负责店铺 | 403 `/errors/forbidden`（员工选全组或全商户、组长选全商户）；422 `/errors/validation`（同时带两个来源、卡没给步号、来源不属于本商户） | 幂等键 |
-| `API-RCP-009` | `PATCH /api/v1/quick-replies/{id}` | REQ-CONV-009、REQ-KB-019 | `{ title?, stage?, text?, variants?, scope? }`（`variants` 整组替换；`text`、`variants` 只对手写的生效） | 200 | 403 `/errors/forbidden`（不是自己加的，管理员除外）；404 `/errors/not-found`（本人用不了这条） | 幂等 |
+| `API-RCP-008` | `POST /api/v1/quick-replies` | REQ-CONV-009、REQ-KB-019 | `{ title, stage, text?(≤2000), variants?[{ lang: ms\|en\|th\|vi\|id\|tl\|zh, text(1..2000) }], scope?: personal\|team\|merchant, sourceQaId?, sourceCardId?, sourceStep? }`（同一语言只能一个版本；手写时 `text` 必填，从问答或卡某一步加时不存内容；`scope` 缺省按角色：员工 personal、组长 team、管理员 merchant） | 201；`team` 时记下组长当时的负责店铺 | 403 `/errors/forbidden`（员工选全组或全商户、组长选全商户、管理员选全组）；422 `/errors/validation`（同时带两个来源、卡没给步号、来源不属于本商户） | 幂等键 |
+| `API-RCP-009` | `PATCH /api/v1/quick-replies/{id}` | REQ-CONV-009、REQ-KB-019 | `{ title?, stage?, text?, variants?, scope? }`（`variants` 整组替换；`text`、`variants` 只对手写的生效） | 200 | 403 `/errors/forbidden`（不是自己加的，管理员除外；改成本人不能加的范围同 `API-RCP-008`）；404 `/errors/not-found`（本人用不了这条） | 幂等 |
 | `API-RCP-010` | `DELETE /api/v1/quick-replies/{id}` | REQ-CONV-009、REQ-KB-019 | — | 204；使用记录一并删除 | 403 `/errors/forbidden`（不是自己加的，管理员除外） | 幂等 |
 | `API-KB-001` | `GET /api/v1/knowledge/documents` | REQ-KB-002、REQ-KB-003 | `?categoryId=&market=ALL\|MY\|TH\|VN\|PH\|SG\|ID&status=queued\|processing\|ready\|failed&aiEnabled=&q=&cursor=`（`q` 按文件名包含匹配；`market` 选具体站点时也列出适用全部站点的资料，选 `ALL` 只列适用全部站点的资料） | `{ items[{ id, name, mime, size, categoryId, markets[], status, aiEnabled, failureReason?, partsCount, chunksCount, qaExtract{ status, count, error?, extractedAt? }, publishedQaCount, uploadedByName, createdAt, readyAt? }], counts{ total, limit }, nextCursor }`；`limit` 为 500 | — | no-store；有排队或解析中的资料时前端 5 秒轮询 |
 | `API-KB-002` | `POST /api/v1/knowledge/documents` | REQ-KB-001 | multipart：`file`（一次一个文件，前端逐个上传并逐个显示结果）、`categoryId?`（默认「未分类」）、`markets[]`（默认 `ALL`） | 201 `{ document }`（`status = queued`），排 `knowledge.ingest`；审计 `EVT:knowledge_uploaded` | 413 `/errors/too-large`（`code: file_limit` 超过 20 MB；`code: retrieval_limit` PDF 以外超过 4 MB）；415 `/errors/unsupported-type`（`code: ppt_export_pdf` 为 PPT，提示先导出为 PDF）；409 `/errors/not-allowed`（`code: document_quota`，已有 500 份）；409 `/errors/duplicate`（内容与已有资料相同，附 `existingId`、`existingName`）；422 `/errors/validation`（分类不存在、站点为空） | 幂等键；同内容由唯一约束兜底 |
@@ -4177,18 +4177,18 @@ erDiagram
 | `API-KB-038` | `GET /api/v1/knowledge/learning` | REQ-KB-013、REQ-KB-014、REQ-KB-016 | `?lane=mine\|agents\|done&mine=1&status=&source=member\|agent&kind=conversation\|card_review&result=&cursor=&limit=`（`lane` 是「待审核」的分组：在组长手里或分析失败、在客服手里、已发布或已结束；`mine=1` 只列交给本人或本人处理过的） | `{ items[学习任务视图], counts{ analyzing, pending_review, published, closed, failed }, lanes{ mine, agents, done }, nextCursor }`，按创建时间倒序；员工只返回交给自己确认的和自己处理过、转走的，计数也只数这些 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-039` | `GET /api/v1/knowledge/learning/{id}` | REQ-KB-013 | — | `{ task, agentRuns[Agent 运行视图] }`，`agentRuns` 是这个任务最近 5 次 Agent 运行、新的在前 | 404 `/errors/not-found` | no-store |
 | `API-KB-040` | `POST /api/v1/knowledge/learning/{id}/retest` | REQ-KB-013 | `{ version, card, targetCardId? }`（审核人或确认人编辑后的拟发布内容；确认人不能换要改的卡） | 200 `{ task }`，同步复测，服务端 ≤ 60 秒，结果写进 `retest`；不发布 | 409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`）；422 `/errors/validation`；502 `/errors/ai-unavailable` | 不幂等；前端超时 90 秒，不自动重试 |
-| `API-KB-041` | `POST /api/v1/knowledge/learning/{id}/publish` | REQ-KB-013 | `{ version, card, targetCardId? }` | 200 `{ task }`（已发布），新建卡或给已有卡写新版本，版本记由这个任务产生；确认人发布时卡记确认人并按 RULE-KB-010 决定是否抽中；审计 `EVT:learning_published` | 409 `/errors/conflict`（`code: retest_required` 还没复测通过或内容与复测时不同；`version_conflict`；`invalid_state`） | 按版本号守卫 |
+| `API-KB-041` | `POST /api/v1/knowledge/learning/{id}/publish` | REQ-KB-013 | `{ version, card, targetCardId? }` | 200 `{ task }`（已发布），新建卡或给已有卡写新版本，版本记由这个任务产生，话术同 `API-KB-032` 补中文释义、没改的沿用原卡释义；确认人发布时卡记确认人并按 RULE-KB-010 决定是否抽中；审计 `EVT:learning_published` | 409 `/errors/conflict`（`code: retest_required` 还没复测通过或内容与复测时不同；`version_conflict`；`invalid_state`） | 按版本号守卫 |
 | `API-KB-042` | `POST /api/v1/knowledge/learning/{id}/reanalyze` | REQ-KB-013 | `{ version }` | 202 `{ task }`（分析中），重新排 `learning.analyze` | 409 `/errors/conflict`（`code: invalid_state`，不是分析失败） | 按版本号守卫 |
 | `API-KB-043` | `POST /api/v1/knowledge/learning/{id}/close` | REQ-KB-013 | `{ version, result: none_needed\|rejected, reason? }`（原因 ≤ 200 字；确认人只能选 `rejected` 且必须带原因） | 200 `{ task }`（已结束），原因写进 `review_note`，材料与结论保留；审计 `EVT:learning_closed` | 409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`，不在待审核或分析失败） | 按版本号守卫 |
 | `API-KB-044` | `POST /api/v1/knowledge/agent-autoapply/resume` | REQ-KB-015 | — | 200 `{ paused: null }`，清掉暂停；没暂停时照常返回、不写审计；审计 `EVT:agent_autoapply_resumed` | 403 `/errors/forbidden`（不是管理员） | 幂等 |
 | `API-KB-045` | `GET /api/v1/knowledge/agent-status` | REQ-KB-015 | — | `{ paused?{ at, reason }, todayApplied, dailyLimit, weeks[{ weekStart, adoption{ num, den }, consistency{ num, den }, handoff{ num, den } }] }`：最近 12 周、旧的在前；`todayApplied` 是按商户时区今天 Agent 直接生效的改卡次数 | — | no-store |
-| `API-KB-048` | `POST /api/v1/knowledge/learning/{id}/escalate` | REQ-KB-013 | `{ version, reason }`（原因 1..200 字，界面从固定原因里选或写「其他」） | 200 `{ task }`，清掉确认人，`lead_reason` 写明谁因为什么交过来，任务进组长的「要你处理」；审计 `EVT:learning_escalated` | 404 `/errors/not-found`（不是交给本人的任务）；409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`） | 按版本号守卫 |
-| `API-KB-049` | `POST /api/v1/knowledge/cards/{id}/sample-seen` | REQ-KB-013 | — | 200 `{ card }`，记组长看过的人与时间，「组长还没看过」去掉；审计 `EVT:knowledge_card_sample_seen` | 409 `/errors/conflict`（`code: not_sampled`，不是抽中的卡） | 已看过的再标结果不变 |
+| `API-KB-048` | `POST /api/v1/knowledge/learning/{id}/escalate` | REQ-KB-013 | `{ version, reason }`（原因 1..200 字，界面从固定原因里选或写「其他」） | 200 `{ task }`，清掉确认人，`lead_reason` 写「姓名 确认不了：原因」，任务进组长的「要你处理」；审计 `EVT:learning_escalated` | 404 `/errors/not-found`（不是交给本人的任务）；409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`） | 按版本号守卫 |
+| `API-KB-049` | `POST /api/v1/knowledge/cards/{id}/sample-seen` | REQ-KB-013 | — | 200 `{ card }`，记组长看过的人与时间，「组长还没看过」去掉；审计 `EVT:knowledge_card_sample_seen` | 403 `/errors/forbidden`（员工）；409 `/errors/conflict`（`code: invalid_state`，不是客服确认发布且抽中的卡） | 已看过的再标结果不变 |
 | `API-KB-050` | `POST /api/v1/quick-replies/{id}/use` | REQ-KB-019 | — | 204，记一行使用记录（本人、当前时间） | 404 `/errors/not-found`（本人用不了这条） | 不幂等：每插入一次记一次 |
 | `API-KB-051` | `POST /api/v1/knowledge/qa/{id}/variants/compare` | REQ-KB-017 | `{ lang, text }`（1..2,000 字） | 200 `{ consistent, diffs[], back }`：和主回复意思是否一致、对不上的地方、回译成的中文；不保存，不计出稿用量 | 404 `/errors/not-found`；422 `/errors/validation`；502 `/errors/ai-unavailable` | 不幂等 |
-| `API-KB-052` | `PUT /api/v1/knowledge/qa/{id}/variants/{lang}` | REQ-KB-017 | `{ text, questions?[0..10], note? }`（`note` 是交组长时的说明，≤ 200 字） | 200 `{ qa }`：服务端重新比对，一致时这一版生效、标还没人看过，不一致时等组长审核；问法改了重算向量；审计 `EVT:knowledge_qa_variant_submitted` | 409 `/errors/not-allowed`（这一版是组长或管理员写的）；422 `/errors/validation`（语言不是本人负责店铺站点的、不一致却没写说明）；502 `/errors/ai-unavailable` | 同内容重复提交结果相同 |
+| `API-KB-052` | `PUT /api/v1/knowledge/qa/{id}/variants/{lang}` | REQ-KB-017 | `{ text, questions?[0..10], note? }`（`note` 是交组长时的说明，≤ 200 字） | 200 `{ qa }`：服务端重新比对，一致时这一版生效、标还没人看过，不一致时等组长审核；问法改了重算向量；审计 `EVT:knowledge_qa_variant_submitted` | 409 `/errors/conflict`（`code: not_yours`，这一版是组长或管理员写的，或同事补的这一版已生效）；422 `/errors/validation`（语言不是本人负责店铺站点的、不一致却没写说明）；502 `/errors/ai-unavailable` | 同内容重复提交结果相同 |
 | `API-KB-053` | `POST /api/v1/knowledge/qa/{id}/variants/{lang}/review` | REQ-KB-017 | `{ action: seen\|approve\|return\|withdraw, reason? }`（退回必须带原因，≤ 200 字） | 200 `{ qa }`：看过没问题标已看，通过转生效并标已看，退回转已退回并写原因，撤回删掉客服补的这一版；审计 `EVT:knowledge_qa_variant_<action>` | 409 `/errors/conflict`（`code: invalid_state`，这一版的状态不允许这个动作）；422 `/errors/validation` | 状态守卫 |
-| `API-KB-054` | `GET /api/v1/products/{id}` | REQ-KB-018 | — | `{ product, qa[{ id, question }], listings[{ shopId, shopName, platform, market, sku, externalProductId, title, price, onSale, syncedAt }] }`：档案四栏（常见问题是关联它的已发布问答）与商品明细；员工只列负责店铺的商品 | 404 `/errors/not-found` | no-store |
+| `API-KB-054` | `GET /api/v1/products/{id}` | REQ-KB-018 | — | `{ product, qa[{ id, question }], listings[{ shopId, shopName, platform, market, sku, externalProductId, title, price, onSale, syncedAt }] }`：档案四栏（常见问题是关联它的已发布问答）与商品明细；管理员看全部店铺，组长、员工只列负责店铺的商品 | 404 `/errors/not-found` | no-store |
 
 问答视图（`API-KB-013` 至 `API-KB-019`、`API-KB-026`、`API-KB-027` 共用）：
 
@@ -5035,10 +5035,10 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-TKT-004` | ✓ | 范围 | 本人 | 只对手动类；员工只能改指派给自己的 |
 | `API-TKT-005`、`API-TKT-007`、`API-TKT-008` | ✓ | 范围 | — | 改派、作废、改单张时限 |
 | `API-RCP-001`、`API-RCP-002`、`API-RCP-003`、`API-RCP-004`、`API-RCP-005`、`API-RCP-006`、`API-RCP-007` | ✓ | — | — | 接待设置只对管理员开放 |
-| `API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-KB-050` | ✓ | 本人 | 本人 | 员工只加自己的，组长加自己的或全组，管理员三种都能加；改删只限自己加的，管理员能改删全部（RULE-KB-012） |
+| `API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-KB-050` | ✓ | 本人 | 本人 | 员工只加自己的，组长加自己的或全组，管理员加全商户或自己的；改删只限自己加的，管理员能改删全部（RULE-KB-012） |
 | `API-KB-001`、`API-KB-002`、`API-KB-003`、`API-KB-004`、`API-KB-005`、`API-KB-006`、`API-KB-007`、`API-KB-008`、`API-KB-009`、`API-KB-010`、`API-KB-011`、`API-KB-012` | ✓ | ✓ | — | `knowledge.manage`；资料全商户共享，组长可管理全部资料；测试问答的店铺下拉只列本人可见的店铺 |
 | `API-KB-013`、`API-KB-014`、`API-KB-015`、`API-KB-016`、`API-KB-017`、`API-KB-018`、`API-KB-019`、`API-KB-026`、`API-KB-027`、`API-KB-028`、`API-KB-024`、`API-KB-053` | ✓ | ✓ | — | `knowledge.manage`；问答与产品清单全商户共享，组长可录入、审核与发布问答，审核客服补的语言版本 |
-| `API-KB-020`、`API-KB-054` | ✓ | ✓ | 范围 | 产品档案全部成员只读；员工的商品明细只列负责店铺 |
+| `API-KB-020`、`API-KB-054` | ✓ | 范围 | 范围 | 产品档案全部成员只读；组长、员工的商品明细只列负责店铺 |
 | `API-KB-051` | ✓ | ✓ | 范围 | AI 比对语言版本；员工只能比对本人负责店铺站点的语言 |
 | `API-KB-052` | — | — | 范围 | 员工补本人负责店铺站点的语言版本（RULE-KB-011）；管理员、组长用 `API-KB-016` 直接改 |
 | `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047` | ✓ | — | — | `products.manage`，只给管理员 |
@@ -5080,7 +5080,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | 经验卡 | 全部 | 全部 | 只读视图里的已发布卡 |
 | 学习任务 | 全部 | 负责店铺 | 交给本人确认的，以及本人处理过、转走的 |
 | 快捷回复 | 全商户、全部全组与本人的 | 全商户、负责店铺有交集的全组与本人的 | 同组长 |
-| 产品商品明细（`API-KB-054`） | 全部店铺 | 全部店铺 | 负责店铺 |
+| 产品商品明细（`API-KB-054`） | 全部店铺 | 负责店铺 | 负责店铺 |
 | 今日看板 | 全部店铺 | 负责店铺 | 本人认领的会话段与本人负责的店铺 |
 | 会话的学习任务（`API-CONV-019`） | 可见会话的全部任务 | 同左 | 同左 |
 | 会话列表视图 | queue、ai、mine、team、done | queue、ai、mine、team、done（范围内） | queue、ai、mine、team（只有平台后台处理、没有处理人的会话）、done |
@@ -5753,7 +5753,7 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- | --- |
 | [*] → with_agent | assign | 任务进入待审核 且 是新卡 且 找得到提交人或会话处理人 且 此人未停用 | 写确认人与交出时刻 | Worker | 内部任务 `learning.analyze` |
 | [*] → with_lead | to_lead | 任务进入待审核 且（内容冲突 或 改卡没能自动生效 或 按卡体检 或 找不到确认人） | 确认人为空，写在组长手里的原因 | Worker | 内部任务 `learning.analyze` |
-| with_agent → with_lead | escalate | 操作人是确认人 且 版本一致 且 选了原因 | 清掉确认人，原因写谁因为什么交过来；审计 `EVT:learning_escalated` | 确认人 | `API-KB-048` |
+| with_agent → with_lead | escalate | 操作人是确认人 且 版本一致 且 选了原因 | 清掉确认人，原因写「某某 确认不了：所选原因」；审计 `EVT:learning_escalated` | 确认人 | `API-KB-048` |
 | with_agent → with_lead | timeout | 仍待审核 且 从交出时刻起满 2 个工作日 | 清掉确认人，原因写「某某 超过 2 个工作日没确认，转给组长」；审计 `EVT:learning_escalated` | Worker | 内部任务 `learning.escalate` |
 
 ## 12. 关键流程时序
@@ -6505,12 +6505,13 @@ sequenceDiagram
 - 提交（续）：`{ card, test_question }`，card 是新卡或改后的整张卡
 - 提交的 `action`：none 不改、new_card 新建、edit_card 改 `target_card` 那张
 - `target_card` 只能是这次运行里看到过的卡；卡不合规时退回让 Agent 改好再交
+- Agent 不写话术：改已有卡时，步骤正文和原卡某一步相同才沿用那一步的话术，插入或改写过的步骤不带
 - 复测通过：原问题的新回答用到了这张卡，且回归用例都判「改后不比改前差」；新卡没有回归用例
 - 回归用例：这张卡以前发布过的学习任务里的提问，取最近 3 个
 - 分析、内部测试与复测都不计商户出稿用量；Agent 运行记 `agent_run`，DeepSeek 单次调用用途记 simulate、judge
 - 同一任务里站点、问题与对话相同的模拟出稿只改写、检索资料与问题向量化一次，之后复用（含审核人复测）；问答与经验卡因拟发布的卡不同每次照挑
-- 同题合成：按同阶段、买家最后一句向量余弦距离 ≤ 0.2 贪心聚类，得分最高的段做主段，其余段记进 `merged_segment_ids`
-- 同题合成（续）：快照拼上其余段买家最后几句并标第几段，界面写「从 N 段同类会话合成」
+- 同题合成：按同店铺、同阶段、买家最后一句向量余弦距离 ≤ 0.2 贪心聚类，不跨店合并，得分最高的段做主段，其余段记进 `merged_segment_ids`
+- 同题合成（续）：快照拼上其余段买家最后几句并标第几段，界面写「从 N 段同类会话合成」；内部测试与复测的模拟出稿只用主段
 - 确认人：新卡交提交人，系统挑的交会话处理人；找不到或已停用交组长，`lead_reason` 记原因（RULE-KB-010）
 - 确认人超时：`learning.escalate` 每小时第 12 分把满 2 个工作日没处理的任务转给组长
 
@@ -6771,7 +6772,7 @@ sequenceDiagram
 - 产品导入弹窗：粘贴 CSV 或 TSV，写明格式与表头会跳过；导入后显示新增、更新、跳过与逐行错误
 - 产品档案：点产品打开详情，四栏是卖点、参数、不能说的话与应该怎么说、常见问题（API-KB-054）
 - 产品档案（续）：常见问题列关联这个产品的已发布问答；管理员在产品编辑弹窗里改前三栏，组长、员工只读
-- 商品明细：详情下方按平台、店铺、站点列卖家 SKU、价格、在售与最近同步时间；员工只看负责店铺的
+- 商品明细：详情下方按平台、店铺、站点列卖家 SKU、价格、在售与最近同步时间；组长、员工只看负责店铺的
 - 未对应的平台商品：按店铺分组列出卖家 SKU 不在清单里的商品，没填 SKU 的显示「（没有填）」；没有时写「没有未对应的平台商品」
 - 测试问答：可选店铺、阶段（可不选）与产品；问答命中与资料命中分两块，问答块显示问法、距离与过滤条件，点问答打开编辑弹窗
 - 测试问答（续）：用到经验卡时显示卡名、第几步与条件成立的理由，点卡名打开卡抽屉
@@ -6828,7 +6829,7 @@ sequenceDiagram
 - 快捷回复页签：按范围分三段，全商户、全组、我自己的；每条写出处、语言、本周用了几次、谁加的（RULE-KB-012）
 - 快捷回复页签（续）：闲置的标「闲置，可以取消」；组长看到「全组建议不超过 20 条」，只提示不拦
 - 快捷回复编辑：按语言分页签增删版本，同一语言只能一个，「语言版本」下拉按 RULE-KB-009 列可选语言
-- 快捷回复编辑（续）：员工只能加自己的，组长能选自己或全组，管理员能选三种，默认全商户
+- 快捷回复编辑（续）：员工只能加自己的，组长能选自己或全组，管理员能选全商户或自己，默认全商户
 - 快捷回复出处：来自问答或经验卡的那条，内容跟着出处走，编辑弹窗只改范围；出处下架时「/」里不出现
 - 问答语言标签：问答列表每行写各语言标签与状态，组长看到待审、已退回、未看，员工看到「缺<语言>」
 - 员工补语言版本：员工打开问答是只读视图，可补本人负责店铺站点语言的版本，先「AI 比对」再「提交」
@@ -7897,7 +7898,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 买家端收到泰语，Shopilot 时间线同时显示原文与译文
 
 场景: 快捷回复 (REQ-CONV-009)
-  Given 管理员在「语气与提示词」添加了售中快捷回复「发货时间」
+  Given 管理员在知识库「快捷回复」页签添加了售中快捷回复「发货时间」
   When 处理人在售中会话打开快捷回复
   Then 默认选中「售中」，点「发货时间」后内容插入输入框而不是直接发送
 
@@ -8267,7 +8268,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 场景: Agent 每天挑会话 (REQ-KB-013)
   Given 商户最近 7 天有 30 段已结束、有人工回复的会话段，其中 25 段得分不低于 2
   When learning.pick 运行
-  Then 只取得分最高的 10 段；其中 4 段是同阶段、买家最后一句意思相近的同一问题，合成一个任务
+  Then 只取得分最高的 10 段；其中 4 段是同店铺、同阶段、买家最后一句意思相近的同一问题，合成一个任务
   And 共建 7 个学习任务，合成的那个写「从 4 段同类会话合成」；再运行一次不重复建
 
 场景: 按卡定时体检改卡并直接生效 (REQ-KB-014)
@@ -8301,7 +8302,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 场景: 确认人转给组长与超时转交 (REQ-KB-013, REQ-KB-016)
   Given 员工 A 的「待我确认」里有一条新卡任务
   When A 点「我确认不了，交给组长」并选原因
-  Then 任务离开 A 的「待我确认」，出现在组长「待审核」的「要你处理」，原因写「A 转来」
+  Then 任务离开 A 的「待我确认」，出现在组长「待审核」的「要你处理」，原因写「A 确认不了：」加 A 选的原因
   Given 员工 B 手里的另一条任务交给他已满 2 个工作日
   When learning.escalate 运行
   Then 任务转给组长，原因写「B 超过 2 个工作日没确认，转给组长」，审计记一条 learning_escalated
@@ -9141,6 +9142,6 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 | — | 全组快捷回复建议条数 | 20 条，只提示不拦 | `QUICK_REPLY_TEAM_SOFT_LIMIT` | RULE-KB-012 |
 | — | 快捷回复多久没人用算闲置 | 加了满 4 周且近 4 周没人用 | `QUICK_REPLY_IDLE_WEEKS` | RULE-KB-012 |
 | — | 经验卡详情的样式 | 居中弹窗，12 月原型是右侧抽屉 | — | PAGE-KNOWLEDGE |
-| — | 同一问题的聚类距离 | 同阶段、买家最后一句余弦距离 ≤ 0.2 | `LEARNING_CLUSTER_MAX_DISTANCE` | `learning.pick` |
+| — | 同一问题的聚类距离 | 同店铺、同阶段、买家最后一句余弦距离 ≤ 0.2 | `LEARNING_CLUSTER_MAX_DISTANCE` | `learning.pick` |
 | — | 每天同步商品目录的时刻 | 北京 08:30，即 UTC 00:30 | `PRODUCT_DAILY_SYNC_CRON` | `product.daily_sync` |
 | — | 经验卡阶段是否去掉「全部阶段」 | 保留售前、售中、售后、全部阶段四项 | — | REQ-KB-011 |
