@@ -19,6 +19,7 @@ import { embedMissingCards } from "@/server/knowledge/cards";
 import { deliverEmail } from "@/server/core/mailer";
 import { deliverFeishuCard } from "@/server/feishu/deliver";
 import { backfillOrderImages } from "@/server/orders/images";
+import { backfillShippedAt } from "@/server/orders/ship-backfill";
 import { fetchProduct, prefetchAllProducts } from "@/server/products/info";
 import { embedMissingChunks, ingestDocument } from "@/server/knowledge/ingest";
 import { purgeJob } from "@/server/knowledge/purge";
@@ -39,6 +40,9 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "usage.rollover": () => usageRollover(),
   "data.export": runExport,
   "order.images": backfillOrderImages,
+  "order.ship_backfill": async (data) => {
+    await backfillShippedAt(data);
+  },
   "email.send": deliverEmail,
   "feishu.send": deliverFeishuCard,
   "product.fetch": fetchProduct,

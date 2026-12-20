@@ -1,7 +1,7 @@
 // 买家之声（FLOW-VOC、REQ-OPS-002）：按产品、市场、问题类别统计会话段，原文追溯与纠错。
 // 统计对象：时段内开始、AI 已提取问题的买家会话段（达人会话、回补段不算）；纠错改过的段按改后标签算，标「不是买家的问题」的剔除。
 // 范围：管理员全商户，组长只算负责店铺，员工无权（路由 dashboard.view 之外，这里再按角色拦一次）。
-import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import {
   VOC_MESSAGE_LIMIT,
@@ -41,6 +41,7 @@ import type { OrderItem } from "@/server/db/schema";
 import { MARKET_LABEL } from "@/server/feishu/card";
 import { forbidden, notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
+import { SHIPPED_GROUPS } from "@/server/orders/status";
 import { buildSkuIndex, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
 import { pickInsightSegments, vocInsights, type EvidenceSegment } from "./insights";
 import { plusDays, rangeGroups, resolveRange, weeksRange, type Span, type VocRange } from "./date-period";
@@ -441,15 +442,20 @@ export function spikes(agg: Aggregate, shipped: Shipped, products: VocProductRef
   return list.filter((s) => (s.productId === null ? s.spread?.column : s.productId === productId));
 }
 
-/** 发货订单：状态到过发货的（已发货、已签收、已完成、退货中），按下单那天（商户时区）计 */
-const SHIPPED_GROUPS = ["shipped", "delivered", "completed", "returning"] as const;
-/** byProduct：各产品每天的发货订单（一单含几个产品各算一次）；all：范围内全部发货订单；mapped：其中对得上产品清单的 */
-export type Shipped = { byProduct: Map<string, DayCounts>; all: DayCounts; mapped: DayCounts };
+/** byProduct：各产品每天的发货订单（一单含几个产品各算一次）；all：范围内全部发货订单；mapped：其中对得上产品清单的；
+ *  approx：其中缺发货时间、按下单日兜底的 */
+export type Shipped = { byProduct: Map<string, DayCounts>; all: DayCounts; mapped: DayCounts; approx: DayCounts };
 
-/** span 往前多取 3 周（问题率分母是近 4 周），按天数发货订单 */
+/**
+ * span 往前多取 3 周（问题率分母是近 4 周），按天数发货订单（商户时区）。
+ * 有发货时间（shipped_at）的按发货那天计，不看现在的状态；没有的（回填前同步的、平台没给的）退回旧口径：
+ * 状态到过发货（已发货、已签收、已完成、退货中）的按下单那天计，并记进 approx。
+ */
 export async function shippedDaily(scope: VocScope, span: Span, idx: SkuIndex, market?: string): Promise<Shipped> {
+  const from = new Date(span.start.getTime() - (VOC_RATE_WINDOW - 1) * 7 * DAY);
+  const at = sql`coalesce(${O.shippedAt}, ${O.platformCreatedAt})`;
   const found = await db()
-    .select({ shopId: O.shopId, items: O.items, day: sql<string>`to_char(${O.platformCreatedAt} at time zone ${scope.tz}, 'YYYY-MM-DD')` })
+    .select({ shopId: O.shopId, items: O.items, approx: sql<boolean>`${O.shippedAt} is null`, day: sql<string>`to_char(${at} at time zone ${scope.tz}, 'YYYY-MM-DD')` })
     .from(O)
     .innerJoin(S, eq(S.id, O.shopId))
     .where(
@@ -457,15 +463,17 @@ export async function shippedDaily(scope: VocScope, span: Span, idx: SkuIndex, m
         eq(O.merchantId, scope.merchantId),
         shopCond(O.shopId, scope),
         market ? eq(S.market, market) : undefined,
-        gte(O.platformCreatedAt, new Date(span.start.getTime() - (VOC_RATE_WINDOW - 1) * 7 * DAY)),
-        lt(O.platformCreatedAt, span.end),
-        inArray(O.statusGroup, [...SHIPPED_GROUPS]),
+        or(
+          and(gte(O.shippedAt, from), lt(O.shippedAt, span.end)),
+          and(isNull(O.shippedAt), inArray(O.statusGroup, [...SHIPPED_GROUPS]), gte(O.platformCreatedAt, from), lt(O.platformCreatedAt, span.end)),
+        ),
       ),
     );
-  const out: Shipped = { byProduct: new Map(), all: new Map(), mapped: new Map() };
+  const out: Shipped = { byProduct: new Map(), all: new Map(), mapped: new Map(), approx: new Map() };
   const bump = (m: DayCounts, day: string) => m.set(day, (m.get(day) ?? 0) + 1);
   for (const o of found) {
     bump(out.all, o.day);
+    if (o.approx) bump(out.approx, o.day);
     const ps = productsOfItems(o.items, o.shopId, idx);
     if (ps.length) bump(out.mapped, o.day);
     for (const p of ps) {
@@ -578,7 +586,7 @@ export function periodRows(input: PeriodInput) {
     spikes: r.spikeWeeks.length ? spikes(spikeAgg, shipped, input.products, input.team, f.productId) : [],
     topRates,
     structure,
-    coverage: { shipped: sumDays(shipped.all, last4, r.to), mapped: sumDays(shipped.mapped, last4, r.to) },
+    coverage: { shipped: sumDays(shipped.all, last4, r.to), mapped: sumDays(shipped.mapped, last4, r.to), approx: sumDays(shipped.approx, last4, r.to) },
   };
 }
 

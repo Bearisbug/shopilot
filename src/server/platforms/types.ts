@@ -66,6 +66,8 @@ export type NormalizedOrder = {
   payment: { shippingFee?: string; method?: string; paidAt?: string } | null;
   createdAt: Date;
   updatedAt: Date | null;
+  /** 真实发货（揽收）时间；还没发货或平台没给为 null */
+  shippedAt: Date | null;
   buyerRequestedCancel?: boolean;
 };
 

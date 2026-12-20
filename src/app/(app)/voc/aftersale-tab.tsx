@@ -15,7 +15,7 @@ import { CellSheet, type Cell } from "./cell-sheet";
 import { ClusterDialog } from "./cluster-dialog";
 import { SpikePanel, TeamSelect, spikeRule } from "./spike-panel";
 import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, VocPanel } from "./voc-parts";
-import { cellName, fmtRate, pct, structureRows, type Evidence, type VocNames } from "./voc-lib";
+import { approxShare, cellName, fmtRate, pct, structureRows, type Evidence, type VocNames } from "./voc-lib";
 import { spanText } from "./voc-range";
 import { AppealsPanel, SubcategorySheet } from "./aftersale-facets";
 
@@ -166,6 +166,7 @@ function TopRates({ d, names, onCell }: { d: VocOverview; names: VocNames; onCel
         分母是该产品近 {VOC_RATE_WINDOW} 周平均每周发货订单。
         {cov && cov.shipped > 0 && `近 ${VOC_RATE_WINDOW} 周发货约 ${num(cov.shipped)} 单，对得上产品清单的 ${num(cov.mapped)} 单（${pct(cov.mapped / cov.shipped)}）；`}
         对不上的订单不进分母，它们的会话算「没认出产品」，只进问题结构。
+        {cov && cov.approx > 0 && `${approxShare(cov.approx, cov.shipped)} 的发货订单（${num(cov.approx)} 单）缺发货时间，按下单日计。`}
       </p>
     </section>
   );

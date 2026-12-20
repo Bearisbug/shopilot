@@ -1,5 +1,5 @@
 // 买家之声的问题率与突增（FLOW-VOC、REQ-OPS-002）：纯计算，不碰数据库。
-// 问题率（‰）= 去重会话 ÷ 近 4 周平均每周发货订单 × 1000；发货订单按下单那天（商户时区）记，见 service.ts shippedDaily。
+// 问题率（‰）= 去重会话 ÷ 近 4 周平均每周发货订单 × 1000；发货订单按发货那天（商户时区）记，缺发货时间的按下单那天兜底，见 service.ts shippedDaily。
 // 突增按最后一个完整周判：问题率 ≥ 前 4 周基线 × 2、去重会话 ≥ 10，连续 2 周升「确认」；基线剔除已判突增的周。
 // 发货不够算问题率的格子按段数判（basis = count），口径和改版前一样。
 import { VOC_MIN_ORDERS, VOC_RATE_WINDOW, VOC_SHARE_DELTA_PP, VOC_SPIKE, VOC_TREND_WEEKS, vocSpikeKey, type VocSpike, type VocStructureRow, type VocTeam, type VocTrendPoint, type VocWeek } from "@/contracts/voc";

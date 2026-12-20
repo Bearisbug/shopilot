@@ -448,6 +448,7 @@ export function normalizeTiktokOrder(o: Record<string, unknown>): NormalizedOrde
   const pkg = ((o.packages as Array<{ id: string }> | undefined) ?? [])[0];
   const rts = Number(o.rts_sla_time ?? 0);
   const paid = Number(o.paid_time ?? 0);
+  const collected = Number(o.collection_time ?? 0);
   return {
     externalOrderId: String(o.id),
     buyerExternalId: o.user_id ? String(o.user_id) : null,
@@ -467,6 +468,8 @@ export function normalizeTiktokOrder(o: Record<string, unknown>): NormalizedOrde
     },
     createdAt: new Date(Number(o.create_time ?? 0) * 1000),
     updatedAt: o.update_time ? new Date(Number(o.update_time) * 1000) : null,
+    // 转为运输中（IN_TRANSIT）的时间，即揽收发出
+    shippedAt: collected > 0 ? new Date(collected * 1000) : null,
     buyerRequestedCancel: Boolean(o.is_buyer_request_cancel),
   };
 }

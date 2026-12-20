@@ -33,7 +33,7 @@ export async function upsertOrder(ex: Executor, shop: ShopRow, o: NormalizedOrde
   const openReturn = await hasOpenReturn(ex, shop.id, o.externalOrderId, shop.platform);
   const group = statusGroup(shop.platform, o.platformStatus, { buyerRequestedCancel: o.buyerRequestedCancel, openReturn });
   const [prev] = await ex
-    .select({ tracking: schema.order.tracking, items: schema.order.items })
+    .select({ tracking: schema.order.tracking, items: schema.order.items, shippedAt: schema.order.shippedAt })
     .from(schema.order)
     .where(and(eq(schema.order.shopId, shop.id), eq(schema.order.externalOrderId, o.externalOrderId)))
     .limit(1);
@@ -61,6 +61,8 @@ export async function upsertOrder(ex: Executor, shop: ShopRow, o: NormalizedOrde
     payment: o.payment,
     platformCreatedAt: o.createdAt,
     platformUpdatedAt: o.updatedAt,
+    // 发货后转取消、退货等状态时平台可能不再给揽收时间：保留已拿到的
+    shippedAt: o.shippedAt ?? prev?.shippedAt ?? null,
     syncedAt: new Date(),
   };
   const [row] = await ex.insert(schema.order).values(values).onConflictDoUpdate({ target: [schema.order.shopId, schema.order.externalOrderId], set: values }).returning();

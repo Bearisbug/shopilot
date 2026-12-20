@@ -295,7 +295,8 @@ export type VocTotals = {
 };
 
 /** 问题率的分母说明：近 4 周发货订单、其中对得上产品清单的 */
-export type VocCoverage = { shipped: number; mapped: number };
+/** 近 4 周发货订单数、其中对得上产品清单的、其中缺发货时间按下单日计的 */
+export type VocCoverage = { shipped: number; mapped: number; approx: number };
 
 export type VocOverview = {
   /** 只在市场页按需统计，避免其他页签读取消息正文 */

@@ -648,12 +648,17 @@ export const order = pgTable(
     payment: jsonb("payment").$type<OrderPayment | null>(),
     platformCreatedAt: ts("platform_created_at").notNull(),
     platformUpdatedAt: ts("platform_updated_at"),
+    /** 真实发货时间：Shopee 揽收完成 pickup_done_time，TikTok 转运输中 collection_time；平台没给为空 */
+    shippedAt: ts("shipped_at"),
+    /** 发货时间回填任务查过平台的时刻（查过但平台没给时 shippedAt 仍为空，不再重查） */
+    shipCheckedAt: ts("ship_checked_at"),
     syncedAt: ts("synced_at").notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("order_shop_ext_uq").on(t.shopId, t.externalOrderId),
     index("order_buyer_idx").on(t.shopId, t.buyerExternalId),
     index("order_merchant_created_idx").on(t.merchantId, t.platformCreatedAt),
+    index("order_merchant_shipped_idx").on(t.merchantId, t.shippedAt),
   ],
 );
 
@@ -1432,6 +1437,8 @@ export const feishuIntegration = pgTable("feishu_integration", {
   verifiedAt: ts("verified_at"),
   notifyUnclaimed: boolean("notify_unclaimed").notNull().default(true),
   notifyOverdue: boolean("notify_overdue").notNull().default(true),
+  /** 每周一往默认群推买家之声确认突增汇总卡：默认关，管理员在通知设置里打开 */
+  notifyVocWeekly: boolean("notify_voc_weekly").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
