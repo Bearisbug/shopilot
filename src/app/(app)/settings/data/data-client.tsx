@@ -232,7 +232,7 @@ function Exports({ me, items }: { me: Me; items: ExportItem[] }) {
   });
   return (
     <Panel>
-      <PanelHeader title="导出数据" description="把会话、消息、订单、工单、发票打包成 CSV 的 ZIP；完成后发邮件，下载链接 24 小时有效">
+      <PanelHeader title="导出数据" description="打包成 CSV 的 ZIP，完成后发邮件，下载链接 24 小时有效" hint="包含会话、消息、订单、工单、发票">
         <Button variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
           {start.isPending || busy ? <Spinner /> : <DownloadIcon />}
           导出

@@ -95,7 +95,7 @@ function ScreenInvoice({ L, logoUrl, addressMissing }: ViewProps) {
             // eslint-disable-next-line @next/next/no-img-element -- 商户上传的文件，走鉴权下载接口，不经图片优化
             <img src={logoUrl} alt="发票 Logo" className={cn("max-h-12 max-w-40 rounded-sm object-contain p-1", PAPER)} />
           ) : (
-            <span className="flex h-12 w-28 shrink-0 items-center justify-center rounded-sm border border-dashed border-input text-xs text-muted-foreground">Logo</span>
+            <span className="flex h-12 w-28 shrink-0 items-center justify-center rounded-sm bg-muted text-xs text-muted-foreground">Logo</span>
           )}
         </div>
         <Pairs rows={L.meta} />

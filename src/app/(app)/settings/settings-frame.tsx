@@ -10,7 +10,8 @@ import type { Me } from "@/contracts/auth";
 import type { FeishuView } from "@/contracts/feishu";
 import type { AuditList, DataPolicyView, InvoiceProfilesResponse, MerchantView, NotificationRules, SecurityPolicyView } from "@/contracts/settings";
 import type { MembersResponse } from "@/contracts/team";
-import { PageHeader, PageScroll } from "@/components/shell/page";
+import { Facts } from "@/components/common/facts";
+import { HintIcon, PageHeader, PageScroll } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card-clean";
 import { Spinner } from "@/components/ui/spinner";
@@ -227,6 +228,7 @@ export function SettingsCard({
   side,
   title,
   description,
+  hint,
   action,
   wideAction,
   children,
@@ -235,6 +237,8 @@ export function SettingsCard({
   side?: boolean;
   title?: string;
   description?: React.ReactNode;
+  /** 低频说明：标题旁的「i」，悬停或键盘聚焦时出现 */
+  hint?: React.ReactNode;
   action?: React.ReactNode;
   wideAction?: React.ReactNode;
   children?: React.ReactNode;
@@ -254,7 +258,12 @@ export function SettingsCard({
           </span>
         ))
       }
-      title={<span className={cn("block leading-5 font-semibold text-balance", side ? "text-sm" : "text-base")}>{title}</span>}
+      title={
+        <span className={cn("flex items-center gap-1.5 leading-5 font-semibold text-balance", side ? "text-sm" : "text-base")}>
+          {title}
+          {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+        </span>
+      }
       description={description}
       action={action}
     />
@@ -382,7 +391,8 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
     <PageScroll>
       {/* 六个分组的页头、横幅和网格共用一个居中的限宽区域，宽度上限等于下面三栏网格各列加列距的合计，改列宽时这个上限一起改；路由加载态（loading.tsx）渲染的也是本组件，宽度跟着这里走。限宽放在这一层，PageScroll 是滚动容器，收窄它滚动条会离开页面右边 */}
       <div className="mx-auto xl:max-w-[calc(200px+1.5rem+48rem+1.5rem+20rem)]">
-        <PageHeader title="商户设置" facts={facts ?? " "} />
+        {/* 各分组传来的事实按「 · 」分项，排成间距分隔、整项换行的一行 */}
+        <PageHeader title="商户设置" facts={typeof facts === "string" ? <Facts items={facts.split(" · ")} /> : (facts ?? " ")} />
         <DeletionBanner me={me} />
         <div className={cn("grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-6", aside ? "xl:grid-cols-[200px_minmax(0,48rem)_minmax(0,20rem)]" : undefined)}>
           <nav aria-label="商户设置分组" className="min-w-0 lg:sticky lg:top-0">

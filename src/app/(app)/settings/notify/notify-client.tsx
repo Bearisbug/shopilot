@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRingIcon, CheckIcon, ShieldCheckIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { NotificationRuleRow, NotificationRules } from "@/contracts/settings";
@@ -36,6 +36,23 @@ const EVENT_TEXT: Record<NotificationRuleRow["event"], { label: string; desc: st
   quality_ai_issue: { label: "质检：AI 回答记进问题清单", desc: "复核确认 AI 没按知识回答时通知管理员" },
   knowledge_review: { label: "知识库确认与审核", desc: "AI 学出的新卡交给你确认、你确认发布的卡被组长撤回、你补的语言版本被退回" },
 };
+
+/** 规则按对象分组显示，组内保持接口给的顺序；不在表里的事件排在最后的「其他」 */
+const EVENT_GROUPS: Array<{ label: string; events: Array<NotificationRuleRow["event"]> }> = [
+  { label: "会话", events: ["unclaimed_timeout", "handoff"] },
+  { label: "店铺", events: ["auth_expiring", "shop_disconnected", "platform_metric_low"] },
+  { label: "工单", events: ["ticket_due_soon", "ticket_overdue", "ticket_assigned"] },
+  { label: "AI 与用量", events: ["usage_threshold", "agent_autoapply_paused"] },
+  { label: "质检与知识库", events: ["quality_rule_hit", "quality_result", "quality_ai_issue", "knowledge_review"] },
+  { label: "买家之声", events: ["voc_spike", "voc_monthly"] },
+];
+
+function groupRules(rows: NotificationRuleRow[]) {
+  const known = new Set(EVENT_GROUPS.flatMap((g) => g.events));
+  const groups = EVENT_GROUPS.map((g) => ({ label: g.label, rows: rows.filter((r) => g.events.includes(r.event)) }));
+  groups.push({ label: "其他", rows: rows.filter((r) => !known.has(r.event)) });
+  return groups.filter((g) => g.rows.length > 0);
+}
 
 export function NotifyClient({ me }: { me: Me }) {
   const rules = useQuery(settingsReads.notificationRules.query);
@@ -92,7 +109,7 @@ function RulesEditor({ saved }: { saved: NotificationRuleRow[] }) {
   const set = (event: string, key: "inApp" | "email", value: boolean) => setRows((prev) => prev.map((r) => (r.event === event ? { ...r, [key]: value } : r)));
 
   return (
-    <SettingsCard icon={BellRingIcon} title="通知规则" description="站内通知进右上角铃铛；邮件写入发件箱。同一事件 10 分钟内不重复提醒同一个人。">
+    <SettingsCard icon={BellRingIcon} title="通知规则" description="站内通知进右上角铃铛；邮件写入发件箱" hint="同一事件 10 分钟内不重复提醒同一个人">
       <PageActions>
         <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? <Spinner /> : <CheckIcon />}
@@ -110,23 +127,33 @@ function RulesEditor({ saved }: { saved: NotificationRuleRow[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((r) => {
-              const text = EVENT_TEXT[r.event] ?? { label: `未知（${r.event}）`, desc: "" };
-              return (
-                <TableRow key={r.event}>
-                  <TableCell className="py-3 pl-0 whitespace-normal">
-                    <p className="font-medium">{text.label}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">{text.desc}</p>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Switch checked={r.inApp} onCheckedChange={(v) => set(r.event, "inApp", v)} aria-label={`${text.label} · 站内`} />
-                  </TableCell>
-                  <TableCell className="pr-0 text-center">
-                    <Switch checked={r.email} onCheckedChange={(v) => set(r.event, "email", v)} aria-label={`${text.label} · 邮件`} />
-                  </TableCell>
+            {groupRules(rows).map((g) => (
+              <Fragment key={g.label}>
+                {/* 组标题行：同组的规则靠这一行和组间留白聚在一起 */}
+                <TableRow className="border-b-0">
+                  <TableHead scope="colgroup" colSpan={3} className="h-auto pt-group pb-1 pl-0 type-note font-medium">
+                    {g.label}
+                  </TableHead>
                 </TableRow>
-              );
-            })}
+                {g.rows.map((r) => {
+                  const text = EVENT_TEXT[r.event] ?? { label: `未知（${r.event}）`, desc: "" };
+                  return (
+                    <TableRow key={r.event}>
+                      <TableCell className="py-3 pl-0 whitespace-normal">
+                        <p className="font-medium">{text.label}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">{text.desc}</p>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Switch checked={r.inApp} onCheckedChange={(v) => set(r.event, "inApp", v)} aria-label={`${text.label} · 站内`} />
+                      </TableCell>
+                      <TableCell className="pr-0 text-center">
+                        <Switch checked={r.email} onCheckedChange={(v) => set(r.event, "email", v)} aria-label={`${text.label} · 邮件`} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </Fragment>
+            ))}
           </TableBody>
         </Table>
       </CardContent>

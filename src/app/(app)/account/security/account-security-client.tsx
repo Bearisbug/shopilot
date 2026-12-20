@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { PreferencesResult, RevokeResult, SessionItem, SessionList } from "@/contracts/account";
 import type { Me } from "@/contracts/auth";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
 import { PasswordInput } from "@/components/forms/password-input";
 import { ErrorState, LoadingRows, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,7 @@ export function AccountSecurityClient({ me }: { me: Me }) {
   }, []);
   return (
     <PageScroll>
-      <PageHeader title="账号安全" facts={`${me.user.name} · ${me.user.email} · 两步验证${me.user.twoFactorEnabled ? "已开启" : "未开启"}`} />
+      <PageHeader title="账号安全" facts={<Facts items={[me.user.name, me.user.email, `两步验证${me.user.twoFactorEnabled ? "已开启" : "未开启"}`]} />} />
       {me.twoFactorRequired && (
         <div role="status" className="mb-4 flex items-start gap-3 rounded-(--semantic-radius-lg) bg-(--semantic-color-feedback-warning-soft) px-4 py-3.5 md:px-5">
           <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
@@ -73,7 +74,7 @@ function TwoFactorPanel({ me }: { me: Me }) {
   const [disabling, setDisabling] = useState(false);
   return (
     <Panel>
-      <PanelHeader title="两步验证" description="登录时除了密码，还要输入验证器 App（如 Google Authenticator、Microsoft Authenticator）生成的 6 位验证码">
+      <PanelHeader title="两步验证" description="登录时除了密码，还要输入验证器 App 生成的 6 位验证码" hint="验证器 App 如 Google Authenticator、Microsoft Authenticator">
         {enabled ? (
           <span className="inline-flex items-center gap-1.5 text-sm text-(--semantic-color-feedback-success)">
             <CircleCheckIcon className="size-4" />
@@ -364,14 +365,9 @@ function SessionRow({ s, tz, pending, onRevoke }: { s: SessionItem; tz: string; 
           {d.label}
           {s.current && <Badge className="bg-accent text-(--semantic-color-text-link)">当前设备</Badge>}
         </p>
-        {/* 窄屏拆成两行，不截断登录时间与最近活动 */}
+        {/* 放不下时整项换行，不截断登录时间与最近活动 */}
         <p className="mt-0.5 text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
-          <span>
-            {s.ipAddress ?? "IP 未知"} · 登录于 {inTz(s.createdAt, tz, "yyyy-MM-dd HH:mm")}
-          </span>
-          <span className="block sm:inline">
-            <span className="hidden sm:inline"> · </span>最近活动 {relative(s.lastActiveAt)}
-          </span>
+          <Facts items={[s.ipAddress ?? "IP 未知", `登录于 ${inTz(s.createdAt, tz, "yyyy-MM-dd HH:mm")}`, `最近活动 ${relative(s.lastActiveAt)}`]} />
         </p>
       </div>
       {!s.current && (
