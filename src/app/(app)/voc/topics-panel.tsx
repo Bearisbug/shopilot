@@ -6,7 +6,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, GlobeIcon, ListChecksIcon, PackageIcon, PlusIcon, TelescopeIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { ErrorState, LoadingRows } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Me } from "@/contracts/auth";
@@ -19,7 +19,7 @@ import { SpikeReportsPanel, reportsQuery, useReportParam } from "./spike-reports
 import type { DateRangeYmd } from "./voc-range";
 import { NewTopicDialog } from "./topic-dialog";
 import { TARGET_KIND_LABEL, TopicReportPanel } from "./topic-report";
-import { PanelHead, PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
+import { PanelHead, PanelSkeleton, STACKED_GROUP, VocEmpty, VocPanel } from "./voc-parts";
 
 /** 跟踪专题列表的查询；页签条上预取时用同一份 */
 export const topicsQuery = { queryKey: ["voc", "topics"], queryFn: () => api.get<VocTopicList>("/api/v1/voc/topics") };
@@ -64,8 +64,8 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <VocPanel>
+        <VocPanel>
+          <section aria-label="跟踪专题" className={STACKED_GROUP}>
             <PanelHead icon={TelescopeIcon} title="跟踪专题">
               <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
                 <PlusIcon />
@@ -77,7 +77,10 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
             ) : !list.data ? (
               <LoadingRows rows={3} />
             ) : items.length === 0 ? (
-              <p className="text-sm text-pretty text-muted-foreground">还没有跟踪专题。新品上市、某类问题或某个市场要持续看时，建一个专题，每周一自动加上上一周。</p>
+              <p className="flex items-center gap-1 text-sm text-pretty text-muted-foreground">
+                还没有跟踪专题
+                <HintIcon label="什么时候建跟踪专题">新品上市、某类问题或某个市场要持续看时，建一个专题，每周一自动加上上一周。</HintIcon>
+              </p>
             ) : (
               <ul className="-mx-2 flex flex-col gap-1" aria-label="跟踪专题">
                 {items.map((t) => {
@@ -106,10 +109,10 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
                 })}
               </ul>
             )}
-          </VocPanel>
+          </section>
           <SpikeReportsPanel selected={month ? null : report} onSelect={selectReport} />
           <MonthlyListPanel selected={month} onSelect={selectMonth} />
-        </div>
+        </VocPanel>
         <div className="flex min-w-0 flex-col gap-3">
           {!month && reportMissing && <p className="text-sm text-muted-foreground">链接里的专题分析不存在或已删除{current ? `，显示的是「${current.title}」` : ""}。</p>}
           {!month && !report && selected && list.data && !found && current && <p className="text-sm text-muted-foreground">链接里的专题不存在或已删除，显示的是「{current.title}」。</p>}

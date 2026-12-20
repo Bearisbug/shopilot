@@ -6,13 +6,14 @@
 // 管理员多一个「关联店铺 SKU」入口，去知识库产品页签把卖家 SKU 对应到产品（FLOW-PRODUCT-DICT S7）；是不是管理员由父级传进来。
 import { BoxesIcon, LayersIcon, LightbulbIcon, PackageIcon, PackageSearchIcon, ScaleIcon, SirenIcon } from "lucide-react";
 import Link from "next/link";
+import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { VOC_MIN_ORDERS, VOC_NO_PRODUCT, VOC_ORDER_LOOKBACK_DAYS, type VocOverview, type VocProductRow, type VocQuery } from "@/contracts/voc";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { SpikePanel, spikeRule } from "./spike-panel";
-import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, ShareBar, TopTags, VocPanel, WeeklyChart, type Figure } from "./voc-parts";
+import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, SampleLine, ShareBar, TopTags, VocPanel, WeeklyChart, type Figure } from "./voc-parts";
 import { NO_PRODUCT_LABEL, periodLabel, topCategories, type Evidence, type VocNames } from "./voc-lib";
 import { compareRange, dateText, spanText, weekEnd } from "./voc-range";
 
@@ -110,7 +111,8 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
         canManage={canManage}
         icon={SirenIcon}
         title="产品问题预警"
-        description={`故障、使用、质量、保修这类交给产品的突增。${spikeRule(d)}「确认」的推给产品，抄送组长。`}
+        description="故障、使用、质量、保修这类交给产品的突增。"
+        hint={`${spikeRule(d)}「确认」的推给产品，抄送组长。`}
       />
       {/* 功能口碑、未满足的需求、竞品对比挂在这里（insightPanels），顺序同原型：功能口碑 → 买家要、产品没有的功能 → 竞品 */}
       {insightPanels}
@@ -119,7 +121,8 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
         <PanelHead
           icon={PackageIcon}
           title="按产品"
-          description={`${num(d.totals.segments)} 段，其中 ${num(d.totals.unmatchedProduct)} 段认不出产品。每千单 = 段数 ÷ 时段内含这个产品的有效订单 × 1000，有效订单不足 ${VOC_MIN_ORDERS} 单时不算。点产品名只看这个产品。`}
+          description={`${num(d.totals.segments)} 段，其中 ${num(d.totals.unmatchedProduct)} 段认不出产品。点产品名只看这个产品。`}
+          hint={`每千单 = 段数 ÷ 时段内含这个产品的有效订单 × 1000，有效订单不足 ${VOC_MIN_ORDERS} 单时不算。`}
         >
           {canManageProducts && (
             <Button asChild variant="outline" size="sm" className="pointer-coarse:min-h-11">
@@ -138,10 +141,10 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
               <TableHeader className={STACK.head}>
                 <TableRow>
                   <TableHead className="w-[36%] pl-0">产品</TableHead>
-                  <TableHead className="text-right">段数</TableHead>
-                  <TableHead className="text-right">环比</TableHead>
-                  <TableHead className="text-right">有效订单</TableHead>
-                  <TableHead className="text-right">每千单</TableHead>
+                  <TableHead numeric>段数</TableHead>
+                  <TableHead numeric>环比</TableHead>
+                  <TableHead numeric>有效订单</TableHead>
+                  <TableHead numeric>每千单</TableHead>
                   <TableHead className="w-[30%] pr-0 pl-6">最多的三类问题</TableHead>
                 </TableRow>
               </TableHeader>
@@ -161,28 +164,30 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
 }
 
 /**
- * 未识别原因：四类各多少段，窄容器里每类一行（名称和说明在左、段数在右），宽了并排。
+ * 未识别原因：四类各多少段，名称在上、段数在下，两列、宽了四列并排；每类的含义收进名称旁的「i」。
  * 响应里没有分布（旧响应），或本期没有未识别的段、这一行只因前一段有才列出时，只写认产品的办法
  */
 function UnmatchedReasons({ reasons }: { reasons: Reasons | undefined }) {
   return (
-    <div className="mt-2 pt-4 shadow-[inset_0_var(--semantic-layout-hairline)_0_var(--border)]">
+    <div className="mt-item border-t border-line pt-group">
       <h3 className="text-sm font-semibold">未识别原因</h3>
       {reasons && REASONS.some((r) => reasons[r.key] > 0) ? (
-        <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 @xl:grid-cols-2 @4xl:grid-cols-4">
+        <dl className="mt-item grid grid-cols-2 gap-x-group gap-y-3 @4xl:grid-cols-4">
           {REASONS.map((r) => (
-            <div key={r.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 @xl:block">
-              <dt className="text-sm font-medium">{r.label}</dt>
-              <dd className={cn("col-start-2 row-span-2 row-start-1 text-base font-semibold tabular-nums @xl:mt-0.5", reasons[r.key] === 0 && "text-muted-foreground")}>
+            <div key={r.key} className="flex min-w-0 flex-col gap-tight">
+              <dt className="type-note flex items-center gap-1">
+                {r.label}
+                <HintIcon label={`${r.label}是什么`}>{r.note}</HintIcon>
+              </dt>
+              <dd className={cn("text-base font-semibold tabular-nums", reasons[r.key] === 0 && "text-muted-foreground")}>
                 {num(reasons[r.key])}
                 <span className="ms-1 text-xs font-normal text-muted-foreground">段</span>
               </dd>
-              <dd className="text-xs leading-5 text-pretty text-muted-foreground @xl:mt-0.5">{r.note}</dd>
             </div>
           ))}
         </dl>
       ) : (
-        <p className="mt-1.5 max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground">{REASONS_UNKNOWN}</p>
+        <p className="type-note mt-tight max-w-[84ch] text-pretty">{REASONS_UNKNOWN}</p>
       )}
     </div>
   );
@@ -196,19 +201,19 @@ function ProductRow({ p, names, current, onProduct }: { p: VocProductRow; names:
       <TableCell className="col-span-full pl-0 whitespace-normal @3xl:min-w-40">
         {current ? <Clip text={name} className="font-medium" /> : <NameButton text={name} label={`只看「${name}」`} onClick={() => onProduct(p.productId ?? VOC_NO_PRODUCT)} />}
       </TableCell>
-      <TableCell className="text-right font-medium tabular-nums">
+      <TableCell numeric className="font-medium">
         <CellLabel>段数</CellLabel>
         {num(p.total)}
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell numeric>
         <CellLabel>环比</CellLabel>
         <Change total={p.total} prev={p.prevTotal} />
       </TableCell>
-      <TableCell className="text-right text-muted-foreground tabular-nums">
+      <TableCell numeric className="text-muted-foreground">
         <CellLabel>有效订单</CellLabel>
         {p.productId === null ? <span className="text-muted-foreground">—</span> : num(p.orders)}
       </TableCell>
-      <TableCell className="text-right tabular-nums">
+      <TableCell numeric>
         <CellLabel>每千单</CellLabel>
         {p.perThousand === null ? <span className="text-muted-foreground">—</span> : `${p.perThousand}‰`}
       </TableCell>
@@ -249,8 +254,8 @@ function SingleProduct({ d, names, productId, onEvidence }: { d: VocOverview; na
                   <TableHead className="w-2/5 max-sm:hidden">
                     <span className="sr-only">占比条</span>
                   </TableHead>
-                  <TableHead className="text-right">段数</TableHead>
-                  <TableHead className="pr-0 text-right">占比</TableHead>
+                  <TableHead numeric>段数</TableHead>
+                  <TableHead numeric className="pr-0">占比</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -262,8 +267,8 @@ function SingleProduct({ d, names, productId, onEvidence }: { d: VocOverview; na
                     <TableCell aria-hidden="true" className="max-sm:hidden">
                       <ShareBar value={r.total} max={max} />
                     </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">{num(r.total)}</TableCell>
-                    <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{Math.round((r.total / total) * 100)}%</TableCell>
+                    <TableCell numeric className="font-medium">{num(r.total)}</TableCell>
+                    <TableCell numeric className="pr-0 text-muted-foreground">{Math.round((r.total / total) * 100)}%</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -285,14 +290,9 @@ function SampleNote({ d, productName }: { d: VocOverview; productName: string | 
   const last = d.weeks[d.weeks.length - 1];
   const prev = first && last ? dateText(compareRange({ from: first.start, to: weekEnd(last) })) : null;
   return (
-    <div className="grid gap-1.5 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-sunken) px-4 py-3 text-sm">
-      <p className="font-medium text-pretty tabular-nums">
-        {productName ? `${productName}，` : ""}
-        {spanText(d.weeks)}（{periodLabel(d.weeks)}）{prev ? `对比前 ${spanText(d.weeks)}（${prev}）` : ""}，去重会话 {num(d.totals.segments)} 段
-      </p>
-      <p className="max-w-[84ch] text-pretty text-(--semantic-color-text-secondary)">
-        样本是来问客服的买家：售前犹豫的、用出问题的多，用得满意的很少来聊。所以「提得多」不等于「用得多」，抱怨多不多还要看售后页按发货量算的问题率。
-      </p>
-    </div>
+    <SampleLine hint="样本是来问客服的买家：售前犹豫的、用出问题的多，用得满意的很少来聊。所以「提得多」不等于「用得多」，抱怨多不多还要看售后页按发货量算的问题率。">
+      {productName ? `${productName}，` : ""}
+      {spanText(d.weeks)}（{periodLabel(d.weeks)}）{prev ? `对比前 ${spanText(d.weeks)}（${prev}）` : ""}，去重会话 {num(d.totals.segments)} 段
+    </SampleLine>
   );
 }

@@ -9,6 +9,8 @@ import { CalendarClockIcon, ChartColumnIcon, Share2Icon, SquareIcon } from "luci
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
+import { MoreMenu } from "@/components/common/more-menu";
 import { ErrorState } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,18 +70,13 @@ export function TopicReportPanel({ id, tz, range, onClearRange, onShare }: Props
 
   return (
     <VocPanel>
-      <PanelHead icon={ChartColumnIcon} title={t.title} description={<span className="tabular-nums">{facts.join(" · ")}</span>}>
+      <PanelHead icon={ChartColumnIcon} title={t.title} description={<span className="tabular-nums"><Facts items={facts} /></span>}>
         {t.stoppedAt && <Badge variant="secondary">已结束</Badge>}
         <Button variant="outline" size="sm" onClick={() => onShare(t)}>
           <Share2Icon />
           分享这个专题
         </Button>
-        {t.canStop && (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setStopping(true)}>
-            <SquareIcon />
-            结束跟踪
-          </Button>
-        )}
+        {t.canStop && <MoreMenu label={`专题「${t.title}」更多操作`} actions={[{ label: "结束跟踪", icon: SquareIcon, destructive: true, run: () => setStopping(true) }]} />}
       </PanelHead>
 
       {r.weeks.length === 0 && range ? (
@@ -160,8 +157,8 @@ function CategoryBlock({ r }: { r: VocTopicReport }) {
               <TableHead className="w-1/4 @max-3xl:hidden">
                 <span className="sr-only">占比条</span>
               </TableHead>
-              <TableHead className="text-right">合计</TableHead>
-              <TableHead className="pr-0 text-right">占比</TableHead>
+              <TableHead numeric>合计</TableHead>
+              <TableHead numeric className="pr-0">占比</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody className={STACK_SM.body}>
@@ -177,11 +174,11 @@ function CategoryBlock({ r }: { r: VocTopicReport }) {
                 <TableCell aria-hidden="true" className="@max-3xl:hidden">
                   <ShareBar value={c.total} max={max} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell numeric>
                   <CellLabel sm>合计</CellLabel>
                   {num(c.total)}
                 </TableCell>
-                <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">
+                <TableCell numeric className="pr-0 text-muted-foreground">
                   <CellLabel sm>占比</CellLabel>
                   {r.total ? Math.round((c.total / r.total) * 100) : 0}%
                 </TableCell>
@@ -207,8 +204,8 @@ function ProductBlock({ r }: { r: VocTopicReport }) {
           <TableHeader>
             <TableRow>
               <TableHead className="pl-0">产品</TableHead>
-              <TableHead className="text-right">段数</TableHead>
-              <TableHead className="pr-0 text-right">每千单</TableHead>
+              <TableHead numeric>段数</TableHead>
+              <TableHead numeric className="pr-0">每千单</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -217,8 +214,8 @@ function ProductBlock({ r }: { r: VocTopicReport }) {
                 <TableCell className="max-w-56 pl-0 whitespace-normal">
                   <Clip text={p.productId === null ? NO_PRODUCT_LABEL : (r.productNames[p.productId] ?? "已删除的产品")} className={p.productId === null ? "text-muted-foreground" : undefined} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{num(p.total)}</TableCell>
-                <TableCell className="pr-0 text-right tabular-nums">{p.perThousand === null ? <span className="text-muted-foreground">—</span> : `${p.perThousand}‰`}</TableCell>
+                <TableCell numeric>{num(p.total)}</TableCell>
+                <TableCell numeric className="pr-0">{p.perThousand === null ? <span className="text-muted-foreground">—</span> : `${p.perThousand}‰`}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -240,8 +237,8 @@ function MarketBlock({ r }: { r: VocTopicReport }) {
           <TableHeader>
             <TableRow>
               <TableHead className="pl-0">市场</TableHead>
-              <TableHead className="text-right">段数</TableHead>
-              <TableHead className="pr-0 text-right">售前段</TableHead>
+              <TableHead numeric>段数</TableHead>
+              <TableHead numeric className="pr-0">售前段</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -250,8 +247,8 @@ function MarketBlock({ r }: { r: VocTopicReport }) {
                 <TableCell className="max-w-48 pl-0 whitespace-normal">
                   <Clip text={m.label} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{num(m.total)}</TableCell>
-                <TableCell className="pr-0 text-right tabular-nums">{num(m.presale)}</TableCell>
+                <TableCell numeric>{num(m.total)}</TableCell>
+                <TableCell numeric className="pr-0">{num(m.presale)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -273,7 +270,7 @@ function RatesBlock({ r }: { r: VocTopicReport }) {
           <TableRow>
             <TableHead className="sticky left-0 z-1 bg-card pl-0">问题类别</TableHead>
             {r.weeks.map((w, i) => (
-              <TableHead key={w.start} className="text-right">
+              <TableHead key={w.start} numeric>
                 <span className="block">{w.label}</span>
                 <span className="block font-normal text-muted-foreground">第 {i + 1} 周</span>
               </TableHead>

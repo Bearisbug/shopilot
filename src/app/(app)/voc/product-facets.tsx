@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListChecksIcon, PlusIcon, SparklesIcon, SwordsIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { TagList } from "@/components/common/overflow-list";
 import { ErrorState } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,8 @@ function FeaturePanel({ f, names }: { f: VocFacets; names: VocNames }) {
       <PanelHead
         icon={WandSparklesIcon}
         title="功能口碑"
-        description={`每个功能${w.now}被提到几次，按买家的态度拆开；抱怨对${w.prev}涨了一半以上标「抱怨在涨」，问、夸、抱怨合计不到 ${VOC_FEATURE_SMALL} 次标「样本少」。来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。${legacyNote(f)}`}
+        description={`每个功能${w.now}被提到几次，按买家的态度拆开。${legacyNote(f)}`}
+        hint={`抱怨对${w.prev}涨了一半以上标「抱怨在涨」，问、夸、抱怨合计不到 ${VOC_FEATURE_SMALL} 次标「样本少」。一段会话提到几个功能就各记一次；「清单外」是 AI 认出、但不在功能清单里的名字。来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。`}
       >
         {f.canManage && (
           <Button variant="outline" size="sm" onClick={() => setManage(true)}>
@@ -101,9 +103,9 @@ function FeaturePanel({ f, names }: { f: VocFacets; names: VocNames }) {
                 <TableHead className="w-1/3 max-sm:hidden">
                   <span className="sr-only">问、夸、抱怨的比例条</span>
                 </TableHead>
-                <TableHead className="text-right">问</TableHead>
-                <TableHead className="text-right">夸</TableHead>
-                <TableHead className="pr-0 text-right">抱怨</TableHead>
+                <TableHead numeric>问</TableHead>
+                <TableHead numeric>夸</TableHead>
+                <TableHead numeric className="pr-0">抱怨</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -114,7 +116,7 @@ function FeaturePanel({ f, names }: { f: VocFacets; names: VocNames }) {
                       <span className="[overflow-wrap:anywhere]">{r.name}</span>
                       {r.complainRising && <Badge variant="destructive">抱怨在涨</Badge>}
                       {r.small && <Badge variant="secondary">样本少</Badge>}
-                      {!r.listed && <Badge variant="outline">清单外</Badge>}
+                      {!r.listed && <Badge variant="secondary">清单外</Badge>}
                     </span>
                   </TableCell>
                   <TableCell className="max-sm:hidden">
@@ -127,9 +129,9 @@ function FeaturePanel({ f, names }: { f: VocFacets; names: VocNames }) {
                       ]}
                     />
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{num(r.ask)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{num(r.praise)}</TableCell>
-                  <TableCell className="pr-0 text-right tabular-nums">
+                  <TableCell numeric>{num(r.ask)}</TableCell>
+                  <TableCell numeric>{num(r.praise)}</TableCell>
+                  <TableCell numeric className="pr-0">
                     {num(r.complain)}
                     <span className="block text-xs text-muted-foreground">
                       {w.prev} {num(r.complainPrev)}
@@ -150,7 +152,6 @@ function FeaturePanel({ f, names }: { f: VocFacets; names: VocNames }) {
                 {label}
               </span>
             ))}
-            <span>一段会话提到几个功能就各记一次；「清单外」是 AI 认出、但不在功能清单里的名字。</span>
           </p>
         </>
       )}
@@ -180,7 +181,8 @@ function NeedPanel({ f, names }: { f: VocFacets; names: VocNames }) {
       <PanelHead
         icon={SparklesIcon}
         title="买家要、产品没有的功能"
-        description={`买家问「能不能……」的功能，同一件事的不同问法归成一条，按${w.now}的段数排；对${w.prev}涨了 40% 以上标「在涨」。客服在会话里明确说做不到、问答库写了不支持、或产品档案的参数与不能说的话写明没有的，标「做不到」；拿不准的标「买家问有没有」，要核实后再进产品规划。${legacyNote(f)}`}
+        description={`买家问「能不能……」的功能，按${w.now}的段数排。${legacyNote(f)}`}
+        hint={`同一件事的不同问法归成一条；对${w.prev}涨了 40% 以上标「在涨」。客服在会话里明确说做不到、问答库写了不支持、或产品档案的参数与不能说的话写明没有的，标「做不到」；拿不准的标「买家问有没有」，要核实后再进产品规划。`}
       />
       {f.needs.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有买家要而拿不准产品有没有的功能。</p>
@@ -195,11 +197,11 @@ function NeedPanel({ f, names }: { f: VocFacets; names: VocNames }) {
                 <div className="grid content-start gap-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     <span className="[overflow-wrap:anywhere]">{n.name}</span>
-                    {n.verdict === "cannot" ? <Badge variant="destructive">做不到</Badge> : <Badge variant="outline">买家问有没有</Badge>}
+                    {n.verdict === "cannot" ? <Badge variant="destructive">做不到</Badge> : <Badge variant="secondary">买家问有没有</Badge>}
                     {n.rising && <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)">在涨</Badge>}
                     {n.small && <Badge variant="secondary">样本少</Badge>}
                   </p>
-                  {n.productIds.length > 0 && <p className="text-sm text-muted-foreground">{n.productIds.map((id) => names.product(id)).join("、")}</p>}
+                  {n.productIds.length > 0 && <TagList items={n.productIds.map((id) => names.product(id))} max={3} />}
                   <p className="text-sm text-muted-foreground tabular-nums">
                     {w.now} {num(n.now)} 段，{w.prev} {num(n.prev)} 段
                   </p>
@@ -221,7 +223,8 @@ function CompetitorPanel({ f }: { f: VocFacets }) {
       <PanelHead
         icon={SwordsIcon}
         title="竞品"
-        description={`买家说出竞品名、拿来和我们比的会话；同一品牌型号的不同写法算一个。「买家觉得」按买家原话判断，没说倾向的算没结论。${legacyNote(f)}`}
+        description={`买家说出竞品名、拿来和我们比的会话。${legacyNote(f)}`}
+        hint="同一品牌型号的不同写法算一个。「买家觉得」按买家原话判断，没说倾向的算没结论。"
       />
       {f.competitors.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有买家说出竞品名来比较。</p>
@@ -230,8 +233,8 @@ function CompetitorPanel({ f }: { f: VocFacets }) {
           <TableHeader>
             <TableRow>
               <TableHead className="pl-0">竞品</TableHead>
-              <TableHead className="text-right">{w.now}</TableHead>
-              <TableHead className="text-right">{w.prev}</TableHead>
+              <TableHead numeric>{w.now}</TableHead>
+              <TableHead numeric>{w.prev}</TableHead>
               <TableHead>比的是</TableHead>
               <TableHead className="w-1/3 pr-0">买家觉得</TableHead>
             </TableRow>
@@ -243,8 +246,8 @@ function CompetitorPanel({ f }: { f: VocFacets }) {
                   <span className="[overflow-wrap:anywhere]">{c.name}</span>
                   {c.category && <span className="block text-xs text-muted-foreground">{c.category}</span>}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{num(c.now)}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">{num(c.prev)}</TableCell>
+                <TableCell numeric>{num(c.now)}</TableCell>
+                <TableCell numeric className="text-muted-foreground">{num(c.prev)}</TableCell>
                 <TableCell className="whitespace-normal">{c.aspects.length ? c.aspects.join("、") : <span className="text-muted-foreground">—</span>}</TableCell>
                 <TableCell className="pr-0">
                   <div className="grid gap-1.5">

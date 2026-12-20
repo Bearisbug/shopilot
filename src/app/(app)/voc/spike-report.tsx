@@ -8,6 +8,7 @@ import { FileTextIcon, LockIcon, PencilIcon, PlusIcon, Share2Icon, Trash2Icon } 
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
 import { ErrorState } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import { VOC_ADVICE_CHARS, VOC_ADVICE_MAX, VOC_TEAM_LABEL, vocReportPatch, type 
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { ShareDialog } from "./share-dialog";
-import { PanelHead, PanelSkeleton, VocPanel } from "./voc-parts";
+import { DraftTag, PanelHead, PanelSkeleton, VocPanel } from "./voc-parts";
 
 export function SpikeReportPanel({ id, tz }: { id: string; tz: string }) {
   const qc = useQueryClient();
@@ -74,8 +75,8 @@ export function SpikeReportPanel({ id, tz }: { id: string; tz: string }) {
 
   return (
     <VocPanel>
-      <PanelHead icon={FileTextIcon} title={reportTitle(s)} description={<span className="tabular-nums">{facts.join(" · ")}</span>}>
-        {draft ? <Badge variant="outline">草稿</Badge> : <Badge variant="secondary">已定稿</Badge>}
+      <PanelHead icon={FileTextIcon} title={reportTitle(s)} description={<span className="tabular-nums"><Facts items={facts} /></span>}>
+        {draft ? <DraftTag /> : <Badge variant="secondary">已定稿</Badge>}
         <Button variant="outline" size="sm" onClick={() => setShare((x) => ({ open: true, key: (x?.key ?? 0) + 1 }))}>
           <Share2Icon />
           分享

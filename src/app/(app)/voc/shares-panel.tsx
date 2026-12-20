@@ -7,6 +7,7 @@ import { CopyIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { MoreMenu } from "@/components/common/more-menu";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
 
   return (
     <VocPanel className="@container">
-      <PanelHead icon={LinkIcon} title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。汇总在生成时定格；跟踪专题每次打开按最新数据重算；突增专题的数字停在专题生成时。`} />
+      <PanelHead icon={LinkIcon} title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。`} hint="汇总在生成时定格；跟踪专题每次打开按最新数据重算；突增专题的数字停在专题生成时。" />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
@@ -59,7 +60,7 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
               <TableHead>类型</TableHead>
               <TableHead>发给谁</TableHead>
               <TableHead>创建</TableHead>
-              <TableHead className="text-right">打开次数</TableHead>
+              <TableHead numeric>打开次数</TableHead>
               <TableHead className="pl-6">状态</TableHead>
               <TableHead className="pr-0 text-right">操作</TableHead>
             </TableRow>
@@ -83,7 +84,7 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
                   {inTz(s.createdAt, tz, "yyyy-MM-dd HH:mm")}
                   {isAdmin && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{s.createdBy ?? "已移除的成员"}</span>}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell numeric>
                   <CellLabel>打开次数</CellLabel>
                   {num(s.views)}
                   {s.lastViewedAt && <span className="block text-xs text-muted-foreground">最近 {relative(s.lastViewedAt)}</span>}
@@ -117,9 +118,7 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
                         </TooltipTrigger>
                         <TooltipContent>打开分享网页</TooltipContent>
                       </Tooltip>
-                      <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setRevoking(s)}>
-                        停止分享
-                      </Button>
+                      <MoreMenu label={`「${s.title}」更多操作`} actions={[{ label: "停止分享", destructive: true, run: () => setRevoking(s) }]} />
                     </div>
                   )}
                 </TableCell>

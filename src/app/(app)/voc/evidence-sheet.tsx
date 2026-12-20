@@ -8,6 +8,8 @@ import { ArrowLeftIcon, BotIcon, ExternalLinkIcon, GraduationCapIcon, QuoteIcon,
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Facts } from "@/components/common/facts";
+import { TruncateText } from "@/components/common/truncate";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,13 +85,10 @@ function Labels({ it, names }: { it: VocSegmentItem; names: VocNames }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <Badge className="max-w-full bg-(--semantic-color-dashboard-pink-soft) text-(--semantic-color-dashboard-pink-text)">
-        <span className="truncate">
-          {names.category(it.categoryId)}
-          {sub && ` / ${sub}`}
-        </span>
+        <TruncateText text={`${names.category(it.categoryId)}${sub ? ` / ${sub}` : ""}`} />
       </Badge>
-      <Badge variant="outline" className="max-w-full">
-        <span className="truncate">{names.product(it.productId)}</span>
+      <Badge variant="secondary" className="max-w-full">
+        <TruncateText text={names.product(it.productId)} />
       </Badge>
       {it.correction?.notBuyer ? (
         <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)">已剔除</Badge>
@@ -149,7 +148,7 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
                     <span className="text-sm text-pretty [overflow-wrap:anywhere]">{it.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</span>
                   )}
                   <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
-                    {inTz(it.startedAt, tz)} · {it.shopName} · {it.buyerName} · {STAGE_LABEL[it.stage]}
+                    <Facts items={[inTz(it.startedAt, tz), it.shopName, it.buyerName, STAGE_LABEL[it.stage]]} />
                   </span>
                   <Labels it={it} names={names} />
                 </button>

@@ -104,12 +104,12 @@ export function DashboardClient({ me }: { me: Me }) {
             <PlatformPanel d={d} platform="shopee" tz={tz} />
             <PlatformPanel d={d} platform="tiktok" tz={tz} />
           </div>
-          <SectionHeading title="处理质量" description="只统计经 Shopilot 处理的会话段；回补的历史会话与达人会话不计。" />
+          <SectionHeading title="处理质量" hint="只统计经 Shopilot 处理的会话段；回补的历史会话与达人会话不计。" />
           <IssuesPanel d={d} tz={tz} rangeQs={qs} canManage={me.active.permissions.includes("reception.manage")} />
           <DraftReviewPanel d={d} tz={tz} rangeQs={qs} />
           {me.active.permissions.includes("knowledge.manage") && <AiQualityPanel tz={tz} />}
           <PeoplePanel d={d} canSeeTeam={me.active.permissions.includes("team.manage")} />
-          <SectionHeading title="工单" description="时限来源分平台截止与商户时限，超时是标记、不是状态。" />
+          <SectionHeading title="工单" hint="时限来源分平台截止与商户时限，超时是标记、不是状态。" />
           <TicketStats d={d} />
           <TicketTypesPanel d={d} />
         </div>

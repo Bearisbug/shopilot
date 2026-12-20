@@ -40,7 +40,8 @@ export function ConcernPanel({ insights, onEvidence }: { insights: VocInsights; 
       <PanelHead
         icon={ShoppingBagIcon}
         title="售前买家最关心什么"
-        description={`每段只统计主要顾虑。下单率看咨询开始后 ${VOC_PRESALE_ORDER_DAYS} 天内，同一买家是否在本店下单。`}
+        description="每段只统计主要顾虑。"
+        hint={`下单率看咨询开始后 ${VOC_PRESALE_ORDER_DAYS} 天内，同一买家是否在本店下单。满七天的样本至少 ${VOC_SCENE_MIN} 段且低于平均 ${VOC_CONCERN_LOW_PP} 个百分点或以上，标为「下单少」。`}
       />
       {totals.presale === 0 ? (
         <VocEmpty icon={ShoppingBagIcon} title="这段时间没有售前咨询" description="换一段时间，或去掉产品、市场筛选再看。" />
@@ -53,10 +54,10 @@ export function ConcernPanel({ insights, onEvidence }: { insights: VocInsights; 
             <TableHeader className={STACK.head}>
               <TableRow>
                 <TableHead className="pl-0">问的事</TableHead>
-                <TableHead className="text-right">段数</TableHead>
-                <TableHead className="text-right">占售前</TableHead>
-                <TableHead className="w-1/3 text-right">满 {VOC_PRESALE_ORDER_DAYS} 天下单率</TableHead>
-                <TableHead className="pr-0 text-right">
+                <TableHead numeric>段数</TableHead>
+                <TableHead numeric>占售前</TableHead>
+                <TableHead numeric className="w-1/3">满 {VOC_PRESALE_ORDER_DAYS} 天下单率</TableHead>
+                <TableHead numeric className="pr-0">
                   <span className="sr-only">原文</span>
                 </TableHead>
               </TableRow>
@@ -72,23 +73,23 @@ export function ConcernPanel({ insights, onEvidence }: { insights: VocInsights; 
                         {r.low && <LowTag />}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell numeric>
                       <CellLabel>段数</CellLabel>
                       {num(r.count)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell numeric>
                       <CellLabel>占售前</CellLabel>
                       {pct(r.share)}
                     </TableCell>
-                    <TableCell className="col-span-2 text-right whitespace-normal tabular-nums @sm:col-span-1">
+                    <TableCell numeric className="col-span-2 whitespace-normal @sm:col-span-1">
                       <CellLabel>满 {VOC_PRESALE_ORDER_DAYS} 天下单率</CellLabel>
                       <div className="grid gap-2">
                         <span><Rate r={r} /></span>
                         {r.rate !== null && <CompareBar value={r.rate} base={concerns.avg} />}
                       </div>
                     </TableCell>
-                    <TableCell className="col-span-full pr-0 text-right">
-                      <Button variant="outline" size="sm" aria-label={`看「${name}」的售前原文`} onClick={() => onEvidence({ concern: r.concern })}>
+                    <TableCell numeric className="col-span-full pr-0">
+                      <Button variant="ghost" size="sm" aria-label={`看「${name}」的售前原文`} onClick={() => onEvidence({ concern: r.concern })}>
                         看原文
                       </Button>
                     </TableCell>
@@ -97,11 +98,11 @@ export function ConcernPanel({ insights, onEvidence }: { insights: VocInsights; 
               })}
             </TableBody>
           </Table>
-          <div className="mt-3 grid gap-2 text-sm">
-            <p className="text-xs leading-5 text-pretty text-muted-foreground tabular-nums">
+          <div className="mt-group grid gap-item text-sm">
+            <p className="type-note text-pretty tabular-nums">
               {concerns.avg === null
                 ? `售前段都还没满 ${VOC_PRESALE_ORDER_DAYS} 天，满了再算下单比例。`
-                : `售前平均 ${pct(concerns.avg)}${concerns.prevAvg === null ? "" : `（上一期 ${pct(concerns.prevAvg)}）`}，用竖线表示。满七天的样本至少 ${VOC_SCENE_MIN} 段且低于平均 ${VOC_CONCERN_LOW_PP} 个百分点或以上，标为「下单少」。`}
+                : `售前平均 ${pct(concerns.avg)}${concerns.prevAvg === null ? "" : `（上一期 ${pct(concerns.prevAvg)}）`}，用竖线表示。`}
               {concerns.unclassified > 0 && ` 另有 ${num(concerns.unclassified)} 段售前咨询未能归类。`}
             </p>
             {low.length > 0 && (

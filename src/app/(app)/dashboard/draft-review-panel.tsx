@@ -71,7 +71,8 @@ export function DraftReviewPanel({ d, tz, rangeQs }: { d: DashboardResponse; tz:
       level={3}
       icon={GitCompareArrowsIcon}
       title="AI 草稿与人工回复"
-      description="按草稿生成日期统计 · 草稿生成满 15 分钟、有人工回复后，AI 先把两者转成中文再比较语义，约 10 分钟一轮"
+      description="按草稿生成日期统计"
+      hint="草稿生成满 15 分钟、有人工回复后，AI 先把两者转成中文再比较语义，约 10 分钟一轮。"
       actions={
         <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={kind} onValueChange={(x) => x && setKind(x as DraftReviewKind)} aria-label="对比哪类草稿">
           {DRAFT_REVIEW_KINDS.map((x) => (
@@ -174,8 +175,8 @@ function ClassTable({ rows, onOpen }: { rows: Array<{ editClass: DraftEditClass;
               <TableHead className="w-2/5">
                 <span className="sr-only">占比条</span>
               </TableHead>
-              <TableHead className="text-right">份数</TableHead>
-              <TableHead className="text-right">占比</TableHead>
+              <TableHead numeric>份数</TableHead>
+              <TableHead numeric>占比</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -192,7 +193,7 @@ function ClassTable({ rows, onOpen }: { rows: Array<{ editClass: DraftEditClass;
                 </TableCell>
                 <TableCell aria-hidden="true">{r.count > 0 && <span className="block h-2 rounded-full bg-(--semantic-color-text-link)/80" style={{ width: `${Math.max(4, (r.count / max) * 100)}%` }} />}</TableCell>
                 <TableCell className={`text-right tabular-nums ${r.count === 0 ? "text-muted-foreground" : ""}`}>{num(r.count)}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">{total ? Math.round((r.count / total) * 100) : 0}%</TableCell>
+                <TableCell numeric className="text-muted-foreground">{total ? Math.round((r.count / total) * 100) : 0}%</TableCell>
               </TableRow>
             ))}
           </TableBody>

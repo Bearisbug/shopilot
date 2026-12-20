@@ -3,6 +3,7 @@
 // 看板与今日看板共用的版式部件：面板、图标签、摘要条、图例、面板内的空态、页头事实行、窄容器里的表格堆叠。
 import type { LucideIcon } from "lucide-react";
 import { Fragment } from "react";
+import { HintIcon } from "@/components/shell/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { unitGroups } from "./dashboard-lib";
@@ -32,10 +33,14 @@ export function HueIcon({ icon: Icon, hue, className }: { icon: LucideIcon; hue:
  */
 export const BLOCK_FRAME = "min-w-0 rounded-(--aui-radius-lg) bg-(--aui-surface) p-4 shadow-(--aui-shadow-card) forced-colors:outline md:p-5";
 
-/** 一块内容一张面板：标题行（图标、标题、口径说明、操作）在上，内容在下；面板里不再套卡片，分组用留白和细线。面板靠标题分层，不另起地标 */
+/**
+ * 一块内容一张面板：标题行（图标、标题、一句说明、操作）在上，内容在下；面板里不再套卡片，分组用留白和细线。面板靠标题分层，不另起地标。
+ * description 只写一句（看什么、范围）；口径、阈值这类低频解释放 hint，以标题旁的「i」悬停或聚焦给出
+ */
 export function Block({
   title,
   description,
+  hint,
   icon,
   hue = "purple",
   level = 2,
@@ -46,6 +51,7 @@ export function Block({
 }: {
   title: string;
   description?: React.ReactNode;
+  hint?: React.ReactNode;
   icon?: LucideIcon;
   hue?: Hue;
   level?: 2 | 3;
@@ -56,31 +62,33 @@ export function Block({
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <section className={cn(BLOCK_FRAME, className)} {...rest}>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <div className="mb-group flex flex-wrap items-start justify-between gap-x-group gap-y-item">
         <div className="flex min-w-0 items-start gap-2.5">
           {icon && <IconChip icon={icon} hue={hue} />}
           <div className="min-w-0">
-            <Heading className="text-base leading-6 font-semibold">
+            <Heading className="type-section-title flex items-center gap-1.5">
               {title}
+              {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
             </Heading>
-            {description && <p className="mt-0.5 max-w-prose text-xs leading-5 text-balance text-muted-foreground tabular-nums">{description}</p>}
+            {description && <p className="type-note mt-0.5 max-w-prose text-balance tabular-nums">{description}</p>}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-item">{actions}</div>}
       </div>
       {children}
     </section>
   );
 }
 
-/** 页面里一组面板的小标题 */
-export function SectionHeading({ title, description, id }: { title: string; description?: string; id?: string }) {
+/** 页面里一组面板的小标题：和上一组之间多留一段（组间约为组内两倍）；description 写一句范围，口径说明收进 hint 的「i」 */
+export function SectionHeading({ title, description, hint, id }: { title: string; description?: string; hint?: string; id?: string }) {
   return (
-    <div className="px-1 pt-4">
-      <h2 id={id} className="text-base leading-6 font-semibold">
+    <div className="px-1 pt-group">
+      <h2 id={id} className="type-section-title flex items-center gap-1.5">
         {title}
+        {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
       </h2>
-      {description && <p className="mt-0.5 max-w-prose text-xs leading-5 text-balance text-muted-foreground tabular-nums">{description}</p>}
+      {description && <p className="type-note mt-0.5 max-w-prose text-balance tabular-nums">{description}</p>}
     </div>
   );
 }
@@ -110,13 +118,16 @@ export function Kpi({
   label,
   value,
   note,
+  hint,
   className,
 }: {
   icon?: LucideIcon;
   hue?: Hue;
-  label: React.ReactNode;
+  label: string;
   value: React.ReactNode;
   note?: React.ReactNode;
+  /** 指标的定义、口径：收进指标名旁的「i」，说明行只留数据 */
+  hint?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -124,6 +135,7 @@ export function Kpi({
       <dt className="flex items-start gap-1.5 text-[13px] leading-5 font-medium text-muted-foreground">
         {icon && hue && <HueIcon icon={icon} hue={hue} className="mt-0.5" />}
         <span className="min-w-0 text-balance">{label}</span>
+        {hint && <HintIcon label={`${label}的口径`}>{hint}</HintIcon>}
       </dt>
       {/* 两列排在窄外框里（22rem 到 28rem）时数值降到 20px，「1,234,567 段」这类长数值不顶出格子；行高不变 */}
       <dd className="text-2xl leading-8 font-semibold tracking-tight tabular-nums @[22rem]:text-xl @md:text-2xl">{typeof value === "string" ? <UnitValue text={value} /> : value}</dd>

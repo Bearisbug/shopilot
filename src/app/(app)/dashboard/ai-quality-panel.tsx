@@ -5,7 +5,7 @@
 import { ActivityIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { BrandChart, useBrandColors } from "@/components/charts/chart";
-import { ErrorState, LoadingRows } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
 import type { AgentStatus } from "@/contracts/cards";
 import { MIN_SAMPLE } from "@/contracts/dashboard";
 import { inTz } from "@/lib/format";
@@ -46,7 +46,13 @@ export function AiQualityPanel({ tz }: { tz: string }) {
   const weeks = s?.weeks ?? [];
   const last = weeks.at(-1);
   return (
-    <Block level={3} icon={ActivityIcon} title="AI 质量" description="最近 12 周，按 UTC 自然周（周一到周日）、全商户口径，不随上方的时间范围变；每周一算上一周，样本不到 10 的周不画点">
+    <Block
+      level={3}
+      icon={ActivityIcon}
+      title="AI 质量"
+      description="最近 12 周，全商户口径，不随上方的时间范围变"
+      hint="按 UTC 自然周（周一到周日），每周一算上一周，样本不到 10 的周不画点。采纳率 =（原样发送 + 改后发送）/ 处置过的辅助草稿；一致率 = 一致 / 对比过的影子回复；转人工率 = 转人工的 AI 接待段 / AI 接待段（开段时店铺为辅助或自动模式）。"
+    >
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !s ? (
@@ -65,8 +71,9 @@ export function AiQualityPanel({ tz }: { tz: string }) {
               </p>
             </div>
           ) : (
-            <p className="max-w-prose text-[13px] leading-5 text-balance text-muted-foreground tabular-nums">
-              Agent 改卡复测通过即生效 · 今天已直接改卡 {s.todayApplied} / {s.dailyLimit} 次。采纳率或一致率连续两周各降 5 个百分点以上（三周样本都满 20）时自动暂停。
+            <p className="flex max-w-prose items-center gap-1.5 text-[13px] leading-5 text-balance text-muted-foreground tabular-nums">
+              今天 Agent 已直接改卡 {s.todayApplied} / {s.dailyLimit} 次
+              <HintIcon label="自动改卡规则">Agent 改卡复测通过即生效。采纳率或一致率连续两周各降 5 个百分点以上（三周样本都满 20）时自动暂停。</HintIcon>
             </p>
           )}
           {weeks.length === 0 ? (
@@ -86,7 +93,7 @@ export function AiQualityPanel({ tz }: { tz: string }) {
                         </span>
                       }
                       value={rate(last[x.key]) === null ? <Insufficient /> : `${rate(last[x.key])}%`}
-                      note={`${weekText(last)} · 样本 ${num(last[x.key].den)}`}
+                      note={`${weekText(last)}，样本 ${num(last[x.key].den)}`}
                     />
                   ))}
                 </dl>
@@ -134,9 +141,6 @@ export function AiQualityPanel({ tz }: { tz: string }) {
                   }}
                 />
               )}
-              <p className="max-w-prose text-xs leading-5 text-pretty text-muted-foreground">
-                采纳率 =（原样发送 + 改后发送）/ 处置过的辅助草稿；一致率 = 一致 / 对比过的影子回复；转人工率 = 转人工的 AI 接待段 / AI 接待段（开段时店铺为辅助或自动模式）。
-              </p>
             </>
           )}
         </div>

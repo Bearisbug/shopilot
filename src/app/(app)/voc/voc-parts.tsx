@@ -6,7 +6,7 @@ import { ArrowDownRightIcon, ArrowUpRightIcon, type LucideIcon } from "lucide-re
 import { useState } from "react";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { useClamped } from "@/components/orders/order-items";
-import { Panel } from "@/components/shell/page";
+import { HintIcon, Panel } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,20 +36,34 @@ export function VocPanel({ className, ...rest }: React.ComponentProps<typeof Pan
   return <Panel className={cn("min-w-0 p-4 shadow-(--aui-shadow-card) md:p-5 [&_thead_th]:h-9 [&_thead_th]:text-xs [&_thead_th]:font-medium", className)} {...rest} />;
 }
 
-/** 面板标题：图标签在左，标题与说明叠在它右侧，说明限制行长（手机上说明顶格，留出行宽）；操作靠右，放不下时折到下一行 */
-export function PanelHead({ icon, title, description, children }: { icon?: LucideIcon; title: string; description?: React.ReactNode; children?: React.ReactNode }) {
+/**
+ * 面板标题：图标签在左，标题与一句说明叠在它右侧（手机上说明顶格，留出行宽）；操作靠右，放不下时折到下一行。
+ * description 只写一句（这块看什么、点哪里）；口径、阈值、算法这类低频解释放 hint，以标题旁的「i」悬停或聚焦给出
+ */
+export function PanelHead({ icon, title, description, hint, children }: { icon?: LucideIcon; title: string; description?: React.ReactNode; hint?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div className="mb-group">
+      <div className="flex flex-wrap items-center justify-between gap-x-group gap-y-item">
         <div className="flex min-w-0 items-start gap-2.5">
           {icon && <ToneIcon icon={icon} />}
-          <h2 className="min-w-0 text-base leading-6 font-semibold [overflow-wrap:anywhere]">{title}</h2>
+          <h2 className="type-section-title flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+            {title}
+            {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+          </h2>
         </div>
-        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+        {children && <div className="flex flex-wrap items-center gap-item">{children}</div>}
       </div>
-      {description && <p className={cn("mt-1 max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground", icon && "sm:ps-8.5")}>{description}</p>}
+      {description && <p className={cn("type-note mt-tight max-w-[84ch] text-pretty", icon && "sm:ps-8.5")}>{description}</p>}
     </div>
   );
+}
+
+/** 一块面板里上下排的几组（专题与分享左栏的跟踪专题、突增专题、月报）：组间一条细线，不再各套一层面板 */
+export const STACKED_GROUP = "min-w-0 not-first:mt-group not-first:border-t not-first:border-line not-first:pt-group";
+
+/** 列表里「草稿」这类待处理状态：警示色浅底，不画框 */
+export function DraftTag({ className }: { className?: string }) {
+  return <Badge className={cn("bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)", className)}>草稿</Badge>;
 }
 
 /** 空态：图标、标题、说明和操作靠左排成一组，随内容收拢，不占一整块居中的空面板 */
@@ -76,6 +90,19 @@ export function ScopeTags({ items }: { items: string[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * 页签顶上的样本说明：一行写清时段与去重会话数（这一页所有数字的口径），样本偏向哪些买家这类低频提醒收进「i」。
+ * 不加底色和框：它是整页的口径，靠和下面数字条之间的留白分开
+ */
+export function SampleLine({ children, hint }: { children: React.ReactNode; hint: React.ReactNode }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-pretty text-(--semantic-color-text-secondary) tabular-nums [overflow-wrap:anywhere]">
+      <span className="min-w-0">{children}</span>
+      <HintIcon label="样本说明">{hint}</HintIcon>
+    </p>
   );
 }
 
