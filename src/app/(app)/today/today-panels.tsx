@@ -5,6 +5,7 @@ import { BotIcon, CircleAlertIcon, InboxIcon, SparklesIcon, StoreIcon, TrendingU
 import Link from "next/link";
 import { useEffect } from "react";
 import { PlatformBadge } from "@/components/common/platform-badge";
+import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
@@ -22,11 +23,14 @@ export function RatioValue({ r }: { r: Ratio }) {
 
 export const sampleNote = (den: number, sufficient: boolean) => (sufficient ? `样本 ${num(den)}` : `样本 ${num(den)}，满 ${MIN_SAMPLE} 才计算`);
 
-/** 标签 + 数值 + 一行说明；放在 <dl> 里。同一排的几项各自三行，标签都是一行时数字落在同一条线上 */
-export function Figure({ label, value, note, size = "lg" }: { label: string; value: React.ReactNode; note?: React.ReactNode; size?: "lg" | "xl" }) {
+/** 标签 + 数值 + 一行说明；放在 <dl> 里。同一排的几项各自三行，标签都是一行时数字落在同一条线上。指标的定义、算法放 hint（标签旁的「i」），说明行只留数据 */
+export function Figure({ label, value, note, hint, size = "lg" }: { label: string; value: React.ReactNode; note?: React.ReactNode; hint?: React.ReactNode; size?: "lg" | "xl" }) {
   return (
     <div className="min-w-0">
-      <dt className={cn("leading-5 text-muted-foreground", size === "xl" ? "text-[13px] font-medium" : "text-xs")}>{label}</dt>
+      <dt className={cn("flex items-center gap-1.5 leading-5 text-muted-foreground", size === "xl" ? "text-[13px] font-medium" : "text-xs")}>
+        {label}
+        {hint && <HintIcon label={`${label}的口径`}>{hint}</HintIcon>}
+      </dt>
       <dd className={cn("font-semibold tracking-tight tabular-nums", size === "xl" ? "mt-1 text-2xl leading-8" : "mt-0.5 text-lg leading-7")}>{typeof value === "string" ? <UnitValue text={value} /> : value}</dd>
       {note && <dd className="mt-0.5 text-xs leading-5 text-balance text-muted-foreground tabular-nums">{note}</dd>}
     </div>
@@ -50,7 +54,8 @@ export function QueuePanel({ id, items, generatedAt, wbHref }: { id: string; ite
       icon={InboxIcon}
       hue="amber"
       title="待处理队列"
-      description="等你回复的会话，按截止时间排：最早一条没回的买家消息之后 12 小时"
+      description="等你回复的会话，按截止时间排"
+      hint="截止时间是最早一条没回的买家消息之后 12 小时。"
       className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-(--semantic-motion-duration-base)"
       actions={
         wbHref && (
@@ -154,13 +159,13 @@ function ShopRow({ s }: { s: TodayShop }) {
         <PlatformBadge platform={s.platform} market={s.market} className="mt-1" />
         {s.status !== "ok" && s.statusDetail && <p className="mt-1.5 text-xs leading-5 text-pretty text-muted-foreground [overflow-wrap:anywhere]">{s.statusDetail}</p>}
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @lg:grid-cols-3 @4xl:grid-cols-6">
+      <dl className="grid grid-cols-3 gap-x-4 gap-y-3 @4xl:grid-cols-6">
         <ShopFigure label={SHOP_COLS[0]} value={num(s.segments)} />
         <ShopFigure label={SHOP_COLS[1]} value={num(s.waiting)} />
         <ShopFigure label={SHOP_COLS[2]} value={num(s.aiResolved)} />
         <ShopFigure label={SHOP_COLS[3]} value={num(s.handedOff)} />
-        <ShopFigure label={SHOP_COLS[4]} value={replyTime(s.firstReplyAvgSec)} note={s.firstReplyAvgSec === null ? "今天还没有人工首响" : undefined} />
-        <ShopFigure label={SHOP_COLS[5]} value={<RatioValue r={s.replied12h} />} note={sampleNote(s.replied12h.den, s.replied12h.rate !== null)} />
+        <ShopFigure label={SHOP_COLS[4]} value={replyTime(s.firstReplyAvgSec)} />
+        <ShopFigure label={SHOP_COLS[5]} value={<RatioValue r={s.replied12h} />} note={`样本 ${num(s.replied12h.den)}`} />
       </dl>
     </div>
   );
@@ -169,7 +174,12 @@ function ShopRow({ s }: { s: TodayShop }) {
 export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: boolean }) {
   return (
     <section aria-labelledby="today-shops" className="flex flex-col gap-3">
-      <SectionHeading id="today-shops" title="店铺" description={`今天 0 点到现在 · ${d.scopeLabel}`} />
+      <SectionHeading
+        id="today-shops"
+        title="店铺"
+        description={`今天 0 点到现在，${d.scopeLabel}`}
+        hint={`人工首响平均写「—」表示今天还没有人工首响；12 小时回复率的样本满 ${MIN_SAMPLE} 才计算，不满时写「数据不足」。`}
+      />
       <div className={cn(BLOCK_FRAME, "@container")}>
         {d.shops.length === 0 ? (
           <Vacant
@@ -229,8 +239,8 @@ function MonthValue({ v }: { v: NonNullable<TodayAiSummary["monthValue"]> }) {
       </h3>
       <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 @xl:grid-cols-3">
         <Figure size="xl" label="AI 接待段" value={num(v.aiSegments)} note={v.aiShare.rate === null ? sampleNote(v.aiShare.den, false) : `占全部会话段 ${pct(v.aiShare)}%（共 ${num(v.aiShare.den)} 段）`} />
-        <Figure size="xl" label="AI 独立解决" value={`${num(v.aiResolved)} 段`} note="未经人工即结束" />
-        <Figure size="xl" label="节省人工时长" value={savedTime(v.savedMinutes)} note={`AI 独立解决段 × 每段 ${SAVED_MINUTES_PER_SEGMENT} 分钟`} />
+        <Figure size="xl" label="AI 独立解决" value={`${num(v.aiResolved)} 段`} hint="未经人工即结束的 AI 接待段。" />
+        <Figure size="xl" label="节省人工时长" value={savedTime(v.savedMinutes)} hint={`AI 独立解决段 × 每段 ${SAVED_MINUTES_PER_SEGMENT} 分钟。`} />
       </dl>
     </div>
   );

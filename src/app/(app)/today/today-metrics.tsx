@@ -53,7 +53,6 @@ function metricValue(m: TodayMetric): React.ReactNode {
 
 function metricSample(m: TodayMetric): string | null {
   if (m.sample === null || m.unit === "count") return null;
-  if (m.unit === "ratio" && m.value === null) return `样本 ${num(m.sample)}，满 ${MIN_SAMPLE} 才计算`;
   return m.unit === "seconds" ? `样本 ${num(m.sample)} 段` : `样本 ${num(m.sample)}`;
 }
 
@@ -91,6 +90,7 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
       hue="amber"
       title="我的指标"
       description={staff ? "本月本人数据，对比上月" : "今天 0 点到现在，对比昨天"}
+      hint={`比率的样本满 ${MIN_SAMPLE} 才计算，不满时写「数据不足」。`}
       className="@container"
       actions={
         <DropdownMenu>
@@ -200,13 +200,13 @@ function AssessmentProgressTable({ items }: { items: AssessmentProgress[] }) {
             <TableRow>
               <TableHead scope="col">平台</TableHead>
               <TableHead scope="col">考核项</TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" numeric>
                 目标线
               </TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" numeric>
                 本月实际
               </TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" numeric>
                 样本
               </TableHead>
               <TableHead scope="col">结果</TableHead>
@@ -217,9 +217,9 @@ function AssessmentProgressTable({ items }: { items: AssessmentProgress[] }) {
               <TableRow key={`${p.platform}-${p.metric}`}>
                 <TableCell>{PLATFORM_NAME[p.platform]}</TableCell>
                 <TableCell>{PROGRESS_LABEL[p.metric]}</TableCell>
-                <TableCell className="text-right tabular-nums">{targetText(p)}</TableCell>
-                <TableCell className="text-right tabular-nums">{actualText(p)}</TableCell>
-                <TableCell className="text-right tabular-nums">{num(p.sample)}</TableCell>
+                <TableCell numeric>{targetText(p)}</TableCell>
+                <TableCell numeric>{actualText(p)}</TableCell>
+                <TableCell numeric>{num(p.sample)}</TableCell>
                 <TableCell className="whitespace-normal">
                   <ProgressStatus status={p.status} />
                 </TableCell>
