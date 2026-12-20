@@ -66,22 +66,19 @@ const RESULT_STYLE = {
 };
 
 /**
- * 结果行第二行的补充信息：一项一个词组，词组内不拆行；一行放不下时整项换到下一行。
- * 每项前面留 1em 放分隔点，整排向行首外移 1em 并裁掉这一截，所以各行的首项前面都看不到点。
- * tail 是不带分隔点的收尾信息：窄屏独占一行，宽屏接在同一行
+ * 结果行第二行的补充信息，与 common/facts 同一种排法：一项一个词组，项与项之间只留间距，不用中点；一行放不下时整项换到下一行。
+ * 这里的项里有关键词高亮（ReactNode），common/facts 只收字符串，所以就地写一份。
+ * tail 是收尾信息：窄屏独占一行，宽屏接在同一行
  */
 function Facts({ items, tail }: { items: React.ReactNode[]; tail?: React.ReactNode }) {
   return (
-    <span className="block overflow-x-clip">
-      <span className="-ms-[1em] flex flex-wrap">
-        {items.filter(Boolean).map((x, i) => (
-          <span key={i} className="flex max-w-full min-w-0">
-            <span className="w-[1em] shrink-0 text-center">{i > 0 && " · "}</span>
-            <span className="min-w-0">{x}</span>
-          </span>
-        ))}
-        {tail && <span className="mt-0.5 min-w-0 basis-full ps-[1em] @md:mt-0 @md:basis-auto">{tail}</span>}
-      </span>
+    <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+      {items.filter(Boolean).map((x, i) => (
+        <span key={i} className="max-w-full min-w-0">
+          {x}
+        </span>
+      ))}
+      {tail && <span className="min-w-0 basis-full @md:basis-auto">{tail}</span>}
     </span>
   );
 }
@@ -233,8 +230,8 @@ export function SearchClient() {
   const facts = !ok ? (
     " "
   ) : (
-    <span className="[overflow-wrap:anywhere]">
-      关键词「{q}」{scope && ` · ${scope}`}
+    <span className="block [overflow-wrap:anywhere]">
+      <Facts items={[`关键词「${q}」`, scope]} />
     </span>
   );
 
@@ -242,9 +239,8 @@ export function SearchClient() {
     <PageScroll>
       <PageHeader title="搜索结果" facts={facts} />
       {!ok ? (
-        <Panel className={PANEL}>
-          <EmptyState icon={SearchIcon} title={length > SEARCH_MAX_CHARS ? `关键词最多 ${SEARCH_MAX_CHARS} 个字` : q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="点底栏的搜索图标，输入买家名、订单号、工单号或消息里的词。" />
-        </Panel>
+        // 整页只剩一句提示：不套面板，居中一组
+        <EmptyState size="page" icon={SearchIcon} title={length > SEARCH_MAX_CHARS ? `关键词最多 ${SEARCH_MAX_CHARS} 个字` : q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="点底栏的搜索图标，输入买家名、订单号、工单号或消息里的词。" />
       ) : res.isError ? (
         <Panel className={PANEL}>
           <ErrorState error={res.error} onRetry={() => res.refetch()} />
@@ -254,9 +250,7 @@ export function SearchClient() {
           <LoadingRows rows={5} />
         </Panel>
       ) : d.counts.all === 0 ? (
-        <Panel className={PANEL}>
-          <EmptyState icon={SearchXIcon} title="没有匹配的结果" description="换个关键词，或确认店铺在你的可见范围内。" />
-        </Panel>
+        <EmptyState size="page" icon={SearchXIcon} title={`没有符合「${q}」的结果`} description="换个关键词，或确认店铺在你的可见范围内。" />
       ) : (
         <Panel className={cn(PANEL, "@container px-3 sm:px-5")}>
           <Results d={d} q={q} tz={tz} tab={tab} setTab={setTab} />
