@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.68 | FLOW-AI-DRAFT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE | 出稿、发图片视频和预翻译三条链路里分支过多的步骤各拆成两步，后续步骤顺延 | 文档 |
 | 2026-12-20 | v1.67 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-FEISHU-CARD、FLOW-WB-PRODUCT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE、FLOW-TICKET-FORWARD、FLOW-DRAFT-COMPARE、FLOW-TODAY、API-KB-023、API-CONV-012、API-DASH-001、API-DASH-006 | 按代码列出链路用到的 69 个接口会返回的错误，链路卡补上对应分支，纠正两处删除接口误写的幂等和翻译超时的错误类型 | 文档 |
 | 2026-12-20 | v1.66 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-FEISHU-CARD | 链路卡的失败与并发分支补上指向非功能需求和竞态表的依据，非功能需求补资料入库与删除重试两条，竞态表补改卡期间卡被下架一条 | 文档 |
 | 2026-12-16 | v1.65 | FLOW-PRODUCT-DICT、FLOW-VOC、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductSkuBinding、API-KB-020、API-KB-022、API-KB-046、API-KB-047、API-VOC-001 | 买家之声按日期比较使用场景并追溯需求，关联商品时分清产品、颜色和系列 | 功能、缺陷修复 |
@@ -1034,13 +1035,14 @@
 5. S5a 用改写后的问题检索问答与资料 〔无界面〕
 6. S5b 用买家原话检索问答与资料 〔无界面〕
 7. S6 按问题相关性重排候选，保留问答 6 条、资料 8 段、经验卡 3 张 〔无界面〕
-8. S7 带提示词、订单事实、资料片段与候选经验卡请 DeepSeek 出稿 〔无界面〕
-9. S8 按模式存草稿、存影子回复或直接发给买家 〔无界面〕
-10. S9 员工在工作台看到草稿、依据与用到的经验卡（API-CONV-002） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/composer.tsx、src/app/(app)/wb/wb-shared.tsx〕
+8. S7 按回复语言组提示词，带上订单事实、资料片段与候选经验卡 〔无界面〕
+9. S8 请 DeepSeek 出稿，按置信度决定是否转人工 〔无界面〕
+10. S9 按模式存草稿、存影子回复或直接发给买家 〔无界面〕
+11. S10 员工在工作台看到草稿、依据与用到的经验卡（API-CONV-002） 〔界面：Web 工作台对话栏｜src/app/(app)/wb/composer.tsx、src/app/(app)/wb/wb-shared.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S4–S9
+> 分支未与用户逐类核对：S4–S10
 
 ##### S1 排出稿任务
 
@@ -1094,7 +1096,16 @@
 | 边界 | 两路返回同一分块 | 只保留一次 | 字段 draft.retrieval | TC-KB-017 |
 | 边界 | 两路命中同一条问答 | 只保留一次，问答编号在资料之前 | 字段 draft.retrieval | TC-KB-053 |
 
-##### S7 请 DeepSeek 出稿
+##### S7 组提示词
+
+| 类型 | 分支 | 结果 | 依据 | 测试 |
+| --- | --- | --- | --- | --- |
+| 边界 | 品牌语气、提示词或资料是中文，买家用外语 | 按买家最近一条判得出语言的文字消息回复，都判不出用店铺站点的默认语言 | 场景「回复语言跟随买家」；字段 reception_settings.brand_voice | TC-AI-030 |
+| 边界 | 命中的问答有本次回复语言的版本 | 交给模型的问答回复改用该语言版本，没有则用主回复由模型翻译 | 字段 knowledge_qa.answer_variants；RULE-KB-004 | 无用例 |
+| 边界 | 买家先和 Shopee 商店 AI 助手聊过再转人工 | 常见问题记录展开成逐条发言交给模型，还在拉取的最多等 4 秒 | 字段 message.payload；场景「出稿看到常见问题记录里的买家原话」；§15 出稿与飞书构卡前最多等 4 秒 | TC-AI-035 |
+| 边界 | 常见问题记录没拉到 | 告诉模型买家聊过但记录没取到，照常出稿 | 字段 message.payload；场景「常见问题记录拉不到」 | 无用例 |
+
+##### S8 请 DeepSeek 出稿
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1104,12 +1115,8 @@
 | 失败 | 置信度低于阈值 | 转人工，原因「置信度低于阈值」 | 迁移 ENT-Draft [*]→generated；场景「转人工条件」 | TC-AI-016、TC-AI-017 |
 | 边界 | 模型判定资料不足 | 不论阈值一律转人工，原因记「置信度低于阈值」 | RULE-KB-003；场景「资料不足时转人工」 | TC-KB-027 |
 | 边界 | 模型给的编号不在检索结果里 | 忽略该编号，不显示为依据 | 字段 draft.citations | 不测：单元测试 retrieve.test.ts 覆盖 |
-| 边界 | 品牌语气、提示词或资料是中文，买家用外语 | 按买家最近一条判得出语言的文字消息回复，都判不出用店铺站点的默认语言 | 场景「回复语言跟随买家」；字段 reception_settings.brand_voice | TC-AI-030 |
-| 边界 | 命中的问答有本次回复语言的版本 | 交给模型的问答回复改用该语言版本，没有则用主回复由模型翻译 | 字段 knowledge_qa.answer_variants；RULE-KB-004 | 无用例 |
-| 边界 | 买家先和 Shopee 商店 AI 助手聊过再转人工 | 常见问题记录展开成逐条发言交给模型，还在拉取的最多等 4 秒 | 字段 message.payload；场景「出稿看到常见问题记录里的买家原话」；§15 出稿与飞书构卡前最多等 4 秒 | TC-AI-035 |
-| 边界 | 常见问题记录没拉到 | 告诉模型买家聊过但记录没取到，照常出稿 | 字段 message.payload；场景「常见问题记录拉不到」 | 无用例 |
 
-##### S8 按模式存草稿或发送
+##### S9 按模式存草稿或发送
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1121,7 +1128,7 @@
 | 失败 | 影子回复翻译出错或超时 | 重试 1 次仍失败就不存译文，影子回复照常显示原文 | §15 仍失败只显示原文，影子回复不受影响；字段 draft.translation | 不测：AI 替身翻译不会失败，代码仓 translate.test.ts 覆盖 |
 | 边界 | 自动模式且置信度达标 | 直接发给买家，依据不随消息发出 | 迁移 ENT-Conversation bot→bot；INV-AI-001 | TC-AI-007 |
 
-##### S9 员工看到草稿与依据
+##### S10 员工看到草稿与依据
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1152,8 +1159,8 @@
 | S1 | `src/server/conversations/ingest.ts#enqueueDraft`；`src/server/conversations/ingest.ts#ingestMessage` |
 | S2–S3 | `src/server/ai/draft.ts#generateDraft`；`src/server/conversations/hours.ts#hitKeyword`；`src/server/billing/usage.ts#reserveDraft` |
 | S4–S6 | `src/server/knowledge/retrieve.ts#retrieveForDraft`；`src/server/knowledge/qa-retrieve.ts#retrieveQa`；`src/server/products/dictionary.ts#identifyProducts` |
-| S7–S8 | `src/server/ai/draft.ts#generateDraft`；`src/server/ai/language.ts#replyLanguage`；`src/server/ai/client.ts#chat`；`src/server/ai/draft.ts#handoff`；`src/server/ai/translate.ts#translateDraft` |
-| S9 | `src/app/(app)/wb/composer.tsx#DraftCard`；`src/app/(app)/wb/wb-shared.tsx#Citations`；`src/app/(app)/wb/timeline.tsx#ShadowDraft` |
+| S7–S9 | `src/server/ai/draft.ts#generateDraft`；`src/server/ai/language.ts#replyLanguage`；`src/server/ai/client.ts#chat`；`src/server/ai/draft.ts#handoff`；`src/server/ai/translate.ts#translateDraft` |
+| S10 | `src/app/(app)/wb/composer.tsx#DraftCard`；`src/app/(app)/wb/wb-shared.tsx#Citations`；`src/app/(app)/wb/timeline.tsx#ShadowDraft` |
 
 ### FLOW-AI-CARD · 按经验卡出稿
 
@@ -1475,45 +1482,51 @@
 
 #### 主流程
 
-1. S1 粘贴、拖入或选择的图片、视频按加入顺序放进附件条 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
-2. S2 每个附件加入后立即上传（API-CONV-010） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
-3. S3 点发送：有文字先发文字，再按附件顺序逐条提交（API-CONV-007） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
-4. S4 图片直接调平台发出，视频先显示发送中并排后台任务 〔无界面〕
-5. S5 后台任务把视频传到平台再发出：Shopee 等平台处理完，TikTok 分块上传 〔无界面〕
-6. S6 时间线显示图片或可播放的视频 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
+1. S1 粘贴、拖入或选择图片与视频 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
+2. S2 按平台规则检查，合规的按加入顺序放进附件条 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
+3. S3 每个附件加入后立即上传（API-CONV-010） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer-attachments.tsx〕
+4. S4 点发送：有文字先发文字，再按附件顺序逐条提交（API-CONV-007） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
+5. S5 图片直接调平台发出，视频先显示发送中并排后台任务 〔无界面〕
+6. S6 后台任务把视频传到平台再发出：Shopee 等平台处理完，TikTok 分块上传 〔无界面〕
+7. S7 时间线显示图片或可播放的视频 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S1–S6
+> 分支未与用户逐类核对：S1–S7
 
-##### S1 放进附件条
+##### S1 加入附件
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 剪贴板同时带文字 | 按文字粘贴，不放进附件条 | API-CONV-007 | TC-CONV-072 |
+| 边界 | 用附件按钮选文件 | 可多选，按选择顺序加入附件条，不直接发 | API-CONV-010 | TC-CONV-072 |
+| 边界 | 把文件拖到对话栏（时间线与输入框区域）上方并松开 | 显「松开添加到附件」遮罩，松开进附件条，不合规按平台规则提示原因 | API-CONV-010；§15 输入框附件 | TC-CONV-087 |
+| 边界 | 会话不能发送（已结束、他人处理中或正在提交学习）时拖入文件 | 不显示遮罩，不接收文件 | API-CONV-007；§15 输入框附件 | TC-CONV-087 |
+
+##### S2 放进附件条
+
+| 类型 | 分支 | 结果 | 依据 | 测试 |
+| --- | --- | --- | --- | --- |
 | 失败 | 粘贴或选择 PDF 等文件 | 提示平台接口不支持这类文件，不加入 | `/errors/unsupported-type`；API-CONV-010 | TC-CONV-072 |
 | 失败 | Shopee 会话加 WebM 等视频，或超过 30 MB 的视频 | 提示只支持 MP4、MOV 或超过上限，不加入 | §15 输入框附件 | TC-CONV-079 |
 | 边界 | TikTok 会话加 MP4、MOV、WebM 视频 | 不超过 100 MB 的加入附件条 | §15 输入框附件 | TC-CONV-077 |
 | 边界 | 附件条已有 9 个还要加 | 提示一次最多放 9 个，后面的不加入 | §15 输入框附件 | 不测：代码仓 attachments.test.ts 覆盖 |
-| 边界 | 用附件按钮选文件 | 可多选，按选择顺序加入附件条，不直接发 | API-CONV-010 | TC-CONV-072 |
 | 边界 | 删除附件条里的一个 | 只移除这一个，其余顺序不变 | §15 输入框附件 | TC-CONV-072 |
 | 边界 | 切到别的会话再回来 | 附件条还在；刷新页面后清空 | §15 输入框附件 | 无用例 |
-| 边界 | 把文件拖到对话栏（时间线与输入框区域）上方并松开 | 显「松开添加到附件」遮罩，松开进附件条，不合规按平台规则提示原因 | API-CONV-010；§15 输入框附件 | TC-CONV-087 |
-| 边界 | 会话不能发送（已结束、他人处理中或正在提交学习）时拖入文件 | 不显示遮罩，不接收文件 | API-CONV-007；§15 输入框附件 | TC-CONV-087 |
 
-##### S2 上传
+##### S3 上传
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 失败 | 图片超过 10 MB 或视频超过 100 MB | 413 `/errors/too-large`〔提示：视频不能超过 100 MB，图片不能超过 10 MB〕 | `/errors/too-large`；API-CONV-010 | TC-CONV-077 |
 | 失败 | 视频不是 MP4、MOV、WebM | 415 `/errors/unsupported-type`〔提示：只支持 JPG、PNG、WebP 图片和 MP4、MOV、WebM 视频〕 | `/errors/unsupported-type`；API-CONV-010 | 无用例 |
 | 边界 | 视频加入附件条 | 浏览器先读出视频的显示宽高，随文件一起上传 | API-CONV-010 | TC-CONV-078 |
-| 边界 | 浏览器 3 秒内读不出宽高 | 不带宽高照常上传，时间线按早先没有宽高的视频显示 | API-CONV-010 | 不测：要构造浏览器解不开的视频，见 S6 没有宽高的分支 |
+| 边界 | 浏览器 3 秒内读不出宽高 | 不带宽高照常上传，时间线按早先没有宽高的视频显示 | API-CONV-010 | 不测：要构造浏览器解不开的视频，见 S7 没有宽高的分支 |
 | 失败 | 带的宽高不是 1–8,192 的整数，或只带了一个 | 422 `/errors/validation`〔提示：视频宽高要是 1–8192 的整数，两个要一起给〕 | `/errors/validation`；API-CONV-010 | 不测：代码仓 image.test.ts 覆盖 |
 | 失败 | 上传没成功 | 缩略图标「上传失败」，点一下重新上传 | API-CONV-010；§15 输入框附件 | 无用例 |
 | 边界 | 还有没传完或上传失败的附件 | 发送按钮不可用，跳过它会打乱顺序 | §15 输入框附件 | 无用例 |
 
-##### S3 按顺序发送
+##### S4 按顺序发送
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1525,7 +1538,7 @@
 | 边界 | 附件里有视频 | 视频进了时间线就移出附件条，等它发出或失败后才发下一条，最多等 150 秒 | §15 输入框附件 | TC-CONV-077 |
 | 边界 | 结果未知后再点发送 | 每个附件用自己的发送幂等键，不会发两遍 | API-CONV-007 | 不测：接口幂等由 TC-CONV-020 覆盖 |
 
-##### S4 受理
+##### S5 受理
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1535,7 +1548,7 @@
 | 失败 | 平台拒收图片 | 502 `/errors/platform`，图片存成失败气泡 | `/errors/platform`；API-CONV-007 | 无用例 |
 | 失败 | 发图片时平台 10 秒没响应 | 504 `/errors/platform-timeout`，图片存成失败气泡 | `/errors/platform-timeout`；API-CONV-007 | 无用例 |
 
-##### S5 传视频到平台
+##### S6 传视频到平台
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1545,7 +1558,7 @@
 | 失败 | TikTok 分块上传失败或拒收视频 | 消息标发送失败，带平台原话，可在气泡点重试 | 迁移 ENT-Message sending→failed「platform_error」；§15 TikTok 发视频 | 不测：代码仓 video-tiktok.test.ts 覆盖 |
 | 边界 | 上传中平台回声先到 | 认作本方出站，不重复显示 | 迁移 ENT-InboundEvent processing→ignored | 不测：代码仓 video-tiktok.test.ts 覆盖 |
 
-##### S6 时间线显示
+##### S7 时间线显示
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1572,11 +1585,11 @@
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1–S2 | `src/app/(app)/wb/composer-attachments.tsx#useAttachments`；`src/app/(app)/wb/composer-attachments.tsx#AttachmentStrip`；`src/app/(app)/wb/composer-attachments.tsx#videoSize`；`src/lib/attachments.ts#acceptFiles`；`src/app/api/v1/files/route.ts#POST`；`src/server/files/image.ts#videoInfo`；`src/server/files/image.ts#videoDims` |
-| S3 | `src/app/(app)/wb/composer.tsx#Composer`；`src/lib/attachments.ts#runPlan` |
-| S3–S4 | `src/server/conversations/actions.ts#sendMessage`；`src/server/conversations/send.ts#queueVideo` |
-| S5 | `src/server/conversations/send.ts#deliverQueuedVideo`；`src/server/platforms/shopee.ts#shopeeSendVideo`；`src/server/conversations/send.ts#shopeeVideoMedia`；`src/server/platforms/tiktok.ts#tiktokSendVideo`；`src/server/conversations/ingest.ts#matchEcho` |
-| S6 | `src/app/(app)/wb/timeline.tsx#Timeline`；`src/app/(app)/wb/timeline.tsx#ChatVideo` |
+| S1–S3 | `src/app/(app)/wb/composer-attachments.tsx#useAttachments`；`src/app/(app)/wb/composer-attachments.tsx#AttachmentStrip`；`src/app/(app)/wb/composer-attachments.tsx#videoSize`；`src/lib/attachments.ts#acceptFiles`；`src/app/api/v1/files/route.ts#POST`；`src/server/files/image.ts#videoInfo`；`src/server/files/image.ts#videoDims` |
+| S4 | `src/app/(app)/wb/composer.tsx#Composer`；`src/lib/attachments.ts#runPlan` |
+| S4–S5 | `src/server/conversations/actions.ts#sendMessage`；`src/server/conversations/send.ts#queueVideo` |
+| S6 | `src/server/conversations/send.ts#deliverQueuedVideo`；`src/server/platforms/shopee.ts#shopeeSendVideo`；`src/server/conversations/send.ts#shopeeVideoMedia`；`src/server/platforms/tiktok.ts#tiktokSendVideo`；`src/server/conversations/ingest.ts#matchEcho` |
+| S7 | `src/app/(app)/wb/timeline.tsx#Timeline`；`src/app/(app)/wb/timeline.tsx#ChatVideo` |
 
 ### FLOW-WB-PRETRANSLATE · 发送前预翻译
 
@@ -1590,37 +1603,43 @@
 
 #### 主流程
 
-1. S1 停止输入 800 毫秒后预翻译当前文字（API-CONV-012） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
-2. S2 工具栏显示「将发送」与单行译文，点开浮层看全文 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
-3. S3 点发送，文字与目标语言命中预译文时随请求带上（API-CONV-007） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
-4. S4 服务端直接把预译文发给平台，时间线显示原文与译文 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
+1. S1 选了目标语言且有文字时，先看同一文字是否翻过 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
+2. S2 停止输入 800 毫秒后预翻译当前文字（API-CONV-012） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
+3. S3 工具栏显示「将发送」与单行译文，点开浮层看全文 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
+4. S4 点发送，文字与目标语言命中预译文时随请求带上（API-CONV-007） 〔界面：Web 工作台输入框｜src/app/(app)/wb/composer.tsx〕
+5. S5 服务端直接把预译文发给平台，时间线显示原文与译文 〔界面：Web 工作台对话栏｜src/app/(app)/wb/timeline.tsx〕
 
 #### 分支
 
-> 分支未与用户逐类核对：S1–S4
+> 分支未与用户逐类核对：S1–S5
 
-##### S1 预翻译
+##### S1 判断要不要预翻译
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 停顿前又改了字 | 作废上一次请求，按新文字重新等 800 毫秒 | API-CONV-012 | TC-CONV-069 |
 | 边界 | 同一文字与目标语言已翻过 | 直接用缓存的译文，不再请求 | API-CONV-012 | 无用例 |
 | 边界 | 切到「不翻译」或清空输入框 | 预览消失，不预翻译 | API-CONV-012 | TC-CONV-069 |
 | 边界 | 插入了语言版本的快捷回复 | 本条不翻译，不预翻译 | API-RCP-008 | 无用例 |
 | 边界 | 文字超过 2,000 字 | 不预翻译，发送时由服务端翻译 | API-CONV-007 | 无用例 |
+
+##### S2 预翻译
+
+| 类型 | 分支 | 结果 | 依据 | 测试 |
+| --- | --- | --- | --- | --- |
 | 失败 | 翻译服务报错 | 502 `/errors/ai-unavailable`，保留原文和目标语言，可重试〔提示：预翻译没成功，发送时再翻译〕 | `/errors/ai-unavailable`；API-CONV-012 | TC-CONV-100 |
 | 失败 | 翻译服务超时 | 504 `/errors/platform-timeout`，保留原文和语言，可重试〔提示：预翻译没成功，发送时再翻译〕 | `/errors/platform-timeout`；API-CONV-012 | 无用例 |
+| 边界 | 停顿前又改了字 | 作废上一次请求，按新文字重新等 800 毫秒 | API-CONV-012 | TC-CONV-069 |
 | 边界 | 重试途中修改文字或改选语言 | 取消旧预览。改回原文也只显示当前请求的状态 | API-CONV-012 | TC-CONV-101 |
 | 边界 | 只增减首尾空格 | 预览不重新请求。失败后点一次重试，只请求一次 | API-CONV-012 | TC-CONV-103 |
 
-##### S2 显示预览
+##### S3 显示预览
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 预览出现、消失或切换状态 | 输入框与时间线高度不变 | §15 预翻译 | TC-CONV-069 |
 | 边界 | 工具栏放不下译文 | 只显示「将发送」，点开看全文 | §15 预翻译 | TC-CONV-069 |
 
-##### S3 发送
+##### S4 发送
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
@@ -1649,10 +1668,10 @@
 
 | 步骤 | 位置 |
 | --- | --- |
-| S1 | `src/app/(app)/wb/use-pretranslate.ts#usePretranslate`；`src/lib/pretranslate.ts#canPretranslate`；`src/lib/pretranslate.ts#rememberTranslation` |
-| S2 | `src/app/(app)/wb/composer.tsx#SendPreview` |
-| S3 | `src/app/(app)/wb/composer.tsx#Composer`；`src/contracts/conversations.ts#sendBody` |
-| S4 | `src/server/conversations/actions.ts#sendMessage` |
+| S1–S2 | `src/app/(app)/wb/use-pretranslate.ts#usePretranslate`；`src/lib/pretranslate.ts#canPretranslate`；`src/lib/pretranslate.ts#rememberTranslation` |
+| S3 | `src/app/(app)/wb/composer.tsx#SendPreview` |
+| S4 | `src/app/(app)/wb/composer.tsx#Composer`；`src/contracts/conversations.ts#sendBody` |
+| S5 | `src/server/conversations/actions.ts#sendMessage` |
 
 ### FLOW-TICKET-FORWARD · 转发工单到飞书
 
