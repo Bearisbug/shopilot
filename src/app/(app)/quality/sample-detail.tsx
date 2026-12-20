@@ -7,12 +7,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, ClipboardCheckIcon, InfoIcon, PencilIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import Link from "next/link";
 import {
   ATTRIBUTION_LABEL,
   QUALITY_RULE_INFO,
+  REPLY_SOURCE_LABEL,
   REVIEW_FACT_LABEL,
   REVIEW_RULE_LABEL,
   type QualityFact,
+  type QualityFollowUp,
   type QualityRuleHit,
   type QualitySampleDetail,
 } from "@/contracts/quality";
@@ -25,7 +28,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { FactTag, IconChip, SURFACE, SectionHeader, Tag, TranscriptSkeleton, Transcript, qualityKey, sampleKey, skeletonBar, useSampleDetail } from "./quality-parts";
+import { FactTag, IconChip, SURFACE, SectionHeader, SourceTag, Tag, TranscriptSkeleton, Transcript, qualityKey, sampleKey, skeletonBar, subjectName, useSampleDetail } from "./quality-parts";
 import { ReviewForm } from "./review-form";
 
 const END_REASON: Record<string, string> = {
@@ -169,6 +172,14 @@ export function SampleDetail({
                       <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{d.review.note}</dd>
                     </>
                   )}
+                  {d.followUp && d.review.attribution === d.followUp.attribution && (
+                    <>
+                      <dt className="text-muted-foreground">改进动作</dt>
+                      <dd>
+                        <FollowUpText f={d.followUp} />
+                      </dd>
+                    </>
+                  )}
                   <dt className="text-muted-foreground">复核人</dt>
                   <dd className="flex flex-wrap gap-x-3">
                     <span>{d.review.reviewerName}</span>
@@ -269,17 +280,52 @@ function SampleHead({ d, tz, titleRef }: { d: QualitySampleDetail; tz: string; t
       </h2>
       <p className="col-span-full flex flex-wrap gap-x-4 gap-y-1 pt-1.5 text-sm @lg:col-span-1 @lg:col-start-2">
         <span className="font-medium">
-          <span className="font-normal text-muted-foreground">被抽客服：</span>
-          {d.memberName ?? "成员已不在团队"}
+          <span className="font-normal text-muted-foreground">{d.subject === "ai" ? "被抽对象：" : "被抽客服："}</span>
+          {subjectName(d)}
         </span>
+        {d.replySource && (
+          <span className="font-medium">
+            <span className="font-normal text-muted-foreground">被检查的回复：</span>
+            {REPLY_SOURCE_LABEL[d.replySource]}
+          </span>
+        )}
         <span className="font-medium tabular-nums">
           <span className="font-normal text-muted-foreground">会话段 </span>
           {inTz(d.segmentStartedAt, tz, "MM-dd HH:mm")} 至 {inTz(d.segmentEndedAt, tz, "MM-dd HH:mm")}
         </span>
         {d.segmentEndReason && END_REASON[d.segmentEndReason] && <span className="text-muted-foreground">{END_REASON[d.segmentEndReason]}</span>}
       </p>
+      {d.source === "focus" && (
+        <p className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-sm text-muted-foreground @lg:col-span-1 @lg:col-start-2">
+          <SourceTag item={d} />
+          <span className="[overflow-wrap:anywhere]">{d.focusDetail ? `${d.focusDetail}。` : ""}重点抽查只用来找问题，不算进合格率。</span>
+        </p>
+      )}
     </header>
   );
+}
+
+/** 改进动作：按归属写清已经做了什么，学习任务给链接 */
+function FollowUpText({ f }: { f: QualityFollowUp }) {
+  switch (f.attribution) {
+    case "knowledge":
+      return f.learningTaskId ? (
+        <span>
+          已生成一条学习任务进知识库审核。
+          <Link className="text-(--semantic-color-text-link) underline-offset-2 hover:underline" href={`/reception/knowledge?tab=learning&task=${encodeURIComponent(f.learningTaskId)}`}>
+            看学习任务
+          </Link>
+        </span>
+      ) : (
+        <span className="text-(--console-text-warning)">学习任务没有生成：{f.learningError ?? "原因未知"}。可以到工作台这段会话里手动提交学习。</span>
+      );
+    case "ai":
+      return <span>已记进 AI 问题清单并通知管理员{f.notifiedMember ? "；客服只收到一条提示，不记在个人名下" : ""}。</span>;
+    case "person":
+      return <span>{f.notifiedMember ? "已通知这位客服，附上了说明。" : "记在这位客服名下。"}</span>;
+    case "team":
+      return <span>记成团队问题，不记在个人名下；由你决定发通知还是改问答。</span>;
+  }
 }
 
 function CannotReview({ children }: { children: React.ReactNode }) {

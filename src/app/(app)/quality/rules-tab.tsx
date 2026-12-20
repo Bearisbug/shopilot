@@ -4,12 +4,15 @@
 // 规则每条三项（规则名、管什么、怎么判）：面板够宽时三栏对齐、顶上一行栏名；窄了每条上下排，栏名跟在各项前面。两种排法都不需要横向滚。
 import { ListChecksIcon, ShieldCheckIcon } from "lucide-react";
 import {
-  QUALITY_LOOKBACK_DAYS,
+  QUALITY_AI_PER_SHOP,
+  QUALITY_FOCUS_PER_WEEK,
+  QUALITY_LOOKBACK_WEEKS,
   QUALITY_PER_PERSON,
+  QUALITY_REVIEWER_CAP,
   QUALITY_RULES,
   QUALITY_RULE_INFO,
   QUALITY_SETTLE_HOURS,
-  QUALITY_TEAM_CAP,
+  QUALITY_VOC_FOCUS_PER_WEEK,
 } from "@/contracts/quality";
 import { cn } from "@/lib/utils";
 import { SURFACE, SectionHeader } from "./quality-parts";
@@ -26,7 +29,7 @@ export function RulesTab() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <section className={cn(SURFACE, PANEL, "@container")}>
-        <SectionHeader icon={ShieldCheckIcon} hue="orange" title="平台规则" description="Shopee、TikTok 两个平台共用这 4 条；会话段结束后由程序检查整段，不经过 AI" />
+        <SectionHeader icon={ShieldCheckIcon} hue="orange" title="平台规则" description={`Shopee、TikTok 两个平台共用这 4 条；每个结束满 ${QUALITY_SETTLE_HOURS} 小时的会话段都由程序检查整段，不只查抽中的，不经过 AI`} />
         <div>
           <div aria-hidden className={cn("hidden border-b border-border pb-2 text-sm text-muted-foreground", HEAD)}>
             <span>规则</span>
@@ -60,15 +63,18 @@ export function RulesTab() {
         <SectionHeader icon={ListChecksIcon} hue="green" title="抽样与复核" />
         <ul className="list-disc gap-x-10 ps-5 text-sm leading-relaxed marker:text-muted-foreground xl:columns-2 [&>li]:break-inside-avoid [&>li+li]:mt-2">
           <li>
-            每人每天最多抽 {QUALITY_PER_PERSON} 段，全队每天最多 {QUALITY_TEAM_CAP} 段，按人轮流抽。
+            每周一抽上一周结束的会话段：每人每周随机抽 {QUALITY_PER_PERSON} 段，每家店的 AI 自动回复段另抽 {QUALITY_AI_PER_SHOP} 段；每位复核人每周最多 {QUALITY_REVIEWER_CAP} 段，人多时按人轮流抽。
           </li>
           <li>
-            某天结束满 {QUALITY_SETTLE_HOURS} 小时（第二天中午过后）才抽那天结束的会话段，给「12 小时未回复」留足时间；打开质检页时补抽最近 {QUALITY_LOOKBACK_DAYS} 天里还没抽的日子。
+            会话段结束满 {QUALITY_SETTLE_HOURS} 小时才抽、才查规则：「12 小时未回复」要等满 12 小时才判得出，买家也可能在这段时间里接着问；打开质检页时补抽最近 {QUALITY_LOOKBACK_WEEKS} 周里还没抽的周。
           </li>
-          <li>只抽真实买家的会话；被抽的人是这段里回复最多的成员。</li>
-          <li>平台规则命中由程序判定；事实是否答对由 AI 对照已发布的问答先初判，没有可对照的问答时 AI 不判对错。</li>
+          <li>
+            随机抽完后在复核上限里补重点抽查，每周最多 {QUALITY_FOCUS_PER_WEEK} 段：订单金额高、转过人工的会话优先；买家之声发现某类问题突增时最多再加抽 {QUALITY_VOC_FOCUS_PER_WEEK} 段。重点抽查不进随机样本的合格率。
+          </li>
+          <li>只抽真实买家的会话；被抽的人是这段里回复最多的成员，整段都是 AI 自动回复的算给 AI。</li>
+          <li>规则命中会通知本人和店铺组长，组长一对一辅导后可关闭；AI 自动回复命中的通知管理员。事实是否答对由 AI 对照已发布的问答先初判，没有可对照的问答时 AI 不判对错。</li>
           <li>组长复核自己负责的店铺，管理员复核全商户；自己被抽到的会话由其他组长或管理员复核。</li>
-          <li>客服原样发出的 AI 草稿答错了，默认记给 AI，客服只收到提示、不记在个人名下。</li>
+          <li>复核选了「该谁改」：知识问题生成学习任务，AI 问题记进 AI 问题清单，个人问题通知客服本人。客服原样发出的 AI 草稿答错了，默认记给 AI，客服只收到提示、不记在个人名下。</li>
           <li>没复核、没初判、没有依据的样本不算合格，不进正确率。首版用于辅导，不计入考核，不做申诉、不自动降档。</li>
         </ul>
       </section>

@@ -1,25 +1,34 @@
 "use client";
 
-// 「我的质检」（FLOW-QUALITY、REQ-OPS-001）：近 30 天本人被抽到、已复核的会话段。要你看的（规则确认违规，或答错且归到本人）排前面；
+// 「我的质检」（FLOW-QUALITY、REQ-OPS-001）：近 4 周本人被抽到、已复核的会话段与本人的平台规则命中。
+// 三块：要你看的（本人的命中、规则确认违规、答错且归到本人）在前；提示，不记在你名下（答错但归到知识、团队或 AI）；其余复核结果。
+// 每条复核结果可点「我知道了」记已读，有问答依据时可打开那条问答；命中卡给「觉得判错了？告诉组长」。
 // 只有本人和组长看得到，不排名；首版用于辅导，不计入考核，不做申诉。「看原文」按需取那段会话。
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDownIcon, CircleCheckIcon, ClipboardCheckIcon, ClipboardListIcon, EyeIcon, InboxIcon, InfoIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookOpenIcon, CheckIcon, ChevronDownIcon, CircleCheckIcon, ClipboardCheckIcon, ClipboardListIcon, EyeIcon, InboxIcon, InfoIcon, LightbulbIcon, TriangleAlertIcon } from "lucide-react";
+import Link from "next/link";
 import { useId, useState } from "react";
+import { toast } from "sonner";
 import { ATTRIBUTION_LABEL, QUALITY_RULE_INFO, type QualityMine, type QualityMineItem } from "@/contracts/quality";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { EmptyState, ErrorState } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { Spinner } from "@/components/ui/spinner";
+import { api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { HitCard } from "./hits-tab";
 import { ReviewTags, SURFACE, SectionHeader, StatStrip, StatStripSkeleton, Tag, Transcript, TranscriptSkeleton, pct, skeletonBar, useSampleDetail } from "./quality-parts";
 
+const mineKey = ["quality", "mine"] as const;
+
 export function MineTab({ tz }: { tz: string }) {
-  const q = useQuery({ queryKey: ["quality", "mine"], queryFn: () => api.get<QualityMine>("/api/v1/quality/mine") });
+  const q = useQuery({ queryKey: mineKey, queryFn: () => api.get<QualityMine>("/api/v1/quality/mine") });
   const d = q.data;
-  // 要你看的排前面，其余保持接口给的顺序
-  const items = d ? [...d.items].sort((a, b) => Number(b.needsAttention) - Number(a.needsAttention)) : [];
+  const attention = d?.items.filter((i) => i.needsAttention) ?? [];
+  const hints = d?.items.filter((i) => !i.needsAttention && i.review.fact === "incorrect") ?? [];
+  const others = d?.items.filter((i) => !i.needsAttention && i.review.fact !== "incorrect") ?? [];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -36,42 +45,76 @@ export function MineTab({ tz }: { tz: string }) {
       ) : (
         <>
           <StatStrip
-            label="近 30 天我的质检"
+            label={`近 ${d.weeks} 周我的质检`}
             className={STATS}
             items={[
               {
-                label: "近 30 天被复核",
+                label: `近 ${d.weeks} 周被随机抽检`,
                 icon: ClipboardListIcon,
                 hue: "blue",
-                value: d.totals.reviewed,
-                note: `答对 ${d.totals.correct}、答错 ${d.totals.incorrect}、没有依据 ${d.totals.noBasis}`,
+                value: d.totals.sampled,
+                note: `已复核 ${d.totals.reviewed} 段；组长每周从你的回复里随机抽`,
               },
               {
-                label: "事实正确率",
+                label: "事实正确合格",
                 icon: CircleCheckIcon,
                 hue: "green",
                 value: d.correctRate === null ? "—" : pct(d.correctRate),
                 note: d.correctRate === null ? "还没有复核过有依据的样本" : `答对 ${d.totals.correct} / 有依据 ${d.totals.correct + d.totals.incorrect} 段`,
               },
               {
-                label: "要你看的",
-                icon: EyeIcon,
-                hue: "orange",
-                value: d.totals.needsAttention,
-                tone: d.totals.needsAttention > 0 ? "error" : undefined,
-                note: d.totals.needsAttention > 0 ? "规则确认违规，或答错且记在你名下" : "近 30 天没有",
+                label: "平台规则命中",
+                icon: TriangleAlertIcon,
+                hue: "red",
+                value: d.totals.ruleHits,
+                tone: d.totals.ruleHits > 0 ? "error" : undefined,
+                note: d.totals.ruleHits > 0 ? "看下面的说明" : `近 ${d.weeks} 周没有`,
               },
             ]}
           />
+
           <section className={cn(SURFACE, PANEL)}>
-            <SectionHeader icon={ClipboardCheckIcon} hue="green" title="复核记录" description="按要你看的在前；看原文可以展开那段会话" />
-            {items.length === 0 ? (
-              <EmptyState icon={InboxIcon} title="近 30 天还没有被复核的会话" description="组长复核过你被抽到的会话后，结果会列在这里。" />
+            <SectionHeader icon={EyeIcon} hue="orange" title="要你看的" description="你命中的平台规则，和组长复核确认、记在你名下的问题，附正确的说法" />
+            {attention.length === 0 && d.hits.length === 0 ? (
+              <EmptyState icon={InboxIcon} title={`近 ${d.weeks} 周没有要你看的`} description="组长复核确认的问题、你命中的平台规则会出现在这里。" />
             ) : (
               <ul className="grid divide-y divide-border">
-                {items.map((it) => (
+                {d.hits.map((h) => (
+                  <li key={h.id} className="py-4 first:pt-0 last:pb-0">
+                    <HitCard hit={h} tz={tz} self />
+                  </li>
+                ))}
+                {attention.map((it) => (
                   <li key={it.id} className="py-4 first:pt-0 last:pb-0">
-                    <MineCard item={it} tz={tz} />
+                    <MineCard item={it} tz={tz} kind="attention" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {hints.length > 0 && (
+            <section className={cn(SURFACE, PANEL)}>
+              <SectionHeader icon={LightbulbIcon} hue="blue" title="提示，不记在你名下" description="你的回复有误，但问题出在知识、团队或 AI 草稿上" />
+              <ul className="grid divide-y divide-border">
+                {hints.map((it) => (
+                  <li key={it.id} className="py-4 first:pt-0 last:pb-0">
+                    <MineCard item={it} tz={tz} kind="hint" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className={cn(SURFACE, PANEL)}>
+            <SectionHeader icon={ClipboardCheckIcon} hue="green" title="其他复核结果" description="答对了或没有依据判不了的；看原文可以展开那段会话" />
+            {others.length === 0 ? (
+              <EmptyState icon={InboxIcon} title={`近 ${d.weeks} 周没有其他复核结果`} description="组长复核过你被抽到的会话后，结果会列在这里。" />
+            ) : (
+              <ul className="grid divide-y divide-border">
+                {others.map((it) => (
+                  <li key={it.id} className="py-4 first:pt-0 last:pb-0">
+                    <MineCard item={it} tz={tz} kind="other" />
                   </li>
                 ))}
               </ul>
@@ -86,18 +129,24 @@ export function MineTab({ tz }: { tz: string }) {
 const STATS = "sm:grid-cols-[repeat(3,minmax(0,1fr))]";
 const PANEL = "grid grid-cols-[minmax(0,1fr)] gap-4 p-4 md:p-5";
 
-function MineCard({ item, tz }: { item: QualityMineItem; tz: string }) {
+function MineCard({ item, tz, kind }: { item: QualityMineItem; tz: string; kind: "attention" | "hint" | "other" }) {
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const regionId = useId();
   const r = item.review;
-  const hint = !item.needsAttention && r.fact === "incorrect";
+  const qa = item.evidence[0];
+  const read = useMutation({
+    mutationFn: () => api.post<{ readAt: string }>(`/api/v1/quality/samples/${encodeURIComponent(item.id)}/read`, {}, newKey()),
+    onSuccess: ({ readAt }) => qc.setQueryData<QualityMine>(mineKey, (d) => d && { ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, readAt } : i)) }),
+    onError: (e) => toast.error("没有记上已读", { description: errorText(e) }),
+  });
 
   return (
     <article className="grid grid-cols-[minmax(0,1fr)] gap-3" aria-label={`${item.buyerName} 的复核结果`}>
       <div className="flex flex-wrap items-center gap-2">
-        {item.needsAttention ? <Tag tone="error">要你看</Tag> : hint ? <Tag>提示，不记在你名下</Tag> : <Tag tone="success">没有问题</Tag>}
+        {kind === "attention" ? <Tag tone="error">要你看</Tag> : kind === "hint" ? <Tag>{r.attribution ? ATTRIBUTION_LABEL[r.attribution] : "提示"}</Tag> : null}
         <ReviewTags review={r} />
-        {r.attribution && <Tag>{ATTRIBUTION_LABEL[r.attribution]}</Tag>}
+        {kind === "attention" && <Tag>不计入考核</Tag>}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <PlatformBadge platform={item.shop.platform} market={item.shop.market} />
@@ -118,6 +167,7 @@ function MineCard({ item, tz }: { item: QualityMineItem; tz: string }) {
         </ul>
       )}
 
+      {r.fact === "incorrect" && item.factReason && <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">{item.factReason}</p>}
       {r.note && (
         <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
           <span className="font-medium">{r.reviewerName} 的说明：</span>
@@ -138,9 +188,30 @@ function MineCard({ item, tz }: { item: QualityMineItem; tz: string }) {
           </ul>
         </div>
       )}
+      {kind === "hint" && item.replySource === "ai_draft_as_is" && <p className="text-sm text-muted-foreground">这句是你原样发出的 AI 草稿，已记给 AI 去改。以后发草稿前对一下问答。</p>}
 
-      <div>
-        <Button type="button" variant="ghost" size="sm" className="-ml-3 pointer-coarse:min-h-11" aria-expanded={open} aria-controls={open ? regionId : undefined} onClick={() => setOpen((o) => !o)}>
+      <div className="flex flex-wrap items-center gap-2">
+        {kind !== "other" &&
+          (item.readAt ? (
+            <Tag tone="success">
+              <CheckIcon aria-hidden className="size-3" />
+              已读
+            </Tag>
+          ) : (
+            <Button type="button" variant="outline" size="sm" className="pointer-coarse:min-h-11" aria-disabled={read.isPending || undefined} onClick={() => !read.isPending && read.mutate()}>
+              {read.isPending && <Spinner />}
+              我知道了
+            </Button>
+          ))}
+        {qa && (
+          <Button asChild variant="ghost" size="sm" className="pointer-coarse:min-h-11">
+            <Link href={`/knowledge?qa=${encodeURIComponent(qa.qaId)}`}>
+              <BookOpenIcon aria-hidden />
+              看这条问答
+            </Link>
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="sm" className="pointer-coarse:min-h-11" aria-expanded={open} aria-controls={open ? regionId : undefined} onClick={() => setOpen((o) => !o)}>
           <ChevronDownIcon className={cn("transition-transform duration-(--semantic-motion-duration-fast) motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
           {open ? "收起原文" : "看原文"}
         </Button>

@@ -2,7 +2,7 @@
 
 // 「复核」页签（FLOW-QUALITY、REQ-OPS-001）：宽屏左边是抽到的会话段，右边是原文、平台规则、AI 初判与复核表单。
 // 窄屏一次只看一栏：没点开样本时是列表，点开后是详情，详情顶上有「回到列表」；打开的样本在地址栏里，浏览器后退同样回到列表。
-// 列表按待复核 / 已复核与近 7 / 30 天切换，都进地址栏；在待复核里保存后自动打开下一条。
+// 列表按待复核 / 已复核与近 1 / 4 周（按抽样时间）切换，都进地址栏；在待复核里保存后自动打开下一条。
 // 宽屏列表限高、自己滚（RESP-017）；用户点开一条或保存后跳到下一条时，焦点移到新详情的标题，后台刷新与首次自动选中不移焦（A11Y-048）。
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon, CircleCheckIcon, ClipboardListIcon, Music2Icon, ShoppingBagIcon } from "lucide-react";
@@ -16,7 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DaysToggle, FactTag, IconChip, ReviewTags, SURFACE, TOUCH_TOGGLE, Tag, skeletonBar, useQualityParams } from "./quality-parts";
+import { FactTag, IconChip, ReviewTags, SURFACE, SourceTag, TOUCH_TOGGLE, Tag, WeeksToggle, skeletonBar, subjectName, useQualityParams } from "./quality-parts";
 import { SampleDetail, fillHeightRef, sampleTitleId } from "./sample-detail";
 
 const NARROW = "(width < 64rem)";
@@ -56,11 +56,11 @@ function focusList(panel: HTMLElement, box: HTMLElement | null, rowId: string | 
 }
 
 export function ReviewTab({ tz }: { tz: string }) {
-  const { view, days, sample, update } = useQualityParams();
+  const { view, weeks, sample, update } = useQualityParams();
   const narrow = useNarrow();
   const list = useQuery({
-    queryKey: ["quality", "samples", view, days],
-    queryFn: () => api.get<QualitySampleList>(`/api/v1/quality/samples?view=${view}&days=${days}`),
+    queryKey: ["quality", "samples", view, weeks],
+    queryFn: () => api.get<QualitySampleList>(`/api/v1/quality/samples?view=${view}&weeks=${weeks}`),
     placeholderData: keepPreviousData,
   });
   const titleId = useId();
@@ -168,7 +168,7 @@ export function ReviewTab({ tz }: { tz: string }) {
                 <IconChip icon={ClipboardListIcon} hue="green" />
                 抽到的会话
               </h2>
-              <DaysToggle days={days} onChange={(d) => switchList({ days: d === 7 ? null : String(d) })} />
+              <WeeksToggle weeks={weeks} onChange={(w) => switchList({ weeks: w === 1 ? null : String(w) })} />
             </div>
             <ToggleGroup
               type="single"
@@ -201,7 +201,7 @@ export function ReviewTab({ tz }: { tz: string }) {
                   <EmptyState
                     icon={CircleCheckIcon}
                     title={list.data.counts.done ? "这段时间抽到的会话都复核完了" : "这段时间还没有抽到会话"}
-                    description="每天中午过后抽前一天结束的会话段，抽到的会列在这里。"
+                    description="每周一中午过后抽上一周结束的会话段，每名客服、每家店的 AI 各 5 段，抽到的会列在这里。"
                     action={list.data.counts.done > 0 && <Button variant="outline" onClick={() => switchList({ view: "done" })}>查看已复核 {list.data.counts.done}</Button>}
                   />
                 ) : (
@@ -266,13 +266,14 @@ function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz:
       {/* 客服和店铺排在一行里，店铺前有平台图形，写不下就截断，全名在详情头部。只有一枚状态时跟在这行末尾，放不下时整组状态另起一行，一枚一枚折 */}
       <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
         <span className="flex min-w-0 flex-[1_1_7rem] items-center gap-2 text-xs text-muted-foreground">
-          <span className="max-w-[60%] shrink-0 truncate">{item.memberName ?? "成员已不在团队"}</span>
+          <span className="max-w-[60%] shrink-0 truncate">{subjectName(item)}</span>
           <span className="flex min-w-0 items-center gap-1">
             <ShopIcon aria-hidden className="size-3 shrink-0 text-(--semantic-color-text-secondary)" />
             <span className="min-w-0 truncate">{item.shop.name}</span>
           </span>
         </span>
         <span className="flex max-w-full min-w-0 flex-wrap gap-1">
+          <SourceTag item={item} />
           {item.ruleHits > 0 && <Tag tone="error">平台规则命中 {item.ruleHits}</Tag>}
           <FactTag status={item.fact.status} verdict={item.fact.verdict} />
           {item.review && <ReviewTags review={item.review} />}

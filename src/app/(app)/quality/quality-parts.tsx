@@ -22,6 +22,7 @@ import {
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   FACT_VERDICT_LABEL,
+  FOCUS_REASON_LABEL,
   REPLY_SOURCE_LABEL,
   REVIEW_FACT_LABEL,
   REVIEW_RULE_LABEL,
@@ -30,6 +31,8 @@ import {
   type QualityMessage,
   type QualityReview,
   type QualitySampleDetail,
+  type QualitySampleItem,
+  type QualitySummary,
 } from "@/contracts/quality";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -37,11 +40,11 @@ import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export type QualityTab = "review" | "overview" | "mine" | "rules";
+export type QualityTab = "review" | "hits" | "overview" | "mine" | "rules";
 export type QualityView = "todo" | "done";
-export type QualityDays = 7 | 30;
+export type QualityWeeks = 1 | 4;
 
-const TABS: QualityTab[] = ["review", "overview", "mine", "rules"];
+const TABS: QualityTab[] = ["review", "hits", "overview", "mine", "rules"];
 
 /** 页签、待复核/已复核、时间范围、打开的样本都进地址栏（INT-020）：刷新、分享、前进后退一致。
  *  这一页只在浏览器里取数，改的又只是查询参数，所以直接写 history：Next 会同步 useSearchParams，
@@ -63,12 +66,19 @@ export function useQualityParams() {
   const rawTab = params.get("tab");
   const tab: QualityTab = TABS.includes(rawTab as QualityTab) ? (rawTab as QualityTab) : "review";
   const view: QualityView = params.get("view") === "done" ? "done" : "todo";
-  const days: QualityDays = params.get("days") === "30" ? 30 : 7;
-  return { tab, view, days, sample: params.get("sample"), update };
+  const weeks: QualityWeeks = params.get("weeks") === "4" ? 4 : 1;
+  return { tab, view, weeks, week: params.get("week"), hitStatus: params.get("hits") === "all" ? ("all" as const) : ("open" as const), sample: params.get("sample"), update };
 }
 
 export const qualityKey = ["quality"] as const;
 export const sampleKey = (id: string) => ["quality", "sample", id] as const;
+
+export const summaryKey = ["quality", "summary"] as const;
+
+/** 页签上的待复核数与未关闭命中数 */
+export function useQualitySummary(enabled: boolean) {
+  return useQuery({ queryKey: summaryKey, queryFn: () => api.get<QualitySummary>("/api/v1/quality/summary"), enabled });
+}
 
 export function useSampleDetail(id: string) {
   return useQuery({ queryKey: sampleKey(id), queryFn: () => api.get<QualitySampleDetail>(`/api/v1/quality/samples/${encodeURIComponent(id)}`) });
@@ -195,17 +205,36 @@ export function ReviewTags({ review }: { review: QualityReview }) {
 /** 触屏上切换钮加高到 44px，鼠标下保持紧凑 */
 export const TOUCH_TOGGLE = "pointer-coarse:min-h-11 pointer-coarse:px-3";
 
-/** 近 7 天 / 近 30 天 */
-export function DaysToggle({ days, onChange }: { days: QualityDays; onChange: (d: QualityDays) => void }) {
+/** 近 1 周 / 近 4 周 */
+export function WeeksToggle({ weeks, onChange }: { weeks: QualityWeeks; onChange: (w: QualityWeeks) => void }) {
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={String(days)} onValueChange={(v) => v && onChange(v === "30" ? 30 : 7)} aria-label="时间范围">
-      <ToggleGroupItem value="7" className={TOUCH_TOGGLE}>
-        近 7 天
+    <ToggleGroup type="single" variant="outline" size="sm" value={String(weeks)} onValueChange={(v) => v && onChange(v === "4" ? 4 : 1)} aria-label="时间范围">
+      <ToggleGroupItem value="1" className={TOUCH_TOGGLE}>
+        近 1 周
       </ToggleGroupItem>
-      <ToggleGroupItem value="30" className={TOUCH_TOGGLE}>
-        近 30 天
+      <ToggleGroupItem value="4" className={TOUCH_TOGGLE}>
+        近 4 周
       </ToggleGroupItem>
     </ToggleGroup>
+  );
+}
+
+/** 抽样来源：随机抽样不标，重点抽查写原因 */
+export function SourceTag({ item }: { item: Pick<QualitySampleItem, "source" | "focusReason"> }) {
+  if (item.source !== "focus") return null;
+  return <Tag tone="warn">重点抽查{item.focusReason ? ` · ${FOCUS_REASON_LABEL[item.focusReason]}` : ""}</Tag>;
+}
+
+/** 被抽对象的称呼：成员名，被抽的是 AI 时写「AI · 店铺」 */
+export const subjectName = (item: Pick<QualitySampleItem, "subject" | "memberName">) => (item.subject === "ai" ? "AI 自动回复" : (item.memberName ?? "成员已不在团队"));
+
+/** 页签名后的数字：0 不显示 */
+export function TabCount({ n, label }: { n: number | undefined; label: string }) {
+  if (!n) return null;
+  return (
+    <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-(--semantic-color-text-link) tabular-nums" aria-label={`${n} ${label}`}>
+      {n}
+    </span>
   );
 }
 

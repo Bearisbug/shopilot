@@ -109,10 +109,10 @@ function Choice<T extends string>({
 }
 
 const ATTRIBUTION_HINT: Record<QualityAttribution, string> = {
-  person: "记在这位客服名下，客服在「我的质检」里会看到",
-  team: "记成团队问题，不记在个人名下",
-  knowledge: "问答错了或缺了，去知识库改；不记在个人名下",
-  ai: "AI 发出或客服原样发出的 AI 草稿答错，记给 AI；不记在个人名下",
+  person: "记在这位客服名下，保存后通知客服并附上说明",
+  team: "记成团队问题，不记在个人名下，不自动通知",
+  knowledge: "保存后生成一条学习任务进知识库审核；不记在个人名下",
+  ai: "保存后记进 AI 问题清单并通知管理员；客服原样发出的 AI 草稿只给客服一条提示，不记在个人名下",
 };
 
 export function ReviewForm({

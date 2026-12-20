@@ -1,50 +1,75 @@
 "use client";
 
-// 「概览」页签（FLOW-QUALITY、REQ-OPS-001）：事实正确率、待复核、平台规则确认违规、没有依据四个数，按人（按姓名排、不排名）与按天两块。
-// 正确率 = 答对 /（答对 + 答错）；没复核、没初判、没有依据的样本不算合格，不进正确率；还没有可算的样本时显示「—」。
-// 按人那块有七列：面板够宽时是表格，窄了改成每人一块、六个数各带列名，不用横向滚。
+// 「概览」页签（FLOW-QUALITY、REQ-OPS-001）：按会话段结束的那一周看，默认最近抽过的一周，可换别的周（?week=）。
+// 四个数：合格率（只算随机抽样）、待复核（随机与重点分开）、平台规则命中（客服、AI、没人回复分开）、没有依据；
+// 再往下是复核进度（按每段 1.5 分钟估工时）、AI 对人工（近 4 周随机抽样，带 95% 区间）、该谁改的归属分布、近 4 周、按人（按姓名排、不排名）、AI 问题清单。
+// 合格率 = 答对 /（答对 + 答错）；没复核、没初判、没有依据、重点抽查的样本都不进；还没有可算的样本时显示「—」。
 // 表格行多时只在自己的包裹层里纵向滚，列头吸顶、第一列吸左（RESP-033）。
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { zhCN } from "date-fns/locale";
-import { CalendarIcon, CircleCheckIcon, CircleHelpIcon, ClipboardListIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
+import { BotIcon, CalendarRangeIcon, CheckIcon, CircleCheckIcon, CircleHelpIcon, ClipboardListIcon, ScaleIcon, TimerIcon, TriangleAlertIcon, UsersIcon, WrenchIcon } from "lucide-react";
 import { useId } from "react";
-import type { QualityMemberRow, QualityOverview } from "@/contracts/quality";
+import { toast } from "sonner";
+import {
+  ATTRIBUTIONS,
+  ATTRIBUTION_LABEL,
+  REPLY_SOURCE_LABEL,
+  type QualityAiIssue,
+  type QualityAiIssueList,
+  type QualityMemberRow,
+  type QualityOverview,
+  type QualityRateBand,
+} from "@/contracts/quality";
 import { EmptyState, ErrorState } from "@/components/shell/page";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
+import { api, errorText, newKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { DaysToggle, SURFACE, SectionHeader, StatStrip, StatStripSkeleton, pct, skeletonBar, useQualityParams } from "./quality-parts";
+import { SURFACE, SectionHeader, StatStrip, StatStripSkeleton, pct, qualityKey, skeletonBar, useQualityParams } from "./quality-parts";
 
-const dayText = (day: string) => format(parseISO(day), "M 月 d 日 EEE", { locale: zhCN });
+const weekText = (week: string) => `${format(parseISO(week), "M 月 d 日")}这周`;
+const rangeText = (from: string, to: string) => `${format(parseISO(from), "M 月 d 日")} 至 ${format(parseISO(to), "M 月 d 日")}`;
 
 const STATS = "sm:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))]";
-const TABLES = "grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]";
+const PAIR = "grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]";
 const PANEL = "grid grid-cols-[minmax(0,1fr)] gap-4 p-4 md:p-5";
 
 export function OverviewTab() {
-  const { days, update } = useQualityParams();
+  const { week, update } = useQualityParams();
   const q = useQuery({
-    queryKey: ["quality", "overview", days],
-    queryFn: () => api.get<QualityOverview>(`/api/v1/quality/overview?days=${days}`),
+    queryKey: ["quality", "overview", week],
+    queryFn: () => api.get<QualityOverview>(`/api/v1/quality/overview${week ? `?week=${encodeURIComponent(week)}` : ""}`),
     placeholderData: keepPreviousData,
   });
   const d = q.data;
+  const weeks = d ? [...new Set([d.week, ...d.weeksAvailable])].sort((a, b) => b.localeCompare(a)) : [];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <p className="flex min-w-0 flex-1 basis-64 flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {d && <span className="text-foreground">{d.scopeLabel}</span>}
-          {d && (
-            <span className="text-foreground tabular-nums">
-              {d.from} 至 {d.to}
-            </span>
-          )}
-          <span>没复核、没初判、没有依据的样本不算合格，不进正确率</span>
+          {d && <span className="text-foreground tabular-nums">{rangeText(d.week, d.weekEnd)}</span>}
+          <span>按会话段结束的那一周算；合格率只算随机抽样，重点抽查只用来找问题</span>
         </p>
-        <DaysToggle days={days} onChange={(n) => update({ days: n === 7 ? null : String(n) })} />
+        {d && weeks.length > 1 && (
+          <Select value={d.week} onValueChange={(v) => update({ week: v === weeks[0] ? null : v })}>
+            <SelectTrigger size="sm" aria-label="看哪一周" className="pointer-coarse:min-h-11">
+              <CalendarRangeIcon aria-hidden />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {weeks.map((w) => (
+                <SelectItem key={w} value={w}>
+                  {weekText(w)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {q.isError && !d ? (
@@ -54,18 +79,18 @@ export function OverviewTab() {
       ) : !d ? (
         <OverviewSkeleton />
       ) : (
-        // 换时间范围时旧数字留在原位、压淡，新数据到了直接换；后台刷新不动透明度
+        // 换周时旧数字留在原位、压淡，新数据到了直接换；后台刷新不动透明度
         <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", q.isPlaceholderData && "opacity-60")} aria-busy={q.isPlaceholderData}>
           <StatStrip
             label="质检概览"
             className={STATS}
             items={[
               {
-                label: "事实正确率",
+                label: "事实正确合格率",
                 icon: CircleCheckIcon,
                 hue: "green",
                 value: d.correctRate === null ? "—" : pct(d.correctRate),
-                note: d.correctRate === null ? "还没有复核过有依据的样本" : `答对 ${d.totals.correct} / 有依据 ${d.totals.correct + d.totals.incorrect} 段`,
+                note: d.correctRate === null ? "还没有复核过有依据的随机样本" : `随机抽样答对 ${d.totals.correct} / 有依据 ${d.totals.correct + d.totals.incorrect} 段`,
               },
               {
                 label: "待复核",
@@ -73,33 +98,127 @@ export function OverviewTab() {
                 hue: "orange",
                 value: d.totals.pending,
                 tone: d.totals.pending > 0 ? "warn" : undefined,
-                note: `其中 AI 初判不合格 ${d.totals.pendingAiFail}、未检 ${d.totals.pendingUnchecked}`,
+                note: `随机 ${d.totals.pendingRandom} 段 · 重点抽查 ${d.totals.pendingFocus} 段`,
               },
               {
-                label: "平台规则确认违规",
+                label: "平台规则命中",
                 icon: TriangleAlertIcon,
                 hue: "red",
-                value: d.totals.ruleConfirmed,
-                tone: d.totals.ruleConfirmed > 0 ? "error" : undefined,
-                note: `命中 ${d.totals.ruleHitSamples} 段，误判 ${d.totals.ruleDismissed}`,
+                value: d.totals.ruleHits,
+                tone: d.totals.ruleHits > 0 ? "error" : undefined,
+                note: `客服 ${d.totals.ruleHitsAgent} · AI ${d.totals.ruleHitsAi} · 没人回复 ${d.totals.ruleHitsNone}；未关闭 ${d.totals.ruleHitsOpen}`,
               },
-              { label: "没有依据", icon: CircleHelpIcon, value: d.totals.noBasis, note: "复核判不了的段，不进正确率" },
+              { label: "没有依据", icon: CircleHelpIcon, value: d.totals.noBasis, note: "复核判不了的段，不进合格率" },
             ]}
           />
 
-          {d.totals.sampled === 0 ? (
-            <div className={SURFACE}>
-              <EmptyState icon={ClipboardListIcon} title="这段时间没有抽到会话" description={`每人每天抽 ${d.sampling.perPerson} 段、全队最多 ${d.sampling.teamCap} 段；某天结束满 ${d.sampling.settleHours} 小时后才抽那天的会话段。`} />
-            </div>
-          ) : (
-            <div className={TABLES}>
-              <MembersPanel rows={d.members} />
-              <DailyPanel rows={d.daily} />
-            </div>
-          )}
+          <div className={PAIR}>
+            <ProgressPanel d={d} />
+            <ComparePanel d={d.aiVsHuman} />
+          </div>
+          <div className={PAIR}>
+            <AttributionPanel counts={d.attribution} />
+            <WeeklyPanel rows={d.weekly} />
+          </div>
+          {d.members.length > 0 && <MembersPanel rows={d.members} />}
+          <AiIssuesPanel open={d.aiIssuesOpen} />
         </div>
       )}
     </div>
+  );
+}
+
+function ProgressPanel({ d }: { d: QualityOverview }) {
+  const { sampled, reviewed, cap, minutes } = d.progress;
+  const s = d.sampling;
+  return (
+    <section className={cn(SURFACE, PANEL)}>
+      <SectionHeader icon={TimerIcon} hue="blue" title="复核进度" description="每周一中午抽好上一周；重点抽查在复核上限内补进来" />
+      {sampled === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          这一周没有抽到会话。每名客服、每家店的 AI 每周各抽 {s.perPerson} 段；一周结束满 {s.settleHours} 小时后才抽。
+        </p>
+      ) : (
+        <>
+          <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">
+            {reviewed} <span className="text-base font-normal text-muted-foreground">/ 抽中 {sampled} 段</span>
+          </p>
+          <div className="h-2 overflow-hidden rounded-(--semantic-radius-pill) bg-muted" role="progressbar" aria-label="复核进度" aria-valuemin={0} aria-valuemax={sampled} aria-valuenow={reviewed}>
+            <div className="h-full rounded-(--semantic-radius-pill) bg-(--semantic-color-action-primary)" style={{ width: `${Math.min(100, (reviewed / sampled) * 100)}%` }} />
+          </div>
+          <p className="text-sm text-pretty text-muted-foreground">
+            每名客服 {s.perPerson} 段、每家店的 AI {s.aiPerShop} 段随机抽；这周复核上限 {cap} 段（每位复核人 {s.reviewerCap} 段）。按一段 1.5 分钟估，这周约 {Math.round((minutes / 60) * 10) / 10} 小时。
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function BandRow({ name, icon: Icon, band }: { name: string; icon: typeof BotIcon; band: QualityRateBand }) {
+  return (
+    <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3">
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        <Icon aria-hidden className="size-3.5 text-muted-foreground" />
+        {name}
+      </span>
+      <div className="relative h-2 rounded-(--semantic-radius-pill) bg-muted" aria-hidden>
+        {band.total > 0 && (
+          <>
+            <div className="absolute inset-y-0 rounded-(--semantic-radius-pill) bg-(--semantic-color-action-primary)/35" style={{ left: `${band.low * 100}%`, right: `${100 - band.high * 100}%` }} />
+            <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-(--semantic-color-action-primary)" style={{ left: `${(band.rate ?? 0) * 100}%` }} />
+          </>
+        )}
+      </div>
+      <span className="text-sm tabular-nums">
+        {band.rate === null ? "—" : pct(band.rate)}
+        <span className="ms-1 text-xs text-muted-foreground">
+          {band.pass}/{band.total}
+        </span>
+        {band.total > 0 && <span className="sr-only">，95% 区间 {pct(band.low)} 至 {pct(band.high)}</span>}
+      </span>
+    </div>
+  );
+}
+
+function ComparePanel({ d }: { d: QualityOverview["aiVsHuman"] }) {
+  const verdict =
+    d.ai.total === 0 || d.human.total === 0
+      ? "有一边还没有复核过的随机样本，先不比。"
+      : d.overlap
+        ? "两边的可信区间重叠，样本还不够分出高低。"
+        : (d.ai.rate ?? 0) > (d.human.rate ?? 0)
+          ? "AI 比人工答得准，两边区间不重叠。"
+          : "AI 不如人工，两边区间不重叠。";
+  return (
+    <section className={cn(SURFACE, PANEL)}>
+      <SectionHeader icon={ScaleIcon} hue="purple" title="AI 对人工" description={`近 ${d.weeks} 周 · 事实正确 · 只用随机抽样；AI 含客服原样发出的 AI 草稿，改后发出的不进对比`} />
+      <div className="grid gap-3">
+        <BandRow name="AI" icon={BotIcon} band={d.ai} />
+        <BandRow name="人工" icon={UsersIcon} band={d.human} />
+      </div>
+      <p className="text-sm text-pretty text-muted-foreground">{verdict}浅色条是 95% 可信区间，样本越少越宽。</p>
+    </section>
+  );
+}
+
+function AttributionPanel({ counts }: { counts: QualityOverview["attribution"] }) {
+  const total = ATTRIBUTIONS.reduce((n, a) => n + counts[a], 0);
+  return (
+    <section className={cn(SURFACE, PANEL)}>
+      <SectionHeader icon={WrenchIcon} hue="orange" title="确认的问题该谁改" description={`这一周复核为答错 ${total} 段（含重点抽查）`} />
+      <ul className="grid gap-2.5">
+        {ATTRIBUTIONS.map((a) => (
+          <li key={a} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2rem] items-center gap-3 text-sm">
+            <span className="truncate">{ATTRIBUTION_LABEL[a]}</span>
+            <div className="h-2 rounded-(--semantic-radius-pill) bg-muted" aria-hidden>
+              <div className="h-full rounded-(--semantic-radius-pill) bg-(--semantic-color-action-primary)" style={{ width: total ? `${(counts[a] / total) * 100}%` : 0 }} />
+            </div>
+            <span className="text-right tabular-nums">{counts[a]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -124,21 +243,58 @@ function TableRegion({ caption, className, children }: { caption: string; classN
   );
 }
 
+function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
+  const sorted = [...rows].sort((a, b) => b.week.localeCompare(a.week));
+  return (
+    <section className={cn(SURFACE, PANEL)}>
+      <SectionHeader icon={CalendarRangeIcon} hue="green" title="近 4 周" description="按会话段结束的那一周算；合格率只算随机抽样" />
+      <TableRegion caption="近 4 周每周的平台规则命中与事实正确合格率，新的在前">
+        <TableHeader className={stickyHead}>
+          <TableRow>
+            <TableHead scope="col" className={stickyLeft}>
+              周
+            </TableHead>
+            <TableHead scope="col" className={num}>
+              平台规则命中
+            </TableHead>
+            <TableHead scope="col" className={num}>
+              事实正确合格率
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.map((r) => (
+            <TableRow key={r.week}>
+              <TableHead scope="row" className={cn(stickyLeft, "text-foreground tabular-nums")}>
+                {weekText(r.week)}
+              </TableHead>
+              <TableCell className={num}>{r.ruleHits}</TableCell>
+              <TableCell className={num}>
+                {r.judged ? pct(r.correct / r.judged) : "—"} <span className="text-xs text-muted-foreground">（{r.judged} 段）</span>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </TableRegion>
+    </section>
+  );
+}
+
 const MEMBER_COLS: Array<{ key: Exclude<keyof QualityMemberRow, "memberId" | "name">; label: string; alert?: boolean }> = [
   { key: "sampled", label: "抽检" },
   { key: "reviewed", label: "已复核" },
   { key: "correct", label: "答对" },
   { key: "incorrect", label: "答错", alert: true },
   { key: "noBasis", label: "没有依据" },
-  { key: "ruleConfirmed", label: "规则违规", alert: true },
+  { key: "ruleHits", label: "规则命中", alert: true },
 ];
 
 function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   return (
     <section className={cn(SURFACE, PANEL, "@container")}>
-      <SectionHeader icon={UsersIcon} hue="green" title="按人" description="按姓名排序，不排名；只有你和被抽到的本人看得到各自的结果" />
-      <TableRegion caption="按人统计的抽检与复核结果，按姓名排序" className="@max-xl:hidden">
+      <SectionHeader icon={UsersIcon} hue="green" title="按人" description="这一周 · 按姓名排序，不排名；只有你和本人看得到各自的结果；答对、答错只算随机抽样" />
+      <TableRegion caption="按人统计的抽检、复核结果与平台规则命中，按姓名排序" className="@max-xl:hidden">
         <TableHeader className={stickyHead}>
           <TableRow>
             <TableHead scope="col" className={stickyLeft}>
@@ -167,7 +323,7 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
         </TableBody>
       </TableRegion>
       {/* 面板不到 36rem 宽时七列排不下：每人一块，名字在上，六个数分三列、各带列名 */}
-      <ul className="grid divide-y divide-border @xl:hidden" aria-label="按人统计的抽检与复核结果，按姓名排序">
+      <ul className="grid divide-y divide-border @xl:hidden" aria-label="按人统计的抽检、复核结果与平台规则命中，按姓名排序">
         {sorted.map((m) => (
           <li key={m.memberId} className="grid gap-2 py-3 first:pt-0 last:pb-0">
             <p className="text-sm font-medium [overflow-wrap:anywhere]">{m.name}</p>
@@ -186,54 +342,81 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
   );
 }
 
-function DailyPanel({ rows }: { rows: QualityOverview["daily"] }) {
-  const sorted = [...rows].sort((a, b) => b.day.localeCompare(a.day));
+/** AI 问题清单：复核确认「AI 没按知识回答」记下的，管理员或组长处理后标已处理 */
+function AiIssuesPanel({ open }: { open: number }) {
+  const q = useQuery({ queryKey: ["quality", "ai-issues", "open"], queryFn: () => api.get<QualityAiIssueList>("/api/v1/quality/ai-issues?status=open") });
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={CalendarIcon} hue="green" title="按天" description="按会话段结束的日子算" />
-      <TableRegion caption="按天统计的抽中与已复核段数，新的在前">
-        <TableHeader className={stickyHead}>
-          <TableRow>
-            <TableHead scope="col" className={stickyLeft}>
-              日期
-            </TableHead>
-            <TableHead scope="col" className={num}>抽中</TableHead>
-            <TableHead scope="col" className={num}>已复核</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {sorted.map((r) => (
-            <TableRow key={r.day}>
-              <TableHead scope="row" className={cn(stickyLeft, "text-foreground tabular-nums")}>
-                {dayText(r.day)}
-              </TableHead>
-              <TableCell className={num}>{r.sampled}</TableCell>
-              <TableCell className={num}>{r.reviewed}</TableCell>
-            </TableRow>
+      <SectionHeader icon={BotIcon} hue="purple" title="AI 问题清单" description={`复核确认「AI 没按知识回答」时自动记一条；待处理 ${open} 条。改好接待设置或问答后标已处理`} />
+      {q.isError && !q.data ? (
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      ) : !q.data ? (
+        <Skeleton className={cn(skeletonBar, "h-16 w-full")} />
+      ) : q.data.items.length === 0 ? (
+        <EmptyState icon={CheckIcon} title="没有待处理的 AI 问题" description="复核时选「AI 没按知识回答」的会话会记在这里。" />
+      ) : (
+        <ul className="grid divide-y divide-border">
+          {q.data.items.map((i) => (
+            <li key={i.id} className="py-3 first:pt-0 last:pb-0">
+              <IssueRow issue={i} />
+            </li>
           ))}
-        </TableBody>
-      </TableRegion>
+        </ul>
+      )}
     </section>
   );
 }
 
-/** 概览加载态：四个数与两块明细，和真实版面对位 */
+function IssueRow({ issue }: { issue: QualityAiIssue }) {
+  const qc = useQueryClient();
+  const resolve = useMutation({
+    mutationFn: () => api.post<QualityAiIssue>(`/api/v1/quality/ai-issues/${encodeURIComponent(issue.id)}/resolve`, {}, newKey()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qualityKey });
+      toast.success("已标成已处理");
+    },
+    onError: (e) => {
+      qc.invalidateQueries({ queryKey: qualityKey });
+      toast.error("没有标上", { description: errorText(e) });
+    },
+  });
+  return (
+    <article className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5" aria-label={`${issue.shop.name} 的 AI 问题`}>
+      <p className="text-sm font-medium [overflow-wrap:anywhere]">
+        {issue.buyerName} · {issue.shop.name}
+        {issue.replySource && <span className="ms-2 text-xs font-normal text-muted-foreground">{REPLY_SOURCE_LABEL[issue.replySource]}</span>}
+      </p>
+      <Button type="button" variant="outline" size="sm" className="row-span-3 pointer-coarse:min-h-11" aria-disabled={resolve.isPending || undefined} onClick={() => !resolve.isPending && resolve.mutate()}>
+        {resolve.isPending && <Spinner />}
+        已处理
+      </Button>
+      {issue.question && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">买家：{issue.question}</p>}
+      {issue.reply && <p className="text-sm [overflow-wrap:anywhere]">AI：{issue.reply}</p>}
+      {issue.note && (
+        <p className="col-span-full text-sm text-pretty [overflow-wrap:anywhere]">
+          <span className="font-medium">{issue.createdByName} 的说明：</span>
+          {issue.note}
+        </p>
+      )}
+    </article>
+  );
+}
+
+/** 概览加载态：四个数与两行面板，和真实版面对位 */
 function OverviewSkeleton() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4" aria-busy="true" aria-label="正在加载质检概览">
       <StatStripSkeleton n={4} className={STATS} />
-      <div className={TABLES} aria-hidden>
-        {[6, 5].map((rows, i) => (
-          <div key={i} className={cn(SURFACE, PANEL)}>
-            <Skeleton className={cn(skeletonBar, "h-6 w-24")} />
-            <div className="grid gap-2">
-              {Array.from({ length: rows }, (_, j) => (
-                <Skeleton key={j} className={cn(skeletonBar, "h-9 w-full")} />
-              ))}
+      {[0, 1].map((row) => (
+        <div key={row} className={PAIR} aria-hidden>
+          {[0, 1].map((i) => (
+            <div key={i} className={cn(SURFACE, PANEL)}>
+              <Skeleton className={cn(skeletonBar, "h-6 w-32")} />
+              <Skeleton className={cn(skeletonBar, "h-16 w-full")} />
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
