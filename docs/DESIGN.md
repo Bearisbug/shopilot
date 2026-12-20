@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.67 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-FEISHU-CARD、FLOW-WB-PRODUCT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE、FLOW-TICKET-FORWARD、FLOW-DRAFT-COMPARE、FLOW-TODAY、API-KB-023、API-CONV-012、API-DASH-001、API-DASH-006 | 按代码列出链路用到的 69 个接口会返回的错误，链路卡补上对应分支，纠正两处删除接口误写的幂等和翻译超时的错误类型 | 文档 |
 | 2026-12-20 | v1.66 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-FEISHU-CARD | 链路卡的失败与并发分支补上指向非功能需求和竞态表的依据，非功能需求补资料入库与删除重试两条，竞态表补改卡期间卡被下架一条 | 文档 |
 | 2026-12-16 | v1.65 | FLOW-PRODUCT-DICT、FLOW-VOC、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductSkuBinding、API-KB-020、API-KB-022、API-KB-046、API-KB-047、API-VOC-001 | 买家之声按日期比较使用场景并追溯需求，关联商品时分清产品、颜色和系列 | 功能、缺陷修复 |
 | 2026-12-16 | v1.64 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、REQ-KB-007、REQ-OPS-002、API-KB-046、API-KB-047、API-VOC-001、ENT-ProductSkuBinding | 管理员把店铺卖家 SKU 关联到已有产品，买家之声重算历史并解释未识别的原因 | 功能、缺陷修复 |
@@ -222,6 +223,7 @@
 - **上游**：—
 - **下游**：FLOW-KB-MANAGE、FLOW-KB-QA-REVIEW、FLOW-AI-DRAFT
 - **守住的不变量**：INV-KB-001、INV-KB-003
+- **不在本链路的错误**：/errors/forbidden、/errors/not-found
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -326,6 +328,7 @@
 - **上游**：FLOW-KB-INGEST
 - **下游**：FLOW-AI-DRAFT
 - **守住的不变量**：INV-KB-002、INV-KB-003
+- **不在本链路的错误**：/errors/forbidden、/errors/expired
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -382,6 +385,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 失败 | 删除还被问答关联的产品 | 409 `/errors/conflict`〔提示：有 N 条问答关联这个产品〕 | `/errors/conflict`；API-KB-023；INV-KB-005 | TC-KB-044 |
+| 失败 | 产品已被别人删除 | 404 `/errors/not-found` | `/errors/not-found`；API-KB-022；API-KB-023 | 无用例 |
 | 边界 | 删除没被关联的产品 | 去掉关联，若还有相符的物料编码则恢复自动对应 | 字段 product_listing.product_id；API-KB-023 | TC-KB-044 |
 | 边界 | 想改物料编码 | 不能改，要删了重新导入 | API-KB-022 | 无用例 |
 | 边界 | 同一款有多个颜色 | 改产品系列和类目后各色共用，颜色仍按店铺和编码分开 | API-KB-022 | TC-KB-102 |
@@ -494,6 +498,7 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
+| 失败 | 问答已被别人删除 | 404 `/errors/not-found` | `/errors/not-found`；API-KB-017 | 无用例 |
 | 边界 | 删除别的候选指向的问答 | 那些候选的疑似重复标记清掉 | 字段 knowledge_qa.duplicate_of；API-KB-017 | 无用例 |
 
 #### 待决策
@@ -508,6 +513,7 @@
 - **上游**：FLOW-PRODUCT-DICT
 - **下游**：FLOW-AI-DRAFT、FLOW-KB-CARD
 - **守住的不变量**：INV-KB-004、INV-KB-006
+- **不在本链路的错误**：/errors/forbidden
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -575,6 +581,7 @@
 | 边界 | 驳回 | 状态改为已驳回，可写原因 | 迁移 ENT-KnowledgeQa pending→rejected | TC-KB-052 |
 | 并发 | 两人同时审同一条 | 后到的 409 `/errors/conflict` | `/errors/conflict`；INV-KB-006 | TC-KB-052 |
 | 失败 | 审核通过时其他语言回复同一语言出现两次 | 422 `/errors/validation`〔提示：同一种语言只能有一个版本〕 | `/errors/validation`；API-KB-018 | 无用例 |
+| 失败 | 候选已被删除，或重新整理时删掉了旧候选 | 404 `/errors/not-found` | `/errors/not-found`；API-KB-018；API-KB-019 | 无用例 |
 
 ##### S6 提示关掉资料
 
@@ -594,6 +601,7 @@
 - **上游**：FLOW-KB-INGEST、FLOW-PRODUCT-DICT
 - **下游**：FLOW-AI-DRAFT
 - **守住的不变量**：INV-KB-006
+- **不在本链路的错误**：/errors/forbidden
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -655,6 +663,7 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 卡还没保存 | 只在这次测试里生效，结果标出用没用到它 | API-KB-012；ADR-017 | TC-KB-058 |
 | 失败 | 一分钟内测试超过 20 次 | 429 `/errors/rate-limited` | `/errors/rate-limited`；API-KB-012 | 无用例 |
+| 失败 | AI 出错或超时 | 502 `/errors/ai-unavailable` | `/errors/ai-unavailable`；API-KB-012 | 无用例 |
 
 ##### S4 生成向量
 
@@ -722,6 +731,7 @@
 - **上游**：FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
 - **下游**：FLOW-AI-CARD
 - **守住的不变量**：INV-KB-007、INV-KB-008
+- **不在本链路的错误**：/errors/forbidden
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -946,7 +956,9 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 任务带要改的卡 | 写明改哪张卡第几版，发布写新版本 | API-KB-041；字段 learning_task.target_card_id | TC-KB-075 |
-| 失败 | 复测后卡又被改过 | 409 `retest_required`，重新复测后才能发布 | `/errors/conflict`；API-KB-041 | TC-KB-075 |
+| 失败 | 复测后卡又被改过 | 409 `/errors/conflict`〔提示：要改的经验卡在复测后被改过，请重新复测〕 | `/errors/conflict`；API-KB-041 | TC-KB-075 |
+| 失败 | 复测时 AI 出错或超时 | 502 `/errors/ai-unavailable` | `/errors/ai-unavailable`；API-KB-040 | 无用例 |
+| 失败 | 同一商户一分钟内复测超过 10 次 | 429 `/errors/rate-limited`〔提示：每分钟最多复测 10 次〕 | `/errors/rate-limited`；API-KB-040 | 无用例 |
 | 边界 | 体检任务 | 标「按卡体检」，原始消息是代表性用例 | 字段 learning_task.kind | TC-KB-072 |
 
 ##### S6 体检记录
@@ -991,6 +1003,7 @@
 - **上游**：FLOW-AI-CARD、FLOW-DRAFT-COMPARE
 - **下游**：FLOW-KB-CARD、FLOW-KB-LEARN
 - **守住的不变量**：INV-KB-008、INV-KB-009、INV-KB-010
+- **不在本链路的错误**：/errors/not-found、/errors/validation、/errors/not-allowed
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1132,6 +1145,7 @@
 - **上游**：FLOW-INBOUND、FLOW-PRODUCT-DICT、FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW
 - **下游**：FLOW-WB-HANDLE、FLOW-FEISHU-CARD、FLOW-DRAFT-COMPARE、FLOW-AI-CARD、FLOW-KB-LEARN
 - **守住的不变量**：INV-KB-002、INV-KB-004、INV-AI-001
+- **不在本链路的错误**：/errors/not-found、/errors/validation
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1225,6 +1239,7 @@
 - **上游**：FLOW-AI-DRAFT、FLOW-KB-CARD
 - **下游**：FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
 - **守住的不变量**：INV-AI-001
+- **不在本链路的错误**：/errors/forbidden、/errors/not-found、/errors/duplicate、/errors/not-allowed、/errors/validation
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1350,6 +1365,7 @@
 - **上游**：FLOW-INBOUND、FLOW-AI-DRAFT、FLOW-FEISHU-SETUP、FLOW-TEAM、FLOW-WB-HANDLE
 - **下游**：FLOW-WB-HANDLE
 - **守住的不变量**：INV-FEISHU-003、INV-FEISHU-002
+- **不在本链路的错误**：/errors/not-allowed、/errors/validation、/errors/platform-credentials、/errors/platform、/errors/platform-timeout
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1422,7 +1438,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 失败 | 平台拒绝 | 消息标发送失败，可重试 | 迁移 ENT-Message sending→failed「platform_error」；`/errors/platform` | 无用例 |
-| 失败 | 平台 10 秒没响应 | 消息标发送失败，先刷新确认再重试 | 迁移 ENT-Message sending→failed「timeout」；`/errors/platform-timeout` | 无用例 |
+| 失败 | 平台 10 秒没响应 | 504 `/errors/platform-timeout`，消息标发送失败〔提示：先刷新确认再重试〕 | 迁移 ENT-Message sending→failed「timeout」；`/errors/platform-timeout` | 无用例 |
 | 边界 | 发出的商品卡 | 时间线显示图、名与价格，取自商品目录 | 字段 message.payload | TC-CONV-061 |
 
 #### 待决策
@@ -1437,6 +1453,7 @@
 - **上游**：FLOW-WB-HANDLE
 - **下游**：—
 - **守住的不变量**：—
+- **不在本链路的错误**：/errors/not-found、/errors/conflict、/errors/too-large、/errors/unsupported-type、/errors/validation、/errors/ai-unavailable
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1515,6 +1532,8 @@
 | 边界 | Shopee 会话提交 MOV（含后缀 .mp4 的 QuickTime 文件） | 受理，照常传到 Shopee 发出 | API-CONV-007 | TC-CONV-079 |
 | 失败 | Shopee 会话提交 WebM 视频 | 415 `/errors/unsupported-type`〔提示：Shopee 只能发 MP4、MOV 视频〕 | `/errors/unsupported-type`；API-CONV-007 | TC-CONV-079 |
 | 失败 | Shopee 会话提交超过 30 MB 的视频 | 413 `/errors/too-large`〔提示：Shopee 视频不能超过 30 MB〕 | `/errors/too-large`；API-CONV-007 | TC-CONV-079 |
+| 失败 | 平台拒收图片 | 502 `/errors/platform`，图片存成失败气泡 | `/errors/platform`；API-CONV-007 | 无用例 |
+| 失败 | 发图片时平台 10 秒没响应 | 504 `/errors/platform-timeout`，图片存成失败气泡 | `/errors/platform-timeout`；API-CONV-007 | 无用例 |
 
 ##### S5 传视频到平台
 
@@ -1549,6 +1568,7 @@
 - **上游**：FLOW-WB-HANDLE
 - **下游**：—
 - **守住的不变量**：—
+- **不在本链路的错误**：/errors/forbidden、/errors/not-found、/errors/conflict、/errors/not-allowed、/errors/ai-unavailable
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1588,7 +1608,8 @@
 | 边界 | 切到「不翻译」或清空输入框 | 预览消失，不预翻译 | API-CONV-012 | TC-CONV-069 |
 | 边界 | 插入了语言版本的快捷回复 | 本条不翻译，不预翻译 | API-RCP-008 | 无用例 |
 | 边界 | 文字超过 2,000 字 | 不预翻译，发送时由服务端翻译 | API-CONV-007 | 无用例 |
-| 失败 | 翻译服务报错或超时 | 保留原文和目标语言，提示预翻译没成功、发送时再翻译。可手动重试 | `/errors/ai-unavailable`；API-CONV-012 | TC-CONV-100 |
+| 失败 | 翻译服务报错 | 502 `/errors/ai-unavailable`，保留原文和目标语言，可重试〔提示：预翻译没成功，发送时再翻译〕 | `/errors/ai-unavailable`；API-CONV-012 | TC-CONV-100 |
+| 失败 | 翻译服务超时 | 504 `/errors/platform-timeout`，保留原文和语言，可重试〔提示：预翻译没成功，发送时再翻译〕 | `/errors/platform-timeout`；API-CONV-012 | 无用例 |
 | 边界 | 重试途中修改文字或改选语言 | 取消旧预览。改回原文也只显示当前请求的状态 | API-CONV-012 | TC-CONV-101 |
 | 边界 | 只增减首尾空格 | 预览不重新请求。失败后点一次重试，只请求一次 | API-CONV-012 | TC-CONV-103 |
 
@@ -1610,6 +1631,7 @@
 | 失败 | 带了译文却没选目标语言，或不是文字消息 | 422 `/errors/validation` | `/errors/validation`；API-CONV-007 | TC-CONV-071 |
 | 失败 | 译文为空或超过 2,000 字 | 422 `/errors/validation` | `/errors/validation`；API-CONV-007 | TC-CONV-071 |
 | 失败 | 译文超过店铺字数上限 | 422 `/errors/validation` | `/errors/validation`；API-CONV-007 | 不测：代码仓 pretranslate.test.ts 覆盖 |
+| 失败 | 服务端同步翻译也失败 | 502 `/errors/ai-unavailable`〔提示：翻译暂时不可用，可以直接发送原文或稍后再试〕 | `/errors/ai-unavailable`；API-CONV-007 | 无用例 |
 
 #### 待决策
 
@@ -1623,6 +1645,7 @@
 - **上游**：FLOW-WB-HANDLE
 - **下游**：—
 - **守住的不变量**：—
+- **不在本链路的错误**：/errors/not-found、/errors/conflict、/errors/not-allowed、/errors/too-large、/errors/unsupported-type、/errors/platform
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1661,6 +1684,8 @@
 | 失败 | 飞书应用凭证已失效 | 按钮置灰，提示管理员重新连接 | 字段 feishu_integration.status；`/errors/not-allowed` | 无用例 |
 | 失败 | 群机器人接法一个群都没设 | 按钮置灰，提示先添加群机器人 | 字段 feishu_target.kind；`/errors/not-allowed` | 无用例 |
 | 失败 | 取机器人所在的群时飞书报错 | 502 `/errors/platform`〔提示：取不到机器人所在的群〕 | `/errors/platform`；API-TKT-009 | 不测：飞书替身的群列表不会出错 |
+| 失败 | 取群时飞书 10 秒没响应 | 504 `/errors/platform-timeout` | `/errors/platform-timeout`；API-TKT-009 | 无用例 |
+| 失败 | 飞书不认应用凭证 | 422 `/errors/platform-credentials`，接法标为失效 | `/errors/platform-credentials`；API-TKT-009 | 无用例 |
 | 边界 | 店铺单独设了群 | 预选店铺的群，没有就预选默认群 | 字段 feishu_target.shop_id；API-TKT-009 | TC-TKT-021 |
 
 ##### S2 选群发送
@@ -1670,6 +1695,8 @@
 | 失败 | 机器人已不在选的群里 | 422 `/errors/validation`〔提示：机器人不在这个群里〕 | `/errors/validation`；API-TKT-010 | 不测：飞书替身的群列表固定 |
 | 失败 | 选的群设置已被删除 | 422 `/errors/validation`〔提示：这个群设置已不存在〕 | `/errors/validation`；API-TKT-010 | 无用例 |
 | 失败 | 备注超过 200 字 | 422 `/errors/validation` | `/errors/validation`；API-TKT-010 | 无用例 |
+| 失败 | 按钮置灰时仍直接转发 | 409 `/errors/not-allowed` | `/errors/not-allowed`；API-TKT-010 | 无用例 |
+| 失败 | 工单已不在本人可见范围 | 404 `/errors/not-found` | `/errors/not-found`；API-TKT-010 | 无用例 |
 | 并发 | 双击发送 | 同一幂等键只转发一次 | 竞态「重复转发同一工单」；API-TKT-010 | 无用例 |
 
 ##### S3 构卡
@@ -1693,7 +1720,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 当前商户不是卡片所属商户 | 先切到该商户再显示工单，地址里去掉商户参数 | API-AUTH-007 | TC-TKT-023 |
-| 失败 | 本人不是该商户的启用成员 | 显示「看不到这张工单」，当前商户不变 | `/errors/forbidden`；API-AUTH-007 | TC-TKT-023 |
+| 失败 | 本人不是该商户的启用成员 | 403 `/errors/forbidden`，当前商户不变〔提示：看不到这张工单〕 | `/errors/forbidden`；API-AUTH-007 | TC-TKT-023 |
 | 边界 | 没登录 | 先登录，登录后回到卡片链接 | API-AUTH-002 | 无用例 |
 
 #### 待决策
@@ -1792,6 +1819,7 @@
 - **上游**：FLOW-AI-DRAFT、FLOW-WB-HANDLE
 - **下游**：FLOW-DASHBOARD、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW
 - **守住的不变量**：—
+- **不在本链路的错误**：/errors/forbidden
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -1880,6 +1908,7 @@
 - **上游**：FLOW-LOGIN
 - **下游**：FLOW-WB-HANDLE、FLOW-TICKET
 - **守住的不变量**：—
+- **不在本链路的错误**：/errors/unauthenticated
 
 | 步骤 | 位置 |
 | --- | --- |
@@ -3659,7 +3688,7 @@ erDiagram
 | `API-CONV-009` | `PATCH /api/v1/conversations/{id}/segment` | REQ-CONV-007 | `{ stage: presale\|insale\|aftersale\|unknown }` | 200 段 | — | 幂等 |
 | `API-CONV-010` | `POST /api/v1/files` | REQ-CONV-005、REQ-CONV-015 | multipart `file`（JPG / PNG / WebP ≤ 10 MB，或 MP4 / MOV / WebM ≤ 100 MB；按店铺平台的视频上限在发送时校验）；视频可带 `width`、`height`：浏览器读出的显示宽高，1–8,192 的整数，两个一起给，读不出就都不带；图片带了也不用，宽高从文件头读 | 201 `{ id, url, width, height, kind: image\|video }`；视频存 `file.kind = chat_video`，类型按文件头认，宽高存请求里给的值，没给为 null；发视频消息时宽高随文件写进消息 | 413 `/errors/too-large`；415 `/errors/unsupported-type`；422 `/errors/validation`（视频宽高不是 1–8,192 的整数，或只给了一个） | — |
 | `API-CONV-011` | `GET /api/v1/files/{id}` | REQ-CONV-005、REQ-ORD-006、REQ-SET-004、REQ-KB-002 | — | 文件流；按所属对象鉴权（知识库原文件要求 `knowledge.manage`）；PDF 与图片 `inline`，其余 `attachment` | — | `private, max-age=300` |
-| `API-CONV-012` | `POST /api/v1/translate` | REQ-CONV-008、REQ-CONV-016 | `{ text, target: ms\|en\|th\|vi\|id\|tl\|zh }` | 200 `{ text }` | 502 / 504 `/errors/ai-unavailable` | 可重试 |
+| `API-CONV-012` | `POST /api/v1/translate` | REQ-CONV-008、REQ-CONV-016 | `{ text, target: ms\|en\|th\|vi\|id\|tl\|zh }` | 200 `{ text }` | 502 `/errors/ai-unavailable`；504 `/errors/platform-timeout` | 可重试 |
 | `API-CONV-013` | `GET /api/v1/shops/{id}/coupons` | REQ-CONV-005 | — | `{ items[{ couponId, title, discount, endsAt }] }`（只返回可在聊天发送的券） | 409 `/errors/not-allowed`（Shopee 店） | no-store |
 | `API-CONV-014` | `GET /api/v1/quick-replies` | REQ-CONV-009 | `?stage=` | `{ items[{ id, title, stage, text, variants[{ lang, text }] }] }` | — | no-store |
 | `API-CONV-015` | `POST /api/v1/conversations/{id}/messages/{messageId}/retry` | REQ-CONV-005、REQ-AI-003 | — | 200 `{ message }` | 409 `/errors/conflict`（不是 failed） | 只对 `send_status=failed` 生效 |
@@ -3746,7 +3775,7 @@ erDiagram
 | `API-KB-020` | `GET /api/v1/products` | REQ-KB-007 | `?q=`（编码、名称、别名包含匹配，不分大小写） | `{ items[{ id, code, name, aliases[], series, category, listingCount, createdAt, updatedAt }], total, limit }`，按编码排序 | — | no-store |
 | `API-KB-021` | `POST /api/v1/products/import` | REQ-KB-007 | `{ text }`（每行 `编码,名称[,别名;别名]`，制表符分隔也可，≤ 20 万字符） | 200 `{ created, updated, skipped, errors[{ line, message }] }`；有新增或更新时排 `product.listing_sync`；审计 `EVT:products_imported` | 409 `/errors/not-allowed`（`code: too_many_rows` 超过 2,000 行；`product_limit` 超过 5,000 个） | 按编码新增或更新，重复导入结果相同 |
 | `API-KB-022` | `PATCH /api/v1/products/{id}` | REQ-KB-007 | `{ name?, aliases?, series?, category? }`（编码不能改，别名 ≤ 20 个） | 200 `{ product }`；审计 `EVT:product_updated` | — | 幂等 |
-| `API-KB-023` | `DELETE /api/v1/products/{id}` | REQ-KB-007 | — | 204；去掉关联并按物料编码重算；审计 `EVT:product_deleted` | 409 `/errors/conflict`（`code: product_in_use`，还有问答关联） | 幂等 |
+| `API-KB-023` | `DELETE /api/v1/products/{id}` | REQ-KB-007 | — | 204；去掉关联并按物料编码重算；审计 `EVT:product_deleted` | 409 `/errors/conflict`（`code: product_in_use`，还有问答关联） | 不幂等：再删已删除的产品返回 404 `/errors/not-found` |
 | `API-KB-024` | `GET /api/v1/products/unmapped` | REQ-KB-007 | — | `{ shops[{ shop, items[{ externalProductId, sku, name? }] }], total }`，按店分组，最多 500 条 | — | no-store |
 | `API-KB-025` | `POST /api/v1/products/listings/sync` | REQ-KB-007 | — | 202 `{ queuedShops }`，对已连接且有商品读取权限的店排 `product.listing_sync` | — | 任务单例，重复调用合并 |
 | `API-KB-046` | `GET /api/v1/products/sku-bindings` | REQ-KB-007 | 店铺、关键词、状态、偏移与条数 | 200 当前页、店铺、匹配总数和建议，区分已保存与建议颜色 | 422 筛选无效 | no-store |
@@ -3817,12 +3846,12 @@ Agent 运行视图（`API-KB-039`）：
 
 | ID | 方法 路径 | 实现 | 请求 | 响应 | 特有错误 | 幂等 / 缓存 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `API-DASH-001` | `GET /api/v1/dashboard` | REQ-DASH-001、REQ-DASH-002、REQ-DASH-003、REQ-DASH-005 | `?range=` 或 `?from=&to=`（默认本月），可选 `&format=csv`；`&shopId=` 待实现 | 现有看板全量指标；按店对比、首响分布、热力图、AI 占比、Agent 工作量、授权健康与知识积压待实现，字段见表下 | 403 `/errors/forbidden`；404 `/errors/not-found`；422 `/errors/validation` | no-store |
+| `API-DASH-001` | `GET /api/v1/dashboard` | REQ-DASH-001、REQ-DASH-002、REQ-DASH-003、REQ-DASH-005 | `?range=` 或 `?from=&to=`（默认本月），可选 `&format=csv`；`&shopId=` 待实现 | 现有看板全量指标；按店对比、首响分布、热力图、AI 占比、Agent 工作量、授权健康与知识积压待实现，字段见表下 | 403 `/errors/forbidden`；422 `/errors/validation` | no-store |
 | `API-DASH-002` | `GET /api/v1/dashboard/issues` | REQ-DASH-002、REQ-DASH-005 | 范围同 `API-DASH-001`（`shopId` 待实现）；`&view=all\|handoff&categoryId=` | `{ categoryId, categoryName, total, items[] }`，按段开始时间倒序最多 100 条 | 404 `/errors/not-found`（类别不属于本商户） | no-store |
 | `API-DASH-003` | `GET /api/v1/issue-categories` | REQ-DASH-002 | — | `{ items[{ id, name, builtin, segmentCount }] }` | — | no-store |
 | `API-DASH-004` | `POST /api/v1/issue-categories` | REQ-DASH-002 | `{ name(1..20 字) }` | 201 类别，排在「其他」之前 | 409 `/errors/duplicate`（`code: category_duplicate`）；409 `/errors/not-allowed`（`code: category_quota` 已满 30 个） | 幂等键 |
 | `API-DASH-005` | `PATCH /api/v1/issue-categories/{id}` | REQ-DASH-002 | `{ name(1..20 字) }` | 200 类别 | 409 `/errors/duplicate`；409 `/errors/not-allowed`（`code: builtin`，「其他」不能改名） | 幂等 |
-| `API-DASH-006` | `DELETE /api/v1/issue-categories/{id}` | REQ-DASH-002 | — | 200 `{ movedSegments }`：其中的会话段归入「其他」，不重新提取 | 409 `/errors/not-allowed`（`code: builtin`） | 幂等 |
+| `API-DASH-006` | `DELETE /api/v1/issue-categories/{id}` | REQ-DASH-002 | — | 200 `{ movedSegments }`：其中的会话段归入「其他」，不重新提取 | 409 `/errors/not-allowed`（`code: builtin`） | 不幂等：再删已删除的类别返回 404 `/errors/not-found` |
 | `API-DASH-007` | `GET /api/v1/dashboard/draft-reviews` | REQ-DASH-003、REQ-DASH-005 | 范围同 `API-DASH-001`（`shopId` 待实现）；`&kind=shadow\|assist&class=` | `{ kind, editClass, total, items[] }`，按草稿生成时间倒序最多 50 条 | 422 `/errors/validation` | no-store |
 | `API-DASH-008` | `GET /api/v1/today` | REQ-DASH-004 | —（按调用者角色与可见范围在请求时实时计算） | 按角色返回页头时间、待办三项、简报三句、店铺卡、指标与 AI 动态，结构见表下 | — | no-store |
 | `API-DASH-009` | `GET / PUT /api/v1/assessment-targets` | REQ-DASH-006 | `PUT` 传 `{ targets[{ platform, metric, targetValue }] }` | 返回两平台四项考核目标线、`suggestedValue` 与修改人时间，保存写 `EVT:assessment_target_updated` | 403 `/errors/forbidden`；422 `/errors/validation` | 幂等 |
@@ -3927,6 +3956,149 @@ Agent 运行视图（`API-KB-039`）：
 | `API-MOCK-009` | `POST /mock/erp/{path}` | REQ-MOCK-001 | 模拟商户自有系统的推送接收端，任何请求都回 200；把模拟应用的回调改到「别处」时用它，平台发的测试推送才能通过 |
 | `API-MOCK-010` | `GET/PUT /api/dev/knowledge-stub` | REQ-MOCK-002 | 检索替身（`KNOWLEDGE_MODE=stub`）：只管入库（文本类按 1,500 字切块、其余格式「替身解析：<文件名>」、上传即报索引完成）；`next: normal\|ingest_error`、`sticky`（否则用一次回到 normal）；GET 只返回 `next` 与 `sticky`，没有 `lastQuery`。出稿检索在本机与测试里照常查库，向量用替身向量（`embed.ts`：按字与相邻两字哈希到 1024 维，字面相近的文本向量也近，不出网） |
 | `API-MOCK-011` | `GET /api/dev/feishu`；页面 `/dev/outbox?tab=feishu` | REQ-MOCK-004 | 飞书投递记录（最近 100 条，最多 500）：卡种、状态、目标群、尝试次数、`message_id`、是否替身、失败原因与卡片 JSON；替身上传的图片 key 带着原图地址（上传的是图片字节时带 data URL），接口另返回 `images{ key: url }` 供页面显示；只在 `MOCK_PLATFORM=1` 时可用 |
+
+### 8.12 链路用到的端点错误
+
+下列端点在链路卡里有分支，错误按实现代码逐个核对。所有端点都可能返回的 401、每会话每分钟 600 次的 429、500、两步验证与 IP 白名单的 403 不重复列；403 `/errors/forbidden` 只在权限不含某个角色时列出。
+
+- **API-KB-001** 资料列表
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-KB-002** 上传资料
+  - 错误：403 /errors/forbidden、409 /errors/not-allowed、409 /errors/duplicate、413 /errors/too-large、415 /errors/unsupported-type、422 /errors/validation
+- **API-KB-003** 资料详情
+  - 错误：403 /errors/forbidden、404 /errors/not-found
+- **API-KB-004** 资料分块
+  - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation
+- **API-KB-005** 改资料的分类、站点与 AI 可用
+  - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation
+- **API-KB-006** 重新解析资料
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict
+- **API-KB-007** 删除资料
+  - 错误：403 /errors/forbidden、404 /errors/not-found
+- **API-KB-009** 新建资料分类
+  - 错误：403 /errors/forbidden、409 /errors/duplicate、409 /errors/not-allowed、422 /errors/validation
+- **API-KB-010** 重命名资料分类
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/not-allowed、409 /errors/duplicate、422 /errors/validation
+- **API-KB-011** 删除资料分类
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/not-allowed
+- **API-CONV-011** 下载文件
+  - 错误：403 /errors/forbidden、404 /errors/not-found、410 /errors/expired
+- **API-KB-013** 问答列表
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-KB-014** 新建问答
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-KB-015** 问答详情
+  - 错误：403 /errors/forbidden、404 /errors/not-found
+- **API-KB-016** 改问答
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-017** 删除问答
+  - 错误：403 /errors/forbidden、404 /errors/not-found
+- **API-KB-018** 通过问答候选
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-019** 驳回问答候选
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-026** 下架问答
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-027** 恢复问答
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-028** 把资料整理成问答
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict
+- **API-KB-020** 产品列表
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-KB-022** 改产品
+  - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation
+- **API-KB-023** 删除产品
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict
+- **API-KB-024** 未对应的平台商品
+  - 错误：403 /errors/forbidden
+- **API-KB-025** 同步平台商品
+  - 错误：403 /errors/forbidden
+- **API-KB-029** 经验卡列表
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-KB-030** 新建经验卡
+  - 错误：403 /errors/forbidden、409 /errors/not-allowed、422 /errors/validation
+- **API-KB-031** 经验卡详情
+  - 错误：403 /errors/forbidden、404 /errors/not-found
+- **API-KB-032** 改经验卡
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-033** 删除经验卡
+  - 错误：403 /errors/forbidden、404 /errors/not-found
+- **API-KB-034** 下架经验卡
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-035** 恢复经验卡
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-036** 回退经验卡版本
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-037** 标记经验卡已看过
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-012** 测试问答
+  - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation、429 /errors/rate-limited、502 /errors/ai-unavailable
+- **API-KB-038** 学习任务列表
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-KB-039** 学习任务详情
+  - 错误：403 /errors/forbidden、404 /errors/not-found
+- **API-KB-040** 复测学习任务
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation、429 /errors/rate-limited、502 /errors/ai-unavailable
+- **API-KB-041** 发布学习任务
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、409 /errors/not-allowed、422 /errors/validation
+- **API-KB-042** 重新分析学习任务
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-043** 关闭学习任务
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、422 /errors/validation
+- **API-KB-044** 恢复 Agent 直接生效
+  - 错误：403 /errors/forbidden
+- **API-KB-045** Agent 直接生效状态
+  - 错误：403 /errors/forbidden
+- **API-CONV-018** 提交学习
+  - 错误：404 /errors/not-found、422 /errors/validation、429 /errors/rate-limited
+- **API-CONV-019** 会话里的学习记录
+  - 错误：404 /errors/not-found
+- **API-CONV-002** 会话详情
+  - 错误：404 /errors/not-found、422 /errors/validation
+- **API-CONV-004** 认领会话
+  - 错误：404 /errors/not-found、409 /errors/conflict、409 /errors/not-allowed、422 /errors/validation
+- **API-CONV-007** 发送消息
+  - 错误：404 /errors/not-found、409 /errors/conflict、409 /errors/not-allowed、413 /errors/too-large、415 /errors/unsupported-type、422 /errors/validation、502 /errors/ai-unavailable、502 /errors/platform、504 /errors/platform-timeout
+- **API-CONV-010** 上传聊天图片或视频
+  - 错误：413 /errors/too-large、415 /errors/unsupported-type、422 /errors/validation
+- **API-CONV-012** 翻译
+  - 错误：422 /errors/validation、502 /errors/ai-unavailable、504 /errors/platform-timeout
+- **API-CONV-015** 重发失败的消息
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/conflict、409 /errors/not-allowed、502 /errors/platform、504 /errors/platform-timeout
+- **API-CONV-017** 店铺在售商品
+  - 错误：404 /errors/not-found、409 /errors/not-allowed、422 /errors/validation、502 /errors/platform、504 /errors/platform-timeout
+- **API-AUTH-007** 切换当前商户
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-TKT-002** 工单详情
+  - 错误：404 /errors/not-found
+- **API-TKT-003** 新建工单
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/duplicate、409 /errors/not-allowed、422 /errors/validation
+- **API-TKT-009** 工单可转发的飞书群
+  - 错误：404 /errors/not-found、409 /errors/not-allowed、422 /errors/platform-credentials、502 /errors/platform、504 /errors/platform-timeout
+- **API-TKT-010** 把工单转发到飞书
+  - 错误：404 /errors/not-found、409 /errors/not-allowed、422 /errors/platform-credentials、422 /errors/validation、502 /errors/platform、504 /errors/platform-timeout
+- **API-SET-017** 飞书推送设置
+  - 错误：403 /errors/forbidden
+- **API-SET-024** 发飞书测试卡片
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/not-allowed、422 /errors/platform-credentials、502 /errors/platform、504 /errors/platform-timeout
+- **API-DASH-001** 看板指标
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-DASH-002** 问题类别下的会话段
+  - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation
+- **API-DASH-003** 问题类别列表
+  - 错误：403 /errors/forbidden
+- **API-DASH-004** 新建问题类别
+  - 错误：403 /errors/forbidden、409 /errors/duplicate、409 /errors/not-allowed、422 /errors/validation
+- **API-DASH-005** 重命名问题类别
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/not-allowed、409 /errors/duplicate、422 /errors/validation
+- **API-DASH-006** 删除问题类别
+  - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/not-allowed
+- **API-DASH-007** 草稿对比明细
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-DASH-008** 今日看板，三个角色都有权限，没有特有错误
+  - 错误：401 /errors/unauthenticated
+- **API-DASH-009** 读写考核目标
+  - 错误：403 /errors/forbidden、422 /errors/validation
 
 ### 店铺卖家 SKU 与买家之声
 
