@@ -12,7 +12,9 @@ export class AiError extends Error {
   }
 }
 
-export type AiResult = { content: string; model: string; latencyMs: number };
+/** 这次调用的 token：输入（含命中缓存的部分）、其中命中缓存的、输出；替身与接口没返回时为 null */
+export type AiUsage = { inputTokens: number; cacheHitTokens: number; outputTokens: number };
+export type AiResult = { content: string; model: string; latencyMs: number; usage?: AiUsage | null };
 
 const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000 };
 
@@ -63,7 +65,7 @@ export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?:
       throw new AiError("model_error", "DeepSeek 返回空内容");
     }
     logCall(kind, model, t0, json.usage, null);
-    return { content, model, latencyMs: Date.now() - started };
+    return { content, model, latencyMs: Date.now() - started, usage: usageOf(json.usage) };
   };
   try {
     return await attempt();
@@ -77,7 +79,10 @@ export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?:
   }
 }
 
-type Usage = { prompt_tokens?: number; completion_tokens?: number };
+type Usage = { prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number };
+
+const usageOf = (u: Usage | undefined): AiUsage | null =>
+  u ? { inputTokens: u.prompt_tokens ?? 0, cacheHitTokens: u.prompt_cache_hit_tokens ?? 0, outputTokens: u.completion_tokens ?? 0 } : null;
 
 const isTimeout = (err: unknown) => err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
 

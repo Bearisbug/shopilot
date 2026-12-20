@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   date,
   index,
@@ -11,6 +12,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -1641,6 +1643,8 @@ export const qualitySample = pgTable(
     factModel: text("fact_model"),
     factError: text("fact_error"),
     factCheckedAt: ts("fact_checked_at"),
+    /** 初判的置信度 0–1；模型没给时为空 */
+    factConfidence: real("fact_confidence"),
     /** 组长复核：平台规则只在有命中时填（确认违规或误判）；事实三选一；答错时记该谁改 */
     reviewRule: text("review_rule", { enum: ["confirmed", "dismissed"] }),
     reviewFact: text("review_fact", { enum: ["correct", "incorrect", "no_basis"] }),
@@ -1654,7 +1658,7 @@ export const qualitySample = pgTable(
     subject: text("subject", { enum: ["member", "ai"] }).notNull().default("member"),
     /** 抽样来源：随机抽样进合格率；重点抽查只用来找问题，focusReason 写原因、focusDetail 写补充说明 */
     source: text("source", { enum: ["random", "focus"] }).notNull().default("random"),
-    focusReason: text("focus_reason", { enum: ["high_amount", "handed_off", "voc_spike"] }),
+    focusReason: text("focus_reason", { enum: ["high_amount", "handed_off", "ai_unsure", "voc_spike"] }),
     focusDetail: text("focus_detail"),
     /** 被抽客服在「我的质检」点「我知道了」的时间 */
     readAt: ts("read_at"),
@@ -1736,6 +1740,74 @@ export const qualityRuleHit = pgTable(
     index("quality_rule_hit_member_idx").on(t.memberId, t.day),
   ],
 );
+
+/**
+ * 全量 AI 初判：每个结束的会话段（含没被抽中的）判一次，同一段只留一行，判分版本变了才重判。
+ * running 是占用中（10 分钟后可再抢）；checked、no_basis、failed 同质检样本的事实初判。用量与 token 记在 quality_judge_day。
+ */
+export const qualityJudgement = pgTable(
+  "quality_judgement",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shop.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    segmentId: uuid("segment_id")
+      .notNull()
+      .unique()
+      .references(() => segment.id, { onDelete: "cascade" }),
+    subject: text("subject", { enum: ["member", "ai"] }).notNull(),
+    memberId: uuid("member_id").references(() => membership.id, { onDelete: "set null" }),
+    /** 会话段结束的那天（商户时区） */
+    day: date("day", { mode: "string" }).notNull(),
+    segmentEndedAt: ts("segment_ended_at").notNull(),
+    version: integer("version").notNull(),
+    status: text("status", { enum: ["running", "checked", "no_basis", "failed"] }).notNull(),
+    verdict: text("verdict", { enum: ["pass", "fail", "unsure"] }),
+    confidence: real("confidence"),
+    reason: text("reason"),
+    evidence: jsonb("evidence").$type<QualityEvidenceRow[]>().notNull().default([]),
+    messageId: uuid("message_id"),
+    model: text("model"),
+    error: text("error"),
+    /** 定时全量初判（sweep），或抽中后样本初判时顺带写入（sample） */
+    trigger: text("trigger", { enum: ["sweep", "sample"] }).notNull(),
+    claimedAt: ts("claimed_at").notNull(),
+    judgedAt: ts("judged_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("quality_judgement_merchant_day_idx").on(t.merchantId, t.day)],
+);
+
+/** 初判用量：商户 × 商户时区的一天一行。judged 是当天初判的段数（每日上限按它算），modelCalls 与 token 累加每次模型调用 */
+export const qualityJudgeDay = pgTable(
+  "quality_judge_day",
+  {
+    merchantId: merchantRef(),
+    day: date("day", { mode: "string" }).notNull(),
+    judged: integer("judged").notNull().default(0),
+    modelCalls: integer("model_calls").notNull().default(0),
+    /** 输入 token（含命中缓存的部分）、其中命中缓存的、输出 token */
+    inputTokens: bigint("input_tokens", { mode: "number" }).notNull().default(0),
+    cacheHitTokens: bigint("cache_hit_tokens", { mode: "number" }).notNull().default(0),
+    outputTokens: bigint("output_tokens", { mode: "number" }).notNull().default(0),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.day] })],
+);
+
+/** 全量初判从哪天起判：每商户第一次跑时记开判那天的 0 点（商户时区），更早结束的段不回判 */
+export const qualityJudgeStart = pgTable("quality_judge_start", {
+  merchantId: uuid("merchant_id")
+    .primaryKey()
+    .references(() => merchant.id, { onDelete: "cascade" }),
+  startFrom: ts("start_from").notNull(),
+  createdAt: createdAt(),
+});
 
 /** AI 问题清单：复核确认「AI 没按知识回答」时记一条，管理员处理后标已处理 */
 export const qualityAiIssue = pgTable(

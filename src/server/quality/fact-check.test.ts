@@ -1,17 +1,19 @@
 // 质检事实初判（FLOW-QUALITY、REQ-OPS-001）：模型输出解析（非法结论与非 JSON 丢弃、合格与不合格没有有效引用时降为拿不准、越界编号丢弃、
 // 行号越界为 null、理由压成一行并截到 120 字）；替身初判（数字对不上判不合格并指出那一行、对得上判合格、没有问答拿不准）。
 // 需要数据库的部分：没有本方文字回复、买家没有文字、商户没有已发布问答时记 no_basis 且结论为空；有已发布问答时替身判出不合格并记下依据与答错的那条消息；
-// 已初判过的样本再跑不变。这部分在 DATABASE_URL 未设置时跳过，且要 AI_MODE、KNOWLEDGE_MODE 都是 stub。
+// 已初判过的样本再跑不变；样本自己判的结论写进全量初判并记用量；段已有全量初判时样本沿用、不再判。这部分在 DATABASE_URL 未设置时跳过，且要 AI_MODE、KNOWLEDGE_MODE 都是 stub。
 // 怎么跑：set -a && . ./.env && set +a && pnpm exec vitest run src/server/quality；造的商户、账号在 afterAll 删除。
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { QUALITY_JUDGE_VERSION } from "@/contracts/quality";
 import { parseFactCheck, stubFactCheck } from "./fact-check";
 
 describe("事实初判输出解析", () => {
   it("合法输出：结论、理由、去重后的问答编号与行号", () => {
-    expect(parseFactCheck('{"verdict":"fail","reason":"时效说成 3 天，问答是 7 天","qa":[2,1,2],"line":3}', 3, 4)).toEqual({
+    expect(parseFactCheck('{"verdict":"fail","confidence":0.876,"reason":"时效说成 3 天，问答是 7 天","qa":[2,1,2],"line":3}', 3, 4)).toEqual({
       verdict: "fail",
+      confidence: 0.88,
       reason: "时效说成 3 天，问答是 7 天",
       qa: [2, 1],
       line: 3,
@@ -30,7 +32,13 @@ describe("事实初判输出解析", () => {
     expect(parseFactCheck('{"verdict":"pass","reason":"一致","qa":[],"line":1}', 2, 2)?.verdict).toBe("unsure");
     expect(parseFactCheck('{"verdict":"pass","reason":"一致","line":1}', 2, 2)?.verdict).toBe("unsure");
     expect(parseFactCheck('{"verdict":"fail","reason":"答错","qa":[5],"line":1}', 2, 2)).toMatchObject({ verdict: "unsure", qa: [] });
-    expect(parseFactCheck('{"verdict":"unsure","reason":"没覆盖","qa":[],"line":null}', 2, 2)).toEqual({ verdict: "unsure", reason: "没覆盖", qa: [], line: null });
+    expect(parseFactCheck('{"verdict":"unsure","reason":"没覆盖","qa":[],"line":null}', 2, 2)).toEqual({ verdict: "unsure", confidence: null, reason: "没覆盖", qa: [], line: null });
+  });
+
+  it("置信度不是 0–1 的数（缺失、越界、字符串）时记 null，不影响结论", () => {
+    for (const c of ["1.2", "-0.1", '"0.9"', "null"]) expect(parseFactCheck(`{"verdict":"pass","confidence":${c},"qa":[1],"line":1}`, 1, 1)).toMatchObject({ verdict: "pass", confidence: null });
+    expect(parseFactCheck('{"verdict":"pass","qa":[1],"line":1}', 1, 1)?.confidence).toBeNull();
+    expect(parseFactCheck('{"verdict":"unsure","confidence":0,"qa":[]}', 1, 1)?.confidence).toBe(0);
   });
 
   it("越界、非整数、字符串编号被丢弃；行号越界或不是整数时为 null", () => {
@@ -60,23 +68,31 @@ describe("替身初判（AI_MODE=stub）", () => {
       { n: 3, role: "AI" as const, text: "3 天送达，保修 24 个月" },
     ];
     const out = JSON.parse(stubFactCheck({ lines, qa }));
-    expect(out).toEqual({ verdict: "fail", reason: "替身：回复里的 24 在问答里找不到", qa: [1], line: 3 });
+    expect(out).toEqual({ verdict: "fail", confidence: 0.8, reason: "替身：回复里的 24 在问答里找不到", qa: [1], line: 3 });
     expect(parseFactCheck(stubFactCheck({ lines, qa }), qa.length, lines.length)).toMatchObject({ verdict: "fail", qa: [1], line: 3 });
   });
 
-  it("本方回复的数字都在答案里（买家说的数字不算）：判合格，指第一条本方行", () => {
+  it("本方回复的数字都在答案里（买家说的数字不算）：判合格、置信度 0.9，指第一条本方行", () => {
     const lines = [
       { n: 1, role: "买家" as const, text: "我买了 2 件，运费多少？" },
       { n: 2, role: "客服" as const, text: "运费 5 元，保修 12 个月" },
       { n: 3, role: "客服" as const, text: "好的" },
     ];
-    expect(JSON.parse(stubFactCheck({ lines, qa }))).toEqual({ verdict: "pass", reason: "替身：回复与问答 1 一致", qa: [1], line: 2 });
+    expect(JSON.parse(stubFactCheck({ lines, qa }))).toEqual({ verdict: "pass", confidence: 0.9, reason: "替身：回复与问答 1 一致", qa: [1], line: 2 });
+  });
+
+  it("本方回复里一个数字都没有：判合格但置信度 0.55（算拿不准，进重点抽查）", () => {
+    const lines = [
+      { n: 1, role: "买家" as const, text: "能改地址吗？" },
+      { n: 2, role: "客服" as const, text: "可以的，发货前都能改" },
+    ];
+    expect(JSON.parse(stubFactCheck({ lines, qa }))).toMatchObject({ verdict: "pass", confidence: 0.55, line: 2 });
   });
 
   it("没有问答时拿不准，不引用、不指行", () => {
     const lines = [{ n: 1, role: "客服" as const, text: "运费 8 元" }];
-    expect(JSON.parse(stubFactCheck({ lines, qa: [] }))).toEqual({ verdict: "unsure", reason: "替身：没有问答", qa: [], line: null });
-    expect(parseFactCheck(stubFactCheck({ lines, qa: [] }), 0, 1)).toEqual({ verdict: "unsure", reason: "替身：没有问答", qa: [], line: null });
+    expect(JSON.parse(stubFactCheck({ lines, qa: [] }))).toEqual({ verdict: "unsure", confidence: 0.5, reason: "替身：没有问答", qa: [], line: null });
+    expect(parseFactCheck(stubFactCheck({ lines, qa: [] }), 0, 1)).toEqual({ verdict: "unsure", confidence: 0.5, reason: "替身：没有问答", qa: [], line: null });
   });
 });
 
@@ -228,7 +244,7 @@ describe.skipIf(!process.env.DATABASE_URL)("事实初判写库（需要数据库
     expect(await rowOf(s.id)).toEqual(before);
   });
 
-  it.skipIf(!stubModes)("有已发布问答：替身判不合格，记下引用的问答快照、答错的那条本方消息与模型；再跑不变", async () => {
+  it.skipIf(!stubModes)("有已发布问答：替身判不合格，记下置信度、引用的问答快照、答错的那条本方消息与模型；结论同时写进全量初判并记一段用量；再跑不变", async () => {
     const question = "运费多少钱？";
     const [qa] = await db()
       .insert(schema.knowledgeQa)
@@ -244,6 +260,7 @@ describe.skipIf(!process.env.DATABASE_URL)("事实初判写库（需要数据库
     expect(r).toMatchObject({
       factStatus: "checked",
       factVerdict: "fail",
+      factConfidence: 0.8,
       factReason: "替身：回复里的 8 在问答里找不到",
       factEvidence: [{ n: 1, qaId: qa.id, question, answer: "运费 5 元，3 天送达" }],
       factMessageId: s.messageIds[2],
@@ -252,7 +269,48 @@ describe.skipIf(!process.env.DATABASE_URL)("事实初判写库（需要数据库
       reviewFact: null,
       version: 1,
     });
+    const [j] = await db().select().from(schema.qualityJudgement).where(eq(schema.qualityJudgement.segmentId, r.segmentId));
+    expect(j).toMatchObject({ status: "checked", verdict: "fail", confidence: 0.8, trigger: "sample", version: QUALITY_JUDGE_VERSION, messageId: s.messageIds[2] });
+    const judged = async () => (await db().select().from(schema.qualityJudgeDay).where(eq(schema.qualityJudgeDay.merchantId, merchantId))).reduce((n, d) => n + d.judged, 0);
+    const before = await judged();
+    expect(before).toBeGreaterThan(0);
     expect(await factCheckSample(s.id)).toBe("checked");
     expect(await rowOf(s.id)).toEqual(r);
+    expect(await judged()).toBe(before);
+  });
+
+  it("段已有当前版本的全量初判：样本直接沿用结论与置信度，不再判，也不多记用量", async () => {
+    const s = await sampleWith([
+      { role: "buyer", text: "运费多少？" },
+      { role: "agent", text: "运费 8 元" },
+    ]);
+    const row = await rowOf(s.id);
+    const J = schema.qualityJudgement;
+    await db()
+      .insert(J)
+      .values({
+        merchantId,
+        shopId,
+        conversationId: row.conversationId,
+        segmentId: row.segmentId,
+        subject: "member",
+        day: row.day,
+        segmentEndedAt: row.segmentEndedAt,
+        version: QUALITY_JUDGE_VERSION,
+        status: "checked",
+        verdict: "unsure",
+        confidence: 0.42,
+        reason: "全量初判的理由",
+        messageId: s.messageIds[1],
+        model: "deepseek-flash",
+        trigger: "sweep",
+        claimedAt: new Date(),
+        judgedAt: new Date(),
+      });
+    const days = async () => db().select().from(schema.qualityJudgeDay).where(eq(schema.qualityJudgeDay.merchantId, merchantId));
+    const before = await days();
+    expect(await factCheckSample(s.id)).toBe("checked");
+    expect(await rowOf(s.id)).toMatchObject({ factStatus: "checked", factVerdict: "unsure", factConfidence: 0.42, factReason: "全量初判的理由", factMessageId: s.messageIds[1], factModel: "deepseek-flash" });
+    expect(await days()).toEqual(before);
   });
 });
