@@ -73,6 +73,15 @@ type:
 - 全局 `.lucide` 从 `--semantic-icon-stroke` 读取描边。图文同排居中，常规组内间距 8px，紧凑状态提示使用小间距。
 - 只有图标的操作提供读屏名称，手机会话页返回、认领、更多与发送工具保留至少 44px 触控区。Shopee 使用购物袋，TikTok 使用音符，两者都保留平台文字和站点。
 
+## 版式与分隔
+
+工作区的间距、分隔、文字层级和嵌套圆角都在 `src/app/globals.css` 的 `@theme` 与 `@utility` 里取名，取值来自 `semantic.space`、`semantic.radius` 和现有颜色角色，页面不手写数值。共享积木和用法见 `src/components/common/` 与 `src/components/shell/page.tsx`。
+
+- 间距按 4 的倍数分四档：标签与值之间 `tight` 4px，组内 `item` 8px，组间 `group` 16px，不带框的分组之间 `section` 32px。写作 `gap-item`、`gap-group`、`mt-section`。
+- 分隔由弱到强依次是留白、分割线 `line`、浅底 `well`、外框 `frame`。一块区域只用一种。外框只给输入框、可选或可拖的卡片、文件和浮层。平台标签、来源标签这类不可操作的小标签用浅底，不画外框。
+- 文字分四级：标题（`type-page-title` 20–24px，`type-section-title` 16px）、正文 `type-body` 14px、次要 `type-secondary` 14px、说明 `type-note` 12px。次要和说明用 `text.supporting`。
+- 嵌套圆角满足「内圆角 = 外圆角 − 间距」：菜单项在 10px 圆角、4px 内边距的浮层里用 `rounded-nest-1`（6px），外层是 7px 的输入框时在外层设 `--nest-outer`，最小 4px。支持 `corner-shape` 的浏览器对用圆角 token 的元素启用连续曲率（superellipse 1.25），胶囊和圆形保持正圆。控件 7px、标签 5px、面板 10px 的取值与 Clean 上游一致，不改成 4 的倍数。
+
 ## 检查
 
 运行 `node brand/qa/check-upstream.mjs` 对照快照核查两种模式的 72 项映射。字体检查 Inter 首选项，阴影比较时等价处理零扩张和全透明补位层。用 visual-system 的 `check-tokens.mjs brand --out brand/qa/check-tokens.json` 检查生成物、对比度与图表。图表颜色还需结合数据标签、图例和斜纹检查。浏览器路径与结果见 [测试记录](../docs/TEST.md)。
