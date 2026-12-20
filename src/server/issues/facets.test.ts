@@ -1,4 +1,4 @@
-// 提取里新加的几项（二级、诉求、功能、需求、竞品、问答参考、纠错示例）、买家之声的这几块统计、二级纠错、历史重提取。
+// 提取里新加的几项（二级、诉求、功能、需求、竞品、问答参考、产品档案、纠错示例）、买家之声的这几块统计、二级纠错、历史重提取。
 // 解析与纯计算不需要数据库；其余需要 DATABASE_URL，且 AI_MODE=stub（替身按关键词抽，规则见 client.ts stubIssue）。
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
@@ -30,6 +30,7 @@ const CTX: PromptContext = {
   competitors: [{ id: "k-1", name: "Lumio Pro", aliases: [] }],
   examples: [{ summary: "买家问摄像头连不上电脑", from: "其他", to: "产品使用与故障", subcategory: "连接与识别", notBuyer: false, correctedAt: "2026-12-01T00:00:00.000Z" }],
   qa: ["问：支持竖屏吗 答：目前不支持竖屏输出"],
+  profiles: ["Tiny 2。参数：防水 不防水。不能说的话：「支持 4K 60 帧」应说「最高 4K 30 帧」"],
 };
 
 describe("提取输出解析", () => {
@@ -75,6 +76,30 @@ describe("提取输出解析", () => {
     ]);
     expect(r.needs[0]).toMatchObject({ quote: "Can it do vertical?", quoteZh: "能竖屏吗？" });
     expect(r.competitors[0]).toMatchObject({ name: "Lumio Pro", aspects: ["画质", "价格", "兼容 Mac"], lean: "them" });
+  });
+  it("产品档案写明做不到时可标做不到，basis 不认识时按没有依据", () => {
+    const r = parseExtraction(
+      JSON.stringify({
+        summary: "x",
+        category: "其他",
+        needs: [
+          { name: "4K 60 帧", verdict: "cannot", basis: "profile" },
+          { name: "防水", verdict: "cannot", basis: "guess" },
+        ],
+      }),
+      CTX,
+    );
+    expect(r.needs.map((n) => [n.name, n.verdict])).toEqual([
+      ["4K 60 帧", "cannot"],
+      ["防水", "unknown"],
+    ]);
+  });
+  it("提示词带上产品档案，并写明档案没写到的不算做不到", () => {
+    const p = prompt(CTX);
+    expect(p).toContain("产品档案：\n1. Tiny 2。参数：防水 不防水。不能说的话：「支持 4K 60 帧」应说「最高 4K 30 帧」");
+    expect(p).toContain("basis 填 profile");
+    expect(p).toContain("档案里没写到的不算做不到");
+    expect(prompt({ ...CTX, qa: [], profiles: [] })).not.toContain("产品档案：");
   });
   it("提示词带上二级、功能清单、已有需求与竞品、问答参考和人工纠错示例", () => {
     const p = prompt(CTX);
@@ -257,7 +282,21 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
     expect(features.filter((f) => f.category === "网络摄像头").map((f) => f.name)).toContain("自动追踪");
     const b = await buildExtraction(seg.praise);
     expect(b.kind).toBe("ok");
-    if (b.kind === "ok") expect(b.ctx.qa[0]).toContain("目前不支持竖屏直播输出");
+    if (b.kind === "ok") {
+      expect(b.ctx.qa[0]).toContain("目前不支持竖屏直播输出");
+      expect(b.ctx.profiles).toEqual([]);
+    }
+  });
+
+  it("买家在问的产品填了档案时，提示词带上它的参数与不能说的话", async () => {
+    await db()
+      .update(schema.product)
+      .set({ params: [{ k: "竖屏", v: "不支持" }], dontSay: [{ bad: "能竖屏直播", fix: "目前只支持横屏" }] })
+      .where(eq(schema.product.id, productId));
+    const b = await buildExtraction(seg.ask);
+    expect(b.kind === "ok" && b.ctx.profiles).toEqual(["网络摄像头 C2。参数：竖屏 不支持。不能说的话：「能竖屏直播」应说「目前只支持横屏」"]);
+    if (b.kind === "ok") expect(b.messages[0].content).toContain("产品档案：\n1. 网络摄像头 C2");
+    await db().update(schema.product).set({ params: [], dontSay: [] }).where(eq(schema.product.id, productId));
   });
 
   it("一次提取写二级、诉求、功能、需求与竞品；同义需求、竞品的不同写法归到同一条", async () => {

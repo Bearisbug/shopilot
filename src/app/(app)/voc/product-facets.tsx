@@ -180,7 +180,7 @@ function NeedPanel({ f, names }: { f: VocFacets; names: VocNames }) {
       <PanelHead
         icon={SparklesIcon}
         title="买家要、产品没有的功能"
-        description={`买家问「能不能……」的功能，同一件事的不同问法归成一条，按${w.now}的段数排；对${w.prev}涨了 40% 以上标「在涨」。客服在会话里明确说做不到、或问答库写了不支持的，标「做不到」；拿不准的标「买家问有没有」，要核实后再进产品规划。${legacyNote(f)}`}
+        description={`买家问「能不能……」的功能，同一件事的不同问法归成一条，按${w.now}的段数排；对${w.prev}涨了 40% 以上标「在涨」。客服在会话里明确说做不到、问答库写了不支持、或产品档案的参数与不能说的话写明没有的，标「做不到」；拿不准的标「买家问有没有」，要核实后再进产品规划。${legacyNote(f)}`}
       />
       {f.needs.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有买家要而拿不准产品有没有的功能。</p>

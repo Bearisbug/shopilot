@@ -37,7 +37,7 @@ export const ISSUE_APPEAL_CODES = ISSUE_APPEALS.map((a) => a.code) as IssueAppea
 
 /** 一段里提到的功能与买家态度：ask 问有没有、怎么用；praise 夸；complain 抱怨 */
 export type FeatureAttitude = "ask" | "praise" | "complain";
-/** 买家要的功能产品能不能做到：cannot 有依据说做不到（客服在会话里明确说了，或问答库写了不支持）；unknown 买家只是问有没有，拿不准 */
+/** 买家要的功能产品能不能做到：cannot 有依据说做不到（客服在会话里明确说了，问答库写了不支持，或产品档案写明没有）；unknown 买家只是问有没有，拿不准 */
 export type NeedVerdict = "cannot" | "unknown";
 /** 买家拿竞品比时倾向谁：us 我们好、them 对方好、none 没结论 */
 export type CompetitorLean = "us" | "them" | "none";

@@ -23,6 +23,8 @@ import { chat, parseJson, type ChatMessage } from "@/server/ai/client";
 import { db, schema } from "@/server/db/client";
 import { transcript } from "@/server/feishu/content";
 import { keywordTerms } from "@/server/knowledge/retrieve";
+import { identifyProducts } from "@/server/products/dictionary";
+import { productsPayload } from "@/server/products/profile";
 import { getRecentCorrectionsForPrompt, type VocPromptCorrection } from "@/server/voc/corrections";
 import { categoriesOf, otherCategoryId } from "./categories";
 import { facetKey, featuresOf, recentCompetitors, recentNeeds, resolveCompetitors, resolveNeeds, subcategoriesOf, type FeatureRef } from "./catalog";
@@ -74,6 +76,8 @@ export type PromptContext = {
   examples: VocPromptCorrection[];
   /** 问答库里和买家原话相关的几条（问：… 答：…） */
   qa: string[];
+  /** 买家在问的产品（最多 3 个）的档案，一个产品一行：参数、不能说的话与应该怎么说、卖点 */
+  profiles: string[];
 };
 
 /** 模型输出里需求、竞品还只是名字，写库前再换成条目 id */
@@ -96,7 +100,7 @@ const oneOf = <T extends string>(v: unknown, xs: readonly T[], fallback: T): T =
 
 /**
  * 完整输出 → 写库的结果。二级只认所选一级下的；诉求不在清单里记 other；功能名按清单（忽略空白、标点、大小写）认，认不出记清单外；
- * 需求的 verdict 只有在 basis 是 agent（客服在会话里明确说了）或 qa（问答库写了）时才算 cannot，否则一律 unknown（买家问有没有）；
+ * 需求的 verdict 只有在 basis 是 agent（客服在会话里明确说了）、qa（问答库写了）或 profile（产品档案写了）时才算 cannot，否则一律 unknown（买家问有没有）；
  * 各项超过上限的截掉，同名的只留第一个
  */
 export function parseExtraction(content: string, ctx: PromptContext): ParsedExtraction {
@@ -117,7 +121,7 @@ export function parseExtraction(content: string, ctx: PromptContext): ParsedExtr
   const needs = list(j.needs).flatMap((n) => {
     const name = str(n.name, NAME_MAX);
     if (!name || !once(`n:${facetKey(name)}`)) return [];
-    const basis = oneOf(n.basis, ["agent", "qa", "none"], "none");
+    const basis = oneOf(n.basis, ["agent", "qa", "profile", "none"], "none");
     const verdict: NeedVerdict = n.verdict === "cannot" && basis !== "none" ? "cannot" : "unknown";
     return [{ name, verdict, quote: str(n.quote, QUOTE_MAX), quoteZh: str(n.quote_zh, QUOTE_MAX) }];
   });
@@ -143,7 +147,7 @@ export function prompt(ctx: PromptContext): string {
   const featureCats = [...new Set(ctx.features.map((f) => f.category))];
   const lines = [
     "你是电商客服数据分析助手。阅读一段买家与店铺的对话，找出买家这次来咨询的主要问题，并按下面的清单打标。",
-    '只输出 JSON：{"summary": "…", "category": "…", "subcategory": "…或 null", "appeal": "…", "features": [{"name": "…", "attitude": "ask|praise|complain"}], "needs": [{"name": "…", "verdict": "cannot|unknown", "basis": "agent|qa|none", "quote": "…", "quote_zh": "…或 null"}], "competitors": [{"name": "…", "aspects": ["…"], "lean": "us|them|none", "quote": "…", "quote_zh": "…或 null"}]}。',
+    '只输出 JSON：{"summary": "…", "category": "…", "subcategory": "…或 null", "appeal": "…", "features": [{"name": "…", "attitude": "ask|praise|complain"}], "needs": [{"name": "…", "verdict": "cannot|unknown", "basis": "agent|qa|profile|none", "quote": "…", "quote_zh": "…或 null"}], "competitors": [{"name": "…", "aspects": ["…"], "lean": "us|them|none", "quote": "…", "quote_zh": "…或 null"}]}。',
     "summary：一句简体中文，不超过 40 个字，写买家想要什么或遇到了什么问题，例如「买家询问 Tiny 3 是否有现货」；不写买家姓名、订单号、电话、地址。",
     `category：从下面的类别里选一个最贴切的，原样照抄类别名；都不贴切时选「${ISSUE_OTHER}」。`,
     `类别：${ctx.categories.map((c) => c.name).join("、")}`,
@@ -154,13 +158,15 @@ export function prompt(ctx: PromptContext): string {
     "features：买家提到的产品功能，最多 6 个，没提到就是空数组。name 优先照抄下面功能清单里的名字，清单里没有时写一个简短的中文功能名；attitude：ask 问有没有或怎么用，praise 夸，complain 抱怨。",
     ...featureCats.map((cat) => `功能清单：${cat}：${ctx.features.filter((f) => f.category === cat).map((f) => f.name).join("、")}`),
     "needs：买家想要、但不确定产品有没有的功能或用法（如「能不能竖屏直播」），最多 3 个，没有就是空数组。name 是一个简短的中文需求名；和下面已有需求是同一件事时原样照抄已有的名字。",
-    "verdict 填 cannot 只限两种依据：客服或 AI 在对话里明确说做不到（basis 填 agent），或下面的问答参考写了不支持（basis 填 qa）；其余拿不准的一律填 unknown，basis 填 none。",
+    "verdict 填 cannot 只限三种依据：客服或 AI 在对话里明确说做不到（basis 填 agent），下面的问答参考写了不支持（basis 填 qa），或下面的产品档案（参数、不能说的话）写明没有这个功能或做不到（basis 填 profile）；档案里没写到的不算做不到，其余拿不准的一律填 unknown，basis 填 none。",
     "quote：买家说这件事的原话（保留原文语言，去掉姓名、电话、订单号）；quote_zh：原话不是中文时的中文翻译，是中文时填 null。",
     ...(ctx.needs.length ? [`已有需求：${ctx.needs.map((n) => n.name).join("、")}`] : []),
     "competitors：买家明确说出名字、拿来和我们的产品比的竞品，最多 3 个，没说出竞品名就是空数组。name 写品牌加型号；和下面已有竞品是同一个时原样照抄。aspects 是比的方面（如画质、价格），每个不超过 6 个字；lean：买家觉得我们好填 us，觉得对方好填 them，没说倾向填 none。quote、quote_zh 同 needs。",
     ...(ctx.competitors.length ? [`已有竞品：${ctx.competitors.map((c) => c.name).join("、")}`] : []),
   ];
-  if (ctx.qa.length) lines.push("问答参考（判断产品能不能做到时，只认这里和对话里客服说的）：", ...ctx.qa.map((x, i) => `${i + 1}. ${x}`));
+  if (ctx.qa.length || ctx.profiles.length) lines.push("判断产品能不能做到时，只认下面的问答参考、产品档案和对话里客服说的。");
+  if (ctx.qa.length) lines.push("问答参考：", ...ctx.qa.map((x, i) => `${i + 1}. ${x}`));
+  if (ctx.profiles.length) lines.push("产品档案：", ...ctx.profiles.map((x, i) => `${i + 1}. ${x}`));
   if (ctx.examples.length) {
     lines.push("人工改过的例子（之前 AI 归错、组长改对的，同类情况照改后的归）：");
     for (const e of ctx.examples) {
@@ -190,6 +196,29 @@ async function qaReference(merchantId: string, buyerText: string): Promise<strin
   return rows.map((r) => `问：${r.questions.join(" / ")} 答：${r.answer.replace(/\s+/g, " ").slice(0, 300)}`);
 }
 
+/** 买家在问的产品的档案，一个产品一行；都没填档案时为空。产品按出稿同一套认法（商品卡 → 订单商品 → 买家文字） */
+async function profileReference(merchantId: string, shopId: string, buyerExternalId: string, msgs: Array<typeof M.$inferSelect>): Promise<string[]> {
+  const buyer = msgs.filter((m) => m.senderRole === "buyer");
+  const ids = await identifyProducts({
+    merchantId,
+    shopId,
+    buyerExternalId,
+    productCardIds: buyer.filter((m) => m.type === "product_card").map((m) => String((m.payload as { productId?: unknown } | null)?.productId ?? "")),
+    buyerTexts: buyer.filter((m) => m.type === "text" && m.text).slice(-5).map((m) => m.text!),
+  });
+  const { products = [] } = await productsPayload(merchantId, ids);
+  return products.map((p) =>
+    [
+      p.name,
+      p.params.length ? `参数：${p.params.map((x) => `${x.name} ${x.value}`).join("；")}` : "",
+      p.dont_say.length ? `不能说的话：${p.dont_say.map((x) => `「${x.bad}」应说「${x.say_instead}」`).join("；")}` : "",
+      p.points.length ? `卖点：${p.points.join("；")}` : "",
+    ]
+      .filter(Boolean)
+      .join("。"),
+  );
+}
+
 /** 一段要发给 AI 的内容；段里没有买家消息时为 no_buyer */
 export async function buildExtraction(segmentId: string): Promise<
   | { kind: "missing" }
@@ -197,13 +226,13 @@ export async function buildExtraction(segmentId: string): Promise<
   | { kind: "ok"; merchantId: string; messages: ChatMessage[]; text: string; ctx: PromptContext }
 > {
   const [row] = await db()
-    .select({ seg: G, shopId: schema.conversation.shopId })
+    .select({ seg: G, shopId: schema.conversation.shopId, buyerExternalId: schema.conversation.buyerExternalId })
     .from(G)
     .innerJoin(schema.conversation, eq(schema.conversation.id, G.conversationId))
     .where(eq(G.id, segmentId))
     .limit(1);
   if (!row) return { kind: "missing" };
-  const { seg, shopId } = row;
+  const { seg, shopId, buyerExternalId } = row;
   const msgs = await db()
     .select()
     .from(M)
@@ -216,7 +245,7 @@ export async function buildExtraction(segmentId: string): Promise<
     .filter((m) => m.senderRole === "buyer")
     .map((m) => [m.text, m.translation].filter(Boolean).join(" "))
     .join("\n");
-  const [categories, subcategories, features, needs, competitors, examples, qa, text] = await Promise.all([
+  const [categories, subcategories, features, needs, competitors, examples, qa, profiles, text] = await Promise.all([
     categoriesOf(seg.merchantId),
     subcategoriesOf(seg.merchantId),
     featuresOf(seg.merchantId),
@@ -224,9 +253,10 @@ export async function buildExtraction(segmentId: string): Promise<
     recentCompetitors(seg.merchantId, PROMPT_COMPETITORS),
     getRecentCorrectionsForPrompt(seg.merchantId, PROMPT_EXAMPLES),
     qaReference(seg.merchantId, buyerText),
+    profileReference(seg.merchantId, shopId, buyerExternalId, recent),
     transcript(shopId, recent.slice(-TRANSCRIPT_MESSAGES)),
   ]);
-  const ctx: PromptContext = { categories, subcategories, features, needs, competitors, examples, qa };
+  const ctx: PromptContext = { categories, subcategories, features, needs, competitors, examples, qa, profiles };
   return {
     kind: "ok",
     merchantId: seg.merchantId,
