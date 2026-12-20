@@ -1,0 +1,10 @@
+{
+  "flow": "FLOW-AI-GENERATE",
+  "fingerprint": "2afa0bcb9738dbe1",
+  "name": "AI 生成草稿",
+  "steps": {
+    "S4": {
+      "text": "在工作台看到 AI 草稿，下方列出依据和经验卡"
+    }
+  }
+}
