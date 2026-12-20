@@ -27,7 +27,7 @@ import {
 } from "@/contracts/voc";
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 import type { MessagePayload, OrderItem } from "@/server/db/schema";
-import { SHARE_TITLE, buildSkuIndex, completeWeeks, effectiveLabels, listingKey, localDay, normalizeCorrection, perThousand, productsOfItems, spikeOf, thisMonday, toShareView, weekIndex, weeksBetween } from "./calc";
+import { SHARE_TITLE, buildSkuIndex, completeWeeks, effectiveLabels, listingKey, localDay, normalizeCorrection, perThousand, productsOfItems, thisMonday, toShareView, weekIndex, weeksBetween } from "./calc";
 import { dayIn, plusDays } from "./date-period";
 
 const KL = "Asia/Kuala_Lumpur";
@@ -60,21 +60,6 @@ describe("周切分（商户时区，周一开始）", () => {
     const weeks = completeWeeks(KL, 4, NOW);
     const days = ["2026-11-15", "2026-11-16", "2026-11-22", "2026-11-23", "2026-12-13", "2026-12-14"];
     expect(days.map((d) => weekIndex(d, weeks))).toEqual([-1, 0, 0, 1, 3, -1]);
-  });
-});
-
-describe("突增判定（按最后一周）", () => {
-  it("前 4 周不足时不判；本周 ≥10 且 ≥ 前 4 周平均的 2 倍才算；基线 0、本周 10 算，本周 9 不算", () => {
-    expect(spikeOf([0, 0, 0, 30])).toBeNull();
-    expect(spikeOf([0, 0, 0, 0, 10])).toEqual({ count: 10, base: 0, state: "observe" });
-    expect(spikeOf([0, 0, 0, 0, 9])).toBeNull();
-    expect(spikeOf([5, 5, 5, 5, 10])).toEqual({ count: 10, base: 5, state: "observe" });
-    expect(spikeOf([6, 6, 6, 6, 11])).toBeNull();
-  });
-
-  it("连续两周都算标 confirm，只有本周算标 observe", () => {
-    expect(spikeOf([2, 2, 2, 2, 12, 20])).toEqual({ count: 20, base: 4.5, state: "confirm" });
-    expect(spikeOf([2, 2, 2, 2, 4, 20])).toEqual({ count: 20, base: 2.5, state: "observe" });
   });
 });
 
@@ -221,10 +206,10 @@ describe("分享内容白名单（toShareView）", () => {
 describe("买家之声契约", () => {
   const UUID = randomUUID();
 
-  it("vocQuery：统计时段只能 4、8、12 周（默认 8），市场是两位大写代码，产品是编号或「未识别产品」", () => {
-    expect(vocQuery.parse({})).toEqual({ weeks: 8 });
-    expect([4, 8, 12, "12"].map((w) => vocQuery.safeParse({ weeks: w }).data?.weeks)).toEqual([4, 8, 12, 12]);
-    for (const w of [1, 6, 13, "abc"]) expect(vocQuery.safeParse({ weeks: w }).success, `weeks=${w}`).toBe(false);
+  it("vocQuery：统计时段只能 1、4、8、12 周（默认 4），市场是两位大写代码，产品是编号或「未识别产品」", () => {
+    expect(vocQuery.parse({})).toEqual({ weeks: 4 });
+    expect([1, 4, 8, 12, "12"].map((w) => vocQuery.safeParse({ weeks: w }).data?.weeks)).toEqual([1, 4, 8, 12, 12]);
+    for (const w of [2, 6, 13, "abc"]) expect(vocQuery.safeParse({ weeks: w }).success, `weeks=${w}`).toBe(false);
     expect(vocQuery.safeParse({ market: "MY" }).success).toBe(true);
     for (const m of ["my", "MYS", "M"]) expect(vocQuery.safeParse({ market: m }).success, `market=${m}`).toBe(false);
     expect(vocQuery.safeParse({ productId: VOC_NO_PRODUCT }).success).toBe(true);
@@ -249,12 +234,15 @@ describe("买家之声契约", () => {
     expect(ok(product, { title: "字".repeat(40) })).toBe(true);
   });
 
-  it("vocCorrectionBody：notBuyer 默认 false，productId 可为 null；vocShareBody：汇总默认 8 周，专题必须给专题编号", () => {
+  it("vocCorrectionBody：notBuyer 默认 false，productId 可为 null；vocShareBody：汇总默认 4 周、发给谁默认空，专题必须给专题编号，突增专题必须给专题编号", () => {
     expect(vocCorrectionBody.parse({})).toEqual({ notBuyer: false });
     expect(vocCorrectionBody.parse({ productId: null })).toEqual({ productId: null, notBuyer: false });
     expect(vocCorrectionBody.safeParse({ categoryId: "abc" }).success).toBe(false);
-    expect(vocShareBody.parse({ kind: "summary", title: "汇总" })).toEqual({ kind: "summary", title: "汇总", weeks: 8 });
+    expect(vocShareBody.parse({ kind: "summary", title: "汇总" })).toEqual({ kind: "summary", title: "汇总", recipients: [], weeks: 4 });
     expect(vocShareBody.safeParse({ kind: "topic", title: "专题" }).success).toBe(false);
+    expect(vocShareBody.safeParse({ kind: "spike", title: "专题", recipients: ["product"] }).success).toBe(false);
+    expect(vocShareBody.safeParse({ kind: "spike", title: "专题", reportId: UUID, recipients: ["product", "product"] }).success).toBe(false);
+    expect(vocShareBody.safeParse({ kind: "spike", title: "专题", reportId: UUID, recipients: ["cs"] }).success).toBe(false);
   });
 });
 
@@ -272,6 +260,10 @@ describe("买家之声接口的权限", () => {
       "topics/[id]/stop/route.ts": ["POST"],
       "shares/route.ts": ["GET", "POST"],
       "shares/[id]/revoke/route.ts": ["POST"],
+      "clusters/route.ts": ["GET"],
+      "teams/route.ts": ["PUT"],
+      "reports/route.ts": ["GET", "POST"],
+      "reports/[id]/route.ts": ["GET", "PATCH"],
     };
     const files = (await readdir(dir, { recursive: true }))
       .map((f) => f.split(path.sep).join("/"))
@@ -304,7 +296,7 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
   const MIN = 60_000;
   const HOUR = 60 * MIN;
   const DAY = 24 * HOUR;
-  const Q = vocQuery.parse({});
+  const Q = vocQuery.parse({ weeks: 8 });
   /** 故意写进测试数据的敏感内容：分享网页里一个都不能出现 */
   const S = {
     buyer: "敏感买家阿明娜",
@@ -453,16 +445,18 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
       });
   }
 
-  /** 分享网页的内容里不能有测试数据里的任何敏感串与内部编号 */
+  /** 分享网页的内容里不能有测试数据里的任何敏感串与内部编号；买家原话只出现在遮蔽过的 quotes 里 */
   function expectNoLeak(view: VocShareView) {
     const json = JSON.stringify(view);
+    const { quotes, ...rest } = view;
+    for (const q of quotes ?? []) expect(Object.keys(q).sort()).toEqual(["date", "market", "platform", "text", "translation"]);
+    expect(JSON.stringify(rest), "原话之外不能带消息原文").not.toContain(S.text);
     const banned: Record<string, string> = {
       买家名: S.buyer,
       买家平台编号: S.buyerExt,
       店铺甲名: S.shopA,
       店铺乙名: S.shopB,
       订单号: S.orderNo,
-      消息原文: S.text,
       段的一句话总结: S.summary,
       专题标题: S.topicTitle,
       分享标题: S.shareTitle,
@@ -834,6 +828,25 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
     await db().update(schema.membership).set({ role: "lead" }).where(eq(schema.membership.id, m.id));
     await db().insert(schema.membershipShop).values({ membershipId: m.id, shopId: shopA });
     expect(await publicVocShare(adminToken)).toEqual({ state: "revoked" });
+  });
+
+  it("分享带发给谁与 2 句遮蔽原话；突增专题只能从确认的突增生成；每周推送同一周只推一次", async () => {
+    const share = await createVocShare(admin, vocShareBody.parse({ kind: "summary", title: S.shareTitle, weeks: 1, recipients: ["product", "market"] }));
+    expect(share.recipients).toEqual(["product", "market"]);
+    const view = await openShare(tokenOf(share));
+    expect(view.to).toEqual(["产品团队", "市场团队"]);
+    expect(view.quotes?.length).toBe(2);
+    expect(view.quotes?.every((q) => q.text.startsWith(S.text))).toBe(true);
+    expectNoLeak(view);
+
+    const { createVocReport } = await import("./reports");
+    expect(await problemOf(createVocReport(admin, { key: `${catA.id}:*` }))).toMatchObject({ status: 422, code: "voc_report_not_confirmed" });
+    expect(await problemOf(createVocReport(agent, { key: `${catA.id}:*` }))).toMatchObject({ status: 403 });
+
+    const { pushMerchant } = await import("./push");
+    const m = { id: merchantId, timezone: TZ };
+    expect(await pushMerchant(m)).toEqual({ spikes: 0, notified: 0, feishu: false });
+    expect(await pushMerchant(m)).toBeNull();
   });
 
   // 店铺卖家 SKU 的人工关联与未识别原因（REQ-OPS-002、ENT-ProductSkuBinding）：另起一个商户、两家店，不动上面那套数据。

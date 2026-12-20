@@ -1,10 +1,24 @@
-// 买家之声分享网页（FLOW-VOC、REQ-OPS-002）：组长、管理员把汇总或跟踪专题生成免登录链接，对方只看脱敏汇总，可随时停止。
-// 网页内容经 toShareView 白名单：只有数字与类别、产品、市场名，标题按类型固定生成，不带分享人或专题填的标题、会话文字、买家、店铺、订单号、链接。
+// 买家之声分享网页（FLOW-VOC、REQ-OPS-002）：组长、管理员把汇总、跟踪专题或突增专题生成免登录链接，对方只看脱敏汇总，可随时停止。
+// 网页内容经 toShareView 白名单：数字与类别、产品、市场名，加几句遮蔽了姓名、订单号、电话、邮箱、地址的买家原话；
+// 标题按类型固定生成，不带分享人或专题填的标题、会话链接、买家、店铺。突增专题每次打开读专题现在的建议与定稿状态。
 // 每次打开都按分享人现在的权限核对：分享人被移除、停用或不再是管理员、组长时链接当作已停止；
 // 专题分享按「分享时的店铺 ∩ 分享人现在的店铺」重算，汇总快照超出分享人现在的范围时同样当作已停止。
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { VOC_NO_PRODUCT, type VocShare, type VocShareBody, type VocShareList, type VocShareView } from "@/contracts/voc";
+import {
+  VOC_NO_PRODUCT,
+  VOC_SHARE_QUOTES,
+  VOC_SHARE_TO_LABEL,
+  VOC_TEAM_LABEL,
+  VOC_TOP_RATES,
+  ofName,
+  type VocReportSnapshot,
+  type VocShare,
+  type VocShareBody,
+  type VocShareList,
+  type VocShareTo,
+  type VocShareView,
+} from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
@@ -12,12 +26,15 @@ import { env } from "@/server/env";
 import { conflict, forbidden, notFound } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
 import { toShareView } from "./calc";
-import { rangeGroups, rangeLabel, resolveRange } from "./date-period";
-import { aggregate, loadSegments, marketLabel, ordersByProduct, productRefs, rows, skuIndex, vocScope, type VocScope } from "./service";
+import { plusDays, rangeLabel, resolveRange } from "./date-period";
+import { maskedQuotes } from "./quotes";
+import { counted, loadSegments, loadSpan, marketLabel, ordersByProduct, periodRows, productRefs, shippedDaily, skuIndex, vocScope, type VocScope } from "./service";
+import { categoryTeams, teamOf } from "./teams";
 import { targetOf, targetText, topicStats } from "./topics";
 
 const SH = schema.vocShare;
 const T = schema.vocTopic;
+const R = schema.vocSpikeReport;
 type ShareRow = typeof SH.$inferSelect;
 
 async function names(merchantId: string) {
@@ -25,14 +42,31 @@ async function names(merchantId: string) {
   return { products: new Map(products.map((p) => [p.id, p.name])), categories: new Map(categories.map((c) => [c.id, c.name])) };
 }
 
-/** 汇总分享的内容：和统计页同一套时段与口径（完整周或自选起止日），分享时定格 */
-export async function summaryView(scope: VocScope, q: { weeks: number; from?: string; to?: string; productId?: string; market?: string }, now = new Date()): Promise<VocShareView> {
+const recipientLabels = (to: VocShareTo[] | null | undefined) => (to?.length ? { to: to.map((x) => VOC_SHARE_TO_LABEL[x]) } : {});
+const cellName = (nm: { products: Map<string, string>; categories: Map<string, string> }, categoryId: string | null, productId: string | null) =>
+  ofName(productId === null ? "全部产品" : (nm.products.get(productId) ?? "产品"), (categoryId && nm.categories.get(categoryId)) || "已删除的类别");
+
+/** 汇总分享的内容：和统计页同一套时段与口径（完整周或自选起止日），带突增、问题率前几位与 2 句遮蔽原话，分享时定格 */
+export async function summaryView(
+  scope: VocScope,
+  q: { weeks: number; from?: string; to?: string; productId?: string; market?: string },
+  now = new Date(),
+  recipients: VocShareTo[] = [],
+): Promise<VocShareView> {
   const range = resolveRange(scope.tz, q, now);
-  const { groups, cur } = rangeGroups(range);
-  const span = { start: range.prev.span.start, end: range.span.end };
-  const [{ segs }, idx, nm] = await Promise.all([loadSegments(scope, span, undefined, now), skuIndex(scope.merchantId), names(scope.merchantId)]);
-  const agg = aggregate(segs, groups, { productId: q.productId, market: q.market });
-  const r = rows(agg, cur, range.weeks.length, await ordersByProduct(scope, range.span, idx, q.market), 0);
+  const span = loadSpan(range, scope.tz);
+  const f = { productId: q.productId, market: q.market };
+  const [{ segs }, idx, categories, products, teams] = await Promise.all([
+    loadSegments(scope, span, undefined, now),
+    skuIndex(scope.merchantId),
+    categoriesOf(scope.merchantId),
+    productRefs(scope.merchantId),
+    categoryTeams(scope.merchantId),
+  ]);
+  const [orders, shipped] = await Promise.all([ordersByProduct(scope, range.span, idx, q.market), shippedDaily(scope, span, idx, q.market)]);
+  const r = periodRows({ range, segs, f, orders, shipped, products, categories, team: teamOf(categories, teams) });
+  const nm = { products: new Map(products.map((p) => [p.id, p.name])), categories: new Map(categories.map((c) => [c.id, c.name])) };
+  const current = segs.filter((s) => counted(s, f) && s.day >= range.from && s.day <= range.to);
   const filters = [
     q.productId && `产品：${q.productId === VOC_NO_PRODUCT ? "未识别产品" : (nm.products.get(q.productId) ?? "产品")}`,
     q.market && `市场：${marketLabel(q.market)}`,
@@ -50,10 +84,14 @@ export async function summaryView(scope: VocScope, q: { weeks: number; from?: st
     markets: r.markets,
     categoryNames: Object.fromEntries(nm.categories),
     productNames: Object.fromEntries(nm.products),
+    spikes: r.spikes.map((x) => ({ name: cellName(nm, x.categoryId, x.productId), state: x.state, team: VOC_TEAM_LABEL[x.team], rate: x.rate, baseRate: x.baseRate, count: x.count, base: x.base })),
+    topRates: r.topRates.slice(0, VOC_TOP_RATES).map((x) => ({ name: cellName(nm, x.categoryId, x.productId), rate: x.rate, count: x.count })),
+    quotes: await maskedQuotes(scope, current, VOC_SHARE_QUOTES),
+    ...recipientLabels(recipients),
   });
 }
 
-async function topicView(scope: VocScope, topic: typeof T.$inferSelect, now = new Date()): Promise<VocShareView> {
+async function topicView(scope: VocScope, topic: typeof T.$inferSelect, recipients: VocShareTo[] | null, now = new Date()): Promise<VocShareView> {
   const [s, nm] = await Promise.all([topicStats(scope, topic, now), names(scope.merchantId)]);
   const stopped = topic.stoppedAt ? "，已结束跟踪" : "";
   return toShareView({
@@ -69,6 +107,33 @@ async function topicView(scope: VocScope, topic: typeof T.$inferSelect, now = ne
     markets: s.markets,
     categoryNames: Object.fromEntries(nm.categories),
     productNames: Object.fromEntries(nm.products),
+    ...(s.rates && { rates: s.rates.map((x) => ({ name: nm.categories.get(x.categoryId) ?? "已删除的类别", weekly: x.weekly, states: x.states })) }),
+    moves: s.moves,
+    scenes: s.scenes,
+    concerns: s.concerns,
+    quotes: s.quotes,
+    ...recipientLabels(recipients),
+  });
+}
+
+/** 突增专题的分享内容：专题里定格的数字与原话，加现在的建议与定稿状态 */
+function spikeView(report: typeof R.$inferSelect, recipients: VocShareTo[] | null, now = new Date()): VocShareView {
+  const snapshot = report.snapshot as VocReportSnapshot;
+  return toShareView({
+    kind: "spike",
+    periodLabel: `${snapshot.week.start} 至 ${plusDays(snapshot.week.start, 6)} 这周`,
+    filterLabel: ofName(snapshot.productName ?? "全部产品", snapshot.categoryName),
+    generatedAt: now,
+    weeks: [],
+    total: snapshot.spike.count,
+    prevTotal: null,
+    categories: [],
+    products: [],
+    markets: [],
+    categoryNames: {},
+    productNames: {},
+    report: { snapshot, advice: report.advice, team: VOC_TEAM_LABEL[report.team], finalizedAt: report.finalizedAt?.toISOString() ?? null },
+    ...recipientLabels(recipients),
   });
 }
 
@@ -80,6 +145,8 @@ function toShare(row: ShareRow, by: string | null): VocShare {
     kind: row.kind,
     title: row.title,
     topicId: row.topicId,
+    reportId: row.reportId,
+    recipients: row.recipients ?? [],
     url: urlOf(row.token),
     createdBy: by,
     createdAt: row.createdAt.toISOString(),
@@ -109,10 +176,13 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
   const scope = vocScope(ctx);
   let snapshot: VocShareView | null = null;
   if (body.kind === "summary") {
-    snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productId: body.productId, market: body.market });
-  } else {
+    snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productId: body.productId, market: body.market }, new Date(), body.recipients);
+  } else if (body.kind === "topic") {
     const [topic] = await db().select({ id: T.id }).from(T).where(and(eq(T.id, body.topicId), eq(T.merchantId, scope.merchantId))).limit(1);
     if (!topic) throw notFound("专题不存在或已删除。");
+  } else {
+    const [report] = await db().select({ shopIds: R.shopIds, createdBy: R.createdBy }).from(R).where(and(eq(R.id, body.reportId), eq(R.merchantId, scope.merchantId))).limit(1);
+    if (!report || !(ctx.membership.role === "admin" || report.createdBy === ctx.membership.id || withinShops(report.shopIds, scope.shopIds))) throw notFound("突增专题不存在或已删除。");
   }
   const row = await db().transaction(async (tx) => {
     const [created] = await tx
@@ -123,6 +193,8 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
         kind: body.kind,
         title: body.title,
         topicId: body.kind === "topic" ? body.topicId : null,
+        reportId: body.kind === "spike" ? body.reportId : null,
+        recipients: body.recipients,
         shopIds: scope.shopIds,
         snapshot,
         createdBy: ctx.membership.id,
@@ -204,10 +276,15 @@ export async function publicVocShare(token: string): Promise<PublicShare> {
   if (share.kind === "summary") {
     if (!share.snapshot || !withinShops(share.shopIds, current)) return { state: "revoked" };
     view = share.snapshot as VocShareView;
-  } else {
+  } else if (share.kind === "topic") {
     const [topic] = share.topicId ? await db().select().from(T).where(and(eq(T.id, share.topicId), eq(T.merchantId, share.merchantId))).limit(1) : [];
     if (!topic) return { state: "missing" };
-    view = await topicView({ merchantId: share.merchantId, tz: row.merchant.timezone, shopIds: narrowShops(share.shopIds, current) }, topic);
+    view = await topicView({ merchantId: share.merchantId, tz: row.merchant.timezone, shopIds: narrowShops(share.shopIds, current) }, topic, share.recipients);
+  } else {
+    const [report] = share.reportId ? await db().select().from(R).where(and(eq(R.id, share.reportId), eq(R.merchantId, share.merchantId))).limit(1) : [];
+    if (!report) return { state: "missing" };
+    if (!withinShops(report.shopIds, current)) return { state: "revoked" };
+    view = spikeView(report, share.recipients);
   }
   await db()
     .update(SH)

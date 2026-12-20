@@ -12,6 +12,7 @@ import {
   type VocConcernRow,
   type VocInsightPick,
   type VocInsights,
+  type VocNeed,
   type VocSceneCode,
   type VocSceneGroup,
   type VocSceneRow,
@@ -372,7 +373,7 @@ export function classifySegment(texts: BuyerText[], presale: boolean): SegmentSi
   return { scene: s?.code ?? null, quote: s ? texts[s.at] : null, concern: c?.code ?? null, ...(c && { concernQuote: texts[c.at] }) };
 }
 
-/** 按可见会话和段分批读取，批内完成分类。汇总不读取译文，也不保留消息正文。 */
+/** 按可见会话和段分批读取，批内完成分类。不要原话时不读取译文，也不保留消息正文。 */
 async function segmentSignals(scope: VocScope, segs: Labeled[], withQuotes = false): Promise<Map<string, SegmentSignal>> {
   const out = new Map<string, SegmentSignal>();
   for (let i = 0; i < segs.length; i += CHUNK) {
@@ -452,19 +453,51 @@ export function risingShare(count: number, total: number, prevCount: number, pre
   return total > 0 && prevTotal > 0 && (count * prevTotal - prevCount * total) * 100 >= VOC_SCENE_RISE_PP * total * prevTotal;
 }
 
-/** 一个会话段只贡献一条摘要，按频次、最近出现时间排序。 */
-function topNeeds(segs: InsightSeg[]) {
-  const groups = new Map<string, { count: number; last: number }>();
-  for (const s of segs) {
+/** 每个场景最多列几条需求 */
+const NEEDS_MAX = 10;
+/** 需求「在涨」：比上一期多这个比例以上，且本期不少于 NEED_RISE_MIN 段 */
+const NEED_RISE = 0.4;
+const NEED_RISE_MIN = 3;
+
+/** 摘要归并的键：去首尾空白与标点、不分大小写 */
+export const needKey = (summary: string) => summary.trim().replace(/^[\p{P}\s]+|[\p{P}\s]+$/gu, "").toLowerCase();
+
+/**
+ * 一个会话段只贡献一条摘要，按频次、最近出现时间排序；显示的是最近一段的原摘要。
+ * 带上一期同一摘要的段数、在涨、涉及的产品和一句买家原话（取最近一段说出场景的那句）
+ */
+export function topNeeds(segs: InsightSeg[], prev: InsightSeg[] | null, signals: Map<string, SegmentSignal>): VocNeed[] {
+  const groups = new Map<string, { summary: string; count: number; last: number; products: Set<string>; quote: VocNeed["quote"] }>();
+  for (const s of [...segs].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())) {
     const summary = s.summary?.trim();
     if (!summary) continue;
-    const prev = groups.get(summary);
-    groups.set(summary, { count: (prev?.count ?? 0) + 1, last: Math.max(prev?.last ?? 0, s.startedAt.getTime()) });
+    const key = needKey(summary);
+    const g = groups.get(key) ?? { summary, count: 0, last: s.startedAt.getTime(), products: new Set<string>(), quote: null };
+    g.count += 1;
+    if (s.productId) g.products.add(s.productId);
+    const q = signals.get(s.id)?.quote;
+    if (!g.quote && q?.text) g.quote = { text: q.text, translation: q.translation, date: s.day };
+    groups.set(key, g);
+  }
+  const prevCount = new Map<string, number>();
+  for (const s of prev ?? []) {
+    const summary = s.summary?.trim();
+    if (summary) prevCount.set(needKey(summary), (prevCount.get(needKey(summary)) ?? 0) + 1);
   }
   return [...groups]
-    .sort(([a, x], [b, y]) => y.count - x.count || y.last - x.last || COLLATOR.compare(a, b))
-    .slice(0, 3)
-    .map(([summary, { count }]) => ({ summary, count }));
+    .sort(([, x], [, y]) => y.count - x.count || y.last - x.last || COLLATOR.compare(x.summary, y.summary))
+    .slice(0, NEEDS_MAX)
+    .map(([key, g]) => {
+      const before = prev ? (prevCount.get(key) ?? 0) : null;
+      return {
+        summary: g.summary,
+        count: g.count,
+        prevCount: before,
+        rising: before !== null && g.count >= NEED_RISE_MIN && g.count > before * (1 + NEED_RISE),
+        productIds: [...g.products],
+        quote: g.quote,
+      };
+    });
 }
 
 /** 本期、上期（没有上一期数据传 null）已筛选好的段 → 市场页签的场景与顾虑；signals 来自 segmentSignals */
@@ -515,7 +548,7 @@ export function buildInsights(input: { current: InsightSeg[]; previous: InsightS
           prevShare: prevTotal ? (prevCount ?? 0) / prevTotal : null,
           small,
           rising: kind === "category" && !small && prevState === "ok" && risingShare(count, total, prevCount ?? 0, prevTotal ?? 0),
-          needs: topNeeds(segs),
+          needs: topNeeds(segs, prevGroups ? (old?.get(scene) ?? []) : null, signals),
         },
       ];
     });
@@ -593,10 +626,11 @@ export function buildInsights(input: { current: InsightSeg[]; previous: InsightS
 
 /**
  * 市场页签的场景与顾虑：current、previous 是已按时段、市场、产品筛好且去掉剔除段的 Labeled（没有上一期数据传 null）。
- * 两期的买家消息一次批量取，不逐段查
+ * 本期带出处原话（需求摘要旁的那句），上期只要判定结果
  */
 export async function vocInsights(scope: VocScope, current: Labeled[], previous: Labeled[] | null, products: InsightProduct[], now = new Date()): Promise<VocInsights> {
-  const signals = await segmentSignals(scope, [...current, ...(previous ?? [])]);
+  const signals = await segmentSignals(scope, current, true);
+  for (const [id, sig] of await segmentSignals(scope, previous ?? [])) signals.set(id, sig);
   return buildInsights({ current, previous, products, signals, now });
 }
 

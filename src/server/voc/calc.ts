@@ -1,7 +1,7 @@
-// 买家之声的纯计算（FLOW-VOC、REQ-OPS-002）：周切分、突增、按订单商品认产品、纠错合并、分享内容白名单。不碰数据库，单测直接调。
+// 买家之声的纯计算（FLOW-VOC、REQ-OPS-002）：周切分、按订单商品认产品、纠错合并、分享内容白名单。不碰数据库，单测直接调。
 import { TZDate } from "@date-fns/tz";
 import { addWeeks, format, startOfWeek } from "date-fns";
-import { VOC_MIN_ORDERS, VOC_SPIKE, type VocCategoryRow, type VocCorrectionBody, type VocMarketRow, type VocProductRow, type VocShareView, type VocWeek } from "@/contracts/voc";
+import { VOC_MIN_ORDERS, type VocCategoryRow, type VocCorrectionBody, type VocMarketRow, type VocProductRow, type VocShareView, type VocWeek } from "@/contracts/voc";
 import type { OrderItem } from "@/server/db/schema";
 import { normCode } from "@/server/products/dictionary";
 
@@ -52,25 +52,6 @@ export function weekIndex(day: string, weeks: VocWeek[]): number {
 function afterLast(w: VocWeek): string {
   const [y, m, d] = (w.end ?? w.start).split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + (w.end ? 1 : 7))).toISOString().slice(0, 10);
-}
-
-const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
-
-function hitAt(series: number[], w: number): { hit: boolean; count: number; base: number } | null {
-  if (w - VOC_SPIKE.baseline < 0) return null;
-  const base = sum(series.slice(w - VOC_SPIKE.baseline, w)) / VOC_SPIKE.baseline;
-  const count = series[w];
-  return { hit: count >= VOC_SPIKE.minCount && count >= VOC_SPIKE.multiple * base, count, base };
-}
-
-/** 最后一周是否突增：前几周数据不够判时不算；连续 confirm 周都算标「确认」 */
-export function spikeOf(series: number[]): { count: number; base: number; state: "observe" | "confirm" } | null {
-  const w = series.length - 1;
-  const now = hitAt(series, w);
-  if (!now?.hit) return null;
-  let run = 1;
-  while (run < VOC_SPIKE.confirm && hitAt(series, w - run)?.hit) run++;
-  return { count: now.count, base: Math.round(now.base * 10) / 10, state: run >= VOC_SPIKE.confirm ? "confirm" : "observe" };
 }
 
 /**
@@ -137,22 +118,28 @@ export const perThousand = (segments: number, orders: number) => (orders >= VOC_
  * 分享网页的内容：逐项照抄数字与名称，别的字段一概不带（不含会话文字、买家、店铺、订单号、链接，也不带分享人、专题填的标题）。
  * 标题按类型固定生成；名称查不到的类别、产品不出现在分享里
  */
-export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪" } as const;
+export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪", spike: "买家之声突增专题" } as const;
 
-export function toShareView(input: {
-  kind: "summary" | "topic";
-  periodLabel: string;
-  filterLabel: string | null;
-  generatedAt: Date;
-  weeks: VocWeek[];
-  total: number;
-  prevTotal: number | null;
-  categories: VocCategoryRow[];
-  products: VocProductRow[];
-  markets: VocMarketRow[];
-  categoryNames: Record<string, string>;
-  productNames: Record<string, string>;
-}): VocShareView {
+/** 汇总、专题、突增专题在基础数字之外可带的内容；调用方已换成名称、原话已遮蔽 */
+type ShareExtras = Pick<VocShareView, "spikes" | "topRates" | "quotes" | "rates" | "moves" | "scenes" | "concerns" | "report" | "to">;
+
+export function toShareView(
+  input: {
+    kind: VocShareView["kind"];
+    periodLabel: string;
+    filterLabel: string | null;
+    generatedAt: Date;
+    weeks: VocWeek[];
+    total: number;
+    prevTotal: number | null;
+    categories: VocCategoryRow[];
+    products: VocProductRow[];
+    markets: VocMarketRow[];
+    categoryNames: Record<string, string>;
+    productNames: Record<string, string>;
+  } & ShareExtras,
+): VocShareView {
+  const quote = (q: NonNullable<VocShareView["quotes"]>[number]) => ({ text: q.text, translation: q.translation, platform: q.platform, market: q.market, date: q.date });
   return {
     title: SHARE_TITLE[input.kind],
     kind: input.kind,
@@ -177,5 +164,16 @@ export function toShareView(input: {
         presaleOrdered: m.presaleOrdered,
         ...(m.eligible === undefined ? {} : { eligible: m.eligible, converted: m.converted ?? 0 }),
       })),
+    ...(input.spikes && { spikes: input.spikes.map((x) => ({ name: x.name, state: x.state, team: x.team, rate: x.rate, baseRate: x.baseRate, count: x.count, base: x.base })) }),
+    ...(input.topRates && { topRates: input.topRates.map((x) => ({ name: x.name, rate: x.rate, count: x.count })) }),
+    ...(input.quotes && { quotes: input.quotes.map(quote) }),
+    ...(input.rates && { rates: input.rates.map((x) => ({ name: x.name, weekly: [...x.weekly], states: [...x.states] })) }),
+    ...(input.moves && { moves: input.moves.map((x) => ({ name: x.name, now: x.now, prev: x.prev, change: x.change, unit: x.unit })) }),
+    ...(input.scenes && { scenes: input.scenes.map((x) => ({ name: x.name, count: x.count, share: x.share })) }),
+    ...(input.concerns && { concerns: input.concerns.map((x) => ({ name: x.name, count: x.count, rate: x.rate })) }),
+    ...(input.report && {
+      report: { snapshot: { ...input.report.snapshot, quotes: input.report.snapshot.quotes.map(quote) }, advice: [...input.report.advice], team: input.report.team, finalizedAt: input.report.finalizedAt },
+    }),
+    ...(input.to && { to: [...input.to] }),
   };
 }

@@ -8,7 +8,11 @@ import {
   VOC_NO_PRODUCT,
   VOC_ORDER_LOOKBACK_DAYS,
   VOC_PRESALE_ORDER_DAYS,
+  VOC_RATE_WINDOW,
   VOC_SEGMENT_PAGE,
+  VOC_SPIKE,
+  VOC_TOP_RATES,
+  vocSpikeKey,
   type VocCategoryRow,
   type VocCorrectionBody,
   type VocCorrectionView,
@@ -25,6 +29,8 @@ import {
   type VocSegmentQuery,
   type VocSpike,
   type VocStage,
+  type VocTeam,
+  type VocTopRate,
   type VocUnmatchedReasons,
   type VocWeek,
 } from "@/contracts/voc";
@@ -35,9 +41,11 @@ import type { OrderItem } from "@/server/db/schema";
 import { MARKET_LABEL } from "@/server/feishu/card";
 import { forbidden, notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
-import { buildSkuIndex, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, spikeOf, weekIndex, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
+import { buildSkuIndex, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
 import { pickInsightSegments, vocInsights, type EvidenceSegment } from "./insights";
-import { rangeGroups, resolveRange, type Span, type VocRange } from "./date-period";
+import { plusDays, rangeGroups, resolveRange, weeksRange, type Span, type VocRange } from "./date-period";
+import { judgeSpikes, rateOf, shippedPerWeek, structureRows, sumDays, weeklyRates, type CellSeries, type DayCounts } from "./rates";
+import { categoryTeams, teamOf } from "./teams";
 
 const G = schema.segment;
 const C = schema.conversation;
@@ -92,6 +100,10 @@ export type Labeled = {
   eligible: boolean;
   /** eligible 的段里，同店同一买家在段开始后 168 小时内下了单 */
   converted: boolean;
+  /** 这段问的是哪一单（店铺:平台订单号）：段内订单卡指的，或售中、售后段回查到的最近一单；没有为 null。同一组里同一单同一类只算一次 */
+  orderKey: string | null;
+  /** 这段转过人工 */
+  handedOff: boolean;
 };
 
 const indexLoading = new Map<string, Promise<SkuIndex>>();
@@ -139,6 +151,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       startedAt: G.startedAt,
       day: sql<string>`to_char(${G.startedAt} at time zone ${scope.tz}, 'YYYY-MM-DD')`,
       stage: G.stage,
+      handedOff: G.handedOff,
       summary: G.issueSummary,
       categoryId: G.issueCategoryId,
       extracted: sql<boolean>`${G.issueExtractedAt} is not null`,
@@ -152,7 +165,9 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     .from(G)
     .innerJoin(C, eq(C.id, G.conversationId))
     .innerJoin(S, eq(S.id, C.shopId))
-    .where(and(inSpan, shopCond(C.shopId, scope), eq(C.buyerKind, "buyer"), eq(G.backfilled, false)));
+    .where(and(inSpan, shopCond(C.shopId, scope), eq(C.buyerKind, "buyer"), eq(G.backfilled, false)))
+    // 按开始先后：同一单重复问时算最早那段
+    .orderBy(asc(G.startedAt), asc(G.id));
   // 对照要在第一个 await 之前要：这样才和调用方同时发起、共用一次加载（见 skuIndex）
   const [found, idx] = await Promise.all([segmentRows, skuIndex(scope.merchantId)]);
   const extracted = found.filter((r) => r.extracted);
@@ -202,10 +217,10 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
 
   // 买家在本店的订单：段开始前 90 天到时段结束后 7 天
   const buyers = [...new Set(extracted.map((r) => r.buyer))];
-  const buyerOrders = new Map<string, Array<{ at: Date; items: OrderItem[] }>>();
+  const buyerOrders = new Map<string, Array<{ ext: string; at: Date; items: OrderItem[] }>>();
   for (const part of chunks(buyers)) {
     const orders = await db()
-      .select({ shopId: O.shopId, buyer: O.buyerExternalId, at: O.platformCreatedAt, items: O.items })
+      .select({ shopId: O.shopId, buyer: O.buyerExternalId, ext: O.externalOrderId, at: O.platformCreatedAt, items: O.items })
       .from(O)
       .where(
         and(
@@ -220,7 +235,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     for (const o of orders) {
       const key = `${o.shopId}:${o.buyer}`;
       const list = buyerOrders.get(key) ?? [];
-      list.push({ at: o.at, items: o.items });
+      list.push({ ext: o.ext, at: o.at, items: o.items });
       buyerOrders.set(key, list);
     }
   }
@@ -240,10 +255,14 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       productId = idx.byListing.get(listingKey(r.shopId, c.productId)) ?? null;
     }
     // 要查的订单：段内订单卡指的，售中、售后段再加买家段开始前 90 天内最近一单；本店查不到的记 null
-    const wanted = segCards.flatMap((c) => (c.type === "order_card" && c.orderId ? [cardOrders.get(`${r.shopId}:${c.orderId}`) ?? null] : []));
+    const cardKeys = segCards.flatMap((c) => (c.type === "order_card" && c.orderId ? [`${r.shopId}:${c.orderId}`] : []));
+    const wanted = cardKeys.map((k) => cardOrders.get(k) ?? null);
+    let orderKey: string | null = cardKeys.find((k) => cardOrders.has(k)) ?? null;
     if (r.stage === "insale" || r.stage === "aftersale") {
       const since = r.startedAt.getTime() - VOC_ORDER_LOOKBACK_DAYS * DAY;
-      wanted.push(orders.filter((o) => o.at.getTime() <= r.startedAt.getTime() && o.at.getTime() >= since).at(-1)?.items ?? null);
+      const last = orders.filter((o) => o.at.getTime() <= r.startedAt.getTime() && o.at.getTime() >= since).at(-1);
+      wanted.push(last?.items ?? null);
+      orderKey ??= last ? `${r.shopId}:${last.ext}` : null;
     }
     for (const items of wanted) {
       if (productId) break;
@@ -283,6 +302,8 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       presaleOrdered,
       eligible,
       converted: eligible && presaleOrdered,
+      orderKey,
+      handedOff: r.handedOff,
     };
   });
   return { segs, unextractedDays };
@@ -304,9 +325,16 @@ export type Aggregate = {
   categories: Map<string, number[]>;
   products: Map<string | null, Series>;
   markets: Map<string, Series & { presale: number[]; ordered: number[]; eligible: number[]; converted: number[] }>;
+  /** 转人工的段：键是突增键（类别:产品，全部产品写 *） */
+  handoff: Map<string, number[]>;
+  /** 同一单同一类在同一组里重复、没计数的段 */
+  duplicates: number[];
 };
 
-/** 按组累加（weeks 可以是完整周，也可以是自选日期按周一切开的组）：每个类别、产品（含产品 × 类别）、市场一条逐周序列 */
+/**
+ * 按组累加（weeks 可以是完整周，也可以是自选日期按周一切开的组）：每个类别、产品（含产品 × 类别）、市场一条逐周序列。
+ * 去重：同一组里同一单（orderKey）同一类问题只算第一段，没有订单的段各算各的
+ */
 export function aggregate(segs: Labeled[], weeks: VocWeek[], f: VocFilter): Aggregate {
   const zero = () => Array<number>(weeks.length).fill(0);
   const bump = (m: Map<string, number[]>, k: string, w: number) => {
@@ -314,11 +342,24 @@ export function aggregate(segs: Labeled[], weeks: VocWeek[], f: VocFilter): Aggr
     xs[w] += 1;
     m.set(k, xs);
   };
-  const out: Aggregate = { weeks, total: zero(), categories: new Map(), products: new Map(), markets: new Map() };
+  const out: Aggregate = { weeks, total: zero(), categories: new Map(), products: new Map(), markets: new Map(), handoff: new Map(), duplicates: zero() };
+  const seen = new Set<string>();
   for (const s of segs) {
     if (!counted(s, f)) continue;
     const w = weekIndex(s.day, weeks);
     if (w < 0) continue;
+    if (s.orderKey) {
+      const key = `${w}:${s.categoryId}:${s.orderKey}`;
+      if (seen.has(key)) {
+        out.duplicates[w] += 1;
+        continue;
+      }
+      seen.add(key);
+    }
+    if (s.handedOff) {
+      bump(out.handoff, vocSpikeKey(s.categoryId, null), w);
+      if (s.productId) bump(out.handoff, vocSpikeKey(s.categoryId, s.productId), w);
+    }
     out.total[w] += 1;
     bump(out.categories, s.categoryId, w);
     const p = out.products.get(s.productId) ?? { weekly: zero(), byCategory: new Map() };
@@ -370,22 +411,66 @@ export function rows(agg: Aggregate, from: number, n: number, orders: Map<string
   return { total: sum(cut(agg.total)), prevTotal: prev(agg.total), categories, products, markets };
 }
 
-/** 突增：类别整体、产品 × 类别各判一次，按最后一周；确认在前，倍数高的在前 */
-export function spikes(agg: Aggregate): VocSpike[] {
-  const out: VocSpike[] = [];
-  for (const [categoryId, xs] of agg.categories) {
-    const s = spikeOf(xs);
-    if (s) out.push({ categoryId, productId: null, ...s });
+/**
+ * 突增：判定那周是 weeks 的最后一周（都是完整周）。按全部产品（不受产品筛选）判，再按产品筛选留下：
+ * 只看一个产品时留这个产品的和整列偏高的，只看未识别产品时只留整列偏高的
+ */
+export function spikes(agg: Aggregate, shipped: Shipped, products: VocProductRef[], team: (categoryId: string) => VocTeam, productId?: string): VocSpike[] {
+  const weeks = agg.weeks;
+  const zero = () => Array<number>(weeks.length).fill(0);
+  const categories = new Map<string, CellSeries>();
+  const cells = new Map<string, Map<string, CellSeries>>();
+  for (const [categoryId, counts] of agg.categories) {
+    categories.set(categoryId, { counts, rates: weeklyRates(counts, weeks, shipped.all), handoff: agg.handoff.get(vocSpikeKey(categoryId, null)) ?? zero() });
+    const byProduct = new Map<string, CellSeries>();
+    // 有发货的产品即使这一类没有段也要有一条（问题率 0），同类目比较才不漏掉问题少的型号
+    for (const p of products) {
+      const counts = agg.products.get(p.id)?.byCategory.get(categoryId);
+      if (!counts && !shipped.byProduct.has(p.id)) continue;
+      const c = counts ?? zero();
+      byProduct.set(p.id, { counts: c, rates: weeklyRates(c, weeks, shipped.byProduct.get(p.id)), handoff: agg.handoff.get(vocSpikeKey(categoryId, p.id)) ?? zero() });
+    }
+    cells.set(categoryId, byProduct);
   }
-  for (const [productId, p] of agg.products) {
-    if (!productId) continue;
-    for (const [categoryId, xs] of p.byCategory) {
-      const s = spikeOf(xs);
-      if (s) out.push({ categoryId, productId, ...s });
+  const list = judgeSpikes({ weeks, categories, cells, productCategory: new Map(products.map((p) => [p.id, p.category])), team });
+  if (!productId) return list;
+  return list.filter((s) => (s.productId === null ? s.spread?.column : s.productId === productId));
+}
+
+/** 发货订单：状态到过发货的（已发货、已签收、已完成、退货中），按下单那天（商户时区）计 */
+const SHIPPED_GROUPS = ["shipped", "delivered", "completed", "returning"] as const;
+/** byProduct：各产品每天的发货订单（一单含几个产品各算一次）；all：范围内全部发货订单；mapped：其中对得上产品清单的 */
+export type Shipped = { byProduct: Map<string, DayCounts>; all: DayCounts; mapped: DayCounts };
+
+/** span 往前多取 3 周（问题率分母是近 4 周），按天数发货订单 */
+export async function shippedDaily(scope: VocScope, span: Span, idx: SkuIndex, market?: string): Promise<Shipped> {
+  const found = await db()
+    .select({ shopId: O.shopId, items: O.items, day: sql<string>`to_char(${O.platformCreatedAt} at time zone ${scope.tz}, 'YYYY-MM-DD')` })
+    .from(O)
+    .innerJoin(S, eq(S.id, O.shopId))
+    .where(
+      and(
+        eq(O.merchantId, scope.merchantId),
+        shopCond(O.shopId, scope),
+        market ? eq(S.market, market) : undefined,
+        gte(O.platformCreatedAt, new Date(span.start.getTime() - (VOC_RATE_WINDOW - 1) * 7 * DAY)),
+        lt(O.platformCreatedAt, span.end),
+        inArray(O.statusGroup, [...SHIPPED_GROUPS]),
+      ),
+    );
+  const out: Shipped = { byProduct: new Map(), all: new Map(), mapped: new Map() };
+  const bump = (m: DayCounts, day: string) => m.set(day, (m.get(day) ?? 0) + 1);
+  for (const o of found) {
+    bump(out.all, o.day);
+    const ps = productsOfItems(o.items, o.shopId, idx);
+    if (ps.length) bump(out.mapped, o.day);
+    for (const p of ps) {
+      const m = out.byProduct.get(p) ?? new Map<string, number>();
+      bump(m, o.day);
+      out.byProduct.set(p, m);
     }
   }
-  const ratio = (s: VocSpike) => (s.base > 0 ? s.count / s.base : Number.POSITIVE_INFINITY);
-  return out.sort((a, b) => (a.state === b.state ? ratio(b) - ratio(a) || b.count - a.count : a.state === "confirm" ? -1 : 1));
+  return out;
 }
 
 /** 时段内有效订单（未付款、取消的不算）里含各产品的订单数；一单含同一产品多件算一单 */
@@ -426,10 +511,113 @@ export async function marketRefs(scope: VocScope): Promise<VocMarketRef[]> {
   return found.map((m) => ({ code: m.code, label: marketLabel(m.code) }));
 }
 
-/** 本期、上期（紧挨着、天数相同）的汇总与判突增的完整周；分享汇总与统计页共用 */
-export function periodRows(r: VocRange, segs: Labeled[], f: VocFilter, orders: Map<string, number>) {
+export type PeriodInput = {
+  range: VocRange;
+  segs: Labeled[];
+  f: VocFilter;
+  /** 有效订单（按产品表的每千单用） */
+  orders: Map<string, number>;
+  shipped: Shipped;
+  products: VocProductRef[];
+  categories: Array<{ id: string; builtin: boolean }>;
+  team: (categoryId: string) => VocTeam;
+};
+
+/**
+ * 本期、上期（紧挨着、天数相同）的汇总，判突增的完整周，问题率、问题结构与问题率前几位；分享汇总与统计页共用。
+ * 问题结构与问题率前几位的「前 4 周」是本期开始前的 4 个整周（各 7 天）
+ */
+export function periodRows(input: PeriodInput) {
+  const { range: r, segs, f, shipped } = input;
   const { groups, cur } = rangeGroups(r);
-  return { ...rows(aggregate(segs, groups, f), cur, r.weeks.length, orders, 0), spikes: spikes(aggregate(segs, r.spikeWeeks, f)) };
+  const agg = aggregate(segs, groups, f);
+  const base = rows(agg, cur, r.weeks.length, input.orders, 0);
+  const baseWeeks = weeksBefore(r.from, VOC_SPIKE.baseline);
+  const before = aggregate(segs, baseWeeks, f);
+  const other = new Set(input.categories.filter((c) => c.builtin).map((c) => c.id));
+
+  const products = base.products.map((p): VocProductRow => {
+    if (!p.productId) return p;
+    const m = shipped.byProduct.get(p.productId);
+    const perWeek = shippedPerWeek(m, r.from, r.to);
+    return { ...p, shippedAvg: perWeek === null ? null : Math.round(perWeek * 10) / 10, rates: Object.fromEntries(Object.entries(p.byCategory).map(([c, n]) => [c, rateOf(n, r.from, r.to, m)])) };
+  });
+
+  const baseFrom = baseWeeks[0].start;
+  const baseTo = plusDays(r.from, -1);
+  const topRates: VocTopRate[] = products
+    .flatMap((p) =>
+      p.productId === null
+        ? []
+        : Object.entries(p.byCategory).flatMap(([categoryId, count]) => {
+            const m = shipped.byProduct.get(p.productId!);
+            const rate = other.has(categoryId) ? null : rateOf(count, r.from, r.to, m);
+            if (rate === null || count === 0) return [];
+            const prev = before.products.get(p.productId)?.byCategory.get(categoryId)?.reduce((a, b) => a + b, 0) ?? 0;
+            const baseRate = rateOf(prev, baseFrom, baseTo, m);
+            return [{ productId: p.productId!, categoryId, rate, base: baseRate, ratio: baseRate ? Math.round((rate / baseRate) * 10) / 10 : null, count }];
+          }),
+    )
+    .sort((a, b) => b.rate - a.rate || b.count - a.count)
+    .slice(0, VOC_TOP_RATES);
+
+  const structure = structureRows(
+    new Map(base.categories.map((c) => [c.categoryId, c.total])),
+    baseWeeks.map((_, k) => new Map([...before.categories].map(([c, xs]) => [c, xs[k]]))),
+  );
+  const last4 = plusDays(r.to, -(VOC_RATE_WINDOW * 7 - 1));
+  const spikeAgg = aggregate(segs, r.spikeWeeks, { market: f.market });
+  return {
+    ...base,
+    products,
+    duplicates: agg.duplicates.slice(cur).reduce((a, b) => a + b, 0),
+    spikes: r.spikeWeeks.length ? spikes(spikeAgg, shipped, input.products, input.team, f.productId) : [],
+    topRates,
+    structure,
+    coverage: { shipped: sumDays(shipped.all, last4, r.to), mapped: sumDays(shipped.mapped, last4, r.to) },
+  };
+}
+
+/** 这一周（判定那周的周一）已生成的突增专题：突增键 → 专题编号 */
+export async function reportIdsOf(merchantId: string, week: string | undefined): Promise<Map<string, string>> {
+  if (!week) return new Map();
+  const R = schema.vocSpikeReport;
+  const rows = await db().select({ id: R.id, key: R.spikeKey }).from(R).where(and(eq(R.merchantId, merchantId), eq(R.week, week)));
+  return new Map(rows.map((r) => [r.key, r.id]));
+}
+
+/**
+ * 最后一个完整周的突增（不筛产品、市场），连同算它用的段、聚合与发货：突增专题、今日看板、侧栏角标、每周推送共用。
+ * weeks 是判突增的整周，最后一项是判定那周
+ */
+export async function currentSpikes(scope: VocScope, now = new Date()) {
+  const range = weeksRange(scope.tz, 1, now);
+  const span = loadSpan(range, scope.tz);
+  const [{ segs }, idx, categories, products, teams] = await Promise.all([
+    loadSegments(scope, span, undefined, now),
+    skuIndex(scope.merchantId),
+    categoriesOf(scope.merchantId),
+    productRefs(scope.merchantId),
+    categoryTeams(scope.merchantId),
+  ]);
+  const shipped = await shippedDaily(scope, span, idx);
+  const team = teamOf(categories, teams);
+  const agg = aggregate(segs, range.spikeWeeks, {});
+  return { range, weeks: range.spikeWeeks, segs, agg, shipped, products, categories, team, spikes: spikes(agg, shipped, products, team) };
+}
+
+/** from 之前紧挨着的 n 个整周（每组 7 天，带最后一天） */
+export function weeksBefore(from: string, n: number): VocWeek[] {
+  return Array.from({ length: n }, (_, i) => {
+    const start = plusDays(from, -7 * (n - i));
+    return { start, label: start.slice(5), end: plusDays(start, 6) };
+  });
+}
+
+/** 统计页、分享汇总要加载的段与发货订单的时段：时段说明里的本期、上期、判突增的周，再加本期开始前 4 周 */
+export function loadSpan(r: VocRange, tz: string): Span {
+  const before = weeksSpan(weeksBefore(r.from, VOC_SPIKE.baseline), tz);
+  return { start: before.start < r.load.start ? before.start : r.load.start, end: r.load.end };
 }
 
 /** 统计页：最近 n 个完整周，或自选起止日；为了算上期与突增，多取前面的日子 */
@@ -439,14 +627,18 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
   const range = resolveRange(scope.tz, q, now);
   const weeks = range.weeks;
   const f: VocFilter = { productId: q.productId, market: q.market };
-  const [{ segs, unextractedDays }, idx, categories, products, markets] = await Promise.all([
-    loadSegments(scope, range.load, undefined, now),
+  const span = loadSpan(range, scope.tz);
+  const [{ segs, unextractedDays }, idx, categories, products, markets, teams] = await Promise.all([
+    loadSegments(scope, span, undefined, now),
     skuIndex(scope.merchantId),
     categoriesOf(scope.merchantId),
     productRefs(scope.merchantId),
     marketRefs(scope),
+    categoryTeams(scope.merchantId),
   ]);
-  const r = periodRows(range, segs, f, await ordersByProduct(scope, range.span, idx, q.market));
+  const [orders, shipped, reports] = await Promise.all([ordersByProduct(scope, range.span, idx, q.market), shippedDaily(scope, span, idx, q.market), reportIdsOf(scope.merchantId, range.spikeWeeks.at(-1)?.start)]);
+  const team = teamOf(categories, teams);
+  const r = periodRows({ range, segs, f, orders, shipped, products, categories, team });
   const inCurrent = segs.filter((s) => weekIndex(s.day, weeks) >= 0 && (!q.market || s.market === q.market));
   const { current: kept, previous } = periodSegments(range, segs, f);
   const unmatchedReasons: VocUnmatchedReasons = { unlinked: 0, noOrder: 0, insufficient: 0, manual: 0 };
@@ -458,7 +650,7 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
     generatedAt: now.toISOString(),
     scopeLabel: scopeLabel(scope),
     weeks,
-    filters: { products, markets, categories: categories.map((c) => ({ id: c.id, name: c.name, builtin: c.builtin })) },
+    filters: { products, markets, categories: categories.map((c) => ({ id: c.id, name: c.name, builtin: c.builtin, team: team(c.id) })) },
     totals: {
       segments: r.total,
       prevSegments: r.prevTotal,
@@ -467,12 +659,17 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
       excluded: inCurrent.filter((s) => s.excluded && counted({ ...s, ...s.auto, excluded: false }, f)).length,
       unmatchedProduct: kept.filter((s) => s.productId === null).length,
       unmatchedReasons,
+      duplicates: r.duplicates,
     },
     categories: r.categories,
     products: r.products,
     markets: r.markets,
-    spikes: r.spikes,
+    spikes: r.spikes.map((s) => ({ ...s, reportId: reports.get(s.key) ?? null })),
     spikeWeekIndex: weeks.findIndex((w) => w.start === range.spikeWeeks.at(-1)?.start),
+    spikeWeek: range.spikeWeeks.at(-1)?.start ?? null,
+    topRates: r.topRates,
+    structure: r.structure,
+    coverage: r.coverage,
   };
 }
 
