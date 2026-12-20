@@ -111,6 +111,12 @@ async function main() {
   memberships.lead = await addMember(merchantId.demo, "lead", "lead");
   memberships.agent = await addMember(merchantId.demo, "agent", "agent");
   memberships.agent2 = await addMember(merchantId.demo, "agent2", "agent");
+  // 种子员工按上线前就在的老员工处理：新手指南关着，不自动弹出（REQ-GUIDE-001）
+  await db().insert(schema.memberGuide).values([
+    { membershipId: otherAgent, merchantId: merchantId.other, view: "closed" as const },
+    { membershipId: memberships.agent, merchantId: merchantId.demo, view: "closed" as const },
+    { membershipId: memberships.agent2, merchantId: merchantId.demo, view: "closed" as const },
+  ]);
 
   // ── 平台应用 ──
   const sg = shopeeHosts().find((h) => h.region === "sg");

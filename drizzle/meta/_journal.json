@@ -232,6 +232,13 @@
       "when": 1797770416014,
       "tag": "0032_voc_monthly",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797776406572,
+      "tag": "0033_member_guide",
+      "breakpoints": true
     }
   ]
 }
