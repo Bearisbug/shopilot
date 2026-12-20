@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { CARD_STATUSES, CARD_STATUS_LABEL, type CardList, type CardStatus } from "@/contracts/cards";
 import { KNOWLEDGE_MARKETS, type KnowledgeMarket } from "@/contracts/knowledge";
-import { EmptyState, ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, LoadingRows, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -146,7 +146,9 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
-        <LoadingRows rows={5} />
+        <SkeletonFade>
+          <LoadingRows rows={5} />
+        </SkeletonFade>
       ) : items.length === 0 && filtered ? (
         <EmptyState
           icon={SearchIcon}

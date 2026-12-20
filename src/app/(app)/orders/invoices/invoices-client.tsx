@@ -10,7 +10,7 @@ import { Facts } from "@/components/common/facts";
 import { SendStatus, useOrdersInvalidate } from "@/components/orders/order-ui";
 import { PdfPreview } from "@/components/orders/pdf-preview";
 import { PageActions } from "@/components/shell/app-shell";
-import { EmptyState, ErrorState, HintIcon, LoadingRows, PageHeader, PageScroll } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, LoadingRows, PageHeader, PageScroll, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -113,9 +113,11 @@ export function InvoicesClient({ me }: { me: Me }) {
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
           </div>
         ) : !first ? (
-          <div className="border-t border-border p-3 md:p-4">
-            <LoadingRows rows={6} />
-          </div>
+          <SkeletonFade>
+            <div className="border-t border-border p-3 md:p-4">
+              <LoadingRows rows={6} />
+            </div>
+          </SkeletonFade>
         ) : items.length === 0 ? (
           <div className="border-t border-border">
             <EmptyState

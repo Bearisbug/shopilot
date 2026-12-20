@@ -9,7 +9,7 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { HIT_STATUS_LABEL, QUALITY_RULE_INFO, type QualityHitDetail, type QualityHitItem, type QualityHitList } from "@/contracts/quality";
 import { PlatformBadge } from "@/components/common/platform-badge";
-import { EmptyState, ErrorState, HintIcon } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -56,7 +56,9 @@ export function HitsTab({ tz }: { tz: string }) {
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         </div>
       ) : !d ? (
-        <HitsSkeleton />
+        <SkeletonFade>
+          <HitsSkeleton />
+        </SkeletonFade>
       ) : d.items.length === 0 ? (
         <div className={SURFACE}>
           <EmptyState

@@ -10,7 +10,7 @@ import { CalendarXIcon, MessageSquareTextIcon, RotateCcwIcon, Share2Icon, StoreI
 import { useMemo, useState } from "react";
 import type { Me } from "@/contracts/auth";
 import { Facts } from "@/components/common/facts";
-import { ErrorState, PageHeader, PageScroll } from "@/components/shell/page";
+import { ErrorState, PageHeader, PageScroll, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { KbTabList } from "@/components/knowledge/kb-tab-list";
@@ -128,7 +128,9 @@ export function VocClient({ me }: { me: Me }) {
           {filtered && <div className="mt-3">{reset}</div>}
         </VocPanel>
       ) : !shown || !names ? (
-        <VocSkeleton />
+        <SkeletonFade>
+          <VocSkeleton />
+        </SkeletonFade>
       ) : (
         <Tabs value={tab} onValueChange={(v) => pickTab(v as VocTab)} activationMode="manual" className="min-w-0 gap-4">
           <div className="min-w-0" onPointerEnter={warmTopics} onFocus={warmTopics}>
@@ -136,7 +138,9 @@ export function VocClient({ me }: { me: Me }) {
           </div>
           <div className={cn("min-w-0 transition-opacity duration-(--semantic-motion-duration-fast) motion-reduce:transition-none", stale && "opacity-70")} aria-busy={stale || (dataTab && !d)} inert={stale}>
             {!dataTab ? null : !d ? (
-              <PanelSkeleton rows={5} />
+              <SkeletonFade>
+                <PanelSkeleton rows={5} />
+              </SkeletonFade>
             ) : empty ? (
               <VocPanel className="max-w-2xl">
                 <VocEmpty

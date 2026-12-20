@@ -10,7 +10,7 @@ import { OPEN_TICKET_STATUSES, STATUS_LABEL, TICKET_STATUSES, TICKET_TYPES, TYPE
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ListTools, filterClass } from "@/components/orders/list-controls";
-import { EmptyState, ErrorState, LoadingRows, PageScroll, PanelHeader } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, PageScroll, PanelHeader, SkeletonFade } from "@/components/shell/page";
 import { AssigneeCell, DueCell, DueStatus, StatusTag, TYPE_ICON, isPendingCancel } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -101,9 +101,11 @@ export function TicketsClient({ me }: { me: Me }) {
               <ErrorState error={list.error} onRetry={() => list.refetch()} />
             </div>
           ) : !first ? (
-            <div className="border-t border-border p-3 md:p-4">
-              <LoadingRows />
-            </div>
+            <SkeletonFade>
+              <div className="border-t border-border p-3 md:p-4">
+                <LoadingRows />
+              </div>
+            </SkeletonFade>
           ) : items.length === 0 ? (
             <div className="border-t border-border px-3 md:px-4">
               {filtered ? (

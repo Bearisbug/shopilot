@@ -8,7 +8,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon, CircleCheckIcon, ClipboardListIcon, Music2Icon, ShoppingBagIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import type { QualitySampleItem, QualitySampleList } from "@/contracts/quality";
-import { EmptyState, ErrorState } from "@/components/shell/page";
+import { EmptyState, ErrorState, SkeletonFade } from "@/components/shell/page";
 import { Avatar } from "@/components/ui/avatar-clean";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -194,7 +194,9 @@ export function ReviewTab({ tz }: { tz: string }) {
                 <ErrorState error={list.error} onRetry={() => list.refetch()} />
               </div>
             ) : !list.data ? (
-              <ListSkeleton />
+              <SkeletonFade>
+                <ListSkeleton />
+              </SkeletonFade>
             ) : !hasItems ? (
               <div className="px-2">
                 {view === "todo" ? (

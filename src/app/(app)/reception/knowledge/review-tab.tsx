@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { QA_REJECT_REASON_MAX, QA_STATUS_LABEL, type KnowledgeQa, type KnowledgeQaList, type KnowledgeQaResult } from "@/contracts/knowledge";
 import { charCount } from "@/contracts/reception";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, Panel, SkeletonFade } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -73,7 +73,9 @@ export function ReviewTab({ onEdit, onReject, onGoDocs }: { onEdit: (id: string)
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
-        <LoadingRows rows={4} />
+        <SkeletonFade>
+          <LoadingRows rows={4} />
+        </SkeletonFade>
       ) : items.length === 0 ? (
         view === "pending" ? (
           <EmptyState

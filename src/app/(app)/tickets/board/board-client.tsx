@@ -8,7 +8,7 @@ import Link from "next/link";
 import type { Me } from "@/contracts/auth";
 import { TYPE_LABEL, WAITING_LABEL, type BoardColumn, type TicketBoard, type TicketItem, type TicketStatus } from "@/contracts/tickets";
 import { PlatformBadge } from "@/components/common/platform-badge";
-import { ErrorState, HintIcon, LoadingRows, PageScroll } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows, PageScroll, SkeletonFade } from "@/components/shell/page";
 import { AssigneeCell, DUE_SOURCE_LABEL, DueBar, DueStatus, STATUS_ICON, STATUS_TONE, TYPE_ICON, isPendingCancel, remaining } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -37,9 +37,11 @@ export function BoardClient({ me }: { me: Me }) {
         {board.isError && !d ? (
           <ErrorState error={board.error} onRetry={() => board.refetch()} />
         ) : !d ? (
-          <div className="mt-4">
-            <LoadingRows />
-          </div>
+          <SkeletonFade>
+            <div className="mt-4">
+              <LoadingRows />
+            </div>
+          </SkeletonFade>
         ) : (
           <>
             <div className="mt-group grid grid-cols-1 items-start gap-x-group gap-y-section md:grid-cols-2 xl:grid-cols-4">

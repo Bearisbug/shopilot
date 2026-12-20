@@ -11,7 +11,7 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { ATTRIBUTION_LABEL, QUALITY_RULE_INFO, type QualityMine, type QualityMineItem } from "@/contracts/quality";
 import { PlatformBadge } from "@/components/common/platform-badge";
-import { EmptyState, ErrorState } from "@/components/shell/page";
+import { EmptyState, ErrorState, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -41,7 +41,9 @@ export function MineTab({ tz }: { tz: string }) {
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         </div>
       ) : !d ? (
-        <MineSkeleton />
+        <SkeletonFade>
+          <MineSkeleton />
+        </SkeletonFade>
       ) : (
         <>
           <StatStrip

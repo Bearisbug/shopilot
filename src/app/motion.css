@@ -109,6 +109,11 @@
     animation: var(--motion-duration-enter) var(--motion-ease-exit) both motion-fade-out;
   }
 
+  /* 组件里取数的骨架接替内容（SkeletonFade）：骨架的拷贝盖在内容上淡出，与 vt-reveal 同时长同曲线 */
+  .skeleton-fade {
+    animation: var(--motion-duration-enter) var(--motion-ease-exit) both motion-fade-out;
+  }
+
   /* 桌面底栏换模块：当前模块展开分组、原模块收起，其他入口挪位。
      快照不缩放，贴左随入口的宽度展开或收起，名称和分组不变形 */
   ::view-transition-group(.vt-dock) {
@@ -181,6 +186,19 @@
 [data-marker-measure],
 [data-marker-measure]::before {
   transition: none !important;
+}
+
+/* 骨架拷贝只给内容让位，不接收点击；减少动态效果时 SkeletonFade 不会生成它，这里再兜一层 */
+.skeleton-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-fade {
+    display: none;
+  }
 }
 
 @keyframes motion-fade-in {

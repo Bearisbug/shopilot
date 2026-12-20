@@ -3,7 +3,7 @@
 import { PageActionSlot } from "./app-shell";
 import { CircleAlertIcon, InfoIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, ViewTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 import type { Me } from "@/contracts/auth";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -316,6 +316,59 @@ export function SkeletonReveal({ children }: { children: React.ReactNode }) {
       {children}
     </ViewTransition>
   );
+}
+
+/**
+ * 不走 Suspense 的加载（组件里用 react-query 取数）包骨架用，效果同 SkeletonReveal：数据到了、骨架换成内容的那一刻，
+ * 在骨架原来的位置留一份拷贝盖在内容上淡出（motion.css 的 skeleton-fade），不闪白、不跳。
+ * 拷贝挂在 body 上一层铺满视口的固定层里、按原位置摆放并裁到所在滚动区以内，页面自己的 DOM 结构不变；整块离开页面（换路由、关面板）时不留，
+ * 减少动态效果时直接替换。骨架要和成品同尺寸（028），否则淡出时会看到错位。
+ */
+export function SkeletonFade({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = ref.current;
+    return () => {
+      // 布局副作用的清理在 React 摘掉这段 DOM 之前执行，这时还量得到骨架的位置
+      const parent = host?.parentElement;
+      if (!host || !parent || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const parts = [...host.children].map((el) => ({ el, box: el.getBoundingClientRect() })).filter((p) => p.box.width > 0 && p.box.height > 0);
+      if (!parts.length) return;
+      const clip = scrollport(parent)?.getBoundingClientRect();
+      queueMicrotask(() => {
+        // 开发模式的严格模式会先假卸载再挂回：骨架还在页面上时不做
+        if (!parent.isConnected || host.isConnected) return;
+        const layer = document.createElement("div");
+        layer.className = "skeleton-fade";
+        layer.setAttribute("aria-hidden", "true");
+        layer.inert = true;
+        if (clip) layer.style.clipPath = `inset(${clip.top}px ${innerWidth - clip.right}px ${innerHeight - clip.bottom}px ${clip.left}px)`;
+        for (const { el, box } of parts) {
+          const copy = el.cloneNode(true) as HTMLElement;
+          Object.assign(copy.style, { position: "absolute", top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, height: `${box.height}px`, margin: "0", boxSizing: "border-box" });
+          layer.append(copy);
+        }
+        const done = () => layer.remove();
+        layer.addEventListener("animationend", (e) => e.target === layer && done());
+        setTimeout(done, 1000);
+        document.body.append(layer);
+      });
+    };
+  }, []);
+  return (
+    <div ref={ref} className="contents">
+      {children}
+    </div>
+  );
+}
+
+/** 最近一层会裁切内容的滚动区；没有时返回 null（按视口裁） */
+function scrollport(el: HTMLElement): HTMLElement | null {
+  for (let node: HTMLElement | null = el; node && node !== document.body; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY !== "visible") return node;
+  }
+  return null;
 }
 
 function rolesText(perm: Permission) {

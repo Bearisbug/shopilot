@@ -14,7 +14,7 @@ import { ShopFilter } from "@/components/common/shop-filter";
 import { ListSummary, ListTools, filterClass } from "@/components/orders/list-controls";
 import { DueText, itemsText, progressText, StatusGroupText, TICKET_TYPE_LABEL } from "@/components/orders/order-ui";
 import { PageActions } from "@/components/shell/app-shell";
-import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, PanelHeader } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, PanelHeader, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -283,9 +283,11 @@ export function OrdersClient({ me }: { me: Me }) {
               />
             </div>
           ) : !first ? (
-            <div className="border-t border-border p-3 md:p-4">
-              <LoadingRows rows={6} />
-            </div>
+            <SkeletonFade>
+              <div className="border-t border-border p-3 md:p-4">
+                <LoadingRows rows={6} />
+              </div>
+            </SkeletonFade>
           ) : items.length === 0 ? (
             <div className="border-t border-border px-3 md:px-4">
               <EmptyState

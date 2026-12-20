@@ -6,7 +6,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, GlobeIcon, ListChecksIcon, PackageIcon, PlusIcon, TelescopeIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows, SkeletonFade } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Me } from "@/contracts/auth";
@@ -132,7 +132,11 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
               </VocEmpty>
             </VocPanel>
           ) : (
-            !list.isError && <PanelSkeleton rows={5} />
+            !list.isError && (
+              <SkeletonFade>
+                <PanelSkeleton rows={5} />
+              </SkeletonFade>
+            )
           )}
         </div>
       </div>

@@ -10,7 +10,7 @@ import { KNOWLEDGE_MARKETS, QA_STAGES, type KnowledgeMarket, type KnowledgeQa, t
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Facts } from "@/components/common/facts";
 import { MoreMenu } from "@/components/common/more-menu";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, Panel, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -180,7 +180,9 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
-        <LoadingRows rows={5} />
+        <SkeletonFade>
+          <LoadingRows rows={5} />
+        </SkeletonFade>
       ) : items.length === 0 && filtered ? (
         <EmptyState
           icon={SearchIcon}

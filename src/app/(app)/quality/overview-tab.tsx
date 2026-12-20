@@ -25,7 +25,7 @@ import {
 } from "@/contracts/quality";
 import { Facts } from "@/components/common/facts";
 import { Prop, PropGrid } from "@/components/common/prop-grid";
-import { EmptyState, ErrorState, HintIcon } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -82,7 +82,9 @@ export function OverviewTab() {
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         </div>
       ) : !d ? (
-        <OverviewSkeleton />
+        <SkeletonFade>
+          <OverviewSkeleton />
+        </SkeletonFade>
       ) : (
         // 换周时旧数字留在原位、压淡，新数据到了直接换；后台刷新不动透明度
         <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", q.isPlaceholderData && "opacity-60")} aria-busy={q.isPlaceholderData}>

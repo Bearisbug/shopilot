@@ -10,7 +10,7 @@ import type { LibraryQa, LibraryQaPage } from "@/contracts/knowledge-library";
 import { liveVariant } from "@/contracts/knowledge";
 import { TRANSLATE_TARGETS } from "@/contracts/conversations";
 import { ownLangs, type QuickReplyLang } from "@/contracts/reception";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, Panel, SkeletonFade } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -93,7 +93,9 @@ export function LibraryQaTab() {
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
-        <LoadingRows rows={5} />
+        <SkeletonFade>
+          <LoadingRows rows={5} />
+        </SkeletonFade>
       ) : first?.hasShops === false ? (
         <EmptyState icon={StoreIcon} title="你还没有负责的店铺" description="管理员给你分配店铺后，这里列出适用这些店铺站点的问答。" />
       ) : items.length === 0 && missing ? (

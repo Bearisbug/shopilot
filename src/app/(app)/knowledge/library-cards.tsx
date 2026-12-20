@@ -6,7 +6,7 @@ import { LibraryBigIcon, SearchIcon, StoreIcon } from "lucide-react";
 import type { LibraryCard } from "@/contracts/knowledge-library";
 import { TagList } from "@/components/common/overflow-list";
 import { Prop, PropGrid } from "@/components/common/prop-grid";
-import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FlowChart, type FlowQa } from "../reception/knowledge/card-flow";
@@ -36,7 +36,9 @@ export function LibraryCardsTab() {
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
-        <LoadingRows rows={5} />
+        <SkeletonFade>
+          <LoadingRows rows={5} />
+        </SkeletonFade>
       ) : first?.hasShops === false ? (
         <EmptyState icon={StoreIcon} title="你还没有负责的店铺" description="管理员给你分配店铺后，这里列出适用这些店铺站点的经验卡。" />
       ) : items.length === 0 && filters.filtered ? (

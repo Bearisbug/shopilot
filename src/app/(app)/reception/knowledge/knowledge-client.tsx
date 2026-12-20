@@ -11,7 +11,7 @@ import { KbTabList } from "@/components/knowledge/kb-tab-list";
 import { KnowledgeFrame } from "@/components/knowledge/knowledge-frame";
 import { Notice } from "@/components/orders/order-ui";
 import { useDialogParam } from "@/components/shell/global-dialogs";
-import { EmptyState, ErrorState, Panel } from "@/components/shell/page";
+import { EmptyState, ErrorState, Panel, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -378,7 +378,9 @@ function DocsTab({ me, onGoReview }: { me: Me; onGoReview: () => void }) {
             {list.isError ? (
               <ErrorState error={list.error} onRetry={() => list.refetch()} />
             ) : !list.data ? (
-              <ListSkeleton />
+              <SkeletonFade>
+                <ListSkeleton />
+              </SkeletonFade>
             ) : items.length === 0 && filtered ? (
               <EmptyState
                 icon={SearchIcon}
