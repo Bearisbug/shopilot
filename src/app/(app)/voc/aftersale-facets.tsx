@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { HandHelpingIcon, PlusIcon, QuoteIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { TruncateText } from "@/components/common/truncate";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +47,8 @@ export function AppealsPanel({ query }: { query: VocQuery }) {
       <PanelHead
         icon={HandHelpingIcon}
         title="客户诉求"
-        description={`买家想要店铺做什么：退款、换货、补发配件、查进度、指导使用等，每段一个。诉求和问题类别分开打标：类别是「问的哪类事」，诉求是「买家想要什么」。${f.weeks > 1 ? "平均每周" : "本周"}对${BASE}（段），竖线是前几周平均。${f.legacy > 0 ? `本期 ${num(f.legacy)} 段是旧版提取，没有诉求，不计入。` : ""}`}
+        description={`买家想要店铺做什么，每段一个；${f.weeks > 1 ? "平均每周" : "本周"}对${BASE}（段），竖线是前几周平均。${f.legacy > 0 ? `本期 ${num(f.legacy)} 段是旧版提取，没有诉求，不计入。` : ""}`}
+        hint="诉求如退款、换货、补发配件、查进度、指导使用。诉求和问题类别分开打标：类别是「问的哪类事」，诉求是「买家想要什么」。"
       />
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间还没有打过诉求的会话段。</p>
@@ -54,7 +56,7 @@ export function AppealsPanel({ query }: { query: VocQuery }) {
         <ul className="grid gap-2.5">
           {rows.map((a) => (
             <li key={a.code} className="grid grid-cols-[6rem_minmax(0,1fr)_5.5rem] items-center gap-3 text-sm">
-              <span className="truncate">{a.name}</span>
+              <TruncateText text={a.name} />
               <AvgBar value={a.avg} base={a.base} max={max} />
               <span className="text-right tabular-nums">
                 {perWeek(Number(a.avg.toFixed(1)))}
@@ -127,8 +129,8 @@ export function SubTable({ rows, weekly }: { rows: VocSubRow[]; weekly: boolean 
           <TableHead className="w-1/3">
             <span className="sr-only">{weekly ? "平均每周" : "本周"}段数条，竖线是前几周平均</span>
           </TableHead>
-          <TableHead className="text-right">{weekly ? "平均每周" : "本周"}</TableHead>
-          <TableHead className="pr-0 text-right">{BASE}</TableHead>
+          <TableHead numeric>{weekly ? "平均每周" : "本周"}</TableHead>
+          <TableHead numeric className="pr-0">{BASE}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -138,8 +140,8 @@ export function SubTable({ rows, weekly }: { rows: VocSubRow[]; weekly: boolean 
             <TableCell>
               <AvgBar value={r.avg} base={r.base} max={max} />
             </TableCell>
-            <TableCell className="text-right tabular-nums">{weekly ? r.avg.toFixed(1) : num(r.now)}</TableCell>
-            <TableCell className="pr-0 text-right text-muted-foreground tabular-nums">{r.base.toFixed(1)}</TableCell>
+            <TableCell numeric>{weekly ? r.avg.toFixed(1) : num(r.now)}</TableCell>
+            <TableCell numeric className="pr-0 text-muted-foreground">{r.base.toFixed(1)}</TableCell>
           </TableRow>
         ))}
       </TableBody>

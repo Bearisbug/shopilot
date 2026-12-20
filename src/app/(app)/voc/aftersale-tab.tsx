@@ -5,6 +5,7 @@
 // 点类别名打开二级抽屉（aftersale-facets.tsx，从那里再看原文），点格子或问题率前几位的名称打开格子抽屉。只读 API-VOC 概览的数据，不另算口径。
 import { EyeIcon, LayoutGridIcon, LightbulbIcon, ListChecksIcon, MessageSquareTextIcon, PieChartIcon, TrendingUpIcon } from "lucide-react";
 import { useState } from "react";
+import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -88,7 +89,8 @@ export function AftersaleTab({ d, names, query, canManage, onEvidence }: Props) 
         onEvidence={onEvidence}
         canManage={canManage}
         title={one ? "① 这周哪里变了" : "① 哪里变了"}
-        description={`${spikeRule(d)}「确认」的按类别推给负责的团队，抄送组长。${one ? "" : "下面的问题率前几位按整段时间算。"}`}
+        description="「确认」的突增按类别推给负责的团队，抄送组长。"
+        hint={`${spikeRule(d)}${one ? "" : "下面的问题率前几位按整段时间算。"}`}
       >
         <TopRates d={d} names={names} onCell={setCell} />
       </SpikePanel>
@@ -117,8 +119,18 @@ function TopRates({ d, names, onCell }: { d: VocOverview; names: VocNames; onCel
   const one = d.weeks.length === 1;
   const cov = d.coverage;
   return (
-    <section className="@container mt-6 grid gap-2 border-t border-border pt-4" aria-label="问题率前几位">
-      <h3 className="text-sm font-semibold">问题率前几位（每千单发货{one ? "" : "，取每周平均"}）</h3>
+    <section className="@container mt-6 grid gap-item border-t border-line pt-group" aria-label="问题率前几位">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+        问题率前几位（每千单发货{one ? "" : "，取每周平均"}）
+        <HintIcon label="问题率的分母">
+          <span className="tabular-nums">
+            分母是该产品近 {VOC_RATE_WINDOW} 周平均每周发货订单。
+            {cov && cov.shipped > 0 && `近 ${VOC_RATE_WINDOW} 周发货约 ${num(cov.shipped)} 单，对得上产品清单的 ${num(cov.mapped)} 单（${pct(cov.mapped / cov.shipped)}）；`}
+            对不上的订单不进分母，它们的会话算「没认出产品」，只进问题结构。
+            {cov && cov.approx > 0 && `${approxShare(cov.approx, cov.shipped)} 的发货订单（${num(cov.approx)} 单）缺发货时间，按下单日计。`}
+          </span>
+        </HintIcon>
+      </h3>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有发货量够算问题率的产品。</p>
       ) : (
@@ -126,10 +138,10 @@ function TopRates({ d, names, onCell }: { d: VocOverview; names: VocNames; onCel
           <TableHeader className={STACK.head}>
             <TableRow>
               <TableHead className="w-[40%] pl-0">产品和问题类别</TableHead>
-              <TableHead className="text-right">{one ? "本周" : "这段时间"}</TableHead>
-              <TableHead className="text-right">前 {VOC_SPIKE.baseline} 周</TableHead>
-              <TableHead className="text-right">倍数</TableHead>
-              <TableHead className="pr-0 text-right">去重会话</TableHead>
+              <TableHead numeric>{one ? "本周" : "这段时间"}</TableHead>
+              <TableHead numeric>前 {VOC_SPIKE.baseline} 周</TableHead>
+              <TableHead numeric>倍数</TableHead>
+              <TableHead numeric className="pr-0">去重会话</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody className={STACK.body}>
@@ -140,19 +152,19 @@ function TopRates({ d, names, onCell }: { d: VocOverview; names: VocNames; onCel
                   <TableCell className="col-span-full pl-0 whitespace-normal">
                     <NameButton text={name} label={`看「${name}」这一格`} onClick={() => onCell({ categoryId: x.categoryId, productId: x.productId })} />
                   </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
+                  <TableCell numeric className="font-medium">
                     <CellLabel>{one ? "本周" : "这段时间"}</CellLabel>
                     {fmtRate(x.rate)}‰
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">
+                  <TableCell numeric className="text-muted-foreground">
                     <CellLabel>前 {VOC_SPIKE.baseline} 周</CellLabel>
                     {x.base === null ? "—" : `${fmtRate(x.base)}‰`}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell numeric>
                     <CellLabel>倍数</CellLabel>
                     {x.ratio === null ? "—" : fmtRate(x.ratio)}
                   </TableCell>
-                  <TableCell className="pr-0 text-right tabular-nums">
+                  <TableCell numeric className="pr-0">
                     <CellLabel>去重会话</CellLabel>
                     {num(x.count)}
                   </TableCell>
@@ -162,12 +174,6 @@ function TopRates({ d, names, onCell }: { d: VocOverview; names: VocNames; onCel
           </TableBody>
         </Table>
       )}
-      <p className="max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground tabular-nums">
-        分母是该产品近 {VOC_RATE_WINDOW} 周平均每周发货订单。
-        {cov && cov.shipped > 0 && `近 ${VOC_RATE_WINDOW} 周发货约 ${num(cov.shipped)} 单，对得上产品清单的 ${num(cov.mapped)} 单（${pct(cov.mapped / cov.shipped)}）；`}
-        对不上的订单不进分母，它们的会话算「没认出产品」，只进问题结构。
-        {cov && cov.approx > 0 && `${approxShare(cov.approx, cov.shipped)} 的发货订单（${num(cov.approx)} 单）缺发货时间，按下单日计。`}
-      </p>
     </section>
   );
 }
@@ -195,15 +201,15 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
       <TableCell className="@max-3xl:hidden">
         <ShareBar value={r.share} base={r.baseShare} max={max} />
       </TableCell>
-      <TableCell className="text-right font-medium tabular-nums">
+      <TableCell numeric className="font-medium">
         <CellLabel>{one ? "本周" : "这段时间"}</CellLabel>
         {share(r.share)}
       </TableCell>
-      <TableCell className="text-right text-muted-foreground tabular-nums">
+      <TableCell numeric className="text-muted-foreground">
         <CellLabel>前 {VOC_SPIKE.baseline} 周</CellLabel>
         {share(r.baseShare)}
       </TableCell>
-      <TableCell className="text-right tabular-nums">
+      <TableCell numeric>
         <CellLabel>变化（百分点）</CellLabel>
         <span className="inline-flex items-center justify-end gap-2">
           {delta(r.deltaPp)}
@@ -217,7 +223,8 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
       <PanelHead
         icon={ListChecksIcon}
         title="② 问题结构"
-        description={`问题类别的占比，${one ? `本周对前 ${VOC_SPIKE.baseline} 周均值` : `这段时间对开始前 ${VOC_SPIKE.baseline} 周的均值`}；变化达到 ${VOC_SHARE_DELTA_PP} 个百分点标「变了」。占比只说明结构变了：某类占比升，可能是它真变多，也可能是别的类变少，要回到问题率核对。点类别名看二级拆分和原文。`}
+        description={`问题类别的占比，${one ? `本周对前 ${VOC_SPIKE.baseline} 周均值` : `这段时间对开始前 ${VOC_SPIKE.baseline} 周的均值`}。点类别名看二级拆分和原文。`}
+        hint={`变化的单位是百分点，达到 ${VOC_SHARE_DELTA_PP} 个百分点标「变了」。占比只说明结构变了：某类占比升，可能是它真变多，也可能是别的类变少，要回到问题率核对。投诉与纠纷要单独处理，「其他」升了说明分类该补，所以这两类始终单独成行；变了的类也单独成行，其余合成一行。`}
       />
       {rows.length === 0 && !rest ? (
         <p className="text-sm text-muted-foreground">这段时间没有计入统计的问题。</p>
@@ -230,10 +237,10 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
                 <TableHead className="w-1/5">
                   <span className="sr-only">占比条，竖线是前 {VOC_SPIKE.baseline} 周均值</span>
                 </TableHead>
-                <TableHead className="text-right">{one ? "本周" : "这段时间"}</TableHead>
-                <TableHead className="text-right">前 {VOC_SPIKE.baseline} 周</TableHead>
-                <TableHead className="text-right">变化</TableHead>
-                <TableHead className="pr-0 text-right">交给</TableHead>
+                <TableHead numeric>{one ? "本周" : "这段时间"}</TableHead>
+                <TableHead numeric>前 {VOC_SPIKE.baseline} 周</TableHead>
+                <TableHead numeric>变化</TableHead>
+                <TableHead numeric className="pr-0">交给</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className={STACK.body}>
@@ -245,7 +252,7 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
                       <NameButton text={names.category(r.categoryId)} label={`查看「${names.category(r.categoryId)}」的二级拆分`} onClick={() => onCategory(r.categoryId)} />
                     </TableCell>
                     {cells(r, r.changed)}
-                    <TableCell className="pr-0 text-right">
+                    <TableCell numeric className="pr-0">
                       <CellLabel>交给</CellLabel>
                       {c && <TeamSelect category={c} team={c.team} canManage={canManage} className="@3xl:ms-auto" />}
                     </TableCell>
@@ -259,14 +266,11 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
                     <Clip text={rest.categoryIds.map((id) => names.category(id)).join("、")} className="block text-xs text-muted-foreground" />
                   </TableCell>
                   {cells(rest, false)}
-                  <TableCell className="pr-0 text-right text-muted-foreground @max-3xl:hidden">—</TableCell>
+                  <TableCell numeric className="pr-0 text-muted-foreground @max-3xl:hidden">—</TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-          <p className="mt-2 max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground">
-            变化的单位是百分点。投诉与纠纷要单独处理，「其他」升了说明分类该补，所以这两类始终单独成行；变了的类也单独成行，其余合成一行。
-          </p>
           {other && other.deltaPp !== null && other.deltaPp > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
               <LightbulbIcon className="size-4 text-muted-foreground" aria-hidden />
@@ -278,8 +282,11 @@ function StructurePanel({ d, names, canManage, onCategory, onClusters }: { d: Vo
           )}
         </>
       )}
-      <p className="mt-3 max-w-[84ch] text-xs leading-5 text-pretty text-muted-foreground tabular-nums">
-        已纠错 {num(t.corrected)} 段，其中 {num(t.excluded)} 段不是买家的问题，已从统计里剔除；还没提取问题 {num(t.unextracted)} 段，买家停止发言 30 分钟后由 AI 提取，提取后计入统计。
+      <p className="type-note mt-group max-w-[84ch] text-pretty tabular-nums">
+        已纠错 {num(t.corrected)} 段，其中 {num(t.excluded)} 段不是买家的问题，已从统计里剔除；还没提取问题 {num(t.unextracted)}&nbsp;段。
+        <span className="ms-0.5 inline-block align-middle">
+          <HintIcon label="什么时候提取">买家停止发言 30 分钟后由 AI 提取，提取后计入统计。</HintIcon>
+        </span>
       </p>
     </VocPanel>
   );
@@ -309,7 +316,8 @@ function MatrixPanel({ d, names, onCell }: { d: VocOverview; names: VocNames; on
       <PanelHead
         icon={LayoutGridIcon}
         title="③ 按产品看"
-        description={`每格是这个产品这类问题的问题率（每千单发货${one ? "" : "，取每周平均"}），颜色越深越高；某个产品的格子单独深是单品问题，整列都深是共性问题（物流商、政策、活动）。点格子看这一格的指标和原文。${hidden > 0 ? `只列段数最多的 ${MATRIX_CATEGORIES} 类，另有 ${hidden} 类在「问题结构」里看。` : ""}`}
+        description={`每格是这个产品这类问题的问题率（每千单发货${one ? "" : "，取每周平均"}），颜色越深越高；点格子看这一格的指标和原文。${hidden > 0 ? `只列段数最多的 ${MATRIX_CATEGORIES} 类，另有 ${hidden} 类在「问题结构」里看。` : ""}`}
+        hint="某个产品的格子单独深是单品问题，整列都深是共性问题（物流商、政策、活动）。"
       />
       {products.length === 0 || cats.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有计入统计的问题。</p>

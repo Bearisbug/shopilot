@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { BrandChart, useBrandColors } from "@/components/charts/chart";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -65,11 +66,11 @@ function figures(s: VocSpike): string {
   return s.basis === "rate" && s.rate !== null ? `${metric(s)}${ratio}，${num(s.count)} 段` : `${metric(s)}${ratio}；发货不够算问题率，按段数判`;
 }
 
-/** 面板版：标题、说明、突增列表与详情；children 放在列表下面（售后页的问题率前几位） */
-export function SpikePanel({ title, description, icon = TrendingUpIcon, children, ...board }: BoardProps & { title: string; description: React.ReactNode; icon?: LucideIcon; children?: React.ReactNode }) {
+/** 面板版：标题、一句说明（判法放 hint）、突增列表与详情；children 放在列表下面（售后页的问题率前几位） */
+export function SpikePanel({ title, description, hint, icon = TrendingUpIcon, children, ...board }: BoardProps & { title: string; description: React.ReactNode; hint?: React.ReactNode; icon?: LucideIcon; children?: React.ReactNode }) {
   return (
     <VocPanel className="@container">
-      <PanelHead icon={icon} title={title} description={description} />
+      <PanelHead icon={icon} title={title} description={description} hint={hint} />
       <SpikeBoard {...board} />
       {children}
     </VocPanel>
@@ -94,7 +95,7 @@ export function SpikeBoard({ d, names, onEvidence, team, canManage }: BoardProps
       <VocEmpty
         icon={TrendingUpIcon}
         title={week ? `${week}没有${who}突增` : "所选时间里没有完整的一周"}
-        description={week ? `问题率对前 ${VOC_SPIKE.baseline} 周均值达到 ${VOC_SPIKE.multiple} 倍、去重会话不少于 ${VOC_SPIKE.minCount} 段才算突增。` : "突增只按周一到周日都已过完的整周判，换一段包含完整周的时间再看。"}
+        description={week ? undefined : "突增只按周一到周日都已过完的整周判，换一段包含完整周的时间再看。"}
       />
     );
   }
@@ -115,7 +116,7 @@ export function SpikeBoard({ d, names, onEvidence, team, canManage }: BoardProps
               >
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <SpikeTag state={s.state} />
-                  {column(s) && <Badge variant="outline">整列偏高</Badge>}
+                  {column(s) && <Badge variant="secondary">整列偏高</Badge>}
                   <span className="min-w-0 flex-1 basis-32 text-sm font-medium [overflow-wrap:anywhere]">{cellName(names, s.categoryId, s.productId)}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">交给{VOC_TEAM_LABEL[s.team]}</span>
                 </span>
@@ -201,16 +202,16 @@ function SpikeDetail({ s, d, names, onEvidence, onReport, canManage }: { s: VocS
           </li>
         )}
       </ul>
-      <div className="grid gap-2 rounded-(--semantic-radius-md) bg-(--semantic-color-surface-sunken) p-3 text-sm">
-        <p>
-          <span className="font-medium">先确认：</span>
-          {check}
-        </p>
-        <p>
-          <span className="font-medium">动作：</span>
-          {act}
-        </p>
-        <div className="flex flex-wrap gap-2 pt-1">
+      <div className="grid gap-group rounded-(--semantic-radius-md) bg-well p-3">
+        <PropGrid>
+          <Prop label="先确认" wide>
+            {check}
+          </Prop>
+          <Prop label="动作" wide>
+            {act}
+          </Prop>
+        </PropGrid>
+        <div className="flex flex-wrap gap-item">
           {confirm &&
             (s.reportId ? (
               <Button size="sm" onClick={() => onReport(s.reportId as string)}>

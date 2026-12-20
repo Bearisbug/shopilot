@@ -15,7 +15,7 @@ import { NeedsPanel } from "./market-needs";
 import { ScenePanel, groupKey, groupName, pct, periodDates } from "./market-scenes";
 import { ActivitySpikes } from "./market-spikes";
 import { SceneSheet, type ScenePick } from "./scene-sheet";
-import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, TopTags, VocEmpty, VocPanel } from "./voc-parts";
+import { CellLabel, Change, Clip, FigureStrip, NameButton, PanelHead, STACK, SampleLine, TopTags, VocEmpty, VocPanel } from "./voc-parts";
 import { topCategories, type Evidence, type VocNames } from "./voc-lib";
 
 type Props = {
@@ -59,12 +59,9 @@ export function MarketTab({ d, names, query, onMarket, onEvidence }: Props) {
 function SampleNote({ d }: { d: VocOverview }) {
   const range = d.weeks.length > 0 ? periodDates(d.weeks) : null;
   return (
-    <div className="grid gap-1 rounded-(--semantic-radius-lg) bg-(--semantic-color-surface-sunken) px-4 py-3 text-sm">
-      <p className="font-medium tabular-nums [overflow-wrap:anywhere]">
-        {range ? `本期（${range.current}）对比前期（${range.prior}），` : ""}去重会话 {num(d.totals.segments)} 段
-      </p>
-      <p className="text-pretty text-muted-foreground">样本是来问客服的买家，售前犹豫的、用出问题的多。场景只在买家自己说出来时才记，没说的不猜。</p>
-    </div>
+    <SampleLine hint="样本是来问客服的买家，售前犹豫的、用出问题的多。场景只在买家自己说出来时才记，没说的不猜。">
+      {range ? `本期（${range.current}）对比前期（${range.prior}），` : ""}去重会话 {num(d.totals.segments)} 段
+    </SampleLine>
   );
 }
 
@@ -143,7 +140,8 @@ function MarketTable({ d, names, query, onMarket }: Omit<Props, "onEvidence">) {
       <PanelHead
         icon={GlobeIcon}
         title="按国家比较"
-        description={`下单率按已满 ${VOC_PRESALE_ORDER_DAYS} 天的售前咨询计算。点击市场名称可筛选。`}
+        description="点击市场名称可筛选。"
+        hint={`下单率按已满 ${VOC_PRESALE_ORDER_DAYS} 天的售前咨询计算。`}
       />
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有计入统计的问题。</p>
@@ -153,10 +151,10 @@ function MarketTable({ d, names, query, onMarket }: Omit<Props, "onEvidence">) {
           <TableHeader className={STACK.head}>
             <TableRow>
               <TableHead className="w-[24%] pl-0">市场</TableHead>
-              <TableHead className="text-right">段数</TableHead>
-              <TableHead className="text-right">环比</TableHead>
-              <TableHead className="text-right">售前段</TableHead>
-              <TableHead className="text-right">满 {VOC_PRESALE_ORDER_DAYS} 天下单</TableHead>
+              <TableHead numeric>段数</TableHead>
+              <TableHead numeric>环比</TableHead>
+              <TableHead numeric>售前段</TableHead>
+              <TableHead numeric>满 {VOC_PRESALE_ORDER_DAYS} 天下单</TableHead>
               <TableHead className="w-[36%] pr-0 pl-6">最多的三类问题</TableHead>
             </TableRow>
           </TableHeader>
@@ -168,19 +166,19 @@ function MarketTable({ d, names, query, onMarket }: Omit<Props, "onEvidence">) {
                   <TableCell className="col-span-full pl-0 whitespace-normal @3xl:min-w-28">
                     {query.market === m.market ? <Clip text={m.label} className="font-medium" /> : <NameButton text={m.label} label={`只看「${m.label}」`} onClick={() => onMarket(m.market)} />}
                   </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
+                  <TableCell numeric className="font-medium">
                     <CellLabel>段数</CellLabel>
                     {num(m.total)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell numeric>
                     <CellLabel>环比</CellLabel>
                     <Change total={m.total} prev={m.prevTotal} />
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">
+                  <TableCell numeric className="text-muted-foreground">
                     <CellLabel>售前段</CellLabel>
                     {num(m.presale)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell numeric>
                     <CellLabel>满 {VOC_PRESALE_ORDER_DAYS} 天下单</CellLabel>
                     <MarketRate m={m} />
                   </TableCell>

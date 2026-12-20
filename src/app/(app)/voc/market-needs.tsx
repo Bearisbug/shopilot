@@ -4,6 +4,7 @@
 // 列表在面板和场景抽屉里共用；面板里点一条打开它所在的场景抽屉。
 import { ChevronRightIcon, QuoteIcon } from "lucide-react";
 import { useState } from "react";
+import { TagList } from "@/components/common/overflow-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VOC_SCENES, type VocInsights, type VocNeed, type VocSceneGroup, type VocSceneRow } from "@/contracts/voc-insights";
@@ -88,7 +89,7 @@ export function NeedList({ items, names, stack }: { items: NeedItem[]; names: Vo
                 {where && `${where} · `}
                 {counts(need)}
               </p>
-              {products.length > 0 && <p className="text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">涉及 {products.join("、")}</p>}
+              {products.length > 0 && <TagList items={products} max={3} />}
             </div>
             {need.quote && <MiniQuote q={need.quote} />}
           </li>

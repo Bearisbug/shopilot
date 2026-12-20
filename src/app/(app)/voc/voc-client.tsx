@@ -9,6 +9,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { CalendarXIcon, MessageSquareTextIcon, RotateCcwIcon, Share2Icon, StoreIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Me } from "@/contracts/auth";
+import { Facts } from "@/components/common/facts";
 import { ErrorState, PageHeader, PageScroll } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,11 +35,6 @@ import { dateText, dayCount, rangeName, rangeOf, tzOffset } from "./voc-range";
 import { VocRangePicker } from "./voc-range-picker";
 
 const ALL = "all";
-/** 店铺范围不超过这么多字时整组不断行（如「全部店铺」），更长的照常换行 */
-const SCOPE_NOWRAP = 12;
-
-/** 页头说明里的天数、店铺范围、生成时间各算一组，整组留在同一行 */
-const group = (text: string) => <span className="whitespace-nowrap">{text}</span>;
 
 /** 概览数据连同它的查询串：屏上数据可能是上一次查询的，要知道它是哪段时间、带没带洞察 */
 type Loaded = { qs: string; v: VocOverview };
@@ -90,15 +86,7 @@ export function VocClient({ me }: { me: Me }) {
   const period = (v: VocOverview) => (range ? dateText(range) : periodLabel(v.weeks));
   const scopeText = (v: VocOverview, n: VocNames) => [period(v), query.productId && n.product(query.productId), query.market && n.market(query.market)].filter(Boolean).join(" · ");
   // 页头不重复筛选按钮上的日期：自选起止日写天数，再写店铺范围和生成时间（带商户时区）
-  const facts = d ? (
-    <>
-      {range && <>{group(`共 ${dayCount(range)} 天 ·`)} </>}
-      {d.scopeLabel.length <= SCOPE_NOWRAP ? group(`${d.scopeLabel} ·`) : `${d.scopeLabel}\u00a0·`}{" "}
-      {group(`${inTz(d.generatedAt, tz, "MM-dd HH:mm")} 生成（商户时区 ${tzOffset(tz)}）`)}
-    </>
-  ) : (
-    " "
-  );
+  const facts = d ? <Facts items={[range && `共 ${dayCount(range)} 天`, d.scopeLabel, `${inTz(d.generatedAt, tz, "MM-dd HH:mm")} 生成（商户时区 ${tzOffset(tz)}）`]} /> : " ";
   const dataTab = tab !== "topics";
   const empty = d && d.totals.segments === 0 && d.totals.corrected === 0 && !(tab === "market" && d.insights?.totals.prevSceneSegments);
   // 只换产品、市场时新数据到之前仍显示上一组，压暗且不能点；后台定时刷新不动画面

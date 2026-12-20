@@ -62,7 +62,12 @@ export function ScenePanel({ insights, weeks, onScene }: { insights: VocInsights
   const range = weeks.length > 0 ? periodDates(weeks) : null;
   return (
     <VocPanel className="@container">
-      <PanelHead icon={MapPinnedIcon} title="哪类产品在什么场景用" description="按同类目中明确提到用途的会话段计算占比。点场景看买家在这个场景想解决什么问题。">
+      <PanelHead
+        icon={MapPinnedIcon}
+        title="哪类产品在什么场景用"
+        description="点场景看买家在这个场景想解决什么问题。"
+        hint={`按同类目中明确提到用途的会话段计算占比。「涨得快」表示占比上升至少 ${VOC_SCENE_RISE_PP} 个百分点；本期该场景、上期该类目均需至少 ${VOC_SCENE_MIN} 段。`}
+      >
         {range && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
             <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-full bg-(--semantic-color-dashboard-pink-solid)" />本期 {range.current}</span>
@@ -79,9 +84,6 @@ export function ScenePanel({ insights, weeks, onScene }: { insights: VocInsights
               <SceneGroup key={groupKey(g)} g={g} onPick={(r) => onScene(g, r)} />
             ))}
           </div>
-          <p className="mt-3 border-t border-border pt-3 text-xs leading-5 text-pretty text-muted-foreground">
-            「涨得快」表示占比上升至少 {VOC_SCENE_RISE_PP} 个百分点。本期该场景、上期该类目均需至少 {VOC_SCENE_MIN} 段。
-          </p>
         </>
       )}
     </VocPanel>
@@ -107,7 +109,7 @@ function SceneGroup({ g, onPick }: { g: VocSceneGroup; onPick: (r: VocSceneRow) 
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <span className="min-w-0 [overflow-wrap:anywhere]">{VOC_SCENES[r.scene]}</span>
                 {r.rising && <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)">涨得快</Badge>}
-                {r.small && r.count > 0 && <Badge variant="outline">样本少</Badge>}
+                {r.small && r.count > 0 && <Badge variant="secondary">样本少</Badge>}
                 <span className="ml-auto shrink-0 tabular-nums">
                   <span className="mr-1.5 text-xs text-muted-foreground">{num(r.count)} 段</span>
                   <span className="font-medium">{share(r.share)}</span>
