@@ -122,12 +122,12 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
       {shops.length > 0 && (
         <Panel>
           <PanelHeader title="放量阶梯" description={`${shops.length} 家店当前所处的阶段`} hint="按「影子 → 辅助 → 部分时段自动 → 全店自动」逐步放开，升档由管理员在下方手动保存" />
-          {/* 四档：窄屏一档一行，md 起四列，档与档之间一条细线。每档数字一列、文字一列，店名再长也在文字列里换行 */}
-          <ol className="grid grid-cols-1 divide-y divide-border md:grid-cols-4 md:divide-x md:divide-y-0">
+          {/* 四档：手机两两并排、靠留白分开，md 起四列，档与档之间一条细线。每档数字一列、文字一列，店名再长也在文字列里换行 */}
+          <ol className="grid grid-cols-1 gap-x-group gap-y-group min-[360px]:grid-cols-2 md:grid-cols-4 md:gap-0 md:divide-x md:divide-border">
             {LADDER.map((l) => {
               const names = stages.get(l.key) ?? [];
               return (
-                <li key={l.key} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-3 first:pt-0 last:pb-0 md:px-4 md:py-0 md:first:ps-0 md:last:pe-0">
+                <li key={l.key} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 md:px-4 md:first:ps-0 md:last:pe-0">
                   <span className={cn("min-w-8 text-2xl leading-8 font-semibold tabular-nums", !names.length && "text-muted-foreground")}>{names.length}</span>
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{l.label}</p>
