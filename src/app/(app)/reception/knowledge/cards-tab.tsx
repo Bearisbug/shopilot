@@ -104,7 +104,7 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
-          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜标题或调用条件" aria-label="按标题或调用条件搜索" />
+          <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜标题、调用条件或步骤" aria-label="按标题、调用条件或步骤搜索" />
         </InputGroup>
         <Select value={status} onValueChange={(v) => update({ cStatus: v === "published" ? null : v })}>
           <SelectTrigger size="sm" aria-label="按状态筛选">
@@ -230,7 +230,7 @@ function AgentPausedBanner({ me }: { me: Me }) {
           <p className="text-sm font-medium [overflow-wrap:anywhere]">
             Agent 自动改卡已暂停：{paused.reason ?? "AI 质量周指标连续回落"}（{inTz(paused.at, me.active.timezone, "M 月 d 日")}）
           </p>
-          <p className="text-xs text-muted-foreground">暂停期间 Agent 照常体检、照常学习，改卡一律进「学习」页签待审核。</p>
+          <p className="text-xs text-muted-foreground">暂停期间 Agent 照常体检、照常学习，改卡一律进「待审核」等组长处理。</p>
         </div>
         {me.active.permissions.includes("reception.manage") && (
           <Button variant="outline" size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>

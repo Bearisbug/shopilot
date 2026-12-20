@@ -1,30 +1,36 @@
 "use client";
 
-// 写卡弹窗（API-KB-030、API-KB-032、API-KB-012 带卡测试）：新建与编辑共用一张表单，保存即发布；
+// 写卡弹窗（API-KB-030、API-KB-032、API-KB-012 带卡测试）：新建与编辑共用一张表单，保存即发布，内容没变不写新版本；
+// 左边填表，右边流程图实时预览，编辑时标出和已保存版本比改了哪几步、逐句列出改了什么；编辑时可写「这次改了什么」，写进版本记录。
 // 字段多，输入停 3 秒自动存本机草稿（按用户、商户、卡与版本区分），提交成功后清掉。
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConicalIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch, type Control, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
-import { CARD_ACTION_LABEL, CONDITION_MODE_LABEL, type CardDetail, type CardResult, type ExperienceCard } from "@/contracts/cards";
+import { CARD_ACTION_LABEL, CARD_NOTE_MAX, CONDITION_MODE_LABEL, type CardContent, type CardDetail, type CardResult, type ExperienceCard } from "@/contracts/cards";
+import { charCount } from "@/contracts/reception";
 import type { KnowledgeTestResult } from "@/contracts/knowledge";
 import type { Product } from "@/contracts/products";
 import { Notice } from "@/components/orders/order-ui";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { keepFocus } from "@/components/ui/overlay-lifecycle";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
-import { cardFormSchema, cardToForm, toCardContent, upgradeFormValues, type CardFormValues } from "@/lib/card-form";
+import { cardFormSchema, cardToForm, previewSteps, toCardContent, upgradeFormValues, type CardFormValues } from "@/lib/card-form";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { LANG_LABEL } from "../../wb/wb-shared";
+import { diffCard } from "./card-diff";
 import { CardFields } from "./card-fields";
-import { cardItemKey, cardsKey } from "./cards-ui";
+import { FlowChart, type FlowQa } from "./card-flow";
+import { cardItemKey, cardsKey, usePublishedQa } from "./cards-ui";
 import { marketsText } from "./knowledge-ui";
 import { stageText, useProducts } from "./qa-ui";
 
@@ -40,10 +46,12 @@ export function CardDialog({ me, open, cardId, onClose }: { me: Me; open: boolea
   const card = item.data?.card;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl lg:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{cardId ? "编辑经验卡" : "新建经验卡"}</DialogTitle>
-          <DialogDescription>{cardId ? "保存后写一个新版本并立即生效，AI 之后的出稿按新内容。" : "保存即发布：买家情况满足调用条件时，AI 按步骤出稿。"}</DialogDescription>
+          <DialogDescription>
+            {cardId ? "保存即发布；内容没变不写新版本。保存后立即生效，AI 之后的出稿按新内容。" : "保存即发布：买家情况满足调用条件时，AI 按步骤出稿。"}
+          </DialogDescription>
         </DialogHeader>
         {cardId && item.isError ? (
           <ErrorState error={item.error} onRetry={() => item.refetch()} />
@@ -83,6 +91,8 @@ function CardForm({ me, card, onClose, onStale }: { me: Me; card?: ExperienceCar
   const [restored] = useState(() => readDraft(draftKey));
   const [savedAt, setSavedAt] = useState<string | null>(restored?.savedAt ?? null);
   const [draftError, setDraftError] = useState(false);
+  const [note, setNote] = useState("");
+  const noteLong = charCount(note.trim()) > CARD_NOTE_MAX;
   const form = useForm<CardFormValues>({ resolver: zodResolver(cardFormSchema), mode: "onTouched", defaultValues: restored?.values ?? cardToForm(card) });
   const tz = me.active.timezone;
 
@@ -119,7 +129,7 @@ function CardForm({ me, card, onClose, onStale }: { me: Me; card?: ExperienceCar
     mutationFn: (v: CardFormValues) => {
       const body = toCardContent(v);
       if (!card) return api.post<CardResult>("/api/v1/knowledge/cards", body, key);
-      return api.patch<CardResult>(`/api/v1/knowledge/cards/${card.id}`, { version: card.version, card: body });
+      return api.patch<CardResult>(`/api/v1/knowledge/cards/${card.id}`, { version: card.version, card: body, ...(note.trim() ? { note: note.trim() } : {}) });
     },
     onSuccess: (r) => {
       window.localStorage.removeItem(draftKey);
@@ -146,7 +156,7 @@ function CardForm({ me, card, onClose, onStale }: { me: Me; card?: ExperienceCar
   });
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((v) => !save.isPending && save.mutate(v))} className="flex min-w-0 flex-col gap-4">
+    <form noValidate onSubmit={form.handleSubmit((v) => !save.isPending && !noteLong && save.mutate(v))} className="flex min-w-0 flex-col gap-4">
       {restored && (
         <Notice tone="info">
           已恢复你 {inTz(restored.savedAt, tz)} 存在本机的草稿。
@@ -156,10 +166,26 @@ function CardForm({ me, card, onClose, onStale }: { me: Me; card?: ExperienceCar
         </Notice>
       )}
       {card?.status === "archived" && <Notice tone="info">这张卡目前已下架，AI 出稿不会用；保存只改内容，不改状态。</Notice>}
-      <CardFields form={form} />
-
-      <TestBox form={form} card={card} />
-      <PublishSummary control={form.control} products={products.data?.items ?? []} editing={Boolean(card)} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <CardFields form={form} />
+          {card && (
+            <Field data-invalid={noteLong || undefined}>
+              <div className="flex items-end justify-between gap-3">
+                <FieldLabel htmlFor="card-note">这次改了什么（选填）</FieldLabel>
+                <span className={cn("text-xs tabular-nums", noteLong ? "text-destructive" : "text-muted-foreground")}>
+                  {charCount(note.trim())} / {CARD_NOTE_MAX}
+                </span>
+              </div>
+              <Input id="card-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如 第 2 步改成先查物流再道歉" aria-invalid={noteLong || undefined} />
+              {noteLong ? <FieldError>改动说明最多 {CARD_NOTE_MAX} 个字</FieldError> : <FieldDescription>写进版本记录，卡详情的改前改后里显示。</FieldDescription>}
+            </Field>
+          )}
+          <TestBox form={form} card={card} />
+          <PublishSummary control={form.control} products={products.data?.items ?? []} editing={Boolean(card)} />
+        </div>
+        <FlowPreview control={form.control} card={card} />
+      </div>
 
       <DialogFooter className="items-center sm:justify-between">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -183,6 +209,68 @@ function CardForm({ me, card, onClose, onStale }: { me: Me; card?: ExperienceCar
         </div>
       </DialogFooter>
     </form>
+  );
+}
+
+/** 右边的流程图预览：跟着表单实时变；编辑已有的卡时标出改了哪几步，下面逐句列出和已保存版本比改了什么 */
+function FlowPreview({ control, card }: { control: Control<CardFormValues>; card?: ExperienceCard }) {
+  const products = useProducts();
+  const published = usePublishedQa();
+  const [title, productIds, stage, markets, conds, mode, steps, tips] = useWatch({ control, name: ["title", "productIds", "stage", "markets", "conditions", "conditionMode", "steps", "tips"] });
+  // 打字时不必每个字都重排流程图：延后一帧取值，内容没变就不重算
+  const key = useDeferredValue(JSON.stringify({ title, productIds, stage, markets, conds, mode, steps, tips }));
+  const qa = (id: string): FlowQa | undefined => {
+    const own = card?.qa.find((q) => q.id === id);
+    if (own) return own;
+    const q = published.data?.items.find((x) => x.id === id);
+    return q ? { id: q.id, question: q.questions[0], status: q.status, langs: q.answerVariants.map((v) => v.lang) } : undefined;
+  };
+  const view = useMemo(() => {
+    const v = JSON.parse(key) as { title: string; productIds: string[]; stage: CardContent["stage"]; markets: CardContent["markets"]; conds: Array<{ value: string }>; mode: CardContent["conditionMode"]; steps: CardFormValues["steps"]; tips: string };
+    const preview = previewSteps(v.steps);
+    if (!card) return { preview, diff: null };
+    const draft: CardContent = {
+      title: v.title,
+      productIds: v.productIds,
+      stage: v.stage,
+      markets: v.markets,
+      tags: [],
+      conditions: v.conds.map((c) => c.value.trim()).filter(Boolean),
+      conditionMode: v.mode,
+      steps: preview.map((s, i) => ({ ...s, text: v.steps[i].text })),
+      tips: v.tips.trim() || null,
+      qaIds: [],
+    };
+    const saved: CardContent = { ...card, productIds: card.products.map((p) => p.id), qaIds: [] };
+    const productName = (id: string) => card.products.find((p) => p.id === id)?.name ?? products.data?.items.find((p) => p.id === id)?.name ?? "（已删除的产品）";
+    return { preview, diff: diffCard(saved, draft, { qa: (id) => qa(id)?.question ?? "（已删除的问答）", product: productName, stage: stageText, markets: marketsText, lang: (l) => LANG_LABEL[l] ?? l }) };
+    // qa 每次渲染都是新函数，内容跟着已发布问答列表变
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, card, products.data, published.data]);
+  return (
+    <aside
+      aria-label="流程图预览"
+      className="grid min-w-0 content-start gap-3 rounded-(--semantic-radius-lg) border border-border p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-color:var(--semantic-color-border-control)_transparent] lg:[scrollbar-width:thin]"
+    >
+      <p className="text-xs text-muted-foreground">流程图预览 · 跟着左边实时变{card ? "，改过的步骤标「改动 / 新增」" : ""}</p>
+      <FlowChart steps={view.preview} qa={qa} compact marks={view.diff?.after} label="流程图预览" />
+      {card &&
+        view.diff &&
+        (view.diff.lines.length ? (
+          <div className="grid gap-1 border-t border-border pt-3">
+            <p className="text-xs font-semibold">和第 {card.version} 版比</p>
+            <ul className="grid list-disc gap-1 pl-5 text-xs marker:text-muted-foreground">
+              {view.diff.lines.map((x, i) => (
+                <li key={i} className="[overflow-wrap:anywhere]">
+                  {x}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="border-t border-border pt-3 text-xs text-muted-foreground">和第 {card.version} 版比还没有改动。</p>
+        ))}
+    </aside>
   );
 }
 

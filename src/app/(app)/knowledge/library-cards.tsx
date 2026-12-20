@@ -1,19 +1,18 @@
 "use client";
 
-// 知识库只读视图的经验卡页签与详情（REQ-OPS-003）：点一行或地址带 ?card=<id> 打开详情，看调用条件、处理流程图与流程说明；
-// 流程图里点问答跳到问答页签打开那一条
+// 知识库只读视图的经验卡页签与详情（REQ-OPS-003、REQ-KB-016）：和组长同一个卡包（只读、不带效果数据）；点一张或地址带 ?card=<id> 打开详情，
+// 看调用条件、处理流程图、文字版步骤与各语言话术（能加成自己的快捷回复）和流程说明；流程图里点问答跳到问答页签打开那一条
 import { LibraryBigIcon, SearchIcon, StoreIcon } from "lucide-react";
 import type { LibraryCard } from "@/contracts/knowledge-library";
 import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FlowChart, type FlowQa } from "../reception/knowledge/card-flow";
 import { Conditions, Fact, FlowHeading, Notes } from "../reception/knowledge/card-drawer";
-import { STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE } from "../reception/knowledge/card-wallet";
+import { CardSteps } from "../reception/knowledge/card-steps";
+import { STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE, StateTag, WalletDeck } from "../reception/knowledge/card-wallet";
 import { marketsText, useUrlParams } from "../reception/knowledge/knowledge-ui";
-import { stageText } from "../reception/knowledge/qa-ui";
-import { LibraryFilters, LoadMore, Meta, productsText, scopeText, useLibraryFilters, useLibraryItem, useLibraryList } from "./library-ui";
+import { LibraryFilters, LoadMore, productsText, scopeText, useLibraryFilters, useLibraryItem, useLibraryList } from "./library-ui";
 
 export function LibraryCardsTab() {
   const { update } = useUrlParams();
@@ -28,9 +27,9 @@ export function LibraryCardsTab() {
         <h2 id="lib-cards-title" className="text-lg font-semibold">
           经验卡
         </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">{markets === undefined ? "条件成立时 AI 按卡上的步骤回复" : `条件成立时 AI 按卡上的步骤回复；${scopeText(markets)}`}，点一行看处理流程</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{markets === undefined ? "条件成立时 AI 按卡上的步骤回复" : `条件成立时 AI 按卡上的步骤回复；${scopeText(markets)}`}，点一张看处理流程和话术</p>
       </div>
-      <LibraryFilters placeholder="搜标题或调用条件" />
+      <LibraryFilters placeholder="搜标题、调用条件或步骤" />
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
@@ -52,38 +51,7 @@ export function LibraryCardsTab() {
         <EmptyState icon={LibraryBigIcon} title="还没有适用你负责站点的经验卡" description="组长或管理员发布后会出现在这里。" />
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>经验卡</TableHead>
-                <TableHead className="hidden w-40 @3xl:table-cell">产品</TableHead>
-                <TableHead className="hidden w-24 @3xl:table-cell">阶段</TableHead>
-                <TableHead className="hidden w-28 @4xl:table-cell">站点</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((c) => {
-                const open = () => update({ card: c.id }, "push");
-                return (
-                  <TableRow key={c.id} className="state-layer cursor-pointer align-top" onClick={open}>
-                    <TableCell className="py-3 whitespace-normal">
-                      <div className="flex flex-wrap items-baseline gap-x-2">
-                        <button type="button" className="focus-ring min-w-0 rounded-sm text-left font-medium text-balance [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), open())}>
-                          {c.title}
-                        </button>
-                        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{c.steps.length} 步</span>
-                      </div>
-                      <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{c.conditions.join("；")}</p>
-                      <Meta className="mt-1 text-xs @3xl:hidden" items={[productsText(c.products), stageText(c.stage), marketsText(c.markets)]} />
-                    </TableCell>
-                    <TableCell className="hidden py-3 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{productsText(c.products)}</TableCell>
-                    <TableCell className="hidden py-3 @3xl:table-cell">{stageText(c.stage)}</TableCell>
-                    <TableCell className="hidden py-3 whitespace-normal @4xl:table-cell">{marketsText(c.markets)}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <WalletDeck cards={items} onOpen={(id) => update({ card: id }, "push")} />
           <LoadMore shown={items.length} hasNext={!!list.hasNextPage} loading={list.isFetchingNextPage} onMore={() => list.fetchNextPage()} />
         </>
       )}
@@ -115,7 +83,7 @@ export function LibraryCardDialog() {
             <DialogDescription>它可能已下架或删除，或者不适用你负责店铺的站点。</DialogDescription>
           </DialogHeader>
         ) : (
-          <CardDetail key={item.data.id} card={item.data} onOpenQa={(id) => update({ tab: null, card: null, qa: id }, "push")} />
+          <CardDetail key={item.data.id} card={item.data} onOpenQa={(id) => update({ tab: "qa", card: null, qa: id }, "push")} />
         )}
       </DialogContent>
     </Dialog>
@@ -137,6 +105,7 @@ function CardDetail({ card: c, onOpenQa }: { card: LibraryCard; onOpenQa: (id: s
             <Icon className="size-3.5" style={{ color: STAGE_TONE[c.stage] }} aria-hidden />
             {STAGE_NAME[c.stage]}
           </span>
+          <StateTag state="live" />
         </div>
         <DialogTitle className="text-xl leading-snug font-semibold [overflow-wrap:anywhere] sm:text-2xl">{c.title}</DialogTitle>
         <DialogDescription className="sr-only">只能查看，内容由组长和管理员维护</DialogDescription>
@@ -153,6 +122,7 @@ function CardDetail({ card: c, onOpenQa }: { card: LibraryCard; onOpenQa: (id: s
           <FlowHeading id="lib-card-flow-title" />
           <FlowChart steps={c.steps} qa={qa} onOpenQa={onOpenQa} />
         </section>
+        <CardSteps card={c} qa={qa} onOpenQa={onOpenQa} readOnly />
         <Notes text={c.tips} />
       </div>
     </article>
