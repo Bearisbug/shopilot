@@ -33,20 +33,13 @@ export const TOUCH_Y = "pointer-coarse:before:absolute pointer-coarse:before:ins
 /** 只有图标的 28px 小按钮：触屏上点按范围四边各放大 8px，到 44×44 */
 export const TOUCH_ICON = "pointer-coarse:before:absolute pointer-coarse:before:-inset-2";
 
-/**
- * 一行并排的短信息（数量、时间、编号）：每项自成一块，项间一条细竖线；折行后行首那条被裁掉。
- * 里面只放文字：外层裁切会切掉焦点环，不放可聚焦的元素。
- */
+/** 一行并排的短信息（数量、时间、编号）：每项自成一块，项与项之间只留间距（同 common/facts），放不下时整项换行 */
 export function MetaRow({ className, children }: { className?: string; children: React.ReactNode }) {
-  return (
-    <div className={cn("overflow-hidden text-xs leading-5 text-muted-foreground", className)}>
-      <div className="-ms-2.5 flex flex-wrap gap-x-2.5">{children}</div>
-    </div>
-  );
+  return <div className={cn("flex flex-wrap gap-x-3 text-xs leading-5 text-muted-foreground", className)}>{children}</div>;
 }
 
 export function MetaItem({ className, ...props }: React.ComponentProps<"span">) {
-  return <span className={cn("relative min-w-0 ps-2.5 before:absolute before:start-0 before:top-1/2 before:h-2.5 before:w-px before:-translate-y-1/2 before:bg-border", className)} {...props} />;
+  return <span className={cn("min-w-0", className)} {...props} />;
 }
 
 /**

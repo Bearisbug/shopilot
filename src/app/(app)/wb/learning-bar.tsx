@@ -8,6 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { LEARNING_MESSAGES_MAX, LEARNING_NOTE_MAX, LEARNING_RESULT_LABEL, LEARNING_STATUS_LABEL, type ConversationLearning, type LearningTaskResult } from "@/contracts/cards";
 import { charCount } from "@/contracts/reception";
+import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -61,27 +62,27 @@ export function LearningBar({ conversationId, picked, onCancel, onDone }: { conv
             <GraduationCapIcon className="size-3.5" aria-hidden />
           </span>
           <span className="font-medium">提交学习</span>
+          <HintIcon label="提交学习说明">勾选能说明这次怎么处理的消息，买家和客服的都可以；AI 会连同前后几条对话一起分析。</HintIcon>
           <span role="status" className="text-xs text-muted-foreground tabular-nums">
             已选 {picked.size} / {LEARNING_MESSAGES_MAX} 条{picked.size >= LEARNING_MESSAGES_MAX ? "，已选满" : ""}
           </span>
         </p>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">勾选能说明这次怎么处理的消息，买家和客服的都可以；AI 会连同前后几条对话一起分析。</p>
         <div className="mt-2 flex flex-wrap items-start gap-2">
           <div className="flex min-w-48 flex-1 flex-col gap-1">
             <label htmlFor="learning-note" className="sr-only">
               备注（选填）
             </label>
-            <Input id="learning-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="备注（选填），例如 这次换货流程要记下来" aria-invalid={over || undefined} aria-describedby="learning-note-count" />
+            <Input id="learning-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="备注（选填），例如 这次换货流程要记下来" aria-invalid={over || undefined} aria-describedby="learning-note-count" className="max-md:h-11" />
             <span id="learning-note-count" className={cn("text-xs tabular-nums", over ? "font-medium text-destructive" : "text-muted-foreground")}>
               {n} / {LEARNING_NOTE_MAX}
             </span>
           </div>
           {/* 窄屏两颗按钮换到备注框下面时靠右排，提交留在最右 */}
-          <Button type="button" variant="outline" onClick={onCancel} className="ms-auto">
+          <Button type="button" variant="outline" onClick={onCancel} className="ms-auto max-md:min-h-11">
             取消
           </Button>
           {/* aria-disabled：没选消息时仍能被读屏发现，按下后不失焦（A11Y-007、A11Y-013） */}
-          <Button type="submit" aria-disabled={blocked || undefined}>
+          <Button type="submit" aria-disabled={blocked || undefined} className="max-md:min-h-11">
             {submit.isPending && <Spinner />}
             提交
           </Button>
