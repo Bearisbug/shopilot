@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: vi.fn(), useSearchParams: vi.fn() }));
 
-import { overviewQs, periodLabel, samePeriod, segmentsQs, useVocParams as readVocParams, withoutInsights } from "./voc-lib";
+import type { VocCategoryRef, VocSpike, VocStructureRow } from "@/contracts/voc";
+import { cellName, defaultRangeName, defaultWeeks, handoffUp, namesOf, ofName, overviewQs, parseSpike, periodLabel, samePeriod, segmentsQs, sortSpikes, structureRows, useVocParams as readVocParams, withoutInsights } from "./voc-lib";
 import { VOC_MAX_RANGE_DAYS, compareRange, dateText, dayCount, isFullWeek, isYmd, lastFullWeek, lastWeeks, rangeName, rangeOf, readRange, shortDates, spanText, todayIn, tzOffset, weekEnd, weekSpan } from "./voc-range";
 
 const TZ = "Asia/Bangkok";
@@ -75,6 +76,7 @@ describe("预设时段", () => {
 
   it("时段名：近几周、预设名，其余写起止日", () => {
     expect(rangeName({ weeks: 8 }, TZ, NOW)).toBe("近 8 周");
+    expect(rangeName({ weeks: 1 }, TZ, NOW)).toBe("最近整周");
     expect(rangeName({ weeks: 8, from: "2026-12-07", to: "2026-12-13" }, TZ, NOW)).toBe("最近整周");
     expect(rangeName({ weeks: 8, from: "2026-11-30", to: "2026-12-06" }, TZ, NOW)).toBe("上一周");
     expect(rangeName({ weeks: 8, from: "2026-12-03", to: "2026-12-16" }, TZ, NOW)).toBe("2026-12-03 至 12-16");
@@ -184,12 +186,38 @@ describe("地址里的时间", () => {
     return { p, written };
   };
 
-  it("明确写了 weeks（含默认的 8 周）算手选，没写或写错不算", () => {
-    expect(open("weeks=8").p.weeksPinned).toBe(true);
+  it("明确写了 weeks（含和默认相同的周数）算手选，没写或写错不算", () => {
+    expect(open("weeks=4").p.weeksPinned).toBe(true);
     expect(open("weeks=12").p.query.weeks).toBe(12);
     expect(open("").p.weeksPinned).toBe(false);
     expect(open("weeks=5").p.weeksPinned).toBe(false);
-    expect(open("weeks=5").p.query.weeks).toBe(8);
+    expect(open("weeks=5").p.query.weeks).toBe(4);
+  });
+
+  it("没写时间按页签取默认：售后最近整周，产品、市场、专题近 4 周；手选的时间四个页签共用", () => {
+    expect(open("").p.query.weeks).toBe(4);
+    expect(open("tab=aftersale").p.query.weeks).toBe(1);
+    expect(open("tab=market").p.query.weeks).toBe(4);
+    expect(open("tab=topics").p.query.weeks).toBe(4);
+    expect(open("tab=aftersale&weeks=8").p.query.weeks).toBe(8);
+    expect(open("tab=product&weeks=1").p.query.weeks).toBe(1);
+    expect(defaultWeeks("aftersale")).toBe(1);
+    expect(defaultRangeName("aftersale")).toBe("最近整周");
+    expect(defaultRangeName("product")).toBe("近 4 周");
+  });
+
+  it("选中的突增读地址里的 spike，格式不对不选；选中用 replace，出专题后 push 到专题页签", () => {
+    const key = `${"a".repeat(8)}-0000-4000-8000-${"b".repeat(12)}:*`;
+    expect(open(`tab=aftersale&spike=${key}`).p.spike).toBe(key);
+    expect(open("spike=bad").p.spike).toBeNull();
+    const { p, written } = open("tab=aftersale&ev=1&evc=x");
+    p.setSpike(key);
+    expect(written().get("spike")).toBe(key);
+    expect(written().get("ev")).toBe("1");
+    const pushState = vi.fn();
+    vi.stubGlobal("window", { history: { replaceState: vi.fn(), pushState } });
+    p.openReport("r1");
+    expect(Object.fromEntries(new URLSearchParams(String(pushState.mock.calls[0][2]).split("?")[1]))).toEqual({ tab: "topics", report: "r1" });
   });
 
   it("选了起止日时以起止日为准，不算手选周数", () => {
@@ -211,5 +239,70 @@ describe("地址里的时间", () => {
     const b = open("from=2026-12-01&to=2026-12-07&market=TH&tab=market");
     b.p.resetFilter();
     expect(Object.fromEntries(b.written())).toEqual({ tab: "market" });
+  });
+});
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+describe("突增参数与名称", () => {
+  it("spike 是类别:产品或类别:*", () => {
+    expect(parseSpike(`${U(1)}:${U(2)}`)).toBe(`${U(1)}:${U(2)}`);
+    expect(parseSpike(`${U(1)}:*`)).toBe(`${U(1)}:*`);
+    expect(parseSpike(`${U(1)}`)).toBeNull();
+    expect(parseSpike(`${U(1)}:x`)).toBeNull();
+    expect(parseSpike(null)).toBeNull();
+  });
+
+  it("「产品 的 类别」：前半段以字母数字结尾时「的」前留空格，全部产品照写", () => {
+    expect(ofName("网络摄像头 C2", "使用与技术支持")).toBe("网络摄像头 C2 的使用与技术支持");
+    expect(ofName("云台", "物流")).toBe("云台的物流");
+    const names = namesOf({
+      filters: { categories: [{ id: U(1), name: "物流", builtin: false, team: "ops" }], products: [{ id: U(2), name: "Tiny 2", code: "T2" }], markets: [] },
+    } as never);
+    expect(cellName(names, U(1), null)).toBe("全部产品的物流");
+    expect(cellName(names, U(1), U(2))).toBe("Tiny 2 的物流");
+  });
+
+  it("转人工比例高出 10 个百分点算明显升了", () => {
+    expect(handoffUp({ now: 0.35, base: 0.25 })).toBe(true);
+    expect(handoffUp({ now: 0.34, base: 0.25 })).toBe(false);
+    expect(handoffUp({ now: 0.9, base: null })).toBe(false);
+    expect(handoffUp(null)).toBe(false);
+  });
+
+  it("确认在前，同一状态按倍数从高到低，没有倍数的排后", () => {
+    const s = (key: string, state: "observe" | "confirm", ratio: number | null, count = 10) => ({ key, state, ratio, count }) as VocSpike;
+    expect(sortSpikes([s("a", "observe", 5), s("b", "confirm", 2), s("c", "confirm", null, 30), s("d", "confirm", 3)]).map((x) => x.key)).toEqual(["d", "b", "c", "a"]);
+  });
+});
+
+describe("问题结构显示哪些行", () => {
+  const cat = (n: number, name: string, builtin = false): VocCategoryRef => ({ id: U(n), name, builtin, team: "ops" });
+  const row = (n: number, share: number, baseShare: number | null = share, changed = false): VocStructureRow => ({
+    categoryId: U(n),
+    count: Math.round(share * 100),
+    share,
+    baseShare,
+    deltaPp: baseShare === null ? null : (share - baseShare) * 100,
+    changed,
+  });
+  const cats = [cat(1, "物流"), cat(2, "退换货"), cat(3, "故障"), cat(4, "咨询"), cat(5, "优惠"), cat(6, "开票"), cat(7, "改单"), cat(8, "投诉与纠纷"), cat(9, "其他", true)];
+
+  it("前 5 + 变了的 + 投诉与「其他」单独成行，其余合成一行；固定行排最后", () => {
+    const rows = [row(1, 0.3), row(2, 0.2), row(3, 0.15), row(4, 0.1), row(5, 0.08), row(6, 0.04), row(7, 0.03, 0.08, true), row(8, 0.02), row(9, 0.08, 0.05, true)];
+    const r = structureRows(rows, cats);
+    expect(r.rows.map((x) => x.categoryId)).toEqual([U(1), U(2), U(3), U(4), U(5), U(7), U(9), U(8)]);
+    expect(r.rest?.categoryIds).toEqual([U(6)]);
+    expect(r.rest?.share).toBeCloseTo(0.04);
+    expect(r.rest?.deltaPp).toBeCloseTo(0);
+  });
+
+  it("类别不多时没有合计行；合并的类有一类缺前 4 周时合计的前 4 周为空", () => {
+    expect(structureRows([row(1, 0.6), row(9, 0.4)], cats).rest).toBeNull();
+    const many = [row(1, 0.3), row(2, 0.2), row(3, 0.15), row(4, 0.1), row(5, 0.08), row(6, 0.04, null), row(7, 0.03)];
+    const r = structureRows(many, cats);
+    expect(r.rest?.categoryIds).toEqual([U(6), U(7)]);
+    expect(r.rest?.baseShare).toBeNull();
+    expect(r.rest?.deltaPp).toBeNull();
   });
 });

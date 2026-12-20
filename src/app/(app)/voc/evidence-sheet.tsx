@@ -1,23 +1,27 @@
 "use client";
 
 // 原文追溯（FLOW-VOC、REQ-OPS-002）：抽屉里先列会话段（按开始时间从新到旧，每页 VOC_SEGMENT_PAGE 段），点一段看原文与译文；
-// 原文页能「标不符合」（PUT 纠错）和撤销（DELETE），保存后统计按改后标签重算。只有管理员与组长进得来这一页，原文不遮。
+// 原文页能「标不符合」（PUT 纠错）和撤销（DELETE），保存后统计按改后标签重算；也能勾选本段消息「提交会话学习」，和工作台提交学习同一个接口（API-CONV-018）。
+// 只有管理员与组长进得来这一页，原文不遮。
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, BotIcon, ExternalLinkIcon, QuoteIcon, ThumbsDownIcon, Undo2Icon, UserIcon } from "lucide-react";
+import { ArrowLeftIcon, BotIcon, ExternalLinkIcon, GraduationCapIcon, QuoteIcon, ThumbsDownIcon, Undo2Icon, UserIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { VOC_MESSAGE_LIMIT, VOC_SEGMENT_PAGE, type VocMessage, type VocOverview, type VocQuery, type VocSegmentDetail, type VocSegmentItem, type VocSegmentList } from "@/contracts/voc";
+import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
 import { VOC_CONCERNS, VOC_SCENES, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
 import { api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL, inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
+import { LearningBar, useLearnedMessages } from "../wb/learning-bar";
 import { CorrectionDialog } from "./correction-dialog";
 import { VocEmpty } from "./voc-parts";
 import { STAGE_LABEL, periodLabel, segmentsQs, type Evidence, type VocNames, type VocParams } from "./voc-lib";
@@ -160,6 +164,8 @@ function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () =>
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["voc", "segment", id], queryFn: () => api.get<VocSegmentDetail>(`/api/v1/voc/segments/${id}`) });
   const [fixing, setFixing] = useState(false);
+  /** 提交会话学习的勾选模式：null 是没在勾选 */
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const undo = useMutation({
     mutationFn: () => api.delete<VocSegmentItem>(`/api/v1/voc/segments/${id}/correction`),
     onSuccess: () => {
@@ -204,6 +210,12 @@ function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () =>
                 <ThumbsDownIcon />
                 标不符合
               </Button>
+              {!picked && s.messages.length > 0 && (
+                <Button variant="outline" size="sm" onClick={() => setPicked(new Set())}>
+                  <GraduationCapIcon />
+                  提交会话学习
+                </Button>
+              )}
               {s.correction && (
                 <Button variant="ghost" size="sm" aria-disabled={undo.isPending || undefined} onClick={() => !undo.isPending && undo.mutate()}>
                   {undo.isPending ? <Spinner /> : <Undo2Icon />}
@@ -224,32 +236,65 @@ function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () =>
             {s.messages.length === 0 ? (
               <p className="text-sm text-muted-foreground">这一段没有可显示的消息。</p>
             ) : (
-              <ol className="flex flex-col gap-3 rounded-(--semantic-radius-md) bg-(--semantic-color-surface-sunken) p-3">
-                {s.messages.map((m) => (
-                  <Message key={m.id} m={m} tz={tz} />
-                ))}
-              </ol>
+              <Transcript s={s} tz={tz} picked={picked} onPick={setPicked} />
             )}
           </section>
           <CorrectionDialog seg={s} d={d} names={names} open={fixing} onOpenChange={setFixing} />
         </div>
       )}
+      {s && picked && <LearningBar conversationId={s.conversationId} picked={picked} onCancel={() => setPicked(null)} onDone={() => setPicked(null)} />}
     </>
   );
 }
 
-function Message({ m, tz }: { m: VocMessage; tz: string }) {
+/** 消息列表；picked 不为 null 时每条前面有复选框（最多选 LEARNING_MESSAGES_MAX 条）。提交过学习的消息下方写进度或结论 */
+function Transcript({ s, tz, picked, onPick }: { s: VocSegmentDetail; tz: string; picked: ReadonlySet<string> | null; onPick: (next: ReadonlySet<string>) => void }) {
+  const learned = useLearnedMessages(s.conversationId);
+  const full = (picked?.size ?? 0) >= LEARNING_MESSAGES_MAX;
+  const toggle = (id: string) => {
+    if (!picked) return;
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else if (!full) next.add(id);
+    onPick(next);
+  };
+  return (
+    <ol className="flex flex-col gap-3 rounded-(--semantic-radius-md) bg-(--semantic-color-surface-sunken) p-3">
+      {s.messages.map((m) => (
+        <Message key={m.id} m={m} tz={tz} learned={learned.get(m.id)} select={picked ? { checked: picked.has(m.id), disabled: !picked.has(m.id) && full, toggle: () => toggle(m.id) } : undefined} />
+      ))}
+    </ol>
+  );
+}
+
+function Message({ m, tz, learned, select }: { m: VocMessage; tz: string; learned?: string; select?: { checked: boolean; disabled: boolean; toggle: () => void } }) {
   const ours = m.role !== "buyer";
   return (
-    <li className={cn("flex min-w-0 flex-col gap-1", ours ? "items-end" : "items-start")}>
-      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-        {m.role === "ai" ? <BotIcon className="size-3" aria-hidden /> : ours && <UserIcon className="size-3" aria-hidden />}
-        {ROLE_LABEL[m.role]}
-        <span>{inTz(m.at, tz)}</span>
-      </span>
-      <div className={cn("max-w-[min(32rem,90%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-card")}>
-        <p className="whitespace-pre-wrap">{m.text ?? <span className="text-muted-foreground">[{TYPE_LABEL[m.type] ?? "非文字消息"}]</span>}</p>
-        {m.translation && <p className="mt-1 border-t border-border pt-1 whitespace-pre-wrap text-muted-foreground">{m.translation}</p>}
+    <li className="flex min-w-0 items-start gap-2">
+      {select && (
+        <Checkbox
+          checked={select.checked}
+          disabled={select.disabled}
+          onCheckedChange={select.toggle}
+          aria-label={`选择消息：${ROLE_LABEL[m.role]} ${inTz(m.at, tz)}${m.text ? `「${[...m.text].slice(0, 20).join("")}」` : ""}`}
+        />
+      )}
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", ours ? "items-end" : "items-start")}>
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+          {m.role === "ai" ? <BotIcon className="size-3" aria-hidden /> : ours && <UserIcon className="size-3" aria-hidden />}
+          {ROLE_LABEL[m.role]}
+          <span>{inTz(m.at, tz)}</span>
+        </span>
+        <div className={cn("max-w-[min(32rem,90%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-card")}>
+          <p className="whitespace-pre-wrap">{m.text ?? <span className="text-muted-foreground">[{TYPE_LABEL[m.type] ?? "非文字消息"}]</span>}</p>
+          {m.translation && <p className="mt-1 border-t border-border pt-1 whitespace-pre-wrap text-muted-foreground">{m.translation}</p>}
+        </div>
+        {learned && (
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <GraduationCapIcon className="size-3.5" aria-hidden />
+            已提交学习 · {learned}
+          </span>
+        )}
       </div>
     </li>
   );
