@@ -44,7 +44,7 @@
 - [x] 5. 产物生成（A）· `Dockerfile`、`.dockerignore`、`deploy/compose.yaml`、`deploy/shopilot.caddy`、`deploy/backup.sh`、`deploy/release.sh`、`deploy/rsync-exclude`、本清单与 DEPLOY.md
 - [ ] 6. §1 配置逐项核实（A）· 上线清单中 `TIKTOK_AUTHORIZE_URL` 和 `FEISHU_MODE` 尚未确认，以表内状态为准
 - [x] 7. 首次部署跑通（A）· `20261015-0003-7919068f`：web healthy、worker ready、`https://shopilot.live/api/health` 含 `"service":"shopilot"` 与该版本
-- [x] 8. 线上冒烟登记（A）· 2026-12-15 起已在[执行记录](TEST.md#6-执行记录)登记公开页验证，见 RUN-102、RUN-103、RUN-110、RUN-122、RUN-124、RUN-225、RUN-257、RUN-264。注册接口与发信的首次验证见 DEPLOY.md 第 10 节。
+- [x] 8. 线上冒烟登记（A）· 2026-12-15 起已在[执行记录](TEST.md#6-执行记录)登记公开页验证，见 RUN-257、RUN-264；更早的 RUN-102、RUN-103、RUN-110、RUN-122、RUN-124、RUN-225 在[执行记录归档](history/TEST-runs.md)。注册接口与发信的首次验证见 DEPLOY.md 第 10 节。
 - [x] 9. 回滚演练（A）· 2026-10-15 从 `20261015-0019-27afec35` 切回 `20261015-0003-7919068f` 再切回，对外版本两次都随之变化，见 DEPLOY.md 第 10 节
 - [x] 9c. 备份恢复演练（A）· 2026-10-15 通过，见 DEPLOY.md 第 10 节
 - [x] 11. 交付自查（A）· 2026-10-15 完成回滚与备份恢复演练。2026-12-16 部署配置检查通过，公开页冒烟记录见第 8 步。
