@@ -12,7 +12,7 @@
 | 项目画像 | 生产产品，面向跨境卖家的多商户客服 SaaS |
 | Owner | 产品负责人：用户；实现：「Shopilot 实现」会话 |
 | 评审人 | 用户 |
-| 最后更新 | 2026-12-16 |
+| 最后更新 | 2026-12-20 |
 | 关联 | [开发环境](TEST.md#3-环境与前置) · [测试](TEST.md) · [角色](roles.md) · [视觉](../brand/DESIGN.md) · [契约](../src/contracts/) · [部署](DEPLOY.md) |
 | 链路层 | 部分 |
 
@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.66 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-FEISHU-CARD | 链路卡的失败与并发分支补上指向非功能需求和竞态表的依据，非功能需求补资料入库与删除重试两条，竞态表补改卡期间卡被下架一条 | 文档 |
 | 2026-12-16 | v1.65 | FLOW-PRODUCT-DICT、FLOW-VOC、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductSkuBinding、API-KB-020、API-KB-022、API-KB-046、API-KB-047、API-VOC-001 | 买家之声按日期比较使用场景并追溯需求，关联商品时分清产品、颜色和系列 | 功能、缺陷修复 |
 | 2026-12-16 | v1.64 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、REQ-KB-007、REQ-OPS-002、API-KB-046、API-KB-047、API-VOC-001、ENT-ProductSkuBinding | 管理员把店铺卖家 SKU 关联到已有产品，买家之声重算历史并解释未识别的原因 | 功能、缺陷修复 |
 | 2026-12-15 | v1.59 | PAGE-SITE、PAGE-LOGIN、PAGE-SIGNUP、PAGE-WB、REQ-OPS-003、FLOW-QUALITY、FLOW-VOC、FLOW-WB-PRETRANSLATE | 登录和注册共用表单样式，工作区沿用 Ofcourt 后台主题，浮层退出时保留内容，预翻译失败后可以直接重试 | 界面 |
@@ -176,14 +177,14 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 并发 | 同一商户两份资料同时触发建实例 | 只建一个实例 | 竞态「同商户并发创建检索实例」 | 不测：本地造不出两个任务精确交错，见 TEST.md §2 |
-| 失败 | 账号的检索实例数已到上限 | 资料「失败」，原因写检索服务容量已满 | 迁移 ENT-KnowledgeDocument processing→failed；§17 到上限时新商户的资料入库失败并写原因 | 不测：检索替身没有实例数上限 |
+| 失败 | 账号的检索实例数已到上限 | 资料「失败」，原因写检索服务容量已满 | 迁移 ENT-KnowledgeDocument processing→failed；§15 账号检索实例数到上限时新商户的资料入库失败 | 不测：检索替身没有实例数上限 |
 | 边界 | 实例名的取法 | 取商户 ID 去掉连字符后的后 12 位，避开 uuid v7 的时间前缀 | 字段 knowledge_index.instance_name | 不测：实例名只在检索服务里可见，TC-KB-036 人工核对 |
 
 ##### S5 按页拆分
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | PDF 有一页超过 10 MB | 资料「失败」〔提示：第 N 页超过 10 MB，请压缩后重传〕 | 迁移 ENT-KnowledgeDocument processing→failed；场景「大 PDF 按页拆分入库」 | TC-KB-007 |
+| 失败 | PDF 有一页超过 10 MB | 资料「失败」〔提示：第 N 页超过 10 MB，请压缩后重传〕 | 迁移 ENT-KnowledgeDocument processing→failed；场景「大 PDF 按页拆分入库」；§15 单页 > 10 MB 判失败 | TC-KB-007 |
 | 边界 | PDF 不超过 10 MB | 不拆，整份作为一个条目 | §17 超限的 PDF 按页拆成多个条目 | TC-KB-001 |
 
 ##### S6 上传并等索引
@@ -219,7 +220,7 @@
 
 - **契约锚点**：API-KB-002；API-KB-001；API-KB-004；ENT-KnowledgeDocument；ENT-KnowledgePart；迁移 ENT-KnowledgeDocument [*]→queued；迁移 ENT-KnowledgeDocument processing→ready；ADR-014；ADR-022
 - **上游**：—
-- **下游**：FLOW-KB-MANAGE、FLOW-AI-DRAFT
+- **下游**：FLOW-KB-MANAGE、FLOW-KB-QA-REVIEW、FLOW-AI-DRAFT
 - **守住的不变量**：INV-KB-001、INV-KB-003
 
 | 步骤 | 位置 |
@@ -297,7 +298,7 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 删除检索副本失败 | 列表里已看不到，后台重试到删掉为止 | 迁移 ENT-KnowledgeDocument deleting→[*]；INV-KB-003 | 不测：检索替身删除不会失败 |
+| 失败 | 删除检索副本失败 | 列表里已看不到，后台重试到删掉为止 | 迁移 ENT-KnowledgeDocument deleting→[*]；INV-KB-003；§15 失败重试 5 次，指数退避起步 30 秒 | 不测：检索替身删除不会失败 |
 | 边界 | 删除成功后约 30 秒内仍查得到条目 | 以删除接口返回成功为准，照常删记录 | 迁移 ENT-KnowledgeDocument deleting→[*]；ADR-014 | TC-KB-036 |
 
 ##### S7 新增或改名分类
@@ -471,7 +472,7 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 向量化出错或超过 2 秒 | 照常发布，5 分钟内由后台补上，期间检索不到 | 字段 knowledge_qa.embedding；§15 问答检索与向量化 2 秒 | 不测：本地向量替身不会失败，代码仓测试 qa.test.ts 覆盖 |
+| 失败 | 向量化出错或超过 2 秒 | 照常发布，5 分钟内由后台补上，期间检索不到 | 字段 knowledge_qa.embedding；§15 向量化与查询合计 ≤ 2 秒 | 不测：本地向量替身不会失败，代码仓测试 qa.test.ts 覆盖 |
 
 ##### S4 编辑
 
@@ -551,11 +552,11 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 边界 | 资料很长 | 按约 6,000 字一批整理，每份最多 200 条 | §15 整理每批约 6,000 字 | 无用例 |
+| 边界 | 资料很长 | 按约 6,000 字一批整理，每份最多 200 条 | §15 每批约 6,000 字，每份资料 ≤ 200 条候选 | 无用例 |
 | 边界 | AI 给的物料编码不在清单里 | 丢掉该产品，候选按通用处理 | 字段 knowledge_qa.product_ids | TC-KB-050 |
-| 失败 | AI 出错或超时 | 整理失败并写原因，不写候选 | 迁移 ENT-KnowledgeDocument running→failed | 不测：AI 替身不会失败，代码仓测试覆盖 |
-| 失败 | 任务中断 | 30 分钟后补扫标失败〔提示：整理任务中断，请重新整理〕 | 迁移 ENT-KnowledgeDocument running→failed | 无用例 |
-| 边界 | 同一资料重新整理 | 先删掉它全部待审核的旧候选 | 迁移 ENT-KnowledgeQa pending→[*] | TC-KB-051 |
+| 失败 | AI 出错或超时 | 整理失败并写原因，不写候选 | 迁移 ENT-KnowledgeDocument running→failed「fail」；§15 单批 AI 调用 90 秒超时 | 不测：AI 替身不会失败，代码仓测试覆盖 |
+| 失败 | 任务中断 | 30 分钟后补扫标失败〔提示：整理任务中断，请重新整理〕 | 迁移 ENT-KnowledgeDocument running→failed「stale」；§15 同时把整理中超过 30 分钟的资料 | 无用例 |
+| 边界 | 同一资料重新整理 | 先删掉它全部待审核的旧候选 | 迁移 ENT-KnowledgeQa pending→[*]「reextract」 | TC-KB-051 |
 | 边界 | 整理出的候选问答 | 不自动生成其他语言版本，由审核或编辑时补 | 字段 knowledge_qa.answer_variants | 无用例 |
 
 ##### S3 比对重复
@@ -564,7 +565,7 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 与已有问答距离 ≤ 0.08 | 标疑似重复，审核时并排显示 | 字段 knowledge_qa.duplicate_of | TC-KB-051 |
 | 边界 | 同一轮两条候选几乎一样 | 只留第一条 | 字段 knowledge_qa.duplicate_of | 不测：代码仓测试 qa.test.ts 覆盖 |
-| 失败 | 向量化失败 | 候选照写，不判重复，向量后台补 | 字段 knowledge_qa.embedding | 无用例 |
+| 失败 | 向量化失败 | 候选照写，不判重复，向量后台补 | 字段 knowledge_qa.embedding；§15 每 5 分钟一轮，每轮 ≤ 200 条问答 | 无用例 |
 
 ##### S5 审核
 
@@ -585,7 +586,7 @@
 
 无。
 
-另见：§28 旧资料过渡期照常检索
+另见：§28 旧资料过渡期照常被检索
 
 #### 关联
 
@@ -800,11 +801,11 @@
 | 边界 | 工具调用或自测次数到上限 | 工具不再执行，提示 Agent 直接提交 | §15 工具调用每次 ≤ 20 次 | 不测：代码仓 runtime.test.ts 覆盖 |
 | 边界 | 要查证客服说的产品参数、功能对不对 | Agent 联网搜索，查到的说法与网页链接写进建议；卡里仍不写事实 | ADR-021；§15 联网搜索每次分析 ≤ 3 次 | `TC-KB-084` |
 | 边界 | 网页说的退换、保修、物流或价格与本商户的问答、卡不同 | 以本商户的问答和卡为准，网页说法不算依据 | ADR-021 | 不测：网页内容由真实搜索决定，替身给不出 |
-| 失败 | 联网搜索出错、超时或余额不足 | 这次搜索交回出错，Agent 照常分析 | §17 DeepSeek Search | 不测：代码仓 web.test.ts 覆盖 |
-| 边界 | AI 改已有卡时动了适用范围 | 产品、阶段、站点、标签、关联问答一律沿用原卡，只改标题、条件、步骤与沟通提示 | RULE-KB-006 | 不测：代码仓 learning.test.ts 覆盖 |
-| 并发 | 分析与复测期间要改的卡被人或别的任务改过 | 这次不写入，标分析失败并写明卡已是第几版，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「changed」 | 不测：代码仓 learning.test.ts 覆盖 |
-| 并发 | 分析期间要改的卡被下架或删除 | 这次的内容当作新卡进待审核，审核人重新复测 | 迁移 ENT-LearningTask analyzing→pending_review「propose」 | 不测：代码仓 learning.test.ts 覆盖 |
-| 失败 | 分析中超过 15 分钟没有动静 | 标分析失败「分析任务中断」，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「stale」；§17 knowledge.qa_embed | 不测：代码仓 learning.test.ts 覆盖 |
+| 失败 | 联网搜索出错、超时或余额不足 | 这次搜索交回出错，Agent 照常分析 | §17 DeepSeek Search；§15 每次 5 条结果、10 秒超时、不重试 | 不测：代码仓 web.test.ts 覆盖 |
+| 边界 | AI 改已有卡时动了适用范围 | 产品、阶段、站点、标签、关联问答一律沿用原卡，只改标题、条件、步骤与沟通提示 | RULE-KB-006；字段 learning_task.proposal | 不测：代码仓 learning.test.ts 覆盖 |
+| 并发 | 分析与复测期间要改的卡被人或别的任务改过 | 这次不写入，标分析失败并写明卡已是第几版，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「changed」；竞态「两人同时改同一张经验卡」 | 不测：代码仓 learning.test.ts 覆盖 |
+| 并发 | 分析期间要改的卡被下架或删除 | 这次的内容当作新卡进待审核，审核人重新复测 | 迁移 ENT-LearningTask analyzing→pending_review「propose」；竞态「分析期间要改的卡被下架或删除」 | 不测：代码仓 learning.test.ts 覆盖 |
+| 失败 | 分析中超过 15 分钟没有动静 | 标分析失败「分析任务中断」，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「stale」；§15 分析中超过 15 分钟的学习任务标失败 | 不测：代码仓 learning.test.ts 覆盖 |
 
 ##### S5 内部测试
 
@@ -828,7 +829,7 @@
 | 失败 | 以前测过的问题答得更差 | 复测不通过，列出变差的问题与理由 | 字段 learning_task.retest；API-KB-040；§15 复测最多 3 个回归用例 | TC-KB-069 |
 | 失败 | AI 出错或超时 | 502 `/errors/ai-unavailable` | `/errors/ai-unavailable`；API-KB-040 | 无用例 |
 | 并发 | 别人刚处理了同一个任务 | 409 `/errors/conflict` | `/errors/conflict`；竞态「两人同时处理同一个学习任务」 | 无用例 |
-| 失败 | 同一商户一分钟内复测超过 10 次 | 429 `/errors/rate-limited`〔提示：每分钟最多复测 10 次〕 | `/errors/rate-limited`；API-KB-040；§15 复测限流 | 不测：代码仓 learning.test.ts 覆盖 |
+| 失败 | 同一商户一分钟内复测超过 10 次 | 429 `/errors/rate-limited`〔提示：每分钟最多复测 10 次〕 | `/errors/rate-limited`；API-KB-040；§15 每商户每分钟 10 次，超出 429 | 不测：代码仓 learning.test.ts 覆盖 |
 
 ##### S8 发布
 
@@ -848,7 +849,7 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 会话被删除 | 学习任务与消息快照一并删除，已发布的卡保留 | INV-KB-009；字段 learning_task.conversation_id | 不测：代码仓 learning.test.ts 覆盖 |
 | 边界 | 被删的任务是别的任务的回归用例 | 别的任务复测记录里引用它的回归用例（含那位买家的原话）一并去掉 | INV-KB-009；字段 learning_task.retest | 不测：代码仓 learning.test.ts 覆盖 |
-| 边界 | 组长打开「学习」页签 | 只看负责店铺的任务，别的店的任务 404 | §10 行级可见性 | 不测：代码仓 learning.test.ts 覆盖 |
+| 边界 | 组长打开「学习」页签 | 只看负责店铺的任务，别的店的任务 404 `/errors/not-found` | `/errors/not-found`；§10 行级可见性 | 不测：代码仓 learning.test.ts 覆盖 |
 
 #### 待决策
 
@@ -919,7 +920,7 @@
 | 失败 | Agent 出错、超时或超出用量上限 | 任务标分析失败，可重新分析 | 迁移 ENT-LearningTask analyzing→failed「fail」；API-KB-042；§15 Agent 每次最长 3 分钟 | 不测：替身不会分析失败，代码仓 runtime.test.ts 覆盖 |
 | 边界 | Agent 用拟改的卡自测 | 在用例上模拟出稿看新回答；交回后照常复测，自测不代替复测 | §15 模拟出稿每次分析 ≤ 6 次；ADR-019 | `TC-KB-081` |
 | 边界 | 客服改写草稿是因为产品事实不同 | Agent 联网搜索查证，事实问题不改卡，查到的说法与链接写进建议 | ADR-021；§15 联网搜索每次分析 ≤ 3 次 | `TC-KB-084` |
-| 失败 | 联网搜索出错、超时或余额不足 | 这次搜索交回出错，Agent 照常分析 | §17 DeepSeek Search | 不测：代码仓 web.test.ts 覆盖 |
+| 失败 | 联网搜索出错、超时或余额不足 | 这次搜索交回出错，Agent 照常分析 | §17 DeepSeek Search；§15 每次 5 条结果、10 秒超时、不重试 | 不测：代码仓 web.test.ts 覆盖 |
 
 ##### S3 复测
 
@@ -1068,9 +1069,9 @@
 | 失败 | 两路资料查询都出错 | 不带资料出稿，不转人工，记降级 | RULE-KB-002；场景「检索失败时不带资料出稿」；§15 出稿超时转人工，检索失败只降级 | 不测：代码仓 knowledge.test.ts 覆盖 |
 | 边界 | 买家原话没有文字 | 原话一路不检索；改写也为空时两路都不检索，不记降级 | 场景「影子模式下买家只发图片时不出稿」 | TC-AI-032、TC-KB-042 |
 | 边界 | 已停用、站点不符或未解析完成的资料 | 查询时过滤掉，不进入结果 | RULE-KB-001；字段 knowledge_document.ai_enabled | TC-KB-026 |
-| 边界 | 问答检索的过滤 | 只取已发布、站点、阶段与产品相符的问答 | RULE-KB-004；INV-KB-004 | TC-KB-053 |
+| 边界 | 问答检索的过滤 | 只取已发布、站点、阶段与产品相符的问答 | RULE-KB-004；INV-KB-004；字段 knowledge_qa.status | TC-KB-053 |
 | 边界 | 识别买家问的产品 | 依次看商品卡、近 180 天订单的卖家 SKU、文字里的编码与名称 | 字段 order.items；字段 product_listing.product_id；§12 识别产品的顺序 | TC-KB-053 |
-| 失败 | 问答查询出错或超过 2 秒 | 只丢掉问答一路，资料照常，不阻塞出稿 | §15 问答检索与向量化 2 秒；ADR-016 | 不测：代码仓测试 qa.test.ts 覆盖 |
+| 失败 | 问答查询出错或超过 2 秒 | 只丢掉问答一路，资料照常，不阻塞出稿 | §15 向量化与查询合计 ≤ 2 秒；ADR-016 | 不测：代码仓测试 qa.test.ts 覆盖 |
 
 ##### S6 合并结果
 
@@ -1100,7 +1101,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 并发 | 出稿期间买家又发了消息 | 旧草稿作废，按最新消息重新出稿 | 竞态「草稿生成期间买家又发消息」 | TC-AI-012 |
-| 失败 | 自动模式发送失败 | 草稿记失败，转人工「发送失败」 | 迁移 ENT-Draft generated→failed | TC-AI-020 |
+| 失败 | 自动模式发送失败 | 草稿记失败，转人工「发送失败」 | 迁移 ENT-Draft generated→failed；§15 含平台调用的总超时 10 秒 | TC-AI-020 |
 | 边界 | 影子模式 | 存影子回复不发送，只给管理员和组长看 | 迁移 ENT-Draft [*]→shadow | TC-AI-005 |
 | 边界 | 影子模式下模型判定资料不足 | 照常存影子回复，不显示「资料不足」标记 | 迁移 ENT-Draft [*]→shadow；字段 draft.insufficient | TC-KB-031 |
 | 边界 | 影子回复不是商户语言 | 另排翻译任务，把商户语言译文存进影子回复 | 字段 draft.translation；迁移 ENT-Draft [*]→shadow | TC-AI-024 |
@@ -1341,7 +1342,7 @@
 
 无。
 
-另见：§7 飞书推送（本组表结构 2026-10-16 已签字；§28 真实飞书只做过只读校验
+另见：§7 飞书推送（本组表结构 2026-10-16 用户确认直接上线；§28 真实飞书只做过只读校验
 
 #### 关联
 
@@ -3557,7 +3558,7 @@ erDiagram
 
 ## 8. 接口契约 (API-first)
 
-契约的单一事实源是 `src/contracts/*.ts` 里的 zod schema：前端与后端引用同一份 schema 推导类型、做运行时校验（ADR-002、§24）。本节给每个端点的摘要；字段定义见 §9，权限见 §10，错误类型见 §14。
+契约的单一事实源是 `src/contracts/*.ts` 里的 zod schema：前端与后端引用同一份 schema 推导类型、做运行时校验（ADR-002、§24）。本节给每个端点的摘要；字段定义见 §9 数据字典，权限见 §10 权限与角色，错误类型见 §14 错误码表。
 
 通用约定：
 
@@ -3567,7 +3568,7 @@ erDiagram
 - 列表默认游标分页：`?cursor=<opaque>&limit=<1..100，默认 30>`，响应 `{ items, nextCursor }`。
 - 带 `?format=csv` 的列表端点返回 `text/csv; charset=utf-8`（带 BOM），最多 10,000 行，超出返回 422 `/errors/validation` 提示缩小范围。
 - 幂等：发送消息用 body 里的 `clientRequestId`；其余标「幂等键」的写端点接受 header `Idempotency-Key`（24 小时内同键同参返回首次结果，同键异参返回 422）。状态迁移类写端点带 `version` 时做乐观并发，不一致返回 409 `/errors/conflict` 并附当前状态。
-- 缓存：全部 `/api/v1` 响应 `Cache-Control: no-store`（租户数据、实时性要求高、需登录）。前端用 TanStack Query，轮询间隔见 §15，写成功后按 §16 失效相应查询。
+- 缓存：全部 `/api/v1` 响应 `Cache-Control: no-store`（租户数据、实时性要求高、需登录）。前端用 TanStack Query，轮询间隔见 §15 刷新行，写成功后按 §16 失效相应查询。
 - 超时与重试：前端读请求超时 15 秒、自动重试 1 次；写请求超时 30 秒、不自动重试（带 `clientRequestId` / `Idempotency-Key` 的由用户点「重试」时复用同一个键）。
 - 每个响应带 `X-Request-Id`；错误体是 RFC 9457 problem+json（§14）。
 - 通用错误：所有 `/api/v1` 端点都可能返回 401 `/errors/unauthenticated`、403 `/errors/forbidden`、404 `/errors/not-found`、422 `/errors/validation`、429 `/errors/rate-limited`、500 `/errors/internal`；下表「特有错误」只列额外的。
@@ -3649,7 +3650,7 @@ erDiagram
 | --- | --- | --- | --- | --- | --- | --- |
 | `API-CONV-001` | `GET /api/v1/conversations` | REQ-CONV-002 | `?view=queue\|ai\|mine\|team\|done&platform=&shopId=&cursor=`（`ai` = AI 接待中：assist 待审草稿与 auto 回复中的会话，`team` = 他人处理中：同事处理中的会话与平台后台处理、没有处理人的会话，员工只有后一种） | `{ items[{ id, shop{ id, name, platform, market }, buyerName, preview, lastMessageAt, waitingSinceSec, pinned, overdue, handlingState, claimedBy?, draftPending, stage, openTickets[{ number, type, dueAt }] }], counts{ queue, ai, mine, team, done }, nextCursor }` | — | no-store；前端 3 秒轮询 |
 | `API-CONV-002` | `GET /api/v1/conversations/{id}` | REQ-CONV-003、REQ-AI-007、REQ-CONV-012 | `?before=<messageId>`（向前翻页，每页 50） | `{ conversation{ ..., version, waitingSinceSec, responseSlaMinutes, overdue, canReply, replyBlockedReason }, segment{ stage, stageSource, stageBasis }, messages[]（含 sender_role = system 的系统事件）, hasMore, draft?{ id, text, confidence, reason, mode, createdAt, insufficient, citations[{ kind: document\|qa, documentId?, qaId?, name, available }], card? }, shadowDrafts?[{ id, text, translation, confidence, triggerMessageId, createdAt, insufficient, citations[], card? }]（只返回给管理员、组长；`translation` 是商户语言译文，还没译好或不需要译时为 null；`citations` 是依据，`available = false` 表示资料已删除；`card` 是用到的经验卡 `{ cardId?, version, title, step, action: continue\|handoff\|ticket, reason, ticketSummary?, archived }`，卡已下架或删除时 `archived = true`）, capabilities{ cards[], productCard{ enabled, reason? }, coupons, endSession, maxTextLength }, events[], openTickets[], history[{ stage, startedAt, endedAt, endReason, claimedBy, messages }], permissions{ canClaim, canUnclaim, canSend, canTransfer, canClose, canChangeStage, canIgnoreDraft } }`；`canUnclaim` 只在本人处理中时为 true；`canReply = false` 的三种原因：达人会话、店铺授权失效、买家最后发言超过 7 天 | — | no-store；前端 2 秒轮询 |
-| `API-CONV-003` | `GET /api/v1/conversations/{id}/buyer` | REQ-ORD-001、REQ-CONV-003 | — | `{ buyer{ name, externalId, language }, orders[{ id, externalOrderId, status, statusGroup, total, currency, items, shipByAt, tracking?, recipient?, afterSales[{ kind, platformStatus, sellerDueAt, open }] }], totals{ count180d, amount180d, currency }, piiMasked, syncedAt }`；只读订单镜像，不实时调平台（镜像由推送、每小时 `order.sync` 与 `API-ORD-003` 手动同步保持新鲜） | — | no-store；前端 10 秒轮询（订单推送到达后 10 秒内显示，见 §19） |
+| `API-CONV-003` | `GET /api/v1/conversations/{id}/buyer` | REQ-ORD-001、REQ-CONV-003 | — | `{ buyer{ name, externalId, language }, orders[{ id, externalOrderId, status, statusGroup, total, currency, items, shipByAt, tracking?, recipient?, afterSales[{ kind, platformStatus, sellerDueAt, open }] }], totals{ count180d, amount180d, currency }, piiMasked, syncedAt }`；只读订单镜像，不实时调平台（镜像由推送、每小时 `order.sync` 与 `API-ORD-003` 手动同步保持新鲜） | — | no-store；前端 10 秒轮询（订单推送到达后 10 秒内显示，见 §19 验收场景） |
 | `API-CONV-004` | `POST /api/v1/conversations/{id}/claim` | REQ-CONV-004、REQ-FEISHU-006 | `{ version? }`：带了只在版本一致时认领；不带不比对版本，飞书卡片落地时用。可认领：AI 接待中、待认领，以及平台后台有人回复过、没有 Shopilot 处理人的处理中会话（11.1 take_over） | 200 会话 | 409 `/errors/conflict`（已被他人认领，附 `claimedBy`；员工看不到同事处理中的会话时同样返回它） | 重复认领本人已认领的会话返回 200 |
 | `API-CONV-005` | `POST /api/v1/conversations/{id}/assign` | REQ-CONV-004 | `{ toMembershipId, withTickets: boolean, version }` | 200 会话 | 409 `/errors/conflict`；422（目标不负责该店或已停用） | 目标已是处理人返回 200 |
 | `API-CONV-006` | `POST /api/v1/conversations/{id}/close` | REQ-CONV-004 | `{ reason?, version }` | 200 会话；TikTok 结束会话失败只记录，不阻断 | 409 `/errors/conflict` | 已结束再结束返回 200 |
@@ -4141,7 +4142,7 @@ Agent 运行视图（`API-KB-039`）：
 | 卖家截止 | `sellerDueAt` | `after_sale.seller_due_at` | timestamptz | 否 | 来源字段记在 `due_field` | — | — |
 | 截止字段名 | `dueField` | `after_sale.due_field` | text | 否 | 如 `due_date`、`return_seller_due_date`、`seller_evidence_deadline`、`seller_next_action_response.deadline`、`merchant_24h` | — | — |
 | 发票类型 | `kind` | `invoice.kind` | enum | 是 | `invoice` / `receipt` | — | — |
-| 发票号 | `number` | `invoice.number` | text | 是 | 商户内唯一；`INV-YYYY-NNNNNN` / `RCT-YYYY-NNNNNN`，按商户、类型、年份连续 | — | — |
+| 发票号 | `number` | `invoice.number` | text | 是 | 商户内唯一；`INV-` 或 `RCT-` 开头，接 4 位年份、连字符与 6 位序号，按商户、类型、年份连续 | — | — |
 | 发票字段 | `fields` | `invoice.fields` | jsonb | 是 | `{ buyerName, address, email?, taxId?, items[{ name, qty, unitPrice }], currency, subtotal, tax, total, notes? }`，金额 2 位小数 | 币种 | 高 |
 | 聊天发送状态 | `chatStatus` | `invoice.chat_status` | enum | 是 | `skipped` / `pending` / `sent` / `failed` | — | — |
 | 邮件发送状态 | `emailStatus` | `invoice.email_status` | enum | 是 | `skipped` / `pending` / `sent` / `failed` / `bounced` | — | — |
@@ -4403,7 +4404,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 
 ## 10. 权限与角色
 
-角色（术语见 §4）：
+角色（术语见 §4 术语表）：
 
 | ID | 角色 | 说明 |
 | --- | --- | --- |
@@ -5648,7 +5649,7 @@ sequenceDiagram
 
 ### 12.12 会话发视频（REQ-CONV-015）
 
-TikTok 聊天视频的 `vid` 只能经大文件上传拿到，发送必须用 202309 版 Send Message；2026-10-21 生产实测通过，排除的路径见 §28。
+TikTok 聊天视频的 `vid` 只能经大文件上传拿到，发送必须用 202309 版 Send Message；2026-10-21 生产实测通过，排除的路径见 §28 风险与开放问题表。
 
 ```mermaid
 sequenceDiagram
@@ -6437,7 +6438,8 @@ flowchart LR
 | 刷新 | 知识库资料列表 | 有排队或解析中的资料时 5 秒轮询，没有时不轮询 |
 | 容量 | 入站峰值 | 10 条/秒持续 5 分钟不积压：`inbound.process` 并发 10，单条处理 P95 < 500 ms（不含出稿） |
 | 容量 | 出稿并发 | `draft.generate` 全局并发 20，单商户并发 5（防一家商户占满） |
-| 容量 | 知识库 | 每商户 ≤ 500 份资料、≤ 50 个分类；单文件 ≤ 20 MB；`knowledge.ingest` 全局并发 4、单商户 2，单份资料入库 ≤ 20 分钟 |
+| 容量 | 知识库 | 每商户 ≤ 500 份资料、≤ 50 个分类；单文件 ≤ 20 MB；`knowledge.ingest` 全局并发 4、单商户 2，单份资料入库 ≤ 20 分钟；PDF 按页拆分，单页 > 10 MB 判失败；账号检索实例数到上限时新商户的资料入库失败 |
+| 容错 | 删除资料副本（`knowledge.purge`） | 失败重试 5 次，指数退避起步 30 秒；仍失败留在删除中，由每小时的补扫重排 |
 | 延迟 | 问答检索 | 向量化与查询合计 ≤ 2 秒，超时只丢掉问答一路；每路取 5 条、距离 ≤ 0.55，合并取前 6 条 |
 | 容量 | 资料整理成问答 | `knowledge.qa_extract` 单例、30 分钟过期、不重试；每批约 6,000 字，每份资料 ≤ 200 条候选，单批 AI 调用 90 秒超时 |
 | 容量 | 补检索向量 | `knowledge.qa_embed` 每 5 分钟一轮，每轮 ≤ 200 条问答、≤ 200 张经验卡，顺带补 ≤ 200 段无向量的资料分块；同时把整理中超过 30 分钟的资料、分析中超过 15 分钟的学习任务标失败 |
@@ -6466,7 +6468,7 @@ flowchart LR
 | 限流 | 飞书 | 群自定义机器人每个每分钟 100 次、每秒 5 次（飞书的限制）；被限流时按「容错」行重试 |
 | 容量 | 飞书卡片 | 每会话段最多 2 张；按 §2 日均约 2,000 个会话段，每天 ≤ 4,000 张 |
 | 限流 | 平台调用 | TikTok 客服接口每店每天 10,000 次，回补最多占 30%；TikTok 限流按应用 × 店铺 × 接口计，读接口按这三者排队，客服绩效每店两次至少隔 1.1 秒、其他读接口隔 0.2 秒，遇 HTTP 429 或业务码 36009002 等 1.5–2.5 秒重试一次，仍失败按原逻辑降级；排队记录在各进程内存，多实例时间隔按实例数放大；Shopee 按平台返回的限流错误退避 |
-| 数据增长 | 消息、草稿、会话、订单镜像 | 12 个月增长见 §2；`data.retention_purge` 每天按商户保存期限删除早于期限的会话段、消息、草稿、订单镜像与聊天图片 |
+| 数据增长 | 消息、草稿、会话、订单镜像 | 12 个月增长见 §2 规模画像；`data.retention_purge` 每天按商户保存期限删除早于期限的会话段、消息、草稿、订单镜像与聊天图片 |
 | 数据增长 | 审计日志、登录记录 | 审计日志保留 2 年、登录记录保留 1 年，与商户保存期限无关（安全追溯） |
 | 数据增长 | 文件 | 聊天图片 ≤ 10 MB/张、聊天视频 ≤ 100 MB/个；发票 PDF + PNG ≈ 300 KB/张；导出包 24 小时后删除 |
 | 数据增长 | 知识库原文件与分块 | 按 §2 假设全站原文件约 10 GB、分块约 50 万行；不随数据保存期限清理，删除资料或商户时删除；原文件全站 > 50 GB 时重估存放方式 |
@@ -6516,6 +6518,7 @@ flowchart LR
 | 重复转发同一工单 | `API-TKT-010` × 2 | 同一幂等键只转发一次，返回首次结果；不带幂等键的两次请求各发一张 | header `Idempotency-Key` |
 | 转发卡排队时换了飞书接法 | `API-SET-018`、`API-SET-020`、`API-SET-023` 与 `feishu.send` | 记跳过，不发 | 发送前重读接法与群设置：应用接法要求仍是应用，群机器人要求群设置还在 |
 | 两人同时改同一张经验卡 | `API-KB-032`、`API-KB-036`、`API-KB-037` 与 Agent 改卡 | 先到者成功；后到者 409 `/errors/conflict`，Agent 改卡记复测没通过的原因 | `UPDATE experience_card … WHERE version = ?`，0 行即冲突；写版本行与改卡在同一事务 |
+| 分析期间要改的卡被下架或删除 | `learning.analyze`、`card.review` 与 `API-KB-033`、`API-KB-034` | 会话学习的改动当作新卡进待审核；体检任务直接结束，不改卡 | 写版本前在同一事务里锁卡行（`SELECT … FOR UPDATE`）再读状态，不是已发布就不写 |
 | 两人同时处理同一个学习任务 | `API-KB-040`、`API-KB-041`、`API-KB-043` × 2 | 先到者成功；后到者 409 `/errors/conflict` | `learning_task.version` 条件更新 |
 | 同一段被挑两次 | `learning.pick` 重跑 | 只建一个会话学习任务 | 部分唯一索引 `(segment_id) WHERE source = 'agent' AND kind = 'conversation'` |
 | 同一张卡一天体检两次 | `card.review` 重跑 | 只建一个体检任务 | 部分唯一索引 `(target_card_id, UTC 日期) WHERE kind = 'card_review'` |
@@ -6541,7 +6544,7 @@ flowchart LR
 | Cloudflare AI Search（2026-10-01 GA；每商户一个实例，内置存储，不用 R2） | 资料入库（解析、OCR、切块、读回分块）；出稿检索不调用（ADR-022），检索额度用完（错误码 7069）不再影响出稿 | 未公布 SLA，按 99% 假设 | 上传与删除条目 30 秒，网络错误重试 2 次（1 秒、2 秒）；索引状态每 15 秒查一次，最长 15 分钟 | 资料入库失败 | 条目索引失败删除后同名重传，最多 2 次，仍失败标资料失败并写原因 |
 | Cloudflare Workers AI `@cf/baai/bge-m3`（复用 `CLOUDFLARE_API_TOKEN`，令牌 2026-10-21 加了 Workers AI Read） | 问答问法、经验卡标题与调用条件、资料分块（入库与补扫，每批 50 段、10 秒超时）、出稿查询的向量化（资料、问答、经验卡共用） | 未公布 SLA；2026-10-21 生产实测单次约 90 ms；免费额度每天 10,000 neurons（每百万 token 1,075 neurons） | 出稿与手写问答 2 秒、资料入库分块与整理任务 10 秒；每次 ≤ 50 条，不重试 | 问答与经验卡检索不到，新资料分块与新问答暂时没有向量 | 出稿向量化失败时资料只用关键词（不算降级），问答与卡不带；没向量的资料分块、问答与卡由 `knowledge.qa_embed` 补 |
 | 飞书开放平台（应用接法）与群自定义机器人 | 发待认领卡、超时卡与工单转发卡；校验应用凭证、列机器人所在的群、上传图片、发测试卡片 | 未公布 SLA；自定义机器人每个每分钟 100 次、每秒 5 次 | 10 秒、图片上传 15 秒；token 按 App ID 缓存约 2 小时，鉴权失败换一次；`feishu.send` 重试 5 次指数退避 | 卡片晚到或发不出 | 失败写原因，设置页显示最近一次失败；会话照常在工作台待认领里 |
-| 平台开放接口（本期为模拟平台；上线后 Shopee Open Platform v2、TikTok Shop Open API） | 授权、收发消息与视频、按 ID 拉常见问题记录、订单、售后、店铺指标、在售商品目录 | 未公布 SLA | 10 秒（Shopee 视频上传、TikTok 视频每块更长，见 §15）；只读调用 5xx / 网络错误重试 2 次（0.5 秒、1 秒）；写调用不自动重试，TikTok 售后写带 `idempotency_key` | 发送失败、订单读不到 | 发送失败转人工并给重试；订单读不到时用镜像并标「数据可能过期」；阶段判定走关键词兜底 |
+| 平台开放接口（本期为模拟平台；上线后 Shopee Open Platform v2、TikTok Shop Open API） | 授权、收发消息与视频、按 ID 拉常见问题记录、订单、售后、店铺指标、在售商品目录 | 未公布 SLA | 10 秒（Shopee 视频上传、TikTok 视频每块更长，见 §15 发视频两行）；只读调用 5xx / 网络错误重试 2 次（0.5 秒、1 秒）；写调用不自动重试，TikTok 售后写带 `idempotency_key` | 发送失败、订单读不到 | 发送失败转人工并给重试；订单读不到时用镜像并标「数据可能过期」；阶段判定走关键词兜底 |
 | PostgreSQL 17（含 pgvector 0.8 与 pg_stat_statements 扩展） | 全部业务数据、任务队列、问答检索向量（ADR-016）；按语句统计调用次数与耗时，供排查慢查询 | 单实例，本机 | 连接池 20；查询超时 5 秒（报表 30 秒） | 全站不可用 | 无降级，返回 503 |
 | 本地磁盘 `DATA_DIR` | 聊天图片与视频、发票、导出包、知识库原文件 | 本机 | — | 图片与发票不可用；资料无法预览与重新解析 | 发送图片失败提示；发票生成失败返回 500 不建记录；资料原文件读不到时抽屉提示「文件已不存在」 |
 | 发件箱（`email_outbox` 表） | 代替真实发信 | 同数据库 | — | 同数据库 | — |
@@ -7671,7 +7674,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 场景: 开票并两路发送 (REQ-ORD-006)
   Given 处理人在会话里选择订单开 Invoice
   When 生成并发送
-  Then 买家端收到发票图片，发件箱有带 PDF 附件的邮件，发票号形如 INV-2026-000001
+  Then 买家端收到发票图片，发件箱有带 PDF 附件的邮件，发票号以 `INV-` 开头，接当年年份与 6 位序号
   And 发票记录显示聊天「已发送」、邮件「已发送」，可下载 PDF
   When 在发件箱把这封邮件标为退信
   Then 发票邮件状态为 bounced，自动建「开票」工单
