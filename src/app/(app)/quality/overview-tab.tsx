@@ -1,13 +1,15 @@
 "use client";
 
 // 「概览」页签（FLOW-QUALITY、REQ-OPS-001）：按会话段结束的那一周看，默认最近抽过的一周，可换别的周（?week=）。
-// 四个数：合格率（只算随机抽样）、待复核（随机与重点分开）、平台规则命中（客服、AI、没人回复分开）、没有依据；
-// 再往下是复核进度（按每段 1.5 分钟估工时）、AI 对人工（近 4 周随机抽样，带 95% 区间）、该谁改的归属分布、近 4 周、按人（按姓名排、不排名）、AI 问题清单。
+// 四个数：合格率（只算随机抽样）、待复核（随机与重点分开）、平台规则命中（客服、AI、没人回复分开）、没抽到的不合格初判（点开跳到下方列表）；
+// 再往下是复核进度（按每段 1.5 分钟估工时）、AI 对人工（近 4 周随机抽样，带 95% 区间）、该谁改的归属分布、近 4 周、按人（按姓名排、不排名）、
+// 没抽到的不合格初判（列表与本月初判用量）、AI 问题清单。
 // 合格率 = 答对 /（答对 + 答错）；没复核、没初判、没有依据、重点抽查的样本都不进；还没有可算的样本时显示「—」。
 // 表格行多时只在自己的包裹层里纵向滚，列头吸顶、第一列吸左（RESP-033）。
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { BotIcon, CalendarRangeIcon, CheckIcon, CircleCheckIcon, CircleHelpIcon, ClipboardListIcon, ScaleIcon, TimerIcon, TriangleAlertIcon, UsersIcon, WrenchIcon } from "lucide-react";
+import Link from "next/link";
 import { useId } from "react";
 import { toast } from "sonner";
 import {
@@ -16,6 +18,7 @@ import {
   REPLY_SOURCE_LABEL,
   type QualityAiIssue,
   type QualityAiIssueList,
+  type QualityJudgementList,
   type QualityMemberRow,
   type QualityOverview,
   type QualityRateBand,
@@ -28,7 +31,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errorText, newKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { SURFACE, SectionHeader, StatStrip, StatStripSkeleton, pct, qualityKey, skeletonBar, useQualityParams } from "./quality-parts";
+import { SURFACE, SectionHeader, StatStrip, StatStripSkeleton, pct, pctConfidence, qualityKey, skeletonBar, useQualityParams } from "./quality-parts";
 
 const weekText = (week: string) => `${format(parseISO(week), "M 月 d 日")}这周`;
 const rangeText = (from: string, to: string) => `${format(parseISO(from), "M 月 d 日")} 至 ${format(parseISO(to), "M 月 d 日")}`;
@@ -90,7 +93,9 @@ export function OverviewTab() {
                 icon: CircleCheckIcon,
                 hue: "green",
                 value: d.correctRate === null ? "—" : pct(d.correctRate),
-                note: d.correctRate === null ? "还没有复核过有依据的随机样本" : `随机抽样答对 ${d.totals.correct} / 有依据 ${d.totals.correct + d.totals.incorrect} 段`,
+                note:
+                  (d.correctRate === null ? "还没有复核过有依据的随机样本" : `随机抽样答对 ${d.totals.correct} / 有依据 ${d.totals.correct + d.totals.incorrect} 段`) +
+                  (d.totals.noBasis ? `；没有依据 ${d.totals.noBasis} 段` : ""),
               },
               {
                 label: "待复核",
@@ -108,7 +113,21 @@ export function OverviewTab() {
                 tone: d.totals.ruleHits > 0 ? "error" : undefined,
                 note: `客服 ${d.totals.ruleHitsAgent} · AI ${d.totals.ruleHitsAi} · 没人回复 ${d.totals.ruleHitsNone}；未关闭 ${d.totals.ruleHitsOpen}`,
               },
-              { label: "没有依据", icon: CircleHelpIcon, value: d.totals.noBasis, note: "复核判不了的段，不进合格率" },
+              {
+                label: "没抽到的不合格初判",
+                icon: CircleHelpIcon,
+                value: d.unsampledFails,
+                note: (
+                  <>
+                    只统计趋势，不通知人、不进合格率。
+                    {d.unsampledFails > 0 && (
+                      <a href={`#${UNSAMPLED_ID}`} className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link) underline-offset-2 hover:underline">
+                        看是哪几段
+                      </a>
+                    )}
+                  </>
+                ),
+              },
             ]}
           />
 
@@ -121,6 +140,7 @@ export function OverviewTab() {
             <WeeklyPanel rows={d.weekly} />
           </div>
           {d.members.length > 0 && <MembersPanel rows={d.members} />}
+          <UnsampledPanel week={d.week} count={d.unsampledFails} />
           <AiIssuesPanel open={d.aiIssuesOpen} />
         </div>
       )}
@@ -248,7 +268,7 @@ function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
   return (
     <section className={cn(SURFACE, PANEL)}>
       <SectionHeader icon={CalendarRangeIcon} hue="green" title="近 4 周" description="按会话段结束的那一周算；合格率只算随机抽样" />
-      <TableRegion caption="近 4 周每周的平台规则命中与事实正确合格率，新的在前">
+      <TableRegion caption="近 4 周每周的平台规则命中、事实正确合格率与没抽到的不合格初判，新的在前">
         <TableHeader className={stickyHead}>
           <TableRow>
             <TableHead scope="col" className={stickyLeft}>
@@ -259,6 +279,9 @@ function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
             </TableHead>
             <TableHead scope="col" className={num}>
               事实正确合格率
+            </TableHead>
+            <TableHead scope="col" className={num}>
+              没抽到的不合格初判
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -272,6 +295,7 @@ function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
               <TableCell className={num}>
                 {r.judged ? pct(r.correct / r.judged) : "—"} <span className="text-xs text-muted-foreground">（{r.judged} 段）</span>
               </TableCell>
+              <TableCell className={num}>{r.unsampledFails}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -338,6 +362,64 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+const UNSAMPLED_ID = "unsampled-fails";
+const yuan = (n: number) => `¥${n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const tokens = (n: number) => (n >= 10_000 ? `${(n / 10_000).toLocaleString("zh-CN", { maximumFractionDigits: 1 })} 万` : n.toLocaleString("zh-CN"));
+
+/** 没抽到的不合格初判：AI 对每个结束的会话段都初判一次，这里列这一周判了不合格、没被抽中的段，只看趋势；底部是本月初判用量 */
+function UnsampledPanel({ week, count }: { week: string; count: number }) {
+  const q = useQuery({
+    queryKey: ["quality", "judgements", week],
+    queryFn: () => api.get<QualityJudgementList>(`/api/v1/quality/judgements?week=${encodeURIComponent(week)}`),
+  });
+  const u = q.data?.usage;
+  return (
+    <section id={UNSAMPLED_ID} className={cn(SURFACE, PANEL, "scroll-mt-4")}>
+      <SectionHeader
+        icon={CircleHelpIcon}
+        hue="orange"
+        title="没抽到的不合格初判"
+        description={`这一周 ${count} 段 · AI 对每个结束的会话段都初判一次；没被抽中的只看趋势，不通知人、不进合格率，要处理时打开会话看`}
+      />
+      {q.isError && !q.data ? (
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      ) : !q.data ? (
+        <Skeleton className={cn(skeletonBar, "h-16 w-full")} />
+      ) : q.data.items.length === 0 ? (
+        <EmptyState icon={CheckIcon} title="这一周没有" description="没被抽中的会话段里，AI 初判都没有判出不合格。" />
+      ) : (
+        <ul className="grid divide-y divide-border" aria-label="没抽到的不合格初判">
+          {q.data.items.map((i) => (
+            <li key={i.segmentId} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
+              <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium [overflow-wrap:anywhere]">
+                {i.buyerName} · {i.shop.name}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {i.subject === "ai" ? "AI 自动回复" : (i.memberName ?? "已移除的成员")} · {format(parseISO(i.segmentEndedAt), "M 月 d 日 HH:mm")}
+                </span>
+                {i.confidence !== null && <span className="text-xs font-normal text-muted-foreground tabular-nums">置信度 {pctConfidence(i.confidence)}</span>}
+              </p>
+              <Button asChild variant="outline" size="sm" className="row-span-3 pointer-coarse:min-h-11">
+                <Link href={`/wb/${i.conversationId}`} target="_blank" rel="noopener">
+                  打开会话
+                </Link>
+              </Button>
+              {i.reply && <p className="text-sm [overflow-wrap:anywhere]">回复：{i.reply}</p>}
+              {i.reason && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">AI：{i.reason}</p>}
+            </li>
+          ))}
+          {q.data.total > q.data.items.length && <li className="py-3 text-sm text-muted-foreground last:pb-0">只列最近的 {q.data.items.length} 段，共 {q.data.total} 段。</li>}
+        </ul>
+      )}
+      {u && (
+        <p className="border-t pt-3 text-xs text-pretty text-muted-foreground tabular-nums">
+          本月初判 {u.judged.toLocaleString("zh-CN")} 段，调用模型 {u.modelCalls.toLocaleString("zh-CN")} 次；输入 {tokens(u.inputTokens)} token（命中缓存 {tokens(u.cacheHitTokens)}），输出 {tokens(u.outputTokens)} token；
+          估算 {yuan(u.costIdle)}（全按闲时价）至 {yuan(u.costPeak)}（全按高峰价）。今天已判 {u.today.toLocaleString("zh-CN")} / 每天上限 {u.dailyCap.toLocaleString("zh-CN")} 段，超出的顺延到第二天。
+        </p>
+      )}
     </section>
   );
 }

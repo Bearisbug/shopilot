@@ -275,7 +275,7 @@ function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz:
         <span className="flex max-w-full min-w-0 flex-wrap gap-1">
           <SourceTag item={item} />
           {item.ruleHits > 0 && <Tag tone="error">平台规则命中 {item.ruleHits}</Tag>}
-          <FactTag status={item.fact.status} verdict={item.fact.verdict} />
+          <FactTag status={item.fact.status} verdict={item.fact.verdict} confidence={item.fact.confidence} />
           {item.review && <ReviewTags review={item.review} />}
         </span>
       </span>

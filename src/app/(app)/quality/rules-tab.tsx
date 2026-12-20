@@ -6,6 +6,7 @@ import { ListChecksIcon, ShieldCheckIcon } from "lucide-react";
 import {
   QUALITY_AI_PER_SHOP,
   QUALITY_FOCUS_PER_WEEK,
+  QUALITY_JUDGE_UNSURE_BELOW,
   QUALITY_LOOKBACK_WEEKS,
   QUALITY_PER_PERSON,
   QUALITY_REVIEWER_CAP,
@@ -69,7 +70,7 @@ export function RulesTab() {
             会话段结束满 {QUALITY_SETTLE_HOURS} 小时才抽、才查规则：「12 小时未回复」要等满 12 小时才判得出，买家也可能在这段时间里接着问；打开质检页时补抽最近 {QUALITY_LOOKBACK_WEEKS} 周里还没抽的周。
           </li>
           <li>
-            随机抽完后在复核上限里补重点抽查，每周最多 {QUALITY_FOCUS_PER_WEEK} 段：订单金额高、转过人工的会话优先；买家之声发现某类问题突增时最多再加抽 {QUALITY_VOC_FOCUS_PER_WEEK} 段。重点抽查不进随机样本的合格率。
+            随机抽完后在复核上限里补重点抽查，每周最多 {QUALITY_FOCUS_PER_WEEK} 段：订单金额高、转过人工、AI 初判拿不准（结论拿不准或置信度低于 {Math.round(QUALITY_JUDGE_UNSURE_BELOW * 100)}%）三种轮流取；买家之声发现某类问题突增时最多再加抽 {QUALITY_VOC_FOCUS_PER_WEEK} 段。重点抽查不进随机样本的合格率。
           </li>
           <li>只抽真实买家的会话；被抽的人是这段里回复最多的成员，整段都是 AI 自动回复的算给 AI。</li>
           <li>规则命中会通知本人和店铺组长，组长一对一辅导后可关闭；AI 自动回复命中的通知管理员。事实是否答对由 AI 对照已发布的问答先初判，没有可对照的问答时 AI 不判对错。</li>
