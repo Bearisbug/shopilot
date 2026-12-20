@@ -1,12 +1,13 @@
 "use client";
 
 import { PageActionSlot } from "./app-shell";
-import { CircleAlertIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, InfoIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Me } from "@/contracts/auth";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMe } from "@/hooks/use-me";
 import { ApiError, errorText } from "@/lib/api";
 import { ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
@@ -57,9 +58,9 @@ export function PageScroll({ children, className, scrollLabel }: { children: Rea
  */
 export function PageHeader({ title, facts, children, className }: { title: string; facts?: React.ReactNode; children?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pb-3 md:pb-4", className)}>
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-group gap-y-item pb-3 md:pb-group", className)}>
       <div className="min-w-0">
-        <h1 className="flex min-h-9 items-center text-xl font-semibold tracking-tight text-balance md:text-2xl">{title}</h1>
+        <h1 className="type-page-title flex min-h-9 items-center">{title}</h1>
         {facts && <p className="min-h-4 text-xs text-balance text-muted-foreground tabular-nums md:mt-0.5 md:min-h-5 md:text-sm">{facts}</p>}
       </div>
       <div className="flex min-h-9 flex-wrap items-center gap-2 has-[>div:only-child:empty]:hidden">
@@ -83,15 +84,76 @@ export function Panel({ children, className, as: As = "section", ...rest }: { ch
   );
 }
 
-/** 面板标题行：和页头同一套排法，标题行与小号控件同高（32px），右侧操作对着标题行居中 */
-export function PanelHeader({ title, description, children }: { title: string; description?: React.ReactNode; children?: React.ReactNode }) {
+/**
+ * 面板标题行：和页头同一套排法，标题行与小号控件同高（32px），右侧操作对着标题行居中。
+ * 标题用分组标题一档（16px），比页面标题低一级；说明只写一句，低频的解释放进 hint，以「i」图标的悬停提示给出。
+ */
+export function PanelHeader({ title, description, hint, children }: { title: string; description?: React.ReactNode; hint?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+    <div className="mb-group flex flex-wrap items-start justify-between gap-x-3 gap-y-item">
       <div className="min-w-0">
-        <h2 className="flex min-h-8 items-center text-lg font-semibold text-balance">{title}</h2>
-        {description && <p className="text-xs text-balance text-muted-foreground">{description}</p>}
+        <h2 className="type-section-title flex min-h-8 items-center gap-1.5">
+          {title}
+          {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+        </h2>
+        {description && <p className="type-note text-balance">{description}</p>}
       </div>
       {children && <div className="flex min-h-8 flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+/**
+ * 「i」提示：把低频的解释文字收起来，悬停或键盘聚焦时出现，读屏把它当作按钮名之后的描述读出。
+ * 只放解释，不放业务数据和操作入口；常用信息要直接显示。
+ */
+export function HintIcon({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" aria-label={label} className="focus-ring inline-flex size-5 shrink-0 items-center justify-center rounded-full text-(--semantic-color-text-secondary) hover:text-foreground">
+          <InfoIcon className="size-3.5" aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs text-balance">{children}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * 分组区块：不带框的一组内容，只有一个安静的标题（16px）和可选的右侧操作。
+ * 区块自带 section 上间距（32px，容器里第一个不带），放在不设 gap 的容器里，区块里的条目之间用 item / group 间距或细线；不要在区块外面再套面板。
+ * 用在设置页、详情页这类一列往下排的内容；需要和别的面板并排、整块能单独操作时才用 Panel。
+ */
+export function Section({ title, description, hint, actions, children, className, id }: { title?: string; description?: React.ReactNode; hint?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; id?: string }) {
+  return (
+    <section aria-labelledby={title && id ? `${id}-title` : undefined} id={id} className={cn("min-w-0 not-first:mt-section", className)}>
+      {title && (
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-item">
+          <div className="min-w-0">
+            <h2 id={id ? `${id}-title` : undefined} className="type-section-title flex min-h-8 items-center gap-1.5">
+              {title}
+              {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+            </h2>
+            {description && <p className="type-note text-balance">{description}</p>}
+          </div>
+          {actions && <div className="flex min-h-8 flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * 工具栏 / 筛选条：左边筛选和搜索，右边视图切换和次要操作，控件统一 32px 高、8px 间距；放不下时整项换行，不挤压。
+ * 主操作不放这里，放页头（PageActions）。超过三个次要操作时其余收进 MoreMenu。
+ */
+export function Toolbar({ children, end, className, label }: { children?: React.ReactNode; end?: React.ReactNode; className?: string; label?: string }) {
+  return (
+    <div role={label ? "toolbar" : undefined} aria-label={label} className={cn("flex flex-wrap items-center gap-x-group gap-y-item pb-3", className)}>
+      {children && <div className="flex min-w-0 flex-1 flex-wrap items-center gap-item">{children}</div>}
+      {end && <div className="ms-auto flex flex-wrap items-center gap-item">{end}</div>}
     </div>
   );
 }
@@ -121,10 +183,34 @@ const STATE_TILE = "flex size-9 shrink-0 items-center justify-center rounded-md"
 const STATE_TEXT = "flex min-h-9 min-w-0 flex-col items-start justify-center gap-1 text-start";
 
 /**
- * 空状态：图标块、标题、说明和下一步靠左排成一组，高度跟着内容走。
- * 左右不留边，左缘和所在容器里的标题、筛选对齐；图标块取当前模块的浅色（弹窗里是中性色）。
+ * 空状态：图标块、标题、说明和下一步，按所在空间选大小（不按空的原因）：
+ * - card（默认）：面板、列表里的一块空，靠左排成一组，左缘和容器里的标题、筛选对齐，高度跟着内容走；
+ * - page：整页或大面板只剩空状态时，整组居中，放在区域偏上（约 40% 处），图标块大一号；
+ * - row：列表里一小段空（如「还没有待接受的邀请」），一行浅灰字，不放图标和说明，action 只放链接或 ghost 按钮。
+ * 标题写状态（「还没有工单」「没有符合筛选的订单」），说明只写一句怎么开始或怎么改，搜索、筛选无结果时给「清除筛选」。
+ * 图标块取当前模块的浅色（弹窗里是中性色）。
  */
-export function EmptyState({ icon: Icon, title, description, action }: { icon: React.ComponentType<{ className?: string }>; title: string; description?: string; action?: React.ReactNode }) {
+export function EmptyState({ icon: Icon, title, description, action, size = "card" }: { icon: React.ComponentType<{ className?: string }>; title: string; description?: string; action?: React.ReactNode; size?: "page" | "card" | "row" }) {
+  if (size === "row") {
+    return (
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm text-muted-foreground">
+        <p className="text-balance">{title}</p>
+        {action}
+      </div>
+    );
+  }
+  if (size === "page") {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center px-4 pt-8 pb-[max(2rem,12vh)] text-center">
+        <span className="flex size-12 items-center justify-center rounded-lg bg-(--nav-soft) text-(--nav-ink)">
+          <Icon className="size-6" />
+        </span>
+        <p className="mt-group font-medium text-balance">{title}</p>
+        {description && <p className="mt-tight max-w-prose text-sm text-balance text-muted-foreground">{description}</p>}
+        {action && <div className="mt-group flex flex-wrap justify-center gap-item">{action}</div>}
+      </div>
+    );
+  }
   return (
     <div className={STATE}>
       <span className={cn(STATE_TILE, "bg-(--nav-soft) text-(--nav-ink)")}>
@@ -232,20 +318,17 @@ export function RequirePerm({ perm, children }: { perm: Permission; children: (m
   if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} />;
   if (!me.data.active.permissions.includes(perm)) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Panel as="div" className="w-full max-w-md">
-          <EmptyState
-            icon={LockIcon}
-            title={`这个页面只对${rolesText(perm)}开放`}
-            description={`你在「${me.data.active.merchantName}」的角色是${ROLE_LABEL[me.data.active.role]}。需要时请联系管理员调整角色。`}
-            action={
-              <Button asChild variant="outline">
-                <Link href="/wb">返回工作台</Link>
-              </Button>
-            }
-          />
-        </Panel>
-      </div>
+      <EmptyState
+        size="page"
+        icon={LockIcon}
+        title={`这个页面只对${rolesText(perm)}开放`}
+        description={`你在「${me.data.active.merchantName}」的角色是${ROLE_LABEL[me.data.active.role]}。需要时请联系管理员调整角色。`}
+        action={
+          <Button asChild variant="outline">
+            <Link href="/wb">返回工作台</Link>
+          </Button>
+        }
+      />
     );
   }
   return <>{children(me.data)}</>;
