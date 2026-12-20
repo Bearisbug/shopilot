@@ -2,7 +2,7 @@
 // 以及月报里依赖它们的部分。段、范围、纠错合并沿用买家之声的 loadSegments（同一套店铺范围与口径），这里只多读段上的抽取结果。
 import { eq, inArray } from "drizzle-orm";
 import { VOC_FACET_BASELINE_WEEKS, type VocFacets, type VocMonthlyFacets } from "@/contracts/voc-facets";
-import type { VocQuery } from "@/contracts/voc";
+import type { VocQuery, VocShareView } from "@/contracts/voc";
 import { ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema } from "@/server/db/client";
@@ -16,10 +16,10 @@ const CHUNK = 1000;
 
 type Periods = { cur: { from: string; to: string }; prev: { from: string; to: string }; base: { from: string; to: string } };
 
-/** 按日期把计入的段分到本期、上期、前几周基线三份，并补上段上的抽取结果 */
-async function facetSegments(scope: VocScope, p: Periods, f: VocFilter) {
+/** 按日期把计入的段分到本期、上期、前几周基线三份，并补上段上的抽取结果；loaded 是调用方已加载、覆盖这几段日期的段，给了就不再加载 */
+async function facetSegments(scope: VocScope, p: Periods, f: VocFilter, loaded?: Labeled[]) {
   const first = [p.prev.from, p.base.from].sort()[0];
-  const { segs } = await loadSegments(scope, daySpan(first, p.cur.to, scope.tz));
+  const segs = loaded ?? (await loadSegments(scope, daySpan(first, p.cur.to, scope.tz))).segs;
   const kept = segs.filter((s) => counted(s, f));
   const extra = new Map<string, { appeal: string | null; facets: IssueFacets | null; version: number | null }>();
   for (let i = 0; i < kept.length; i += CHUNK) {
@@ -75,11 +75,39 @@ export async function vocFacets(ctx: MemberContext, q: VocQuery, now = new Date(
     features: features.products,
     featureMentions: features.mentions,
     needs: needRows(segs.cur, segs.prev, cat, weeks),
+    needSegments: segs.cur.filter((s) => s.facets?.needs.some((n) => cat.needs.has(n.id))).length,
     competitors: competitorRows(segs.cur, segs.prev, cat),
+    competitorSegments: segs.cur.filter((s) => s.facets?.competitors.some((c) => cat.competitors.has(c.id))).length,
     appeals: appealRows(fresh(segs.cur), fresh(segs.base), weeks, VOC_FACET_BASELINE_WEEKS),
     subcategories: categoryIds.map((id) => subBreakdown(id, segs.cur, segs.base, cat.subcategories, weeks, VOC_FACET_BASELINE_WEEKS)),
     catalog: { productCategories: cat.productCategories, features: cat.features, subcategories: cat.subcategories },
     canManage: ctx.can("reception.manage"),
+  };
+}
+
+/**
+ * 汇总分享里依赖 AI 抽取的部分：本期段数最多的 limit 个买家想要的功能与竞品，对上期。只有名称与数字，不带原话；
+ * range 与筛选同汇总分享（resolveRange 的本期、上期），scope 是分享人的店铺范围；segs 是汇总分享已加载的段（覆盖本期与上期）
+ */
+export async function vocShareFacets(
+  scope: VocScope,
+  range: { from: string; to: string; days: number; prev: { from: string; to: string } },
+  f: VocFilter,
+  limit: number,
+  segs: Labeled[],
+): Promise<Required<Pick<VocShareView, "wants" | "rivals">>> {
+  const cur = { from: range.from, to: range.to };
+  const prev = { from: range.prev.from, to: range.prev.to };
+  const [split, cat] = await Promise.all([facetSegments(scope, { cur, prev, base: prev }, f, segs), catalog(scope.merchantId, scope)]);
+  const weeks = range.days / 7;
+  return {
+    wants: needRows(split.cur, split.prev, cat, weeks)
+      .sort((a, b) => b.now - a.now || a.name.localeCompare(b.name))
+      .slice(0, limit)
+      .map((n) => ({ name: n.name, now: n.now, prev: n.prev, cannot: n.verdict === "cannot" })),
+    rivals: competitorRows(split.cur, split.prev, cat)
+      .slice(0, limit)
+      .map((c) => ({ name: c.name, now: c.now, prev: c.prev, aspects: c.aspects })),
   };
 }
 

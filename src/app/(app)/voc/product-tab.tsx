@@ -1,7 +1,7 @@
 "use client";
 
 // 产品页签（PAGE-VOC，FLOW-VOC）：给产品团队看。样本说明 → 四张统计卡 → 产品问题预警（交给产品的突增，列表与详情三页共用）
-// → 功能口碑、未满足的需求、竞品（AI 线的数据，挂在预警后面）→ 按产品表：每个产品的问题段数、环比、有效订单、每千单与最多的三类问题；
+// → 功能口碑、未满足的需求、竞品（API-VOC-020 的 AI 抽取数据，挂在预警后面）→ 按产品表：每个产品的问题段数、环比、有效订单、每千单与最多的三类问题；
 // 认不出产品的段单列一行，表格下面按原因拆开（API-VOC-001）。顶上只看一个产品时，按产品表前先显示它的类别构成与逐周趋势。点产品名等于在顶上选这个产品。
 // 管理员多一个「关联店铺 SKU」入口，去知识库产品页签把卖家 SKU 对应到产品（FLOW-PRODUCT-DICT S7）；是不是管理员由父级传进来。
 import { BoxesIcon, LayersIcon, LightbulbIcon, PackageIcon, PackageSearchIcon, ScaleIcon, SirenIcon } from "lucide-react";
@@ -33,7 +33,7 @@ const REASONS: ReadonlyArray<{ key: keyof Reasons; label: string; note: string }
 const REASONS_UNKNOWN = `认产品先看会话里的商品卡、订单卡，售中、售后段再看开始前 ${VOC_ORDER_LOOKBACK_DAYS} 天内买家在本店的最近一单；都认不出，或纠错时选了「${NO_PRODUCT_LABEL}」的段归在这里。`;
 
 /**
- * 产品页后三张统计卡的数字，由 AI 线（功能口碑、未满足的需求、竞品抽取）给；没给的卡显示「—」和「还没有统计」。
+ * 产品页后三张统计卡的数字，取自 API-VOC-020（功能口碑、未满足的需求、竞品抽取）；没给的卡显示「—」和「还没有统计」。
  * needs：买家要、产品没有的功能（几项、共几段、几项在涨）；features：提到具体功能的次数；competitors：拿来和竞品比的段数与竞品个数
  */
 export type ProductInsightFigures = {
@@ -52,9 +52,9 @@ type Props = {
   canManageProducts?: boolean;
   /** 管理员：突增详情里能改类别交给哪个团队 */
   canManage?: boolean;
-  /** 后三张统计卡的数字（AI 线给） */
+  /** 后三张统计卡的数字（API-VOC-020） */
   insights?: ProductInsightFigures;
-  /** 功能口碑、未满足的需求、竞品三块面板（AI 线给），放在产品问题预警后面 */
+  /** 功能口碑、未满足的需求、竞品三块面板（product-facets.tsx），放在产品问题预警后面 */
   insightPanels?: React.ReactNode;
 };
 
@@ -112,7 +112,7 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
         title="产品问题预警"
         description={`交给产品的问题类别（默认是故障、使用、质量、保修）的突增，判法和售后页一样。${spikeRule(d)}「确认」的推给产品，同时抄送组长。`}
       />
-      {/* 功能口碑、未满足的需求、竞品对比由 AI 线挂载在这里（insightPanels），顺序同原型：功能口碑 → 买家要、产品没有的功能 → 竞品 */}
+      {/* 功能口碑、未满足的需求、竞品对比挂在这里（insightPanels），顺序同原型：功能口碑 → 买家要、产品没有的功能 → 竞品 */}
       {insightPanels}
       {query.productId && <SingleProduct d={d} names={names} productId={query.productId} onEvidence={onEvidence} />}
       <VocPanel className="@container">

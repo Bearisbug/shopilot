@@ -83,7 +83,11 @@ export type VocFacets = {
   /** 本期全部产品提到功能的次数（问、夸、抱怨都算，一段几个功能各记一次） */
   featureMentions: number;
   needs: VocNeedRow[];
+  /** 本期提到至少一个买家要的功能的段（一段提几个只算一次） */
+  needSegments: number;
   competitors: VocCompetitorRow[];
+  /** 本期提到至少一个竞品的段 */
+  competitorSegments: number;
   appeals: VocAppealRow[];
   subcategories: VocSubBreakdown[];
   catalog: { productCategories: string[]; features: Array<{ id: string; category: string; name: string }>; subcategories: IssueSubcategory[] };

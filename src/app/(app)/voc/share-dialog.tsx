@@ -18,6 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AdviceList, MASKED_TEXT, conclusion, ofName, permille } from "@/components/voc/spike-report-content";
 import { charCount } from "@/contracts/reception";
 import {
+  VOC_SHARE_FACETS,
   VOC_SHARE_QUOTES,
   VOC_SHARE_TO,
   VOC_SHARE_TO_LABEL,
@@ -344,7 +345,9 @@ function SummaryPreview({ query, scope }: { query: VocQuery; scope: string }) {
           {cats.length > 5 ? ` 等 ${cats.length} 类` : ""}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">另有产品、市场两张表，并附 {VOC_SHARE_QUOTES} 条遮蔽后的买家原话。</p>
+      <p className="text-xs text-muted-foreground">
+        另有买家想要的功能与拿来比的竞品各前 {VOC_SHARE_FACETS} 项、产品与市场两张表，并附 {VOC_SHARE_QUOTES} 条遮蔽后的买家原话。
+      </p>
     </div>
   );
 }

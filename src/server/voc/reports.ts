@@ -1,11 +1,12 @@
 // 突增专题（FLOW-VOC、REQ-OPS-002）：组长、管理员从最后一个完整周的一条确认突增一键生成，同一商户同一周同一条只生成一次。
-// 生成时把结论用到的数字、趋势、（整列偏高时）每个产品的问题率和遮蔽后的原话存成快照，之后参数、纠错变了也不改；
+// 生成时把结论用到的数字、趋势、（整列偏高时）每个产品的问题率、（设了二级时）集中在哪几个二级和遮蔽后的原话存成快照，之后参数、纠错变了也不改；
 // 建议给几条默认文字，生成人或管理员在定稿前可以改，定稿后只读。看得到：管理员全部，组长只看店铺范围在自己负责店铺之内的。
 import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   VOC_REPORT_QUOTES,
   VOC_TEAM_ACTION,
   VOC_HANDOFF_UP_PP,
+  VOC_SPIKE,
   ofName,
   type VocReportBody,
   type VocReportPatch,
@@ -14,14 +15,17 @@ import {
   type VocSpikeReport,
   type VocSpikeReportList,
 } from "@/contracts/voc";
+import type { IssueSubcategory } from "@/contracts/issues";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { Problem, conflict, forbidden, notFound } from "@/server/http/problem";
+import { subcategoriesOf } from "@/server/issues/catalog";
+import { subBreakdown } from "@/server/issues/facets-calc";
 import { plusDays } from "./date-period";
 import { maskedQuotes } from "./quotes";
 import { cellNow, weeklyRates } from "./rates";
-import { counted, currentSpikes, vocScope, type VocScope } from "./service";
+import { counted, currentSpikes, vocScope, type Labeled, type VocScope } from "./service";
 import { withinShops } from "./shares";
 
 const R = schema.vocSpikeReport;
@@ -102,7 +106,18 @@ export async function getVocReport(ctx: MemberContext, id: string): Promise<VocS
   return toReport(ctx, row, by);
 }
 
-/** 生成时的快照：结论数字、趋势、整列偏高时每个产品的问题率、遮蔽后的原话 */
+/** 集中在哪：突增那周这一格的段按二级拆开，取段数最多的 3 个二级，对前几周平均每周；没设二级或都归不进时为 undefined */
+const CONCENTRATION_TOP = 3;
+type CellSeg = Pick<Labeled, "id" | "day" | "productId" | "categoryId" | "subcategoryId" | "platform" | "market">;
+export function concentrationOf(categoryId: string, now: CellSeg[], base: CellSeg[], baseWeeks: number, subs: IssueSubcategory[]): VocReportSnapshot["concentration"] {
+  const asFacet = (x: CellSeg) => ({ ...x, appeal: null, facets: null });
+  const rows = subBreakdown(categoryId, now.map(asFacet), base.map(asFacet), subs, 1, Math.max(1, baseWeeks))
+    .rows.filter((r) => r.subcategoryId !== null && r.now > 0)
+    .slice(0, CONCENTRATION_TOP);
+  return rows.length ? rows.map((r) => ({ name: r.name, count: r.now, usual: baseWeeks ? r.base : null })) : undefined;
+}
+
+/** 生成时的快照：结论数字、趋势、整列偏高时每个产品的问题率、集中在哪、遮蔽后的原话 */
 async function snapshotOf(scope: VocScope, cur: Awaited<ReturnType<typeof currentSpikes>>, s: VocSpike): Promise<VocReportSnapshot> {
   const w = cur.weeks.length - 1;
   const week = cur.weeks[w];
@@ -118,13 +133,19 @@ async function snapshotOf(scope: VocScope, cur: Awaited<ReturnType<typeof curren
         })
         .sort((a, b) => Number(b.up) - Number(a.up) || (b.rate ?? -1) - (a.rate ?? -1))
     : undefined;
-  const inCell = cur.segs.filter((x) => x.day >= week.start && x.day <= plusDays(week.start, 6) && counted(x, { categoryId: s.categoryId, ...(s.productId ? { productId: s.productId } : {}) }));
+  const cell = { categoryId: s.categoryId, ...(s.productId ? { productId: s.productId } : {}) };
+  const inWeek = (start: string, x: Labeled) => x.day >= start && x.day <= plusDays(start, 6) && counted(x, cell);
+  const inCell = cur.segs.filter((x) => inWeek(week.start, x));
+  const baseWeeks = cur.weeks.slice(Math.max(0, w - VOC_SPIKE.baseline), w);
+  const inBase = cur.segs.filter((x) => baseWeeks.some((b) => inWeek(b.start, x)));
+  const concentration = concentrationOf(s.categoryId, inCell, inBase, baseWeeks.length, await subcategoriesOf(scope.merchantId));
   return {
     spike: { ...s, reportId: undefined },
     week,
     categoryName: category?.name ?? "已删除的类别",
     productName: s.productId ? (productNames.get(s.productId) ?? "已删除的产品") : null,
     ...(products ? { products } : {}),
+    ...(concentration ? { concentration } : {}),
     quotes: await maskedQuotes(scope, inCell, VOC_REPORT_QUOTES),
   };
 }

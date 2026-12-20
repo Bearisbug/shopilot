@@ -8,6 +8,7 @@ import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
 import { vocSpikeCard } from "@/server/feishu/card";
 import { resolveTarget, sendCard } from "@/server/feishu/deliver";
+import { addFocusSamples } from "@/server/quality/sampling";
 import { plusDays } from "./date-period";
 import { vocDigest, type VocDigest } from "./digest";
 
@@ -18,15 +19,6 @@ export const VOC_PUSH_HOUR = 9;
 export function isPushHour(tz: string, now: Date): boolean {
   const local = new TZDate(now.getTime(), tz);
   return local.getDay() === 1 && local.getHours() === VOC_PUSH_HOUR;
-}
-
-/**
- * 质检加抽的调用点：确认突增那一格判定那周的会话段，在随机抽样之外临时多抽，只用来找问题、不算合格率。
- * 质检线提供 addFocusSamples(merchantId, segmentIds, reason) 后在这里调用它；在那之前不抽，返回 0
- */
-export async function requestFocusSamples(merchantId: string, segmentIds: string[], reason: string): Promise<number> {
-  if (segmentIds.length) console.info(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "voc focus samples not wired", merchantId, segments: segmentIds.length, reason }));
-  return 0;
 }
 
 const figure = (s: VocDigest["spikes"][number]) =>
@@ -78,7 +70,8 @@ export async function pushMerchant(merchant: { id: string; timezone: string }, n
     });
   }
 
-  for (const s of all.confirmed) await requestFocusSamples(merchant.id, all.segmentIds.get(s.key) ?? [], `买家之声确认突增 ${all.week.start}`);
+  // 质检加抽：只用来找问题、不算合格率；每商户每周的上限由质检那边控制，超出的段跳过
+  for (const s of all.confirmed) await addFocusSamples(merchant.id, all.segmentIds.get(s.key) ?? [], `买家之声确认突增 ${all.week.start}`);
 
   const feishu = await pushFeishu(merchant.id, all, confirmed);
   return { spikes: confirmed.length, notified, feishu };

@@ -28,7 +28,7 @@ const CTX: PromptContext = {
   ],
   needs: [{ id: "n-1", name: "竖屏直播" }],
   competitors: [{ id: "k-1", name: "Lumio Pro", aliases: [] }],
-  examples: [{ summary: "买家问摄像头连不上电脑", aiCategory: "其他", category: "产品使用与故障", subcategory: "连接与识别", notBuyer: false }],
+  examples: [{ summary: "买家问摄像头连不上电脑", from: "其他", to: "产品使用与故障", subcategory: "连接与识别", notBuyer: false, correctedAt: "2026-12-01T00:00:00.000Z" }],
   qa: ["问：支持竖屏吗 答：目前不支持竖屏输出"],
 };
 
@@ -146,6 +146,18 @@ describe("这几块的计数", () => {
       ["未细分", 2, 0.25],
     ]);
   });
+
+  it("突增专题「集中在哪」：只列设了的二级里本周有段的前 3 个，对前几周平均每周；都没归进二级时不写", async () => {
+    const { concentrationOf } = await import("@/server/voc/reports");
+    const cur = [seg({ subcategoryId: "s-conn" }), seg({ subcategoryId: "s-conn" }), seg({ subcategoryId: "s-img" }), seg({})];
+    const base = [seg({ subcategoryId: "s-conn" }), seg({ subcategoryId: "s-conn" }), seg({ subcategoryId: "s-img" }), seg({ subcategoryId: "s-img" })];
+    expect(concentrationOf("c-tech", cur, base, 4, cat.subcategories)).toEqual([
+      { name: "连接与识别", count: 2, usual: 0.5 },
+      { name: "画质与对焦", count: 1, usual: 0.5 },
+    ]);
+    expect(concentrationOf("c-tech", [seg({}), seg({ subcategoryId: "gone" })], base, 4, cat.subcategories)).toBeUndefined();
+    expect(concentrationOf("c-tech", cur, [], 0, cat.subcategories)?.[0]).toEqual({ name: "连接与识别", count: 2, usual: null });
+  });
 });
 
 describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级纠错、历史重提取", async () => {
@@ -154,11 +166,11 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
   const { provisionMerchant } = await import("@/server/merchants/provision");
   const { buildExtraction, extractIssue } = await import("./extract");
   const { createSubcategory, deleteSubcategory, featuresOf } = await import("./catalog");
-  const { vocFacets, vocMonthlyFacets } = await import("./facets");
+  const { vocFacets, vocMonthlyFacets, vocShareFacets } = await import("./facets");
   const { createReextractRun, reextractBatch, resumeReextractRun, stopReextractRun, countPending } = await import("./reextract");
-  const { saveVocCorrection, vocSegment } = await import("@/server/voc/service");
+  const { loadSegments, saveVocCorrection, vocSegment } = await import("@/server/voc/service");
   const { listIssueCategories } = await import("./categories");
-  const { dayIn, plusDays } = await import("@/server/voc/date-period");
+  const { dayIn, daySpan, plusDays, resolveRange } = await import("@/server/voc/date-period");
 
   const userId = `test-${randomUUID()}`;
   let merchantId = "";
@@ -268,7 +280,7 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
   it("统计接口：功能口碑、需求、竞品、诉求、二级拆分", async () => {
     const today = dayIn("Asia/Kuala_Lumpur", now);
     const f = await vocFacets(ctx, { weeks: 4, from: plusDays(today, -6), to: today });
-    expect(f).toMatchObject({ segments: 5, legacy: 0, canManage: true, featureMentions: 2 });
+    expect(f).toMatchObject({ segments: 5, legacy: 0, canManage: true, featureMentions: 2, needSegments: 2, competitorSegments: 2 });
     expect(f.features[0]).toMatchObject({ productId, category: "网络摄像头" });
     expect(f.needs).toHaveLength(1);
     expect(f.needs[0]).toMatchObject({ verdict: "cannot", now: 2, productIds: [productId] });
@@ -278,6 +290,17 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
     expect(ret?.rows[0]).toMatchObject({ name: "退款", now: 1 });
     const m = await vocMonthlyFacets({ merchantId, tz: "Asia/Kuala_Lumpur", shopIds: null }, today.slice(0, 7));
     expect(m.needs[0]).toMatchObject({ verdict: "cannot", products: ["网络摄像头 C2"] });
+  });
+
+  it("汇总分享里的买家想要的与竞品：按本期段数取前几个，带上期段数，只有名称与数字", async () => {
+    const today = dayIn("Asia/Kuala_Lumpur", now);
+    const range = resolveRange("Asia/Kuala_Lumpur", { weeks: 4, from: plusDays(today, -6), to: today }, now);
+    const scope = { merchantId, tz: "Asia/Kuala_Lumpur", shopIds: null };
+    const { segs } = await loadSegments(scope, daySpan(range.prev.from, range.to, scope.tz));
+    const s = await vocShareFacets(scope, range, {}, 3, segs);
+    expect(s.wants).toEqual([{ name: expect.any(String), now: 2, prev: 0, cannot: true }]);
+    expect(s.rivals).toEqual([{ name: "Lumio Pro", now: 2, prev: 0, aspects: expect.arrayContaining(["价格"]) }]);
+    expect((await vocShareFacets(scope, range, {}, 0, segs)).wants).toEqual([]);
   });
 
   it("纠错能改二级；二级必须在改后的一级下；改的二级进之后提取的示例", async () => {

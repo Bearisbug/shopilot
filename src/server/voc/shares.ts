@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import {
   VOC_NO_PRODUCT,
+  VOC_SHARE_FACETS,
   VOC_SHARE_QUOTES,
   VOC_SHARE_TO_LABEL,
   VOC_TEAM_LABEL,
@@ -25,6 +26,7 @@ import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
 import { conflict, forbidden, notFound } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
+import { vocShareFacets } from "@/server/issues/facets";
 import { toShareView } from "./calc";
 import { plusDays, rangeLabel, resolveRange } from "./date-period";
 import { maskedQuotes } from "./quotes";
@@ -46,7 +48,7 @@ const recipientLabels = (to: VocShareTo[] | null | undefined) => (to?.length ? {
 const cellName = (nm: { products: Map<string, string>; categories: Map<string, string> }, categoryId: string | null, productId: string | null) =>
   ofName(productId === null ? "全部产品" : (nm.products.get(productId) ?? "产品"), (categoryId && nm.categories.get(categoryId)) || "已删除的类别");
 
-/** 汇总分享的内容：和统计页同一套时段与口径（完整周或自选起止日），带突增、问题率前几位与 2 句遮蔽原话，分享时定格 */
+/** 汇总分享的内容：和统计页同一套时段与口径（完整周或自选起止日），带突增、问题率前几位、买家想要的与竞品前 3、2 句遮蔽原话，分享时定格 */
 export async function summaryView(
   scope: VocScope,
   q: { weeks: number; from?: string; to?: string; productId?: string; market?: string },
@@ -63,7 +65,7 @@ export async function summaryView(
     productRefs(scope.merchantId),
     categoryTeams(scope.merchantId),
   ]);
-  const [orders, shipped] = await Promise.all([ordersByProduct(scope, range.span, idx, q.market), shippedDaily(scope, span, idx, q.market)]);
+  const [orders, shipped, facets] = await Promise.all([ordersByProduct(scope, range.span, idx, q.market), shippedDaily(scope, span, idx, q.market), vocShareFacets(scope, range, f, VOC_SHARE_FACETS, segs)]);
   const r = periodRows({ range, segs, f, orders, shipped, products, categories, team: teamOf(categories, teams) });
   const nm = { products: new Map(products.map((p) => [p.id, p.name])), categories: new Map(categories.map((c) => [c.id, c.name])) };
   const current = segs.filter((s) => counted(s, f) && s.day >= range.from && s.day <= range.to);
@@ -86,6 +88,7 @@ export async function summaryView(
     productNames: Object.fromEntries(nm.products),
     spikes: r.spikes.map((x) => ({ name: cellName(nm, x.categoryId, x.productId), state: x.state, team: VOC_TEAM_LABEL[x.team], rate: x.rate, baseRate: x.baseRate, count: x.count, base: x.base })),
     topRates: r.topRates.slice(0, VOC_TOP_RATES).map((x) => ({ name: cellName(nm, x.categoryId, x.productId), rate: x.rate, count: x.count })),
+    ...facets,
     quotes: await maskedQuotes(scope, current, VOC_SHARE_QUOTES),
     ...recipientLabels(recipients),
   });

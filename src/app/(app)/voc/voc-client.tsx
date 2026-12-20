@@ -22,6 +22,7 @@ import { num } from "../dashboard/dashboard-lib";
 import { AftersaleTab } from "./aftersale-tab";
 import { EvidenceSheet } from "./evidence-sheet";
 import { MarketTab } from "./market-tab";
+import { productInsights, useVocFacets } from "./facets-lib";
 import { ProductFacets } from "./product-facets";
 import { ProductTab } from "./product-tab";
 import { ShareDialog, type ShareTarget } from "./share-dialog";
@@ -61,6 +62,8 @@ export function VocClient({ me }: { me: Me }) {
     enabled: !noShops && !rangeError,
   });
   const loaded = rangeError ? undefined : data.data;
+  // 产品页后三张统计卡的数字，和产品页三块面板共用同一份 API-VOC-020
+  const facets = useVocFacets(query, tab === "product" && !noShops && !rangeError);
   // 屏上任意一份数据：页签条、产品与市场清单、专题页签用它，换筛选时不跟着闪
   const shown = loaded?.v;
   const names = useMemo(() => (shown ? namesOf(shown) : null), [shown]);
@@ -164,7 +167,7 @@ export function VocClient({ me }: { me: Me }) {
             ) : (
               <>
                 <TabsContent value="product">
-                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} canManageProducts={me.active.permissions.includes("products.manage")} canManage={canManage} insightPanels={<ProductFacets query={query} names={names} />} />
+                  <ProductTab d={d} names={names} query={query} onProduct={(id) => params.setFilter({ product: id })} onEvidence={params.openEvidence} canManageProducts={me.active.permissions.includes("products.manage")} canManage={canManage} insights={productInsights(facets.data)} insightPanels={<ProductFacets query={query} names={names} />} />
                 </TabsContent>
                 <TabsContent value="market">
                   {marketWaiting ? <PanelSkeleton rows={5} /> : <MarketTab d={d} names={names} query={query} onMarket={(code) => params.setFilter({ market: code })} onEvidence={params.openEvidence} />}

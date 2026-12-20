@@ -23,9 +23,9 @@ import { chat, parseJson, type ChatMessage } from "@/server/ai/client";
 import { db, schema } from "@/server/db/client";
 import { transcript } from "@/server/feishu/content";
 import { keywordTerms } from "@/server/knowledge/retrieve";
+import { getRecentCorrectionsForPrompt, type VocPromptCorrection } from "@/server/voc/corrections";
 import { categoriesOf, otherCategoryId } from "./categories";
 import { facetKey, featuresOf, recentCompetitors, recentNeeds, resolveCompetitors, resolveNeeds, subcategoriesOf, type FeatureRef } from "./catalog";
-import { getRecentCorrectionsForPrompt, type CorrectionExample } from "./correction-examples";
 
 const G = schema.segment;
 const M = schema.message;
@@ -71,7 +71,7 @@ export type PromptContext = {
   features: FeatureRef[];
   needs: Array<{ id: string; name: string }>;
   competitors: Array<{ id: string; name: string; aliases: string[] }>;
-  examples: CorrectionExample[];
+  examples: VocPromptCorrection[];
   /** 问答库里和买家原话相关的几条（问：… 答：…） */
   qa: string[];
 };
@@ -164,8 +164,8 @@ export function prompt(ctx: PromptContext): string {
   if (ctx.examples.length) {
     lines.push("人工改过的例子（之前 AI 归错、组长改对的，同类情况照改后的归）：");
     for (const e of ctx.examples) {
-      const to = e.notBuyer ? "不是买家的问题，category 选「其他」" : `应归「${e.category ?? e.aiCategory ?? ISSUE_OTHER}${e.subcategory ? ` / ${e.subcategory}` : ""}」`;
-      lines.push(`- 「${e.summary}」：AI 归了「${e.aiCategory ?? ISSUE_OTHER}」，${to}`);
+      const to = e.notBuyer ? "不是买家的问题，category 选「其他」" : `应归「${e.to ?? e.from ?? ISSUE_OTHER}${e.subcategory ? ` / ${e.subcategory}` : ""}」`;
+      lines.push(`- 「${e.summary}」：AI 归了「${e.from ?? ISSUE_OTHER}」，${to}`);
     }
   }
   return lines.join("\n");

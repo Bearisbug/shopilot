@@ -5,11 +5,22 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { VocQuery } from "@/contracts/voc";
 import type { VocFacets } from "@/contracts/voc-facets";
 import { api } from "@/lib/api";
+import type { ProductInsightFigures } from "./product-tab";
 import { overviewQs } from "./voc-lib";
 
-export function useVocFacets(query: VocQuery) {
+export function useVocFacets(query: VocQuery, enabled = true) {
   const qs = overviewQs(query);
-  return useQuery({ queryKey: ["voc", "facets", qs], queryFn: () => api.get<VocFacets>(`/api/v1/voc/facets?${qs}`), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: ["voc", "facets", qs], queryFn: () => api.get<VocFacets>(`/api/v1/voc/facets?${qs}`), placeholderData: keepPreviousData, enabled });
+}
+
+/** 产品页后三张统计卡的数字；还没取到时为 undefined，卡上显示「—」 */
+export function productInsights(f: VocFacets | undefined): ProductInsightFigures | undefined {
+  if (!f) return undefined;
+  return {
+    needs: { items: f.needs.length, segments: f.needSegments, rising: f.needs.filter((n) => n.rising).length },
+    features: { mentions: f.featureMentions },
+    competitors: { segments: f.competitorSegments, brands: f.competitors.length },
+  };
 }
 
 /** 平均每周的段数：整数照写，否则留一位小数 */

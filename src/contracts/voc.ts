@@ -34,6 +34,8 @@ export const VOC_MOVE_MIN = 0.15;
 /** 突增专题与分享里的买家原话条数 */
 export const VOC_REPORT_QUOTES = 3;
 export const VOC_SHARE_QUOTES = 2;
+/** 汇总分享里「买家想要的」「拿来比的竞品」各列几项 */
+export const VOC_SHARE_FACETS = 3;
 /** 突增专题建议：最多几条、每条最多几个字 */
 export const VOC_ADVICE_MAX = 8;
 export const VOC_ADVICE_CHARS = 200;
@@ -461,6 +463,10 @@ export type VocShareView = {
   moves?: Array<{ name: string; now: number; prev: number; change: number; unit: "rate" | "count" }>;
   scenes?: Array<{ name: string; count: number; share: number }>;
   concerns?: Array<{ name: string; count: number; rate: number | null }>;
+  /** 买家想要的（买家要、产品没有的功能）：本期与上期段数，cannot = 客服或问答库明说做不到 */
+  wants?: Array<{ name: string; now: number; prev: number; cannot: boolean }>;
+  /** 拿来比的竞品：本期与上期段数、比的方面 */
+  rivals?: Array<{ name: string; now: number; prev: number; aspects: string[] }>;
   report?: { snapshot: VocReportSnapshot; advice: string[]; team: string; finalizedAt: string | null };
   /** 发给谁（分享人记下的） */
   to?: string[];

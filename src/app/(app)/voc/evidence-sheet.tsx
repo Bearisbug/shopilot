@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Spinner } from "@/components/ui/spinner";
 import { VOC_MESSAGE_LIMIT, VOC_SEGMENT_PAGE, type VocMessage, type VocOverview, type VocQuery, type VocSegmentDetail, type VocSegmentItem, type VocSegmentList } from "@/contracts/voc";
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
+import type { IssueCategoryList } from "@/contracts/issues";
 import { VOC_CONCERNS, VOC_SCENES, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
 import { api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL, inTz } from "@/lib/format";
@@ -70,12 +71,22 @@ function scopeTitle(e: Evidence, d: VocOverview, names: VocNames): string {
   return parts.length ? parts.join(" · ") : "全部原文";
 }
 
-/** 当前标签与纠错状态：剔除的段仍列在原来那一格，方便撤销 */
+/** 二级名：和纠错弹窗共用同一份问题类别清单；没有二级（未细分）时为 null */
+function useSubcategoryName(id: string | null | undefined): string | null {
+  const cats = useQuery({ queryKey: ["voc", "issue-categories"], queryFn: () => api.get<IssueCategoryList>("/api/v1/issue-categories"), enabled: Boolean(id) });
+  return (id && cats.data?.items.flatMap((c) => c.subcategories).find((s) => s.id === id)?.name) || null;
+}
+
+/** 当前标签与纠错状态：类别后面带二级；剔除的段仍列在原来那一格，方便撤销 */
 function Labels({ it, names }: { it: VocSegmentItem; names: VocNames }) {
+  const sub = useSubcategoryName(it.subcategoryId);
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <Badge className="max-w-full bg-(--semantic-color-dashboard-pink-soft) text-(--semantic-color-dashboard-pink-text)">
-        <span className="truncate">{names.category(it.categoryId)}</span>
+        <span className="truncate">
+          {names.category(it.categoryId)}
+          {sub && ` / ${sub}`}
+        </span>
       </Badge>
       <Badge variant="outline" className="max-w-full">
         <span className="truncate">{names.product(it.productId)}</span>
