@@ -267,7 +267,7 @@ const FROM_LABEL = { buyer: "买家", seller: "客服", ai: "AI", system: "系�
 
 function Transcript({ t, tz }: { t: LearningTask; tz: string }) {
   return (
-    <ol className="flex flex-col gap-1 rounded-md border border-border p-2">
+    <ol className="flex flex-col gap-1 rounded-md bg-well p-2">
       {t.messages.map((m) => (
         // 窄屏：角色与时间一行、正文另起一行用满宽度；sm 起三项同一行
         <li key={m.id} className={cn("flex flex-wrap gap-x-2 rounded-sm px-2 py-1 text-sm sm:flex-nowrap", m.selected && "bg-(--semantic-color-surface-selected)")}>
@@ -284,7 +284,7 @@ function Transcript({ t, tz }: { t: LearningTask; tz: string }) {
 /** 一次模拟出稿：回复、用到的卡与步骤、会不会转人工 */
 function SimBlock({ label, r, className }: { label: string; r: SimResult; className?: string }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1 rounded-md border border-border px-3 py-2", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1 rounded-md px-3 py-2", className ?? "bg-well")}>
       <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{r.reply || "（空回复）"}</p>
       <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -341,9 +341,9 @@ const kTokens = (n: number) => (n < 1000 ? String(n) : `${(n / 1000).toFixed(1)}
 function AgentRuns({ runs, tz }: { runs: AgentRunView[]; tz: string }) {
   return (
     <Section title="Agent 过程" hint="分析时 Agent 调了哪些工具、各用多久；步骤只记结果摘要">
-      <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
+      <ol className="flex flex-col divide-y divide-line">
         {runs.map((r, i) => (
-          <li key={r.id} className="flex flex-col gap-2 px-3 py-2.5">
+          <li key={r.id} className="flex flex-col gap-2 py-2.5">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className={cn("inline-flex items-center gap-1.5 font-medium", r.status === "failed" ? "text-destructive" : r.status === "succeeded" ? "text-(--semantic-color-feedback-success)" : undefined)}>
                 {r.status === "running" && <Spinner className="size-3.5" />}

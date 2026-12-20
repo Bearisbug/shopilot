@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { KNOWLEDGE_MARKETS, QA_STAGES, type KnowledgeMarket, type KnowledgeQa, type KnowledgeQaList, type KnowledgeQaResult, type QaStage } from "@/contracts/knowledge";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
+import { MoreMenu } from "@/components/common/more-menu";
 import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -251,7 +253,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
             <TableHead className="hidden w-24 @3xl:table-cell">阶段</TableHead>
             <TableHead className="hidden w-28 @4xl:table-cell">站点</TableHead>
             <TableHead className="hidden w-28 @xl:table-cell">更新时间</TableHead>
-            <TableHead className="w-10 @xl:w-28">
+            <TableHead className="w-12">
               <span className="sr-only">操作</span>
             </TableHead>
           </TableRow>
@@ -273,7 +275,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
                   <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{qa.answer}</p>
                   <VariantTags variants={qa.answerVariants} viewer={{ lead: true }} className="mt-1" />
                   <p className="mt-1 text-xs text-muted-foreground @3xl:hidden">
-                    {productsText(qa.products)} · {stageText(qa.stage)} · {marketsText(qa.markets)}
+                    <Facts items={[productsText(qa.products), stageText(qa.stage), marketsText(qa.markets)]} />
                   </p>
                   {qa.status === "published" && !qa.embedded && <p className="mt-1 text-xs text-(--semantic-color-feedback-warning)">检索向量生成中，最多 5 分钟后 AI 才能检索到</p>}
                 </TableCell>
@@ -282,23 +284,25 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
                 <TableCell className="hidden py-3 whitespace-normal @4xl:table-cell">{marketsText(qa.markets)}</TableCell>
                 <TableCell className="hidden py-3 tabular-nums @xl:table-cell">{inTz(qa.updatedAt ?? qa.createdAt, tz)}</TableCell>
                 <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
-                  {/* 窄屏三个按钮竖排，把横向宽度让给问法与回复 */}
-                  <div className="flex flex-col items-end gap-1 @xl:flex-row @xl:justify-end">
-                    <Button variant="ghost" size="icon-sm" aria-label={`编辑「${qa.questions[0]}」`} onClick={() => onOpen(qa.id)}>
-                      <PencilIcon />
-                    </Button>
-                    {qa.status === "published" ? (
-                      <Button variant="ghost" size="icon-sm" aria-label={`下架「${qa.questions[0]}」`} aria-disabled={busy || undefined} onClick={() => !busy && change.mutate({ qa, to: "archive" })}>
-                        {busy ? <Spinner /> : <ArchiveIcon />}
-                      </Button>
+                  {/* 整行点开就是编辑；下架、恢复与删除收进「更多」，删除照旧走确认框 */}
+                  <div className="flex justify-end">
+                    {busy ? (
+                      <span className="inline-flex size-8 items-center justify-center" role="status" aria-label="正在处理">
+                        <Spinner />
+                      </span>
                     ) : (
-                      <Button variant="ghost" size="icon-sm" aria-label={`恢复发布「${qa.questions[0]}」`} aria-disabled={busy || undefined} onClick={() => !busy && change.mutate({ qa, to: "restore" })}>
-                        {busy ? <Spinner /> : <ArchiveRestoreIcon />}
-                      </Button>
+                      <MoreMenu
+                        label={`「${qa.questions[0]}」更多操作`}
+                        className="pointer-coarse:size-11"
+                        actions={[
+                          { label: "编辑", icon: PencilIcon, run: () => onOpen(qa.id) },
+                          qa.status === "published"
+                            ? { label: "下架", icon: ArchiveIcon, run: () => change.mutate({ qa, to: "archive" }) }
+                            : { label: "恢复发布", icon: ArchiveRestoreIcon, run: () => change.mutate({ qa, to: "restore" }) },
+                          { label: "删除", icon: Trash2Icon, destructive: true, run: () => setDeleting(qa) },
+                        ]}
+                      />
                     )}
-                    <Button variant="ghost" size="icon-sm" aria-label={`删除「${qa.questions[0]}」`} onClick={() => setDeleting(qa)}>
-                      <Trash2Icon />
-                    </Button>
                   </div>
                 </TableCell>
               </TableRow>

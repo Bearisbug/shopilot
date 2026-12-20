@@ -9,7 +9,8 @@ import type { Me } from "@/contracts/auth";
 import type { CardList, ExperienceCard } from "@/contracts/cards";
 import type { KnowledgeQaList } from "@/contracts/knowledge";
 import { KB_SAMPLE_PERCENT } from "@/contracts/kb-policy";
-import { EmptyState, ErrorState, LoadingRows, Panel } from "@/components/shell/page";
+import { Facts } from "@/components/common/facts";
+import { EmptyState, ErrorState, HintIcon, LoadingRows, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -109,12 +110,12 @@ function SampleLane({ me }: { me: Me }) {
   return (
     <Panel className="flex min-w-0 flex-col gap-4" aria-labelledby="kb-sample-title">
       <div className="min-w-0">
-        <h2 id="kb-sample-title" className="type-section-title">
+        <h2 id="kb-sample-title" className="flex min-h-8 items-center gap-1.5 type-section-title">
           抽查
+          <HintIcon label="抽查说明">点开卡详情看内容，没问题点「看过没问题」；有问题直接改卡或下架，下架会通知确认它的客服。</HintIcon>
         </h2>
-        <p className="mt-0.5 max-w-prose text-xs text-muted-foreground tabular-nums">
-          {s ? `客服确认发布了 ${s.confirmed} 张，按 ${KB_SAMPLE_PERCENT}% 抽到 ${s.sampled} 张，${s.unseen} 张还没看。` : `客服确认发布的卡，按 ${KB_SAMPLE_PERCENT}% 抽给你看。`}
-          点开卡详情看内容，没问题点「看过没问题」；有问题直接改卡或下架，下架会通知确认它的客服。
+        <p className="max-w-prose text-xs text-muted-foreground tabular-nums">
+          {s ? `客服确认发布了 ${s.confirmed} 张，按 ${KB_SAMPLE_PERCENT}% 抽到 ${s.sampled} 张，${s.unseen} 张还没看` : `客服确认发布的卡，按 ${KB_SAMPLE_PERCENT}% 抽给你看`}
         </p>
       </div>
       {list.isError ? (
@@ -145,7 +146,7 @@ function SampleLane({ me }: { me: Me }) {
 function SampleRow({ c, tz, active, onOpen }: { c: ExperienceCard; tz: string; active: boolean; onOpen: () => void }) {
   const seen = Boolean(c.sampleSeenAt);
   return (
-    <li className="border-b border-border last:border-0">
+    <li className="border-b border-line last:border-0">
       <button type="button" onClick={onOpen} aria-current={active || undefined} className={cn("state-layer focus-ring flex w-full items-start gap-3 rounded-md px-2 py-3 text-left", active && "bg-(--semantic-color-surface-selected)")}>
         <EyeIcon className={cn("mt-1 size-4 shrink-0", seen ? "text-muted-foreground" : "text-(--semantic-color-text-link)")} aria-hidden />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -154,8 +155,7 @@ function SampleRow({ c, tz, active, onOpen }: { c: ExperienceCard; tz: string; a
             <span className={cn("mt-0.5 shrink-0 text-xs whitespace-nowrap", seen ? "text-muted-foreground" : "font-semibold text-(--semantic-color-text-link)")}>{seen ? "看过了" : "还没看"}</span>
           </span>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {c.confirmedByName ? `${c.confirmedByName} 确认发布` : "客服确认发布"} · 第 {c.version} 版{c.status === "archived" ? " · 已下架" : ""}
-            {seen && c.sampleSeenAt ? ` · ${inTz(c.sampleSeenAt, tz, "MM-dd HH:mm")} 看过` : ""}
+            <Facts items={[c.confirmedByName ? `${c.confirmedByName} 确认发布` : "客服确认发布", `第 ${c.version} 版`, c.status === "archived" && "已下架", seen && c.sampleSeenAt && `${inTz(c.sampleSeenAt, tz, "MM-dd HH:mm")} 看过`]} />
           </span>
         </span>
       </button>

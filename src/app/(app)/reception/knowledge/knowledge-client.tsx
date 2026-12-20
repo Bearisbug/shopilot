@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { KNOWLEDGE_MARKETS, type KnowledgeDocument, type KnowledgeDocumentList, type KnowledgeDocumentResult, type KnowledgeMarket } from "@/contracts/knowledge";
+import { MiddleTruncate } from "@/components/common/truncate";
 import { KbTabList } from "@/components/knowledge/kb-tab-list";
 import { KnowledgeFrame } from "@/components/knowledge/knowledge-frame";
 import { Notice } from "@/components/orders/order-ui";
@@ -476,7 +477,7 @@ function DocumentsPanel({ header, children, onFiles }: { me: Me; header: React.R
 function FirstUpload({ onFiles }: { onFiles: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex flex-col items-center gap-2 rounded-md border-2 border-dashed border-border px-4 py-10 text-center @lg:px-6">
+    <div className="flex flex-col items-center gap-2 rounded-md bg-well px-4 py-10 text-center @lg:px-6">
       <LibraryBigIcon className="size-8 text-muted-foreground" aria-hidden />
       <p className="font-medium text-balance">还没有资料。把产品手册、保修与退换政策拖到这里</p>
       <p className="max-w-md text-sm text-pretty text-muted-foreground">AI 出稿前会先查这里的资料，回答产品参数、保修与政策问题。</p>
@@ -504,7 +505,7 @@ function FirstUpload({ onFiles }: { onFiles: (files: File[]) => void }) {
                 <dd className="text-pretty">{UPLOAD_LIMITS}</dd>
               </div>
             </dl>
-            <p className="border-t border-border pt-3 text-xs text-muted-foreground">没有资料时也能用测试问答提问，回答会标「资料不足」。</p>
+            <p className="border-t border-line pt-3 text-xs text-muted-foreground">没有资料时也能用测试问答提问，回答会标「资料不足」。</p>
           </PopoverContent>
         </Popover>
       </div>
@@ -531,7 +532,7 @@ function ListSkeleton() {
   return (
     <div className="flex flex-col" aria-busy="true" aria-label="正在加载资料">
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="flex items-center gap-4 border-b border-border py-3 last:border-0">
+        <div key={i} className="flex items-center gap-4 border-b border-line py-3 last:border-0">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Skeleton className="h-4 w-3/5 bg-muted motion-safe:animate-pulse" />
             <Skeleton className="h-3 w-2/5 bg-muted motion-safe:animate-pulse" />
@@ -573,15 +574,14 @@ function DocumentsTable({ me, items, categoryName, onOpen, onGoReview }: { me: M
           return (
             <TableRow key={d.id} className="state-layer cursor-pointer align-top" onClick={() => onOpen(d.id)}>
               <TableCell className="py-3 whitespace-normal">
-                <button type="button" className="focus-ring line-clamp-2 rounded-sm text-left font-medium [overflow-wrap:anywhere]" onClick={(e) => (e.stopPropagation(), onOpen(d.id))}>
-                  {d.name}
+                {/* 文件名开头常相同、靠版本和扩展名区分：放不下时中间省略，保留结尾 */}
+                <button type="button" className="focus-ring flex max-w-full min-w-0 rounded-sm text-left font-medium" onClick={(e) => (e.stopPropagation(), onOpen(d.id))}>
+                  <MiddleTruncate text={d.name} tail={12} />
                 </button>
-                <p className="mt-0.5 text-xs text-muted-foreground @3xl:hidden">
-                  {cat} · {marketsText(d.markets)}
-                  <span className="@xl:hidden">
-                    {" · "}
-                    <span className="whitespace-nowrap">{inTz(d.createdAt, tz)}</span>
-                  </span>
+                <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground @3xl:hidden">
+                  <span>{cat}</span>
+                  <span>{marketsText(d.markets)}</span>
+                  <span className="whitespace-nowrap tabular-nums @xl:hidden">{inTz(d.createdAt, tz)}</span>
                 </p>
                 {d.status === "failed" && (
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

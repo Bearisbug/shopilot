@@ -9,7 +9,7 @@ import { CARD_ACTION_LABEL } from "@/contracts/cards";
 import { KNOWLEDGE_TEST_QUESTION_MAX, knowledgeTestBody, QA_STAGE_LABEL, type KnowledgeRoute, type KnowledgeTestBody, type KnowledgeTestResult } from "@/contracts/knowledge";
 import { charCount } from "@/contracts/reception";
 import { Notice } from "@/components/orders/order-ui";
-import { Panel } from "@/components/shell/page";
+import { HintIcon, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -78,10 +78,11 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
   return (
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-test-title">
       <div>
-        <h2 id="kb-test-title" className="type-section-title">
+        <h2 id="kb-test-title" className="flex min-h-8 items-center gap-1.5 type-section-title">
           测试问答
+          <HintIcon label="测试问答说明">用 AI 出稿同一条链路回答，看它命中了哪些问答、引用了哪些资料；不存草稿、不计出稿用量</HintIcon>
         </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">用 AI 出稿同一条链路回答，看它命中了哪些问答、引用了哪些资料；不存草稿、不计出稿用量</p>
+        <p className="text-xs text-muted-foreground">不存草稿、不计出稿用量</p>
       </div>
       {/* 宽屏左边提问、右边看回答；窄屏上下排 */}
       <div className="flex flex-col gap-4 @4xl:grid @4xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] @4xl:gap-6">
@@ -228,7 +229,7 @@ function Result({ r, onOpenDoc, onOpenQa }: { r: KnowledgeTestResult; onOpenDoc:
           <AiTag />
           回答
           {r.insufficient && (
-            <span className="inline-flex h-5 items-center gap-1 rounded-sm border border-(--semantic-color-feedback-warning) px-1.5 text-xs font-medium text-(--semantic-color-feedback-warning)">
+            <span className="inline-flex h-5 items-center gap-1 rounded-sm bg-(--semantic-color-feedback-warning-soft) px-1.5 text-xs font-medium text-(--console-text-warning)">
               <TriangleAlertIcon className="size-3 shrink-0" aria-hidden />
               资料不足
             </span>
@@ -346,12 +347,12 @@ function CardUsed({ card }: { card: KnowledgeTestResult["card"] }) {
 function RetrievalDetails({ retrieval }: { retrieval: NonNullable<KnowledgeTestResult["retrieval"]> }) {
   const names = new Map(retrieval.routes.flatMap((rt) => rt.chunks.map((c) => [`${c.documentId}:${c.chunkNo}`, c.name] as const)));
   return (
-    <details className="group rounded-md border border-border">
+    <details className="group rounded-md bg-well">
       <summary className="state-layer focus-ring flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon className="size-4 shrink-0 transition-transform duration-(--semantic-motion-duration-fast) group-open:rotate-90" aria-hidden />
         检索明细
       </summary>
-      <div className="flex flex-col gap-4 border-t border-border px-3 py-3">
+      <div className="flex flex-col gap-4 border-t border-line px-3 py-3">
         <div>
           <p className="text-xs text-muted-foreground">改写后的问题</p>
           <p className="text-sm [overflow-wrap:anywhere]">{retrieval.rewrittenQuery ?? "改写失败，只用原话检索一路"}</p>
@@ -415,7 +416,7 @@ const QA_ROUTE_LABEL = { rewritten: "改写路", original: "原话路" } as cons
 function QaHitsDetails({ qa }: { qa: NonNullable<KnowledgeTestResult["qa"]> }) {
   const byId = new Map(qa.hits.map((h) => [h.qaId, h.question] as const));
   return (
-    <details className="group rounded-md border border-border">
+    <details className="group rounded-md bg-well">
       <summary className="state-layer focus-ring flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon className="size-4 shrink-0 transition-transform duration-(--semantic-motion-duration-fast) group-open:rotate-90" aria-hidden />
         问答命中明细
@@ -423,7 +424,7 @@ function QaHitsDetails({ qa }: { qa: NonNullable<KnowledgeTestResult["qa"]> }) {
           {qa.merged.length} 条 · {seconds(qa.latencyMs)}
         </span>
       </summary>
-      <div className="flex flex-col gap-3 border-t border-border px-3 py-3">
+      <div className="flex flex-col gap-3 border-t border-line px-3 py-3">
         <p className="text-xs text-muted-foreground">
           过滤：{qa.stage ? `阶段 ${QA_STAGE_LABEL[qa.stage]}（含全部阶段）` : "不按阶段"} · {qa.productIds.length ? `识别出 ${qa.productIds.length} 个产品（含通用问答）` : "没识别出产品"}
         </p>
