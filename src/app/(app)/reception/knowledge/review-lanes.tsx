@@ -109,7 +109,7 @@ function SampleLane({ me }: { me: Me }) {
   return (
     <Panel className="flex min-w-0 flex-col gap-4" aria-labelledby="kb-sample-title">
       <div className="min-w-0">
-        <h2 id="kb-sample-title" className="text-lg font-semibold">
+        <h2 id="kb-sample-title" className="type-section-title">
           抽查
         </h2>
         <p className="mt-0.5 max-w-prose text-xs text-muted-foreground tabular-nums">

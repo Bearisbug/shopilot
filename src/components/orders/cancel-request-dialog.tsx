@@ -17,6 +17,7 @@ import { api, ApiError, errorText, newKey } from "@/lib/api";
 import { useMe } from "@/hooks/use-me";
 import { inTz, money } from "@/lib/format";
 import { DECISION_OPTION, DueText, itemsText, KV, Notice, useAfterSale, useOrdersInvalidate } from "./order-ui";
+import { PropGrid } from "@/components/common/prop-grid";
 
 type Props = {
   open: boolean;
@@ -117,24 +118,24 @@ function CancelRequestBody({ afterSaleId, close, onDone }: { afterSaleId: string
             submit.mutate();
           }}
         >
-          <dl>
+          <PropGrid>
             <KV label="订单">
               <span className="block font-medium tabular-nums">{a!.order.externalOrderId}</span>
               <span className="block text-xs text-muted-foreground">{a!.shop.name}</span>
             </KV>
             <KV label="买家">{a!.order.buyerName ?? "—"}</KV>
-            <KV label="商品">
+            <KV label="商品" wide>
               {itemsText(a!.order.items) || "—"}
               {a!.order.total && a!.order.currency && <span className="block font-medium tabular-nums">{money(a!.order.total, a!.order.currency)}</span>}
             </KV>
-            <KV label="状态">
+            <KV label="状态" wide>
               <span className="flex flex-wrap gap-x-2">
                 <span>{a!.platformStatus}</span>
                 {a!.updatedAt && <span className="text-muted-foreground tabular-nums">{inTz(a!.updatedAt, tz)} 更新</span>}
               </span>
               {a!.reason && <span className="block text-xs text-muted-foreground">{a!.reason}</span>}
             </KV>
-            <KV label="处理时限">
+            <KV label="处理时限" wide>
               {a!.ticket?.dueAt ? (
                 <>
                   {a!.ticket.dueSource === "merchant" ? "商户时限" : "平台截止"} {inTz(a!.ticket.dueAt, tz)}（<DueText dueAt={a!.ticket.dueAt} />）
@@ -156,7 +157,7 @@ function CancelRequestBody({ afterSaleId, close, onDone }: { afterSaleId: string
                 </span>
               )}
             </KV>
-          </dl>
+          </PropGrid>
 
           {timedOut && (
             <Notice tone={rereading ? "warn" : "info"}>

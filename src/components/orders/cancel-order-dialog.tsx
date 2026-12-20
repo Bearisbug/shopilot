@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
 import { KV, Notice, useOrderDetail, useOrdersInvalidate } from "./order-ui";
+import { PropGrid } from "@/components/common/prop-grid";
 
 type Props = {
   open: boolean;
@@ -70,16 +71,16 @@ function CancelOrderBody({ orderId, conversationId, close, onDone }: { orderId: 
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
         <div className="flex flex-col gap-4">
-          <dl>
+          <PropGrid>
             <KV label="订单">
               <span className="block font-medium tabular-nums">{d!.order.externalOrderId}</span>
               <span className="block text-xs text-muted-foreground">{d!.order.shop.name}</span>
             </KV>
-            <KV label="取消原因">
+            <KV label="取消原因" wide>
               买家要求
               <span className="block text-xs text-muted-foreground">{d!.order.shop.platform === "shopee" ? "Shopee 原因代码 CUSTOMER_REQUEST" : "TikTok 原因代码 buyer_requested_cancellation"}</span>
             </KV>
-          </dl>
+          </PropGrid>
           {timedOut ? (
             <Notice tone={rereading || allowed ? "warn" : "info"}>
               {rereading

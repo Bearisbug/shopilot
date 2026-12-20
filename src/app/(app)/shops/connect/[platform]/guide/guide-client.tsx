@@ -241,7 +241,7 @@ export function GuideClient({ me, platform }: { me: Me; platform: PlatformKey })
                     {on ? <CheckIcon className="size-4" /> : item.key}
                   </span>
                   <div className="min-w-0">
-                    <h2 id={`item-${item.key}-title`} className="text-lg font-semibold">
+                    <h2 id={`item-${item.key}-title`} className="type-section-title">
                       {item.title}
                     </h2>
                     <p className="text-xs text-pretty text-muted-foreground">{item.sub}</p>
@@ -265,7 +265,7 @@ export function GuideClient({ me, platform }: { me: Me; platform: PlatformKey })
             })}
           </div>
           <Panel className="xl:sticky xl:top-0">
-            <h2 className="text-lg font-semibold">进度</h2>
+            <h2 className="type-section-title">进度</h2>
             <p className="text-xs text-muted-foreground">勾选状态存在接入草稿里</p>
             <p className="mt-3 text-[1.875rem] leading-tight font-semibold tabular-nums">
               {done} / {items.length}

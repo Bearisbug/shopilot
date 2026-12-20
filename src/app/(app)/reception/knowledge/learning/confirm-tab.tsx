@@ -12,7 +12,7 @@ export function ConfirmTab({ me }: { me: Me }) {
     <div className="flex min-w-0 flex-col gap-4">
       <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-learning-title">
         <div className="min-w-0">
-          <h2 id="kb-learning-title" tabIndex={-1} className="text-lg font-semibold focus-visible:outline-none">
+          <h2 id="kb-learning-title" tabIndex={-1} className="type-section-title focus-visible:outline-none">
             待我确认
           </h2>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">

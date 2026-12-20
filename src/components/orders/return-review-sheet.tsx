@@ -19,6 +19,7 @@ import { api, ApiError, errorText, newKey } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DECISION_LABEL, DECISION_OPTION, DueText, itemsText, KV, Notice, RETURN_TYPE_LABEL, useAfterSale, useOrdersInvalidate } from "./order-ui";
+import { PropGrid } from "@/components/common/prop-grid";
 
 type Props = {
   open: boolean;
@@ -161,23 +162,23 @@ function ReturnBody({ afterSaleId, close, onDone }: { afterSaleId: string; close
           submit.mutate();
         }}
       >
-        <dl>
+        <PropGrid>
           <KV label="订单">
             <span className="block font-medium tabular-nums">{d.order.externalOrderId}</span>
             <span className="block text-xs text-muted-foreground">{d.shop.name}</span>
           </KV>
-          <KV label="商品">{itemsText(d.order.items) || "—"}</KV>
           <KV label="类型">
             {(d.returnType && RETURN_TYPE_LABEL[d.returnType]) ?? "退货退款"}
             <span className="block text-xs break-all text-muted-foreground">{d.platformStatus}</span>
           </KV>
-          {d.reason && <KV label="原因">{d.reason}（买家填写）</KV>}
           {d.amount && (
             <KV label="退款金额">
               <span className="font-medium tabular-nums">{money(d.amount, d.currency ?? d.order.currency ?? "")}</span>
             </KV>
           )}
-          <KV label="平台截止">
+          <KV label="商品" wide>{itemsText(d.order.items) || "—"}</KV>
+          {d.reason && <KV label="原因" wide>{d.reason}（买家填写）</KV>}
+          <KV label="平台截止" wide>
             {due ? (
               <>
                 <span className="mr-2 tabular-nums">{inTz(due, tz)}</span>
@@ -188,7 +189,7 @@ function ReturnBody({ afterSaleId, close, onDone }: { afterSaleId: string; close
               live ? "无（等待买家或平台）" : "无（售后已结束）"
             )}
           </KV>
-        </dl>
+        </PropGrid>
 
         {d.evidence.length > 0 && (
           <section aria-labelledby="rr-evidence">

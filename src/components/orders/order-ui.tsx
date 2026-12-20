@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { platformStatusText } from "@/lib/ticket-text";
 import { cn } from "@/lib/utils";
+import { Prop } from "@/components/common/prop-grid";
 
 export const TICKET_TYPE_LABEL: Record<string, string> = {
   return_refund: "退货退款",
@@ -145,13 +146,12 @@ export function SendStatus({ channel, status, error }: { channel: string; status
   );
 }
 
-/** 抽屉、弹层里的「标签：值」行 */
-export function KV({ label, children }: { label: string; children: React.ReactNode }) {
+/** 抽屉、弹层里的一项属性：放在 PropGrid 里，标签在上、值在下；长内容（商品、原因、时限说明）传 wide 独占一行 */
+export function KV({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 py-1.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
-    </div>
+    <Prop label={label} wide={wide}>
+      {children}
+    </Prop>
   );
 }
 

@@ -117,7 +117,7 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-qa-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="kb-qa-title" className="text-lg font-semibold">问答</h2>
+          <h2 id="kb-qa-title" className="type-section-title">问答</h2>
           {items.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">点击一条问答即可编辑。</p>}
         </div>
         <Button onClick={onNew}>

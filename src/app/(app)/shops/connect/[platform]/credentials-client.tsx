@@ -210,7 +210,7 @@ function ShopeeCredentials({ draft }: { draft: ConnectDraft }) {
       </div>
 
       <Panel className="xl:sticky xl:top-0">
-        <h2 className="text-lg font-semibold">凭证检查</h2>
+        <h2 className="type-section-title">凭证检查</h2>
         <p className="text-xs text-muted-foreground">{app ? `Partner ID ${app.appKey} 已配置，Key 已加密保存` : "点「验证并保存」后逐区域校验"}</p>
         {(matched || failure) && (
           <p className="mt-3 text-[1.875rem] leading-tight font-semibold tabular-nums" aria-live="polite">
@@ -453,7 +453,7 @@ function TiktokCredentials({ draft }: { draft: ConnectDraft }) {
         </Panel>
       </div>
       <Panel className="xl:sticky xl:top-0">
-        <h2 className="text-lg font-semibold">凭证检查</h2>
+        <h2 className="type-section-title">凭证检查</h2>
         <ul className="mt-2">
           <CheckRow state={keyOk ? "ok" : "idle"} title={keyOk ? "App Key 格式正确" : "App Key 格式"} detail={appKey.trim() ? `${appKey.trim().length} 位` : "字母和数字组成"} />
           <CheckRow state="info" title="App Secret 要到授权时才能校验" detail="平台不提供单独校验 Secret 的方法；授权失败时会告诉你是不是 Secret 填错了" />

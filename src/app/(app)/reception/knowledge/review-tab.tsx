@@ -19,6 +19,7 @@ import { ApiError, api, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { marketsText, useUrlParams } from "./knowledge-ui";
 import { productsText, qaItemKey, qaKey, stageText } from "./qa-ui";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 
 type ReviewView = "pending" | "rejected";
 
@@ -47,7 +48,7 @@ export function ReviewTab({ onEdit, onReject, onGoDocs }: { onEdit: (id: string)
     <Panel className="flex min-w-0 flex-col gap-4" aria-labelledby="kb-review-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="kb-review-title" className="text-lg font-semibold">
+          <h2 id="kb-review-title" className="type-section-title">
             待审核
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">AI 从资料里整理出的候选问答，人工通过后才发布给 AI 出稿用</p>
@@ -273,20 +274,11 @@ function Answer({ text }: { text: string }) {
 /** 适用范围：产品、阶段、站点各一组，小标签在上、取值在下；一行放不下时整组换行 */
 function ScopeFacts({ qa }: { qa: Pick<KnowledgeQa, "products" | "stage" | "markets"> }) {
   return (
-    <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
-      <Fact label="产品">{productsText(qa.products)}</Fact>
-      <Fact label="阶段">{stageText(qa.stage)}</Fact>
-      <Fact label="站点">{marketsText(qa.markets)}</Fact>
-    </dl>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs/5 text-muted-foreground">{label}</dt>
-      <dd className="text-sm/5 font-medium [overflow-wrap:anywhere]">{children}</dd>
-    </div>
+    <PropGrid cols={3}>
+      <Prop label="产品">{productsText(qa.products)}</Prop>
+      <Prop label="阶段">{stageText(qa.stage)}</Prop>
+      <Prop label="站点">{marketsText(qa.markets)}</Prop>
+    </PropGrid>
   );
 }
 

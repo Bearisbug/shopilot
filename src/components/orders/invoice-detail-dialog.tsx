@@ -17,6 +17,7 @@ import { api, ApiError, errorText, newKey } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
 import { KV, Notice, SendStatus, useOrderDetail, useOrdersInvalidate } from "./order-ui";
 import { PdfPreview } from "./pdf-preview";
+import { PropGrid } from "@/components/common/prop-grid";
 
 type Props = {
   open: boolean;
@@ -139,7 +140,7 @@ function DetailBody({ invoiceId, givenOrderId, close }: { invoiceId: string | nu
         </DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
-        <dl>
+        <PropGrid>
           <KV label="抬头">{inv.buyerName}</KV>
           <KV label="订单">
             <span className="block tabular-nums">{o.externalOrderId}</span>
@@ -155,7 +156,7 @@ function DetailBody({ invoiceId, givenOrderId, close }: { invoiceId: string | nu
             <SendStatus channel="" status={inv.emailStatus} error={inv.emailError} />
             {inv.emailTo && <span className="block text-xs text-muted-foreground">{inv.emailTo}</span>}
           </KV>
-        </dl>
+        </PropGrid>
         {inv.imageUrl && (
           <a href={inv.imageUrl} target="_blank" rel="noreferrer" className="focus-ring block self-start overflow-hidden rounded-md border border-border" aria-label="打开发票图片">
             {/* eslint-disable-next-line @next/next/no-img-element -- 发票图片走带会话鉴权的文件接口，next/image 优化器取不到 */}

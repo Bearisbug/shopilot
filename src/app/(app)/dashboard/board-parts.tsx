@@ -187,17 +187,6 @@ export function Vacant({ icon: Icon, title, description, action, className }: { 
   );
 }
 
-/** 页头标题下的事实行：每项一个词组，放不下时整项换行，不会把一个字单独甩到下一行 */
-export function Facts({ items }: { items: Array<string | false | null | undefined> }) {
-  return (
-    <span className="flex flex-wrap gap-x-3 gap-y-0.5">
-      {items.filter(Boolean).map((item) => (
-        <span key={item as string}>{item}</span>
-      ))}
-    </span>
-  );
-}
-
 const SERIES_BG = [
   "bg-(--semantic-color-data-viz-series-1)",
   "bg-(--semantic-color-data-viz-series-2)",

@@ -260,7 +260,7 @@ export function ProbeClient({ me, platform }: { me: Me; platform: PlatformKey })
           </div>
 
           <Panel className="xl:sticky xl:top-0">
-            <h2 className="text-lg font-semibold">检查结果</h2>
+            <h2 className="type-section-title">检查结果</h2>
             {!probe.data ? (
               <Skeleton className="mt-3 h-24 w-full bg-muted motion-safe:animate-pulse" />
             ) : (
