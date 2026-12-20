@@ -13,6 +13,7 @@ import { handoverScan, ticketAutoClose, ticketScan } from "@/server/tickets/jobs
 import { expireDrafts, expireInvitations, idleClose, remindUnclaimed } from "@/server/conversations/jobs";
 import { deliverQueuedVideo } from "@/server/conversations/send";
 import { sweepIssues } from "@/server/issues/extract";
+import { reextractJob } from "@/server/issues/reextract";
 import { sweepDraftReviews } from "@/server/analysis/compare";
 import { embedMissingCards } from "@/server/knowledge/cards";
 import { deliverEmail } from "@/server/core/mailer";
@@ -70,6 +71,7 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
     const r = await sweepIssues();
     if (r.picked) console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "issue sweep", ...r }));
   },
+  "issue.reextract": reextractJob,
   "draft.compare": async () => {
     const r = await sweepDraftReviews();
     if (r.picked) console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "draft compare sweep", ...r }));

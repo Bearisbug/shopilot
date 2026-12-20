@@ -24,6 +24,8 @@
     "inbound:replay": "tsx --env-file=.env scripts/inbound-replay.ts",
     "shopee:bundles": "tsx --env-file=.env scripts/shopee-bundles.ts",
     "issues:backfill": "tsx --env-file=.env scripts/issues-backfill.ts",
+    "issues:reextract": "tsx --env-file=.env scripts/issues-reextract.ts",
+    "issues:estimate": "tsx --env-file=.env scripts/issues-reextract-estimate.ts",
     "drafts:compare-backfill": "tsx --env-file=.env scripts/draft-compare-backfill.ts"
   },
   "packageManager": "pnpm@11.17.0",
