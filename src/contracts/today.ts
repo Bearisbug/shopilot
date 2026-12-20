@@ -201,6 +201,22 @@ export type TodayResponse = {
   assessmentProgress: AssessmentProgress[] | null;
   /** 只给组长与管理员（页面上打开考核目标线设置） */
   assessmentTargets: AssessmentTarget[] | null;
+  /** 买家之声这周的变化（只给组长与管理员；没算出来时为 null，页面不显示这一块） */
+  voc?: TodayVoc | null;
+};
+
+/**
+ * 今日看板的买家之声（周期复盘「VOC 变化」与日报突增行）：week 是判定的那周（最后一个完整周）。
+ * judgedToday：今天是判定日（那周之后的周一），日报只在这天出突增行，只列确认的。
+ * spikes 含确认与观察；href 直达买家之声负责那一页并选中这条突增。structure 是占比变化最大的两类（变了的才列）；other 是「其他」占比
+ */
+export type TodayVoc = {
+  week: { start: string; end: string };
+  judgedToday: boolean;
+  spikes: Array<{ key: string; name: string; team: string; state: "observe" | "confirm"; rate: number | null; baseRate: number | null; ratio: number | null; count: number; base: number; href: string }>;
+  structure: Array<{ name: string; from: number; to: number }>;
+  other: { share: number; baseShare: number | null } | null;
+  href: string;
 };
 
 /** 「我的指标」显示项存浏览器本地的键（按角色分开） */

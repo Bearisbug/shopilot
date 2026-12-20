@@ -243,3 +243,12 @@ export function testCard(input: { merchantName: string; targetName: string; sett
   elements.push(md(grey(`Shopilot · ${escapeMd(truncate(input.merchantName, 40))}`)));
   return card(`测试卡片 · ${input.merchantName}`, "blue", `Shopilot 测试卡片 · ${input.targetName}`, elements);
 }
+
+/** 买家之声每周一推送（红）：上周确认的突增，一条一行，标出交给哪个团队，带「去看」链接 */
+export function vocSpikeCard(input: { weekText: string; spikes: Array<{ name: string; team: string; figure: string; url: string }>; vocUrl: string }): FeishuCard {
+  const title = `买家之声 · 上周确认突增 ${input.spikes.length} 条`;
+  const rows = input.spikes.slice(0, 10).map((s) => `- **${escapeMd(truncate(s.name, 60))}**　交给${escapeMd(s.team)}　${escapeMd(s.figure)}　[去看](${s.url})`);
+  if (input.spikes.length > 10) rows.push(grey(`另有 ${input.spikes.length - 10} 条，到 Shopilot 查看`));
+  const elements: unknown[] = [md(grey(escapeMd(input.weekText))), md(rows.join("\n")), { tag: "hr" }, button("打开买家之声", "primary", input.vocUrl), md(grey("Shopilot · 每周一判定上一周，只推确认的突增"))];
+  return card(title, "red", title, elements);
+}

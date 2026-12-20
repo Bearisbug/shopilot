@@ -38,6 +38,7 @@ import { num } from "../dashboard/dashboard-lib";
 import { AssessmentTargetsDialog } from "./targets-dialog";
 import { MetricsPanel } from "./today-metrics";
 import { AiPanel, QueuePanel, ShopsSection } from "./today-panels";
+import { VocChangePanel } from "./today-voc";
 
 const QUEUE_ID = "today-queue";
 
@@ -83,6 +84,7 @@ export function TodayClient({ me }: { me: Me }) {
           <ShopsSection d={d} canConnect={me.active.permissions.includes("shops.manage")} />
           <MetricsPanel key={d.role} d={d} />
           <AiPanel d={d} tz={tz} />
+          {d.voc && <VocChangePanel voc={d.voc} />}
         </div>
       )}
       {canSetTargets && <AssessmentTargetsDialog open={targetsOpen} onOpenChange={setTargetsOpen} tz={tz} />}
