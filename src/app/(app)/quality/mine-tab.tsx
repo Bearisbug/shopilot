@@ -32,7 +32,7 @@ export function MineTab({ tz }: { tz: string }) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <p className="flex items-start gap-2 text-sm text-muted-foreground">
+      <p data-tour="quality-mine" className="flex items-start gap-2 text-sm text-muted-foreground">
         <InfoIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>只有你和组长看得到，不排名；首版用于辅导，不计入考核；有不同意见在工作台找组长说。</span>
       </p>
@@ -198,7 +198,7 @@ function MineCard({ item, tz, kind }: { item: QualityMineItem; tz: string; kind:
               已读
             </Tag>
           ) : (
-            <Button type="button" variant="outline" size="sm" className="pointer-coarse:min-h-11" aria-disabled={read.isPending || undefined} onClick={() => !read.isPending && read.mutate()}>
+            <Button type="button" variant="outline" size="sm" data-tour="quality-read" className="pointer-coarse:min-h-11" aria-disabled={read.isPending || undefined} onClick={() => !read.isPending && read.mutate()}>
               {read.isPending && <Spinner />}
               我知道了
             </Button>

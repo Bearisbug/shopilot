@@ -186,7 +186,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           </div>
         ) : term && items.length === 0 ? null : items.length === 0 ? (
           // 空状态直接落在泳道上（bare）：图标块、原因、下一步居中成一组，离头部留出一段，不贴边也不沉到底
-          <div className="px-5 pt-[min(4.5rem,12dvh)] pb-10">
+          <div data-tour="wb-list-empty" className="px-5 pt-[min(4.5rem,12dvh)] pb-10">
             {filtered ? (
               <EmptyState
                 bare
@@ -205,8 +205,8 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           </div>
         ) : (
           <ul className="grid grid-cols-1 gap-1.5 p-2.5">
-            {items.map((item) => (
-              <li key={item.id} className="min-w-0">
+            {items.map((item, i) => (
+              <li key={item.id} data-tour={i === 0 ? "wb-first-row" : undefined} className="min-w-0">
                 <Row item={item} href={hrefFor(item.id)} selected={item.id === selectedId} tz={tz} view={view} now={list.dataUpdatedAt} />
               </li>
             ))}

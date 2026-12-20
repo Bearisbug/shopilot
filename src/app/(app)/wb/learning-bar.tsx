@@ -47,6 +47,7 @@ export function LearningBar({ conversationId, picked, onCancel, onDone }: { conv
     <form
       noValidate
       aria-label="提交学习"
+      data-guide-avoid
       className="shrink-0 border-t border-border bg-card py-3"
       onSubmit={(e) => {
         e.preventDefault();

@@ -297,7 +297,7 @@ function BuyerTab({ d }: { d: ConversationDetail }) {
       </section>
 
       {/* 订单：标题和开票入口同一行，镜像同步时间另起一行；下面每单一张面板 */}
-      <section aria-labelledby={ids.orders} className="flex flex-col gap-3 pt-1">
+      <section aria-labelledby={ids.orders} data-tour="wb-orders" className="flex flex-col gap-3 pt-1">
         <div className="px-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={ids.orders} className={PANEL_TITLE}>

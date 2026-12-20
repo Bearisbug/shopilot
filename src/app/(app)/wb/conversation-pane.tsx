@@ -434,6 +434,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
               type="button"
               aria-describedby={buyerHintId}
               aria-haspopup="dialog"
+              data-tour="wb-buyer-toggle"
               onClick={() => set({ panel: "buyer" }, "push")}
               className="state-layer focus-ring flex min-h-11 w-full flex-col items-start justify-center rounded-sm text-left @min-[60rem]/wb:hidden"
             >
@@ -485,7 +486,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
             <IconAction id="wb-search-toggle" label="在会话中搜索" pressed={searching} onClick={onSearch}>
               <SearchIcon />
             </IconAction>
-            <IconAction label="提交学习" pressed={learning} onClick={onLearn}>
+            <IconAction label="提交学习" tour="wb-learn" pressed={learning} onClick={onLearn}>
               <GraduationCapIcon />
             </IconAction>
           </div>
@@ -493,7 +494,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
-                  <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="更多操作" className="text-foreground/70 max-md:size-11 md:@md/head:hidden max-md:@min-[36rem]/head:hidden">
+                  <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="更多操作" data-tour="wb-learn" className="text-foreground/70 max-md:size-11 md:@md/head:hidden max-md:@min-[36rem]/head:hidden">
                     <EllipsisIcon />
                   </Button>
                 </DropdownMenuTrigger>
@@ -544,7 +545,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
           {d.permissions.canClaim && (
             <>
               <span aria-hidden className="mx-1 h-5 w-px bg-border @max-[34rem]/head:hidden max-md:@max-[36rem]/head:hidden" />
-              <Button size="sm" variant={canSendDraft ? "outline" : "default"} disabled={claim.isPending} onClick={() => claim.mutate()} className="px-3.5 max-md:h-11 max-md:px-2.5">
+              <Button size="sm" variant={canSendDraft ? "outline" : "default"} data-tour="wb-claim" disabled={claim.isPending} onClick={() => claim.mutate()} className="px-3.5 max-md:h-11 max-md:px-2.5">
                 {claim.isPending ? <LoaderCircleIcon className="animate-spin" /> : <HandIcon />}
                 认领
               </Button>
@@ -581,11 +582,11 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
   );
 }
 
-function IconAction({ id, label, onClick, children, className, pressed }: { id?: string; label: string; onClick: () => void; children: React.ReactNode; className?: string; pressed?: boolean }) {
+function IconAction({ id, label, tour, onClick, children, className, pressed }: { id?: string; label: string; tour?: string; onClick: () => void; children: React.ReactNode; className?: string; pressed?: boolean }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button id={id} variant="ghost" size="icon-sm" aria-label={label} aria-pressed={pressed} onClick={onClick} className={cn("text-foreground/70 max-md:size-11", pressed && "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)", className)}>
+        <Button id={id} variant="ghost" size="icon-sm" aria-label={label} aria-pressed={pressed} data-tour={tour} onClick={onClick} className={cn("text-foreground/70 max-md:size-11", pressed && "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)", className)}>
           {children}
         </Button>
       </TooltipTrigger>
