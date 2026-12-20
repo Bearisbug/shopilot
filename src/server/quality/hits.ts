@@ -297,9 +297,12 @@ export async function disputeHit(ctx: MemberContext, id: string): Promise<Qualit
   return toHit(ctx, (await hitRowsWhere(eq(H.id, row.h.id), 1))[0]);
 }
 
-/** 未关闭的命中数（页签、底栏用）；员工为 0 */
+/** 页签、底栏数字看的周数：和待复核数一样取近 4 周，点进页签把时间切到近 4 周就能看到这些命中 */
+const HIT_BADGE_WEEKS = 4;
+
+/** 近 4 周未关闭的命中数（页签、底栏用）；员工为 0 */
 export async function openHitCount(ctx: MemberContext): Promise<number> {
   if (!isReviewer(ctx)) return 0;
-  const [r] = await db().select({ n: count() }).from(H).where(and(hitScope(ctx), eq(H.status, "open")));
+  const [r] = await db().select({ n: count() }).from(H).where(and(hitScope(ctx), eq(H.status, "open"), sinceWeeks(ctx, HIT_BADGE_WEEKS)));
   return r?.n ?? 0;
 }
