@@ -39,6 +39,7 @@ export const NOTIFICATION_EVENT_IDS = [
   "ticket_assigned",
   "usage_threshold",
   "agent_autoapply_paused",
+  "knowledge_review",
 ] as const;
 export const zNotificationEvent = z.enum(NOTIFICATION_EVENT_IDS);
 export type NotificationRuleRow = { event: (typeof NOTIFICATION_EVENT_IDS)[number]; inApp: boolean; email: boolean };

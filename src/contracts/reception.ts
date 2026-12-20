@@ -193,8 +193,10 @@ export type QuickReplyLang = (typeof TRANSLATE_TARGETS)[number];
 export type QuickReplyVariant = { lang: QuickReplyLang; text: string };
 
 /** 站点的本地语言（新加坡只用中英，不加） */
-const MARKET_LOCAL_LANG: Record<string, QuickReplyLang> = { MY: "ms", TH: "th", VN: "vi", ID: "id", PH: "tl" };
+export const MARKET_LOCAL_LANG: Record<string, QuickReplyLang> = { MY: "ms", TH: "th", VN: "vi", ID: "id", PH: "tl" };
 const VERSION_LANG_ORDER: QuickReplyLang[] = ["zh", "en", "ms", "th", "vi", "id", "tl"];
+/** 客服能补哪些语言（RULE-KB-011，待定 3 = own）：本人负责店铺站点的本地语言 */
+export const ownLangs = (markets: string[]): QuickReplyLang[] => VERSION_LANG_ORDER.filter((l) => markets.some((m) => MARKET_LOCAL_LANG[m.toUpperCase()] === l));
 /** 回复的其他语言版本能加哪些语言（问答与快捷回复共用）：中文、英文一直能加，另按已接入店铺的站点加本地语言 */
 export function versionLangs(markets: string[]): QuickReplyLang[] {
   const want = new Set<QuickReplyLang>(["zh", "en"]);
@@ -207,21 +209,61 @@ export function versionLangs(markets: string[]): QuickReplyLang[] {
 
 const quickReplyText = (empty: string) => zText(QUICK_REPLY_TEXT_MAX, `回复内容最多 ${QUICK_REPLY_TEXT_MAX.toLocaleString("en-US")} 字`).refine((s) => s.length > 0, empty);
 
-export const quickReplyBody = z.object({
-  title: zText(QUICK_REPLY_TITLE_MAX, `标题最多 ${QUICK_REPLY_TITLE_MAX} 个字`).refine((s) => s.length > 0, "请填写标题"),
-  stage: z.enum(QUICK_REPLY_STAGES),
-  text: quickReplyText("请填写回复内容"),
-  variants: z
-    .array(z.object({ lang: z.enum(TRANSLATE_TARGETS), text: quickReplyText("请填写这个语言版本的内容，不需要就删掉这个版本") }))
-    .max(TRANSLATE_TARGETS.length)
-    .refine((list) => new Set(list.map((v) => v.lang)).size === list.length, "同一种语言只能有一个版本")
-    .optional(),
-});
-export type QuickReplyBody = z.infer<typeof quickReplyBody>;
-export const quickReplyPatch = quickReplyBody
-  .partial()
-  .refine((b) => b.title !== undefined || b.stage !== undefined || b.text !== undefined || b.variants !== undefined, "没有要修改的内容");
-export const quickRepliesQuery = z.object({ stage: z.enum(QUICK_REPLY_STAGES).optional() });
+/** 快捷回复范围（RULE-KB-012）：personal 只有自己用，team 组长的负责店铺范围内的成员用，merchant 全商户用 */
+export const QUICK_REPLY_SCOPES = ["personal", "team", "merchant"] as const;
+export type QuickReplyScope = (typeof QUICK_REPLY_SCOPES)[number];
+export const QUICK_REPLY_SCOPE_LABEL: Record<QuickReplyScope, string> = { personal: "只有自己用", team: "全组", merchant: "全商户" };
+export const QUICK_REPLY_SOURCES = ["own", "qa", "card"] as const;
+export type QuickReplySource = (typeof QUICK_REPLY_SOURCES)[number];
 
-export type QuickReply = { id: string; title: string; stage: QuickReplyStage; text: string; variants: QuickReplyVariant[] };
+const zVariants = z
+  .array(z.object({ lang: z.enum(TRANSLATE_TARGETS), text: quickReplyText("请填写这个语言版本的内容，不需要就删掉这个版本") }))
+  .max(TRANSLATE_TARGETS.length)
+  .refine((list) => new Set(list.map((v) => v.lang)).size === list.length, "同一种语言只能有一个版本");
+const zTitle = zText(QUICK_REPLY_TITLE_MAX, `标题最多 ${QUICK_REPLY_TITLE_MAX} 个字`).refine((s) => s.length > 0, "请填写标题");
+
+/**
+ * API-RCP-008：手写一条（text 必填），或从问答（sourceQaId）、经验卡某一步的话术（sourceCardId + sourceStep）加来，内容跟着来源走、不存 text。
+ * scope 不传时按角色取默认：员工 personal、组长 team、管理员 merchant；员工只能 personal，组长不能 merchant
+ */
+export const quickReplyBody = z
+  .object({
+    title: zTitle,
+    stage: z.enum(QUICK_REPLY_STAGES),
+    text: quickReplyText("请填写回复内容").optional(),
+    variants: zVariants.optional(),
+    scope: z.enum(QUICK_REPLY_SCOPES).optional(),
+    sourceQaId: z.string().uuid().optional(),
+    sourceCardId: z.string().uuid().optional(),
+    sourceStep: z.number().int().min(1).optional(),
+  })
+  .refine((b) => !(b.sourceQaId && b.sourceCardId), { message: "只能选一个来源", path: ["sourceQaId"] })
+  .refine((b) => !b.sourceCardId || b.sourceStep !== undefined, { message: "请选经验卡的第几步", path: ["sourceStep"] })
+  .refine((b) => b.sourceQaId || b.sourceCardId || b.text, { message: "请填写回复内容", path: ["text"] });
+export type QuickReplyBody = z.infer<typeof quickReplyBody>;
+/** API-RCP-009：改标题、阶段、内容（手写的才有内容）或范围 */
+export const quickReplyPatch = z
+  .object({ title: zTitle.optional(), stage: z.enum(QUICK_REPLY_STAGES).optional(), text: quickReplyText("请填写回复内容").optional(), variants: zVariants.optional(), scope: z.enum(QUICK_REPLY_SCOPES).optional() })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), "没有要修改的内容");
+export const quickRepliesQuery = z.object({ stage: z.enum(QUICK_REPLY_STAGES).optional(), usable: z.literal("1").optional() });
+
+/**
+ * API-CONV-014：source.label 是出处（「问答：第一个问法」「经验卡《标题》第 n 步」，手写为 null）；
+ * weekUses 是按商户时区本周一起工作台插入的次数；idle 是加了满 4 周、近 4 周没人用；mine 是自己加的；canEdit 是自己能改删
+ */
+export type QuickReply = {
+  id: string;
+  title: string;
+  stage: QuickReplyStage;
+  text: string;
+  variants: QuickReplyVariant[];
+  scope: QuickReplyScope;
+  ownerName: string | null;
+  mine: boolean;
+  canEdit: boolean;
+  source: { kind: QuickReplySource; qaId: string | null; cardId: string | null; step: number | null; label: string | null };
+  weekUses: number;
+  idle: boolean;
+  createdAt: string;
+};
 export type QuickReplyList = { items: QuickReply[] };

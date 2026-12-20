@@ -1,7 +1,7 @@
 // 问答向量（§12.8「问答检索」）：Cloudflare Workers AI @cf/baai/bge-m3，多语言、1024 维，生产实测单次约 90 ms。
 // KNOWLEDGE_MODE=stub 时用替身向量：按字与字的二元组哈希到 1024 维再归一化，相同文本向量相同、字面相近的文本余弦距离也近，不出网。
 import { createHash } from "node:crypto";
-import type { QaVariant } from "@/contracts/knowledge";
+import { liveVariant, type QaVariant } from "@/contracts/knowledge";
 import { QA_EMBED_DIMS } from "@/server/db/schema";
 import { env } from "@/server/env";
 
@@ -76,7 +76,8 @@ export function stubVector(text: string): number[] {
 
 /** 优先放各版本的第一种问法，再依次放其他问法。长内容截断时仍保留不同语言的代表问法。 */
 export function qaPhrasings(questions: string[], variants: QaVariant[]): string[] {
-  const groups = [questions, ...variants.map((v) => v.questions ?? [])];
+  // 客服补的、还没生效（待审、退回）的语言版本不参与检索
+  const groups = [questions, ...variants.filter(liveVariant).map((v) => v.questions ?? [])];
   const out = new Set<string>();
   for (let i = 0; i < Math.max(...groups.map((g) => g.length)); i++) {
     for (const g of groups) if (g[i]) out.add(g[i]);

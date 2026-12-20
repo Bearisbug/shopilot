@@ -1,5 +1,5 @@
 // 接待设置（REQ-RCP-001 至 REQ-RCP-004）与快捷回复（REQ-CONV-009）。保存后从下一条入站消息起生效：出稿与转人工每次现读这里的配置。
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import {
   DUE_OPTIONS,
   MANUAL_ONLY_TYPES,
@@ -19,10 +19,6 @@ import {
   type PromptStageKey,
   type PromptStageState,
   type PromptsBody,
-  type QuickReply,
-  type QuickReplyBody,
-  type QuickReplyList,
-  type QuickReplyStage,
   type ReceptionMode,
   type ReceptionSettings,
   type Remind,
@@ -45,7 +41,6 @@ const READ_ONLY_MODE_REASON = "是只读接入，消息不会发到平台，不�
 const sr = schema.shopReception;
 const rs = schema.receptionSettings;
 const pt = schema.promptTemplate;
-const qr = schema.quickReply;
 const ttc = schema.ticketTypeConfig;
 
 const TICKET_NUMBER_PREFIX = "T-";
@@ -411,56 +406,4 @@ export async function saveTicketTypes(ctx: MemberContext, body: TicketTypesBody)
     );
   });
   return { ok: true };
-}
-
-// ---------- 快捷回复：API-CONV-014、API-RCP-008 至 API-RCP-010 ----------
-
-const toQuickReply = (r: typeof qr.$inferSelect): QuickReply => ({ id: r.id, title: r.title, stage: r.stage, text: r.text, variants: r.variants });
-
-/** 按阶段筛选时连同「通用」一起返回；不带 stage 返回全部 */
-export async function listQuickReplies(ctx: MemberContext, stage?: QuickReplyStage): Promise<QuickReplyList> {
-  const where = [eq(qr.merchantId, ctx.merchant.id)];
-  if (stage) where.push(inArray(qr.stage, stage === "any" ? ["any"] : [stage, "any"]));
-  const rows = await db().select().from(qr).where(and(...where)).orderBy(asc(qr.createdAt));
-  return { items: rows.map(toQuickReply) };
-}
-
-async function quickReplyOf(ctx: MemberContext, id: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound();
-  const [row] = await db().select().from(qr).where(and(eq(qr.id, id), eq(qr.merchantId, ctx.merchant.id)));
-  if (!row) throw notFound("这条快捷回复不存在或已删除。");
-  return row;
-}
-
-export async function createQuickReply(ctx: MemberContext, body: QuickReplyBody): Promise<QuickReply> {
-  return db().transaction(async (tx) => {
-    const [row] = await tx.insert(qr).values({ merchantId: ctx.merchant.id, ...body }).returning();
-    await audit(
-      ctx.actor,
-      { module: "reception", action: "quick_reply_created", summary: `新增快捷回复「${body.title}」`, targetType: "quick_reply", targetId: row.id, data: { stage: body.stage, langs: row.variants.map((v) => v.lang) } },
-      tx,
-    );
-    return toQuickReply(row);
-  });
-}
-
-export async function updateQuickReply(ctx: MemberContext, id: string, body: Partial<QuickReplyBody>): Promise<QuickReply> {
-  const cur = await quickReplyOf(ctx, id);
-  return db().transaction(async (tx) => {
-    const [row] = await tx.update(qr).set({ ...body, updatedAt: new Date() }).where(eq(qr.id, cur.id)).returning();
-    await audit(
-      ctx.actor,
-      { module: "reception", action: "quick_reply_updated", summary: `修改快捷回复「${row.title}」`, targetType: "quick_reply", targetId: row.id, data: { fields: Object.keys(body) } },
-      tx,
-    );
-    return toQuickReply(row);
-  });
-}
-
-export async function deleteQuickReply(ctx: MemberContext, id: string) {
-  const cur = await quickReplyOf(ctx, id);
-  await db().transaction(async (tx) => {
-    await tx.delete(qr).where(eq(qr.id, cur.id));
-    await audit(ctx.actor, { module: "reception", action: "quick_reply_deleted", summary: `删除快捷回复「${cur.title}」`, targetType: "quick_reply", targetId: cur.id }, tx);
-  });
 }

@@ -3,7 +3,7 @@
 // 两路交替合并去重取前 6 条，编号从 1 起，排在资料分块前面。向量化或查询失败、超时只降级（不带问答），不阻塞出稿。
 // 开启判分（rerank.ts）时两路各取 50 条（过滤与阈值不变），交替合并去重最多 50 条交给 Jev，按概率取前 6 条；判分失败时同不判分。
 import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
-import type { QaStage, QaVariant } from "@/contracts/knowledge";
+import { liveVariant, type QaStage, type QaVariant } from "@/contracts/knowledge";
 import { db, schema } from "@/server/db/client";
 import { EMBED_TIMEOUT_MS, embedTexts, qaPhrasings } from "./embed";
 import { interleave, type Ranker } from "./rerank";
@@ -67,7 +67,7 @@ async function nearest(where: SQL[], vec: number[], route: QaHitRow["route"], te
     .where(and(...where, sql`${distance} < ${QA_MAX_DISTANCE}`))
     .orderBy(distance)
     .limit(limit);
-  return rows.map((r) => ({ route, qaId: r.qaId, questions: r.questions, answer: r.answer, variants: r.variants, distance: Number(r.distance) }));
+  return rows.map((r) => ({ route, qaId: r.qaId, questions: r.questions, answer: r.answer, variants: r.variants.filter(liveVariant), distance: Number(r.distance) }));
 }
 
 /** 两路按名次交替取，改写路在前，按问答去重，取前 6 条，编号 1–6 */

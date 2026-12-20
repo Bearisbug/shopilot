@@ -271,6 +271,6 @@ function stubCard(rest: Array<{ role: string; content: string }>) {
   let action: "continue" | "handoff" | "ticket" = "continue";
   if (branch?.then === "转人工") action = "handoff";
   else if (branch?.then === "建工单") action = "ticket";
-  else if (branch) step = Number(branch.then.match(/\d+/)?.[0] ?? step);
+  else if (branch && branch.then !== "结束") step = Number(branch.then.match(/\d+/)?.[0] ?? step);
   return { id: card.id, step, reason: "替身：调用条件成立", action, ticket_summary: action === "ticket" ? `替身：${branch!.when}` : null };
 }

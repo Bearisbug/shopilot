@@ -449,7 +449,7 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
   const level = useFit(
     navRef,
     `${mods.map((m) => m.id).join()}|${activeId}`,
-    `${c ? Object.values(c).join() : ""}|${summary?.ticketsBadge}|${summary?.shopsAttention}`,
+    `${c ? Object.values(c).join() : ""}|${summary?.ticketsBadge}|${summary?.knowledgeBadge}|${summary?.shopsAttention}`,
     idle.length + 3,
   );
   // 名称全收成图标之后的三级：非常用模块进「更多」；「更多」只留图标、工作台分组用短名称；只留当前模块和「更多」

@@ -16,6 +16,7 @@ const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "u
   ticket_assigned: "ticket",
   usage_threshold: "usage",
   agent_autoapply_paused: "usage",
+  knowledge_review: "conversation",
 };
 
 export async function notify(

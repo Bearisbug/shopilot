@@ -3,9 +3,12 @@
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { AgentRunView } from "@/contracts/agent";
 import {
+  LEARNING_LANES,
   LEARNING_STATUSES,
   type ConversationLearning,
   type LearningCloseBody,
+  type LearningEscalateBody,
+  type LearningLane,
   type LearningList,
   type LearningListQuery,
   type LearningProposalBody,
@@ -26,6 +29,9 @@ import { identifyProductsWithBasis, type ProductBasis } from "@/server/products/
 import { checkCardRefs, insertCard, needsEmbed, tryEmbedCard, writeCardVersion } from "./card-store";
 import { sentCases } from "./card-review";
 import { proposalHash, retestProposal, type TaskRow } from "./retest";
+import { sampledCard } from "@/contracts/kb-policy";
+import { receptionContext } from "@/server/conversations/hours";
+import { tasksTouchedBy, waitingDays } from "./learning-confirm";
 import { snapshotOf } from "./snapshot";
 
 const T = schema.learningTask;
@@ -98,7 +104,8 @@ export async function taskViews(rows: TaskRow[], ex: Executor = db()): Promise<L
   const convIds = [...new Set(rows.map((r) => r.conversationId))];
   const productIds = [...new Set(rows.flatMap((r) => r.productIds))];
   const cardIds = [...new Set(rows.flatMap((r) => [r.targetCardId, r.publishedCardId]).filter((v): v is string => !!v))];
-  const memberIds = [...new Set(rows.flatMap((r) => [r.submittedBy, r.reviewedBy]).filter((v): v is string => !!v))];
+  const memberIds = [...new Set(rows.flatMap((r) => [r.submittedBy, r.reviewedBy, r.assigneeId]).filter((v): v is string => !!v))];
+  const rc = rows.some((r) => r.assigneeId && r.assignedAt) ? await receptionContext(rows[0].merchantId, ex) : null;
   const [convs, products, cards, names] = await Promise.all([
     ex
       .select({ id: schema.conversation.id, buyerName: schema.conversation.buyerName, platform: schema.conversation.platform, shopName: schema.shop.name })
@@ -147,6 +154,11 @@ export async function taskViews(rows: TaskRow[], ex: Executor = db()): Promise<L
       reviewedAt: r.reviewedAt?.toISOString() ?? null,
       reviewNote: r.reviewNote,
       publishedCard: published && r.publishedVersion ? { id: published.id, title: published.title, version: r.publishedVersion } : null,
+      assignee: r.assigneeId ? { id: r.assigneeId, name: names.get(r.assigneeId) ?? "" } : null,
+      assignedAt: r.assignedAt?.toISOString() ?? null,
+      waitingDays: rc && r.assigneeId && r.assignedAt && r.status === "pending_review" ? waitingDays(rc, r.assignedAt) : null,
+      leadReason: r.leadReason,
+      mergedCount: r.mergedCount,
       version: r.version,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt?.toISOString() ?? null,
@@ -160,16 +172,22 @@ async function view(row: TaskRow): Promise<LearningTaskResult> {
 
 /** 学习任务里有买家对话：组长只看负责店铺的任务（同工作台的店铺范围），管理员看全部 */
 const scopeWhere = (ctx: MemberContext): SQL[] => (ctx.shopIds === null ? [] : [ctx.shopIds.length ? inArray(T.shopId, ctx.shopIds) : sql`false`]);
+/** 组长、管理员（knowledge.manage）能处理商户里看得到的全部学习任务；员工只能处理交给自己确认的（RULE-KB-010） */
+export const isReviewer = (ctx: MemberContext) => ctx.permissions.includes("knowledge.manage");
 
-async function loadTask(ctx: MemberContext, id: string): Promise<TaskRow> {
+/** 读任务：员工只能读交给自己确认的、或自己确认过转走过的；act = true 时（要改动任务）员工必须是当前确认人 */
+async function loadTask(ctx: MemberContext, id: string, act = false): Promise<TaskRow> {
   if (!UUID.test(id)) throw notFound();
   const [row] = await db()
     .select()
     .from(T)
-    .where(and(eq(T.id, id), eq(T.merchantId, ctx.merchant.id), ...scopeWhere(ctx)))
+    .where(and(eq(T.id, id), eq(T.merchantId, ctx.merchant.id), ...(isReviewer(ctx) ? scopeWhere(ctx) : [])))
     .limit(1);
   if (!row) throw notFound("学习任务不存在或已删除。");
-  return row;
+  if (isReviewer(ctx)) return row;
+  if (row.assigneeId === ctx.membership.id && row.status === "pending_review") return row;
+  if (!act && (await tasksTouchedBy(ctx.merchant.id, ctx.membership.id)).includes(row.id)) return row;
+  throw notFound("学习任务不存在或已交给别人。");
 }
 
 const STATUS_TEXT: Record<LearningStatus, string> = { analyzing: "分析中", pending_review: "待审核", published: "已发布", closed: "已结束", failed: "分析失败" };
@@ -267,8 +285,23 @@ function decodeCursor(cursor: string): { at: string; id: string } {
 const sortKey = sql<string>`to_char(${T.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US')`;
 
 /** API-KB-038：按创建时间倒序 */
+const LANE_WHERE: Record<LearningLane, SQL> = {
+  mine: sql`((${T.status} = 'pending_review' and ${T.assigneeId} is null) or ${T.status} = 'failed')`,
+  agents: sql`(${T.status} = 'pending_review' and ${T.assigneeId} is not null)`,
+  done: sql`${T.status} in ('published', 'closed')`,
+};
+
+/** 员工能看到的任务：交给自己确认的，加上自己确认过、转走过的 */
+async function employeeWhere(ctx: MemberContext): Promise<SQL> {
+  const touched = await tasksTouchedBy(ctx.merchant.id, ctx.membership.id);
+  const mine = and(eq(T.assigneeId, ctx.membership.id), eq(T.status, "pending_review"))!;
+  return touched.length ? sql`(${mine} or ${inArray(T.id, touched)})` : mine;
+}
+
 export async function listLearning(ctx: MemberContext, query: LearningListQuery): Promise<LearningList> {
-  const where: SQL[] = [eq(T.merchantId, ctx.merchant.id), ...scopeWhere(ctx)];
+  const base: SQL[] = [eq(T.merchantId, ctx.merchant.id), ...(isReviewer(ctx) && !query.mine ? scopeWhere(ctx) : [await employeeWhere(ctx)])];
+  const where: SQL[] = [...base];
+  if (query.lane) where.push(LANE_WHERE[query.lane]);
   if (query.status) where.push(eq(T.status, query.status));
   if (query.source) where.push(eq(T.source, query.source));
   if (query.kind) where.push(eq(T.kind, query.kind));
@@ -284,15 +317,26 @@ export async function listLearning(ctx: MemberContext, query: LearningListQuery)
     .orderBy(desc(T.createdAt), desc(T.id))
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
-  const byStatus = await db()
-    .select({ status: T.status, n: count() })
-    .from(T)
-    .where(and(eq(T.merchantId, ctx.merchant.id), ...scopeWhere(ctx)))
-    .groupBy(T.status);
+  const [byStatus, [byLane]] = await Promise.all([
+    db()
+      .select({ status: T.status, n: count() })
+      .from(T)
+      .where(and(...base))
+      .groupBy(T.status),
+    db()
+      .select({
+        mine: sql<number>`count(*) filter (where ${LANE_WHERE.mine})::int`,
+        agents: sql<number>`count(*) filter (where ${LANE_WHERE.agents})::int`,
+        done: sql<number>`count(*) filter (where ${LANE_WHERE.done})::int`,
+      })
+      .from(T)
+      .where(and(...base)),
+  ]);
   const counts = Object.fromEntries(LEARNING_STATUSES.map((s) => [s, 0])) as Record<LearningStatus, number>;
   for (const r of byStatus) counts[r.status as LearningStatus] = r.n;
+  const lanes = Object.fromEntries(LEARNING_LANES.map((l) => [l, byLane?.[l] ?? 0])) as Record<LearningLane, number>;
   const last = page[page.length - 1];
-  return { items: await taskViews(page.map((r) => r.row)), counts, nextCursor: rows.length > query.limit && last ? encodeCursor(last.at, last.row.id) : null };
+  return { items: await taskViews(page.map((r) => r.row)), counts, lanes, nextCursor: rows.length > query.limit && last ? encodeCursor(last.at, last.row.id) : null };
 }
 
 /** API-KB-039 */
@@ -348,7 +392,8 @@ const aiProblem = (e: AiError) => new Problem("ai-unavailable", { detail: e.kind
 
 /** API-KB-040：用审核人当前编辑的内容同步复测，结果与内容一起写回任务 */
 export async function retestLearning(ctx: MemberContext, id: string, body: LearningProposalBody): Promise<LearningTaskResult> {
-  const row = await loadTask(ctx, id);
+  const row = await loadTask(ctx, id, true);
+  if (!isReviewer(ctx) && body.targetCardId && body.targetCardId !== row.targetCardId) throw validation("只能确认 AI 拟的这张卡，不能改成别的卡。", { targetCardId: "不能改" });
   checkState(row, body.version, ["pending_review"], "复测");
   await checkCardRefs(ctx.merchant.id, body.card);
   takeRetestQuota(ctx.merchant.id);
@@ -379,7 +424,10 @@ async function cardChangedSince(cardId: string, at: string): Promise<boolean> {
 
 /** API-KB-041：最近一次复测通过、内容与复测时一致才发布；新卡建卡，指定了卡就写新版本 */
 export async function publishLearning(ctx: MemberContext, id: string, body: LearningProposalBody): Promise<LearningTaskResult> {
-  const row = await loadTask(ctx, id);
+  const row = await loadTask(ctx, id, true);
+  // 客服确认发布（RULE-KB-010）：确认人本人、没有知识库管理权限；组长按比例抽查
+  const confirmer = !isReviewer(ctx) && row.assigneeId === ctx.membership.id;
+  if (confirmer && body.targetCardId && body.targetCardId !== row.targetCardId) throw validation("只能确认 AI 拟的这张卡，不能改成别的卡。", { targetCardId: "不能改" });
   checkState(row, body.version, ["pending_review"], "发布");
   await checkCardRefs(ctx.merchant.id, body.card);
   const target = await checkTarget(ctx.merchant.id, body.targetCardId);
@@ -394,15 +442,22 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
   const author = { kind: "member" as const, memberId: ctx.membership.id };
   const now = new Date();
   const updated = await db().transaction(async (tx) => {
-    const card = target
-      ? await writeCardVersion(tx, { row: target, content: body.card, author, vec, learningTaskId: row.id, note: "学习任务审核后发布" })
+    let card = target
+      ? await writeCardVersion(tx, { row: target, content: body.card, author, vec, learningTaskId: row.id, note: confirmer ? `客服 ${ctx.user.name} 确认发布` : "学习任务审核后发布" })
       : await insertCard(tx, { merchantId: ctx.merchant.id, content: body.card, author, vec: vec ?? { embedding: null, embeddingModel: null }, learningTaskId: row.id });
+    if (confirmer) {
+      [card] = await tx
+        .update(schema.experienceCard)
+        .set({ confirmedBy: ctx.membership.id, sampled: sampledCard(card.id), sampleSeenAt: null, sampleSeenBy: null })
+        .where(eq(schema.experienceCard.id, card.id))
+        .returning();
+    }
     const t = await update(
       row,
       { status: "published", result: target ? "card_updated" : "new_card", proposal: body.card, targetCardId: target?.id ?? null, publishedCardId: card.id, publishedVersion: card.version, reviewedBy: ctx.membership.id, reviewedAt: now },
       tx,
     );
-    await audit(ctx.actor, { module: "reception", action: "learning_published", summary: `${target ? "改了" : "新建了"}经验卡「${card.title}」（第 ${card.version} 版）`, targetType: "learning_task", targetId: row.id, data: { cardId: card.id, version: card.version } }, tx);
+    await audit(ctx.actor, { module: "reception", action: "learning_published", summary: `${confirmer ? "客服确认发布，" : ""}${target ? "改了" : "新建了"}经验卡「${card.title}」（第 ${card.version} 版）`, targetType: "learning_task", targetId: row.id, data: { cardId: card.id, version: card.version, by: ctx.membership.id, confirmed: confirmer, sampled: card.sampled } }, tx);
     return t;
   });
   return view(updated);
@@ -410,10 +465,21 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
 
 /** API-KB-043：无需更新或驳回 */
 export async function closeLearning(ctx: MemberContext, id: string, body: LearningCloseBody): Promise<LearningTaskResult> {
-  const row = await loadTask(ctx, id);
+  const row = await loadTask(ctx, id, true);
   checkState(row, body.version, ["pending_review", "failed"], body.result === "rejected" ? "驳回" : "结束");
+  if (!isReviewer(ctx) && (body.result !== "rejected" || !body.reason)) throw validation("请选择为什么不该有这张卡。", { reason: "请选原因" });
   const updated = await update(row, { status: "closed", result: body.result, reviewNote: body.reason || null, reviewedBy: ctx.membership.id, reviewedAt: new Date() });
-  await audit(ctx.actor, { module: "reception", action: "learning_closed", summary: body.result === "rejected" ? "驳回学习任务" : "学习任务无需更新", targetType: "learning_task", targetId: row.id, data: { result: body.result } });
+  await audit(ctx.actor, { module: "reception", action: "learning_closed", summary: body.result === "rejected" ? "驳回学习任务" : "学习任务无需更新", targetType: "learning_task", targetId: row.id, data: { result: body.result, by: ctx.membership.id } });
+  return view(updated);
+}
+
+/** API-KB-048：确认人「我确认不了，交给组长」：清掉确认人，原因写进 lead_reason */
+export async function escalateLearning(ctx: MemberContext, id: string, body: LearningEscalateBody): Promise<LearningTaskResult> {
+  const row = await loadTask(ctx, id, true);
+  checkState(row, body.version, ["pending_review"], "交给组长");
+  if (!row.assigneeId) throw conflict("这个学习任务已经在组长手里。", undefined, "invalid_state");
+  const updated = await update(row, { assigneeId: null, leadReason: `${ctx.user.name} 确认不了：${body.reason}` });
+  await audit(ctx.actor, { module: "reception", action: "learning_escalated", summary: `学习任务交给组长：${body.reason}`, targetType: "learning_task", targetId: row.id, data: { from: row.assigneeId, reason: body.reason } });
   return view(updated);
 }
 

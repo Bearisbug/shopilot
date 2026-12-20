@@ -1,7 +1,7 @@
 // 问答（API-KB-013 至 API-KB-019、API-KB-026、API-KB-027，§11 问答状态）：手写保存即发布；资料整理出的候选待审核，通过才发布。
 // 发布与改问法时同步向量化（2 秒），失败照样保存、向量留空，由 knowledge.qa_embed 每 5 分钟补上。
 import { and, count, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
-import type { KnowledgeQa, KnowledgeQaList, QaApproveBody, QaBody, QaListQuery, QaPatch, QaRejectBody, QaStatus } from "@/contracts/knowledge";
+import type { KnowledgeQa, KnowledgeQaList, QaApproveBody, QaBody, QaListQuery, QaPatch, QaRejectBody, QaStatus, QaVariant } from "@/contracts/knowledge";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
@@ -57,6 +57,14 @@ export async function qaViews(rows: QaRow[], tx: Executor = db()): Promise<Knowl
     };
   });
 }
+
+export const qaViewOf = async (row: QaRow, tx: Executor = db()) => (await qaViews([row], tx))[0];
+
+/** 客服补的语言版本：等组长审的、已生效但组长还没看过的（REQ-KB-017） */
+const VARIANT_WHERE = {
+  review: sql`exists (select 1 from jsonb_array_elements(${q.answerVariants}) v where v->>'status' = 'review')`,
+  unseen: sql`exists (select 1 from jsonb_array_elements(${q.answerVariants}) v where v ? 'by' and coalesce(v->>'status', 'live') = 'live' and coalesce((v->>'seen')::boolean, false) = false)`,
+};
 
 async function view(row: QaRow, tx: Executor = db()) {
   return { qa: (await qaViews([row], tx))[0] };
@@ -123,6 +131,7 @@ export async function listQa(ctx: MemberContext, query: QaListQuery): Promise<Kn
   else if (query.market) where.push(sql`(${q.markets} @> '["ALL"]'::jsonb or ${q.markets} @> ${JSON.stringify([query.market])}::jsonb)`);
   if (query.documentId) where.push(eq(q.sourceDocumentId, query.documentId));
   if (query.q) where.push(qaMatches(query.q));
+  if (query.variants) where.push(VARIANT_WHERE[query.variants]);
   if (query.cursor) {
     const c = decodeCursor(query.cursor);
     where.push(sql`(coalesce(${q.updatedAt}, ${q.createdAt}), ${q.id}) < (${c.at}::timestamp at time zone 'UTC', ${c.id}::uuid)`);
@@ -134,11 +143,17 @@ export async function listQa(ctx: MemberContext, query: QaListQuery): Promise<Kn
     .orderBy(desc(sql`coalesce(${q.updatedAt}, ${q.createdAt})`), desc(q.id))
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
-  const byStatus = await db().select({ status: q.status, n: count() }).from(q).where(eq(q.merchantId, merchantId)).groupBy(q.status);
+  const [byStatus, [variantCounts]] = await Promise.all([
+    db().select({ status: q.status, n: count() }).from(q).where(eq(q.merchantId, merchantId)).groupBy(q.status),
+    db()
+      .select({ review: sql<number>`count(*) filter (where ${VARIANT_WHERE.review})::int`, unseen: sql<number>`count(*) filter (where ${VARIANT_WHERE.unseen})::int` })
+      .from(q)
+      .where(and(eq(q.merchantId, merchantId), eq(q.status, "published"))),
+  ]);
   const counts: Record<QaStatus, number> = { pending: 0, published: 0, rejected: 0, archived: 0 };
   for (const r of byStatus) counts[r.status as QaStatus] = r.n;
   const last = page[page.length - 1];
-  return { items: await qaViews(page.map((r) => r.row)), counts, nextCursor: rows.length > query.limit && last ? encodeCursor(last.at, last.row.id) : null };
+  return { items: await qaViews(page.map((r) => r.row)), counts, variantCounts: variantCounts ?? { review: 0, unseen: 0 }, nextCursor: rows.length > query.limit && last ? encodeCursor(last.at, last.row.id) : null };
 }
 
 export async function getQa(ctx: MemberContext, id: string) {
@@ -175,12 +190,24 @@ export async function createQa(ctx: MemberContext, body: QaBody) {
 
 type QaFields = Omit<QaPatch, "version">;
 
+/**
+ * 组长、管理员整组提交语言版本时，请求里不带客服补的元数据（REQ-KB-017）：内容没改的版本沿用原来的元数据；
+ * 改了内容的算组长写的，去掉元数据（生效、不再标客服补的）
+ */
+export function keepVariantMeta(old: QaVariant[], next: QaVariant[]): QaVariant[] {
+  return next.map((v) => {
+    const prev = old.find((o) => o.lang === v.lang);
+    if (!prev || prev.text !== v.text || JSON.stringify(prev.questions ?? []) !== JSON.stringify(v.questions ?? [])) return { lang: v.lang, text: v.text, ...(v.questions ? { questions: v.questions } : {}) };
+    return { ...prev, lang: v.lang, text: v.text, ...(v.questions ? { questions: v.questions } : {}) };
+  });
+}
+
 /** 把可选字段并进行；问法变了才重新向量化 */
 async function applyFields(row: QaRow, f: QaFields) {
   const set: Partial<typeof q.$inferInsert> = {};
   if (f.questions !== undefined) set.questions = f.questions;
   if (f.answer !== undefined) set.answer = f.answer;
-  if (f.answerVariants !== undefined) set.answerVariants = f.answerVariants;
+  if (f.answerVariants !== undefined) set.answerVariants = keepVariantMeta(row.answerVariants, f.answerVariants);
   if (f.productIds !== undefined) set.productIds = f.productIds;
   if (f.stage !== undefined) set.stage = f.stage;
   if (f.markets !== undefined) set.markets = f.markets;

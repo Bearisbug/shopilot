@@ -48,7 +48,7 @@ const OUTCOME_LABEL: Record<Outcome, string> = { handoff: "转人工", ticket: "
 const OUTCOME_ICON = { handoff: HeadsetIcon, ticket: TicketIcon } as const;
 
 const branchTarget = (b: CardBranch) => (b.action === "goto" ? `s${b.goto}` : b.action);
-const outcomeText = (b: CardBranch) => (b.action === "goto" ? `跳到第 ${b.goto} 步` : OUTCOME_LABEL[b.action]);
+const outcomeText = (b: CardBranch) => (b.action === "goto" ? `跳到第 ${b.goto} 步` : b.action === "end" ? "结束" : OUTCOME_LABEL[b.action]);
 const qaStatusText = (s: string) => (s === "published" ? "" : s === "archived" ? "（已下架）" : "（未发布）");
 
 /** 卡的步骤 → 图：开始 → 第 1 步；每个分支一条带条件的线；没走分支就顺到下一步，最后一步顺到结束 */
@@ -58,7 +58,7 @@ function toGraph(steps: CardStep[]): { nodes: GraphNode[]; edges: GraphEdge[] } 
   const outcomes = new Set<Outcome>();
   steps.forEach((s, i) => {
     s.branches.forEach((b, j) => {
-      if (b.action !== "goto") outcomes.add(b.action);
+      if (b.action === "handoff" || b.action === "ticket") outcomes.add(b.action);
       edges.push({ id: `e-${i + 1}-${j}`, from: `s${i + 1}`, to: branchTarget(b), label: b.when });
     });
     edges.push({ id: `e-${i + 1}-next`, from: `s${i + 1}`, to: i + 1 < steps.length ? `s${i + 2}` : "end", label: s.branches.length ? "其他情况" : undefined });

@@ -57,8 +57,12 @@ export const QUEUES = {
   "draft.compare": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // 会话学习：每个任务一次分析（DeepSeek 60 秒 + 内部测试或复测的模拟出稿），失败记到任务上由审核人重新分析，任务本身不重试
   "learning.analyze": { policy: "standard" as const, expireInSeconds: 600, retryLimit: 0 },
-  // Agent 每天挑已结束的会话段建学习任务（每商户最多 20 段）
+  // Agent 每天挑已结束的会话段建学习任务（每商户最多 LEARNING_PICK_PER_MERCHANT 段，同题合成一张）
   "learning.pick": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
+  // 学习任务超时：客服满 2 个工作日没确认的转给组长（RULE-KB-010）
+  "learning.escalate": { policy: "stately" as const, expireInSeconds: 300, retryLimit: 0 },
+  // 每天北京 08:30 给各商户排一次平台商品目录同步（价格与在售状态，REQ-KB-018）
+  "product.daily_sync": { policy: "stately" as const, expireInSeconds: 300, retryLimit: 0 },
   // 按卡体检：每商户最多 10 张卡，建任务后交给 learning.analyze；不重试，第二天再体检
   "card.review": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // 接待质检：按商户日幂等抽样，每轮至多处理 20 个待判样本。
@@ -93,6 +97,8 @@ export const SCHEDULES: Partial<Record<QueueName, string>> = {
   "knowledge.qa_embed": "*/5 * * * *",
   "learning.pick": "20 19 * * *",
   "card.review": "40 19 * * *",
+  "learning.escalate": "12 * * * *",
+  "product.daily_sync": "30 0 * * *",
   "quality.sweep": "6-59/10 * * * *",
   "ai.quality_weekly": "30 0 * * 1",
 };

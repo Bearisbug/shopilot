@@ -3,7 +3,7 @@
 //   用拟发布的卡自测后提交诊断与卡。已有内容覆盖 / 证据不足 / 知识缺失 → 结束；冲突 → 待审核（不带拟发布内容）；新卡 → 内部测试后待审核；
 //   改已有卡 → 复测，通过后按 RULE-KB-007 直接写 Agent 版本（标还没人看过）或进待审核，不通过结束并记原因；Agent 或 AI 出错 → 分析失败，可重新分析。
 // - learning.analyze（按卡体检）：Agent 看卡、近 7 天处置统计与最多 12 个用例，在用例上自测后提交改不改；改就复测（加原样发送的用例），后面同上。
-// - learning.pick：每天挑最近 7 天已结束、有人工回复、还没有学习任务的会话段，按信号打分，每商户最多 20 段。
+// - learning.pick：每天挑最近 7 天已结束、有人工回复、还没有学习任务的会话段，按信号打分，每商户最多 LEARNING_PICK_PER_MERCHANT 段，同一问题的多段合成一个任务。
 // 分析、内部测试与复测都不计商户的出稿用量。
 import { and, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -42,14 +42,17 @@ import { agentApplyAllowed, recordAgentUpdate } from "./agent-apply";
 import { loadReviewCases, sentCases } from "./card-review";
 import { cardContentOf, sameCardContent, needsEmbed, tryEmbedCard, writeCardVersion, type CardRow } from "./card-store";
 import { basisText, buyerTextsOf, productCardIdsOf, productStatusOf, SNAPSHOT_MAX } from "./learning";
+import { LEARNING_CLUSTER_MAX_DISTANCE, LEARNING_PICK_PER_MERCHANT } from "@/contracts/kb-policy";
+import { embedTexts } from "./embed";
+import { assignNewCard, notifyAssignee } from "./learning-confirm";
 import { snapshotOf } from "./snapshot";
 import { retestProposal, simInputOf, type TaskRow } from "./retest";
 import type { RetrievalMemo } from "./retrieve";
 
 const T = schema.learningTask;
 const C = schema.experienceCard;
-/** Agent 每天挑会话：每商户最多几段、看最近几天、至少几分 */
-export const PICK_PER_MERCHANT = 20;
+/** Agent 每天挑会话：每商户最多几段（待定 5，见 kb-policy）、看最近几天、至少几分 */
+export const PICK_PER_MERCHANT = LEARNING_PICK_PER_MERCHANT;
 export const PICK_DAYS = 7;
 export const PICK_MIN_SCORE = 2;
 
@@ -117,6 +120,8 @@ export function cardFromModel(raw: unknown, original: CardContent | null, codeTo
     steps: steps.map((s, i) => ({
       text: s.text,
       qaIds: base ? stepQaFrom(base, i, stepCount) : [],
+      // 话术跟着步号沿用原卡（模型不写话术）
+      ...(base?.steps[i]?.scripts?.length ? { scripts: base.steps[i].scripts } : {}),
       branches: s.rawBranches
         .map((b) => (b ?? {}) as Record<string, unknown>)
         .filter((b) => (BRANCH_ACTIONS as readonly string[]).includes(String(b.action)))
@@ -272,7 +277,7 @@ async function analyze(task: TaskRow, finish: Finish) {
   if (out.diagnosis === "covered") return finish({ ...common, status: "closed", result: "none_needed" });
   if (out.diagnosis === "insufficient") return finish({ ...common, status: "closed", result: "insufficient_evidence" });
   if (out.diagnosis === "missing_knowledge") return finish({ ...common, status: "closed", result: "need_qa" });
-  if (out.diagnosis === "conflict") return finish({ ...common, status: "pending_review", targetCardId: out.target?.id ?? null });
+  if (out.diagnosis === "conflict") return finish({ ...common, status: "pending_review", targetCardId: out.target?.id ?? null, leadReason: "和现有的卡或问答说法冲突，要组长定" });
   if (out.action === "none" || !out.content) return finish({ ...common, status: "closed", result: "none_needed" });
   const content = out.content;
   const target = out.action === "edit_card" ? out.target : null;
@@ -282,7 +287,10 @@ async function analyze(task: TaskRow, finish: Finish) {
     const input = simInputOf(t);
     const base = { merchantId: task.merchantId, shopId: task.shopId, stage: task.stage, productIds: task.productIds, ...input, memo };
     const [before, after] = await Promise.all([simulateDraft(base), simulateDraft({ ...base, override: { content } })]);
-    return finish({ ...common, status: "pending_review", proposal: content, targetCardId: null, test: { question: input.question, before, after } });
+    // 新卡先交会话处理人确认（RULE-KB-010）
+    const who = await assignNewCard(task);
+    await finish({ ...common, status: "pending_review", proposal: content, targetCardId: null, test: { question: input.question, before, after }, ...who });
+    return notifyAssignee(task, who.assigneeId);
   }
 
   // 改已有卡：内容和原卡一样就不写新版本；否则直接复测，通过即生效（Agent 版本，标还没人看过）
@@ -320,7 +328,7 @@ async function applyAgentEdit(
     // 原卡在分析期间被下架或删除：会话学习的内容当作新卡交给审核人（§11.19），审核人要重新复测；体检就此结束
     if (!fresh || fresh.status !== "published") {
       if (task.kind === "card_review") await settle({ status: "closed", result: "none_needed", proposal: content, retest, reason: "卡在体检期间被下架或删除，不再改。" });
-      else await settle({ status: "pending_review", proposal: content, targetCardId: null, retest, suggestion: ["原卡在分析期间被下架或删除，改为新卡待审核。", common.suggestion].filter(Boolean).join("") });
+      else await settle({ status: "pending_review", proposal: content, targetCardId: null, retest, suggestion: ["原卡在分析期间被下架或删除，改为新卡待审核。", common.suggestion].filter(Boolean).join(""), leadReason: "要改的卡在分析期间被下架或删除" });
       return "gone";
     }
     // 分析与复测期间卡被人或另一个 Agent 任务改过：不覆盖那次改动，这次作废，可以重新分析
@@ -330,7 +338,7 @@ async function applyAgentEdit(
     }
     const gate = await agentApplyAllowed(tx, task.merchantId, fresh.id);
     if (!gate.ok) {
-      await settle({ status: "pending_review", proposal: content, targetCardId: fresh.id, retest, suggestion: [gate.reason, common.suggestion].filter(Boolean).join("") });
+      await settle({ status: "pending_review", proposal: content, targetCardId: fresh.id, retest, suggestion: [gate.reason, common.suggestion].filter(Boolean).join(""), leadReason: `AI 改卡没能自动生效：${gate.reason}` });
       return "held";
     }
     const card = await writeCardVersion(tx, {
@@ -459,6 +467,8 @@ export async function pickCandidates(merchantId: string, limit = PICK_PER_MERCHA
         eq(CONV.buyerKind, "buyer"),
         // 按卡体检的任务也挂在会话段上，不挡会话学习挑这一段
         sql`not exists (select 1 from learning_task t where t.segment_id = ${S.id} and t.kind = 'conversation')`,
+        // 合进别的任务的段也不再挑
+        sql`not exists (select 1 from learning_task t where ${S.id} = any(t.merged_segment_ids))`,
         sql`${score} >= ${PICK_MIN_SCORE}`,
       ),
     )
@@ -466,7 +476,32 @@ export async function pickCandidates(merchantId: string, limit = PICK_PER_MERCHA
     .limit(limit);
 }
 
-/** learning.pick：每个正常商户挑一轮（给了 merchantId 只挑这一家，手动补跑用），建 Agent 学习任务并排分析 */
+/** 两个已归一化向量的余弦距离 */
+const cosineDistance = (a: number[], b: number[]) => 1 - a.reduce((sum, x, i) => sum + x * (b[i] ?? 0), 0);
+
+/**
+ * 同一问题聚类（REQ-KB-013）：同阶段、买家最后一句的向量余弦距离不超过 LEARNING_CLUSTER_MAX_DISTANCE 的归为一类，按分数从高到低贪心归类，
+ * 每类第一个（分最高的）做代表。向量化失败时不聚类，一段一类。stub 下用确定性替身向量。
+ */
+export async function clusterCandidates<T extends { stage: string; text: string }>(items: T[]): Promise<T[][]> {
+  let vecs: number[][] | null = null;
+  try {
+    vecs = await embedTexts(items.map((x) => x.text || "（空）"));
+  } catch {
+    vecs = null;
+  }
+  const clusters: Array<{ head: number; members: T[] }> = [];
+  items.forEach((item, i) => {
+    const hit = vecs && item.text ? clusters.find((c) => items[c.head].stage === item.stage && items[c.head].text && cosineDistance(vecs![c.head], vecs![i]) <= LEARNING_CLUSTER_MAX_DISTANCE) : undefined;
+    if (hit) hit.members.push(item);
+    else clusters.push({ head: i, members: [item] });
+  });
+  return clusters.map((c) => c.members);
+}
+
+type MessageRowT = typeof schema.message.$inferSelect;
+
+/** learning.pick：每个正常商户挑一轮（给了 merchantId 只挑这一家，手动补跑用），同一问题的多段合成一个学习任务，排分析 */
 export async function pickLearning(data: Record<string, unknown> = {}): Promise<{ merchants: number; picked: number }> {
   const only = typeof data.merchantId === "string" ? data.merchantId : null;
   const merchants = await db()
@@ -475,26 +510,39 @@ export async function pickLearning(data: Record<string, unknown> = {}): Promise<
     .where(and(eq(schema.merchant.status, "active"), only ? eq(schema.merchant.id, only) : undefined));
   let picked = 0;
   for (const m of merchants) {
+    const loaded: Array<{ segmentId: string; stage: string; conv: typeof CONV.$inferSelect; rows: MessageRowT[]; text: string }> = [];
     for (const cand of await pickCandidates(m.id)) {
       const [conv] = await db().select().from(CONV).where(eq(CONV.id, cand.conversationId)).limit(1);
       if (!conv) continue;
       const rows = (await db().select().from(schema.message).where(and(eq(schema.message.conversationId, cand.conversationId), eq(schema.message.segmentId, cand.segmentId))).orderBy(desc(schema.message.sentAt), desc(schema.message.createdAt)).limit(SNAPSHOT_MAX)).reverse();
       if (!rows.some((r) => r.senderRole === "buyer")) continue;
+      loaded.push({ segmentId: cand.segmentId, stage: cand.stage, conv, rows, text: buyerTextsOf(rows).at(-1) ?? "" });
+    }
+    for (const group of await clusterCandidates(loaded)) {
+      const [head, ...rest] = group;
+      const { conv, rows } = head;
       const products = await identifyProductsWithBasis({ merchantId: m.id, shopId: conv.shopId, buyerExternalId: conv.buyerExternalId, productCardIds: productCardIdsOf(rows), buyerTexts: buyerTextsOf(rows).slice(-5) });
+      // 合进来的段：各带买家最后 3 句，前面插一行标出是第几段
+      const extra = rest.flatMap((x, i) => [
+        { id: `merged-${x.segmentId}`, from: "system" as const, type: "text", text: `（同一问题的第 ${i + 2} 段会话，${x.conv.buyerName}）`, at: x.rows.at(-1)!.sentAt.toISOString(), selected: false },
+        ...x.rows.filter((r) => r.senderRole === "buyer").slice(-3).map((r) => snapshotOf(r, false)),
+      ]);
       const [task] = await db()
         .insert(T)
         .values({
           merchantId: m.id,
           shopId: conv.shopId,
           conversationId: conv.id,
-          segmentId: cand.segmentId,
+          segmentId: head.segmentId,
           source: "agent",
-          messages: rows.map((r) => snapshotOf(r, false)),
+          messages: [...rows.map((r) => snapshotOf(r, false)), ...extra],
           productIds: products.ids,
           productBasis: basisText(products.basis),
           productStatus: productStatusOf(products.ids),
-          stage: cand.stage,
+          stage: head.stage,
           testQuestion: buyerTextsOf(rows).at(-1) ?? null,
+          mergedSegmentIds: rest.map((x) => x.segmentId),
+          mergedCount: group.length,
         })
         .onConflictDoNothing()
         .returning();

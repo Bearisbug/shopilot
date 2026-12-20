@@ -18,6 +18,7 @@ import { cardsPayload, cardUsed } from "@/server/knowledge/card-retrieve";
 import { citationsFrom, knowledgePayload, retrievalSnapshot, retrieveForDraft, type RetrievalOutcome } from "@/server/knowledge/retrieve";
 import { createTicket } from "@/server/tickets/engine";
 import { identifyProducts } from "@/server/products/dictionary";
+import { productsPayload } from "@/server/products/profile";
 import { CARD_ACTIONS, type CardAction } from "@/contracts/cards";
 import { AiError, chat, parseJson, type ChatMessage } from "./client";
 import { replyLang, replyLanguageName } from "./language";
@@ -125,6 +126,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   const lang = replyLanguageName(replyCode);
   const knowledge = knowledgePayload(retrieval, replyCode);
   const cards = await cardsPayload(retrieval?.cards ?? null, conv.merchantId);
+  const products = await productsPayload(conv.merchantId, productIds);
   const system = composePrompt(body, { merchantName: merchant?.name ?? "", shopName: shop.name, platform: shop.platform === "shopee" ? "Shopee" : "TikTok Shop", market: shop.market, replyLanguage: lang });
   const userPayload = {
     reply_language: lang,
@@ -135,6 +137,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
     latest_buyer_message: trigger.text ?? `[${trigger.type}]`,
     ...(knowledge ? { knowledge } : {}),
     ...cards,
+    ...products,
   };
   const messages: ChatMessage[] = [
     { role: "system", content: system },
