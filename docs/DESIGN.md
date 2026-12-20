@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.70 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-AI-CARD、FLOW-WB-PRODUCT、FLOW-DASHBOARD、API-CONV-004、API-CONV-007、API-CONV-015、API-SET-024、API-DASH-001 | 非功能需求补四条容错供失败分支引用，认领、发消息、重发与飞书测试卡按代码补齐错误，两处疑似缺陷记为待确认 | 文档 |
 | 2026-12-20 | v1.69 | FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-FEISHU-CARD、FLOW-FEISHU-CLAIM、FLOW-WB-MEDIA、FLOW-WB-MEDIA-SEND、FLOW-DRAFT-COMPARE、RULE-KB-003、RULE-KB-004、RULE-KB-005、RULE-KB-006、RULE-KB-007、REQ-CONV-013 | 分支过多的六张链路卡按步骤拆成前后两张，会话学习的诊断拆成三步，改卡、学习任务审核与发图片视频补上校验失败或卡已满的分支 | 文档 |
 | 2026-12-20 | v1.68 | FLOW-AI-DRAFT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE | 出稿、发图片视频和预翻译三条链路里分支过多的步骤各拆成两步，后续步骤顺延 | 文档 |
 | 2026-12-20 | v1.67 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-FEISHU-CARD、FLOW-WB-PRODUCT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE、FLOW-TICKET-FORWARD、FLOW-DRAFT-COMPARE、FLOW-TODAY、API-KB-023、API-CONV-012、API-DASH-001、API-DASH-006 | 按代码列出链路用到的 69 个接口会返回的错误，链路卡补上对应分支，纠正两处删除接口误写的幂等和翻译超时的错误类型 | 文档 |
@@ -375,7 +376,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 首行是表头或有空行 | 跳过，计入「跳过」 | API-KB-021 | TC-KB-043 |
-| 失败 | 某行缺物料编码或名称 | 该行记错误与行号，其余照常导入 | API-KB-021 | TC-KB-043 |
+| 失败 | 某行缺物料编码或名称 | 该行记错误与行号，其余照常导入 | API-KB-021；§15 只记行号与原因，其余行照常导入 | TC-KB-043 |
 | 边界 | 物料编码已存在 | 更新名称；别名列为空时不改原有别名 | API-KB-021 | TC-KB-043 |
 | 失败 | 一次超过 2,000 行 | 409 `/errors/not-allowed`〔提示：一次最多导入 2,000 行〕 | `/errors/not-allowed`；API-KB-021 | 无用例 |
 | 失败 | 导入后超过 5,000 个产品 | 409 `/errors/not-allowed`〔提示：产品清单最多 5,000 个〕 | `/errors/not-allowed`；API-KB-021 | 无用例 |
@@ -1175,9 +1176,9 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 辅助或自动模式，买家最后一条不是文字 | 转人工，原因「非文本消息」 | 迁移 ENT-Conversation bot→awaiting_human；场景「转人工条件」 | TC-AI-018 |
+| 失败 | 辅助或自动模式，买家最后一条不是文字 | 转人工，原因「非文本消息」 | 迁移 ENT-Conversation bot→awaiting_human；场景「转人工条件」；§15 非文本或命中关键词时不占用量 | TC-AI-018 |
 | 边界 | 影子模式，买家最后一条不是文字 | 这次不出影子回复，不计用量，不检索 | 迁移 ENT-Draft [*]→shadow；场景「影子模式下买家只发图片时不出稿」 | TC-AI-032 |
-| 失败 | 消息命中转人工关键词 | 转人工，自动模式先发一句安抚 | 迁移 ENT-Conversation bot→awaiting_human；场景「转人工条件」 | TC-AI-015 |
+| 失败 | 消息命中转人工关键词 | 转人工，自动模式先发一句安抚 | 迁移 ENT-Conversation bot→awaiting_human；场景「转人工条件」；§15 非文本或命中关键词时不占用量 | TC-AI-015 |
 
 ##### S3 预占出稿用量
 
@@ -1211,7 +1212,7 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | Jev 判分超时、拒绝或返回不完整 | 该类按原检索顺序和数量出稿，不重复收费给商户 | §12 判分与回退 | TC-SAG-001 |
+| 失败 | Jev 判分超时、拒绝或返回不完整 | 该类按原检索顺序和数量出稿，不重复收费给商户 | §12 判分与回退；§15 超时、拒绝、网络出错或返回不完整时该类沿用基础检索 | TC-SAG-001 |
 | 边界 | 两路返回同一分块 | 只保留一次 | 字段 draft.retrieval | TC-KB-017 |
 | 边界 | 两路命中同一条问答 | 只保留一次，问答编号在资料之前 | 字段 draft.retrieval | TC-KB-053 |
 
@@ -1268,10 +1269,10 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 模型返回的不是合法 JSON | 转人工，原因「模型出错」，退回用量 | 场景「模型输出不合法时转人工」；迁移 ENT-Conversation bot→awaiting_human | TC-AI-008 |
+| 失败 | 模型返回的不是合法 JSON | 转人工，原因「模型出错」，退回用量 | 场景「模型输出不合法时转人工」；迁移 ENT-Conversation bot→awaiting_human；§15 模型出错或超时、要求转人工、置信度低于阈值时退回预占的 1 次 | TC-AI-008 |
 | 失败 | 模型 25 秒内没返回 | 转人工，原因「模型超时」，退回用量 | 迁移 ENT-Conversation bot→awaiting_human；§15 出稿超时转人工，检索失败只降级 | TC-AI-009 |
-| 失败 | 模型要求转人工 | 转人工，原因取模型给的，自动模式发它的安抚句 | 字段 conversation.handoff_reason；迁移 ENT-Conversation bot→awaiting_human | TC-AI-019 |
-| 失败 | 置信度低于阈值 | 转人工，原因「置信度低于阈值」 | 迁移 ENT-Draft [*]→generated；场景「转人工条件」 | TC-AI-016、TC-AI-017 |
+| 失败 | 模型要求转人工 | 转人工，原因取模型给的，自动模式发它的安抚句 | 字段 conversation.handoff_reason；迁移 ENT-Conversation bot→awaiting_human；§15 模型出错或超时、要求转人工、置信度低于阈值时退回预占的 1 次 | TC-AI-019 |
+| 失败 | 置信度低于阈值 | 转人工，原因「置信度低于阈值」 | 迁移 ENT-Draft [*]→generated；场景「转人工条件」；§15 模型出错或超时、要求转人工、置信度低于阈值时退回预占的 1 次 | TC-AI-016、TC-AI-017 |
 | 边界 | 模型判定资料不足 | 不论阈值一律转人工，原因记「置信度低于阈值」 | RULE-KB-003；场景「资料不足时转人工」 | TC-KB-027 |
 | 边界 | 模型给的编号不在检索结果里 | 忽略该编号，不显示为依据 | 字段 draft.citations | 不测：单元测试 retrieve.test.ts 覆盖 |
 
@@ -1372,7 +1373,7 @@
 | 边界 | 自动模式按卡转人工 | 先把模型给的回复作安抚句发给买家 | 迁移 ENT-Conversation bot→awaiting_human | TC-KB-063 |
 | 边界 | 分支要求建工单，辅助模式 | 照常出草稿，草稿上给「按卡建工单」 | 字段 draft.card；API-TKT-003 | TC-KB-062 |
 | 边界 | 分支要求建工单，自动模式 | 先发回复，再建「内部确认」工单，然后转人工 | 迁移 ENT-Ticket [*]→open「card_ticket」；字段 draft.card | TC-KB-063 |
-| 失败 | 自动模式建工单出错 | 记错误日志，照样转人工（回复已告诉买家会有同事跟进） | 迁移 ENT-Conversation bot→awaiting_human | 不测：代码仓 draft-card.test.ts 覆盖 |
+| 失败 | 自动模式建工单出错 | 记错误日志，照样转人工（回复已告诉买家会有同事跟进） | 迁移 ENT-Conversation bot→awaiting_human；§15 建单出错只记错误日志，照样转人工 | 不测：代码仓 draft-card.test.ts 覆盖 |
 | 边界 | 同一段同一张卡第二次要建工单 | 不重复建单 | 竞态「同一段按卡重复建工单」 | 无用例 |
 | 边界 | 影子模式下按卡要转人工或建工单 | 只记在影子回复上，不转人工、不建单 | 迁移 ENT-Draft [*]→shadow | TC-KB-064 |
 
@@ -1626,7 +1627,7 @@
 | --- | --- | --- | --- | --- |
 | 失败 | 会话不能再回复买家 | 发送按钮置灰并写明原因，仍可搜索查看 | API-CONV-002；`/errors/not-allowed` | TC-CONV-063 |
 | 失败 | 会话由同事处理中 | 发送按钮置灰，只有处理人能发 | API-CONV-002；`/errors/conflict` | TC-CONV-063 |
-| 边界 | 会话待认领 | 发送前自动认领 | API-CONV-004；API-CONV-007 | TC-CONV-061 |
+| 边界 | 会话待认领 | 发送前自动认领 | API-CONV-004；API-CONV-007；现状待确认：§8 后台回复过的会话发送回 409 | TC-CONV-061 |
 | 边界 | TikTok 店 | 没有「发链接」，只发商品卡 | API-CONV-007 | TC-CONV-062 |
 | 并发 | 双击发送 | 只发一次 | 竞态「双击发送」 | 无用例 |
 
@@ -2191,7 +2192,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 失败 | 员工访问数据页或接口 | 403 `/errors/forbidden`〔提示：这个页面只对管理员、组长开放〕 | `/errors/forbidden`；API-DASH-001 | 无用例 |
-| 失败 | 起止日只给一端、跨超 180 天或晚于今天 | 422 `/errors/validation` | `/errors/validation`；API-DASH-001 | 无用例 |
+| 失败 | 起止日只给一端、跨超 180 天或晚于今天 | 422 `/errors/validation` | `/errors/validation`；API-DASH-001；现状待确认：§8 不存在的日期推断 500 | 无用例 |
 | 失败 | 组长筛选非本人负责的店铺（待实现） | 403 `/errors/forbidden` | `/errors/forbidden`；API-DASH-001 | 无用例 |
 | 失败 | 筛选的店铺不属于本商户（待实现） | 404 `/errors/not-found` | `/errors/not-found`；API-DASH-001 | 无用例 |
 | 边界 | 组长未选单店 | 全部页签只统计本人负责店铺 | API-DASH-001；场景「看板按角色收窄」 | 无用例 |
@@ -3923,10 +3924,10 @@ erDiagram
 | `API-CONV-001` | `GET /api/v1/conversations` | REQ-CONV-002 | `?view=queue\|ai\|mine\|team\|done&platform=&shopId=&cursor=`（`ai` = AI 接待中：assist 待审草稿与 auto 回复中的会话，`team` = 他人处理中：同事处理中的会话与平台后台处理、没有处理人的会话，员工只有后一种） | `{ items[{ id, shop{ id, name, platform, market }, buyerName, preview, lastMessageAt, waitingSinceSec, pinned, overdue, handlingState, claimedBy?, draftPending, stage, openTickets[{ number, type, dueAt }] }], counts{ queue, ai, mine, team, done }, nextCursor }` | — | no-store；前端 3 秒轮询 |
 | `API-CONV-002` | `GET /api/v1/conversations/{id}` | REQ-CONV-003、REQ-AI-007、REQ-CONV-012 | `?before=<messageId>`（向前翻页，每页 50） | `{ conversation{ ..., version, waitingSinceSec, responseSlaMinutes, overdue, canReply, replyBlockedReason }, segment{ stage, stageSource, stageBasis }, messages[]（含 sender_role = system 的系统事件）, hasMore, draft?{ id, text, confidence, reason, mode, createdAt, insufficient, citations[{ kind: document\|qa, documentId?, qaId?, name, available }], card? }, shadowDrafts?[{ id, text, translation, confidence, triggerMessageId, createdAt, insufficient, citations[], card? }]（只返回给管理员、组长；`translation` 是商户语言译文，还没译好或不需要译时为 null；`citations` 是依据，`available = false` 表示资料已删除；`card` 是用到的经验卡 `{ cardId?, version, title, step, action: continue\|handoff\|ticket, reason, ticketSummary?, archived }`，卡已下架或删除时 `archived = true`）, capabilities{ cards[], productCard{ enabled, reason? }, coupons, endSession, maxTextLength }, events[], openTickets[], history[{ stage, startedAt, endedAt, endReason, claimedBy, messages }], permissions{ canClaim, canUnclaim, canSend, canTransfer, canClose, canChangeStage, canIgnoreDraft } }`；`canUnclaim` 只在本人处理中时为 true；`canReply = false` 的三种原因：达人会话、店铺授权失效、买家最后发言超过 7 天 | — | no-store；前端 2 秒轮询 |
 | `API-CONV-003` | `GET /api/v1/conversations/{id}/buyer` | REQ-ORD-001、REQ-CONV-003 | — | `{ buyer{ name, externalId, language }, orders[{ id, externalOrderId, status, statusGroup, total, currency, items, shipByAt, tracking?, recipient?, afterSales[{ kind, platformStatus, sellerDueAt, open }] }], totals{ count180d, amount180d, currency }, piiMasked, syncedAt }`；只读订单镜像，不实时调平台（镜像由推送、每小时 `order.sync` 与 `API-ORD-003` 手动同步保持新鲜） | — | no-store；前端 10 秒轮询（订单推送到达后 10 秒内显示，见 §19 验收场景） |
-| `API-CONV-004` | `POST /api/v1/conversations/{id}/claim` | REQ-CONV-004、REQ-FEISHU-006 | `{ version? }`：带了只在版本一致时认领；不带不比对版本，飞书卡片落地时用。可认领：AI 接待中、待认领，以及平台后台有人回复过、没有 Shopilot 处理人的处理中会话（11.1 take_over） | 200 会话 | 409 `/errors/conflict`（已被他人认领，附 `claimedBy`；员工看不到同事处理中的会话时同样返回它） | 重复认领本人已认领的会话返回 200 |
+| `API-CONV-004` | `POST /api/v1/conversations/{id}/claim` | REQ-CONV-004、REQ-FEISHU-006 | `{ version? }`：带了只在版本一致时认领；不带不比对版本，飞书卡片落地时用。可认领：AI 接待中、待认领，以及平台后台有人回复过、没有 Shopilot 处理人的处理中会话（11.1 take_over） | 200 会话 | 409 `/errors/conflict`（已被他人认领，附 `claimedBy`；员工看不到同事处理中的会话时同样返回它；会话已结束或带的版本不一致时也返回它）；409 `/errors/not-allowed`（达人会话只记录，不能认领）；404 `/errors/not-found`（会话不在可见范围）；422 `/errors/validation`（`version` 不是正整数） | 重复认领本人已认领的会话返回 200 |
 | `API-CONV-005` | `POST /api/v1/conversations/{id}/assign` | REQ-CONV-004 | `{ toMembershipId, withTickets: boolean, version }` | 200 会话 | 409 `/errors/conflict`；422（目标不负责该店或已停用） | 目标已是处理人返回 200 |
 | `API-CONV-006` | `POST /api/v1/conversations/{id}/close` | REQ-CONV-004 | `{ reason?, version }` | 200 会话；TikTok 结束会话失败只记录，不阻断 | 409 `/errors/conflict` | 已结束再结束返回 200 |
-| `API-CONV-007` | `POST /api/v1/conversations/{id}/messages` | REQ-CONV-005、REQ-AI-003、REQ-CONV-008 | `{ clientRequestId, type: text\|image\|video\|order_card\|logistics_card\|return_card\|coupon_card\|product_card, text?, fileId?, orderId?, packageId?, skuId?, couponId?, couponTitle?（只用于时间线显示）, productId?, translateTo?, translatedText?, draftId?, disposition?: sent\|edited_sent }`；`translatedText` 是输入框的预译文（1–2,000 字），只能随文字消息与 `translateTo` 一起提交，带了就直接发出、不再同步翻译，原文仍记在 `original_text`；待认领会话发送 = 先认领再发送；`video` 按店铺平台校验格式与大小（Shopee 收 MP4 / MOV ≤ 30 MB，TikTok 收 MP4 / MOV / WebM ≤ 100 MB；格式按文件头认，不看后缀），先以 `sending` 返回，由内部任务 `message.video_send` 发出 | 201 `{ message{ id, sendStatus } }` | 422 `/errors/validation`（`translatedText` 没有 `translateTo`、不是文字消息、为空或超过 2,000 字、超过店铺字数上限）；409 `/errors/conflict`（会话已被他人认领或已结束）；413 `/errors/too-large`、415 `/errors/unsupported-type`（视频超过或不合店铺平台的上限与格式）；409 `/errors/not-allowed`（能力表不支持该类型、店铺没有商品读取权限时发商品卡、买家 7 天外不可发、店铺授权失效 `code: shop_auth_expired`）；502 `/errors/platform`；504 `/errors/platform-timeout` | `clientRequestId` 幂等：同键返回首次结果 |
+| `API-CONV-007` | `POST /api/v1/conversations/{id}/messages` | REQ-CONV-005、REQ-AI-003、REQ-CONV-008 | `{ clientRequestId, type: text\|image\|video\|order_card\|logistics_card\|return_card\|coupon_card\|product_card, text?, fileId?, orderId?, packageId?, skuId?, couponId?, couponTitle?（只用于时间线显示）, productId?, translateTo?, translatedText?, draftId?, disposition?: sent\|edited_sent }`；`translatedText` 是输入框的预译文（1–2,000 字），只能随文字消息与 `translateTo` 一起提交，带了就直接发出、不再同步翻译，原文仍记在 `original_text`；待认领会话发送 = 先认领再发送；`video` 按店铺平台校验格式与大小（Shopee 收 MP4 / MOV ≤ 30 MB，TikTok 收 MP4 / MOV / WebM ≤ 100 MB；格式按文件头认，不看后缀），先以 `sending` 返回，由内部任务 `message.video_send` 发出 | 201 `{ message{ id, sendStatus } }` | 422 `/errors/validation`（`translatedText` 没有 `translateTo`、不是文字消息、为空或超过 2,000 字、超过店铺字数上限，或图片、视频文件不存在）；409 `/errors/conflict`（会话已被他人认领或已结束，或草稿已处置、过期；现状待确认：平台后台回复过、还没有处理人的会话直接发送也回 409「同事正在处理」，与「待认领会话发送 = 先认领再发送」及认领接口可认领这类会话不一致，改这个接口时核对）；413 `/errors/too-large`、415 `/errors/unsupported-type`（视频超过或不合店铺平台的上限与格式）；409 `/errors/not-allowed`（能力表不支持该类型、店铺没有商品读取权限时发商品卡、买家 7 天外不可发、店铺授权失效 `code: shop_auth_expired`、达人会话不能认领）；502 `/errors/ai-unavailable`（没带预译文、同步翻译失败）；502 `/errors/platform`；504 `/errors/platform-timeout`；404 `/errors/not-found`（会话不在可见范围） | `clientRequestId` 幂等：同键返回首次结果 |
 | `API-CONV-008` | `POST /api/v1/conversations/{id}/drafts/{draftId}/ignore` | REQ-AI-003 | — | 200 | 409 `/errors/conflict`（草稿已处置或过期） | 已忽略再忽略返回 200 |
 | `API-CONV-009` | `PATCH /api/v1/conversations/{id}/segment` | REQ-CONV-007 | `{ stage: presale\|insale\|aftersale\|unknown }` | 200 段 | — | 幂等 |
 | `API-CONV-010` | `POST /api/v1/files` | REQ-CONV-005、REQ-CONV-015 | multipart `file`（JPG / PNG / WebP ≤ 10 MB，或 MP4 / MOV / WebM ≤ 100 MB；按店铺平台的视频上限在发送时校验）；视频可带 `width`、`height`：浏览器读出的显示宽高，1–8,192 的整数，两个一起给，读不出就都不带；图片带了也不用，宽高从文件头读 | 201 `{ id, url, width, height, kind: image\|video }`；视频存 `file.kind = chat_video`，类型按文件头认，宽高存请求里给的值，没给为 null；发视频消息时宽高随文件写进消息 | 413 `/errors/too-large`；415 `/errors/unsupported-type`；422 `/errors/validation`（视频宽高不是 1–8,192 的整数，或只给了一个） | — |
@@ -3934,7 +3935,7 @@ erDiagram
 | `API-CONV-012` | `POST /api/v1/translate` | REQ-CONV-008、REQ-CONV-016 | `{ text, target: ms\|en\|th\|vi\|id\|tl\|zh }` | 200 `{ text }` | 502 `/errors/ai-unavailable`；504 `/errors/platform-timeout` | 可重试 |
 | `API-CONV-013` | `GET /api/v1/shops/{id}/coupons` | REQ-CONV-005 | — | `{ items[{ couponId, title, discount, endsAt }] }`（只返回可在聊天发送的券） | 409 `/errors/not-allowed`（Shopee 店） | no-store |
 | `API-CONV-014` | `GET /api/v1/quick-replies` | REQ-CONV-009 | `?stage=` | `{ items[{ id, title, stage, text, variants[{ lang, text }] }] }` | — | no-store |
-| `API-CONV-015` | `POST /api/v1/conversations/{id}/messages/{messageId}/retry` | REQ-CONV-005、REQ-AI-003 | — | 200 `{ message }` | 409 `/errors/conflict`（不是 failed） | 只对 `send_status=failed` 生效 |
+| `API-CONV-015` | `POST /api/v1/conversations/{id}/messages/{messageId}/retry` | REQ-CONV-005、REQ-AI-003 | — | 200 `{ message }` | 409 `/errors/conflict`（不是 failed）；403 `/errors/forbidden`（不是这个会话的处理人）；404 `/errors/not-found`（会话不可见或消息不在这个会话）；409 `/errors/not-allowed`（店铺授权失效，`code: shop_auth_expired`）；502 `/errors/platform`；504 `/errors/platform-timeout` | 只对 `send_status=failed` 生效 |
 | `API-CONV-016` | `POST /api/v1/conversations/{id}/unclaim` | REQ-CONV-012、REQ-FEISHU-003 | `{ version }` | 200 `{ id, handlingState, claimedBy, version }`：会话回到待认领、处理人为空，草稿与关联工单不变；提交后推飞书待认领卡 | 409 `/errors/conflict`（会话不是本人处理中，或版本不一致；附 `claimedBy`、`handlingState`、`version`） | 无幂等键；重复提交第二次 409 |
 | `API-CONV-017` | `GET /api/v1/shops/{id}/products` | REQ-CONV-014 | `?refresh=1`（不用缓存） | `{ items[{ productId, name, imageUrl, priceMin, priceMax, currency, stock, skus[], url }], truncated, fetchedAt }`：在售商品，每店最多 500 件，进程内缓存 10 分钟 | 409 `/errors/not-allowed`（`code: product_scope_missing` 没有商品读取权限；`shop_auth_expired`）；502 `/errors/platform`；504 `/errors/platform-timeout` | no-store |
 | `API-CONV-018` | `POST /api/v1/conversations/{id}/learning` | REQ-KB-013 | `{ messageIds[1..20], note? }`（消息须属于本会话，备注 ≤ 200 字） | 201 `{ task }`（分析中），快照选中消息与前后各 5 条、识别产品，排 `learning.analyze`；审计 `EVT:learning_submitted` | 404 `/errors/not-found`（会话不在可见范围）；422 `/errors/validation`（消息不属于本会话）；429 `/errors/rate-limited`（同一会话每分钟 5 次） | 幂等键 |
@@ -4089,7 +4090,7 @@ Agent 运行视图（`API-KB-039`）：
 
 | ID | 方法 路径 | 实现 | 请求 | 响应 | 特有错误 | 幂等 / 缓存 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `API-DASH-001` | `GET /api/v1/dashboard` | REQ-DASH-001、REQ-DASH-002、REQ-DASH-003、REQ-DASH-005 | `?range=` 或 `?from=&to=`（默认本月），可选 `&format=csv`；`&shopId=` 待实现 | 现有看板全量指标；按店对比、首响分布、热力图、AI 占比、Agent 工作量、授权健康与知识积压待实现，字段见表下 | 403 `/errors/forbidden`；422 `/errors/validation` | no-store |
+| `API-DASH-001` | `GET /api/v1/dashboard` | REQ-DASH-001、REQ-DASH-002、REQ-DASH-003、REQ-DASH-005 | `?range=` 或 `?from=&to=`（默认本月），可选 `&format=csv`；`&shopId=` 待实现 | 现有看板全量指标；按店对比、首响分布、热力图、AI 占比、Agent 工作量、授权健康与知识积压待实现，字段见表下 | 403 `/errors/forbidden`；422 `/errors/validation`；现状待确认：起止日是不存在的日期（如 2026-02-30）时格式校验放行，推断会报 500 而不是 422（没实际跑过），`API-DASH-002`、`API-DASH-007` 用同一校验，改这个接口时核对 | no-store |
 | `API-DASH-002` | `GET /api/v1/dashboard/issues` | REQ-DASH-002、REQ-DASH-005 | 范围同 `API-DASH-001`（`shopId` 待实现）；`&view=all\|handoff&categoryId=` | `{ categoryId, categoryName, total, items[] }`，按段开始时间倒序最多 100 条 | 404 `/errors/not-found`（类别不属于本商户） | no-store |
 | `API-DASH-003` | `GET /api/v1/issue-categories` | REQ-DASH-002 | — | `{ items[{ id, name, builtin, segmentCount }] }` | — | no-store |
 | `API-DASH-004` | `POST /api/v1/issue-categories` | REQ-DASH-002 | `{ name(1..20 字) }` | 201 类别，排在「其他」之前 | 409 `/errors/duplicate`（`code: category_duplicate`）；409 `/errors/not-allowed`（`code: category_quota` 已满 30 个） | 幂等键 |
@@ -4176,7 +4177,7 @@ Agent 运行视图（`API-KB-039`）：
 | `API-SET-021` | `GET /api/v1/feishu/chats` | REQ-FEISHU-002 | — | `{ chats[{ chatId, name }] }`：应用机器人所在的群，翻页取全 | 409 `/errors/not-allowed`（`code: feishu_not_connected` 或 `feishu_not_app`，群自定义机器人接法不列群）；422 `/errors/platform-credentials`（凭证已失效，接入随之标为失效）；502 `/errors/platform`；504 `/errors/platform-timeout` | no-store |
 | `API-SET-022` | `POST /api/v1/feishu/targets` | REQ-FEISHU-002 | `{ shopId: uuid\|null, chatId? }`（应用接法）或 `{ shopId, name, webhookUrl?, secret? }`（自定义机器人，修改时地址与密钥不填则沿用）；`shopId` 为空即默认群 | 200 同 `API-SET-017`；同一范围已有群时替换；应用接法按飞书返回的群列表校验并取群名；审计 `EVT:feishu_target_saved` | 422 `/errors/validation`（机器人不在这个群里、地址不是飞书或 Lark 的机器人地址、缺群名、地址或签名密钥）；404 `/errors/not-found`（店铺不属于本商户）；409 `/errors/not-allowed`（还没连飞书） | 幂等 |
 | `API-SET-023` | `DELETE /api/v1/feishu/targets/{id}` | REQ-FEISHU-002 | — | 200 同 `API-SET-017`；默认群被清除，或店铺改回跟随默认群；审计 `EVT:feishu_target_removed` | 404 `/errors/not-found` | 重复删除返回 404 |
-| `API-SET-024` | `POST /api/v1/feishu/targets/{id}/test` | REQ-FEISHU-002 | — | 200 `{ ok, stub, imageUpload: ok\|failed\|skipped, imageError? }`：同步发一张测试卡片并记一行投递记录（`kind = test`）；应用接法先上传一张测试图片，失败只写进卡片与 `imageError`；审计 `EVT:feishu_test_sent` | 422 `/errors/platform-credentials`；502 `/errors/platform`（签名不对、机器人不在群里等，`detail` 带飞书的原因）；504 `/errors/platform-timeout`；404 `/errors/not-found` | 不重试；前端超时 40 秒 |
+| `API-SET-024` | `POST /api/v1/feishu/targets/{id}/test` | REQ-FEISHU-002 | — | 200 `{ ok, stub, imageUpload: ok\|failed\|skipped, imageError? }`：同步发一张测试卡片并记一行投递记录（`kind = test`）；应用接法先上传一张测试图片，失败只写进卡片与 `imageError`；审计 `EVT:feishu_test_sent` | 422 `/errors/platform-credentials`；502 `/errors/platform`（签名不对、机器人不在群里等，`detail` 带飞书的原因）；504 `/errors/platform-timeout`；404 `/errors/not-found`；409 `/errors/not-allowed`（还没连飞书，`code: feishu_not_connected`）；403 `/errors/forbidden`（不是管理员） | 不重试；前端超时 40 秒 |
 | `API-NOTIF-001` | `GET /api/v1/notifications` | REQ-NOTIF-001 | `?type=all\|conversation\|ticket\|shop\|usage&cursor=` | `{ items[{ id, type, title, body, link, createdAt, readAt }], unread }` | — | no-store |
 | `API-NOTIF-002` | `POST /api/v1/notifications/read` | REQ-NOTIF-001 | `{ ids[] }` 或 `{ all: true }` | 200 `{ unread }` | — | 幂等 |
 | `API-NAV-001` | `GET /api/v1/nav-summary` | REQ-CONV-002、REQ-TKT-004、REQ-NOTIF-001 | — | `{ counts{ queue, ai, mine, team, done }（与 `API-CONV-001` 同口径，员工的 team 只计平台后台处理的会话）, ticketsBadge(6 小时内到期 + 已超时), shopsAttention（需处理的店数，仅管理员，与 `/shops` 的「需处理」同一判定）, unreadNotifications }` | — | no-store；前端 10 秒轮询 |
@@ -6838,6 +6839,9 @@ flowchart LR
 | 延迟 | 飞书卡片（`feishu.send`） | 会话进入待认领到卡片发出 P95 < 30 秒：AI 总结与补译文并行，各 ≤ 6 秒，每张图片上传 ≤ 12 秒，发送 ≤ 10 秒 |
 | 容错 | 飞书卡片发送 | 连不上、超时、限流时退避重试 5 次，起步 30 秒；凭证、权限、机器人不在群里、签名错误直接记失败 |
 | 容错 | 影子回复译文（`draft.translate`） | 出稿后异步翻译，失败重试 1 次，仍失败只显示原文，影子回复不受影响 |
+| 容错 | 出稿候选判分（TypeSafe Jev） | 每类一次请求，3 秒超时；超时、拒绝、网络出错或返回不完整时该类沿用基础检索，不重试 |
+| 容错 | 出稿转人工（`draft.generate`） | 辅助与自动模式不出稿时转人工并记原因：非文本或命中关键词时不占用量，模型出错或超时、要求转人工、置信度低于阈值时退回预占的 1 次 |
+| 容错 | 按卡建工单（自动模式） | 回复发出后建「内部确认」工单，建单出错只记错误日志，照样转人工 |
 | 延迟 | 出稿与飞书构卡等常见问题记录 | 出稿与飞书构卡前最多等 4 秒，只等 20 秒内收到、还在拉取的记录 |
 | 容错 | 常见问题记录拉取（`shopee.bundle`） | 超时与 5xx 退避重试 4 次；授权失效、无权限、参数错、查不到直接记取不到；拉取中超过 10 分钟按取不到显示 |
 | 延迟 | Shopee 发视频（`message.video_send`） | 视频传到 Shopee 后等平台处理 ≤ 120 秒，每 3 秒查一次；2026-10-20 生产实测 6.2 MB 视频约 15 秒处理完；任务不自动重试，失败后客服点重试 |
@@ -6855,6 +6859,7 @@ flowchart LR
 | 容量 | 出稿并发 | `draft.generate` 全局并发 20，单商户并发 5（防一家商户占满） |
 | 容量 | 知识库 | 每商户 ≤ 500 份资料、≤ 50 个分类；单文件 ≤ 20 MB；`knowledge.ingest` 全局并发 4、单商户 2，单份资料入库 ≤ 20 分钟；PDF 按页拆分，单页 > 10 MB 判失败；账号检索实例数到上限时新商户的资料入库失败 |
 | 容错 | 删除资料副本（`knowledge.purge`） | 失败重试 5 次，指数退避起步 30 秒；仍失败留在删除中，由每小时的补扫重排 |
+| 容错 | 产品清单导入（`API-KB-021`） | 缺编码或名称、超长、别名过多、编码与前面的行重复的行只记行号与原因，其余行照常导入 |
 | 延迟 | 问答检索 | 向量化与查询合计 ≤ 2 秒，超时只丢掉问答一路；每路取 5 条、距离 ≤ 0.55，合并取前 6 条 |
 | 容量 | 资料整理成问答 | `knowledge.qa_extract` 单例、30 分钟过期、不重试；每批约 6,000 字，每份资料 ≤ 200 条候选，单批 AI 调用 90 秒超时 |
 | 容量 | 补检索向量 | `knowledge.qa_embed` 每 5 分钟一轮，每轮 ≤ 200 条问答、≤ 200 张经验卡，顺带补 ≤ 200 段无向量的资料分块；同时把整理中超过 30 分钟的资料、分析中超过 15 分钟的学习任务标失败 |

@@ -1,6 +1,6 @@
 {
   "flow": "FLOW-WB-PRODUCT",
-  "fingerprint": "caed0c34520f39e7",
+  "fingerprint": "ff9cf55288eef001",
   "name": "发送店铺商品",
   "steps": {
     "S1": {
