@@ -1,8 +1,8 @@
 "use client";
 
 // FLOW-VOC 对外分享网页的内容（REQ-OPS-002）：只照 VocShareView 渲染，不取数、不放 Shopilot 内部链接；能打印，「导出 PDF」走浏览器打印。
-// 汇总：突增、问题率最高的几项、买家想要的与竞品前 3、问题类别逐周表、产品、市场、遮蔽后的买家原话；跟踪专题另有每周问题率、这周比上周、场景与售前顾虑；
-// 突增专题渲染定稿的专题内容（只读）。较早生成的分享没有突增、原话等字段，对应的块不显示。
+// 汇总：突增、问题率最高的几项、买家想要的与竞品前 3、问题类别逐周表、产品、市场、遮蔽后的买家原话；跟踪专题另有每周问题率、这周比上周、场景与售前顾虑、
+// 功能口碑；月报是一个月对上个月的场景、售前顾虑、功能口碑、买家想要的与竞品；突增专题渲染定稿的专题内容（只读）。较早生成的分享没有突增、原话等字段，对应的块不显示。
 // 表格的对齐、窄屏排法和打印展开都在 share-view.css 里；表格元素上的对齐与内边距不要再写工具类。
 import { format } from "date-fns";
 import { FileDownIcon, MessageSquareTextIcon } from "lucide-react";
@@ -29,7 +29,12 @@ function useLocalTime(iso: string) {
   );
 }
 
-function change({ total, prevTotal: prev, weeks }: VocShareView): string {
+function change({ kind, total, prevTotal: prev, weeks }: VocShareView): string {
+  if (kind === "monthly") {
+    if (prev === null) return "上个月数据不足，不比较";
+    const d = prev > 0 ? Math.round(((total - prev) / prev) * 100) : null;
+    return `上个月共 ${num(prev)} 段${d === null ? "" : d > 0 ? `，多 ${d}%` : d < 0 ? `，少 ${-d}%` : "，持平"}`;
+  }
   if (prev === null) return "上一个同长时段数据不足，不比较";
   const end = weeks.at(-1)?.end;
   const duration = end ? `${vocDays(weeks[0].start, end)} 天` : `${weeks.length} 周`;
@@ -198,7 +203,7 @@ export function ShareView({ view }: { view: VocShareView }) {
               买家来问客服的会话段
             </h2>
             <p className="mt-1 text-3xl leading-tight font-semibold tracking-tight tabular-nums">{num(view.total)} 段</p>
-            {view.kind === "summary" && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{change(view)}</p>}
+            {(view.kind === "summary" || view.kind === "monthly") && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{change(view)}</p>}
           </section>
         )}
       </div>
@@ -225,6 +230,7 @@ export function ShareView({ view }: { view: VocShareView }) {
           )}
           {view.moves && <MovesSection view={view} />}
           {(view.scenes || view.concerns) && <ScenesSection view={view} />}
+          {view.features && <FeaturesSection view={view} />}
           {(view.wants || view.rivals) && <WantsSection view={view} />}
           <Section title="问题类别" note={view.weeks[0]?.end ? "按周分组，首尾两组只统计所选日期内的会话。列头是每组的起始日期。" : "每列是一周，列头是周一的日期，数字是这类问题的会话段数。"} empty={view.categories.length === 0}>
             {(id) => <WeeksTable labelledBy={id} weeks={view.weeks} nameHead="类别" rows={view.categories.map((c) => ({ name: c.name, cells: c.weekly.map((v) => ({ text: num(v) })), total: num(c.total) }))} />}
@@ -403,7 +409,37 @@ function MovesSection({ view }: { view: VocShareView }) {
   );
 }
 
-/** 买家想要的、拿来比的竞品：两列并排，窄屏上下排；括号里是上期段数 */
+/** 功能口碑：每个产品一组，问、夸、抱怨的段数；月报另写抱怨的上月段数，抱怨在涨的标出来 */
+function FeaturesSection({ view }: { view: VocShareView }) {
+  const groups = view.features ?? [];
+  return (
+    <Section title="功能口碑" note="买家每提到一个功能记一次问、夸或抱怨，一段提几个功能各记一次；没认出产品的会话不算。" empty={groups.length === 0} emptyText="这段时间买家没提到具体功能。">
+      {() => (
+        <div className="grid gap-5 sm:grid-cols-2">
+          {groups.map((g, i) => (
+            <section key={i} aria-label={g.product} className="min-w-0">
+              <h3 className="text-sm font-medium [overflow-wrap:anywhere]">{g.product}</h3>
+              <ul className="mt-2 grid gap-1 text-sm">
+                {g.rows.map((r, j) => (
+                  <li key={j} className="flex flex-wrap gap-x-2">
+                    <span className="[overflow-wrap:anywhere]">{r.name}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      问 {num(r.ask)} · 夸 {num(r.praise)} · 抱怨 {num(r.complain)}
+                      {r.complainPrev !== undefined && `（上月 ${num(r.complainPrev)}）`}
+                    </span>
+                    {r.rising && <Badge variant="destructive">抱怨在涨</Badge>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** 买家想要的、拿来比的竞品：两列并排，窄屏上下排；括号里是上期段数（跟踪专题是整个跟踪期合计，不带） */
 function WantsSection({ view }: { view: VocShareView }) {
   const wants = view.wants ?? [];
   const rivals = view.rivals ?? [];
@@ -418,7 +454,8 @@ function WantsSection({ view }: { view: VocShareView }) {
                 <li key={i} className="flex flex-wrap gap-x-2">
                   <span className="[overflow-wrap:anywhere]">{x.name}</span>
                   <span className="text-muted-foreground tabular-nums">
-                    {num(x.now)} 段（上期 {num(x.prev)}）{x.cannot && "，已确认做不到"}
+                    {num(x.now)} 段{x.prev !== undefined && `（上期 ${num(x.prev)}）`}
+                    {x.cannot && "，已确认做不到"}
                   </span>
                 </li>
               ))}
@@ -437,7 +474,8 @@ function WantsSection({ view }: { view: VocShareView }) {
                 <li key={i} className="flex flex-wrap gap-x-2">
                   <span className="[overflow-wrap:anywhere]">{x.name}</span>
                   <span className="text-muted-foreground tabular-nums">
-                    {num(x.now)} 段（上期 {num(x.prev)}）{x.aspects.length > 0 && `，比${x.aspects.join("、")}`}
+                    {num(x.now)} 段{x.prev !== undefined && `（上期 ${num(x.prev)}）`}
+                    {x.aspects.length > 0 && `，比${x.aspects.join("、")}`}
                   </span>
                 </li>
               ))}

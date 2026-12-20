@@ -23,12 +23,13 @@ import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { conflict, forbidden, notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
+import { vocTopicFacets } from "@/server/issues/facets";
 import { localDay, thisMonday, weekIndex, weeksBetween, weeksSpan } from "./calc";
 import { plusDays, topicDateWindow } from "./date-period";
 import { vocInsights } from "./insights";
 import { maskedQuotes } from "./quotes";
 import { rateOf, stateAt, weeklyRates } from "./rates";
-import { aggregate, counted, loadSegments, marketLabel, marketRefs, ordersByProduct, productRefs, rows, shippedDaily, skuIndex, vocScope, weeksBefore, type VocFilter, type VocScope } from "./service";
+import { aggregate, counted, loadSegments, marketLabel, marketRefs, ordersByProduct, productRefs, rows, shippedDaily, skuIndex, vocScope, weeksBefore, type Labeled, type VocFilter, type VocScope } from "./service";
 
 const T = schema.vocTopic;
 type TopicRow = typeof T.$inferSelect;
@@ -127,18 +128,37 @@ export function topicWeeks(row: TopicRow, tz: string, now = new Date()): VocWeek
   return weeksBetween(tz, row.fromWeek, until, VOC_TOPIC_MAX_WEEKS);
 }
 
+/** 买家拿它做什么（前 4 个场景）、售前在问（前 3 个顾虑）：kept 是已按范围与对象筛好的段；跟踪专题与月报共用 */
+export async function insightTops(scope: VocScope, kept: Labeled[], products: Awaited<ReturnType<typeof productRefs>>, now: Date) {
+  const ins = await vocInsights(scope, kept, null, products, now);
+  const sceneCount = new Map<string, number>();
+  for (const g of ins.groups) for (const x of g.rows) sceneCount.set(x.scene, (sceneCount.get(x.scene) ?? 0) + x.count);
+  const scenes = [...sceneCount]
+    .map(([code, count]) => ({ name: VOC_SCENES[code as VocSceneCode], count, share: ins.totals.sceneSegments ? count / ins.totals.sceneSegments : 0 }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 4);
+  const concerns = ins.concerns.rows
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3)
+    .map((c) => ({ name: VOC_CONCERNS[c.concern].name, count: c.count, rate: c.rate }));
+  return { scenes, concerns };
+}
+
 /** 判每周突增要往前多看几周：基线 4 周，基线里剔除突增周还要再前 4 周 */
 const STATE_LOOKBACK = 2 * VOC_SPIKE.baseline;
 
 /**
  * 专题统计：按给定范围（查看人或分享人的店铺）算；给了起止日只看与跟踪期的交集。
- * 另算报告里的几块：产品专题的逐周问题率与每周判的突增（只在按整周看时判）、这周比上周、场景、售前顾虑、遮蔽后的原话
+ * 另算报告里的几块：产品专题的逐周问题率与每周判的突增（只在按整周看时判）、这周比上周、场景、售前顾虑、
+ * 跟踪期合计的功能口碑、买家想要的与竞品、遮蔽后的原话
  */
 export async function topicStats(scope: VocScope, row: TopicRow, now = new Date(), dates: VocTopicReportQuery = {}) {
   if ((dates.from === undefined) !== (dates.to === undefined)) throw validation("开始日和结束日要一起选。", { [dates.from === undefined ? "from" : "to"]: "要一起选" });
   const window = dates.from !== undefined && dates.to !== undefined ? topicDateWindow(row, scope.tz, dates.from, dates.to, now) : null;
   const weeks = window ? window.weeks : topicWeeks(row, scope.tz, now);
-  if (weeks.length === 0) return { weeks, total: 0, weekly: [] as number[], categories: [], products: [], markets: [], moves: [] as VocMove[], scenes: [], concerns: [], quotes: [] };
+  if (weeks.length === 0)
+    return { weeks, total: 0, weekly: [] as number[], categories: [], products: [], markets: [], moves: [] as VocMove[], scenes: [], concerns: [], features: [], wants: [], rivals: [], quotes: [] };
   const span = window?.span ?? weeksSpan(weeks, scope.tz);
   const f = filterOf(row);
   // 往前多取：判每周突增要前 8 周，问题率分母要前 3 周
@@ -186,18 +206,11 @@ export async function topicStats(scope: VocScope, row: TopicRow, now = new Date(
           .slice(0, 3);
 
   const kept = segs.filter((x) => counted(x, f) && weekIndex(x.day, weeks) >= 0);
-  const ins = await vocInsights(scope, kept, null, products, now);
-  const sceneCount = new Map<string, number>();
-  for (const g of ins.groups) for (const x of g.rows) sceneCount.set(x.scene, (sceneCount.get(x.scene) ?? 0) + x.count);
-  const scenes = [...sceneCount]
-    .map(([code, count]) => ({ name: VOC_SCENES[code as VocSceneCode], count, share: ins.totals.sceneSegments ? count / ins.totals.sceneSegments : 0 }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 4);
-  const concerns = ins.concerns.rows
-    .filter((c) => c.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 3)
-    .map((c) => ({ name: VOC_CONCERNS[c.concern].name, count: c.count, rate: c.rate }));
+  const lastWeek = weeks[weeks.length - 1];
+  const [{ scenes, concerns }, facets] = await Promise.all([
+    insightTops(scope, kept, products, now),
+    vocTopicFacets(scope, { from: weeks[0].start, to: lastWeek.end ?? plusDays(lastWeek.start, 6) }, f, kept),
+  ]);
   return {
     weeks,
     total: r.total,
@@ -209,6 +222,7 @@ export async function topicStats(scope: VocScope, row: TopicRow, now = new Date(
     moves,
     scenes,
     concerns,
+    ...facets,
     quotes: await maskedQuotes(scope, kept, VOC_SHARE_QUOTES),
   };
 }
@@ -231,6 +245,9 @@ export async function vocTopicReport(ctx: MemberContext, id: string, q: VocTopic
     moves: s.moves,
     scenes: s.scenes,
     concerns: s.concerns,
+    features: s.features,
+    wants: s.wants,
+    rivals: s.rivals,
     quotes: s.quotes,
   };
 }

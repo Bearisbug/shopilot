@@ -1,7 +1,7 @@
 "use client";
 
-// 「专题与分享」页签（PAGE-VOC，FLOW-VOC）：左边是跟踪专题（列表与新建入口）和突增专题两组，右边是选中的那一份；下面是已分享的网页。
-// 选中的跟踪专题写进 URL（?topic=），突增专题写 ?report=，有 report 时右边看突增专题；都没选时默认看第一个跟踪专题；链接里的专题不存在时回到第一个并说明。
+// 「专题与分享」页签（PAGE-VOC，FLOW-VOC）：左边是跟踪专题（列表与新建入口）、突增专题和月报三组，右边是选中的那一份；下面是已分享的网页。
+// 选中的跟踪专题写进 URL（?topic=），突增专题写 ?report=，月报写 ?month=；有 month 时右边看月报，其次 report；都没选时默认看第一个跟踪专题；链接里的专题不存在时回到第一个并说明。
 // range 是顶上选的时间换成的起止日：有就只看专题和它重叠的部分，为空看整个跟踪期。
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, GlobeIcon, ListChecksIcon, PackageIcon, PlusIcon, TelescopeIcon, type LucideIcon } from "lucide-react";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import type { Me } from "@/contracts/auth";
 import type { VocOverview, VocTopic, VocTopicList, VocTopicTarget } from "@/contracts/voc";
 import { api } from "@/lib/api";
+import { MonthlyListPanel, MonthlyReportPanel, useMonthParam } from "./monthly-panel";
 import { SharesPanel } from "./shares-panel";
 import { SpikeReportPanel } from "./spike-report";
 import { SpikeReportsPanel, reportsQuery, useReportParam } from "./spike-reports-panel";
@@ -36,7 +37,8 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
   const isAdmin = me.active.role === "admin";
   const list = useQuery(topicsQuery);
   const reports = useQuery(reportsQuery);
-  const { report: reportParam, select: selectReport, clear: clearReport } = useReportParam();
+  const { report: reportParam, select: selectReportParam, clear: clearReport } = useReportParam();
+  const { month, select: selectMonthParam, clear: clearMonth } = useMonthParam();
   const [creating, setCreating] = useState(false);
   const items = list.data?.items ?? [];
   const found = items.find((t) => t.id === selected);
@@ -44,10 +46,19 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
   // 链接里的突增专题不在列表里时不显示它，回到跟踪专题并说明；列表还没到时先按链接显示
   const reportMissing = Boolean(reportParam && reports.data && !reports.data.items.some((r) => r.id === reportParam));
   const report = reportMissing ? null : reportParam;
-  // 选跟踪专题：写 topic，同时去掉 report
+  // 选跟踪专题：写 topic，同时去掉 report、month；选突增专题、月报时去掉另一个
   const pickTopic = (id: string) => {
     onSelect(id);
     if (reportParam) clearReport();
+    if (month) clearMonth();
+  };
+  const selectReport = (id: string) => {
+    if (month) clearMonth();
+    selectReportParam(id);
+  };
+  const selectMonth = (m: string) => {
+    if (reportParam) clearReport();
+    selectMonthParam(m);
   };
 
   return (
@@ -73,7 +84,7 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
                   const KindIcon = KIND_ICON[t.target.kind];
                   return (
                     <li key={t.id}>
-                      <button type="button" onClick={() => pickTopic(t.id)} aria-current={(!report && t.id === current?.id) || undefined} className={TOPIC}>
+                      <button type="button" onClick={() => pickTopic(t.id)} aria-current={(!report && !month && t.id === current?.id) || undefined} className={TOPIC}>
                         <KindIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary) group-aria-current:text-(--semantic-color-dashboard-pink-text)" />
                         <span className="flex min-w-0 flex-1 flex-col gap-1">
                           <span className="flex min-w-0 items-start gap-2">
@@ -96,12 +107,15 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
               </ul>
             )}
           </VocPanel>
-          <SpikeReportsPanel selected={report} onSelect={selectReport} />
+          <SpikeReportsPanel selected={month ? null : report} onSelect={selectReport} />
+          <MonthlyListPanel selected={month} onSelect={selectMonth} />
         </div>
         <div className="flex min-w-0 flex-col gap-3">
-          {reportMissing && <p className="text-sm text-muted-foreground">链接里的专题分析不存在或已删除{current ? `，显示的是「${current.title}」` : ""}。</p>}
-          {!report && selected && list.data && !found && current && <p className="text-sm text-muted-foreground">链接里的专题不存在或已删除，显示的是「{current.title}」。</p>}
-          {report ? (
+          {!month && reportMissing && <p className="text-sm text-muted-foreground">链接里的专题分析不存在或已删除{current ? `，显示的是「${current.title}」` : ""}。</p>}
+          {!month && !report && selected && list.data && !found && current && <p className="text-sm text-muted-foreground">链接里的专题不存在或已删除，显示的是「{current.title}」。</p>}
+          {month ? (
+            <MonthlyReportPanel key={month} month={month} />
+          ) : report ? (
             <SpikeReportPanel key={report} id={report} tz={tz} />
           ) : current ? (
             <TopicReportPanel key={current.id} id={current.id} tz={tz} range={range} onClearRange={onClearRange} onShare={onShare} />

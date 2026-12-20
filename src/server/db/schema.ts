@@ -1873,10 +1873,12 @@ export const vocShare = pgTable(
     id: id(),
     merchantId: merchantRef(),
     token: text("token").notNull().unique(),
-    kind: text("kind", { enum: ["summary", "topic", "spike"] }).notNull(),
+    kind: text("kind", { enum: ["summary", "topic", "spike", "monthly"] }).notNull(),
     title: text("title").notNull(),
     topicId: uuid("topic_id").references(() => vocTopic.id, { onDelete: "cascade" }),
     reportId: uuid("report_id").references(() => vocSpikeReport.id, { onDelete: "cascade" }),
+    /** 月报分享的月份（YYYY-MM）；内容和汇总一样存进 snapshot */
+    month: text("month"),
     /** 发给谁（产品、市场、运营团队）：只做记录 */
     recipients: text("recipients", { enum: ["product", "market", "ops"] }).array(),
     shopIds: uuid("shop_ids").array(),
@@ -1940,6 +1942,17 @@ export const vocPush = pgTable(
     pushedAt: ts("pushed_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.merchantId, t.week] })],
+);
+
+/** 买家之声月报：每月 1 日商户当地 9 点给上个月出一份（voc.weekly 顺带），一商户一月一行，保证只出、只通知一次；内容打开时按查看人的范围算 */
+export const vocMonthly = pgTable(
+  "voc_monthly",
+  {
+    merchantId: merchantRef(),
+    month: text("month").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.month] })],
 );
 
 /** 功能清单：按产品类目（product.category 的值）预置、商户可增删改名；提取时 AI 只从清单里认功能，清单外的只记名字 */

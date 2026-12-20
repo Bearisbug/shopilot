@@ -1,7 +1,7 @@
 "use client";
 
 // 一个跟踪专题的报告（FLOW-VOC、REQ-OPS-002）：逐周段数、每周问题率（产品专题）、这周比上周、买家拿它做什么、售前在问，
-// 以及问题类别、产品、市场的构成和遮蔽后的买家原话；能分享这个专题、结束跟踪。旧接口没有的新块不显示。
+// 跟踪期合计的功能口碑、买家想要的与竞品，以及问题类别、产品、市场的构成和遮蔽后的买家原话；能分享这个专题、结束跟踪。旧接口没有的新块不显示。
 // 结束跟踪走 POST /api/v1/voc/topics/{id}/stop：只有管理员或建专题的人能结束，结束后停在最后一个完整周、不能恢复。
 // 给了 range 时报告带 ?from&to，只算跟踪期里落在这段日期的部分；跟踪起止和已分享的专题网页不变。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -103,10 +103,16 @@ export function TopicReportPanel({ id, tz, range, onClearRange, onShare }: Props
           </section>
           {r.rates && r.rates.length > 0 && <RatesBlock r={r} />}
           {r.moves && <MovesBlock r={r} />}
-          {(r.scenes || r.concerns) && (
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              {r.scenes && <ScenesBlock r={r} />}
-              {r.concerns && <ConcernsBlock r={r} />}
+          {(r.scenes || r.concerns || r.features) && (
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+                {r.scenes && <ScenesBlock r={r} />}
+                {r.features && <FeaturesBlock r={r} />}
+                {r.wants && <WantsBlock r={r} />}
+                {r.concerns && <ConcernsBlock r={r} />}
+                {r.rivals && <RivalsBlock r={r} />}
+              </div>
+              {r.features && <p className="text-xs text-muted-foreground tabular-nums">以上几块是这 {r.weeks.length} 周合计。</p>}
             </div>
           )}
           {t.target.kind !== "category" && <CategoryBlock r={r} />}
@@ -341,6 +347,82 @@ function ScenesBlock({ r }: { r: VocTopicReport }) {
         </ul>
       ) : (
         <p className="text-sm text-muted-foreground">买家没说用在哪。</p>
+      )}
+    </section>
+  );
+}
+
+function FeaturesBlock({ r }: { r: VocTopicReport }) {
+  const groups = r.features ?? [];
+  const many = groups.length > 1;
+  return (
+    <section className="min-w-0" aria-label="功能口碑">
+      <h3 className="mb-2 text-sm font-semibold">功能口碑</h3>
+      {groups.length ? (
+        <div className="flex flex-col gap-3">
+          {groups.map((g) => (
+            <div key={g.product} className="min-w-0">
+              {many && <p className="mb-1 text-xs font-medium text-(--semantic-color-text-secondary) [overflow-wrap:anywhere]">{g.product}</p>}
+              <ul className="flex flex-col gap-1 text-sm">
+                {g.rows.map((x) => (
+                  <li key={x.name} className="flex flex-wrap gap-x-2">
+                    <span className="[overflow-wrap:anywhere]">{x.name}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      问 {num(x.ask)} · 夸 {num(x.praise)} · 抱怨 {num(x.complain)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">买家没提到具体功能。</p>
+      )}
+    </section>
+  );
+}
+
+function WantsBlock({ r }: { r: VocTopicReport }) {
+  const rows = r.wants ?? [];
+  return (
+    <section className="min-w-0" aria-label="买家想要的">
+      <h3 className="mb-2 text-sm font-semibold">买家想要的</h3>
+      {rows.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {rows.map((x) => (
+            <li key={x.name} className="flex flex-wrap items-center gap-x-2">
+              <span className="[overflow-wrap:anywhere]">{x.name}</span>
+              <span className="text-muted-foreground tabular-nums">{num(x.now)} 段</span>
+              {x.cannot && <Badge variant="destructive">做不到</Badge>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">买家没提产品缺的功能。</p>
+      )}
+    </section>
+  );
+}
+
+function RivalsBlock({ r }: { r: VocTopicReport }) {
+  const rows = r.rivals ?? [];
+  return (
+    <section className="min-w-0" aria-label="买家拿来比的竞品">
+      <h3 className="mb-2 text-sm font-semibold">买家拿来比的竞品</h3>
+      {rows.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {rows.map((x) => (
+            <li key={x.name} className="flex flex-wrap gap-x-2">
+              <span className="[overflow-wrap:anywhere]">{x.name}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {num(x.now)} 段{x.aspects.length > 0 && `，比${x.aspects.join("、")}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">买家没说出竞品名。</p>
       )}
     </section>
   );

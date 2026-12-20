@@ -225,6 +225,13 @@
       "when": 1797769370237,
       "tag": "0031_kb_review_gaps",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797770416014,
+      "tag": "0032_voc_monthly",
+      "breakpoints": true
     }
   ]
 }

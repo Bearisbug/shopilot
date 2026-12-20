@@ -94,7 +94,7 @@ export function AftersaleTab({ d, names, query, canManage, onEvidence }: Props) 
       </SpikePanel>
       <StructurePanel d={d} names={names} canManage={canManage} onCategory={setSub} onClusters={() => setClusters(true)} />
       <MatrixPanel d={d} names={names} onCell={setCell} />
-      <CellSheet cell={cell} d={d} names={names} onClose={() => setCell(null)} onEvidence={onEvidence} />
+      <CellSheet cell={cell} d={d} query={query} names={names} onClose={() => setCell(null)} onEvidence={onEvidence} />
       <ClusterDialog open={clusters} onOpenChange={setClusters} query={query} canManage={canManage} />
       <AppealsPanel query={query} />
       <SubcategorySheet

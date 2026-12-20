@@ -1,6 +1,7 @@
 // 买家之声每周一推送（FLOW-VOC、REQ-OPS-002）：任务 voc.weekly 每小时跑一次，只在商户当地周一 VOC_PUSH_HOUR 点那一轮推上一周确认的突增；
 // voc_push 一商户一周一行，保证只推一次（手动触发 pnpm job voc.weekly 不看时间窗，但同一周仍只推一次）。
 // 站内通知一条突增一条，发给范围内有这条突增的组长与管理员；接了飞书时往默认群发一张汇总卡；确认突增那一格的段交给质检加抽。
+// 每月 1 日同一钟点那一轮顺带出上个月的月报（monthly.ts）。
 import { TZDate } from "@date-fns/tz";
 import { and, eq } from "drizzle-orm";
 import { admins, notify } from "@/server/core/notify";
@@ -11,6 +12,7 @@ import { resolveTarget, sendCard } from "@/server/feishu/deliver";
 import { addFocusSamples } from "@/server/quality/sampling";
 import { plusDays } from "./date-period";
 import { vocDigest, type VocDigest } from "./digest";
+import { monthlyMerchant } from "./monthly";
 
 /** 商户当地周一几点推 */
 export const VOC_PUSH_HOUR = 9;
@@ -19,6 +21,12 @@ export const VOC_PUSH_HOUR = 9;
 export function isPushHour(tz: string, now: Date): boolean {
   const local = new TZDate(now.getTime(), tz);
   return local.getDay() === 1 && local.getHours() === VOC_PUSH_HOUR;
+}
+
+/** 现在是不是商户当地每月 1 日 VOC_PUSH_HOUR 点那一小时（出上个月的月报） */
+export function isMonthlyHour(tz: string, now: Date): boolean {
+  const local = new TZDate(now.getTime(), tz);
+  return local.getDate() === 1 && local.getHours() === VOC_PUSH_HOUR;
 }
 
 const figure = (s: VocDigest["spikes"][number]) =>
@@ -102,21 +110,31 @@ async function pushFeishu(merchantId: string, all: VocDigest, confirmed: VocDige
   }
 }
 
-/** 任务 voc.weekly：data.force 不看时间窗，data.merchantId 只跑一个商户 */
-export async function vocWeekly(data: Record<string, unknown> = {}, now = new Date()): Promise<{ merchants: number; pushed: number }> {
+/** 任务 voc.weekly：data.force 不看时间窗（周推送和上个月的月报都跑），data.merchantId 只跑一个商户 */
+export async function vocWeekly(data: Record<string, unknown> = {}, now = new Date()): Promise<{ merchants: number; pushed: number; monthly: number }> {
   const only = typeof data.merchantId === "string" ? data.merchantId : null;
   const merchants = await db()
     .select({ id: schema.merchant.id, timezone: schema.merchant.timezone })
     .from(schema.merchant)
     .where(and(eq(schema.merchant.status, "active"), only ? eq(schema.merchant.id, only) : undefined));
   let pushed = 0;
+  let monthly = 0;
   for (const m of merchants) {
-    if (!data.force && !isPushHour(m.timezone, now)) continue;
-    try {
-      if (await pushMerchant(m, now)) pushed += 1;
-    } catch (e) {
-      console.error(JSON.stringify({ t: new Date().toISOString(), level: "error", msg: "voc weekly failed", merchantId: m.id, err: e instanceof Error ? e.stack : String(e) }));
+    const fail = (msg: string, e: unknown) => console.error(JSON.stringify({ t: new Date().toISOString(), level: "error", msg, merchantId: m.id, err: e instanceof Error ? e.stack : String(e) }));
+    if (data.force || isPushHour(m.timezone, now)) {
+      try {
+        if (await pushMerchant(m, now)) pushed += 1;
+      } catch (e) {
+        fail("voc weekly failed", e);
+      }
+    }
+    if (data.force || isMonthlyHour(m.timezone, now)) {
+      try {
+        if (await monthlyMerchant(m, now)) monthly += 1;
+      } catch (e) {
+        fail("voc monthly failed", e);
+      }
     }
   }
-  return { merchants: merchants.length, pushed };
+  return { merchants: merchants.length, pushed, monthly };
 }

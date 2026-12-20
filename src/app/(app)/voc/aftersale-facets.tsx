@@ -117,7 +117,7 @@ function SubcategoryBody({ query, categoryId, names, onEvidence }: { query: VocQ
   );
 }
 
-function SubTable({ rows, weekly }: { rows: VocSubRow[]; weekly: boolean }) {
+export function SubTable({ rows, weekly }: { rows: VocSubRow[]; weekly: boolean }) {
   const max = Math.max(0, ...rows.flatMap((r) => [r.avg, r.base]));
   return (
     <Table>

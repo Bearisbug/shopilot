@@ -1,9 +1,10 @@
-// 提取里新加的几项（二级、诉求、功能、需求、竞品、问答参考、产品档案、纠错示例）、买家之声的这几块统计、二级纠错、历史重提取。
+// 提取里新加的几项（二级、诉求、功能、需求、竞品、问答参考、产品档案、纠错示例）、买家之声的这几块统计、一格的二级拆分、跟踪专题与月报、二级纠错、历史重提取。
 // 解析与纯计算不需要数据库；其余需要 DATABASE_URL，且 AI_MODE=stub（替身按关键词抽，规则见 client.ts stubIssue）。
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ISSUE_EXTRACT_VERSION, type IssueCategory } from "@/contracts/issues";
+import { VOC_NO_PRODUCT } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
 import { can, permissionsFor } from "@/lib/permissions";
 import { effectiveLabels, normalizeCorrection } from "@/server/voc/calc";
@@ -191,7 +192,9 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
   const { provisionMerchant } = await import("@/server/merchants/provision");
   const { buildExtraction, extractIssue } = await import("./extract");
   const { createSubcategory, deleteSubcategory, featuresOf } = await import("./catalog");
-  const { vocFacets, vocMonthlyFacets, vocShareFacets } = await import("./facets");
+  const { vocCellSubcategories, vocFacets, vocMonthlyFacets, vocShareFacets, vocTopicFacets } = await import("./facets");
+  const { listVocMonthly, monthlyMerchant, monthlyView, vocMonthlyReport } = await import("@/server/voc/monthly");
+  const { createVocShare, publicVocShare } = await import("@/server/voc/shares");
   const { createReextractRun, reextractBatch, resumeReextractRun, stopReextractRun, countPending } = await import("./reextract");
   const { loadSegments, saveVocCorrection, vocSegment } = await import("@/server/voc/service");
   const { listIssueCategories } = await import("./categories");
@@ -329,6 +332,61 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
     expect(ret?.rows[0]).toMatchObject({ name: "退款", now: 1 });
     const m = await vocMonthlyFacets({ merchantId, tz: "Asia/Kuala_Lumpur", shopIds: null }, today.slice(0, 7));
     expect(m.needs[0]).toMatchObject({ verdict: "cannot", products: ["网络摄像头 C2"] });
+  });
+
+  it("一格的二级拆分：按产品与类别取，未识别产品那一格没有段；组号超出时 422", async () => {
+    const today = dayIn("Asia/Kuala_Lumpur", now);
+    const retId = (await listIssueCategories(ctx)).items.find((c) => c.name === "退换货与退款")!.id;
+    const q = { weeks: 4, from: plusDays(today, -6), to: today, categoryId: retId };
+    const b = await vocCellSubcategories(ctx, { ...q, productId });
+    expect(b).toMatchObject({ categoryId: retId, now: 1 });
+    expect(b.rows[0]).toMatchObject({ subcategoryId: refundSub, name: "退款", now: 1, base: 0 });
+    expect(await vocCellSubcategories(ctx, { ...q, productId: VOC_NO_PRODUCT })).toMatchObject({ now: 0, rows: [] });
+    await expect(vocCellSubcategories(ctx, { ...q, week: 9 })).rejects.toMatchObject({ type: "validation" });
+  });
+
+  it("跟踪专题：跟踪期合计的功能口碑、买家想要的与竞品，不带上期", async () => {
+    const today = dayIn("Asia/Kuala_Lumpur", now);
+    const scope = { merchantId, tz: "Asia/Kuala_Lumpur", shopIds: null };
+    const span = { from: plusDays(today, -6), to: today };
+    const { segs } = await loadSegments(scope, daySpan(span.from, span.to, scope.tz));
+    const t = await vocTopicFacets(scope, span, { productId }, segs);
+    expect(t.features).toEqual([{ product: "网络摄像头 C2", rows: expect.arrayContaining([{ name: "自动追踪", ask: 0, praise: 1, complain: 0 }]) }]);
+    expect(t.wants).toEqual([{ name: expect.any(String), now: 2, cannot: true }]);
+    expect(t.rivals).toEqual([{ name: "Lumio Pro", now: 2, aspects: expect.arrayContaining(["价格"]) }]);
+    expect(await vocTopicFacets(scope, span, { productId: VOC_NO_PRODUCT }, segs)).toEqual({ features: [], wants: [], rivals: [] });
+  });
+
+  it("月报：每月 1 日出上个月的，只出、只通知一次；内容带场景、功能口碑、买家想要的与竞品，可分享", async () => {
+    const scope = { merchantId, tz: "Asia/Kuala_Lumpur", shopIds: null };
+    const month = dayIn(scope.tz, now).slice(0, 7);
+    const [y, m] = month.split("-").map(Number);
+    const nextMonth = new Date(Date.UTC(y, m, 1, 3));
+    const v = await monthlyView(scope, month, nextMonth);
+    expect(v).toMatchObject({ kind: "monthly", title: "买家之声月报", total: 5 });
+    expect(v.features?.[0]).toMatchObject({ product: "网络摄像头 C2", rows: expect.arrayContaining([expect.objectContaining({ name: "自动追踪", praise: 1, complainPrev: 0, rising: false })]) });
+    expect(v.wants).toEqual([{ name: expect.any(String), now: 2, prev: 0, cannot: true }]);
+    expect(v.rivals?.[0]).toMatchObject({ name: "Lumio Pro", now: 2, prev: 0 });
+    expect(v).toHaveProperty("scenes");
+    expect(v).toHaveProperty("concerns");
+    expect(v.spikes).toBeUndefined();
+
+    // 出上个月的：只出一次，通知管理员
+    await expect(vocMonthlyReport(ctx, month)).rejects.toMatchObject({ type: "not-found" });
+    const made = await monthlyMerchant({ id: merchantId, timezone: scope.tz }, nextMonth);
+    expect(made).toMatchObject({ month, notified: 1 });
+    expect(await monthlyMerchant({ id: merchantId, timezone: scope.tz }, nextMonth)).toBeNull();
+    const notes = await db().select().from(schema.notification).where(and(eq(schema.notification.merchantId, merchantId), eq(schema.notification.event, "voc_monthly")));
+    expect(notes).toMatchObject([{ type: "voc", link: `/voc?tab=topics&month=${month}` }]);
+    expect((await listVocMonthly(ctx)).items.map((x) => x.month)).toEqual([month]);
+
+    // 分享：没出的月份 404；出了的定格成快照，公开页按月报显示
+    const last = (await monthlyMerchant({ id: merchantId, timezone: scope.tz }, now))!.month;
+    await expect(createVocShare(ctx, { kind: "monthly", title: "x", recipients: [], month: "2020-01" })).rejects.toMatchObject({ type: "not-found" });
+    const share = await createVocShare(ctx, { kind: "monthly", title: "上月月报", recipients: ["product", "market"], month: last });
+    expect(share).toMatchObject({ kind: "monthly", month: last });
+    const opened = await publicVocShare(share.url.split("/").pop()!);
+    expect(opened.state === "ok" && opened.view).toMatchObject({ kind: "monthly", title: "买家之声月报", to: ["产品团队", "市场团队"] });
   });
 
   it("汇总分享里的买家想要的与竞品：按本期段数取前几个，带上期段数，只有名称与数字", async () => {

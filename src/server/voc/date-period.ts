@@ -134,6 +134,29 @@ export function datesRange(tz: string, from: string, to: string, now = new Date(
   };
 }
 
+/** month 是 YYYY-MM：该自然月的第一天、最后一天，和上一个自然月 */
+export const monthFirst = (month: string) => `${month}-01`;
+export const monthLast = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+export const prevMonthOf = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+};
+/** 商户当地某一刻的上一个自然月 */
+export const lastMonthAt = (tz: string, at: Date) => prevMonthOf(dayIn(tz, at).slice(0, 7));
+
+/** 月报的时段：本期是这个自然月，按周一切组；上期是上一个自然月（不按同样天数往前推） */
+export function monthRange(tz: string, month: string, now = new Date()): VocRange {
+  const r = datesRange(tz, monthFirst(month), monthLast(month), now);
+  const prev = prevMonthOf(month);
+  const from = monthFirst(prev);
+  const to = monthLast(prev);
+  const span = daySpan(from, to, tz);
+  return { ...r, prev: { from, to, groups: [{ start: from, label: from.slice(5), end: to }], span }, load: spanOf(r.load, span) };
+}
+
 /** 起止日同时给了按日期，否则按最近几个完整周 */
 export function resolveRange(tz: string, q: { weeks: number; from?: string; to?: string }, now = new Date()): VocRange {
   if (q.from !== undefined || q.to !== undefined) {

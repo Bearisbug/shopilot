@@ -1,13 +1,14 @@
 // 买家之声里靠 AI 抽取的几块（FLOW-VOC、REQ-OPS-002，API-VOC-020）：产品页的功能口碑、买家要的功能、竞品，售后页的客户诉求与二级拆分，
 // 以及月报里依赖它们的部分。段、范围、纠错合并沿用买家之声的 loadSegments（同一套店铺范围与口径），这里只多读段上的抽取结果。
 import { eq, inArray } from "drizzle-orm";
-import { VOC_FACET_BASELINE_WEEKS, type VocFacets, type VocMonthlyFacets } from "@/contracts/voc-facets";
-import type { VocQuery, VocShareView } from "@/contracts/voc";
+import { VOC_FACET_BASELINE_WEEKS, type VocFacets, type VocMonthlyFacets, type VocSubBreakdown } from "@/contracts/voc-facets";
+import { VOC_REPORT_FACETS, vocDays, type VocFeatureGroup, type VocQuery, type VocRival, type VocShareView, type VocSubcategoryQuery, type VocWant } from "@/contracts/voc";
 import { ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema } from "@/server/db/client";
+import { validation } from "@/server/http/problem";
 import { counted, loadSegments, productRefs, vocScope, type Labeled, type VocFilter, type VocScope } from "@/server/voc/service";
-import { daySpan, plusDays, resolveRange } from "@/server/voc/date-period";
+import { daySpan, monthFirst, monthLast, plusDays, prevMonthOf, resolveRange } from "@/server/voc/date-period";
 import { featuresOf, productCategories, subcategoriesOf } from "./catalog";
 import { appealRows, competitorRows, featureRows, needRows, subBreakdown, type Catalog, type FacetSeg } from "./facets-calc";
 
@@ -111,25 +112,57 @@ export async function vocShareFacets(
   };
 }
 
-/** month 是 YYYY-MM：该自然月的最后一天 */
-const monthEnd = (month: string) => {
-  const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-};
-const prevMonthOf = (month: string) => {
-  const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
-};
+/** 没有段的时段：跟踪专题只看跟踪期合计、一格的二级拆分只比基线，不比上期 */
+const NONE = { from: "9999-12-31", to: "0000-01-01" };
+
+/**
+ * 一格（产品 × 问题类别）的二级拆分（API-VOC-023）：突增详情「主要集中的二级」与格子抽屉用。时段与筛选同概览，week 给了只看统计时段里的那一组；
+ * 产品按 query 的 productId（这一格的产品），基线是本期开始前 VOC_FACET_BASELINE_WEEKS 个整周
+ */
+export async function vocCellSubcategories(ctx: MemberContext, q: VocSubcategoryQuery, now = new Date()): Promise<VocSubBreakdown> {
+  const scope = vocScope(ctx);
+  const range = resolveRange(scope.tz, q, now);
+  const group = q.week === undefined ? undefined : range.weeks[q.week];
+  if (q.week !== undefined && !group) throw validation("统计时段里没有这一组，请刷新后再试。", { week: "超出统计时段" });
+  const cur = group ? { from: group.start, to: group.end ?? plusDays(group.start, 6) } : { from: range.from, to: range.to };
+  const base = { from: plusDays(cur.from, -VOC_FACET_BASELINE_WEEKS * 7), to: plusDays(cur.from, -1) };
+  const f: VocFilter = { productId: q.productId, market: q.market, categoryId: q.categoryId };
+  const [segs, subs] = await Promise.all([facetSegments(scope, { cur, prev: NONE, base }, f), subcategoriesOf(scope.merchantId)]);
+  return subBreakdown(q.categoryId, segs.cur, segs.base, subs, (vocDays(cur.from, cur.to) ?? 7) / 7, VOC_FACET_BASELINE_WEEKS);
+}
+
+/**
+ * 跟踪专题里依赖 AI 抽取的几块：跟踪期（span，起止日都含）内合计的功能口碑（段数最多的几个产品、每个产品前几个功能）、买家想要的与竞品前几项，不比上期。
+ * 和汇总分享（vocShareFacets）同一套段与清单；segs 是专题已加载、覆盖跟踪期的段，f 是专题的对象
+ */
+export async function vocTopicFacets(scope: VocScope, span: { from: string; to: string }, f: VocFilter, segs: Labeled[]): Promise<{ features: VocFeatureGroup[]; wants: VocWant[]; rivals: VocRival[] }> {
+  const [split, cat, products] = await Promise.all([facetSegments(scope, { cur: span, prev: NONE, base: NONE }, f, segs), catalog(scope.merchantId, scope), productRefs(scope.merchantId)]);
+  const productName = new Map(products.map((p) => [p.id, p.name]));
+  const weeks = (vocDays(span.from, span.to) ?? 7) / 7;
+  return {
+    features: featureRows(split.cur, [], cat, weeks)
+      .products.filter((p) => productName.has(p.productId))
+      .slice(0, VOC_REPORT_FACETS.products)
+      .map((p) => ({ product: productName.get(p.productId)!, rows: p.rows.filter((r) => r.total > 0).slice(0, VOC_REPORT_FACETS.features).map((r) => ({ name: r.name, ask: r.ask, praise: r.praise, complain: r.complain })) })),
+    wants: needRows(split.cur, [], cat, weeks)
+      .sort((a, b) => b.now - a.now || a.name.localeCompare(b.name))
+      .slice(0, VOC_REPORT_FACETS.items)
+      .map((n) => ({ name: n.name, now: n.now, cannot: n.verdict === "cannot" })),
+    rivals: competitorRows(split.cur, [], cat)
+      .slice(0, VOC_REPORT_FACETS.items)
+      .map((c) => ({ name: c.name, now: c.now, aspects: c.aspects })),
+  };
+}
 
 /**
  * 月报里依赖 AI 抽取的部分（给买家之声月报用）：month 对比上个月的功能口碑（每个产品前 limit 个功能）、买家要的功能、竞品。
- * 只有名称与数字，不带原话，可以直接放进分享出去的月报。scope 由调用方按分享人的店铺范围给
+ * 只有名称与数字，不带原话，可以直接放进分享出去的月报。scope 由调用方按分享人的店铺范围给；loaded 是调用方已加载、覆盖这两个月的段
  */
-export async function vocMonthlyFacets(scope: VocScope, month: string, limit = 5): Promise<VocMonthlyFacets> {
+export async function vocMonthlyFacets(scope: VocScope, month: string, limit = 5, loaded?: Labeled[]): Promise<VocMonthlyFacets> {
   const prevMonth = prevMonthOf(month);
-  const cur = { from: `${month}-01`, to: monthEnd(month) };
-  const prev = { from: `${prevMonth}-01`, to: monthEnd(prevMonth) };
-  const [segs, cat, products] = await Promise.all([facetSegments(scope, { cur, prev, base: prev }, {}), catalog(scope.merchantId, scope), productRefs(scope.merchantId)]);
+  const cur = { from: monthFirst(month), to: monthLast(month) };
+  const prev = { from: monthFirst(prevMonth), to: monthLast(prevMonth) };
+  const [segs, cat, products] = await Promise.all([facetSegments(scope, { cur, prev, base: prev }, {}, loaded), catalog(scope.merchantId, scope), productRefs(scope.merchantId)]);
   const weeks = (Number(cur.to.slice(8)) || 30) / 7;
   const productName = new Map(products.map((p) => [p.id, p.name]));
   const features = featureRows(segs.cur, segs.prev, cat, weeks).products;

@@ -25,6 +25,8 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.77 | REQ-OPS-002 | 判断买家要的功能「做不到」时也对照买家在问的产品档案，档案写明没有才标，没写到的仍按买家问有没有 | 功能 |
+| 2026-12-20 | v1.76 | REQ-OPS-002、API-VOC-008、API-VOC-010、API-VOC-023、API-VOC-024、API-VOC-025、PAGE-VOC | 跟踪专题加功能口碑、买家想要的与竞品，突增详情与格子抽屉按产品拆二级，每月 1 日出上个月的月报并可分享 | 功能 |
 | 2026-12-20 | v1.75 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-QA-VARIANT、FLOW-KB-QUICK、REQ-KB-011、REQ-KB-013、REQ-KB-016、REQ-KB-017、REQ-KB-018、REQ-KB-019、REQ-CONV-009、RULE-KB-006、RULE-KB-010、RULE-KB-011、RULE-KB-012、PAGE-KNOWLEDGE、API-KB-048、API-KB-049、API-KB-050、API-KB-051、API-KB-052、API-KB-053、API-KB-054 | 学习任务交客服确认并抽查，客服补语言版本，快捷回复分三级范围，产品带档案，卡步骤加话术，同题限同店合成 | 功能 |
 | 2026-12-20 | v1.74 | REQ-OPS-002、API-VOC-008、API-VOC-020、PAGE-VOC | 二级与需求、竞品接进产品页统计卡、突增专题「集中在哪」、汇总分享和原文标签，确认突增交质检加抽，纠错示例改由买家之声提供 | 功能 |
 | 2026-12-20 | v1.73 | REQ-OPS-001、PAGE-QUALITY、API-NAV-001、API-QA-001、API-QA-002、API-QA-003、API-QA-004、API-QA-005、API-QA-006、API-QA-007、API-QA-008、API-QA-009、API-QA-010、API-QA-011、API-QA-012、API-QA-013、API-QA-014、API-QA-015 | 质检按周抽，规则全量检查可辅导关闭，复核后自动出学习任务、问题清单与通知 | 功能 |
@@ -33,13 +35,6 @@
 | 2026-12-20 | v1.70 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-AI-CARD、FLOW-WB-PRODUCT、FLOW-DASHBOARD、API-CONV-004、API-CONV-007、API-CONV-015、API-SET-024、API-DASH-001 | 非功能需求补四条容错供失败分支引用，认领、发消息、重发与飞书测试卡按代码补齐错误，两处疑似缺陷记为待确认 | 文档 |
 | 2026-12-20 | v1.69 | FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-CARD-REVIEW、FLOW-AI-QUALITY、FLOW-AI-DRAFT、FLOW-AI-GENERATE、FLOW-FEISHU-CARD、FLOW-FEISHU-CLAIM、FLOW-WB-MEDIA、FLOW-WB-MEDIA-SEND、FLOW-DRAFT-COMPARE、RULE-KB-003、RULE-KB-004、RULE-KB-005、RULE-KB-006、RULE-KB-007、REQ-CONV-013 | 分支过多的六张链路卡按步骤拆成前后两张，会话学习的诊断拆成三步，改卡、学习任务审核与发图片视频补上校验失败或卡已满的分支 | 文档 |
 | 2026-12-20 | v1.68 | FLOW-AI-DRAFT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE | 出稿、发图片视频和预翻译三条链路里分支过多的步骤各拆成两步，后续步骤顺延 | 文档 |
-| 2026-12-20 | v1.67 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-FEISHU-CARD、FLOW-WB-PRODUCT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE、FLOW-TICKET-FORWARD、FLOW-DRAFT-COMPARE、FLOW-TODAY、API-KB-023、API-CONV-012、API-DASH-001、API-DASH-006 | 按代码列出链路用到的 69 个接口会返回的错误，链路卡补上对应分支，纠正两处删除接口误写的幂等和翻译超时的错误类型 | 文档 |
-| 2026-12-20 | v1.66 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-FEISHU-CARD | 链路卡的失败与并发分支补上指向非功能需求和竞态表的依据，非功能需求补资料入库与删除重试两条，竞态表补改卡期间卡被下架一条 | 文档 |
-| 2026-12-16 | v1.65 | FLOW-PRODUCT-DICT、FLOW-VOC、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductSkuBinding、API-KB-020、API-KB-022、API-KB-046、API-KB-047、API-VOC-001 | 买家之声按日期比较使用场景并追溯需求，关联商品时分清产品、颜色和系列 | 功能、缺陷修复 |
-| 2026-12-16 | v1.64 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、REQ-KB-007、REQ-OPS-002、API-KB-046、API-KB-047、API-VOC-001、ENT-ProductSkuBinding | 管理员把店铺卖家 SKU 关联到已有产品，买家之声重算历史并解释未识别的原因 | 功能、缺陷修复 |
-| 2026-12-16 | v1.63 | REQ-OPS-003、REQ-OPS-001、REQ-KB-009、REQ-CONV-003、REQ-SET-001、REQ-DASH-001、FLOW-WB-PRODUCT | 工作区突出买家与复核依据，设置与指标按组呈现，商品栏说明会话结束后仅可查看 | 界面 |
-| 2026-12-16 | v1.62 | REQ-OPS-001、REQ-KB-009、REQ-CONV-005、REQ-OPS-003 | 质检原文和复核区并排时等高，知识库审核操作靠近依据，窄屏图例、数字、弹窗与草稿按钮留足空间 | 界面 |
-| 2026-12-16 | v1.61 | FLOW-WB-PRODUCT、PAGE-WB、PAGE-SETTINGS、REQ-OPS-003 | 工作台与知识库就地切换页签，商户设置提前准备可访问的页面和资料，订单与工单筛选不等页面重新打开 | 界面 |
 
 </details>
 
@@ -2832,10 +2827,16 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：设了二级时，突增专题写「集中在哪」：突增那周段数最多的 3 个二级，对前 4 周平均每周
 - REQ-OPS-002：突增专题的建议在定稿前可改，定稿后只读
 - REQ-OPS-002：发到店外的原话遮蔽姓名、订单号、电话、邮箱和地址，店铺名不遮，不带会话链接
-- REQ-OPS-002：分享分三种，汇总在生成时定格，跟踪专题每周随数据更新，突增专题用定稿内容
+- REQ-OPS-002：分享分四种，汇总和月报在生成时定格，跟踪专题每周随数据更新，突增专题用定稿内容
 - REQ-OPS-002：分享时可记下发给产品、市场或运营团队，只做记录，不发消息
 - REQ-OPS-002：汇总分享另带突增、问题率前 5、买家想要的与竞品各前 3 和 2 条遮蔽后的原话
 - REQ-OPS-002：跟踪专题报告另带逐周问题率、这周比上周、使用场景、售前顾虑和原话
+- REQ-OPS-002：跟踪专题另带跟踪期合计的功能口碑（段数最多的 3 个产品各前 5 个功能）、买家想要的与竞品各前 5，不比上期
+- REQ-OPS-002：每月 1 日商户当地 9 点出上个月的月报，每商户每月只出一次，站内通知管理员与组长
+- REQ-OPS-002：月报是一个自然月对上一个自然月：场景、售前顾虑与问完下单的比例、功能口碑、买家想要的、竞品，以及问题类别、产品、市场的段数
+- REQ-OPS-002：月报打开时按查看人的店铺范围算；组长可分享给产品、市场团队，分享时按分享人的范围定格
+- REQ-OPS-002：突增详情写主要集中的二级：突增那周这一格段数最多的 3 个二级，对前 4 周平均每周
+- REQ-OPS-002：格子抽屉列这一格按二级拆开的段数，时段同页面，对前 4 周平均每周
 - REQ-OPS-002：这周比上周只列变化达到 15% 的类别，产品专题比问题率，其余专题比段数
 - REQ-OPS-002：原文抽屉可勾选本段消息提交会话学习，与工作台共用同一个接口
 - REQ-OPS-002：「其他」的聚类建议按 AI 问题总结做确定性分组，不调模型
@@ -2845,11 +2846,11 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：每周一商户当地 9 点判定上一周，只推送确认的突增，每商户每周只推一次
 - REQ-OPS-002：推送给范围内有这条突增的组长与管理员发站内通知，接了飞书时往默认群发汇总卡
 - REQ-OPS-002：确认突增的会话交质检加抽，只用来找问题，不算合格率
-- REQ-OPS-002：周一推送、质检加抽与纠错示例无对外 API，见 §17 内部任务 `voc.weekly`
+- REQ-OPS-002：周一推送、月报生成、质检加抽与纠错示例无对外 API，见 §17 内部任务 `voc.weekly`
 - REQ-OPS-002：问题类别分两级。二级挂在一级下，由管理员维护，每个一级最多 12 个；没设或归不进二级的段显示为「未细分」
 - REQ-OPS-002：客户诉求是买家想要店铺做什么，按固定清单每段打一个：查进度、指导使用、退款、换货、维修或保修、补发配件、优惠咨询、其他
 - REQ-OPS-002：功能清单按产品类目预置、管理员可增删。买家每提到一个功能记一次问、夸或抱怨，清单外的名字单独标出
-- REQ-OPS-002：买家要的功能按同一件事归并。只有客服在会话里明确说做不到、或问答库写了不支持时才标「做不到」，其余标「买家问有没有」
+- REQ-OPS-002：买家要的功能按同一件事归并。只有客服在会话里明确说做不到、问答库写了不支持、或买家在问的产品档案（参数、不能说的话）写明没有时才标「做不到」，其余标「买家问有没有」
 - REQ-OPS-002：竞品只算买家说出名字的，同一品牌型号的不同写法归一。记比的方面和买家倾向（我们好、对方好、没结论）
 - REQ-OPS-002：二级、诉求、功能、需求、竞品与问题类别在同一次 AI 调用里抽出。提示词带最近 8 条改过类别或二级的人工纠错当示例
 - REQ-OPS-002：纠错可以改二级，二级必须属于改后的一级。只改一级时二级算「未细分」
@@ -4243,12 +4244,15 @@ erDiagram
 | `API-VOC-005` | `POST /api/v1/voc/reports` | REQ-OPS-002 | `{ key }`，判定周一条确认突增的键 | 201 草稿专题，数字与遮蔽后的原话此刻定稿 | 409 已生成过，422 不是确认的突增 | 同商户同周同键唯一 |
 | `API-VOC-006` | `GET /api/v1/voc/reports/{id}` | REQ-OPS-002 | — | 200 一份专题，带定稿快照、建议与当前成员能否修改 | 404 不存在或不在范围 | no-store |
 | `API-VOC-007` | `PATCH /api/v1/voc/reports/{id}` | REQ-OPS-002 | `{ advice?, final? }`，建议最多 8 条、每条最多 200 字 | 200 改后的专题，带 final 时转定稿 | 409 已定稿，403 不是生成人或管理员 | 幂等 |
-| `API-VOC-008` | `POST /api/v1/voc/shares` | REQ-OPS-002 | kind 取 summary、topic 或 spike，都可带发给谁 `recipients` | 201 分享记录与免登录链接 | 404 专题不存在或不在范围 | 每次生成新链接 |
+| `API-VOC-008` | `POST /api/v1/voc/shares` | REQ-OPS-002 | kind 取 summary、topic、spike 或 monthly，都可带发给谁 `recipients` | 201 分享记录与免登录链接 | 404 专题不存在或不在范围 | 每次生成新链接 |
 | `API-VOC-009` | `GET /api/v1/voc/shares` | REQ-OPS-002 | — | 200 分享列表，带类型、发给谁、打开次数与停止时间 | 403 员工无权访问 | no-store |
-| `API-VOC-010` | `GET /api/v1/voc/topics/{id}` | REQ-OPS-002 | 可带日期范围 | 200 跟踪专题报告，另带逐周问题率、这周比上周、场景、售前顾虑与原话 | 404 不存在或不在范围 | no-store |
+| `API-VOC-010` | `GET /api/v1/voc/topics/{id}` | REQ-OPS-002 | 可带日期范围 | 200 跟踪专题报告，另带逐周问题率、这周比上周、场景、售前顾虑、功能口碑、买家想要的、竞品与原话 | 404 不存在或不在范围 | no-store |
 | `API-VOC-020` | `GET /api/v1/voc/facets` | REQ-OPS-002 | 同 API-VOC-001 | 200 功能口碑、买家要的功能、竞品、客户诉求、二级拆分与清单 | 403 员工无权访问，422 筛选无效 | no-store |
 | `API-VOC-021` | `POST /api/v1/issue-categories/{id}/subcategories`、`PATCH`、`DELETE /api/v1/issue-subcategories/{id}` | REQ-OPS-002 | `{ name }`（1..20 字） | 201 新二级，200 改名后的二级，200 删除时改为未细分的段数 | 404 不存在，409 同名或满 12 个，422 名称无效 | 新增带幂等键 |
 | `API-VOC-022` | `POST /api/v1/feature-catalog`、`PATCH`、`DELETE /api/v1/feature-catalog/{id}` | REQ-OPS-002 | 新增 `{ category, name }`，改名 `{ name }` | 201 新功能，200 改名后的功能，204 已删除 | 404 不存在，409 同类目同名，422 名称无效 | 新增带幂等键 |
+| `API-VOC-023` | `GET /api/v1/voc/subcategories` | REQ-OPS-002 | 同 API-VOC-001，另带 `categoryId`（必填）、可带第几组 `week`；`productId` 是这一格的产品 | 200 这一格的二级拆分 `{ categoryId, now, rows }` | 403 员工无权访问，422 筛选无效或组号超出 | no-store |
+| `API-VOC-024` | `GET /api/v1/voc/monthly` | REQ-OPS-002 | — | 200 已出的月报 `{ items[{ month, createdAt }] }`，新的在前，最多 12 个 | 403 员工无权访问 | no-store |
+| `API-VOC-025` | `GET /api/v1/voc/monthly/{month}` | REQ-OPS-002 | `month` 为 YYYY-MM | 200 月报内容，结构同分享网页 `kind: monthly` | 403 员工无权访问，404 这个月还没出 | no-store |
 | `API-KB-029` | `GET /api/v1/knowledge/cards` | REQ-KB-011、REQ-KB-013 | `?status=&stage=&productId=<id>\|none&market=&q=&unseen=1&sample=1&cursor=&limit=`（`q` 匹配标题、调用条件与步骤正文；`unseen=1` 只列 Agent 改过、还没人看过的卡，不限状态；`sample=1` 只列客服确认发布、被抽中的卡，没看过的在前） | `{ items[经验卡视图], counts{ published, archived }, unseenCount, sample{ confirmed, sampled, unseen }, nextCursor }`，按更新时间倒序；`unseenCount` 只数已发布的卡 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-030` | `POST /api/v1/knowledge/cards` | REQ-KB-011 | 卡内容（字段与上限见表下） | 201 `{ card }`（已发布，第 1 版），同步向量化，失败也照常发布；审计 `EVT:knowledge_card_created` | 422 `/errors/validation`（产品或问答不属于本商户、跳转步号不对）；409 `/errors/not-allowed`（`code: card_quota`，满 2,000 张） | 幂等键 |
 | `API-KB-031` | `GET /api/v1/knowledge/cards/{id}` | REQ-KB-011、REQ-KB-014 | — | `{ card, versions[{ version, snapshot, author: member\|agent, memberName, learningTaskId, note, benefits?, retest?, seenByName, seenAt, createdAt }], reviews[{ taskId, createdAt, status, result, reason, version? }] }`，版本倒序最多 50 个，体检记录倒序最多 10 次 | 404 `/errors/not-found` | no-store |
@@ -4682,11 +4686,13 @@ Agent 运行视图（`API-KB-039`）：
 - **API-VOC-008** 发给谁 `recipients` 可多选产品、市场、运营团队，不能重复，只记在分享上；汇总的结束日已占用 `to`，所以不叫 `to`
   - 突增专题分享带 `reportId`，公开页显示定稿内容、建议与负责团队
   - 汇总分享另定格突增、问题率前 5、买家想要的 `wants` 与竞品 `rivals` 各前 3 和 2 条遮蔽后的原话，跟踪专题分享每次打开重算
+  - 月报分享带 `month`，只能分享已出的月份（否则 404），内容按分享人的范围算好后定格进快照，之后和汇总分享一样按范围判是否停止
   - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation
 - **API-VOC-009** 每条分享带类型、发给谁、打开次数、最近打开时间与停止时间
   - 错误：403 /errors/forbidden
 - **API-VOC-010** 产品专题另带每类问题的逐周问题率与当周突增状态
   - 这周比上周只列变化达到 15% 的类别，场景与售前顾虑列前几项，原话已遮蔽
+  - 功能口碑 `features` 按产品分组（问、夸、抱怨），买家想要的 `wants` 与竞品 `rivals` 只带段数，都是跟踪期合计，不带上期
   - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation
 - 本节接口的 403 都带 `code: voc_forbidden`，员工调用一律拒绝
 - `API-CONV-018` 也是买家之声原文抽屉的提交会话学习入口，权限与可见范围不变
@@ -4710,13 +4716,21 @@ Agent 运行视图（`API-KB-039`）：
   - `needSegments`、`competitorSegments` 是本期提到需求、竞品的段数，一段提几个只算一次，供产品页统计卡用
   - `canManage` 表示当前成员能维护二级和功能清单
   - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-VOC-023** 一格（产品 × 问题类别）的二级拆分，突增详情「主要集中的二级」与格子抽屉用；范围、纠错合并同 API-VOC-001
+  - 给了 `week` 只看统计时段里的那一组，否则整个时段；未识别产品那一格用 `productId=none`，整列不给 `productId`
+  - 基线是本期开始前 4 个整周，行的排法与「未细分」同 `API-VOC-020` 的 `subcategories`
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-VOC-024**、**API-VOC-025** 月报由 `voc.weekly` 每月 1 日生成，接口只列与打开，不能手动生成
+  - 月报内容：`periodLabel` 写本月与对比的上月，`prevTotal` 是上个自然月的段数；带场景、售前顾虑、功能口碑（最多 10 个产品各前 5 个功能，抱怨带上月数与在涨）、买家想要的前 10、竞品前 5、2 条遮蔽原话，不带突增与问题率前 5
+  - 错误：403 /errors/forbidden、404 /errors/not-found
 - **API-VOC-021** 管理员（`reception.manage`）维护二级。删除后段上的二级与纠错里改成它的二级置空，不重新提取
   - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/duplicate、409 /errors/not-allowed、422 /errors/validation
 - **API-VOC-022** 管理员维护功能清单。改名后已提取的段按功能编号显示新名字，删除后这些段的提及算清单外
   - 某个在用类目没有功能时，读取或提取前按类目名匹配预置组补齐。把一个类目删空会重新放回预置
   - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/duplicate、422 /errors/validation
 - 提取输出 JSON 增加 `subcategory`、`appeal`、`features[]`、`needs[]`、`competitors[]`，上限分别为 6、3、3 项
-  - 需求的 `verdict` 为 `cannot` 时还要 `basis` 为 `agent` 或 `qa`，否则按 `unknown` 写库
+  - 需求的 `verdict` 为 `cannot` 时还要 `basis` 为 `agent`、`qa` 或 `profile`，否则按 `unknown` 写库
+  - 提示词带买家在问的产品（商品卡、订单商品、买家文字，最多 3 个）填了的档案：参数、不能说的话与应该怎么说、卖点；写明档案没写到的不算做不到
   - 提示词带问答库里与买家原话至少命中两个关键词的前 3 条已发布问答，以及最近 40 个需求名和竞品名供 AI 沿用
 - 历史重提取由脚本 `pnpm issues:reextract` 建运行，交给 `issue.reextract` 每批 50 段，默认每秒 2 段
   - 只挑提取版本不是当前版本的段。停止后等当前一批做完，接着跑从游标继续，重置游标会再试失败的段
@@ -4745,10 +4759,11 @@ Agent 运行视图（`API-KB-039`）：
 | 竞品 voc_competitor | 商户、归并键唯一 | 竞品名、归并键、其他写法、最近出现时间 | 经办团队 |
 | 重提取运行 issue_reextract_run | 每次运行一行 | 商户、起止时刻、状态、游标、成功与失败数、完成时间 | 内部运维 |
 | 专题 voc_topic | 按商户、专题编号区分 | 标题、产品或类别或市场、起始周、创建人和时间、停止时间 | 经办团队 |
-| 分享 voc_share | 每次生成唯一链接 | 类型分汇总、跟踪专题、突增专题，存汇总快照或专题编号 `topic_id` 或突增专题编号 `report_id`，另存发给谁 `recipients`、店铺范围、创建人、创建和撤销时间、查看次数和最近查看时间 | 持有效链接只能看脱敏内容与遮蔽后的原话 |
+| 分享 voc_share | 每次生成唯一链接 | 类型分汇总、跟踪专题、突增专题、月报，存汇总与月报快照或专题编号 `topic_id` 或突增专题编号 `report_id`，月报另存月份 `month`，另存发给谁 `recipients`、店铺范围、创建人、创建和撤销时间、查看次数和最近查看时间 | 持有效链接只能看脱敏内容与遮蔽后的原话 |
 | 类别归属团队 voc_category_team | 每个问题类别至多一条，管理员改过才有 | 归属团队 product、market、ops 或 cs，改的人与时间；没有这一行时按类别名给默认团队 | 经办团队 |
 | 突增专题 voc_spike_report | 商户、判定周、突增键组合唯一 | 类别、产品、负责团队、标题、状态 draft 或 final、建议、定稿快照、生成人的店铺范围、生成人、生成与定稿时间 | 经办团队，定稿内容可经分享对外 |
 | 周推送 voc_push | 商户、判定周组成主键 | 推送时间与推了哪些突增键；有这一行就不再推 | 内部记录 |
+| 月报 voc_monthly | 商户、月份（YYYY-MM）组成主键 | 生成时间；有这一行就不再出、不再通知，内容打开时现算 | 内部记录 |
 
 ### 9.1 租户与账号
 
@@ -4983,7 +4998,7 @@ Agent 运行视图（`API-KB-039`）：
 | 账单类别 | `kind` | `billing_statement.kind` | enum | 是 | `subscription` / `topup` / `overage` | — | — |
 | 账单状态 | `status` | `billing_statement.status` | enum | 是 | `paid` / `failed`（模拟支付，创建即终态） | — | — |
 | 账单开票资料 | `invoiceInfo` | `billing_statement.invoice_info` | jsonb | 否 | 生成账单时商户开票资料的快照；之后改资料不影响已生成账单 | — | 高 |
-| 通知事件 | `event` | `notification_rule.event` | enum | 是 | `unclaimed_timeout` / `handoff` / `auth_expiring` / `shop_disconnected` / `platform_metric_low` / `ticket_due_soon` / `ticket_overdue` / `ticket_assigned` / `usage_threshold` / `agent_autoapply_paused`（迁移 0018 起）/ `quality_rule_hit` / `quality_result` / `quality_ai_issue`（质检，本轮起）/ `voc_spike` / `knowledge_review`（学习任务交给确认人、客服确认发布的卡下架时通知该客服） | — | — |
+| 通知事件 | `event` | `notification_rule.event` | enum | 是 | `unclaimed_timeout` / `handoff` / `auth_expiring` / `shop_disconnected` / `platform_metric_low` / `ticket_due_soon` / `ticket_overdue` / `ticket_assigned` / `usage_threshold` / `agent_autoapply_paused`（迁移 0018 起）/ `quality_rule_hit` / `quality_result` / `quality_ai_issue`（质检，本轮起）/ `voc_spike` / `voc_monthly`（每月 1 日月报已出）/ `knowledge_review`（学习任务交给确认人、客服确认发布的卡下架时通知该客服） | — | — |
 | 通知类型 | `type` | `notification.type` | enum | 是 | `conversation` / `ticket` / `shop` / `usage` / `team` / `voc` | — | — |
 | 通知去重键 | — | `notification.dedupe_key` | text | 是 | `<event>:<对象 ID>:<阈值>`；同成员同键 10 分钟内只建一条 | — | — |
 | 审计操作人来源 | `actorSource` | `audit_log.actor_source` | enum | 是 | `page` / `system` / `webhook` | — | — |
@@ -5235,7 +5250,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-KB-051` | ✓ | ✓ | 范围 | AI 比对语言版本；员工只能比对本人负责店铺站点的语言 |
 | `API-KB-052` | — | — | 范围 | 员工补本人负责店铺站点的语言版本（RULE-KB-011）；管理员、组长用 `API-KB-016` 直接改 |
 | `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047` | ✓ | — | — | `products.manage`，只给管理员 |
-| `API-VOC-001`、`API-VOC-020` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺 |
+| `API-VOC-001`、`API-VOC-020`、`API-VOC-023`、`API-VOC-024`、`API-VOC-025` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺；月报列表全商户共用，内容按查看人范围算 |
 | `API-VOC-002`、`API-VOC-004`、`API-VOC-006`、`API-VOC-009`、`API-VOC-010` | ✓ | 范围 | — | 同 `API-VOC-001`，组长只看负责店铺的数据、专题与分享 |
 | `API-VOC-005`、`API-VOC-008` | ✓ | 范围 | — | 生成突增专题和分享只给组长与管理员，组长只能用负责店铺的数据 |
 | `API-VOC-007` | ✓ | 本人 | — | 改建议和定稿限管理员与生成这份专题的组长 |
@@ -6831,7 +6846,7 @@ sequenceDiagram
 | `PAGE-INVOICES` | `/orders/invoices` | 管理员、组长、员工 | `API-INV-003`、`API-INV-004`、`API-INV-005` | 退信已建工单 |
 | `PAGE-TODAY` | `/today` | 管理员、组长、员工 | `API-DASH-008`、`API-DASH-009` | 五块版式按角色切换，样本不足 10 显示「数据不足」，详见表下「今日看板与数据页」 |
 | `PAGE-DASHBOARD` | `/dashboard`（`?tab=`、`?range=` 或 `?from=&to=`、`&shopId=`） | 管理员、组长 | `API-DASH-001`、`API-DASH-002`、`API-DASH-003`、`API-DASH-004`、`API-DASH-005`、`API-DASH-006`、`API-DASH-007`、`API-KB-045` | 原「看板」改名「数据」已实现；8 个主题页签与店铺筛选排第二批待实现，详见表下 |
-| `PAGE-VOC` | `/voc`，页签 `?tab=product \| market \| aftersale \| topics`，选中突增 `&spike=` | 管理员、组长 | `API-VOC-001`、`API-VOC-002`、`API-VOC-003`、`API-VOC-004`、`API-VOC-005`、`API-VOC-006`、`API-VOC-007`、`API-VOC-008`、`API-VOC-009`、`API-VOC-010`、`API-CONV-018` | 区块顺序见表下「买家之声页」；组长没分配店铺时显示专门空状态 |
+| `PAGE-VOC` | `/voc`，页签 `?tab=product \| market \| aftersale \| topics`，选中突增 `&spike=` | 管理员、组长 | `API-VOC-001`、`API-VOC-002`、`API-VOC-003`、`API-VOC-004`、`API-VOC-005`、`API-VOC-006`、`API-VOC-007`、`API-VOC-008`、`API-VOC-009`、`API-VOC-010`、`API-VOC-023`、`API-VOC-024`、`API-VOC-025`、`API-CONV-018` | 区块顺序见表下「买家之声页」；组长没分配店铺时显示专门空状态 |
 | `PAGE-VOC-SHARE` | `/voc-share/<token>` | 公开，持有效链接 | — | 链接不存在、分享已停止时只说明原因 |
 | `PAGE-QUALITY` | `/quality`（`?tab=review \| hits \| overview \| mine \| rules`、`&view=`、`&weeks=`、`&sample=`） | 管理员、组长；员工只有「我的质检」 | `API-QA-001`、`API-QA-002`、`API-QA-003`、`API-QA-004`、`API-QA-005`、`API-QA-006`、`API-QA-007`、`API-QA-008`、`API-QA-009`、`API-QA-010`、`API-QA-011`、`API-QA-012`、`API-QA-013`、`API-QA-014`、`API-QA-015` | 页签带待复核数与未关闭命中数；还没抽到、都复核完、本周没有命中各有空态；命中卡片可展开原文；概览样本不足时「AI 对人工」写区间重叠、分不出高低；员工的命中卡给「觉得判错了？告诉组长」 |
 | `PAGE-RECEPTION` | `/reception` | 管理员 | `API-RCP-001`、`API-RCP-002` | Shopee 店 auto 置灰附原因 |
@@ -7202,14 +7217,18 @@ sequenceDiagram
 - 市场页点场景打开「X 用在 Y」抽屉，列本期段数、占比与前期和该场景的需求
 - 场景抽屉可切「看全部类目的这个场景」，每条需求带在涨、涉及产品和一句原话
 - 市场页的活动与咨询突增只列交给市场的突增，带详情
-- 专题与分享依次为跟踪专题、突增专题、已分享网页，突增专题没有时写组长生成后出现在这里
+- 专题与分享依次为跟踪专题、突增专题、月报、已分享网页，突增专题没有时写组长生成后出现在这里，月报没有时写每月 1 日出上个月的
+- 选中的月报写 `?month=YYYY-MM`，与 `?topic=`、`?report=` 互斥；右边显示和分享网页相同的内容，带「分享」，默认发给产品、市场团队
+- 跟踪专题报告在场景、售前在问旁边列功能口碑、买家想要的与竞品，写明是跟踪期合计
+- 突增详情在同类目对比之后写主要集中的二级，没设二级或都没细分时不写
+- 格子抽屉在指标之后列「按二级拆开」，都没细分时写一句说明
 - 突增专题打开后可改建议、定稿和分享，定稿后只读
 - 分享对话框先选发给谁，再预览分享内容，分享列表显示发给谁
 - 原文抽屉的会话详情里可勾选本段消息、附备注，提交会话学习
 - 原文抽屉的标签在类别后写二级，未细分的段只写类别
 - `?spike=<类别:产品>` 打开负责那一页并选中这条突增，产品团队进产品页，市场团队进市场页，其余进售后
 - 侧栏「买家之声」入口挂最近整周确认的突增条数，没有确认突增时不挂
-- 公开分享页 `PAGE-VOC-SHARE` 按类型展示汇总、跟踪专题或突增专题，原话已遮蔽
+- 公开分享页 `PAGE-VOC-SHARE` 按类型展示汇总、跟踪专题、突增专题或月报，原话已遮蔽；月报与跟踪专题另有功能口碑一块
 
 侧栏（按 [roles.md](roles.md)）：今日看板（入口开放后才显示）、工作台（子项：待认领、AI 草稿、我处理中、他人处理中、已结束）、工单（徽标 = 6 小时内到期 + 已超时）、订单与开票对全部角色显示；数据（原看板）对管理员、组长显示；接待设置对管理员、组长显示（组长只有知识库标签）；店铺与连接、团队与权限、用量与套餐、商户设置只对管理员显示。今日看板入口开放后，登录后管理员、组长默认进 `/today`，员工仍进 `/wb`；开放前（2026-12-02 起，等 Vin 定完今日看板的待定项）全部角色都进 `/wb`，`/today` 仍可按地址打开；新注册商户进 `/shops/connect`。
 
@@ -7528,7 +7547,7 @@ flowchart LR
 | `learning.escalate` | 每小时第 12 分 | 单实例；满 2 个工作日没处理的待审核任务转给组长，审计 `EVT:learning_escalated` | 5 分钟 | 下轮补 | 同上 |
 | `card.review` | 每天 19:40 UTC | 单实例；每商户 ≤ 10 张卡，建体检任务后排 `learning.analyze` | 10 分钟 | 不重试，第二天再体检；同一张卡一天只建一个任务 | 同上 |
 | `ai.quality_weekly` | 每周一 00:30 UTC | 单实例；逐商户算上一周并判断是否暂停 | 10 分钟 | 不重试；重跑覆盖同一周，已暂停的不重复通知 | 同上 |
-| `voc.weekly` | 每小时；商户当地周一 9 点那一轮判定上一周 | 单实例；逐商户只推确认的突增，同时把这些会话段交质检加抽 | 10 分钟 | 不重试；`voc_push` 已有该商户该周的行就跳过，每商户每周只推一次 | 同上 |
+| `voc.weekly` | 每小时；商户当地周一 9 点那一轮判定上一周，每月 1 日 9 点那一轮出上个月的月报 | 单实例；逐商户只推确认的突增，同时把这些会话段交质检加抽；月报只写一行并通知管理员与组长 | 10 分钟 | 不重试；`voc_push` 已有该商户该周的行就跳过，每商户每周只推一次；`voc_monthly` 已有该商户该月的行就跳过，周推送失败不影响月报 | 同上 |
 | `learning.analyze` | `API-CONV-018`、`learning.pick`、`card.review`、`API-KB-042` | `singletonKey = 任务 ID`；并发 2 | 10 分钟 | 不重试，Agent 或 AI 出错记分析失败、可重新分析，不计商户出稿用量 | 同上 |
 | `draft.translate` | 影子回复落库后入队 | 并发 2 | 20 秒 | 重试 1 次，仍失败不存译文 | 同上 |
 | `order.sync` | 每小时每店；`API-ORD-003` 手动 | `singletonKey = shop_id`；每批 50 单；时间窗 ≤ 15 天（平台上限） | 5 分钟 | 重试 2 次，下轮补 | 同上 |

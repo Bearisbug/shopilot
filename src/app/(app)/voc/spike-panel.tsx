@@ -1,10 +1,11 @@
 "use client";
 
 // 突增（PAGE-VOC，FLOW-VOC）：产品、市场、售后三页共用。左边列表（确认 / 观察、整列偏高、交给谁、问题率与倍数），右边选中那条的详情：
-// 近 8 周趋势（本品、同类目其他型号平均、突增线）、同类目对比、转人工比例、「先确认 / 动作」和按钮（出专题分析、去问答库、看原文）。
+// 近 8 周趋势（本品、同类目其他型号平均、突增线）、同类目对比、主要集中的二级（API-VOC-023，突增那周）、转人工比例、「先确认 / 动作」和按钮（出专题分析、去问答库、看原文）。
 // 选中项写在 URL 的 spike 参数里，三页共用，看板与推送的「去看」直达也用它；没选时选第一条。只读概览接口的数据，不另算口径。
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BookOpenIcon, FileTextIcon, QuoteIcon, TrendingUpIcon, type LucideIcon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { BrandChart, useBrandColors } from "@/components/charts/chart";
@@ -16,6 +17,7 @@ import { VOC_SPIKE, VOC_TEAMS, VOC_TEAM_ACTION, VOC_TEAM_LABEL, type VocCategory
 import { ApiError, api, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
+import { topSubs, useCellSubs } from "./facets-lib";
 import { PanelHead, SpikeTag, VocEmpty, VocPanel } from "./voc-parts";
 import { cellName, fmtRate, handoffUp, pct, sortSpikes, useSpikeSelection, type Evidence, type VocNames } from "./voc-lib";
 import { lastFullWeek, weekEnd } from "./voc-range";
@@ -136,6 +138,14 @@ function SpikeDetail({ s, d, names, onEvidence, onReport, canManage }: { s: VocS
   const evidence = () => onEvidence({ categoryId: s.categoryId, productId: s.productId ?? undefined, week: i >= 0 ? i : undefined });
   const ho = s.handoff;
   const hoUp = handoffUp(ho);
+  // 主要集中的二级：只看突增那周、这一格（整列看全部产品），市场筛选跟着页面
+  const market = useSearchParams().get("market");
+  const weekStart = i >= 0 ? d.weeks[i].start : d.spikeWeek;
+  const subs = useCellSubs(
+    { weeks: 1, market: market && /^[A-Z]{2}$/.test(market) ? market : undefined },
+    { categoryId: s.categoryId, productId: s.productId ?? undefined, dates: weekStart ? { from: weekStart, to: weekEnd({ start: weekStart }) } : undefined },
+  );
+  const top = topSubs(subs.data);
   const report = useMutation({
     mutationFn: () => api.post<VocSpikeReport>("/api/v1/voc/reports", { key: s.key }),
     onSuccess: (r) => {
@@ -177,6 +187,12 @@ function SpikeDetail({ s, d, names, onEvidence, onReport, canManage }: { s: VocS
             {s.peers
               ? `同类目其他型号 ${fmtRate(s.peers.rate)}‰（前 ${VOC_SPIKE.baseline} 周 ${fmtRate(s.peers.base)}‰），${s.peers.up ? "也一起升了，可能是共性问题" : "没有一起升，是这个产品自己的问题"}。`
               : "同类目没有别的型号可比。"}
+          </li>
+        )}
+        {top.length > 0 && (
+          <li>
+            主要集中在：
+            {top.map((r) => `${r.name} ${num(r.now)} 段（前 ${VOC_SPIKE.baseline} 周平均每周 ${fmtRate(r.base)}）`).join("、")}。
           </li>
         )}
         {ho && (

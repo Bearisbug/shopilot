@@ -4,6 +4,13 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.67 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-AI-CARD、FLOW-FEISHU-CARD、FLOW-WB-PRODUCT、FLOW-WB-MEDIA、FLOW-WB-PRETRANSLATE、FLOW-TICKET-FORWARD、FLOW-DRAFT-COMPARE、FLOW-TODAY、API-KB-023、API-CONV-012、API-DASH-001、API-DASH-006 | 按代码列出链路用到的 69 个接口会返回的错误，链路卡补上对应分支，纠正两处删除接口误写的幂等和翻译超时的错误类型 | 文档 |
+| 2026-12-20 | v1.66 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-LEARN、FLOW-KB-CARD-REVIEW、FLOW-AI-DRAFT、FLOW-FEISHU-CARD | 链路卡的失败与并发分支补上指向非功能需求和竞态表的依据，非功能需求补资料入库与删除重试两条，竞态表补改卡期间卡被下架一条 | 文档 |
+| 2026-12-16 | v1.65 | FLOW-PRODUCT-DICT、FLOW-VOC、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductSkuBinding、API-KB-020、API-KB-022、API-KB-046、API-KB-047、API-VOC-001 | 买家之声按日期比较使用场景并追溯需求，关联商品时分清产品、颜色和系列 | 功能、缺陷修复 |
+| 2026-12-16 | v1.64 | FLOW-PRODUCT-DICT、FLOW-AI-DRAFT、REQ-KB-007、REQ-OPS-002、API-KB-046、API-KB-047、API-VOC-001、ENT-ProductSkuBinding | 管理员把店铺卖家 SKU 关联到已有产品，买家之声重算历史并解释未识别的原因 | 功能、缺陷修复 |
+| 2026-12-16 | v1.63 | REQ-OPS-003、REQ-OPS-001、REQ-KB-009、REQ-CONV-003、REQ-SET-001、REQ-DASH-001、FLOW-WB-PRODUCT | 工作区突出买家与复核依据，设置与指标按组呈现，商品栏说明会话结束后仅可查看 | 界面 |
+| 2026-12-16 | v1.62 | REQ-OPS-001、REQ-KB-009、REQ-CONV-005、REQ-OPS-003 | 质检原文和复核区并排时等高，知识库审核操作靠近依据，窄屏图例、数字、弹窗与草稿按钮留足空间 | 界面 |
+| 2026-12-16 | v1.61 | FLOW-WB-PRODUCT、PAGE-WB、PAGE-SETTINGS、REQ-OPS-003 | 工作台与知识库就地切换页签，商户设置提前准备可访问的页面和资料，订单与工单筛选不等页面重新打开 | 界面 |
 | 2026-12-16 | v1.60 | PAGE-LOGIN、PAGE-SIGNUP | 登录与注册往返时立即回应点击，卡片随表单平滑展开或收起 | 界面 |
 | 2026-12-15 | v1.59 | PAGE-SITE、PAGE-LOGIN、PAGE-SIGNUP、PAGE-WB、REQ-OPS-003、FLOW-QUALITY、FLOW-VOC、FLOW-WB-PRETRANSLATE | 登录和注册共用表单样式，工作区沿用 Ofcourt 后台主题，浮层退出时保留内容，预翻译失败后可以直接重试 | 界面 |
 | 2026-12-15 | v1.58 | PAGE-SITE、PAGE-LOGIN | 官网用滚动演示跨店对话，登录和两步验证共用居中表单 | 界面 |

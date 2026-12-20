@@ -30,6 +30,7 @@ const EVENT_TEXT: Record<NotificationRuleRow["event"], { label: string; desc: st
   usage_threshold: { label: "出稿用量跨过提醒阈值", desc: "阈值与接收人在用量与套餐里设置" },
   agent_autoapply_paused: { label: "Agent 自动改卡暂停", desc: "AI 质量周指标连续两周回落时，Agent 改卡改为先审；管理员在知识库「经验卡」页签恢复" },
   voc_spike: { label: "买家之声确认突增", desc: "每周一判定上一周，一条突增一条通知，发给范围内有这条突增的组长与管理员" },
+  voc_monthly: { label: "买家之声月报已出", desc: "每月 1 日出上个月的月报，通知管理员与组长，打开后可分享给产品、市场团队" },
   quality_rule_hit: { label: "质检：平台规则命中", desc: "客服发出的通知本人和该店组长，AI 发出的通知管理员，没人回复的通知组长" },
   quality_result: { label: "质检：复核结果要我看", desc: "组长复核确认答错且归到本人，或原样发出的 AI 草稿答错时提示客服；客服对命中提出异议时提醒组长" },
   quality_ai_issue: { label: "质检：AI 回答记进问题清单", desc: "复核确认 AI 没按知识回答时通知管理员" },

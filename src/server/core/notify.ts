@@ -17,6 +17,7 @@ const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "u
   usage_threshold: "usage",
   agent_autoapply_paused: "usage",
   voc_spike: "voc",
+  voc_monthly: "voc",
   quality_rule_hit: "team",
   quality_result: "team",
   quality_ai_issue: "team",

@@ -40,13 +40,14 @@ import { SpikeTag } from "./voc-parts";
 import { namesOf, overviewQs } from "./voc-lib";
 
 /**
- * 分享什么：当前筛选下的汇总（period 是时段，用作默认名称）、一个跟踪专题或一份突增专题；
+ * 分享什么：当前筛选下的汇总（period 是时段，用作默认名称）、一个跟踪专题、一份突增专题或一个月的月报；
  * scope 是给分享人看的一句范围说明；dated 是页面上正按日期看专题
  */
 export type ShareTarget =
   | { kind: "summary"; query: VocQuery; period: string; scope: string }
   | { kind: "topic"; topic: VocTopic; scope: string; dated: boolean }
-  | { kind: "spike"; report: VocSpikeReport };
+  | { kind: "spike"; report: VocSpikeReport }
+  | { kind: "monthly"; month: string };
 
 export async function copyLink(url: string) {
   try {
@@ -66,11 +67,11 @@ export function ShareDialog({ target, open, onOpenChange }: { target: ShareTarge
 }
 
 function defaultTitle(t: ShareTarget): string {
-  const s = t.kind === "summary" ? `买家之声 · ${t.period}` : t.kind === "topic" ? t.topic.title : t.report.title;
+  const s = t.kind === "summary" ? `买家之声 · ${t.period}` : t.kind === "topic" ? t.topic.title : t.kind === "monthly" ? `买家之声 ${t.month} 月报` : t.report.title;
   return Array.from(s).slice(0, VOC_TITLE_MAX).join("");
 }
 
-/** 默认发给谁：突增专题选负责团队（客服组长那类不预选），汇总和跟踪专题选产品、市场 */
+/** 默认发给谁：突增专题选负责团队（客服组长那类不预选），汇总、跟踪专题和月报选产品、市场 */
 function defaultTo(t: ShareTarget): VocShareTo[] {
   if (t.kind !== "spike") return ["product", "market"];
   const team = t.report.team;
@@ -100,7 +101,9 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         }
       : target.kind === "topic"
         ? { kind: "topic", title: t, recipients: to, topicId: target.topic.id }
-        : { kind: "spike", title: t, recipients: to, reportId: target.report.id };
+        : target.kind === "monthly"
+          ? { kind: "monthly", title: t, recipients: to, month: target.month }
+          : { kind: "spike", title: t, recipients: to, reportId: target.report.id };
   const check = (t: string) => {
     const r = vocShareBody.safeParse(toBody(t));
     return r.success ? undefined : (r.error.issues.find((i) => i.path[0] === "title")?.message ?? r.error.issues.find((i) => i.path[0] !== "recipients")?.message);
@@ -165,13 +168,15 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{target.kind === "summary" ? "分享汇总" : target.kind === "topic" ? "分享这个专题" : "分享这份专题分析"}</DialogTitle>
+        <DialogTitle>{target.kind === "summary" ? "分享汇总" : target.kind === "topic" ? "分享这个专题" : target.kind === "monthly" ? "分享这份月报" : "分享这份专题分析"}</DialogTitle>
         <DialogDescription>
           {target.kind === "summary"
             ? `分享的是「${target.scope}」的汇总，内容在生成时定格，之后数据变了分享网页也不变。`
             : target.kind === "topic"
               ? `分享的是专题「${target.topic.title}」（${target.scope}），对方每次打开都按最新数据重算，范围是你生成链接时负责、并且现在仍负责的店铺。${target.dated ? "分享网页显示整个跟踪期，不按页面上选的时间截取。" : ""}`
-              : `分享的是「${target.report.title}」，数字停在专题生成时，之后数据变了也不变。`}
+              : target.kind === "monthly"
+                ? `分享的是 ${target.month} 的月报，按你负责的店铺算，内容在生成链接时定格，之后纠错变了分享网页也不变。`
+                : `分享的是「${target.report.title}」，数字停在专题生成时，之后数据变了也不变。`}
         </DialogDescription>
       </DialogHeader>
       <form id="voc-share" noValidate onSubmit={submit} className="flex flex-col gap-4">
@@ -250,7 +255,13 @@ function SharePreview({ target }: { target: ShareTarget }) {
   if (target.kind === "topic")
     return (
       <p className="text-pretty">
-        专题「{target.topic.title}」的逐周段数，问题类别、产品、市场的构成{target.topic.target.kind === "product" ? "，每周问题率和这周比上周" : ""}，买家拿它做什么、售前在问什么，以及遮蔽后的买家原话。对方每次打开都是最新的数字。
+        专题「{target.topic.title}」的逐周段数，问题类别、产品、市场的构成{target.topic.target.kind === "product" ? "，每周问题率和这周比上周" : ""}，买家拿它做什么、售前在问什么，功能口碑、买家想要的和拿来比的竞品，以及遮蔽后的买家原话。对方每次打开都是最新的数字。
+      </p>
+    );
+  if (target.kind === "monthly")
+    return (
+      <p className="text-pretty">
+        {target.month} 这个月对比上个月：买家拿它做什么、售前在问什么与问完下单的比例、功能口碑、买家想要的和拿来比的竞品，问题类别、产品、市场的段数，以及遮蔽后的买家原话。只有名称与数字。
       </p>
     );
   const r = target.report;

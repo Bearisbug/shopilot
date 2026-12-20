@@ -122,10 +122,10 @@ export const perThousand = (segments: number, orders: number) => (orders >= VOC_
  * 分享网页的内容：逐项照抄数字与名称，别的字段一概不带（不含会话文字、买家、店铺、订单号、链接，也不带分享人、专题填的标题）。
  * 标题按类型固定生成；名称查不到的类别、产品不出现在分享里
  */
-export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪", spike: "买家之声突增专题" } as const;
+export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪", spike: "买家之声突增专题", monthly: "买家之声月报" } as const;
 
 /** 汇总、专题、突增专题在基础数字之外可带的内容；调用方已换成名称、原话已遮蔽 */
-type ShareExtras = Pick<VocShareView, "spikes" | "topRates" | "quotes" | "rates" | "moves" | "scenes" | "concerns" | "wants" | "rivals" | "report" | "to">;
+type ShareExtras = Pick<VocShareView, "spikes" | "topRates" | "quotes" | "rates" | "moves" | "scenes" | "concerns" | "features" | "wants" | "rivals" | "report" | "to">;
 
 export function toShareView(
   input: {
@@ -175,8 +175,14 @@ export function toShareView(
     ...(input.moves && { moves: input.moves.map((x) => ({ name: x.name, now: x.now, prev: x.prev, change: x.change, unit: x.unit })) }),
     ...(input.scenes && { scenes: input.scenes.map((x) => ({ name: x.name, count: x.count, share: x.share })) }),
     ...(input.concerns && { concerns: input.concerns.map((x) => ({ name: x.name, count: x.count, rate: x.rate })) }),
-    ...(input.wants && { wants: input.wants.map((x) => ({ name: x.name, now: x.now, prev: x.prev, cannot: x.cannot })) }),
-    ...(input.rivals && { rivals: input.rivals.map((x) => ({ name: x.name, now: x.now, prev: x.prev, aspects: [...x.aspects] })) }),
+    ...(input.features && {
+      features: input.features.map((g) => ({
+        product: g.product,
+        rows: g.rows.map((r) => ({ name: r.name, ask: r.ask, praise: r.praise, complain: r.complain, ...(r.complainPrev !== undefined && { complainPrev: r.complainPrev, rising: Boolean(r.rising) }) })),
+      })),
+    }),
+    ...(input.wants && { wants: input.wants.map((x) => ({ name: x.name, now: x.now, ...(x.prev !== undefined && { prev: x.prev }), cannot: x.cannot })) }),
+    ...(input.rivals && { rivals: input.rivals.map((x) => ({ name: x.name, now: x.now, ...(x.prev !== undefined && { prev: x.prev }), aspects: [...x.aspects] })) }),
     ...(input.report && {
       report: { snapshot: { ...input.report.snapshot, quotes: input.report.snapshot.quotes.map(quote) }, advice: [...input.report.advice], team: input.report.team, finalizedAt: input.report.finalizedAt },
     }),

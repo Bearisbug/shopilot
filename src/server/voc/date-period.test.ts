@@ -1,10 +1,10 @@
 // 买家之声的统计时段（FLOW-VOC、REQ-OPS-002、API-VOC-001）：自选起止日按商户当地日历含首尾、按周一切开，上期紧挨着且天数相同，
 // 一天只落进一组；判突增只用过完的整周；夏令时那天按一整天算；不合格的日期 422；完整周模式与改版前一致；分享白名单带上新字段。
 import { describe, expect, it } from "vitest";
-import { VOC_MAX_DAYS, vocDays, vocQuery, vocSegmentQuery, vocShareBody, vocTopicReportQuery, type VocMarketRow } from "@/contracts/voc";
+import { VOC_MAX_DAYS, vocDays, vocQuery, vocSegmentQuery, vocShareBody, vocSubcategoryQuery, vocTopicReportQuery, type VocMarketRow } from "@/contracts/voc";
 import { Problem } from "@/server/http/problem";
 import { completeWeeks, toShareView, weekIndex, weeksSpan } from "./calc";
-import { checkDates, datesRange, dayGroups, dayIn, daySpan, plusDays, rangeGroups, rangeLabel, resolveRange, spikeWeeksUntil, topicDateWindow, weeksRange } from "./date-period";
+import { checkDates, datesRange, dayGroups, dayIn, daySpan, lastMonthAt, monthLast, monthRange, plusDays, prevMonthOf, rangeGroups, rangeLabel, resolveRange, spikeWeeksUntil, topicDateWindow, weeksRange } from "./date-period";
 
 const KL = "Asia/Kuala_Lumpur";
 const NY = "America/New_York";
@@ -228,5 +228,37 @@ describe("分享白名单带上自选日期与满 7 天的下单率", () => {
     ]);
     expect(view.markets).toStrictEqual([{ label: "马来西亚", total: 7, presale: 3, presaleOrdered: 2, eligible: 2, converted: 1 }]);
     expect(JSON.stringify(view)).not.toMatch(/secret|byCategory/);
+  });
+});
+
+describe("月报的时段（monthRange）", () => {
+  it("本期是整个自然月、按周一切组，上期是上一个自然月（天数可以不同）", () => {
+    const r = monthRange(KL, "2026-11", NOW);
+    expect([r.from, r.to, r.days]).toEqual(["2026-11-01", "2026-11-30", 30]);
+    expect(r.weeks[0]).toEqual({ start: "2026-11-01", label: "11-01", end: "2026-11-01" });
+    expect(r.prev).toMatchObject({ from: "2026-10-01", to: "2026-10-31", groups: [{ start: "2026-10-01", end: "2026-10-31" }] });
+    expect(r.load.start.getTime()).toBeLessThanOrEqual(daySpan("2026-10-01", "2026-10-31", KL).start.getTime());
+    expect(monthRange(KL, "2026-03", NOW).prev).toMatchObject({ from: "2026-02-01", to: "2026-02-28" });
+  });
+  it("跨年、闰月；这个月还没过完不能出", () => {
+    expect([prevMonthOf("2027-01"), monthLast("2028-02")]).toEqual(["2026-12", "2028-02-29"]);
+    expect(() => monthRange(KL, "2026-12", NOW)).toThrow(Problem);
+  });
+  it("上个月按商户当地日期算：UTC 还在 11-30 时吉隆坡已是 12-01", () => {
+    expect(lastMonthAt(KL, new Date("2026-11-30T17:00:00Z"))).toBe("2026-11");
+    expect(lastMonthAt(NY, new Date("2026-11-30T17:00:00Z"))).toBe("2026-10");
+  });
+});
+
+describe("契约：月报分享与一格的二级拆分", () => {
+  it("月报分享要带 YYYY-MM 的月份", () => {
+    expect(vocShareBody.safeParse({ kind: "monthly", title: "11 月", month: "2026-11" }).success).toBe(true);
+    expect(vocShareBody.safeParse({ kind: "monthly", title: "11 月", month: "2026-13" }).success).toBe(false);
+    expect(vocShareBody.safeParse({ kind: "monthly", title: "11 月" }).success).toBe(false);
+  });
+  it("二级拆分必须带类别，可带第几组", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    expect(vocSubcategoryQuery.parse({ categoryId: id, week: "2" })).toMatchObject({ categoryId: id, week: 2 });
+    expect(vocSubcategoryQuery.safeParse({}).success).toBe(false);
   });
 });

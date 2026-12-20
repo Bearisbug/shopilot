@@ -265,6 +265,9 @@ describe("买家之声接口的权限", () => {
       "teams/route.ts": ["PUT"],
       "reports/route.ts": ["GET", "POST"],
       "reports/[id]/route.ts": ["GET", "PATCH"],
+      "subcategories/route.ts": ["GET"],
+      "monthly/route.ts": ["GET"],
+      "monthly/[month]/route.ts": ["GET"],
     };
     const files = (await readdir(dir, { recursive: true }))
       .map((f) => f.split(path.sep).join("/"))

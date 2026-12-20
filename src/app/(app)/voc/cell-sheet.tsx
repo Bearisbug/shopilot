@@ -1,19 +1,21 @@
 "use client";
 
 // 格子抽屉（PAGE-VOC，FLOW-VOC）：售后页矩阵或问题率前几位里点一格（产品 × 问题类别），先看这一格的问题率、前 4 周、去重会话、平均每周发货与是否突增，
-// 再进原文抽屉看会话。只读概览接口的数据。
+// 再看这一格按二级拆开（API-VOC-023，时段同页面），最后进原文抽屉看会话。指标只读概览接口的数据。
 import { QuoteIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { VOC_MIN_ORDERS, VOC_NO_PRODUCT, VOC_SPIKE, type VocOverview } from "@/contracts/voc";
+import { VOC_MIN_ORDERS, VOC_NO_PRODUCT, VOC_SPIKE, type VocOverview, type VocQuery } from "@/contracts/voc";
 import { num } from "../dashboard/dashboard-lib";
+import { SubTable } from "./aftersale-facets";
+import { useCellSubs } from "./facets-lib";
 import { SpikeTag } from "./voc-parts";
 import { cellName, fmtRate, periodLabel, type Evidence, type VocNames } from "./voc-lib";
 
 /** 一格：productId 为 null 是没认出产品的那一行 */
 export type Cell = { categoryId: string; productId: string | null };
 
-type Props = { cell: Cell | null; d: VocOverview; names: VocNames; onClose: () => void; onEvidence: (e: Evidence) => void };
+type Props = { cell: Cell | null; d: VocOverview; query: VocQuery; names: VocNames; onClose: () => void; onEvidence: (e: Evidence) => void };
 
 export function CellSheet({ cell, ...rest }: Props) {
   return (
@@ -23,8 +25,9 @@ export function CellSheet({ cell, ...rest }: Props) {
   );
 }
 
-function CellBody({ cell, d, names, onClose, onEvidence }: Omit<Props, "cell"> & { cell: Cell }) {
+function CellBody({ cell, d, query, names, onClose, onEvidence }: Omit<Props, "cell"> & { cell: Cell }) {
   const { categoryId, productId } = cell;
+  const subs = useCellSubs(query, { categoryId, productId: productId ?? VOC_NO_PRODUCT });
   const row = d.products.find((p) => p.productId === productId);
   const rate = row?.rates?.[categoryId] ?? null;
   const count = row?.byCategory[categoryId] ?? 0;
@@ -73,6 +76,20 @@ function CellBody({ cell, d, names, onClose, onEvidence }: Omit<Props, "cell"> &
             </p>
           )}
         </div>
+        <section aria-label="按二级拆开" className="grid gap-2">
+          <h3 className="text-sm font-semibold">按二级拆开</h3>
+          {subs.isError ? (
+            <p className="text-sm text-muted-foreground">二级拆分没读到，稍后再打开试试。</p>
+          ) : !subs.data ? (
+            <p className="text-sm text-muted-foreground">正在读取二级拆分…</p>
+          ) : subs.data.rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">这一格没有可拆的段。</p>
+          ) : subs.data.rows.every((r) => r.subcategoryId === null) ? (
+            <p className="text-sm text-muted-foreground">这一格的段都还没细分到二级（没设二级，或归不进任何二级）。</p>
+          ) : (
+            <SubTable rows={subs.data.rows} weekly={several} />
+          )}
+        </section>
         <div>
           <Button
             size="sm"

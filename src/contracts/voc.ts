@@ -36,6 +36,10 @@ export const VOC_REPORT_QUOTES = 3;
 export const VOC_SHARE_QUOTES = 2;
 /** 汇总分享里「买家想要的」「拿来比的竞品」各列几项 */
 export const VOC_SHARE_FACETS = 3;
+/** 跟踪专题与月报：功能口碑列几个产品（月报列 monthProducts 个）、每个产品列几个功能；跟踪专题的买家想要的、竞品各列几项 */
+export const VOC_REPORT_FACETS = { products: 3, monthProducts: 10, features: 5, items: 5 } as const;
+/** 月报列表最多列几个月 */
+export const VOC_MONTHLY_LIST = 12;
 /** 突增专题建议：最多几条、每条最多几个字 */
 export const VOC_ADVICE_MAX = 8;
 export const VOC_ADVICE_CHARS = 200;
@@ -128,6 +132,12 @@ export const vocSegmentQuery = vocQueryBase
   .superRefine(checkDates);
 export type VocSegmentQuery = z.infer<typeof vocSegmentQuery>;
 
+/** 一格（产品 × 问题类别）的二级拆分：时段与筛选同概览，productId 是这一格的产品（未识别产品用 VOC_NO_PRODUCT，整列不给）；week 同 vocSegmentQuery */
+export const vocSubcategoryQuery = vocQueryBase
+  .extend({ categoryId: uuid, week: z.coerce.number().int().min(0).optional() })
+  .superRefine(checkDates);
+export type VocSubcategoryQuery = z.infer<typeof vocSubcategoryQuery>;
+
 /** 跟踪专题报告的日期筛选：只看与跟踪期重叠的日子，不给时按原来的逐周跟踪 */
 export const vocTopicReportQuery = z.object(dates).superRefine(checkDates);
 export type VocTopicReportQuery = z.infer<typeof vocTopicReportQuery>;
@@ -162,6 +172,9 @@ export const vocTopicBody = z
   .strict();
 export type VocTopicBody = z.infer<typeof vocTopicBody>;
 
+/** 月报的月份：YYYY-MM */
+export const vocMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "月份格式是 YYYY-MM");
+
 /** 发给谁：只做记录，不发消息；突增专题默认是负责团队 */
 const recipients = z
   .array(z.enum(VOC_SHARE_TO))
@@ -170,7 +183,8 @@ const recipients = z
   .default([]);
 
 /**
- * 分享：summary 是当前筛选下的汇总（分享时定格），topic 是跟踪专题（每周随数据更新），spike 是突增专题（生成时已定稿）；
+ * 分享：summary 是当前筛选下的汇总（分享时定格），topic 是跟踪专题（每周随数据更新），spike 是突增专题（生成时已定稿），
+ * monthly 是一个月的月报（分享时按分享人的范围定格）；
  * title 只在本商户的分享列表里显示，不出现在分享网页上
  */
 export const vocShareBody = z
@@ -178,6 +192,7 @@ export const vocShareBody = z
     z.object({ kind: z.literal("summary"), title, recipients, weeks, ...dates, productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(), market: market.optional() }),
     z.object({ kind: z.literal("topic"), title, recipients, topicId: uuid }),
     z.object({ kind: z.literal("spike"), title, recipients, reportId: uuid }),
+    z.object({ kind: z.literal("monthly"), title, recipients, month: vocMonth }),
   ])
   .superRefine((v, ctx) => {
     if (v.kind === "summary") checkDates(v, ctx);
@@ -367,8 +382,17 @@ export type VocTopicReport = {
   moves?: VocMove[];
   scenes?: Array<{ name: string; count: number; share: number }>;
   concerns?: Array<{ name: string; count: number; rate: number | null }>;
+  features?: VocFeatureGroup[];
+  wants?: VocWant[];
+  rivals?: VocRival[];
   quotes?: VocQuote[];
 };
+/** 功能口碑：一个产品前几个功能的问、夸、抱怨段数；月报另带抱怨的上月段数与是否在涨 */
+export type VocFeatureGroup = { product: string; rows: Array<{ name: string; ask: number; praise: number; complain: number; complainPrev?: number; rising?: boolean }> };
+/** 买家想要的：段数，cannot = 客服、问答库或产品档案明说做不到；prev 是上期段数，跟踪专题按整个跟踪期合计、不带 */
+export type VocWant = { name: string; now: number; prev?: number; cannot: boolean };
+/** 拿来比的竞品：段数、比的方面；prev 同 VocWant */
+export type VocRival = { name: string; now: number; prev?: number; aspects: string[] };
 /** 这周比上周：unit = rate 时 now、prev 是 ‰，count 时是段数 */
 export type VocMove = { categoryId: string; name: string; now: number; prev: number; change: number; unit: "rate" | "count" };
 
@@ -441,11 +465,12 @@ export type VocClusterList = { otherCount: number; items: VocClusterSuggestion[]
 
 /**
  * 分享网页上看得到的全部内容：数字与类别、产品、市场名，加上遮蔽后的买家原话；不含买家、店铺、订单号、会话链接；title 按类型固定生成，不用用户填的标题。
- * spikes、topRates、quotes 是改版后的汇总才有；topic 的 rates、moves、scenes、concerns 每次打开重算；report 是突增专题的定稿内容
+ * spikes、topRates、quotes 是改版后的汇总才有；topic 的 rates、moves、scenes、concerns、features、wants、rivals 每次打开重算；report 是突增专题的定稿内容；
+ * monthly 带场景、售前顾虑、功能口碑、买家想要的与竞品，对上个月
  */
 export type VocShareView = {
   title: string;
-  kind: "summary" | "topic" | "spike";
+  kind: VocShareKind;
   periodLabel: string;
   filterLabel: string | null;
   generatedAt: string;
@@ -463,20 +488,25 @@ export type VocShareView = {
   moves?: Array<{ name: string; now: number; prev: number; change: number; unit: "rate" | "count" }>;
   scenes?: Array<{ name: string; count: number; share: number }>;
   concerns?: Array<{ name: string; count: number; rate: number | null }>;
-  /** 买家想要的（买家要、产品没有的功能）：本期与上期段数，cannot = 客服或问答库明说做不到 */
-  wants?: Array<{ name: string; now: number; prev: number; cannot: boolean }>;
+  /** 功能口碑：跟踪专题与月报才有 */
+  features?: VocFeatureGroup[];
+  /** 买家想要的（买家要、产品没有的功能）：本期与上期段数 */
+  wants?: VocWant[];
   /** 拿来比的竞品：本期与上期段数、比的方面 */
-  rivals?: Array<{ name: string; now: number; prev: number; aspects: string[] }>;
+  rivals?: VocRival[];
   report?: { snapshot: VocReportSnapshot; advice: string[]; team: string; finalizedAt: string | null };
   /** 发给谁（分享人记下的） */
   to?: string[];
 };
+export type VocShareKind = "summary" | "topic" | "spike" | "monthly";
 export type VocShare = {
   id: string;
-  kind: "summary" | "topic" | "spike";
+  kind: VocShareKind;
   title: string;
   topicId: string | null;
   reportId?: string | null;
+  /** 月报的月份（YYYY-MM） */
+  month?: string | null;
   /** 发给谁（分享人记下的） */
   recipients?: VocShareTo[];
   url: string;
@@ -487,3 +517,5 @@ export type VocShare = {
   lastViewedAt: string | null;
 };
 export type VocShareList = { items: VocShare[] };
+/** 已出的月报：每月 1 日出上个月的，新的在前 */
+export type VocMonthlyList = { items: Array<{ month: string; createdAt: string }> };

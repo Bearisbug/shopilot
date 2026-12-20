@@ -20,7 +20,7 @@ import { num } from "../dashboard/dashboard-lib";
 import { copyLink } from "./share-dialog";
 import { CellLabel, Clip, PanelHead, STACK, VocEmpty, VocPanel } from "./voc-parts";
 
-const KIND_LABEL = { summary: "汇总", topic: "跟踪专题", spike: "突增专题" } as const;
+const KIND_LABEL = { summary: "汇总", topic: "跟踪专题", spike: "突增专题", monthly: "月报" } as const;
 /** 已分享列表的查询；页签条上预取时用同一份 */
 export const sharesQuery = { queryKey: ["voc", "shares"], queryFn: () => api.get<VocShareList>("/api/v1/voc/shares") };
 
