@@ -5,7 +5,7 @@
 import type { Me } from "@/contracts/auth";
 import { QUALITY_AI_PER_SHOP, QUALITY_PER_PERSON, QUALITY_REVIEWER_CAP } from "@/contracts/quality";
 import { KbTabList } from "@/components/knowledge/kb-tab-list";
-import { PageHeader, PageScroll } from "@/components/shell/page";
+import { HintIcon, PageHeader, PageScroll } from "@/components/shell/page";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { HitsTab } from "./hits-tab";
 import { MineTab } from "./mine-tab";
@@ -31,13 +31,16 @@ export function QualityClient({ me }: { me: Me }) {
     review: <TabCount n={summary?.todo} label="段待复核" />,
     hits: <TabCount n={summary?.openHits} label="条命中未关闭" />,
   };
+  // 抽样口径是低频说明，收进「i」；范围和「不计入考核」直接显示
   const facts = (
-    <span className="inline-flex flex-wrap gap-x-4 gap-y-1">
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>{scopeText(me)}</span>
-      <span>
-        每周一抽：每人 {QUALITY_PER_PERSON} 段、每店 AI {QUALITY_AI_PER_SHOP} 段，每位复核人每周最多 {QUALITY_REVIEWER_CAP} 段
+      <span className="inline-flex items-center gap-1">
+        首版用于辅导，不计入考核
+        <HintIcon label="抽样口径">
+          每周一抽：每人 {QUALITY_PER_PERSON} 段、每店 AI {QUALITY_AI_PER_SHOP} 段，每位复核人每周最多 {QUALITY_REVIEWER_CAP} 段
+        </HintIcon>
       </span>
-      <span>首版用于辅导，不计入考核</span>
     </span>
   );
 

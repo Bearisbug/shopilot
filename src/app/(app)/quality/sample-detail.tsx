@@ -20,6 +20,7 @@ import {
   type QualitySampleDetail,
 } from "@/contracts/quality";
 import { PlatformBadge } from "@/components/common/platform-badge";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { ErrorState } from "@/components/shell/page";
 import { Avatar } from "@/components/ui/avatar-clean";
 import { Button } from "@/components/ui/button";
@@ -146,46 +147,35 @@ export function SampleDetail({
                     </Button>
                   )}
                 </div>
-                {/* 事实和平台规则两项的结论用标签，色调与列表里的复核标签一致：答错、确认违规是红，答对是绿，其余中性 */}
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm">
-                  <dt className="text-muted-foreground">事实</dt>
-                  <dd>
+                {/* 事实和平台规则两项的结论用标签，色调与列表里的复核标签一致：答错、确认违规是红，答对是绿，其余中性。
+                    短的几项并成属性块，说明和改进动作是长文本，各占一整行 */}
+                <PropGrid cols={3}>
+                  <Prop label="事实">
                     <Tag tone={d.review.fact === "incorrect" ? "error" : d.review.fact === "correct" ? "success" : "neutral"}>{REVIEW_FACT_LABEL[d.review.fact]}</Tag>
-                  </dd>
-                  {d.review.attribution && (
-                    <>
-                      <dt className="text-muted-foreground">归属</dt>
-                      <dd>{ATTRIBUTION_LABEL[d.review.attribution]}</dd>
-                    </>
-                  )}
+                  </Prop>
+                  {d.review.attribution && <Prop label="归属">{ATTRIBUTION_LABEL[d.review.attribution]}</Prop>}
                   {d.review.rule && (
-                    <>
-                      <dt className="text-muted-foreground">平台规则</dt>
-                      <dd>
-                        <Tag tone={d.review.rule === "confirmed" ? "error" : "neutral"}>{REVIEW_RULE_LABEL[d.review.rule]}</Tag>
-                      </dd>
-                    </>
+                    <Prop label="平台规则">
+                      <Tag tone={d.review.rule === "confirmed" ? "error" : "neutral"}>{REVIEW_RULE_LABEL[d.review.rule]}</Tag>
+                    </Prop>
                   )}
+                  <Prop label="复核人">
+                    <span className="flex flex-wrap gap-x-2">
+                      <span>{d.review.reviewerName}</span>
+                      <span className="text-muted-foreground tabular-nums">{inTz(d.review.reviewedAt, tz, "yyyy-MM-dd HH:mm")}</span>
+                    </span>
+                  </Prop>
                   {d.review.note && (
-                    <>
-                      <dt className="text-muted-foreground">说明</dt>
-                      <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{d.review.note}</dd>
-                    </>
+                    <Prop label="说明" wide>
+                      <span className="whitespace-pre-wrap">{d.review.note}</span>
+                    </Prop>
                   )}
                   {d.followUp && d.review.attribution === d.followUp.attribution && (
-                    <>
-                      <dt className="text-muted-foreground">改进动作</dt>
-                      <dd>
-                        <FollowUpText f={d.followUp} />
-                      </dd>
-                    </>
+                    <Prop label="改进动作" wide>
+                      <FollowUpText f={d.followUp} />
+                    </Prop>
                   )}
-                  <dt className="text-muted-foreground">复核人</dt>
-                  <dd className="flex flex-wrap gap-x-3">
-                    <span>{d.review.reviewerName}</span>
-                    <span className="text-muted-foreground tabular-nums">{inTz(d.review.reviewedAt, tz, "yyyy-MM-dd HH:mm")}</span>
-                  </dd>
-                </dl>
+                </PropGrid>
                 {!d.canReview && d.cannotReviewReason && <CannotReview>{d.cannotReviewReason}</CannotReview>}
               </section>
             ) : (
@@ -278,23 +268,17 @@ function SampleHead({ d, tz, titleRef }: { d: QualitySampleDetail; tz: string; t
           {d.buyerName}
         </span>
       </h2>
-      <p className="col-span-full flex flex-wrap gap-x-4 gap-y-1 pt-1.5 text-sm @lg:col-span-1 @lg:col-start-2">
-        <span className="font-medium">
-          <span className="font-normal text-muted-foreground">{d.subject === "ai" ? "被抽对象：" : "被抽客服："}</span>
-          {subjectName(d)}
-        </span>
-        {d.replySource && (
-          <span className="font-medium">
-            <span className="font-normal text-muted-foreground">被检查的回复：</span>
-            {REPLY_SOURCE_LABEL[d.replySource]}
-          </span>
-        )}
-        <span className="font-medium tabular-nums">
-          <span className="font-normal text-muted-foreground">会话段 </span>
+      {/* 被抽的是谁、检查哪句回复、会话段起止并成一组属性块，标签在上、值在下，窄了降成两列、一列 */}
+      <PropGrid cols={3} className="col-span-full pt-2 @lg:col-span-1 @lg:col-start-2">
+        <Prop label={d.subject === "ai" ? "被抽对象" : "被抽客服"}>
+          <span className="font-medium">{subjectName(d)}</span>
+        </Prop>
+        {d.replySource && <Prop label="被检查的回复">{REPLY_SOURCE_LABEL[d.replySource]}</Prop>}
+        <Prop label="会话段" numeric>
           {inTz(d.segmentStartedAt, tz, "MM-dd HH:mm")} 至 {inTz(d.segmentEndedAt, tz, "MM-dd HH:mm")}
-        </span>
-        {d.segmentEndReason && END_REASON[d.segmentEndReason] && <span className="text-muted-foreground">{END_REASON[d.segmentEndReason]}</span>}
-      </p>
+          {d.segmentEndReason && END_REASON[d.segmentEndReason] && <span className="block type-note">{END_REASON[d.segmentEndReason]}</span>}
+        </Prop>
+      </PropGrid>
       {d.source === "focus" && (
         <p className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-sm text-muted-foreground @lg:col-span-1 @lg:col-start-2">
           <SourceTag item={d} />
@@ -340,7 +324,7 @@ function CannotReview({ children }: { children: React.ReactNode }) {
 function RulesBlock({ hits, tz }: { hits: QualityRuleHit[]; tz: string }) {
   return (
     <section className="grid content-start gap-3" aria-label="平台规则（程序判定）">
-      <SectionHeader level={3} icon={ShieldCheckIcon} hue="orange" title="平台规则（程序判定）" description="程序按 4 条规则检查整段会话，不经过 AI" />
+      <SectionHeader level={3} icon={ShieldCheckIcon} hue="orange" title="平台规则（程序判定）" hint="程序按 4 条规则检查整段会话，不经过 AI" />
       {hits.length === 0 ? (
         <p className="flex items-center gap-1.5 text-sm">
           <CircleCheckIcon aria-hidden className="size-4 shrink-0 text-(--console-text-success)" />
@@ -392,7 +376,7 @@ function FactBlock({ id, fact }: { id: string; fact: QualityFact }) {
 
   return (
     <section className="grid content-start gap-3" aria-label="事实正确（AI 初判）">
-      <SectionHeader level={3} icon={SparklesIcon} hue="purple" title="事实正确（AI 初判）" description="AI 对照已发布的问答判断，结论以复核为准">
+      <SectionHeader level={3} icon={SparklesIcon} hue="purple" title="事实正确（AI 初判）" hint="AI 对照已发布的问答判断，结论以复核为准">
         <FactTag status={fact.status} verdict={fact.verdict} confidence={fact.confidence} />
       </SectionHeader>
       {fact.status === "checked" ? (
@@ -438,7 +422,7 @@ function DetailSkeleton() {
           <Skeleton className={cn(skeletonBar, "row-span-2 size-10 rounded-full")} />
           <Skeleton className={cn(skeletonBar, "h-5 w-40 max-w-full")} />
           <Skeleton className={cn(skeletonBar, "col-start-2 h-7 w-48 max-w-full")} />
-          <Skeleton className={cn(skeletonBar, "col-span-full mt-1.5 h-5 w-72 max-w-full @lg:col-span-1 @lg:col-start-2")} />
+          <Skeleton className={cn(skeletonBar, "col-span-full mt-2 h-14 w-full max-w-md @lg:col-span-1 @lg:col-start-2")} />
         </div>
         <div className={COLUMNS}>
           <div className={TRANSCRIPT} aria-hidden>

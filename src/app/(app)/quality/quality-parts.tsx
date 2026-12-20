@@ -34,6 +34,7 @@ import {
   type QualitySampleItem,
   type QualitySummary,
 } from "@/contracts/quality";
+import { HintIcon } from "@/components/shell/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
@@ -102,12 +103,13 @@ export function IconChip({ icon: Icon, hue }: { icon: LucideIcon; hue?: Hue }) {
   );
 }
 
-/** 区块标题：图标、标题、一行说明，右侧放这一块的操作或状态 */
+/** 区块标题：图标、标题、一行说明，右侧放这一块的操作或状态；低频的口径解释放 hint，以标题旁「i」的悬停提示给出 */
 export function SectionHeader({
   icon,
   hue,
   title,
   description,
+  hint,
   level = 2,
   children,
 }: {
@@ -115,6 +117,7 @@ export function SectionHeader({
   hue?: Hue;
   title: string;
   description?: string;
+  hint?: React.ReactNode;
   level?: 2 | 3;
   children?: React.ReactNode;
 }) {
@@ -124,7 +127,10 @@ export function SectionHeader({
       <div className="flex min-w-0 items-start gap-2.5">
         {icon && <IconChip icon={icon} hue={hue} />}
         <div className="min-w-0">
-          <Heading className="text-base leading-6 font-semibold">{title}</Heading>
+          <Heading className="type-section-title flex items-center gap-1.5 leading-6">
+            {title}
+            {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+          </Heading>
           {description && <p className="mt-0.5 text-xs text-pretty text-muted-foreground">{description}</p>}
         </div>
       </div>
@@ -168,7 +174,7 @@ export function Tag({ children, tone = "neutral", className }: { children: React
     <span
       className={cn(
         "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs font-medium whitespace-nowrap",
-        tone === "neutral" && "inset-ring inset-ring-border",
+        tone === "neutral" && "bg-well text-muted-foreground forced-colors:outline",
         tone === "error" && "bg-(--semantic-color-feedback-error-soft) text-(--console-text-error)",
         tone === "warn" && "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)",
         tone === "success" && "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)",
