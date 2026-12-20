@@ -393,7 +393,7 @@ function FactBlock({ id, fact }: { id: string; fact: QualityFact }) {
   return (
     <section className="grid content-start gap-3" aria-label="事实正确（AI 初判）">
       <SectionHeader level={3} icon={SparklesIcon} hue="purple" title="事实正确（AI 初判）" description="AI 对照已发布的问答判断，结论以复核为准">
-        <FactTag status={fact.status} verdict={fact.verdict} />
+        <FactTag status={fact.status} verdict={fact.verdict} confidence={fact.confidence} />
       </SectionHeader>
       {fact.status === "checked" ? (
         <>

@@ -21,6 +21,8 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-20 | DESIGN v1.79。新增 `TC-QA-010` 至 `TC-QA-012`，核对全量 AI 初判的起点、幂等、版本重判与每天上限，没抽到的不合格初判列表与本月用量，以及初判拿不准进重点抽查、样本沿用全量初判。 | 实现会话 |
+| 2026-12-20 | DESIGN v1.78。新增 `TC-OPS-090` 至 `TC-OPS-093`，核对订单同步带回发货时间、回填任务可估算可重跑、问题率按发货那天计和缺发货时间的占比、每周一飞书突增推送默认关。`TC-OPS-079` 前置补打开该开关，`TC-FEISHU-001`、§3「连上飞书替身」改写为三个开关。 | 实现会话 |
 | 2026-12-20 | 按 DESIGN v1.75 新增 `TC-KB-104` 至 `TC-KB-123`：知识库按角色分页签与待审核五组、底栏知识库徽标；学习任务交提交人或段的首个认领人确认、交给组长与不该有这张卡要选原因、满 2 个工作日转组长、组长抽查与下架通知确认人、Agent 每天最多挑 10 段并合成同题；经验卡「结束」分支、话术中文释义、跳步跟着改、改前改后与步骤标记、按步骤正文搜索、员工只读卡包；客服补语言版本；产品档案与每日同步、出稿带档案；快捷回复三级范围、使用次数与闲置、从卡步骤加成快捷回复、工作台「/」排序。`TC-PERM-009` 废弃，被 `TC-PERM-012` 取代（员工能打开学习任务列表，只含交给自己的）；`TC-KB-067` 废弃，被 `TC-KB-107` 取代（新卡交提交人确认）；`TC-KB-070` 废弃，被 `TC-KB-122` 取代（客服手里的新卡由组长收回发布或不发布）；`TC-KB-046` 废弃，被 `TC-KB-123` 取代（员工可读产品清单）。原位更新 `TC-KB-066` 第 2 步提示文字，`TC-KB-068` 第 6 步、`TC-KB-071` 第 4 步、`TC-KB-072` 第 7 步、`TC-KB-075` 第 3–4 步、`TC-KB-076` 第 5 步改到「待审核」，`TC-CONV-035` 前置与 `TC-CONV-067` 第 1 步改在知识库「快捷回复」新增。`TC-KB-107` 替换 `TC-KB-067` 列入冒烟集；§3 加学习任务确认与 Agent 挑段函数（`mtask`、`confirmpub`、`sampledhit`、`pickseg`），`q` 可写的范围加三类；§2 加「出稿按产品档案措辞」不测项。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.76、v1.77。新增 `TC-OPS-088`、`TC-OPS-089`，核对跟踪专题的功能口碑、买家想要的与竞品，突增详情与格子抽屉按产品拆二级，以及月报的生成、查看与分享；「做不到」对照产品档案只改提取提示词，由单元测试覆盖，不另设用例。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.74。新增 `TC-OPS-087`，核对二级与需求、竞品接进产品页统计卡、突增专题「集中在哪」、汇总分享和原文标签，以及确认突增交质检加抽。 | 实现会话 |
@@ -279,7 +281,7 @@
   - 「固定为工作时间外」：同页把今天的「周X 工作」开关关掉，点「保存」。
   - 「新注册商户」：在未登录的浏览器按 `TC-AUTH-001` 第 1–2 步注册，邮箱用一个未注册的 `<名字>@demo.test`，密码 `Signup-Test-01`，商户名自拟。用例写「新注册一个商户」即指这一步。
   - 「模拟器发消息」：打开模拟器，选指定店铺与买家（用例写「新买家」时点「新建买家」），在买家输入框发出文字；推送日志新增一条，HTTP 状态 200（TikTok 新买家的第一条消息另有一条 `type 13` 新会话推送，共两条）。
-  - 「连上飞书替身」：先执行「curl 会话」，再 `login owner@demo.test`，`api owner@demo.test -X PUT $B/api/v1/feishu -d '{"method":"app","appId":"cli_demo12345678","appSecret":"good-secret-123"}'`，`api owner@demo.test -X POST $B/api/v1/feishu/targets -d '{"shopId":null,"chatId":"oc_stub_service"}'`，两次都 `HTTP 200`；之后 Demo Store 用飞书应用接法，默认群「Shopilot 客服群（替身）」，两个推送开关都开。
+  - 「连上飞书替身」：先执行「curl 会话」，再 `login owner@demo.test`，`api owner@demo.test -X PUT $B/api/v1/feishu -d '{"method":"app","appId":"cli_demo12345678","appSecret":"good-secret-123"}'`，`api owner@demo.test -X POST $B/api/v1/feishu/targets -d '{"shopId":null,"chatId":"oc_stub_service"}'`，两次都 `HTTP 200`；之后 Demo Store 用飞书应用接法，默认群「Shopilot 客服群（替身）」，待认领的两个推送开关都开，每周一买家之声突增推送关。
   - 清除故障注入：`PUT /api/mock/sim/faults` 同一组 `{ platform, shopId, category }` 带 `mode: "off"`（`DELETE` 不生效）。
   - 「curl 会话」：在终端先执行下面的函数定义，`login <邮箱> [密码]` 返回 200 即取到 cookie（不给密码时用种子密码）；之后 `api <邮箱> <curl 参数>` 发请求，输出末行为 `HTTP <状态码>`。本轮结束删除临时目录。这些函数在 bash 下执行；在 zsh 下先执行 `setopt SH_WORD_SPLIT`，否则 `kbclear` 等函数里多个 ID 不分词、会反复请求被限流。
 
@@ -1411,7 +1413,7 @@ where c.id = '<会话>';
 
 #### `TC-PERM-009` 经验卡与学习审核只给管理员、组长，三种角色都能提交学习（已废弃） — 对应 `REQ-KB-011`、`REQ-KB-013`、`REQ-PERM-001` · 级别: 回归 · 执行者: 皆可
 
-已废弃，被 `TC-PERM-012` 取代：v1.7x-kb 起员工能打开学习任务列表（`API-KB-038`），返回 200、只含交给自己确认的和自己处理过、转走的任务，第 1 步的第三个请求不再是 403。
+已废弃，被 `TC-PERM-012` 取代：v1.75 起员工能打开学习任务列表（`API-KB-038`），返回 200、只含交给自己确认的和自己处理过、转走的任务，第 1 步的第三个请求不再是 403。
 
 前置：基线；`login owner@demo.test`、`login lead@demo.test`、`login agent2@demo.test`；`cardclear`；`cardk` 记为 K；`X=$(newbuyer shopee 220001 "Perm A")`；`say $X "你好"`；记 Shopilot 会话 ID 为 C、买家那条消息 ID 为 MSG；取一个 Demo TikTok MY 的会话 ID 为 C2（Mei Lin 不负责这家店）。
 
@@ -4499,6 +4501,46 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 后置：删除测试商户。
 
+#### `TC-QA-010` 全量 AI 初判：只判开判之后的段、同一段只判一次 — 对应 `REQ-OPS-001` · 级别: 回归 · 执行者: AI
+
+前置：独立开发库 `AI_MODE=stub`、`KNOWLEDGE_MODE=stub`，商户时区为吉隆坡，已发布问答「运费多少钱？」答「运费 5 元，3 天送达」。商户今天第一次跑全量初判。没被抽中的买家会话段：昨天结束的一段客服回「运费 8 元」；今天结束满 1 小时的三段，客服分别回「运费 8 元」「运费 5 元」「好的，马上帮您发货」；10 分钟前结束的一段；一段达人会话。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 跑一次 `quality.sweep`，查 `quality_judge_start` 与 `quality_judgement` | 开判时刻是今天 0 点（吉隆坡）；今天满 1 小时的三段各有一行：不合格、置信度 0.8；合格、0.9；合格、0.55。昨天的段、10 分钟前的段、达人会话都没有行 |
+| 2 | 查 `quality_judge_day` 今天这一行 | 段数 3、调用次数 3，替身的 token 都是 0 |
+| 3 | 再跑一次 | 没有新行，今天的段数仍是 3 |
+| 4 | 把「运费 5 元」那段的 `version` 改成比当前小 1，再跑一次 | 这段按当前版本重判一次，段数变成 4 |
+| 5 | 把今天的段数改成 3,000，再造一段结束满 1 小时的段，跑一次 | 新段没有初判；第二天那轮才判它 |
+
+后置：删除测试商户。
+
+#### `TC-QA-011` 没抽到的不合格初判与本月用量 — 对应 `REQ-OPS-001` · 级别: 回归 · 执行者: 皆可
+
+前置：先执行 `TC-QA-010` 第 1 步。组长负责这家店。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 组长打开 `/quality` 的「概览」，选这段所在的周 | 第四个数是「没抽到的不合格初判 1」，说明写「只统计趋势，不通知人、不进合格率」，带「看是哪几段」 |
+| 2 | 点「看是哪几段」 | 页面滚到同名面板，列出这段：买家、店铺、客服姓名、置信度 80%、回复「运费 8 元」、AI 的理由；「打开会话」在新标签页打开 `/wb/<会话>` |
+| 3 | 看面板底部的用量 | 写本月初判段数、调用次数、token、按闲时价和高峰价估的费用，以及「今天已判 N / 每天上限 3,000 段」 |
+| 4 | 看「近 4 周」表 | 这一周的「没抽到的不合格初判」是 1 |
+| 5 | 把这段补成质检样本后刷新 | 计数变 0，列表显示「这一周没有」 |
+
+后置：删除测试商户。
+
+#### `TC-QA-012` 初判拿不准进重点抽查，样本沿用全量初判 — 对应 `REQ-OPS-001` · 级别: 回归 · 执行者: AI
+
+前置：独立开发库上一周有客服甲 8 段会话（都没转过人工、没有高额订单），每段都已有当前版本的全量初判：合格、置信度 0.4。当前时间是本周一 12:00 之后，这一周还没抽过。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 跑一次 `quality.sweep`，组长打开「待复核」选「近 1 周」 | 客服甲随机 5 段；剩下 3 段带「重点抽查 · AI 初判拿不准」，详情写「初判合格，置信度 40%」 |
+| 2 | 打开任一段的详情 | 「事实正确（AI 初判）」的标签写「AI 初判合格 40%」，和全量初判一致；当天初判用量没有因这些样本增加 |
+| 3 | 打开「规则与抽样」页签 | 重点抽查一条写明三种原因轮流取，拿不准的门槛是 60% |
+
+后置：删除测试商户。
+
 #### `TC-OPS-002` 归类纠正、专题和分享撤回 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: 皆可
 
 前置：独立开发库有已分类会话，主管有负责店铺。
@@ -5279,7 +5321,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-OPS-079` 周一推送只推确认的突增且每周只推一次 — 对应 `REQ-OPS-002`、`REQ-NOTIF-001` · 级别: 回归 · 执行者: AI
 
-前置：隔离库，上一个完整周 Demo Shopee MY 有一条确认突增、一条观察中的突增，Demo TikTok TH 有一条类别不同的确认突增。商户已接飞书替身并设了默认群。记下 owner、admin2、lead、agent 四个账号的通知条数。
+前置：隔离库，上一个完整周 Demo Shopee MY 有一条确认突增、一条观察中的突增，Demo TikTok TH 有一条类别不同的确认突增。商户已接飞书替身并设了默认群，owner 在 `/settings/notify` 打开了「每周一买家之声突增推送」。记下 owner、admin2、lead、agent 四个账号的通知条数。
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
@@ -5422,6 +5464,58 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 5 | 用地址打开一个还没出的月份 `?month=2020-01` | 右边说明这个月的月报还没出，不显示内容。 |
 
 后置：清理隔离数据。
+
+#### `TC-OPS-090` 订单同步带回发货时间 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：基线；模拟器为 Demo Shopee MY 新买家 B 下单（订单 O1）并推进到 SHIPPED，为 Demo TikTok MY 新买家 B2 下单（订单 O2）并推进到 IN_TRANSIT，再为 B2 下单（订单 O3）停在 AWAITING_COLLECTION。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 执行 `pnpm job order.sync` | 命令退出码为 0 |
+| 2 | `q "select external_order_id, shipped_at from \"order\" where external_order_id in ('<O1>','<O2>','<O3>')"` | O1 的 `shipped_at` 等于模拟器里 O1 推进到 SHIPPED 的时刻；O2 的等于推进到 IN_TRANSIT 的时刻；O3 为空 |
+| 3 | 模拟器把 O1 推进到 COMPLETED，再执行第 1 步 | O1 的 `shipped_at` 不变 |
+
+后置：无。
+
+#### `TC-OPS-091` 发货时间回填可先估算、分批、可重跑 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：基线；先执行 `TC-OPS-090`。把 Demo Store 已发货订单的发货时间清空：`q "update \"order\" set shipped_at = null, ship_checked_at = null where merchant_id = '$(merchantid)' and status_group in ('shipped','delivered','completed','returning')"`，记下更新的行数 N。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 执行 `pnpm job order.ship_backfill '{"dryRun":true}'` | 每家已连接的店各打一行日志，`pending` 合计为 N，`calls` 为各店 `pending` ÷ 50 向上取整，`orders` 为 0 |
+| 2 | 执行 `pnpm job order.ship_backfill` | 各店日志的 `orders` 等于 `pending`，`filled` + `missing` = `orders`；O1、O2 的 `shipped_at` 恢复成 `TC-OPS-090` 记下的时刻 |
+| 3 | `q "select count(*) from \"order\" where merchant_id = '$(merchantid)' and status_group in ('shipped','delivered','completed','returning') and ship_checked_at is null"` | 0 |
+| 4 | 再执行第 2 步 | 各店 `pending` 和 `calls` 都是 0 |
+
+后置：无。
+
+#### `TC-OPS-092` 问题率按发货那天计，注明缺发货时间的占比 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：隔离库，Demo Shopee MY 近 4 周有 100 单已完成订单都对得上产品 A；其中 97 单有发货时间，3 单没有发货时间、状态已完成；另有 1 单上上周下单、上周发货。lead@demo.test 登录。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api lead@demo.test "$B/api/v1/voc?weeks=4"`，看 `coverage` | `shipped` 为 101，`approx` 为 3 |
+| 2 | 打开 `/voc?tab=aftersale&weeks=4`，看「问题率前几位」表下的说明 | 写「3% 的发货订单（3 单）缺发货时间，按下单日计。」 |
+| 3 | 把那 3 单补上发货时间后刷新 | 这句说明不再出现 |
+| 4 | 把上周发货那单的 `platform_created_at` 改到 5 周前后刷新 | `coverage.shipped` 仍为 101：有发货时间的订单按发货那天计 |
+
+后置：清理隔离数据。
+
+#### `TC-OPS-093` 每周一飞书突增推送默认关，管理员打开后才发卡 — 对应 `REQ-OPS-002`、`REQ-FEISHU-002` · 级别: 回归 · 执行者: AI
+
+前置：同 `TC-OPS-079` 的数据，但不打开「每周一买家之声突增推送」。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | owner 打开 `/settings/notify` | 飞书一节有「每周一买家之声突增推送」，为关 |
+| 2 | 执行 `pnpm job voc.weekly '{"merchantId":"<Demo Store 的商户 ID>"}'` | 站内通知照常发出；`/dev/outbox?tab=feishu` 没有汇总卡 |
+| 3 | 删掉 `voc_push` 那一行；owner 打开该开关 | 提示「每周一买家之声突增推送已打开」；`/settings/audit` 有「飞书推送：每周一买家之声突增推送开」 |
+| 4 | 再执行第 2 步的命令 | 默认群多一张汇总卡 |
+| 5 | lead@demo.test 调 `api lead@demo.test -X PATCH $B/api/v1/feishu -d '{"notifyVocWeekly":false}'` | `HTTP 403` |
+
+后置：清理隔离数据和 `voc_push` 那一行，关掉该开关。
 
 #### `TC-OPS-012` 切换布局时收起「更多」 — 对应 `REQ-OPS-003` · 级别: 回归 · 执行者: AI · 源自缺陷 2026-12-15 桌面底栏出现后手机菜单仍覆盖页面
 
@@ -6102,7 +6196,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-KB-046` 产品清单：组长只读，员工无权（已废弃） — 对应 `REQ-KB-007` · 级别: 回归 · 执行者: 皆可
 
-已废弃，被 `TC-KB-123` 取代：v1.7x-kb 起产品清单全部成员可读（`API-KB-020`），第 3 步员工的请求返回 200，第 4 步顶部提示改了文字。
+已废弃，被 `TC-KB-123` 取代：v1.75 起产品清单全部成员可读（`API-KB-020`），第 3 步员工的请求返回 200，第 4 步顶部提示改了文字。
 
 前置：基线；`login lead@demo.test`；`login agent@demo.test`。
 
@@ -6401,7 +6495,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-KB-067` 新卡：内部测试、审核改内容、复测通过才能发布（已废弃） — 对应 `REQ-KB-013` · 级别: 冒烟 · 执行者: 皆可
 
-已废弃，被 `TC-KB-107` 取代：v1.7x-kb 起客服提交学习的新卡交给提交人确认，不进组长的列表；第 1 步「学习」页签的待审核数与第 7 步由林晓发布不再成立。
+已废弃，被 `TC-KB-107` 取代：v1.75 起客服提交学习的新卡交给提交人确认，不进组长的列表；第 1 步「学习」页签的待审核数与第 7 步由林晓发布不再成立。
 
 前置：先执行 `TC-KB-066` 第 1–3 步（不做后续步骤）；`login owner@demo.test`；浏览器以林晓登录。
 
@@ -6449,7 +6543,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-KB-070` 审核结论：已有内容覆盖、驳回、无需更新（已废弃） — 对应 `REQ-KB-013` · 级别: 回归 · 执行者: 皆可
 
-已废弃，被 `TC-KB-122` 取代：v1.7x-kb 起 F、G 这类客服提交的新卡交给提交人确认，组长在「客服确认中」只有「收回，我来发布」「不发布」，没有「驳回」「无需更新」，第 3、4 步不再成立。
+已废弃，被 `TC-KB-122` 取代：v1.75 起 F、G 这类客服提交的新卡交给提交人确认，组长在「客服确认中」只有「收回，我来发布」「不发布」，没有「驳回」「无需更新」，第 3、4 步不再成立。
 
 前置：基线；`login owner@demo.test`、`login agent2@demo.test`；`cardclear`；新建买家 Learn E、Learn F、Learn G（Demo Shopee MY），各 `say` 一句：E「设备坏了想换货」、F「设备坏了想退货」、G「设备坏了想维修」；Mei Lin 认领三个会话；浏览器以林晓登录。
 
@@ -8084,7 +8178,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | --- | --- | --- |
 | 1 | 打开 `/settings/notify`，看通知规则下方 | 有「飞书群推送」一节：两个接法单选（「飞书应用（推荐）」已选中、「群自定义机器人」）、App ID 与 App Secret 输入框、「校验并保存」；本节顶部写明本机替身模式，「开发发件箱」是链接 |
 | 2 | App ID 填 `cli_demo12345678`，App Secret 填 `bad-secret`，点「校验并保存」 | App Secret 下标红「飞书没有通过这组 App ID 与 App Secret」，焦点在 App Secret 输入框；表单下方写原因（含 `10014`）与请求编号；接口 422，`type` 为 `/errors/platform-credentials` |
-| 3 | App Secret 改填 `good-secret-123`，点「校验并保存」 | 提示校验通过；本节显示「飞书应用 cli_demo12345678」与「校验通过 · <时间>」、两个开关（都开）、「推送到哪个群」：默认群一行加 4 家店各一行；店铺行的下拉框为「跟随默认群」，下方写「不推送（还没设默认群）」 |
+| 3 | App Secret 改填 `good-secret-123`，点「校验并保存」 | 提示校验通过；本节显示「飞书应用 cli_demo12345678」与「校验通过 · <时间>」、三个开关（待认领时推送、待认领超时推送开，每周一买家之声突增推送关）、「推送到哪个群」：默认群一行加 4 家店各一行；店铺行的下拉框为「跟随默认群」，下方写「不推送（还没设默认群）」 |
 | 4 | 默认群一行的下拉框选「Shopilot 客服群（替身）」 | 提示已保存；4 个店铺行下方都写「推到默认群「Shopilot 客服群（替身）」」；默认群一行出现「发测试卡片」 |
 | 5 | Demo TikTok TH 一行的下拉框选「泰国站客服（替身）」 | 提示已保存；该行下方不再写「推到默认群」，行尾出现「发测试卡片」 |
 | 6 | `login owner@demo.test`，`api owner@demo.test $B/api/v1/feishu` | 200；`connection.method` 为 `app`、`connection.status` 为 `verified`，`defaultTarget.name` 为「Shopilot 客服群（替身）」，Demo TikTok TH 的 `target.chatId` 为 `oc_stub_th`；响应里没有 `good-secret-123` |

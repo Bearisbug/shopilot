@@ -123,19 +123,18 @@ describe("按组名额、重点抽查与金额门槛", () => {
     expect(Object.fromEntries(perGroup(picked))).toEqual({ m1: 5, "ai:s1": 3 });
   });
 
-  it("重点抽查先取金额高的、再取转过人工的，不超过上限；没有原因的不取", () => {
+  it("重点抽查按金额高、转过人工、AI 初判拿不准轮流取，不超过上限；没有原因的不取", () => {
     const list = [
       { segmentId: "a", focus: "handed_off" as const },
       { segmentId: "b", focus: null },
       { segmentId: "c", focus: "high_amount" as const },
       { segmentId: "d", focus: "handed_off" as const },
       { segmentId: "e", focus: "high_amount" as const },
+      { segmentId: "f", focus: "ai_unsure" as const },
     ];
-    const picked = pickFocus(list, 3, seeded(1));
-    expect(picked).toHaveLength(3);
-    expect(picked.slice(0, 2).map((p) => p.segmentId).sort()).toEqual(["c", "e"]);
-    expect(picked[2].focus).toBe("handed_off");
-    expect(pickFocus(list, 10, seeded(1)).map((p) => p.segmentId)).not.toContain("b");
+    const picked = pickFocus(list, 4, seeded(1));
+    expect(picked.map((p) => p.focus)).toEqual(["high_amount", "handed_off", "ai_unsure", "high_amount"]);
+    expect(pickFocus(list, 10, seeded(1)).map((p) => p.segmentId).sort()).toEqual(["a", "c", "d", "e", "f"]);
     expect(pickFocus(list, 0)).toEqual([]);
   });
 

@@ -29,6 +29,8 @@ export const QUEUES = {
   "shop.backfill": { policy: "stately" as const, expireInSeconds: 1800, retryLimit: 3, retryDelay: 60 },
   "data.export": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   "order.images": { policy: "stately" as const, expireInSeconds: 3600, retryLimit: 0 },
+  // 订单发货时间回填：手动触发，可重跑，查过的订单不再查
+  "order.ship_backfill": { policy: "stately" as const, expireInSeconds: 14400, retryLimit: 0 },
   "product.prefetch": { policy: "stately" as const, expireInSeconds: 3600, retryLimit: 0 },
   "email.send": { policy: "standard" as const, expireInSeconds: 60, retryLimit: 5, retryDelay: 30, retryBackoff: true },
   // 飞书卡片：构卡含 AI 总结 6 秒、译文与图片上传，发送 10 秒；重试 5 次指数退避

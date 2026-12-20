@@ -260,6 +260,9 @@ export const fmtRate = (n: number) => n.toFixed(1);
 /** 比例（0–1）写成百分数 */
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
 
+/** 缺发货时间的占比：不到 1% 写「不到 1%」，避免有缺口却显示 0% */
+export const approxShare = (approx: number, shipped: number) => (approx / shipped < 0.01 ? "不到 1%" : pct(approx / shipped));
+
 /** 转人工比例比前几周高出 VOC_HANDOFF_UP_PP 个百分点以上：AI 答不上来 */
 // 百分点先按 0.0001 取整再比，免得 0.35 − 0.25 这类浮点误差（9.999…）落在门槛下面
 export const handoffUp = (h: VocSpike["handoff"]) => Boolean(h && h.base !== null && Math.round((h.now - h.base) * 1e6) / 1e4 >= VOC_HANDOFF_UP_PP);

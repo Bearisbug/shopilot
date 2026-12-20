@@ -268,7 +268,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(l.counts).toEqual({ todo: 4, done: 0 });
     const a1 = l.items.find((x) => x.id === ids.a1)!;
     expect(a1).toMatchObject({ buyerName: "Buyer A1", memberName: "质检测试员工一", ruleHits: 1, fact: { status: "pending", verdict: null }, review: null });
-    expect(l.items.find((x) => x.id === ids.a2)!.fact).toEqual({ status: "checked", verdict: "fail" });
+    expect(l.items.find((x) => x.id === ids.a2)!.fact).toEqual({ status: "checked", verdict: "fail", confidence: null });
 
     const a = await listSamples(admin, { view: "todo", weeks: 1 });
     expect(a.items).toHaveLength(5);
@@ -286,7 +286,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(o.correctRate).toBeNull();
     expect(o.progress).toMatchObject({ sampled: 4, reviewed: 0, minutes: 6 });
     expect(o.weekly).toHaveLength(4);
-    expect(o.weekly.at(-1)).toEqual({ week: WEEK, ruleHits: 0, correct: 0, judged: 0 });
+    expect(o.weekly.at(-1)).toEqual({ week: WEEK, ruleHits: 0, correct: 0, judged: 0, unsampledFails: 0 });
     expect(o.aiVsHuman).toMatchObject({ weeks: 4, ai: { total: 0, rate: null }, human: { total: 0, rate: null }, overlap: true });
     const names = o.members.map((m) => m.name);
     expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, "zh")));

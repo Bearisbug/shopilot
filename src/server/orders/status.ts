@@ -1,5 +1,7 @@
 // 平台订单状态 → 归一状态组（DESIGN §9.4 statusGroup），与 §11.13 阶段判定用的状态集合。
 export type StatusGroup = "unpaid" | "to_ship" | "shipped" | "delivered" | "completed" | "cancelled" | "in_cancel" | "returning";
+/** 状态已到过发货的状态组（已发货、已签收、已完成、退货中） */
+export const SHIPPED_GROUPS = ["shipped", "delivered", "completed", "returning"] as const satisfies readonly StatusGroup[];
 
 const SHOPEE: Record<string, StatusGroup> = {
   UNPAID: "unpaid",

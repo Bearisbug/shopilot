@@ -1,6 +1,7 @@
 // 买家之声每周一推送（FLOW-VOC、REQ-OPS-002）：任务 voc.weekly 每小时跑一次，只在商户当地周一 VOC_PUSH_HOUR 点那一轮推上一周确认的突增；
 // voc_push 一商户一周一行，保证只推一次（手动触发 pnpm job voc.weekly 不看时间窗，但同一周仍只推一次）。
-// 站内通知一条突增一条，发给范围内有这条突增的组长与管理员；接了飞书时往默认群发一张汇总卡；确认突增那一格的段交给质检加抽。
+// 站内通知一条突增一条，发给范围内有这条突增的组长与管理员；接了飞书、且管理员打开了「每周一买家之声突增推送」（默认关）时往默认群发一张汇总卡；
+// 确认突增那一格的段交给质检加抽。
 // 每月 1 日同一钟点那一轮顺带出上个月的月报（monthly.ts）。
 import { TZDate } from "@date-fns/tz";
 import { and, eq } from "drizzle-orm";
@@ -85,11 +86,11 @@ export async function pushMerchant(merchant: { id: string; timezone: string }, n
   return { spikes: confirmed.length, notified, feishu };
 }
 
-/** 接了飞书且有默认群时发一张汇总卡；飞书是旁路，出错只记日志 */
+/** 接了飞书、打开了每周一突增推送且有默认群时发一张汇总卡；飞书是旁路，出错只记日志 */
 async function pushFeishu(merchantId: string, all: VocDigest, confirmed: VocDigest["spikes"]): Promise<boolean> {
   try {
     const [integration] = await db().select().from(schema.feishuIntegration).where(eq(schema.feishuIntegration.merchantId, merchantId)).limit(1);
-    if (!integration || integration.status !== "verified") return false;
+    if (!integration || integration.status !== "verified" || !integration.notifyVocWeekly) return false;
     const target = await resolveTarget(merchantId, null, integration.method);
     if (!target) return false;
     const base = env().APP_BASE_URL.replace(/\/$/, "");

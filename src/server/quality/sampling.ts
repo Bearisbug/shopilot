@@ -1,6 +1,7 @@
 // 质检抽样（FLOW-QUALITY、REQ-OPS-001）：按商户时区逐周抽真实会话段。每周一中午抽上一周（周一至周日）结束的段：
 // 每名客服 QUALITY_PER_PERSON 段、每家店的 AI QUALITY_AI_PER_SHOP 段随机抽，按组轮转；复核上限 = QUALITY_REVIEWER_CAP × 复核人数，
-// 随机抽样先占名额，剩下的最多补 QUALITY_FOCUS_PER_WEEK 段重点抽查（订单金额高、转过人工），重点抽查不进合格率。
+// 随机抽样先占名额，剩下的最多补 QUALITY_FOCUS_PER_WEEK 段重点抽查（订单金额高、转过人工、AI 初判拿不准，三种轮流取），重点抽查不进合格率。
+// 「AI 初判拿不准」看全量初判（judge.ts）：当前判分版本判过、结论是拿不准或置信度低于 QUALITY_JUDGE_UNSURE_BELOW 的段；抽样时还没初判的段不算。
 // 一周结束满 QUALITY_SETTLE_HOURS 小时才抽（「12 小时未回复」要等买家最后一句之后 12 小时才判得了），只补最近 QUALITY_LOOKBACK_WEEKS 周；
 // 抽中时就跑平台规则检查写进样本（全量检查另见 hits.ts），事实初判留给 fact-check（factStatus = pending）。
 // 同一周只抽一次：quality_week 有那一行就跳过；并发由按「商户 + 周」的事务级咨询锁兜住，可重复调用。按天抽样时期已抽的段不重抽，也占当周名额。
@@ -11,10 +12,13 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, addWeeks, format, startOfWeek } from "date-fns";
 import { and, asc, count, eq, gte, inArray, isNotNull, lt, lte, sql, type SQL } from "drizzle-orm";
 import {
+  FACT_VERDICT_LABEL,
   QUALITY_AI_PER_SHOP,
   QUALITY_FOCUS_AMOUNT,
   QUALITY_FOCUS_ORDER_DAYS,
   QUALITY_FOCUS_PER_WEEK,
+  QUALITY_JUDGE_UNSURE_BELOW,
+  QUALITY_JUDGE_VERSION,
   QUALITY_LOOKBACK_WEEKS,
   QUALITY_PER_PERSON,
   QUALITY_REVIEWER_CAP,
@@ -131,12 +135,37 @@ export function pickSamples<T extends { segmentId: string; group: string }>(cand
   return picked;
 }
 
-/** 重点抽查：先金额高、再转过人工，同一原因内洗牌，最多 limit 段 */
+/** 重点抽查的原因按这个顺序轮流取 */
+const FOCUS_ORDER: QualityFocusReason[] = ["high_amount", "handed_off", "ai_unsure"];
+
+/** 重点抽查：同一原因内洗牌，再按金额高、转过人工、AI 初判拿不准轮流各取一段，最多 limit 段 */
 export function pickFocus<T extends { segmentId: string; focus: QualityFocusReason | null }>(cands: T[], limit: number, random: () => number = Math.random): T[] {
   if (limit <= 0) return [];
   const bySegment = (a: T, b: T) => (a.segmentId < b.segmentId ? -1 : 1);
-  const tier = (r: QualityFocusReason) => shuffle(cands.filter((c) => c.focus === r).sort(bySegment), random);
-  return [...tier("high_amount"), ...tier("handed_off")].slice(0, limit);
+  const tiers = FOCUS_ORDER.map((r) => shuffle(cands.filter((c) => c.focus === r).sort(bySegment), random));
+  const picked: T[] = [];
+  for (let round = 0; picked.length < limit && tiers.some((t) => round < t.length); round++) {
+    for (const t of tiers) if (round < t.length && picked.length < limit) picked.push(t[round]);
+  }
+  return picked;
+}
+
+/** 候选里全量初判「拿不准」的段：当前判分版本、已判，结论是拿不准或置信度低于门槛；值是给组长看的一句说明 */
+async function unsureSegments(exec: Executor, segmentIds: string[]): Promise<Map<string, string>> {
+  if (!segmentIds.length) return new Map();
+  const J = schema.qualityJudgement;
+  const rows = await exec
+    .select({ segmentId: J.segmentId, verdict: J.verdict, confidence: J.confidence })
+    .from(J)
+    .where(
+      and(
+        inArray(J.segmentId, segmentIds),
+        eq(J.version, QUALITY_JUDGE_VERSION),
+        eq(J.status, "checked"),
+        sql`(${J.verdict} = 'unsure' or ${J.confidence} < ${QUALITY_JUDGE_UNSURE_BELOW})`,
+      ),
+    );
+  return new Map(rows.map((r) => [r.segmentId, `初判${r.verdict ? FACT_VERDICT_LABEL[r.verdict] : ""}${r.confidence === null ? "" : `，置信度 ${Math.round(r.confidence * 100)}%`}`]));
 }
 
 /** 金额门槛：按币种查表，表里没有的币种不按金额抽 */
@@ -311,15 +340,19 @@ async function sampleWeek(tx: Tx, merchant: { id: string; timezone: string }, we
   const pickedIds = new Set(randomPicked.map((c) => c.segmentId));
   const rest = free.filter((c) => !pickedIds.has(c.segmentId));
   const amounts = await highAmountSegments(tx, rest);
+  const unsure = await unsureSegments(tx, rest.map((c) => c.segmentId));
+  const focusOf = (c: Candidate): QualityFocusReason | null =>
+    amounts.has(c.segmentId) ? "high_amount" : c.handedOff ? "handed_off" : unsure.has(c.segmentId) ? "ai_unsure" : null;
   const focusPicked = pickFocus(
-    rest.map((c) => ({ ...c, focus: amounts.has(c.segmentId) ? ("high_amount" as const) : c.handedOff ? ("handed_off" as const) : null })),
+    rest.map((c) => ({ ...c, focus: focusOf(c) })),
     Math.min(QUALITY_FOCUS_PER_WEEK, room - randomPicked.length),
     random,
   );
 
   const values: Array<typeof QS.$inferInsert> = [];
   for (const c of randomPicked) values.push(await sampleValues(tx, merchant, c, now, { source: "random" }));
-  for (const c of focusPicked) values.push(await sampleValues(tx, merchant, c, now, { source: "focus", focusReason: c.focus!, focusDetail: amounts.get(c.segmentId) ?? null }));
+  for (const c of focusPicked)
+    values.push(await sampleValues(tx, merchant, c, now, { source: "focus", focusReason: c.focus!, focusDetail: amounts.get(c.segmentId) ?? (c.focus === "ai_unsure" ? unsure.get(c.segmentId) : null) ?? null }));
   const inserted = values.length ? await tx.insert(QS).values(values).onConflictDoNothing({ target: QS.segmentId }).returning({ source: QS.source }) : [];
   await tx.insert(QW).values({
     merchantId: merchant.id,

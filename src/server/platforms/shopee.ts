@@ -526,6 +526,7 @@ const ORDER_FIELDS = [
   "cancel_reason",
   "buyer_cancel_reason",
   "return_request_due_date",
+  "pickup_done_time",
 ].join(",");
 
 /** 按更新时间分 15 天窗口列订单号（平台限制单次 ≤ 15 天） */
@@ -593,6 +594,8 @@ export function normalizeShopeeOrder(o: Record<string, unknown>): NormalizedOrde
     payment: { ...(o.payment_method ? { method: String(o.payment_method) } : {}), ...(paidAt ? { paidAt: paidAt.toISOString() } : {}) },
     createdAt: secDate(o.create_time) ?? new Date(),
     updatedAt: secDate(o.update_time),
+    // 揽收完成时间，没揽收时平台给 0
+    shippedAt: secDate(o.pickup_done_time),
     buyerRequestedCancel: o.order_status === "IN_CANCEL",
   };
 }

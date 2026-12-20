@@ -232,6 +232,20 @@
       "when": 1797770416014,
       "tag": "0032_voc_monthly",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797782272181,
+      "tag": "0033_order_shipped_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797782280076,
+      "tag": "0034_quality_ai_judge",
+      "breakpoints": true
     }
   ]
 }

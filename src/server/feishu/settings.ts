@@ -57,6 +57,7 @@ export async function feishuView(ctx: MemberContext): Promise<FeishuView> {
     connection: integration ? { method: integration.method, appId: integration.appId, status: integration.status, verifiedAt: integration.verifiedAt?.toISOString() ?? null } : null,
     notifyUnclaimed: integration?.notifyUnclaimed ?? true,
     notifyOverdue: integration?.notifyOverdue ?? true,
+    notifyVocWeekly: integration?.notifyVocWeekly ?? false,
     defaultTarget: targetView(targets.find((x) => x.shopId === null)),
     shops: shops.map((s) => ({ ...s, target: targetView(targets.find((x) => x.shopId === s.id)) })),
     lastFailure: failure ? { at: failure.createdAt.toISOString(), targetName: failure.targetName, kind: failure.kind, error: failure.error ?? "" } : null,
@@ -114,6 +115,10 @@ export async function updateFeishuToggles(ctx: MemberContext, body: FeishuToggle
   if (body.notifyOverdue !== undefined && body.notifyOverdue !== row.notifyOverdue) {
     patch.notifyOverdue = body.notifyOverdue;
     changes.push(`待认领超时推送${body.notifyOverdue ? "开" : "关"}`);
+  }
+  if (body.notifyVocWeekly !== undefined && body.notifyVocWeekly !== row.notifyVocWeekly) {
+    patch.notifyVocWeekly = body.notifyVocWeekly;
+    changes.push(`每周一买家之声突增推送${body.notifyVocWeekly ? "开" : "关"}`);
   }
   if (changes.length) {
     await db().update(fi).set({ ...patch, updatedAt: new Date() }).where(eq(fi.merchantId, ctx.merchant.id));
