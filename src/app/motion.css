@@ -1,0 +1,205 @@
+/*
+ * 界面切换动效：时长、缓动、位移的 token，以及换页、骨架接替、页签、选中标记的过渡。
+ * 浮层（对话框、抽屉、菜单、气泡、提示）的开合在 components/ui/overlay.css，用的也是这里的 token。
+ * 只动 transform 和 opacity。减少动态效果时换页、页签、选中标记直接切换，浮层只保留淡入淡出（MOTION-004）。
+ */
+:root {
+  /* 进场：快起慢停（ease-out）。退场：慢起快走（ease-in），比进场短。
+     原地换位置（选中标记、页签下划线）：ease-in-out。 */
+  --motion-ease-enter: var(--semantic-motion-easing-standard);
+  --motion-ease-exit: var(--semantic-motion-easing-exit);
+  --motion-ease-move: cubic-bezier(0.45, 0, 0.55, 1);
+
+  /* 小浮层（菜单、气泡、提示）进 150ms、退 100ms；对话框、抽屉、换页进 200ms、退 120ms；
+     并列内容交叉淡化 160ms；选中标记滑动 220ms */
+  --motion-duration-pop: 150ms;
+  --motion-duration-pop-exit: 100ms;
+  --motion-duration-enter: var(--semantic-motion-duration-base);
+  --motion-duration-exit: var(--semantic-motion-duration-fast);
+  --motion-duration-swap: 160ms;
+  --motion-duration-move: 220ms;
+
+  /* 换页时内容的位移；浮层从触发处出来的位移 */
+  --motion-shift: 8px;
+  --motion-shift-pop: 4px;
+}
+
+/*
+ * 换页（app-shell.tsx 给 <main> 包的 ViewTransition，类名由 route-motion.ts 决定）：
+ * - vt-forward / vt-back：换模块按底栏左右、同模块按进出详情。旧页 120ms 退场并往反方向让 8px，新页从行进方向进来，200ms 内到位。
+ * - vt-fade：并列分组、设置分组之间，新旧两页同时长同曲线交叉淡化，没变的页头和导航保持不动。
+ * 底栏、手机分组条不在快照里，换页时直接显示新状态，选中标记由 marker-slide.ts 滑过去。
+ */
+/* 只管整页的换页过渡；知识库卡片墙用元素自己的 startViewTransition，不受这几条影响 */
+:root::view-transition {
+  pointer-events: none;
+}
+:root::view-transition-old(root) {
+  display: none;
+}
+:root::view-transition-new(root) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root::view-transition-group(*),
+  :root::view-transition-old(*),
+  :root::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 新旧两页的主区大小可能不同（工作台没有外边距）：快照不缩放，贴左上角按原尺寸画，超出主区的部分裁掉，
+     否则浏览器按宽度等比拉伸快照，旧页会被拉长、盖到底栏上 */
+  ::view-transition-group(.vt-forward),
+  ::view-transition-group(.vt-back),
+  ::view-transition-group(.vt-fade) {
+    animation-duration: var(--motion-duration-enter);
+    animation-timing-function: var(--motion-ease-enter);
+    overflow: clip;
+  }
+  ::view-transition-old(.vt-forward),
+  ::view-transition-old(.vt-back),
+  ::view-transition-old(.vt-fade),
+  ::view-transition-new(.vt-forward),
+  ::view-transition-new(.vt-back),
+  ::view-transition-new(.vt-fade) {
+    width: 100%;
+    height: 100%;
+    object-fit: none;
+    object-position: left top;
+  }
+  ::view-transition-old(.vt-forward) {
+    --motion-to: calc(var(--motion-shift) * -1);
+  }
+  ::view-transition-old(.vt-back) {
+    --motion-to: var(--motion-shift);
+  }
+  ::view-transition-old(.vt-forward),
+  ::view-transition-old(.vt-back) {
+    animation:
+      var(--motion-duration-exit) var(--motion-ease-exit) both motion-fade-out,
+      var(--motion-duration-exit) var(--motion-ease-exit) both motion-shift-out;
+  }
+  ::view-transition-new(.vt-forward) {
+    --motion-from: var(--motion-shift);
+  }
+  ::view-transition-new(.vt-back) {
+    --motion-from: calc(var(--motion-shift) * -1);
+  }
+  /* 新页的淡入晚 50ms 起步：旧页先淡掉大半，两页文字不叠在一起；位移从 0 开始，总长仍是 200ms */
+  ::view-transition-new(.vt-forward),
+  ::view-transition-new(.vt-back) {
+    animation:
+      calc(var(--motion-duration-enter) * 0.75) var(--motion-ease-enter) calc(var(--motion-duration-enter) * 0.25) both motion-fade-in,
+      var(--motion-duration-enter) var(--motion-ease-enter) both motion-shift-in;
+  }
+  ::view-transition-old(.vt-fade) {
+    animation: var(--motion-duration-swap) var(--motion-ease-move) both motion-fade-out;
+  }
+  ::view-transition-new(.vt-fade) {
+    animation: var(--motion-duration-swap) var(--motion-ease-move) both motion-fade-in;
+  }
+
+  /* 骨架接替内容（Suspense reveal，SkeletonReveal）：骨架和内容同尺寸，骨架盖在已经到位的内容上淡出 */
+  ::view-transition-group(.vt-reveal) {
+    animation-duration: var(--motion-duration-enter);
+  }
+  ::view-transition-old(.vt-reveal) {
+    animation: var(--motion-duration-enter) var(--motion-ease-exit) both motion-fade-out;
+  }
+
+  /* 桌面底栏换模块：当前模块展开分组、原模块收起，其他入口挪位。
+     快照不缩放，贴左随入口的宽度展开或收起，名称和分组不变形 */
+  ::view-transition-group(.vt-dock) {
+    animation-duration: var(--motion-duration-move);
+    animation-timing-function: var(--motion-ease-move);
+    overflow: clip;
+  }
+  ::view-transition-old(.vt-dock),
+  ::view-transition-new(.vt-dock) {
+    width: auto;
+    height: 100%;
+    object-fit: none;
+    object-position: left center;
+  }
+  ::view-transition-old(.vt-dock) {
+    animation: var(--motion-duration-exit) var(--motion-ease-exit) both motion-fade-out;
+  }
+  ::view-transition-new(.vt-dock) {
+    animation: var(--motion-duration-move) var(--motion-ease-enter) both motion-fade-in;
+  }
+
+  /* 页签内容：用户换过页签之后，新面板淡入（首屏和刷新不播）。选中标记换过一次后页签条带 data-marker-moved */
+  [role="tablist"][data-marker-moved] ~ [data-slot="tabs-content"][data-state="active"] {
+    animation: motion-fade-in var(--motion-duration-enter) var(--motion-ease-enter);
+  }
+
+  /* 手机工作台：列表和对话只显示其一，换过去时从行进方向进来（打开会话往左进，返回列表往右进）。
+     宽屏两栏常驻，不播；会话之间切换由点下时的占位接上，不做淡化，不会露出上一位买家 */
+  @media (width < 48rem) {
+    .wb-pane {
+      --motion-from: var(--motion-shift);
+      animation:
+        calc(var(--motion-duration-enter) * 0.75) var(--motion-ease-enter) motion-fade-in,
+        var(--motion-duration-enter) var(--motion-ease-enter) motion-shift-in;
+    }
+    .wb-list {
+      --motion-from: calc(var(--motion-shift) * -1);
+      animation:
+        calc(var(--motion-duration-enter) * 0.75) var(--motion-ease-enter) motion-fade-in,
+        var(--motion-duration-enter) var(--motion-ease-enter) motion-shift-in;
+    }
+  }
+}
+
+/* 轻提示（sonner）：sonner 默认进出都是 400ms、CSS 默认 ease，这里换成项目的节奏：从顶边下来 220ms ease-out，
+   叠放的提示让位用同一时长；离开 120ms ease-in。拖动中（data-swiping）和减少动态效果由 sonner 自己的规则接管。 */
+[data-sonner-toaster] [data-sonner-toast] {
+  transition-property: transform, opacity, height, box-shadow;
+  transition-duration: var(--motion-duration-move), var(--motion-duration-swap), var(--motion-duration-move), var(--motion-duration-swap);
+  transition-timing-function: var(--motion-ease-enter);
+}
+[data-sonner-toaster] [data-sonner-toast] > * {
+  transition-duration: var(--motion-duration-swap);
+}
+[data-sonner-toaster] [data-sonner-toast][data-removed="true"] {
+  transition-duration: var(--motion-duration-exit);
+  transition-timing-function: var(--motion-ease-exit);
+}
+
+/* 选中标记滑动期间（marker-slide.ts）：新选中项自己的底色、阴影、边线先让给滑动中的标记，到位后接回 */
+[data-marker-hold] {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+[data-marker-hold]::before {
+  visibility: hidden !important;
+}
+/* 取样时停掉过渡，读到的是选中态的终值 */
+[data-marker-measure],
+[data-marker-measure]::before {
+  transition: none !important;
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes motion-shift-in {
+  from {
+    translate: var(--motion-from) 0;
+  }
+}
+@keyframes motion-shift-out {
+  to {
+    translate: var(--motion-to) 0;
+  }
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageHeader, PageScroll } from "@/components/shell/page";
+import { useMarkerSlide } from "@/components/ui/marker-slide";
 import { useCan } from "@/hooks/use-me";
 import type { Permission } from "@/lib/permissions";
 import {
@@ -114,6 +115,8 @@ export function ReceptionFrame({ facts, dirty = false, children }: { facts?: Rea
   const pathname = usePathname();
   const guard = useLeaveGuard(dirty);
   const can = useCan();
+  // 每个子页各自渲染这份导航，换分组时重新挂载：选中底色从上一页导航的位置滑过来
+  const slide = useMarkerSlide<HTMLUListElement>('a[aria-current="page"]', "reception-nav");
   return (
     <PageScroll>
       <PageHeader title="接待设置" facts={facts ?? EMPTY_FACTS} className={HEADER_LAYOUT}>
@@ -121,7 +124,7 @@ export function ReceptionFrame({ facts, dirty = false, children }: { facts?: Rea
       </PageHeader>
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)] xl:gap-6">
         <nav aria-label="接待设置分组" className="hidden min-w-0 xl:sticky xl:top-0 xl:block">
-          <ul className="flex flex-col gap-1">
+          <ul ref={slide} className="flex flex-col gap-1">
             {SUB_NAV.filter((item) => can(item.perm)).map((item) => {
               const active = pathname === item.href;
               return (

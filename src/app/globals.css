@@ -5,6 +5,7 @@
 @import "../../brand/affectui.css";
 @import "../../brand/console.css";
 @import "../../brand/state-layer.css" layer(base);
+@import "./motion.css";
 
 @theme inline {
   /* muted-foreground 这组工具类（text-muted-foreground、placeholder:text-muted-foreground 等）在工作区取 text.supporting，
@@ -67,20 +68,11 @@
 }
 
 /* 底栏搜索是键盘入口：面板直接出现和消失，不做位移、缩放和淡入淡出；收起的当帧就卸载，紧接着重开时输入框立刻可用。
-   这条规则不分层，优先于 popover 组件自带的动画工具类。 */
+   important：要盖过 overlay.css 里按 data-pointer、data-state 选中的开合动画。 */
 [data-slot="popover-content"].bar-search {
-  animation: none;
+  animation: none !important;
   transition: none;
 }
-
-/* 换模块时主内容淡入一次，外壳轮流写 data-enter 的两个值。动画名变了浏览器才会重播，所以两组同样的关键帧轮流用。
-   模块内换分组、换会话、骨架换成内容都不改这个属性，不重播；减少动态效果时直接显示。 */
-@media (prefers-reduced-motion: no-preference) {
-  #content[data-enter="a"] { animation: module-enter-a var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard); }
-  #content[data-enter="b"] { animation: module-enter-b var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard); }
-}
-@keyframes module-enter-a { from { opacity: 0; } }
-@keyframes module-enter-b { from { opacity: 0; } }
 
 /* 顶部和横屏刘海由外壳避让，底栏自身带下方安全区，输入时不留双份空隙。 */
 [data-shopilot-app] {

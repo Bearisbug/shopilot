@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { useMarkerSlide } from "@/components/ui/marker-slide";
 import { TabsContent } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMe } from "@/hooks/use-me";
@@ -111,6 +112,8 @@ function BuyerPanelBody({ id, shown, inSheet = false }: { id: string; shown: boo
     if (e.pointerType === "mouse") dwell.current = setTimeout(warm, 80);
   };
   const dwellStop = () => clearTimeout(dwell.current);
+  // 选中底色滑到新页签，面板淡入（motion.css）
+  const slide = useMarkerSlide<HTMLDivElement>('[role="tab"][data-state="active"]');
   const pressWarm = (e: PointerEvent) => {
     clearTimeout(dwell.current);
     if (e.pointerType !== "mouse") warm();
@@ -119,7 +122,7 @@ function BuyerPanelBody({ id, shown, inSheet = false }: { id: string; shown: boo
     <TabsPrimitive.Root value={tab} onValueChange={(v) => set({ side: v === "buyer" ? null : v })} className="flex min-h-0 flex-1 flex-col">
       {/* 页签条：白底、高 44px、底边一条线，两侧和下面的面板对齐。选中的那一枚是浅蓝底的片，字加重、图标变蓝；片本身高 32px，点按范围上下撑满整条。
           页签条内容宽不到 18rem 时不出图标，不到 20rem 时用 12px 字（320 宽的抽屉里三枚仍排得下） */}
-      <TabsPrimitive.List aria-label="右栏" className={cn("@container/buyer flex h-11 shrink-0 items-center gap-1 border-b px-3", inSheet && "pr-12")}>
+      <TabsPrimitive.List ref={slide} aria-label="右栏" className={cn("@container/buyer flex h-11 shrink-0 items-center gap-1 border-b px-3", inSheet && "pr-12")}>
         {TABS.map((t) => (
           <TabsPrimitive.Trigger
             key={t.value}
