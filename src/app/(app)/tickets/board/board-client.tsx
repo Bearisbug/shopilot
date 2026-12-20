@@ -8,7 +8,7 @@ import Link from "next/link";
 import type { Me } from "@/contracts/auth";
 import { TYPE_LABEL, WAITING_LABEL, type BoardColumn, type TicketBoard, type TicketItem, type TicketStatus } from "@/contracts/tickets";
 import { PlatformBadge } from "@/components/common/platform-badge";
-import { ErrorState, LoadingRows, PageScroll } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows, PageScroll } from "@/components/shell/page";
 import { AssigneeCell, DUE_SOURCE_LABEL, DueBar, DueStatus, STATUS_ICON, STATUS_TONE, TYPE_ICON, isPendingCancel, remaining } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -42,11 +42,7 @@ export function BoardClient({ me }: { me: Me }) {
           </div>
         ) : (
           <>
-            <p className="mt-3 mb-4 flex items-start gap-1.5 text-xs text-balance text-muted-foreground">
-              <LockIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              带锁的卡片由平台事件推进，不能手动改状态；其余卡片用右上角菜单改状态
-            </p>
-            <div className="grid grid-cols-1 items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-group grid grid-cols-1 items-start gap-x-group gap-y-section md:grid-cols-2 xl:grid-cols-4">
               {cols.map((c) => (
                 <Column key={c.key} col={d.columns[c.key]} title={c.title} desc={c.desc} status={c.status} resolved={c.key === "resolved_today"} now={now} tz={me.active.timezone} />
               ))}
@@ -63,17 +59,16 @@ function Column({ col, title, desc, status, resolved, now, tz }: { col: BoardCol
   const Icon = STATUS_ICON[status];
   return (
     <div className="flex min-w-0 flex-col gap-3" role="group" aria-label={`${title}，${col.count} 张`}>
-      <div className="flex items-start gap-2.5 border-b border-border pb-3">
+      {/* 列头一行：状态图标、列名、张数；列的口径收进「i」 */}
+      <div className="flex items-center gap-2.5 border-b border-border pb-3">
         <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm", STATUS_TONE[status])} aria-hidden="true">
           <Icon className="size-4" />
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-base leading-6 font-semibold">{title}</h2>
-            <span className="text-sm text-muted-foreground tabular-nums">{col.count}</span>
-          </div>
-          <p className="text-xs text-balance text-muted-foreground">{desc}</p>
-        </div>
+        <h2 className="type-section-title flex min-w-0 items-baseline gap-2">
+          {title}
+          <span className="text-sm font-normal text-muted-foreground tabular-nums">{col.count}</span>
+        </h2>
+        <HintIcon label={`${title}说明`}>{desc}</HintIcon>
       </div>
       {col.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{resolved ? "今天还没有解决的工单" : "没有工单"}</p>

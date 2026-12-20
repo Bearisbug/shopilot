@@ -10,7 +10,7 @@ import { OPEN_TICKET_STATUSES, STATUS_LABEL, TICKET_STATUSES, TICKET_TYPES, TYPE
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ListTools, filterClass } from "@/components/orders/list-controls";
-import { EmptyState, ErrorState, LoadingRows, PageScroll } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, PageScroll, PanelHeader } from "@/components/shell/page";
 import { AssigneeCell, DueCell, DueStatus, StatusTag, TYPE_ICON, isPendingCancel } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -204,7 +204,7 @@ function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz:
           <TableHead className="hidden w-60 @6xl:table-cell">状态</TableHead>
           <TableHead className="w-44 @max-4xl:pr-4">时限</TableHead>
           <TableHead className="hidden w-40 @4xl:table-cell @max-6xl:pr-4">负责人</TableHead>
-          <TableHead className="hidden w-28 pr-4 text-right @6xl:table-cell">最后更新时间</TableHead>
+          <TableHead numeric className="hidden w-28 pr-4 @6xl:table-cell">最后更新时间</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody className="@max-2xl:block">
@@ -259,7 +259,7 @@ function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz:
               <TableCell className="hidden max-w-52 py-2.5 align-top @4xl:table-cell @max-6xl:pr-4">
                 <AssigneeCell assignee={t.assignee} />
               </TableCell>
-              <TableCell className="hidden py-2.5 pr-4 text-right align-top @6xl:table-cell">
+              <TableCell numeric className="hidden py-2.5 pr-4 align-top @6xl:table-cell">
                 <UpdatedAt iso={t.updatedAt} tz={tz} now={now} />
               </TableCell>
             </TableRow>
@@ -279,16 +279,6 @@ const TYPE_GROUPS: Array<{ label: string; types: TicketType[] }> = [
   { label: "缺货跟进 · 内部确认", types: ["stock", "internal"] },
 ];
 
-/** 区块标题：18px 区块标题档，下面一行说明 */
-function SectionHeader({ title, description }: { title: string; description: React.ReactNode }) {
-  return (
-    <div className="mb-3">
-      <h2 className="text-lg leading-tight font-semibold">{title}</h2>
-      <p className="mt-1 text-xs text-balance text-muted-foreground">{description}</p>
-    </div>
-  );
-}
-
 /** 半栏里的零数据：一句状态加一句说明，贴着区块标题，不占整块留白 */
 function SectionEmpty({ title, description }: { title: string; description: string }) {
   return (
@@ -305,7 +295,7 @@ function ByTypeSection({ list }: { list: TicketList }) {
   const total = groups.reduce((a, g) => a + g.count, 0);
   return (
     <section className="min-w-0 py-5 lg:pr-6">
-      <SectionHeader title="按类型" description={`未结 ${total} 张；退货退款、取消申请、物流异常由平台事件建单`} />
+      <PanelHeader title="按类型" description={`未结 ${total} 张`} hint="退货退款、取消申请、物流异常由平台事件建单" />
       {total === 0 ? (
         <SectionEmpty title="没有未结工单" description="有未结工单时，这里按类型显示分布。" />
       ) : (
@@ -343,7 +333,7 @@ function ByTypeSection({ list }: { list: TicketList }) {
 function FeedSection({ list, tz, now }: { list: TicketList; tz: string; now: number }) {
   return (
     <section className="min-w-0 border-t border-border py-5 lg:border-t-0 lg:border-l lg:pl-6">
-      <SectionHeader title="平台事件流水" description="推送与 webhook 到达后自动建单、推进阶段" />
+      <PanelHeader title="平台事件流水" hint="推送与 webhook 到达后自动建单、推进阶段" />
       {list.platformFeed.length === 0 ? (
         <SectionEmpty title="还没有平台事件" description="买家申请退货、取消或物流异常时，平台推送会在这里出现。" />
       ) : (
