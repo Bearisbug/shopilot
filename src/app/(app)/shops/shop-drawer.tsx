@@ -15,6 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { api, errorText } from "@/lib/api";
 import { inTz, relative } from "@/lib/format";
 import { DiagnoseList, metricText, rateSub, rateText, StatusText, useDiagnose, useOpenDialog } from "./shop-ui";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 
 const CARD_LABEL: Record<string, string> = { order_card: "订单卡", logistics_card: "物流卡", return_card: "退货退款卡", product_card: "商品卡" };
 const EVENT_LABEL: Record<string, string> = {
@@ -30,14 +31,6 @@ const EVENT_LABEL: Record<string, string> = {
   penalty: "平台处罚通知",
 };
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-1.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  );
-}
 
 /** stated：文案本身已写明状态（如「买家姓名地址被平台隐藏」），读屏不再追加「可用 / 不可用」 */
 function Cap({ ok, children, reason, stated }: { ok: boolean; children: React.ReactNode; reason?: string; stated?: boolean }) {
@@ -131,41 +124,41 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
           </div>
         )}
         <section aria-labelledby="sd-conn">
-          <h3 id="sd-conn" className="mb-1 text-sm font-semibold">
+          <h3 id="sd-conn" className="mb-2 text-sm font-semibold">
             连接
           </h3>
-          <dl>
-            <Row label="状态">
+          <PropGrid>
+            <Prop label="状态">
               <StatusText row={s} />
-            </Row>
-            <Row label="授权到期">
+            </Prop>
+            <Prop label="授权到期">
               {gone ? "—" : inTz(s.authExpiresAt, tz, "yyyy-MM-dd")}
               {!gone && s.platform === "shopee" && s.mainAccountId ? `（主账号 ${s.mainAccountId} 授权）` : ""}
-            </Row>
-            <Row label="最近入站">{s.lastInboundAt ? `${relative(s.lastInboundAt)} · ${inTz(s.lastInboundAt, tz)}` : "从未"}</Row>
-            <Row label="历史回补">{backfillText(s.backfill)}</Row>
-            <Row label="应用">{`${s.platform === "shopee" ? "Partner ID" : "App Key"} ${s.appKey}`}</Row>
-            {s.readOnly && <Row label="接入方式">只读接入：凭证借用自其他系统，消息每 30 秒拉取一次，不能从 Shopilot 发送或操作平台</Row>}
-            {s.connectedAt && <Row label="接入于">{inTz(s.connectedAt, tz, "yyyy-MM-dd HH:mm")}</Row>}
-            {s.disconnectedAt && s.status === "disconnected" && <Row label="断开于">{inTz(s.disconnectedAt, tz, "yyyy-MM-dd HH:mm")}</Row>}
-          </dl>
+            </Prop>
+            <Prop label="最近入站" wide>{s.lastInboundAt ? `${relative(s.lastInboundAt)} · ${inTz(s.lastInboundAt, tz)}` : "从未"}</Prop>
+            <Prop label="历史回补">{backfillText(s.backfill)}</Prop>
+            <Prop label="应用">{`${s.platform === "shopee" ? "Partner ID" : "App Key"} ${s.appKey}`}</Prop>
+            {s.readOnly && <Prop label="接入方式" wide>只读接入：凭证借用自其他系统，消息每 30 秒拉取一次，不能从 Shopilot 发送或操作平台</Prop>}
+            {s.connectedAt && <Prop label="接入于">{inTz(s.connectedAt, tz, "yyyy-MM-dd HH:mm")}</Prop>}
+            {s.disconnectedAt && s.status === "disconnected" && <Prop label="断开于">{inTz(s.disconnectedAt, tz, "yyyy-MM-dd HH:mm")}</Prop>}
+          </PropGrid>
         </section>
         <section aria-labelledby="sd-metric">
-          <h3 id="sd-metric" className="mb-1 text-sm font-semibold">
+          <h3 id="sd-metric" className="mb-2 text-sm font-semibold">
             平台指标
           </h3>
-          <dl>
-            <Row label="回复率">
+          <PropGrid>
+            <Prop label="回复率">
               <span className="tabular-nums">{gone ? "—" : rateText(m)}</span>
               {!gone && <span className="ml-2 text-xs text-muted-foreground">{rateSub(m)}</span>}
-            </Row>
-            <Row label="口径">{m ? `${m.platformLabel}：${m.basis}` : "等待首次同步（每小时一次）"}</Row>
-            <Row label="其他">{metricText(m)}</Row>
-            {s.metricsAt && <Row label="同步于">{inTz(s.metricsAt, tz)}</Row>}
-          </dl>
+            </Prop>
+            <Prop label="口径" wide>{m ? `${m.platformLabel}：${m.basis}` : "等待首次同步（每小时一次）"}</Prop>
+            <Prop label="其他" wide>{metricText(m)}</Prop>
+            {s.metricsAt && <Prop label="同步于">{inTz(s.metricsAt, tz)}</Prop>}
+          </PropGrid>
         </section>
         <section aria-labelledby="sd-caps">
-          <h3 id="sd-caps" className="mb-1 text-sm font-semibold">
+          <h3 id="sd-caps" className="mb-2 text-sm font-semibold">
             能力
           </h3>
           <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4">
@@ -186,13 +179,13 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
           </ul>
         </section>
         <section aria-labelledby="sd-modes">
-          <h3 id="sd-modes" className="mb-1 text-sm font-semibold">
+          <h3 id="sd-modes" className="mb-2 text-sm font-semibold">
             接待模式
           </h3>
-          <dl>
-            <Row label="工作时间内">{gone ? "—" : s.modes.inHours}</Row>
-            <Row label="工作时间外">{gone ? "—" : s.modes.offHours}</Row>
-          </dl>
+          <PropGrid>
+            <Prop label="工作时间内">{gone ? "—" : s.modes.inHours}</Prop>
+            <Prop label="工作时间外">{gone ? "—" : s.modes.offHours}</Prop>
+          </PropGrid>
         </section>
         {s.status !== "disconnected" && (
           <section aria-labelledby="sd-diag">
@@ -214,7 +207,7 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
           </section>
         )}
         <section aria-labelledby="sd-events">
-          <h3 id="sd-events" className="mb-1 text-sm font-semibold">
+          <h3 id="sd-events" className="mb-2 text-sm font-semibold">
             连接事件
           </h3>
           {s.events.length === 0 ? (

@@ -20,6 +20,66 @@
   --default-transition-duration: var(--semantic-motion-duration-fast);
   --radius-xl: var(--aui-radius-lg);
   --radius-2xl: var(--aui-radius-lg);
+
+  /* 间距两级（4 的倍数）：组内 item 8px，组间 group 16px，约为组内两倍；不带框的分组之间用 section 32px，
+     只靠留白分隔时间距要明显更大。标签和值之间用 tight 4px。取值在 brand/tokens.json 的 semantic.space */
+  --spacing-tight: calc(var(--semantic-space-within-group) / 2);
+  --spacing-item: var(--semantic-space-within-group);
+  --spacing-group: var(--semantic-space-between-groups);
+  --spacing-section: var(--semantic-space-section);
+
+  /* 分隔由弱到强四级：留白（上面的间距）→ 分割线 line → 底色 well → 外框 frame。
+     一块区域只用一种；外框只给能单独操作的对象（输入框、可选可拖的卡片、文件、浮层），不许框里套框 */
+  --color-line: var(--border);
+  --color-well: var(--muted);
+  --color-frame: var(--aui-border-strong);
+}
+
+/* 文字四级：标题 → 正文 → 次要 → 说明。页面标题和分组标题是标题的两档；
+   次要写时间、计数、第二行，说明写标签、注释和提示，都用要读的小字色（text.supporting） */
+@utility type-page-title {
+  font-size: var(--text-xl);
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: var(--text-2xl);
+    line-height: calc(2 / 1.5);
+  }
+}
+@utility type-section-title {
+  font-size: var(--text-base);
+  line-height: 1.5;
+  font-weight: 600;
+  text-wrap: balance;
+}
+@utility type-body {
+  font-size: var(--semantic-typography-body-font-size);
+  line-height: var(--semantic-typography-body-line-height);
+}
+@utility type-secondary {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+}
+@utility type-note {
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+}
+
+/* 等距内缩的圆角（r = R − p）：rounded-nest-1 是外层圆角减 4px（--spacing(1)），外层默认面板、浮层的 10px，
+   外层是输入框（7px）时在外层写 [--nest-outer:var(--radius-md)]。不小于 inner-min 4px */
+@utility rounded-nest-* {
+  border-radius: max(var(--semantic-radius-inner-min), calc(var(--nest-outer, var(--semantic-radius-lg)) - --spacing(--value(number))));
+}
+
+/* 连续曲率圆角（tip 004）：只给用圆角 token 的面、控件和浮层，胶囊和圆形保持正圆；不支持的浏览器照常显示普通圆角 */
+@supports (corner-shape: superellipse(1.25)) {
+  :where([class*="rounded-sm"], [class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-xl"], [class*="rounded-nest-"], [class*="rounded-(--aui-radius"], [class*="rounded-(--semantic-radius"], .ui-crdc) {
+    corner-shape: superellipse(1.25);
+  }
 }
 
 .group-strip {

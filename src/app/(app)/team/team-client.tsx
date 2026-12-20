@@ -4,7 +4,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from "@tansta
 import { HeadsetIcon, LogInIcon, MoreHorizontalIcon, ShieldIcon, StoreIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { MemberRow, MembersResponse } from "@/contracts/team";
@@ -14,7 +14,6 @@ import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -24,6 +23,7 @@ import { duration, inTz, relative } from "@/lib/format";
 import { ROLE_LABEL, type Role } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { AssignDialog, InviteDialog, LoginsDialog, PermissionsDialog } from "./team-dialogs";
+import { MoreMenu, type MoreAction } from "@/components/common/more-menu";
 
 const PERIODS = [
   { value: "week", label: "本周" },
@@ -136,39 +136,6 @@ const ROLE_CARDS = [
   { role: "agent", icon: HeadsetIcon, desc: "负责店铺的会话与指派的工单" },
 ] as const;
 
-type MenuAction = { label: string; destructive?: boolean; run: () => void };
-
-/**
- * 行内「更多」菜单。选中一项时先把焦点交还触发按钮，再执行动作：
- * 随后打开的确认框、对话框记下的打开前焦点就是这个按钮，关闭时焦点回到它，不落到 body。
- */
-function RowMenu({ label, actions }: { label: string; actions: MenuAction[] }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button ref={trigger} variant="outline" size="icon-sm" className="rounded-full" aria-label={label}>
-          <MoreHorizontalIcon />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {actions.map((a) => (
-          <DropdownMenuItem
-            key={a.label}
-            variant={a.destructive ? "destructive" : "default"}
-            onSelect={() => {
-              trigger.current?.focus();
-              a.run();
-            }}
-          >
-            {a.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 // 窄屏（< sm）每位成员排两行：姓名与更多操作一行，角色一行，不横向滚动
 const ROW = "h-14 max-sm:grid max-sm:h-auto max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-2 max-sm:py-3";
 const CELL_MAIN = "pl-0 whitespace-normal max-sm:block max-sm:p-0";
@@ -253,7 +220,7 @@ export function TeamClient({ me }: { me: Me }) {
   const periodLabel = PERIODS.find((p) => p.value === period)?.label;
 
   const memberActions = (m: MemberRow) => {
-    const list: MenuAction[] = [];
+    const list: MoreAction[] = [];
     if (m.role !== "admin" && m.status === "active") list.push({ label: "分配店铺", run: () => openDialog("assign", { member: m.membershipId }) });
     list.push({ label: "重置密码", run: () => askConfirm({ kind: "reset", id: m.membershipId, name: m.name }) });
     if (m.status !== "active") list.push({ label: "重新启用", run: () => act.mutate({ kind: "enable", id: m.membershipId }) });
@@ -377,7 +344,7 @@ export function TeamClient({ me }: { me: Me }) {
               <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-4">
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-2">
-                    <h2 id="team-members-title" className="text-lg font-semibold">
+                    <h2 id="team-members-title" className="type-section-title">
                       成员
                     </h2>
                     <span className="text-sm text-muted-foreground tabular-nums">
@@ -501,14 +468,14 @@ export function TeamClient({ me }: { me: Me }) {
                           {m.isOwner ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon-sm" aria-disabled="true" className="rounded-full text-muted-foreground" aria-label={`${m.name} 更多操作（不可用：账号所有者不能改角色、不能停用）`}>
+                                <Button variant="ghost" size="icon-sm" aria-disabled="true" className="text-muted-foreground" aria-label={`${m.name} 更多操作（不可用：账号所有者不能改角色、不能停用）`}>
                                   <MoreHorizontalIcon />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>账号所有者不能改角色、不能停用；要先在商户设置里转让所有权</TooltipContent>
                             </Tooltip>
                           ) : (
-                            <RowMenu label={`${m.name} 更多操作`} actions={memberActions(m)} />
+                            <MoreMenu label={`${m.name} 更多操作`} actions={memberActions(m)} />
                           )}
                         </TableCell>
                       </TableRow>
@@ -538,7 +505,7 @@ export function TeamClient({ me }: { me: Me }) {
                           <TableCell className="hidden lg:table-cell" />
                           <TableCell className="hidden sm:table-cell">{invStatus}</TableCell>
                           <TableCell className={CELL_ACTION}>
-                            <RowMenu
+                            <MoreMenu
                               label={`${inv.email} 邀请操作`}
                               actions={[
                                 { label: "重发邀请", run: () => act.mutate({ kind: "resend", id: inv.id }) },
@@ -557,7 +524,7 @@ export function TeamClient({ me }: { me: Me }) {
 
           <Panel as="div" className="flex min-w-0 flex-col min-[1440px]:sticky min-[1440px]:top-0">
             <section aria-labelledby="team-roles-title">
-              <h2 id="team-roles-title" className="text-lg font-semibold">
+              <h2 id="team-roles-title" className="type-section-title">
                 角色
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">{`${d.stats.activeCount} 人 + ${pendingInvites} 个邀请 · 改角色立即生效并留痕`}</p>
@@ -579,7 +546,7 @@ export function TeamClient({ me }: { me: Me }) {
             <section aria-labelledby="team-recent-title" className="mt-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 id="team-recent-title" className="text-lg font-semibold">
+                  <h2 id="team-recent-title" className="type-section-title">
                     最近操作
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">团队与权限相关的审计记录</p>

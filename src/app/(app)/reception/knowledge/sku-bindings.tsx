@@ -300,7 +300,7 @@ export function SkuBindings() {
   return (
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby={TITLE_ID}>
       <div className="min-w-0">
-        <h2 id={TITLE_ID} tabIndex={-1} className="flex items-baseline gap-2 text-lg font-semibold">
+        <h2 id={TITLE_ID} tabIndex={-1} className="flex items-baseline gap-2 type-section-title">
           卖家 SKU 关联
           {data && <span className="text-sm font-normal text-muted-foreground tabular-nums">{num(total)}</span>}
         </h2>

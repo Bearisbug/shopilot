@@ -24,7 +24,7 @@ export function LibraryCardsTab() {
   return (
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="lib-cards-title">
       <div className="min-w-0">
-        <h2 id="lib-cards-title" className="text-lg font-semibold">
+        <h2 id="lib-cards-title" className="type-section-title">
           经验卡
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">{markets === undefined ? "条件成立时 AI 按卡上的步骤回复" : `条件成立时 AI 按卡上的步骤回复；${scopeText(markets)}`}，点一张看处理流程和话术</p>

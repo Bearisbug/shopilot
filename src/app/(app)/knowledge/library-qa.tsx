@@ -70,7 +70,7 @@ export function LibraryQaTab() {
   return (
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="lib-qa-title">
       <div className="min-w-0">
-        <h2 id="lib-qa-title" className="text-lg font-semibold">
+        <h2 id="lib-qa-title" className="type-section-title">
           问答
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">{markets !== undefined && `${scopeText(markets)}。`}

@@ -92,7 +92,7 @@ export function ConnectHeader({ subtitle, back = "/shops" }: { subtitle: React.R
         </Link>
       </Button>
       <div className="min-w-0 flex-[1_1_14rem]">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">接入平台应用</h1>
+        <h1 className="type-page-title">接入平台应用</h1>
         {/* 按「 · 」分段，窄屏优先在段与段之间换行，不把一个词组拆成孤字 */}
         <p className="mt-1 text-sm text-muted-foreground">
           {typeof subtitle === "string"

@@ -177,7 +177,7 @@ export function AssigneeCell({ assignee, small }: { assignee: TicketItem["assign
 export const SOURCE_LABEL = { page: "页面", system: "系统", webhook: "平台" } as const;
 
 export function SourceTag({ source }: { source: keyof typeof SOURCE_LABEL }) {
-  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm border border-border px-1.5 text-xs text-muted-foreground">{SOURCE_LABEL[source]}</span>;
+  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-well px-1.5 text-xs text-muted-foreground">{SOURCE_LABEL[source]}</span>;
 }
 
 /** 本地时间输入（datetime-local）与 ISO 互转，按商户时区解释 */

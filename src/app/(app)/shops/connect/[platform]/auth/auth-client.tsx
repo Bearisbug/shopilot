@@ -240,7 +240,7 @@ function ShopeeAuth({ draft, retry }: { draft: ConnectDraft; retry: boolean }) {
         </div>
       </Panel>
       <NextPanel draft={draft}>
-        <h2 className="text-lg font-semibold">授权后</h2>
+        <h2 className="type-section-title">授权后</h2>
         <ul className="mt-2">
           <li className="flex items-start gap-2 border-b border-border py-3 text-sm">
             <InfoIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -388,7 +388,7 @@ function TiktokAuth({ draft }: { draft: ConnectDraft }) {
         </div>
       </Panel>
       <NextPanel draft={draft}>
-        <h2 className="text-lg font-semibold">授权结果</h2>
+        <h2 className="type-section-title">授权结果</h2>
         {draft.shops.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">还没有连接站点</p>
         ) : (

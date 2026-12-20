@@ -55,7 +55,7 @@ export function LearningTab({ me, lane }: { me: Me; lane: LearningLane }) {
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-learning-title">
       <div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-start @3xl:justify-between @3xl:gap-4">
         <div className="min-w-0">
-          <h2 id="kb-learning-title" tabIndex={-1} className="text-lg font-semibold focus-visible:outline-none">
+          <h2 id="kb-learning-title" tabIndex={-1} className="type-section-title focus-visible:outline-none">
             {text.title}
           </h2>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">{text.hint}</p>

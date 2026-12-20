@@ -90,7 +90,7 @@ export function ProductsTab() {
       <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-products-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="kb-products-title" className="flex items-baseline gap-2 text-lg font-semibold">
+            <h2 id="kb-products-title" className="flex items-baseline gap-2 type-section-title">
               产品清单
               {products.data && (
                 <span className="text-sm font-normal text-muted-foreground tabular-nums">
@@ -268,7 +268,7 @@ function UnmappedPanel({ onBind }: { onBind: () => void }) {
     <Panel className="@container flex min-w-0 flex-col gap-3" aria-labelledby="kb-unmapped-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="kb-unmapped-title" className="flex items-baseline gap-2 text-lg font-semibold">
+          <h2 id="kb-unmapped-title" className="flex items-baseline gap-2 type-section-title">
             未对应的平台商品
             {q.data && <span className="text-sm font-normal text-muted-foreground tabular-nums">{q.data.total}</span>}
           </h2>

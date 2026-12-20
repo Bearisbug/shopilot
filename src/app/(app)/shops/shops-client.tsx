@@ -265,7 +265,7 @@ export function ShopsClient({ me }: { me: Me }) {
             )}
 
             <Panel>
-              <PanelHeader title="店铺" description="点一行看详情。回复率按平台口径分开写：Shopee 取账户健康当期值；TikTok 为所选周期内 24 小时首次响应的会话占比">
+              <PanelHeader title="店铺" description="点一行看详情" hint="回复率按平台口径分开写：Shopee 取账户健康当期值；TikTok 为所选周期内 24 小时首次响应的会话占比">
                 <Select value={platform} onValueChange={(v) => setPlatform(v)}>
                   <SelectTrigger size="sm" aria-label="按平台筛选">
                     <SelectValue />

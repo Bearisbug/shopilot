@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
 import { platformStatusText } from "@/lib/ticket-text";
 import { useUrlParams } from "./orders-frame";
+import { PropGrid } from "@/components/common/prop-grid";
 
 const TICKET_STATUS: Record<string, string> = { open: "待处理", in_progress: "处理中", waiting: "等待中", resolved: "已解决", closed: "已关闭", void: "已作废" };
 
@@ -122,23 +123,23 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
         </div>
       </SheetHeader>
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 px-4 py-4">
-        <dl>
+        <PropGrid>
           <KV label="买家">{o.buyerName ?? "—"}</KV>
-          <KV label="商品">
+          <KV label="下单">{inTz(o.createdAt, tz, "yyyy-MM-dd HH:mm")}</KV>
+          {o.shipByAt && (o.statusGroup === "to_ship" || o.statusGroup === "unpaid" || o.statusGroup === "in_cancel") && <KV label="最晚发货">{inTz(o.shipByAt, tz, "yyyy-MM-dd HH:mm")}</KV>}
+          <KV label="商品" wide>
             <OrderItems items={o.items} currency={o.currency} clamp={false} />
           </KV>
-          {progress && <KV label="进展">{progress}</KV>}
-          {o.shipByAt && (o.statusGroup === "to_ship" || o.statusGroup === "unpaid" || o.statusGroup === "in_cancel") && <KV label="最晚发货">{inTz(o.shipByAt, tz, "yyyy-MM-dd HH:mm")}</KV>}
-          <KV label="下单">{inTz(o.createdAt, tz, "yyyy-MM-dd HH:mm")}</KV>
-          <KV label="更新">{`${inTz(o.updatedAt, tz, "yyyy-MM-dd HH:mm")} · 镜像同步于 ${inTz(d.order.syncedAt, tz)}`}</KV>
-          <KV label="平台状态码">
+          {progress && <KV label="进展" wide>{progress}</KV>}
+          <KV label="更新" wide>{`${inTz(o.updatedAt, tz, "yyyy-MM-dd HH:mm")} · 镜像同步于 ${inTz(d.order.syncedAt, tz)}`}</KV>
+          <KV label="平台状态码" wide>
             <details className="text-xs text-muted-foreground">
               <summary className="focus-ring w-fit cursor-pointer rounded-sm max-md:py-3.5">查看原码</summary>
               <p>订单 · {o.platformStatus}</p>
               {d.afterSales.map((a) => <p key={a.id}>售后 {a.externalId} · {a.platformStatus}</p>)}
             </details>
           </KV>
-          <KV label="关联工单">
+          <KV label="关联工单" wide>
             {d.tickets.length === 0 ? (
               "没有"
             ) : (
@@ -155,7 +156,7 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
               </ul>
             )}
           </KV>
-        </dl>
+        </PropGrid>
 
         {d.afterSales.length > 0 && (
           <Section id="od-aftersale" title="售后单">

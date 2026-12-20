@@ -78,7 +78,7 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
   return (
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-test-title">
       <div>
-        <h2 id="kb-test-title" className="text-lg font-semibold">
+        <h2 id="kb-test-title" className="type-section-title">
           测试问答
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">用 AI 出稿同一条链路回答，看它命中了哪些问答、引用了哪些资料；不存草稿、不计出稿用量</p>

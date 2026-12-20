@@ -293,7 +293,7 @@ function DocsTab({ me, onGoReview }: { me: Me; onGoReview: () => void }) {
             header={
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 id="kb-docs-title" tabIndex={-1} className="flex items-baseline gap-2 text-lg font-semibold focus-visible:outline-none">
+                  <h2 id="kb-docs-title" tabIndex={-1} className="flex items-baseline gap-2 type-section-title focus-visible:outline-none">
                     资料
                     {counts ? (
                       <span className={cn("text-sm font-normal tabular-nums", full ? "text-destructive" : "text-muted-foreground")}>

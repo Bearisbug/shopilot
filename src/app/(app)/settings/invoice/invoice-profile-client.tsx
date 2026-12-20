@@ -136,7 +136,7 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
             <Panel className="flex max-h-[calc(100dvh-6rem)] flex-col">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div className="min-w-0 flex-1 basis-48">
-                  <h2 className="text-lg font-semibold">发票预览</h2>
+                  <h2 className="type-section-title">发票预览</h2>
                   <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">按「{preview.label}」的资料实时显示，订单是示例。这里按栏宽排版，下载和打印的 A4 版面点放大查看</p>
                 </div>
                 <div className="flex items-center gap-1">

@@ -328,7 +328,7 @@ function ShadowPanel({ d }: { d: BillingResponse }) {
   const share = d.usage.used > 0 ? Math.round((shadow / d.usage.used) * 100) : 0;
   return (
     <section className="flex min-w-0 flex-col p-5">
-      <h2 className="text-lg font-semibold">影子模式也计入出稿</h2>
+      <h2 className="type-section-title">影子模式也计入出稿</h2>
       <p className="mt-2 flex-1 text-sm text-pretty text-muted-foreground">
         {shadow > 0
           ? `本期影子生成 ${num(shadow)} 次，占出稿的 ${share}%。影子草稿不发送、不给员工看；店铺跑稳后可以转为辅助草稿，或在接待设置里关闭。`

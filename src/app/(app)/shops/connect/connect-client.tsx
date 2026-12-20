@@ -35,7 +35,7 @@ function PlatformCard({ p }: { p: (typeof PLATFORMS)[number] }) {
     <div className="flex min-w-0 flex-col rounded-(--semantic-radius-lg) border border-border p-5">
       <div className="flex items-center gap-3">
         <PlatformMark platform={p.key} />
-        <h3 className="text-lg font-semibold">{PLATFORM_LABEL[p.key]}</h3>
+        <h3 className="type-section-title">{PLATFORM_LABEL[p.key]}</h3>
       </div>
       <p className="mt-3 text-sm text-balance text-muted-foreground">{p.desc}</p>
       {resumable && (
@@ -100,7 +100,7 @@ export function ConnectClient({ me }: { me: Me }) {
             </div>
           ) : (
             <>
-              <h2 className="text-lg font-semibold">{s.summary.total ? `已连接 ${s.summary.total} 家店` : "还没有接入店铺"}</h2>
+              <h2 className="type-section-title">{s.summary.total ? `已连接 ${s.summary.total} 家店` : "还没有接入店铺"}</h2>
               {s.apps.length > 0 && (
                 <ul className="mt-3 flex flex-col">
                   {s.apps.map((a) => (
