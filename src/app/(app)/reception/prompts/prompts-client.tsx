@@ -2,7 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, HistoryIcon, LockIcon, RotateCcwIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, HistoryIcon, LockIcon, RotateCcwIcon } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
@@ -33,7 +34,7 @@ import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PROMPT_VARIABLES, STAGE_LABEL } from "@/server/ai/prompts";
 import { ReceptionFrame, UnsavedMark } from "../reception-frame";
-import { MODULE_TAG, QuickRepliesPanel } from "./quick-replies";
+import { MODULE_TAG } from "./quick-replies";
 
 const FORM_ID = "reception-prompts-form";
 const formSchema = z.object({ brandVoice: promptsBody.shape.brandVoice.unwrap(), stages: promptsBody.shape.stages.unwrap().required() });
@@ -278,7 +279,15 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
         </Panel>
       </form>
 
-      <QuickRepliesPanel />
+      <Panel className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-4">
+        <p className="text-sm">快捷回复在知识库里维护。</p>
+        <Button asChild variant="outline" size="sm" className="pointer-coarse:min-h-11">
+          <Link href="/knowledge?tab=quick">
+            去知识库
+            <ArrowRightIcon />
+          </Link>
+        </Button>
+      </Panel>
 
       <HistoryDialog
         prompts={prompts}
