@@ -3,6 +3,7 @@
 // 突增专题与买家原话的展示（FLOW-VOC）：站内「专题与分享」和免登录分享网页共用，只照契约里的定稿快照渲染，不取数、不放内部链接。
 // 结论按生成时的数字写成一段话：单品看同类目有没有一起升、转人工变化；整列偏高写「N 个产品里 M 个一起升」；发货量不够时按段数口径写。
 import { BrandChart, useBrandColors } from "@/components/charts/chart";
+import { Facts } from "@/components/common/facts";
 import { cn } from "@/lib/utils";
 import { VOC_HANDOFF_UP_PP, VOC_SHARE_TO_LABEL, VOC_SPIKE, VOC_TEAM_LABEL, ofName, type VocQuote, type VocReportSnapshot, type VocShareTo, type VocTeam, type VocTrendPoint } from "@/contracts/voc";
 
@@ -131,7 +132,7 @@ export function QuoteList({ quotes, empty = "这段时间没有能引用的原�
             {q.translation && q.translation !== q.text && <p className="mt-1 text-muted-foreground">{q.translation}</p>}
           </blockquote>
           <p className="pl-3.5 text-xs text-muted-foreground tabular-nums">
-            {PLATFORM_LABEL[q.platform]} · {q.market} · {q.date}
+            <Facts items={[PLATFORM_LABEL[q.platform], q.market, q.date]} />
           </p>
         </li>
       ))}

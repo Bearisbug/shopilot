@@ -7,13 +7,13 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarRangeIcon, CheckIcon, Share2Icon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ErrorState, LoadingRows } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { ShareView } from "@/components/voc/share-view";
 import type { VocMonthlyList, VocShareView } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { ShareDialog } from "./share-dialog";
-import { PanelHead, PanelSkeleton, VocPanel } from "./voc-parts";
+import { PanelHead, PanelSkeleton, STACKED_GROUP, VocPanel } from "./voc-parts";
 
 /** 已出的月报列表的查询 */
 export const monthlyQuery = { queryKey: ["voc", "monthly"], queryFn: () => api.get<VocMonthlyList>("/api/v1/voc/monthly") };
@@ -43,14 +43,17 @@ export function MonthlyListPanel({ selected, onSelect }: { selected: string | nu
   const list = useQuery(monthlyQuery);
   const items = list.data?.items ?? [];
   return (
-    <VocPanel>
+    <section aria-label="月报" className={STACKED_GROUP}>
       <PanelHead icon={CalendarRangeIcon} title="月报" />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
         <LoadingRows rows={2} />
       ) : items.length === 0 ? (
-        <p className="text-sm text-pretty text-muted-foreground">还没有月报。每月 1 日出上个月的月报，出了会通知你，可以分享给产品、市场团队。</p>
+        <p className="flex items-center gap-1 text-sm text-pretty text-muted-foreground">
+          还没有月报
+          <HintIcon label="月报什么时候出">每月 1 日出上个月的月报，出了会通知你，可以分享给产品、市场团队。</HintIcon>
+        </p>
       ) : (
         <ul className="-mx-2 flex flex-col gap-1" aria-label="月报">
           {items.map((m) => (
@@ -63,7 +66,7 @@ export function MonthlyListPanel({ selected, onSelect }: { selected: string | nu
           ))}
         </ul>
       )}
-    </VocPanel>
+    </section>
   );
 }
 
@@ -79,14 +82,12 @@ export function MonthlyReportPanel({ month }: { month: string }) {
   if (!q.data) return <PanelSkeleton rows={6} />;
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <VocPanel>
-        <PanelHead icon={CalendarRangeIcon} title={`${month} 月报`} description="按你负责的店铺算，下面就是分享出去后对方看到的内容。">
-          <Button variant="outline" size="sm" onClick={() => setShare((x) => ({ open: true, key: (x?.key ?? 0) + 1 }))}>
-            <Share2Icon />
-            分享
-          </Button>
-        </PanelHead>
-      </VocPanel>
+      <PanelHead icon={CalendarRangeIcon} title={`${month} 月报`} description="按你负责的店铺算，下面就是分享出去后对方看到的内容。">
+        <Button variant="outline" size="sm" onClick={() => setShare((x) => ({ open: true, key: (x?.key ?? 0) + 1 }))}>
+          <Share2Icon />
+          分享
+        </Button>
+      </PanelHead>
       <ShareView view={q.data} />
       {share && <ShareDialog key={share.key} target={{ kind: "monthly", month }} open={share.open} onOpenChange={(open) => setShare((x) => x && { ...x, open })} />}
     </div>

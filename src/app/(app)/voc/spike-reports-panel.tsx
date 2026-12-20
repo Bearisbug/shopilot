@@ -5,12 +5,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, FileTextIcon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ErrorState, LoadingRows } from "@/components/shell/page";
+import { ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
 import { VOC_TEAM_LABEL, type VocSpikeReportList } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { num } from "../dashboard/dashboard-lib";
-import { PanelHead, VocPanel } from "./voc-parts";
+import { DraftTag, PanelHead, STACKED_GROUP } from "./voc-parts";
 
 /** 突增专题列表的查询 */
 export const reportsQuery = { queryKey: ["voc", "reports"], queryFn: () => api.get<VocSpikeReportList>("/api/v1/voc/reports") };
@@ -40,14 +40,17 @@ export function SpikeReportsPanel({ selected, onSelect }: { selected: string | n
   const list = useQuery(reportsQuery);
   const items = list.data?.items ?? [];
   return (
-    <VocPanel>
+    <section aria-label="突增专题" className={STACKED_GROUP}>
       <PanelHead icon={FileTextIcon} title="突增专题" />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
         <LoadingRows rows={2} />
       ) : items.length === 0 ? (
-        <p className="text-sm text-pretty text-muted-foreground">还没有专题分析。组长在产品、市场、售后页选一条确认的突增，点「出专题分析」生成。</p>
+        <p className="flex items-center gap-1 text-sm text-pretty text-muted-foreground">
+          还没有专题分析
+          <HintIcon label="怎么生成专题分析">组长在产品、市场、售后页选一条确认的突增，点「出专题分析」生成。</HintIcon>
+        </p>
       ) : (
         <ul className="-mx-2 flex flex-col gap-1" aria-label="突增专题">
           {items.map((r) => (
@@ -61,9 +64,7 @@ export function SpikeReportsPanel({ selected, onSelect }: { selected: string | n
                         已定稿
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="shrink-0">
-                        草稿
-                      </Badge>
+                      <DraftTag className="shrink-0" />
                     )}
                     <CheckIcon aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-(--semantic-color-dashboard-pink-text) group-aria-current:block" />
                   </span>
@@ -77,6 +78,6 @@ export function SpikeReportsPanel({ selected, onSelect }: { selected: string | n
           ))}
         </ul>
       )}
-    </VocPanel>
+    </section>
   );
 }
