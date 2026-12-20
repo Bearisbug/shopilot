@@ -1,6 +1,6 @@
 "use client";
 
-// 已分享的网页（FLOW-VOC、REQ-OPS-002）：管理员看全商户的分享，组长只看自己建的；能复制链接、打开、停止分享。
+// 已分享的网页（FLOW-VOC、REQ-OPS-002）：管理员看全商户的分享，组长只看自己建的；每条有类型、发给谁、打开次数，能复制链接、打开、停止分享。
 // 停止分享走 POST /api/v1/voc/shares/{id}/revoke，停止后链接打不开，不能恢复。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CopyIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { VocShare, VocShareList } from "@/contracts/voc";
+import { VOC_SHARE_TO_LABEL, type VocShare, type VocShareList } from "@/contracts/voc";
 import { api, errorText, newKey } from "@/lib/api";
 import { inTz, relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,7 @@ import { num } from "../dashboard/dashboard-lib";
 import { copyLink } from "./share-dialog";
 import { CellLabel, Clip, PanelHead, STACK, VocEmpty, VocPanel } from "./voc-parts";
 
-const KIND_LABEL = { summary: "汇总", topic: "专题" } as const;
+const KIND_LABEL = { summary: "汇总", topic: "跟踪专题", spike: "突增专题" } as const;
 /** 已分享列表的查询；页签条上预取时用同一份 */
 export const sharesQuery = { queryKey: ["voc", "shares"], queryFn: () => api.get<VocShareList>("/api/v1/voc/shares") };
 
@@ -44,19 +44,20 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
 
   return (
     <VocPanel className="@container">
-      <PanelHead icon={LinkIcon} title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。汇总在生成时定格；专题每次打开按最新数据重算。`} />
+      <PanelHead icon={LinkIcon} title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。汇总在生成时定格；跟踪专题每次打开按最新数据重算；突增专题的数字停在专题生成时。`} />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
         <LoadingRows rows={3} />
       ) : list.data.items.length === 0 ? (
-        <VocEmpty icon={LinkIcon} title="还没有分享过" description="在页面右上角点「分享汇总」，或在专题里点「分享这个专题」，生成一个免登录的分享网页。" />
+        <VocEmpty icon={LinkIcon} title="还没有分享过" description="在页面右上角点「分享汇总」，或在跟踪专题、突增专题里点分享，生成一个免登录的分享网页。" />
       ) : (
         <Table className={STACK.table}>
           <TableHeader className={STACK.head}>
             <TableRow>
               <TableHead className="pl-0">标题</TableHead>
               <TableHead>类型</TableHead>
+              <TableHead>发给谁</TableHead>
               <TableHead>创建</TableHead>
               <TableHead className="text-right">打开次数</TableHead>
               <TableHead className="pl-6">状态</TableHead>
@@ -65,13 +66,17 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
           </TableHeader>
           <TableBody className={STACK.body}>
             {list.data.items.map((s) => (
-              <TableRow key={s.id} className={cn(STACK.row, "@max-3xl:grid-cols-2 @sm:@max-3xl:grid-cols-4")}>
+              <TableRow key={s.id} className={cn(STACK.row, "@max-3xl:grid-cols-2 @sm:@max-3xl:grid-cols-3")}>
                 <TableCell className="col-span-full pl-0 whitespace-normal @3xl:max-w-64 @3xl:min-w-40">
                   <Clip text={s.title} className="font-medium" />
                 </TableCell>
                 <TableCell>
                   <CellLabel>类型</CellLabel>
                   {KIND_LABEL[s.kind]}
+                </TableCell>
+                <TableCell className="text-sm whitespace-normal">
+                  <CellLabel>发给谁</CellLabel>
+                  {s.recipients?.length ? s.recipients.map((x) => VOC_SHARE_TO_LABEL[x]).join("、") : <span className="text-muted-foreground">没记</span>}
                 </TableCell>
                 <TableCell className="text-sm tabular-nums">
                   <CellLabel>创建</CellLabel>

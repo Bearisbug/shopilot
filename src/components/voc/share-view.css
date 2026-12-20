@@ -2,8 +2,8 @@
  * 买家之声公开分享页的三张表（share-view.tsx）。
  * 这里的规则不在 Tailwind 的层里，会压过工具类：表格元素上的对齐、内边距、换行只在这里写，不要再加同属性的工具类。
  *
- * .voc-table          三张表共用：数字列右对齐、等宽数字，首尾两列贴齐面板标题的左右边
- * .voc-weeks-*        逐周表：容器够宽时是普通表格，名称列钉在左边；不到 30rem 时名称单占一行、各周等宽排在下面。
+ * .voc-table          各表共用：数字列右对齐、等宽数字，首尾两列贴齐面板标题的左右边；判了突增的格子 data-state 标色加粗
+ * .voc-weeks-*        逐周表（段数、问题率）：容器够宽时是普通表格，名称列钉在左边；不到 30rem 时名称单占一行、各周等宽排在下面。
  *                     周数多到放不下时只有 .voc-weeks 这一层横向滚动，还有内容的一侧显示渐隐
  * .voc-stack-*        列数固定的表（市场）：容器不到 26rem 时每行改成一块，每格自带列名
  */
@@ -31,6 +31,10 @@
 .voc-table tbody th { font-weight: 500; white-space: normal; }
 .voc-table .voc-total { font-weight: 600; }
 .voc-table .voc-none { color: var(--muted-foreground); }
+/* 突增的格子：确认红、观察黄，另加粗，读屏另读出状态；打印时照样印出颜色 */
+.voc-table td[data-state] { print-color-adjust: exact; }
+.voc-table td[data-state="observe"] { color: var(--console-text-warning); font-weight: 500; }
+.voc-table td[data-state="confirm"] { color: var(--destructive); font-weight: 600; }
 
 /* 名称可换行，长串不撑宽表格 */
 .voc-name {

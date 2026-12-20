@@ -1,7 +1,7 @@
 "use client";
 
-// 「专题与分享」页签（PAGE-VOC，FLOW-VOC）：左边是跟踪专题列表与新建入口，右边是选中专题的逐周报告；下面是已分享的网页。
-// 选中的专题写进 URL（?topic=），没选时默认看第一个；链接里的专题不存在时回到第一个并说明。
+// 「专题与分享」页签（PAGE-VOC，FLOW-VOC）：左边是跟踪专题（列表与新建入口）和突增专题两组，右边是选中的那一份；下面是已分享的网页。
+// 选中的跟踪专题写进 URL（?topic=），突增专题写 ?report=，有 report 时右边看突增专题；都没选时默认看第一个跟踪专题；链接里的专题不存在时回到第一个并说明。
 // range 是顶上选的时间换成的起止日：有就只看专题和它重叠的部分，为空看整个跟踪期。
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, GlobeIcon, ListChecksIcon, PackageIcon, PlusIcon, TelescopeIcon, type LucideIcon } from "lucide-react";
@@ -13,6 +13,8 @@ import type { Me } from "@/contracts/auth";
 import type { VocOverview, VocTopic, VocTopicList, VocTopicTarget } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { SharesPanel } from "./shares-panel";
+import { SpikeReportPanel } from "./spike-report";
+import { SpikeReportsPanel, reportsQuery, useReportParam } from "./spike-reports-panel";
 import type { DateRangeYmd } from "./voc-range";
 import { NewTopicDialog } from "./topic-dialog";
 import { TARGET_KIND_LABEL, TopicReportPanel } from "./topic-report";
@@ -33,59 +35,75 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
   const tz = me.active.timezone;
   const isAdmin = me.active.role === "admin";
   const list = useQuery(topicsQuery);
+  const reports = useQuery(reportsQuery);
+  const { report: reportParam, select: selectReport, clear: clearReport } = useReportParam();
   const [creating, setCreating] = useState(false);
   const items = list.data?.items ?? [];
   const found = items.find((t) => t.id === selected);
   const current = found ?? items[0];
+  // 链接里的突增专题不在列表里时不显示它，回到跟踪专题并说明；列表还没到时先按链接显示
+  const reportMissing = Boolean(reportParam && reports.data && !reports.data.items.some((r) => r.id === reportParam));
+  const report = reportMissing ? null : reportParam;
+  // 选跟踪专题：写 topic，同时去掉 report
+  const pickTopic = (id: string) => {
+    onSelect(id);
+    if (reportParam) clearReport();
+  };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <VocPanel>
-          <PanelHead icon={TelescopeIcon} title="跟踪专题">
-            <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
-              <PlusIcon />
-              新建
-            </Button>
-          </PanelHead>
-          {list.isError && !list.data ? (
-            <ErrorState error={list.error} onRetry={() => list.refetch()} />
-          ) : !list.data ? (
-            <LoadingRows rows={3} />
-          ) : items.length === 0 ? (
-            <p className="text-sm text-pretty text-muted-foreground">还没有跟踪专题。新品上市、某类问题或某个市场要持续看时，建一个专题，每周一自动加上上一周。</p>
-          ) : (
-            <ul className="-mx-2 flex flex-col gap-1" aria-label="跟踪专题">
-              {items.map((t) => {
-                const KindIcon = KIND_ICON[t.target.kind];
-                return (
-                  <li key={t.id}>
-                    <button type="button" onClick={() => onSelect(t.id)} aria-current={t.id === current?.id || undefined} className={TOPIC}>
-                      <KindIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary) group-aria-current:text-(--semantic-color-dashboard-pink-text)" />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="flex min-w-0 items-start gap-2">
-                          <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{t.title}</span>
-                          {t.stoppedAt && (
-                            <Badge variant="secondary" className="shrink-0">
-                              已结束
-                            </Badge>
-                          )}
-                          <CheckIcon aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-(--semantic-color-dashboard-pink-text) group-aria-current:block" />
+        <div className="flex min-w-0 flex-col gap-4">
+          <VocPanel>
+            <PanelHead icon={TelescopeIcon} title="跟踪专题">
+              <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+                <PlusIcon />
+                新建
+              </Button>
+            </PanelHead>
+            {list.isError && !list.data ? (
+              <ErrorState error={list.error} onRetry={() => list.refetch()} />
+            ) : !list.data ? (
+              <LoadingRows rows={3} />
+            ) : items.length === 0 ? (
+              <p className="text-sm text-pretty text-muted-foreground">还没有跟踪专题。新品上市、某类问题或某个市场要持续看时，建一个专题，每周一自动加上上一周。</p>
+            ) : (
+              <ul className="-mx-2 flex flex-col gap-1" aria-label="跟踪专题">
+                {items.map((t) => {
+                  const KindIcon = KIND_ICON[t.target.kind];
+                  return (
+                    <li key={t.id}>
+                      <button type="button" onClick={() => pickTopic(t.id)} aria-current={(!report && t.id === current?.id) || undefined} className={TOPIC}>
+                        <KindIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary) group-aria-current:text-(--semantic-color-dashboard-pink-text)" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="flex min-w-0 items-start gap-2">
+                            <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{t.title}</span>
+                            {t.stoppedAt && (
+                              <Badge variant="secondary" className="shrink-0">
+                                已结束
+                              </Badge>
+                            )}
+                            <CheckIcon aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-(--semantic-color-dashboard-pink-text) group-aria-current:block" />
+                          </span>
+                          <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+                            {TARGET_KIND_LABEL[t.target.kind]}：{t.target.label} · <span className="whitespace-nowrap">{t.fromWeek} 起</span>
+                          </span>
                         </span>
-                        <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
-                          {TARGET_KIND_LABEL[t.target.kind]}：{t.target.label} · <span className="whitespace-nowrap">{t.fromWeek} 起</span>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </VocPanel>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </VocPanel>
+          <SpikeReportsPanel selected={report} onSelect={selectReport} />
+        </div>
         <div className="flex min-w-0 flex-col gap-3">
-          {selected && list.data && !found && current && <p className="text-sm text-muted-foreground">链接里的专题不存在或已删除，显示的是「{current.title}」。</p>}
-          {current ? (
+          {reportMissing && <p className="text-sm text-muted-foreground">链接里的专题分析不存在或已删除{current ? `，显示的是「${current.title}」` : ""}。</p>}
+          {!report && selected && list.data && !found && current && <p className="text-sm text-muted-foreground">链接里的专题不存在或已删除，显示的是「{current.title}」。</p>}
+          {report ? (
+            <SpikeReportPanel key={report} id={report} tz={tz} />
+          ) : current ? (
             <TopicReportPanel key={current.id} id={current.id} tz={tz} range={range} onClearRange={onClearRange} onShare={onShare} />
           ) : list.data ? (
             <VocPanel className="max-w-2xl">
@@ -102,7 +120,7 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
         </div>
       </div>
       <SharesPanel tz={tz} isAdmin={isAdmin} />
-      <NewTopicDialog open={creating} onOpenChange={setCreating} d={d} tz={tz} onCreated={(t) => onSelect(t.id)} />
+      <NewTopicDialog open={creating} onOpenChange={setCreating} d={d} tz={tz} onCreated={(t) => pickTopic(t.id)} />
     </div>
   );
 }
