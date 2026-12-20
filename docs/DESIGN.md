@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.78-guide | FLOW-GUIDE、REQ-GUIDE-001、ENT-MemberGuide、API-GUIDE-001、API-GUIDE-002、PAGE-GUIDE | 员工新手指南：六项清单按真实记录打勾，每项可带去对应位置，进度存在成员身份上，上线前已有的成员默认不弹 | 功能 |
 | 2026-12-20 | v1.77 | REQ-OPS-002 | 判断买家要的功能「做不到」时也对照买家在问的产品档案，档案写明没有才标，没写到的仍按买家问有没有 | 功能 |
 | 2026-12-20 | v1.76 | REQ-OPS-002、API-VOC-008、API-VOC-010、API-VOC-023、API-VOC-024、API-VOC-025、PAGE-VOC | 跟踪专题加功能口碑、买家想要的与竞品，突增详情与格子抽屉按产品拆二级，每月 1 日出上个月的月报并可分享 | 功能 |
 | 2026-12-20 | v1.75 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-QA-VARIANT、FLOW-KB-QUICK、REQ-KB-011、REQ-KB-013、REQ-KB-016、REQ-KB-017、REQ-KB-018、REQ-KB-019、REQ-CONV-009、RULE-KB-006、RULE-KB-010、RULE-KB-011、RULE-KB-012、PAGE-KNOWLEDGE、API-KB-048、API-KB-049、API-KB-050、API-KB-051、API-KB-052、API-KB-053、API-KB-054 | 学习任务交客服确认并抽查，客服补语言版本，快捷回复分三级范围，产品带档案，卡步骤加话术，同题限同店合成 | 功能 |
@@ -87,6 +88,7 @@
 | --- | --- | --- | --- | --- |
 | FLOW-QUALITY | 复核接待质量 | 运营 | 已实现 | REQ-OPS-001 |
 | FLOW-NAV | 切换工作区 | 接待 | 已实现 | REQ-OPS-003 |
+| FLOW-GUIDE | 员工新手指南 | 接待 | 已实现 | REQ-GUIDE-001 |
 | FLOW-INBOUND | 接收买家消息 | 接待 | 已实现 | REQ-CONV-001、REQ-CONV-006、REQ-CONV-007、REQ-CONV-010、REQ-CONV-011、REQ-CONV-013 |
 | FLOW-AI-DRAFT | [出稿前检查与检索](#flow-ai-draft--出稿前检查与检索) | 接待 | 已实现 | REQ-AI-001、REQ-AI-004、REQ-AI-005、REQ-KB-006、REQ-KB-010 |
 | FLOW-AI-GENERATE | [AI 生成草稿](#flow-ai-generate--ai-生成草稿) | 接待 | 已实现 | REQ-AI-001、REQ-AI-002、REQ-AI-004、REQ-AI-005、REQ-KB-006、REQ-AI-007 |
@@ -2548,6 +2550,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | 商户 | Shopilot 的租户，一家卖家公司；所有业务数据都归属一个商户 | `merchant` | `ENT-Merchant` |
 | 成员 | 账号在某个商户里的身份：角色、负责店铺、启用状态 | `membership` | `ENT-Membership` |
 | 角色 | 管理员 / 组长 / 员工 | `role` = `admin` / `lead` / `agent` | `ROLE-Admin` / `ROLE-Lead` / `ROLE-Agent` |
+| 新手指南 | 给新员工的六项上手清单，每项可带去工作台或质检页的对应位置，按本人的真实记录打勾 | `member_guide` | `ENT-MemberGuide` |
 | 账号所有者 | 注册商户的那位管理员；是管理员身上的属性，不是第四种角色 | `merchant.owner_user_id` | `ENT-Merchant` |
 | 负责店铺 | 组长、员工可见与可操作的店铺集合；管理员隐含全部店铺 | `membership_shop` | `ENT-MembershipShop` |
 | 邀请 | 以某角色和负责店铺邀请某邮箱加入商户的记录 | `invitation` | `ENT-Invitation` |
@@ -2757,6 +2760,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-OPS-001 | 组长复核抽样对话并保存结论，客服查看本人的质检结果 | G5 | P0 |
 | REQ-OPS-002 | 按日期比较买家使用场景，追溯会话、纠正误判并分享脱敏结果 | G5 | P0 |
 | REQ-OPS-003 | 成员在底栏切换有权限的工作区，直接进入知识库 | G5 | P0 |
+| REQ-GUIDE-001 | 新员工看六项上手清单，可带去对应位置，按本人记录打勾，进度跨设备保存 | G2 | P1 |
 
 需求补充说明（一句话需求的细则与「无对外 API」标注）：
 
@@ -3092,6 +3096,7 @@ flowchart LR
 | `ENT-Membership` | 成员 | 账号 × 商户 × 角色 × 状态 |
 | `ENT-MembershipShop` | 负责店铺 | 成员 × 店铺 |
 | `ENT-Invitation` | 邀请 | 链接令牌只存哈希 |
+| `ENT-MemberGuide` | 新手指南进度 | 每个员工成员身份至多一行：展开状态、跳过的项、走完引导的项、完成时间；没有行时按展开处理 |
 | `ENT-LoginEvent` | 登录记录 | 成功与失败都记 |
 | `ENT-OwnershipTransfer` | 所有权转让 | 待对方确认 |
 | `ENT-PlatformApp` | 平台应用 | 每商户每平台一个；密钥加密存储、只写不读 |
@@ -4080,6 +4085,8 @@ erDiagram
 | `API-AUTH-009` | `GET /api/v1/me/sessions` | REQ-AUTH-006 | — | `{ items[{ id, ipAddress, userAgent, createdAt, lastActiveAt, current }] }` | — | no-store |
 | `API-AUTH-010` | `POST /api/v1/me/sessions/revoke` | REQ-AUTH-006 | `{ sessionId }` 或 `{ others: true }` | 200 `{ revoked }` | — | 幂等 |
 | `API-AUTH-011` | `PUT /api/v1/me/preferences` | REQ-SET-002 | `{ desktopNotify, sound }` | 200 | — | 幂等 |
+| `API-GUIDE-001` | `GET /api/v1/me/guide` | REQ-GUIDE-001 | — | `{ view: open\|collapsed\|closed, tasks[{ id, status: todo\|done\|skipped\|blocked }], completedAt }`，六项判定见 §13「新手指南」 | 403 `/errors/forbidden`（不是员工） | no-store |
+| `API-GUIDE-002` | `PATCH /api/v1/me/guide` | REQ-GUIDE-001 | 三选一：`{ view }`、`{ skip: 项 }`、`{ toured: orders\|quality }` | 200 同 `API-GUIDE-001`，只能跳过待做的项 | 403 `/errors/forbidden`（不是员工）；409 `/errors/not-allowed`（跳过等分配店铺的项） | 幂等 |
 
 ### 8.2 团队与成员
 
@@ -4790,6 +4797,10 @@ Agent 运行视图（`API-KB-039`）：
 | 成员状态 | `status` | `membership.status` | enum | 是 | `active` / `disabled` | — | — |
 | 个人偏好 | `preferences` | `membership.preferences` | jsonb | 是 | `{ desktopNotify: bool, sound: bool }` | — | — |
 | 负责店铺 | `shopIds` | `membership_shop(membership_id, shop_id)` | uuid[] | 否 | 管理员不存（隐含全部）；组长、员工 ≥ 0 家 | — | — |
+| 新手指南展开状态 | `view` | `member_guide.view` | enum | 是 | `open` / `collapsed` / `closed`，默认 `open`；迁移 0033 给已有成员身份写 `closed` | — | — |
+| 新手指南跳过的项 | `skip`（写入时一次一项） | `member_guide.skipped` | text[] | 是 | 项 ID，不重复；默认空 | — | — |
+| 新手指南走完引导的项 | `toured`（写入时一次一项） | `member_guide.toured` | text[] | 是 | 只记 `orders`、`quality`，不重复；默认空 | — | — |
+| 新手指南完成时间 | `completedAt` | `member_guide.completed_at` | timestamptz | 否 | 六项都已完成或跳过时第一次写入，之后不改 | — | — |
 | 邀请邮箱 | `email` | `invitation.email` | text | 是 | 小写化 | — | 高 |
 | 邀请状态 | `status` | `invitation.status` | enum | 是 | `pending` / `accepted` / `revoked` / `expired` | — | — |
 | 邀请令牌 | `link` 中的 token | `invitation.token_hash` | text | 是 | 32 字节随机，库里只存 SHA-256 | — | — |
@@ -5221,6 +5232,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | --- | --- | --- | --- | --- |
 | `API-AUTH-006`、`API-AUTH-007`、`API-AUTH-009`、`API-AUTH-010`、`API-AUTH-011` | 本人 | 本人 | 本人 | 只操作自己的账号与会话 |
 | `API-AUTH-008` | 本人 | 本人 | 本人 | Better Auth 插件，以登录账号为主体 |
+| `API-GUIDE-001`、`API-GUIDE-002` | — | — | 本人 | 新手指南只给员工 |
 | `API-TEAM-001`、`API-TEAM-002`、`API-TEAM-003`、`API-TEAM-004`、`API-TEAM-007`、`API-TEAM-008`、`API-TEAM-009`、`API-TEAM-010`、`API-TEAM-011` | ✓ | — | — | 团队与权限只对管理员开放 |
 | `API-TEAM-012` | ✓ | 范围 | 范围 | 转交、建工单选人用 |
 | `API-SHOP-001`、`API-SHOP-002`、`API-SHOP-003`、`API-SHOP-004`、`API-SHOP-006`、`API-SHOP-007`、`API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010`、`API-SHOP-011`、`API-SHOP-012`、`API-SHOP-013`、`API-SHOP-014` | ✓ | — | — | 店铺与连接只对管理员开放 |
@@ -6871,6 +6883,7 @@ sequenceDiagram
 | `PAGE-NOTIFICATIONS` | 任一页 `?dialog=notifications` | 全部成员 | `API-NOTIF-001`、`API-NOTIF-002` | 空 |
 | `PAGE-HELP` | 任一页 `?dialog=help` | 全部成员 | — | 静态内容 |
 | `PAGE-ACCOUNT` | 任一页 `?dialog=account` | 全部成员 | `API-AUTH-006`、`API-AUTH-007`、`API-AUTH-004`、`API-AUTH-003` | 只属一个商户时不显示切换 |
+| `PAGE-GUIDE` | 任一登录后页面右下角的浮层，手机在底栏上方 | 员工 | `API-GUIDE-001`、`API-GUIDE-002` | 清单、收起后的小条、带我去的聚光框、全部完成，见下方「新手指南」 |
 | `PAGE-SEARCH` | `/search?q=` | 全部成员 | `API-SEARCH-001` | 少于 2 字；无结果 |
 | `PAGE-FORBIDDEN` | 受限页原位渲染 | — | — | 「这个页面只对 X 开放」+ 返回工作台 |
 | `PAGE-MOCK-AUTHORIZE` | `/mock/<platform>/authorize` | 开发者 | `API-MOCK-003` | 应用未登记、签名错误 |
@@ -7229,6 +7242,21 @@ sequenceDiagram
 - `?spike=<类别:产品>` 打开负责那一页并选中这条突增，产品团队进产品页，市场团队进市场页，其余进售后
 - 侧栏「买家之声」入口挂最近整周确认的突增条数，没有确认突增时不挂
 - 公开分享页 `PAGE-VOC-SHARE` 按类型展示汇总、跟踪专题、突增专题或月报，原话已遮蔽；月报与跟踪专题另有功能口碑一块
+
+新手指南（`PAGE-GUIDE`，`API-GUIDE-001`、`API-GUIDE-002`，表 `member_guide`）：
+
+| 项 | 「带我去」圈出的位置 | 怎样算完成 | 没有负责店铺时 |
+| --- | --- | --- | --- |
+| 认领一条待处理会话 | 「待处理」第一条会话的「认领」 | 审计里有本人的 `conversation_claimed` | 等组长分配店铺 |
+| 看 AI 草稿，发出一条回复 | 「AI 草稿」第一条会话的草稿卡 | 有一张草稿由本人发出或改后发出 | 等组长分配店铺 |
+| 用「/」插入一条快捷回复 | 「我的」第一条会话的输入框 | 本人有一条快捷回复使用记录 | 等组长分配店铺 |
+| 在右栏查看买家的订单 | 会话右栏的订单区；放不下右栏时是买家名按钮 | 这一项的引导走到最后一步 | 等组长分配店铺 |
+| 提交一段对话给 AI 学习 | 会话页头「提交学习」；窄屏在「更多操作」里 | 本人提交过会话学习，审过学习任务，或确认过一张经验卡 | 等组长分配店铺 |
+| 看一眼「我的质检」 | 质检页「我的质检」与「我知道了」 | 本人有一条已读的质检结果；没有待读结果时，引导走到最后一步也算 | 照常可做 |
+
+只给员工：管理员和组长看不到清单和入口，接口返回 403。迁移 0033 把上线前已有的成员身份都记为已关闭，这些员工不会被自动弹出；上线后接受邀请的员工第一次进来时清单展开。关了的清单可以从「帮助」或账号弹层的「新手指南」重新打开。
+
+每项的状态按「已完成 > 等分配店铺 > 已跳过 > 待做」取第一个成立的。别人认领的会话、被忽略的草稿不算本人完成。还没做的项可以跳过，跳过后再做了显示已完成。没有负责店铺时前五项显示「等组长给你分配店铺」，不能点、不能跳过，也不算没完成，分配店铺后恢复成待做。六项都已完成或跳过时记下完成时间，以后不再改。清单收起成小条后贴在右下角，手机放在底栏和输入框上方，不挡输入框和发送按钮；系统要求减少动态效果时不做动画。
 
 侧栏（按 [roles.md](roles.md)）：今日看板（入口开放后才显示）、工作台（子项：待认领、AI 草稿、我处理中、他人处理中、已结束）、工单（徽标 = 6 小时内到期 + 已超时）、订单与开票对全部角色显示；数据（原看板）对管理员、组长显示；接待设置对管理员、组长显示（组长只有知识库标签）；店铺与连接、团队与权限、用量与套餐、商户设置只对管理员显示。今日看板入口开放后，登录后管理员、组长默认进 `/today`，员工仍进 `/wb`；开放前（2026-12-02 起，等 Vin 定完今日看板的待定项）全部角色都进 `/wb`，`/today` 仍可按地址打开；新注册商户进 `/shops/connect`。
 
@@ -9208,6 +9236,27 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 浏览器停在 /wb
   When 打开 /en
   Then 照常显示英文官网
+
+功能: 员工新手指南
+
+场景: 新加入的员工看到清单，做完一项自动打勾 (REQ-GUIDE-001)
+  Given 员工 newbie@demo.test 在迁移 0033 之后接受邀请，负责一家有待认领会话的店铺
+  When 第一次进入 /wb
+  Then 右下角展开新手指南，六项都是待做
+  When 点「认领一条待处理会话」的「带我去」，按提示点「认领」
+  Then 这一项打勾，进度变为 1/6
+
+场景: 没有负责店铺时会话类各项等分配 (REQ-GUIDE-001)
+  Given 员工没有负责店铺
+  When 打开新手指南
+  Then 前五项显示「等组长给你分配店铺」，不能点也不能跳过，「看一眼我的质检」照常可做
+  When 管理员给这位员工分配一家店铺
+  Then 前五项恢复为待做
+
+场景: 老员工和组长不被打扰 (REQ-GUIDE-001)
+  Given agent@demo.test 在迁移 0033 之前已是员工，lead@demo.test 是组长
+  When 两人分别登录
+  Then 都看不到新手指南；员工能从「帮助」里打开，组长的「帮助」里没有这一项，请求 /api/v1/me/guide 返回 403
 ```
 
 ## 20. 埋点 / 分析事件
@@ -9352,6 +9401,8 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 迁移 0026 只新增 `product_sku_binding` 表和索引。发布前备份，旧订单、会话、产品和问答不回填。2026-12-16 用户确认新增表和接口，验收通过后单独发布。
 
 回滚应用时保留新表。若已有人确认关联，旧版重新同步目录可能恢复按编码的结果。重新启用新版后按保留的手工关联重算目录。
+
+迁移 0033（`drizzle/0033_member_guide.sql`）新建 `member_guide` 表，并给上线时已有的每个成员身份插一行 `view = closed`，让老员工不被自动弹出新手指南。旧版代码不读这张表，可回退：删表即可。
 
 ## 26. 里程碑
 
