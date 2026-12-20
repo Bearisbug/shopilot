@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { VOC_TEAM_LABEL, type VocSpikeReportList } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { num } from "../dashboard/dashboard-lib";
-import { PanelHead, VocEmpty, VocPanel } from "./voc-parts";
+import { PanelHead, VocPanel } from "./voc-parts";
 
 /** 突增专题列表的查询 */
 export const reportsQuery = { queryKey: ["voc", "reports"], queryFn: () => api.get<VocSpikeReportList>("/api/v1/voc/reports") };
@@ -47,7 +47,7 @@ export function SpikeReportsPanel({ selected, onSelect }: { selected: string | n
       ) : !list.data ? (
         <LoadingRows rows={2} />
       ) : items.length === 0 ? (
-        <VocEmpty icon={FileTextIcon} title="还没有专题分析" description="组长在产品、市场、售后页选一条确认的突增，点「出专题分析」生成。" />
+        <p className="text-sm text-pretty text-muted-foreground">还没有专题分析。组长在产品、市场、售后页选一条确认的突增，点「出专题分析」生成。</p>
       ) : (
         <ul className="-mx-2 flex flex-col gap-1" aria-label="突增专题">
           {items.map((r) => (

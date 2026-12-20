@@ -88,7 +88,7 @@ export function AftersaleTab({ d, names, query, canManage, onEvidence }: Props) 
         onEvidence={onEvidence}
         canManage={canManage}
         title={one ? "① 这周哪里变了" : "① 哪里变了"}
-        description={`${spikeRule(d)}只有「确认」推送，按问题类别推给负责的团队，同时抄送组长。${one ? "" : "下面的问题率前几位按整段时间算。"}`}
+        description={`${spikeRule(d)}「确认」的按类别推给负责的团队，抄送组长。${one ? "" : "下面的问题率前几位按整段时间算。"}`}
       >
         <TopRates d={d} names={names} onCell={setCell} />
       </SpikePanel>

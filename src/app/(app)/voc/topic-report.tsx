@@ -116,7 +116,7 @@ export function TopicReportPanel({ id, tz, range, onClearRange, onShare }: Props
             </div>
           )}
           {t.target.kind !== "category" && <CategoryBlock r={r} />}
-          <div className="grid grid-cols-1 gap-x-6 gap-y-5 xl:grid-cols-2">
+          <div className={cn("grid grid-cols-1 gap-x-6 gap-y-5", t.target.kind === "category" && "xl:grid-cols-2")}>
             {t.target.kind !== "product" && <ProductBlock r={r} />}
             {t.target.kind !== "market" && <MarketBlock r={r} />}
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 // 市场页签（PAGE-VOC，FLOW-VOC、REQ-OPS-002）：页首是样本说明，先看四个数（提到使用场景、售前段、满 7 天下单率、涨得快的场景），
-// 再看类目 × 场景、售前顾虑、活动与咨询的突增，最后是按国家的比较。场景与顾虑来自概览里的 insights，没算出来时说明，不画成 0。
+// 再从上到下看类目 × 场景、买家想解决的问题、售前顾虑、活动与咨询的突增，最后是按国家的比较（各块占满整行，同原型）。场景与顾虑来自概览里的 insights，没算出来时说明，不画成 0。
 // 点市场名等于在顶上选这个市场；点场景或需求打开场景抽屉，点顾虑、突增进原文抽屉。
 import { GlobeIcon, MapPinnedIcon, ShoppingBagIcon, TimerIcon, TrendingUpIcon } from "lucide-react";
 import { useState } from "react";
@@ -28,7 +28,6 @@ type Props = {
 
 export function MarketTab({ d, names, query, onMarket, onEvidence }: Props) {
   const ins = d.insights;
-  const single = ins?.groups.length === 1 && ins.totals.sceneSegments > 0;
   const [scene, setScene] = useState<ScenePick | null>(null);
   const onScene = (g: VocSceneGroup, r: VocSceneRow) => setScene({ group: groupKey(g), scene: r.scene });
   return (
@@ -37,17 +36,10 @@ export function MarketTab({ d, names, query, onMarket, onEvidence }: Props) {
       {ins ? (
         <>
           <Figures ins={ins} />
-          <div className={cn("grid min-w-0 grid-cols-1 items-start gap-4", single && "@7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
-            <ScenePanel insights={ins} weeks={d.weeks} onScene={onScene} />
-            {single && <NeedsPanel insights={ins} names={names} onScene={onScene} />}
-          </div>
-          <div className="grid grid-cols-1 items-start gap-4 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <ConcernPanel insights={ins} onEvidence={onEvidence} />
-            <div className="flex min-w-0 flex-col gap-4">
-              {!single && <NeedsPanel insights={ins} names={names} onScene={onScene} />}
-              <ActivitySpikes d={d} names={names} onEvidence={onEvidence} />
-            </div>
-          </div>
+          <ScenePanel insights={ins} weeks={d.weeks} onScene={onScene} />
+          <NeedsPanel insights={ins} names={names} onScene={onScene} />
+          <ConcernPanel insights={ins} onEvidence={onEvidence} />
+          <ActivitySpikes d={d} names={names} onEvidence={onEvidence} />
           <SceneSheet pick={scene} insights={ins} names={names} onClose={() => setScene(null)} onEvidence={onEvidence} />
         </>
       ) : (

@@ -46,8 +46,8 @@ function spikeWeekText(d: VocOverview): string | null {
 export function spikeRule(d: VocOverview): string {
   const i = spikeWeekIndex(d);
   const w = i >= 0 ? d.weeks[i] : null;
-  const when = w ? (d.weeks.length > 1 ? `突增按周判，这里是这段时间最后一个完整周（${w.start} 至 ${weekEnd(w)}）的。` : "") : "突增只按完整的周判，所选时间里没有完整的一周。";
-  return `${when}每周一判定上一周：问题率对前 ${VOC_SPIKE.baseline} 周均值达到 ${VOC_SPIKE.multiple} 倍、去重会话不少于 ${VOC_SPIKE.minCount} 段算突增，连续 ${VOC_SPIKE.confirm} 周升为「确认」；已判突增的周不算进基线。发货不够算问题率的格子按段数判。`;
+  const when = w ? (d.weeks.length > 1 ? `看的是最后一个完整周（${w.start} 至 ${weekEnd(w)}）。` : "") : "突增只按完整的周判，所选时间里没有完整的一周。";
+  return `${when}问题率达到前 ${VOC_SPIKE.baseline} 周均值 ${VOC_SPIKE.multiple} 倍、不少于 ${VOC_SPIKE.minCount} 段算突增，连续 ${VOC_SPIKE.confirm} 周为「确认」。`;
 }
 
 const column = (s: VocSpike) => s.productId === null && Boolean(s.spread?.column);

@@ -120,7 +120,7 @@ export function TopicsPanel({ me, d, selected, onSelect, range, onClearRange, on
           ) : current ? (
             <TopicReportPanel key={current.id} id={current.id} tz={tz} range={range} onClearRange={onClearRange} onShare={onShare} />
           ) : list.data ? (
-            <VocPanel className="max-w-2xl">
+            <VocPanel>
               <VocEmpty icon={TelescopeIcon} title="建一个专题开始跟踪" description="选一个产品、问题类别或市场，从某一周起逐周看问题段数和构成；要发给产品、市场团队时生成分享链接。">
                 <Button variant="outline" onClick={() => setCreating(true)}>
                   <PlusIcon />

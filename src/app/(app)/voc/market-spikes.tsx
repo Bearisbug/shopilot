@@ -15,7 +15,7 @@ export function ActivitySpikes({ d, names, onEvidence }: { d: VocOverview; names
       team="market"
       icon={MegaphoneIcon}
       title="活动与咨询的突增"
-      description={`商品咨询、优惠与活动这类交给市场的问题。${spikeRule(d)}「确认」的推给市场，同时抄送组长。`}
+      description={`商品咨询、优惠与活动这类交给市场的突增。${spikeRule(d)}「确认」的推给市场，抄送组长。`}
     />
   );
 }

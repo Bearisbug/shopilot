@@ -13,7 +13,7 @@ import { ShareView } from "@/components/voc/share-view";
 import type { VocMonthlyList, VocShareView } from "@/contracts/voc";
 import { api } from "@/lib/api";
 import { ShareDialog } from "./share-dialog";
-import { PanelHead, PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
+import { PanelHead, PanelSkeleton, VocPanel } from "./voc-parts";
 
 /** 已出的月报列表的查询 */
 export const monthlyQuery = { queryKey: ["voc", "monthly"], queryFn: () => api.get<VocMonthlyList>("/api/v1/voc/monthly") };
@@ -50,7 +50,7 @@ export function MonthlyListPanel({ selected, onSelect }: { selected: string | nu
       ) : !list.data ? (
         <LoadingRows rows={2} />
       ) : items.length === 0 ? (
-        <VocEmpty icon={CalendarRangeIcon} title="还没有月报" description="每月 1 日出上个月的月报，出了会通知你，可以分享给产品、市场团队。" />
+        <p className="text-sm text-pretty text-muted-foreground">还没有月报。每月 1 日出上个月的月报，出了会通知你，可以分享给产品、市场团队。</p>
       ) : (
         <ul className="-mx-2 flex flex-col gap-1" aria-label="月报">
           {items.map((m) => (

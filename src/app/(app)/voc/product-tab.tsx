@@ -110,7 +110,7 @@ export function ProductTab({ d, names, query, onProduct, onEvidence, canManagePr
         canManage={canManage}
         icon={SirenIcon}
         title="产品问题预警"
-        description={`交给产品的问题类别（默认是故障、使用、质量、保修）的突增，判法和售后页一样。${spikeRule(d)}「确认」的推给产品，同时抄送组长。`}
+        description={`故障、使用、质量、保修这类交给产品的突增。${spikeRule(d)}「确认」的推给产品，抄送组长。`}
       />
       {/* 功能口碑、未满足的需求、竞品对比挂在这里（insightPanels），顺序同原型：功能口碑 → 买家要、产品没有的功能 → 竞品 */}
       {insightPanels}
