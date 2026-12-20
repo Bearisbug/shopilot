@@ -234,7 +234,7 @@ export function GuideClient({ me, platform }: { me: Me; platform: PlatformKey })
                   <span
                     className={cn(
                       "flex size-8 items-center justify-center rounded-full text-sm tabular-nums",
-                      on ? "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)" : "border border-border text-muted-foreground",
+                      on ? "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)" : "bg-muted text-muted-foreground",
                     )}
                     aria-hidden
                   >

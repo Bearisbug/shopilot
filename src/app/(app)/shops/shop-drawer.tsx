@@ -3,10 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, CheckCircle2Icon, MessageSquareIcon, RefreshCwIcon, SlidersHorizontalIcon, StethoscopeIcon, UnplugIcon, XCircleIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { ShopDetail } from "@/contracts/shops";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
@@ -69,6 +71,7 @@ export function ShopDrawer({ me, shopId, period, onClose }: { me: Me; shopId: st
 function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: string }) {
   const tz = me.active.timezone;
   const openDialog = useOpenDialog();
+  const router = useRouter();
   const diagnose = useDiagnose();
   const q = useQuery({ queryKey: ["shop", shopId, period], queryFn: () => api.get<ShopDetail>(`/api/v1/shops/${shopId}?period=${period}`) });
   const s = q.data;
@@ -227,10 +230,10 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
           )}
         </section>
       </div>
-      {/* 窄屏两列等宽；sm 起「断开」单独靠左，其余操作靠右 */}
-      <SheetFooter className="grid grid-cols-2 border-t border-border sm:flex sm:flex-row sm:flex-wrap sm:justify-between">
+      {/* 主操作靠右；接待设置与断开收进左侧「更多」，断开照旧先弹确认 */}
+      <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t border-border">
         {s.status === "disconnected" ? (
-          <Button asChild variant="outline" className="col-span-2 sm:ml-auto">
+          <Button asChild variant="outline">
             <Link href={`/shops/connect/${s.platform}/auth`}>
               <RefreshCwIcon />
               重新接入
@@ -238,28 +241,27 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
           </Button>
         ) : (
           <>
-            <Button variant="destructive" onClick={() => openDialog("disconnect", { shop: s.id })}>
-              <UnplugIcon />
-              断开
+            <MoreMenu
+              variant="outline"
+              size="icon"
+              align="start"
+              className="me-auto"
+              label={`${s.name} 更多操作`}
+              actions={[
+                { label: "接待设置", icon: SlidersHorizontalIcon, run: () => router.push("/reception") },
+                { label: "断开", icon: UnplugIcon, destructive: true, run: () => openDialog("disconnect", { shop: s.id }) },
+              ]}
+            />
+            <Button asChild variant="outline">
+              <Link href="/wb">
+                <MessageSquareIcon />
+                打开工作台
+              </Link>
             </Button>
-            <div className="contents sm:flex sm:flex-wrap sm:gap-2">
-              <Button asChild variant="outline">
-                <Link href="/wb">
-                  <MessageSquareIcon />
-                  打开工作台
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/reception">
-                  <SlidersHorizontalIcon />
-                  接待设置
-                </Link>
-              </Button>
-              <Button variant="outline" onClick={() => openDialog("reauth", { shop: s.id })}>
-                <RefreshCwIcon />
-                续期授权
-              </Button>
-            </div>
+            <Button variant="outline" onClick={() => openDialog("reauth", { shop: s.id })}>
+              <RefreshCwIcon />
+              续期授权
+            </Button>
           </>
         )}
       </SheetFooter>

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Me } from "@/contracts/auth";
 import type { ConnectDraft, PlatformKey, ShopsResponse } from "@/contracts/shops";
-import { PageScroll, Panel, PanelHeader } from "@/components/shell/page";
+import { PageScroll, Panel, Section } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -32,7 +32,7 @@ function PlatformCard({ p }: { p: (typeof PLATFORMS)[number] }) {
   const d = draft.data;
   const resumable = d && d.step !== "platform" && d.step !== "done";
   return (
-    <div className="flex min-w-0 flex-col rounded-(--semantic-radius-lg) border border-border p-5">
+    <div className="flex min-w-0 flex-col rounded-(--semantic-radius-lg) border border-border bg-card p-5">
       <div className="flex items-center gap-3">
         <PlatformMark platform={p.key} />
         <h3 className="type-section-title">{PLATFORM_LABEL[p.key]}</h3>
@@ -84,14 +84,14 @@ export function ConnectClient({ me }: { me: Me }) {
       <ConnectHeader subtitle="第 1 步，共 4 步 · 先在平台建一个应用，Shopilot 带你做" />
       <Stepper platform={null} current="platform" />
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <Panel>
-          <PanelHeader title="选择要连接的平台" description="两个平台都要先由你在平台上建一个应用；已经有了就直接填" />
+        {/* 两张平台卡是要挑的对象，各自带框；外层只用标题和留白分组 */}
+        <Section title="选择要连接的平台" description="两个平台都要先由你在平台上建一个应用；已经有了就直接填">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {PLATFORMS.map((p) => (
               <PlatformCard key={p.key} p={p} />
             ))}
           </div>
-        </Panel>
+        </Section>
         <Panel>
           {!s ? (
             <div className="flex flex-col gap-3" aria-busy="true" aria-label="加载中">

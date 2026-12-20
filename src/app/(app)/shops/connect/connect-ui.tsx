@@ -10,6 +10,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import { ASSIST_STEPS, assistBody, type AssistBody, type ConnectDraft, type DraftBody, type PlatformKey } from "@/contracts/shops";
+import { MiddleTruncate } from "@/components/common/truncate";
 import { PageActions, PageActionSlot } from "@/components/shell/app-shell";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { Button } from "@/components/ui/button";
@@ -161,7 +162,7 @@ export function Stepper({ platform, current }: { platform: PlatformKey | null; c
                   "flex size-8 shrink-0 items-center justify-center rounded-full text-sm tabular-nums",
                   state === "done" && "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)",
                   state === "current" && "bg-primary font-semibold text-primary-foreground",
-                  state === "todo" && "border border-border text-muted-foreground",
+                  state === "todo" && "bg-muted text-muted-foreground",
                 )}
               >
                 {state === "done" ? <CheckIcon className="size-4" aria-hidden /> : s.n === null ? <ClipboardListIcon className="size-4" aria-hidden /> : s.n}
@@ -210,15 +211,16 @@ export function Disclosure({ title, children, defaultOpen = false, id }: { title
 
 /**
  * 按容器宽度排版：窄容器（如店铺页侧栏）里标签和「复制」同一行、地址整行在下；容器 ≥ 28rem 时标签、地址、复制排成一行。
- * 地址、域名这类没有空格的长串在串内折行，各行匀开，末行不只剩两三个字符。
- * break-all 不能省：只靠 overflow-wrap 时浏览器先在「/」「.」处断行，匀行没有可挪的断点，末行照样只剩两三个字符
+ * 地址只占一行：放不下时省略中间、保留结尾（区分各平台、各商户的是末段），只有被截断时悬停才出完整地址，读屏和「复制」拿到的都是完整值
  */
 export function CopyValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="@container border-b border-border py-3 last:border-0">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 @md:grid-cols-[10rem_minmax(0,1fr)_auto]">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <code className="col-span-2 row-start-2 min-w-0 text-sm text-balance break-all [overflow-wrap:anywhere] @md:col-span-1 @md:col-start-2 @md:row-start-1">{value}</code>
+        <code className="col-span-2 row-start-2 min-w-0 text-sm @md:col-span-1 @md:col-start-2 @md:row-start-1">
+          <MiddleTruncate text={value} tail={16} />
+        </code>
         <Button
           type="button"
           variant="ghost"
