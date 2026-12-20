@@ -42,10 +42,12 @@ import {
   type TicketNextAction,
 } from "@/contracts/tickets";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Facts } from "@/components/common/facts";
+import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { CancelRequestDialog } from "@/components/orders/cancel-request-dialog";
 import { ReturnReviewSheet } from "@/components/orders/return-review-sheet";
 import { useDialogParam } from "@/components/shell/global-dialogs";
-import { EmptyState, ErrorState, PageHeader, PageScroll, PanelHeader } from "@/components/shell/page";
+import { EmptyState, ErrorState, HintIcon, PageHeader, PageScroll, PanelHeader } from "@/components/shell/page";
 import { DUE_SOURCE_LABEL, DueBar, SourceTag, StatusTag, dueLevel, fromLocalInput, remaining, toLocalInput } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -106,8 +108,8 @@ const ASIDE = "lg:col-start-2 lg:row-span-2 lg:row-start-1";
 const TOUCH = "max-md:min-h-11";
 /** 操作区的动作按钮：同一行里等分宽度，放不下就整个换行独占一行，右栏与单列下都不留半行空白 */
 const ACTION_BTN = cn(TOUCH, "grow basis-0");
-/** 字段名与进度卡里的事实名共用一档字样，两张卡的标签对得上 */
-const FIELD_LABEL = "text-xs font-medium text-muted-foreground";
+/** 字段名与进度卡属性块的标签（Prop）共用说明文字一档，两张卡的标签对得上 */
+const FIELD_LABEL = "type-note";
 
 export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
   const q = useQuery({ queryKey: ["ticket", id], queryFn: () => api.get<TicketDetail>(`/api/v1/tickets/${id}`), refetchInterval: ticketsPoll });
@@ -156,7 +158,7 @@ export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
     );
   }
   const t = d.ticket;
-  const facts = [t.buyerName, `${PLATFORM_NAME[t.shop.platform]} ${t.shop.market}`, t.shop.name, t.externalOrderId ? `订单 ${t.externalOrderId}` : null].filter(Boolean).join(" · ");
+  const facts = <Facts items={[t.buyerName, `${PLATFORM_NAME[t.shop.platform]} ${t.shop.market}`, t.shop.name, t.externalOrderId && `订单 ${t.externalOrderId}`]} />;
   return (
     <PageScroll>
       <PageHeader title={`${t.number} · ${TYPE_LABEL[t.type]}`} facts={facts}>
@@ -218,11 +220,11 @@ function DetailSkeleton() {
   );
 }
 
-/** 阶段药丸：已完成绿底带勾，当前蓝底加粗描边，未到只有描边；颜色之外靠勾、粗细和描边辨认 */
+/** 阶段药丸：已完成绿底带勾，当前蓝底加粗，未到浅灰底；颜色之外靠勾和字重辨认。药丸只是进度的一格，不能单独操作，所以只用底色、不画描边 */
 const PHASE_TONE = {
-  done: "border-transparent bg-(--semantic-color-dashboard-green-soft) text-(--semantic-color-dashboard-green-text)",
-  current: "border-(--semantic-color-dashboard-blue-text) bg-(--semantic-color-dashboard-blue-soft) font-semibold text-(--semantic-color-dashboard-blue-text)",
-  todo: "border-input text-muted-foreground",
+  done: "bg-(--semantic-color-dashboard-green-soft) text-(--semantic-color-dashboard-green-text)",
+  current: "bg-(--semantic-color-dashboard-blue-soft) font-semibold text-(--semantic-color-dashboard-blue-text) forced-colors:outline forced-colors:outline-2",
+  todo: "bg-well text-muted-foreground",
 } as const;
 
 /** 平台状态码这类英文常量：原值一字不改，只在下划线后给断行机会，窄屏不会只掉一个字母到下一行 */
@@ -269,7 +271,7 @@ function ProgressPanel({ d }: { d: TicketDetail }) {
   }
   // 平台给的是英文常量，没有对应的中文说法，原样显示
   if (d.related.afterSale?.nextAction) rows.push({ label: "卖家下一步", value: <CodeValue value={d.related.afterSale.nextAction} /> });
-  if (t.description) rows.push({ label: "说明", value: ticketDescriptionText(t.description) });
+  if (t.description) rows.push({ label: "说明", value: ticketDescriptionText(t.description), wide: true });
   if (t.voidReason) rows.push({ label: "作废原因", value: t.voidReason, wide: true });
   return (
     <section className={cn(CARD, SECTION, "@container")}>
@@ -288,7 +290,7 @@ function ProgressPanel({ d }: { d: TicketDetail }) {
                 )}
               />
             )}
-            <span className={cn("inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-sm whitespace-nowrap", PHASE_TONE[p.state])}>
+            <span className={cn("inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-sm whitespace-nowrap", PHASE_TONE[p.state])}>
               {p.state === "done" && <CheckIcon className="size-3.5 shrink-0" />}
               {p.label}
             </span>
@@ -296,15 +298,14 @@ function ProgressPanel({ d }: { d: TicketDetail }) {
         ))}
       </div>
       {rows.length > 0 && (
-        // 标签在上、值在下：窄屏长状态值拿到整行宽度，宽屏几项并排把卡片铺满，不留一条条短行后面的空白
-        <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-border pt-4 @md:[grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))]">
+        // 标签在上、值在下的属性块：短值并排成两三列，作废原因这类长文本独占一行
+        <PropGrid cols={3} className="mt-group border-t border-line pt-group">
           {rows.map((r) => (
-            <div key={r.label} className={cn("min-w-0", r.wide && "@md:col-span-full")}>
-              <dt className={FIELD_LABEL}>{r.label}</dt>
-              <dd className="mt-0.5 text-sm [overflow-wrap:anywhere]">{r.value}</dd>
-            </div>
+            <Prop key={r.label} label={r.label} wide={r.wide}>
+              {r.value}
+            </Prop>
           ))}
-        </dl>
+        </PropGrid>
       )}
     </section>
   );
@@ -351,7 +352,7 @@ function TimelinePanel({ d, tz, onLost }: { d: TicketDetail; tz: string; onLost:
   });
   return (
     <section className={cn(CARD, SECTION, "lg:col-start-1 lg:row-start-2")}>
-      <PanelHeader title="时间线" description="平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致" />
+      <PanelHeader title="时间线" hint="平台事件与人工操作按时间排列，右侧标来源，与审计日志「来源」一致" />
       {/* 图标之间用一条竖线连起来；备注正文是人写的内容，用正文字号单独成块 */}
       <ol className="flex flex-col">
         {d.events.map((e, i) => {
@@ -442,7 +443,8 @@ function DuePanel({ d, tz, now }: { d: TicketDetail; tz: string; now: number }) 
           : "这张工单没有时限";
   return (
     <section className={cn(SECTION, "border-t border-border")}>
-      <PanelHeader title="时限" description={`来源：${t.dueSource ? DUE_SOURCE_LABEL[t.dueSource] : "无"}`}>
+      {/* 有截止时间时，来源写在截止时间那一行，口径与提醒规则收进「i」；没有截止时间时那句话就是当前状态，照常显示 */}
+      <PanelHeader title="时限" description={!t.dueAt && t.dueSource ? DUE_SOURCE_LABEL[t.dueSource] : undefined} hint={t.dueAt ? explain : undefined}>
         {d.permissions.canChangeDue ? (
           <Button variant="outline" size="sm" className={TOUCH} onClick={openIt}>
             <CalendarClockIcon />
@@ -478,7 +480,7 @@ function DuePanel({ d, tz, now }: { d: TicketDetail; tz: string; now: number }) 
           {t.dueSource ? DUE_SOURCE_LABEL[t.dueSource] : "截止"} {inTz(t.dueAt, tz, "yyyy-MM-dd HH:mm")}
         </p>
       )}
-      <p className={cn("text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]", t.dueAt && "mt-1")}>{explain}</p>
+      {!t.dueAt && <p className="text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">{explain}</p>}
     </section>
   );
 }
@@ -519,12 +521,8 @@ function RelatedRow({ kind, title, facts, href, action }: { kind: string; title:
           <span className="text-muted-foreground">{kind}</span> <span className="font-medium tabular-nums">{title}</span>
         </p>
         {shown.length > 0 && (
-          <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
-            {shown.map((f, i) => (
-              <span key={`${i}-${f}`} className="[overflow-wrap:anywhere]">
-                {f}
-              </span>
-            ))}
+          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+            <Facts items={shown} />
           </p>
         )}
       </div>
@@ -713,8 +711,11 @@ function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
           )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <span id="ticket-assignee-label" className={FIELD_LABEL}>
-            负责人
+          <span className="flex items-center gap-1">
+            <span id="ticket-assignee-label" className={FIELD_LABEL}>
+              负责人
+            </span>
+            {d.permissions.canAssign && <HintIcon label="负责人说明">只列负责这家店的成员；改派后通知新负责人</HintIcon>}
           </span>
           {d.permissions.canAssign ? (
             <>
@@ -737,7 +738,7 @@ function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
                   ))}
                 </SelectContent>
               </Select>
-              <p id="ticket-assignee-desc" className="text-xs text-balance text-muted-foreground">
+              <p id="ticket-assignee-desc" className="sr-only">
                 只列负责这家店的成员；改派后通知新负责人
               </p>
             </>

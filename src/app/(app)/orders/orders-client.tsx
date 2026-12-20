@@ -8,12 +8,13 @@ import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { AfterSalePending, OrdersResponse, SyncResult } from "@/contracts/orders";
 import { STATUS_GROUP_LABEL, STATUS_GROUPS } from "@/contracts/orders";
+import { Facts } from "@/components/common/facts";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ShopFilter } from "@/components/common/shop-filter";
 import { ListSummary, ListTools, filterClass } from "@/components/orders/list-controls";
 import { DueText, itemsText, progressText, StatusGroupText, TICKET_TYPE_LABEL } from "@/components/orders/order-ui";
 import { PageActions } from "@/components/shell/app-shell";
-import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll } from "@/components/shell/page";
+import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -160,7 +161,7 @@ export function OrdersClient({ me }: { me: Me }) {
       </PageActions>
       <PageHeader
         title="订单与开票"
-        facts={head ? `${head.syncState.length} 家店 · ${lastSync ? `${relative(lastSync)}同步` : "尚未同步"}` : " "}
+        facts={head ? <Facts items={[`${head.syncState.length} 家店`, lastSync ? `${relative(lastSync)}同步` : "尚未同步"]} /> : " "}
         className="sticky top-0 z-10 bg-background pb-2"
       />
 
@@ -310,9 +311,9 @@ export function OrdersClient({ me }: { me: Me }) {
                     <TableHead className="pl-4">订单</TableHead>
                     <TableHead>买家</TableHead>
                     <TableHead className="hidden @5xl:table-cell">商品</TableHead>
-                    <TableHead className="text-right">金额</TableHead>
+                    <TableHead numeric>金额</TableHead>
                     <TableHead className="pr-4 pl-4 @5xl:pr-2">状态</TableHead>
-                    <TableHead className="hidden pr-4 text-right @5xl:table-cell">更新</TableHead>
+                    <TableHead numeric className="hidden pr-4 @5xl:table-cell">更新</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="@max-2xl:block">
@@ -346,7 +347,7 @@ export function OrdersClient({ me }: { me: Me }) {
                           {itemsText(o.items)}
                         </TableCell>
                         {/* 金额不折行、不截断：窄屏的金额列按内容定宽，订单号一侧让出宽度 */}
-                        <TableCell className="py-2.5 text-right align-top font-medium tabular-nums">
+                        <TableCell numeric className="py-2.5 align-top font-medium">
                           {money(o.total, o.currency)}
                           <span className="mt-1 block text-xs font-normal text-muted-foreground @2xl:hidden">更新 {inTz(o.updatedAt, tz)}</span>
                         </TableCell>
@@ -355,7 +356,7 @@ export function OrdersClient({ me }: { me: Me }) {
                           {progress && <span className="block truncate text-xs text-muted-foreground @2xl:mt-1" title={o.statusGroup === "returning" && o.afterSale ? o.afterSale.platformStatus : progress}>{progress}</span>}
                           <span className="mt-0.5 hidden text-xs whitespace-nowrap text-muted-foreground tabular-nums @2xl:block @5xl:hidden">更新 {inTz(o.updatedAt, tz)}</span>
                         </TableCell>
-                        <TableCell className="hidden py-2.5 pr-4 text-right align-top text-xs leading-5 whitespace-nowrap text-muted-foreground tabular-nums @5xl:table-cell">{inTz(o.updatedAt, tz)}</TableCell>
+                        <TableCell numeric className="hidden py-2.5 pr-4 align-top text-xs leading-5 whitespace-nowrap text-muted-foreground @5xl:table-cell">{inTz(o.updatedAt, tz)}</TableCell>
                       </TableRow>
                     );
                   })}
@@ -375,8 +376,8 @@ export function OrdersClient({ me }: { me: Me }) {
 
         {head && (
           <div className="mt-4 grid grid-cols-1 rounded-(--semantic-radius-lg) bg-card px-3 shadow-(--aui-shadow-card) md:px-4 xl:grid-cols-2">
-            <section aria-labelledby="orders-pending-title" className="min-w-0 py-4 md:py-5 xl:pr-6">
-              <SectionHead id="orders-pending-title" title="售后待处理" description="退货退款、取消申请工单，按剩余时限排序" />
+            <section aria-label="售后待处理" className="min-w-0 py-4 md:py-5 xl:pr-6">
+              <PanelHeader title="售后待处理" description="退货退款、取消申请工单，按剩余时限排序" />
               {pending.length === 0 ? (
                 <SectionEmpty title="没有待处理的售后" description="买家申请取消或退货后，平台推送到达即自动建工单并出现在这里。" />
               ) : (
@@ -387,13 +388,13 @@ export function OrdersClient({ me }: { me: Me }) {
                 </ul>
               )}
             </section>
-            <section aria-labelledby="orders-sync-title" className="min-w-0 border-t border-border py-4 md:py-5 xl:border-t-0 xl:border-l xl:pl-6">
-              <SectionHead id="orders-sync-title" title="订单同步" description="订单靠平台推送实时更新，每小时再补拉一次兜底">
+            <section aria-label="订单同步" className="min-w-0 border-t border-border py-4 md:py-5 xl:border-t-0 xl:border-l xl:pl-6">
+              <PanelHeader title="订单同步" description="订单靠平台推送实时更新，每小时再补拉一次兜底" hint="同一家店 60 秒内只能手动同步一次；订单状态与售后工单最长可能晚到 1 小时。">
                 <Button variant="outline" size="sm" className="max-md:min-h-11" disabled={sync.isPending || cooldown > 0} onClick={() => sync.mutate()}>
                   {sync.isPending ? <Spinner /> : <RefreshCwIcon />}
                   {cooldown > 0 ? <span className="tabular-nums">{cooldown} 秒后可再同步</span> : "立即同步"}
                 </Button>
-              </SectionHead>
+              </PanelHeader>
               {head.syncState.length === 0 ? (
                 <SectionEmpty title="没有已连接的店铺" />
               ) : (
@@ -426,7 +427,6 @@ export function OrdersClient({ me }: { me: Me }) {
                   ))}
                 </ul>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">同一家店 60 秒内只能手动同步一次；订单状态与售后工单最长可能晚到 1 小时。</p>
             </section>
           </div>
         )}
@@ -434,21 +434,6 @@ export function OrdersClient({ me }: { me: Me }) {
       <OrderDrawer tz={tz} />
       <OrdersDialogs />
     </PageScroll>
-  );
-}
-
-/** 分区标题：与工单页下方两栏同款，标题、说明在左，操作在右 */
-function SectionHead({ id, title, description, children }: { id: string; title: string; description: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h2 id={id} className="text-lg leading-tight font-semibold">
-          {title}
-        </h2>
-        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </div>
   );
 }
 

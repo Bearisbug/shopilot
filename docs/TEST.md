@@ -3766,7 +3766,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | # | 操作 | 预期 |
 | --- | --- | --- |
 | 1 | 打开 `/orders` | 每行店铺都是 Demo Shopee MY |
-| 2 | 点任一行 | 打开详情抽屉：订单信息、售后单、关联工单、发票，以及「打开会话」「开票」「取消订单」「建工单」 |
+| 2 | 点任一行 | 打开详情抽屉：订单信息、售后单、关联工单、发票，以及「打开会话」「开票」「建工单」，「取消订单」在左下角「更多」里 |
 | 3 | `api agent@demo.test $B/api/v1/orders/<TH1>` | 404，`type` 为 `/errors/not-found` |
 
 后置：无。

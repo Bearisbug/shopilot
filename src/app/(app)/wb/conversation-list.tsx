@@ -306,7 +306,7 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
         <span className="relative shrink-0">
           <Avatar name={item.buyerName} src={item.buyerAvatarUrl} className="size-9" />
           {item.pinned && (
-            <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-card text-foreground/70 shadow-field">
+            <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-card text-foreground/70">
               <PinIcon className="size-2.5" aria-label="置顶" />
             </span>
           )}

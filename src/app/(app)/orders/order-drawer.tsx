@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPlusIcon, ExternalLinkIcon, FileTextIcon, MessageSquareIcon, PackageXIcon, ReceiptIcon, XIcon } from "lucide-react";
+import { ClipboardPlusIcon, EllipsisIcon, ExternalLinkIcon, FileTextIcon, MessageSquareIcon, PackageXIcon, ReceiptIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import type { OrderDetail } from "@/contracts/orders";
 import { PlatformBadge } from "@/components/common/platform-badge";
@@ -8,6 +8,7 @@ import { DueText, KV, progressText, SendStatus, StatusGroupText, TICKET_TYPE_LAB
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { OrderItems } from "@/components/orders/order-items";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
@@ -54,7 +55,8 @@ export function OrderSheet({ orderId, tz, open, close, workbench = false }: Shee
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="border-t border-border pt-4">
+    // 分组之间靠留白隔开（加上外层 16px 间距共 32px），不再画分割线；线只留给组内的条目之间
+    <section aria-labelledby={id} className="pt-group">
       <h3 id={id} className="mb-2 text-sm font-semibold">
         {title}
       </h3>
@@ -242,7 +244,25 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
           <p className="mt-1 text-xs text-muted-foreground">{r?.masked ? "平台已打码（未开通敏感数据），按平台返回展示。" : "按平台返回展示。"}</p>
         </Section>
       </div>
-      <SheetFooter className="grid grid-cols-2 gap-2 border-t border-border sm:flex sm:flex-row sm:flex-wrap sm:justify-end max-sm:[&_[data-slot=button]]:min-h-11">
+      {/* 一个主操作（开票）在最右，打开会话、建工单常用直接露出；取消订单少用且不可逆，收进左侧「更多」，点了仍走确认框 */}
+      <SheetFooter className="flex flex-row flex-wrap items-center justify-end gap-2 border-t border-border max-sm:[&_[data-slot=button]]:min-h-11">
+        {/* 不能取消时菜单项置灰，原因写在项里第二行（同会话右栏订单的「更多」） */}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon-sm" className="me-auto text-muted-foreground max-sm:min-w-11" aria-label={`订单 ${o.externalOrderId} 更多操作`}>
+              <EllipsisIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <DropdownMenuItem variant="destructive" disabled={!d.cancel.allowed} onSelect={() => open("cancel")} className="items-start">
+              <XIcon className="mt-0.5" />
+              <span className="flex flex-col">
+                取消订单
+                {!d.cancel.allowed && <span className="text-xs text-muted-foreground">{d.cancel.reason ?? "当前状态不能取消"}</span>}
+              </span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {workbench ? (
           <Button asChild variant="outline" size="sm">
             <Link href={`/orders?order=${o.id}`}>
@@ -264,14 +284,6 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
           <FileTextIcon />
           开票
         </Button>
-        {d.cancel.allowed ? (
-          <Button variant="outline" size="sm" onClick={() => open("cancel")}>
-            <XIcon />
-            取消订单
-          </Button>
-        ) : (
-          <DisabledButton icon={XIcon} label="取消订单" reason={d.cancel.reason ?? "当前状态不能取消"} />
-        )}
         {workbench ? (
           <Button variant="outline" size="sm" onClick={() => open("ticket")}>
             <ClipboardPlusIcon />

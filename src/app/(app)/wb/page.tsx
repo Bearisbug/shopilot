@@ -43,36 +43,34 @@ export default function WorkbenchPage() {
           }
         />
 
-        {/* 提示和快捷键收在一张卡里，格子之间只留一条细线（容器底色从 1px 的缝里透出来），不再逐条加框 */}
-        <div className="mt-8 overflow-hidden rounded-xl bg-border shadow-field">
-          <ul className="grid grid-cols-1 gap-px @xl/intro:grid-cols-2">
-            {TIPS.map(({ icon: Icon, tone, text }) => (
-              <li key={text} className="flex min-w-0 items-start gap-3 bg-card p-4">
-                <span className={cn("grid size-7 shrink-0 place-items-center rounded-md", tone)}>
-                  <Icon className="size-4" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 py-0.5 text-sm leading-6 text-foreground/80">{text}</span>
-              </li>
+        {/* 提示和快捷键是说明，不是能单独操作的对象：不加外框和格线，靠留白分成两组（组间 32px，组内 16px） */}
+        <ul className="mt-section grid grid-cols-1 gap-x-8 gap-y-group @xl/intro:grid-cols-2">
+          {TIPS.map(({ icon: Icon, tone, text }) => (
+            <li key={text} className="flex min-w-0 items-start gap-3">
+              <span className={cn("grid size-7 shrink-0 place-items-center rounded-md", tone)}>
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 py-0.5 text-sm leading-6 text-foreground/80">{text}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-section">
+          <h3 className="type-note font-medium">快捷键</h3>
+          <dl className="mt-item grid grid-cols-1 gap-x-8 gap-y-2 text-sm @xl/intro:grid-cols-2">
+            {KEYS.map(({ keys, text }) => (
+              <div key={text} className="flex min-w-0 items-center gap-3">
+                {/* 按键一列定宽，各行的说明左缘对齐 */}
+                <dt className="flex min-w-30 shrink-0 items-center gap-1">
+                  {keys.map((k) => (
+                    <kbd key={k} className="inline-flex h-6 min-w-6 items-center justify-center rounded-sm border border-(--aui-border-strong) bg-card px-1.5 font-sans text-xs font-medium whitespace-nowrap text-foreground/80">
+                      {k}
+                    </kbd>
+                  ))}
+                </dt>
+                <dd className="min-w-0 text-foreground/80">{text}</dd>
+              </div>
             ))}
-          </ul>
-          <div className="mt-px bg-card px-4 pt-3 pb-4">
-            <h3 className="text-xs font-medium text-muted-foreground">快捷键</h3>
-            <dl className="mt-2.5 grid grid-cols-1 gap-x-8 gap-y-2 text-sm @xl/intro:grid-cols-2">
-              {KEYS.map(({ keys, text }) => (
-                <div key={text} className="flex min-w-0 items-center gap-3">
-                  {/* 按键一列定宽，各行的说明左缘对齐 */}
-                  <dt className="flex min-w-30 shrink-0 items-center gap-1">
-                    {keys.map((k) => (
-                      <kbd key={k} className="inline-flex h-6 min-w-6 items-center justify-center rounded-sm border border-(--aui-border-strong) bg-card px-1.5 font-sans text-xs font-medium whitespace-nowrap text-foreground/80">
-                        {k}
-                      </kbd>
-                    ))}
-                  </dt>
-                  <dd className="min-w-0 text-foreground/80">{text}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          </dl>
         </div>
       </div>
     </section>
