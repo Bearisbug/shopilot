@@ -1,12 +1,15 @@
 "use client";
 
-// 今日看板「买家之声这周的变化」（周期复盘的 VOC 变化）：最后一个完整周的突增、问题结构变化最大的两类、「其他」占比。只接 API-DASH-008 的 voc 字段渲染。
+// 今日看板「买家之声这周的变化」（周期复盘的 VOC 变化）：最该处理的几件事与待认领数（接口带了事项时）或最后一个完整周的突增、问题结构变化最大的两类、「其他」占比。只接 API-DASH-008 的 voc 字段渲染。
 import { MessageSquareQuoteIcon } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { teamText } from "@/components/voc/spike-report-content";
 import type { TodayVoc } from "@/contracts/today";
+import { VOC_TOP_ITEMS } from "@/contracts/voc-v2";
 import { Block } from "../dashboard/board-parts";
+import { StatusTag } from "../voc/voc-tags";
 
 const pctText = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -21,6 +24,7 @@ function figure(s: TodayVoc["spikes"][number]) {
 }
 
 export function VocChangePanel({ voc }: { voc: TodayVoc }) {
+  const top = voc.top?.slice(0, VOC_TOP_ITEMS) ?? [];
   const moves = [...voc.structure].sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, 2);
   return (
     <Block
@@ -37,8 +41,30 @@ export function VocChangePanel({ voc }: { voc: TodayVoc }) {
     >
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <h3 className="text-sm leading-6 font-semibold">突增</h3>
-          {voc.spikes.length === 0 ? (
+          <h3 className="text-sm leading-6 font-semibold">{top.length ? "最该处理的事" : "突增"}</h3>
+          {voc.items && (
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 tabular-nums">
+              <span className={voc.items.unclaimed > 0 ? "font-medium" : "text-muted-foreground"}>待认领 {voc.items.unclaimed} 件</span>
+              <span className="text-muted-foreground">未关闭 {voc.items.open} 件</span>
+              <Link href="/voc?view=follow" className="focus-ring ml-auto rounded-sm font-medium text-(--semantic-color-text-link)">
+                去跟进
+              </Link>
+            </p>
+          )}
+          {top.length > 0 ? (
+            <ul className="mt-1">
+              {top.map((t) => (
+                <li key={t.href} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border py-2 text-sm leading-6 last:border-b-0">
+                  <StatusTag status={t.status} className="self-center" />
+                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{t.title}</span>
+                  <span className="text-muted-foreground">交给{teamText(t.team)}</span>
+                  <Link href={t.href} aria-label={`去看 ${t.title}`} className="focus-ring ml-auto rounded-sm font-medium text-(--semantic-color-text-link)">
+                    去看
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : voc.spikes.length === 0 ? (
             <p className="mt-1 text-sm leading-6 text-muted-foreground">这周没有突增。</p>
           ) : (
             <ul className="mt-1">
