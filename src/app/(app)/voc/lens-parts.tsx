@@ -79,12 +79,22 @@ export function SortHead<K extends string>({ sort, by, children, className }: { 
   const active = sort.key === by;
   const Icon = active ? ArrowDownIcon : ArrowUpDownIcon;
   return (
-    <TableHead numeric aria-sort={active ? "descending" : "none"} className={className}>
-      <span className="inline-flex items-center justify-end gap-1">
-        {children}
-        <button type="button" aria-label={active ? "现在按这一列从大到小排" : "按这一列从大到小排"} aria-pressed={active} onClick={() => sort.set(by)} className={cn("focus-ring inline-flex size-5 items-center justify-center rounded-sm hover:text-foreground", active ? "text-foreground" : "text-muted-foreground")}>
+    <TableHead numeric aria-sort={active ? "descending" : "none"} className={cn("group/sort", className)}>
+      {/* 排序箭头挂在列名左边、不占列宽：列名的右缘和下面的数字对齐。没在排的列平时不显示箭头，指到表头或键盘聚焦才出现；触屏没有悬停，一直显示 */}
+      <span className="relative inline-flex items-center justify-end">
+        <button
+          type="button"
+          aria-label={active ? "现在按这一列从大到小排" : "按这一列从大到小排"}
+          aria-pressed={active}
+          onClick={() => sort.set(by)}
+          className={cn(
+            "focus-ring absolute right-full inline-flex size-5 items-center justify-center rounded-sm hover:text-foreground focus-visible:opacity-100",
+            active ? "text-foreground" : "text-muted-foreground opacity-0 group-hover/sort:opacity-100 pointer-coarse:opacity-100",
+          )}
+        >
           <Icon className="size-3.5" aria-hidden />
         </button>
+        {children}
       </span>
     </TableHead>
   );
@@ -179,7 +189,7 @@ export function AfterSalesText({ impact }: { impact: VocImpactLite | null }) {
 export function NumButton({ value, label, onClick, className }: { value: number; label: string; onClick: () => void; className?: string }) {
   if (value <= 0) return <span className={cn("text-muted-foreground", className)}>0</span>;
   return (
-    <button type="button" aria-label={label} onClick={onClick} className={cn("focus-ring rounded-sm tabular-nums underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 hover:decoration-foreground", className)}>
+    <button type="button" aria-label={label} onClick={onClick} className={cn("focus-ring rounded-sm tabular-nums decoration-1 underline-offset-4 hover:underline", className)}>
       {num(value)}
     </button>
   );
@@ -190,8 +200,20 @@ export const rowClick = (open: () => void) => (e: React.MouseEvent<HTMLElement>)
   if ((e.target as HTMLElement).closest("button, a, input, select, [role='combobox'], [role='listbox']")) return;
   open();
 };
-/** 整行可点的表格行：悬停时整行（含粘在左边的首列）换底色 */
-export const ROW_LINK = "cursor-pointer hover:*:bg-muted";
+/** 整行可点的表格行：指针变手型，悬停时整行换一层很浅的底色 */
+export const ROW_LINK = "cursor-pointer hover:*:bg-(--seg-track)";
+
+/**
+ * 表格放不下时按优先级收起次要列（容器查询，面板要带 @container，见 TablePanel）：数字越大越先收，没标的列一直在。
+ * 桌面和手机都不出现横向滚动条；收起的数在点行打开的详情里都有
+ */
+export const COL = {
+  2: "@max-lg:hidden",
+  3: "@max-2xl:hidden",
+  4: "@max-4xl:hidden",
+  5: "@max-5xl:hidden",
+  6: "@max-6xl:hidden",
+} as const;
 
 /** 一句买家原话：原文最多两行，译文一行，下面是平台、市场、日期 */
 export function FacetQuote({ q, className }: { q: VocFacetQuote | null; className?: string }) {

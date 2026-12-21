@@ -12,13 +12,13 @@ import { VOC_NO_PRODUCT, VOC_ORDER_LOOKBACK_DAYS, type VocUnmatchedReasons } fro
 import type { VocIssueList, VocIssueRow } from "@/contracts/voc-v2";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
-import { AfterSalesText, AmountText, LensEmpty, LensSummary, ROW_LINK, RateText, RatioText, SortHead, lensPending, periodWord, rowClick, sortIssueRows, useSort, type IssueSortKey } from "./lens-parts";
+import { AfterSalesText, AmountText, COL, LensEmpty, LensSummary, ROW_LINK, RateText, RatioText, SortHead, lensPending, periodWord, rowClick, sortIssueRows, useSort, type IssueSortKey } from "./lens-parts";
 import { MetricLabel } from "./metric-label";
 import type { VocCtx } from "./voc-ctx";
 import { useFacets, useIssues } from "./voc-data";
 import { DASH, pctText } from "./voc-fmt";
 import { NO_PRODUCT_LABEL } from "./voc-lib";
-import { NameButton, TopTags, VocPanel } from "./voc-parts";
+import { NameButton, TablePanel, TopTags } from "./voc-parts";
 
 export const SKU_BINDINGS_HREF = "/knowledge?tab=products&bindings=1";
 const NONE_KEY = `product:${VOC_NO_PRODUCT}`;
@@ -83,30 +83,30 @@ export function LensProduct({ ctx }: { ctx: VocCtx }) {
           </span>
         )}
       </LensSummary>
-      <VocPanel>
-        <Table className="min-w-[60rem]">
+      <TablePanel>
+        <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="sticky left-0 z-10 bg-card pl-0">产品</TableHead>
+              <TableHead>产品</TableHead>
               <SortHead sort={sort} by="count">
                 <MetricLabel metric="segments" weeks={weeks}>
                   会话
                 </MetricLabel>
               </SortHead>
-              <SortHead sort={sort} by="rate">
+              <SortHead sort={sort} by="rate" className={COL[2]}>
                 <MetricLabel metric="rate" weeks={weeks} />
               </SortHead>
               <SortHead sort={sort} by="ratio">
                 <MetricLabel metric="ratio">比平时</MetricLabel>
               </SortHead>
-              <TableHead>最多的三类问题</TableHead>
-              <TableHead numeric>
+              <TableHead className={COL[4]}>最多的三类问题</TableHead>
+              <TableHead numeric className={COL[5]}>
                 <MetricLabel metric="feature">功能抱怨</MetricLabel>
               </TableHead>
-              <SortHead sort={sort} by="amount">
+              <SortHead sort={sort} by="amount" className={COL[3]}>
                 <MetricLabel metric="amount" />
               </SortHead>
-              <TableHead numeric className="pr-0">
+              <TableHead numeric className={COL[5]}>
                 <MetricLabel metric="afterSales" />
               </TableHead>
             </TableRow>
@@ -114,40 +114,41 @@ export function LensProduct({ ctx }: { ctx: VocCtx }) {
           <TableBody>
             {groups.map((g) => (
               <Fragment key={g.category}>
+                {/* 分组标题：小号灰字，上方留一段空，不加线；上一组最后一行也不画底线，组与组之间只靠留白分开 */}
                 {groups.length > 1 && (
                   <TableRow className="border-0">
-                    <TableHead scope="colgroup" colSpan={8} className="sticky left-0 h-8 pt-3 pl-0 align-bottom text-xs font-medium">
+                    <TableHead scope="colgroup" colSpan={8} className="h-auto pt-5 pb-1.5 align-bottom">
                       {g.category}
                     </TableHead>
                   </TableRow>
                 )}
-                {g.rows.map((r) => {
+                {g.rows.map((r, i) => {
                   const name = ctx.names.product(r.productId);
                   const bad = complaints(r.productId);
                   return (
-                    <TableRow key={r.key} className={ROW_LINK} onClick={rowClick(() => params.openDetail(r.key))}>
-                      <TableCell className="sticky left-0 z-10 max-w-56 min-w-36 bg-card pl-0 whitespace-normal">
+                    <TableRow key={r.key} className={cn(ROW_LINK, groups.length > 1 && i === g.rows.length - 1 && "border-0")} onClick={rowClick(() => params.openDetail(r.key))}>
+                      <TableCell className="max-w-56 min-w-36 whitespace-normal">
                         <NameButton text={name} label={`看${name}的详情`} onClick={() => params.openDetail(r.key)} />
                       </TableCell>
                       <TableCell numeric className={r.measure.reliability === "ok" ? undefined : "text-muted-foreground"}>
                         {num(r.measure.count)}
                       </TableCell>
-                      <TableCell numeric>
+                      <TableCell numeric className={COL[2]}>
                         <RateText m={r.measure} />
                       </TableCell>
                       <TableCell numeric>
                         <RatioText m={r.measure} />
                       </TableCell>
-                      <TableCell className="whitespace-normal">
+                      <TableCell className={cn("whitespace-normal", COL[4])}>
                         <TopTags items={(r.top ?? []).map((t) => ({ name: ctx.names.category(t.categoryId), count: t.count }))} />
                       </TableCell>
-                      <TableCell numeric className={bad ? undefined : "text-muted-foreground"}>
+                      <TableCell numeric className={cn(COL[5], !bad && "text-muted-foreground")}>
                         {bad === undefined ? (facets.data ? "0" : DASH) : num(bad)}
                       </TableCell>
-                      <TableCell numeric>
+                      <TableCell numeric className={COL[3]}>
                         <AmountText impact={r.impact} />
                       </TableCell>
-                      <TableCell numeric className="pr-0">
+                      <TableCell numeric className={COL[5]}>
                         <AfterSalesText impact={r.impact} />
                       </TableCell>
                     </TableRow>
@@ -158,7 +159,7 @@ export function LensProduct({ ctx }: { ctx: VocCtx }) {
           </TableBody>
         </Table>
         {none > 0 && <Unmatched count={none} share={none / Math.max(1, total)} reasons={d.totals.unmatchedReasons} isAdmin={ctx.isAdmin} onEvidence={() => params.openEvidence({ productId: VOC_NO_PRODUCT })} />}
-      </VocPanel>
+      </TablePanel>
     </>
   );
 }
@@ -167,7 +168,7 @@ export function LensProduct({ ctx }: { ctx: VocCtx }) {
 function Unmatched({ count, share, reasons, isAdmin, onEvidence }: { count: number; share: number; reasons: VocUnmatchedReasons | undefined; isAdmin: boolean; onEvidence: () => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-t border-line pt-3">
+    <div className="mx-3 mt-2 border-t border-line pt-2 pb-1">
       <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className="focus-ring -ml-1 inline-flex min-h-8 items-center gap-1 rounded-sm pr-2 text-sm tabular-nums">
         <ChevronRightIcon aria-hidden className={cn("size-4 text-muted-foreground transition-transform duration-(--motion-duration-pop) motion-reduce:transition-none", open && "rotate-90")} />
         {NO_PRODUCT_LABEL} {num(count)} 段（占 {pctText(share)}）

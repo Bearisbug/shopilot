@@ -3,10 +3,9 @@
 // 本周视图（voc2 方案 §5.1）：一句结论、最该处理的 3 件事、四个关键数，往下是变化最大的、买家想要的、新冒出来的、跟进进度、这页数字有多可靠。
 // 数字都来自这一周的周简报事实包（API-VOC-036），和结论引用的是同一份；点任何一个数落到详情抽屉、原话列表或分析视图。
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArrowRightIcon, InboxIcon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon, InboxIcon } from "lucide-react";
 import { useState } from "react";
 import { ErrorState, HintIcon, SkeletonFade } from "@/components/shell/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VOC_SPIKE } from "@/contracts/voc";
@@ -80,7 +79,7 @@ export function WeekView({ ctx, brief }: { ctx: VocCtx; brief: UseQueryResult<Vo
 /** W3 最该处理的 3 件事：有几件放几件，不凑 */
 function TopItems({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
   return (
-    <section aria-labelledby="voc-top-title" className="min-w-0">
+    <section aria-labelledby="voc-top-title" className="mt-2 min-w-0">
       <h2 id="voc-top-title" className="type-section-title mb-3 flex items-center gap-1.5">
         {facts.top.length > 0 ? `最该处理的 ${facts.top.length} 件事` : "最该处理的事"}
         <HintIcon label="排序怎么定的">先看是不是确认突增，再看涉及金额。样本少的不进这里。</HintIcon>
@@ -129,7 +128,7 @@ function KeyNumbers({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
   const explore = () => ctx.params.goExplore({ lens: "issue", range: weekRange(ctx.params.week) });
   return (
     <section aria-label="这周的四个关键数" className="overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
-      <dl className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-px bg-line-faint sm:grid-cols-2 xl:grid-cols-4">
         {cells.map((c) => (
           <div key={c.metric} className="flex items-end justify-between gap-3 bg-card px-4 py-3.5 md:px-5">
             <div className="min-w-0">
@@ -168,11 +167,7 @@ function ChanceList({ title, metric, rows, empty }: { title: string; metric: Voc
                 <span className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {r.name}
-                    {r.tag && (
-                      <Badge variant="secondary" className="ms-1.5 align-middle">
-                        {r.tag}
-                      </Badge>
-                    )}
+                    {r.tag && <span className="text-xs whitespace-nowrap text-muted-foreground"> {r.tag}</span>}
                   </span>
                   <span className="shrink-0 font-medium tabular-nums">{r.value}</span>
                 </span>
@@ -233,8 +228,7 @@ function Emerging({ facts: f, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
   const KIND = { sub: "二级类别", need: "买家需求", cluster: "「其他」里的一组" } as const;
   return (
     <VocPanel aria-labelledby="voc-emerging-title">
-      <h2 id="voc-emerging-title" className="type-section-title flex items-center gap-1.5">
-        <SparklesIcon aria-hidden className="size-4 text-muted-foreground" />
+      <h2 id="voc-emerging-title" className="type-section-title">
         新冒出来的
       </h2>
       <p className="type-note mt-tight mb-2">前 4 周没有、这周冒出来的。平时是 0，突增规则判不出，单列在这里。</p>
@@ -285,7 +279,7 @@ function FollowProgress({ follow, ctx }: { follow: VocBriefFacts["follow"]; ctx:
         </Button>
       </div>
       {follow.recent.length > 0 && (
-        <ul aria-label="最近的状态变化" className="mt-3 flex flex-col gap-1 border-t border-line pt-3">
+        <ul aria-label="最近的状态变化" className="mt-3 flex flex-col gap-1">
           {follow.recent.map((r) => (
             <li key={`${r.at}${r.title}`} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm">
               <time dateTime={r.at} className="text-muted-foreground tabular-nums">

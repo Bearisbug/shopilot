@@ -10,15 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_FEATURE_SMALL, VOC_NEED_SMALL, type VocFacets, type VocFeatureRow } from "@/contracts/voc-facets";
+import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { DivergingBar, DivergingLegend, divergingReach } from "./diverging-bar";
-import { FacetQuote, LensEmpty, LensSummary, NumButton, WidenAction, lensPending, periodWord } from "./lens-parts";
+import { COL, FacetQuote, LensEmpty, LensSummary, NumButton, ROW_LINK, WidenAction, lensPending, periodWord, rowClick } from "./lens-parts";
 import { MetricLabel } from "./metric-label";
 import { FeatureCatalogDialog } from "./product-facets";
 import type { VocCtx } from "./voc-ctx";
 import { useFacets } from "./voc-data";
 import { DASH } from "./voc-fmt";
-import { NameButton, VocPanel } from "./voc-parts";
+import { NameButton, TablePanel } from "./voc-parts";
 import { LowTag } from "./voc-tags";
 
 const WARN = "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)";
@@ -57,16 +58,16 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
   const max = Math.max(1, ...(current?.rows.map(divergingReach) ?? []));
   const evidence = (r: VocFeatureRow, attitude: "ask" | "praise" | "complain") => () => r.featureId && params.openEvidence({ featureId: r.featureId, productId: current.productId, attitude });
   return (
-    <VocPanel>
-      <div className="mb-group flex flex-wrap items-center justify-between gap-x-group gap-y-item">
+    <TablePanel>
+      <div className="mb-item flex flex-wrap items-center justify-between gap-x-group gap-y-item px-3 pt-2">
         <h2 className="type-section-title">
           <MetricLabel metric="feature" />
         </h2>
-        <div className="flex flex-wrap items-center gap-item">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-item">
           {f.features.length > 1 && current && (
-            <ToggleGroup type="single" variant="outline" size="sm" value={current.productId} onValueChange={(v) => v && setPicked(v)} aria-label="看哪个产品的功能口碑" className="flex-wrap justify-start">
+            <ToggleGroup type="single" variant="segment" size="sm" value={current.productId} onValueChange={(v) => v && setPicked(v)} aria-label="看哪个产品的功能口碑">
               {f.features.map((p) => (
-                <ToggleGroupItem key={p.productId} value={p.productId} className="flex-none px-3">
+                <ToggleGroupItem key={p.productId} value={p.productId} className="px-3 pointer-coarse:min-h-9">
                   {names.product(p.productId)}
                 </ToggleGroupItem>
               ))}
@@ -81,21 +82,19 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
         </div>
       </div>
       {!current ? (
-        <p className="text-sm text-muted-foreground">这段时间买家没有提到具体功能，或提到功能的会话没认出是哪个产品。</p>
+        <p className="px-3 pb-2 text-sm text-muted-foreground">这段时间买家没有提到具体功能，或提到功能的会话没认出是哪个产品。</p>
       ) : (
         <>
-          <Table className="min-w-[36rem]">
+          <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-0">功能</TableHead>
-                <TableHead className="w-2/5 min-w-40">
+                <TableHead>功能</TableHead>
+                <TableHead className={cn("w-2/5 min-w-40", COL[3])}>
                   <DivergingLegend />
                 </TableHead>
                 <TableHead numeric>抱怨</TableHead>
                 <TableHead numeric>问</TableHead>
-                <TableHead numeric className="pr-0">
-                  夸
-                </TableHead>
+                <TableHead numeric>夸</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -103,7 +102,7 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
                 const dim = r.small ? "text-muted-foreground" : undefined;
                 return (
                   <TableRow key={r.featureId ?? `name:${r.name}`}>
-                    <TableCell className="max-w-64 pl-0 whitespace-normal">
+                    <TableCell className="max-w-64 whitespace-normal">
                       <span className="flex flex-wrap items-center gap-1.5">
                         {r.featureId ? (
                           <NameButton text={r.name} label={`看${names.product(current.productId)}「${r.name}」的详情`} onClick={() => params.openDetail(`feature:${r.featureId}:${current.productId}`)} />
@@ -115,7 +114,7 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
                         {!r.listed && <Badge variant="secondary">清单外</Badge>}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className={COL[3]}>
                       <DivergingBar ask={r.ask} praise={r.praise} complain={r.complain} max={max} />
                     </TableCell>
                     <TableCell numeric>
@@ -123,7 +122,7 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
                       <span className="block text-xs text-muted-foreground">上一段 {num(r.complainPrev)}</span>
                     </TableCell>
                     <TableCell numeric>{r.featureId ? <NumButton value={r.ask} label={`看问「${r.name}」的 ${num(r.ask)} 段原话`} onClick={evidence(r, "ask")} className={dim} /> : <span className={dim}>{num(r.ask)}</span>}</TableCell>
-                    <TableCell numeric className="pr-0">
+                    <TableCell numeric>
                       {r.featureId ? <NumButton value={r.praise} label={`看夸「${r.name}」的 ${num(r.praise)} 段原话`} onClick={evidence(r, "praise")} className={dim} /> : <span className={dim}>{num(r.praise)}</span>}
                     </TableCell>
                   </TableRow>
@@ -131,38 +130,38 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
               })}
             </TableBody>
           </Table>
-          <p className="type-note mt-3 max-w-[84ch] text-pretty">一段会话提到几个功能就各记一次。来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。</p>
+          <p className="type-note mt-3 max-w-[84ch] px-3 pb-2 text-pretty">一段会话提到几个功能就各记一次。来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。</p>
         </>
       )}
       {f.canManage && <FeatureCatalogDialog f={f} open={manage} onOpenChange={setManage} />}
-    </VocPanel>
+    </TablePanel>
   );
 }
 
 function Needs({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
   const { params, names } = ctx;
   return (
-    <VocPanel>
-      <h2 className="type-section-title mb-group">
+    <TablePanel>
+      <h2 className="type-section-title mb-item px-3 pt-2">
         <MetricLabel metric="need">买家要而没有的功能</MetricLabel>
       </h2>
       {f.needs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">这段时间没有买家要而拿不准产品有没有的功能。</p>
+        <p className="px-3 pb-2 text-sm text-muted-foreground">这段时间没有买家要而拿不准产品有没有的功能。</p>
       ) : (
-        <Table className="min-w-[52rem]">
+        <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-0">买家想要的</TableHead>
+              <TableHead>买家想要的</TableHead>
               <TableHead numeric>段数</TableHead>
-              <TableHead numeric>上一段</TableHead>
-              <TableHead>涉及产品</TableHead>
-              <TableHead className="pr-0">一句原话</TableHead>
+              <TableHead numeric className={COL[2]}>上一段</TableHead>
+              <TableHead className={COL[3]}>涉及产品</TableHead>
+              <TableHead className={COL[4]}>一句原话</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {f.needs.map((n) => (
-              <TableRow key={n.needId}>
-                <TableCell className="max-w-72 pl-0 whitespace-normal">
+              <TableRow key={n.needId} className={ROW_LINK} onClick={rowClick(() => params.openDetail(`need:${n.needId}`))}>
+                <TableCell className="max-w-72 whitespace-normal">
                   <span className="flex flex-wrap items-center gap-1.5">
                     <NameButton text={n.name} label={`看「${n.name}」的详情`} onClick={() => params.openDetail(`need:${n.needId}`)} />
                     {n.verdict === "cannot" ? <Badge variant="destructive">做不到</Badge> : <Badge variant="secondary">买家问有没有</Badge>}
@@ -173,11 +172,11 @@ function Needs({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
                 <TableCell numeric>
                   <NumButton value={n.now} label={`看想要「${n.name}」的 ${num(n.now)} 段原话`} onClick={() => params.openEvidence({ needId: n.needId })} className={n.small ? "text-muted-foreground" : undefined} />
                 </TableCell>
-                <TableCell numeric className="text-muted-foreground">
+                <TableCell numeric className={cn("text-muted-foreground", COL[2])}>
                   {num(n.prev)}
                 </TableCell>
-                <TableCell className="whitespace-normal">{n.productIds.length > 0 ? <TagList items={n.productIds.map((id) => names.product(id))} max={3} /> : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
-                <TableCell className="pr-0">
+                <TableCell className={cn("whitespace-normal", COL[3])}>{n.productIds.length > 0 ? <TagList items={n.productIds.map((id) => names.product(id))} max={3} /> : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
+                <TableCell className={COL[4]}>
                   <FacetQuote q={n.quote} />
                 </TableCell>
               </TableRow>
@@ -185,6 +184,6 @@ function Needs({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
           </TableBody>
         </Table>
       )}
-    </VocPanel>
+    </TablePanel>
   );
 }

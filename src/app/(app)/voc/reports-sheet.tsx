@@ -3,7 +3,7 @@
 // 「报告与分享」面板（PAGE-VOC，voc2 方案 §4.1、§8）：右侧抽屉，定期出的报告和发出去的链接收在一处。
 // 清单自上而下：周简报存档、月报、突增专题、已分享的链接、团队与对接人、分类与清单（后两项里的修改只有管理员能做）。
 // 地址带 ?topic=、?report=、?month= 时直接显示那一份（跟踪专题、突增专题、月报的内容不变），左上角回到清单。
-import { ArchiveIcon, ArrowLeftIcon, ChevronRightIcon, Share2Icon, SlidersHorizontalIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, Share2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
@@ -51,7 +51,7 @@ function Body({ ctx }: { ctx: VocCtx }) {
   const one = month ? "月报" : report ? "突增专题" : topic ? "持续关注的报告" : null;
   return (
     <>
-      <SheetHeader className="border-b border-border pr-12">
+      <SheetHeader className="border-b border-border pr-12 md:pl-5">
         {one && (
           <Button variant="ghost" size="sm" className="-ml-2 self-start text-muted-foreground" onClick={params.showPanelList}>
             <ArrowLeftIcon />
@@ -92,7 +92,7 @@ function BriefArchive({ ctx }: { ctx: VocCtx }) {
   const shown = all ? weeks : weeks.slice(0, WEEKS_SHOWN);
   return (
     <section aria-label="周简报存档" className={STACKED_GROUP}>
-      <PanelHead icon={ArchiveIcon} title="周简报存档" description="每周一自动出上一周的结论和最该处理的三件事。" />
+      <PanelHead title="周简报存档" description="每周一自动出上一周的结论和最该处理的三件事。" />
       {brief.isError && !brief.data ? (
         <ErrorState error={brief.error} onRetry={() => brief.refetch()} />
       ) : !brief.data ? (
@@ -143,7 +143,7 @@ function TeamContacts({ isAdmin }: { isAdmin: boolean }) {
   const q = useTeamContacts();
   return (
     <section aria-label="团队与对接人" className={STACKED_GROUP}>
-      <PanelHead icon={UsersIcon} title="团队与对接人" description="每个团队在品牌方那边找谁。新建的事项默认带上这里的对接人，已有的事项不变。" />
+      <PanelHead title="团队与对接人" description="每个团队在品牌方那边找谁。新建的事项默认带上这里的对接人，已有的事项不变。" />
       {q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data ? (
@@ -258,7 +258,7 @@ function Catalogs({ ctx }: { ctx: VocCtx }) {
   ];
   return (
     <section aria-label="分类与清单" className={STACKED_GROUP}>
-      <PanelHead icon={SlidersHorizontalIcon} title="分类与清单" description="只有管理员能改。改动只影响之后提取的会话，已提取的不重算。" />
+      <PanelHead title="分类与清单" description="只有管理员能改。改动只影响之后提取的会话，已提取的不重算。" />
       <ul className="divide-y divide-line">
         {rows.map((r) => (
           <li key={r.title} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">

@@ -60,7 +60,7 @@ export function IssueMatrix({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) 
           {products.map((p) => (
             <TableRow key={p} className="border-0">
               <TableHead scope="row" className="sticky left-0 z-10 max-w-44 min-w-28 bg-card pl-0 text-foreground whitespace-normal">
-                <button type="button" aria-label={`看${names.product(p)}的详情`} onClick={() => params.openDetail(`product:${p}`)} className="focus-ring line-clamp-2 rounded-sm text-left underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-foreground">
+                <button type="button" aria-label={`看${names.product(p)}的详情`} onClick={() => params.openDetail(`product:${p}`)} className="focus-ring line-clamp-2 rounded-sm text-left font-medium decoration-1 underline-offset-4 [overflow-wrap:anywhere] hover:underline">
                   {names.product(p)}
                 </button>
               </TableHead>

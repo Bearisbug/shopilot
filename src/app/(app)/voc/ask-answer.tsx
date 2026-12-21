@@ -182,7 +182,7 @@ function BarList({ table, unit, onOpen }: { table: AskTable; unit: string; onOpe
         return (
           <li key={i} className="col-span-full grid grid-cols-subgrid items-center">
             {r.href ? (
-              <button type="button" title={label} className="focus-ring truncate rounded-sm text-left underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 hover:decoration-foreground" onClick={() => onOpen(r.href as string)}>
+              <button type="button" title={label} className="focus-ring truncate rounded-sm text-left link-underline" onClick={() => onOpen(r.href as string)}>
                 {label}
               </button>
             ) : (
@@ -297,7 +297,7 @@ function AnswerTable({ table, onOpen }: { table: AskTable; onOpen: (href: string
                 return (
                   <TableCell key={c.key} numeric={c.numeric} className={cn(!c.numeric && "max-w-64 whitespace-normal [overflow-wrap:anywhere]")}>
                     {c.key === first && r.href ? (
-                      <button type="button" className="focus-ring rounded-sm text-left underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 hover:decoration-foreground" onClick={() => onOpen(r.href as string)}>
+                      <button type="button" className="focus-ring rounded-sm text-left link-underline" onClick={() => onOpen(r.href as string)}>
                         {text}
                       </button>
                     ) : (

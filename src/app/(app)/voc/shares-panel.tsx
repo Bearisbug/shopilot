@@ -3,7 +3,7 @@
 // 「报告与分享」面板里已分享的链接（FLOW-VOC、REQ-OPS-002）：管理员看全商户的分享，组长只看自己建的；每条有类型、发给谁、打开次数，能复制链接、打开、停止分享。
 // 停止分享走 POST /api/v1/voc/shares/{id}/revoke，停止后链接打不开，不能恢复。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CopyIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -45,7 +45,7 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
 
   return (
     <section aria-label="已分享的链接" className={cn(STACKED_GROUP, "@container")}>
-      <PanelHead icon={LinkIcon} title="已分享的链接" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。`} hint="周简报、汇总和月报在生成时定格；跟踪专题每次打开按最新数据重算；突增专题的数字停在专题生成时。" />
+      <PanelHead title="已分享的链接" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。`} hint="周简报、汇总和月报在生成时定格；跟踪专题每次打开按最新数据重算；突增专题的数字停在专题生成时。" />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (

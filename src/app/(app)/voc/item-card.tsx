@@ -85,7 +85,7 @@ export function ItemCard({ top, ctx }: { top: VocBriefFacts["top"][number]; ctx:
         </div>
         {item.trend.length > 1 && <Sparkline points={sparkPoints(item.trend, m.basis)} line={item.trend.at(-1)?.line} format={(v) => basisText(v, m.basis)} name={`${item.title}近 ${item.trend.length} 周`} />}
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-line pt-3 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">
           <MetricLabel metric="orders">涉及订单</MetricLabel>
         </dt>

@@ -8,12 +8,12 @@ import type { VocCompetitorRow, VocFacets } from "@/contracts/voc-facets";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { DIVERGING } from "./diverging-bar";
-import { FacetQuote, LensEmpty, LensSummary, NumButton, WidenAction, lensPending, periodWord } from "./lens-parts";
+import { COL, FacetQuote, LensEmpty, LensSummary, NumButton, ROW_LINK, WidenAction, lensPending, periodWord, rowClick } from "./lens-parts";
 import { pct } from "./market-scenes";
 import type { VocCtx } from "./voc-ctx";
 import { useFacets } from "./voc-data";
 import { DASH } from "./voc-fmt";
-import { NameButton, VocPanel } from "./voc-parts";
+import { NameButton, TablePanel } from "./voc-parts";
 import { LowTag } from "./voc-tags";
 
 const SIDES = [
@@ -47,15 +47,15 @@ export function LensRival({ ctx }: { ctx: VocCtx }) {
         </span>
         {f.legacy > 0 && <span>{num(f.legacy)} 段是旧版提取，没算进来</span>}
       </LensSummary>
-      <VocPanel>
-        <Table className="min-w-[64rem]">
+      <TablePanel>
+        <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="sticky left-0 z-10 bg-card pl-0">竞品</TableHead>
+              <TableHead>竞品</TableHead>
               <TableHead numeric>提到的会话</TableHead>
-              <TableHead numeric>上一段</TableHead>
-              <TableHead>比的方面</TableHead>
-              <TableHead className="w-1/4 min-w-56">
+              <TableHead numeric className={COL[3]}>上一段</TableHead>
+              <TableHead className={COL[5]}>比的方面</TableHead>
+              <TableHead className="w-1/4 min-w-36">
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   买家觉得谁好
                   {SIDES.map((s) => (
@@ -66,25 +66,25 @@ export function LensRival({ ctx }: { ctx: VocCtx }) {
                   ))}
                 </span>
               </TableHead>
-              <TableHead>提到最多的类目</TableHead>
-              <TableHead className="pr-0">一句原话</TableHead>
+              <TableHead className={COL[4]}>提到最多的类目</TableHead>
+              <TableHead className={COL[6]}>一句原话</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {f.competitors.map((c) => {
               const small = c.now < VOC_SCENE_MIN;
               return (
-                <TableRow key={c.competitorId}>
-                  <TableCell className="sticky left-0 z-10 max-w-48 min-w-28 bg-card pl-0 whitespace-normal">
+                <TableRow key={c.competitorId} className={ROW_LINK} onClick={rowClick(() => params.openDetail(`rival:${c.competitorId}`))}>
+                  <TableCell className="max-w-48 min-w-20 whitespace-normal">
                     <NameButton text={c.name} label={`看竞品「${c.name}」的详情`} onClick={() => params.openDetail(`rival:${c.competitorId}`)} />
                   </TableCell>
                   <TableCell numeric>
                     <NumButton value={c.now} label={`看提到「${c.name}」的 ${num(c.now)} 段原话`} onClick={() => params.openEvidence({ competitorId: c.competitorId })} />
                   </TableCell>
-                  <TableCell numeric className="text-muted-foreground">
+                  <TableCell numeric className={cn("text-muted-foreground", COL[3])}>
                     {num(c.prev)}
                   </TableCell>
-                  <TableCell className="max-w-48 whitespace-normal">{c.aspects.length ? c.aspects.slice(0, 3).join("、") : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
+                  <TableCell className={cn("max-w-48 whitespace-normal", COL[5])}>{c.aspects.length ? c.aspects.slice(0, 3).join("、") : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
                   <TableCell>
                     <span className="grid gap-1.5">
                       <LeanBar c={c} />
@@ -98,8 +98,8 @@ export function LensRival({ ctx }: { ctx: VocCtx }) {
                       </span>
                     </span>
                   </TableCell>
-                  <TableCell className="whitespace-normal">{c.category ?? <span className="text-muted-foreground">{DASH}</span>}</TableCell>
-                  <TableCell className="pr-0">
+                  <TableCell className={cn("whitespace-normal", COL[4])}>{c.category ?? <span className="text-muted-foreground">{DASH}</span>}</TableCell>
+                  <TableCell className={COL[6]}>
                     <FacetQuote q={c.quote} />
                   </TableCell>
                 </TableRow>
@@ -107,8 +107,8 @@ export function LensRival({ ctx }: { ctx: VocCtx }) {
             })}
           </TableBody>
         </Table>
-        <p className="type-note mt-3 max-w-[84ch] text-pretty">同一品牌型号的不同写法算一个。「买家觉得谁好」按买家原话判断，没说倾向的算没结论。</p>
-      </VocPanel>
+        <p className="type-note mt-3 max-w-[84ch] px-3 pb-2 text-pretty">同一品牌型号的不同写法算一个。「买家觉得谁好」按买家原话判断，没说倾向的算没结论。</p>
+      </TablePanel>
     </>
   );
 }

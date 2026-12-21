@@ -127,7 +127,7 @@ export function whyText(row: Pick<VocIssueRow, "trend" | "measure" | "state">, w
 
 const PART_LABEL = { sub: "二级", product: "产品", market: "市场", shop: "店铺", appeal: "诉求" } as const;
 type PartKey = keyof typeof PART_LABEL;
-const SEGMENT_ITEM = "px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
+const SEGMENT_ITEM = "px-3 text-xs";
 
 function IssueDetail({ itemId, detailKey, ctx }: { itemId: string | null; detailKey: string | null; ctx: VocCtx }) {
   const { params, names, d, tz } = ctx;
@@ -148,17 +148,17 @@ function IssueDetail({ itemId, detailKey, ctx }: { itemId: string | null; detail
 
   return (
     <>
-      <SheetHeader className="gap-2 border-b border-border pr-12">
-        <div className="flex min-h-5.5 flex-wrap items-center gap-1.5">
-          {state && <StateTag state={state} />}
-          {row?.spread?.column && <ExtraTag kind="column" />}
-          {item?.relapsed && <ExtraTag kind="relapsed" />}
+      <SheetHeader className="gap-2 border-b border-border pr-12 md:pl-5">
+        <div className="flex min-h-5.5 flex-wrap items-center gap-x-3 gap-y-1">
+          {state && <StateTag plain state={state} />}
+          {row?.spread?.column && <ExtraTag plain kind="column" />}
+          {item?.relapsed && <ExtraTag plain kind="relapsed" />}
           {item?.previousId && !item.relapsed && (
             <button type="button" className="focus-ring rounded-full" aria-label="看之前处理的那一件" onClick={() => item.previousId && params.openItem(item.previousId)}>
-              <ExtraTag kind="handled" />
+              <ExtraTag plain kind="handled" />
             </button>
           )}
-          {item && <StatusTag status={item.status} />}
+          {item && <StatusTag plain status={item.status} />}
         </div>
         <SheetTitle className="text-lg leading-7 [overflow-wrap:anywhere]">{title ?? (error ? "没读到这一项" : "正在读取")}</SheetTitle>
         <SheetDescription className="tabular-nums">
@@ -400,7 +400,7 @@ function IssueBlocks({ detail, row, ctx }: { detail: VocIssueDetail; row: VocIss
           title="拆开看"
           aside={
             parts.length > 1 && (
-              <ToggleGroup type="single" size="sm" variant="outline" spacing={0} className="overflow-hidden rounded-full" aria-label="按什么拆" value={tab} onValueChange={(v) => {
+              <ToggleGroup type="single" size="sm" variant="segment" aria-label="按什么拆" value={tab} onValueChange={(v) => {
                   if (!v) return;
                   setPart(v as PartKey);
                   setGroup(null);

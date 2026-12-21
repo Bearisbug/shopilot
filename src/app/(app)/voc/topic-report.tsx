@@ -5,7 +5,7 @@
 // 结束跟踪走 POST /api/v1/voc/topics/{id}/stop：只有管理员或建专题的人能结束，结束后停在最后一个完整周、不能恢复。
 // 给了 range 时报告带 ?from&to，只算跟踪期里落在这段日期的部分；跟踪起止和已分享的专题网页不变。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClockIcon, ChartColumnIcon, Share2Icon, SquareIcon } from "lucide-react";
+import { CalendarClockIcon, Share2Icon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -70,7 +70,7 @@ export function TopicReportPanel({ id, tz, range, onClearRange, onShare }: Props
 
   return (
     <VocPanel>
-      <PanelHead icon={ChartColumnIcon} title={t.title} description={<span className="tabular-nums"><Facts items={facts} /></span>}>
+      <PanelHead title={t.title} description={<span className="tabular-nums"><Facts items={facts} /></span>}>
         {t.stoppedAt && <Badge variant="secondary">已结束</Badge>}
         <Button variant="outline" size="sm" onClick={() => onShare(t)}>
           <Share2Icon />
