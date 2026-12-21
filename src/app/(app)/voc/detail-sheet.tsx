@@ -40,7 +40,7 @@ export function DetailSheet({ ctx }: { ctx: VocCtx }) {
   const facet = ref && (ref.kind === "need" || ref.kind === "feature" || ref.kind === "rival") ? ref : null;
   return (
     <Sheet open={params.item !== null || params.detail !== null} onOpenChange={(o) => !o && params.closeDetail()}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-[640px]">
+      <SheetContent className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-3xl">
         {params.item ? (
           <IssueDetail key={params.item} itemId={params.item} detailKey={null} ctx={ctx} />
         ) : facet ? (
@@ -465,7 +465,7 @@ function Bars({ rows, label, picked, onPick }: { rows: Array<{ key: string; name
               {r.name}
             </span>
             <span className="relative block h-2.5" role="img" aria-label={`本期 ${num(r.now)} 段${r.base === null ? "" : `，平时 ${num(r.base)} 段`}`}>
-              <span className="absolute inset-y-0 left-0 rounded-r-sm bg-(--semantic-color-data-viz-series-1)" style={{ width: `${(r.now / max) * 100}%`, minWidth: r.now > 0 ? 2 : 0 }} />
+              <span className="absolute inset-y-0 left-0 rounded-r-sm bg-(--viz-1)" style={{ width: `${(r.now / max) * 100}%`, minWidth: r.now > 0 ? 2 : 0 }} />
               {r.base !== null && <span className="absolute -inset-y-1 w-0.5 bg-foreground/55" style={{ left: `calc(${(r.base / max) * 100}% - 1px)` }} />}
             </span>
             <span className="text-end text-sm font-medium tabular-nums">{num(r.now)} 段</span>

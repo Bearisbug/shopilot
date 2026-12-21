@@ -2,7 +2,7 @@
 
 // 这周结论（voc2 方案 §5.1 W2、§7.1）：一句结论加几条要点，要点末尾的编号点了去对应的事项、详情或原话。
 // AI 版还在生成时先显示按规则拼的版本；管理员可以重新生成（每周有次数上限），筛了范围的版本只有规则版。
-import { RefreshCwIcon, Share2Icon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import { toast } from "sonner";
 import { BriefText } from "@/components/voc/brief-content";
 import { Badge } from "@/components/ui/badge";
@@ -46,10 +46,6 @@ export function WeekBrief({ brief, ctx }: { brief: VocBrief; ctx: VocCtx }) {
               重新生成
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => ctx.openShare({ kind: "brief", week, team: ctx.params.filters.team ?? null })}>
-            <Share2Icon aria-hidden />
-            分享
-          </Button>
         </div>
       </div>
       <BriefText text={brief.text} refs={brief.facts.refs} asOf={inTz(brief.text.generatedAt, ctx.tz, "MM-dd HH:mm")} onRef={(r) => r.href && window.history.pushState(null, "", r.href)} />

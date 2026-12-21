@@ -185,12 +185,13 @@ function ChanceList({ title, metric, rows, empty }: { title: string; metric: Voc
 function Chances({ facts: f, refOf }: { facts: VocBriefFacts; refOf: (id: string) => VocFactRef | undefined }) {
   if (f.wants.length + f.complaints.length + f.concerns.length === 0 && f.quality.legacy === 0) return null;
   return (
-    <VocPanel aria-labelledby="voc-chances-title">
+    <VocPanel aria-labelledby="voc-chances-title" className="@container">
       <h2 id="voc-chances-title" className="type-section-title">
         买家想要的、抱怨在涨的、售前卡在哪
       </h2>
       <p className="type-note mt-tight mb-3">这三项按近 4 周算，和上一段（再往前 4 周）比。</p>
-      <div className="grid grid-cols-1 gap-group md:grid-cols-3">
+      {/* 按面板自己的宽度分栏：面板占半行时三组上下排，每行名称和数字各在一端 */}
+      <div className="grid grid-cols-1 gap-group @2xl:grid-cols-3">
         <ChanceList
           title="买家想要的"
           metric="need"

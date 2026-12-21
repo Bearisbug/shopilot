@@ -203,31 +203,33 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         {target.kind === "brief" && (
           <Field>
             <FieldTitle id="voc-share-team-label">出哪一版</FieldTitle>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              value={team ?? ALL_TEAMS}
-              onValueChange={(v) => {
-                if (!v) return;
-                const next = v === ALL_TEAMS ? null : (v as VocTeam);
-                setTeam(next);
-                // 「发给谁」跟着换成这个团队；全部团队版回到产品、市场
-                setTo(next ? toOf(next) : ["product", "market"]);
-                setToError(undefined);
-              }}
-              aria-labelledby="voc-share-team-label"
-              aria-describedby="voc-share-team-msg"
-              className="flex-wrap justify-start"
-            >
-              <ToggleGroupItem value={ALL_TEAMS} className="px-3">
-                全部
-              </ToggleGroupItem>
-              {VOC_TEAMS.map((x) => (
-                <ToggleGroupItem key={x} value={x} className="px-3">
-                  {TEAM_FILTER_LABEL[x]}
+            <div>
+              <ToggleGroup
+                type="single"
+                variant="segment"
+                size="sm"
+                value={team ?? ALL_TEAMS}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  const next = v === ALL_TEAMS ? null : (v as VocTeam);
+                  setTeam(next);
+                  // 「发给谁」跟着换成这个团队；全部团队版回到产品、市场
+                  setTo(next ? toOf(next) : ["product", "market"]);
+                  setToError(undefined);
+                }}
+                aria-labelledby="voc-share-team-label"
+                aria-describedby="voc-share-team-msg"
+              >
+                <ToggleGroupItem value={ALL_TEAMS} className="px-3">
+                  全部
                 </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+                {VOC_TEAMS.map((x) => (
+                  <ToggleGroupItem key={x} value={x} className="px-3">
+                    {TEAM_FILTER_LABEL[x]}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
             <FieldDescription id="voc-share-team-msg">{team ? `${VOC_TEAM_LABEL[team]}这一版只含交给他们的事项，和跟他们有关的数。` : "全部团队的事项都在里面。只想给某个团队看和他们有关的，选那个团队。"}</FieldDescription>
           </Field>
         )}
