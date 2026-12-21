@@ -1,5 +1,5 @@
 // pnpm scenario voc-demo：买家之声演示数据（voc2 方案 §10）。在 Demo Store 里造 12 个完整周的订单、售后单与已提取问题的会话段，
-// 覆盖 13 种情形（S1–S13）。固定随机种子；重复执行先删掉上次造的（会话外部号前缀 vocdemo-、订单号前缀 VD、售后单号前缀 VDAS），
+// 覆盖 14 种情形（S1–S14）。固定随机种子；重复执行先删掉上次造的（会话外部号前缀 vocdemo-、订单号前缀 VD、售后单号前缀 VDAS），
 // 并清掉 Demo Store 的事项、标注、每周推送记录与突增专题，店铺、产品、类别、需求、竞品按名字复用。只允许本机库（scenario.ts 已检查）。
 // 造完跑 pnpm job voc.weekly '{"force":true}'：建事项、回看 S5 那件已解决的事项。
 import { TZDate } from "@date-fns/tz";
@@ -379,8 +379,8 @@ function buildPlans() {
     }
     for (let i = 0; i < 5; i++) add({ w, cat: "consult", ident: "none", stage: "presale", kind: "consult", appeal: "other", convert: i % 3 === 0 });
 
-    // 开票
-    for (let i = 0; i < 6; i++) add({ w, cat: "invoice", product: i === 0 ? null : productByShipped("invoice"), ident: i === 0 ? "unlinked" : "order", stage: "insale", kind: "invoice", appeal: "other" });
+    // 开票：只发生在新加坡、马来西亚店（S14，最后两周的增量在 buildPlans 末尾）
+    for (let i = 0; i < 6; i++) add({ w, cat: "invoice", shop: i % 2 ? "my" : "sg", product: i === 0 ? null : productByShipped("invoice"), ident: i === 0 ? "unlinked" : "order", stage: "insale", kind: "invoice", appeal: "other" });
 
     // 其他（约 8%）
     for (let i = 0; i < 12; i++) {
@@ -403,6 +403,28 @@ function buildPlans() {
   plans.find((x) => x.w === LAST && x.cat === "other" && x.ident === "order")!.correction = "notBuyer";
   plans.find((x) => x.w === LAST && x.cat === "refund" && x.ident === "order" && x.twinOf === null && x.afterSale === null)!.correction = "productNone";
   for (let i = 0; i < 2; i++) add({ w: LAST, cat: "logistics", shop: "my", ident: "noOrder", stage: "insale", kind: "logistics", appeal: "progress", unextracted: true });
+  // S14：开票最后两周各多 8、9 段（每周 14、15 段，平时 6 段），确认突增只涉及新加坡、马来西亚两家店，只负责泰国店的组长看不到。
+  // 直接拼整条计划、不走 add 的随机默认值，前面各情形的随机序列保持不变
+  for (const [w, n] of [[LAST - 1, 8], [LAST, 9]] as const)
+    for (let i = 0; i < n; i++)
+      plans.push({
+        w,
+        cat: "invoice",
+        sub: null,
+        product: ROTATION[(w * 7 + i * 3) % ROTATION.length],
+        ident: "order",
+        shop: i % 2 ? "my" : "sg",
+        stage: "insale",
+        appeal: "other",
+        kind: "invoice",
+        handedOff: i % 4 === 0,
+        facets: { needs: [], rival: null, lean: "none", track: false, praise: false },
+        afterSale: null,
+        convert: false,
+        twinOf: null,
+        unextracted: false,
+        correction: null,
+      });
 }
 
 // ---------- 主流程 ----------
@@ -827,6 +849,7 @@ export async function vocDemo() {
           S11: `6 组重复问、4 条纠错、2 段未提取`,
           S12: `Vox Pro 每周发货 ${PRODUCTS.voxpro.shipped} 单；菲律宾店每类不足 10 段`,
           S13: `${LEAD_EMAIL} 只负责 Demo Shopee TH、Demo TikTok TH`,
+          S14: `开票只在新加坡、马来西亚店：W11 14 段、W12 15 段，平时每周 6 段`,
         },
         next: `pnpm job voc.weekly '{"force":true}'`,
       },
