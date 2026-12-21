@@ -99,7 +99,7 @@ function FixedText({ text, className }: { text: string; className?: string }) {
         const item = /^(\d+)\.\s+(.*)$/.exec(line);
         return item ? (
           <p key={i} className="flex gap-2">
-            <span className="min-w-4 shrink-0 text-right text-muted-foreground tabular-nums">{item[1]}.</span>
+            <span className="min-w-4 shrink-0 text-muted-foreground tabular-nums">{item[1]}.</span>
             <span className="min-w-0 text-balance">{item[2]}</span>
           </p>
         ) : (
@@ -252,7 +252,7 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
             {PROMPT_VARIABLES.map((v) => (
               <div key={v} className="contents">
                 <dt>
-                  <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">{v}</code>
+                  <code className="-ms-1.5 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">{v}</code>
                 </dt>
                 <dd>{VARIABLE_HELP[v]}</dd>
               </div>
@@ -263,8 +263,8 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
             <ol role="list" className="flex flex-col gap-2 text-sm">
               {STAGE_RULES.map((rule, i) => (
                 <li key={rule} className="flex items-start gap-2.5">
-                  <span aria-hidden className={cn(MODULE_TAG, "min-w-5 text-center tabular-nums")}>
-                    {i + 1}
+                  <span aria-hidden className="min-w-4 shrink-0 text-muted-foreground tabular-nums">
+                    {i + 1}.
                   </span>
                   <span className="min-w-0">{rule}</span>
                 </li>

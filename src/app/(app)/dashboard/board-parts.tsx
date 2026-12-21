@@ -10,18 +10,7 @@ import { unitGroups } from "./dashboard-lib";
 
 export type Hue = "blue" | "green" | "amber" | "orange" | "red" | "pink" | "purple" | "teal" | "cyan";
 
-/** 线形图标配同色相浅底，写法与工单、订单的统计条一致；只放在面板标题前 */
-export function IconChip({ icon: Icon, hue, className }: { icon: LucideIcon; hue: Hue; className?: string }) {
-  return (
-    <Icon
-      aria-hidden
-      className={cn("size-6 shrink-0 rounded-sm p-1", className)}
-      style={{ color: `var(--semantic-color-dashboard-${hue}-text)`, backgroundColor: `var(--semantic-color-dashboard-${hue}-soft)` }}
-    />
-  );
-}
-
-/** 指标名前的小图标：16px 线形、取色相的文字档、不带底（affectUI stat-card-clean 的标签图标）；和面板标题的 IconChip 分成两级 */
+/** 指标名前的小图标：16px 线形、取色相的文字档、不带底（affectUI stat-card-clean 的标签图标） */
 export function HueIcon({ icon: Icon, hue, className }: { icon: LucideIcon; hue: Hue; className?: string }) {
   return <Icon aria-hidden className={cn("size-4 shrink-0", className)} style={{ color: `var(--semantic-color-dashboard-${hue}-text)` }} />;
 }
@@ -34,15 +23,13 @@ export function HueIcon({ icon: Icon, hue, className }: { icon: LucideIcon; hue:
 export const BLOCK_FRAME = "min-w-0 rounded-(--aui-radius-lg) bg-(--aui-surface) p-4 shadow-(--aui-shadow-card) forced-colors:outline md:p-5";
 
 /**
- * 一块内容一张面板：标题行（图标、标题、一句说明、操作）在上，内容在下；面板里不再套卡片，分组用留白和细线。面板靠标题分层，不另起地标。
+ * 一块内容一张面板：标题行（标题、一句说明、操作）在上，标题、说明和内容同一条左边线，内容在下；面板里不再套卡片，分组用留白和细线。面板靠标题分层，不另起地标。
  * description 只写一句（看什么、范围）；口径、阈值这类低频解释放 hint，以标题旁的「i」悬停或聚焦给出
  */
 export function Block({
   title,
   description,
   hint,
-  icon,
-  hue = "purple",
   level = 2,
   actions,
   children,
@@ -52,8 +39,6 @@ export function Block({
   title: string;
   description?: React.ReactNode;
   hint?: React.ReactNode;
-  icon?: LucideIcon;
-  hue?: Hue;
   level?: 2 | 3;
   actions?: React.ReactNode;
   children: React.ReactNode;
@@ -63,15 +48,12 @@ export function Block({
   return (
     <section className={cn(BLOCK_FRAME, className)} {...rest}>
       <div className="mb-group flex flex-wrap items-start justify-between gap-x-group gap-y-item">
-        <div className="flex min-w-0 items-start gap-2.5">
-          {icon && <IconChip icon={icon} hue={hue} />}
-          <div className="min-w-0">
-            <Heading className="type-section-title flex items-center gap-1.5">
-              {title}
-              {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
-            </Heading>
-            {description && <p className="type-note mt-0.5 max-w-prose text-balance tabular-nums">{description}</p>}
-          </div>
+        <div className="min-w-0">
+          <Heading className="type-section-title flex items-center gap-1.5">
+            {title}
+            {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+          </Heading>
+          {description && <p className="type-note mt-0.5 max-w-prose text-balance tabular-nums">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-item">{actions}</div>}
       </div>
@@ -83,7 +65,7 @@ export function Block({
 /** 页面里一组面板的小标题：和上一组之间多留一段（组间约为组内两倍）；description 写一句范围，口径说明收进 hint 的「i」 */
 export function SectionHeading({ title, description, hint, id }: { title: string; description?: string; hint?: string; id?: string }) {
   return (
-    <div className="px-1 pt-group">
+    <div className="pt-group">
       <h2 id={id} className="type-section-title flex items-center gap-1.5">
         {title}
         {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}

@@ -1,7 +1,7 @@
 "use client";
 
 // 今日看板「我的指标」与员工「我的考核进度」。显示项存浏览器本地（REQ-DASH-004，FLOW-TODAY S4），不进服务端。
-import { CircleCheckIcon, GaugeIcon, RotateCcwIcon, Settings2Icon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, RotateCcwIcon, Settings2Icon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { MIN_SAMPLE } from "@/contracts/dashboard";
 import { todayMetricsStorageKey, type AssessmentMetric, type AssessmentPlatform, type AssessmentProgress, type TodayMetric, type TodayMetricKey, type TodayResponse } from "@/contracts/today";
@@ -86,8 +86,6 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
 
   return (
     <Block
-      icon={GaugeIcon}
-      hue="amber"
       title="我的指标"
       description={staff ? "本月本人数据，对比上月" : "今天 0 点到现在，对比昨天"}
       hint={`比率的样本满 ${MIN_SAMPLE} 才计算，不满时写「数据不足」。`}

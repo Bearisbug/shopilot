@@ -254,7 +254,7 @@ function SeriesCell({ product, onFill }: { product: Product; onFill?: () => void
 function ViewSwitch({ bindings, onChange }: { bindings: boolean; onChange: (bindings: boolean) => void }) {
   const item = "px-3 data-[state=on]:bg-accent data-[state=on]:text-(--semantic-color-text-link)";
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={bindings ? "bindings" : "list"} aria-label="产品页签的视图" onValueChange={(v) => v && onChange(v === "bindings")} className="data-[state=on]:*:font-semibold">
+    <ToggleGroup type="single" variant="segment" size="sm" value={bindings ? "bindings" : "list"} aria-label="产品页签的视图" onValueChange={(v) => v && onChange(v === "bindings")} className="data-[state=on]:*:font-semibold">
       <ToggleGroupItem value="list" className={item}>
         产品清单
       </ToggleGroupItem>

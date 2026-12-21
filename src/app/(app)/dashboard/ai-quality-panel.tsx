@@ -48,7 +48,6 @@ export function AiQualityPanel({ tz }: { tz: string }) {
   return (
     <Block
       level={3}
-      icon={ActivityIcon}
       title="AI 质量"
       description="最近 12 周，全商户口径，不随上方的时间范围变"
       hint="按 UTC 自然周（周一到周日），每周一算上一周，样本不到 10 的周不画点。采纳率 =（原样发送 + 改后发送）/ 处置过的辅助草稿；一致率 = 一致 / 对比过的影子回复；转人工率 = 转人工的 AI 接待段 / AI 接待段（开段时店铺为辅助或自动模式）。"

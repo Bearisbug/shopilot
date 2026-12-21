@@ -35,21 +35,30 @@ export const STATUS_TONE: Record<TicketStatus, string> = {
   closed: "bg-muted text-muted-foreground",
   void: "bg-muted text-muted-foreground",
 };
-const PENDING_CANCEL_TONE = "bg-(--semantic-color-dashboard-orange-soft) font-semibold text-(--semantic-color-dashboard-orange-text)";
+/** 状态标签的字色：标签不带底色，排在行首或表格列里时字和左边线对齐 */
+const STATUS_INK: Record<TicketStatus, string> = {
+  open: "text-(--semantic-color-dashboard-blue-text)",
+  in_progress: "text-(--semantic-color-dashboard-teal-text)",
+  waiting: "text-(--semantic-color-dashboard-amber-text)",
+  resolved: "text-(--semantic-color-dashboard-green-text)",
+  closed: "text-muted-foreground",
+  void: "text-muted-foreground",
+};
+const PENDING_CANCEL_INK = "font-semibold text-(--semantic-color-dashboard-orange-text)";
 
 /** 买家申请取消、还没人处理：列表、看板、详情都按紧急项显示 */
 export function isPendingCancel(t: Pick<TicketItem, "type" | "status">): boolean {
   return t.type === "cancel_request" && t.status === "open";
 }
 
-/** 状态标签：图标 + 文字 + 柔色底，颜色之外靠图标和文字辨认 */
+/** 状态标签：图标 + 带色的文字，颜色之外靠图标和文字辨认 */
 export function StatusTag({ ticket, className }: { ticket: Pick<TicketItem, "type" | "status" | "waitingOn" | "phase" | "platformStatus">; className?: string }) {
   const urgent = isPendingCancel(ticket);
   const Icon = urgent ? TriangleAlertIcon : STATUS_ICON[ticket.status];
   return (
     <span
       title={ticket.platformStatus ?? undefined}
-      className={cn("inline-flex min-h-5 max-w-full items-center gap-1 rounded-(--semantic-radius-sm) px-1.5 py-0.5 text-xs font-medium [overflow-wrap:anywhere]", urgent ? PENDING_CANCEL_TONE : STATUS_TONE[ticket.status], className)}
+      className={cn("inline-flex min-h-5 max-w-full items-center gap-1 text-xs font-medium [overflow-wrap:anywhere]", urgent ? PENDING_CANCEL_INK : STATUS_INK[ticket.status], className)}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       {statusText(ticket)}

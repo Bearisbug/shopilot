@@ -89,15 +89,15 @@ export function StatusGroupText({ order, className }: { order: OrderListItem; cl
     : null;
   const Icon = STATUS_ICON[group];
   const tone = group === "returning" || group === "in_cancel"
-    ? "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)"
+    ? "text-(--console-text-warning)"
     : group === "completed" || group === "delivered"
-      ? "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)"
+      ? "text-(--console-text-success)"
       : group === "to_ship" || group === "shipped"
-        ? "bg-(--semantic-color-feedback-info-soft) text-(--console-text-info)"
-        : "bg-muted text-muted-foreground";
+        ? "text-(--console-text-info)"
+        : "text-muted-foreground";
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)} title={order.platformStatus}>
-      <span className={cn("inline-flex items-center gap-1 rounded-(--semantic-radius-sm) px-1.5 py-0.5 whitespace-nowrap", tone, pending && "font-semibold")}>
+      <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", tone, pending && "font-semibold")}>
         <Icon className="size-3.5" aria-hidden />
         {pending ? "买家申请取消，待处理" : STATUS_GROUP_LABEL[group]}
       </span>

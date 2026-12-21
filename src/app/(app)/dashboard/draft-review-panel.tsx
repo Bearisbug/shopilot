@@ -69,12 +69,11 @@ export function DraftReviewPanel({ d, tz, rangeQs }: { d: DashboardResponse; tz:
   return (
     <Block
       level={3}
-      icon={GitCompareArrowsIcon}
       title="AI 草稿与人工回复"
       description="按草稿生成日期统计"
       hint="草稿生成满 15 分钟、有人工回复后，AI 先把两者转成中文再比较语义，约 10 分钟一轮。"
       actions={
-        <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={kind} onValueChange={(x) => x && setKind(x as DraftReviewKind)} aria-label="对比哪类草稿">
+        <ToggleGroup type="single" variant="segment" size="sm" value={kind} onValueChange={(x) => x && setKind(x as DraftReviewKind)} aria-label="对比哪类草稿">
           {DRAFT_REVIEW_KINDS.map((x) => (
             <ToggleGroupItem key={x} value={x} className="px-3">
               {KIND_LABEL[x]}

@@ -234,6 +234,7 @@ export function SettingsCard({
   wideAction,
   children,
 }: {
+  /** 只在 side 小卡里显示；正文卡的标题、说明和内容同一条左边线，标题前不放图标 */
   icon?: LucideIcon;
   side?: boolean;
   title?: string;
@@ -247,18 +248,8 @@ export function SettingsCard({
   const header = title && (
     <CardHeader
       titleAs="h2"
-      // 只有标题一行时，标题和图标底块对中
-      className={cn(wideAction && "min-w-0 flex-1 basis-64", Icon && !side && !description && "items-center!")}
-      icon={
-        Icon &&
-        (side ? (
-          <Icon aria-hidden />
-        ) : (
-          <span className="flex size-9 items-center justify-center rounded-md bg-(--nav-soft) text-(--nav-ink)">
-            <Icon className="size-5" aria-hidden />
-          </span>
-        ))
-      }
+      className={cn(wideAction && "min-w-0 flex-1 basis-64")}
+      icon={Icon && side && <Icon aria-hidden />}
       title={
         <span className={cn("flex items-center gap-1.5 leading-5 font-semibold text-balance", side ? "text-sm" : "text-base")}>
           {title}

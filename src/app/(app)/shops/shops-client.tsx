@@ -322,7 +322,7 @@ export function ShopsClient({ me }: { me: Me }) {
                     })}
                   </ul>
                   <div className="hidden md:block">
-                    <Table>
+                    <Table className="[&_tr>*:first-child]:ps-0 [&_tr>*:last-child]:pe-0">
                       <TableHeader>
                         <TableRow>
                           <TableHead>店铺</TableHead>
