@@ -103,7 +103,7 @@ const wizardShopee = (app: FixtureApp, shopId: string, name: string, region: str
 
 export const MOCK_SHOPS: FixtureShop[] = [
   shopeeDemo("220001", "Demo Shopee MY", "MY", "MYR", { response_rate: 92, response_time: 0.3 }),
-  shopeeDemo("220002", "Demo Shopee SG", "SG", "SGD", { response_rate: 64, response_time: 1.2 }),
+  shopeeDemo("220002", "Demo Shopee SG", "SG", "SGD", { response_rate: 64, response_time: 1.2, shop_rating: 4.3, late_shipment_rate: 12.5, cancellation_rate: 6.1, customer_satisfaction: 74, severe_listing_violations: 2 }),
   tiktokShop(DEMO_TIKTOK_APP, "7000001", "Demo TikTok MY", "MY", "MYR", "ROW_demo_my", "MYLCDEMO01", "Demo Store", true, { response_percentage: 93.4, response_time_mins: 3.4, satisfaction_percentage: 95.2 }),
   tiktokShop(DEMO_TIKTOK_APP, "7000002", "Demo TikTok TH", "TH", "THB", "ROW_demo_th", "THLCDEMO02", "Demo Store", true, { response_percentage: 81.0, response_time_mins: 7.9, satisfaction_percentage: 90.1 }),
   tiktokShop(OTHER_TIKTOK_APP, "7000003", "Other TikTok VN", "VN", "VND", "ROW_other_vn", "VNLCOTHER1", "Other Store", true, { response_percentage: 88.5, response_time_mins: 5.0, satisfaction_percentage: 92.0 }),

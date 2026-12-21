@@ -151,16 +151,7 @@ async function collect(shop: ShopRow, timezone: string): Promise<StoredMetrics> 
   return withShop(shop.id, async (c) => {
     if (c.platform === "shopee") {
       const m = await shopeePerformance(c.app, c.auth);
-      const metric: ShopMetric = {
-        platformLabel: "Shopee 聊天回复率",
-        basis: "账户健康当期值，不随周期变化",
-        responseRate: typeof m.responseRate === "number" ? m.responseRate : null,
-        target: typeof m.target === "number" ? m.target : null,
-        responseTimeDays: typeof m.responseTimeDays === "number" ? m.responseTimeDays : null,
-        nonResponded: typeof m.nonResponded === "number" ? m.nonResponded : null,
-        rating: typeof m.rating === "number" ? m.rating : null,
-        currentOnly: true,
-      };
+      const metric: ShopMetric = { platformLabel: "Shopee 聊天回复率", basis: "账户健康当期值，不随周期变化", ...m, currentOnly: true };
       return Object.fromEntries(PERIODS.map((p) => [p, metric])) as StoredMetrics;
     }
     const out: StoredMetrics = {};
@@ -174,6 +165,9 @@ async function collect(shop: ShopRow, timezone: string): Promise<StoredMetrics> 
         responseTimeMins: typeof m.responseTimeMins === "number" ? m.responseTimeMins : null,
         satisfaction: typeof m.satisfaction === "number" ? m.satisfaction : null,
         sessions: m.sessions === null || m.sessions === undefined ? null : Number(m.sessions),
+        conversionRate: typeof m.conversionRate === "number" && Number.isFinite(m.conversionRate) ? m.conversionRate : null,
+        csGuidedGmv: typeof m.csGuidedGmv === "number" && Number.isFinite(m.csGuidedGmv) ? m.csGuidedGmv : null,
+        currency: typeof m.currency === "string" ? m.currency : null,
       };
     }
     return out;

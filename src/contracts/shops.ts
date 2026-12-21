@@ -127,6 +127,21 @@ export const shopsQuery = z.object({
   period: z.enum(SHOP_PERIODS).default("7d"),
 });
 
+/** Shopee 账户健康里的一项店铺表现：当期值、平台给的目标（比较符 + 值）、是否达标（缺值或缺目标为 null）。unit 同平台：1 数量、2 百分比、3 秒、4 天、5 小时 */
+export type PlatformKpi = { value: number | null; target: number | null; comparator: string | null; unit: number | null; met: boolean | null };
+
+/** 存下来的 Shopee 店铺表现指标，顺序即看板列顺序；编号见 get_shop_performance 的 metric_id */
+export const SHOPEE_KPIS = [
+  { key: "shopRating", label: "店铺评分" },
+  { key: "lateShipmentRate", label: "迟发率" },
+  { key: "cancellationRate", label: "取消率" },
+  { key: "returnRefundRate", label: "退货退款率" },
+  { key: "nonFulfillmentRate", label: "未履约率" },
+  { key: "customerSatisfaction", label: "买家满意度" },
+  { key: "listingViolations", label: "严重违规商品" },
+] as const;
+export type ShopeeKpiKey = (typeof SHOPEE_KPIS)[number]["key"];
+
 /** 平台口径的客服指标；Shopee 只有当期值（currentOnly），TikTok 按所选周期 */
 export type ShopMetric = {
   platformLabel: string;
@@ -139,6 +154,12 @@ export type ShopMetric = {
   sessions?: number | null;
   nonResponded?: number | null;
   rating?: number | null;
+  /** Shopee 店铺表现，同一次 get_shop_performance 返回；平台没返回的项不出现 */
+  kpis?: Partial<Record<ShopeeKpiKey, PlatformKpi>>;
+  /** TikTok：转化率（百分数）、客服回复后 7 天内下单的成交额（currency 币种） */
+  conversionRate?: number | null;
+  csGuidedGmv?: number | null;
+  currency?: string | null;
   currentOnly?: boolean;
 };
 

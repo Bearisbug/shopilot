@@ -1,5 +1,6 @@
 // Shopee Open Platform v2 适配器：签名请求、区域识别、授权、聊天、订单、退货。字段按官方文档（DESIGN §8.11 列的子集）。
 import type { FaqRecord, FaqRecordItem } from "@/contracts/conversations";
+import type { PlatformKpi, ShopeeKpiKey } from "@/contracts/shops";
 import { shopeeHosts } from "@/server/env";
 import { platformFetch } from "./http";
 import { assertShopeeRead } from "./readonly";
@@ -159,19 +160,63 @@ export async function shopeeShopInfo(app: ShopeeApp, shop: ShopeeShopAuth): Prom
   return { name: String(json.shop_name ?? ""), region: String(json.region ?? ""), authExpiresAt: secDate(json.expire_time) };
 }
 
-export async function shopeePerformance(app: ShopeeApp, shop: ShopeeShopAuth): Promise<Record<string, unknown>> {
+/** get_shop_performance 按 metric_id 取：文档只保证编号（如 23 未回复聊天数、95 买家满意度没给 metric_name），名字只作后备 */
+const SHOPEE_KPI_METRIC: Record<ShopeeKpiKey, [number, string?]> = {
+  shopRating: [22, "shop_rating"],
+  lateShipmentRate: [1, "late_shipment_rate"],
+  cancellationRate: [42, "cancellation_rate"],
+  returnRefundRate: [43, "return_refund_rate"],
+  nonFulfillmentRate: [3, "non_fulfillment_rate"],
+  customerSatisfaction: [95],
+  listingViolations: [52, "severe_listing_violations"],
+};
+
+const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** 按平台给的比较符判断是否达标；缺值、缺目标或比较符不认识时为 null */
+export function meetsTarget(value: number | null, comparator: string | null, target: number | null): boolean | null {
+  if (value === null || target === null) return null;
+  switch (comparator) {
+    case "<": return value < target;
+    case "<=": return value <= target;
+    case ">": return value > target;
+    case ">=": return value >= target;
+    case "=": return value === target;
+    default: return null;
+  }
+}
+
+export type ShopeePerformance = {
+  responseRate: number | null;
+  target: number;
+  responseTimeDays: number | null;
+  nonResponded: number | null;
+  rating: number | null;
+  kpis: Partial<Record<ShopeeKpiKey, PlatformKpi>>;
+};
+
+export async function shopeePerformance(app: ShopeeApp, shop: ShopeeShopAuth): Promise<ShopeePerformance> {
   const r = resp(await call(app, "GET", "account_health/get_shop_performance", { shop }));
   const metrics = (r.metric_list as Array<Record<string, unknown>> | undefined) ?? [];
-  const pick = (name: string) => metrics.find((m) => m.metric_name === name);
-  const rate = pick("response_rate");
-  const time = pick("response_time");
+  const pick = (id: number, name?: string) => metrics.find((m) => Number(m.metric_id) === id) ?? (name ? metrics.find((m) => m.metric_name === name) : undefined);
+  const rate = pick(11, "response_rate");
+  const kpis: Partial<Record<ShopeeKpiKey, PlatformKpi>> = {};
+  for (const [key, [id, name]] of Object.entries(SHOPEE_KPI_METRIC) as Array<[ShopeeKpiKey, [number, string?]]>) {
+    const m = pick(id, name);
+    if (!m) continue;
+    const t = m.target as { value?: unknown; comparator?: unknown } | undefined;
+    const value = numOrNull(m.current_period);
+    const target = numOrNull(t?.value);
+    const comparator = typeof t?.comparator === "string" ? t.comparator : null;
+    kpis[key] = { value, target, comparator, unit: numOrNull(m.unit), met: meetsTarget(value, comparator, target) };
+  }
   return {
-    platformLabel: "Shopee 聊天回复率",
-    responseRate: rate?.current_period ?? null,
-    target: (rate?.target as { value?: number } | undefined)?.value ?? 70,
-    responseTimeDays: time?.current_period ?? null,
-    nonResponded: pick("no_of_non_responded_chats")?.current_period ?? null,
-    rating: (r.overall_performance as { rating?: number } | undefined)?.rating ?? null,
+    responseRate: numOrNull(rate?.current_period),
+    target: numOrNull((rate?.target as { value?: unknown } | undefined)?.value) ?? 70,
+    responseTimeDays: numOrNull(pick(21, "response_time")?.current_period),
+    nonResponded: numOrNull(pick(23, "no_of_non_responded_chats")?.current_period),
+    rating: numOrNull((r.overall_performance as { rating?: unknown } | undefined)?.rating),
+    kpis,
   };
 }
 

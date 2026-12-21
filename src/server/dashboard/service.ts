@@ -523,6 +523,12 @@ async function platformMetrics(ctx: MemberContext, period: ShopPeriod): Promise<
       responseTimeDays: m?.responseTimeDays ?? null,
       satisfaction: m?.satisfaction ?? null,
       sessions: m?.sessions ?? null,
+      nonResponded: m?.nonResponded ?? null,
+      rating: m?.rating ?? null,
+      kpis: m?.kpis ?? {},
+      conversionRate: m?.conversionRate ?? null,
+      csGuidedGmv: m?.csGuidedGmv ?? null,
+      currency: m?.currency ?? null,
       metricsAt: s.metricsAt?.toISOString() ?? null,
       status,
     };

@@ -399,6 +399,9 @@ export async function tiktokPerformance(app: TiktokApp, shop: TiktokShopAuth, fr
     responseTimeMins: p.response_time_mins !== undefined ? Number(p.response_time_mins) : null,
     satisfaction: p.satisfaction_percentage !== undefined ? Number(p.satisfaction_percentage) : null,
     sessions: p.support_session_count ?? null,
+    conversionRate: p.conversion_rate !== undefined ? Number(p.conversion_rate) : null,
+    csGuidedGmv: p.cs_guided_gmv !== undefined ? Number(p.cs_guided_gmv) : null,
+    currency: p.currency !== undefined ? String(p.currency) : null,
   };
 }
 

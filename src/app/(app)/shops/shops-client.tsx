@@ -21,11 +21,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errorText } from "@/lib/api";
-import { inTz, relative } from "@/lib/format";
+import { inTz, kpiValue, relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ShopDrawer } from "./shop-drawer";
 import { DisconnectDialog, ReauthDialog, RotateKeyDialog } from "./shops-dialogs";
-import { DiagnoseList, metricText, MODE_LABEL, PERIODS, rateSub, rateText, StatusText, useDiagnose, useOpenDialog, useQueryParam } from "./shop-ui";
+import { DiagnoseList, metricText, MODE_LABEL, PERIODS, rateSub, rateText, ShopRating, StatusText, useDiagnose, useOpenDialog, useQueryParam } from "./shop-ui";
 
 const PLATFORM_LABEL = { shopee: "Shopee", tiktok: "TikTok Shop" } as const;
 const PLATFORM_SHORT = { shopee: "Shopee", tiktok: "TikTok" } as const;
@@ -314,6 +314,7 @@ export function ShopsClient({ me }: { me: Me }) {
                               <PlatformBadge platform={s.platform} market={s.market} />
                               <StatusText row={s} />
                               {!gone && <span className="text-sm tabular-nums">回复率 {rateText(s.metrics)}</span>}
+                              {!gone && s.metrics?.kpis?.shopRating && <span className={cn("text-sm tabular-nums", s.metrics.kpis.shopRating.met === false && "text-(--console-text-warning)")}>评分 {kpiValue(s.metrics.kpis.shopRating)}</span>}
                             </span>
                           </button>
                         </li>
@@ -327,6 +328,7 @@ export function ShopsClient({ me }: { me: Me }) {
                           <TableHead>店铺</TableHead>
                           <TableHead>连接</TableHead>
                           <TableHead numeric className="pr-6">平台回复率</TableHead>
+                          <TableHead numeric className="pr-6">店铺评分</TableHead>
                           <TableHead className="hidden min-[1440px]:table-cell">平台指标</TableHead>
                           <TableHead>接待模式</TableHead>
                           <TableHead>最近入站</TableHead>
@@ -361,6 +363,9 @@ export function ShopsClient({ me }: { me: Me }) {
                                 ) : (
                                   <span className="text-xs text-muted-foreground">{rateSub(s.metrics)}</span>
                                 )}
+                              </TableCell>
+                              <TableCell numeric className="pr-6">
+                                <ShopRating m={gone ? null : s.metrics} />
                               </TableCell>
                               <TableCell className="hidden max-w-48 text-sm whitespace-normal text-muted-foreground min-[1440px]:table-cell">{gone || !s.metrics ? "" : metricText(s.metrics)}</TableCell>
                               <TableCell className="text-sm">

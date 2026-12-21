@@ -8,6 +8,8 @@ import { RECEPTION_MODE_LABEL } from "@/contracts/reception";
 import type { DiagnoseResult, ShopMetric, ShopRow } from "@/contracts/shops";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { api } from "@/lib/api";
+import { kpiTarget, kpiValue } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { closeDialog, pushDialog } from "@/lib/dialog-history";
 
 export const PERIODS = [
@@ -92,6 +94,23 @@ export function rateSub(m: ShopMetric | null): string {
   if (!m) return "等待首次同步";
   if (m.currentOnly) return typeof m.target === "number" ? `目标 ≥ ${m.target}% · 当期值` : "当期值";
   return m.sessions !== null && m.sessions !== undefined ? `${m.sessions} 个会话` : "无数据";
+}
+
+/** 店铺评分列：Shopee 账户健康里的店铺评分（指标 22）与平台目标，低于目标标警示色；TikTok 不提供，写「—」 */
+export function ShopRating({ m }: { m: ShopMetric | null }) {
+  const k = m?.kpis?.shopRating;
+  if (!k) return <span className="text-muted-foreground">—</span>;
+  const target = kpiTarget(k);
+  return (
+    <>
+      <span className={cn("inline-flex items-center gap-1 text-sm", k.met === false && "text-(--console-text-warning)")}>
+        {k.met === false && <AlertTriangleIcon className="size-3.5 shrink-0" aria-hidden />}
+        {kpiValue(k)}
+        {k.met === false && <span className="sr-only">，低于目标</span>}
+      </span>
+      {target && <span className="block text-xs text-muted-foreground">目标 {target}</span>}
+    </>
+  );
 }
 
 export function metricText(m: ShopMetric | null): string {

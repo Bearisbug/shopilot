@@ -276,8 +276,8 @@ async function performance(ctx: Ctx): Promise<Response> {
       response_percentage: String(p.response_percentage ?? 90),
       satisfaction_percentage: String(p.satisfaction_percentage ?? 92),
       response_time_mins: String(p.response_time_mins ?? 5),
-      conversion_rate: "41.20",
-      cs_guided_gmv: "1250",
+      conversion_rate: String(p.conversion_rate ?? 41.2),
+      cs_guided_gmv: String(p.cs_guided_gmv ?? 1250),
       currency: shop(ctx).currency,
     },
   });

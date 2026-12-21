@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PlatformKey, ShopPeriod } from "./shops";
+import type { PlatformKey, PlatformKpi, ShopeeKpiKey, ShopPeriod } from "./shops";
 import type { TicketType } from "./tickets";
 
 // 看板契约（DESIGN §8.9 API-DASH-001、§3 指标口径、§13 PAGE-DASHBOARD）：前后端共用。
@@ -204,6 +204,15 @@ export type DashboardPlatformMetric = {
   responseTimeDays?: number | null;
   satisfaction?: number | null;
   sessions?: number | null;
+  /** Shopee：未回复聊天数（指标 23）、账户健康总评（1 差、2 待改进、3 良好、4 优秀） */
+  nonResponded?: number | null;
+  rating?: number | null;
+  /** Shopee 店铺表现（店铺评分、迟发率等），每项带平台目标与是否达标；键见 SHOPEE_KPIS */
+  kpis?: Partial<Record<ShopeeKpiKey, PlatformKpi>>;
+  /** TikTok：转化率（百分数）、客服带来的成交额（currency 币种） */
+  conversionRate?: number | null;
+  csGuidedGmv?: number | null;
+  currency?: string | null;
   metricsAt: string | null;
   status: PlatformMetricStatus;
 };

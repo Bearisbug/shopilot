@@ -286,20 +286,27 @@ async function getShopPerformance(ctx: Ctx): Promise<Response> {
   const p = shop(ctx).performance;
   const rate = p.response_rate ?? 90;
   const time = p.response_time ?? 0.5;
-  const metric = (metric_type: number, metric_id: number, metric_name: string, current: number | null, last: number | null, unit: number, value: number, comparator: string) => ({
-    metric_type, metric_id, parent_metric_id: 0, metric_name, current_period: current, last_period: last, unit, target: { value, comparator },
+  const rating = p.shop_rating ?? 4.8;
+  const late = p.late_shipment_rate ?? 1.2;
+  const metric = (metric_type: number, metric_id: number, metric_name: string, current: number | null, last: number | null, unit: number, value: number, comparator: string, parent_metric_id = 0) => ({
+    metric_type, metric_id, parent_metric_id, metric_name, current_period: current, last_period: last, unit, target: { value, comparator },
   });
-  const csFailed = (rate < 70 ? 1 : 0) + (time >= 1 ? 1 : 0);
+  const csFailed = (rate < 70 ? 1 : 0) + (time >= 1 ? 1 : 0) + (rating < 4.5 ? 1 : 0);
+  const fulfillmentFailed = late >= 10 ? 1 : 0;
   return ok({
-    overall_performance: { rating: csFailed ? 2 : 3, fulfillment_failed: 0, listing_failed: 0, custom_service_failed: csFailed },
+    overall_performance: { rating: csFailed || fulfillmentFailed ? 2 : 3, fulfillment_failed: fulfillmentFailed, listing_failed: 0, custom_service_failed: csFailed },
     metric_list: [
-      metric(1, 1, "late_shipment_rate", 1.2, 0.8, 2, 10, "<"),
-      metric(1, 3, "non_fulfillment_rate", 0.5, 0.4, 2, 10, "<"),
+      metric(1, 1, "late_shipment_rate", late, 0.8, 2, 10, "<"),
+      metric(1, 3, "non_fulfillment_rate", p.non_fulfillment_rate ?? 0.5, 0.4, 2, 10, "<"),
+      metric(1, 42, "cancellation_rate", p.cancellation_rate ?? 0.3, 0.2, 2, 5, "<", 3),
+      metric(1, 43, "return_refund_rate", p.return_refund_rate ?? 0.2, 0.2, 2, 5, "<", 3),
       metric(1, 4, "preparation_time", 1.1, 1.3, 4, 2, "<"),
+      metric(2, 52, "severe_listing_violations", p.severe_listing_violations ?? 0, 0, 1, 0, "<="),
       metric(3, 11, "response_rate", rate, Math.max(0, rate - 3), 2, 70, ">="),
       metric(3, 21, "response_time", time, time + 0.1, 4, 1, "<"),
-      metric(3, 22, "shop_rating", 4.8, 4.8, 1, 4.5, ">="),
+      metric(3, 22, "shop_rating", rating, rating, 1, 4.5, ">="),
       metric(3, 23, "no_of_non_responded_chats", rate < 70 ? 12 : 2, 3, 1, 10, "<"),
+      metric(3, 95, "customer_satisfaction", p.customer_satisfaction ?? 92, 90, 2, 80, ">="),
     ],
   });
 }

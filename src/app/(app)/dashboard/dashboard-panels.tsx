@@ -8,7 +8,8 @@ import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MIN_SAMPLE, type DashboardPlatformMetric, type DashboardResponse, type Ratio } from "@/contracts/dashboard";
-import { duration, inTz } from "@/lib/format";
+import { SHOPEE_KPIS } from "@/contracts/shops";
+import { duration, inTz, kpiTarget, kpiValue, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Block, Insufficient, Kpi, KpiStrip, KpiStripSkeleton, Legend, STACK_BELOW_LG, STACK_BELOW_SM, SeriesSwatch, Vacant, stackLabels } from "./board-parts";
 import { axes, num, pct, replyTime } from "./dashboard-lib";
@@ -281,7 +282,7 @@ function MetricStatus({ m }: { m: DashboardPlatformMetric }) {
   return <span className="text-xs whitespace-nowrap text-muted-foreground">{m.status === "not_returned" ? "接口未返回" : m.status === "no_data" ? "无数据" : "—"}</span>;
 }
 
-const PLATFORM_COLS = { shopee: ["回复率", "目标", "状态"], tiktok: ["回复率", "响应", "满意", "会话"] } as const;
+const PLATFORM_COLS = { shopee: ["回复率", "目标", "状态"], tiktok: ["回复率", "响应", "满意", "会话", "转化", "客服成交"] } as const;
 
 export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platform: "shopee" | "tiktok"; tz: string }) {
   const rows = d.platformMetrics.filter((m) => m.platform === platform);
@@ -294,7 +295,7 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
     <Block
       title={shopee ? "Shopee · 平台口径" : "TikTok Shop · 平台口径"}
       description={rows.length > 0 ? (latest ? `更新于 ${inTz(latest, tz)}，每小时刷新` : "还没有取到平台数据，每小时刷新") : undefined}
-      hint={shopee ? `回复率取${basis ?? "账户健康当期值，不随周期变化"}；目标由平台按店给出。` : `回复率 = ${basis ?? "24 小时内首次响应的会话占比"}。`}
+      hint={shopee ? `回复率取${basis ?? "账户健康当期值，不随周期变化"}；目标由平台按店给出。` : `回复率 = ${basis ?? "24 小时内首次响应的会话占比"}。转化率是平台算的潜在买家里成交的占比；客服成交是买家在客服回复后 7 天内下单的成交额。`}
     >
       {rows.length === 0 ? (
         <Vacant icon={StoreIcon} title={`范围内没有 ${shopee ? "Shopee" : "TikTok Shop"} 店铺`} />
@@ -328,6 +329,8 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
                       <TableCell numeric>{m.responseTimeMins === null || m.responseTimeMins === undefined ? "—" : `${m.responseTimeMins} 分`}</TableCell>
                       <TableCell numeric>{fmtRate(m.satisfaction)}</TableCell>
                       <TableCell numeric>{m.sessions === null || m.sessions === undefined ? "—" : num(m.sessions)}</TableCell>
+                      <TableCell numeric>{fmtRate(m.conversionRate)}</TableCell>
+                      <TableCell numeric>{m.csGuidedGmv === null || m.csGuidedGmv === undefined ? "—" : m.currency ? money(m.csGuidedGmv, m.currency) : num(m.csGuidedGmv)}</TableCell>
                     </>
                   )}
                 </TableRow>
@@ -336,6 +339,59 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
           </Table>
         </div>
       )}
+    </Block>
+  );
+}
+
+const KPI_COLS_SHOPEE = SHOPEE_KPIS.map((k) => k.label);
+
+/** Shopee 店铺表现：同一次账户健康返回里的店铺评分、迟发率等，每格当期值 + 平台目标，没达标的标警示色 */
+export function ShopeeKpiPanel({ d }: { d: DashboardResponse }) {
+  const rows = d.platformMetrics.filter((m) => m.platform === "shopee");
+  if (rows.length === 0) return null;
+  const fetched = rows.some((m) => Object.keys(m.kpis ?? {}).length > 0);
+  const failed = rows.reduce((n, m) => n + SHOPEE_KPIS.filter((k) => m.kpis?.[k.key]?.met === false).length, 0);
+  return (
+    <Block
+      title="Shopee · 店铺表现"
+      description={!fetched ? "还没有取到店铺表现，每小时刷新" : failed > 0 ? `${failed} 项低于平台目标` : "没有低于平台目标的项"}
+      hint="取自 Shopee 账户健康的当期值，与上方回复率同一次同步；目标由平台按店给出，低于目标的标警示色。严重违规商品是禁售、仿冒侵权、垃圾商品的件数。"
+    >
+      <div className="@container -mx-2">
+        <Table className={STACK_BELOW_LG} style={stackLabels(KPI_COLS_SHOPEE)}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>店铺</TableHead>
+              {KPI_COLS_SHOPEE.map((c) => (
+                <TableHead key={c} numeric>
+                  {c}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((m) => (
+              <TableRow key={m.shopId}>
+                <TableCell className="max-w-56 whitespace-normal [overflow-wrap:anywhere]">{m.shopName}</TableCell>
+                {SHOPEE_KPIS.map(({ key }) => {
+                  const k = m.kpis?.[key];
+                  const target = kpiTarget(k);
+                  return (
+                    <TableCell key={key} numeric>
+                      <span className={cn("inline-flex items-center gap-1 font-medium", k?.met === false && "text-(--console-text-warning)")}>
+                        {k?.met === false && <TriangleAlertIcon className="size-3.5 text-(--semantic-color-feedback-warning)" aria-hidden="true" />}
+                        {kpiValue(k)}
+                        {k?.met === false && <span className="sr-only">，低于目标</span>}
+                      </span>
+                      {target && <span className="block text-xs text-muted-foreground">目标 {target}</span>}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </Block>
   );
 }

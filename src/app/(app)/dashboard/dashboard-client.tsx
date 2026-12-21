@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { DashRangePicker } from "./range-picker";
 import { Facts } from "@/components/common/facts";
 import { SectionHeading } from "./board-parts";
-import { DRAFTS_COLS, DraftsPanel, KpiSummary, KpiSummarySkeleton, PeoplePanel, PlatformPanel, TicketStats, TicketTypesPanel, TrendPanel } from "./dashboard-panels";
+import { DRAFTS_COLS, DraftsPanel, KpiSummary, KpiSummarySkeleton, PeoplePanel, PlatformPanel, ShopeeKpiPanel, TicketStats, TicketTypesPanel, TrendPanel } from "./dashboard-panels";
 import { AiQualityPanel } from "./ai-quality-panel";
 import { DraftReviewPanel } from "./draft-review-panel";
 import { IssuesPanel } from "./issues-panel";
@@ -90,6 +90,7 @@ export function DashboardClient({ me }: { me: Me }) {
             <PlatformPanel d={d} platform="shopee" tz={tz} />
             <PlatformPanel d={d} platform="tiktok" tz={tz} />
           </div>
+          <ShopeeKpiPanel d={d} />
           <SectionHeading title="处理质量" hint="只统计经 Shopilot 处理的会话段；回补的历史会话与达人会话不计。" />
           <IssuesPanel d={d} tz={tz} rangeQs={qs} canManage={me.active.permissions.includes("reception.manage")} />
           <DraftReviewPanel d={d} tz={tz} rangeQs={qs} />
@@ -157,6 +158,10 @@ function DashboardSkeleton() {
             </div>
           </div>
         ))}
+      </div>
+      <div className={card}>
+        {heading}
+        <Skeleton className={cn(bar, "h-24 w-full")} />
       </div>
     </div>
   );
