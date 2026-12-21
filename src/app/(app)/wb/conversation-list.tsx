@@ -36,7 +36,7 @@ const VIEWS: ConvView[] = ["queue", "ai", "mine", "team", "done"];
 const VIEW_TONE: Record<ConvView, Tone> = { queue: "amber", ai: "cyan", mine: "blue", team: "neutral", done: "neutral" };
 
 const EMPTY: Record<ConvView, string> = {
-  queue: "没有待认领的会话。买家新消息在店铺为 off 或影子模式时进这里，转人工的会话也在这里。",
+  queue: "没有待认领的会话。买家新消息在店铺为不接待或影子模式时进这里，转人工的会话也在这里。",
   ai: "AI 正在接待的会话会出现在这里，草稿待审的排在前面。",
   mine: "你认领的会话会出现在这里。",
   team: "同事处理中的会话，以及平台后台有人回复过、还没有人接手的会话会出现在这里。",

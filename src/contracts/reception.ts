@@ -12,6 +12,8 @@ const zText = (max: number, message: string) => z.string().trim().refine((s) => 
 export const RECEPTION_MODES = ["off", "shadow", "assist", "auto"] as const;
 export type ReceptionMode = (typeof RECEPTION_MODES)[number];
 export const zReceptionMode = z.enum(RECEPTION_MODES);
+/** 接待模式给用户看的叫法；界面上不直接显示枚举值 */
+export const RECEPTION_MODE_LABEL: Record<ReceptionMode, string> = { off: "不接待", shadow: "影子", assist: "辅助", auto: "自动" };
 export const SHOPEE_AUTO_BLOCKED = "Shopee 平台规则禁止 chatbot 回复，评审前不开放";
 
 export const modesBody = z.object({

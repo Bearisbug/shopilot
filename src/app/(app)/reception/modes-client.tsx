@@ -5,7 +5,7 @@ import { CheckIcon, LockIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { RECEPTION_MODES, type ModesResult, type ReceptionMode, type ReceptionSettings, type ReceptionShop } from "@/contracts/reception";
+import { RECEPTION_MODES, RECEPTION_MODE_LABEL, type ModesResult, type ReceptionMode, type ReceptionSettings, type ReceptionShop } from "@/contracts/reception";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
@@ -139,8 +139,8 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
             })}
           </ol>
           <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-pretty text-muted-foreground">
-            {offCount > 0 && <span className="text-foreground">另有 {offCount} 家未接待（工作时间内外都是 off）。</span>}
-            Shopee 店最高到辅助：平台规则禁止 chatbot 回复，评审前不开放 auto。
+            {offCount > 0 && <span className="text-foreground">另有 {offCount} 家未接待（工作时间内外都是不接待）。</span>}
+            Shopee 店最高到辅助：平台规则禁止 chatbot 回复，评审前不开放自动。
           </p>
         </Panel>
       )}
@@ -148,11 +148,11 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
       <Panel>
         <PanelHeader title="店铺模式" description="每家店的工作时间内、外各选一种模式；工作时间在「工作时间与转人工」里设" />
         {/* 四种模式的说明：模式名一列、说明一列，两列各自左对齐；lg 起两两并排 */}
-        <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 border-y border-border py-3.5 lg:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 pb-5 lg:grid-cols-2">
           {RECEPTION_MODES.map((m) => (
-            <div key={m} className="grid min-w-0 grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-3">
+            <div key={m} className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3">
               <dt>
-                <span className="inline-block rounded-sm bg-(--semantic-color-dashboard-cyan-soft) px-1.5 font-mono text-xs leading-5 font-medium text-(--semantic-color-dashboard-cyan-text)">{m}</span>
+                <span className="text-sm leading-snug font-medium">{RECEPTION_MODE_LABEL[m]}</span>
               </dt>
               <dd className="text-sm leading-snug text-balance">{MODE_HELP[m]}</dd>
             </div>
@@ -206,7 +206,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
               </ul>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-pretty text-muted-foreground">
-              保存后从下一条入站消息起生效。TikTok 店改为工作时间内外都是 off 时同步关闭坐席接单，从全 off 改为接待时同步开启。
+              保存后从下一条入站消息起生效。TikTok 店改为工作时间内外都是不接待时同步关闭坐席接单，从都不接待改为接待时同步开启。
             </p>
           </>
         )}
@@ -239,16 +239,16 @@ function ModeSegments({ shop, value, label, onChange }: { shop: ReceptionShop; v
         modeBlocked(shop, m) ? (
           <Tooltip key={m}>
             <TooltipTrigger asChild>
-              <ToggleGroupItem value={m} aria-disabled="true" aria-label={`${m}（不可用：${shop.autoBlockedReason}）`} className={SEGMENT}>
+              <ToggleGroupItem value={m} aria-disabled="true" aria-label={`${RECEPTION_MODE_LABEL[m]}（不可用：${shop.autoBlockedReason}）`} className={SEGMENT}>
                 <LockIcon className="size-3" aria-hidden="true" />
-                {m}
+                {RECEPTION_MODE_LABEL[m]}
               </ToggleGroupItem>
             </TooltipTrigger>
             <TooltipContent>{shop.autoBlockedReason}</TooltipContent>
           </Tooltip>
         ) : (
           <ToggleGroupItem key={m} value={m} className={SEGMENT}>
-            {m}
+            {RECEPTION_MODE_LABEL[m]}
           </ToggleGroupItem>
         ),
       )}
