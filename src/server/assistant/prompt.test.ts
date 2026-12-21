@@ -73,6 +73,16 @@ describe("出口检查", () => {
     expect(internalTerms("状态是 to_ship，handlingState 为 awaiting_human，平台 IN_TRANSIT，locked=true。见 [订单](/orders?order=a_b&sortBy=x)")).toEqual(["to_ship", "handlingState", "awaiting_human", "IN_TRANSIT", "=true"]);
     expect(internalTerms("待发货 3 张，见 [订单 240101ABC](/orders?order=1)。Shopee 和 TikTok 都有。")).toEqual([]);
   });
+
+  it("接待模式代号挨着中文或在反引号里算漏出，英文草稿里的同形词不算", () => {
+    expect(internalTerms("可以切到 assist 或 auto 模式，现在是`shadow`，off（不接待）")).toEqual(["assist", "auto", "shadow", "off"]);
+    expect(internalTerms("草稿：We will assist you shortly. Shopee 的 Auto Reply 和 auto-reply 不受影响，Get 10% off today.")).toEqual([]);
+  });
+
+  it("系统提示里接待模式只用中文叫法，不出现代号", () => {
+    for (const role of ["admin", "lead", "agent"] as const) expect(systemPrompt(role)).not.toMatch(/\b(?:off|shadow|assist|auto)\b/i);
+    expect(PROMPT_BUSINESS).toContain("不接待（AI 不出稿，会话直接进待认领）、影子（");
+  });
 });
 
 describe("追问建议", () => {

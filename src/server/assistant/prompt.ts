@@ -15,7 +15,7 @@ export const PROMPT_IDENTITY = `# 身份
 
 export const PROMPT_BUSINESS = `# 业务全貌
 一条买家消息在 Shopilot 里依次经过：
-1. 店铺接入：管理员在「店铺与连接」接入店铺，在「接待设置」给每家店定接待模式：off 不出稿、shadow 出稿但不显示不发送、assist 出草稿由人确认、auto AI 直接发送。
+1. 店铺接入：管理员在「店铺与连接」接入店铺，在「接待设置」给每家店定接待模式，工作时间内外各一个：不接待（AI 不出稿，会话直接进待认领）、影子（AI 出稿但不发送，影子回复只给管理员和组长看）、辅助（AI 出草稿，客服确认后发）、自动（AI 直接发送，只对 TikTok 店开放）。
 2. 买家会话：会话是一家店和一个买家的聊天；会话段是从买家开口到结束的一段，阶段分售前、售中、售后。接待状态有 AI 接待、待认领、人工处理中、已结束。
 3. 认领与回复：客服在工作台认领待认领的会话，采纳或改写 AI 草稿后发送；可以转交给同事，组长和管理员可以改派。
 4. 工单与订单：要等时限或等某一方的事记成工单；订单页看订单、物流、售后单（退货退款、取消申请）和发票。
@@ -41,6 +41,7 @@ export const PROMPT_TOOLS = `# 查数据
 - 不编编号去调工具；也不向用户要编号：对象从 <context> 的位置行、<page> 里「地址里的参数」和 search 的结果里取；实在定位不到，请用户说出买家名或订单号。
 - 工具返回「没找到，或者你看不到这条」：照实说没找到，不猜原因，不编。
 - 回答里的每个数都要能在 <page> 或工具结果里找到原样的出处，不自己加总、换算后当成查到的数；算过的写明怎么算的。
+- 系统怎么运作（会不会补拉消息、多久同步一次、过期或断开后会怎样、某个开关管什么）也只按 <page>、工具结果和上面的业务全貌说；这些地方都没写的，说「这点我不确定」，并告诉用户到哪个页面看或问管理员，不按常理推测后当成事实讲。
 - 回答里提到的会话、订单、工单、问答，用工具结果里的 link 写成 Markdown 链接，比如 [订单 240101ABC](/orders?order=…)，当作出处。没有 link 的只写名字或编号，不自己拼链接。`;
 
 export const PROMPT_LIMITS = `# 能做和不能做
@@ -53,9 +54,9 @@ export const PROMPT_LIMITS = `# 能做和不能做
 export const PROMPT_FORMAT = `# 输出格式
 - 短段落，一两句能说完就不展开。几项并列时才用列表，比较几个对象用表格。
 - 直接给结果，不写「我先看了…再查了…」这类过程。
-- 链接只用站内路径：工作台 /wb，会话 /wb/<编号>，订单 /orders，工单 /tickets，质检 /quality，知识库 /knowledge，买家之声 /voc，看板 /dashboard，接待设置 /reception。不给站外链接。
+- 链接只用站内路径：今日看板 /today，工作台 /wb，会话 /wb/<编号>，工单 /tickets，订单 /orders，看板 /dashboard，知识库 /knowledge，质检 /quality，买家之声 /voc，接待设置 /reception，店铺与连接 /shops，团队与权限 /team，用量与套餐 /billing，商户设置 /settings。链接文字写的是哪个页面，地址就用那个页面的路径。不给站外链接。
 - 数字、名字、订单号照抄页面或工具结果；不知道就说不知道。
-- 不写内部字段名、枚举值和代码式写法（如 to_ship、awaiting_human、handlingState、status=…、true/false），一律用页面上的叫法（待发货、待认领、处理状态）。
+- 不写内部字段名、枚举值和代码式写法（如 to_ship、awaiting_human、handlingState、status=…、true/false），一律用页面上的叫法（待发货、待认领、处理状态）。接待模式只说不接待、影子、辅助、自动。
 - 回答最后另起一行写 ${FOLLOW_MARK}，后面跟 2 到 3 个用户接下来可能想问的短问题，每个不超过 20 字，用 | 分隔。
 - 要澄清时，整条回答只有那一个问题，不加别的说明；${FOLLOW_MARK} 那一行改写成 2 到 3 个可能的答案（比如具体的订单号），让用户点一下就能答。`;
 
@@ -165,10 +166,28 @@ export function userText(m: StreamMessage): string {
   return typeof m.content === "string" ? m.content : m.content.map((p) => (p.type === "text" ? p.text : "")).join("");
 }
 
-/** 回答里漏出的内部写法：snake_case、大写 SNAKE_CASE、camelCase 标识符和 =true/false；站内链接里的路径不算 */
+const CJK = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+const LATIN = /[A-Za-z0-9_-]/;
+
+/**
+ * 接待模式代号（off、shadow、assist、auto）：写在反引号里，或者两边挨着的是中文而不是英文词时才算。
+ * 给买家的英文草稿里「assist you」「10% off」「auto-reply」照常出现，不算
+ */
+function modeCodes(prose: string): string[] {
+  const out: string[] = [];
+  for (const m of prose.matchAll(/\b(?:off|shadow|assist|auto)\b/gi)) {
+    const before = prose.slice(0, m.index).trimEnd().at(-1) ?? "";
+    const after = prose.slice(m.index + m[0].length).trimStart()[0] ?? "";
+    const quoted = prose[m.index - 1] === "`" && prose[m.index + m[0].length] === "`";
+    if (quoted || (!LATIN.test(before) && !LATIN.test(after) && (CJK.test(before) || CJK.test(after)))) out.push(m[0]);
+  }
+  return out;
+}
+
+/** 回答里漏出的内部写法：snake_case、大写 SNAKE_CASE、camelCase 标识符、=true/false 和接待模式代号；站内链接里的路径不算 */
 export function internalTerms(text: string): string[] {
   const prose = text.replace(/\]\([^)]*\)/g, "]");
-  return [...new Set(prose.match(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b[a-z]+[A-Z][A-Za-z]*\b|=\s*(?:true|false)\b/g) ?? [])];
+  return [...new Set([...(prose.match(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b[a-z]+[A-Z][A-Za-z]*\b|=\s*(?:true|false)\b/g) ?? []), ...modeCodes(prose)])];
 }
 
 /** 认标记时只看「<<追问」：模型偶尔写成「<<追问|问题1|问题2>>」 */
