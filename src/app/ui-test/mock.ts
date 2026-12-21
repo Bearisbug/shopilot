@@ -1,0 +1,159 @@
+// /ui-test 的假数据：照设计稿 Main (2).png 的内容填，换数据只改这里。图片是现画的占位 SVG，不连任何接口。
+
+export type Platform = "tiktok" | "shopee";
+
+export const PLATFORM_LABEL: Record<Platform, string> = { tiktok: "TikTok", shopee: "Shopee" };
+
+export type ConversationRow = {
+  id: string;
+  buyer: string;
+  avatar: string;
+  platform: Platform;
+  shop: string;
+  preview: string;
+  time: string;
+  pinned: boolean;
+  /** overdue：超过接待时限（黄条）；handled：别处已回复过 */
+  status: { kind: "overdue"; text: string } | { kind: "handled"; source: string; text: string };
+};
+
+export type Message =
+  | { kind: "product"; id: string; image: string; title: string; price: string }
+  | { kind: "text"; id: string; from: "buyer" | "agent"; /** 外文这段的语言 */ lang: string; text: string; zh: string; time: string }
+  | { kind: "video"; id: string; from: "buyer" | "agent"; poster: string; duration: string; time: string }
+  | { kind: "system"; id: string; text: string; original: string; time: string };
+
+export type Conversation = {
+  buyer: string;
+  avatar: string;
+  platform: Platform;
+  market: string;
+  shop: string;
+  state: string;
+  aiNote: string;
+  waited: string;
+  limit: string;
+  messages: Message[];
+};
+
+export type BuyerProfile = {
+  name: string;
+  avatar: string;
+  nicknameSource: string;
+  buyerId: string;
+  maskNote: string;
+  history: string;
+  stage: { steps: string[]; current: number; override: string; auto: string };
+  openTickets: number;
+  historyCount: number;
+  order: {
+    synced: string;
+    number: string;
+    invoice: string;
+    item: { image: string; title: string; variant: string; qty: number; price: string };
+    total: string;
+    status: string;
+    placed: string;
+    shipBy: string;
+    carrier: string;
+    tracking: string;
+    latest: string;
+    latestAt: string;
+  };
+};
+
+const svg = (body: string, w = 96, h = 96) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
+
+// 占位图是「平台返回的图片」，不是界面元素，颜色直接写在图里
+const avatar = (bg: string, fg: string) => svg(`<rect width="96" height="96" fill="${bg}"/><circle cx="48" cy="38" r="17" fill="${fg}"/><path d="M16 96c4-22 17-32 32-32s28 10 32 32z" fill="${fg}"/>`);
+const product = (bg: string, fg: string, w = 120, h = 120) =>
+  svg(`<rect width="${w}" height="${h}" fill="${bg}"/><rect x="${w / 2 - 26}" y="${h / 2 - 22}" width="52" height="40" rx="10" fill="${fg}"/><circle cx="${w / 2}" cy="${h / 2 - 2}" r="11" fill="${bg}"/><circle cx="${w / 2}" cy="${h / 2 - 2}" r="6" fill="${fg}"/>`, w, h);
+
+const VN_PREVIEW = "Hiện tượng giật hình thường do cấu hình thiết bị chưa đầy đủ hoặc sự cố mạng, bạn thử kiểm tra lại giúp mình nhé.";
+
+export const CONVERSATIONS: ConversationRow[] = [
+  { id: "c1", buyer: "Vandat", avatar: avatar("#D5E5C3", "#4F6B35"), platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: true, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
+  { id: "c2", buyer: "JACKCRING", avatar: avatar("#E5E7EB", "#111111"), platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
+  { id: "c3", buyer: "Vandat", avatar: avatar("#D5E5C3", "#4F6B35"), platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
+  { id: "c4", buyer: "Vandat", avatar: avatar("#D5E5C3", "#4F6B35"), platform: "shopee", shop: "OBSBOT-MY", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
+];
+
+export const ACTIVE_ID = "c2";
+
+export const CONVERSATION: Conversation = {
+  buyer: "JACKCRING",
+  avatar: avatar("#E5E7EB", "#111111"),
+  platform: "tiktok",
+  market: "TH",
+  shop: "VNOBSBOT-VN",
+  state: "待认领",
+  aiNote: "AI 置信度低",
+  waited: "48 分钟",
+  limit: "15 分钟（商户设置）",
+  messages: [
+    { kind: "product", id: "m1", image: product("#C8DCEC", "#3D6585"), title: "OBSBOT Tiny 2 Lite 4K AI Webcam", price: "MYR 544.00 – MYR 1,599.00" },
+    {
+      kind: "text",
+      id: "m2",
+      from: "buyer",
+      lang: "ms",
+      text: "Bukan masaalah pada kamera, tapi pada remote, saya kawal di laptop atau handphone tiada masaalah. Tombol pada remote tidak kembali ke tempat asal apabila ditolak ke kanan. arah lain tiada masaaalah.",
+      zh: "不是相机的问题，而是遥控器的问题，我在笔记本电脑或手机上控制没有问题。遥控器上的按钮向右推时不会回到原位。其他方向没有问题。",
+      time: "21:30",
+    },
+    { kind: "video", id: "m3", from: "buyer", poster: product("#3B2F2A", "#8A6A55", 90, 160), duration: "00:21", time: "21:30" },
+    { kind: "system", id: "m4", text: "客服已结束对话", original: "Chat ended by customer service agent.", time: "11:22" },
+    {
+      kind: "text",
+      id: "m5",
+      from: "agent",
+      lang: "ms",
+      text: "Baiklah, selepas anda pulang, cuba dulu kaedah di atas. Jika ada masalah, kami boleh menggantikannya untuk anda, jadi anda tidak perlu risau, kami akan membantu anda sepanjang proses.",
+      zh: "我知道了，您回家后先尝试一下上面的方法，有问题的话，我们可以给您更换，所以您不用担心，我们会全程协助您的。",
+      time: "21:30",
+    },
+  ],
+};
+
+/** 回复框里已经选好、还没发出的附件 */
+export const PENDING_ATTACHMENTS = [product("#2A3346", "#C8DCEC"), product("#463A2A", "#ECD9C8")];
+
+export const SEND_LANGUAGES = [
+  { value: "en", label: "英语" },
+  { value: "th", label: "泰语" },
+  { value: "ms", label: "马来语" },
+  { value: "vi", label: "越南语" },
+];
+
+export const BUYER: BuyerProfile = {
+  name: "JACKCRING",
+  avatar: avatar("#F6F6F6", "#111111"),
+  nicknameSource: "TikTok 昵称",
+  buyerId: "7495992910377159239",
+  maskNote: "收件人姓名、电话、地址由平台打码返回，Shopilot 只显示打码后的值。",
+  history: "近 180 天 1 单 · THB 1,875.95",
+  stage: { steps: ["未确认", "售前", "售中", "售后"], current: 1, override: "手动：Jc 手动改判", auto: "开段时自动判定：订单 261110UF905BK8 COMPLETED 11–15" },
+  openTickets: 0,
+  historyCount: 97,
+  order: {
+    synced: "镜像 · 11/13 14:15 同步",
+    number: "586945929590703687",
+    invoice: "已发送",
+    item: {
+      image: product("#C8D3DC", "#1F2937"),
+      title: "[จัดส่งในประเทศ] ขายดี! เว็บแคม OBSBOT Meet-SE, AI Webcam จิ๋วอัจฉริยะ เหมือนมีผู้ช่วยในทุกการไลฟ์และประชุม | Full HD 1080P@100FPS | ไมค์ตัดเสียงรบกวน | โฟกัสอัตโนมัติ",
+      variant: "ชุดพื้นฐาน, สีเทาขั้วอวกาศ",
+      qty: 1,
+      price: "THB 1,875.95",
+    },
+    total: "THB 1,875.95",
+    status: "DELIVERED",
+    placed: "11–03 17:12 下单",
+    shipBy: "最晚 11–06 发货",
+    carrier: "J&T Express",
+    tracking: "JTTH207565273296",
+    latest: "Your package has been delivered. Recipient: Customer",
+    latestAt: "11–05 18:37",
+  },
+};
