@@ -36,6 +36,8 @@ export type VocImpactLite = {
   /** 对上订单的会话占比 0–1 */
   matchRate: number;
   reliability: VocReliability;
+  /** 售后单比平时多几单（同详情的 excess.afterSales）；平时算不出为 null，旧快照没有这个字段 */
+  excessAfterSales?: number | null;
 };
 /** 影响明细：详情抽屉用 */
 export type VocImpact = VocImpactLite & {

@@ -106,6 +106,7 @@ export function ItemCard({ top, ctx }: { top: VocBriefFacts["top"][number]; ctx:
           {item.impact ? (
             <>
               {num(item.impact.afterSales)} 单{item.impact.afterSales > 0 && <Money value={item.impact.afterSalesAmount} className="ms-2" />}
+              {item.impact.excessAfterSales != null && item.impact.excessAfterSales > 0 && <span className="ms-2 text-muted-foreground">比平时多 {num(item.impact.excessAfterSales)} 单</span>}
             </>
           ) : (
             <span className="text-muted-foreground">{DASH}</span>

@@ -138,6 +138,9 @@ describe.skipIf(!(await demoReady()))("买家之声问题表与下钻对账（�
     const impact = await vocImpact(admin, { weeks: 1, key: tiny.key });
     expect(impact).toMatchObject({ segments: 16, withOrder: 14, orders: 14, afterSales: 5 });
     expect(impact.amount.cny).toBeGreaterThan(0);
+    // 卡片、表格上的「比平时多几单」和详情的影响明细同一个数
+    expect(tiny.impact?.excessAfterSales).toBe(impact.excess?.afterSales);
+    expect(impact.excess?.afterSales).toBeGreaterThan(0);
     if (tiny.item) expect(tiny.item.status).not.toBe("dismissed");
   });
 

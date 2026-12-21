@@ -103,8 +103,14 @@ function reliabilityOf(segments: number, matchRate: number, orders: number): Voc
   return matchRate < IMPACT_MIN_MATCH || orders < IMPACT_MIN_ORDERS ? "low" : "ok";
 }
 
-/** 表格、卡片用的影响摘要 */
-export function impactLiteOf(segs: ImpactSeg[], data: ImpactData, productId?: string | null): VocImpactLite {
+/** 比平时多出的售后单：平时 = baseSegs 的售后单 ÷ baseWeeks 周，折到本期长度，少于 0 记 0 */
+function excessOf(afterSales: number, baseSegs: ImpactSeg[], data: ImpactData, productId: string | null | undefined, weeks: number, baseWeeks: number): number {
+  const basePerWeek = tally(baseSegs, data, productId).afterSales / baseWeeks;
+  return Math.round(Math.max(0, afterSales / weeks - basePerWeek) * weeks);
+}
+
+/** 表格、卡片用的影响摘要；给了 base（本期开始前 4 个整周同一组的段）时带比平时多出的售后单 */
+export function impactLiteOf(segs: ImpactSeg[], data: ImpactData, productId?: string | null, base?: { segs: ImpactSeg[] | null; weeks: number; baseWeeks: number }): VocImpactLite {
   const t = tally(segs, data, productId);
   const matchRate = segs.length ? segsWithOrder(segs, data) / segs.length : 0;
   return {
@@ -114,6 +120,7 @@ export function impactLiteOf(segs: ImpactSeg[], data: ImpactData, productId?: st
     afterSalesAmount: toCny(t.afterSalesAmount),
     matchRate,
     reliability: reliabilityOf(segs.length, matchRate, t.orders.size),
+    ...(base && { excessAfterSales: base.segs ? excessOf(t.afterSales, base.segs, data, productId, base.weeks, base.baseWeeks) : null }),
   };
 }
 
@@ -135,9 +142,8 @@ export function impactOf(
   const weeks = dayCount(opts.from, opts.to) / 7;
   const basePerWeek = baseSegs ? tally(baseSegs, data, opts.productId).afterSales / opts.baseWeeks : null;
   let excess: VocImpact["excess"] = null;
-  if (basePerWeek !== null) {
-    const extra = Math.max(0, t.afterSales / weeks - basePerWeek) * weeks;
-    const n = Math.round(extra);
+  if (baseSegs) {
+    const n = excessOf(t.afterSales, baseSegs, data, opts.productId, weeks, opts.baseWeeks);
     excess = { afterSales: n, amount: toCny(t.afterSales > 0 ? scale(t.afterSalesAmount, n / t.afterSales) : {}) };
   }
   // 按 SKU：涉及订单里算进这一组的商品行
