@@ -2,9 +2,10 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
+import { ruleFromPayload } from "@/server/voc/brief-rule";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
-export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge";
+export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge" | "voc_brief" | "voc_ask";
 
 export class AiError extends Error {
   constructor(public kind: "timeout" | "model_error" | "invalid_json", message: string) {
@@ -16,7 +17,7 @@ export class AiError extends Error {
 export type AiUsage = { inputTokens: number; cacheHitTokens: number; outputTokens: number };
 export type AiResult = { content: string; model: string; latencyMs: number; usage?: AiUsage | null };
 
-const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000 };
+const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000 };
 
 export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string } = {}): Promise<AiResult> {
   const e = env();
@@ -261,6 +262,11 @@ function stubJudge(rest: Array<{ role: string; content: string }>): string {
   return JSON.stringify({ not_worse: !worse, reason: worse ? "替身：改后变差" : "替身：改后不比改前差" });
 }
 
+/** 替身周简报：读 user 里的载荷，用规则版的句式写，总结论前加「（替身）」；同一载荷每次相同 */
+function stubVocBrief(rest: Array<{ role: string; content: string }>): string {
+  return JSON.stringify(ruleFromPayload(JSON.parse(rest.find((m) => m.role === "user")?.content ?? "{}"), "（替身）"));
+}
+
 /** 出稿请求 user 载荷里有没有资料片段 */
 function stubHasKnowledge(rest: Array<{ role: string; content: string }>): boolean {
   try {
@@ -294,6 +300,7 @@ async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | un
   if (kind === "compare") return done(stubCompare(rest));
   if (kind === "qa_extract") return done(stubQaExtract(rest));
   if (kind === "judge") return done(stubJudge(rest));
+  if (kind === "voc_brief") return done(stubVocBrief(rest));
   if (kind === "extract") return done(JSON.stringify({ buyerName: "PT Contoh Sdn Bhd", address: "12 Jalan Contoh, 50000 Kuala Lumpur", email: "finance@contoh.example", taxId: "C1234567890" }));
   const reply = STUB_REPLIES[next];
   if (!reply) throw new AiError("timeout", "替身：超时");

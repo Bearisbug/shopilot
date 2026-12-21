@@ -125,7 +125,7 @@ export const perThousand = (segments: number, orders: number) => (orders >= VOC_
 export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪", spike: "买家之声突增专题", monthly: "买家之声月报", brief: "买家之声周简报" } as const;
 
 /** 汇总、专题、突增专题在基础数字之外可带的内容；调用方已换成名称、原话已遮蔽 */
-type ShareExtras = Pick<VocShareView, "spikes" | "topRates" | "quotes" | "rates" | "moves" | "scenes" | "concerns" | "features" | "wants" | "rivals" | "report" | "to">;
+type ShareExtras = Pick<VocShareView, "spikes" | "topRates" | "quotes" | "rates" | "moves" | "scenes" | "concerns" | "features" | "wants" | "rivals" | "report" | "to" | "brief">;
 
 export function toShareView(
   input: {
@@ -187,5 +187,6 @@ export function toShareView(
       report: { snapshot: { ...input.report.snapshot, quotes: input.report.snapshot.quotes.map(quote) }, advice: [...input.report.advice], team: input.report.team, finalizedAt: input.report.finalizedAt },
     }),
     ...(input.to && { to: [...input.to] }),
+    ...(input.brief && { brief: input.brief }),
   };
 }

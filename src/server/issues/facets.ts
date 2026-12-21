@@ -15,10 +15,10 @@ import { appealRows, competitorRows, featureRows, needRows, subBreakdown, type C
 const G = schema.segment;
 const CHUNK = 1000;
 
-type Periods = { cur: { from: string; to: string }; prev: { from: string; to: string }; base: { from: string; to: string } };
+export type Periods = { cur: { from: string; to: string }; prev: { from: string; to: string }; base: { from: string; to: string } };
 
 /** 按日期把计入的段分到本期、上期、前几周基线三份，并补上段上的抽取结果；loaded 是调用方已加载、覆盖这几段日期的段，给了就不再加载 */
-async function facetSegments(scope: VocScope, p: Periods, f: VocFilter, loaded?: Labeled[]) {
+export async function facetSegments(scope: VocScope, p: Periods, f: VocFilter, loaded?: Labeled[]) {
   const first = [p.prev.from, p.base.from].sort()[0];
   const segs = loaded ?? (await loadSegments(scope, daySpan(first, p.cur.to, scope.tz))).segs;
   const kept = segs.filter((s) => counted(s, f));
@@ -37,7 +37,7 @@ async function facetSegments(scope: VocScope, p: Periods, f: VocFilter, loaded?:
   return { cur: within(p.cur), prev: within(p.prev), base: within(p.base) };
 }
 
-async function catalog(merchantId: string, scope: VocScope): Promise<Catalog & { productCategories: string[] }> {
+export async function catalog(merchantId: string, scope: VocScope): Promise<Catalog & { productCategories: string[] }> {
   const [features, subcategories, products, cats, needs, competitors] = await Promise.all([
     featuresOf(merchantId),
     subcategoriesOf(merchantId),

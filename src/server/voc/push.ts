@@ -1,16 +1,18 @@
 // 买家之声每周一推送（FLOW-VOC、REQ-OPS-002）：任务 voc.weekly 每小时跑一次，只在商户当地周一 VOC_PUSH_HOUR 点那一轮推上一周确认的突增；
 // voc_push 一商户一周一行，保证只推一次（手动触发 pnpm job voc.weekly 不看时间窗，但同一周仍只推一次）。
 // 站内通知一条突增一条，发给范围内有这条突增的组长与管理员；接了飞书、且管理员打开了「每周一买家之声突增推送」（默认关）时往默认群发一张汇总卡；
-// 确认突增那一格的段交给质检加抽。
+// 确认突增那一格的段交给质检加抽；同一轮先生成全部店铺上一周的周简报（brief.ts），飞书卡第一行用它的总结论。
 // 每月 1 日同一钟点那一轮顺带出上个月的月报（monthly.ts）。
 import { TZDate } from "@date-fns/tz";
 import { and, eq } from "drizzle-orm";
 import { admins, notify } from "@/server/core/notify";
 import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
-import { vocSpikeCard } from "@/server/feishu/card";
+import { vocBriefCard, vocSpikeCard } from "@/server/feishu/card";
 import { resolveTarget, sendCard } from "@/server/feishu/deliver";
 import { addFocusSamples } from "@/server/quality/sampling";
+import { weeklyBrief } from "./brief";
+import { briefPayload } from "./brief-prompt";
 import { plusDays } from "./date-period";
 import { vocDigest, type VocDigest } from "./digest";
 import { monthlyMerchant } from "./monthly";
@@ -55,6 +57,11 @@ export async function pushMerchant(merchant: { id: string; timezone: string }, n
     .onConflictDoNothing()
     .returning({ week: schema.vocPush.week });
   if (!row) return null;
+  // 同一轮先生成全部店铺的周简报（AI 写不出就是规则版）；出错不拖累推送
+  const brief = await weeklyBrief(merchant, now).catch((e) => {
+    console.error(JSON.stringify({ t: new Date().toISOString(), level: "error", msg: "voc weekly brief failed", merchantId: merchant.id, err: e instanceof Error ? e.message : String(e) }));
+    return null;
+  });
   if (!confirmed.length) return { spikes: 0, notified: 0, feishu: false };
 
   // 收件人：管理员看全部；组长按自己负责的店铺重算，只收自己范围里也确认的那几条
@@ -82,12 +89,12 @@ export async function pushMerchant(merchant: { id: string; timezone: string }, n
   // 质检加抽：只用来找问题、不算合格率；每商户每周的上限由质检那边控制，超出的段跳过
   for (const s of all.confirmed) await addFocusSamples(merchant.id, all.segmentIds.get(s.key) ?? [], `买家之声确认突增 ${all.week.start}`);
 
-  const feishu = await pushFeishu(merchant.id, all, confirmed);
+  const feishu = await pushFeishu(merchant.id, all, confirmed, brief);
   return { spikes: confirmed.length, notified, feishu };
 }
 
 /** 接了飞书、打开了每周一突增推送且有默认群时发一张汇总卡；飞书是旁路，出错只记日志 */
-async function pushFeishu(merchantId: string, all: VocDigest, confirmed: VocDigest["spikes"]): Promise<boolean> {
+async function pushFeishu(merchantId: string, all: VocDigest, confirmed: VocDigest["spikes"], brief: Awaited<ReturnType<typeof weeklyBrief>> | null): Promise<boolean> {
   try {
     const [integration] = await db().select().from(schema.feishuIntegration).where(eq(schema.feishuIntegration.merchantId, merchantId)).limit(1);
     if (!integration || integration.status !== "verified" || !integration.notifyVocWeekly) return false;
@@ -95,14 +102,20 @@ async function pushFeishu(merchantId: string, all: VocDigest, confirmed: VocDige
     if (!target) return false;
     const base = env().APP_BASE_URL.replace(/\/$/, "");
     const url = (href: string) => `${base}${href}${href.includes("?") ? "&" : "?"}m=${merchantId}`;
+    const weekText = `${all.week.start} 至 ${plusDays(all.week.start, 6)} 这周`;
+    const items = brief ? briefPayload(brief.facts).facts.filter((f) => f.kind === "item") : [];
     await sendCard(
       integration,
       target,
-      vocSpikeCard({
-        weekText: `${all.week.start} 至 ${plusDays(all.week.start, 6)} 这周`,
-        spikes: confirmed.map((s) => ({ name: s.name, team: s.team, figure: figure(s), url: url(s.href) })),
-        vocUrl: url(all.href),
-      }),
+      brief
+        ? vocBriefCard({
+            weekText,
+            headline: brief.text.headline,
+            items: items.map((f) => ({ name: f.name, figure: [f.figures["本周"], f.figures["平时"] && `平时 ${f.figures["平时"]}`, f.figures["去重会话"]].filter(Boolean).join("，"), team: f.team ?? "", status: f.status ?? "" })),
+            weekUrl: url(`/voc?week=${all.week.start}`),
+            followUrl: url("/voc?view=follow"),
+          })
+        : vocSpikeCard({ weekText, spikes: confirmed.map((s) => ({ name: s.name, team: s.team, figure: figure(s), url: url(s.href) })), vocUrl: url(all.href) }),
     );
     return true;
   } catch (e) {

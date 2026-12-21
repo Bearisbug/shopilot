@@ -31,6 +31,7 @@ import { escalateOverdue } from "@/server/knowledge/learning-confirm";
 import { reviewCards } from "@/server/knowledge/card-review";
 import { runQualitySweep } from "@/server/quality/sweep";
 import { qualityWeekly } from "@/server/analysis/quality";
+import { runBrief } from "@/server/voc/brief";
 import { vocWeekly } from "@/server/voc/push";
 import { cleanAgentDirs } from "@/server/agent/runtime";
 
@@ -113,6 +114,10 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "voc.weekly": async (data) => {
     const r = await vocWeekly(data ?? {});
     console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "voc weekly", ...r }));
+  },
+  "voc.brief": async (data) => {
+    const r = await runBrief(data ?? {});
+    console.log(JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "voc brief", ...data, source: r?.source ?? null }));
   },
   "learning.pick": async (data) => {
     const r = await pickLearning(data ?? {});
