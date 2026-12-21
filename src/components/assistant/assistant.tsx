@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { Composer } from "./composer";
 import { History } from "./history";
 import { LAUNCHER_SIZE, placeLauncher, type Box, type Spot } from "./placement";
-import { capturePage } from "./snapshot";
+import { capturePageSettled } from "./snapshot";
 import { Thread, Welcome } from "./thread";
 import { useAssistant } from "./use-assistant";
 
@@ -170,7 +170,9 @@ export function Assistant() {
   const send = useCallback(
     (q: string, files: AssistantAttachmentView[] = []) => {
       setHistory(false);
-      void a.send(q, withPage ? capturePage() : null, files);
+      // 「不带上这页」只管这一次：发出后恢复带上，免得之后每个问题都读不到页面
+      setWithPage(true);
+      void (async () => a.send(q, withPage ? await capturePageSettled() : null, files))();
     },
     [a, withPage],
   );

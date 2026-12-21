@@ -1,5 +1,6 @@
 // 读当前页面（DESIGN §8「悬浮助手」）：提问时把主内容区与开着的对话框、抽屉里看得到的文字读下来，按优先级拼好随问题发出。
 // 不读：助手自己、标了 data-assistant-skip 的区域、隐藏的元素、密码与密钥输入框。输入框只读有值的、带上它的名字。
+// 图表（role="img" 并带 aria-label 的 canvas、svg、色条）没有文字节点，读它的 aria-label，记成一行「[图] …」。
 import { ASSISTANT_LIMIT } from "@/contracts/assistant";
 import { composeSnapshot, type ComposedSnapshot, type SnapshotPart } from "./snapshot-text";
 
@@ -32,6 +33,10 @@ const fieldName = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElemen
 
 type Line = { text: string; el: Element };
 
+/** 图表的文字说明最多读几个字（趋势图会把每一天都写进去） */
+const FIGURE_CHARS = 1500;
+const figureLabel = (el: Element) => (el.getAttribute("role") === "img" ? (el.getAttribute("aria-label")?.replace(/\s+/g, " ").trim() ?? "") : "");
+
 /** 一个根下看得到的文字，按块分行；表格一行一个 tr，单元格用「 | 」隔开 */
 function linesOf(root: Element): Line[] {
   const out: Line[] = [];
@@ -47,11 +52,15 @@ function linesOf(root: Element): Line[] {
     }
     cur!.parts.push(sep && cur!.parts.length ? `| ${text}` : text);
   };
+  // 刚读过说明的图表：它里面的节点不再读
+  let figure: Element | null = null;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
+      if (figure && node !== figure && figure.contains(node)) return NodeFilter.FILTER_REJECT;
       if (node.nodeType === Node.TEXT_NODE) return node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       const el = node as Element;
-      if (el.matches(SKIP)) return NodeFilter.FILTER_REJECT;
+      // svg 一律不读，画成 svg 的图表除外
+      if (el.matches(SKIP) && !(el.localName === "svg" && figureLabel(el) && el.getAttribute("aria-hidden") !== "true")) return NodeFilter.FILTER_REJECT;
       if ((el as HTMLElement).checkVisibility && !(el as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: false })) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     },
@@ -67,6 +76,13 @@ function linesOf(root: Element): Line[] {
       continue;
     }
     const el = node as Element;
+    const label = figureLabel(el);
+    if (label) {
+      figure = el;
+      flush();
+      out.push({ text: `[图] ${[...label].slice(0, FIGURE_CHARS).join("")}`, el });
+      continue;
+    }
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
       if (el instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file", "range", "color"].includes(el.type)) {
         if ((el.type === "checkbox" || el.type === "radio") && el.checked) push(el, `[已选] ${fieldName(el)}`);
@@ -121,7 +137,7 @@ function paramsOf(): Record<string, string> {
   return out;
 }
 
-export function capturePage(): PageSnapshot {
+function capturePage(): PageSnapshot {
   const main = document.getElementById("content");
   const dialogs = openDialogs();
   const parts: SnapshotPart[] = [];
@@ -142,4 +158,19 @@ export function capturePage(): PageSnapshot {
   }
   const composed = composeSnapshot(parts, ASSISTANT_LIMIT.pageChars);
   return { ...composed, name: nameOf(main, dialogs), tab: tabOf(main), path: window.location.pathname + window.location.search, params: paramsOf() };
+}
+
+/** 主内容区还在加载（有 aria-busy 的区块而文字很少，或一个字都没有）时，最多等几毫秒再读 */
+const SETTLE_MS = 3000;
+
+/** 提问时读页面：页面还在加载就先等一等，免得读到一张空页 */
+export async function capturePageSettled(): Promise<PageSnapshot> {
+  const main = document.getElementById("content");
+  const loading = () => {
+    const chars = main?.innerText.trim().length ?? 0;
+    return !!main && (chars === 0 || (chars < 200 && !!main.querySelector("[aria-busy='true']")));
+  };
+  const deadline = performance.now() + SETTLE_MS;
+  while (loading() && performance.now() < deadline) await new Promise((r) => setTimeout(r, 150));
+  return capturePage();
 }
