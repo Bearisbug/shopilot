@@ -76,9 +76,11 @@ const leaving = { onKeyDownCapture: swallow, onClickCapture: swallow }
 function useOverlayContent({
   className,
   onCloseAutoFocus,
+  onEscapeKeyDown,
 }: {
   className?: string
   onCloseAutoFocus?: (event: Event) => void
+  onEscapeKeyDown?: (event: KeyboardEvent) => void
 }) {
   const { open, round } = React.useContext(OverlayContext)
   return {
@@ -86,6 +88,11 @@ function useOverlayContent({
     className: useLastOpen(open, className),
     props: {
       onCloseAutoFocus: useReturnFocus({ open, round, onCloseAutoFocus }),
+      // 焦点在悬浮助手的窗口里按 Esc 是收起助手，不关下面的对话框、抽屉（助手可以开在它们上面读内容）
+      onEscapeKeyDown: (event: KeyboardEvent) => {
+        onEscapeKeyDown?.(event)
+        if (event.target instanceof Element && event.target.closest("[data-assistant] [role='dialog']")) event.preventDefault()
+      },
       ...(open ? undefined : leaving),
     },
   }

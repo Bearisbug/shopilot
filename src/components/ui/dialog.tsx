@@ -78,11 +78,12 @@ function DialogContent({
   children,
   showCloseButton = true,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
-  const overlay = useOverlayContent({ className, onCloseAutoFocus })
+  const overlay = useOverlayContent({ className, onCloseAutoFocus, onEscapeKeyDown })
   return (
     <DialogPortal key={overlay.round}>
       <DialogOverlay />

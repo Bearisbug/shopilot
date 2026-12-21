@@ -79,12 +79,13 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
-  const overlay = useOverlayContent({ className, onCloseAutoFocus })
+  const overlay = useOverlayContent({ className, onCloseAutoFocus, onEscapeKeyDown })
   return (
     <SheetPortal key={overlay.round}>
       <SheetOverlay />

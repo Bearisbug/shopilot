@@ -75,11 +75,12 @@ function AlertDialogContent({
   size = "default",
   children,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm"
 }) {
-  const overlay = useOverlayContent({ className, onCloseAutoFocus })
+  const overlay = useOverlayContent({ className, onCloseAutoFocus, onEscapeKeyDown })
   return (
     <AlertDialogPortal key={overlay.round}>
       <AlertDialogOverlay />

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, ViewTransition } from "react";
 import { createPortal } from "react-dom";
 import type { NavSummary } from "@/contracts/nav";
+import { Assistant } from "@/components/assistant/assistant";
 import { GuideChecklist } from "@/components/guide/guide";
 import { useMe } from "@/hooks/use-me";
 import { useWorkspaceTheme } from "@/hooks/use-workspace-theme";
@@ -128,6 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <GlobalDialogs me={me.data} />
         <GuideChecklist />
+        <Assistant />
       </ActionSlot.Provider>
     </RegisterActions.Provider>
   );
