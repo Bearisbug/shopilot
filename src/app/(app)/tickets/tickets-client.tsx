@@ -198,7 +198,7 @@ function UpdatedAt({ iso, tz, now }: { iso: string; tz: string; now: number }) {
 function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz: string }) {
   const router = useRouter();
   return (
-    <Table className="border-t border-border @max-2xl:block">
+    <Table className="@max-2xl:block">
       <TableHeader className="@max-2xl:hidden [&_th]:h-9 [&_th]:text-xs [&_th]:font-medium">
         <TableRow>
           <TableHead className="w-36 pl-4">工单</TableHead>

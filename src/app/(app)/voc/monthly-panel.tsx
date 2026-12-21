@@ -4,7 +4,7 @@
 // （按查看人负责的店铺现算）；「分享」把它按分享人的范围定格成分享网页，默认发给产品、市场团队。
 // 选中的月份写进 URL（?month=YYYY-MM）；站内通知的「去看」直达也用它。
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRangeIcon, CheckIcon, Share2Icon } from "lucide-react";
+import { CheckIcon, Share2Icon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
@@ -44,7 +44,7 @@ export function MonthlyListPanel({ selected, onSelect }: { selected: string | nu
   const items = list.data?.items ?? [];
   return (
     <section aria-label="月报" className={STACKED_GROUP}>
-      <PanelHead icon={CalendarRangeIcon} title="月报" />
+      <PanelHead title="月报" />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
@@ -82,7 +82,7 @@ export function MonthlyReportPanel({ month }: { month: string }) {
   if (!q.data) return <PanelSkeleton rows={6} />;
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <PanelHead icon={CalendarRangeIcon} title={`${month} 月报`} description="按你负责的店铺算，下面就是分享出去后对方看到的内容。">
+      <PanelHead title={`${month} 月报`} description="按你负责的店铺算，下面就是分享出去后对方看到的内容。">
         <Button variant="outline" size="sm" onClick={() => setShare((x) => ({ open: true, key: (x?.key ?? 0) + 1 }))}>
           <Share2Icon />
           分享

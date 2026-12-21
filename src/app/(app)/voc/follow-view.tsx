@@ -28,7 +28,8 @@ import type { VocCtx } from "./voc-ctx";
 import { useCreateItem, useItems } from "./voc-data";
 import { DASH, teamText, valueText } from "./voc-fmt";
 import { FOLLOW_STATUS, cellName, itemDetailKey, weekName, type FollowStatus } from "./voc-lib";
-import { PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
+import { COL, ROW_LINK } from "./lens-parts";
+import { PanelSkeleton, TablePanel, VocEmpty, VocPanel } from "./voc-parts";
 import { ExtraTag, Money, StateTag, StatusTag, reliabilityInk } from "./voc-tags";
 
 /** 未关闭：待认领、处理中、已解决待回看 */
@@ -67,9 +68,9 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
     <div className="min-w-0">
       {/* 负责人与「加一件事」和状态放在同一个可换行的行里：手机宽度下状态按钮横排换行，这两个另起一行靠右 */}
       <Toolbar label="事项筛选">
-        <ToggleGroup type="single" variant="outline" size="sm" aria-label="状态" value={status} onValueChange={(v) => v && params.setFollow({ status: v as FollowStatus })} className="flex-wrap justify-start">
+        <ToggleGroup type="single" variant="segment" size="sm" aria-label="状态" value={status} onValueChange={(v) => v && params.setFollow({ status: v as FollowStatus })}>
           {FOLLOW_STATUS.map((s) => (
-            <ToggleGroupItem key={s} value={s} className="flex-none gap-1.5 px-3">
+            <ToggleGroupItem key={s} value={s} className="gap-1.5 px-3 pointer-coarse:min-h-9">
               {FILTER_LABEL[s]}
               {list.data && <span className="text-muted-foreground tabular-nums group-data-[state=on]/toggle:text-current">{num(scoped.filter((i) => inStatus(i, s)).length)}</span>}
             </ToggleGroupItem>
@@ -136,23 +137,23 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
           )}
         </VocPanel>
       ) : (
-        <VocPanel>
-          <Table className="min-w-[60rem]">
+        <TablePanel>
+          <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-0">事项</TableHead>
-                <TableHead>来源</TableHead>
-                <TableHead>交给</TableHead>
-                <TableHead>负责人</TableHead>
+                <TableHead>事项</TableHead>
+                <TableHead className={COL[4]}>来源</TableHead>
+                <TableHead className={COL[3]}>交给</TableHead>
+                <TableHead className={COL[5]}>负责人</TableHead>
                 <TableHead>状态</TableHead>
-                <TableHead>发现</TableHead>
-                <TableHead numeric>
+                <TableHead className={COL[6]}>发现</TableHead>
+                <TableHead numeric className={COL[2]}>
                   <MetricLabel metric="rate">最近达到 / 发现时</MetricLabel>
                 </TableHead>
-                <TableHead className="pl-6">
+                <TableHead numeric className={COL[5]}>
                   <MetricLabel metric="amount" />
                 </TableHead>
-                <TableHead className="pr-0">
+                <TableHead className="w-0">
                   <span className="sr-only">操作</span>
                 </TableHead>
               </TableRow>
@@ -163,7 +164,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
               ))}
             </TableBody>
           </Table>
-        </VocPanel>
+        </TablePanel>
       )}
       <TopicsPanel d={ctx.d} tz={tz} onSelect={params.setTopic} />
       {adding && <AddItemDialog key={adding.key} ctx={ctx} open={adding.open} onOpenChange={(open) => setAdding((a) => a && { ...a, open })} items={everyone.data?.items ?? fetched} />}
@@ -175,8 +176,8 @@ function ItemRow({ item, onOpen }: { item: VocItem; onOpen: () => void }) {
   const { claim, pending } = useClaim();
   const ink = reliabilityInk(item.latest.reliability);
   return (
-    <TableRow className="state-layer cursor-pointer align-top" onClick={onOpen}>
-      <TableCell className="max-w-80 min-w-48 pl-0 whitespace-normal">
+    <TableRow className={ROW_LINK} onClick={onOpen}>
+      <TableCell className="max-w-80 min-w-40 whitespace-normal">
         <span className="flex flex-col items-start gap-1">
           <button
             type="button"
@@ -189,25 +190,25 @@ function ItemRow({ item, onOpen }: { item: VocItem; onOpen: () => void }) {
             {item.title}
           </button>
           {(item.relapsed || item.previousId) && (
-            <span className="flex flex-wrap gap-1">
-              {item.relapsed && <ExtraTag kind="relapsed" />}
-              {item.previousId && <ExtraTag kind="handled" />}
+            <span className="flex flex-wrap gap-x-3">
+              {item.relapsed && <ExtraTag plain kind="relapsed" />}
+              {item.previousId && <ExtraTag plain kind="handled" />}
             </span>
           )}
         </span>
       </TableCell>
-      <TableCell>{item.state ? <StateTag state={item.state} /> : <span className="text-muted-foreground">手动加的</span>}</TableCell>
-      <TableCell className="max-w-40 whitespace-normal [overflow-wrap:anywhere]">{teamText(item.team, item.contact)}</TableCell>
-      <TableCell className="max-w-32 whitespace-normal [overflow-wrap:anywhere]">{item.assignee?.name ?? <span className="text-muted-foreground">{DASH}</span>}</TableCell>
+      <TableCell className={COL[4]}>{item.state ? <StateTag plain state={item.state} /> : <span className="text-muted-foreground">手动加的</span>}</TableCell>
+      <TableCell className={cn("max-w-40 whitespace-normal [overflow-wrap:anywhere]", COL[3])}>{teamText(item.team, item.contact)}</TableCell>
+      <TableCell className={cn("max-w-32 whitespace-normal [overflow-wrap:anywhere]", COL[5])}>{item.assignee?.name ?? <span className="text-muted-foreground">{DASH}</span>}</TableCell>
       <TableCell>
-        <StatusTag status={item.status} />
+        <StatusTag plain status={item.status} />
       </TableCell>
-      <TableCell className="tabular-nums">{weekName(item.firstWeek)}</TableCell>
-      <TableCell numeric>
+      <TableCell className={cn("text-muted-foreground tabular-nums", COL[6])}>{weekName(item.firstWeek)}</TableCell>
+      <TableCell numeric className={COL[2]}>
         <span className={cn("font-medium", ink)}>{valueText(item.latest)}</span>
         <span className="text-muted-foreground"> / {valueText(item.found)}</span>
       </TableCell>
-      <TableCell className="pl-6 whitespace-normal">
+      <TableCell numeric className={cn("whitespace-normal", COL[5])}>
         {item.status === "resolved" ? (
           <span className="text-muted-foreground">回看中</span>
         ) : item.review ? (
@@ -218,7 +219,7 @@ function ItemRow({ item, onOpen }: { item: VocItem; onOpen: () => void }) {
           <span className="text-muted-foreground">{DASH}</span>
         )}
       </TableCell>
-      <TableCell className="pr-0 text-right">
+      <TableCell className="text-right">
         {item.status === "new" && item.can.claim && (
           <Button
             size="sm"

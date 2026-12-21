@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import { Facts } from "@/components/common/facts";
 import { TruncateText } from "@/components/common/truncate";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -110,22 +109,18 @@ function Labels({ it, names }: { it: VocSegmentItem; names: VocNames }) {
   const sub = useSubcategoryName(it.subcategoryId);
   return (
     <>
-      <Badge className="max-w-full bg-(--semantic-color-dashboard-pink-soft) text-(--semantic-color-dashboard-pink-text)">
+      <span className="max-w-full text-xs font-medium">
         <TruncateText text={`${names.category(it.categoryId)}${sub ? ` / ${sub}` : ""}`} />
-      </Badge>
-      <Badge variant="secondary" className="max-w-full">
+      </span>
+      <span className="max-w-full text-xs text-muted-foreground">
         <TruncateText text={names.product(it.productId)} />
-      </Badge>
-      {it.correction?.notBuyer ? (
-        <Badge className="bg-(--semantic-color-feedback-warning-soft) text-(--semantic-color-feedback-warning)">已剔除</Badge>
-      ) : (
-        it.correction && <Badge variant="secondary">已纠错</Badge>
-      )}
+      </span>
+      {it.correction?.notBuyer ? <span className="text-xs font-medium text-(--semantic-color-feedback-warning)">已剔除</span> : it.correction && <span className="text-xs text-muted-foreground">已纠错</span>}
     </>
   );
 }
 
-const SEGMENT_ITEM = "px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
+const SEGMENT_ITEM = "px-3 text-xs";
 const FLAG_LABEL = { duplicate: "同一订单重复问，不计数", moved: "已改到别的类别，不计数" } as const;
 
 /** 对账的那句：计入几段，另有几段为什么不计 */
@@ -162,7 +157,7 @@ function SegmentList({ q, e, d, names, tz, onOpen, onSort }: { q: VocQuery; e: E
         <div className="scroll-y min-h-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-3">
             <p className="text-sm font-medium tabular-nums">{reconcileText(first)}</p>
-            <ToggleGroup type="single" size="sm" variant="outline" spacing={0} className="overflow-hidden rounded-full" aria-label="排序" value={e.sort ?? "rep"} onValueChange={(v) => v && onSort(v === "time" ? "time" : undefined)}>
+            <ToggleGroup type="single" size="sm" variant="segment" aria-label="排序" value={e.sort ?? "rep"} onValueChange={(v) => v && onSort(v === "time" ? "time" : undefined)}>
               <ToggleGroupItem value="rep" className={SEGMENT_ITEM}>
                 代表性
               </ToggleGroupItem>
@@ -173,7 +168,7 @@ function SegmentList({ q, e, d, names, tz, onOpen, onSort }: { q: VocQuery; e: E
           </div>
           <ul className="flex flex-col px-2 pb-4" aria-label="会话段">
             {items.map((it) => (
-              <li key={it.segmentId} className="border-b border-border last:border-0">
+              <li key={it.segmentId} className="border-b border-line-faint last:border-0">
                 <button type="button" onClick={() => onOpen(it.segmentId)} className="state-layer focus-ring flex w-full flex-col gap-1.5 rounded-md px-2 py-3 text-left">
                   {it.buyerQuote ? (
                     <>
@@ -191,13 +186,9 @@ function SegmentList({ q, e, d, names, tz, onOpen, onSort }: { q: VocQuery; e: E
                   <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
                     <Facts items={[inTz(it.startedAt, tz), it.shopName, it.buyerName, STAGE_LABEL[it.stage]]} />
                   </span>
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Labels it={it} names={names} />
-                    {it.flag && (
-                      <Badge variant="outline" className="text-muted-foreground">
-                        {FLAG_LABEL[it.flag]}
-                      </Badge>
-                    )}
+                    {it.flag && <span className="text-xs text-muted-foreground">{FLAG_LABEL[it.flag]}</span>}
                   </span>
                 </button>
               </li>

@@ -108,51 +108,45 @@ function ProfileEditor({ me, merchant, facts }: { me: Me; merchant: MerchantView
       facts={facts}
       aside={
         <>
-          <SettingsCard
-            side
-            icon={PencilLineIcon}
-            title="未保存的修改"
-            action={
-              <Badge variant="ghost" className={cn("tabular-nums", changes.length ? "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)" : "bg-secondary text-muted-foreground")}>
-                {changes.length} 项
-              </Badge>
-            }
-          >
-            {changes.length === 0 ? (
+          {changes.length > 0 && (
+            <SettingsCard
+              side
+              icon={PencilLineIcon}
+              title="未保存的修改"
+              action={
+                <Badge variant="ghost" className="bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning) tabular-nums">
+                  {changes.length} 项
+                </Badge>
+              }
+            >
               <CardContent className="text-sm">
-                <p className="text-muted-foreground">表单与已保存的内容一致。</p>
+                <ul className="flex flex-col gap-2">
+                  {changes.map((c) => (
+                    <li key={c.key} className="flex gap-2">
+                      <span aria-hidden className={cn("mt-1.75 size-1.5 shrink-0 rounded-full", c.error ? "bg-destructive" : "bg-(--semantic-color-feedback-warning)")} />
+                      <span className={cn("min-w-0", c.error && "text-destructive")}>{c.text}</span>
+                    </li>
+                  ))}
+                </ul>
               </CardContent>
-            ) : (
-              <>
-                <CardContent className="text-sm">
-                  <ul className="flex flex-col gap-2">
-                    {changes.map((c) => (
-                      <li key={c.key} className="flex gap-2">
-                        <span aria-hidden className={cn("mt-1.75 size-1.5 shrink-0 rounded-full", c.error ? "bg-destructive" : "bg-(--semantic-color-feedback-warning)")} />
-                        <span className={cn("min-w-0", c.error && "text-destructive")}>{c.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-                <CardFooter>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onMouseDown={keepFocus}
-                    onClick={(event) => {
-                      // 修改清零后这颗按钮随即卸载。键盘操作时焦点在它身上，交给表单第一项，不让焦点掉到 body；
-                      // 鼠标点按时焦点留在正在编辑的字段，不挪动。
-                      // 要在 reset 之前交：reset 会清空字段登记，到下一次渲染才补回，这之间 setFocus 找不到字段
-                      if (document.activeElement === event.currentTarget) form.setFocus("name");
-                      form.reset(saved, { keepDirtyValues: false });
-                    }}
-                  >
-                    放弃修改
-                  </Button>
-                </CardFooter>
-              </>
-            )}
-          </SettingsCard>
+              <CardFooter>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onMouseDown={keepFocus}
+                  onClick={(event) => {
+                    // 修改清零后这颗按钮随即卸载。键盘操作时焦点在它身上，交给表单第一项，不让焦点掉到 body；
+                    // 鼠标点按时焦点留在正在编辑的字段，不挪动。
+                    // 要在 reset 之前交：reset 会清空字段登记，到下一次渲染才补回，这之间 setFocus 找不到字段
+                    if (document.activeElement === event.currentTarget) form.setFocus("name");
+                    form.reset(saved, { keepDirtyValues: false });
+                  }}
+                >
+                  放弃修改
+                </Button>
+              </CardFooter>
+            </SettingsCard>
+          )}
           <RecentChanges me={me} />
         </>
       }

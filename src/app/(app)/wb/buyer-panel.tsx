@@ -42,7 +42,7 @@ const STAGE_LOOK: Record<Stage, { icon: LucideIcon; tile: string; on: string }> 
   unknown: { icon: CircleHelpIcon, tile: "bg-muted text-muted-foreground", on: "data-[state=on]:bg-card" },
 };
 
-/** 订单状态标签的底色跟订单模块一致（components/orders/order-ui 的 StatusGroupText）：退货与取消申请用警示色，送达与完成用成功色，待发货与运输中用信息色，其余中性 */
+/** 订单状态标签的颜色语义跟订单模块一致（components/orders/order-ui 的 StatusGroupText）：退货与取消申请用警示色，送达与完成用成功色，待发货与运输中用信息色，其余中性 */
 const ORDER_TONE: Partial<Record<string, string>> = {
   returning: "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)",
   in_cancel: "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)",

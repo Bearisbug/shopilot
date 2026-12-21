@@ -217,16 +217,26 @@ export function VocFiltersButton(props: Parameters<typeof VocFilters>[0] & { cla
 /** 团队：只影响「本周」的事项卡、「跟进」列表和「分析·问题」的行，用来给某个团队单独看一版 */
 export function TeamFilter({ params, className }: { params: VocParams; className?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <span id="voc-team-label" className="text-sm text-muted-foreground">
+    <div className={cn("flex items-center gap-2", className)}>
+      <span id="voc-team-label" className="shrink-0 text-[13px] text-muted-foreground max-sm:sr-only">
         团队
       </span>
-      <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="voc-team-label" value={params.filters.team ?? ALL} onValueChange={(v) => v && params.setFilter({ team: v === ALL ? null : (v as VocTeam) })} className="flex-wrap justify-start">
-        <ToggleGroupItem value={ALL} className="flex-none px-3">
+      {/* 手机上和「筛选」同排：每段收窄到五段放得下，再窄的屏在轨道里横向滑，不被屏幕边切断 */}
+      <ToggleGroup
+        type="single"
+        variant="segment"
+        size="sm"
+        data-hscroll="intended"
+        className="max-w-full min-w-0 overflow-x-auto [scrollbar-width:none]"
+        aria-labelledby="voc-team-label"
+        value={params.filters.team ?? ALL}
+        onValueChange={(v) => v && params.setFilter({ team: v === ALL ? null : (v as VocTeam) })}
+      >
+        <ToggleGroupItem value={ALL} className="px-3 max-sm:px-2.5 pointer-coarse:min-h-9">
           全部
         </ToggleGroupItem>
         {VOC_TEAMS.map((t) => (
-          <ToggleGroupItem key={t} value={t} className="flex-none px-3">
+          <ToggleGroupItem key={t} value={t} className="px-3 max-sm:px-2.5 pointer-coarse:min-h-9">
             {TEAM_FILTER_LABEL[t]}
           </ToggleGroupItem>
         ))}

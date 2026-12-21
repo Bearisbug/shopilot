@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { AlertTriangleIcon, CheckCircle2Icon, XCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { RECEPTION_MODE_LABEL } from "@/contracts/reception";
 import type { DiagnoseResult, ShopMetric, ShopRow } from "@/contracts/shops";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { api } from "@/lib/api";
@@ -52,7 +53,7 @@ export function useDiagnose() {
   return useMutation({ mutationFn: (shopIds?: string[]) => api.post<DiagnoseResult>("/api/v1/shops/diagnose", shopIds ? { shopIds } : {}) });
 }
 
-export const MODE_LABEL: Record<string, string> = { off: "off", shadow: "shadow", assist: "assist", auto: "auto" };
+export const MODE_LABEL: Record<string, string> = RECEPTION_MODE_LABEL;
 
 export function StatusText({ row }: { row: Pick<ShopRow, "status" | "issues" | "zeroInbound7d"> }) {
   if (row.status === "disconnected") return <span className="text-sm text-muted-foreground">已断开</span>;

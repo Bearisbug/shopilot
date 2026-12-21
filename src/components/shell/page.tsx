@@ -14,8 +14,9 @@ import { ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 /**
- * 内容区自身滚动（RESP-007：滚动根槽位恒定）；负右边距与外壳主区的左右内边距（px-3 md:px-6）一致，滚动条贴视口右边。
- * 左边多让 4px：面板带投影，贴左边的面板投影不被滚动容器裁掉（VIS-022）；内容的左缘和宽度不变。
+ * 内容区自身滚动（RESP-007：滚动根槽位恒定）；左右负边距与外壳主区的内边距（--page-pad）一致，滚动容器铺满视口宽，滚动条贴视口右边。
+ * 滚动条槽位左右各留一条（both-edges），再加同样的内边距：内容区左右边距永远相等，任何卡片、表格、横条都不贴边、不出内容区；
+ * 面板的投影落在内边距里，不被滚动容器裁掉（VIS-022）。
  * scrollLabel：页面可能没有任何链接、按钮等可聚焦内容时传。内容超出一屏时容器自己进 Tab 序列并带这个名字，
  * 键盘聚焦后用方向键、翻页键滚动（A11Y-018）；放得下时不占 Tab 停靠点。溢出只跟着挂载时已有的直接子元素的尺寸重算，
  * 传 scrollLabel 的页面要让直接子元素保持是同一批节点，会变的内容放在它们里面。
@@ -41,7 +42,7 @@ export function PageScroll({ children, className, scrollLabel }: { children: Rea
       aria-label={region ? scrollLabel : undefined}
       tabIndex={region ? 0 : undefined}
       className={cn(
-        "scroll-y -mr-3 -ml-1 min-h-0 flex-1 pr-3 pb-8 pl-1 md:-mr-6 md:pr-6",
+        "scroll-y scroll-page -mx-(--page-pad) min-h-0 flex-1 px-(--page-pad) pb-8 md:px-[calc(var(--page-pad)-0.5rem)]",
         // 容器贴着视口右边和底栏，焦点环内缩才不被外壳裁掉
         region && "focus-ring focus-visible:-outline-offset-2",
         className,
@@ -88,15 +89,24 @@ export function Panel({ children, className, as: As = "section", ...rest }: { ch
  * 面板标题行：和页头同一套排法，标题行与小号控件同高（32px），右侧操作对着标题行居中。
  * 标题用分组标题一档（16px），比页面标题低一级；说明只写一句，低频的解释放进 hint，以「i」图标的悬停提示给出。
  */
-export function PanelHeader({ title, description, hint, children }: { title: string; description?: React.ReactNode; hint?: React.ReactNode; children?: React.ReactNode }) {
+/** hideTitle：面板上方的页签已经写了同一个名字时传，标题只留给读屏，说明顶到标题的位置 */
+export function PanelHeader({ title, description, hint, hideTitle, children }: { title: string; description?: React.ReactNode; hint?: React.ReactNode; hideTitle?: boolean; children?: React.ReactNode }) {
+  const tip = hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>;
   return (
     <div className="mb-group flex flex-wrap items-start justify-between gap-x-3 gap-y-item">
       <div className="min-w-0">
-        <h2 className="type-section-title flex min-h-8 items-center gap-1.5">
+        <h2 className={hideTitle ? "sr-only" : "type-section-title flex min-h-8 items-center gap-1.5"}>
           {title}
-          {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+          {!hideTitle && tip}
         </h2>
-        {description && <p className="type-note text-balance">{description}</p>}
+        {hideTitle ? (
+          <p className="type-note flex min-h-8 items-center gap-1.5">
+            {description}
+            {tip}
+          </p>
+        ) : (
+          description && <p className="type-note text-balance">{description}</p>
+        )}
       </div>
       {children && <div className="flex min-h-8 flex-wrap items-center gap-2">{children}</div>}
     </div>

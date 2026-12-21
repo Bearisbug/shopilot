@@ -37,23 +37,29 @@ export function VocPanel({ className, ...rest }: React.ComponentProps<typeof Pan
 }
 
 /**
- * 面板标题：图标签在左，标题与一句说明叠在它右侧（手机上说明顶格，留出行宽）；操作靠右，放不下时折到下一行。
+ * 整块是一张表的面板：面板内边距收到 8px、单元格左右各 12px，文字仍落在离面板边 20px 的那条线上；
+ * 整行可点时悬停底色两端圆角、左右各比文字宽出 12px。面板带 @container，表格按面板宽度收起次要列（lens-parts 的 COL）。
+ * 表格以外的内容（标题、表下的说明）自己加 px-3 对到同一条线上
+ */
+export function TablePanel({ className, ...rest }: React.ComponentProps<typeof Panel>) {
+  return <VocPanel className={cn("@container p-2 md:p-2 [&_tbody_tr>*:first-child]:rounded-l-md [&_tbody_tr>*:last-child]:rounded-r-md [&_tr>*]:px-3", className)} {...rest} />;
+}
+
+/**
+ * 面板标题：标题、一句说明和下面的内容同一条左边线；操作靠右，放不下时折到下一行。
  * description 只写一句（这块看什么、点哪里）；口径、阈值、算法这类低频解释放 hint，以标题旁的「i」悬停或聚焦给出
  */
-export function PanelHead({ icon, title, description, hint, children }: { icon?: LucideIcon; title: string; description?: React.ReactNode; hint?: React.ReactNode; children?: React.ReactNode }) {
+export function PanelHead({ title, description, hint, children }: { title: string; description?: React.ReactNode; hint?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="mb-group">
       <div className="flex flex-wrap items-center justify-between gap-x-group gap-y-item">
-        <div className="flex min-w-0 items-start gap-2.5">
-          {icon && <ToneIcon icon={icon} />}
-          <h2 className="type-section-title flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
-            {title}
-            {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
-          </h2>
-        </div>
+        <h2 className="type-section-title flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+          {title}
+          {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+        </h2>
         {children && <div className="flex flex-wrap items-center gap-item">{children}</div>}
       </div>
-      {description && <p className={cn("type-note mt-tight max-w-[84ch] text-pretty", icon && "sm:ps-8.5")}>{description}</p>}
+      {description && <p className="type-note mt-tight max-w-[84ch] text-pretty">{description}</p>}
     </div>
   );
 }
@@ -120,15 +126,15 @@ export function Clip({ text, className }: { text: string; className?: string }) 
   );
 }
 
-/** 可点的名称（类别、产品、市场）：墨色字加一条常显的细下划线表示可点；同样最多两行，截断时悬停或聚焦弹出全名 */
+/** 可点的名称（类别、产品、市场）：墨色中等字重，不画下划线；所在的行整行可点，悬停时行换底色、名称才出下划线。同样最多两行，截断时悬停或聚焦弹出全名 */
 export function NameButton({ text, label, onClick }: { text: string; label: string; onClick: () => void }) {
   const { ref, clamped } = useClamped<HTMLSpanElement>(text);
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={clamped && open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <Button variant="link" className="h-auto max-w-full justify-start px-0 py-0.5 text-left whitespace-normal text-foreground" aria-label={label} onClick={onClick}>
-          <span ref={ref} className="line-clamp-2 underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 [overflow-wrap:anywhere]">
+        <Button variant="link" className="h-auto max-w-full justify-start px-0 py-0.5 text-left font-medium whitespace-normal text-foreground decoration-1 underline-offset-4" aria-label={label} onClick={onClick}>
+          <span ref={ref} className="line-clamp-2 [overflow-wrap:anywhere]">
             {text}
           </span>
         </Button>

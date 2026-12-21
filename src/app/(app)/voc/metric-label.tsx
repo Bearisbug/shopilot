@@ -1,6 +1,6 @@
 "use client";
 
-// 指标名（voc2 方案 §6.1）：带虚下划线，点开一个弹层，固定四行：一句话定义、带入实际数字的算式、样本、可靠程度；底部「全部口径」打开口径面板。
+// 指标名（voc2 方案 §6.1）：悬停或聚焦时显出一条细点线（globals.css 的 hint-underline），点开一个弹层，固定四行：一句话定义、带入实际数字的算式、样本、可靠程度；底部「全部口径」打开口径面板。
 // 文案只取 contracts/voc-metrics.ts 那一份。
 import { createContext, use } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -40,7 +40,7 @@ export function MetricLabel({ metric, measure, weeks, detail, children, classNam
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`${def.name}的口径`} className={cn("focus-ring -mx-0.5 cursor-help rounded-sm px-0.5 text-left underline decoration-(--aui-border-strong) decoration-dashed decoration-1 underline-offset-4 hover:decoration-foreground", className)}>
+        <button type="button" aria-label={`${def.name}的口径`} className={cn("focus-ring hint-underline cursor-help rounded-sm text-left", className)}>
           {children ?? def.name}
         </button>
       </PopoverTrigger>

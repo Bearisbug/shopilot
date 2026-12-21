@@ -72,8 +72,7 @@ export function DashboardClient({ me }: { me: Me }) {
   );
 
   return (
-    // 滚动容器向左多让 4px：贴左边的卡片投影不被它裁掉（VIS-022）
-    <PageScroll className="-ml-1 pl-1">
+    <PageScroll>
       <PageHeader title="看板" facts={facts}>
         <Button asChild variant="outline">
           <a href={`/api/v1/dashboard?${qs ? `${qs}&` : ""}format=csv`} download>

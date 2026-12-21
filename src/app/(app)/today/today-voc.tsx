@@ -1,7 +1,7 @@
 "use client";
 
 // 今日看板「买家之声这周的变化」（周期复盘的 VOC 变化）：最该处理的几件事与待认领数（接口带了事项时）或最后一个完整周的突增、问题结构变化最大的两类、「其他」占比。只接 API-DASH-008 的 voc 字段渲染。
-import { MessageSquareQuoteIcon } from "lucide-react";
+
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,8 +28,6 @@ export function VocChangePanel({ voc }: { voc: TodayVoc }) {
   const moves = [...voc.structure].sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, 2);
   return (
     <Block
-      icon={MessageSquareQuoteIcon}
-      hue="pink"
       title="买家之声这周的变化"
       description={`${voc.week.start} 至 ${voc.week.end} 这周，每周一判定上一周`}
       className="@container"
@@ -55,7 +53,7 @@ export function VocChangePanel({ voc }: { voc: TodayVoc }) {
             <ul className="mt-1">
               {top.map((t) => (
                 <li key={t.href} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border py-2 text-sm leading-6 last:border-b-0">
-                  <StatusTag status={t.status} className="self-center" />
+                  <StatusTag plain status={t.status} className="self-center" />
                   <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{t.title}</span>
                   <span className="text-muted-foreground">交给{teamText(t.team)}</span>
                   <Link href={t.href} aria-label={`去看 ${t.title}`} className="focus-ring ml-auto rounded-sm font-medium text-(--semantic-color-text-link)">

@@ -228,6 +228,18 @@ const PHASE_TONE = {
 } as const;
 
 /** 平台状态码这类英文常量：原值一字不改，只在下划线后给断行机会，窄屏不会只掉一个字母到下一行 */
+/** 售后单「卖家下一步」的叫法：Shopee 的由服务端按状态归成四种，TikTok 的是平台常量 */
+const NEXT_ACTION_LABEL: Record<string, string> = {
+  respond_cancel: "处理取消申请",
+  respond: "处理退货退款申请",
+  await_buyer_return: "等买家寄回",
+  upload_evidence: "上传凭证",
+  SELLER_RESPOND_CANCEL: "处理取消申请",
+  SELLER_RESPOND_REFUND: "处理退款申请",
+  SELLER_RESPOND_RETURN: "处理退货申请",
+  SELLER_RESPOND_RECEIVE_PACKAGE: "确认收到退货",
+};
+
 function CodeValue({ value }: { value: string }) {
   return (
     <span className="tracking-tight">
@@ -269,8 +281,8 @@ function ProgressPanel({ d }: { d: TicketDetail }) {
       ),
     });
   }
-  // 平台给的是英文常量，没有对应的中文说法，原样显示
-  if (d.related.afterSale?.nextAction) rows.push({ label: "卖家下一步", value: <CodeValue value={d.related.afterSale.nextAction} /> });
+  // 认得的常量写成中文，平台新出的原样显示
+  if (d.related.afterSale?.nextAction) rows.push({ label: "卖家下一步", value: NEXT_ACTION_LABEL[d.related.afterSale.nextAction] ?? <CodeValue value={d.related.afterSale.nextAction} /> });
   if (t.description) rows.push({ label: "说明", value: ticketDescriptionText(t.description), wide: true });
   if (t.voidReason) rows.push({ label: "作废原因", value: t.voidReason, wide: true });
   return (

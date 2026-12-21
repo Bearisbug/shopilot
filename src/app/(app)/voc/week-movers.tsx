@@ -54,9 +54,8 @@ export function WeekMovers({ movers, ctx }: { movers: { up: VocMover[]; down: Vo
       {all.length === 0 ? (
         <p className="text-sm text-muted-foreground">这周没有够样本的明显变化。</p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           {up.length > 0 && <Rows rows={up} up max={max} ctx={ctx} />}
-          {up.length > 0 && down.length > 0 && <hr className="border-line" />}
           {down.length > 0 && <Rows rows={down} up={false} max={max} ctx={ctx} />}
         </div>
       )}

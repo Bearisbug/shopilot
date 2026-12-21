@@ -58,15 +58,14 @@ function cancelPending(o: OrderListItem) {
   return o.statusGroup === "in_cancel" || (o.afterSale?.kind === "cancel" && o.afterSale.open);
 }
 
-/** 取消申请由状态栏提示，进展不重复显示。 */
+/** 取消申请、待付款由状态栏提示，进展不重复显示；待发货只在平台给了最晚发货时间时写。 */
 export function progressText(o: OrderListItem, tz: string): string {
   if (cancelPending(o)) return "";
   if (o.statusGroup === "returning" && o.afterSale) return platformStatusText(o.shop.platform, o.afterSale.platformStatus) ?? "";
   const ev = o.tracking?.lastEvent;
   const track = [o.tracking?.carrier, ev ? `${inTz(ev.at, tz)} ${ev.text}` : null].filter(Boolean).join(" · ");
-  if (o.statusGroup === "unpaid") return "买家还没付款";
-  if (o.statusGroup === "to_ship") return o.shipByAt ? `最晚 ${inTz(o.shipByAt, tz)} 发货` : "等待发货";
-  if (o.statusGroup === "cancelled") return "";
+  if (o.statusGroup === "to_ship") return o.shipByAt ? `最晚 ${inTz(o.shipByAt, tz)} 发货` : "";
+  if (o.statusGroup === "unpaid" || o.statusGroup === "cancelled") return "";
   return track;
 }
 
@@ -89,15 +88,15 @@ export function StatusGroupText({ order, className }: { order: OrderListItem; cl
     : null;
   const Icon = STATUS_ICON[group];
   const tone = group === "returning" || group === "in_cancel"
-    ? "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)"
+    ? "text-(--console-text-warning)"
     : group === "completed" || group === "delivered"
-      ? "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)"
+      ? "text-(--console-text-success)"
       : group === "to_ship" || group === "shipped"
-        ? "bg-(--semantic-color-feedback-info-soft) text-(--console-text-info)"
-        : "bg-muted text-muted-foreground";
+        ? "text-(--console-text-info)"
+        : "text-muted-foreground";
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)} title={order.platformStatus}>
-      <span className={cn("inline-flex items-center gap-1 rounded-(--semantic-radius-sm) px-1.5 py-0.5 whitespace-nowrap", tone, pending && "font-semibold")}>
+      <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", tone, pending && "font-semibold")}>
         <Icon className="size-3.5" aria-hidden />
         {pending ? "买家申请取消，待处理" : STATUS_GROUP_LABEL[group]}
       </span>

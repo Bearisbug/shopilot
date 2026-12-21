@@ -13,6 +13,9 @@
      工作区以外没有 text.supporting，回退到 --muted-foreground。
      图标和装饰要用 Ofcourt 那一档浅灰时写 text-(--semantic-color-text-secondary)。 */
   --color-muted-foreground: var(--semantic-color-text-supporting, var(--muted-foreground));
+  /* 暗色下画布和主按钮各换一档（见下面的 --app-canvas、--app-primary），同样只换工具类的取值，品牌变量不动 */
+  --color-background: var(--app-canvas, var(--background));
+  --color-primary: var(--app-primary, var(--primary));
   --font-sans: var(--aui-font);
   --font-mono: var(--aui-font-mono);
   --shadow-field: var(--aui-shadow-card);
@@ -32,6 +35,8 @@
   /* 分隔由弱到强四级：留白（上面的间距）→ 分割线 line → 底色 well → 外框 frame。
      一块区域只用一种；外框只给能单独操作的对象（输入框、可选可拖的卡片、文件、浮层），不许框里套框 */
   --color-line: var(--border);
+  /* 表格行与行之间的线：比分割线再淡一半，行多时不成栅栏 */
+  --color-line-faint: color-mix(in srgb, var(--border) 55%, transparent);
   --color-well: var(--muted);
   --color-frame: var(--aui-border-strong);
 }
@@ -70,6 +75,27 @@
   color: var(--color-muted-foreground);
 }
 
+/* 能点开解释的指标名（口径）：平时不画线，悬停或聚焦时显出一条细点线，离字 5px；一屏十几个指标名都带线会盖过数字 */
+@utility hint-underline {
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 5px;
+  text-decoration-color: transparent;
+  cursor: help;
+  &:hover, &:focus-visible {
+    text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+  }
+}
+
+/* 句子里能点的数字或短语：一条很淡的实线，悬停或聚焦才显出来。表格里的名称不用它，整行可点 */
+@utility link-underline {
+  text-decoration: underline solid 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+  &:hover, &:focus-visible {
+    text-decoration-color: currentColor;
+  }
+}
+
 /* 等距内缩的圆角（r = R − p）：rounded-nest-1 是外层圆角减 4px（--spacing(1)），外层默认面板、浮层的 10px，
    外层是输入框（7px）时在外层写 [--nest-outer:var(--radius-md)]。不小于 inner-min 4px */
 @utility rounded-nest-* {
@@ -91,33 +117,46 @@
 .group-strip:is([data-fade="start"], [data-fade="both"]) { --left: transparent, black 1rem; }
 .group-strip:is([data-fade="end"], [data-fade="both"]) { --right: black calc(100% - 1rem), transparent; }
 
-/* 模块色相（--nav-ink、--nav-soft、--nav-strong）：底栏每个入口各带一组，主内容区带当前模块那一组。
-   不属于任何模块的地方（搜索、账号页、挂到 body 的弹窗、工作区以外用到外壳组件的页面）用中性的一组。 */
+/* 强调色只有一组蓝（--nav-ink、--nav-soft、--nav-strong）：底栏的当前入口、页内的选中行和图标块都取它，各模块不再各带一种色相。
+   工作区以外（账号页、挂到 body 的弹窗、用到外壳组件的其他页面）用中性的一组。 */
 :root {
   --nav-ink: var(--semantic-color-text-secondary);
   --nav-soft: var(--semantic-color-surface-sunken);
   --nav-strong: var(--semantic-color-border-strong);
 }
-.app-dock {
+[data-shopilot-app] {
   --nav-ink: var(--semantic-color-dashboard-blue-text);
   --nav-soft: var(--semantic-color-dashboard-blue-soft);
   --nav-strong: var(--semantic-color-dashboard-blue-strong);
 }
 
-.nav-glyph { color: var(--nav-ink); }
-/* 仅为闭合轮廓补浅色。折线、文字线与刻度保留描边。 */
-.nav-glyph :is(rect, circle, path[d$="z" i]) { fill: var(--nav-fill, var(--nav-soft)); }
-:is([aria-current], .nav-current) .nav-glyph { --nav-fill: var(--nav-strong); }
-
-/* 手机入口和搜索的当前位置，强制配色下仍能辨识。::after 留给悬停和按压态。 */
-.nav-tab[aria-current]::before {
-  content: "";
-  position: absolute;
-  inset-inline: calc(50% - 0.75rem);
-  bottom: 0;
-  border-bottom: 2px solid var(--nav-ink);
+/* 分段控件（ToggleGroup variant="segment"）：一条浅轨上浮起当前一段。暗色下轨道比画布亮一档、当前段再亮一档 */
+:root {
+  --seg-track: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --seg-thumb: var(--card);
+}
+/* 暗色跟随系统（prefers-color-scheme），没有 .dark 类。
+   表面层级：画布 #0f0f11 → 卡片 #1c1c1e → 浮层 #1f1f22，画布比品牌值（#141416）暗一档，卡片不靠边线也分得出层；
+   主按钮从 90% 白降到 80%，大块实心按钮在深色画布上不刺眼。 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --seg-track: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --seg-thumb: color-mix(in srgb, var(--foreground) 13%, transparent);
+    --app-canvas: #0f0f11;
+    --app-primary: rgba(255, 255, 255, 0.8);
+  }
 }
 
+/* 鼠标点出来的页签聚焦不画焦点环，也不留聚焦底色（标记由 tabs.tsx 的 pointerFocusProps 打）；键盘聚焦不受影响 */
+.focus-ring[data-pointer-focus]:focus-visible { outline: none; }
+.state-layer[data-pointer-focus]:focus-visible:not(:hover)::after { opacity: 0; }
+
+/* 导航图标默认单色；只有当前入口上色，并给闭合轮廓补一层浅色（折线、文字线与刻度保留描边） */
+.nav-glyph { color: var(--semantic-color-text-secondary); }
+:is([aria-current], .nav-current) .nav-glyph { color: var(--nav-ink); }
+:is([aria-current], .nav-current) .nav-glyph :is(rect, circle, path[d$="z" i]) { fill: var(--nav-strong); }
+
+/* 手机入口和搜索的当前位置只有一层底色；强制配色下底色不显示，改画一圈轮廓 */
 @media (forced-colors: active) {
   .nav-focus [aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
@@ -201,6 +240,10 @@
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--semantic-color-border-control) transparent;
+}
+/* 页面主滚动（PageScroll）：滚动条槽位左右各留一条，内容区左右边距相等 */
+.scroll-y.scroll-page {
+  scrollbar-gutter: stable both-edges;
 }
 /* 导航类容器（RESP-016）：隐藏滚动条视觉、保留滚动 */
 .scroll-nav {

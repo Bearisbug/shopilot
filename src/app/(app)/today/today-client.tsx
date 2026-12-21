@@ -5,23 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { zhCN } from "date-fns/locale";
-import {
-  BookOpenCheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ClipboardListIcon,
-  ClockIcon,
-  InboxIcon,
-  ListTodoIcon,
-  MessageCircleIcon,
-  PackageSearchIcon,
-  PencilLineIcon,
-  StoreIcon,
-  TargetIcon,
-  TicketIcon,
-  TriangleAlertIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { BookOpenCheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, InboxIcon, MessageCircleIcon, PackageSearchIcon, PencilLineIcon, StoreIcon, TargetIcon, TicketIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import type { Me } from "@/contracts/auth";
@@ -134,7 +118,7 @@ function TileBody({ todo, expanded }: { todo: TodayTodo; expanded?: boolean }) {
  */
 function TodosPanel({ todos, queue }: { todos: TodayTodo[]; queue: { open: boolean; toggle: () => void } | null }) {
   return (
-    <Block icon={ListTodoIcon} hue="amber" title="待办" className="@container flex flex-col">
+    <Block title="待办" className="@container flex flex-col">
       <ul className="-mx-3 -mb-2 grid grow grid-cols-1 divide-y divide-border @2xl:-mx-4 @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0">
         {todos.map((t) => (
           <li key={t.key} className="py-1 @2xl:px-1 @2xl:py-0">
@@ -172,7 +156,7 @@ function BriefText({ line }: { line: TodayBriefLine }) {
 
 function BriefPanel({ lines, queue }: { lines: TodayBriefLine[]; queue: { open: boolean; count: number; toggle: () => void } | null }) {
   return (
-    <Block icon={ClipboardListIcon} hue="amber" title="简报" className="flex flex-col">
+    <Block title="简报" className="flex flex-col">
       <ol className="flex list-decimal flex-col gap-2.5 ps-5 text-sm leading-6 marker:text-muted-foreground marker:tabular-nums">
         {lines.map((line, i) => (
           <li key={i} className="ps-1 text-pretty [overflow-wrap:anywhere]">

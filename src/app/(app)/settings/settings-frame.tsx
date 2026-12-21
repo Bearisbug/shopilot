@@ -234,6 +234,7 @@ export function SettingsCard({
   wideAction,
   children,
 }: {
+  /** 只在 side 小卡里显示；正文卡的标题、说明和内容同一条左边线，标题前不放图标 */
   icon?: LucideIcon;
   side?: boolean;
   title?: string;
@@ -247,18 +248,8 @@ export function SettingsCard({
   const header = title && (
     <CardHeader
       titleAs="h2"
-      // 只有标题一行时，标题和图标底块对中
-      className={cn(wideAction && "min-w-0 flex-1 basis-64", Icon && !side && !description && "items-center!")}
-      icon={
-        Icon &&
-        (side ? (
-          <Icon aria-hidden />
-        ) : (
-          <span className="flex size-9 items-center justify-center rounded-md bg-(--nav-soft) text-(--nav-ink)">
-            <Icon className="size-5" aria-hidden />
-          </span>
-        ))
-      }
+      className={cn(wideAction && "min-w-0 flex-1 basis-64")}
+      icon={Icon && side && <Icon aria-hidden />}
       title={
         <span className={cn("flex items-center gap-1.5 leading-5 font-semibold text-balance", side ? "text-sm" : "text-base")}>
           {title}
@@ -426,21 +417,13 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
                         if (e.relatedTarget) keyboardOpen = undefined;
                       }}
                       aria-current={active ? "page" : undefined}
-                      // 当前分组：模块浅色底加同色细边，文字加粗；未选中的边框透明但照样占 1px，两种状态盒子一样大
+                      // 当前分组：只换一层浅蓝底，文字加粗，图标上色；和接待设置的分组导航同一种写法
                       className={cn(
-                        "state-layer focus-ring flex h-10 items-center gap-2 rounded-md border border-transparent ps-1.5 pe-3 text-sm whitespace-nowrap",
-                        active ? "border-(--nav-strong) bg-(--nav-soft) font-semibold text-foreground" : "text-muted-foreground",
+                        "state-layer focus-ring flex h-10 items-center gap-3 rounded-md px-3 text-sm whitespace-nowrap forced-colors:aria-[current]:outline",
+                        active ? "bg-(--nav-soft) font-semibold text-foreground" : "text-muted-foreground",
                       )}
                     >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "flex size-7 shrink-0 items-center justify-center rounded-sm",
-                          active ? "bg-(--nav-strong) text-(--nav-ink)" : "bg-(--semantic-color-surface-sunken) text-(--semantic-color-text-secondary)",
-                        )}
-                      >
-                        <Icon className="size-4" />
-                      </span>
+                      <Icon aria-hidden className={cn("size-4 shrink-0", active ? "text-(--nav-ink)" : "text-(--semantic-color-text-secondary)")} />
                       {item.label}
                     </Link>
                   </li>

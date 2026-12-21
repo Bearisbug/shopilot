@@ -83,7 +83,7 @@ export function VocClient({ me }: { me: Me }) {
       </span>
       <span>{d.scopeLabel}</span>
       {view !== "follow" && (
-        <button type="button" className="focus-ring rounded-sm underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 hover:text-foreground" aria-label={`看这段时间全部 ${num(d.totals.segments)} 段问题会话的原话`} onClick={() => params.openEvidence({})}>
+        <button type="button" className="focus-ring rounded-sm link-underline hover:text-foreground" aria-label={`看这段时间全部 ${num(d.totals.segments)} 段问题会话的原话`} onClick={() => params.openEvidence({})}>
           {num(d.totals.segments)} 段问题会话
         </button>
       )}
@@ -106,8 +106,7 @@ export function VocClient({ me }: { me: Me }) {
 
   return (
     <MetricsPanelContext value={() => params.openPanel("metrics")}>
-      {/* 滚动容器向左多让 4px：贴左边的卡片投影不被它裁掉（VIS-022） */}
-      <PageScroll className="-ml-1 pl-1">
+      <PageScroll>
         <PageHeader title="买家之声" facts={noShops ? "组长只看负责店铺的买家之声" : facts} className="max-sm:*:last:w-full">
           {ctx && <AskBox ctx={ctx} />}
         </PageHeader>
@@ -117,9 +116,11 @@ export function VocClient({ me }: { me: Me }) {
           </VocPanel>
         ) : (
           <Tabs value={view} onValueChange={(v) => params.setView(v as VocView)} activationMode="manual" className="min-w-0 gap-group">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-group shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)]">
-              <div className="min-w-0 max-sm:w-full">
+            {/* 页签和右侧两个页面级操作同在一行，整行只有一条分隔线，当前页签的底边压在这条线上 */}
+            <div className="flex min-w-0 items-end justify-between gap-x-group shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)]">
+              <div className="min-w-0 flex-1">
                 <KbTabList
+                  bare
                   label="买家之声"
                   value={view}
                   tabs={VOC_VIEWS.map((value) => ({
@@ -138,24 +139,28 @@ export function VocClient({ me }: { me: Me }) {
                   }))}
                 />
               </div>
-              <div className="grid w-full auto-cols-fr grid-flow-col items-center gap-2 py-2 sm:flex sm:w-auto sm:flex-wrap">
-                <div className="contents max-sm:hidden">
-                  <VocFilters d={d} names={names} params={params} tz={tz} weeks={weeks} />
-                </div>
-                <VocFiltersButton d={d} names={names} params={params} tz={tz} weeks={weeks} className="sm:hidden" />
+              {/* 手机宽度下两个操作只留图标，把一行让给页签 */}
+              <div className="flex shrink-0 items-center gap-1 pb-1">
                 {view !== "follow" && (
-                  <Button variant="outline" disabled={!ctx} onClick={shareNow}>
+                  <Button variant="ghost" size="sm" disabled={!ctx} onClick={shareNow} className="max-sm:size-9 max-sm:px-0">
                     <Share2Icon />
-                    分享
+                    <span className="max-sm:sr-only">分享</span>
                   </Button>
                 )}
-                <Button variant="outline" onClick={() => params.openPanel("reports")}>
+                <Button variant="ghost" size="sm" onClick={() => params.openPanel("reports")} className="max-sm:size-9 max-sm:px-0">
                   <FolderOpenIcon />
-                  报告与分享
+                  <span className="max-sm:sr-only">报告与分享</span>
                 </Button>
               </div>
             </div>
-            {(view !== "explore" || params.lens === "issue") && <TeamFilter params={params} />}
+            {/* 筛选一行：时间、范围、产品、类别在左，团队在右；手机上前四样收进「筛选」 */}
+            <div className="flex min-w-0 items-center gap-x-group gap-y-item sm:flex-wrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-item max-sm:hidden">
+                <VocFilters d={d} names={names} params={params} tz={tz} weeks={weeks} />
+              </div>
+              <VocFiltersButton d={d} names={names} params={params} tz={tz} weeks={weeks} className="shrink-0 sm:hidden" />
+              {(view !== "explore" || params.lens === "issue") && <TeamFilter params={params} className="ms-auto min-w-0" />}
+            </div>
             {ctx && params.ask && <AskAnswer ctx={ctx} id={params.ask} />}
             {rangeError ? (
               <VocPanel className="max-w-2xl">

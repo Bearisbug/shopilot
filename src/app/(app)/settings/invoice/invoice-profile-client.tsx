@@ -166,12 +166,11 @@ function Editor({ me, data }: { me: Me; data: InvoiceProfilesResponse }) {
 
 type PreviewProps = { seller: ProfileFields & { logo: InvoiceLogo | null }; logoUrl: string | null; market: string; platform: "shopee" | "tiktok"; kind: Kind; setKind: (k: Kind) => void; label: string };
 
-const SEGMENT = "overflow-hidden rounded-full";
-const SEGMENT_ITEM = "px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
+const SEGMENT_ITEM = "px-3 text-xs";
 
 function KindToggle({ kind, setKind }: Pick<PreviewProps, "kind" | "setKind">) {
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className={SEGMENT} value={kind} onValueChange={(v) => v && setKind(v as Kind)} aria-label="预览类型">
+    <ToggleGroup type="single" variant="segment" size="sm" value={kind} onValueChange={(v) => v && setKind(v as Kind)} aria-label="预览类型">
       <ToggleGroupItem value="invoice" className={SEGMENT_ITEM}>
         Invoice
       </ToggleGroupItem>
@@ -209,7 +208,7 @@ function PreviewDialog({ wide, seller, logoUrl, market, platform, kind, setKind,
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-2">
           <KindToggle kind={kind} setKind={setKind} />
-          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className={SEGMENT} value={view} onValueChange={(v) => v && setView(v as InvoiceView)} aria-label="预览版面">
+          <ToggleGroup type="single" variant="segment" size="sm" value={view} onValueChange={(v) => v && setView(v as InvoiceView)} aria-label="预览版面">
             <ToggleGroupItem value="screen" className={SEGMENT_ITEM}>
               适应宽度
             </ToggleGroupItem>

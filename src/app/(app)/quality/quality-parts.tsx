@@ -103,18 +103,14 @@ export function IconChip({ icon: Icon, hue }: { icon: LucideIcon; hue?: Hue }) {
   );
 }
 
-/** 区块标题：图标、标题、一行说明，右侧放这一块的操作或状态；低频的口径解释放 hint，以标题旁「i」的悬停提示给出 */
+/** 区块标题：标题、一行说明，和下面的内容同一条左边线，右侧放这一块的操作或状态；低频的口径解释放 hint，以标题旁「i」的悬停提示给出 */
 export function SectionHeader({
-  icon,
-  hue,
   title,
   description,
   hint,
   level = 2,
   children,
 }: {
-  icon?: LucideIcon;
-  hue?: Hue;
   title: string;
   description?: string;
   hint?: React.ReactNode;
@@ -124,15 +120,12 @@ export function SectionHeader({
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-      <div className="flex min-w-0 items-start gap-2.5">
-        {icon && <IconChip icon={icon} hue={hue} />}
-        <div className="min-w-0">
-          <Heading className="type-section-title flex items-center gap-1.5 leading-6">
-            {title}
-            {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
-          </Heading>
-          {description && <p className="mt-0.5 text-xs text-pretty text-muted-foreground">{description}</p>}
-        </div>
+      <div className="min-w-0">
+        <Heading className="type-section-title flex items-center gap-1.5 leading-6">
+          {title}
+          {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+        </Heading>
+        {description && <p className="mt-0.5 text-xs text-pretty text-muted-foreground">{description}</p>}
       </div>
       {children}
     </div>
@@ -187,12 +180,11 @@ export function Tag({ children, tone = "neutral", className }: { children: React
   );
 }
 
-/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格；有置信度时跟在结论后面 */
-export function FactTag({ status, verdict, confidence }: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence?: number | null }) {
-  if (status === "pending") return <Tag>AI 未检</Tag>;
+/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格；有置信度时跟在结论后面。quiet：列表里用，还没初判是多数行的常态，不逐行写「AI 未检」 */
+export function FactTag({ status, verdict, confidence, quiet }: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence?: number | null; quiet?: boolean }) {
   if (status === "failed") return <Tag tone="warn">AI 检查失败</Tag>;
   if (status === "no_basis") return <Tag>没有依据</Tag>;
-  if (!verdict) return <Tag>AI 未检</Tag>;
+  if (status === "pending" || !verdict) return quiet ? null : <Tag>AI 未检</Tag>;
   const tone = verdict === "fail" ? "error" : verdict === "unsure" ? "warn" : "success";
   return (
     <Tag tone={tone}>
@@ -222,7 +214,7 @@ export const TOUCH_TOGGLE = "pointer-coarse:min-h-11 pointer-coarse:px-3";
 /** 近 1 周 / 近 4 周 */
 export function WeeksToggle({ weeks, onChange }: { weeks: QualityWeeks; onChange: (w: QualityWeeks) => void }) {
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={String(weeks)} onValueChange={(v) => v && onChange(v === "4" ? 4 : 1)} aria-label="时间范围">
+    <ToggleGroup type="single" variant="segment" size="sm" value={String(weeks)} onValueChange={(v) => v && onChange(v === "4" ? 4 : 1)} aria-label="时间范围">
       <ToggleGroupItem value="1" className={TOUCH_TOGGLE}>
         近 1 周
       </ToggleGroupItem>
@@ -253,14 +245,14 @@ export function TabCount({ n, label }: { n: number | undefined; label: string })
 }
 
 const TYPE_TEXT: Record<string, string> = {
-  image: "[图片]",
-  video: "[视频]",
-  sticker: "[表情]",
-  product_card: "[商品卡片]",
-  order_card: "[订单卡片]",
-  logistics_card: "[物流卡片]",
-  return_card: "[退货卡片]",
-  coupon_card: "[优惠券]",
+  image: "图片",
+  video: "视频",
+  sticker: "表情",
+  product_card: "商品卡片",
+  order_card: "订单卡片",
+  logistics_card: "物流卡片",
+  return_card: "退货卡片",
+  coupon_card: "优惠券",
 };
 
 // 没有文字的消息在占位字前配一个图形，表里没有的类型用回形针
@@ -275,7 +267,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   coupon_card: TicketPercentIcon,
 };
 
-const msgText = (m: QualityMessage) => m.text?.trim() || TYPE_TEXT[m.type] || "[其他消息]";
+const msgText = (m: QualityMessage) => m.text?.trim() || TYPE_TEXT[m.type] || "其他消息";
 
 function senderLabel(m: QualityMessage, buyerName: string) {
   switch (m.from) {

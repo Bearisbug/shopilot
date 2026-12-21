@@ -45,9 +45,8 @@ export function QualityClient({ me }: { me: Me }) {
   );
 
   return (
-    // 滚动容器向左多让 4px：贴左边的卡片投影不被它裁掉（VIS-022）
     // 员工没有页签，还没有复核记录时整页没有可聚焦内容，滚动容器自己要能用键盘聚焦（A11Y-018）
-    <PageScroll className="-ml-1 pl-1" scrollLabel={reviewer ? undefined : TAB_LABEL.mine}>
+    <PageScroll scrollLabel={reviewer ? undefined : TAB_LABEL.mine}>
       <PageHeader title="质检" facts={facts} />
       {reviewer ? (
         // 手动激活：方向键只移焦点，回车或空格才切页签并写一条历史（INT-020）

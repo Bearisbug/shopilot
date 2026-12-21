@@ -20,9 +20,10 @@ export function TeamSelect({ category, team, canManage, className }: { category:
     onError: (e) => toast.error(errorText(e)),
   });
   if (!canManage) return <span className={cn("text-sm text-muted-foreground", className)}>{VOC_TEAM_LABEL[team]}</span>;
+  // 表格里每行一个：平时只是一行字加淡箭头，不画框；指到或聚焦才显出是下拉。左缘内缩抵掉内边距，字和列名对齐
   return (
     <Select value={save.isPending && save.variables ? save.variables : team} onValueChange={(v) => v !== team && save.mutate(v as VocTeam)} disabled={save.isPending}>
-      <SelectTrigger size="sm" aria-label={`「${category.name}」交给哪个团队`} className={className}>
+      <SelectTrigger size="sm" aria-label={`「${category.name}」交给哪个团队`} className={cn("-ms-2 h-7 gap-1 border-transparent bg-transparent ps-2 pe-1 text-muted-foreground shadow-none hover:text-foreground data-[state=open]:text-foreground [&_svg]:opacity-60", className)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -11,14 +11,14 @@ import type { VocIssueList, VocIssueRow } from "@/contracts/voc-v2";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { IssueMatrix } from "./issue-matrix";
-import { AfterSalesText, AmountText, BaseBar, BaseBarLegend, LensEmpty, LensSummary, NumButton, ROW_LINK, RateText, RatioText, SortHead, WidenAction, lensPending, periodWord, rowClick, sortIssueRows, useSort, type IssueSortKey, type Sort } from "./lens-parts";
+import { AfterSalesText, AmountText, BaseBar, BaseBarLegend, COL, LensEmpty, LensSummary, NumButton, ROW_LINK, RateText, RatioText, SortHead, WidenAction, lensPending, periodWord, rowClick, sortIssueRows, useSort, type IssueSortKey, type Sort } from "./lens-parts";
 import { MetricLabel } from "./metric-label";
 import { Sparkline } from "./sparkline";
 import { TeamSelect } from "./team-select";
 import type { VocCtx } from "./voc-ctx";
 import { useIssues } from "./voc-data";
 import { DASH, basisText, deltaText, pctText, ppText, rateText, valueText } from "./voc-fmt";
-import { NameButton, PanelSkeleton, TopTags, VocPanel } from "./voc-parts";
+import { NameButton, PanelSkeleton, TablePanel, TopTags } from "./voc-parts";
 import { ExtraTag, StateTag, StatusTag } from "./voc-tags";
 
 export function LensIssue({ ctx }: { ctx: VocCtx }) {
@@ -51,7 +51,7 @@ export function LensIssue({ ctx }: { ctx: VocCtx }) {
           </span>
         )}
         {list.totals.openItems > 0 && (
-          <button type="button" className="focus-ring rounded-sm underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 hover:text-foreground" onClick={() => params.setView("follow")}>
+          <button type="button" className="focus-ring rounded-sm link-underline hover:text-foreground" onClick={() => params.setView("follow")}>
             {num(list.totals.openItems)} 件事在跟进
           </button>
         )}
@@ -85,7 +85,7 @@ function measureHeads({ sort, weeks }: { sort: Sort<IssueSortKey>; weeks: number
       </SortHead>
     ),
     rate: (
-      <SortHead sort={sort} by="rate">
+      <SortHead sort={sort} by="rate" className={COL[2]}>
         <MetricLabel metric="rate" weeks={weeks} />
       </SortHead>
     ),
@@ -95,7 +95,7 @@ function measureHeads({ sort, weeks }: { sort: Sort<IssueSortKey>; weeks: number
       </SortHead>
     ),
     amount: (
-      <SortHead sort={sort} by="amount">
+      <SortHead sort={sort} by="amount" className={COL[3]}>
         <MetricLabel metric="amount" />
       </SortHead>
     ),
@@ -122,8 +122,8 @@ function CategoryTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
     const low = r.measure.reliability !== "ok";
     return (
       <TableRow key={r.key} className={ROW_LINK} onClick={rowClick(() => params.openDetail(r.key))}>
-        <TableCell className={cn("sticky left-0 z-10 max-w-64 min-w-40 bg-card pl-0 whitespace-normal", parent && "pl-7")}>
-          <span className="flex items-start gap-1">
+        <TableCell className="max-w-64 min-w-40 whitespace-normal">
+          <span className={cn("flex items-start gap-1", parent && "ps-11")}>
             {!parent &&
               (kids.length > 0 ? (
                 <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "收起" : "展开"}「${r.name}」的 ${kids.length} 个二级`} onClick={() => toggle(r.key)} className="focus-ring mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
@@ -135,24 +135,24 @@ function CategoryTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
             <span className="grid min-w-0 justify-items-start gap-1">
               <NameButton text={r.name} label={`看「${r.name}」的详情`} onClick={() => params.openDetail(r.key)} />
               {(r.state || r.spread?.column) && (
-                <span className="flex flex-wrap gap-1">
-                  {r.state && <StateTag state={r.state} />}
-                  {r.spread?.column && <ExtraTag kind="column" />}
+                <span className="flex flex-wrap gap-x-3">
+                  {r.state && <StateTag plain state={r.state} />}
+                  {r.spread?.column && <ExtraTag plain kind="column" />}
                 </span>
               )}
               {!r.state && r.inner?.map((x) => (
-                <button key={x.key} type="button" onClick={() => params.openDetail(x.key)} className="focus-ring rounded-sm text-left text-xs text-muted-foreground underline decoration-(--aui-border-strong) underline-offset-4 hover:text-foreground">
-                  下面有格子在突增：{x.name}（{x.state === "confirm" ? "确认突增" : "观察中"}）
+                <button key={x.key} type="button" onClick={() => params.openDetail(x.key)} className="focus-ring rounded-sm text-left text-xs text-pretty text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                  里面在突增：{x.name}（{x.state === "confirm" ? "确认突增" : "观察中"}）
                 </button>
               ))}
             </span>
           </span>
         </TableCell>
-        <TableCell>{category && r.team ? <TeamSelect category={category} team={r.team} canManage={ctx.isAdmin} className="w-24" /> : parent ? null : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
+        <TableCell className={COL[6]}>{category && r.team ? <TeamSelect category={category} team={r.team} canManage={ctx.isAdmin} /> : parent ? null : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
         <TableCell numeric className={low ? "text-muted-foreground" : undefined}>
           {num(r.measure.count)}
         </TableCell>
-        <TableCell>
+        <TableCell className={COL[4]}>
           {r.share && (
             <span className="flex items-center gap-2">
               <BaseBar value={r.share.now} base={r.share.base} max={maxShare} className="w-24 shrink-0" />
@@ -165,58 +165,59 @@ function CategoryTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
             </span>
           )}
         </TableCell>
-        <TableCell numeric>
+        <TableCell numeric className={COL[2]}>
           <RateText m={r.measure} />
         </TableCell>
         <TableCell numeric>
           <RatioText m={r.measure} />
         </TableCell>
-        <TableCell>
+        <TableCell className={COL[5]}>
           <Sparkline points={sparkPoints(r)} line={r.state === "confirm" || r.state === "observe" ? r.trend.at(-1)?.line : null} format={sparkFormat(r)} name={`${r.name}近 ${r.trend.length} 周`} />
         </TableCell>
-        <TableCell numeric>
+        <TableCell numeric className={COL[3]}>
           <AmountText impact={r.impact} />
         </TableCell>
-        <TableCell numeric>
+        <TableCell numeric className={COL[6]}>
           <AfterSalesText impact={r.impact} />
         </TableCell>
-        <TableCell className="pr-0">
-          {r.item ? (
-            <button type="button" aria-label={`打开跟进里的「${r.name}」`} className="focus-ring rounded-sm" onClick={() => params.openItem(r.item!.id)}>
-              <StatusTag status={r.item.status} />
+        <TableCell className={COL[5]}>
+          {r.item && (
+            <button type="button" aria-label={`打开跟进里的「${r.name}」`} className="focus-ring rounded-sm align-middle" onClick={() => params.openItem(r.item!.id)}>
+              <StatusTag plain status={r.item.status} />
             </button>
-          ) : (
-            <span className="text-muted-foreground">{DASH}</span>
           )}
         </TableCell>
       </TableRow>
     );
   };
   return (
-    <VocPanel>
-      <Table className="min-w-[68rem]">
+    <TablePanel>
+      <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 bg-card pl-0">问题类别</TableHead>
-            <TableHead>交给</TableHead>
-            {heads.count}
             <TableHead>
+              {/* 让开每行名称前 24px 的展开箭头位，列名和下面的名称左缘对齐 */}
+              <span className="ps-7">问题类别</span>
+            </TableHead>
+            <TableHead className={COL[6]}>交给</TableHead>
+            {heads.count}
+            <TableHead className={COL[4]}>
               <MetricLabel metric="share" />
-              <span className="ms-1 text-xs font-normal">（竖线是平时）</span>
+              <span className="ms-1.5 font-normal">竖线是平时</span>
             </TableHead>
             {heads.rate}
             {heads.ratio}
-            <TableHead>近 8 周</TableHead>
+            <TableHead className={COL[5]}>近 8 周</TableHead>
             {heads.amount}
-            <TableHead numeric>
+            <TableHead numeric className={COL[6]}>
               <MetricLabel metric="afterSales" />
             </TableHead>
-            <TableHead className="pr-0">跟进</TableHead>
+            <TableHead className={COL[5]}>跟进</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>{rows.flatMap((r) => [line(r), ...(open.has(r.key) ? (r.children ?? []).map((c) => line(c, r)) : [])])}</TableBody>
       </Table>
-    </VocPanel>
+    </TablePanel>
   );
 }
 
@@ -228,26 +229,26 @@ function AppealTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
   const perWeek = (r: VocIssueRow) => r.measure.count / weeks;
   const max = Math.max(0.0001, ...rows.flatMap((r) => [perWeek(r), r.measure.base ?? 0]));
   return (
-    <VocPanel>
-      <Table className="min-w-[40rem]">
+    <TablePanel>
+      <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="pl-0">买家想要什么</TableHead>
+            <TableHead>买家想要什么</TableHead>
             <TableHead numeric>
               <MetricLabel metric="segments" weeks={weeks}>
                 段数
               </MetricLabel>
             </TableHead>
-            <TableHead numeric>
+            <TableHead numeric className={COL[2]}>
               <MetricLabel metric="share" />
             </TableHead>
-            <TableHead className="w-1/4">
+            <TableHead className={cn("w-1/4", COL[3])}>
               <BaseBarLegend now={weeks > 1 ? "平均每周" : "本周"} />
             </TableHead>
-            <TableHead numeric>
+            <TableHead numeric className={COL[3]}>
               <MetricLabel metric="base">平时每周</MetricLabel>
             </TableHead>
-            <TableHead numeric className="pr-0">
+            <TableHead numeric>
               <MetricLabel metric="ratio">比平时</MetricLabel>
             </TableHead>
           </TableRow>
@@ -258,20 +259,20 @@ function AppealTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
             const delta = r.measure.reliability === "ok" ? deltaText(r.measure) : null;
             return (
               <TableRow key={r.key}>
-                <TableCell className="pl-0 whitespace-normal">{r.name}</TableCell>
+                <TableCell className="font-medium whitespace-normal">{r.name}</TableCell>
                 <TableCell numeric>
                   <NumButton value={r.measure.count} label={`看诉求是「${r.name}」的 ${num(r.measure.count)} 段原话`} onClick={() => params.openEvidence({ appeal: code })} className={r.measure.reliability === "ok" ? undefined : "text-muted-foreground"} />
                 </TableCell>
-                <TableCell numeric className={r.measure.reliability === "ok" ? undefined : "text-muted-foreground"}>
+                <TableCell numeric className={cn(COL[2], r.measure.reliability !== "ok" && "text-muted-foreground")}>
                   {r.share ? pctText(r.share.now) : DASH}
                 </TableCell>
-                <TableCell>
+                <TableCell className={COL[3]}>
                   <BaseBar value={perWeek(r)} base={r.measure.base} max={max} />
                 </TableCell>
-                <TableCell numeric className="text-muted-foreground">
+                <TableCell numeric className={cn("text-muted-foreground", COL[3])}>
                   {basisText(r.measure.base, "count")}
                 </TableCell>
-                <TableCell numeric className="pr-0">
+                <TableCell numeric>
                   {delta?.replace("比平时 ", "") ?? (
                     <span className="text-muted-foreground">
                       {DASH}
@@ -284,7 +285,7 @@ function AppealTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
           })}
         </TableBody>
       </Table>
-    </VocPanel>
+    </TablePanel>
   );
 }
 
@@ -301,49 +302,49 @@ function PlaceTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
     params.setFilter(byMarket ? { market: id } : { shopId: id });
   };
   return (
-    <VocPanel>
-      <Table className="min-w-[52rem]">
+    <TablePanel>
+      <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 bg-card pl-0">{byMarket ? "市场" : "店铺"}</TableHead>
+            <TableHead>{byMarket ? "市场" : "店铺"}</TableHead>
             {heads.count}
-            <TableHead className="w-32">
+            <TableHead className={cn("w-32", COL[4])}>
               <span className="sr-only">会话数的横条</span>
             </TableHead>
             {heads.rate}
             {heads.ratio}
-            <TableHead>最多的三类问题</TableHead>
+            <TableHead className={COL[5]}>最多的三类问题</TableHead>
             {heads.amount}
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.key} className={ROW_LINK} onClick={rowClick(() => pick(r))}>
-              <TableCell className="sticky left-0 z-10 max-w-56 min-w-32 bg-card pl-0 whitespace-normal">
+              <TableCell className="max-w-56 min-w-32 whitespace-normal">
                 <NameButton text={r.name} label={`只看${r.name}`} onClick={() => pick(r)} />
               </TableCell>
               <TableCell numeric className={r.measure.reliability === "ok" ? undefined : "text-muted-foreground"}>
                 {num(r.measure.count)}
               </TableCell>
-              <TableCell>
+              <TableCell className={COL[4]}>
                 <BaseBar value={r.measure.count} max={max} />
               </TableCell>
-              <TableCell numeric>
+              <TableCell numeric className={COL[2]}>
                 <RateText m={r.measure} />
               </TableCell>
               <TableCell numeric>
                 <RatioText m={r.measure} />
               </TableCell>
-              <TableCell className="whitespace-normal">
+              <TableCell className={cn("whitespace-normal", COL[5])}>
                 <TopTags items={(r.top ?? []).map((t) => ({ name: names.category(t.categoryId), count: t.count }))} />
               </TableCell>
-              <TableCell numeric className="pr-0">
+              <TableCell numeric className={COL[3]}>
                 <AmountText impact={r.impact} />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-    </VocPanel>
+    </TablePanel>
   );
 }

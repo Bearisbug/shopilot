@@ -5,7 +5,7 @@
 // 每条复核结果可点「我知道了」记已读，有问答依据时可打开那条问答；命中卡给「觉得判错了？告诉组长」。
 // 只有本人和组长看得到，不排名；首版用于辅导，不计入考核，不做申诉。「看原文」按需取那段会话。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpenIcon, CheckIcon, ChevronDownIcon, CircleCheckIcon, ClipboardCheckIcon, ClipboardListIcon, EyeIcon, InboxIcon, InfoIcon, LightbulbIcon, TriangleAlertIcon } from "lucide-react";
+import { BookOpenIcon, CheckIcon, ChevronDownIcon, CircleCheckIcon, ClipboardListIcon, InboxIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -76,7 +76,7 @@ export function MineTab({ tz }: { tz: string }) {
           />
 
           <section className={cn(SURFACE, PANEL)}>
-            <SectionHeader icon={EyeIcon} hue="orange" title="要你看的" description="你命中的平台规则，和组长复核确认、记在你名下的问题，附正确的说法" />
+            <SectionHeader title="要你看的" description="你命中的平台规则，和组长复核确认、记在你名下的问题，附正确的说法" />
             {attention.length === 0 && d.hits.length === 0 ? (
               <EmptyState icon={InboxIcon} title={`近 ${d.weeks} 周没有要你看的`} description="组长复核确认的问题、你命中的平台规则会出现在这里。" />
             ) : (
@@ -97,7 +97,7 @@ export function MineTab({ tz }: { tz: string }) {
 
           {hints.length > 0 && (
             <section className={cn(SURFACE, PANEL)}>
-              <SectionHeader icon={LightbulbIcon} hue="blue" title="提示，不记在你名下" description="你的回复有误，但问题出在知识、团队或 AI 草稿上" />
+              <SectionHeader title="提示，不记在你名下" description="你的回复有误，但问题出在知识、团队或 AI 草稿上" />
               <ul className="grid divide-y divide-border">
                 {hints.map((it) => (
                   <li key={it.id} className="py-4 first:pt-0 last:pb-0">
@@ -109,7 +109,7 @@ export function MineTab({ tz }: { tz: string }) {
           )}
 
           <section className={cn(SURFACE, PANEL)}>
-            <SectionHeader icon={ClipboardCheckIcon} hue="green" title="其他复核结果" description="答对了或没有依据判不了的；看原文可以展开那段会话" />
+            <SectionHeader title="其他复核结果" description="答对了或没有依据判不了的；看原文可以展开那段会话" />
             {others.length === 0 ? (
               <EmptyState icon={InboxIcon} title={`近 ${d.weeks} 周没有其他复核结果`} description="组长复核过你被抽到的会话后，结果会列在这里。" />
             ) : (

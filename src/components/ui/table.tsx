@@ -48,7 +48,7 @@ function Table({ className, scrollLabel, ...props }: React.ComponentProps<"table
       aria-label={region ? scrollLabel : undefined}
       tabIndex={region ? 0 : undefined}
       className={cn(
-        "relative w-full overflow-x-auto data-[overflow-end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]",
+        "relative w-full overflow-x-auto [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] data-[overflow-end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]",
         // 焦点环内缩，不被祖先的 overflow 裁掉；遮罩会连焦点环一起裁（A11Y-045），键盘聚焦期间去掉右缘渐隐
         region && "focus-ring focus-visible:-outline-offset-2 data-[overflow-end]:focus-visible:[mask-image:none]"
       )}
@@ -66,7 +66,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("[&_tr]:border-b [&_tr]:border-line", className)}
       {...props}
     />
   )
@@ -100,7 +100,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border data-[state=selected]:bg-accent",
+        "border-b border-line-faint data-[state=selected]:bg-accent",
         className
       )}
       {...props}
@@ -114,7 +114,7 @@ function TableHead({ className, numeric, ...props }: React.ComponentProps<"th"> 
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle text-sm font-normal whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        "h-9 px-2 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
         numeric && "text-right tabular-nums",
         className
       )}
@@ -128,7 +128,7 @@ function TableCell({ className, numeric, ...props }: React.ComponentProps<"td"> 
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-2 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         numeric && "text-right tabular-nums",
         className
       )}

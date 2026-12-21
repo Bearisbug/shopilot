@@ -8,7 +8,7 @@
 // 表格行多时只在自己的包裹层里纵向滚，列头吸顶、第一列吸左（RESP-033）。
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { BotIcon, CalendarRangeIcon, CheckIcon, CircleCheckIcon, CircleHelpIcon, ClipboardListIcon, ScaleIcon, TimerIcon, TriangleAlertIcon, UsersIcon, WrenchIcon } from "lucide-react";
+import { BotIcon, CalendarRangeIcon, CheckIcon, CircleCheckIcon, CircleHelpIcon, ClipboardListIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { toast } from "sonner";
@@ -158,8 +158,6 @@ function ProgressPanel({ d }: { d: QualityOverview }) {
   return (
     <section className={cn(SURFACE, PANEL)}>
       <SectionHeader
-        icon={TimerIcon}
-        hue="blue"
         title="复核进度"
         hint={`每周一中午抽好上一周：每名客服 ${s.perPerson} 段、每家店的 AI ${s.aiPerShop} 段随机抽；重点抽查在复核上限内补进来。工时按一段 1.5 分钟估。`}
       />
@@ -229,7 +227,7 @@ function ComparePanel({ d }: { d: QualityOverview["aiVsHuman"] }) {
           : "AI 不如人工，两边区间不重叠。";
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={ScaleIcon} hue="purple" title="AI 对人工" description={`近 ${d.weeks} 周的事实正确率，只用随机抽样`} hint="AI 含客服原样发出的 AI 草稿，改后发出的不进对比。浅色条是 95% 可信区间，样本越少越宽。" />
+      <SectionHeader title="AI 对人工" description={`近 ${d.weeks} 周的事实正确率，只用随机抽样`} hint="AI 含客服原样发出的 AI 草稿，改后发出的不进对比。浅色条是 95% 可信区间，样本越少越宽。" />
       <div className="grid gap-3">
         <BandRow name="AI" icon={BotIcon} band={d.ai} />
         <BandRow name="人工" icon={UsersIcon} band={d.human} />
@@ -243,7 +241,7 @@ function AttributionPanel({ counts }: { counts: QualityOverview["attribution"] }
   const total = ATTRIBUTIONS.reduce((n, a) => n + counts[a], 0);
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={WrenchIcon} hue="orange" title="确认的问题该谁改" description={`这一周复核为答错 ${total} 段（含重点抽查）`} />
+      <SectionHeader title="确认的问题该谁改" description={`这一周复核为答错 ${total} 段（含重点抽查）`} />
       <ul className="grid gap-2.5">
         {ATTRIBUTIONS.map((a) => (
           <li key={a} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2rem] items-center gap-3 text-sm">
@@ -269,7 +267,7 @@ function TableRegion({ caption, className, children }: { caption: string; classN
   const captionId = useId();
   return (
     <div role="region" tabIndex={0} aria-labelledby={captionId} className={cn("scroll-y focus-ring max-h-[min(28rem,70dvh)] max-w-full overflow-x-auto rounded-sm", className)}>
-      <table className="w-full caption-bottom border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_th]:border-b">
+      <table className="w-full caption-bottom border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-line-faint [&_th]:border-b [&_tr>*:first-child]:ps-0 [&_tr>*:last-child]:pe-0">
         <TableCaption id={captionId} className="sr-only">
           {caption}
         </TableCaption>
@@ -283,7 +281,7 @@ function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
   const sorted = [...rows].sort((a, b) => b.week.localeCompare(a.week));
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={CalendarRangeIcon} hue="green" title="近 4 周" hint="按会话段结束的那一周算；合格率只算随机抽样" />
+      <SectionHeader title="近 4 周" hint="按会话段结束的那一周算；合格率只算随机抽样" />
       <TableRegion caption="近 4 周每周的平台规则命中、事实正确合格率与没抽到的不合格初判，新的在前">
         <TableHeader className={stickyHead}>
           <TableRow>
@@ -333,7 +331,7 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   return (
     <section className={cn(SURFACE, PANEL, "@container")}>
-      <SectionHeader icon={UsersIcon} hue="green" title="按人" description="这一周，按姓名排序，不排名" hint="只有你和本人看得到各自的结果；答对、答错只算随机抽样" />
+      <SectionHeader title="按人" description="这一周，按姓名排序，不排名" hint="只有你和本人看得到各自的结果；答对、答错只算随机抽样" />
       <TableRegion caption="按人统计的抽检、复核结果与平台规则命中，按姓名排序" className="@max-xl:hidden">
         <TableHeader className={stickyHead}>
           <TableRow>
@@ -396,8 +394,6 @@ function UnsampledPanel({ week, count }: { week: string; count: number }) {
   return (
     <section id={UNSAMPLED_ID} className={cn(SURFACE, PANEL, "scroll-mt-4")}>
       <SectionHeader
-        icon={CircleHelpIcon}
-        hue="orange"
         title="没抽到的不合格初判"
         description={`这一周 ${count} 段`}
         hint="AI 对每个结束的会话段都初判一次；没被抽中的只看趋势，不通知人、不进合格率，要处理时打开会话看"
@@ -432,8 +428,11 @@ function UnsampledPanel({ week, count }: { week: string; count: number }) {
       )}
       {u && (
         <p className="border-t pt-3 text-xs text-pretty text-muted-foreground tabular-nums">
-          本月初判 {u.judged.toLocaleString("zh-CN")} 段，调用模型 {u.modelCalls.toLocaleString("zh-CN")} 次；输入 {tokens(u.inputTokens)} token（命中缓存 {tokens(u.cacheHitTokens)}），输出 {tokens(u.outputTokens)} token；
-          估算 {yuan(u.costIdle)}（全按闲时价）至 {yuan(u.costPeak)}（全按高峰价）。今天已判 {u.today.toLocaleString("zh-CN")} / 每天上限 {u.dailyCap.toLocaleString("zh-CN")} 段，超出的顺延到第二天。
+          本月 AI 初判 {u.judged.toLocaleString("zh-CN")} 段，
+          <span title={`调用模型 ${u.modelCalls.toLocaleString("zh-CN")} 次；输入 ${tokens(u.inputTokens)} token（命中缓存 ${tokens(u.cacheHitTokens)}），输出 ${tokens(u.outputTokens)} token；低的按闲时价算，高的按高峰价算`}>
+            模型费用估算 {yuan(u.costIdle)} 至 {yuan(u.costPeak)}
+          </span>
+          。今天已判 {u.today.toLocaleString("zh-CN")} / 每天上限 {u.dailyCap.toLocaleString("zh-CN")} 段，超出的顺延到第二天。
         </p>
       )}
     </section>
@@ -445,7 +444,7 @@ function AiIssuesPanel({ open }: { open: number }) {
   const q = useQuery({ queryKey: ["quality", "ai-issues", "open"], queryFn: () => api.get<QualityAiIssueList>("/api/v1/quality/ai-issues?status=open") });
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={BotIcon} hue="purple" title="AI 问题清单" description={`待处理 ${open} 条`} hint="复核确认「AI 没按知识回答」时自动记一条；改好接待设置或问答后标已处理" />
+      <SectionHeader title="AI 问题清单" description={`待处理 ${open} 条`} hint="复核确认「AI 没按知识回答」时自动记一条；改好接待设置或问答后标已处理" />
       {q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data ? (

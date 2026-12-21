@@ -15,13 +15,13 @@ import { DIM_LABEL, ISSUE_DIMS, LENS_LABEL, type IssueDim } from "./voc-lib";
 
 function Switch<T extends string>({ id, label, value, options, labels, onChange }: { id: string; label: string; value: T; options: readonly T[]; labels: Record<T, string>; onChange: (v: T) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span id={id} className="text-sm text-muted-foreground">
+    <div className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-start max-sm:gap-1">
+      <span id={id} className="shrink-0 text-[13px] text-muted-foreground">
         {label}
       </span>
-      <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby={id} value={value} onValueChange={(v) => v && onChange(v as T)} className="flex-wrap justify-start">
+      <ToggleGroup type="single" variant="segment" size="sm" aria-labelledby={id} value={value} onValueChange={(v) => v && onChange(v as T)}>
         {options.map((o) => (
-          <ToggleGroupItem key={o} value={o} className="flex-none px-3">
+          <ToggleGroupItem key={o} value={o} className="px-3 pointer-coarse:min-h-9">
             {labels[o]}
           </ToggleGroupItem>
         ))}
@@ -35,7 +35,7 @@ export function ExploreView({ ctx }: { ctx: VocCtx }) {
   const { lens } = params;
   return (
     <div className="flex min-w-0 flex-col gap-group">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-section gap-y-item">
         <Switch<VocLens> id="voc-lens-label" label="看什么" value={lens} options={VOC_LENSES} labels={LENS_LABEL} onChange={params.setLens} />
         {lens === "issue" && <Switch<IssueDim> id="voc-dim-label" label="拆法" value={params.dim} options={ISSUE_DIMS} labels={DIM_LABEL} onChange={params.setDim} />}
       </div>

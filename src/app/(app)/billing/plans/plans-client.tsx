@@ -123,11 +123,11 @@ export function PlansClient({ me }: { me: Me }) {
           title="全部套餐"
           facts={cur ? <Facts items={[`当前${cur.planName}`, CYCLE_LABEL[cur.cycle], `已接入 ${d.shopsUsed} 家店`, b && `本期出稿 ${num(b.usage.used)} 次`]} /> : " "}
         >
-          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-full" value={cycle} onValueChange={setCycle} aria-label="付费周期">
-            <ToggleGroupItem value="monthly" className="px-3 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
+          <ToggleGroup type="single" variant="segment" size="sm" value={cycle} onValueChange={setCycle} aria-label="付费周期">
+            <ToggleGroupItem value="monthly" className="px-3">
               月付
             </ToggleGroupItem>
-            <ToggleGroupItem value="yearly" className="px-3 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
+            <ToggleGroupItem value="yearly" className="px-3">
               年付 · 省 2 个月
             </ToggleGroupItem>
           </ToggleGroup>

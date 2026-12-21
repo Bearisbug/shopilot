@@ -25,7 +25,7 @@ import { inTz, relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ShopDrawer } from "./shop-drawer";
 import { DisconnectDialog, ReauthDialog, RotateKeyDialog } from "./shops-dialogs";
-import { DiagnoseList, metricText, PERIODS, rateSub, rateText, StatusText, useDiagnose, useOpenDialog, useQueryParam } from "./shop-ui";
+import { DiagnoseList, metricText, MODE_LABEL, PERIODS, rateSub, rateText, StatusText, useDiagnose, useOpenDialog, useQueryParam } from "./shop-ui";
 
 const PLATFORM_LABEL = { shopee: "Shopee", tiktok: "TikTok Shop" } as const;
 const PLATFORM_SHORT = { shopee: "Shopee", tiktok: "TikTok" } as const;
@@ -322,7 +322,7 @@ export function ShopsClient({ me }: { me: Me }) {
                     })}
                   </ul>
                   <div className="hidden md:block">
-                    <Table>
+                    <Table className="[&_tr>*:first-child]:ps-0 [&_tr>*:last-child]:pe-0">
                       <TableHeader>
                         <TableRow>
                           <TableHead>店铺</TableHead>
@@ -360,8 +360,8 @@ export function ShopsClient({ me }: { me: Me }) {
                                   "—"
                                 ) : (
                                   <>
-                                    <span className="tabular-nums">
-                                      {s.modes.inHours} / {s.modes.offHours}
+                                    <span>
+                                      {MODE_LABEL[s.modes.inHours] ?? s.modes.inHours} / {MODE_LABEL[s.modes.offHours] ?? s.modes.offHours}
                                     </span>
                                     <span className="block text-xs text-muted-foreground">工作时间内 / 外</span>
                                   </>

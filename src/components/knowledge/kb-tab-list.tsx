@@ -7,7 +7,8 @@
 // 底部分隔线用内阴影画、不占高度（VIS-020），页签整个落在列表的裁切范围里，列表没有纵向溢出
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { TabsList } from "@/components/ui/tabs";
+import { TabsList, pointerFocusProps } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 const FADE = 24;
 
@@ -61,7 +62,8 @@ export function useTabStrip(ref: RefObject<HTMLElement | null>, count: number, v
   };
 }
 
-export function KbTabList({ tabs, value, label }: { tabs: ReadonlyArray<{ value: string; label: React.ReactNode }>; value: string; label: string }) {
+/** bare：所在的一行还放着别的东西、整行共用一条分隔线时传，页签条自己不画线，当前项的 2px 底边压在那一行的线上（一处只有一条线） */
+export function KbTabList({ tabs, value, label, bare }: { tabs: ReadonlyArray<{ value: string; label: React.ReactNode }>; value: string; label: string; bare?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const strip = useTabStrip(ref, tabs.length, value);
   return (
@@ -71,16 +73,21 @@ export function KbTabList({ tabs, value, label }: { tabs: ReadonlyArray<{ value:
       aria-label={label}
       data-hscroll="intended"
       // .scroll-nav 的 overscroll-behavior: contain 只留给横向：鼠标停在页签条上滚滚轮，页面照常纵向滚动
-      className="scroll-nav w-full justify-start gap-3 overflow-x-auto overscroll-y-auto! rounded-none p-0 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] group-data-[orientation=horizontal]/tabs:h-auto"
+      className={cn(
+        "scroll-nav -ms-2 w-[calc(100%+0.5rem)] justify-start gap-3 overflow-x-auto overscroll-y-auto! rounded-none p-0 group-data-[orientation=horizontal]/tabs:h-auto",
+        !bare && "[background:linear-gradient(var(--border),var(--border))_0.5rem_100%/100%_var(--semantic-layout-hairline)_no-repeat]",
+      )}
       style={strip}
     >
-      {/* 共享 TabsTrigger 的 line 变体与 state-layer 的 ::after 冲突，直接用 Radix 触发器画底边线；
-          当前项的 2px 底边线压在列表的分隔线上。左右内边距 8px：内缩 2px 的焦点线离文字 6px */}
+      {/* 共享 TabsTrigger 的 line 变体与 state-layer 的 ::after 冲突，直接用 Radix 触发器，底边线用 ::before 画（换页签时的滑动标记照它画）；
+          当前项的 2px 底边线只有文字那么宽，压在列表的分隔线上。左右内边距 8px：内缩 2px 的焦点线离文字 6px；
+          页签条整体左移 8px，第一个页签的字和页面左边线对齐，分隔线从左边线起画 */}
       {tabs.map((t) => (
         <TabsPrimitive.Trigger
           key={t.value}
           value={t.value}
-          className="state-layer focus-ring inline-flex h-10 shrink-0 items-center rounded-t-sm border-b-2 border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground [--focus-ring-offset:-2px] data-[state=active]:border-(--semantic-color-text-link) data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link)"
+          {...pointerFocusProps({})}
+          className="state-layer focus-ring inline-flex h-10 shrink-0 items-center rounded-t-sm px-2 text-sm whitespace-nowrap text-muted-foreground [--focus-ring-offset:-2px] before:absolute before:inset-x-2 before:bottom-0 before:h-0.5 before:bg-(--semantic-color-text-link) before:opacity-0 data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) data-[state=active]:before:opacity-100"
         >
           {t.label}
         </TabsPrimitive.Trigger>

@@ -1,25 +1,7 @@
 "use client";
 
 // 看板各面板：只接 API-DASH-001 的响应渲染，口径说明写在面板上。
-import {
-  ArrowRightIcon,
-  BotIcon,
-  ChartColumn,
-  CircleCheckIcon,
-  ClipboardCheckIcon,
-  ClipboardListIcon,
-  HeadsetIcon,
-  MessageCircleIcon,
-  MessagesSquareIcon,
-  Music2Icon,
-  PencilLineIcon,
-  ShoppingBagIcon,
-  StoreIcon,
-  TimerIcon,
-  TriangleAlertIcon,
-  UsersIcon,
-  ZapIcon,
-} from "lucide-react";
+import { ArrowRightIcon, BotIcon, CircleCheckIcon, ClipboardCheckIcon, ClipboardListIcon, HeadsetIcon, MessageCircleIcon, MessagesSquareIcon, PencilLineIcon, StoreIcon, TimerIcon, TriangleAlertIcon, UsersIcon, ZapIcon } from "lucide-react";
 import Link from "next/link";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { HintIcon } from "@/components/shell/page";
@@ -151,7 +133,6 @@ export function TrendPanel({ d, canConnect, className }: { d: DashboardResponse;
   const perDay = k.segments / Math.max(1, d.period.days);
   return (
     <Block
-      icon={ChartColumn}
       title="每日会话段去向"
       description="按会话段开始的日期"
       hint="每段只归一种去向，依次按 AI 独立解决、转人工、Shopilot 回复、平台后台回复判定。"
@@ -233,7 +214,7 @@ export function DraftsPanel({ d, className }: { d: DashboardResponse; className?
   // 图上没算进去的草稿，只在画了图时说明
   const uncharted = dr.generated > 0 && disposed > 0 && dr.other > 0;
   return (
-    <Block icon={PencilLineIcon} title="辅助草稿处置" description={`${num(dr.generated)} 张辅助草稿，按生成日期统计`} className={cn("@container", className)}>
+    <Block title="辅助草稿处置" description={`${num(dr.generated)} 张辅助草稿，按生成日期统计`} className={cn("@container", className)}>
       {dr.generated === 0 ? (
         <Vacant icon={PencilLineIcon} title="这个范围内没有辅助草稿" description="接待模式为辅助草稿的店铺，AI 为买家消息起草回复，员工发送或忽略后计入这里。" />
       ) : disposed === 0 ? (
@@ -334,8 +315,6 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
   const cols: readonly string[] = shopee ? PLATFORM_COLS.shopee : PLATFORM_COLS.tiktok;
   return (
     <Block
-      icon={shopee ? ShoppingBagIcon : Music2Icon}
-      hue={shopee ? "orange" : "cyan"}
       title={shopee ? "Shopee · 平台口径" : "TikTok Shop · 平台口径"}
       description={rows.length > 0 ? (latest ? `更新于 ${inTz(latest, tz)}，每小时刷新` : "还没有取到平台数据，每小时刷新") : undefined}
       hint={shopee ? `回复率取${basis ?? "账户健康当期值，不随周期变化"}；目标由平台按店给出。` : `回复率 = ${basis ?? "24 小时内首次响应的会话占比"}。`}
@@ -421,7 +400,6 @@ export function PeoplePanel({ d, canSeeTeam }: { d: DashboardResponse; canSeeTea
   return (
     <Block
       level={3}
-      icon={UsersIcon}
       title="按人统计"
       description="按会话段首个认领人统计"
       hint={`首响与 12 小时回复率只算本人在 Shopilot 的回复，平台接口不暴露子账号。首响只累计工作时段，工作时间外开始、上班前已回复的段不计入；比率的分母不足 ${MIN_SAMPLE} 时显示「数据不足」。`}
@@ -520,7 +498,6 @@ export function TicketTypesPanel({ d }: { d: DashboardResponse }) {
   return (
     <Block
       level={3}
-      icon={ClipboardCheckIcon}
       title="按类型的时限达成"
       description={`已解决 ${num(d.tickets.resolved)} 张`}
       hint="平台类型按平台截止算，手动类型按商户时限算，没有截止时间的单列。"

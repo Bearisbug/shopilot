@@ -162,7 +162,7 @@ export function OrdersClient({ me }: { me: Me }) {
       <PageHeader
         title="订单与开票"
         facts={head ? <Facts items={[`${head.syncState.length} 家店`, lastSync ? `${relative(lastSync)}同步` : "尚未同步"]} /> : " "}
-        className="sticky top-0 z-10 bg-background pb-2"
+        className="sticky top-0 z-10 bg-background pb-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-background after:to-transparent"
       />
 
       <div className="flex flex-col">
@@ -307,7 +307,7 @@ export function OrdersClient({ me }: { me: Me }) {
             <>
               {/* 容器不足 42rem 时每张订单排成两列的卡片行；够宽后是表格，商品与更新时间两列到 64rem 才单独成列。
                   买家、商品两列按比例分掉剩余宽度并截断，其余列按内容定宽，表格不会比容器宽 */}
-              <Table className="border-t border-border @max-2xl:block">
+              <Table className="@max-2xl:block">
                 <TableHeader className="@max-2xl:hidden [&_th]:h-9 [&_th]:text-xs [&_th]:font-medium">
                   <TableRow>
                     <TableHead className="pl-4">订单</TableHead>
