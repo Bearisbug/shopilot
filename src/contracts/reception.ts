@@ -14,11 +14,16 @@ export type ReceptionMode = (typeof RECEPTION_MODES)[number];
 export const zReceptionMode = z.enum(RECEPTION_MODES);
 /** 接待模式给用户看的叫法；界面上不直接显示枚举值 */
 export const RECEPTION_MODE_LABEL: Record<ReceptionMode, string> = { off: "不接待", shadow: "影子", assist: "辅助", auto: "自动" };
+/**
+ * 店铺开了「AI 读图片和卡片」时，买家最后一条是商品卡、订单卡或没配文字的图片要等多久才出稿（REQ-AI-004）：
+ * 多数买家随后会补一句文字，补了就按文字出稿
+ */
+export const NON_TEXT_QUIET_MS = 90_000;
 export const SHOPEE_AUTO_BLOCKED = "Shopee 平台规则禁止 chatbot 回复，评审前不开放";
 
 export const modesBody = z.object({
   shops: z
-    .array(z.object({ shopId: zUuid, modeInHours: zReceptionMode, modeOffHours: zReceptionMode }))
+    .array(z.object({ shopId: zUuid, modeInHours: zReceptionMode, modeOffHours: zReceptionMode, readNonText: z.boolean().optional() }))
     .max(500)
     .refine((list) => new Set(list.map((s) => s.shopId)).size === list.length, "同一家店只能出现一次"),
 });
@@ -71,6 +76,8 @@ export type ReceptionShop = {
   market: string;
   modeInHours: ReceptionMode;
   modeOffHours: ReceptionMode;
+  /** 「AI 读图片和卡片」：开着时买家只发商品卡、订单卡、图片也由 AI 出稿（REQ-AI-004） */
+  readNonText: boolean;
   autoAllowed: boolean;
   autoBlockedReason?: string;
   /** 只读接入：可选 off、shadow、assist，auto 置灰，原因见 autoBlockedReason */

@@ -29,6 +29,17 @@ export const GUARDRAILS = `以下规则不可更改：
 confidence 表示你对回复事实正确且解决了问题的把握；缺少依据时 confidence 不高于 0.5。
 insufficient：order_facts 与 knowledge 都不足以回答买家的问题时为 true。used_sources 只列回复里真正用到的片段编号，没用到就给空数组。`;
 
+/**
+ * 买家最新一条是商品卡、订单卡或图片时接在护栏后面的补充规则（REQ-AI-004，店铺开了「AI 读图片和卡片」才会走到）。
+ * 只在这类出稿里拼，文字消息的提示词不变
+ */
+export const NON_TEXT_RULES = `买家这次发来的是商品卡、订单卡或图片，补充规则：
+1. latest_buyer_message 与 conversation 里方括号开头的内容（[商品卡]、[订单卡]、[图片]）是对卡片或图片的说明，不是买家原话；其中的商品名、价格、订单号、订单状态与物流可以和 order_facts 一样作为事实依据。
+2. 商品卡：买家在看这件商品。上文已经问了问题就结合这件商品回答；没有问题时用一两句话确认是哪件商品，问买家想了解什么，可以带上 products、knowledge 里有依据的一两个要点。
+3. 订单卡：买家在问这张订单。上文没有具体问题时，说明这张订单当前的状态与物流进度（写明订单号），再问还需要什么帮助。
+4. 图片：先看清图里是什么（商品、使用场景、截图、面单、故障现象等），结合上文回答。看不清、看不出买家想问什么时，简短确认收到并问清楚；图里是破损、故障、错发漏发这类需要人工核实的情况时，handoff=true、reason=policy。
+5. 只是确认收到并询问买家想了解什么的回复不需要事实依据，confidence 按「这样问合不合适」的把握给，不受「缺少依据时不高于 0.5」限制；回复里一旦写了参数、库存、优惠、时效这类事实，仍按原规则给。`;
+
 /** 检索前改写问题（§12.8）：输出一个中文完整问题，6 秒超时、不重试 */
 export const REWRITE_PROMPT = `你把买家与客服的最近对话改写成一个用来检索商户资料库的中文问题。
 1. 概括买家最近几条消息在问什么，写成一个完整的中文问句；买家用什么语言都翻成中文。
@@ -38,15 +49,15 @@ export const REWRITE_PROMPT = `你把买家与客服的最近对话改写成一�
 
 /**
  * 变量按字面替换，避免正文里的花括号破坏格式。末行写明这次的回复语言（§12.8）：
- * 只放在载荷里时，中文的品牌语气仍会把少数回复带成中文。
+ * 只放在载荷里时，中文的品牌语气仍会把少数回复带成中文。extraRules 接在护栏后面、回复语言之前。
  */
-export function composePrompt(body: string, vars: { merchantName: string; shopName: string; platform: string; market: string; replyLanguage: string }): string {
+export function composePrompt(body: string, vars: { merchantName: string; shopName: string; platform: string; market: string; replyLanguage: string }, extraRules?: string): string {
   const text = body
     .replaceAll("{merchant_name}", vars.merchantName)
     .replaceAll("{shop_name}", vars.shopName)
     .replaceAll("{platform}", vars.platform)
     .replaceAll("{market}", vars.market);
-  return `${text.trim()}\n\n${GUARDRAILS}\n本次回复语言：${vars.replyLanguage}。reply 只用 ${vars.replyLanguage} 写，不夹用别的语言。`;
+  return `${text.trim()}\n\n${GUARDRAILS}${extraRules ? `\n${extraRules}` : ""}\n本次回复语言：${vars.replyLanguage}。reply 只用 ${vars.replyLanguage} 写，不夹用别的语言。`;
 }
 
 /**

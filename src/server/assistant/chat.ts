@@ -17,10 +17,9 @@ import {
   type AssistantToolStep,
 } from "@/contracts/assistant";
 import type { MemberContext } from "@/server/auth/context";
-import { AiError, chatStream, type AiUsage, type StreamEvent, type StreamMessage } from "@/server/ai/client";
+import { AiError, chatStream, modelSeesImages, type AiUsage, type StreamEvent, type StreamMessage } from "@/server/ai/client";
 import { db, schema } from "@/server/db/client";
 import { notFound, Problem } from "@/server/http/problem";
-import { env } from "@/server/env";
 import { dataPath } from "@/server/files/storage";
 import { dayIn } from "@/server/voc/date-period";
 import { attachmentsOf, attachmentView, claimAttachments, linkAttachments, removeChatFiles, unlinkAttachments } from "./attachments";
@@ -34,10 +33,6 @@ const C = schema.assistantChat;
 const M = schema.assistantMessage;
 const U = schema.assistantUsage;
 const FAILED = "这次没答上来，再问一次试试。";
-
-/** 看得懂图片的模型（DeepSeek 官方文档 2026-12-21 核对：只有 deepseek-flash 收图片）；替身当作看得懂 */
-const VISION_MODELS = new Set(["deepseek-flash"]);
-export const modelSeesImages = () => env().AI_MODE === "stub" || VISION_MODELS.has(env().DEEPSEEK_MODEL);
 
 type AttachmentRow = typeof schema.assistantAttachment.$inferSelect;
 

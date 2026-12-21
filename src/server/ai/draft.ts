@@ -1,4 +1,5 @@
 // draft.generate（DESIGN §11.2 create / create_shadow，§12.2、§12.3、§12.8）：等买家停手 → 转人工判定 → 额度 → 检索知识库与经验卡 → 出稿 → assist 存草稿 / auto 直接发 / shadow 存影子。
+// 店铺开了「AI 读图片和卡片」时（REQ-AI-004），买家最后一条是商品卡、订单卡、图片先等 NON_TEXT_QUIET_MS，等完仍没有文字就把卡片转成文字、图片交给模型出稿。
 // 用到经验卡时（REQ-KB-012）草稿记下卡与第几步，本段下一份草稿从这一步接着走；卡上的分支可转人工（原因 card）或建工单（自动模式由 AI 建「内部确认」工单后转人工）。
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
@@ -20,9 +21,11 @@ import { createTicket } from "@/server/tickets/engine";
 import { identifyProducts } from "@/server/products/dictionary";
 import { productsPayload } from "@/server/products/profile";
 import { CARD_ACTIONS, type CardAction } from "@/contracts/cards";
-import { AiError, chat, parseJson, type ChatMessage } from "./client";
+import { NON_TEXT_QUIET_MS } from "@/contracts/reception";
+import { AiError, chat, modelSeesImages, parseJson, type ChatMessage } from "./client";
 import { replyLang, replyLanguageName } from "./language";
-import { composePrompt, DEFAULT_PROMPTS, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
+import { buyerImage, cardText, DRAFT_IMAGES_MAX, IMAGE_ONLY_TEXT, messageBeforeSticker, READABLE_TYPES, shopReadsNonText } from "./non-text";
+import { composePrompt, DEFAULT_PROMPTS, NON_TEXT_RULES, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
 
 const MODEL_REASONS = new Set(["human_request", "policy", "keyword", "low_confidence", "card"]);
 
@@ -35,17 +38,24 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   if (!conv || conv.buyerKind !== "buyer") return;
   if (mode === "shadow" ? conv.handlingState !== "awaiting_human" : conv.handlingState !== "bot") return;
   const [shop] = await db().select().from(schema.shop).where(eq(schema.shop.id, conv.shopId)).limit(1);
-  const [trigger] = await db()
+  const [latest] = await db()
     .select()
     .from(schema.message)
     .where(and(eq(schema.message.conversationId, conv.id), eq(schema.message.senderRole, "buyer")))
     .orderBy(desc(schema.message.sentAt), desc(schema.message.createdAt))
     .limit(1);
-  if (!shop || !trigger) return;
-  // 防抖：最近一条买家消息到达不满 6 秒就延到满 6 秒再看；同会话排队中的任务只有一个，期间的新消息都并进来，按最后一条出稿
-  const wait = DRAFT_QUIET_MS - (Date.now() - trigger.createdAt.getTime());
+  if (!shop || !latest) return;
+  // 店铺开了「AI 读图片和卡片」：影子模式不受它影响
+  const reads = mode !== "shadow" && (await shopReadsNonText(shop.id));
+  // 表情不出稿也不转人工：它之前还有没回的消息就按那条出稿，没有就等买家下一句
+  const trigger = reads && latest.type === "sticker" ? await messageBeforeSticker(conv) : latest;
+  if (!trigger) return;
+  // 防抖：最近一条买家消息到达不满 6 秒就延到满 6 秒再看；同会话排队中的任务只有一个，期间的新消息都并进来，按最后一条出稿。
+  // 要读的非文字消息（没配文字）等满 NON_TEXT_QUIET_MS；等待期间每 6 秒回来看一次，买家补了文字就按文字的 6 秒出稿，期间不发任何消息
+  const quiet = reads && READABLE_TYPES.has(trigger.type) && !trigger.text?.trim() ? NON_TEXT_QUIET_MS : DRAFT_QUIET_MS;
+  const wait = quiet - (Date.now() - latest.createdAt.getTime());
   if (wait > 0) {
-    await enqueueDraft(conv.id, mode, wait);
+    await enqueueDraft(conv.id, mode, Math.min(wait, DRAFT_QUIET_MS));
     return;
   }
   // 影子模式：买家停手时最后一条不是文字（只发了图片、商品卡等）就不出影子回复；每段只出一份影子回复
@@ -59,12 +69,25 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   if (dup) return;
 
   const rc = await receptionContext(conv.merchantId);
+  // 触发消息是卡片时的文字说明、是图片时的 data URL
+  let triggerCard: string | null = null;
+  let triggerImage: string | null = null;
   if (mode !== "shadow") {
-    // 非文本（图片、视频、表情、订单卡、商品卡等各类卡片）一律按 non_text 转人工（REQ-AI-004、§12.3）
-    if (trigger.type !== "text") return handoff(conv, "non_text", mode);
+    // 非文本按 non_text 转人工（REQ-AI-004、§12.3）；店铺开了「AI 读图片和卡片」时商品卡、订单卡、图片除外
+    if (trigger.type !== "text" && !(reads && READABLE_TYPES.has(trigger.type))) return handoff(conv, "non_text", mode);
     const kw = hitKeyword(trigger.text, rc.keywords);
     if (kw) return handoff(conv, "keyword", mode, undefined, { keyword: kw });
+    // 卡片上的商品或订单查不到、图片取不回来、当前模型不收图片：照旧转人工
+    if (trigger.type === "image") {
+      triggerImage = modelSeesImages() ? await buyerImage(trigger) : null;
+      if (!triggerImage) return handoff(conv, "non_text", mode);
+    } else if (trigger.type !== "text") {
+      triggerCard = await cardText(shop, trigger, rc.timezone);
+      if (!triggerCard) return handoff(conv, "non_text", mode);
+    }
   }
+  // 买家这次说了什么：文字原话；只发卡片时是卡片说明，只发图片时是固定说明
+  const said = trigger.text?.trim() ? trigger.text : (triggerCard ?? (triggerImage ? IMAGE_ONLY_TEXT : (trigger.text ?? `[${trigger.type}]`)));
 
   const reservation = await reserveDraft(conv.merchantId);
   if (!reservation.allowed) {
@@ -96,6 +119,16 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   const tz = merchant?.timezone ?? "Asia/Kuala_Lumpur";
   const local = (d: Date | string) => inTzText(new Date(d), tz, "yyyy-MM-dd HH:mm");
   const facts = await orderFacts(conv, local);
+  // 上一条我方回复之后买家发的消息（新的在前）：其中的商品卡、订单卡补成文字说明，图片一起交给模型看
+  const lastOut = history.findIndex((m) => m.direction === "out");
+  const pending = reads ? (lastOut < 0 ? history : history.slice(0, lastOut)).filter((m) => m.senderRole === "buyer" && m.id !== trigger.id) : [];
+  const notes = new Map<string, string>(triggerCard ? [[trigger.id, triggerCard]] : []);
+  for (const m of pending.filter((x) => x.type === "product_card" || x.type === "order_card").slice(0, 3)) {
+    const note = await cardText(shop, m, tz);
+    if (note) notes.set(m.id, note);
+  }
+  const earlier = reads && modelSeesImages() ? pending.filter((m) => m.type === "image").slice(0, DRAFT_IMAGES_MAX - (triggerImage ? 1 : 0)).reverse() : [];
+  const images = [...(await Promise.all(earlier.map(buyerImage))), triggerImage].filter((x): x is string => !!x);
   const conversation = history
     .reverse()
     .flatMap((m) => {
@@ -104,7 +137,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
       if (faq?.status === "ok" && faq.items?.length)
         return faq.items.map((x) => ({ t: new Date(x.sentAt), from: x.role === "buyer" ? "buyer" : "shopee_ai_assistant", type: x.kind === "product_rcmd" ? "product_recommendation" : x.kind, text: x.kind === "product_rcmd" ? `推荐了 ${x.count ?? 0} 个商品` : (x.text ?? ""), card: undefined }));
       if (faq) return [{ t: m.sentAt, from: "system", type: "other", text: "买家转人工前和 Shopee 商店 AI 助手聊过，记录内容没有取到", card: undefined }];
-      return [{ t: m.sentAt, from: m.senderRole === "buyer" ? "buyer" : m.senderRole === "system" ? "system" : "seller", type: m.type as string, text: m.text ?? "", card: m.type.endsWith("_card") ? m.payload : undefined }];
+      return [{ t: m.sentAt, from: m.senderRole === "buyer" ? "buyer" : m.senderRole === "system" ? "system" : "seller", type: m.type as string, text: m.text?.trim() ? m.text : (notes.get(m.id) ?? m.text ?? ""), card: m.type.endsWith("_card") ? m.payload : undefined }];
     })
     .sort((a, b) => a.t.getTime() - b.t.getTime())
     .map(({ t, ...e }) => ({ ...e, at: local(t) }));
@@ -119,7 +152,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   // 有对该店站点可用的资料或已发布问答时，用最近 10 条消息与订单事实改写问题，再检索（§12.8）；检索失败只降级、不转人工（RULE-KB-002）
   // 本段正在用的经验卡：从它记下的那一步接着走
   const active = await activeCard(conv.currentSegmentId);
-  const retrieval = await retrieveForDraft({ merchantId: conv.merchantId, market: shop.market, original: trigger.text ?? "", conversation: conversation.slice(-10), orderFacts: facts, stage, productIds, active });
+  const retrieval = await retrieveForDraft({ merchantId: conv.merchantId, market: shop.market, original: triggerImage ? (trigger.text ?? "") : said, conversation: conversation.slice(-10), orderFacts: facts, stage, productIds, active });
   // 回复语言按买家最近的文字消息判定，不受品牌语气、提示词与资料的语言影响（§12.8）；问答有这个语言的版本就用它
   const buyerTexts = conversation.filter((m) => m.from === "buyer" && m.type === "text" && m.text).map((m) => m.text).reverse();
   const replyCode = replyLang(buyerTexts, shop.market);
@@ -127,14 +160,14 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   const knowledge = knowledgePayload(retrieval, replyCode);
   const cards = await cardsPayload(retrieval?.cards ?? null, conv.merchantId);
   const products = await productsPayload(conv.merchantId, productIds);
-  const system = composePrompt(body, { merchantName: merchant?.name ?? "", shopName: shop.name, platform: shop.platform === "shopee" ? "Shopee" : "TikTok Shop", market: shop.market, replyLanguage: lang });
+  const system = composePrompt(body, { merchantName: merchant?.name ?? "", shopName: shop.name, platform: shop.platform === "shopee" ? "Shopee" : "TikTok Shop", market: shop.market, replyLanguage: lang }, notes.size || images.length ? NON_TEXT_RULES : undefined);
   const userPayload = {
     reply_language: lang,
     brand_voice: rc.brandVoice ?? "",
     timezone: tz,
     order_facts: facts,
     conversation,
-    latest_buyer_message: trigger.text ?? `[${trigger.type}]`,
+    latest_buyer_message: said,
     ...(knowledge ? { knowledge } : {}),
     ...cards,
     ...products,
@@ -148,7 +181,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   let model = "";
   let latencyMs = 0;
   try {
-    const res = await chat("draft", messages, { json: true, stubHint: trigger.text ?? "" });
+    const res = await chat("draft", messages, { json: true, stubHint: said, ...(images.length ? { images } : {}) });
     model = res.model;
     latencyMs = res.latencyMs;
     parsed = parseModelOutput(parseJson(res.content));

@@ -274,6 +274,13 @@
       "when": 1797830087457,
       "tag": "0038_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797866790078,
+      "tag": "0039_shop_read_non_text",
+      "breakpoints": true
     }
   ]
 }

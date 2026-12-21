@@ -20,14 +20,22 @@ export type AiResult = { content: string; model: string; latencyMs: number; usag
 
 const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, assistant: 45_000 };
 
-export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string } = {}): Promise<AiResult> {
+/** 看得懂图片的模型（DeepSeek 官方文档 2026-12-21 核对：只有 deepseek-flash 收图片）；替身当作看得懂 */
+const VISION_MODELS = new Set(["deepseek-flash"]);
+export const modelSeesImages = () => env().AI_MODE === "stub" || VISION_MODELS.has(env().DEEPSEEK_MODEL);
+
+/** images：随最后一条用户消息一起交给模型看的图片（data URL 或 http 地址）；调用方先用 modelSeesImages 确认模型收图片 */
+export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string; images?: string[] } = {}): Promise<AiResult> {
   const e = env();
   const started = Date.now();
-  if (e.AI_MODE === "stub") return stubChat(kind, messages, opts.stubHint, started);
+  if (e.AI_MODE === "stub") return stubChat(kind, messages, opts.stubHint, started, opts.images?.length ?? 0);
   if (!e.DEEPSEEK_API_KEY) throw new AiError("model_error", "DEEPSEEK_API_KEY 未配置");
+  const lastUser = messages.findLastIndex((m) => m.role === "user");
   const body = {
     model: e.DEEPSEEK_MODEL,
-    messages,
+    messages: opts.images?.length
+      ? messages.map((m, i) => (i === lastUser ? { role: m.role, content: [{ type: "text", text: m.content }, ...opts.images!.map((url): UserContentPart => ({ type: "image_url", image_url: { url } }))] satisfies UserContentPart[] } : m))
+      : messages,
     stream: false,
     max_tokens: opts.maxTokens ?? 1200,
     thinking: { type: "disabled" },
@@ -224,7 +232,7 @@ type StubReply = { reply: string; confidence: number; handoff: boolean; reason: 
 
 /**
  * 替身出稿回复（TEST.md §3「AI 替身」、API-MOCK-008）；timeout 不返回内容，invalid_json 返回非 JSON 文本。
- * 请求带资料片段时，normal 在 used_sources 里引用第 1 段（见 stubChat）。
+ * 请求带资料片段时，normal 在 used_sources 里引用第 1 段；请求带图片时回复末尾加「（替身看了 N 张图片）」（见 stubChat）。
  */
 export const STUB_REPLIES: Record<string, StubReply | string | null> = {
   normal: { reply: "您好！关于「{ask}」，我们已经收到，会尽快为您处理。", confidence: 0.85, handoff: false, reason: "none", insufficient: false, used_sources: [] },
@@ -378,14 +386,14 @@ function stubHasKnowledge(rest: Array<{ role: string; content: string }>): boole
   }
 }
 
-async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | undefined, started: number): Promise<AiResult> {
+async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | undefined, started: number, images: number): Promise<AiResult> {
   const system = messages.find((m) => m.role === "system")?.content ?? "";
   const rest = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }));
   const [row] = await db().select().from(schema.devAiStub).where(eq(schema.devAiStub.id, 1)).limit(1);
   const next = kind === "draft" ? (row?.next ?? "normal") : "normal";
   // 只记出稿请求（模拟器「最近一次请求」看的是出稿）；单次设定用过即回到 normal
   if (kind === "draft") {
-    const lastRequest = { kind, at: new Date().toISOString(), model: "stub", system, messages: rest };
+    const lastRequest = { kind, at: new Date().toISOString(), model: "stub", system, messages: rest, ...(images ? { images } : {}) };
     const consume = !!row && !row.sticky && row.next !== "normal";
     await db()
       .insert(schema.devAiStub)
@@ -411,7 +419,9 @@ async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | un
   const used = next === "normal" && stubHasKnowledge(rest) ? [1] : reply.used_sources;
   const card = stubCard(rest);
   const byCard = card?.action === "handoff" ? { handoff: true, reason: "card" } : {};
-  return done(JSON.stringify({ ...reply, reply: reply.reply.replace("{ask}", ask), used_sources: used, card, ...byCard }));
+  // 请求带图片时在回复末尾写明看了几张，测试据此确认图片交到了模型
+  const seen = images ? `（替身看了 ${images} 张图片）` : "";
+  return done(JSON.stringify({ ...reply, reply: reply.reply.replace("{ask}", ask) + seen, used_sources: used, card, ...byCard }));
 }
 
 type StubCardPayload = {

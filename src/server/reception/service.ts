@@ -77,7 +77,7 @@ async function deniedByRule(ctx: MemberContext, apiId: string, reason: string, d
 
 async function receptionShops(merchantId: string) {
   return db()
-    .select({ id: schema.shop.id, name: schema.shop.name, platform: schema.shop.platform, market: schema.shop.market, modeInHours: sr.modeInHours, modeOffHours: sr.modeOffHours, readOnly: schema.platformApp.readOnly })
+    .select({ id: schema.shop.id, name: schema.shop.name, platform: schema.shop.platform, market: schema.shop.market, modeInHours: sr.modeInHours, modeOffHours: sr.modeOffHours, readNonText: sr.readNonText, readOnly: schema.platformApp.readOnly })
     .from(schema.shop)
     .leftJoin(sr, eq(sr.shopId, schema.shop.id))
     .innerJoin(schema.platformApp, eq(schema.platformApp.id, schema.shop.platformAppId))
@@ -106,6 +106,7 @@ export async function getReception(ctx: MemberContext): Promise<ReceptionSetting
       market: s.market,
       modeInHours: s.modeInHours ?? "off",
       modeOffHours: s.modeOffHours ?? "off",
+      readNonText: s.readNonText ?? false,
       autoAllowed: s.platform === "tiktok" && !s.readOnly,
       ...(s.platform === "shopee" ? { autoBlockedReason: SHOPEE_AUTO_BLOCKED } : {}),
       ...(s.readOnly ? { readOnly: true, autoBlockedReason: READ_ONLY_MODE_REASON } : {}),
@@ -134,7 +135,7 @@ export async function saveModes(ctx: MemberContext, body: ModesBody): Promise<Mo
   if (body.shops.length === 0) return { changed: 0, warnings: [] };
   const ids = body.shops.map((s) => s.shopId);
   const current = await db()
-    .select({ id: schema.shop.id, name: schema.shop.name, platform: schema.shop.platform, modeInHours: sr.modeInHours, modeOffHours: sr.modeOffHours, readOnly: schema.platformApp.readOnly })
+    .select({ id: schema.shop.id, name: schema.shop.name, platform: schema.shop.platform, modeInHours: sr.modeInHours, modeOffHours: sr.modeOffHours, readNonText: sr.readNonText, readOnly: schema.platformApp.readOnly })
     .from(schema.shop)
     .leftJoin(sr, eq(sr.shopId, schema.shop.id))
     .innerJoin(schema.platformApp, eq(schema.platformApp.id, schema.shop.platformAppId))
@@ -154,10 +155,11 @@ export async function saveModes(ctx: MemberContext, body: ModesBody): Promise<Mo
   const changes = body.shops
     .map((s) => {
       const shop = byId.get(s.shopId)!;
-      const before = { in: (shop.modeInHours ?? "off") as ReceptionMode, off: (shop.modeOffHours ?? "off") as ReceptionMode };
-      return { shop, before, after: { in: s.modeInHours, off: s.modeOffHours } };
+      const before = { in: (shop.modeInHours ?? "off") as ReceptionMode, off: (shop.modeOffHours ?? "off") as ReceptionMode, readNonText: shop.readNonText ?? false };
+      // 请求里没带「AI 读图片和卡片」时保持原值
+      return { shop, before, after: { in: s.modeInHours, off: s.modeOffHours, readNonText: s.readNonText ?? before.readNonText } };
     })
-    .filter((c) => c.before.in !== c.after.in || c.before.off !== c.after.off);
+    .filter((c) => c.before.in !== c.after.in || c.before.off !== c.after.off || c.before.readNonText !== c.after.readNonText);
   if (changes.length === 0) return { changed: 0, warnings: [] };
 
   const now = new Date();
@@ -165,14 +167,17 @@ export async function saveModes(ctx: MemberContext, body: ModesBody): Promise<Mo
     for (const c of changes) {
       await tx
         .insert(sr)
-        .values({ shopId: c.shop.id, merchantId: ctx.merchant.id, modeInHours: c.after.in, modeOffHours: c.after.off, updatedAt: now })
-        .onConflictDoUpdate({ target: sr.shopId, set: { modeInHours: c.after.in, modeOffHours: c.after.off, updatedAt: now } });
+        .values({ shopId: c.shop.id, merchantId: ctx.merchant.id, modeInHours: c.after.in, modeOffHours: c.after.off, readNonText: c.after.readNonText, updatedAt: now })
+        .onConflictDoUpdate({ target: sr.shopId, set: { modeInHours: c.after.in, modeOffHours: c.after.off, readNonText: c.after.readNonText, updatedAt: now } });
       await audit(
         ctx.actor,
         {
           module: "reception",
           action: "reception_mode_changed",
-          summary: `把「${c.shop.name}」的接待模式改为工作时间内 ${c.after.in}、工作时间外 ${c.after.off}`,
+          summary:
+            c.before.in !== c.after.in || c.before.off !== c.after.off
+              ? `把「${c.shop.name}」的接待模式改为工作时间内 ${c.after.in}、工作时间外 ${c.after.off}${c.before.readNonText !== c.after.readNonText ? `，${c.after.readNonText ? "打开" : "关闭"}「AI 读图片和卡片」` : ""}`
+              : `${c.after.readNonText ? "打开" : "关闭"}「${c.shop.name}」的「AI 读图片和卡片」`,
           targetType: "shop",
           targetId: c.shop.id,
           data: { before: c.before, after: c.after },

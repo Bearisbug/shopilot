@@ -1,0 +1,1 @@
+ALTER TABLE "shop_reception" ADD COLUMN "read_non_text" boolean DEFAULT false NOT NULL;

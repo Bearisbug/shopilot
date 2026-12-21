@@ -338,6 +338,8 @@ export const shopReception = pgTable("shop_reception", {
   merchantId: merchantRef(),
   modeInHours: text("mode_in_hours", { enum: ["off", "shadow", "assist", "auto"] }).notNull().default("off"),
   modeOffHours: text("mode_off_hours", { enum: ["off", "shadow", "assist", "auto"] }).notNull().default("off"),
+  /** 「AI 读图片和卡片」（REQ-AI-004）：开着时买家只发商品卡、订单卡、图片也由 AI 出稿，关着时非文字消息一律转人工 */
+  readNonText: boolean("read_non_text").notNull().default(false),
   updatedAt: updatedAt(),
 });
 
@@ -1633,7 +1635,7 @@ export const devAiStub = pgTable("dev_ai_stub", {
   id: integer("id").primaryKey().default(1),
   next: text("next", { enum: ["normal", "low_confidence", "handoff", "invalid_json", "timeout", "insufficient"] }).notNull().default("normal"),
   sticky: boolean("sticky").notNull().default(false),
-  lastRequest: jsonb("last_request").$type<{ kind: string; at: string; model: string; system: string; messages: Array<{ role: string; content: string }> } | null>(),
+  lastRequest: jsonb("last_request").$type<{ kind: string; at: string; model: string; system: string; messages: Array<{ role: string; content: string }>; images?: number } | null>(),
   updatedAt: updatedAt(),
 });
 

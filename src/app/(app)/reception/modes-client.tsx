@@ -5,20 +5,22 @@ import { CheckIcon, LockIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { RECEPTION_MODES, RECEPTION_MODE_LABEL, type ModesResult, type ReceptionMode, type ReceptionSettings, type ReceptionShop } from "@/contracts/reception";
+import { NON_TEXT_QUIET_MS, RECEPTION_MODES, RECEPTION_MODE_LABEL, type ModesResult, type ReceptionMode, type ReceptionSettings, type ReceptionShop } from "@/contracts/reception";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, Panel, PanelHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ReceptionFrame, UnsavedMark } from "./reception-frame";
 
-/** 表头与每一行共用同一组列：窄屏店名一行、两组模式上下排，sm 起两组并排，lg 起三列 */
-const ROW_GRID = "grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_17rem_17rem]";
+/** 表头与每一行共用同一组列：窄屏店名一行、两组模式上下排、开关一行，sm 起两组并排，lg 起四列 */
+const ROW_GRID = "grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_17rem_17rem_8.5rem]";
+const READ_NON_TEXT = "AI 读图片和卡片";
 
 const MODE_HELP: Record<ReceptionMode, string> = {
   off: "不接待，只收消息；会话直接进待认领",
@@ -65,20 +67,20 @@ export function ModesClient() {
   return <ModesEditor shops={data.data.shops} />;
 }
 
-type Draft = Record<string, { in: ReceptionMode; off: ReceptionMode }>;
+type Draft = Record<string, { in: ReceptionMode; off: ReceptionMode; read: boolean }>;
 
 function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
   const qc = useQueryClient();
   // 只记改动过的店；保存成功后清空，显示回落到服务端数据
   const [draft, setDraft] = useState<Draft>({});
-  const mode = (s: ReceptionShop) => draft[s.shopId] ?? { in: s.modeInHours, off: s.modeOffHours };
+  const mode = (s: ReceptionShop) => draft[s.shopId] ?? { in: s.modeInHours, off: s.modeOffHours, read: s.readNonText };
   const dirtyShops = shops.filter((s) => {
     const d = draft[s.shopId];
-    return d && (d.in !== s.modeInHours || d.off !== s.modeOffHours);
+    return d && (d.in !== s.modeInHours || d.off !== s.modeOffHours || d.read !== s.readNonText);
   });
 
   const save = useMutation({
-    mutationFn: () => api.put<ModesResult>("/api/v1/reception/modes", { shops: dirtyShops.map((s) => ({ shopId: s.shopId, modeInHours: mode(s).in, modeOffHours: mode(s).off })) }),
+    mutationFn: () => api.put<ModesResult>("/api/v1/reception/modes", { shops: dirtyShops.map((s) => ({ shopId: s.shopId, modeInHours: mode(s).in, modeOffHours: mode(s).off, readNonText: mode(s).read })) }),
     onSuccess: async (r) => {
       await qc.invalidateQueries({ queryKey: ["reception"] });
       setDraft({});
@@ -177,6 +179,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
                   <span role="columnheader">店铺</span>
                   <span role="columnheader">工作时间内</span>
                   <span role="columnheader">工作时间外</span>
+                  <span role="columnheader">{READ_NON_TEXT}</span>
                 </div>
               </div>
               <ul role="rowgroup">
@@ -200,12 +203,19 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
                         <span className="text-xs font-medium lg:hidden">工作时间外</span>
                         <ModeSegments shop={s} value={m.off} label="工作时间外" onChange={(v) => setMode(s, "off", v)} />
                       </div>
+                      <div role="cell" className="flex min-w-0 items-center justify-between gap-3 sm:col-span-2 lg:col-span-1 lg:justify-start">
+                        <span className="text-xs font-medium lg:hidden">{READ_NON_TEXT}</span>
+                        <Switch checked={m.read} onCheckedChange={(v) => setDraft((d) => ({ ...d, [s.shopId]: { ...m, read: v } }))} aria-label={`${s.name} ${READ_NON_TEXT}`} />
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-pretty text-muted-foreground">
+              「{READ_NON_TEXT}」只对辅助和自动模式起作用：打开后，买家只发商品卡、订单卡或图片时，AI 先等 {NON_TEXT_QUIET_MS / 1000} 秒看买家是否补一句文字，再结合卡片或图片出稿；买家只发表情时不处理，等下一句；视频和其他类型仍转人工。关着时这些消息都直接转人工。
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-pretty text-muted-foreground">
               保存后从下一条入站消息起生效。TikTok 店改为工作时间内外都是不接待时同步关闭坐席接单，从都不接待改为接待时同步开启。
             </p>
           </>
