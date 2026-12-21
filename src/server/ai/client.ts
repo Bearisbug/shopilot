@@ -2,6 +2,7 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
+import { stubAskIntent } from "@/server/voc/ask-prompt";
 import { ruleFromPayload } from "@/server/voc/brief-rule";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -301,6 +302,7 @@ async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | un
   if (kind === "qa_extract") return done(stubQaExtract(rest));
   if (kind === "judge") return done(stubJudge(rest));
   if (kind === "voc_brief") return done(stubVocBrief(rest));
+  if (kind === "voc_ask") return done(JSON.stringify(stubAskIntent(rest.find((m) => m.role === "user")?.content ?? "{}")));
   if (kind === "extract") return done(JSON.stringify({ buyerName: "PT Contoh Sdn Bhd", address: "12 Jalan Contoh, 50000 Kuala Lumpur", email: "finance@contoh.example", taxId: "C1234567890" }));
   const reply = STUB_REPLIES[next];
   if (!reply) throw new AiError("timeout", "替身：超时");
