@@ -31,6 +31,8 @@ const EVENT_TEXT: Record<NotificationRuleRow["event"], { label: string; desc: st
   agent_autoapply_paused: { label: "Agent 自动改卡暂停", desc: "AI 质量周指标连续两周回落时，Agent 改卡改为先审；管理员在知识库「经验卡」页签恢复" },
   voc_spike: { label: "买家之声确认突增", desc: "每周一判定上一周，一条突增一条通知，发给范围内有这条突增的组长与管理员" },
   voc_monthly: { label: "买家之声月报已出", desc: "每月 1 日出上个月的月报，通知管理员与组长，打开后可分享给产品、市场团队" },
+  voc_item: { label: "买家之声事项有变化", desc: "事项转给你、解决后回看出了结论、解决后又升了时通知" },
+  voc_item_stale: { label: "买家之声事项没人认领", desc: "确认突增的事项 3 天没人认领时提醒管理员一次" },
   quality_rule_hit: { label: "质检：平台规则命中", desc: "客服发出的通知本人和该店组长，AI 发出的通知管理员，没人回复的通知组长" },
   quality_result: { label: "质检：复核结果要我看", desc: "组长复核确认答错且归到本人，或原样发出的 AI 草稿答错时提示客服；客服对命中提出异议时提醒组长" },
   quality_ai_issue: { label: "质检：AI 回答记进问题清单", desc: "复核确认 AI 没按知识回答时通知管理员" },
@@ -44,7 +46,7 @@ const EVENT_GROUPS: Array<{ label: string; events: Array<NotificationRuleRow["ev
   { label: "工单", events: ["ticket_due_soon", "ticket_overdue", "ticket_assigned"] },
   { label: "AI 与用量", events: ["usage_threshold", "agent_autoapply_paused"] },
   { label: "质检与知识库", events: ["quality_rule_hit", "quality_result", "quality_ai_issue", "knowledge_review"] },
-  { label: "买家之声", events: ["voc_spike", "voc_monthly"] },
+  { label: "买家之声", events: ["voc_spike", "voc_monthly", "voc_item", "voc_item_stale"] },
 ];
 
 function groupRules(rows: NotificationRuleRow[]) {

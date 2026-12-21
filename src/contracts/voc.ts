@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { vocInsightPick, type VocInsights } from "./voc-insights";
 import { charCount } from "./reception";
+import { ISSUE_APPEAL_CODES } from "./issues";
+import type { VocBriefFacts, VocBriefText } from "./voc-ai";
 
 // 买家之声契约（FLOW-VOC、REQ-OPS-002）：前后端共用。
 // 计数单位是会话段：统计范围内开始、AI 已提取问题、买家会话（不含达人、回补段）；纠错标「不是买家的问题」的段剔除。
@@ -72,13 +74,13 @@ export const VOC_TITLE_MAX = 40;
 /** 「未识别产品」在筛选与纠错里的取值 */
 export const VOC_NO_PRODUCT = "none";
 
-const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, "编号格式不对");
+export const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, "编号格式不对");
 const weeks = z.coerce
   .number()
   .int()
   .refine((n) => (VOC_WEEK_OPTIONS as readonly number[]).includes(n), "统计时段只能是 1、4、8 或 12 周")
   .default(VOC_DEFAULT_WEEKS);
-const market = z.string().regex(/^[A-Z]{2}$/, "市场代码不对");
+export const market = z.string().regex(/^[A-Z]{2}$/, "市场代码不对");
 
 /** from 到 to 共几天（含首尾，纯日历）；任一天不是真实的日期时为 null */
 export function vocDays(from: string, to: string): number | null {
@@ -93,7 +95,7 @@ export function vocDays(from: string, to: string): number | null {
   return a === null || b === null ? null : Math.round((b - a) / 86_400_000) + 1;
 }
 
-const day = z
+export const day = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式是 YYYY-MM-DD")
   .refine((d) => vocDays(d, d) === 1, "没有这一天");
@@ -112,11 +114,14 @@ function checkDates(v: { from?: string; to?: string }, ctx: z.RefinementCtx) {
 }
 
 /** 统计时段：给了起止日按日期，否则按最近 weeks 个完整周 */
-const vocQueryBase = z.object({
+export const vocQueryBase = z.object({
   weeks,
   ...dates,
   productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(),
   market: market.optional(),
+  categoryId: uuid.optional(),
+  shopId: uuid.optional(),
+  team: z.enum(VOC_TEAMS).optional(),
 });
 export const vocQuery = vocQueryBase.extend({ insights: z.literal("1").optional() }).superRefine(checkDates);
 export type VocQuery = z.infer<typeof vocQuery>;
@@ -128,6 +133,14 @@ export const vocSegmentQuery = vocQueryBase
     /** 只看统计时段里的第几组（0 起）：完整周模式是第几周，自选日期是按周一切开后的第几组 */
     week: z.coerce.number().int().min(0).optional(),
     cursor: z.coerce.number().int().min(0).optional(),
+    appeal: z.enum(ISSUE_APPEAL_CODES).optional(),
+    subcategoryId: z.union([uuid, z.literal("none")]).optional(),
+    needId: uuid.optional(),
+    featureId: uuid.optional(),
+    attitude: z.enum(["ask", "praise", "complain"]).optional(),
+    competitorId: uuid.optional(),
+    /** pick 按代表性排，time 按时间；不给时按 pick */
+    sort: z.enum(["pick", "time"]).optional(),
   })
   .superRefine(checkDates);
 export type VocSegmentQuery = z.infer<typeof vocSegmentQuery>;
@@ -193,6 +206,7 @@ export const vocShareBody = z
     z.object({ kind: z.literal("topic"), title, recipients, topicId: uuid }),
     z.object({ kind: z.literal("spike"), title, recipients, reportId: uuid }),
     z.object({ kind: z.literal("monthly"), title, recipients, month: vocMonth }),
+    z.object({ kind: z.literal("brief"), title, recipients, week: day, team: z.enum(VOC_TEAMS).optional() }),
   ])
   .superRefine((v, ctx) => {
     if (v.kind === "summary") checkDates(v, ctx);
@@ -270,6 +284,8 @@ export type VocSpike = {
   trend: VocTrendPoint[];
   /** 这条突增这一周已生成的突增专题 */
   reportId?: string | null;
+  /** 判定过程：基线用到的各周（excluded = 那周已判突增、不进平时）、连续达到几周 */
+  why?: { baseWeeks: Array<{ start: string; value: number | null; excluded: boolean }>; run: number };
 };
 /** 「网络摄像头 C2 的使用与技术支持」：前半段以字母数字结尾时，「的」前留一个空格 */
 export const ofName = (a: string, b: string) => `${a}${/[A-Za-z0-9]$/.test(a) ? " " : ""}的${b}`;
@@ -337,7 +353,9 @@ export type VocOverview = {
 export type VocCorrectionView = { categoryId: string | null; subcategoryId?: string | null; productSet: boolean; productId: string | null; notBuyer: boolean; by: string | null; at: string };
 export type VocSegmentItem = {
   /** 仅在按场景或顾虑查看原文时展示与筛选直接对应的买家消息 */
-  buyerQuote?: { text: string; translation: string | null };
+  buyerQuote?: { text: string; translation: string | null; messageId?: string | null };
+  /** duplicate：同一订单重复的段，不计数；moved：纠错后移出了当前筛选 */
+  flag?: "duplicate" | "moved";
   segmentId: string;
   conversationId: string;
   startedAt: string;
@@ -356,8 +374,25 @@ export type VocSegmentItem = {
   auto: { categoryId: string; productId: string | null; subcategoryId?: string | null };
   correction: VocCorrectionView | null;
 };
-export type VocSegmentList = { items: VocSegmentItem[]; nextCursor: number | null; total: number };
-export type VocMessage = { id: string; role: "buyer" | "agent" | "ai" | "platform_human"; type: string; text: string | null; translation: string | null; at: string };
+export type VocSegmentList = {
+  items: VocSegmentItem[];
+  nextCursor: number | null;
+  total: number;
+  /** 计入统计的段、同订单重复不计的段、纠错后移出的段 */
+  counted?: number;
+  duplicates?: number;
+  moved?: number;
+};
+export type VocMessage = {
+  id: string;
+  role: "buyer" | "agent" | "ai" | "platform_human";
+  type: string;
+  text: string | null;
+  translation: string | null;
+  at: string;
+  /** 是代表句（列表里引用的那条） */
+  quoted?: boolean;
+};
 export type VocSegmentDetail = VocSegmentItem & { messages: VocMessage[] };
 
 export type VocTopicTarget = { kind: "product"; productId: string; label: string } | { kind: "category"; categoryId: string; label: string } | { kind: "market"; market: string; label: string };
@@ -498,8 +533,10 @@ export type VocShareView = {
   report?: { snapshot: VocReportSnapshot; advice: string[]; team: string; finalizedAt: string | null };
   /** 发给谁（分享人记下的） */
   to?: string[];
+  /** 周简报（kind = brief） */
+  brief?: { facts: VocBriefFacts; text: VocBriefText; team: string | null };
 };
-export type VocShareKind = "summary" | "topic" | "spike" | "monthly";
+export type VocShareKind = "summary" | "topic" | "spike" | "monthly" | "brief";
 export type VocShare = {
   id: string;
   kind: VocShareKind;

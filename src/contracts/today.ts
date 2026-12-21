@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Role } from "@/lib/permissions";
 import type { Ratio } from "./dashboard";
 import type { PlatformKey } from "./shops";
+import type { VocItemStatus } from "./voc-v2";
 
 /* ---------- 考核目标线（API-DASH-009） ---------- */
 
@@ -217,6 +218,10 @@ export type TodayVoc = {
   structure: Array<{ name: string; from: number; to: number }>;
   other: { share: number; baseShare: number | null } | null;
   href: string;
+  /** 买家之声事项：未关闭的与其中待认领的 */
+  items?: { open: number; unclaimed: number };
+  /** 最该处理的几件事项 */
+  top?: Array<{ title: string; team: string; status: VocItemStatus; href: string }>;
 };
 
 /** 「我的指标」显示项存浏览器本地的键（按角色分开） */

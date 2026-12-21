@@ -41,6 +41,8 @@ export const NOTIFICATION_EVENT_IDS = [
   "agent_autoapply_paused",
   "voc_spike",
   "voc_monthly",
+  "voc_item",
+  "voc_item_stale",
   "quality_rule_hit",
   "quality_result",
   "quality_ai_issue",

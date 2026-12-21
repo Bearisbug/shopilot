@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PRODUCT_CATEGORY_MAX } from "./products";
 import { charCount } from "./reception";
+import type { VocMoney } from "./voc-v2";
 
 // 买家之声「市场」页签的场景与售前顾虑（FLOW-VOC、REQ-OPS-002、API-VOC-001）：前后端共用。
 // 场景只认买家自己说出的用途；售前顾虑按买家问的事拆开。只读计算，不调模型，不回写历史。
@@ -114,6 +115,8 @@ export type VocConcernRow = {
   prevRate: number | null;
   /** 可观察样本够 VOC_SCENE_MIN 且比售前平均低 VOC_CONCERN_LOW_PP 个百分点 */
   low: boolean;
+  /** 说了这个顾虑却没下单的估算：少下的单数与金额；算不了为 null */
+  lost?: { orders: number; amount: VocMoney } | null;
 };
 
 export type VocInsights = {
