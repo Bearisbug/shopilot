@@ -1,9 +1,11 @@
 // 悬浮助手（DESIGN §8「悬浮助手」、API-ASSIST-001…005）：以登录成员身份回答「当前页面 + 只读查数据」的问题，回答按行流式返回（NDJSON）。
 // 一个问题最多 3 轮工具、共 6 次调用，最后一轮不给工具，模型只能作答。客户端断开即停止生成，已写出的部分照存、记「已停止」。
 // 限额：每人每天、每商户每月的提问次数（ASSISTANT_LIMIT），没答上来的不算；每次模型调用的 token 记进 assistant_usage。
+import { readFile } from "node:fs/promises";
 import { and, asc, desc, eq, sql, sum } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import {
+  ASSISTANT_FILE_TYPES,
   ASSISTANT_LIMIT,
   type AssistantChatBody,
   type AssistantChatDetail,
@@ -18,10 +20,13 @@ import type { MemberContext } from "@/server/auth/context";
 import { AiError, chatStream, type AiUsage, type StreamEvent, type StreamMessage } from "@/server/ai/client";
 import { db, schema } from "@/server/db/client";
 import { notFound, Problem } from "@/server/http/problem";
+import { env } from "@/server/env";
+import { dataPath } from "@/server/files/storage";
 import { dayIn } from "@/server/voc/date-period";
+import { attachmentsOf, attachmentView, claimAttachments, linkAttachments, removeChatFiles, unlinkAttachments } from "./attachments";
 import { fixLinks, pageLinks } from "./links";
 import { locate } from "./locate";
-import { buildMessages, contextBlock, internalTerms, splitFollowUps, systemPrompt, visiblePart, type HistoryTurn } from "./prompt";
+import { buildMessages, contextBlock, internalTerms, NO_VISION_NOTE, splitFollowUps, systemPrompt, visiblePart, type HistoryTurn, type PromptAttachment } from "./prompt";
 import { stubAssistant } from "./stub";
 import { assistantTools, runTool, TOOL_LABELS, toolSpecs, toolsForPage } from "./tools";
 
@@ -29,6 +34,26 @@ const C = schema.assistantChat;
 const M = schema.assistantMessage;
 const U = schema.assistantUsage;
 const FAILED = "这次没答上来，再问一次试试。";
+
+/** 看得懂图片的模型（DeepSeek 官方文档 2026-12-21 核对：只有 deepseek-flash 收图片）；替身当作看得懂 */
+const VISION_MODELS = new Set(["deepseek-flash"]);
+export const modelSeesImages = () => env().AI_MODE === "stub" || VISION_MODELS.has(env().DEEPSEEK_MODEL);
+
+type AttachmentRow = typeof schema.assistantAttachment.$inferSelect;
+
+/** 附件交给提示词：文件给提取的文字，图片读盘转成 data URL（模型看不懂图片时不读） */
+async function promptFiles(rows: AttachmentRow[], vision: boolean): Promise<PromptAttachment[]> {
+  return Promise.all(
+    rows.map(async (r) => ({
+      name: r.name,
+      kind: r.kind,
+      label: ASSISTANT_FILE_TYPES[r.format as keyof typeof ASSISTANT_FILE_TYPES]?.label ?? r.format,
+      text: r.text,
+      chars: r.chars,
+      dataUrl: r.kind === "image" && vision ? `data:${r.mime};base64,${(await readFile(dataPath(r.path))).toString("base64")}` : undefined,
+    })),
+  );
+}
 
 /**
  * 本进程里正在生成的回答：停止生成按回答编号找到它，只认提问人本人。
@@ -88,23 +113,24 @@ async function ownChat(ctx: MemberContext, id: string) {
 /** 这段对话里已答完的问答，按时间排，给模型当上下文 */
 async function historyOf(chatId: string): Promise<HistoryTurn[]> {
   const rows = await db().select().from(M).where(eq(M.chatId, chatId)).orderBy(asc(M.createdAt), asc(M.id));
+  const files = await attachmentsOf(rows.filter((r) => r.role === "user").map((r) => r.id));
   const turns: HistoryTurn[] = [];
   for (let i = 0; i < rows.length - 1; i++) {
     const [q, a] = [rows[i], rows[i + 1]];
     if (q.role === "user" && a.role === "assistant" && a.status !== "failed" && a.text) {
-      turns.push({ question: q.text, pageName: q.page?.name ?? null, answer: a.text });
+      turns.push({ question: q.text, pageName: q.page?.name ?? null, answer: a.text, attachments: files.get(q.id)?.map((f) => f.name) });
       i++;
     }
   }
   return turns;
 }
 
-/** 发给模型的请求：这页的工具、系统提示（只随角色变）、历史，最后是这次的 <context>、<page> 和问题 */
-export async function assistantRequest(ctx: MemberContext, page: AssistantPage, history: HistoryTurn[], question: string, now = new Date()) {
+/** 发给模型的请求：这页的工具、系统提示（只随角色变）、历史，最后是这次的 <context>、<page>、<attachments> 和问题 */
+export async function assistantRequest(ctx: MemberContext, page: AssistantPage, history: HistoryTurn[], question: string, now = new Date(), files: PromptAttachment[] = [], vision = true) {
   const tools = toolsForPage(assistantTools(ctx, page), page.path);
   const location = await locate(ctx, page, tools.map((t) => TOOL_LABELS[t.name] ?? t.name));
   const context = contextBlock({ today: dayIn(ctx.merchant.timezone, now), tz: ctx.merchant.timezone, name: ctx.user.name, role: ctx.membership.role, location });
-  const messages: StreamMessage[] = buildMessages(systemPrompt(ctx.membership.role), history, context, page, question);
+  const messages: StreamMessage[] = buildMessages(systemPrompt(ctx.membership.role), history, context, page, question, files, vision);
   return { tools, specs: toolSpecs(tools), messages, location, pageLinks: pageLinks(page.path, page.params, location.object) };
 }
 
@@ -121,18 +147,25 @@ export async function askAssistant(
   if (quota.member.used >= quota.member.limit) throw new Problem("rate-limited", { detail: `今天的 ${quota.member.limit} 次提问用完了，明天再来。`, code: "assistant_member_limit" });
   if (quota.merchant.used >= quota.merchant.limit) throw new Problem("rate-limited", { detail: `这个月全商户的 ${quota.merchant.limit} 次提问用完了，下个月 1 号恢复。`, code: "assistant_merchant_limit" });
 
+  const files = await claimAttachments(ctx, body.attachments);
   const chat = body.chatId
     ? await ownChat(ctx, body.chatId)
-    : (await db().insert(C).values({ merchantId: ctx.merchant.id, membershipId: ctx.membership.id, title: clip(body.question.replace(/\s+/g, " "), 30) }).returning())[0];
+    : (await db()
+        .insert(C)
+        .values({ merchantId: ctx.merchant.id, membershipId: ctx.membership.id, title: clip(body.question.replace(/\s+/g, " ") || `附件：${files.map((f) => f.name).join("、")}`, 30) })
+        .returning())[0];
   const history = body.chatId ? await historyOf(chat.id) : [];
   const page = { ...body.page, text: clip(body.page.text, ASSISTANT_LIMIT.pageChars) };
   const [question] = await db()
     .insert(M)
     .values({ chatId: chat.id, merchantId: ctx.merchant.id, role: "user", text: body.question, page: { name: page.name || "当前页面", path: page.path, chars: [...page.text].length } })
     .returning({ id: M.id });
+  await linkAttachments(files, chat.id, question.id);
   const answerId = uuidv7();
+  const vision = modelSeesImages();
+  const blind = !vision && files.some((f) => f.kind === "image");
 
-  const { tools, specs, messages, pageLinks: known } = await assistantRequest(ctx, page, history, body.question, now);
+  const { tools, specs, messages, pageLinks: known } = await assistantRequest(ctx, page, history, body.question, now, await promptFiles(files, vision), vision);
 
   const abort = new AbortController();
   running.set(answerId, { membershipId: ctx.membership.id, abort });
@@ -157,11 +190,16 @@ export async function askAssistant(
       const steps: AssistantToolStep[] = [];
       const tokens: AiUsage = { inputTokens: 0, cacheHitTokens: 0, outputTokens: 0 };
       let modelCalls = 0;
-      let full = "";
+      // 模型看不懂图片：先写明这一句，再根据文字回答
+      let full = blind ? `${NO_VISION_NOTE}\n\n` : "";
       let sent = 0;
       let status: "done" | "stopped" | "failed" = "done";
       let toolCalls = 0;
       send({ type: "start", chatId: chat.id, questionId: question.id, answerId, title: chat.title });
+      if (full) {
+        send({ type: "text", delta: full });
+        sent = full.length;
+      }
       try {
         for (let round = 0; round <= ASSISTANT_LIMIT.toolRounds; round++) {
           const last = round === ASSISTANT_LIMIT.toolRounds || toolCalls >= ASSISTANT_LIMIT.toolCalls;
@@ -218,7 +256,7 @@ export async function askAssistant(
       const split = splitFollowUps(full);
       const text = fixLinks(split.text, known);
       const suggestions = split.suggestions;
-      const answer = text || (status === "failed" ? FAILED : "");
+      const answer = (blind && text === NO_VISION_NOTE ? "" : text) || (status === "failed" ? FAILED : "");
       await db()
         .insert(M)
         .values({
@@ -235,6 +273,8 @@ export async function askAssistant(
           outputTokens: tokens.outputTokens,
         });
       await db().update(C).set({ updatedAt: new Date() }).where(eq(C.id, chat.id));
+      // 没答上来：附件退回「还没发出去」，「再问一次」时能带着它们重发
+      if (status === "failed") await unlinkAttachments(files);
       await recordUsage(ctx, now, { questions: status === "failed" ? 0 : 1, modelCalls, tokens });
       console.log(
         JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "assistant ask", merchantId: ctx.merchant.id, membershipId: ctx.membership.id, ms: Date.now() - started, status, modelCalls, tools: steps.map((s) => s.name), internalTerms: internalTerms(text), ...tokens }),
@@ -280,7 +320,7 @@ export async function listChats(ctx: MemberContext): Promise<AssistantChatList> 
   return { items: rows.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updatedAt.toISOString() })), quota };
 }
 
-const view = (r: typeof M.$inferSelect): AssistantMessageView => ({
+const view = (r: typeof M.$inferSelect): Omit<AssistantMessageView, "attachments"> => ({
   id: r.id,
   role: r.role,
   text: r.text,
@@ -296,17 +336,20 @@ const view = (r: typeof M.$inferSelect): AssistantMessageView => ({
 export async function getChat(ctx: MemberContext, id: string): Promise<AssistantChatDetail> {
   const chat = await ownChat(ctx, id);
   const rows = await db().select().from(M).where(eq(M.chatId, chat.id)).orderBy(asc(M.createdAt), asc(M.id));
-  return { id: chat.id, title: chat.title, messages: rows.map(view) };
+  const files = await attachmentsOf(rows.filter((r) => r.role === "user").map((r) => r.id));
+  return { id: chat.id, title: chat.title, messages: rows.map((r) => ({ ...view(r), attachments: (files.get(r.id) ?? []).map(attachmentView) })) };
 }
 
 /** DELETE /assistant/chats/{id} */
 export async function deleteChat(ctx: MemberContext, id: string): Promise<void> {
   const chat = await ownChat(ctx, id);
+  await removeChatFiles({ chatIds: [chat.id] });
   await db().delete(C).where(eq(C.id, chat.id));
 }
 
 /** DELETE /assistant/chats：清空本人的全部对话（用量记录保留） */
 export async function deleteAllChats(ctx: MemberContext): Promise<{ deleted: number }> {
+  await removeChatFiles({ membershipId: ctx.membership.id });
   const rows = await db().delete(C).where(eq(C.membershipId, ctx.membership.id)).returning({ id: C.id });
   return { deleted: rows.length };
 }

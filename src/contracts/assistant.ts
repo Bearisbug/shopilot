@@ -27,6 +27,63 @@ export const ASSISTANT_LIMIT = {
   chats: 30,
 } as const;
 
+/** 附件的上限，改上限只改这一处（DESIGN §8「悬浮助手」附件） */
+export const ASSISTANT_ATTACH = {
+  /** 一个问题最多附几个 */
+  maxCount: 5,
+  /** 单个文件最多几字节 */
+  fileBytes: 10 * 1024 * 1024,
+  /** 一个问题的附件合计最多几字节 */
+  totalBytes: 20 * 1024 * 1024,
+  /** 每个文件带进提示词的最多几个字 */
+  textChars: 8000,
+  /** 一个问题的附件文字合计最多几个字 */
+  totalTextChars: 20_000,
+  /** 提取文字时 PDF 最多读几页、表格每张工作表最多读几行 */
+  pdfPages: 50,
+  sheetRows: 300,
+  /** 每人上传了还没发出去的附件最多几个（超过 24 小时没发的自动清掉） */
+  pending: 20,
+} as const;
+
+/** 能附的类型：按扩展名分组，服务端再按文件内容核对。图片原样交给模型看，其余在服务端提取文字 */
+export const ASSISTANT_FILE_TYPES = {
+  png: { kind: "image", label: "图片" },
+  jpg: { kind: "image", label: "图片" },
+  jpeg: { kind: "image", label: "图片" },
+  webp: { kind: "image", label: "图片" },
+  gif: { kind: "image", label: "图片" },
+  txt: { kind: "file", label: "文本" },
+  md: { kind: "file", label: "Markdown" },
+  csv: { kind: "file", label: "CSV 表格" },
+  json: { kind: "file", label: "JSON" },
+  xlsx: { kind: "file", label: "Excel 表格" },
+  xls: { kind: "file", label: "Excel 表格" },
+  docx: { kind: "file", label: "Word 文档" },
+  pdf: { kind: "file", label: "PDF" },
+} as const satisfies Record<string, { kind: "image" | "file"; label: string }>;
+export type AssistantFileExt = keyof typeof ASSISTANT_FILE_TYPES;
+export const ASSISTANT_TYPES_TEXT = "图片（PNG、JPG、WebP、GIF）、TXT、Markdown、CSV、JSON、Excel（xlsx、xls）、Word（docx）、PDF";
+
+export function assistantExt(name: string): AssistantFileExt | null {
+  const ext = /\.([A-Za-z0-9]+)$/.exec(name.trim())?.[1]?.toLowerCase();
+  return ext && ext in ASSISTANT_FILE_TYPES ? (ext as AssistantFileExt) : null;
+}
+
+/** 一个附件给人看的样子：图片带地址可直接显示；文件带提取到的字数，cut 是超出上限没带给助手的字数 */
+export type AssistantAttachmentView = {
+  id: string;
+  name: string;
+  kind: "image" | "file";
+  format: string;
+  size: number;
+  url: string;
+  width: number | null;
+  height: number | null;
+  chars: number;
+  cut: number;
+};
+
 export const assistantPage = z.object({
   /** 当前地址（路径加查询串） */
   path: z.string().max(500),
@@ -43,9 +100,12 @@ export type AssistantPage = z.infer<typeof assistantPage>;
 
 export const assistantChatBody = z.object({
   chatId: zUuid.optional(),
-  question: z.string().trim().min(1, "先写个问题").max(ASSISTANT_LIMIT.questionChars, `最多 ${ASSISTANT_LIMIT.questionChars} 字`),
+  /** 只附了文件时可以不写问题 */
+  question: z.string().trim().max(ASSISTANT_LIMIT.questionChars, `最多 ${ASSISTANT_LIMIT.questionChars} 字`),
   page: assistantPage,
-});
+  /** 先上传好的附件编号 */
+  attachments: z.array(zUuid).max(ASSISTANT_ATTACH.maxCount, `一次最多附 ${ASSISTANT_ATTACH.maxCount} 个文件`).default([]),
+}).refine((b) => b.question.length > 0 || b.attachments.length > 0, { message: "先写个问题", path: ["question"] });
 export type AssistantChatBody = z.infer<typeof assistantChatBody>;
 
 export const assistantFeedbackBody = z.object({ feedback: z.enum(["up", "down"]).nullable() });
@@ -73,6 +133,7 @@ export type AssistantMessageView = {
   role: "user" | "assistant";
   text: string;
   page: { name: string; path: string; chars: number } | null;
+  attachments: AssistantAttachmentView[];
   tools: AssistantToolStep[];
   suggestions: string[];
   status: "done" | "stopped" | "failed" | null;

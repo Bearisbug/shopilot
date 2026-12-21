@@ -20,7 +20,7 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
   const page = (text = "待发货 3 张 · 订单 T2-1 已完成", path = "/orders", name = "订单与开票") => ({ path, name, text, params: {} });
   async function ask(ctx: Ctx, question: string, opts: { chatId?: string; page?: ReturnType<typeof page>; stopAfterText?: boolean; stopVia?: Ctx } = {}) {
     const ac = new AbortController();
-    const res = await askAssistant(ctx, { question, chatId: opts.chatId, page: opts.page ?? page() }, ac.signal);
+    const res = await askAssistant(ctx, { question, chatId: opts.chatId, page: opts.page ?? page(), attachments: [] }, ac.signal);
     const events: AssistantEvent[] = [];
     let stopped = false;
     const reader = res.body!.getReader();

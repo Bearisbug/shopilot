@@ -84,8 +84,11 @@ export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?:
 // ── 流式与工具调用（悬浮助手，DESIGN §8「悬浮助手」）──
 
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+/** 用户消息可以是文字加图片（OpenAI 兼容的 content 数组；只有看得懂图片的模型能收图片） */
+export type UserContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 export type StreamMessage =
-  | { role: "system" | "user"; content: string }
+  | { role: "system"; content: string }
+  | { role: "user"; content: string | UserContentPart[] }
   | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 export type StreamTool = { name: string; description: string; parameters: Record<string, unknown> };

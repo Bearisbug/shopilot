@@ -288,7 +288,7 @@ async function vocTokens(merchantId: string) {
 
 async function ask(ctx: MemberContext, question: string, page: AssistantPage) {
   const calls: Array<{ name: string; args: string; result: string }> = [];
-  const res = await askAssistant(ctx, { question, page }, new AbortController().signal, new Date(), { onTool: (name, args, result) => calls.push({ name, args, result }) });
+  const res = await askAssistant(ctx, { question, page, attachments: [] }, new AbortController().signal, new Date(), { onTool: (name, args, result) => calls.push({ name, args, result }) });
   const raw = await res.text();
   const events = raw
     .split("\n")

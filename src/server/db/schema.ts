@@ -2323,6 +2323,35 @@ export const assistantMessage = pgTable(
   (t) => [index("assistant_message_chat_idx").on(t.chatId, t.createdAt)],
 );
 
+/**
+ * 悬浮助手的附件：提问前先上传（messageId 为空，只有上传人能看、能删），发问时挂到那条提问上；删对话时连同磁盘文件一起删。
+ * 文件存在 DATA_DIR 的 assistant/{商户}/{成员}/ 下；text 是服务端提取的文字（图片没有），chars 是提取到的总字数
+ */
+export const assistantAttachment = pgTable(
+  "assistant_attachment",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => membership.id, { onDelete: "cascade" }),
+    chatId: uuid("chat_id").references(() => assistantChat.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id"),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ["image", "file"] }).notNull(),
+    format: text("format").notNull(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    path: text("path").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    text: text("text"),
+    chars: integer("chars").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("assistant_attachment_member_idx").on(t.membershipId, t.messageId), index("assistant_attachment_message_idx").on(t.messageId)],
+);
+
 /** 悬浮助手用量：按商户、商户时区的日子、成员累计提问次数、模型调用次数与 token；每人每天、每商户每月的上限从这里算 */
 export const assistantUsage = pgTable(
   "assistant_usage",

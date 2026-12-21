@@ -1,7 +1,8 @@
 // 悬浮助手的替身模型（AI_MODE=stub，DESIGN §8「悬浮助手」）：按问题里的关键词决定调哪个工具，回答由页面快照与工具结果拼成，结果确定，测试可跑。
+// 带附件时回答里逐个写出附件名，文件再带开头几个字，图片写明收到了第几张。
 // 问题里带「替身出错」时抛模型错误，带「慢慢说」时一段长回答慢慢流出（用来试停止生成）。替身记次数不记 token。
 import { AiError, type StreamEvent, type StreamMessage, type StreamTool } from "@/server/ai/client";
-import { FOLLOW_MARK } from "./prompt";
+import { FOLLOW_MARK, userText } from "./prompt";
 import { TOOL_LABELS } from "./tools";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -36,7 +37,13 @@ async function* say(text: string, pace: number): AsyncGenerator<StreamEvent> {
 
 export async function* stubAssistant(messages: StreamMessage[], tools: StreamTool[]): AsyncGenerator<StreamEvent> {
   const at = lastUser(messages);
-  const user = messages[at].content as string;
+  const user = userText(messages[at]);
+  const last = messages[at];
+  const images = last.role === "user" && typeof last.content !== "string" ? last.content.filter((p) => p.type === "image_url").length : 0;
+  const files = [...user.matchAll(/<attachment name="([^"]*)" type="([^"]*)"[^>]*>\n?([\s\S]*?)\n?<\/attachment>/g)].map((m) =>
+    m[2] === "图片" ? `${m[1]}（${m[3].startsWith("随消息附上") ? `图片，收到了 ${images} 张里的一张` : m[3]}）` : `${m[1]}（${m[2]}，开头是：「${[...m[3].replace(/\s+/g, " ").trim()].slice(0, 30).join("")}」）`,
+  );
+  const attached = files.length ? `附件：${files.join("、")}。` : "";
   const question = user.slice(user.lastIndexOf("问题：") + 3).trim();
   const page = user.match(/<page name="([^"]*)" path="([^"]*)">\n([\s\S]*?)\n<\/page>/);
   const [pageName, path, body] = page ? [page[1], page[2], page[3].replace(/^地址里的参数：.*\n/, "")] : ["当前页面", "/", ""];
@@ -53,7 +60,7 @@ export async function* stubAssistant(messages: StreamMessage[], tools: StreamToo
     }
     const head = [...body.replace(/\s+/g, " ").trim()].slice(0, 60).join("");
     const long = question.includes("慢慢说") ? "这是一段很长的回答，用来试停止生成。".repeat(20) : "";
-    yield* say(`（替身回答）你在看「${pageName}」，页面上读到 ${[...body].length} 个字，开头是：「${head}」。你问的是「${question}」。${long}\n${FOLLOW_MARK}这页还有什么要注意的|帮我总结一下`, pace);
+    yield* say(`（替身回答）你在看「${pageName}」，页面上读到 ${[...body].length} 个字，开头是：「${head}」。${attached}你问的是「${question}」。${long}\n${FOLLOW_MARK}这页还有什么要注意的|帮我总结一下`, pace);
     yield end();
     return;
   }
