@@ -21,6 +21,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-21 | DESIGN v1.8x-voc2a。新增 `TC-OPS-094` 至 `TC-OPS-098`，核对问题表的口径、影响与判定，原话列表与表上的数对得上，每周一建事项与重跑不追加，事项从认领到重新打开，团队对接人与标注的权限。状态机全表、回看三种结论、3 天提醒与组长范围由单元测试 items.test.ts 覆盖。 | 实现会话 |
 | 2026-12-21 | 按 DESIGN v1.83 改 `TC-GUIDE-001`：补一步核对清单项写明打勾条件，引导停在「认领」时说明卡按钮为「先不做」、目标可点。 | 实现会话 |
 | 2026-12-20 | 按 DESIGN v1.80 新增 `TC-GUIDE-001` 至 `TC-GUIDE-006`：新员工默认展开清单、认领后打勾；其余五项按本人记录打勾；没有负责店铺时会话类各项等分配、不能跳过，分配后恢复；种子员工默认关闭、组长与管理员 403；跳过、收起、关闭跨设备保留与完成时间；手机宽度不挡输入框、减少动态效果。`TC-GUIDE-001` 列入冒烟集。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.79。新增 `TC-QA-010` 至 `TC-QA-012`，核对全量 AI 初判的起点、幂等、版本重判与每天上限，没抽到的不合格初判列表与本月用量，以及初判拿不准进重点抽查、样本沿用全量初判。 | 实现会话 |
@@ -5608,6 +5609,77 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 5 | lead@demo.test 调 `api lead@demo.test -X PATCH $B/api/v1/feishu -d '{"notifyVocWeekly":false}'` | `HTTP 403` |
 
 后置：清理隔离数据和 `voc_push` 那一行，关掉该开关。
+
+#### `TC-OPS-094` 演示数据的问题表：口径、影响与判定 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：隔离库执行 `pnpm db:migrate`、`pnpm db:seed`、`pnpm scenario voc-demo`、`pnpm job voc.weekly '{"force":true}'`；owner@demo.test 与 voc-lead@demo.test 已登录（密码同种子）。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test "$B/api/v1/voc/issues?weeks=1&dim=cell"` | `HTTP 200`；「Tiny 2 的连接故障」行 `state=confirm`，`measure.count=16`、`measure.ratio` 不小于 2、`measure.interval` 为 51.9 至 131.1，`impact.orders=14`、`impact.afterSales=5`，`item.status=new`；「Meet SE 的画质问题」行 `state=high` |
+| 2 | 第 1 步的 `dim` 依次换成 category、product、appeal、market、shop | 都是 `HTTP 200` 且有行；category 里「优惠与活动」`state=confirm`、`spread.column=true` |
+| 3 | 用第 1 步那行的 `key` 调 `api owner@demo.test "$B/api/v1/voc/issues/detail?weeks=1&key=<key>"` 和 `.../voc/impact?weeks=1&key=<key>` | 详情带 6 条以内的代表原话、`why.run=2`、`peers.up=false`；影响 `orders=14`、`afterSales=5`，`skus` 是 TINY2-BLK、TINY2-WHT，`fxAsOf=2026-12-21` |
+| 4 | `api voc-lead@demo.test "$B/api/v1/voc/issues?weeks=4&shopId=<Demo Shopee SG 的店铺 ID>"` | `HTTP 422`，`fields.shopId` 为「不在范围里」 |
+| 5 | `api owner@demo.test "$B/api/v1/voc/issues?weeks=1&dim=zzz"` | `HTTP 422` |
+
+后置：无（只读）。
+
+#### `TC-OPS-095` 原话列表与表上的数对得上 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：同 `TC-OPS-094`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 取 `TC-OPS-094` 第 1 步「Tiny 2 的连接故障」行的类别与产品，调 `api owner@demo.test "$B/api/v1/voc/segments?weeks=1&categoryId=<类别>&productId=<产品>"` | `counted=16`，与行上的段数相同；`total = counted + duplicates + moved`；前 16 条没有 `flag`，之后的带 `duplicate` 或 `moved` |
+| 2 | 看第 1 条的 `buyerQuote` | 是一句买家原话，带 `messageId` |
+| 3 | 用第 1 条的段编号与 `messageId` 调 `api owner@demo.test "$B/api/v1/voc/segments/<段>?quote=<messageId>"` | 消息里只有这条带 `quoted: true` |
+| 4 | 对 category、appeal、shop 三种拆法各挑两行，按行键换成对应筛选（类别 `categoryId`、诉求 `appeal`、店铺 `shopId`）重复第 1 步 | 每行的 `counted` 都等于行上的 `measure.count` |
+
+后置：无（只读）。
+
+#### `TC-OPS-096` 每周一建事项，重跑不追加 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：同 `TC-OPS-094`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test "$B/api/v1/voc/items"` | `counts.new=4`、`counts.reviewed=1`；待认领的四件是 Tiny 2 的连接故障、优惠与活动、泰国站的物流查询（观察中）、Meet SE 的画质问题（持续偏高）；已复盘的是 Meet 2 的画质问题，`review.result=effective` |
+| 2 | 删掉 Demo Store 本周的 `voc_push` 那一行，再执行 `pnpm job voc.weekly '{"force":true}'`，重复第 1 步 | 件数与状态不变，每件的处理记录没有多出「又达到了」 |
+| 3 | `api owner@demo.test "$B/api/v1/nav-summary"` | `vocSpikes=2`（待认领的确认突增：Tiny 2 的连接故障、优惠与活动） |
+| 4 | owner 打开 `/notifications` | 有两条「确认突增：…· 交给…· 待认领」，链接到 `/voc?view=follow&item=` 开头的地址 |
+
+后置：重新执行 `pnpm scenario voc-demo` 与 `pnpm job voc.weekly '{"force":true}'` 恢复演示数据。
+
+#### `TC-OPS-097` 事项从认领到重新打开 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：同 `TC-OPS-094`；`<id>` 是 Tiny 2 的连接故障那件。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test -X PATCH $B/api/v1/voc/items/<id> -d '{"action":"resolve"}'` | `HTTP 422`，要写做了什么 |
+| 2 | `api owner@demo.test -X PATCH $B/api/v1/voc/items/<id> -d '{"action":"claim"}'` | `HTTP 200`，`status=doing`，负责人是林晓 |
+| 3 | 再执行第 2 步 | `HTTP 409`，`code=voc_item_state` |
+| 4 | `api owner@demo.test -X PATCH $B/api/v1/voc/items/<id> -d '{"action":"resolve","resolution":"推了固件 1.2.4","annotate":{"day":"2026-12-18","label":"固件 1.2.4"}}'` | `HTTP 200`，`status=resolved`；`GET /api/v1/voc/annotations?from=2026-12-18&to=2026-12-18` 有「固件 1.2.4」 |
+| 5 | `api owner@demo.test -X PATCH $B/api/v1/voc/items/<id> -d '{"action":"reopen"}'` | `HTTP 200`，`status=doing`；处理记录依次是发现、认领、标已解决、重新打开 |
+| 6 | `api owner@demo.test -X POST $B/api/v1/voc/items/<id>/notes -d '{"text":"找产品确认批次"}'` | `HTTP 201`，返回这条记录 |
+| 7 | `api owner@demo.test -X POST $B/api/v1/voc/items -d '{"key":"<这件的 key>"}'` | `HTTP 200`，返回同一件 |
+| 8 | `/settings/audit` | 有 voc_item_claim、voc_item_resolve、voc_item_reopen、voc_item_note 四条 |
+
+后置：同 `TC-OPS-096`。
+
+#### `TC-OPS-098` 团队对接人与标注的权限 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：同 `TC-OPS-094`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api voc-lead@demo.test -X PUT $B/api/v1/voc/team-contacts -d '{"items":[{"team":"ops","name":"x","note":null}]}'` | `HTTP 403` |
+| 2 | `api owner@demo.test "$B/api/v1/voc/team-contacts"` | 四个团队都在，产品团队对接人「张工」 |
+| 3 | voc-lead@demo.test 加一条标注 `{"day":"2026-12-16","label":"大促预热"}`，owner 加一条 `{"day":"2026-12-17","label":"补货"}` | 都是 `HTTP 201` |
+| 4 | voc-lead@demo.test 删 owner 加的那条 | `HTTP 403`，`code=voc_annotation_forbidden` |
+| 5 | owner 删 voc-lead 加的那条，再删一次 | 先 `HTTP 204`，再 `HTTP 404` |
+
+后置：删掉 owner 加的标注。
 
 #### `TC-OPS-012` 切换布局时收起「更多」 — 对应 `REQ-OPS-003` · 级别: 回归 · 执行者: AI · 源自缺陷 2026-12-15 桌面底栏出现后手机菜单仍覆盖页面
 
