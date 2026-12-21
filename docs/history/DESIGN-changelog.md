@@ -4,6 +4,12 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-21 | v1.83 | REQ-GUIDE-001、PAGE-GUIDE | 新手指南要真实操作的步目标保持可点、卡片按钮为「先不做」，清单项写明打勾条件 | 界面 |
+| 2026-12-21 | v1.82 | REQ-OPS-003、PAGE-WB | 界面切换加过渡：底部导航与子页按方向交叉淡入，选中标记滑动，加载占位淡出，浮层从触发位置开合 | 界面 |
+| 2026-12-21 | v1.81 | REQ-OPS-003 | 全站版式统一：两级间距、分隔由弱到强、不框套框、属性两三列、次要操作收进更多、+N 与中间省略 | 界面 |
+| 2026-12-20 | v1.80 | FLOW-GUIDE、REQ-GUIDE-001、ENT-MemberGuide、API-GUIDE-001、API-GUIDE-002、PAGE-GUIDE | 员工新手指南：六项清单按真实记录打勾，每项可带去对应位置，进度存在成员身份上，上线前已有的成员默认不弹 | 功能 |
+| 2026-12-20 | v1.79 | REQ-OPS-001、PAGE-QUALITY、API-QA-002、API-QA-006、API-QA-016 | 每个结束的会话段都做一次 AI 初判，拿不准的进重点抽查，概览显示没抽到的不合格与用量 | 功能 |
+| 2026-12-20 | v1.78 | REQ-OPS-002、ENT-Order、ENT-FeishuIntegration、API-SET-017、API-SET-019、API-VOC-001、PAGE-VOC | 订单存真实发货时间并可回填，问题率分母按发货那天计；每周一飞书突增汇总卡改为商户开关，默认关 | 功能 |
 | 2026-12-20 | v1.77 | REQ-OPS-002 | 判断买家要的功能「做不到」时也对照买家在问的产品档案，档案写明没有才标，没写到的仍按买家问有没有 | 功能 |
 | 2026-12-20 | v1.76 | REQ-OPS-002、API-VOC-008、API-VOC-010、API-VOC-023、API-VOC-024、API-VOC-025、PAGE-VOC | 跟踪专题加功能口碑、买家想要的与竞品，突增详情与格子抽屉按产品拆二级，每月 1 日出上个月的月报并可分享 | 功能 |
 | 2026-12-20 | v1.75 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-QA-VARIANT、FLOW-KB-QUICK、REQ-KB-011、REQ-KB-013、REQ-KB-016、REQ-KB-017、REQ-KB-018、REQ-KB-019、REQ-CONV-009、RULE-KB-006、RULE-KB-010、RULE-KB-011、RULE-KB-012、PAGE-KNOWLEDGE、API-KB-048、API-KB-049、API-KB-050、API-KB-051、API-KB-052、API-KB-053、API-KB-054 | 学习任务交客服确认并抽查，客服补语言版本，快捷回复分三级范围，产品带档案，卡步骤加话术，同题限同店合成 | 功能 |
