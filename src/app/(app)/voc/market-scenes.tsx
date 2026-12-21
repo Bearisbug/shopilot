@@ -1,15 +1,15 @@
 "use client";
 
-// 市场页签的「哪类产品在什么场景用」（PAGE-VOC，FLOW-VOC、REQ-OPS-002）：按产品类目并排，每个场景一条本期占比条，竖线是上一期。
+// 分析·售前与场景的「哪类产品在什么场景用」（PAGE-VOC，FLOW-VOC、REQ-OPS-002）：按产品类目并排，每个场景一条本期占比条，竖线是上一段。
 // 点场景打开「X 用在 Y」场景抽屉（scene-sheet.tsx）。
-import { MapPinnedIcon, QuoteIcon } from "lucide-react";
+import { MapPinnedIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { dateText, compareRange, weekEnd } from "./voc-range";
 import { VOC_SCENES, VOC_SCENE_MIN, VOC_SCENE_RISE_PP, type VocInsightEvidence, type VocInsights, type VocSceneGroup, type VocSceneRow } from "@/contracts/voc-insights";
 import { VOC_NO_PRODUCT, type VocWeek } from "@/contracts/voc";
 import { num } from "../dashboard/dashboard-lib";
-import { PanelHead, VocEmpty, VocPanel } from "./voc-parts";
+import { PanelHead, VocPanel } from "./voc-parts";
 
 
 /** 百分比取整；不为 0 的小比例写「<1%」，不满 100% 的写「>99%」，和旁边的段数对得上 */
@@ -34,10 +34,10 @@ export function groupEvidence(g: VocSceneGroup): { productId?: string } & VocIns
 }
 
 function prevNote(g: VocSceneGroup) {
-  if (!g.total) return "本期没有明确用途，仅展示上期。";
+  if (!g.total) return "本期没有明确用途，仅展示上一段。";
   if (g.kind !== "category") return "类目待确认，暂不判断涨幅。";
-  if (g.prevState === "none") return "上期没有可比样本。";
-  if (g.prevState === "small") return `上期不足 ${VOC_SCENE_MIN} 段，暂不判断涨幅。`;
+  if (g.prevState === "none") return "上一段没有可比样本。";
+  if (g.prevState === "small") return `上一段不足 ${VOC_SCENE_MIN} 段，暂不判断涨幅。`;
   return null;
 }
 
@@ -51,7 +51,7 @@ export function CompareBar({ value, base }: { value: number; base: number | null
   );
 }
 
-/** 本期与前期的日期范围文字 */
+/** 本期与上一段的日期范围文字 */
 export function periodDates(weeks: VocWeek[]) {
   const current = { from: weeks[0].start, to: weekEnd(weeks[weeks.length - 1]) };
   return { current: dateText(current), prior: dateText(compareRange(current)) };
@@ -66,17 +66,17 @@ export function ScenePanel({ insights, weeks, onScene }: { insights: VocInsights
         icon={MapPinnedIcon}
         title="哪类产品在什么场景用"
         description="点场景看买家在这个场景想解决什么问题。"
-        hint={`按同类目中明确提到用途的会话段计算占比。「涨得快」表示占比上升至少 ${VOC_SCENE_RISE_PP} 个百分点；本期该场景、上期该类目均需至少 ${VOC_SCENE_MIN} 段。`}
+        hint={`按同类目中明确提到用途的会话段计算占比。「涨得快」表示占比上升至少 ${VOC_SCENE_RISE_PP} 个百分点；本期该场景、上一段该类目均需至少 ${VOC_SCENE_MIN} 段。`}
       >
         {range && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
             <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-full bg-(--semantic-color-dashboard-pink-solid)" />本期 {range.current}</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="mx-1 h-3 w-0.5 bg-foreground/75" />上期 {range.prior}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="mx-1 h-3 w-0.5 bg-foreground/75" />上一段 {range.prior}</span>
           </div>
         )}
       </PanelHead>
       {groups.length === 0 ? (
-        <VocEmpty icon={QuoteIcon} title="没有明确的使用场景" description={insights.totals.segments ? `这 ${num(insights.totals.segments)} 段买家发言未匹配到明确用途。客服推荐和商品标题不计入。` : "换个时间范围或清除筛选再看。"} />
+        <p className="text-sm text-pretty text-muted-foreground tabular-nums">这 {num(insights.totals.segments)} 段会话里买家没有说出明确的用途。客服推荐和商品标题不计入。</p>
       ) : (
         <>
           <div className={cn("grid grid-cols-1 gap-x-8 gap-y-5", groups.length > 1 && "@2xl:grid-cols-2", groups.length > 2 && groups.length !== 4 && "@5xl:grid-cols-3")}>
@@ -98,13 +98,13 @@ function SceneGroup({ g, onPick }: { g: VocSceneGroup; onPick: (r: VocSceneRow) 
       <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm font-semibold">
         <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         <span className="flex shrink-0 gap-2 text-xs font-normal text-muted-foreground tabular-nums">
-          本期 {num(g.total)} 段{g.prevTotal !== null && ` · 上期 ${num(g.prevTotal)} 段`}
+          本期 {num(g.total)} 段{g.prevTotal !== null && ` · 上一段 ${num(g.prevTotal)} 段`}
         </span>
       </h3>
       <ul className="-mx-2 grid gap-0.5">
         {g.rows.map((r) => (
           <li key={r.scene}>
-            <button type="button" disabled={!r.count} aria-label={`${title} · ${VOC_SCENES[r.scene]}，本期 ${num(r.count)} 段，占 ${share(r.share)}，上期 ${share(r.prevShare)}${r.rising ? "，涨得快" : r.small ? "，样本少" : ""}${r.count ? "，查看买家想解决什么问题" : ""}`}
+            <button type="button" disabled={!r.count} aria-label={`${title} · ${VOC_SCENES[r.scene]}，本期 ${num(r.count)} 段，占 ${share(r.share)}，上一段 ${share(r.prevShare)}${r.rising ? "，涨得快" : r.small ? "，样本少" : ""}${r.count ? "，查看买家想解决什么问题" : ""}`}
               onClick={() => onPick(r)} className="state-layer focus-ring grid w-full gap-2 rounded-md px-2 py-2 text-left">
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <span className="min-w-0 [overflow-wrap:anywhere]">{VOC_SCENES[r.scene]}</span>
@@ -117,7 +117,7 @@ function SceneGroup({ g, onPick }: { g: VocSceneGroup; onPick: (r: VocSceneRow) 
               </span>
               {r.share !== null && <CompareBar value={r.share} base={r.prevShare} />}
               {r.prevShare !== null ? (
-                <span className="text-xs text-muted-foreground tabular-nums">上期 {pct(r.prevShare)} · {num(r.prevCount ?? 0)} 段</span>
+                <span className="text-xs text-muted-foreground tabular-nums">上一段 {pct(r.prevShare)} · {num(r.prevCount ?? 0)} 段</span>
               ) : g.rows.length > 1 && r !== g.rows.at(-1) ? (
                 <span aria-hidden className="hidden h-4 @2xl:block" />
               ) : null}
