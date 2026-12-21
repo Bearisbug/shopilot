@@ -14,6 +14,7 @@ import { oauthRedirectUrl, shopeeApp } from "@/server/platforms/clients";
 import { shopeeAuthUrl } from "@/server/platforms/shopee";
 import { plan } from "@/server/billing/plans";
 import { builtinCategoryId } from "@/server/knowledge/categories";
+import { vocDemo } from "./voc-demo";
 
 if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? "")) {
   console.error("scenario 只允许对本机数据库执行");
@@ -520,6 +521,7 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
   "knowledge-queued-11m": () => stuckKnowledge("queued", 11),
   "knowledge-processing-26m": () => stuckKnowledge("processing", 26),
   "today-board": todayBoard,
+  "voc-demo": vocDemo,
 };
 
 /**

@@ -1,18 +1,21 @@
-// 买家之声每周一推送（FLOW-VOC、REQ-OPS-002）：任务 voc.weekly 每小时跑一次，只在商户当地周一 VOC_PUSH_HOUR 点那一轮推上一周确认的突增；
+// 买家之声每周一推送（FLOW-VOC、REQ-OPS-002、voc2 §7.5）：任务 voc.weekly 每小时跑一次，只在商户当地周一 VOC_PUSH_HOUR 点那一轮判定上一周；
 // voc_push 一商户一周一行，保证只推一次（手动触发 pnpm job voc.weekly 不看时间窗，但同一周仍只推一次）。
-// 站内通知一条突增一条，发给范围内有这条突增的组长与管理员；接了飞书、且管理员打开了「每周一买家之声突增推送」（默认关）时往默认群发一张汇总卡；
-// 确认突增那一格的段交给质检加抽。
+// 判定后按突增、持续偏高、机会建或刷新事项（items.ts）；确认突增的事项新建或由观察升为确认时发站内通知，收件人是管理员和负责店铺与事项有交集的组长，
+// 链接到事项；接了飞书、且管理员打开了「每周一买家之声突增推送」（默认关）时往默认群发一张汇总卡；确认突增那一格的段交给质检加抽；
+// 同一轮回看解决满 2 个整周的事项。每一轮（每小时）都检查确认突增的事项有没有 3 天没人认领。
 // 每月 1 日同一钟点那一轮顺带出上个月的月报（monthly.ts）。
 import { TZDate } from "@date-fns/tz";
 import { and, eq } from "drizzle-orm";
-import { admins, notify } from "@/server/core/notify";
 import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
+import { VOC_TEAM_LABEL } from "@/contracts/voc";
 import { vocSpikeCard } from "@/server/feishu/card";
 import { resolveTarget, sendCard } from "@/server/feishu/deliver";
 import { addFocusSamples } from "@/server/quality/sampling";
+import { completeWeeks } from "./calc";
 import { plusDays } from "./date-period";
-import { vocDigest, type VocDigest } from "./digest";
+import { openItemsByKey } from "./issues";
+import { figure, notifyConfirmed, remindStale, reviewDue, syncItems, weekCandidates, type Candidate } from "./items";
 import { monthlyMerchant } from "./monthly";
 
 /** 商户当地周一几点推 */
@@ -30,64 +33,40 @@ export function isMonthlyHour(tz: string, now: Date): boolean {
   return local.getDate() === 1 && local.getHours() === VOC_PUSH_HOUR;
 }
 
-const figure = (s: VocDigest["spikes"][number]) =>
-  s.rate !== null && s.baseRate !== null ? `${s.rate}‰，前 4 周 ${s.baseRate}‰` : `${s.count} 段，前 4 周平均 ${s.base} 段`;
-
-/** 启用的组长与他们负责的店铺 */
-async function leads(merchantId: string): Promise<Map<string, string[]>> {
-  const rows = await db()
-    .select({ id: schema.membership.id, shopId: schema.membershipShop.shopId })
-    .from(schema.membership)
-    .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, schema.membership.id))
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.role, "lead"), eq(schema.membership.status, "active")));
-  const out = new Map<string, string[]>();
-  for (const r of rows) out.set(r.id, [...(out.get(r.id) ?? []), r.shopId]);
-  return out;
+/**
+ * 一个商户的这一周：已推过返回 null。顺序：判定 → 建或刷新事项 → 周简报 → 站内通知 → 质检加抽 → 飞书卡 → 回看到期的事项。
+ * 同一周只推一次（voc_push）；事项按键去重、同一周重跑不追加
+ */
+export async function pushMerchant(merchant: { id: string; timezone: string }, now = new Date()): Promise<{ spikes: number; notified: number; feishu: boolean; items: number; reviewed: number } | null> {
+  const scope = { merchantId: merchant.id, tz: merchant.timezone, shopIds: null };
+  const monday = completeWeeks(merchant.timezone, 1, now)[0].start;
+  const [row] = await db().insert(schema.vocPush).values({ merchantId: merchant.id, week: monday, spikes: [] }).onConflictDoNothing().returning({ week: schema.vocPush.week });
+  if (!row) return null;
+  const candidates = await weekCandidates(scope, monday, now);
+  const confirmed = candidates.filter((c) => c.kind === "spike" && c.state === "confirm");
+  await db()
+    .update(schema.vocPush)
+    .set({ spikes: confirmed.map((c) => c.key) })
+    .where(and(eq(schema.vocPush.merchantId, merchant.id), eq(schema.vocPush.week, monday)));
+  const fresh = await syncItems(merchant.id, monday, candidates, now);
+  await enqueueWeekBrief(merchant.id, monday);
+  const notified = await notifyConfirmed(merchant.id, monday, fresh);
+  // 质检加抽：只用来找问题、不算合格率；每商户每周的上限由质检那边控制，超出的段跳过
+  for (const c of confirmed) await addFocusSamples(merchant.id, c.segments.map((s) => s.id), `买家之声确认突增 ${monday}`);
+  const feishu = await pushFeishu(merchant.id, monday, confirmed);
+  const reviewed = await reviewDue(merchant, now);
+  return { spikes: confirmed.length, notified, feishu, items: candidates.length, reviewed };
 }
 
-/** 一个商户的这一周：已推过返回 null */
-export async function pushMerchant(merchant: { id: string; timezone: string }, now = new Date()): Promise<{ spikes: number; notified: number; feishu: boolean } | null> {
-  const all = await vocDigest({ merchantId: merchant.id, tz: merchant.timezone, shopIds: null }, now, true);
-  const confirmed = all.spikes.filter((s) => s.state === "confirm");
-  const [row] = await db()
-    .insert(schema.vocPush)
-    .values({ merchantId: merchant.id, week: all.week.start, spikes: confirmed.map((s) => s.key) })
-    .onConflictDoNothing()
-    .returning({ week: schema.vocPush.week });
-  if (!row) return null;
-  if (!confirmed.length) return { spikes: 0, notified: 0, feishu: false };
-
-  // 收件人：管理员看全部；组长按自己负责的店铺重算，只收自己范围里也确认的那几条
-  const recipients = new Map<string, string[]>(confirmed.map((s) => [s.key, []]));
-  for (const id of await admins(merchant.id)) for (const s of confirmed) recipients.get(s.key)!.push(id);
-  for (const [id, shopIds] of await leads(merchant.id)) {
-    const mine = await vocDigest({ merchantId: merchant.id, tz: merchant.timezone, shopIds }, now, true);
-    for (const s of mine.spikes) if (s.state === "confirm" && recipients.has(s.key)) recipients.get(s.key)!.push(id);
-  }
-  let notified = 0;
-  for (const s of confirmed) {
-    const ids = recipients.get(s.key)!;
-    notified += ids.length;
-    await notify({
-      merchantId: merchant.id,
-      membershipIds: ids,
-      event: "voc_spike",
-      title: `确认突增：${s.name}`,
-      body: `${all.week.start} 这周 ${figure(s)}，交给${s.team}`,
-      link: s.href,
-      dedupeKey: `voc_spike:${all.week.start}:${s.key}`,
-    });
-  }
-
-  // 质检加抽：只用来找问题、不算合格率；每商户每周的上限由质检那边控制，超出的段跳过
-  for (const s of all.confirmed) await addFocusSamples(merchant.id, all.segmentIds.get(s.key) ?? [], `买家之声确认突增 ${all.week.start}`);
-
-  const feishu = await pushFeishu(merchant.id, all, confirmed);
-  return { spikes: confirmed.length, notified, feishu };
+/** 周简报：brief.ts 的 enqueueBrief（全部店铺范围）接在这里 */
+async function enqueueWeekBrief(merchantId: string, monday: string): Promise<void> {
+  void merchantId;
+  void monday;
 }
 
 /** 接了飞书、打开了每周一突增推送且有默认群时发一张汇总卡；飞书是旁路，出错只记日志 */
-async function pushFeishu(merchantId: string, all: VocDigest, confirmed: VocDigest["spikes"]): Promise<boolean> {
+async function pushFeishu(merchantId: string, monday: string, confirmed: Candidate[]): Promise<boolean> {
+  if (!confirmed.length) return false;
   try {
     const [integration] = await db().select().from(schema.feishuIntegration).where(eq(schema.feishuIntegration.merchantId, merchantId)).limit(1);
     if (!integration || integration.status !== "verified" || !integration.notifyVocWeekly) return false;
@@ -95,13 +74,17 @@ async function pushFeishu(merchantId: string, all: VocDigest, confirmed: VocDige
     if (!target) return false;
     const base = env().APP_BASE_URL.replace(/\/$/, "");
     const url = (href: string) => `${base}${href}${href.includes("?") ? "&" : "?"}m=${merchantId}`;
+    const items = await openItemsByKey({ merchantId, tz: "UTC", shopIds: null });
     await sendCard(
       integration,
       target,
       vocSpikeCard({
-        weekText: `${all.week.start} 至 ${plusDays(all.week.start, 6)} 这周`,
-        spikes: confirmed.map((s) => ({ name: s.name, team: s.team, figure: figure(s), url: url(s.href) })),
-        vocUrl: url(all.href),
+        weekText: `${monday} 至 ${plusDays(monday, 6)} 这周`,
+        spikes: confirmed.map((c) => {
+          const item = items.get(c.key);
+          return { name: c.title, team: VOC_TEAM_LABEL[c.team], figure: figure(c.measure), url: url(item ? `/voc?view=follow&item=${item.id}` : "/voc") };
+        }),
+        vocUrl: url("/voc"),
       }),
     );
     return true;
@@ -128,6 +111,11 @@ export async function vocWeekly(data: Record<string, unknown> = {}, now = new Da
       } catch (e) {
         fail("voc weekly failed", e);
       }
+    }
+    try {
+      await remindStale(m.id, now);
+    } catch (e) {
+      fail("voc stale reminder failed", e);
     }
     if (data.force || isMonthlyHour(m.timezone, now)) {
       try {

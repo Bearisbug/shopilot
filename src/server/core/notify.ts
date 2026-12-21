@@ -18,6 +18,8 @@ const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "u
   agent_autoapply_paused: "usage",
   voc_spike: "voc",
   voc_monthly: "voc",
+  voc_item: "voc",
+  voc_item_stale: "voc",
   quality_rule_hit: "team",
   quality_result: "team",
   quality_ai_issue: "team",

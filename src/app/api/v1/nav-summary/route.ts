@@ -7,7 +7,7 @@ import { qualitySummary } from "@/server/quality/service";
 import { knowledgeBadge } from "@/server/knowledge/badge";
 import { countShopsNeedingAttention } from "@/server/shops/service";
 import { OPEN_STATUSES, visibleTickets } from "@/server/tickets/scope";
-import { cachedSpikeCount } from "@/server/voc/digest";
+import { unclaimedConfirmed } from "@/server/voc/items";
 import { vocScope } from "@/server/voc/service";
 
 // API-NAV-001
@@ -28,8 +28,8 @@ export const GET = route({
     let shopsAttention = 0;
     if (ctx.can("shops.manage")) shopsAttention = await countShopsNeedingAttention(ctx.merchant.id);
     const { todo: qualityTodo } = await qualitySummary(ctx);
-    // 买家之声角标只用缓存，不拖慢侧栏
-    const vocSpikes = ctx.membership.role !== "agent" && ctx.can("dashboard.view") ? cachedSpikeCount(vocScope(ctx)) : undefined;
+    // 买家之声角标：待认领的确认突增事项数（一次计数查询）
+    const vocSpikes = ctx.membership.role !== "agent" && ctx.can("dashboard.view") ? await unclaimedConfirmed(vocScope(ctx)) : undefined;
     return {
       counts,
       ticketsBadge: tb.n,

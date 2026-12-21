@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-21 | v1.8x-voc2a | REQ-OPS-002、ENT-VocItem、ENT-VocItemEvent、ENT-VocTeamContact、ENT-VocAnnotation、API-VOC-001、API-VOC-026、API-VOC-027、API-VOC-028、API-VOC-029、API-VOC-030、API-VOC-031、API-VOC-032、API-VOC-033、API-VOC-034、API-VOC-035、API-NAV-001、API-DASH-008、INV-VOC-001 | 买家之声的数带口径与可靠程度并估影响，突增变成有人跟、会回看的事项 | 功能 |
 | 2026-12-21 | v1.83 | REQ-GUIDE-001、PAGE-GUIDE | 新手指南要真实操作的步目标保持可点、卡片按钮为「先不做」，清单项写明打勾条件 | 界面 |
 | 2026-12-21 | v1.82 | REQ-OPS-003、PAGE-WB | 界面切换加过渡：底部导航与子页按方向交叉淡入，选中标记滑动，加载占位淡出，浮层从触发位置开合 | 界面 |
 | 2026-12-21 | v1.81 | REQ-OPS-003 | 全站版式统一：两级间距、分隔由弱到强、不框套框、属性两三列、次要操作收进更多、+N 与中间省略 | 界面 |
@@ -2470,6 +2471,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | INV-FEISHU-001 | 已废弃，被 INV-FEISHU-003 取代 | 竞态「同一段两次触发同种卡」；字段 feishu_delivery.segment_id | 不测：已废弃 |
 | INV-FEISHU-003 | 同一会话段同种卡只推一次，处理人每次取消认领再推一张待认领卡 | 竞态「同一段两次触发同种卡」；字段 feishu_delivery.seq | TC-FEISHU-006、TC-FEISHU-017 |
 | INV-FEISHU-002 | 飞书 App Secret、机器人地址与签名密钥只以密文存库，接口不返回 | 字段 feishu_integration.app_secret_enc；字段 feishu_target.webhook_enc；API-SET-017 | TC-FEISHU-001、TC-FEISHU-003 |
+| INV-VOC-001 | 问题表任一行用它的键查原话列表，列表里计入的段数等于这一行的段数 | API-VOC-026；REQ-OPS-002 | TC-OPS-095 |
 
 ## 2. 背景 / 目标 / 非目标
 
@@ -2852,7 +2854,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：「其他」的聚类建议按 AI 问题总结做确定性分组，不调模型
 - REQ-OPS-002：管理员确认一组聚类建议后新建为问题类别，之后的提取才会用上
 - REQ-OPS-002：今日看板给组长和管理员看买家之声这周的变化，判定日另列确认突增行
-- REQ-OPS-002：侧栏「买家之声」入口显示最近整周确认的突增条数
+- REQ-OPS-002：侧栏「买家之声」入口显示待认领的确认突增事项数，组长只算和负责店铺有交集的
 - REQ-OPS-002：每周一商户当地 9 点判定上一周，只推送确认的突增，每商户每周只推一次
 - REQ-OPS-002：推送给范围内有这条突增的组长与管理员发站内通知
 - REQ-OPS-002：接了飞书、设了默认群且管理员打开「每周一买家之声突增推送」时，再往默认群发一张汇总卡。这个开关每商户一个，默认关
@@ -2866,6 +2868,26 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：二级、诉求、功能、需求、竞品与问题类别在同一次 AI 调用里抽出。提示词带最近 8 条改过类别或二级的人工纠错当示例
 - REQ-OPS-002：纠错可以改二级，二级必须属于改后的一级。只改一级时二级算「未细分」
 - REQ-OPS-002：提示词升级后，旧段按商户和时间段分批重提取。可停可续，重跑不重复调用 AI，执行前先估算 token 与费用
+- REQ-OPS-002：每个数带口径：本期值、平时（本期前 4 个整周的每周平均，不含已判突增的周）、倍数、去重会话数、95% Wilson 区间。值一律是每周口径，问题率写 ‰，按段数时写每周段数
+- REQ-OPS-002：可靠程度分三档。本期不到 10 段标「样本少」，数字变灰、不标升降、不进首屏；前面没有 4 个整周的数据或平时发货不够时标「算不了」，本期值照给，倍数显示「—」
+- REQ-OPS-002：指标的名称、定义、分子、分母与比较方法只在 `src/contracts/voc-metrics.ts` 写一份，页面弹层、分享脚注、提问的回答脚注都读它
+- REQ-OPS-002：影响按段上对上的订单估算：涉及订单、成交额、售后单（同一订单多条售后记录只算一单）与金额。限定产品时只算对得上这个产品的商品行
+- REQ-OPS-002：金额按 `src/lib/fx-reference.ts` 的参考汇率折人民币，是估算不是损失；表里没有的币种不折、单列。对上订单不足 60% 或涉及订单不足 5 单时金额标「样本少」
+- REQ-OPS-002：影响明细另给比平时多出的售后单（少于平时记 0）、按 SKU 拆的前 10 个、退款或换货诉求的段数；本期结束不足 14 天时提示售后单还会增加
+- REQ-OPS-002：下单少的售前顾虑给少成交估算：满 7 天的段 ×（售前平均下单率 − 这个顾虑的下单率）× 时段内平均每单成交额；没标下单少或样本不够时不估
+- REQ-OPS-002：问题表按类别、产品 × 类别、产品、诉求、市场、店铺六种拆法列行，每行带口径、近 8 周趋势、判定（确认突增、观察中、持续偏高）、影响摘要与未关闭的事项
+- REQ-OPS-002：类别整体和它的各个产品都没突增时，逐个市场判一次，只在一个市场升的记为那个市场的突增（如「泰国站的物流查询」）
+- REQ-OPS-002：持续偏高是不突增、本周问题率排进前 5、不低于同类目其他型号平均的 2 倍且够 10 段的产品 × 类别
+- REQ-OPS-002：原话列表与问题表同一套去重。列表先列计入的段（条数等于点开的那个数），再列同一订单重复问没计数的段，最后列纠错后改到别处的段，后两种带标记
+- REQ-OPS-002：原话列表每段带一句买家原话：有需求或竞品原话时用它，否则取和 AI 问题总结重合最多的买家消息；计入的段默认按代表性排（不同买家、平台、市场优先），可改按时间
+- REQ-OPS-002：每周一判定后，突增（确认与观察）和持续偏高按键建成事项；同一个键只有一件未关闭，再次达到时追加「又达到了」并刷新数字，同一周重跑不追加
+- REQ-OPS-002：事项交给类别的归属团队，带团队对接人；确认突增新建或由观察升为确认时通知管理员与负责店铺有交集的组长，链接到事项
+- REQ-OPS-002：需求、功能、顾虑这类机会只能手动「加入跟进」，不自动建事项
+- REQ-OPS-002：确认突增建的事项 3 个自然日没人认领，提醒管理员一次
+- REQ-OPS-002：事项解决满 2 个完整周后自动回看一次：解决后仍达到突增线算「又升了」，回到处理中并通知；不超过平时 1.2 倍算「回到了平时水平」；其余是「变化不明显」
+- REQ-OPS-002：已解决或已复盘的同一个键再突增时新建一件，并指向之前处理过的那件
+- REQ-OPS-002：管理员、组长可在某天加趋势图标注（可限定产品或市场），标已解决时可顺手加；加的人或管理员能删
+- REQ-OPS-002：出突增专题、分享突增专题时，在对应事项的处理记录里记一条
 - REQ-OPS-003：桌面底栏的当前模块展开分组。手机底栏以图标和名称显示常用入口，其他功能收到更多，分组紧邻当前内容。保留原有地址、账号切换、搜索、通知和权限检查。底栏保留全局搜索，工作台的列表上方也能找买家，页面操作放在标题旁。工作台主区保留会话列表、对话和买家资料。会话头空间不足时先收起头像，保留买家名、店铺名和操作入口。加载完成时，买家信息、认领操作和消息区上沿保持原位。接待时限另起一行时也一样。单栏下，如果操作图标会挤掉店名，先收进「更多操作」。仍然放不下的长名称用省略号标明，点买家信息可查看详情。会话摘要最多两行，超时提示独立于姓名，手机也能看清接待状态与译文预览。窄屏的订单状态和买家之声产品指标分行展示。知识库从接待设置独立，管理操作沿用原权限。无管理权限的成员只读本人可服务站点的已发布问答和经验卡。无效分页参数须提示刷新重试。
 - REQ-OPS-003：工作区导航沿用 Ofcourt 后台的 affectUI 浅彩色板。亮色下用带色的浅底，深色下用对应的暗底。同一模块在底栏、分组和更多菜单中沿用同一色相，以底色和字重标明当前所在位置。待办数与未读提示在两种模式下均清楚可见。系统强制配色时，未读和待办圆点采用系统前景色。底栏、手机分组和展开菜单的键盘焦点都使用清晰的内描边。手机底栏的数字留在对应入口内，超过 99 项时显示「99+」。桌面宽度不足时先把其他模块收进带文字的「更多」，空间允许就保留工作台、工单和订单三个常用入口。「更多」展开时有状态反馈，当前所在的菜单项带勾。屏幕宽度切换到另一种导航布局时，自动关闭原布局的菜单。
 - REQ-OPS-003、REQ-ORD-003：工单和订单页的四项统计使用相同的布局。桌面在标题旁用浅彩图标，手机优先保留数字和完整标题。标题有一行或两行时，同排的数字仍在一条线上。320 像素宽度下，常见的 18 位数字订单号完整显示在一行，较长的编号可以换行，不能截断。
@@ -3133,6 +3155,10 @@ flowchart LR
 | `ENT-VocNeed` | 买家要的功能 | 商户级；提取时按归并键沿用或新建 |
 | `ENT-VocCompetitor` | 竞品 | 商户级；名字归一，其他写法记为别名 |
 | `ENT-IssueReextractRun` | 历史重提取运行 | 商户 × 时间段；游标与计数，可停可续 |
+| `ENT-VocItem` | 买家之声事项 | 商户级；一个问题键同时只有一件未关闭，状态见 §11.22 买家之声事项 |
+| `ENT-VocItemEvent` | 事项处理记录 | 发现、又达到、认领、转交、备注、解决、回看等，随事项删除 |
+| `ENT-VocTeamContact` | 团队对接人 | 商户 × 团队；品牌方那边接这类问题的人 |
+| `ENT-VocAnnotation` | 趋势图标注 | 商户级；某天发生了什么，可限定产品或市场 |
 | `ENT-AssessmentTarget` | 考核目标线 | 商户 × 平台 × 指标：人工首响上限与 12 小时回复率下限 |
 | `ENT-KnowledgeIndex` | 检索服务实例 | 每商户一个，首次入库时创建 |
 | `ENT-KnowledgeCategory` | 资料分类 | 商户级；内置「未分类」 |
@@ -4271,6 +4297,16 @@ erDiagram
 | `API-VOC-023` | `GET /api/v1/voc/subcategories` | REQ-OPS-002 | 同 API-VOC-001，另带 `categoryId`（必填）、可带第几组 `week`；`productId` 是这一格的产品 | 200 这一格的二级拆分 `{ categoryId, now, rows }` | 403 员工无权访问，422 筛选无效或组号超出 | no-store |
 | `API-VOC-024` | `GET /api/v1/voc/monthly` | REQ-OPS-002 | — | 200 已出的月报 `{ items[{ month, createdAt }] }`，新的在前，最多 12 个 | 403 员工无权访问 | no-store |
 | `API-VOC-025` | `GET /api/v1/voc/monthly/{month}` | REQ-OPS-002 | `month` 为 YYYY-MM | 200 月报内容，结构同分享网页 `kind: monthly` | 403 员工无权访问，404 这个月还没出 | no-store |
+| `API-VOC-026` | `GET /api/v1/voc/issues` | REQ-OPS-002 | 同 API-VOC-001，另带拆法 `dim`（category、cell、product、appeal、market、shop，默认 category）与店铺 `shopId`、团队 `team` | 200 `VocIssueList`：时段、平时起止、合计口径与问题行 | 403 员工无权访问，422 筛选无效或店铺不在范围 | no-store |
+| `API-VOC-027` | `GET /api/v1/voc/issues/detail` | REQ-OPS-002 | 同 API-VOC-026，另带行键 `key` | 200 `VocIssueDetail`：这一行、判定过程、同类目对比、拆开看、影响明细、代表原话、标注与事项 | 404 键不存在，422 | no-store |
+| `API-VOC-028` | `GET /api/v1/voc/impact` | REQ-OPS-002 | 同 API-VOC-027 | 200 `VocImpact` | 404 键不存在，422 | no-store |
+| `API-VOC-029` | `GET /api/v1/voc/items` | REQ-OPS-002 | `status`（逗号分隔多个）、`team`、`assignee`（`me` 或成员编号）、`week`（周一） | 200 `{ items, counts }`，counts 按状态计、不受状态筛选 | 403 员工无权访问 | no-store |
+| `API-VOC-030` | `POST /api/v1/voc/items` | REQ-OPS-002 | `{ key, note? }`，键前缀 cat、sub、cell、mcell、need、feature、concern | 201 新事项；同键已有未关闭的返回 200 和那一件 | 404 键指的东西不存在，422 | 新增带幂等键 |
+| `API-VOC-031` | `GET /api/v1/voc/items/{id}` | REQ-OPS-002 | — | 200 事项与处理记录 | 404 不存在或不在范围 | no-store |
+| `API-VOC-032` | `PATCH /api/v1/voc/items/{id}` | REQ-OPS-002 | `{ action }`：claim、assign（带 `assigneeId`）、resolve（带 `resolution`，可带 `annotate`）、dismiss（带 `reason`，其他要 `note`）、reopen、edit（`team`、`contact`） | 200 事项与处理记录 | 403 `code: voc_item_forbidden`，404，409 `code: voc_item_state`，422 缺必填 | 按当前状态守卫 |
+| `API-VOC-033` | `POST /api/v1/voc/items/{id}/notes` | REQ-OPS-002 | `{ text }`（1..500 字） | 201 这条记录 | 404，422 | — |
+| `API-VOC-034` | `GET`、`PUT /api/v1/voc/team-contacts` | REQ-OPS-002 | PUT `{ items[{ team, name, note }] }` | 200 四个团队的对接人 | PUT 403 `code: voc_contact_forbidden` | 整组覆盖 |
+| `API-VOC-035` | `GET`、`POST /api/v1/voc/annotations`，`DELETE /api/v1/voc/annotations/{id}` | REQ-OPS-002 | GET `from`、`to`；POST `{ day, label, productId?, market? }` | 200 `{ items }`；201 新标注；204 | 403 员工或删别人加的（`code: voc_annotation_forbidden`），404，422 | — |
 | `API-KB-029` | `GET /api/v1/knowledge/cards` | REQ-KB-011、REQ-KB-013 | `?status=&stage=&productId=<id>\|none&market=&q=&unseen=1&sample=1&cursor=&limit=`（`q` 匹配标题、调用条件与步骤正文；`unseen=1` 只列 Agent 改过、还没人看过的卡，不限状态；`sample=1` 只列客服确认发布、被抽中的卡，没看过的在前） | `{ items[经验卡视图], counts{ published, archived }, unseenCount, sample{ confirmed, sampled, unseen }, nextCursor }`，按更新时间倒序；`unseenCount` 只数已发布的卡 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-030` | `POST /api/v1/knowledge/cards` | REQ-KB-011 | 卡内容（字段与上限见表下） | 201 `{ card }`（已发布，第 1 版），同步向量化，失败也照常发布；审计 `EVT:knowledge_card_created` | 422 `/errors/validation`（产品或问答不属于本商户、跳转步号不对）；409 `/errors/not-allowed`（`code: card_quota`，满 2,000 张） | 幂等键 |
 | `API-KB-031` | `GET /api/v1/knowledge/cards/{id}` | REQ-KB-011、REQ-KB-014 | — | `{ card, versions[{ version, snapshot, author: member\|agent, memberName, learningTaskId, note, benefits?, retest?, seenByName, seenAt, createdAt }], reviews[{ taskId, createdAt, status, result, reason, version? }] }`，版本倒序最多 50 个，体检记录倒序最多 10 次 | 404 `/errors/not-found` | no-store |
@@ -4718,7 +4754,16 @@ Agent 运行视图（`API-KB-039`）：
 - `API-DASH-008` 给组长与管理员另带 `voc`，含判定周、突增、结构变化最大两类和「其他」占比
 - `API-DASH-008` 的 `voc.judgedToday` 为真时是判定日，日报只列确认突增，每行带直达链接
 - `API-DASH-008` 的 `voc` 还没算出时为 null，页面不显示这一块
-- `API-NAV-001` 给组长与管理员另带 `vocSpikes`，是最近整周确认的突增条数，还没算出时不带
+- `API-DASH-008` 的 `voc` 另带事项摘要 `items`（未关闭数、待认领数）和最该处理的 3 件 `top`，每件带名称、团队、状态与链接
+- 概览与原话列表 `GET /api/v1/voc/segments` 另认 `shopId`、`team`、`categoryId`；`shopId` 不在查看人负责的店铺里时 422，给了就把分母换成这家店的发货
+- 原话列表另认 `appeal`、`subcategoryId`（`none` 是未细分）、`needId`、`featureId`、`attitude`、`competitorId`、`sort`（pick 或 time），返回 `counted`、`duplicates`、`moved`，每段带 `buyerQuote.messageId` 与 `flag`（INV-VOC-001）
+- 单段原文 `GET /api/v1/voc/segments/{id}` 可带 `quote`（列表里那句的消息编号），返回的消息里标 `quoted`
+- **API-VOC-026** 行键：`cat:<类别>`、`sub:<二级>` 或 `sub:<类别>:none`、`cell:<类别>:<产品或 none>`、`mcell:<类别>:<市场>`、`product:<产品或 none>`、`appeal:<诉求>`、`market:<市场>`、`shop:<店铺>`；类别行可带二级子行 `children`
+  - 判定周是时段最后一周；问题率前 5 与持续偏高只在按问题率判时给
+- **API-VOC-027**、**API-VOC-028** 拆开看的平时按本期周数折算；影响的金额带参考汇率日期 `fxAsOf`
+- **API-VOC-029** 至 **API-VOC-033** 组长只看 `shop_ids` 与负责店铺有交集的事项，范围外的一律 404；状态机见 §11.22 买家之声事项，所有流转写审计 `voc_item_*`
+- **API-VOC-030** 事项的数字按最近一个完整周、全部店铺口径定格；need、feature、concern 按近 4 周
+- `API-NAV-001` 给组长与管理员另带 `vocSpikes`，是待认领的确认突增事项数，组长只算和负责店铺有交集的
 - 推送任务调质检的 `addFocusSamples` 把确认突增的会话段交质检加抽，每商户每周最多 20 段，超出的跳过
 - 问题提取调 `getRecentCorrectionsForPrompt(merchantId, 8)` 取最近改过类别、二级或标了不是买家问题的纠错当示例
 
@@ -4761,7 +4806,7 @@ Agent 运行视图（`API-KB-039`）：
 
 ### 质检与买家之声
 
-质检与买家之声用到以下二十张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果和本人的命中。时间按各表列出的业务事件记录。
+质检与买家之声用到以下二十四张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果和本人的命中。时间按各表列出的业务事件记录。
 
 | 记录 | 唯一性与范围 | 保存内容 | 可见范围 |
 | --- | --- | --- | --- |
@@ -4786,6 +4831,10 @@ Agent 运行视图（`API-KB-039`）：
 | 突增专题 voc_spike_report | 商户、判定周、突增键组合唯一 | 类别、产品、负责团队、标题、状态 draft 或 final、建议、定稿快照、生成人的店铺范围、生成人、生成与定稿时间 | 经办团队，定稿内容可经分享对外 |
 | 周推送 voc_push | 商户、判定周组成主键 | 推送时间与推了哪些突增键；有这一行就不再推 | 内部记录 |
 | 月报 voc_monthly | 商户、月份（YYYY-MM）组成主键 | 生成时间；有这一行就不再出、不再通知，内容打开时现算 | 内部记录 |
+| 事项 voc_item | 同一商户同一个键 `key` 只有一件未关闭（部分唯一索引，status 为 new、doing） | 类型 `kind`、判定 `state`、标题、类别、产品、团队、对接人 `contact`、负责人 `assignee_id`、状态、首末周 `first_week`、`last_week`、达到周数 `hit_weeks`、发现时与最近的口径 `found`、`latest`、表格用快照 `snapshot`、涉及店铺 `shop_ids`、突增专题 `report_id`、之前处理过的那件 `previous_id`、又升了 `relapsed`、解决说明与时间、回看结论 `review`、不处理理由 `dismiss`、提醒时间 `stale_notified_at`、建的人 | 经办团队；组长看和负责店铺有交集的 |
+| 事项记录 voc_item_event | 随事项删除，按事项、时间查 | 类型、操作人（系统为空）、`data.text` 与附带字段 | 同事项 |
+| 团队对接人 voc_team_contact | 商户、团队组成主键 | 对接人名字、备注、改的人与时间 | 管理员维护，组长只读 |
+| 趋势标注 voc_annotation | 按商户、日期查 | 日期、标签（≤ 30 字）、产品、市场、加的人 | 经办团队 |
 
 ### 9.1 租户与账号
 
@@ -5286,6 +5335,10 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-VOC-007` | ✓ | 本人 | — | 改建议和定稿限管理员与生成这份专题的组长 |
 | `API-VOC-003` | ✓ | — | — | 改问题类别的归属团队只给管理员，聚类建议确认后新建类别走 `API-DASH-004` |
 | `API-VOC-021`、`API-VOC-022` | ✓ | — | — | `reception.manage`：二级与功能清单只给管理员维护 |
+| `API-VOC-026`、`API-VOC-027`、`API-VOC-028`、`API-VOC-029`、`API-VOC-031`、`API-VOC-033` | ✓ | 范围 | — | `dashboard.view`，组长只算负责店铺、只看有交集的事项 |
+| `API-VOC-030`、`API-VOC-032` | ✓ | 范围 | — | 认领、重新打开组长都能做；转交、解决、不处理、改团队要负责人或管理员 |
+| `API-VOC-034` | ✓ | 只读 | — | 改团队对接人只给管理员 |
+| `API-VOC-035` | ✓ | ✓ | — | 组长、管理员都能加标注；删除限加的人与管理员 |
 | `API-QA-001`、`API-QA-003`、`API-QA-004`、`API-QA-006`、`API-QA-008`、`API-QA-010`、`API-QA-011`、`API-QA-013`、`API-QA-014`、`API-QA-016` | ✓ | 范围 | — | 质检复核只给管理员与组长，在服务里校验；自己被抽中的样本、自己的命中不能自己判 |
 | `API-QA-002`、`API-QA-009` | ✓ | 范围 | 本人 | 员工只看本人已复核的样本与本人的命中 |
 | `API-QA-005`、`API-QA-007`、`API-QA-012`、`API-QA-015` | 本人 | 本人 | 本人 | 本人的结果、已读与异议；底栏计数员工为 0 |
@@ -6002,6 +6055,47 @@ stateDiagram-v2
 | [*] → with_lead | to_lead | 任务进入待审核 且（内容冲突 或 改卡没能自动生效 或 按卡体检 或 找不到确认人） | 确认人为空，写在组长手里的原因 | Worker | 内部任务 `learning.analyze` |
 | with_agent → with_lead | escalate | 操作人是确认人 且 版本一致 且 选了原因 | 清掉确认人，原因写「某某 确认不了：所选原因」；审计 `EVT:learning_escalated` | 确认人 | `API-KB-048` |
 | with_agent → with_lead | timeout | 仍待审核 且 从交出时刻起满 2 个工作日 | 清掉确认人，原因写「某某 超过 2 个工作日没确认，转给组长」；审计 `EVT:learning_escalated` | Worker | 内部任务 `learning.escalate` |
+
+### 11.22 买家之声事项 `ENT-VocItem.status`
+
+同一商户同一个键只有一件 `new` 或 `doing`（部分唯一索引兜底）。need、feature、concern 这三类不自动回看，解决后直接是 `reviewed`。
+
+```mermaid
+stateDiagram-v2
+  [*] --> new : detect
+  [*] --> new : follow
+  new --> doing : claim
+  new --> doing : assign
+  doing --> doing : assign
+  new --> resolved : resolve
+  doing --> resolved : resolve
+  new --> dismissed : dismiss
+  doing --> dismissed : dismiss
+  resolved --> reviewed : review_ok
+  resolved --> doing : relapse
+  resolved --> doing : reopen
+  reviewed --> doing : reopen
+  dismissed --> doing : reopen
+```
+
+迁移表：
+
+| 源 → 目标 | 事件 | 守卫（纯布尔） | 动作（副作用） | 谁触发 | 接口/事件 |
+| --- | --- | --- | --- | --- | --- |
+| [*] → new | detect | 周一判定出突增或持续偏高 且 这个键没有未关闭的事项 | 写发现时口径、快照与之前处理过的那件；确认突增通知管理员和有交集的组长 | Worker | 内部任务 `voc.weekly` |
+| [*] → new | follow | 键指的东西存在 且 没有未关闭的 | 按最近一个完整周定格数字；审计 `voc_item_create` | 管理员、组长 | `API-VOC-030` |
+| new → doing | claim | 操作人是组长或管理员 | 负责人改为操作人 | 管理员、组长 | `API-VOC-032` |
+| new → doing | assign | 操作人是负责人或管理员 且 转给的人是启用的组长或管理员 | 改负责人，通知被转给的人 | 负责人、管理员 | `API-VOC-032` |
+| doing → doing | assign | 同 new → doing assign | 同上 | 负责人、管理员 | `API-VOC-032` |
+| new → resolved | resolve | 操作人是负责人或管理员 且 写了做了什么 | 记解决时间，可顺手加标注；need、feature、concern 直接到 reviewed | 负责人、管理员 | `API-VOC-032` |
+| doing → resolved | resolve | 同 new → resolved resolve | 同上 | 负责人、管理员 | `API-VOC-032` |
+| new → dismissed | dismiss | 操作人是负责人或管理员 且 选了理由（其他要写一句） | 记理由 | 负责人、管理员 | `API-VOC-032` |
+| doing → dismissed | dismiss | 同 new → dismissed dismiss | 同上 | 负责人、管理员 | `API-VOC-032` |
+| resolved → reviewed | review_ok | 解决后满 2 个完整周 且 那两周都没达到突增线 | 写回看结论（回到平时或变化不明显），回到平时时通知负责人 | Worker | 内部任务 `voc.weekly` |
+| resolved → doing | relapse | 解决后满 2 个完整周 且 任一周达到突增线 | 标又升了，通知负责人和管理员 | Worker | 内部任务 `voc.weekly` |
+| resolved → doing | reopen | 操作人是组长或管理员 且 同键没有别的未关闭事项 | 负责人为空时改为操作人 | 管理员、组长 | `API-VOC-032` |
+| reviewed → doing | reopen | 同 resolved → doing reopen | 同上 | 管理员、组长 | `API-VOC-032` |
+| dismissed → doing | reopen | 同 resolved → doing reopen | 同上 | 管理员、组长 | `API-VOC-032` |
 
 ## 12. 关键流程时序
 

@@ -26,6 +26,8 @@ import type { IssueFacets } from "../../contracts/issues";
 import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
 import type { ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
 import type { QuickReplyVariant } from "../../contracts/reception";
+import type { VocTrendPoint } from "../../contracts/voc";
+import type { VocImpactLite, VocMeasure, VocQuoteRef } from "../../contracts/voc-v2";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const id = () => uuid("id").primaryKey().$defaultFn(() => uuidv7());
@@ -2118,4 +2120,101 @@ export const issueReextractRun = pgTable(
     finishedAt: ts("finished_at"),
   },
   (t) => [index("issue_reextract_run_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+/** 事项里定格的数：found 发现那周、latest 最近一次达到或刷新时（全部店铺口径，同 VocMeasure） */
+export type VocItemMeasure = VocMeasure;
+/** 事项最近一次刷新时的影响、趋势与一句原话（跟进列表直接读，不重算） */
+export type VocItemSnapshot = { impact: VocImpactLite | null; trend: VocTrendPoint[]; quote: VocQuoteRef | null };
+
+/**
+ * 买家之声事项（voc2 §7.5）：把突增、持续偏高、机会变成有主人、有状态、有结局的一件事。
+ * key 同分析表的行键（cat: / sub: / cell: / mcell: / need: / feature: / concern:），同一商户同一个键只有一件未关闭（new、doing）。
+ * shop_ids 是发现时有这类会话的店铺：组长只看和自己负责店铺有交集的事项
+ */
+export const vocItem = pgTable(
+  "voc_item",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    key: text("key").notNull(),
+    kind: text("kind", { enum: ["spike", "high", "need", "feature", "concern", "manual"] }).notNull(),
+    categoryId: uuid("category_id").references(() => issueCategory.id, { onDelete: "set null" }),
+    productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    team: text("team", { enum: ["product", "market", "ops", "cs"] }).notNull(),
+    contact: text("contact"),
+    assigneeId: uuid("assignee_id").references(() => membership.id, { onDelete: "set null" }),
+    status: text("status", { enum: ["new", "doing", "resolved", "reviewed", "dismissed"] }).notNull().default("new"),
+    state: text("state", { enum: ["confirm", "observe", "high", "chance"] }),
+    firstWeek: date("first_week", { mode: "string" }).notNull(),
+    lastWeek: date("last_week", { mode: "string" }).notNull(),
+    hitWeeks: integer("hit_weeks").notNull().default(1),
+    found: jsonb("found").$type<VocItemMeasure>().notNull(),
+    latest: jsonb("latest").$type<VocItemMeasure>().notNull(),
+    snapshot: jsonb("snapshot").$type<VocItemSnapshot>(),
+    shopIds: uuid("shop_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    reportId: uuid("report_id").references(() => vocSpikeReport.id, { onDelete: "set null" }),
+    previousId: uuid("previous_id").references((): AnyPgColumn => vocItem.id, { onDelete: "set null" }),
+    relapsed: boolean("relapsed").notNull().default(false),
+    resolution: text("resolution"),
+    resolvedAt: ts("resolved_at"),
+    review: jsonb("review").$type<{ result: "effective" | "relapsed" | "unclear"; before: number | null; after: number | null; base: number | null; at: string }>(),
+    dismiss: jsonb("dismiss").$type<{ reason: "normal" | "campaign" | "mislabel" | "other"; note: string | null }>(),
+    staleNotifiedAt: ts("stale_notified_at"),
+    createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("voc_item_open_uq").on(t.merchantId, t.key).where(sql`status in ('new', 'doing')`),
+    index("voc_item_merchant_status_idx").on(t.merchantId, t.status, t.updatedAt),
+  ],
+);
+
+/** 事项的处理记录：发现、又达到、升级、认领、转人、改团队、备注、出专题、分享、解决、不处理、重新打开、回看、提醒 */
+export const vocItemEvent = pgTable(
+  "voc_item_event",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => vocItem.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    by: uuid("by").references(() => membership.id, { onDelete: "set null" }),
+    data: jsonb("data").$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("voc_item_event_item_idx").on(t.itemId, t.createdAt)],
+);
+
+/** 各团队在品牌方那边的对接人：管理员维护，新事项的对接人默认取它 */
+export const vocTeamContact = pgTable(
+  "voc_team_contact",
+  {
+    merchantId: merchantRef(),
+    team: text("team", { enum: ["product", "market", "ops", "cs"] }).notNull(),
+    name: text("name"),
+    note: text("note"),
+    updatedBy: uuid("updated_by").references(() => membership.id, { onDelete: "set null" }),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.team] })],
+);
+
+/** 趋势图标注：某一天发生了什么（发版、大促），可限定产品或市场；所有趋势图在那一周画竖虚线 */
+export const vocAnnotation = pgTable(
+  "voc_annotation",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    day: date("day", { mode: "string" }).notNull(),
+    label: text("label").notNull(),
+    productId: uuid("product_id").references(() => product.id, { onDelete: "cascade" }),
+    market: text("market"),
+    createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("voc_annotation_merchant_day_idx").on(t.merchantId, t.day)],
 );

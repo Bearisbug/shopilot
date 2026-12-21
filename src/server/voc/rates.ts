@@ -127,7 +127,21 @@ export type SpikeInput = {
 
 const ratioOf = (value: number | null, base: number | null) => (value === null || base === null || base <= 0 ? null : round1(value / base));
 
-function spikeOf(s: CellSeries, w: number, weeks: VocWeek[], peerRates: Array<number | null> | null) {
+/** 判定过程：基线用到的 4 周（excluded = 那周按它自己的基线已判突增、不进平时），连续达到几周（含判定那周） */
+export function whyOf(s: CellSeries, w: number, weeks: VocWeek[], basis: "rate" | "count"): NonNullable<VocSpike["why"]> {
+  const v = valuesOf(s, basis);
+  const baseWeeks: NonNullable<VocSpike["why"]>["baseWeeks"] = [];
+  for (let x = w - VOC_SPIKE.baseline; x < w; x++) {
+    if (x < 0) continue;
+    const value = v[x];
+    baseWeeks.push({ start: weeks[x].start, value: value === null ? null : round1(value), excluded: value !== null && over(value, plainBase(v, x), s.counts[x]) });
+  }
+  let run = 0;
+  while (w - run >= 0 && hitAt(v, s.counts, w - run)) run++;
+  return { baseWeeks, run };
+}
+
+export function spikeOf(s: CellSeries, w: number, weeks: VocWeek[], peerRates: Array<number | null> | null) {
   const state = stateAt(s, w);
   if (!state) return null;
   const basis = basisOf(s, w);
@@ -146,6 +160,7 @@ function spikeOf(s: CellSeries, w: number, weeks: VocWeek[], peerRates: Array<nu
     ratio: basis === "rate" ? ratioOf(rate, rateBase) : ratioOf(s.counts[w], countBase),
     handoff: s.counts[w] > 0 ? { now: s.handoff[w] / s.counts[w], base: prev > 0 ? prevHandoff / prev : null } : null,
     trend: trendOf(s, weeks, w, basis, peerRates),
+    why: whyOf(s, w, weeks, basis),
   };
 }
 

@@ -101,7 +101,7 @@ export const day = z
   .refine((d) => vocDays(d, d) === 1, "没有这一天");
 /** 自选起止日：两端一起给，按商户当地日历含首尾，不超过 VOC_MAX_DAYS 天；「不晚于今天」要按商户时区判断，在服务里查 */
 const dates = { from: day.optional(), to: day.optional() };
-function checkDates(v: { from?: string; to?: string }, ctx: z.RefinementCtx) {
+export function checkDates(v: { from?: string; to?: string }, ctx: z.RefinementCtx) {
   if ((v.from === undefined) !== (v.to === undefined)) {
     ctx.addIssue({ code: "custom", path: [v.from === undefined ? "from" : "to"], message: "开始日和结束日要一起选" });
     return;

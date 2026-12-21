@@ -4,6 +4,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { VocQuote } from "@/contracts/voc";
 import { db, schema } from "@/server/db/client";
+import { tokens } from "./clusters";
 import type { Labeled, VocScope } from "./service";
 
 const M = schema.message;
@@ -115,4 +116,56 @@ export async function maskedQuotes(scope: VocScope, segs: Labeled[], n: number):
     const translation = q.translation && q.translation !== q.text ? clip(maskText(q.translation, known)) : null;
     return { text: clip(maskText(q.text, known)), translation, platform: s.platform, market: s.market, date: s.day };
   });
+}
+
+export type BuyerQuote = { messageId: string | null; text: string; translation: string | null };
+
+/**
+ * 列表与详情里每段显示的那句买家原话（voc2 §7.3，确定性，不调模型）：
+ * 段里有需求或竞品的原话（preferred）时用它，并标到包含它的那条买家消息；否则取和 AI 问题总结重合字最多的买家文字消息（原文或译文任一）；
+ * 都不重合时取第一条不少于 MIN_CHARS 个字的买家消息。登录后的页面用，不遮蔽
+ */
+export async function buyerQuotes(scope: VocScope, segs: Array<Pick<Labeled, "id" | "summary">>, preferred: Map<string, string> = new Map()): Promise<Map<string, BuyerQuote>> {
+  const out = new Map<string, BuyerQuote>();
+  if (!segs.length) return out;
+  const msgs = await db()
+    .select({ id: M.id, segmentId: M.segmentId, text: M.text, translation: M.translation })
+    .from(M)
+    .where(and(eq(M.merchantId, scope.merchantId), inArray(M.segmentId, segs.map((s) => s.id)), eq(M.senderRole, "buyer"), eq(M.type, "text")))
+    .orderBy(asc(M.sentAt), asc(M.id));
+  const bySeg = new Map<string, Array<{ id: string; text: string; translation: string | null }>>();
+  for (const m of msgs) {
+    const text = m.text?.trim();
+    if (!m.segmentId || !text) continue;
+    bySeg.set(m.segmentId, [...(bySeg.get(m.segmentId) ?? []), { id: m.id, text, translation: m.translation?.trim() || null }]);
+  }
+  for (const s of segs) {
+    const list = bySeg.get(s.id) ?? [];
+    const want = preferred.get(s.id)?.trim();
+    if (want) {
+      const hit = list.find((m) => m.text.includes(want) || want.includes(m.text));
+      out.set(s.id, hit ? { messageId: hit.id, text: clip(hit.text), translation: hit.translation } : { messageId: null, text: clip(want), translation: null });
+      continue;
+    }
+    const goal = tokens(s.summary ?? "");
+    let best: (typeof list)[number] | undefined;
+    let bestScore = 0;
+    for (const m of list) {
+      const score = Math.max(overlap(goal, tokens(m.text)), m.translation ? overlap(goal, tokens(m.translation)) : 0);
+      if (score > bestScore) {
+        best = m;
+        bestScore = score;
+      }
+    }
+    best ??= list.find((m) => [...m.text].length >= MIN_CHARS);
+    if (best) out.set(s.id, { messageId: best.id, text: clip(best.text), translation: best.translation });
+  }
+  return out;
+}
+
+/** 两组记号的重合个数 */
+function overlap(a: Set<string>, b: Set<string>): number {
+  let n = 0;
+  for (const x of a) if (b.has(x)) n++;
+  return n;
 }

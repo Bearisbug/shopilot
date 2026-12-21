@@ -372,7 +372,7 @@ function ticketsClause(due6h: number, overdue: number): Part[] {
 
 /** 今日看板的「买家之声这周的变化」：只给页面要的字段 */
 function todayVoc(d: VocDigest): TodayVoc {
-  return { week: d.week, judgedToday: d.judgedToday, spikes: d.spikes, structure: d.structure, other: d.other, href: d.href };
+  return { week: d.week, judgedToday: d.judgedToday, spikes: d.spikes, structure: d.structure, other: d.other, href: d.href, ...(d.items && { items: d.items }), ...(d.top && { top: d.top }) };
 }
 
 /** 判定那周之后的周一，日报加一行确认突增：交给谁、问题率与前 4 周（按段数判的写段数） */
