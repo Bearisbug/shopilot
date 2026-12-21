@@ -11,6 +11,7 @@ import {
   TIKTOK_SELLER_RESPOND_SEC,
 } from "../fixtures";
 import { nowSec, toSec } from "../http";
+import { mockProductImageUrl } from "../images";
 import { digits, shopeeBuyerId, shopeeConversationId, shopeeReturnSn, shopeeTrackingNo, shopeeOrderSn, tiktokLineItemId, tiktokOrderId, tiktokReturnId, tiktokTrackingNo } from "../ids";
 import { applyOrderStatus, logisticsException, nextStatus, orderTotals, SHOPEE_PRE_SHIP, TIKTOK_PRE_SHIP } from "../orders";
 import { resendPush, runPushes, type PendingPush } from "../push";
@@ -94,6 +95,25 @@ async function buyerImage(input: { conversationId: string; file: { name: string;
     { url, width: stored.width, height: stored.height },
   );
   return done("买家图片已发出", pushes);
+}
+
+const ThreadInput = z.object({ conversationId: z.string().min(1) });
+
+/** 买家发一个表情：用现画的占位图当表情图 */
+async function buyerSticker(input: unknown): Promise<SimActionResult> {
+  const { thread, shop } = await getThread(ThreadInput.parse(input).conversationId);
+  const url = mockProductImageUrl("sticker");
+  const { pushes } = await buyerSay(thread, shop, "sticker", { url, thumb_width: 200, thumb_height: 200 }, "EMOTICONS", { url, width: 200, height: 200 });
+  return done("买家表情已发出", pushes);
+}
+
+/** 买家发一段视频：只有封面，视频地址不指向真实文件，在工作台里播不了 */
+async function buyerVideo(input: unknown): Promise<SimActionResult> {
+  const { thread, shop } = await getThread(ThreadInput.parse(input).conversationId);
+  const cover = mockProductImageUrl("video-cover");
+  const url = cover.replace(/\.svg$/, ".mp4");
+  const { pushes } = await buyerSay(thread, shop, "video", { video_url: url, thumb_url: cover, thumb_width: 720, thumb_height: 1280, duration_seconds: 12 }, "VIDEO", { url, cover, width: 720, height: 1280, duration: "12" });
+  return done("买家视频已发出", pushes);
 }
 
 const BackendReplyInput = z.object({ conversationId: z.string().min(1), text: z.string().trim().max(2000).optional(), auto: z.boolean().optional() });
@@ -475,6 +495,8 @@ export const SIM_ACTIONS = [
   "buyer_image",
   "buyer_order_card",
   "buyer_product_card",
+  "buyer_sticker",
+  "buyer_video",
   "create_buyer",
   "create_order",
   "advance_order",
@@ -500,6 +522,10 @@ export async function runSimAction(action: SimAction, input: unknown): Promise<S
         return await buyerOrderCard(input);
       case "buyer_product_card":
         return await buyerProductCard(input);
+      case "buyer_sticker":
+        return await buyerSticker(input);
+      case "buyer_video":
+        return await buyerVideo(input);
       case "create_buyer":
         return await createBuyer(input);
       case "create_order":

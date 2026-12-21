@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BotIcon, ImageIcon, MessageSquareIcon, PackageIcon, ReceiptTextIcon, SendIcon, ShoppingBagIcon, TicketIcon, TruckIcon, UploadIcon } from "lucide-react";
+import { BotIcon, ImageIcon, MessageSquareIcon, PackageIcon, ReceiptTextIcon, SendIcon, ShoppingBagIcon, SmileIcon, TicketIcon, TruckIcon, UploadIcon, VideoIcon } from "lucide-react";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -202,6 +202,14 @@ function Composer({ shop, thread, data }: { shop: SimShop; thread: SimThread; da
         <ActButton actKey="buyer_image_sample" action="buyer_image" body={{ conversationId }}>
           <ImageIcon />
           示例图片
+        </ActButton>
+        <ActButton actKey="buyer_sticker" action="buyer_sticker" body={{ conversationId }}>
+          <SmileIcon />
+          表情
+        </ActButton>
+        <ActButton actKey="buyer_video" action="buyer_video" body={{ conversationId }}>
+          <VideoIcon />
+          视频
         </ActButton>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
         {data.orders.length > 0 ? (
