@@ -21,6 +21,10 @@ export const ASSISTANT_LIMIT = {
   toolCalls: 6,
   /** 每个工具结果给模型看的最多几个字 */
   toolResultChars: 3000,
+  /** read_data 的结果给模型看的最多几个字；其中列表最多几条、每段文字最多几个字 */
+  dataResultChars: 6000,
+  dataRows: 10,
+  dataTextChars: 160,
   /** 每次回答最多输出的 token */
   answerTokens: 900,
   /** 历史列表最多几段对话 */

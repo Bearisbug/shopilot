@@ -73,15 +73,15 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     await pool().end();
   });
 
-  it("工具按角色挑：员工能查知识库问答、没有买家之声，管理员五个都有，全部只读", () => {
+  it("工具按角色挑：员工能查知识库问答、没有买家之声，管理员六个都有，全部只读", () => {
     const names = (ctx: Ctx) => assistantTools(ctx, { params: {} }).map((t) => t.name);
-    expect(names(s.agent)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge"]);
-    expect(names(s.lead)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc"]);
-    expect(names(s.admin)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc"]);
+    expect(names(s.agent)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "read_data"]);
+    expect(names(s.lead)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data"]);
+    expect(names(s.admin)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data"]);
     expect(assistantTools(s.admin, { params: {} }).every((t) => t.tier === "read")).toBe(true);
   });
 
-  it("这次给的工具：通用的搜索加当前页面相关的，顺序固定", () => {
+  it("当前页面优先用的工具（写进位置行）：通用的搜索加当前页面相关的，顺序固定", () => {
     const names = (ctx: Ctx, path: string) => toolsForPage(assistantTools(ctx, { params: {} }), path).map((t) => t.name);
     expect(names(s.lead, "/voc?weeks=4")).toEqual(["search", "find_orders", "ask_voc"]);
     expect(names(s.lead, `/wb/${convId}`)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge"]);
@@ -90,7 +90,23 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     expect(names(s.admin, "/settings")).toEqual(["search", "read_conversation", "find_orders"]);
   });
 
-  it("同一角色两次请求：系统提示逐字相同，同类页面工具清单也相同；位置行在最后一条，对象名按权限查", async () => {
+  it("交给模型的工具是成员能用的全部，换页面不变；看板页的位置行带上这页的数据项", async () => {
+    const at = (ctx: Ctx, path: string, name: string) => assistantRequest(ctx, { path, name, text: "", params: {} }, [], "问", new Date("2026-12-21T03:00:00Z"));
+    const dash = await at(s.admin, "/dashboard", "看板");
+    const team = await at(s.admin, "/team", "团队与权限");
+    expect(dash.specs.map((t) => t.name)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data"]);
+    expect(JSON.stringify(dash.specs)).toBe(JSON.stringify(team.specs));
+    const last = dash.messages.at(-1)!.content as string;
+    expect(last).toContain("；这页的数据项：dashboard、dashboard_platform、dashboard_trend、dashboard_people、dashboard_issues");
+    expect(last).toContain("（这次没有带上页面文字）");
+    expect(team.messages.at(-1)!.content as string).toContain("；这页的数据项：members");
+    // 员工在看板页：没有这页的数据项，工具说明里也不列看板
+    const agent = await at(s.agent, "/dashboard", "看板");
+    expect(agent.messages.at(-1)!.content as string).not.toContain("这页的数据项");
+    expect(agent.specs.find((t) => t.name === "read_data")!.description).not.toContain("- dashboard：");
+  });
+
+  it("同一角色两次请求：系统提示逐字相同，工具清单也相同；位置行在最后一条，对象名按权限查", async () => {
     const wb = (id: string) => ({ path: `/wb/${id}`, name: "工作台", tab: "我的", text: "买家：在吗", params: { wb: id, shop: "x" } });
     const a = await assistantRequest(s.lead, wb(convId), [], "这位买家要什么", new Date("2026-12-21T03:00:00Z"));
     const b = await assistantRequest(s.lead, { ...page(), path: "/wb" }, [{ question: "前一个问题", pageName: "订单", answer: "前一个回答" }], "另一个问题", new Date("2026-12-22T03:00:00Z"));
@@ -159,6 +175,25 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     expect(r.end).toMatchObject({ type: "done" });
   });
 
+  it("读数据：管理员在看板页问平台口径，读到各店的回复率；页面没带上时照样读得到", async () => {
+    const r = await ask(s.admin, "四个店铺的平台口径怎么样", { page: page("", "/dashboard", "看板") });
+    expect(r.events.find((e) => e.type === "tool" && e.status === "done")).toMatchObject({ name: "read_data", label: "读数据", note: "看板 · 平台口径" });
+    expect(r.text).toContain("店铺甲 MY");
+    expect(r.text).toContain("回复率");
+    // 没点名哪项数据：读这页的第一个数据项
+    const page2 = await ask(s.admin, "这页的数据怎么样", { page: page("", "/team", "团队与权限") });
+    expect(page2.events.find((e) => e.type === "tool" && e.status === "done")).toMatchObject({ name: "read_data", note: "团队成员" });
+  });
+
+  it("读数据：员工问店铺连接状态，被拒绝，步骤记成没成功，回答里没有店铺数据", async () => {
+    const r = await ask(s.agent, "店铺的连接状态怎么样");
+    expect(r.events.find((e) => e.type === "tool" && e.status !== "running")).toMatchObject({ name: "read_data", status: "error", note: "没有权限" });
+    expect(r.text).toContain("看不到「店铺与连接」");
+    expect(r.text).not.toContain("店铺乙 TH");
+    const chat = await getChat(s.agent, r.start!.chatId);
+    expect(chat.messages[1].tools).toEqual([{ name: "read_data", label: "读数据", note: "没有权限", ok: false }]);
+  });
+
   it("模型出错：给友好提示，不算次数", async () => {
     const before = (await quotaOf(s.admin)).member.used;
     const r = await ask(s.admin, "替身出错");
@@ -209,7 +244,7 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     expect(await problemOf(getChat(s.agent, id))).toMatchObject({ status: 404 });
     const { deleted } = await deleteAllChats(s.agent);
     expect(deleted).toBe(mine.items.length - 1);
-    expect(mine.items).toHaveLength(3);
+    expect(mine.items).toHaveLength(4);
     expect((await listChats(s.agent)).items).toEqual([]);
     // 用量记录不随对话删除
     expect((await quotaOf(s.agent)).member.used).toBeGreaterThan(0);

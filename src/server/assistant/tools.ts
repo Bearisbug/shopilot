@@ -11,6 +11,7 @@ import { listQa } from "@/server/knowledge/qa";
 import { listOrders, orderDetail } from "@/server/orders/service";
 import { search } from "@/server/search/service";
 import { askVoc } from "@/server/voc/ask";
+import { catalogText, DATA_ITEMS, readData } from "./catalog";
 import { linksIn } from "./links";
 
 const clip = (s: string | null | undefined, n: number) => {
@@ -19,9 +20,9 @@ const clip = (s: string | null | undefined, n: number) => {
 };
 
 /** 工具结果给模型看的文字：JSON 截到上限 */
-export function toolText(result: unknown): string {
+export function toolText(result: unknown, limit: number = ASSISTANT_LIMIT.toolResultChars): string {
   const s = typeof result === "string" ? result : JSON.stringify(result);
-  return clip(s, ASSISTANT_LIMIT.toolResultChars);
+  return clip(s, limit);
 }
 
 /** 交给模型的结果里不放枚举值，换成页面上的叫法，免得回答里冒出 to_ship、awaiting_human 这类字段值 */
@@ -38,6 +39,7 @@ export const TOOL_LABELS: Record<string, string> = {
   find_orders: "查订单",
   search_knowledge: "查知识库问答",
   ask_voc: "查买家之声",
+  read_data: "读数据",
 };
 
 /** VOC 提问能读的页面上下文（买家之声页地址里的筛选） */
@@ -169,10 +171,37 @@ export function assistantTools(ctx: MemberContext, page: { params: Record<string
         },
       }),
     );
+  tools.push(
+    defineTool({
+      name: "read_data",
+      description: `读 Shopilot 里提问人在页面上能看到的数据：从下面的目录里选一项（item），按那一项写的参数给 params。读到的和他打开对应页面看到的一样，按他的角色和负责店铺算；只读。\n${catalogText(ctx)}`,
+      tier: "read",
+      input: {
+        item: z.enum([...DATA_ITEMS.keys()] as [string, ...string[]]).describe("数据项的名字，从目录里选"),
+        params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("这一项的参数，名字和取值按目录里写的；没有参数就不传"),
+      },
+      max: 4,
+      run: async ({ item, params }) => {
+        const r = await readData(ctx, item, Object.fromEntries(Object.entries(params ?? {}).map(([k, v]) => [k, String(v)])));
+        if (!r.ok) throw new ToolRefusal(r.text, r.note);
+        return { result: r.result, note: r.note };
+      },
+    }),
+  );
   return tools;
 }
 
-/** 每类页面优先给的工具；search 每页都给。不在表里的页面给订单与会话两样 */
+/** 工具照常执行了、但结果是一句给模型的说明（没权限、参数不对、没找到）：原样交给模型，步骤记成没成功 */
+export class ToolRefusal extends Error {
+  constructor(
+    message: string,
+    readonly note: string,
+  ) {
+    super(message);
+  }
+}
+
+/** 每类页面优先用的专用工具（写进位置行）；search 每页都算。不在表里的页面是订单与会话两样 */
 const PAGE_TOOLS: Array<[RegExp, string[]]> = [
   [/^\/wb(\/|$|\?)/, ["read_conversation", "find_orders", "search_knowledge"]],
   [/^\/(orders|tickets)(\/|$|\?)/, ["find_orders", "read_conversation"]],
@@ -182,7 +211,10 @@ const PAGE_TOOLS: Array<[RegExp, string[]]> = [
 ];
 const OTHER_PAGE_TOOLS = ["find_orders", "read_conversation"];
 
-/** 这次请求给模型的工具：成员有权限的工具里，只留通用的 search 和当前页面相关的；顺序固定，同一角色同一类页面的工具清单逐字相同 */
+/**
+ * 当前页面优先用的工具：成员有权限的工具里，通用的 search 加上和这类页面相关的。只用来写位置行；
+ * 交给模型的工具清单是成员有权限的全部工具，同一角色在哪个页面都逐字相同（在任何页面都能查任何他看得到的数据，也不因换页丢前缀缓存）
+ */
 export function toolsForPage(all: AgentTool[], path: string): AgentTool[] {
   const want = new Set(["search", ...(PAGE_TOOLS.find(([re]) => re.test(path))?.[1] ?? OTHER_PAGE_TOOLS)]);
   return all.filter((t) => want.has(t.name));
@@ -203,8 +235,9 @@ export async function runTool(t: AgentTool, rawArgs: string) {
   if (!parsed.success) return { ok: false as const, text: `参数不对：${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("；")}`, note: "参数不对", links: [] };
   try {
     const out = await t.run(parsed.data);
-    return { ok: true as const, text: toolText(out.result), note: out.note, links: linksIn(out.result) };
+    return { ok: true as const, text: toolText(out.result, t.name === "read_data" ? ASSISTANT_LIMIT.dataResultChars : undefined), note: out.note, links: linksIn(out.result) };
   } catch (err) {
+    if (err instanceof ToolRefusal) return { ok: false as const, text: err.message, note: err.note, links: [] };
     const msg = err instanceof Error ? err.message : String(err);
     const notFound = /not.found|没有这个|不存在/i.test(msg) || (err as { status?: number }).status === 404;
     return { ok: false as const, text: notFound ? "没找到，或者你看不到这条" : `出错：${clip(msg, 120)}`, note: notFound ? "没找到" : "出错", links: [] };

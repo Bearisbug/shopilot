@@ -170,8 +170,33 @@ function toResponse(result: unknown): Response {
   return json(result ?? { ok: true });
 }
 
-export function route<B = undefined, Q = undefined>(opts: MemberRoute<B, Q> | SessionRoute<B, Q> | PublicRoute<B, Q>) {
-  return async (req: Request, nctx: NextCtx): Promise<Response> => {
+/** 成员缺的第一项权限；都有时为 undefined */
+function deniedPerm(perm: Permission | Permission[] | undefined, ctx: MemberContext): Permission | undefined {
+  const perms = perm === undefined ? [] : Array.isArray(perm) ? perm : [perm];
+  return perms.find((p) => !ctx.can(p));
+}
+
+const permProblem = (denied: Permission) => new Problem(denied.endsWith(".owner") ? "owner-only" : "forbidden", { detail: "当前角色没有这个操作的权限。", code: denied });
+
+/** route() 返回的处理函数带着自己的定义（鉴权方式、权限、查询参数结构、处理函数），invokeRoute 用它在进程内执行 */
+export type RouteSpec = { auth: "member" | "session" | "public"; perm?: Permission | Permission[]; query?: ZodType<unknown>; handler: (a: never) => Promise<unknown> };
+export type RouteHandler = ((req: Request, nctx: NextCtx) => Promise<Response>) & { spec: RouteSpec };
+
+/**
+ * 在进程内以给定成员的身份执行一个成员路由（悬浮助手的数据目录用）：权限、查询参数校验和处理函数都是路由自己的那一套，
+ * 所以读到的和这位成员从页面上请求这个接口读到的一样。不经 HTTP，不限流，被拒绝时不写审计。
+ */
+export async function invokeRoute(handler: RouteHandler, ctx: MemberContext, input: { query?: Record<string, string>; params?: Record<string, string> } = {}): Promise<unknown> {
+  const spec = handler.spec;
+  if (spec.auth !== "member") throw new Error("invokeRoute 只能执行成员路由");
+  const denied = deniedPerm(spec.perm, ctx);
+  if (denied) throw permProblem(denied);
+  const query = spec.query ? spec.query.parse(input.query ?? {}) : undefined;
+  return (spec.handler as (a: unknown) => Promise<unknown>)({ ctx, body: undefined, query, params: input.params ?? {}, req: new Request("http://in-process.invalid/") });
+}
+
+export function route<B = undefined, Q = undefined>(opts: MemberRoute<B, Q> | SessionRoute<B, Q> | PublicRoute<B, Q>): RouteHandler {
+  const handle = async (req: Request, nctx: NextCtx): Promise<Response> => {
     const requestId = newRequestId(req);
     const started = Date.now();
     const url = new URL(req.url);
@@ -204,11 +229,10 @@ export function route<B = undefined, Q = undefined>(opts: MemberRoute<B, Q> | Se
         if (ctx.merchant.status === "pending_deletion" && !PENDING_DELETION_ALLOWED.some((p) => instance.startsWith(p))) {
           throw new Problem("forbidden", { detail: "商户正在等待删除，只能使用商户设置；撤销删除后恢复。", code: "merchant_pending_deletion" });
         }
-        const perms = opts.perm === undefined ? [] : Array.isArray(opts.perm) ? opts.perm : [opts.perm];
-        const denied = perms.find((p) => !ctx.can(p));
+        const denied = deniedPerm(opts.perm, ctx);
         if (denied) {
           await audit(ctx.actor, { module: "auth", action: "permission_denied", summary: `被拒绝：${req.method} ${instance}`, data: { perm: denied, role: ctx.membership.role } });
-          throw new Problem(denied.endsWith(".owner") ? "owner-only" : "forbidden", { detail: "当前角色没有这个操作的权限。", code: denied });
+          throw permProblem(denied);
         }
         const body = await parseBody(req, opts.body);
         const query = parseQuery(req, opts.query);
@@ -233,4 +257,5 @@ export function route<B = undefined, Q = undefined>(opts: MemberRoute<B, Q> | Se
       log({ level: status >= 500 ? "error" : "info", requestId, merchantId, method: req.method, route: instance, status, durationMs: Date.now() - started });
     }
   };
+  return Object.assign(handle, { spec: opts as RouteSpec });
 }

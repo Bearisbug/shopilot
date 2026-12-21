@@ -120,10 +120,10 @@ async function historyOf(chatId: string): Promise<HistoryTurn[]> {
   return turns;
 }
 
-/** 发给模型的请求：这页的工具、系统提示（只随角色变）、历史，最后是这次的 <context>、<page>、<attachments> 和问题 */
+/** 发给模型的请求：成员能用的全部工具、系统提示（只随角色变）、历史，最后是这次的 <context>、<page>、<attachments> 和问题 */
 export async function assistantRequest(ctx: MemberContext, page: AssistantPage, history: HistoryTurn[], question: string, now = new Date(), files: PromptAttachment[] = [], vision = true) {
-  const tools = toolsForPage(assistantTools(ctx, page), page.path);
-  const location = await locate(ctx, page, tools.map((t) => TOOL_LABELS[t.name] ?? t.name));
+  const tools = assistantTools(ctx, page);
+  const location = await locate(ctx, page, toolsForPage(tools, page.path).map((t) => TOOL_LABELS[t.name] ?? t.name));
   const context = contextBlock({ today: dayIn(ctx.merchant.timezone, now), tz: ctx.merchant.timezone, name: ctx.user.name, role: ctx.membership.role, location });
   const messages: StreamMessage[] = buildMessages(systemPrompt(ctx.membership.role), history, context, page, question, files, vision);
   return { tools, specs: toolSpecs(tools), messages, location, pageLinks: pageLinks(page.path, page.params, location.object) };

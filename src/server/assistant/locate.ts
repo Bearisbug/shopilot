@@ -1,4 +1,4 @@
-// 悬浮助手的位置行（DESIGN §8「悬浮助手」）：从页面地址看出用户在哪个页面、哪个页签、看着哪个对象、开了哪些筛选。
+// 悬浮助手的位置行（DESIGN §8「悬浮助手」）：从页面地址看出用户在哪个页面、哪个页签、看着哪个对象、开了哪些筛选，这页的数据对应目录里的哪几项。
 // 对象名用提问人的权限去查（和他在页面上能打开的一样），查不到或没权限就不写。
 import type { AssistantPage } from "@/contracts/assistant";
 import type { MemberContext } from "@/server/auth/context";
@@ -6,6 +6,7 @@ import { getConversation } from "@/server/conversations/queries";
 import { orderDetail } from "@/server/orders/service";
 import { getSample } from "@/server/quality/service";
 import { getTicket } from "@/server/tickets/service";
+import { itemsForPage } from "./catalog";
 import type { AssistantLocation } from "./prompt";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,5 +64,5 @@ export async function locate(ctx: MemberContext, page: AssistantPage, toolLabels
   const filters = Object.entries(page.params)
     .filter(([k, v]) => k !== "tab" && !UUID.test(v))
     .map(([k, v]) => `${k}=${v}`);
-  return { page: pageNameOf(pathname, page.name), tab: page.tab ?? null, object: await objectOf(ctx, pathname, page.params), filters, tools: toolLabels };
+  return { page: pageNameOf(pathname, page.name), tab: page.tab ?? null, object: await objectOf(ctx, pathname, page.params), filters, tools: toolLabels, data: itemsForPage(ctx, pathname).map((i) => i.key) };
 }

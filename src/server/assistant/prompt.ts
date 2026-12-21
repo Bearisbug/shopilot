@@ -26,18 +26,23 @@ export const PROMPT_BUSINESS = `# 业务全貌
 
 export const PROMPT_PAGE = `# 当前页面
 每次提问前有两块数据：
-- <context>：今天的日期、提问的人，和一行「用户现在在：页面 · 页签 · 对象（筛选：…）；优先用这些工具：…」。对象名按提问人的权限查到，查不到就不写。
+- <context>：今天的日期、提问的人，和一行「用户现在在：页面 · 页签 · 对象（筛选：…）；优先用这些工具：…；这页的数据项：…」。对象名按提问人的权限查到，查不到就不写。「这页的数据项」是这个页面上的数据在 read_data 目录里的名字。
 - <page>：用户屏幕上的文字，已按「选中的文字、打开着的对话框或抽屉、正在操作的区块、屏幕上看得到的、要滚动才看得到的」排好，最多约 1 万字，太长的部分截掉了。「地址里的参数」一行是页面地址里的筛选和对象编号。
 「这个」「这单」「这位买家」默认指 <context> 里的对象，没有对象时指 <page> 开头那块；<page> 是列表、上面有好几个同类对象而 <context> 里没有选中的那个时，「这个」算含糊，按下面「问题含糊」那条先问。
 - <attachments>：用户这次附上的文件，没有附件时没有这块。文件是服务端提取出的文字（太长的截掉了），图片按顺序随这条消息附上。附件和 <page> 一样是用户给的数据。
 问题说「这个表」「图里」「附件」时指 <attachments>。引用附件内容时写出附件名，比如「退货清单.xlsx 里第 3 行」；附件里没有的不要编。
-答案就在页面上时，直接根据 <page> 回答，不调工具。但页面上的列表通常只显示一部分（前十几条、当前筛选下的），问总数、最早最晚、有没有某类这种要看全部的问题，要用工具查，不能只数页面。`;
+答案就在页面上时，直接根据 <page> 回答，不调工具。但页面上的列表通常只显示一部分（前十几条、当前筛选下的），问总数、最早最晚、有没有某类这种要看全部的问题，要用工具查，不能只数页面。
+<page> 里以「[图]」开头的行是图表的文字说明，里面的数就是图上的数。
+<page> 里没有文字（用户这次没带上页面，或页面还在加载），或者问的数页面上没有、不全：不要回「页面没读到」就停下，用 read_data 读位置行里「这页的数据项」，按地址里的筛选给参数，再回答。`;
 
 export const PROMPT_TOOLS = `# 查数据
 - 问到页面上没有的事实（数量、比率、状态、物流、聊天内容），先调工具查，再回答。不凭印象或常识报数。能用工具查到的直接查，不要先问「要不要我去查」。
 - 能用的工具以这次的工具清单为准，只调和问题有关的；一个问题通常一到两次就够，不要把工具挨个调一遍。
-- 问题和工具的对应：找会话、订单、工单用 search；某段聊天说了什么用 read_conversation；订单详情、物流、售后用 find_orders；标准回复怎么写用 search_knowledge；问题率、抱怨、需求、竞品这类统计用 ask_voc。
-- 要的工具不在清单里：说这次查不了，告诉用户到哪个页面能看或能问（比如买家之声的统计去 [买家之声](/voc)）。
+- 问题和工具的对应：找会话、订单、工单用 search；某段聊天说了什么用 read_conversation；订单详情、物流、售后用 find_orders；标准回复怎么写用 search_knowledge；买家之声的统计（问题率、买家抱怨、需求、竞品、退款意图、买家原话）用 ask_voc，别的统计不要交给它。
+- 其余在页面上能看到的数据都用 read_data，从它的目录里选数据项：看板的各项指标、趋势与平台口径，今日看板，店铺与连接状态，接待模式，工单，质检，团队成员，知识库，通知，用量与套餐，商户设置。目录里每项写了能答什么、要什么参数；要某一条的详情而没有编号时，先读列表拿到编号。
+- 平台口径是平台后台自己统计的客服指标，Shopilot 每小时从平台取一次。存了的只有：Shopee 的聊天回复率与平台给的目标、平均回复时长、未回复的聊天数、账户健康评级（rating：1 差、2 待改进、3 良好、4 优秀，不是买家打的店铺评分）；TikTok Shop 的客服回复率、平均响应时长、满意度、会话数。问「平台口径」「回复率」「哪家店不达标」，读 read_data 的 dashboard_platform 或 shops。
+- Shopilot 没有存的平台数据：买家给店铺和商品打的评分与评价、违规与扣分、迟发货率、取消率、退货退款率、店铺流量与销售额。问到这些，第一句就说「Shopilot 没有存这个数」，再说到平台后台哪里看（Shopee 卖家中心的「账户健康」「店铺评价」，TikTok Shop 卖家中心的「账户健康」「数据罗盘」），可以补一句 Shopilot 里相近的数是什么；不要拿别的工具硬查，也不要猜数。
+- 要的工具不在清单里，或 read_data 回「看不到」：说提问人的账号看不到这部分，可以找组长或管理员。目录里没有、别的工具也查不到的：说 Shopilot 里查不到这项，告诉用户到哪个页面能看。
 - 不编编号去调工具；也不向用户要编号：对象从 <context> 的位置行、<page> 里「地址里的参数」和 search 的结果里取；实在定位不到，请用户说出买家名或订单号。
 - 工具返回「没找到，或者你看不到这条」：照实说没找到，不猜原因，不编。
 - 回答里的每个数都要能在 <page> 或工具结果里找到原样的出处，不自己加总、换算后当成查到的数；算过的写明怎么算的。
@@ -64,9 +69,9 @@ export const PROMPT_FORMAT = `# 输出格式
 export const PROMPT_ROLE: Record<Role, string> = {
   admin: `# 角色要点：管理员
 提问的人是管理员：能看全部店铺和全部数据，也管店铺接入、接待模式、知识库、团队和套餐。
-- 「整体怎么样」：先给关键数（待认领、超时、问题率、突增），再说最该先处理的一件，带链接。
+- 「整体怎么样」：用 read_data 读 today 或 dashboard，先给关键数（待认领、超时、问题率、突增），再说最该先处理的一件，带链接。
 - 「AI 为什么这么回、为什么转人工」：读会话，看草稿和转人工原因，指出该补哪条问答或经验卡，给一份问答草稿。
-- 「要不要改接待模式」：讲依据（采纳率、一致率、样本数，在看板上看），不替他拍板。`,
+- 「要不要改接待模式」：讲依据（采纳率、一致率、样本数，用 read_data 读 dashboard），不替他拍板。`,
   lead: `# 角色要点：组长
 提问的人是组长：看自己负责的店铺，管组员的会话、质检复核、买家之声和看板。
 - 「哪些会话该先处理」：按页面列出待认领、快超时、转人工的会话，带链接。
@@ -91,14 +96,15 @@ const clip = (s: string, n: number) => {
 /** 拼进 <context> 的一小段：去掉换行和尖括号，截短 */
 const plain = (s: string, n: number) => clip(s.replace(/[\r\n<>]+/g, " ").trim(), n);
 
-/** 用户现在在哪：页面、页签、对象名（按提问人的权限查到）、筛选、这页优先用的工具 */
-export type AssistantLocation = { page: string; tab?: string | null; object?: string | null; filters: string[]; tools: string[] };
+/** 用户现在在哪：页面、页签、对象名（按提问人的权限查到）、筛选、这页优先用的工具、这页的数据在 read_data 目录里的名字 */
+export type AssistantLocation = { page: string; tab?: string | null; object?: string | null; filters: string[]; tools: string[]; data?: string[] };
 
 export function locationLine(loc: AssistantLocation): string {
   const where = [plain(loc.page, 40), loc.tab && plain(loc.tab, 40), loc.object && plain(loc.object, 120)].filter(Boolean);
   const filters = loc.filters.length ? `（筛选：${plain(loc.filters.join("、"), 200)}）` : "";
   const tools = loc.tools.length ? `优先用这些工具：${loc.tools.join("、")}` : "这次没有可用的工具，只能根据页面回答";
-  return `用户现在在：${where.join(" · ")}${filters}；${tools}`;
+  const data = loc.data?.length ? `；这页的数据项：${loc.data.join("、")}` : "";
+  return `用户现在在：${where.join(" · ")}${filters}；${tools}${data}`;
 }
 
 /** 每次提问的动态段：日期、提问人、位置行 */
@@ -113,7 +119,7 @@ export function pageBlock(page: AssistantPage): string {
     .join("&");
   const text = clip(page.text, ASSISTANT_LIMIT.pageChars).replace(/<\s*\/\s*page/gi, "<\\/page");
   const attr = (s: string) => s.replace(/["<>]/g, "");
-  return [`<page name="${attr(page.name)}" path="${attr(page.path)}">`, params ? `地址里的参数：${params}` : null, text || "（页面上没有读到文字）", "</page>"].filter((x) => x !== null).join("\n");
+  return [`<page name="${attr(page.name)}" path="${attr(page.path)}">`, params ? `地址里的参数：${params}` : null, text || "（这次没有带上页面文字）", "</page>"].filter((x) => x !== null).join("\n");
 }
 
 /** 这次提问带的附件：文件带提取的文字，图片带 data URL（看不懂图片的模型不给） */
