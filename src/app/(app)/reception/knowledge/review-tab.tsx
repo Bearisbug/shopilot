@@ -48,24 +48,23 @@ export function ReviewTab({ onEdit, onReject, onGoDocs }: { onEdit: (id: string)
     <Panel className="flex min-w-0 flex-col gap-4" aria-labelledby="kb-review-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="kb-review-title" className="type-section-title">
+          <h2 id="kb-review-title" className="sr-only">
             待审核
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">AI 从资料里整理出的候选问答，人工通过后才发布给 AI 出稿用</p>
+          <p className="flex min-h-8 items-center text-sm text-muted-foreground">AI 从资料里整理出的候选问答，人工通过后才发布给 AI 出稿用</p>
         </div>
         <ToggleGroup
           type="single"
-          variant="outline"
+          variant="segment"
           size="sm"
           value={view}
           aria-label="候选状态"
           onValueChange={(v) => v && update({ review: v === "pending" ? null : v })}
-          className="data-[state=on]:*:font-semibold"
         >
-          <ToggleGroupItem value="pending" className="px-3 data-[state=on]:bg-accent data-[state=on]:text-(--semantic-color-text-link)">
+          <ToggleGroupItem value="pending" className="px-3 tabular-nums">
             待审核{counts ? ` ${counts.pending}` : ""}
           </ToggleGroupItem>
-          <ToggleGroupItem value="rejected" className="px-3 data-[state=on]:bg-accent data-[state=on]:text-(--semantic-color-text-link)">
+          <ToggleGroupItem value="rejected" className="px-3 tabular-nums">
             已驳回{counts ? ` ${counts.rejected}` : ""}
           </ToggleGroupItem>
         </ToggleGroup>

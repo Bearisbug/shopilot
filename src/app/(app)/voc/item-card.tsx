@@ -122,7 +122,7 @@ export function ItemCard({ top, ctx }: { top: VocBriefFacts["top"][number]; ctx:
         </ul>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-item pt-1">
-        <ClaimButton item={item} size="sm" />
+        <ClaimButton item={item} size="sm" variant="secondary" />
         {target.evidence ? (
           <Button size="sm" variant="outline" onClick={() => params.openEvidence(target.evidence ?? {})}>
             <QuoteIcon aria-hidden />

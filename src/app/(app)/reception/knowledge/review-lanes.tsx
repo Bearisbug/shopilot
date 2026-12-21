@@ -62,21 +62,21 @@ export function ReviewLanes({ me, onEdit, onReject, onGoDocs }: { me: Me; onEdit
     versions: qa?.variants,
     done: lanes?.done,
   };
-  const toggleItem = "px-3 whitespace-nowrap tabular-nums data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <ToggleGroup
         type="single"
-        variant="outline"
+        variant="segment"
         size="sm"
-        className="w-full flex-wrap justify-start"
+        data-hscroll="intended"
+        className="w-fit max-w-full overflow-x-auto [scrollbar-width:none]"
         value={lane}
         aria-label="待审核分组"
         // 换组时清掉只属于某一组的筛选
         onValueChange={(v) => v && update({ lane: v === "mine" ? null : v, lsource: null, lresult: null, review: null })}
       >
         {REVIEW_LANES.map((l) => (
-          <ToggleGroupItem key={l} value={l} className={toggleItem}>
+          <ToggleGroupItem key={l} value={l} className="px-3 whitespace-nowrap tabular-nums">
             {LANE_LABEL[l]}
             {counts[l] !== undefined ? ` ${counts[l]}` : ""}
           </ToggleGroupItem>

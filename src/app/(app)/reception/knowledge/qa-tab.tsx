@@ -117,16 +117,8 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
 
   return (
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-qa-title">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="kb-qa-title" className="type-section-title">问答</h2>
-          {items.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">点击一条问答即可编辑。</p>}
-        </div>
-        <Button onClick={onNew}>
-          <PlusIcon />
-          新建问答
-        </Button>
-      </div>
+      <h2 id="kb-qa-title" className="sr-only">问答</h2>
+      {/* 筛选和新建排在一行；面板的名字由上方页签写，标题只留给读屏 */}
       <div className="flex flex-wrap items-center gap-2">
         <InputGroup className="h-8 w-full @lg:w-60">
           <InputGroupAddon>
@@ -176,6 +168,10 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
             ))}
           </SelectContent>
         </Select>
+        <Button size="sm" className="ml-auto max-md:min-h-11" onClick={onNew}>
+          <PlusIcon />
+          新建问答
+        </Button>
       </div>
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />

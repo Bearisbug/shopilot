@@ -6,7 +6,7 @@
 // 整页只有一个主滚动：宽屏列表按自己的长度排在页面里、跟着页面滚，表头吸顶；右边的详情吸顶、占满剩下的高度，原文和复核栏超出时才各自滚。
 // 用户点开一条或保存后跳到下一条时，焦点移到新详情的标题，后台刷新与首次自动选中不移焦（A11Y-048）。
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, CircleCheckIcon, ClipboardListIcon, CrosshairIcon, Music2Icon, ShoppingBagIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, CircleCheckIcon, ClipboardListIcon, CrosshairIcon, Music2Icon, ShoppingBagIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { FOCUS_REASON_LABEL, type QualitySampleItem, type QualitySampleList } from "@/contracts/quality";
 import { EmptyState, ErrorState, SkeletonFade } from "@/components/shell/page";
@@ -238,10 +238,10 @@ export function ReviewTab({ tz }: { tz: string }) {
 const SEGMENT = "flex-1";
 const SEGMENT_COUNT = "text-xs font-normal text-muted-foreground tabular-nums";
 
-// 一行两列：头像一列，文字一列。选中的一行是面板底浮起来，加一圈模块色细线，细线画在行内，前后行不动；
-// 强制配色下底色、投影和细线都没了，改用系统高亮色描边
+// 一行两列：头像一列，文字一列。选中的一行只换一层浅蓝底，不加边线，前后行不动；
+// 强制配色下底色没了，改用系统高亮色描边
 const ROW =
-  "state-layer focus-ring grid w-full scroll-mt-32 scroll-mb-10 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 rounded-md px-2 py-2.5 text-left [--focus-ring-offset:-2px] aria-current:bg-card aria-current:shadow-(--aui-shadow-card) aria-current:inset-ring aria-current:inset-ring-(--nav-ink)/60 forced-colors:aria-current:not-focus-visible:outline-2 forced-colors:aria-current:not-focus-visible:-outline-offset-2 forced-colors:aria-current:not-focus-visible:outline-[Highlight]";
+  "state-layer focus-ring grid w-full scroll-mt-32 scroll-mb-10 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 rounded-md px-2 py-2.5 text-left [--focus-ring-offset:-2px] aria-current:bg-(--nav-soft) forced-colors:aria-current:not-focus-visible:outline-2 forced-colors:aria-current:not-focus-visible:-outline-offset-2 forced-colors:aria-current:not-focus-visible:outline-[Highlight]";
 
 function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz: string; current: boolean; onPick: () => void }) {
   const ShopIcon = item.shop.platform === "shopee" ? ShoppingBagIcon : Music2Icon;
@@ -260,7 +260,11 @@ function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz:
           <span className="min-w-0 truncate text-sm font-medium">{item.buyerName}</span>
           {item.source === "focus" && <FocusMark reason={item.focusReason} />}
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{inTz(item.segmentEndedAt, tz, "MM-dd HH:mm")}</span>
+        <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
+          {inTz(item.segmentEndedAt, tz, "MM-dd HH:mm")}
+          {/* 单栏排版时详情在列表下面，行尾的箭头提示点了会过去 */}
+          <ChevronRightIcon aria-hidden className="size-3.5 lg:hidden" />
+        </span>
       </span>
       {/* 客服和店铺排在一行里，店铺前有平台图形，写不下就截断，全名在详情头部。只有一枚状态时跟在这行末尾，放不下时整组状态另起一行，一枚一枚折 */}
       <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -271,9 +275,9 @@ function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz:
             <span className="min-w-0 truncate">{item.shop.name}</span>
           </span>
         </span>
-        <span className="flex max-w-full min-w-0 flex-wrap gap-1">
+        <span className="flex max-w-full min-w-0 flex-wrap gap-1 empty:hidden">
           {item.ruleHits > 0 && <Tag tone="error">平台规则命中 {item.ruleHits}</Tag>}
-          <FactTag status={item.fact.status} verdict={item.fact.verdict} confidence={item.fact.confidence} />
+          <FactTag quiet status={item.fact.status} verdict={item.fact.verdict} confidence={item.fact.confidence} />
           {item.review && <ReviewTags review={item.review} />}
         </span>
       </span>

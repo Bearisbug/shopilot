@@ -92,10 +92,10 @@ export function ProductsTab() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
             <h2 id="kb-products-title" className="flex items-baseline gap-2 type-section-title">
-              产品清单
+              <span className="sr-only">产品清单</span>
               {products.data && (
-                <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                  {products.data.total} / {products.data.limit}
+                <span className="tabular-nums">
+                  {products.data.total} / {products.data.limit} 个产品
                 </span>
               )}
             </h2>

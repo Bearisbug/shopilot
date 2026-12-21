@@ -180,12 +180,11 @@ export function Tag({ children, tone = "neutral", className }: { children: React
   );
 }
 
-/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格；有置信度时跟在结论后面 */
-export function FactTag({ status, verdict, confidence }: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence?: number | null }) {
-  if (status === "pending") return <Tag>AI 未检</Tag>;
+/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格；有置信度时跟在结论后面。quiet：列表里用，还没初判是多数行的常态，不逐行写「AI 未检」 */
+export function FactTag({ status, verdict, confidence, quiet }: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence?: number | null; quiet?: boolean }) {
   if (status === "failed") return <Tag tone="warn">AI 检查失败</Tag>;
   if (status === "no_basis") return <Tag>没有依据</Tag>;
-  if (!verdict) return <Tag>AI 未检</Tag>;
+  if (status === "pending" || !verdict) return quiet ? null : <Tag>AI 未检</Tag>;
   const tone = verdict === "fail" ? "error" : verdict === "unsure" ? "warn" : "success";
   return (
     <Tag tone={tone}>
@@ -246,14 +245,14 @@ export function TabCount({ n, label }: { n: number | undefined; label: string })
 }
 
 const TYPE_TEXT: Record<string, string> = {
-  image: "[图片]",
-  video: "[视频]",
-  sticker: "[表情]",
-  product_card: "[商品卡片]",
-  order_card: "[订单卡片]",
-  logistics_card: "[物流卡片]",
-  return_card: "[退货卡片]",
-  coupon_card: "[优惠券]",
+  image: "图片",
+  video: "视频",
+  sticker: "表情",
+  product_card: "商品卡片",
+  order_card: "订单卡片",
+  logistics_card: "物流卡片",
+  return_card: "退货卡片",
+  coupon_card: "优惠券",
 };
 
 // 没有文字的消息在占位字前配一个图形，表里没有的类型用回形针
@@ -268,7 +267,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   coupon_card: TicketPercentIcon,
 };
 
-const msgText = (m: QualityMessage) => m.text?.trim() || TYPE_TEXT[m.type] || "[其他消息]";
+const msgText = (m: QualityMessage) => m.text?.trim() || TYPE_TEXT[m.type] || "其他消息";
 
 function senderLabel(m: QualityMessage, buyerName: string) {
   switch (m.from) {

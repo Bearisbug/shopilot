@@ -89,8 +89,8 @@ export function CardsTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onO
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <h2 id="kb-cards-title" tabIndex={-1} className="flex items-baseline gap-2 type-section-title focus-visible:outline-none">
-              经验卡
-              {first && <span className="text-sm font-normal text-muted-foreground tabular-nums">已发布 {first.counts.published}</span>}
+              <span className="sr-only">经验卡</span>
+              {first && <span className="tabular-nums">已发布 {first.counts.published}</span>}
             </h2>
             <HintIcon label="经验卡说明">写遇到什么情况、按什么步骤处理；买家情况满足调用条件时，AI 按卡上的步骤出稿。按服务阶段分组，一行摆不下时叠成摞；悬停或聚焦一张看卡面，点开看流程图。</HintIcon>
           </div>

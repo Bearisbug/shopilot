@@ -66,7 +66,7 @@ export function InvoicesClient({ me }: { me: Me }) {
         title="订单与开票"
         // 每项一个元素（I18N-011）：窄屏整项换行，不会把一项的末尾几个字甩到下一行
         facts={first ? <Facts items={[`本月开票 ${first.stats.thisMonth} 张`, `累计 ${first.stats.total} 张`]} /> : " "}
-        className="sticky top-0 z-10 bg-background pb-2"
+        className="sticky top-0 z-10 bg-background pb-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-background after:to-transparent"
       />
       {bounced.length > 0 && (
         <ul className="mb-3 flex flex-col gap-2">
@@ -134,8 +134,8 @@ export function InvoicesClient({ me }: { me: Me }) {
         ) : (
           <>
             {/* 容器不足 48rem 时每张发票排成卡片行：编号与金额在首行两端，买家、发送状态、操作各占一行，金额和按钮都不会被挤出去 */}
-            <Table className="border-t border-border @max-3xl:block">
-              <TableHeader className="bg-muted @max-3xl:hidden">
+            <Table className="@max-3xl:block">
+              <TableHeader className="@max-3xl:hidden">
                 <TableRow>
                   <TableHead className="pl-4">编号</TableHead>
                   <TableHead className="hidden @5xl:table-cell">类型</TableHead>

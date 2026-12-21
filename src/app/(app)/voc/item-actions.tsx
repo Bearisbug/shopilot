@@ -85,12 +85,13 @@ export function useClaim() {
 }
 
 /** 认领：待认领的事项一步改成处理中，成功后提示「已认领，状态改成处理中。」；不能认领时不渲染 */
-export function ClaimButton({ item, size, className }: { item: VocItem; size?: "sm" | "default"; className?: string }) {
+export function ClaimButton({ item, size, variant, className }: { item: VocItem; size?: "sm" | "default"; variant?: "secondary"; className?: string }) {
   const { claim, pending } = useClaim();
   if (!item.can.claim || item.status !== "new") return null;
   return (
     <Button
       size={size}
+      variant={variant}
       className={className}
       aria-disabled={pending || undefined}
       aria-label={`认领「${item.title}」`}

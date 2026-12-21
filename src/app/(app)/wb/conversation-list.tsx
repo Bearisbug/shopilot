@@ -100,9 +100,9 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   const items = q ? loaded.filter((x) => [x.buyerName, x.shop.name, x.preview].some((t) => t.toLowerCase().includes(q))) : loaded;
 
   return (
-    // 头部是一条白色横带，下面是浅灰泳道，会话各占一张白卡（affectUI Agent Inbox 的泳道与卡片）。
-    // 头部和泳道左右留白相同：标题、搜索框、筛选和卡片的外缘在一条线上
-    <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-background", className)}>
+    // 整栏一个表面，会话是平铺的行，不各套一张卡：栏的分栏线之外不再有第二圈边线。
+    // 头部和列表左右留白相同（列表右侧的 2px 加滚动条槽位等于左侧的 10px）：标题、搜索框、筛选和行的外缘在一条线上
+    <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-card", className)}>
       <div className="shrink-0 space-y-2 border-b bg-card px-2.5 py-2.5 md:pt-3">
         <h1 className="flex items-center gap-2 px-0.5 text-[15px] leading-6 font-semibold max-md:sr-only">
           {VIEW_LABEL[view]}
@@ -204,7 +204,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
             )}
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-1.5 p-2.5">
+          <ul className="grid grid-cols-1 gap-0.5 py-2 pr-0.5 pl-2.5">
             {items.map((item, i) => (
               <li key={item.id} data-tour={i === 0 ? "wb-first-row" : undefined} className="min-w-0">
                 <Row item={item} href={hrefFor(item.id)} selected={item.id === selectedId} tz={tz} view={view} now={list.dataUpdatedAt} />
@@ -213,7 +213,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           </ul>
         )}
         {list.hasNextPage && !list.isError && (
-          <div className="px-2.5 pb-2.5">
+          <div className="pr-0.5 pb-2.5 pl-2.5">
             <Button variant="outline" size="sm" className="w-full" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
               {list.isFetchingNextPage ? "加载中…" : "加载更多"}
             </Button>
@@ -238,12 +238,12 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   );
 }
 
-/** 加载占位：和会话卡同宽同位（头像、三行字），数据到了卡片不挪位 */
+/** 加载占位：和会话行同宽同位（头像、三行字），数据到了不挪位 */
 function LoadingCards() {
   return (
-    <div className="grid grid-cols-1 gap-1.5 p-2.5" aria-busy="true" aria-label="加载中">
+    <div className="grid grid-cols-1 gap-0.5 py-2 pr-0.5 pl-2.5" aria-busy="true" aria-label="加载中">
       {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className={cn(CARD, "flex items-start gap-2.5 px-3 py-2.5")}>
+        <div key={i} className="flex items-start gap-2.5 px-2.5 py-2.5">
           <Skeleton className={cn(BAR, "size-9 shrink-0 rounded-full")} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex h-5 items-center justify-between gap-2">
@@ -295,11 +295,11 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
       }}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        // 会话卡：三行字各 20px 高，状态怎么变卡片都一样高；有未结工单时底部多一行。
-        // 悬停、按下由状态层加深；键盘焦点环画在卡片内侧，不被滚动区裁掉
-        "state-layer focus-ring flex flex-col rounded-xl px-3 py-2.5 shadow-field [--focus-ring-offset:-2px]",
-        // 选中：整张卡换浅蓝底，左缘加一段色条。色条用边线画，强制配色下还在；颜色取蓝色的文字档，对浅蓝底不低于 3:1，不只靠底色区分
-        selected ? "bg-(--semantic-color-dashboard-blue-soft) before:absolute before:inset-y-2.5 before:left-0 before:rounded-full before:border-l-[3px] before:border-(--semantic-color-dashboard-blue-text)" : "bg-card",
+        // 会话行：三行字各 20px 高，状态怎么变行都一样高；有未结工单时底部多一行。
+        // 悬停、按下由状态层加深；键盘焦点环画在行内侧，不被滚动区裁掉
+        "state-layer focus-ring flex flex-col rounded-lg px-2.5 py-2.5 [--focus-ring-offset:-2px]",
+        // 选中：整行换浅蓝底，只这一层；强制配色下底色不显示，改画一圈轮廓
+        selected && "bg-(--semantic-color-dashboard-blue-soft) forced-colors:outline",
       )}
     >
       <span className="flex min-w-0 items-start gap-2.5">
@@ -340,9 +340,9 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
           </span>
         </span>
       </span>
-      {/* 未结工单另起一行，细线隔开，从卡片左缘排起，工单号和时限有整张卡的宽度 */}
+      {/* 未结工单另起一行，和上面三行字的左缘对齐，工单号和时限有整行的宽度 */}
       {ticket && (
-        <span className={cn("mt-2 flex min-w-0 items-center gap-1.5 border-t pt-1.5 text-xs tabular-nums", ticket.overdue ? "text-destructive" : "text-muted-foreground")}>
+        <span className={cn("mt-1 flex min-h-5 min-w-0 items-center gap-1.5 pl-11.5 text-xs tabular-nums", ticket.overdue ? "text-destructive" : "text-muted-foreground")}>
           {ticket.overdue ? <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" /> : <ClipboardListIcon className="size-3.5 shrink-0" aria-hidden="true" />}
           <span className="truncate">
             工单 {ticket.number}
