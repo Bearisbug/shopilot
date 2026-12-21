@@ -549,6 +549,10 @@ export async function issuesOf(scope: VocScope, range: VocRange, f: VocFilters, 
     if (dim === "product" || dim === "market" || dim === "shop") row.top = topCategories(e, def.test);
     if (dim === "category") {
       const catId = def.categoryId!;
+      const inner = [...e.spikes]
+        .filter(([k]) => k.startsWith(`cell:${catId}:`) || k.startsWith(`mcell:${catId}:`))
+        .map(([k, s]) => ({ key: k, name: e.defOf(k)?.name ?? k, state: s.state }));
+      if (inner.length) row.inner = inner;
       const mine = e.subs.filter((s) => s.categoryId === catId);
       if (mine.length) {
         row.children = [...mine.map((s) => `sub:${s.id}`), `sub:${catId}:none`]

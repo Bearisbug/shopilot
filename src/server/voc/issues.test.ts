@@ -122,6 +122,15 @@ describe.skipIf(!(await demoReady()))("买家之声问题表与下钻对账（�
     expect(cells.rows.find((x) => x.name === "Meet SE 的画质问题")?.state).toBe("high");
     const cats = await vocIssues(admin, { weeks: 1, dim: "category" });
     expect(cats.rows.find((x) => x.name === "优惠与活动")).toMatchObject({ state: "confirm", spread: { column: true } });
+    // 连接故障整类没判突增，类别行带出下面在突增的 Tiny 2 那一格；物流查询带出泰国站那一格（观察中）
+    const conn = cats.rows.find((x) => x.name === "连接故障")!;
+    expect(conn.state).toBeNull();
+    expect(conn.inner).toEqual([{ key: tiny.key, name: "Tiny 2 的连接故障", state: "confirm" }]);
+    expect(cats.rows.find((x) => x.name === "物流查询")?.inner).toEqual([expect.objectContaining({ name: "泰国站的物流查询", state: "observe" })]);
+    // 开票只在新加坡、马来西亚店：组长（只负责泰国两家店）看不到这一行的突增，也看不到这件事项
+    expect(cats.rows.find((x) => x.name === "开票")).toMatchObject({ state: "confirm", item: { status: "new" } });
+    const leadCats = await vocIssues(lead, { weeks: 1, dim: "category" });
+    expect(leadCats.rows.find((x) => x.name === "开票")?.state ?? null).toBeNull();
     const detail = await vocIssueDetail(admin, { weeks: 1, key: tiny.key });
     expect(detail.row.key).toBe(tiny.key);
     expect(detail.quotes.length).toBeGreaterThan(0);

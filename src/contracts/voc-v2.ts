@@ -77,6 +77,8 @@ export type VocIssueRow = {
   item: { id: string; status: VocItemStatus } | null;
   /** cat 行可展开的二级行 */
   children?: VocIssueRow[];
+  /** cat 行：这个类别下正在突增的格子（某个产品或某个市场）；类别整体没判突增时页面据此提示「下面有格子在突增」 */
+  inner?: Array<{ key: string; name: string; state: "confirm" | "observe" }>;
 };
 export type VocIssueList = {
   generatedAt: string;

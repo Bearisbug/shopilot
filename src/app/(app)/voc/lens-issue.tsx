@@ -140,6 +140,11 @@ function CategoryTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
                   {r.spread?.column && <ExtraTag kind="column" />}
                 </span>
               )}
+              {!r.state && r.inner?.map((x) => (
+                <button key={x.key} type="button" onClick={() => params.openDetail(x.key)} className="focus-ring rounded-sm text-left text-xs text-muted-foreground underline decoration-(--aui-border-strong) underline-offset-4 hover:text-foreground">
+                  下面有格子在突增：{x.name}（{x.state === "confirm" ? "确认突增" : "观察中"}）
+                </button>
+              ))}
             </span>
           </span>
         </TableCell>
