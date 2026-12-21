@@ -1,12 +1,15 @@
 "use client";
 
-// 原文追溯（FLOW-VOC、REQ-OPS-002）：抽屉里先列会话段（按开始时间从新到旧，每页 VOC_SEGMENT_PAGE 段），点一段看原文与译文；
+// 原话列表与单段（FLOW-VOC、REQ-OPS-002、voc2 方案 §7.3）：页面上任何一个可点的数都落到这里。
+// 列表头对账：计入几段（等于点的那个数，INV-VOC-DRILL），另有几段是同一订单重复问、几段已改到别的类别；这两种排在最后并带标签。
+// 每段先给一句代表性的买家原话；默认按代表性排，可换成按时间。点一段看整段对话，列表里引用的那句高亮并滚到眼前。
+// 两层各有自己的地址（ev、seg），Esc 一次只关最上面一层。
 // 原文页能「标不符合」（PUT 纠错）和撤销（DELETE），保存后统计按改后标签重算；也能勾选本段消息「提交会话学习」，和工作台提交学习同一个接口（API-CONV-018）。
 // 只有管理员与组长进得来这一页，原文不遮。
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon, BotIcon, ExternalLinkIcon, GraduationCapIcon, QuoteIcon, ThumbsDownIcon, Undo2Icon, UserIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Facts } from "@/components/common/facts";
 import { TruncateText } from "@/components/common/truncate";
@@ -16,9 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { VOC_MESSAGE_LIMIT, VOC_SEGMENT_PAGE, type VocMessage, type VocOverview, type VocQuery, type VocSegmentDetail, type VocSegmentItem, type VocSegmentList } from "@/contracts/voc";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { VOC_MESSAGE_LIMIT, type VocMessage, type VocOverview, type VocQuery, type VocSegmentDetail, type VocSegmentItem } from "@/contracts/voc";
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
-import type { IssueCategoryList } from "@/contracts/issues";
+import { ISSUE_APPEALS, type IssueCategoryList } from "@/contracts/issues";
 import { VOC_CONCERNS, VOC_SCENES, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
 import { api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL, inTz } from "@/lib/format";
@@ -26,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { LearningBar, useLearnedMessages } from "../wb/learning-bar";
 import { CorrectionDialog } from "./correction-dialog";
+import { useFacets, useIssues, useSegment, useSegments } from "./voc-data";
 import { VocEmpty } from "./voc-parts";
 import { STAGE_LABEL, periodLabel, segmentsQs, type Evidence, type VocNames, type VocParams } from "./voc-lib";
 
@@ -47,30 +52,51 @@ export function EvidenceSheet({ params, ...ctx }: { params: VocParams } & Ctx) {
   const e = params.evidence;
   return (
     <Sheet open={e !== null} onOpenChange={(o) => !o && params.closeEvidence()}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-xl">
+      <SheetContent
+        className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-xl"
+        // 正在看单段时，Esc 只退回列表
+        onEscapeKeyDown={(ev) => {
+          if (!params.segment) return;
+          ev.preventDefault();
+          params.closeSegment();
+        }}
+      >
         {e &&
           (params.segment ? (
             <SegmentDetail key={params.segment} id={params.segment} onBack={params.closeSegment} {...ctx} />
           ) : (
-            <SegmentList key={segmentsQs(params.query, e)} q={params.query} e={e} onOpen={params.openSegment} {...ctx} />
+            <SegmentList key={segmentsQs(params.period, e)} q={params.period} e={e} onOpen={params.openSegment} onSort={params.sortEvidence} {...ctx} />
           ))}
       </SheetContent>
     </Sheet>
   );
 }
 
-/** 抽屉标题：限定了什么就写什么；什么都没限定是这段时间的全部原文 */
-function scopeTitle(e: Evidence, d: VocOverview, names: VocNames): string {
+const ATTITUDE = { ask: "问", praise: "夸", complain: "抱怨" } as const;
+
+/** 抽屉标题：限定了什么就写什么；什么都没限定是这段时间的全部原话 */
+function useScopeTitle(q: VocQuery, e: Evidence, d: VocOverview, names: VocNames): string {
+  const facets = useFacets(q, Boolean(e.needId || e.featureId || e.competitorId));
+  const issues = useIssues(q, "category", Boolean(e.subcategoryId && e.subcategoryId !== "none"));
   const week = e.week !== undefined ? d.weeks[e.week] : undefined;
+  const sub = e.subcategoryId === "none" ? "未细分" : e.subcategoryId && (issues.data?.rows.flatMap((r) => r.children ?? []).find((r) => r.key === `sub:${e.subcategoryId}`)?.name ?? "二级类别");
+  const feature = e.featureId && (facets.data?.features.flatMap((g) => g.rows).find((r) => r.featureId === e.featureId)?.name ?? "功能");
   const parts = [
     e.productCategory === undefined ? undefined : e.productCategory || "未填类目的产品",
     e.scene && VOC_SCENES[e.scene as VocSceneCode],
     e.concern && VOC_CONCERNS[e.concern as VocConcernCode]?.name,
+    e.needId && (facets.data?.needs.find((n) => n.needId === e.needId)?.name ?? "买家想要的"),
+    feature && `${feature}${e.attitude ? `（${ATTITUDE[e.attitude]}）` : ""}`,
+    e.competitorId && (facets.data?.competitors.find((c) => c.competitorId === e.competitorId)?.name ?? "竞品"),
     e.categoryId && names.category(e.categoryId),
+    sub,
+    e.appeal && `诉求：${ISSUE_APPEALS.find((a) => a.code === e.appeal)?.name}`,
     e.productId && names.product(e.productId),
+    e.market && names.market(e.market),
+    e.shopId && (d.filters.shops?.find((x) => x.id === e.shopId)?.name ?? "一家店"),
     week && periodLabel([week]),
   ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "全部原文";
+  return parts.length ? parts.join(" · ") : "全部原话";
 }
 
 /** 二级名：和纠错弹窗共用同一份问题类别清单；没有二级（未细分）时为 null */
@@ -83,7 +109,7 @@ function useSubcategoryName(id: string | null | undefined): string | null {
 function Labels({ it, names }: { it: VocSegmentItem; names: VocNames }) {
   const sub = useSubcategoryName(it.subcategoryId);
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <>
       <Badge className="max-w-full bg-(--semantic-color-dashboard-pink-soft) text-(--semantic-color-dashboard-pink-text)">
         <TruncateText text={`${names.category(it.categoryId)}${sub ? ` / ${sub}` : ""}`} />
       </Badge>
@@ -95,33 +121,38 @@ function Labels({ it, names }: { it: VocSegmentItem; names: VocNames }) {
       ) : (
         it.correction && <Badge variant="secondary">已纠错</Badge>
       )}
-    </span>
+    </>
   );
 }
 
-function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence; onOpen: (id: string) => void } & Ctx) {
-  const qs = segmentsQs(q, e);
-  const list = useInfiniteQuery({
-    queryKey: ["voc", "segments", qs],
-    queryFn: ({ pageParam }) => api.get<VocSegmentList>(`/api/v1/voc/segments?${qs}${pageParam ? `&cursor=${pageParam}` : ""}`),
-    initialPageParam: 0,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
+const SEGMENT_ITEM = "px-3 text-xs font-normal data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)";
+const FLAG_LABEL = { duplicate: "同一订单重复问，不计数", moved: "已改到别的类别，不计数" } as const;
+
+/** 对账的那句：计入几段，另有几段为什么不计 */
+export function reconcileText(p: { total: number; counted?: number; duplicates?: number; moved?: number }): string {
+  const rest = [p.duplicates ? `${num(p.duplicates)} 段是同一订单重复问` : null, p.moved ? `${num(p.moved)} 段已改到别的类别` : null].filter(Boolean);
+  return `计入 ${num(p.counted ?? p.total)} 段${rest.length ? ` · 另有 ${rest.join("，")}` : ""}`;
+}
+
+function SegmentList({ q, e, d, names, tz, onOpen, onSort }: { q: VocQuery; e: Evidence; onOpen: (id: string) => void; onSort: (sort?: "time") => void } & Ctx) {
+  const list = useSegments(q, e);
+  const title = useScopeTitle(q, e, d, names);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const total = list.data?.pages[0]?.total ?? 0;
-  const scope = [periodLabel(d.weeks), !e.productId && q.productId && names.product(q.productId), q.market && names.market(q.market)].filter(Boolean).join(" · ");
+  const first = list.data?.pages[0];
+  const total = first?.total ?? 0;
+  const scope = [periodLabel(d.weeks), !e.productId && q.productId && names.product(q.productId), !e.market && q.market && names.market(q.market)].filter(Boolean) as string[];
 
   return (
     <>
       <SheetHeader className="border-b border-border pr-12">
-        <SheetTitle className="[overflow-wrap:anywhere]">{scopeTitle(e, d, names)}</SheetTitle>
-        <SheetDescription>
-          {scope}。{e.scene || e.concern ? "下方是匹配的买家原话，点开查看完整对话。" : `按开始时间从新到旧，每次加载 ${VOC_SEGMENT_PAGE} 段。原标签下也能找到已纠错和已剔除的段。`}
+        <SheetTitle className="[overflow-wrap:anywhere]">{title}</SheetTitle>
+        <SheetDescription className="tabular-nums">
+          <Facts items={scope} />
         </SheetDescription>
       </SheetHeader>
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
-      ) : !list.data ? (
+      ) : !first ? (
         <div className="p-4">
           <LoadingRows rows={5} />
         </div>
@@ -129,20 +160,30 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
         <VocEmpty className="p-4" icon={QuoteIcon} title="这里没有会话段" description="可能刚被纠错挪到了别的格子，或这段时间里还没有提取出问题的段。" />
       ) : (
         <div className="scroll-y min-h-0 flex-1">
-          <p className="px-4 pt-3 text-xs text-muted-foreground tabular-nums">
-            共 {num(total)} 段{total > items.length ? `，已显示 ${num(items.length)} 段` : ""}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-3">
+            <p className="text-sm font-medium tabular-nums">{reconcileText(first)}</p>
+            <ToggleGroup type="single" size="sm" variant="outline" spacing={0} className="overflow-hidden rounded-full" aria-label="排序" value={e.sort ?? "rep"} onValueChange={(v) => v && onSort(v === "time" ? "time" : undefined)}>
+              <ToggleGroupItem value="rep" className={SEGMENT_ITEM}>
+                代表性
+              </ToggleGroupItem>
+              <ToggleGroupItem value="time" className={SEGMENT_ITEM}>
+                按时间
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
           <ul className="flex flex-col px-2 pb-4" aria-label="会话段">
             {items.map((it) => (
               <li key={it.segmentId} className="border-b border-border last:border-0">
                 <button type="button" onClick={() => onOpen(it.segmentId)} className="state-layer focus-ring flex w-full flex-col gap-1.5 rounded-md px-2 py-3 text-left">
                   {it.buyerQuote ? (
                     <>
-                      <span dir="auto" className="text-sm leading-5 whitespace-pre-line [overflow-wrap:anywhere]">{it.buyerQuote.text}</span>
+                      <span dir="auto" className="text-sm leading-5 whitespace-pre-line [overflow-wrap:anywhere]">
+                        {it.buyerQuote.text}
+                      </span>
                       {it.buyerQuote.translation && it.buyerQuote.translation !== it.buyerQuote.text && (
                         <span className="text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">译文　{it.buyerQuote.translation}</span>
                       )}
-                      {it.summary && it.summary !== it.buyerQuote.text && <span className="text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">需求　{it.summary}</span>}
+                      {it.summary && it.summary !== it.buyerQuote.text && <span className="line-clamp-2 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">总结　{it.summary}</span>}
                     </>
                   ) : (
                     <span className="text-sm text-pretty [overflow-wrap:anywhere]">{it.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</span>
@@ -150,16 +191,24 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
                   <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
                     <Facts items={[inTz(it.startedAt, tz), it.shopName, it.buyerName, STAGE_LABEL[it.stage]]} />
                   </span>
-                  <Labels it={it} names={names} />
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <Labels it={it} names={names} />
+                    {it.flag && (
+                      <Badge variant="outline" className="text-muted-foreground">
+                        {FLAG_LABEL[it.flag]}
+                      </Badge>
+                    )}
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
+          {total > items.length && !list.hasNextPage && <p className="px-4 pb-4 text-xs text-muted-foreground tabular-nums">已显示 {num(items.length)} 段</p>}
           {list.hasNextPage && (
             <div className="flex justify-center px-4 pb-6">
               <Button variant="outline" size="sm" aria-disabled={list.isFetchingNextPage || undefined} onClick={() => !list.isFetchingNextPage && list.fetchNextPage()}>
                 {list.isFetchingNextPage && <Spinner />}
-                加载更多
+                加载更多（已显示 {num(items.length)} / {num(total)} 段）
               </Button>
             </div>
           )}
@@ -172,7 +221,7 @@ function SegmentList({ q, e, d, names, tz, onOpen }: { q: VocQuery; e: Evidence;
 
 function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () => void } & Ctx) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["voc", "segment", id], queryFn: () => api.get<VocSegmentDetail>(`/api/v1/voc/segments/${id}`) });
+  const q = useSegment(id);
   const [fixing, setFixing] = useState(false);
   /** 提交会话学习的勾选模式：null 是没在勾选 */
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
@@ -191,7 +240,7 @@ function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () =>
       <SheetHeader className="gap-2 border-b border-border pr-12">
         <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={onBack}>
           <ArrowLeftIcon />
-          返回列表
+          返回列表（Esc）
         </Button>
         <SheetTitle>会话原文</SheetTitle>
         <SheetDescription className="tabular-nums [overflow-wrap:anywhere]">
@@ -208,7 +257,9 @@ function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () =>
         <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 p-4">
           <section className="flex flex-col gap-2" aria-label="标签">
             <p className="text-sm [overflow-wrap:anywhere]">{s.summary ?? <span className="text-muted-foreground">（没有一句话总结）</span>}</p>
-            <Labels it={s} names={names} />
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Labels it={s} names={names} />
+            </span>
             <p className="text-xs text-pretty text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
               {STAGE_LABEL[s.stage]}
               {s.correction
@@ -235,7 +286,7 @@ function SegmentDetail({ id, d, names, tz, onBack }: { id: string; onBack: () =>
               <Button asChild variant="ghost" size="sm">
                 <Link href={`/wb/${s.conversationId}`} target="_blank" rel="noopener">
                   <ExternalLinkIcon />
-                  在工作台打开
+                  打开原会话
                 </Link>
               </Button>
             </div>
@@ -279,8 +330,13 @@ function Transcript({ s, tz, picked, onPick }: { s: VocSegmentDetail; tz: string
 
 function Message({ m, tz, learned, select }: { m: VocMessage; tz: string; learned?: string; select?: { checked: boolean; disabled: boolean; toggle: () => void } }) {
   const ours = m.role !== "buyer";
+  const ref = useRef<HTMLLIElement>(null);
+  // 列表里引用的那句：打开时滚到眼前
+  useEffect(() => {
+    if (m.quoted) ref.current?.scrollIntoView({ block: "center" });
+  }, [m.quoted]);
   return (
-    <li className="flex min-w-0 items-start gap-2">
+    <li ref={ref} className="flex min-w-0 items-start gap-2">
       {select && (
         <Checkbox
           checked={select.checked}
@@ -294,8 +350,14 @@ function Message({ m, tz, learned, select }: { m: VocMessage; tz: string; learne
           {m.role === "ai" ? <BotIcon className="size-3" aria-hidden /> : ours && <UserIcon className="size-3" aria-hidden />}
           {ROLE_LABEL[m.role]}
           <span>{inTz(m.at, tz)}</span>
+          {m.quoted && (
+            <span className="inline-flex items-center gap-1 font-medium text-foreground">
+              <QuoteIcon className="size-3" aria-hidden />
+              列表里引用的这句
+            </span>
+          )}
         </span>
-        <div className={cn("max-w-[min(32rem,90%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-card")}>
+        <div className={cn("max-w-[min(32rem,90%)] min-w-0 rounded-lg px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere]", ours ? "rounded-tr-sm bg-accent" : "rounded-tl-sm bg-card", m.quoted && "outline-2 outline-offset-2 outline-(--semantic-color-text-link)")}>
           <p className="whitespace-pre-wrap">{m.text ?? <span className="text-muted-foreground">[{TYPE_LABEL[m.type] ?? "非文字消息"}]</span>}</p>
           {m.translation && <p className="mt-1 border-t border-border pt-1 whitespace-pre-wrap text-muted-foreground">{m.translation}</p>}
         </div>
