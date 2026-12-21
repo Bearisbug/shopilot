@@ -220,6 +220,8 @@ export type VocCategoryRef = { id: string; name: string; builtin: boolean; team:
 /** category、series：产品清单里填的类目和系列，没填为 null */
 export type VocProductRef = { id: string; name: string; code: string; category?: string | null; series?: string | null };
 export type VocMarketRef = { code: string; label: string };
+/** 查看人范围内的店铺：范围筛选「先市场后店铺」用 */
+export type VocShopRef = { id: string; name: string; market: string; platform: "shopee" | "tiktok" };
 export type VocStage = "presale" | "insale" | "aftersale" | "unknown";
 
 /** weekly 与 weeks 一一对应；prevTotal 是紧挨着的前一个同长时段，数据不够时为 null */
@@ -337,7 +339,7 @@ export type VocOverview = {
   generatedAt: string;
   scopeLabel: string;
   weeks: VocWeek[];
-  filters: { products: VocProductRef[]; markets: VocMarketRef[]; categories: VocCategoryRef[] };
+  filters: { products: VocProductRef[]; markets: VocMarketRef[]; categories: VocCategoryRef[]; shops?: VocShopRef[] };
   totals: VocTotals;
   categories: VocCategoryRow[];
   products: VocProductRow[];
