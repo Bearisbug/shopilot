@@ -32,6 +32,8 @@ export const assistantPage = z.object({
   path: z.string().max(500),
   /** 页面名：页面主标题，没有时取标签页标题 */
   name: z.string().trim().max(100),
+  /** 页面上选中的页签（第一组页签里 aria-selected 的那个） */
+  tab: z.string().trim().max(40).optional(),
   /** 页面上看得到的文字，已按优先级排好、截过长度 */
   text: z.string().max(ASSISTANT_LIMIT.pageChars + 2000),
   /** 地址里的筛选与选中对象（查询参数、路径里的编号） */
@@ -62,7 +64,8 @@ export type AssistantEvent =
   | { type: "start"; chatId: string; questionId: string; answerId: string; title: string }
   | { type: "tool"; id: string; name: string; label: string; status: "running" | "done" | "error"; note: string }
   | { type: "text"; delta: string }
-  | { type: "done"; status: "done" | "stopped"; suggestions: string[]; quota: AssistantQuota }
+  /** text：收尾时改过的全文（回答里有对不上的站内链接被改正或去掉时才有），前端用它替换已显示的文字 */
+  | { type: "done"; status: "done" | "stopped"; suggestions: string[]; quota: AssistantQuota; text?: string }
   | { type: "error"; message: string };
 
 export type AssistantMessageView = {

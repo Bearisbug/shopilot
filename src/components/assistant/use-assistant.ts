@@ -60,7 +60,7 @@ export function useAssistant(enabled: boolean) {
           body: JSON.stringify({
             chatId: chatId ?? undefined,
             question,
-            page: page ? { path: page.path, name: page.name, text: page.text, params: page.params } : { path: window.location.pathname + window.location.search, name: document.title.replace(/\s*·\s*Shopilot$/, ""), text: "", params: {} },
+            page: page ? { path: page.path, name: page.name, tab: page.tab, text: page.text, params: page.params } : { path: window.location.pathname + window.location.search, name: document.title.replace(/\s*·\s*Shopilot$/, ""), text: "", params: {} },
           }),
           signal: abort.signal,
         });
@@ -95,7 +95,7 @@ export function useAssistant(enabled: boolean) {
                 return { ...m, tools: m.tools.some((t) => t.id === e.id) ? m.tools.map((t) => (t.id === e.id ? tool : t)) : [...m.tools, tool] };
               });
             else if (e.type === "done") {
-              patch(aid, (m) => ({ ...m, text: m.text.trimEnd(), status: e.status, suggestions: e.suggestions }));
+              patch(aid, (m) => ({ ...m, text: e.text ?? m.text.trimEnd(), status: e.status, suggestions: e.suggestions }));
               setQuota(e.quota);
             } else if (e.type === "error") fail(e.message);
           }

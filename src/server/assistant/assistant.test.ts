@@ -10,8 +10,8 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
   const { Problem } = await import("@/server/http/problem");
   const { seedVocAi } = await import("@/server/voc/ai-test-seed");
   const { dayIn } = await import("@/server/voc/date-period");
-  const { askAssistant, listChats, getChat, deleteChat, deleteAllChats, setFeedback, quotaOf, stopAnswer } = await import("./chat");
-  const { assistantTools } = await import("./tools");
+  const { askAssistant, assistantRequest, listChats, getChat, deleteChat, deleteAllChats, setFeedback, quotaOf, stopAnswer } = await import("./chat");
+  const { assistantTools, toolsForPage } = await import("./tools");
   type Seed = Awaited<ReturnType<typeof seedVocAi>>;
   type Ctx = Seed["admin"];
   let s: Seed;
@@ -79,6 +79,34 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     expect(names(s.lead)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc"]);
     expect(names(s.admin)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc"]);
     expect(assistantTools(s.admin, { params: {} }).every((t) => t.tier === "read")).toBe(true);
+  });
+
+  it("这次给的工具：通用的搜索加当前页面相关的，顺序固定", () => {
+    const names = (ctx: Ctx, path: string) => toolsForPage(assistantTools(ctx, { params: {} }), path).map((t) => t.name);
+    expect(names(s.lead, "/voc?weeks=4")).toEqual(["search", "find_orders", "ask_voc"]);
+    expect(names(s.lead, `/wb/${convId}`)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge"]);
+    expect(names(s.agent, "/wb")).toEqual(["search", "read_conversation", "find_orders"]);
+    expect(names(s.agent, "/voc")).toEqual(["search", "find_orders"]);
+    expect(names(s.admin, "/settings")).toEqual(["search", "read_conversation", "find_orders"]);
+  });
+
+  it("同一角色两次请求：系统提示逐字相同，同类页面工具清单也相同；位置行在最后一条，对象名按权限查", async () => {
+    const wb = (id: string) => ({ path: `/wb/${id}`, name: "工作台", tab: "我的", text: "买家：在吗", params: { wb: id, shop: "x" } });
+    const a = await assistantRequest(s.lead, wb(convId), [], "这位买家要什么", new Date("2026-12-21T03:00:00Z"));
+    const b = await assistantRequest(s.lead, { ...page(), path: "/wb" }, [{ question: "前一个问题", pageName: "订单", answer: "前一个回答" }], "另一个问题", new Date("2026-12-22T03:00:00Z"));
+    expect(a.messages[0]).toEqual(b.messages[0]);
+    expect(JSON.stringify(a.specs)).toBe(JSON.stringify(b.specs));
+    expect(a.messages[0].content).not.toContain("2026-12-2");
+    const last = a.messages.at(-1)!.content as string;
+    expect(last).toMatch(/^<context>\n今天：2026-12-21/);
+    expect(last).toMatch(/用户现在在：工作台 · 我的 · 会话：.+（.+）（筛选：shop=x）；优先用这些工具：搜会话和订单、读会话、查订单、查知识库问答/);
+    expect(a.location.object).toMatch(/^会话：/);
+    const [other] = await db()
+      .select({ id: schema.conversation.id })
+      .from(schema.conversation)
+      .where(and(eq(schema.conversation.merchantId, s.merchant.id), eq(schema.conversation.shopId, s.shopB)))
+      .limit(1);
+    expect((await assistantRequest(s.agent, wb(other.id), [], "问")).location.object).toBeNull();
   });
 
   it("只看页面的问题：按行流出，带追问，存下问答与页面名、不存页面文字", async () => {

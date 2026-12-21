@@ -3,7 +3,7 @@
 import { ASSISTANT_LIMIT } from "@/contracts/assistant";
 import { composeSnapshot, type ComposedSnapshot, type SnapshotPart } from "./snapshot-text";
 
-export type PageSnapshot = ComposedSnapshot & { name: string; path: string; params: Record<string, string> };
+export type PageSnapshot = ComposedSnapshot & { name: string; tab?: string; path: string; params: Record<string, string> };
 
 const SKIP = "[data-assistant],[data-assistant-skip],script,style,noscript,template,svg,[hidden],[aria-hidden='true'],[inert]";
 const BLOCK = "p,li,dt,dd,h1,h2,h3,h4,h5,h6,th,td,label,button,a,figcaption,blockquote,pre,legend,summary,caption,div,section,article,header,footer,aside,form,fieldset";
@@ -101,6 +101,12 @@ function nameOf(main: Element | null, dialogs: Element[]): string {
   return (extra ? `${base} · ${extra}` : base).slice(0, 100);
 }
 
+/** 选中的页签：页面里第一组页签中 aria-selected 的那个 */
+function tabOf(main: Element | null): string | undefined {
+  const tab = main?.querySelector("[role='tablist'] [role='tab'][aria-selected='true']");
+  return tab?.textContent?.replace(/\s+/g, " ").trim().slice(0, 40) || undefined;
+}
+
 /** 地址里的筛选与选中对象：查询参数，加上路径里的编号（按前一段命名，如 /wb/<编号> → wb） */
 function paramsOf(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -135,5 +141,5 @@ export function capturePage(): PageSnapshot {
     parts.push({ key: "rest", lines: rest.filter((l) => !onScreen(l.el)).map((l) => l.text) });
   }
   const composed = composeSnapshot(parts, ASSISTANT_LIMIT.pageChars);
-  return { ...composed, name: nameOf(main, dialogs), path: window.location.pathname + window.location.search, params: paramsOf() };
+  return { ...composed, name: nameOf(main, dialogs), tab: tabOf(main), path: window.location.pathname + window.location.search, params: paramsOf() };
 }
