@@ -18,12 +18,14 @@ import { followOf, topItems } from "./items";
 import { measureOf } from "./measure";
 import { vocInsights } from "./insights";
 import { maskedQuoteRefs } from "./quotes";
-import { sumDays, weeklyRates, type DayCounts } from "./rates";
+import { rateOf, sumDays, weeklyRates, type DayCounts } from "./rates";
 import { aggregate, counted, marketLabel, scopeLabel, shippedDaily, type Labeled, type VocFilter, type VocScope } from "./service";
 
 /** 每件事带几句原话进事实包；首屏升降各列几行；三项「近 4 周」各列几项 */
 const ITEM_QUOTES = 2;
 const LIST_TOP = 3;
+/** 四个关键数的迷你线画近几周 */
+const SPARK_WEEKS = 8;
 /** 升降榜：本周或平时（取大的）不少于这么多段才列，变化不到这个比例不列 */
 const MOVER_MIN_CHANGE = 0.2;
 
@@ -90,6 +92,7 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
 
   // 合计：口径同问题表的合计（issues.ts issuesOf）；段数那个不按发货，够用时不带说明
   const prior = e.priorCounts(e.defOf("all")!);
+  const rateShipped: DayCounts | undefined = f.productId ? (f.productId === VOC_NO_PRODUCT ? undefined : shipped.byProduct.get(f.productId)) : shipped.all;
   const bySegments = measureOf({ count: e.total, from: week, to: end, shipped: undefined, prior, hasHistory: e.hasHistory });
   const segments = bySegments.reliability === "ok" ? { ...bySegments, note: null } : bySegments;
   const rate = measureOf({ count: e.total, from: week, to: end, shipped: e.shippedFor({}), prior, hasHistory: e.hasHistory });
@@ -99,6 +102,10 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
     rate,
     refundIntent: { count: refund(cur), share: cur.length ? refund(cur) / cur.length : 0, baseShare: baseFlat.length ? refund(baseFlat) / baseFlat.length : null },
     handoff: { now: cur.length ? handed(cur) / cur.length : 0, base: baseFlat.length ? handed(baseFlat) / baseFlat.length : null },
+    weekly: weeks.slice(-SPARK_WEEKS).map((wk, i) => {
+      const xs = byWeek[Math.max(0, weeks.length - SPARK_WEEKS) + i];
+      return { start: wk.start, label: wk.label, segments: xs.length, rate: rateOf(xs.length, wk.start, wk.end ?? plusDays(wk.start, 6), rateShipped), handoff: xs.length ? handed(xs) / xs.length : null };
+    }),
   };
   refs.push({ id: "t1", kind: "total", label: "问题会话", href: explore("issue", week, end) });
 

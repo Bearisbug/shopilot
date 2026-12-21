@@ -141,6 +141,8 @@ export const vocSegmentQuery = vocQueryBase
     competitorId: uuid.optional(),
     /** pick 按代表性排，time 按时间；不给时按 pick */
     sort: z.enum(["pick", "time"]).optional(),
+    /** 问题表、详情的行键（cat:…、cell:…、mcell:…、shop:… 等）：服务端换成对应筛选，计入的段数就是这一行的段数 */
+    key: z.string().max(160).optional(),
   })
   .superRefine(checkDates);
 export type VocSegmentQuery = z.infer<typeof vocSegmentQuery>;

@@ -13,7 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLATFORM_LABEL } from "@/components/voc/spike-report-content";
 import { VOC_WEEK_OPTIONS, type VocOverview } from "@/contracts/voc";
-import { VOC_ASK_GROUPS, VOC_ASK_METRICS, type VocAskAnswer, type VocAskIntent } from "@/contracts/voc-ai";
+import { VOC_ASK_GROUPS, VOC_ASK_METRICS, VOC_ASK_SHAPES, type VocAskAnswer, type VocAskIntent } from "@/contracts/voc-ai";
 import { VOC_METRICS, type VocMetricKey } from "@/contracts/voc-metrics";
 import { errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -52,27 +52,6 @@ export const ASK_GROUP_NAME: Record<AskGroup, string> = {
   concern: "按顾虑",
   scene: "按场景",
   productCategory: "按类目",
-};
-const BASIC: AskGroup[] = ["none", "week", "category", "subcategory", "product", "market", "shop"];
-const INTENT: AskGroup[] = ["none", "week", "product", "market", "category"];
-const MONEY: AskGroup[] = ["none", "category", "product", "sku", "market"];
-/** 每个指标能按什么分组（方案 §7.4「允许的组合」）：分组的可选项按它给，换指标时原来的分组不适用就换成第一个 */
-export const ASK_SHAPES: Record<AskMetric, AskGroup[]> = {
-  segments: BASIC,
-  rate: BASIC,
-  handoff: BASIC,
-  share: ["category", "subcategory", "appeal"],
-  intent: INTENT,
-  appeal: INTENT,
-  amount: MONEY,
-  afterSales: MONEY,
-  feature: ["feature", "product"],
-  need: ["need", "product"],
-  rival: ["rival", "product"],
-  presaleRate: ["concern", "market"],
-  scene: ["scene", "productCategory"],
-  spike: ["none"],
-  quotes: ["none"],
 };
 const FALLBACK_QUESTIONS = ["上周退款最多的是哪个产品", "近 4 周买家抱怨最多的功能", "近 8 周的问题率"];
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -150,7 +129,7 @@ export function askChips(a: VocAskAnswer, d: VocOverview, names: VocNames): Chip
         next: {
           ...intent,
           metric: m,
-          group: ASK_SHAPES[m].includes(group) ? group : ASK_SHAPES[m][0],
+          group: VOC_ASK_SHAPES[m].includes(group) ? group : VOC_ASK_SHAPES[m][0],
           // 诉求、态度的限定只对原来的指标有意义
           filters: { ...f, appeal: m === "intent" || m === "appeal" ? f.appeal : null, attitude: m === "feature" ? f.attitude : null },
         },
@@ -161,7 +140,7 @@ export function askChips(a: VocAskAnswer, d: VocOverview, names: VocNames): Chip
       "分组",
       ASK_GROUP_NAME[group],
       group,
-      ASK_SHAPES[metric].map((g) => ({ key: g, label: ASK_GROUP_NAME[g], next: { ...intent, group: g } })),
+      VOC_ASK_SHAPES[metric].map((g) => ({ key: g, label: ASK_GROUP_NAME[g], next: { ...intent, group: g } })),
     ),
     ...a.chips.filter((c) => c.field === "other").map((c) => ({ ...c, current: "", choices: [] })),
   ];

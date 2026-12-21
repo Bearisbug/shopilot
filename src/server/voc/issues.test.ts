@@ -4,7 +4,7 @@
 // 需要数据库且已灌演示数据（pnpm scenario voc-demo，见 scripts/voc-demo.ts），否则跳过；只读，不改数据。
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { VOC_NO_PRODUCT, vocSegmentQuery } from "@/contracts/voc";
+import { vocSegmentQuery } from "@/contracts/voc";
 import { VOC_ISSUE_DIMS, type VocIssueRow } from "@/contracts/voc-v2";
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 
@@ -20,7 +20,7 @@ async function demoReady(): Promise<boolean> {
 describe.skipIf(!(await demoReady()))("买家之声问题表与下钻对账（演示数据）", async () => {
   const { db, pool, schema } = await import("@/server/db/client");
   const { vocIssues, vocIssueDetail, vocImpact } = await import("./issues");
-  const { vocOverview, vocSegments } = await import("./service");
+  const { keyFilters, vocOverview, vocSegments } = await import("./service");
   const { impactLiteByKey } = await import("./impact");
   const { vocQuery } = await import("@/contracts/voc");
   const { completeWeeks } = await import("./calc");
@@ -60,29 +60,6 @@ describe.skipIf(!(await demoReady()))("买家之声问题表与下钻对账（�
     };
   }
 
-  /** 行键 → 原话列表的筛选（同一个时段） */
-  function drillOf(key: string): Record<string, string> {
-    const [kind, a, b] = key.split(":");
-    switch (kind) {
-      case "cat":
-        return { categoryId: a };
-      case "sub":
-        return b === "none" ? { categoryId: a, subcategoryId: "none" } : { subcategoryId: a };
-      case "cell":
-        return { categoryId: a, productId: b === "none" ? VOC_NO_PRODUCT : b };
-      case "mcell":
-        return { categoryId: a, market: b };
-      case "product":
-        return { productId: a === "none" ? VOC_NO_PRODUCT : a };
-      case "appeal":
-        return { appeal: a };
-      case "market":
-        return { market: a };
-      case "shop":
-        return { shopId: a };
-    }
-    throw new Error(`没有对应的下钻：${key}`);
-  }
   async function problemOf(p: Promise<unknown>) {
     try {
       await p;
@@ -115,14 +92,14 @@ describe.skipIf(!(await demoReady()))("买家之声问题表与下钻对账（�
     expect(cat.rows.reduce((s, x) => s + x.measure.count, 0)).toBe(cat.totals.segments.count);
   });
 
-  it("对账（INV-VOC-DRILL）：每一行用它的键查原话列表，计入的段数 = 行上的段数；列表 = 计入 + 重复问 + 改走的", async () => {
+  it("对账（INV-VOC-DRILL）：每一行用它的键（?key=）查原话列表，计入的段数 = 行上的段数；列表 = 计入 + 重复问 + 改走的", async () => {
     let duplicates = 0;
     let moved = 0;
     for (const weeks of [1, 4]) {
       for (const dim of VOC_ISSUE_DIMS) {
         const r = await vocIssues(admin, { weeks, dim });
         for (const row of flatten(r.rows)) {
-          const list = await vocSegments(admin, vocSegmentQuery.parse({ weeks, ...drillOf(row.key) }));
+          const list = await vocSegments(admin, vocSegmentQuery.parse({ weeks, key: row.key }));
           expect(list.counted, `${weeks} 周 ${row.key} ${row.name}`).toBe(row.measure.count);
           expect(list.total).toBe(list.counted! + list.duplicates! + list.moved!);
           duplicates += list.duplicates!;
@@ -181,5 +158,23 @@ describe.skipIf(!(await demoReady()))("买家之声问题表与下钻对账（�
     expect(await problemOf(vocIssues(lead, { weeks: 4, shopId: sgShop }))).toMatchObject({ status: 422 });
     expect(await problemOf(vocSegments(lead, vocSegmentQuery.parse({ shopId: sgShop })))).toMatchObject({ status: 422 });
     expect(await problemOf(vocIssueDetail(admin, { weeks: 4, key: "cat:00000000-0000-0000-0000-000000000000" }))).toMatchObject({ status: 404 });
+    // 行键查原话：组长用范围外店铺的行键同样 422；格式不对的键 422
+    expect(await problemOf(vocSegments(lead, vocSegmentQuery.parse({ key: `shop:${sgShop}` })))).toMatchObject({ status: 422 });
+    expect(await problemOf(vocSegments(admin, vocSegmentQuery.parse({ key: "cat:x" })))).toMatchObject({ status: 422 });
+  });
+
+  it("行键换成原话列表的筛选：每种键各一例，格式不对为 null", () => {
+    const u = "11111111-1111-4111-8111-111111111111";
+    const v = "22222222-2222-4222-8222-222222222222";
+    expect(keyFilters(`cat:${u}`)).toEqual({ categoryId: u });
+    expect(keyFilters(`sub:${u}`)).toEqual({ subcategoryId: u });
+    expect(keyFilters(`sub:${u}:none`)).toEqual({ categoryId: u, subcategoryId: "none" });
+    expect(keyFilters(`cell:${u}:none`)).toEqual({ categoryId: u, productId: "none" });
+    expect(keyFilters(`mcell:${u}:TH`)).toEqual({ categoryId: u, market: "TH" });
+    expect(keyFilters(`product:${v}`)).toEqual({ productId: v });
+    expect(keyFilters("appeal:refund")).toEqual({ appeal: "refund" });
+    expect(keyFilters(`shop:${v}`)).toEqual({ shopId: v });
+    expect(keyFilters(`feature:${u}:${v}`)).toEqual({ featureId: u, productId: v });
+    for (const bad of ["cat:x", `cell:${u}`, "appeal:zzz", "market:th", `cat:${u}:${v}`, "concern:compat", "all"]) expect(keyFilters(bad), bad).toBeNull();
   });
 });

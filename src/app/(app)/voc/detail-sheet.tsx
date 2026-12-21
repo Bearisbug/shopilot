@@ -82,13 +82,18 @@ export function Figures({ items }: { items: Array<{ label: React.ReactNode; valu
   );
 }
 
-/** 详情键对应的原话限定 */
+/** 详情键对应的原话限定：按行键查，其余字段写列表标题 */
 function evidenceOf(row: VocIssueRow): Evidence | null {
   const [kind, a, b] = row.key.split(":");
-  if (kind === "cat") return { categoryId: a };
-  if (kind === "cell") return { categoryId: a, productId: b };
-  if (kind === "sub") return { categoryId: row.categoryId ?? undefined, subcategoryId: a };
-  if (kind === "product") return { productId: a };
+  const key = row.key;
+  if (kind === "cat") return { key, categoryId: a };
+  if (kind === "cell") return { key, categoryId: a, productId: b };
+  if (kind === "mcell") return { key, categoryId: a, market: b };
+  if (kind === "sub") return { key, categoryId: row.categoryId ?? undefined, subcategoryId: b === "none" ? "none" : a };
+  if (kind === "product") return { key, productId: a };
+  if (kind === "market") return { key, market: a };
+  if (kind === "shop") return { key, shopId: a };
+  if (kind === "appeal") return { key, appeal: a as Evidence["appeal"] };
   return null;
 }
 

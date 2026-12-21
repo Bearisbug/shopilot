@@ -43,6 +43,8 @@ export type FollowStatus = (typeof FOLLOW_STATUS)[number];
  * sort 不给时按代表性排
  */
 export type Evidence = {
+  /** 问题表、详情的行键：给了就按它查（服务端换成筛选），下面的字段只用来写列表标题 */
+  key?: string;
   categoryId?: string;
   subcategoryId?: string;
   productId?: string;
@@ -68,7 +70,8 @@ const productOr = (v: string | null) => (v === VOC_NO_PRODUCT ? v : uuidOr(v));
 const marketOr = (v: string | null) => (v && /^[A-Z]{2}$/.test(v) ? v : undefined);
 const knownCode = <T extends string>(options: readonly T[], v: string | null): T | undefined => (v && (options as readonly string[]).includes(v) ? (v as T) : undefined);
 
-const EV_KEYS = ["ev", "evc", "evsc", "evp", "eva", "evn", "evf", "evat", "evr", "evm", "evsh", "evw", "evs", "evpc", "evcn", "evo"] as const;
+const ROW_KEY = /^(cat|sub|cell|mcell|product|appeal|market|shop|need|feature):[0-9a-z:_-]{1,120}$/i;
+const EV_KEYS = ["ev", "evk", "evc", "evsc", "evp", "eva", "evn", "evf", "evat", "evr", "evm", "evsh", "evw", "evs", "evpc", "evcn", "evo"] as const;
 /** 关掉原话列表与单段 */
 const EV_CLOSED: Record<string, null> = { ...Object.fromEntries(EV_KEYS.map((k) => [k, null])), seg: null };
 /** 关掉全部下钻层：详情抽屉、原话列表、单段 */
@@ -99,8 +102,8 @@ export function itemTarget(item: { key: string; categoryId: string | null; produ
   if (kind === "need") return { detail: null, evidence: null, explore: { lens: "feature", detail: item.key } };
   if (kind === "feature") return { detail: null, evidence: null, explore: { lens: "feature", detail: item.key } };
   if (kind === "concern") return { detail: null, evidence: null, explore: { lens: "presale" } };
-  if (kind === "sub") return { detail: item.key, evidence: { categoryId: item.categoryId ?? undefined, subcategoryId: a }, explore: null };
-  return { detail: itemDetailKey(item.key), evidence: item.categoryId ? { categoryId: item.categoryId, productId: item.productId ?? undefined } : null, explore: null };
+  if (kind === "sub") return { detail: item.key, evidence: { key: item.key, categoryId: item.categoryId ?? undefined, subcategoryId: a }, explore: null };
+  return { detail: itemDetailKey(item.key), evidence: item.categoryId ? { key: item.key, categoryId: item.categoryId, productId: item.productId ?? undefined } : null, explore: null };
 }
 
 export type DetailRef =
@@ -187,6 +190,7 @@ export function patchParams(base: URLSearchParams, patch: Record<string, string 
 export const evidencePatch = (e: Evidence): Record<string, string | null> => ({
   ...EV_CLOSED,
   ev: "1",
+  evk: e.key ?? null,
   evc: e.categoryId ?? null,
   evsc: e.subcategoryId ?? null,
   evp: e.productId ?? null,
@@ -261,6 +265,7 @@ export function useVocParams(tz: string) {
   const evidence: Evidence | null =
     f.get("ev") === "1"
       ? {
+          key: f.get("evk") && ROW_KEY.test(f.get("evk")!) ? f.get("evk")! : undefined,
           categoryId: uuidOr(f.get("evc")),
           subcategoryId: f.get("evsc") === "none" ? "none" : uuidOr(f.get("evsc")),
           productId: productOr(f.get("evp")),
@@ -385,6 +390,7 @@ export function overviewQs(q: VocQuery, insights = false): string {
 /** 原话列表的查询串：抽屉限定的产品、市场、店铺、类别优先于页面筛选；其余限定原样转给接口 */
 export function segmentsQs(q: VocQuery, e: Evidence): string {
   const s = new URLSearchParams(overviewQs({ ...q, productId: e.productId ?? q.productId, market: e.market ?? q.market, shopId: e.shopId ?? q.shopId, categoryId: e.categoryId ?? q.categoryId }));
+  if (e.key) s.set("key", e.key);
   if (e.subcategoryId) s.set("subcategoryId", e.subcategoryId);
   if (e.appeal) s.set("appeal", e.appeal);
   if (e.needId) s.set("needId", e.needId);
