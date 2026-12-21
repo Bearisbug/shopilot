@@ -123,13 +123,15 @@ export function TourLayer() {
   // 等点击的一步：点到目标后往下走（点击先交给页面处理）
   const clickStep = step?.advance === "click" && !missing;
   useEffect(() => {
-    if (!active || !clickStep || !element) return;
+    if (!active || !clickStep || !element || !step) return;
     const onClick = (e: MouseEvent) => {
-      if (e.target instanceof Node && element.contains(e.target)) setTimeout(nextStep, 0);
+      // 列表在引导开始后换了分组时，目标已是新渲染的元素：点击时按选择器重新找
+      const current = findTarget(step.target) ?? element;
+      if (e.target instanceof Node && current.contains(e.target)) setTimeout(nextStep, 0);
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [active, clickStep, element]);
+  }, [active, clickStep, element, step]);
 
   useEffect(() => {
     if (!active) return;
