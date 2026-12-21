@@ -428,8 +428,11 @@ function UnsampledPanel({ week, count }: { week: string; count: number }) {
       )}
       {u && (
         <p className="border-t pt-3 text-xs text-pretty text-muted-foreground tabular-nums">
-          本月初判 {u.judged.toLocaleString("zh-CN")} 段，调用模型 {u.modelCalls.toLocaleString("zh-CN")} 次；输入 {tokens(u.inputTokens)} token（命中缓存 {tokens(u.cacheHitTokens)}），输出 {tokens(u.outputTokens)} token；
-          估算 {yuan(u.costIdle)}（全按闲时价）至 {yuan(u.costPeak)}（全按高峰价）。今天已判 {u.today.toLocaleString("zh-CN")} / 每天上限 {u.dailyCap.toLocaleString("zh-CN")} 段，超出的顺延到第二天。
+          本月 AI 初判 {u.judged.toLocaleString("zh-CN")} 段，
+          <span title={`调用模型 ${u.modelCalls.toLocaleString("zh-CN")} 次；输入 ${tokens(u.inputTokens)} token（命中缓存 ${tokens(u.cacheHitTokens)}），输出 ${tokens(u.outputTokens)} token；低的按闲时价算，高的按高峰价算`}>
+            模型费用估算 {yuan(u.costIdle)} 至 {yuan(u.costPeak)}
+          </span>
+          。今天已判 {u.today.toLocaleString("zh-CN")} / 每天上限 {u.dailyCap.toLocaleString("zh-CN")} 段，超出的顺延到第二天。
         </p>
       )}
     </section>

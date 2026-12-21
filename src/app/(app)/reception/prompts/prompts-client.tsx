@@ -89,7 +89,7 @@ function Counter({ control, name, max }: { control: Control<FormValues>; name: "
 /**
  * 系统固定、不可编辑的正文：按原文的换行分段，「1. 」这类编号行悬挂缩进。
  * 先按词断行，只有放不下的长串（JSON 片段、a|b|c 这类枚举）才在任意处断开，不把页面撑宽。
- * 每段各行字数均衡，末行不只剩一两个字：text-balance 写在装文字的块上（编号行是文字那一列），
+ * 每段写满一行再折，末行不只剩一两个字（不用 text-balance：两行的段会在行中间把一个词拆开）：text-pretty 写在装文字的块上（编号行是文字那一列），
  * white-space 写在外层容器，两者不落在同一元素（white-space 是简写，部分浏览器版本会连 text-wrap 一起重置）。
  */
 function FixedText({ text, className }: { text: string; className?: string }) {
@@ -100,10 +100,10 @@ function FixedText({ text, className }: { text: string; className?: string }) {
         return item ? (
           <p key={i} className="flex gap-2">
             <span className="min-w-4 shrink-0 text-muted-foreground tabular-nums">{item[1]}.</span>
-            <span className="min-w-0 text-balance">{item[2]}</span>
+            <span className="min-w-0 text-pretty">{item[2]}</span>
           </p>
         ) : (
-          <p key={i} className="text-balance">
+          <p key={i} className="text-pretty">
             {line}
           </p>
         );

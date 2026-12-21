@@ -350,7 +350,7 @@ function IssueBlocks({ detail, row, ctx }: { detail: VocIssueDetail; row: VocIss
         />
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-(--semantic-color-text-secondary) tabular-nums">
           <span className="min-w-0 [overflow-wrap:anywhere]">{formulaText(m, weeks)}</span>
-          {low ? <LowTag why={m.note} /> : <span className="text-muted-foreground">可靠程度：{RELIABILITY_TEXT[m.reliability]}</span>}
+          {low ? <LowTag why={m.note} /> : <span className="text-muted-foreground">{m.reliability === "ok" ? "样本够" : RELIABILITY_TEXT[m.reliability]}</span>}
           {m.reliability === "none" && m.note && <span className="text-muted-foreground">{m.note}</span>}
         </p>
         {why && (

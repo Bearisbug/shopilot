@@ -139,13 +139,13 @@ export function BaseBarLegend({ now = "本期", base = "平时", className }: { 
 
 const ink = (m: VocMeasure) => (m.reliability === "ok" ? undefined : "text-muted-foreground");
 
-/** 问题率：按段数判的（发货不够）写「—」和原因；样本少的变灰 */
+/** 问题率：按段数判的（发货不够）写「—」，原因在悬停提示里；样本少的变灰 */
 export function RateText({ m }: { m: VocMeasure }) {
   if (m.basis !== "rate" || m.value === null)
     return (
-      <span className="text-muted-foreground">
+      <span className="text-muted-foreground" title={m.note === "发货不够" ? "发货不够，算不了问题率" : "算不了问题率"}>
         {DASH}
-        <span className="block text-xs">{m.note === "发货不够" ? "发货不够" : "算不了"}</span>
+        <span className="sr-only">{m.note === "发货不够" ? "发货不够" : "算不了"}</span>
       </span>
     );
   return <span className={ink(m)}>{valueText(m)}</span>;

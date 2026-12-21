@@ -30,7 +30,7 @@ export function TopicsPanel({ d, tz, onSelect }: { d: VocOverview; tz: string; /
     </Button>
   );
   return (
-    <Section id="voc-watch" title="持续关注" description="原来的跟踪专题：盯着一个产品、一类问题或一个市场，从某一周起每周一自动加上上一周。" actions={items.length > 0 ? add : undefined}>
+    <Section id="voc-watch" title="持续关注" description="盯着一个产品、一类问题或一个市场，从某一周起每周一自动加上上一周。" actions={items.length > 0 ? add : undefined}>
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (

@@ -58,15 +58,14 @@ function cancelPending(o: OrderListItem) {
   return o.statusGroup === "in_cancel" || (o.afterSale?.kind === "cancel" && o.afterSale.open);
 }
 
-/** 取消申请由状态栏提示，进展不重复显示。 */
+/** 取消申请、待付款由状态栏提示，进展不重复显示；待发货只在平台给了最晚发货时间时写。 */
 export function progressText(o: OrderListItem, tz: string): string {
   if (cancelPending(o)) return "";
   if (o.statusGroup === "returning" && o.afterSale) return platformStatusText(o.shop.platform, o.afterSale.platformStatus) ?? "";
   const ev = o.tracking?.lastEvent;
   const track = [o.tracking?.carrier, ev ? `${inTz(ev.at, tz)} ${ev.text}` : null].filter(Boolean).join(" · ");
-  if (o.statusGroup === "unpaid") return "买家还没付款";
-  if (o.statusGroup === "to_ship") return o.shipByAt ? `最晚 ${inTz(o.shipByAt, tz)} 发货` : "等待发货";
-  if (o.statusGroup === "cancelled") return "";
+  if (o.statusGroup === "to_ship") return o.shipByAt ? `最晚 ${inTz(o.shipByAt, tz)} 发货` : "";
+  if (o.statusGroup === "unpaid" || o.statusGroup === "cancelled") return "";
   return track;
 }
 
