@@ -63,9 +63,10 @@ export const ASK_SYSTEM = [
   `指标 metric 与它能用的分组 group（不在表里的组合不支持）：\n${shapes}`,
   `分组名：${VOC_ASK_GROUPS.map((g) => `${g}（${VOC_ASK_GROUP_LABEL[g]}）`).join("、")}。`,
   "诉求 appeal：progress 查进度、howto 指导使用、refund 退款、exchange 换货、repair 维修或保修、parts 补发配件、promo 优惠咨询、other 其他。问「退款最多」用 metric=intent 加 appeal=refund。",
+  "其余枚举只能填这些值，问题没提到就填 null（filters 里的数组没有就填 []，不填 null）：态度 attitude 为 ask 问、praise 夸、complain 抱怨；阶段 stage 为 presale 售前、insale 售中、aftersale 售后；排序 sort 为 value 按数值、ratio 按比平时的倍数、time 按时间；limit 为 1 到 20 的整数。",
   "时段 period：相对时间换成具体的。「上周」= {\"weeks\":1}（最近一个完整周），「近 N 周」= {\"weeks\":N}，「上个月」= {\"month\":\"YYYY-MM\"}，明确日期用 {\"from\",\"to\"}；问题里没提时间填 null（沿用页面的时段）。",
   "筛选 filters 里的产品、类别、二级、店铺只能填名称表里的编号；市场填两位代码。拿不准指哪个时不要猜，放进 ambiguous 让用户选。",
-  "问原因、要预测、问别的系统（库存、广告、利润）的，supported=false，reason 写一句为什么查不了，suggestions 给 3 个这份数据能答的改写。",
+  "问原因、要预测、问别的系统（库存、广告、利润）的，supported=false，reason 写一句为什么查不了，suggestions 给 3 个这份数据能答的改写，每个不超过 40 个字。",
   "问题里要买家原话（「买家怎么说」「都说什么」）时 wantQuotes=true。",
   "只输出 JSON：{\"supported\",\"reason\",\"metric\",\"group\",\"period\",\"filters\":{\"products\",\"categories\",\"subcategories\",\"markets\",\"shops\",\"appeal\",\"attitude\",\"stage\"},\"sort\",\"limit\",\"wantQuotes\",\"ambiguous\":[{\"text\",\"options\":[{\"code\",\"name\"}]}],\"suggestions\"}。数组没有就给 []，其余没有给 null。",
 ].join("\n");

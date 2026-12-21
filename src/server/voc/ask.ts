@@ -85,7 +85,7 @@ async function answerOf(scope: VocScope, cat: AskCatalog, row: { id: string; que
   if (problem) {
     const suggestions = intent.suggestions.length ? intent.suggestions : [...VOC_ASK_EXAMPLES];
     return {
-      answer: { ...base, status: "unsupported", sentence: `这个问题查不了：${problem}。可以这样问：`, chips: [], view: null, table: null, quotes: [], sample: { segments: 0, reliability: "none", note: null }, metrics: [], links: { explore: null, evidence: null }, suggestions },
+      answer: { ...base, status: "unsupported", sentence: `这个问题查不了：${problem.replace(/[。.]+$/, "")}。可以这样问：`, chips: [], view: null, table: null, quotes: [], sample: { segments: 0, reliability: "none", note: null }, metrics: [], links: { explore: null, evidence: null }, suggestions },
       result: null,
     };
   }
