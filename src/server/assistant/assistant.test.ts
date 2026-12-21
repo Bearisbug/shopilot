@@ -10,7 +10,7 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
   const { Problem } = await import("@/server/http/problem");
   const { seedVocAi } = await import("@/server/voc/ai-test-seed");
   const { dayIn } = await import("@/server/voc/date-period");
-  const { askAssistant, listChats, getChat, deleteChat, deleteAllChats, setFeedback, quotaOf } = await import("./chat");
+  const { askAssistant, listChats, getChat, deleteChat, deleteAllChats, setFeedback, quotaOf, stopAnswer } = await import("./chat");
   const { assistantTools } = await import("./tools");
   type Seed = Awaited<ReturnType<typeof seedVocAi>>;
   type Ctx = Seed["admin"];
@@ -18,10 +18,11 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
   let convId: string;
 
   const page = (text = "待发货 3 张 · 订单 T2-1 已完成", path = "/orders", name = "订单与开票") => ({ path, name, text, params: {} });
-  async function ask(ctx: Ctx, question: string, opts: { chatId?: string; page?: ReturnType<typeof page>; stopAfterText?: boolean } = {}) {
+  async function ask(ctx: Ctx, question: string, opts: { chatId?: string; page?: ReturnType<typeof page>; stopAfterText?: boolean; stopVia?: Ctx } = {}) {
     const ac = new AbortController();
     const res = await askAssistant(ctx, { question, chatId: opts.chatId, page: opts.page ?? page() }, ac.signal);
     const events: AssistantEvent[] = [];
+    let stopped = false;
     const reader = res.body!.getReader();
     const dec = new TextDecoder();
     let buf = "";
@@ -34,11 +35,12 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
         buf = buf.slice(nl + 1);
         events.push(e);
         if (opts.stopAfterText && e.type === "text") ac.abort();
+        if (opts.stopVia && e.type === "text" && !stopped) stopped = stopAnswer(opts.stopVia, events.find((x) => x.type === "start")!.answerId).stopped;
       }
     }
     const start = events.find((e) => e.type === "start") as Extract<AssistantEvent, { type: "start" }> | undefined;
     const text = events.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join("");
-    return { res, events, start, text, end: events.at(-1)! };
+    return { res, events, start, text, end: events.at(-1)!, stopped };
   }
   async function problemOf(p: Promise<unknown>): Promise<InstanceType<typeof Problem>> {
     try {
@@ -145,6 +147,18 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     expect(chat.messages[1].text.length).toBeGreaterThan(0);
     expect(chat.messages[1].text.length).toBeLessThan(200);
   });
+
+  it("停止生成接口：别人停不了；本人停下后流里回「已停止」", async () => {
+    const other = await ask(s.admin, "慢慢说这页", { stopVia: s.lead });
+    expect(other.stopped).toBe(false);
+    expect(other.end).toMatchObject({ type: "done", status: "done" });
+    const t0 = Date.now();
+    const r = await ask(s.admin, "慢慢说这页", { stopVia: s.admin });
+    expect(r.stopped).toBe(true);
+    expect(r.end).toMatchObject({ type: "done", status: "stopped", suggestions: [] });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(stopAnswer(s.admin, r.start!.answerId)).toEqual({ stopped: false });
+  }, 20_000);
 
   it("上限：每人每天、每商户每月，超了给友好提示", async () => {
     await setUsed(s.lead, ASSISTANT_LIMIT.perMemberDay);

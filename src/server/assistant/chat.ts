@@ -27,6 +27,12 @@ const M = schema.assistantMessage;
 const U = schema.assistantUsage;
 const FAILED = "这次没答上来，再问一次试试。";
 
+/**
+ * 本进程里正在生成的回答：停止生成按回答编号找到它，只认提问人本人。
+ * 挂在 globalThis 上：Next 把每个路由单独打包，提问和停止两个路由各有一份模块，只有进程级的对象是共用的
+ */
+const running: Map<string, { membershipId: string; abort: AbortController }> = ((globalThis as { __assistantRunning?: Map<string, { membershipId: string; abort: AbortController }> }).__assistantRunning ??= new Map());
+
 const clip = (s: string, n: number) => {
   const chars = [...s];
   return chars.length > n ? `${chars.slice(0, n).join("")}…` : s;
@@ -113,6 +119,7 @@ export async function askAssistant(ctx: MemberContext, body: AssistantChatBody, 
   const messages: StreamMessage[] = buildMessages(system, history, page, body.question);
 
   const abort = new AbortController();
+  running.set(answerId, { membershipId: ctx.membership.id, abort });
   const onClientAbort = () => abort.abort();
   clientSignal.addEventListener("abort", onClientAbort);
   const encoder = new TextEncoder();
@@ -125,7 +132,9 @@ export async function askAssistant(ctx: MemberContext, body: AssistantChatBody, 
         try {
           controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
         } catch {
+          // 客户端已断开：停止生成
           closed = true;
+          abort.abort();
         }
       };
       const started = Date.now();
@@ -186,6 +195,7 @@ export async function askAssistant(ctx: MemberContext, body: AssistantChatBody, 
         if (!aborted) console.warn(JSON.stringify({ t: new Date().toISOString(), level: "warn", msg: "assistant failed", merchantId: ctx.merchant.id, err: err instanceof AiError ? `${err.kind}: ${err.message}` : err instanceof Error ? err.message : String(err) }));
       } finally {
         clientSignal.removeEventListener("abort", onClientAbort);
+        running.delete(answerId);
       }
       const { text, suggestions } = splitFollowUps(full);
       const answer = text || (status === "failed" ? FAILED : "");
@@ -226,6 +236,14 @@ export async function askAssistant(ctx: MemberContext, body: AssistantChatBody, 
     },
   });
   return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" } });
+}
+
+/** POST /assistant/messages/{id}/stop：停止生成；流里随后发 done（status stopped）。已经答完或不在本进程时返回 stopped: false */
+export function stopAnswer(ctx: MemberContext, id: string): { stopped: boolean } {
+  const r = running.get(id);
+  if (!r || r.membershipId !== ctx.membership.id) return { stopped: false };
+  r.abort.abort();
+  return { stopped: true };
 }
 
 /** GET /assistant/chats：本人最近的对话与剩余次数 */

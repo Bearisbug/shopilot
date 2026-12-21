@@ -62,7 +62,7 @@ export async function* stubAssistant(messages: StreamMessage[], tools: StreamToo
   const calls = after.flatMap((m) => (m.role === "assistant" ? (m.tool_calls ?? []) : []));
   const lines = results.map((r) => {
     const name = calls.find((c) => c.id === r.tool_call_id)?.function.name ?? "";
-    return `- ${TOOL_LABELS[name] ?? name}：${[...r.content].slice(0, 120).join("")}`;
+    return `- ${TOOL_LABELS[name] ?? name}：${[...r.content.replace(/^【[^】]*】\n/, "")].slice(0, 120).join("")}`;
   });
   yield* say(`（替身回答）查到了：\n${lines.join("\n")}\n${FOLLOW_MARK}再看看别的|换个条件查`, pace);
   yield end();
