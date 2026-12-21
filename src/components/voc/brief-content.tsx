@@ -186,8 +186,9 @@ function Movers({ title, rows }: { title: string; rows: VocMover[] }) {
     <div className="min-w-0">
       <h3 className="text-[13px] font-medium text-muted-foreground">{title}</h3>
       <ul className="mt-1 divide-y divide-border">
-        {rows.map((m) => (
-          <li key={m.key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
+        {/* 分享网页里 key 被抹成空串，按位置作 key */}
+        {rows.map((m, i) => (
+          <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
             <span className="min-w-0 [overflow-wrap:anywhere]">{m.name}</span>
             <span className="tabular-nums">
               <span className="text-muted-foreground">{moverValue(m, m.base)} → </span>

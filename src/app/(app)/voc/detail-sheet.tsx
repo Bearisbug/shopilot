@@ -247,7 +247,7 @@ function ItemSummary({ item, ctx }: { item: VocItemDetail; ctx: VocCtx }) {
         items={[
           { label: "发现", value: weekName(item.firstWeek) },
           { label: <MetricLabel metric={metric} measure={item.found}>发现时</MetricLabel>, value: valueText(item.found) },
-          { label: <MetricLabel metric={metric} measure={item.latest}>现在</MetricLabel>, value: valueText(item.latest), muted: item.latest.reliability !== "ok" },
+          { label: <MetricLabel metric={metric} measure={item.latest}>最近达到</MetricLabel>, value: valueText(item.latest), muted: item.latest.reliability !== "ok" },
           { label: "达到过", value: `${num(item.hitWeeks)} 周` },
         ]}
       />

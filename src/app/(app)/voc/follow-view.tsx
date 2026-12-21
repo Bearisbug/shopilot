@@ -65,29 +65,8 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
 
   return (
     <div className="min-w-0">
-      <Toolbar
-        label="事项筛选"
-        end={
-          <>
-            <Select value={who ?? ALL} onValueChange={(v) => params.setFollow({ who: v === ALL ? null : v })}>
-              <SelectTrigger aria-label="负责人" className="min-w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>全部负责人</SelectItem>
-                <SelectItem value="me">我负责的</SelectItem>
-                <SelectItem value="none">没人认领</SelectItem>
-                {[...people].map(([id, name]) => (
-                  <SelectItem key={id} value={id}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {addButton}
-          </>
-        }
-      >
+      {/* 负责人与「加一件事」和状态放在同一个可换行的行里：手机宽度下状态按钮横排换行，这两个另起一行靠右 */}
+      <Toolbar label="事项筛选">
         <ToggleGroup type="single" variant="outline" size="sm" aria-label="状态" value={status} onValueChange={(v) => v && params.setFollow({ status: v as FollowStatus })} className="flex-wrap justify-start">
           {FOLLOW_STATUS.map((s) => (
             <ToggleGroupItem key={s} value={s} className="flex-none gap-1.5 px-3">
@@ -96,6 +75,24 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        <div className="ms-auto flex flex-wrap items-center gap-item">
+          <Select value={who ?? ALL} onValueChange={(v) => params.setFollow({ who: v === ALL ? null : v })}>
+            <SelectTrigger aria-label="负责人" className="min-w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>全部负责人</SelectItem>
+              <SelectItem value="me">我负责的</SelectItem>
+              <SelectItem value="none">没人认领</SelectItem>
+              {[...people].map(([id, name]) => (
+                <SelectItem key={id} value={id}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {addButton}
+        </div>
       </Toolbar>
       {hidden > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
@@ -150,7 +147,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
                 <TableHead>状态</TableHead>
                 <TableHead>发现</TableHead>
                 <TableHead numeric>
-                  <MetricLabel metric="rate">现在 / 发现时</MetricLabel>
+                  <MetricLabel metric="rate">最近达到 / 发现时</MetricLabel>
                 </TableHead>
                 <TableHead className="pl-6">
                   <MetricLabel metric="amount" />

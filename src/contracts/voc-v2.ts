@@ -138,7 +138,7 @@ export type VocItem = {
   lastWeek: string;
   /** 达到过几周 */
   hitWeeks: number;
-  /** 发现时与现在的数（全部店铺口径） */
+  /** 发现时与最近一次达到线那周的数（全部店铺口径），没再达到的周不更新 */
   found: VocMeasure;
   latest: VocMeasure;
   impact: VocImpactLite | null;
