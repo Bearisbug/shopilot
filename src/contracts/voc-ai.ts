@@ -1,7 +1,7 @@
 // 买家之声周简报与中文提问的契约（voc2 方案 §9.2）：线 B 写，页面读。
 import { z } from "zod";
 import { ISSUE_APPEAL_CODES } from "./issues";
-import { day, market, uuid, vocMonth, vocQueryBase, type VocTeam, type VocUnmatchedReasons } from "./voc";
+import { day, market, uuid, VOC_NO_PRODUCT, VOC_TEAMS, vocMonth, vocQueryBase, type VocTeam, type VocUnmatchedReasons } from "./voc";
 import type { VocItem, VocMeasure, VocMoney, VocQuoteRef, VocReliability } from "./voc-v2";
 
 /** 事实包里可被引用的一条：id 形如 i1（事项）、m3（升降）、e1（新冒出来的）、n2（需求）、f1（功能）、c1（顾虑）、t1（合计）、q5（原话） */
@@ -105,3 +105,74 @@ export type VocAskAnswer = {
   createdAt: string;
 };
 export type VocAskHistory = { items: Array<{ id: string; question: string; status: VocAskAnswer["status"]; createdAt: string }>; suggested: string[]; left: { member: number; merchant: number } };
+
+/** GET /voc/brief：week 是那周周一，缺省最近一个完整周；带了 market、shopId、productId、categoryId 任一筛选时只给规则版，不存、不生成 AI 版 */
+export const vocBriefQuery = z.object({
+  week: day.optional(),
+  team: z.enum(VOC_TEAMS).optional(),
+  market: market.optional(),
+  shopId: uuid.optional(),
+  productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(),
+  categoryId: uuid.optional(),
+});
+export type VocBriefQuery = z.infer<typeof vocBriefQuery>;
+/** 管理员重新生成某一周（可选某个团队版）的周简报 */
+export const vocBriefRegenerate = z.object({ week: day, team: z.enum(VOC_TEAMS).optional() }).strict();
+
+/** 指标能按什么分组（§7.4 允许的组合）；不在表里的组合一律回答「查不了」 */
+export const VOC_ASK_SHAPES: Record<(typeof VOC_ASK_METRICS)[number], ReadonlyArray<(typeof VOC_ASK_GROUPS)[number]>> = {
+  segments: ["none", "week", "category", "subcategory", "product", "market", "shop"],
+  rate: ["none", "week", "category", "subcategory", "product", "market", "shop"],
+  handoff: ["none", "week", "category", "subcategory", "product", "market", "shop"],
+  share: ["category", "subcategory", "appeal"],
+  intent: ["none", "week", "product", "market", "category"],
+  appeal: ["none", "week", "product", "market", "category"],
+  amount: ["none", "category", "product", "sku", "market"],
+  afterSales: ["none", "category", "product", "sku", "market"],
+  feature: ["feature", "product"],
+  need: ["need", "product"],
+  rival: ["rival", "product"],
+  presaleRate: ["concern", "market"],
+  scene: ["scene", "productCategory"],
+  spike: ["none"],
+  quotes: ["none"],
+};
+export type VocAskMetric = (typeof VOC_ASK_METRICS)[number];
+export type VocAskGroup = (typeof VOC_ASK_GROUPS)[number];
+export const VOC_ASK_METRIC_LABEL: Record<VocAskMetric, string> = {
+  segments: "问题会话",
+  rate: "问题率",
+  share: "占比",
+  handoff: "转人工比例",
+  intent: "想退款或换货",
+  appeal: "诉求",
+  amount: "涉及金额",
+  afterSales: "售后单",
+  feature: "功能口碑",
+  need: "买家想要的",
+  rival: "竞品",
+  presaleRate: "满 7 天下单率",
+  scene: "使用场景",
+  spike: "突增",
+  quotes: "买家原话",
+};
+export const VOC_ASK_GROUP_LABEL: Record<VocAskGroup, string> = {
+  none: "不分组",
+  week: "按周",
+  category: "按问题类别",
+  subcategory: "按二级",
+  product: "按产品",
+  sku: "按 SKU",
+  market: "按市场",
+  shop: "按店铺",
+  appeal: "按诉求",
+  feature: "按功能",
+  need: "按需求",
+  rival: "按竞品",
+  concern: "按售前顾虑",
+  scene: "按场景",
+  productCategory: "按类目",
+};
+/** 页面的固定例子（也是替身认得的问题） */
+export const VOC_ASK_EXAMPLES = ["上周泰国退款最多的是哪个产品", "近 4 周买家抱怨最多的功能", "买家都拿我们和谁比"] as const;
+export const vocAskFeedback = z.object({ feedback: z.enum(["up", "down"]) }).strict();
