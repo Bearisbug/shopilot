@@ -18,6 +18,8 @@ export type VocBriefFacts = {
     rate: VocMeasure;
     refundIntent: { count: number; share: number; baseShare: number | null };
     handoff: { now: number; base: number | null };
+    /** 到这一周为止的近 8 周，早的在前：首屏四个关键数的迷你线用；问题率算不了的周为 null */
+    weekly?: Array<{ start: string; label: string; segments: number; rate: number | null; handoff: number | null }>;
   };
   /** 按 §6.4 排好的前几件，每件带排在这里的理由和提示（同类目没一起升、整列偏高、转人工明显升了） */
   top: Array<{ ref: string; rank: number; item: VocItem; reason: string; hints: string[]; quotes: Array<{ ref: string } & VocQuoteRef> }>;

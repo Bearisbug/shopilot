@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeNeeds } from "./market-needs";
+import { mergeNeeds } from "./scene-sheet";
 
 const q = (text: string) => ({ text, translation: null, date: "2026-12-01" });
 

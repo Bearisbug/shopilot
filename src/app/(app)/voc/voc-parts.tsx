@@ -1,8 +1,8 @@
 "use client";
 
-// 买家之声各页签共用的部件（PAGE-VOC）：面板与面板标题、模块色图标签、空态、数字条、窄容器里的表格堆叠、
-// 截断的名称、环比、突增标签、最多的几类问题、每周迷你条、每周堆叠柱状图、加载占位。
-import { ArrowDownRightIcon, ArrowUpRightIcon, type LucideIcon } from "lucide-react";
+// 买家之声各视图、报告面板共用的部件（PAGE-VOC）：面板与面板标题、模块色图标签、空态、窄容器里的表格堆叠、
+// 截断的名称、突增标签、最多的几类问题、每周迷你条、每周堆叠柱状图、加载占位。
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { useClamped } from "@/components/orders/order-items";
@@ -15,7 +15,7 @@ import type { VocWeek } from "@/contracts/voc";
 import { cn } from "@/lib/utils";
 import { axes, num } from "../dashboard/dashboard-lib";
 import { Legend } from "../dashboard/dashboard-panels";
-import { change, weekEnd } from "./voc-lib";
+import { weekEnd } from "./voc-lib";
 
 /** 买家之声是粉色模块；另外几个色相只用来区分数字条里不同性质的数 */
 export type Hue = "pink" | "orange" | "teal" | "purple";
@@ -80,63 +80,6 @@ export function VocEmpty({ icon, title, description, children, className }: { ic
   );
 }
 
-/** 正在生效的筛选条件：空态里说明「这是哪组条件下的结果」 */
-export function ScopeTags({ items }: { items: string[] }) {
-  return (
-    <ul aria-label="当前筛选" className="flex flex-wrap gap-1.5">
-      {items.map((text) => (
-        <li key={text} className="max-w-full rounded-sm bg-(--semantic-color-dashboard-pink-soft) px-2 py-0.5 text-xs font-medium text-(--semantic-color-dashboard-pink-text) tabular-nums [overflow-wrap:anywhere]">
-          {text}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * 页签顶上的样本说明：一行写清时段与去重会话数（这一页所有数字的口径），样本偏向哪些买家这类低频提醒收进「i」。
- * 不加底色和框：它是整页的口径，靠和下面数字条之间的留白分开
- */
-export function SampleLine({ children, hint }: { children: React.ReactNode; hint: React.ReactNode }) {
-  return (
-    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-pretty text-(--semantic-color-text-secondary) tabular-nums [overflow-wrap:anywhere]">
-      <span className="min-w-0">{children}</span>
-      <HintIcon label="样本说明">{hint}</HintIcon>
-    </p>
-  );
-}
-
-/** tone：说明用错误色（如有确认的突增）或警示色（如「其他」占比升了） */
-export type Figure = { label: string; value: React.ReactNode; note: React.ReactNode; icon: LucideIcon; hue: Hue; tone?: "error" | "warn" };
-
-/**
- * 数字条：一块面板里并排几个数，格与格之间用细线分开；每格三行（名称、数字、说明），同排各格经子网格逐行对齐。
- * 手机上每个数一行，名称和说明在左、数字在右
- */
-export function FigureStrip({ label, items, compact }: { label: string; items: Figure[]; compact?: boolean }) {
-  return (
-    <section aria-label={label} className="overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
-      <dl className={cn("grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4", compact && "grid-cols-2")}>
-        {items.map((f) => (
-          <div
-            key={f.label}
-            className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 bg-card px-4 py-3 sm:row-span-3 sm:grid-cols-1 sm:grid-rows-[auto_auto_1fr] sm:items-start sm:px-5 sm:py-4 sm:supports-[grid-template-rows:subgrid]:grid-rows-subgrid",
-              compact && "grid-cols-1 grid-rows-[auto_auto_1fr] items-start gap-y-0.5 px-3 max-sm:[&_dt]:gap-1.5 max-sm:[&_dt]:text-xs",
-            )}
-          >
-            <dt className="flex items-start gap-2 text-[13px] leading-6 font-medium text-muted-foreground">
-              <ToneIcon icon={f.icon} hue={f.hue} />
-              {f.label}
-            </dt>
-            <dd className={cn("text-2xl leading-8 font-semibold tracking-tight tabular-nums sm:mt-1", compact ? "max-sm:text-xl" : "col-start-2 row-span-2 row-start-1 sm:col-auto sm:row-auto")}>{f.value}</dd>
-            <dd className={cn("text-xs leading-5 text-pretty tabular-nums", f.tone === "error" ? "text-destructive" : f.tone === "warn" ? "text-(--console-text-warning)" : "text-muted-foreground")}>{f.note}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
 /**
  * 表格在窄容器里改成每行一块（RESP-034）：表头收起，名称占一整行，其余每格自带列名（CellLabel）。
  * 列多的表用 STACK（容器不到 48rem 时堆叠），三四列的小表用 STACK_SM（不到 28rem 才堆叠）。
@@ -192,20 +135,6 @@ export function NameButton({ text, label, onClick }: { text: string; label: stri
       </TooltipTrigger>
       <TooltipContent className="max-w-80 [overflow-wrap:anywhere]">{text}</TooltipContent>
     </Tooltip>
-  );
-}
-
-/** 环比：变多配上行箭头和警示色，变少配下行箭头，持平只有文字；前一段数据不够时写「—」 */
-export function Change({ total, prev, className }: { total: number; prev: number | null; className?: string }) {
-  const c = change(total, prev);
-  if (!c) return <span className={cn("text-muted-foreground", className)}>—</span>;
-  // change() 只给「是否变多」，持平靠它返回的文案认
-  const Arrow = c.up ? ArrowUpRightIcon : c.text === "持平" ? null : ArrowDownRightIcon;
-  return (
-    <span className={cn("inline-flex items-baseline gap-0.5 font-medium tabular-nums", c.up ? "text-(--console-text-warning)" : "text-muted-foreground", className)}>
-      {Arrow && <Arrow aria-hidden className="size-3.5 shrink-0 self-center" />}
-      {c.text}
-    </span>
   );
 }
 
@@ -307,12 +236,12 @@ export function PanelSkeleton({ rows = 4, className }: { rows?: number; classNam
   );
 }
 
-/** 页面加载态：页签条 + 一块表格面板，和默认页签的版面对位 */
+/** 页面加载态：三个视图的页签条 + 一块面板 */
 export function VocSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="买家之声加载中">
       <div className="flex h-10 items-center gap-5 border-b border-border" aria-hidden>
-        {[0, 1, 2, 3].map((i) => (
+        {[0, 1, 2].map((i) => (
           <Skeleton key={i} className={cn(bar, "h-4 w-10")} />
         ))}
       </div>

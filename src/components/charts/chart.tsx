@@ -17,6 +17,7 @@ import {
   type ChartData,
   type ChartOptions,
   type ChartType,
+  type Plugin,
 } from "chart.js";
 import { useMemo, useSyncExternalStore } from "react";
 import { Chart } from "react-chartjs-2";
@@ -118,7 +119,7 @@ export function stripes(color: string, bg?: string): CanvasPattern | string {
   return pattern;
 }
 
-export function BrandChart<T extends ChartType>({ type, data, options, label, height = 240 }: { type: T; data: ChartData<T>; options?: ChartOptions<T>; label: string; height?: number }) {
+export function BrandChart<T extends ChartType>({ type, data, options, label, height = 240, plugins }: { type: T; data: ChartData<T>; options?: ChartOptions<T>; label: string; height?: number; /** 只给这一张图用的插件（如趋势图上的标注线） */ plugins?: Plugin<T>[] }) {
   const colors = useBrandColors();
   const merged = useMemo(() => {
     const base = {
@@ -143,7 +144,7 @@ export function BrandChart<T extends ChartType>({ type, data, options, label, he
   if (!colors) return <div style={{ height }} aria-busy="true" />;
   return (
     <div style={{ height }} className="relative">
-      <Chart type={type} data={data} options={merged} aria-label={label} role="img" />
+      <Chart type={type} data={data} options={merged} plugins={plugins} aria-label={label} role="img" />
     </div>
   );
 }

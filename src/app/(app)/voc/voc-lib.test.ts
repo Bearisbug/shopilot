@@ -1,18 +1,46 @@
-// 买家之声页面的时间与查询串（PAGE-VOC、API-VOC-001、REQ-OPS-002）：商户今天、起止日校验、预设时段、时段文案、残周与突增周、
-// 概览与原文列表的查询串（起止日、洞察、场景、产品类目、售前顾虑）、对比期与时区文案、地址里手选的周数。纯函数，不连数据库。
+// 买家之声页面的时间、查询串与地址状态（PAGE-VOC、API-VOC-001、REQ-OPS-002）：商户今天、起止日校验、预设时段、时段文案、残周，
+// 概览与原文列表的查询串，三个视图、筛选、下钻层在地址里的读写，旧地址跳转，下钻带着时段走。纯函数，不连数据库。
 import { usePathname, useSearchParams } from "next/navigation";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: vi.fn(), useSearchParams: vi.fn() }));
 
-import type { VocCategoryRef, VocSpike, VocStructureRow } from "@/contracts/voc";
-import { cellName, defaultRangeName, defaultWeeks, handoffUp, namesOf, ofName, overviewQs, parseSpike, periodLabel, samePeriod, segmentsQs, sortSpikes, structureRows, useVocParams as readVocParams, withoutInsights } from "./voc-lib";
+import {
+  approxShare,
+  cellName,
+  drillPatch,
+  evidencePatch,
+  fmtRate,
+  handoffUp,
+  itemDetailKey,
+  lastFullWeekStart,
+  legacyParams,
+  namesOf,
+  ofName,
+  overviewQs,
+  parseDetail,
+  parseSpike,
+  patchParams,
+  pct,
+  periodLabel,
+  readWeek,
+  recentMondays,
+  segmentsQs,
+  spikeDetailKey,
+  spikeFallback,
+  topCategories,
+  useVocParams as readVocParams,
+  weekName,
+  weekRange,
+} from "./voc-lib";
 import { VOC_MAX_RANGE_DAYS, compareRange, dateText, dayCount, isFullWeek, isYmd, lastFullWeek, lastWeeks, rangeName, rangeOf, readRange, shortDates, spanText, todayIn, tzOffset, weekEnd, weekSpan } from "./voc-range";
 
 const TZ = "Asia/Bangkok";
 /** 曼谷 2026-12-16（周三）01:00，UTC 还是 12-15 */
 const NOW = new Date("2026-12-15T18:00:00Z");
 const TODAY = "2026-12-16";
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const entries = (p: URLSearchParams) => Object.fromEntries(p);
 
 describe("商户今天", () => {
   it("按商户时区取日期，不按 UTC", () => {
@@ -119,13 +147,43 @@ describe("查询串", () => {
     expect(overviewQs({ weeks: 8, from: "2026-12-03", to: "2026-12-16", market: "TH" })).toBe("weeks=8&from=2026-12-03&to=2026-12-16&market=TH");
   });
 
-  it("市场页签要洞察时带 insights=1", () => {
+  it("售前与场景这种看法要洞察时带 insights=1", () => {
     expect(overviewQs({ weeks: 4 }, true)).toBe("weeks=4&insights=1");
   });
 
   it("原文列表沿用时段，转发场景、产品类目、售前顾虑", () => {
     const qs = new URLSearchParams(segmentsQs({ weeks: 8, from: "2026-12-03", to: "2026-12-16" }, { scene: "直播带货", productCategory: "网络摄像头", concern: "兼容性", week: 1 }));
     expect(Object.fromEntries(qs)).toEqual({ weeks: "8", from: "2026-12-03", to: "2026-12-16", week: "1", scene: "直播带货", productCategory: "网络摄像头", concern: "兼容性" });
+  });
+
+  it("店铺、类别、团队有才带", () => {
+    expect(overviewQs({ weeks: 4, productId: U(2), market: "TH", shopId: U(3), categoryId: U(1), team: "product" })).toBe(`weeks=4&productId=${U(2)}&market=TH&shopId=${U(3)}&categoryId=${U(1)}&team=product`);
+  });
+
+  it("原文列表：抽屉限定的产品、市场、店铺、类别盖过页面筛选，二级、诉求、需求、功能与态度、竞品、周序号、排序原样转给接口", () => {
+    const qs = new URLSearchParams(
+      segmentsQs(
+        { weeks: 4, productId: U(2), market: "TH", shopId: U(3), categoryId: U(1), team: "product" },
+        { categoryId: U(11), productId: U(12), market: "MY", shopId: U(13), subcategoryId: U(14), appeal: "refund", needId: U(15), featureId: U(16), attitude: "complain", competitorId: U(17), week: 0, sort: "time" },
+      ),
+    );
+    expect(entries(qs)).toEqual({
+      weeks: "4",
+      productId: U(12),
+      market: "MY",
+      shopId: U(13),
+      categoryId: U(11),
+      team: "product",
+      subcategoryId: U(14),
+      appeal: "refund",
+      needId: U(15),
+      featureId: U(16),
+      attitude: "complain",
+      competitorId: U(17),
+      week: "0",
+      sort: "time",
+    });
+    expect(entries(new URLSearchParams(segmentsQs({ weeks: 1, productId: U(2) }, {})))).toEqual({ weeks: "1", productId: U(2) });
   });
 
   it("没限定场景时不带这几项", () => {
@@ -161,91 +219,199 @@ describe("对比期、短日期与时区", () => {
   });
 });
 
-describe("屏上数据和当前筛选是否同一段时间", () => {
-  it("只看周数与起止日，产品、市场、洞察不管", () => {
-    expect(samePeriod("weeks=8&market=TH", "weeks=8&insights=1")).toBe(true);
-    expect(samePeriod("weeks=8", "weeks=4")).toBe(false);
-    expect(samePeriod("weeks=8&from=2026-12-01&to=2026-12-07", "weeks=8")).toBe(false);
+describe("地址里的视图、筛选与下钻层", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
   });
-
-  it("去掉洞察开关后比筛选", () => {
-    expect(withoutInsights("weeks=8&market=TH&insights=1")).toBe("weeks=8&market=TH");
-    expect(withoutInsights("weeks=8&insights=1")).toBe(withoutInsights("weeks=8"));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
-});
-
-describe("地址里的时间", () => {
-  afterEach(() => vi.unstubAllGlobals());
   const open = (qs: string) => {
     vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams(qs) as unknown as ReturnType<typeof useSearchParams>);
     vi.mocked(usePathname).mockReturnValue("/voc");
     const replaceState = vi.fn();
-    vi.stubGlobal("window", { history: { replaceState, pushState: vi.fn() } });
+    const pushState = vi.fn();
+    vi.stubGlobal("window", { history: { replaceState, pushState } });
     const p = readVocParams(TZ);
-    const written = () => new URLSearchParams(String(replaceState.mock.calls.at(-1)?.[2]).split("?")[1] ?? "");
-    return { p, written };
+    const read = (fn: typeof replaceState) => entries(new URLSearchParams(String(fn.mock.calls.at(-1)?.[2]).split("?")[1] ?? ""));
+    return { p, replaced: () => read(replaceState), pushed: () => read(pushState), calls: () => ({ replace: replaceState.mock.calls.length, push: pushState.mock.calls.length }) };
   };
 
-  it("明确写了 weeks（含和默认相同的周数）算手选，没写或写错不算", () => {
-    expect(open("weeks=4").p.weeksPinned).toBe(true);
-    expect(open("weeks=12").p.query.weeks).toBe(12);
-    expect(open("").p.weeksPinned).toBe(false);
-    expect(open("weeks=5").p.weeksPinned).toBe(false);
-    expect(open("weeks=5").p.query.weeks).toBe(4);
+  it("什么都没写：本周视图，看最近一个完整周；分析默认近 4 周、按类别看问题", () => {
+    const { p } = open("");
+    expect(p.view).toBe("week");
+    expect(p.lens).toBe("issue");
+    expect(p.dim).toBe("category");
+    expect(p.week).toBe("2026-12-07");
+    expect(p.weekQuery).toMatchObject({ weeks: 1, from: "2026-12-07", to: "2026-12-13" });
+    expect(p.period).toEqual(p.weekQuery);
+    expect(p.query.weeks).toBe(4);
+    expect(p.timeChosen).toBe(false);
+    expect([p.detail, p.item, p.evidence, p.segment, p.ask, p.panel, p.topic, p.spike]).toEqual([null, null, null, null, null, null, null, null]);
   });
 
-  it("没写时间按页签取默认：售后最近整周，产品、市场、专题近 4 周；手选的时间四个页签共用", () => {
-    expect(open("").p.query.weeks).toBe(4);
-    expect(open("tab=aftersale").p.query.weeks).toBe(1);
-    expect(open("tab=market").p.query.weeks).toBe(4);
-    expect(open("tab=topics").p.query.weeks).toBe(4);
-    expect(open("tab=aftersale&weeks=8").p.query.weeks).toBe(8);
-    expect(open("tab=product&weeks=1").p.query.weeks).toBe(1);
-    expect(defaultWeeks("aftersale")).toBe(1);
-    expect(defaultRangeName("aftersale")).toBe("最近整周");
-    expect(defaultRangeName("product")).toBe("近 4 周");
+  it("视图、看法、拆法、五项筛选都从地址读；认不出的值按默认", () => {
+    const { p } = open(`view=explore&lens=feature&dim=cell&weeks=8&product=${U(2)}&market=TH&shopId=${U(3)}&category=${U(1)}&team=product`);
+    expect([p.view, p.lens, p.dim]).toEqual(["explore", "feature", "cell"]);
+    expect(p.period).toEqual({ weeks: 8, productId: U(2), market: "TH", shopId: U(3), categoryId: U(1), team: "product" });
+    expect(p.timeChosen).toBe(true);
+    const bad = open("view=x&lens=y&dim=product&weeks=5&product=1&market=th&shopId=s&category=c&team=boss").p;
+    expect([bad.view, bad.lens, bad.dim]).toEqual(["week", "issue", "category"]);
+    expect(bad.query.weeks).toBe(4);
+    expect(bad.timeChosen).toBe(false);
+    expect(bad.filters).toEqual({ productId: undefined, market: undefined, shopId: undefined, categoryId: undefined, team: undefined });
+    expect(open("product=none").p.filters.productId).toBe("none");
   });
 
-  it("选中的突增读地址里的 spike，格式不对不选；选中用 replace，出专题后 push 到专题页签", () => {
-    const key = `${"a".repeat(8)}-0000-4000-8000-${"b".repeat(12)}:*`;
-    expect(open(`tab=aftersale&spike=${key}`).p.spike).toBe(key);
-    expect(open("spike=bad").p.spike).toBeNull();
-    const { p, written } = open("tab=aftersale&ev=1&evc=x");
-    p.setSpike(key);
-    expect(written().get("spike")).toBe(key);
-    expect(written().get("ev")).toBe("1");
-    const pushState = vi.fn();
-    vi.stubGlobal("window", { history: { replaceState: vi.fn(), pushState } });
-    p.openReport("r1");
-    expect(Object.fromEntries(new URLSearchParams(String(pushState.mock.calls[0][2]).split("?")[1]))).toEqual({ tab: "topics", report: "r1" });
+  it("明确写了 weeks（含和默认相同的周数）算手选；选了起止日时以起止日为准", () => {
+    expect(open("weeks=4").p.timeChosen).toBe(true);
+    expect(open("view=explore&weeks=12").p.period.weeks).toBe(12);
+    const { p } = open("view=explore&weeks=8&from=2026-12-01&to=2026-12-07");
+    expect(p.period).toMatchObject({ from: "2026-12-01", to: "2026-12-07" });
+    expect(p.timeChosen).toBe(true);
+    expect(open("view=explore&from=2026-12-10&to=2026-12-01").p.rangeError).toContain("晚于结束日期");
   });
 
-  it("选了起止日时以起止日为准，不算手选周数", () => {
-    const { p } = open("weeks=8&from=2026-12-01&to=2026-12-07");
-    expect(p.weeksPinned).toBe(false);
-    expect(p.query.from).toBe("2026-12-01");
+  it("本周视图的 week 必须是已经过完的周一，否则按最近一个完整周；分析里手选的时间留在地址里不受影响", () => {
+    expect(open("week=2026-11-30").p.week).toBe("2026-11-30");
+    expect(open("week=2026-12-08").p.week).toBe("2026-12-07");
+    expect(open("week=2026-12-14").p.week).toBe("2026-12-07");
+    const { p } = open("week=2026-11-30&weeks=8&market=TH");
+    expect(p.weekQuery).toEqual({ weeks: 1, productId: undefined, market: "TH", shopId: undefined, categoryId: undefined, team: undefined, from: "2026-11-30", to: "2026-12-06" });
+    expect(p.query.weeks).toBe(8);
   });
 
-  it("点近 8 周照写进地址，换周数清掉起止日", () => {
-    const { p, written } = open("from=2026-12-01&to=2026-12-07&market=TH");
-    p.setFilter({ weeks: 8 });
-    expect(Object.fromEntries(written())).toEqual({ weeks: "8", market: "TH" });
+  it("下钻三层：详情（d 或 item）、原话列表（ev=1 加限定）、单段（seg，列表开着才算）", () => {
+    expect(open(`d=cell:${U(1)}:${U(2)}`).p.detail).toBe(`cell:${U(1)}:${U(2)}`);
+    expect(open("d=what:1").p.detail).toBeNull();
+    expect(open(`item=${U(5)}`).p.item).toBe(U(5));
+    const { p } = open(`ev=1&evc=${U(1)}&evsc=none&evp=none&eva=refund&evn=${U(6)}&evf=${U(7)}&evat=complain&evr=${U(8)}&evm=TH&evsh=${U(3)}&evw=0&evo=time&seg=${U(9)}`);
+    expect(p.evidence).toMatchObject({ categoryId: U(1), subcategoryId: "none", productId: "none", appeal: "refund", needId: U(6), featureId: U(7), attitude: "complain", competitorId: U(8), market: "TH", shopId: U(3), week: 0, sort: "time" });
+    expect(p.segment).toBe(U(9));
+    expect(open(`seg=${U(9)}`).p.segment).toBeNull();
+    // 周序号超出当前时段的周数就不算：本周视图只有 1 周，分析近 4 周有 0 到 3
+    expect(open("ev=1&evw=1").p.evidence?.week).toBeUndefined();
+    expect(open("view=explore&ev=1&evw=3").p.evidence?.week).toBe(3);
+    expect(open("view=explore&ev=1&evw=4").p.evidence?.week).toBeUndefined();
+    const loose = open("ev=1&eva=bad&evat=love").p.evidence;
+    expect([loose?.appeal, loose?.attitude]).toEqual([undefined, undefined]);
   });
 
-  it("清空时间只去掉 weeks、from、to，恢复默认连产品、市场一起去掉", () => {
-    const a = open("weeks=4&market=TH&tab=market");
+  it("提问结果、右侧面板、旧地址里的突增、跟进的筛选", () => {
+    const { p } = open(`ask=${U(4)}&panel=reports&topic=${U(5)}&spike=${U(1)}:*&st=doing&who=me`);
+    expect([p.ask, p.panel, p.topic, p.spike, p.followStatus, p.followWho]).toEqual([U(4), "reports", U(5), `${U(1)}:*`, "doing", "me"]);
+    const bad = open("ask=1&panel=x&spike=bad&st=x").p;
+    expect([bad.ask, bad.panel, bad.spike, bad.followStatus, bad.followWho]).toEqual([null, null, null, "open", null]);
+  });
+
+  it("换视图、换看法进历史并关掉下钻层，筛选留着；回到默认值时不留参数", () => {
+    const a = open(`weeks=8&market=TH&d=cat:${U(1)}&ev=1&evc=${U(1)}&seg=${U(9)}`);
+    a.p.setView("explore");
+    expect(a.pushed()).toEqual({ weeks: "8", market: "TH", view: "explore" });
+    expect(a.calls()).toEqual({ replace: 0, push: 1 });
+    const b = open("view=explore&lens=rival&weeks=8");
+    b.p.setView("week");
+    expect(b.pushed()).toEqual({ lens: "rival", weeks: "8" });
+    b.p.setLens("product");
+    expect(b.pushed()).toEqual({ view: "explore", lens: "product", weeks: "8" });
+    b.p.setLens("issue");
+    expect(b.pushed()).toEqual({ view: "explore", weeks: "8" });
+    const c = open("view=explore&dim=cell");
+    c.p.setDim("market");
+    expect(c.replaced()).toEqual({ view: "explore", dim: "market" });
+    c.p.setDim("category");
+    expect(c.replaced()).toEqual({ view: "explore" });
+  });
+
+  it("改筛选回原地址（replace）并关掉下钻层；换市场清掉店铺，换周数清掉起止日", () => {
+    const a = open(`view=explore&from=2026-12-01&to=2026-12-07&market=TH&shopId=${U(3)}&d=cat:${U(1)}&ev=1`);
+    a.p.setFilter({ weeks: 8 });
+    expect(a.replaced()).toEqual({ view: "explore", weeks: "8", market: "TH", shopId: U(3) });
+    a.p.setFilter({ market: "MY" });
+    expect(a.replaced()).toEqual({ view: "explore", from: "2026-12-01", to: "2026-12-07", market: "MY" });
+    a.p.setFilter({ market: "MY", shopId: U(4) });
+    expect(a.replaced()).toMatchObject({ market: "MY", shopId: U(4) });
+    a.p.setFilter({ range: { from: "2026-11-02", to: "2026-11-15" }, product: U(2), category: U(1), team: "ops" });
+    expect(a.replaced()).toEqual({ view: "explore", from: "2026-11-02", to: "2026-11-15", market: "TH", shopId: U(3), product: U(2), category: U(1), team: "ops" });
+    expect(a.calls().push).toBe(0);
+  });
+
+  it("清空时间只去掉 weeks、from、to；恢复默认连周、产品、范围、类别、团队一起去掉，视图留着", () => {
+    const a = open("view=explore&weeks=4&market=TH");
     a.p.setFilter({ weeks: null });
-    expect(Object.fromEntries(a.written())).toEqual({ market: "TH", tab: "market" });
-    const b = open("from=2026-12-01&to=2026-12-07&market=TH&tab=market");
+    expect(a.replaced()).toEqual({ view: "explore", market: "TH" });
+    const b = open(`view=explore&lens=product&from=2026-12-01&to=2026-12-07&week=2026-11-30&market=TH&shopId=${U(3)}&product=${U(2)}&category=${U(1)}&team=cs`);
     b.p.resetFilter();
-    expect(Object.fromEntries(b.written())).toEqual({ tab: "market" });
+    expect(b.replaced()).toEqual({ view: "explore", lens: "product" });
+    const c = open("market=TH");
+    c.p.setWeek("2026-11-30");
+    expect(c.replaced()).toEqual({ market: "TH", week: "2026-11-30" });
+  });
+
+  it("下钻带着数字来源的时段走：本周视图写明 week，分析视图写明 weeks 或起止日", () => {
+    const a = open("market=TH");
+    a.p.openDetail(`cat:${U(1)}`);
+    expect(a.pushed()).toEqual({ market: "TH", week: "2026-12-07", d: `cat:${U(1)}` });
+    a.p.openEvidence({ categoryId: U(1), productId: U(2) });
+    expect(a.pushed()).toEqual({ market: "TH", week: "2026-12-07", ev: "1", evc: U(1), evp: U(2) });
+    a.p.openEvidence({ categoryId: U(1) }, { week: "2026-11-30" });
+    expect(a.pushed()).toMatchObject({ week: "2026-11-30", ev: "1" });
+    const b = open("view=explore");
+    b.p.openDetail(`cell:${U(1)}:${U(2)}`);
+    expect(b.pushed()).toEqual({ view: "explore", weeks: "4", d: `cell:${U(1)}:${U(2)}` });
+    const c = open("view=explore&from=2026-11-02&to=2026-11-15");
+    c.p.openEvidence({ appeal: "refund" });
+    expect(c.pushed()).toEqual({ view: "explore", from: "2026-11-02", to: "2026-11-15", ev: "1", eva: "refund" });
+  });
+
+  it("三层各有各的地址：开一层进历史，关一层只去掉这一层", () => {
+    const base = `week=2026-12-07&d=cat:${U(1)}&ev=1&evc=${U(1)}`;
+    const a = open(base);
+    a.p.openSegment(U(9));
+    expect(a.pushed()).toEqual({ week: "2026-12-07", d: `cat:${U(1)}`, ev: "1", evc: U(1), seg: U(9) });
+    const b = open(`${base}&seg=${U(9)}`);
+    b.p.closeSegment();
+    expect(b.replaced()).toEqual({ week: "2026-12-07", d: `cat:${U(1)}`, ev: "1", evc: U(1) });
+    b.p.closeEvidence();
+    expect(b.replaced()).toEqual({ week: "2026-12-07", d: `cat:${U(1)}` });
+    b.p.closeDetail();
+    expect(b.replaced()).toEqual({ week: "2026-12-07" });
+    b.p.sortEvidence("time");
+    expect(b.replaced()).toMatchObject({ evo: "time", ev: "1" });
+    expect(b.replaced()).not.toHaveProperty("seg");
+  });
+
+  it("事项、提问、面板、跳到分析", () => {
+    const a = open("market=TH");
+    a.p.openItem(U(5), "2026-11-30", true);
+    expect(a.pushed()).toEqual({ market: "TH", view: "follow", week: "2026-11-30", item: U(5) });
+    a.p.openItem(U(5));
+    expect(a.pushed()).toEqual({ market: "TH", week: "2026-12-07", item: U(5) });
+    a.p.openAsk(U(4));
+    expect(a.pushed()).toEqual({ market: "TH", ask: U(4) });
+    a.p.openPanel("reports", { month: "2026-11" });
+    expect(a.pushed()).toEqual({ market: "TH", panel: "reports", month: "2026-11" });
+    a.p.openPanel("metrics");
+    expect(a.pushed()).toEqual({ market: "TH", panel: "metrics" });
+    a.p.goExplore({ lens: "feature", weeks: 4, detail: `need:${U(6)}` });
+    expect(a.pushed()).toEqual({ market: "TH", view: "explore", lens: "feature", weeks: "4", d: `need:${U(6)}` });
+    a.p.goExplore({ lens: "issue", dim: "appeal", range: { from: "2026-12-07", to: "2026-12-13" } });
+    expect(a.pushed()).toEqual({ market: "TH", view: "explore", dim: "appeal", from: "2026-12-07", to: "2026-12-13" });
+    a.p.setFollow({ status: "doing", who: "me" });
+    expect(a.replaced()).toEqual({ market: "TH", st: "doing", who: "me" });
+    const b = open(`ask=${U(4)}`);
+    b.p.closeAsk();
+    expect(b.replaced()).toEqual({});
+    const c = open(`panel=reports&topic=${U(5)}&view=follow`);
+    c.p.closePanel();
+    expect(c.replaced()).toEqual({ view: "follow" });
   });
 });
 
-const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-
-describe("突增参数与名称", () => {
-  it("spike 是类别:产品或类别:*", () => {
+describe("地址里的键", () => {
+  it("突增键是类别:产品或类别:*", () => {
     expect(parseSpike(`${U(1)}:${U(2)}`)).toBe(`${U(1)}:${U(2)}`);
     expect(parseSpike(`${U(1)}:*`)).toBe(`${U(1)}:*`);
     expect(parseSpike(`${U(1)}`)).toBeNull();
@@ -253,14 +419,133 @@ describe("突增参数与名称", () => {
     expect(parseSpike(null)).toBeNull();
   });
 
+  it("突增键、事项键换成详情键：整类是 cat，一格是 cell；需求、功能、顾虑没有问题详情", () => {
+    expect(spikeDetailKey(`${U(1)}:*`)).toBe(`cat:${U(1)}`);
+    expect(spikeDetailKey(`${U(1)}:${U(2)}`)).toBe(`cell:${U(1)}:${U(2)}`);
+    expect(itemDetailKey(`${U(1)}:${U(2)}`)).toBe(`cell:${U(1)}:${U(2)}`);
+    expect(itemDetailKey(`${U(1)}:*`)).toBe(`cat:${U(1)}`);
+    expect(itemDetailKey(`sub:${U(3)}`)).toBe(`sub:${U(3)}`);
+    expect(itemDetailKey(`cell:${U(1)}:none`)).toBe(`cell:${U(1)}:none`);
+    expect(itemDetailKey(`need:${U(6)}`)).toBeNull();
+    expect(itemDetailKey("concern:compat")).toBeNull();
+  });
+
+  it("详情键七种，格式不对或缺一截为空", () => {
+    expect(parseDetail(`cat:${U(1)}`)).toEqual({ kind: "cat", categoryId: U(1) });
+    expect(parseDetail(`sub:${U(3)}`)).toEqual({ kind: "sub", subcategoryId: U(3) });
+    expect(parseDetail(`cell:${U(1)}:${U(2)}`)).toEqual({ kind: "cell", categoryId: U(1), productId: U(2) });
+    expect(parseDetail(`cell:${U(1)}:none`)).toEqual({ kind: "cell", categoryId: U(1), productId: "none" });
+    expect(parseDetail(`cell:${U(1)}`)).toBeNull();
+    expect(parseDetail(`product:${U(2)}`)).toEqual({ kind: "product", productId: U(2) });
+    expect(parseDetail(`feature:${U(7)}:${U(2)}`)).toEqual({ kind: "feature", featureId: U(7), productId: U(2) });
+    expect(parseDetail(`feature:${U(7)}`)).toEqual({ kind: "feature", featureId: U(7), productId: null });
+    expect(parseDetail(`need:${U(6)}`)).toEqual({ kind: "need", needId: U(6) });
+    expect(parseDetail(`rival:${U(8)}`)).toEqual({ kind: "rival", competitorId: U(8) });
+    expect(parseDetail("item:1")).toBeNull();
+    expect(parseDetail("cat:")).toBeNull();
+    expect(parseDetail(null)).toBeNull();
+  });
+
+  it("改几个参数：null 是删掉，undefined 不动，原对象不变", () => {
+    const base = new URLSearchParams("a=1&b=2&c=3");
+    expect(entries(patchParams(base, { a: null, b: "9", c: undefined, d: "4" }))).toEqual({ b: "9", c: "3", d: "4" });
+    expect(base.toString()).toBe("a=1&b=2&c=3");
+  });
+
+  it("打开原话列表写的参数：先清掉上一次的限定和单段", () => {
+    const patch = evidencePatch({ categoryId: U(1), week: 0 });
+    expect(patch).toMatchObject({ ev: "1", evc: U(1), evw: "0", evp: null, eva: null, evo: null, seg: null });
+    expect(entries(patchParams(new URLSearchParams(`ev=1&evp=${U(2)}&seg=${U(9)}&market=TH`), patch))).toEqual({ ev: "1", evc: U(1), evw: "0", market: "TH" });
+  });
+
+  it("下钻的时段：本周、跟进写 week，分析写 weeks，选了起止日写 from、to", () => {
+    const week = "2026-12-07";
+    expect(drillPatch("week", { week, query: { weeks: 8 } })).toEqual({ week });
+    expect(drillPatch("follow", { week, query: { weeks: 8, from: "2026-11-02", to: "2026-11-15" } })).toEqual({ week });
+    expect(drillPatch("explore", { week, query: { weeks: 8 } })).toEqual({ weeks: "8" });
+    expect(drillPatch("explore", { week, query: { weeks: 8, from: "2026-11-02", to: "2026-11-15" } })).toEqual({ from: "2026-11-02", to: "2026-11-15" });
+  });
+});
+
+describe("本周视图的那一周", () => {
+  it("最近一个完整周按商户时区算；week 只认已经过完的周一", () => {
+    expect(lastFullWeekStart(TZ, NOW)).toBe("2026-12-07");
+    expect(lastFullWeekStart("UTC", NOW)).toBe("2026-12-07");
+    expect(readWeek("2026-12-07", TZ, NOW)).toBe("2026-12-07");
+    expect(readWeek("2026-11-30", TZ, NOW)).toBe("2026-11-30");
+    expect(readWeek("2026-12-14", TZ, NOW)).toBeNull();
+    expect(readWeek("2026-12-09", TZ, NOW)).toBeNull();
+    expect(readWeek("2026-13-01", TZ, NOW)).toBeNull();
+    expect(readWeek("12-07", TZ, NOW)).toBeNull();
+    expect(readWeek(null, TZ, NOW)).toBeNull();
+  });
+
+  it("一个整周的起止日、叫法、可选的周一", () => {
+    expect(weekRange("2026-12-07")).toEqual({ from: "2026-12-07", to: "2026-12-13" });
+    expect(weekRange("2026-12-28")).toEqual({ from: "2026-12-28", to: "2027-01-03" });
+    expect(weekName("2026-12-07")).toBe("12-07 那周");
+    expect(recentMondays(TZ, 2, NOW)).toEqual(["2026-12-14", "2026-12-07", "2026-11-30"]);
+  });
+});
+
+describe("旧地址跳转（四个页签时的 tab、spike、topic、report）", () => {
+  const to = (qs: string) => {
+    const next = legacyParams(new URLSearchParams(qs));
+    return next && entries(next);
+  };
+  const key = `${U(1)}:${U(2)}`;
+
+  it("tab=product、market、aftersale 落到分析的三种看法，topics 落到跟进；时间和筛选原样带着", () => {
+    expect(to("tab=product")).toEqual({ view: "explore", lens: "product" });
+    expect(to("tab=market&market=TH")).toEqual({ market: "TH", view: "explore", lens: "presale" });
+    expect(to("tab=aftersale&weeks=8")).toEqual({ weeks: "8", view: "explore", lens: "issue" });
+    expect(legacyParams(new URLSearchParams("tab=aftersale&weeks=8"))?.toString()).toBe("weeks=8&view=explore&lens=issue");
+    expect(to("tab=topics")).toEqual({ view: "follow" });
+  });
+
+  it("带 spike 的先落到跟进并留着 spike，等页面按事项清单换成 item；格式不对的 spike 直接去掉", () => {
+    expect(to(`tab=aftersale&spike=${key}`)).toMatchObject({ view: "follow", spike: key });
+    expect(to(`spike=${U(1)}:*`)).toEqual({ view: "follow", spike: `${U(1)}:*` });
+    expect(to("spike=bad&weeks=8")).toEqual({ weeks: "8" });
+  });
+
+  it("topic、report 打开「报告与分享」面板里对应那份", () => {
+    expect(to(`tab=topics&topic=${U(5)}`)).toEqual({ topic: U(5), view: "follow", panel: "reports" });
+    expect(to("report=r1")).toEqual({ report: "r1", panel: "reports" });
+  });
+
+  it("新地址不动", () => {
+    expect(to("")).toBeNull();
+    expect(to("view=explore&lens=issue&weeks=8")).toBeNull();
+    expect(to(`panel=reports&topic=${U(5)}`)).toBeNull();
+    expect(to(`view=follow&item=${U(5)}`)).toBeNull();
+  });
+
+  it("旧地址里的突增没有对应事项：落到分析·问题并打开那一格的详情", () => {
+    expect(entries(spikeFallback(new URLSearchParams(`view=follow&spike=${key}&weeks=8`), key))).toEqual({ view: "explore", weeks: "8", lens: "issue", d: `cell:${U(1)}:${U(2)}` });
+    expect(spikeFallback(new URLSearchParams(`spike=${U(1)}:*`), `${U(1)}:*`).get("d")).toBe(`cat:${U(1)}`);
+  });
+});
+
+describe("名称与数字写法", () => {
+  const names = namesOf({
+    filters: { categories: [{ id: U(1), name: "物流", builtin: false, team: "ops" }], products: [{ id: U(2), name: "Tiny 2", code: "T2" }], markets: [{ code: "TH", label: "泰国" }] },
+  } as never);
+
   it("「产品 的 类别」：前半段以字母数字结尾时「的」前留空格，全部产品照写", () => {
     expect(ofName("网络摄像头 C2", "使用与技术支持")).toBe("网络摄像头 C2 的使用与技术支持");
     expect(ofName("云台", "物流")).toBe("云台的物流");
-    const names = namesOf({
-      filters: { categories: [{ id: U(1), name: "物流", builtin: false, team: "ops" }], products: [{ id: U(2), name: "Tiny 2", code: "T2" }], markets: [] },
-    } as never);
     expect(cellName(names, U(1), null)).toBe("全部产品的物流");
     expect(cellName(names, U(1), U(2))).toBe("Tiny 2 的物流");
+  });
+
+  it("类别、产品已被删除时给一句说明，不显示编号；没认出产品有固定叫法；市场没有名称时写代码", () => {
+    expect(names.category(U(9))).toBe("已删除的类别");
+    expect(names.product(U(9))).toBe("已删除的产品");
+    expect(names.product(null)).toBe("未识别产品");
+    expect(names.product("none")).toBe("未识别产品");
+    expect(names.market("TH")).toBe("泰国");
+    expect(names.market("VN")).toBe("VN");
   });
 
   it("转人工比例高出 10 个百分点算明显升了", () => {
@@ -270,39 +555,12 @@ describe("突增参数与名称", () => {
     expect(handoffUp(null)).toBe(false);
   });
 
-  it("确认在前，同一状态按倍数从高到低，没有倍数的排后", () => {
-    const s = (key: string, state: "observe" | "confirm", ratio: number | null, count = 10) => ({ key, state, ratio, count }) as VocSpike;
-    expect(sortSpikes([s("a", "observe", 5), s("b", "confirm", 2), s("c", "confirm", null, 30), s("d", "confirm", 3)]).map((x) => x.key)).toEqual(["d", "b", "c", "a"]);
-  });
-});
-
-describe("问题结构显示哪些行", () => {
-  const cat = (n: number, name: string, builtin = false): VocCategoryRef => ({ id: U(n), name, builtin, team: "ops" });
-  const row = (n: number, share: number, baseShare: number | null = share, changed = false): VocStructureRow => ({
-    categoryId: U(n),
-    count: Math.round(share * 100),
-    share,
-    baseShare,
-    deltaPp: baseShare === null ? null : (share - baseShare) * 100,
-    changed,
-  });
-  const cats = [cat(1, "物流"), cat(2, "退换货"), cat(3, "故障"), cat(4, "咨询"), cat(5, "优惠"), cat(6, "开票"), cat(7, "改单"), cat(8, "投诉与纠纷"), cat(9, "其他", true)];
-
-  it("前 5 + 变了的 + 投诉与「其他」单独成行，其余合成一行；固定行排最后", () => {
-    const rows = [row(1, 0.3), row(2, 0.2), row(3, 0.15), row(4, 0.1), row(5, 0.08), row(6, 0.04), row(7, 0.03, 0.08, true), row(8, 0.02), row(9, 0.08, 0.05, true)];
-    const r = structureRows(rows, cats);
-    expect(r.rows.map((x) => x.categoryId)).toEqual([U(1), U(2), U(3), U(4), U(5), U(7), U(9), U(8)]);
-    expect(r.rest?.categoryIds).toEqual([U(6)]);
-    expect(r.rest?.share).toBeCloseTo(0.04);
-    expect(r.rest?.deltaPp).toBeCloseTo(0);
-  });
-
-  it("类别不多时没有合计行；合并的类有一类缺前 4 周时合计的前 4 周为空", () => {
-    expect(structureRows([row(1, 0.6), row(9, 0.4)], cats).rest).toBeNull();
-    const many = [row(1, 0.3), row(2, 0.2), row(3, 0.15), row(4, 0.1), row(5, 0.08), row(6, 0.04, null), row(7, 0.03)];
-    const r = structureRows(many, cats);
-    expect(r.rest?.categoryIds).toEqual([U(6), U(7)]);
-    expect(r.rest?.baseShare).toBeNull();
-    expect(r.rest?.deltaPp).toBeNull();
+  it("段数最多的几类、百分数、缺发货时间的占比", () => {
+    expect(topCategories({ a: 3, b: 9, c: 0, d: 5, e: 1 })).toEqual([["b", 9], ["d", 5], ["a", 3]]);
+    expect(topCategories({ a: 0 })).toEqual([]);
+    expect(fmtRate(3.26)).toBe("3.3");
+    expect(pct(0.126)).toBe("13%");
+    expect(approxShare(1, 500)).toBe("不到 1%");
+    expect(approxShare(30, 1000)).toBe("3%");
   });
 });
