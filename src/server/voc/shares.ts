@@ -24,7 +24,7 @@ import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
-import { conflict, forbidden, notFound } from "@/server/http/problem";
+import { conflict, forbidden, notAllowed, notFound } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
 import { vocShareFacets } from "@/server/issues/facets";
 import { toShareView } from "./calc";
@@ -181,6 +181,7 @@ export async function listVocShares(ctx: MemberContext): Promise<VocShareList> {
 }
 
 export async function createVocShare(ctx: MemberContext, body: VocShareBody): Promise<VocShare> {
+  if (body.kind === "brief") throw notAllowed("周简报暂不能分享。");
   const scope = vocScope(ctx);
   let snapshot: VocShareView | null = null;
   if (body.kind === "summary") {
