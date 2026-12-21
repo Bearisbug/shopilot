@@ -3,7 +3,7 @@
 // 功能、需求、竞品、场景、售前下单率沿用各自页面的口径（不去重）。多选筛选（几个产品、几个市场）在这里按「任一命中」放宽。
 import { inArray } from "drizzle-orm";
 import { ISSUE_APPEALS } from "@/contracts/issues";
-import { VOC_DEFAULT_WEEKS, VOC_SPIKE, VOC_TEAM_LABEL, ofName } from "@/contracts/voc";
+import { VOC_DEFAULT_WEEKS, VOC_SPIKE, VOC_TEAM_LABEL, ofName, type VocWeek } from "@/contracts/voc";
 import type { VocAskIntent } from "@/contracts/voc-ai";
 import { VOC_CONCERNS, VOC_SCENES } from "@/contracts/voc-insights";
 import type { VocMoney, VocQuoteRef, VocReliability } from "@/contracts/voc-v2";
@@ -15,14 +15,17 @@ import { competitorRows, featureRows, needRows, type FacetSeg } from "@/server/i
 import { weekIndex } from "./calc";
 import { datesRange, dayIn, monthRange, plusDays, weeksRange, type VocRange } from "./date-period";
 import { impactLiteOf, impactOf, loadImpactData } from "./impact";
-import { vocInsights } from "./insights";
+import { segmentSignals, vocInsights } from "./insights";
 import { plainQuoteRefs } from "./quotes";
 import { rateOf, type DayCounts } from "./rates";
 import { aggregate, loadSegments, loadSpan, marketLabel, productRefs, shippedDaily, skuIndex, spikes, type Labeled, type Shipped, type VocScope } from "./service";
 import { categoryTeams, teamOf } from "./teams";
 
-/** 一行结果：value 是排序和画图用的数，display 是表里显示的写法；count 是这一行的会话数（不适用为 null） */
-export type AskRow = { key: string; name: string; value: number | null; display: string; count: number | null; href: string | null; extra?: Record<string, string> };
+/**
+ * 一行结果：value 是排序和画图用的数，display 是表里显示的写法；count 是这一行的会话数（不适用为 null）。
+ * 按倍数排时 ratio 是本期比前一段的倍数；两段对比时 other 是对比那段可直接和 value 比的数
+ */
+export type AskRow = { key: string; name: string; value: number | null; display: string; count: number | null; href: string | null; extra?: Record<string, string>; ratio?: number | null; other?: number | null };
 export type AskResult = {
   range: VocRange;
   /** 值的单位：段、‰、%、单、次、倍 */
@@ -34,6 +37,13 @@ export type AskResult = {
   sample: { segments: number; reliability: VocReliability; note: string | null };
   /** 这次用到的指标口径（voc-metrics 的 key） */
   metrics: string[];
+  /** 按比前一段的倍数排了（extra 里有 prev、change） */
+  ratio?: boolean;
+  /**
+   * 两段对比：对比的那段；perWeek 为真时两段天数不同，value 与 other 都折成每周平均（extra 里有 other、change）。
+   * total 是数量类两段的合计（先加原始数再折算，不受各行四舍五入影响），比例类为 null
+   */
+  compare?: { range: VocRange; perWeek: boolean; total: { cur: number; other: number } | null };
 };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -65,7 +75,43 @@ async function appealsOf(ids: string[]): Promise<Map<string, string | null>> {
   return out;
 }
 
-export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new Date()): Promise<AskResult> {
+/** 数量类的单位：两段天数不同时折成每周平均再比；比例类（‰、%、倍）直接比 */
+const COUNT_UNITS = new Set(["段", "次", "单", ""]);
+
+/** 两段对比的变化：数量说多了少了，比例说高了低了 */
+export function changeText(a: number | null, b: number | null, count: boolean): string {
+  if (a === null || b === null) return "—";
+  if (b === 0) return a === 0 ? "都没有" : "之前没有";
+  const p = Math.round(((a - b) / b) * 100);
+  if (p === 0) return "持平";
+  return `${p > 0 ? (count ? "多了" : "高了") : count ? "少了" : "低了"} ${Math.abs(p)}%`;
+}
+
+/** 执行意图；带 compare 时本期和对比的那段各算一次，按行合并 */
+export async function runAsk(scope: VocScope, intent: VocAskIntent, now = new Date()): Promise<AskResult> {
+  if (!intent.compare) return runOnce(scope, intent, now);
+  const cur = await runOnce(scope, { ...intent, compare: null }, now);
+  const period = intent.compare === "prev" ? { from: cur.range.prev.from, to: cur.range.prev.to } : intent.compare;
+  const other = await runOnce(scope, { ...intent, compare: null, period, limit: null }, now);
+  const count = COUNT_UNITS.has(cur.unit);
+  const perWeek = count && cur.range.days !== other.range.days;
+  const norm = (v: number | null, days: number) => (v === null || !perWeek ? v : round1((v / days) * 7));
+  const shown = (display: string, v: number | null) => (perWeek && v !== null ? `${display}（每周 ${fmt(v)}）` : display);
+  const zero = count ? 0 : null;
+  const zeroText = count ? `0${cur.unit ? ` ${cur.unit}` : ""}` : "—";
+  const otherBy = new Map(other.rows.map((r) => [r.key, r]));
+  const rowOf = (r: AskRow, o: AskRow | undefined): AskRow => {
+    const a = norm(r.value, cur.range.days);
+    const b = o ? norm(o.value, other.range.days) : zero;
+    return { ...r, value: a, display: shown(r.display, a), other: b, extra: { ...r.extra, other: o ? shown(o.display, b) : zeroText, change: changeText(a, b, count) } };
+  };
+  const rows = [...cur.rows.map((r) => rowOf(r, otherBy.get(r.key))), ...other.rows.filter((o) => !cur.rows.some((r) => r.key === o.key)).map((o) => rowOf({ ...o, value: zero, display: zeroText, count: zero }, o))];
+  const sum = (xs: AskRow[]) => xs.reduce((n, x) => n + (x.value ?? 0), 0);
+  const total = count ? { cur: norm(sum(cur.rows), cur.range.days)!, other: norm(sum(other.rows), other.range.days)! } : null;
+  return { ...cur, rows: rows.slice(0, intent.limit ?? 50), extraColumns: [], compare: { range: other.range, perWeek, total } };
+}
+
+async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promise<AskResult> {
   const metric = intent.metric!;
   const group = intent.group ?? "none";
   const f = intent.filters;
@@ -87,6 +133,8 @@ export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new D
     shop: new Map(segs.map((s) => [s.shopId, s.shopName])),
   };
   const inRange = (s: Labeled) => s.day >= range.from && s.day <= range.to;
+  const inPrev = (s: Labeled) => s.day >= range.prev.from && s.day <= range.prev.to;
+  const ratioSort = intent.sort === "ratio" && group !== "none" && group !== "week";
   const basePass = (s: Labeled) =>
     !s.excluded &&
     (!f.markets.length || f.markets.includes(s.market)) &&
@@ -94,26 +142,37 @@ export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new D
     (!f.categoryIds.length || f.categoryIds.includes(s.categoryId)) &&
     (!f.subcategoryIds.length || (s.subcategoryId !== null && f.subcategoryIds.includes(s.subcategoryId))) &&
     (!f.stage || s.stage === f.stage);
-  const passing = segs.filter(basePass);
-  const appeals = await appealsOf(passing.filter(inRange).map((s) => s.id));
+  let passing = segs.filter(basePass);
+  // 场景：只留买家说到这些场景的会话（场景按买家消息认，口径同售前与场景页）
+  const scenes = f.scenes ?? [];
+  if (scenes.length) {
+    const near = passing.filter((s) => inRange(s) || inPrev(s));
+    const sig = await segmentSignals(scope, near);
+    passing = near.filter((s) => scenes.some((x) => x === sig.get(s.id)?.scene));
+  }
+  const appeals = await appealsOf(passing.filter((s) => inRange(s) || (ratioSort && inPrev(s))).map((s) => s.id));
   // 诉求：intent、appeal 两个指标用它挑要数的段，其余指标把它当筛选
   const appealSet: Set<string> | null =
     metric === "intent" ? new Set(f.appeal ? [f.appeal] : ["refund", "exchange"]) : metric === "appeal" ? (f.appeal ? new Set([f.appeal]) : null) : f.appeal ? new Set([f.appeal]) : null;
   const appealOk = (s: Labeled) => !appealSet || (metric === "appeal" && group === "none") || appealSet.has(appeals.get(s.id) ?? "");
 
   // 去重：和 aggregate 一样，同一组里同一单同一类只留最早一段
-  const kept: Labeled[] = [];
-  const seen = new Set<string>();
-  for (const s of passing) {
-    const w = weekIndex(s.day, range.weeks);
-    if (w < 0) continue;
-    if (s.orderKey) {
-      const k = `${w}:${s.categoryId}:${s.orderKey}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
+  const dedupe = (xs: Labeled[], weeks: VocWeek[]): Labeled[] => {
+    const out: Labeled[] = [];
+    const seen = new Set<string>();
+    for (const s of xs) {
+      const w = weekIndex(s.day, weeks);
+      if (w < 0) continue;
+      if (s.orderKey) {
+        const k = `${w}:${s.categoryId}:${s.orderKey}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+      }
+      out.push(s);
     }
-    kept.push(s);
-  }
+    return out;
+  };
+  const kept = dedupe(passing, range.weeks);
   const target = kept.filter(appealOk);
 
   const q = (extra: string) => `/voc?view=explore&from=${range.from}&to=${range.to}${f.markets.length === 1 ? `&market=${f.markets[0]}` : ""}${extra}`;
@@ -181,17 +240,32 @@ export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new D
         return q("&lens=issue");
     }
   };
+  const groupOf = (xs: Labeled[]) => {
+    const m = new Map<string, Labeled[]>();
+    for (const s of xs) {
+      const k = keyOf(s);
+      m.set(k, [...(m.get(k) ?? []), s]);
+    }
+    return m;
+  };
   const groups = new Map<string, Labeled[]>();
   if (group === "week") range.weeks.forEach((_, i) => groups.set(String(i), []));
-  for (const s of target) {
-    const k = keyOf(s);
-    groups.set(k, [...(groups.get(k) ?? []), s]);
-  }
+  for (const [k, xs] of groupOf(target)) groups.set(k, xs);
 
   const reliability = (n: number): AskResult["sample"] => ({ segments: n, reliability: n === 0 ? "none" : n < VOC_SPIKE.minCount ? "low" : "ok", note: n === 0 ? "没有符合条件的会话" : n < VOC_SPIKE.minCount ? `不到 ${VOC_SPIKE.minCount} 段` : null });
   const quotesOf = async (xs: Labeled[]) => (intent.wantQuotes || metric === "quotes" ? plainQuoteRefs(scope, xs, QUOTES) : []);
+  // 按倍数排：本期够 VOC_SPIKE.minCount 段的排前面（几段的小类别倍数容易虚高），再按倍数，之前没有的排在有倍数的后面
+  const enough = (r: AskRow) => ((r.count ?? 0) >= VOC_SPIKE.minCount ? 1 : 0);
   const sortRows = (rows: AskRow[]) =>
-    group === "week" ? rows : [...rows].sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
+    group === "week"
+      ? rows
+      : [...rows].sort(
+          (a, b) =>
+            (rows.some((r) => r.ratio !== undefined) ? enough(b) - enough(a) || (b.ratio ?? -Infinity) - (a.ratio ?? -Infinity) : 0) ||
+            (b.value ?? -Infinity) - (a.value ?? -Infinity) ||
+            (b.count ?? 0) - (a.count ?? 0) ||
+            a.name.localeCompare(b.name),
+        );
   const done = async (unit: string, rows: AskRow[], metrics: string[], sampleSegs: Labeled[], extraColumns: AskResult["extraColumns"] = []): Promise<AskResult> => {
     const sorted = sortRows(rows).slice(0, intent.limit ?? 50);
     const first = sorted[0] ? (groups.get(sorted[0].key) ?? sampleSegs) : sampleSegs;
@@ -232,29 +306,38 @@ export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new D
         }
       }
     }
+    const measure = (k: string, xs: Labeled[], from: string, to: string, total: number): { value: number | null; display: string } => {
+      const n = xs.length;
+      if (metric === "rate") {
+        const value = rateOf(n, from, to, shipFor(k, from, to));
+        return { value, display: value === null ? `— （发货不够，${n} 段）` : `${fmt(value)}‰` };
+      }
+      if (metric === "handoff" || metric === "share") {
+        const value = pctOf(metric === "handoff" ? xs.filter((s) => s.handedOff).length : n, metric === "handoff" ? n : total);
+        return { value, display: value === null ? "—" : `${fmt(value)}%` };
+      }
+      return { value: n, display: `${n} 段` };
+    };
     const total = target.length;
+    // 按倍数排：和紧挨着的前一段（天数相同）比，口径同本期
+    const prevTarget = ratioSort ? dedupe(passing, range.prev.groups).filter(appealOk) : [];
+    const prevGroups = groupOf(prevTarget);
     const rows: AskRow[] = [...groups].map(([k, xs]) => {
       const w = group === "week" ? range.weeks[Number(k)] : null;
       const from = w ? w.start : range.from;
       const to = w ? (w.end ?? plusDays(w.start, 6)) : range.to;
-      const n = xs.length;
-      let value: number | null = n;
-      let display = `${n} 段`;
-      if (metric === "rate") {
-        value = rateOf(n, from, to, shipFor(k, from, to));
-        display = value === null ? `— （发货不够，${n} 段）` : `${fmt(value)}‰`;
-      } else if (metric === "handoff") {
-        value = pctOf(xs.filter((s) => s.handedOff).length, n);
-        display = value === null ? "—" : `${fmt(value)}%`;
-      } else if (metric === "share") {
-        value = pctOf(n, total);
-        display = value === null ? "—" : `${fmt(value)}%`;
-      }
-      return { key: k, name: nameOf(k), value, display, count: n, href: hrefOf(k) };
+      const { value, display } = measure(k, xs, from, to, total);
+      const row: AskRow = { key: k, name: nameOf(k), value, display, count: xs.length, href: hrefOf(k) };
+      if (!ratioSort) return row;
+      const p = measure(k, prevGroups.get(k) ?? [], range.prev.from, range.prev.to, prevTarget.length);
+      const ratio = value !== null && p.value ? round1(value / p.value) : null;
+      return { ...row, ratio, extra: { prev: p.display, change: ratio !== null ? `×${fmt(ratio)}` : p.value === 0 && value ? "之前没有" : "—" } };
     });
     const unit = metric === "rate" ? "‰" : metric === "handoff" || metric === "share" ? "%" : "段";
     const metrics = { segments: ["segments"], rate: ["rate", "segments"], handoff: ["handoff", "segments"], share: ["share", "segments"], intent: ["intent"], appeal: ["intent"] }[metric as "segments"];
-    return done(unit, group === "none" && !rows.length ? [{ key: "all", name: "全部", value: metric === "segments" || metric === "intent" || metric === "appeal" ? 0 : null, display: metric === "segments" ? "0 段" : "—", count: 0, href: hrefOf("all") }] : rows, metrics, target);
+    const result = await done(unit, group === "none" && !rows.length ? [{ key: "all", name: "全部", value: metric === "segments" || metric === "intent" || metric === "appeal" ? 0 : null, display: metric === "segments" ? "0 段" : "—", count: 0, href: hrefOf("all") }] : rows, metrics, target);
+    if (!ratioSort) return result;
+    return { ...result, ratio: true, extraColumns: [{ key: "prev", label: `前一段（${range.prev.from.slice(5)} 至 ${range.prev.to.slice(5)}）` }, { key: "change", label: "倍数" }] };
   }
 
   // ── 涉及订单、金额、售后单 ──
@@ -346,10 +429,50 @@ export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new D
     ]);
   }
 
-  // ── 售前下单率、使用场景：沿用售前与场景页的口径（不去重） ──
-  if (metric === "presaleRate" || metric === "scene") {
+  // ── 售前下单率、售前顾虑、使用场景：沿用售前与场景页的口径（不去重） ──
+  if (metric === "presaleRate" || metric === "scene" || metric === "concern") {
     const cur = passing.filter((s) => inRange(s) && appealOk(s));
     const prev = passing.filter((s) => s.day >= range.prev.from && s.day <= range.prev.to && appealOk(s));
+    const sceneQ = scenes.length === 1 ? `&scene=${scenes[0]}` : "";
+    const productHref = (k: string) => q(`&lens=presale&ev=1${sceneQ}${k === "none" ? "" : `&productId=${k}`}`);
+    const productName = (k: string) => (k === "none" ? "未识别产品" : (nm.product.get(k) ?? "产品"));
+    /** 按产品或市场数段；kind 选数场景还是顾虑 */
+    const countBy = async (xs: Labeled[], kind: "scene" | "concern") => {
+      const sig = await segmentSignals(scope, xs);
+      const hit = xs.filter((s) => sig.get(s.id)?.[kind]);
+      const m = new Map<string, number>();
+      for (const s of hit) {
+        const k = group === "market" ? s.market : (s.productId ?? "none");
+        m.set(k, (m.get(k) ?? 0) + 1);
+      }
+      const rows = [...m].map(([k, n]) => ({ key: k, name: group === "market" ? marketLabel(k) : productName(k), value: n, display: `${n} 段`, count: n, href: group === "market" ? `/voc?view=explore&lens=presale&from=${range.from}&to=${range.to}&market=${k}` : productHref(k) }));
+      return { rows, hit };
+    };
+    if (metric === "concern") {
+      const pre = cur.filter((s) => s.stage === "presale");
+      if (group !== "concern") {
+        const { rows, hit } = await countBy(pre, "concern");
+        return done("段", rows, ["segments"], hit);
+      }
+      const ins = await vocInsights(scope, pre, null, products, now);
+      const rows = ins.concerns.rows.map((r) => ({
+        key: r.concern,
+        name: VOC_CONCERNS[r.concern].name,
+        value: r.count,
+        display: `${r.count} 段`,
+        count: r.count,
+        href: q(`&lens=presale&ev=1&concern=${r.concern}`),
+        extra: { share: `${fmt(r.share * 100)}%`, rate: r.rate === null ? "—" : `${fmt(r.rate * 100)}%（满 7 天 ${r.eligible} 段）` },
+      }));
+      return done("段", rows, ["segments", "presaleRate"], pre, [
+        { key: "share", label: "占售前会话" },
+        { key: "rate", label: "满 7 天下单率" },
+      ]);
+    }
+    if (metric === "scene" && group === "product") {
+      const { rows, hit } = await countBy(cur, "scene");
+      return done("段", rows, ["scene"], hit);
+    }
     if (metric === "presaleRate" && group === "market") {
       const m = new Map<string, { e: number; c: number }>();
       for (const s of cur) {

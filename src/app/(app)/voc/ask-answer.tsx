@@ -34,7 +34,7 @@ type AskRow = AskTable["rows"][number];
 type ChipField = VocAskAnswer["chips"][number]["field"];
 
 /** 口径表里有的指标用口径表的名字，其余几个在这里起名 */
-const METRIC_EXTRA: Partial<Record<AskMetric, string>> = { appeal: "诉求", rival: "竞品", scene: "使用场景", spike: "突增", quotes: "原话" };
+const METRIC_EXTRA: Partial<Record<AskMetric, string>> = { appeal: "诉求", rival: "竞品", scene: "使用场景", spike: "突增", quotes: "原话", concern: "售前顾虑" };
 export const askMetricName = (m: AskMetric) => (VOC_METRICS as Partial<Record<string, { name: string }>>)[m]?.name ?? METRIC_EXTRA[m] ?? m;
 export const ASK_GROUP_NAME: Record<AskGroup, string> = {
   none: "不分组",
@@ -97,7 +97,8 @@ export function askChips(a: VocAskAnswer, d: VocOverview, names: VocNames): Chip
   const group = intent.group ?? "none";
   const period = intent.period;
   const shop = d.filters.shops?.find((s) => s.id === f.shopIds[0]);
-  const chip = (field: ChipField, label: string, value: string, current: string, choices: Choice[]): Chip => ({ field, label: given.get(field)?.label ?? label, value: given.get(field)?.value ?? value, current, choices });
+  // 标签名固定（时间、范围……）；接口给的 label 是这一项的显示文字，value 是代码，不显示
+  const chip = (field: ChipField, label: string, value: string, current: string, choices: Choice[]): Chip => ({ field, label, value: given.get(field)?.label ?? value, current, choices });
   return [
     chip(
       "period",
@@ -130,6 +131,8 @@ export function askChips(a: VocAskAnswer, d: VocOverview, names: VocNames): Chip
           ...intent,
           metric: m,
           group: VOC_ASK_SHAPES[m].includes(group) ? group : VOC_ASK_SHAPES[m][0],
+          // 突增、原话不能两段对比
+          compare: m === "spike" || m === "quotes" ? null : intent.compare,
           // 诉求、态度的限定只对原来的指标有意义
           filters: { ...f, appeal: m === "intent" || m === "appeal" ? f.appeal : null, attitude: m === "feature" ? f.attitude : null },
         },
@@ -140,9 +143,10 @@ export function askChips(a: VocAskAnswer, d: VocOverview, names: VocNames): Chip
       "分组",
       ASK_GROUP_NAME[group],
       group,
-      VOC_ASK_SHAPES[metric].map((g) => ({ key: g, label: ASK_GROUP_NAME[g], next: { ...intent, group: g } })),
+      VOC_ASK_SHAPES[metric].map((g) => ({ key: g, label: ASK_GROUP_NAME[g], next: { ...intent, group: g, compare: g === "week" ? null : intent.compare } })),
     ),
-    ...a.chips.filter((c) => c.field === "other").map((c) => ({ ...c, current: "", choices: [] })),
+    // 接口给的 label 是要显示的文字（阶段、场景、对比的那段等），value 是代码
+    ...a.chips.filter((c) => c.field === "other").map((c) => ({ field: c.field, label: "另外", value: c.label, current: "", choices: [] })),
   ];
 }
 
@@ -245,6 +249,62 @@ function LineView({ series, unit, question }: { series: NonNullable<NonNullable<
   );
 }
 
+/** 两段对比：每行两根条，上面是本期（主色）、下面是对比的那段（灰），同一基线；右边写数，名称旁写变化 */
+function CompareView({ view, table, onOpen }: { view: NonNullable<VocAskAnswer["view"]>; table: AskTable | null; onOpen: (href: string) => void }) {
+  const [cur, other] = view.series ?? [];
+  if (!cur || !other) return null;
+  const max = Math.max(0, ...[...cur.points, ...other.points].map((p) => p.y ?? 0));
+  const bar = (y: number | null, color: string) => <span aria-hidden className="block h-2.5">{y !== null && y > 0 && <span className={cn("block h-full min-w-0.5 rounded-r-sm", color)} style={{ width: `${(y / (max || 1)) * 100}%` }} />}</span>;
+  const swatch = (name: string, color: string) => (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={cn("size-2.5 rounded-xs", color)} />
+      {name}
+    </span>
+  );
+  const A = "bg-(--semantic-color-data-viz-series-1)";
+  const B = "bg-muted-foreground/35";
+  return (
+    <div className="grid max-w-3xl min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {swatch(cur.name, A)}
+        {swatch(other.name, B)}
+      </p>
+      <ol className="grid gap-3">
+        {cur.points.map((p, i) => {
+          const row = table?.rows[i];
+          const change = row?.change;
+          return (
+            <li key={i} className="grid min-w-0 gap-1">
+              <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
+                {row?.href ? (
+                  <button type="button" title={p.x} className="focus-ring truncate rounded-sm text-left underline decoration-(--aui-border-strong) decoration-1 underline-offset-4 hover:decoration-foreground" onClick={() => onOpen(row.href as string)}>
+                    {p.x}
+                  </button>
+                ) : (
+                  <span title={p.x} className="truncate">
+                    {p.x}
+                  </span>
+                )}
+                {change && <span className="shrink-0 font-medium tabular-nums">{change}</span>}
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+                {bar(p.y, A)}
+                <span className="text-right" aria-label={`${cur.name}：${askValueText(p.y, view.unit)}`}>
+                  {askValueText(p.y, view.unit)}
+                </span>
+                {bar(other.points[i]?.y ?? null, B)}
+                <span className="text-right text-muted-foreground" aria-label={`${other.name}：${askValueText(other.points[i]?.y, view.unit)}`}>
+                  {askValueText(other.points[i]?.y, view.unit)}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 /** 一个数（或几个并列的数）：一行一个数的表，每行一块；只有一行时每个数字列一块 */
 function StatBlocks({ table }: { table: AskTable }) {
   const name = textColumn(table);
@@ -321,7 +381,14 @@ function AnswerView({ a, onOpen }: { a: VocAskAnswer; onOpen: (href: string) => 
   if (!view) return table ? <AnswerTable table={table} onOpen={onOpen} /> : null;
   if (view.type === "table") return table ? <AnswerTable table={table} onOpen={onOpen} /> : null;
   if (view.type === "stat") return table ? <StatBlocks table={table} /> : null;
-  const chart = view.type === "line" ? view.series?.length ? <LineView series={view.series} unit={view.unit} question={a.question} /> : null : table ? <BarList table={table} unit={view.unit} onOpen={onOpen} /> : null;
+  const chart =
+    view.type === "compare" ? (
+      <CompareView view={view} table={table} onOpen={onOpen} />
+    ) : view.type === "line" ? (
+      view.series?.length ? <LineView series={view.series} unit={view.unit} question={a.question} /> : null
+    ) : table ? (
+      <BarList table={table} unit={view.unit} onOpen={onOpen} />
+    ) : null;
   // 排行条只有名称和一个数、又没超过 10 行时，条本身就是全部数据
   const more = table && (view.type === "line" || table.columns.length > 2 || table.rows.length > BAR_ROWS);
   return (

@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { ISSUE_APPEAL_CODES } from "./issues";
 import { day, market, uuid, VOC_NO_PRODUCT, VOC_TEAMS, vocMonth, vocQueryBase, type VocTeam, type VocUnmatchedReasons } from "./voc";
+import { VOC_SCENE_CODES, type VocSceneCode } from "./voc-insights";
 import type { VocItem, VocMeasure, VocMoney, VocQuoteRef, VocReliability } from "./voc-v2";
 
 /** 事实包里可被引用的一条：id 形如 i1（事项）、m3（升降）、e1（新冒出来的）、n2（需求）、f1（功能）、c1（顾虑）、t1（合计）、q5（原话） */
@@ -54,9 +55,13 @@ export type VocBrief = {
 };
 export const VOC_BRIEF = { regeneratePerWeek: 3, scopesPerWeek: 10, headlineMax: 40, pointMax: 60, pointsMin: 2, pointsMax: 4 } as const;
 
-export const VOC_ASK_METRICS = ["segments", "rate", "share", "handoff", "intent", "appeal", "amount", "afterSales", "feature", "need", "rival", "presaleRate", "scene", "spike", "quotes"] as const;
+export const VOC_ASK_METRICS = ["segments", "rate", "share", "handoff", "intent", "appeal", "amount", "afterSales", "feature", "need", "rival", "presaleRate", "scene", "spike", "quotes", "concern"] as const;
 export const VOC_ASK_GROUPS = ["none", "week", "category", "subcategory", "product", "sku", "market", "shop", "appeal", "feature", "need", "rival", "concern", "scene", "productCategory"] as const;
 export const VOC_ASK_LIMIT = { chars: 200, perMemberDay: 50, perMerchantDay: 300 } as const;
+
+/** 提问的时段：最近几个完整周、起止日或一个自然月 */
+export const vocAskPeriod = z.union([z.object({ weeks: z.number().int().min(1).max(26) }), z.object({ from: day, to: day }), z.object({ month: vocMonth })]);
+export const vocAskScene = z.enum(VOC_SCENE_CODES as [VocSceneCode, ...VocSceneCode[]]);
 
 /** 模型的输出：只有查询意图 */
 export const vocAskIntent = z.object({
@@ -65,13 +70,18 @@ export const vocAskIntent = z.object({
   reason: z.string().max(80).nullable(),
   metric: z.enum(VOC_ASK_METRICS).nullable(),
   group: z.enum(VOC_ASK_GROUPS).nullable(),
-  period: z.union([z.object({ weeks: z.number().int().min(1).max(26) }), z.object({ from: day, to: day }), z.object({ month: vocMonth })]).nullable(),
+  period: vocAskPeriod.nullable(),
+  /** 和哪段时间比：另一个时段，或 "prev"（紧挨着本期、天数相同的前一段）；不比为 null 或不给 */
+  compare: z.union([z.literal("prev"), vocAskPeriod]).nullable().optional(),
   filters: z.object({
     productIds: z.array(uuid).max(5), categoryIds: z.array(uuid).max(5), subcategoryIds: z.array(uuid).max(5),
     markets: z.array(market).max(8), shopIds: z.array(uuid).max(10),
     appeal: z.enum(ISSUE_APPEAL_CODES).nullable(), attitude: z.enum(["ask", "praise", "complain"]).nullable(),
     stage: z.enum(["presale", "insale", "aftersale"]).nullable(),
+    /** 只算买家说到这些使用场景的会话 */
+    scenes: z.array(vocAskScene).max(3).optional(),
   }),
+  /** ratio：按比前一段（紧挨着、天数相同）的倍数排 */
   sort: z.enum(["value", "ratio", "time"]).nullable(),
   limit: z.number().int().min(1).max(20).nullable(),
   wantQuotes: z.boolean(),
@@ -96,7 +106,8 @@ export type VocAskAnswer = {
   chips: Array<{ field: "period" | "scope" | "product" | "category" | "metric" | "group" | "other"; label: string; value: string }>;
   /** 校验时丢掉的、名称表里查不到的东西 */
   dropped: string[];
-  view: { type: "stat" | "bar" | "line" | "table"; unit: string; series?: Array<{ name: string; points: Array<{ x: string; y: number | null }> }> } | null;
+  /** compare：两段时间对比，series 依次是本期和对比的那段，点按名称一一对应 */
+  view: { type: "stat" | "bar" | "line" | "table" | "compare"; unit: string; series?: Array<{ name: string; points: Array<{ x: string; y: number | null }> }> } | null;
   table: { columns: Array<{ key: string; label: string; unit: string | null; metric: string | null; numeric: boolean }>; rows: Array<Record<string, string | number | null> & { href?: string }> } | null;
   quotes: VocQuoteRef[];
   /** 样本与可靠程度 */
@@ -135,9 +146,10 @@ export const VOC_ASK_SHAPES: Record<(typeof VOC_ASK_METRICS)[number], ReadonlyAr
   need: ["need", "product"],
   rival: ["rival", "product"],
   presaleRate: ["concern", "market"],
-  scene: ["scene", "productCategory"],
+  scene: ["scene", "productCategory", "product"],
   spike: ["none"],
   quotes: ["none"],
+  concern: ["concern", "product", "market"],
 };
 export type VocAskMetric = (typeof VOC_ASK_METRICS)[number];
 export type VocAskGroup = (typeof VOC_ASK_GROUPS)[number];
@@ -157,6 +169,7 @@ export const VOC_ASK_METRIC_LABEL: Record<VocAskMetric, string> = {
   scene: "使用场景",
   spike: "突增",
   quotes: "买家原话",
+  concern: "售前顾虑",
 };
 export const VOC_ASK_GROUP_LABEL: Record<VocAskGroup, string> = {
   none: "不分组",
