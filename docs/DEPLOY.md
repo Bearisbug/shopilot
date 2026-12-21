@@ -41,7 +41,7 @@ push 到 `main` 即发布（只改 `docs/` 或 Markdown 文件的推送不触发
 - 慢查询：`db` 容器预加载了 `pg_stat_statements`，按总耗时取前 10：`docker compose exec -T db psql -X -U shopilot -d shopilot -c "select calls, round(total_exec_time) as total_ms, round(mean_exec_time::numeric, 1) as mean_ms, rows, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query from pg_stat_statements order by total_exec_time desc limit 10"`；统计从上次 db 重启或 `pg_stat_statements_reset()` 起累计，起算时刻看 `select stats_reset from pg_stat_statements_info`。
 - 站点返回 503：Caddy 判定上游不健康。`sudo journalctl -u caddy -n 50`，出现 `response body failed expectations` 说明 3001 端口上的不是本项目；否则看 web 容器是否 healthy。
 - 平台推送：Shopee 推送打到 `https://shopilot.live/api/webhooks/shopee/<应用ID>`，TikTok 打到 `.../api/webhooks/tiktok/<应用ID>`；收到但验签失败时 web 日志有记录。
-- 磁盘：`df -h /`；镜像与构建缓存由发布脚本清理，备份保留 14 份。本机不构建镜像，本机侧无需清理。
+- 磁盘：`df -h /`；镜像与构建缓存由发布脚本清理，备份保留 7 份。本机不构建镜像，本机侧无需清理。
 - 发布构建失败：发布失败且停在「切换新版本」步时，Actions 日志里有服务器构建输出的最后 60 行；构建时 `src/app/layout.tsx` 的 `next/font/google` 会在线下载字体，偶发下载失败时重跑失败的 job（`gh run rerun <run id> --failed`）。
 
 ## 4. 回滚
@@ -73,7 +73,7 @@ ssh -i ~/.ssh/shopilot-hk.pem deploy@shopilot.live 'cd /srv/shopilot && GOOD=$(c
 
 ## 6. 数据库备份与恢复
 
-- 备份方式与频率：deploy 用户的 crontab 每天 03:30（服务器时区 Asia/Kuala_Lumpur）执行 `/srv/shopilot/backup.sh`（这条 crontab 由发布脚本 `remote.sh confirm` 每次幂等写入，`crontab -l` 可核对），`pg_dump` 压缩成 `backups/db-<时间>.sql.gz`，上传文件卷打包成 `backups/files-<时间>.tar.gz`，各保留 14 份，日志在 `backups/backup.log`。备份与数据在同一块盘上，机器丢失时备份一起丢失（见 LAUNCH.md 遗留登记）。
+- 备份方式与频率：deploy 用户的 crontab 每天 03:30（服务器时区 Asia/Kuala_Lumpur）执行 `/srv/shopilot/backup.sh`（这条 crontab 由发布脚本 `remote.sh confirm` 每次幂等写入，`crontab -l` 可核对），`pg_dump` 压缩成 `backups/db-<时间>.sql.gz`，上传文件卷打包成 `backups/files-<时间>.tar.gz`，各保留 7 份，日志在 `backups/backup.log`。备份与数据在同一块盘上，机器丢失时备份一起丢失（见 LAUNCH.md 遗留登记）。
 - 手动立即备份：`ssh ... deploy@shopilot.live /srv/shopilot/backup.sh`；发布脚本在迁移前也会先备份一次。
 - 恢复步骤：先停应用写入 `docker compose stop web worker`；`docker compose exec -T db psql -U shopilot -d postgres -c "drop database shopilot" -c "create database shopilot"`；`gunzip -c backups/db-<时间>.sql.gz | docker compose exec -T db psql -U shopilot -d shopilot -v ON_ERROR_STOP=1`；上传文件用 `docker run --rm -v shopilot_appdata:/data -v /srv/shopilot/backups:/in alpine sh -c "rm -rf /data/* && tar xzf /in/files-<时间>.tar.gz -C /data"`；最后 `docker compose up -d --wait web worker` 并检查健康端点。
 - 迁移执行点：发布脚本在切版本前执行 `docker compose run --rm migrate`（`scripts/db-migrate.ts`，按 `drizzle/` 迁移文件），之前已先备份。
@@ -161,3 +161,4 @@ rm -f .env.seed && docker compose up -d --wait web worker
 | 2026-12-16 | 卖家 SKU 按店铺关联产品 | [`5475a60` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49719275914)。731 项自动化、lint、构建与类型检查通过。切换前完成备份 `20261216-1242`。迁移 `0026` 新增关联表，未预填商户数据。Web 和 Worker 启动成功，香港时间 12:44:36 首次探测到新版。216 次公开健康探测都返回 200 且数据库正常，其中最后 25 次为新版。确认版本后已收回运行器的临时 SSH 放行。公开页见 RUN-257。应用回滚时保留新表。 |
 | 2026-12-16 | 买家之声按日期看市场，产品补充系列、类目与颜色 | [`0517eea` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49753079527)。隔离环境通过 858 项自动化、24 项免费冒烟、售前观察期复测及 14 项专项，未调付费模型。发布前备份 `20261216-1635`，迁移 `0027` 新增三个可空字段，未补填商户数据。Web、Worker 和数据库健康。110 次外部探测中，香港时间 16:37:22 有一次未取得有效响应，16:37:29 起连续 8 次读到新版且数据库正常。确认版本后已收回临时 SSH 放行，未回滚。公开页见 RUN-264。若回滚应用，保留新增字段。 |
 | 2026-12-21 | 经典版演示实例上线 | 分支 `classic` 的 `5146b30`（`ab81885` 加 `/ui-test`），在服务器上构建镜像 `shopilot-classic:5146b30…`（约 6 分钟，2.53 GB）。构建前清理了 1 小时前的构建缓存（释放 3.8 GB）。迁移、种子共 2 个商户、11 家模拟店、25 段会话、22 个订单。`127.0.0.1:3002` 与 `https://shopilot.live:8443/api/health` 都返回 `slot: classic`、`db: ok`。演示账号登录后会话详情、替身翻译、订单镜像正常，`/ui-test` 交互正常，控制台 0 报错。容器经公网访问 8443 可达。三个容器共占内存约 355 MB。上线后磁盘剩 8.8 GB（91%），其中 `/srv/shopilot/backups` 占 46 GB。生产健康检查始终返回 `4eeb21b`、`db: ok`。临时 SSH 放行已撤，22 端口规则与操作前一致 |
+| 2026-12-22 | 磁盘腾空间 | 磁盘 96G 已用 88G（91%），其中备份 46G、构建缓存 22G。经用户批准：`docker builder prune -af` 清掉 22.05GB 构建缓存，数据库与文件备份各从 14 份删到最近 7 份，`backup.sh` 改为保留 7 份；之后已用 48G（50%），备份 24G。临时放行 22 端口，结束后收回 |
