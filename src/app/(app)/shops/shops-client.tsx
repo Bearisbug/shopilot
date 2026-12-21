@@ -147,8 +147,8 @@ export function ShopsClient({ me }: { me: Me }) {
                     </>
                   ) : (
                     <>
-                      <p className="text-sm font-medium">最低平台回复率</p>
-                      <p className="mt-0.5 text-sm text-balance text-muted-foreground">{items.length === 0 ? "筛选条件下没有店铺，清除筛选后再看。" : "还没有平台指标。接入后每小时同步一次。"}</p>
+                      <p className="type-section-title">店铺概况</p>
+                      <p className="mt-0.5 text-sm text-balance text-muted-foreground">{items.length === 0 ? "筛选条件下没有店铺，清除筛选后再看。" : "平台回复率还没有数据，接入后每小时同步一次。"}</p>
                     </>
                   )}
                 </div>
@@ -207,7 +207,6 @@ export function ShopsClient({ me }: { me: Me }) {
                           label: PLATFORM_LABEL[p],
                           data: rated.map((s) => (s.platform === p ? Number(s.metrics!.responseRate) : null)),
                           backgroundColor: i === 0 ? stripes(colors.series[0], colors.surface) : colors.series[1],
-                          borderRadius: 6,
                           skipNull: true,
                         })),
                     }}
@@ -235,7 +234,7 @@ export function ShopsClient({ me }: { me: Me }) {
                             },
                           },
                         },
-                        y: { min: 0, max: 100, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, callback: (v) => `${v}%` } },
+                        y: { min: 0, max: 100, grid: { color: colors.grid }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, callback: (v) => `${v}%` } },
                       },
                     }}
                   />
@@ -350,11 +349,20 @@ export function ShopsClient({ me }: { me: Me }) {
                                 <StatusText row={s} />
                                 <span className="block text-xs text-muted-foreground tabular-nums">{s.status === "disconnected" ? "授权已删除" : `授权至 ${inTz(s.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`}</span>
                               </TableCell>
+                              {/* 平台指标还没同步过来时只写一句「等待首次同步」，不在两列里各放一个「—」 */}
                               <TableCell numeric className="pr-6">
-                                <span className="block text-sm">{gone ? "—" : rateText(s.metrics)}</span>
-                                {!gone && <span className="block text-xs text-muted-foreground">{rateSub(s.metrics)}</span>}
+                                {gone ? (
+                                  <span className="text-muted-foreground">—</span>
+                                ) : s.metrics ? (
+                                  <>
+                                    <span className="block text-sm">{rateText(s.metrics)}</span>
+                                    <span className="block text-xs text-muted-foreground">{rateSub(s.metrics)}</span>
+                                  </>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">{rateSub(s.metrics)}</span>
+                                )}
                               </TableCell>
-                              <TableCell className="hidden max-w-48 text-sm whitespace-normal text-muted-foreground min-[1440px]:table-cell">{gone ? "—" : metricText(s.metrics)}</TableCell>
+                              <TableCell className="hidden max-w-48 text-sm whitespace-normal text-muted-foreground min-[1440px]:table-cell">{gone || !s.metrics ? "" : metricText(s.metrics)}</TableCell>
                               <TableCell className="text-sm">
                                 {gone ? (
                                   "—"

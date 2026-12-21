@@ -68,46 +68,46 @@ function TwoFactorOverview() {
   const missing = active.filter((m) => !m.twoFactorEnabled);
   return (
     <SettingsCard icon={SmartphoneIcon} title="两步验证">
-      {/* 左边是开启人数，右边是还没开启的成员；窄屏上下排 */}
-      <CardContent className="grid grid-cols-1 gap-x-8 gap-y-4 border-t border-border pt-4 text-sm md:grid-cols-[11rem_minmax(0,1fr)]">
-        <div>
-          {members.isPending ? (
-            <LoadingRows rows={1} />
-          ) : members.isError ? (
-            <p className="text-muted-foreground">成员情况没有加载出来。</p>
-          ) : (
+      {/* 一列：先一句开启人数，再列出还没开启的成员；卡片里只有成员之间的淡线 */}
+      <CardContent className="text-sm">
+        {members.isPending ? (
+          <LoadingRows rows={1} />
+        ) : members.isError ? (
+          <p className="text-muted-foreground">成员情况没有加载出来。</p>
+        ) : (
+          <p className="flex items-baseline gap-2 text-muted-foreground">
+            <span className="text-2xl leading-8 font-semibold tracking-tight text-foreground tabular-nums">
+              {active.length - missing.length} / {active.length}
+            </span>
+            名启用成员已开启
+          </p>
+        )}
+        {members.data && missing.length === 0 ? (
+          <p className="mt-3 flex items-center gap-1.5">
+            <CircleCheckIcon className="size-4 shrink-0 text-(--semantic-color-feedback-success)" aria-hidden />
+            全部启用成员都已开启。
+          </p>
+        ) : (
+          missing.length > 0 && (
             <>
-              <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">
-                {active.length - missing.length} / {active.length}
-              </p>
-              <p className="mt-1 text-muted-foreground">名启用成员已开启</p>
+              <p className="mt-5 text-xs font-medium text-muted-foreground">还没开启的</p>
+              <ul className="mt-1 flex flex-col">
+                {missing.map((m) => (
+                  <li key={m.membershipId} className="flex items-center justify-between gap-3 border-b border-line-faint py-2.5 last:border-0 last:pb-0">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <span className="block text-sm font-medium">{m.name}</span>
+                      <span className="block text-xs text-muted-foreground">{m.email}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {ROLE_LABEL[m.role]}
+                      {m.isOwner ? " · 账号所有者" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </>
-          )}
-        </div>
-        <div className="min-w-0">
-          <p className="border-b border-border pb-2 text-xs font-medium text-muted-foreground">未开启的启用成员</p>
-          {members.data && missing.length === 0 ? (
-            <p className="flex items-center gap-1.5 pt-2.5">
-              <CircleCheckIcon className="size-4 shrink-0 text-(--semantic-color-feedback-success)" aria-hidden />
-              全部启用成员都已开启。
-            </p>
-          ) : (
-            <ul className="flex flex-col">
-              {missing.map((m) => (
-                <li key={m.membershipId} className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-0 last:pb-0">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="block text-sm font-medium">{m.name}</span>
-                    <span className="block text-xs text-muted-foreground">{m.email}</span>
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {ROLE_LABEL[m.role]}
-                    {m.isOwner ? " · 账号所有者" : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+          )
+        )}
       </CardContent>
       <CardFooter>
         <div className="ms-auto flex flex-wrap justify-end gap-2">
