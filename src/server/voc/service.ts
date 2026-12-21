@@ -44,9 +44,13 @@ import { categoriesOf } from "@/server/issues/categories";
 import { SHIPPED_GROUPS } from "@/server/orders/status";
 import { buildSkuIndex, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
 import { pickInsightSegments, vocInsights, type EvidenceSegment } from "./insights";
+import { aovOf, lostOf } from "./impact";
+import { dedupe, groupsOfWeeks } from "./issues";
+import { buyerQuotes, pickRepresentative } from "./quotes";
 import { plusDays, rangeGroups, resolveRange, weeksRange, type Span, type VocRange } from "./date-period";
 import { judgeSpikes, rateOf, shippedPerWeek, structureRows, sumDays, weeklyRates, type CellSeries, type DayCounts } from "./rates";
 import { categoryTeams, teamOf } from "./teams";
+import type { IssueFacets } from "@/contracts/issues";
 
 const G = schema.segment;
 const C = schema.conversation;
@@ -107,6 +111,10 @@ export type Labeled = {
   orderKey: string | null;
   /** 这段转过人工 */
   handedOff: boolean;
+  /** AI 提取的客户诉求（ISSUE_APPEALS 的代码）；旧版提取为空 */
+  appeal?: string | null;
+  /** 买家平台编号：挑代表性原话时按买家分散 */
+  buyerKey?: string;
 };
 
 const indexLoading = new Map<string, Promise<SkuIndex>>();
@@ -158,6 +166,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       summary: G.issueSummary,
       categoryId: G.issueCategoryId,
       subcategoryId: G.issueSubcategoryId,
+      appeal: G.issueAppeal,
       extracted: sql<boolean>`${G.issueExtractedAt} is not null`,
       shopId: C.shopId,
       buyerName: C.buyerName,
@@ -309,6 +318,8 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
       converted: eligible && presaleOrdered,
       orderKey,
       handedOff: r.handedOff,
+      appeal: r.appeal,
+      buyerKey: r.buyer,
     };
   });
   return { segs, unextractedDays };
@@ -633,14 +644,22 @@ export function loadSpan(r: VocRange, tz: string): Span {
 }
 
 /** 统计页：最近 n 个完整周，或自选起止日；为了算上期与突增，多取前面的日子 */
+/** 查询里的 shopId 要在查看人负责的店铺里（否则 422）；给了就把范围收窄到这一家，分母也跟着换成这家店的发货 */
+export function scopeFor(ctx: MemberContext, shopId: string | undefined): VocScope {
+  const base = vocScope(ctx);
+  if (!shopId) return base;
+  if (base.shopIds !== null && !base.shopIds.includes(shopId)) throw validation("这家店不在你负责的范围里。", { shopId: "不在范围里" });
+  return { ...base, shopIds: [shopId] };
+}
+
 export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocOverview> {
-  const scope = vocScope(ctx);
+  const scope = scopeFor(ctx, q.shopId);
   const now = new Date();
   const range = resolveRange(scope.tz, q, now);
   const weeks = range.weeks;
-  const f: VocFilter = { productId: q.productId, market: q.market };
+  const f: VocFilter = { productId: q.productId, market: q.market, categoryId: q.categoryId };
   const span = loadSpan(range, scope.tz);
-  const [{ segs, unextractedDays }, idx, categories, products, markets, teams] = await Promise.all([
+  const [{ segs: all, unextractedDays }, idx, categories, products, markets, teams] = await Promise.all([
     loadSegments(scope, span, undefined, now),
     skuIndex(scope.merchantId),
     categoriesOf(scope.merchantId),
@@ -650,15 +669,14 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
   ]);
   const [orders, shipped, reports] = await Promise.all([ordersByProduct(scope, range.span, idx, q.market), shippedDaily(scope, span, idx, q.market), reportIdsOf(scope.merchantId, range.spikeWeeks.at(-1)?.start)]);
   const team = teamOf(categories, teams);
+  const segs = q.team ? all.filter((s) => team(s.categoryId) === q.team) : all;
   const r = periodRows({ range, segs, f, orders, shipped, products, categories, team });
   const inCurrent = segs.filter((s) => weekIndex(s.day, weeks) >= 0 && (!q.market || s.market === q.market));
   const { current: kept, previous } = periodSegments(range, segs, f);
   const unmatchedReasons: VocUnmatchedReasons = { unlinked: 0, noOrder: 0, insufficient: 0, manual: 0 };
   for (const s of kept) if (s.unmatched) unmatchedReasons[s.unmatched] += 1;
   return {
-    ...(q.insights === "1"
-      ? { insights: await vocInsights(scope, kept, previous, products, now) }
-      : {}),
+    ...(q.insights === "1" ? { insights: await insightsWithLost(scope, kept, previous, products, range.span, now) } : {}),
     generatedAt: now.toISOString(),
     scopeLabel: scopeLabel(scope),
     weeks,
@@ -726,24 +744,93 @@ function toItem(s: EvidenceSegment): VocSegmentItem {
   };
 }
 
-/** 原文追溯：按改后标签筛；改过标签的段在原标签那一格也列出，带纠错信息，方便撤销 */
+/** 场景与顾虑，下单少的顾虑补「少成交」估算（时段内平均每单成交额 × 少下的单数） */
+async function insightsWithLost(scope: VocScope, kept: Labeled[], previous: Labeled[], products: VocProductRef[], span: Span, now: Date) {
+  const [ins, aov] = await Promise.all([vocInsights(scope, kept, previous, products, now), aovOf(scope, span)]);
+  for (const r of ins.concerns.rows) r.lost = lostOf(r, ins.concerns.avg, aov);
+  return ins;
+}
+
+/**
+ * 原文追溯（voc2 §7.3）：按改后标签筛。列表分三份，按这个顺序排：
+ * 计入统计的段（counted，等于被点的那个数）→ 同一组里同一订单同一类重复问、没计数的段（flag = duplicate）→
+ * 纠错后已改到别处、仍列在原标签这里方便撤销的段（flag = moved）。
+ * 去重同 issues.ts dedupe（本期按周分组，不看筛选）；场景、顾虑、产品类目与功能、需求、竞品这几种下钻的数字本来就不去重，列表也不去重、不列改走的段。
+ * 计入的段默认按代表性排（不同买家 > 不同平台 > 不同市场 > 新的在前），sort = time 按时间倒序；每段带一句买家原话
+ */
 export async function vocSegments(ctx: MemberContext, q: VocSegmentQuery): Promise<VocSegmentList> {
-  const scope = vocScope(ctx);
+  const scope = scopeFor(ctx, q.shopId);
   const range = resolveRange(scope.tz, q);
   const weeks = range.weeks;
   const { segs } = await loadSegments(scope, range.span);
   const f: VocFilter = { productId: q.productId, categoryId: q.categoryId, market: q.market };
-  // 场景和顾虑只列计入该格的段。普通分类仍保留已纠错的原标签，方便撤销。
-  const drill = q.scene !== undefined || q.concern !== undefined || q.productCategory !== undefined;
-  const candidates = segs.filter((s) => {
-    if (q.week !== undefined && weekIndex(s.day, weeks) !== q.week) return false;
-    return counted(s, f) || (!drill && s.correction !== null && counted({ ...s, ...s.auto, excluded: false }, f));
-  });
-  const list = drill ? await pickInsightSegments(scope, candidates, q.productCategory === undefined ? [] : await productRefs(scope.merchantId), q) : candidates;
-  list.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || a.id.localeCompare(b.id));
+  const insight = q.scene !== undefined || q.concern !== undefined || q.productCategory !== undefined;
+  const facet = q.needId !== undefined || q.featureId !== undefined || q.competitorId !== undefined || q.attitude !== undefined;
+  const raw = insight || facet;
+  const [teams, categories, facets] = await Promise.all([
+    q.team ? categoryTeams(scope.merchantId) : null,
+    q.team ? categoriesOf(scope.merchantId) : null,
+    facet ? segmentFacets(segs.map((s) => s.id)) : null,
+  ]);
+  const team = teams && categories ? teamOf(categories, teams) : null;
+  const facetOk = (id: string) => {
+    if (!facets) return true;
+    const fx = facets.get(id);
+    if (!fx) return false;
+    if (q.needId && !fx.needs.some((n) => n.id === q.needId)) return false;
+    if (q.competitorId && !fx.competitors.some((c) => c.id === q.competitorId)) return false;
+    if (q.featureId || q.attitude) return fx.features.some((x) => (!q.featureId || x.id === q.featureId) && (!q.attitude || x.attitude === q.attitude));
+    return true;
+  };
+  const matches = (s: Labeled) =>
+    counted(s, f) &&
+    (!team || team(s.categoryId) === q.team) &&
+    (!q.appeal || s.appeal === q.appeal) &&
+    (q.subcategoryId === undefined || (q.subcategoryId === "none" ? s.subcategoryId === null : s.subcategoryId === q.subcategoryId)) &&
+    facetOk(s.id);
+  const inWeek = (s: Labeled) => q.week === undefined || weekIndex(s.day, weeks) === q.week;
+  const dup = new Set(raw ? [] : dedupe(segs, groupsOfWeeks(weeks)).filter((x) => x.dup).map((x) => x.s.id));
+  const hits = segs.filter((s) => inWeek(s) && matches(s));
+  let main: EvidenceSegment[] = hits.filter((s) => !dup.has(s.id));
+  if (insight) main = await pickInsightSegments(scope, main, q.productCategory === undefined ? [] : await productRefs(scope.merchantId), q);
+  const dups = hits.filter((s) => dup.has(s.id)).map((s) => ({ ...s, flag: "duplicate" as const }));
+  const moved = raw ? [] : segs.filter((s) => inWeek(s) && s.correction !== null && !matches(s) && matches({ ...s, ...s.auto, excluded: false })).map((s) => ({ ...s, flag: "moved" as const }));
+  const newest = (a: Labeled, b: Labeled) => b.startedAt.getTime() - a.startedAt.getTime() || a.id.localeCompare(b.id);
+  main = q.sort === "time" ? [...main].sort(newest) : pickRepresentative(main, main.length);
+  const list: Array<EvidenceSegment & { flag?: "duplicate" | "moved" }> = [...main, ...dups.sort(newest), ...moved.sort(newest)];
   const start = q.cursor ?? 0;
   const page = list.slice(start, start + VOC_SEGMENT_PAGE);
-  return { items: page.map(toItem), nextCursor: start + page.length < list.length ? start + page.length : null, total: list.length };
+  // 每段一句买家原话：需求、竞品下钻优先用抽取出的那句
+  const preferred = new Map<string, string>();
+  for (const s of page) {
+    const fx = facets?.get(s.id);
+    const q2 = fx?.needs.find((n) => n.id === q.needId)?.quote ?? fx?.competitors.find((c) => c.id === q.competitorId)?.quote;
+    if (q2) preferred.set(s.id, q2);
+    else if (s.buyerQuote?.text) preferred.set(s.id, s.buyerQuote.text);
+  }
+  const quotes = await buyerQuotes(scope, page, preferred);
+  return {
+    items: page.map((s) => {
+      const bq = quotes.get(s.id);
+      const item = toItem(bq ? { ...s, buyerQuote: { text: bq.text, translation: bq.translation ?? s.buyerQuote?.translation ?? null, messageId: bq.messageId } } : s);
+      return s.flag ? { ...item, flag: s.flag } : item;
+    }),
+    nextCursor: start + page.length < list.length ? start + page.length : null,
+    total: list.length,
+    counted: main.length,
+    duplicates: dups.length,
+    moved: moved.length,
+  };
+}
+
+/** 段上的功能、需求、竞品抽取结果（旧版提取为 null，不在 map 里） */
+async function segmentFacets(ids: string[]): Promise<Map<string, IssueFacets>> {
+  const out = new Map<string, IssueFacets>();
+  for (const part of chunks(ids)) {
+    const rows = await db().select({ id: G.id, facets: G.issueFacets }).from(G).where(inArray(G.id, part));
+    for (const r of rows) if (r.facets) out.set(r.id, r.facets);
+  }
+  return out;
 }
 
 /** 范围内、已提取问题的一段；否则 404 */
@@ -761,7 +848,8 @@ async function labeledOne(scope: VocScope, id: string): Promise<Labeled> {
   return segs[0];
 }
 
-export async function vocSegment(ctx: MemberContext, id: string): Promise<VocSegmentDetail> {
+/** 一段的标签与消息；quote 是列表里那句原话的消息编号，给了就标它，否则按 buyerQuotes 的规则挑一条标 quoted */
+export async function vocSegment(ctx: MemberContext, id: string, quote?: string): Promise<VocSegmentDetail> {
   const scope = vocScope(ctx);
   const s = await labeledOne(scope, id);
   const msgs = await db()
@@ -770,7 +858,8 @@ export async function vocSegment(ctx: MemberContext, id: string): Promise<VocSeg
     .where(and(eq(M.conversationId, s.conversationId), eq(M.segmentId, s.id), inArray(M.senderRole, ["buyer", "agent", "ai", "platform_human"])))
     .orderBy(desc(M.sentAt), desc(M.createdAt))
     .limit(VOC_MESSAGE_LIMIT);
-  const messages: VocMessage[] = msgs.reverse().map((m) => ({ id: m.id, role: m.role as VocMessage["role"], type: m.type, text: m.text, translation: m.translation, at: m.at.toISOString() }));
+  const quoted = quote && msgs.some((m) => m.id === quote) ? quote : (await buyerQuotes(scope, [s])).get(s.id)?.messageId;
+  const messages: VocMessage[] = msgs.reverse().map((m) => ({ id: m.id, role: m.role as VocMessage["role"], type: m.type, text: m.text, translation: m.translation, at: m.at.toISOString(), ...(m.id === quoted && { quoted: true }) }));
   return { ...toItem(s), messages };
 }
 

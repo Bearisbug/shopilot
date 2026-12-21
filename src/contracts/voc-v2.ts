@@ -1,6 +1,6 @@
 // 买家之声重做的共用契约（voc2 方案 §9.1）：视图、看法、带口径的数、事项、影响、下钻。
 import { z } from "zod";
-import { day, market, uuid, VOC_TEAMS, type VocSpike, type VocTeam, type VocTrendPoint } from "./voc";
+import { checkDates, day, market, uuid, VOC_TEAMS, vocQueryBase, type VocSpike, type VocTeam, type VocTrendPoint } from "./voc";
 
 export const VOC_VIEWS = ["week", "explore", "follow"] as const;
 export type VocView = (typeof VOC_VIEWS)[number];
@@ -166,7 +166,7 @@ export type VocItemEvent = {
 export type VocItemDetail = VocItem & { events: VocItemEvent[] };
 export type VocItemList = { items: VocItem[]; counts: Record<VocItemStatus, number> };
 
-export const vocItemCreate = z.object({ key: z.string().regex(/^(cat|sub|cell|need|feature|concern):[0-9a-z:_*-]{1,120}$/i), note: z.string().trim().max(VOC_ITEM_NOTE_MAX).optional() }).strict();
+export const vocItemCreate = z.object({ key: z.string().regex(/^(cat|sub|cell|mcell|need|feature|concern):[0-9a-z:_*-]{1,120}$/i), note: z.string().trim().max(VOC_ITEM_NOTE_MAX).optional() }).strict();
 export const vocItemPatch = z
   .object({
     action: z.enum(["claim", "assign", "resolve", "dismiss", "reopen", "edit"]),
@@ -183,6 +183,24 @@ export const vocItemNote = z.object({ text: z.string().trim().min(1).max(VOC_ITE
 
 export type VocTeamContact = { team: VocTeam; name: string | null; note: string | null };
 export const vocTeamContactsBody = z.object({ items: z.array(z.object({ team: z.enum(VOC_TEAMS), name: z.string().trim().max(VOC_CONTACT_MAX).nullable(), note: z.string().trim().max(100).nullable() })).max(4) }).strict();
+
+/** API-VOC-026 至 028 的查询：概览的时段与筛选，加拆法或行键 */
+export const vocIssuesQuery = vocQueryBase.extend({ dim: z.enum(VOC_ISSUE_DIMS).optional() }).superRefine(checkDates);
+export const vocIssueKeyQuery = vocQueryBase.extend({ key: z.string().min(1).max(200) }).superRefine(checkDates);
+/** API-VOC-029：status 可用逗号分隔多个；assignee 是 me 或成员 id；week 是某周周一，列出那周还在冒的事 */
+export const vocItemListQuery = z
+  .object({
+    status: z
+      .string()
+      .transform((v) => v.split(",").filter(Boolean))
+      .pipe(z.array(z.enum(VOC_ITEM_STATUS)))
+      .optional(),
+    team: z.enum(VOC_TEAMS).optional(),
+    assignee: z.union([z.literal("me"), uuid]).optional(),
+    week: day.optional(),
+  })
+  .strict();
+export const vocAnnotationQuery = z.object({ from: day, to: day }).strict();
 
 export type VocAnnotation = { id: string; day: string; label: string; productId: string | null; market: string | null; createdBy: string | null };
 export const vocAnnotationBody = z.object({ day, label: z.string().trim().min(1).max(30), productId: uuid.optional(), market: market.optional() }).strict();

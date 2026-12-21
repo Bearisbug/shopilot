@@ -374,7 +374,7 @@ export function classifySegment(texts: BuyerText[], presale: boolean): SegmentSi
 }
 
 /** 按可见会话和段分批读取，批内完成分类。不要原话时不读取译文，也不保留消息正文。 */
-async function segmentSignals(scope: VocScope, segs: Labeled[], withQuotes = false): Promise<Map<string, SegmentSignal>> {
+export async function segmentSignals(scope: VocScope, segs: Labeled[], withQuotes = false): Promise<Map<string, SegmentSignal>> {
   const out = new Map<string, SegmentSignal>();
   for (let i = 0; i < segs.length; i += CHUNK) {
     const part = segs.slice(i, i + CHUNK);
