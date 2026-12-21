@@ -21,6 +21,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-21 | DESIGN v1.8x-voc2b。新增 `TC-OPS-120` 至 `TC-OPS-123`，核对周简报先给规则版、生成后换 AI 版、筛选只给规则版、重新生成 3 次与分享，以及中文提问的固定问题、查不了、按打开人范围重算、改标签不扣次数和每人每天 50 次；`TC-OPS-120`、`TC-OPS-122` 列入冒烟集。`TC-OPS-093` 第 4 步改成周简报卡。 | 实现会话 |
 | 2026-12-21 | 按 DESIGN v1.83 改 `TC-GUIDE-001`：补一步核对清单项写明打勾条件，引导停在「认领」时说明卡按钮为「先不做」、目标可点。 | 实现会话 |
 | 2026-12-20 | 按 DESIGN v1.80 新增 `TC-GUIDE-001` 至 `TC-GUIDE-006`：新员工默认展开清单、认领后打勾；其余五项按本人记录打勾；没有负责店铺时会话类各项等分配、不能跳过，分配后恢复；种子员工默认关闭、组长与管理员 403；跳过、收起、关闭跨设备保留与完成时间；手机宽度不挡输入框、减少动态效果。`TC-GUIDE-001` 列入冒烟集。 | 实现会话 |
 | 2026-12-20 | DESIGN v1.79。新增 `TC-QA-010` 至 `TC-QA-012`，核对全量 AI 初判的起点、幂等、版本重判与每天上限，没抽到的不合格初判列表与本月用量，以及初判拿不准进重点抽查、样本沿用全量初判。 | 实现会话 |
@@ -5604,10 +5605,66 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 1 | owner 打开 `/settings/notify` | 飞书一节有「每周一买家之声突增推送」，为关 |
 | 2 | 执行 `pnpm job voc.weekly '{"merchantId":"<Demo Store 的商户 ID>"}'` | 站内通知照常发出；`/dev/outbox?tab=feishu` 没有汇总卡 |
 | 3 | 删掉 `voc_push` 那一行；owner 打开该开关 | 提示「每周一买家之声突增推送已打开」；`/settings/audit` 有「飞书推送：每周一买家之声突增推送开」 |
-| 4 | 再执行第 2 步的命令 | 默认群多一张汇总卡 |
+| 4 | 再执行第 2 步的命令 | 默认群多一张周简报卡：标题「买家之声 · 上周结论」，第一行是周简报的总结论，带「看这周结论」「去跟进」两个链接 |
 | 5 | lead@demo.test 调 `api lead@demo.test -X PATCH $B/api/v1/feishu -d '{"notifyVocWeekly":false}'` | `HTTP 403` |
 
 后置：清理隔离数据和 `voc_push` 那一行，关掉该开关。
+
+#### `TC-OPS-120` 周简报：先给规则版，生成后换成 AI 版 — 对应 `REQ-OPS-002` · 级别: 冒烟 · 执行者: AI
+
+前置：基线（`AI_MODE=stub`），Demo Store 最近一个完整周有已提取问题的会话；只起 web，不起 Worker；执行「curl 会话」，`login owner@demo.test`、`login lead@demo.test`、`login agent@demo.test`；记最近一个完整周的周一为 W。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test "$B/api/v1/voc/brief?week=W"` | `HTTP 200`；`week.start` 是 W；`text.source` 是 `rule`；`text.points` 有 2 到 4 条，每条 `refs` 的编号都能在 `facts` 里找到；`generating` 为 `true`；`regenerateLeft` 为 3 |
+| 2 | 执行 `pnpm job voc.brief '{"merchantId":"<Demo Store 的商户 ID>","week":"W","scopeKey":"*","team":""}'`，再执行第 1 步 | 命令输出 `"source":"ai"`；第 1 步返回 `text.source` 为 `ai`、`text.model` 为 `stub`、`text.headline` 以「（替身）」开头、`generating` 为 `false` |
+| 3 | `api owner@demo.test "$B/api/v1/voc/brief?week=W&market=MY"` | `HTTP 200`；`text.source` 是 `rule`；`canRegenerate` 为 `false` |
+| 4 | 把第 1 步的 W 换成 W 后一天 | `HTTP 422`，`detail` 为「周简报按周看，请选那周的周一。」 |
+| 5 | `api agent@demo.test "$B/api/v1/voc/brief?week=W"` | `HTTP 403`，`code` 为 `voc_forbidden` |
+
+后置：无。
+
+#### `TC-OPS-121` 周简报重新生成每周 3 次、只给管理员，可分享 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：先执行 `TC-OPS-120`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api lead@demo.test -X POST $B/api/v1/voc/brief/regenerate -d '{"week":"W"}'` | `HTTP 403`，`code` 为 `voc_brief_admin` |
+| 2 | `api owner@demo.test -X POST $B/api/v1/voc/brief/regenerate -d '{"week":"W"}'` 连续执行 3 次 | 三次都是 `HTTP 202`，`regenerateLeft` 依次为 2、1、0 |
+| 3 | 再执行一次第 2 步的命令 | `HTTP 429`，`code` 为 `voc_brief_limit`，`detail` 为「这一周已经重新生成了 3 次，下周再来。」 |
+| 4 | `api owner@demo.test -X POST $B/api/v1/voc/shares -d '{"kind":"brief","title":"周简报","week":"W"}'`，用浏览器打开返回的 `url` | `HTTP 201`；网页显示那一周的总结论与要点；页面源码里没有 `/voc?`、`segmentId` 和店铺编号 |
+| 5 | 第 4 步的 `week` 换成没有周简报的更早一周 | `HTTP 404`，`detail` 为「那周还没有周简报，先打开那一周再分享。」 |
+
+后置：在 `/voc` 的分享列表里停止第 4 步的分享。
+
+#### `TC-OPS-122` 中文提问：固定问题的回答与查不了 — 对应 `REQ-OPS-002` · 级别: 冒烟 · 执行者: AI
+
+前置：基线（`AI_MODE=stub`）；执行「curl 会话」，`login owner@demo.test`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api owner@demo.test -X POST $B/api/v1/voc/ask -d '{"question":"近 4 周哪个产品的问题会话最多","context":{"weeks":4}}'` | `HTTP 200`；`status` 为 `ok`；`intent.metric` 为 `segments`、`intent.group` 为 `product`；`sentence` 以「近 4 周问题会话最多的产品是」开头，句中的数与 `table.rows` 第一行的 `value` 相同；`chips` 有时间、范围、产品、类别、指标、分组六项 |
+| 2 | 用第 1 步 `table.rows` 第一行的 `href` 打开分析页 | 那一格的段数与第 1 步的数相同 |
+| 3 | 问题换成「买家都拿我们和谁比」 | `intent.metric` 与 `intent.group` 都是 `rival` |
+| 4 | 问题换成「下个月销量会涨吗」 | `status` 为 `unsupported`；`sentence` 为「这个问题查不了：这里只有已发生的会话和订单，做不了预测。可以这样问：」；`suggestions` 有 3 条 |
+| 5 | 问题换成 `"x"` | `HTTP 422` |
+
+后置：无。
+
+#### `TC-OPS-123` 提问按打开人范围重算，改标签不扣次数，每人每天 50 次 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
+
+前置：先执行 `TC-OPS-122`；`login lead@demo.test`；记第 1 步返回的 `id` 为 Q。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api lead@demo.test $B/api/v1/voc/ask/Q` | `HTTP 200`；`question` 与 owner 问的相同；数只算 lead 负责的店铺，不大于 owner 看到的 |
+| 2 | `api owner@demo.test $B/api/v1/voc/ask/history`，记 `left.member` 为 N；把第 1 步 owner 那次回答的 `intent.group` 改成 `market`，`api owner@demo.test -X POST $B/api/v1/voc/ask/Q/rerun -d '{"intent":<改后的意图>}'`；再查 history | rerun `HTTP 200`，`sentence` 以「近 4 周问题会话最多的市场是」开头；history 的 `left.member` 仍为 N |
+| 3 | `api lead@demo.test -X POST $B/api/v1/voc/ask/Q/feedback -d '{"feedback":"down"}'` | `HTTP 404` |
+| 4 | `api owner@demo.test -X POST $B/api/v1/voc/ask/Q/feedback -d '{"feedback":"up"}'` | `HTTP 204` |
+| 5 | 在库里给 lead 插入当天 50 行 `voc_question`（`status` 为 `ok`），lead 再提问一次 | `HTTP 429`，`code` 为 `voc_ask_limit`，`detail` 为「今天的提问次数用完了，明天再来，或直接用分析页的筛选」 |
+
+后置：删掉第 5 步插入的行。
 
 #### `TC-OPS-012` 切换布局时收起「更多」 — 对应 `REQ-OPS-003` · 级别: 回归 · 执行者: AI · 源自缺陷 2026-12-15 桌面底栏出现后手机菜单仍覆盖页面
 
@@ -8686,6 +8743,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 发布经验卡并按卡出稿 | `TC-KB-058`、`TC-KB-061` |
 | 提交会话学习、客服确认新卡、复测改卡、定时体检 | `TC-KB-066`、`TC-KB-107`、`TC-KB-068`、`TC-KB-072` |
 | 会话进入待认领 → 飞书群收到卡片 → 成员点卡认领 | `TC-FEISHU-005` → `TC-FEISHU-011` |
+| 买家之声周简报先给规则版、生成后换 AI 版；中文提问得到带数的回答 | `TC-OPS-120`、`TC-OPS-122` |
 
 开发环境执行上表。线上只执行标为「线上可跑」的冒烟用例，当前为 `TC-SITE-007`。
 
