@@ -86,6 +86,7 @@ describe("追问建议", () => {
 
   it("收尾截出 3 个以内的建议", () => {
     expect(splitFollowUps(`结论。\n${FOLLOW_MARK}还有哪些待发货|1. 哪个店最多｜看看昨天|第四个`)).toEqual({ text: "结论。", suggestions: ["还有哪些待发货", "哪个店最多", "看看昨天"] });
+    expect(splitFollowUps(`结论。\n${FOLLOW_MARK}- 5 张售后工单是什么|2、13 单待发货在哪几家店`)).toEqual({ text: "结论。", suggestions: ["5 张售后工单是什么", "13 单待发货在哪几家店"] });
     expect(splitFollowUps("没有追问")).toEqual({ text: "没有追问", suggestions: [] });
     expect(splitFollowUps("结论。\n<<追问|物流到哪了|买家说了什么>>")).toEqual({ text: "结论。", suggestions: ["物流到哪了", "买家说了什么"] });
   });

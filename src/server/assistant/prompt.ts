@@ -192,7 +192,7 @@ export function splitFollowUps(full: string): { text: string; suggestions: strin
     .slice(at + MARK_HEAD.length)
     .replace(/^\s*>>|>>\s*$/g, "")
     .split(/[|｜\n]/)
-    .map((x) => x.trim().replace(/^[-*\d.、\s]+/, ""))
+    .map((x) => x.trim().replace(/^(?:[-*•]|\d+[.、)）])\s*/, ""))
     .filter((x) => x && [...x].length <= 30)
     .slice(0, 3);
   return { text: full.slice(0, at).trim(), suggestions };
