@@ -29,6 +29,8 @@ import { categoriesOf } from "@/server/issues/categories";
 import { vocShareFacets } from "@/server/issues/facets";
 import { toShareView } from "./calc";
 import { plusDays, rangeLabel, resolveRange } from "./date-period";
+import { rowKeyOfSpike } from "./issues";
+import { noteItemEvent } from "./items";
 import { monthlyView, requireMonthly } from "./monthly";
 import { maskedQuotes } from "./quotes";
 import { counted, loadSegments, loadSpan, marketLabel, ordersByProduct, periodRows, productRefs, shippedDaily, skuIndex, vocScope, type VocScope } from "./service";
@@ -184,6 +186,7 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
   if (body.kind === "brief") throw notAllowed("周简报暂不能分享。");
   const scope = vocScope(ctx);
   let snapshot: VocShareView | null = null;
+  let spikeKey: string | null = null;
   if (body.kind === "summary") {
     snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productId: body.productId, market: body.market }, new Date(), body.recipients);
   } else if (body.kind === "monthly") {
@@ -193,8 +196,9 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
     const [topic] = await db().select({ id: T.id }).from(T).where(and(eq(T.id, body.topicId), eq(T.merchantId, scope.merchantId))).limit(1);
     if (!topic) throw notFound("专题不存在或已删除。");
   } else {
-    const [report] = await db().select({ shopIds: R.shopIds, createdBy: R.createdBy }).from(R).where(and(eq(R.id, body.reportId), eq(R.merchantId, scope.merchantId))).limit(1);
+    const [report] = await db().select({ shopIds: R.shopIds, createdBy: R.createdBy, spikeKey: R.spikeKey }).from(R).where(and(eq(R.id, body.reportId), eq(R.merchantId, scope.merchantId))).limit(1);
     if (!report || !(ctx.membership.role === "admin" || report.createdBy === ctx.membership.id || withinShops(report.shopIds, scope.shopIds))) throw notFound("突增专题不存在或已删除。");
+    spikeKey = report.spikeKey;
   }
   const row = await db().transaction(async (tx) => {
     const [created] = await tx
@@ -216,6 +220,7 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
     await audit(ctx.actor, { module: "reception", action: "voc_share_created", summary: `生成买家之声分享网页「${body.title}」`, targetType: "voc_share", targetId: created.id, data: { kind: body.kind } }, tx);
     return created;
   });
+  if (spikeKey) await noteItemEvent(scope.merchantId, rowKeyOfSpike(spikeKey), "shared", ctx.membership.id, `${ctx.user.name} 分享了专题分析「${body.title}」`);
   return toShare(row, ctx.user.name);
 }
 

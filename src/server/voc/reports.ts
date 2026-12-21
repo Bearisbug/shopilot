@@ -23,6 +23,8 @@ import { Problem, conflict, forbidden, notFound } from "@/server/http/problem";
 import { subcategoriesOf } from "@/server/issues/catalog";
 import { subBreakdown } from "@/server/issues/facets-calc";
 import { plusDays } from "./date-period";
+import { rowKeyOfSpike } from "./issues";
+import { noteItemEvent } from "./items";
 import { maskedQuotes } from "./quotes";
 import { cellNow, weeklyRates } from "./rates";
 import { counted, currentSpikes, vocScope, type Labeled, type VocScope } from "./service";
@@ -194,6 +196,7 @@ export async function createVocReport(ctx: MemberContext, body: VocReportBody, n
     const [again] = await db().select({ id: R.id }).from(R).where(and(eq(R.merchantId, scope.merchantId), eq(R.week, week), eq(R.spikeKey, s.key))).limit(1);
     throw conflict("这条突增本周已经有专题分析了。", { reportId: again?.id }, "voc_report_exists");
   }
+  await noteItemEvent(scope.merchantId, rowKeyOfSpike(s.key), "report", ctx.membership.id, `${ctx.user.name} 出了专题分析「${title}」`, row.id);
   return toReport(ctx, row, ctx.user.name);
 }
 

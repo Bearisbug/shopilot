@@ -37,6 +37,8 @@ export const NOTIFICATION_EVENTS = [
   { event: "agent_autoapply_paused", label: "Agent 自动改卡暂停", inApp: true, email: false },
   { event: "voc_spike", label: "买家之声确认突增（每周一）", inApp: true, email: false },
   { event: "voc_monthly", label: "买家之声月报已出（每月 1 日）", inApp: true, email: false },
+  { event: "voc_item", label: "买家之声事项：转给我、回看结论、又升了", inApp: true, email: false },
+  { event: "voc_item_stale", label: "买家之声确认突增 3 天没人认领", inApp: true, email: false },
   { event: "quality_rule_hit", label: "质检：平台规则命中", inApp: true, email: false },
   { event: "quality_result", label: "质检：复核结果要我看", inApp: true, email: false },
   { event: "quality_ai_issue", label: "质检：AI 回答记进问题清单", inApp: true, email: false },

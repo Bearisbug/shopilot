@@ -1,22 +1,27 @@
-// 买家之声这周的变化（FLOW-VOC、REQ-OPS-002）：最后一个完整周的突增、问题结构变了的类别、「其他」占比。
-// 今日看板、侧栏角标、每周一推送共用；按商户 + 店铺范围 + 判定那周缓存 DIGEST_TTL_MS，侧栏取不到缓存时先不带角标、后台算好。
-import { VOC_SPIKE, VOC_TEAM_LABEL, ofName, type VocSpike, type VocTeam } from "@/contracts/voc";
+// 买家之声这周的变化（FLOW-VOC、REQ-OPS-002）：最后一个完整周的突增、问题结构变了的类别、「其他」占比，和事项的件数与前几件。
+// 今日看板用；按商户 + 店铺范围 + 当天缓存 DIGEST_TTL_MS。
+import { VOC_SPIKE, VOC_TEAM_LABEL, ofName, type VocSpike } from "@/contracts/voc";
 import type { TodayVoc } from "@/contracts/today";
 import { dayIn, plusDays } from "./date-period";
 import { structureRows } from "./rates";
+import { openItemsByKey, rowKeyOfSpike } from "./issues";
+import { itemsSummary } from "./items";
 import { currentSpikes, type VocScope } from "./service";
 
 const DIGEST_TTL_MS = 15 * 60_000;
 
-/** 突增从哪个页签看：交给产品团队的看产品页，交给市场团队的看市场页，其余看售后页 */
-export const spikeTab = (team: VocTeam) => (team === "product" ? "product" : team === "market" ? "market" : "aftersale");
-export const spikeHref = (s: Pick<VocSpike, "key" | "team">) => `/voc?tab=${spikeTab(s.team)}&spike=${encodeURIComponent(s.key)}`;
+/** 突增的直达链接：有未关闭的事项去跟进里那一件，否则打开分析·问题里这一格的详情（那一周） */
+export function spikeHref(s: Pick<VocSpike, "key">, week: string, items: Map<string, { id: string }>): string {
+  const key = rowKeyOfSpike(s.key);
+  const item = items.get(key);
+  return item ? `/voc?view=follow&item=${item.id}` : `/voc?view=explore&lens=issue&from=${week}&to=${plusDays(week, 6)}&d=${encodeURIComponent(key)}`;
+}
 
 export type VocDigest = TodayVoc & { confirmed: VocSpike[]; segmentIds: Map<string, string[]> };
 
 /** 由一次突增计算拼出这周的变化 */
 async function build(scope: VocScope, now: Date): Promise<VocDigest> {
-  const c = await currentSpikes(scope, now);
+  const [c, items, summary] = await Promise.all([currentSpikes(scope, now), openItemsByKey(scope), itemsSummary(scope)]);
   const w = c.weeks.length - 1;
   const week = c.weeks[w];
   const end = plusDays(week.start, 6);
@@ -39,10 +44,12 @@ async function build(scope: VocScope, now: Date): Promise<VocDigest> {
   return {
     week: { start: week.start, end },
     judgedToday: dayIn(scope.tz, now) === plusDays(week.start, 7),
-    spikes: c.spikes.map((s) => ({ key: s.key, name: name(s), team: VOC_TEAM_LABEL[s.team], state: s.state, rate: s.rate, baseRate: s.baseRate, ratio: s.ratio, count: s.count, base: s.base, href: spikeHref(s) })),
+    spikes: c.spikes.map((s) => ({ key: s.key, name: name(s), team: VOC_TEAM_LABEL[s.team], state: s.state, rate: s.rate, baseRate: s.baseRate, ratio: s.ratio, count: s.count, base: s.base, href: spikeHref(s, week.start, items) })),
     structure: structure.filter((r) => r.changed && r.categoryId !== other?.id && r.baseShare !== null).map((r) => ({ name: categories.get(r.categoryId) ?? "已删除的类别", from: r.baseShare!, to: r.share })),
     other: otherRow ? { share: otherRow.share, baseShare: otherRow.baseShare } : null,
-    href: "/voc?tab=aftersale",
+    href: "/voc",
+    items: { open: summary.open, unclaimed: summary.unclaimed },
+    top: summary.top,
     confirmed: c.spikes.filter((s) => s.state === "confirm"),
     segmentIds,
   };
@@ -65,16 +72,4 @@ export function vocDigest(scope: VocScope, now = new Date(), fresh = false): Pro
   );
   for (const [k, v] of cache) if (now.getTime() - v.at >= DIGEST_TTL_MS) cache.delete(k);
   return value;
-}
-
-/** 侧栏角标：缓存里有就给确认突增条数，没有就后台开算、这次不带 */
-export function cachedSpikeCount(scope: VocScope, now = new Date()): number | undefined {
-  const hit = cache.get(keyOf(scope, now));
-  if (!hit || now.getTime() - hit.at >= DIGEST_TTL_MS) {
-    vocDigest(scope, now).catch((err) =>
-      console.warn(JSON.stringify({ t: new Date().toISOString(), level: "warn", msg: "voc digest failed", merchantId: scope.merchantId, err: err instanceof Error ? err.message : String(err) })),
-    );
-    return undefined;
-  }
-  return hit.done?.confirmed.length;
 }

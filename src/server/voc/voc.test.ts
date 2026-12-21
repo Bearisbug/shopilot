@@ -268,6 +268,15 @@ describe("买家之声接口的权限", () => {
       "subcategories/route.ts": ["GET"],
       "monthly/route.ts": ["GET"],
       "monthly/[month]/route.ts": ["GET"],
+      "issues/route.ts": ["GET"],
+      "issues/detail/route.ts": ["GET"],
+      "impact/route.ts": ["GET"],
+      "items/route.ts": ["GET", "POST"],
+      "items/[id]/route.ts": ["GET", "PATCH"],
+      "items/[id]/notes/route.ts": ["POST"],
+      "team-contacts/route.ts": ["GET", "PUT"],
+      "annotations/route.ts": ["GET", "POST"],
+      "annotations/[id]/route.ts": ["DELETE"],
     };
     const files = (await readdir(dir, { recursive: true }))
       .map((f) => f.split(path.sep).join("/"))
@@ -849,7 +858,7 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
 
     const { pushMerchant } = await import("./push");
     const m = { id: merchantId, timezone: TZ };
-    expect(await pushMerchant(m)).toEqual({ spikes: 0, notified: 0, feishu: false });
+    expect(await pushMerchant(m)).toEqual({ spikes: 0, notified: 0, feishu: false, items: 0, reviewed: 0 });
     expect(await pushMerchant(m)).toBeNull();
   });
 
