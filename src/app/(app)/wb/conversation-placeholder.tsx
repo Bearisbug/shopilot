@@ -93,17 +93,17 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
             ))}
           </div>
         </div>
-        {/* 输入区按真实结构搭：一个白色圆角盒子，上面一行工具条（翻译、图标、发送），下面文字区（窄屏一行半、宽屏三行） */}
-        <div className={cn(PANE_MEASURE, "@container/composer mt-1 mb-3 shrink-0 rounded-xl border border-(--aui-border-strong) bg-card shadow-field md:mb-4")} aria-hidden>
-          <div className="flex items-center gap-2 border-b px-3 py-1.5 max-md:py-0.5">
+        {/* 输入区按真实结构搭：一个白色圆角盒子，上面文字区（窄屏一行半、宽屏三行），下面一行工具条（翻译、图标、发送） */}
+        <div className={cn(PANE_MEASURE, "@container/composer mt-1 mb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 rounded-xl border border-(--aui-border-strong) bg-card shadow-field md:mb-4")} aria-hidden>
+          <div className="my-2.5 flex h-11 items-start px-3 @sm/composer:h-16">
+            <Skeleton className={cn(bar, "mt-1 h-4 w-1/2")} />
+          </div>
+          <div className="flex items-center gap-2 border-t px-3 py-1.5 max-md:py-0.5">
             <span className="flex h-8 items-center gap-2 max-md:h-11">
               <Skeleton className={cn(bar, "h-5 w-20")} />
               <Skeleton className={cn(bar, "h-5 w-16")} />
             </span>
             <Skeleton className={cn(bar, "ml-auto size-8 rounded-md max-md:size-9")} />
-          </div>
-          <div className="my-2.5 flex h-11 items-start px-3 @sm/composer:h-16">
-            <Skeleton className={cn(bar, "mt-1 h-4 w-1/2")} />
           </div>
         </div>
       </section>

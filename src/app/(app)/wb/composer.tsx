@@ -413,16 +413,83 @@ export function Composer({
     addFiles(files);
   };
 
+  // 手机进了会话不挂底栏，回复框就在屏幕最底：下边距至少让出系统手势区，右下角的发送不落进去
   return (
-    <div data-tour="wb-composer" data-guide-avoid className={cn(PANE_MEASURE, "@container/composer mt-1 mb-3 shrink-0 rounded-xl border border-(--aui-border-strong) bg-card shadow-field has-[[aria-invalid=true]]:border-destructive has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-1 has-[textarea:focus]:outline-ring md:mb-4")}>
+    <div data-tour="wb-composer" data-guide-avoid className={cn(PANE_MEASURE, "@container/composer mt-1 mb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 rounded-xl border border-(--aui-border-strong) bg-card shadow-field has-[[aria-invalid=true]]:border-destructive has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-1 has-[textarea:focus]:outline-ring md:mb-4")}>
       <label htmlFor="wb-reply" className="sr-only">
         回复 {c.buyerName}
       </label>
-      {/* 工具条在输入盒子上方（REQ-OPS-003）。有预览时右侧一组（预览、字数、发送）带固定的 flex-basis 参与换行：
+      <Popover open={slash.open} onOpenChange={(o) => !o && slash.dismiss()}>
+        {/* 浮层锚在文字区，向上弹出，不盖住下面的工具条；工具条和文字区共享外框 */}
+        <PopoverAnchor asChild>
+          <div
+            className="flex flex-col"
+            // 文字区上下的留白属于盒子本身：点在这里也聚焦输入框
+            onMouseDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              e.preventDefault();
+              slash.inputRef.current?.focus();
+            }}
+          >
+            {detail.readOnlyNotice && (
+              <p role="note" className="flex items-start gap-2 px-3 pt-2.5 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+                <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                {detail.readOnlyNotice}
+              </p>
+            )}
+            {/* 改草稿的状态条：浅青底一行，和上面的草稿卡同色。左右各缩进 6px、内侧再留 6px，小签与下面文字区的左缘对齐；
+                高度等于关闭键（28px），和原来的一行提示同高，输入区不因此变高 */}
+            {editing && (
+              <p className="mx-1.5 mt-2 flex items-center gap-2 rounded-sm bg-(--semantic-color-dashboard-cyan-tint) ps-1.5 text-xs text-muted-foreground">
+                <AiTag />
+                <span className="min-w-0 [overflow-wrap:anywhere]">正在修改 AI 草稿，发送后记为「改后发送」</span>
+                <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing} className="ms-auto">
+                  <XIcon />
+                </Button>
+              </p>
+            )}
+            <Textarea
+              id="wb-reply"
+              rows={1}
+              value={text}
+              {...slash.inputProps}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (!e.target.value.trim()) setDraftLang(null);
+                slash.sync(e.currentTarget, true);
+              }}
+              onPaste={onPaste}
+              onKeyDown={(e) => {
+                if (slash.onKeyDown(e)) return;
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder={sendLang === "none" ? "回复…（输入 / 选快捷回复）" : "回复…（可写中文）"}
+              aria-invalid={over > 0 || undefined}
+              aria-describedby={over > 0 ? "wb-reply-over" : undefined}
+              // 写满 max-h（最多 10rem；矮屏不超过视口 22%，手机键盘弹起时视口更矮，取 18%）后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
+              // 上下留白用外边距而不是内边距：内边距会随内容一起滚走，滚动时文字贴到盒子描边上。窄屏最矮一行半，宽屏留出三行
+              className="scroll-nav my-2.5 max-h-[min(10rem,18dvh)] min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-6 shadow-none focus-visible:outline-none md:max-h-[min(10rem,22dvh)] @sm/composer:min-h-16"
+            />
+            {/* 粘贴或选择的图片、视频先放这里，和文字一起发：先文字，再按这里的顺序 */}
+            <AttachmentStrip list={atts.list} locked={sending} onRemove={atts.remove} onRetryUpload={atts.retryUpload} />
+            {/* 超限说明单独一行、右缘与文字区对齐，紧贴下面的工具条；窄屏工具条收起了字数，超限时这里仍说明 */}
+            {over > 0 && (
+              <p id="wb-reply-over" className="px-3 pb-2 text-right text-xs text-destructive tabular-nums">
+                超出 {over.toLocaleString("en-US")} 字，最多 {max.toLocaleString("en-US")} 字
+              </p>
+            )}
+          </div>
+        </PopoverAnchor>
+        <SlashRepliesContent slash={slash} />
+      </Popover>
+      {/* 工具条在文字区下方，发送在右下角（REQ-OPS-003）。有预览时右侧一组（预览、字数、发送）带固定的 flex-basis 参与换行：
           左侧工具加上这个宽度一行放不下，整组落到第二行并撑满；放得下就留在第一行，占剩余宽度。
           换不换行只看左侧工具（平台、优惠券、语言）和这个 basis，和翻译状态无关：等待、失败、重试中、成功四种状态下行数相同。
-          工具条铺一层很浅的托盘底，和下面白底的文字区分成两块；上圆角比外框小 1px（外框的描边宽），底色不溢出外框 */}
-      <div className={cn("flex items-center gap-1 rounded-t-[calc(var(--aui-radius-lg)_-_1px)] border-b bg-(--aui-subtle) px-3 py-1.5 max-md:py-0.5 @max-sm/composer:gap-0 @max-sm/composer:px-1 [&_[data-variant=ghost]]:text-muted-foreground", pre.state.status !== "idle" && "flex-wrap")}>
+          工具条铺一层很浅的托盘底，和上面白底的文字区分成两块；下圆角比外框小 1px（外框的描边宽），底色不溢出外框 */}
+      <div className={cn("flex items-center gap-1 rounded-b-[calc(var(--aui-radius-lg)_-_1px)] border-t bg-(--aui-subtle) px-3 py-1.5 max-md:py-0.5 @max-sm/composer:gap-0 @max-sm/composer:px-1 [&_[data-variant=ghost]]:text-muted-foreground", pre.state.status !== "idle" && "flex-wrap")}>
         <Select
           value={sendLang}
           onValueChange={(v) => {
@@ -496,72 +563,6 @@ export function Composer({
           </Tip>
         </div>
       </div>
-      <Popover open={slash.open} onOpenChange={(o) => !o && slash.dismiss()}>
-        {/* 浮层锚在文字区，工具栏和文字区共享外框。 */}
-        <PopoverAnchor asChild>
-          <div
-            className="flex flex-col"
-            // 文字区上下的留白属于盒子本身：点在这里也聚焦输入框
-            onMouseDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              e.preventDefault();
-              slash.inputRef.current?.focus();
-            }}
-          >
-            {detail.readOnlyNotice && (
-              <p role="note" className="flex items-start gap-2 px-3 pt-2.5 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
-                <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                {detail.readOnlyNotice}
-              </p>
-            )}
-            {/* 改草稿的状态条：浅青底一行，和上面的草稿卡同色。左右各缩进 6px、内侧再留 6px，小签与下面文字区的左缘对齐；
-                高度等于关闭键（28px），和原来的一行提示同高，输入区不因此变高 */}
-            {editing && (
-              <p className="mx-1.5 mt-2 flex items-center gap-2 rounded-sm bg-(--semantic-color-dashboard-cyan-tint) ps-1.5 text-xs text-muted-foreground">
-                <AiTag />
-                <span className="min-w-0 [overflow-wrap:anywhere]">正在修改 AI 草稿，发送后记为「改后发送」</span>
-                <Button variant="ghost" size="icon-xs" aria-label="不改了" onClick={onCancelEditing} className="ms-auto">
-                  <XIcon />
-                </Button>
-              </p>
-            )}
-            <Textarea
-              id="wb-reply"
-              rows={1}
-              value={text}
-              {...slash.inputProps}
-              onChange={(e) => {
-                setText(e.target.value);
-                if (!e.target.value.trim()) setDraftLang(null);
-                slash.sync(e.currentTarget, true);
-              }}
-              onPaste={onPaste}
-              onKeyDown={(e) => {
-                if (slash.onKeyDown(e)) return;
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
-              placeholder={sendLang === "none" ? "回复…（输入 / 选快捷回复）" : "回复…（可写中文）"}
-              aria-invalid={over > 0 || undefined}
-              aria-describedby={over > 0 ? "wb-reply-over" : undefined}
-              // 写满 max-h（最多 10rem；矮屏不超过视口 22%，手机键盘弹起时视口更矮，取 18%）后在框内滚动，不显示滚动条（复用 globals.css 的 scroll-nav）。
-              // 上下留白用外边距而不是内边距：内边距会随内容一起滚走，滚动时文字贴到盒子描边上。窄屏最矮一行半，宽屏留出三行
-              className="scroll-nav my-2.5 max-h-[min(10rem,18dvh)] min-h-11 resize-none border-0 bg-transparent px-3 py-0 leading-6 shadow-none focus-visible:outline-none md:max-h-[min(10rem,22dvh)] @sm/composer:min-h-16"
-            />
-            {/* 粘贴或选择的图片、视频先放这里，和文字一起发：先文字，再按这里的顺序 */}
-            <AttachmentStrip list={atts.list} locked={sending} onRemove={atts.remove} onRetryUpload={atts.retryUpload} />
-            {/* 超限说明单独一行、右缘与文字区对齐；窄屏工具条收起了字数，超限时这里仍说明 */}
-            {over > 0 && (
-              <p id="wb-reply-over" className="px-3 pb-2 text-right text-xs text-destructive tabular-nums">
-                超出 {over.toLocaleString("en-US")} 字，最多 {max.toLocaleString("en-US")} 字
-              </p>
-            )}
-          </div>
-        </PopoverAnchor>
-        <SlashRepliesContent slash={slash} />
-      </Popover>
       <input
         ref={fileRef}
         type="file"
