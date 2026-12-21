@@ -4,8 +4,10 @@
 // 状态挂在外壳里的助手组件上，换页不丢；没发出去的草稿按对话各存一份（INT-026）。
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import type { AssistantChatDetail, AssistantChatList, AssistantEvent, AssistantQuota } from "@/contracts/assistant";
+import type { AssistantAttachmentView, AssistantChatDetail, AssistantChatList, AssistantEvent, AssistantQuota } from "@/contracts/assistant";
 import { api, ApiError } from "@/lib/api";
+import type { UiAttachment } from "./attachments";
+import { pastedName, pickFiles } from "./pick";
 import type { PageSnapshot } from "./snapshot";
 
 export type UiTool = { id: string; name: string; label: string; status: "running" | "done" | "error"; note: string };
@@ -15,6 +17,7 @@ export type UiMessage = {
   text: string;
   /** 提问带上的页面：text 只在这次打开期间有（服务端不存页面文字） */
   page: { name: string; path: string; chars: number; text?: string; cut?: number } | null;
+  attachments: AssistantAttachmentView[];
   tools: UiTool[];
   suggestions: string[];
   status: "streaming" | "stopping" | "done" | "stopped" | "failed" | null;
@@ -32,22 +35,86 @@ export function useAssistant(enabled: boolean) {
   const [loadingChat, setLoadingChat] = useState(false);
   const [quota, setQuota] = useState<AssistantQuota | null>(null);
   const drafts = useRef(new Map<string, string>());
+  // 待发的附件按对话各存一份（INT-026）；上传在后台跑，传完写回它所在的那份
+  const [attached, setAttached] = useState<Map<string, UiAttachment[]>>(() => new Map());
+  const [notice, setNotice] = useState<string | null>(null);
   const live = useRef<{ answerId: string | null; abort: AbortController } | null>(null);
   const chats = useQuery({ queryKey: CHATS, queryFn: () => api.get<AssistantChatList>("/api/v1/assistant/chats"), enabled });
   const busy = messages.some((m) => m.status === "streaming" || m.status === "stopping");
 
   const patch = useCallback((id: string, f: (m: UiMessage) => UiMessage) => setMessages((ms) => ms.map((m) => (m.id === id ? f(m) : m))), []);
 
+  const patchAttached = useCallback((key: string, f: (list: UiAttachment[]) => UiAttachment[]) => setAttached((m) => new Map(m).set(key, f(m.get(key) ?? []))), []);
+
+  const upload = useCallback(
+    async (key: string, a: UiAttachment) => {
+      const form = new FormData();
+      form.set("file", a.file!, a.name);
+      const set = (p: Partial<UiAttachment>) => patchAttached(key, (list) => list.map((x) => (x.key === a.key ? { ...x, ...p } : x)));
+      try {
+        const res = await fetch("/api/v1/assistant/attachments", { method: "POST", credentials: "same-origin", body: form });
+        const body = (await res.json().catch(() => null)) as (AssistantAttachmentView & { detail?: string }) | null;
+        // 4xx 是文件本身的问题（类型、大小、读不出文字），重试也没用：不给重试
+        if (!res.ok || !body) return set({ status: "error", error: body?.detail ?? "没传上，再试一次。", ...(res.status < 500 ? { file: undefined } : {}) });
+        set({ status: "ready", view: body, error: undefined });
+      } catch {
+        set({ status: "error", error: "网络断了，再试一次。" });
+      }
+    },
+    [patchAttached],
+  );
+
+  const draftKey = chatId ?? NEW;
+  const attachments = attached.get(draftKey) ?? [];
+
+  /** 粘贴、拖入、选择进来的文件：本地先挑一遍，挑中的马上上传 */
+  const attach = useCallback(
+    (files: File[]) => {
+      const key = draftKey;
+      const { take, notice } = pickFiles(files, attached.get(key) ?? []);
+      setNotice(notice);
+      const added = take.map((f): UiAttachment => {
+        const name = pastedName(f);
+        const image = /^image\/(png|jpeg|webp|gif)$/.test(f.type);
+        return { key: crypto.randomUUID(), name, size: f.size, kind: image ? "image" : "file", preview: image ? URL.createObjectURL(f) : undefined, status: "uploading", file: f };
+      });
+      if (!added.length) return;
+      patchAttached(key, (list) => [...list, ...added]);
+      for (const a of added) void upload(key, a);
+    },
+    [attached, draftKey, patchAttached, upload],
+  );
+
+  const removeAttachment = useCallback(
+    (k: string) => {
+      const a = (attached.get(draftKey) ?? []).find((x) => x.key === k);
+      patchAttached(draftKey, (list) => list.filter((x) => x.key !== k));
+      setNotice(null);
+      if (a?.view) void api.delete(`/api/v1/assistant/attachments/${a.view.id}`).catch(() => undefined);
+    },
+    [attached, draftKey, patchAttached],
+  );
+
+  const retryAttachment = useCallback(
+    (k: string) => {
+      const a = (attached.get(draftKey) ?? []).find((x) => x.key === k);
+      if (!a?.file) return;
+      patchAttached(draftKey, (list) => list.map((x) => (x.key === k ? { ...x, status: "uploading", error: undefined } : x)));
+      void upload(draftKey, a);
+    },
+    [attached, draftKey, patchAttached, upload],
+  );
+
   const send = useCallback(
-    async (question: string, page: PageSnapshot | null) => {
+    async (question: string, page: PageSnapshot | null, files: AssistantAttachmentView[] = []) => {
       if (live.current) return;
       const qid = `q-${crypto.randomUUID()}`;
       let aid = `a-${crypto.randomUUID()}`;
       const pageMeta = page ? { name: page.name, path: page.path, chars: page.chars, text: page.text, cut: page.cut } : null;
       setMessages((ms) => [
         ...ms,
-        { id: qid, role: "user", text: question, page: pageMeta, tools: [], suggestions: [], status: null, feedback: null },
-        { id: aid, role: "assistant", text: "", page: null, tools: [], suggestions: [], status: "streaming", feedback: null },
+        { id: qid, role: "user", text: question, page: pageMeta, attachments: files, tools: [], suggestions: [], status: null, feedback: null },
+        { id: aid, role: "assistant", text: "", page: null, attachments: [], tools: [], suggestions: [], status: "streaming", feedback: null },
       ]);
       const abort = new AbortController();
       live.current = { answerId: null, abort };
@@ -61,6 +128,7 @@ export function useAssistant(enabled: boolean) {
             chatId: chatId ?? undefined,
             question,
             page: page ? { path: page.path, name: page.name, tab: page.tab, text: page.text, params: page.params } : { path: window.location.pathname + window.location.search, name: document.title.replace(/\s*·\s*Shopilot$/, ""), text: "", params: {} },
+            attachments: files.map((f) => f.id),
           }),
           signal: abort.signal,
         });
@@ -83,6 +151,7 @@ export function useAssistant(enabled: boolean) {
               live.current.answerId = e.answerId;
               const draft = drafts.current.get(chatId ?? NEW);
               if (!chatId && draft !== undefined) drafts.current.set(e.chatId, draft);
+              if (!chatId) setAttached((m) => (m.has(NEW) ? new Map(m).set(e.chatId, m.get(NEW)!).set(NEW, []) : m));
               setChatId(e.chatId);
               setTitle(e.title);
               const local = aid;
@@ -142,6 +211,7 @@ export function useAssistant(enabled: boolean) {
     setTitle(null);
     setMessages([]);
     drafts.current.delete(NEW);
+    setNotice(null);
   }, []);
 
   const openChat = useCallback(async (id: string) => {
@@ -151,6 +221,7 @@ export function useAssistant(enabled: boolean) {
       const d = await api.get<AssistantChatDetail>(`/api/v1/assistant/chats/${id}`);
       setChatId(d.id);
       setTitle(d.title);
+      setNotice(null);
       setMessages(d.messages.map((m) => ({ ...m, tools: m.tools.map((t, i) => ({ id: `${m.id}-${i}`, name: t.name, label: t.label, status: t.ok ? "done" : "error", note: t.note })) })));
     } finally {
       setLoadingChat(false);
@@ -188,7 +259,6 @@ export function useAssistant(enabled: boolean) {
     [messages, patch],
   );
 
-  const draftKey = chatId ?? NEW;
   return {
     chatId,
     title,
@@ -203,6 +273,17 @@ export function useAssistant(enabled: boolean) {
     draft: drafts.current.get(draftKey) ?? "",
     setDraft: (v: string) => drafts.current.set(draftKey, v),
     draftKey,
+    attachments,
+    attach,
+    removeAttachment,
+    retryAttachment,
+    /** 发出去后清空这段对话待发的附件（预览地址一起释放） */
+    clearAttachments: () => {
+      for (const a of attachments) if (a.preview) URL.revokeObjectURL(a.preview);
+      patchAttached(draftKey, () => []);
+    },
+    notice,
+    setNotice,
     send,
     stop,
     newChat,

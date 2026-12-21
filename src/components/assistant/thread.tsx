@@ -7,6 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SymbolLine } from "@/components/brand/logo";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import type { AssistantAttachmentView } from "@/contracts/assistant";
+import { SentAttachments } from "./attachments";
 import { Markdown } from "./markdown";
 import type { UiMessage, UiTool } from "./use-assistant";
 
@@ -142,7 +144,7 @@ function Actions({ m, onRate }: { m: UiMessage; onRate: (f: "up" | "down" | null
   );
 }
 
-function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage; newest: boolean; question: string | null; onAsk: (q: string) => void; onRate: (f: "up" | "down" | null) => void; onRetry: (q: string) => void }) {
+function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage; newest: boolean; question: UiMessage | null; onAsk: (q: string) => void; onRate: (f: "up" | "down" | null) => void; onRetry: (q: string, files: AssistantAttachmentView[]) => void }) {
   const live = m.status === "streaming" || m.status === "stopping";
   return (
     <div className="grid min-w-0 flex-1 gap-2 text-sm leading-[1.6]" aria-busy={live || undefined}>
@@ -163,7 +165,7 @@ function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage;
       {m.status === "stopping" && <p className="text-xs text-muted-foreground">正在停止…</p>}
       {m.status === "stopped" && <p className="text-xs text-muted-foreground">已停止</p>}
       {m.status === "failed" && question && (
-        <button type="button" onClick={() => onRetry(question)} className="state-layer focus-ring -ms-1 inline-flex items-center gap-1 justify-self-start rounded-sm px-1 text-xs font-medium pointer-coarse:min-h-9">
+        <button type="button" onClick={() => onRetry(question.text, question.attachments)} className="state-layer focus-ring -ms-1 inline-flex items-center gap-1 justify-self-start rounded-sm px-1 text-xs font-medium pointer-coarse:min-h-9">
           <RotateCcwIcon aria-hidden className="size-3.5" />
           再问一次
         </button>
@@ -185,7 +187,7 @@ function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage;
   );
 }
 
-export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessage[]; onAsk: (q: string) => void; onRate: (id: string, f: "up" | "down" | null) => void; onRetry: (q: string) => void }) {
+export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessage[]; onAsk: (q: string) => void; onRate: (id: string, f: "up" | "down" | null) => void; onRetry: (q: string, files: AssistantAttachmentView[]) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [away, setAway] = useState(false);
@@ -229,7 +231,8 @@ export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessa
           {messages.map((m, i) =>
             m.role === "user" ? (
               <li key={m.id} className="flex flex-col items-end gap-1">
-                <p className="max-w-[85%] rounded-(--semantic-radius-lg) rounded-ee-sm bg-muted px-3 py-2 text-sm leading-[1.6] break-words whitespace-pre-wrap">{m.text}</p>
+                <SentAttachments items={m.attachments} />
+                {m.text && <p className="max-w-[85%] rounded-(--semantic-radius-lg) rounded-ee-sm bg-muted px-3 py-2 text-sm leading-[1.6] break-words whitespace-pre-wrap">{m.text}</p>}
                 {m.page && <PageRead page={m.page} />}
               </li>
             ) : (
@@ -240,7 +243,7 @@ export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessa
                 <Answer
                   m={m}
                   newest={m.id === lastAnswer}
-                  question={messages[i - 1]?.role === "user" ? messages[i - 1].text : null}
+                  question={messages[i - 1]?.role === "user" ? messages[i - 1] : null}
                   onAsk={onAsk}
                   onRate={(f) => onRate(m.id, f)}
                   onRetry={onRetry}

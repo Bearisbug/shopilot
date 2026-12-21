@@ -6,7 +6,7 @@
 // - 点它们不算点到对话框外面（DismissableLayer.Branch），对话框不会被关掉；
 // - 窗口打开或被点到时压上一层不困焦点的 FocusScope，下面对话框的焦点陷阱暂停，输入框才打得进字；
 // - 滚轮与触摸滑动不往外冒，对话框的滚动锁不拦窗口里的滚动；Esc 在窗口里只收起助手（overlay-lifecycle）。
-// 按钮的位置见 placement.ts。
+// 按钮的位置见 placement.ts。文件拖到窗口任意处都能附上（输入框里粘贴、回形针见 composer.tsx）。
 import { ChevronDownIcon, HistoryIcon, SquarePenIcon, XIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { DismissableLayer, FocusScope } from "radix-ui/internal";
 import { toast } from "sonner";
 import { SymbolLine } from "@/components/brand/logo";
 import { useTour } from "@/components/guide/tour-store";
+import { ASSISTANT_ATTACH, type AssistantAttachmentView } from "@/contracts/assistant";
 import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
 import { Composer } from "./composer";
@@ -96,6 +97,8 @@ export function Assistant() {
   const [withPage, setWithPage] = useState(true);
   const [scopeKey, setScopeKey] = useState(0);
   const [title, setTitle] = useState("当前页面");
+  const [dragging, setDragging] = useState(false);
+  const drags = useRef(0);
   const a = useAssistant(open);
   const { spot, floor } = useLauncherSpot(open && phone);
   const launcher = useRef<HTMLButtonElement>(null);
@@ -165,12 +168,13 @@ export function Assistant() {
   }, []);
 
   const send = useCallback(
-    (q: string) => {
+    (q: string, files: AssistantAttachmentView[] = []) => {
       setHistory(false);
-      void a.send(q, withPage ? capturePage() : null);
+      void a.send(q, withPage ? capturePage() : null, files);
     },
     [a, withPage],
   );
+  const carriesFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
 
   // 窗口位置：桌面上在按钮上方、右边对齐按钮；上方放不下 420px 高时贴底栏、靠右
   const vw = typeof window === "undefined" ? 1440 : window.innerWidth;
@@ -217,6 +221,34 @@ export function Assistant() {
           }}
           onFocusCapture={(e) => {
             if (!win.current?.contains(e.relatedTarget as Node | null)) setScopeKey((k) => k + 1);
+          }}
+          onDragEnter={(e) => {
+            if (!carriesFiles(e)) return;
+            e.preventDefault();
+            drags.current += 1;
+            setDragging(true);
+          }}
+          onDragOver={(e) => {
+            if (!carriesFiles(e)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+          }}
+          onDragLeave={(e) => {
+            if (!carriesFiles(e)) return;
+            drags.current -= 1;
+            if (drags.current <= 0) {
+              drags.current = 0;
+              setDragging(false);
+            }
+          }}
+          onDrop={(e) => {
+            if (!carriesFiles(e)) return;
+            e.preventDefault();
+            drags.current = 0;
+            setDragging(false);
+            setHistory(false);
+            a.attach([...e.dataTransfer.files]);
+            input.current?.focus({ preventScroll: true });
           }}
           onKeyDown={(e) => {
             // 不看 defaultPrevented：下面开着的对话框收到同一次 Esc 时已经把它标成 prevented（见 overlay-lifecycle）
@@ -274,10 +306,10 @@ export function Assistant() {
               {a.loadingChat ? (
                 <div className="flex flex-1 items-center justify-center text-[0.8125rem] text-muted-foreground">正在打开…</div>
               ) : a.messages.length ? (
-                <Thread messages={a.messages} onAsk={send} onRetry={send} onRate={(id, f) => a.rate(id, f).catch((e: Error) => toast.error(e.message))} />
+                <Thread messages={a.messages} onAsk={(q) => send(q)} onRetry={send} onRate={(id, f) => a.rate(id, f).catch((e: Error) => toast.error(e.message))} />
               ) : (
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  <Welcome path={pathname} onAsk={send} />
+                  <Welcome path={pathname} onAsk={(q) => send(q)} />
                 </div>
               )}
               <Composer
@@ -291,7 +323,15 @@ export function Assistant() {
                 busy={a.busy}
                 stopping={a.messages.some((m) => m.status === "stopping")}
                 quota={a.quota}
-                onSend={send}
+                attachments={a.attachments}
+                notice={a.notice}
+                onAttach={a.attach}
+                onRemoveAttachment={a.removeAttachment}
+                onRetryAttachment={a.retryAttachment}
+                onSend={(q, files) => {
+                  send(q, files);
+                  a.clearAttachments();
+                }}
                 onStop={a.stop}
               />
             </div>
@@ -320,6 +360,14 @@ export function Assistant() {
               )}
             </div>
           </div>
+          {dragging && (
+            <div aria-hidden className="pointer-events-none absolute inset-1.5 z-20 grid place-items-center rounded-(--semantic-radius-lg) border-2 border-dashed border-primary bg-popover/92 motion-safe:animate-in motion-safe:fade-in-0">
+              <div className="text-center">
+                <p className="text-sm font-semibold">松开就附上</p>
+                <p className="mt-1 text-xs text-muted-foreground">图片、表格、Word、PDF，一次最多 {ASSISTANT_ATTACH.maxCount} 个</p>
+              </div>
+            </div>
+          )}
           <p role="status" className="sr-only">
             {a.busy ? "正在回答" : a.messages.at(-1)?.status === "done" ? "回答好了" : ""}
           </p>
