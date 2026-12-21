@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type CSSProperties, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, ViewTransition } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, ViewTransition } from "react";
 import type { Me } from "@/contracts/auth";
 import type { ConversationList, ConvView } from "@/contracts/conversations";
 import type { NavSummary } from "@/contracts/nav";
@@ -51,22 +51,6 @@ const ICON: Record<NavModuleId, Icon> = {
   reception: BotMessageSquareIcon,
   admin: SettingsIcon,
 };
-
-// 模块在桌面、手机、更多菜单中共用色相。字与底由当前明暗模式解析。
-const MODULE_TONE = {
-  today: "amber", wb: "blue", tickets: "orange", orders: "teal", dashboard: "purple",
-  knowledge: "amber", quality: "green", voc: "pink", reception: "cyan", admin: "blue",
-} as const satisfies Record<NavModuleId, string>;
-
-/** 一个模块的色相变量，写在元素的 style 上；底栏入口、手机分组条和主内容区各自带上 */
-export function navTone(id: NavModuleId) {
-  const base = `--semantic-color-dashboard-${MODULE_TONE[id]}`;
-  return {
-    "--nav-ink": `var(${base}-text)`,
-    "--nav-soft": `var(${base}-soft)`,
-    "--nav-strong": `var(${base}-strong)`,
-  } as CSSProperties;
-}
 
 const countText = (n: number) => (n > 99 ? "99+" : String(n));
 const withCount = (label: string, n?: number) => (n ? `${label}，${countText(n)} 项待处理` : label);
@@ -234,7 +218,7 @@ export function MobileGroups(props: NavProps) {
   const mod = useModules(props).find((m) => m.id === moduleOf(pathname));
   if (!mod?.groups.length || pathname.startsWith("/wb/")) return null;
   return (
-    <nav aria-label={`${mod.label}分组导航`} style={navTone(mod.id)} className="nav-focus flex shrink-0 border-b bg-card px-2 md:hidden">
+    <nav aria-label={`${mod.label}分组导航`} className="nav-focus flex shrink-0 border-b bg-card px-2 md:hidden">
       <GroupLinks mod={mod} mobile compact short />
     </nav>
   );
@@ -266,6 +250,9 @@ function useWarmList({ me, permissions }: NavProps) {
 function ModuleLink({ mod, active, iconOnly, compact, short, warm }: { mod: NavModule; active: boolean; iconOnly: boolean; compact: boolean; short: boolean; warm: (id: NavModuleId) => void }) {
   const Icon = ICON[mod.id];
   const intent = active ? undefined : () => warm(mod.id);
+  const name = mod.id === "orders" ? "订单" : mod.label;
+  // 展开的分组里已经有同名的一项（订单 · 订单 / 发票记录）时，模块自己只留图标，名字不写两遍
+  const bare = iconOnly || (active && mod.groups.some((g) => g.label === name));
   const link = (
     <Link
       href={mod.href}
@@ -274,19 +261,19 @@ function ModuleLink({ mod, active, iconOnly, compact, short, warm }: { mod: NavM
       onFocus={intent}
       aria-current={active && !mod.groups.length ? "page" : undefined}
       aria-label={withCount(mod.label, active ? undefined : mod.badge)}
-      style={navTone(mod.id)}
+     
       // 当前模块的底色和边线画在外层那一块上；链接自己不再叠悬停层，否则两块圆角矩形对不齐
-      className={cn(TOOL, !iconOnly && "w-auto gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap", active ? "font-semibold text-foreground after:hidden" : "text-muted-foreground")}
+      className={cn(TOOL, !bare && "w-auto gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap", active ? "font-semibold text-foreground after:hidden" : "text-muted-foreground")}
     >
       <Icon className="nav-glyph size-5 shrink-0" />
-      {!iconOnly && (mod.id === "orders" ? "订单" : mod.label)}
+      {!bare && name}
       {mod.badge && !active ? (
         iconOnly ? <Dot /> : <span className="rounded-sm bg-(--nav-strong) px-1.5 text-foreground text-xs tabular-nums">{countText(mod.badge)}</span>
       ) : null}
     </Link>
   );
   if (active) return (
-    <div style={navTone(mod.id)} className={cn("nav-current flex min-w-0 items-center gap-0.5 rounded-md bg-(--nav-soft) inset-ring inset-ring-(--nav-strong) forced-colors:outline", mod.groups.length > 0 && "pr-1")}>
+    <div className={cn("nav-current flex min-w-0 items-center gap-0.5 rounded-md bg-(--nav-soft) inset-ring inset-ring-(--nav-strong) forced-colors:outline", mod.groups.length > 0 && "pr-1")}>
       {link}
       {mod.groups.length > 0 && <GroupLinks mod={mod} compact={compact} short={short} />}
     </div>
@@ -333,7 +320,6 @@ function MoreMenu({ mods, me, unread, mobile = false, iconOnly = false }: { mods
   const trigger = {
     "aria-label": name,
     "aria-current": selected ? true : undefined,
-    style: navTone(selected?.id ?? "knowledge"),
     className: cn(
       mobile ? cn(TAB, "md:hidden") : cn(TOOL, "text-muted-foreground", !iconOnly && "w-auto gap-1.5 px-2 text-sm font-medium whitespace-nowrap"),
       "aria-expanded:bg-(--nav-soft) aria-expanded:text-foreground aria-expanded:shadow-field aria-expanded:aria-[current]:bg-(--nav-strong)",
@@ -364,7 +350,7 @@ function MoreMenu({ mods, me, unread, mobile = false, iconOnly = false }: { mods
             const Icon = ICON[mod.id];
             return (
               <li key={mod.id}>
-                <Link href={mod.href} prefetch={!constrainedNetwork()} aria-current={current === mod.id ? "page" : undefined} style={navTone(mod.id)} className={row} onClick={() => setOpen(false)}>
+                <Link href={mod.href} prefetch={!constrainedNetwork()} aria-current={current === mod.id ? "page" : undefined} className={row} onClick={() => setOpen(false)}>
                   <Icon className="nav-glyph size-5 shrink-0" />
                   <span className="flex-1">{mod.label}</span>
                   {mod.badge ? <span className="text-xs tabular-nums">{countText(mod.badge)}</span> : null}
@@ -499,9 +485,9 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
       ref={slide}
       aria-label="主导航"
       className={cn(
-        "app-dock nav-focus box-content flex h-14 shrink-0 items-center border-t border-(--semantic-color-dashboard-blue-strong) bg-(--semantic-color-dashboard-blue-tint) pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] text-foreground md:h-12 md:gap-2",
-        // 输入框失焦发生在按钮按下与抬起之间。只按可用高度收起，避免工具栏在点击途中移位。
-        pathname.startsWith("/wb/") && "max-md:[@media(height<32rem)]:hidden",
+        "app-dock nav-focus box-content flex h-14 shrink-0 items-center border-t bg-card pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] text-foreground md:h-12 md:gap-2",
+        // 手机上进了一段会话就不挂底栏：输入框贴到屏幕底，左上角的返回回到列表再切模块
+        pathname.startsWith("/wb/") && "max-md:hidden",
       )}
     >
       <Tooltip>
@@ -546,7 +532,7 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
             onPointerEnter={intent}
             onFocus={intent}
             aria-current={mod.id === activeId ? "page" : undefined}
-            style={navTone(mod.id)}
+           
             className={cn(TAB, "md:hidden")}
           >
             {/* 名称由内容读出，依次是模块名、计数、单位：模块名在前，图标行靠 order-first 仍排在它上方。 */}

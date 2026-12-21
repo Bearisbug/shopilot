@@ -135,11 +135,11 @@ export function ReceptionFrame({ facts, dirty = false, children }: { facts?: Rea
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "state-layer focus-ring flex items-start gap-3 rounded-md border border-transparent px-3 py-2 text-sm",
-                      active && "border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-soft) font-semibold",
+                      "state-layer focus-ring flex items-start gap-3 rounded-md px-3 py-2 text-sm forced-colors:aria-[current]:outline",
+                      active && "bg-(--nav-soft) font-semibold",
                     )}
                   >
-                    <item.icon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-dashboard-cyan-text)" />
+                    <item.icon className={cn("mt-0.5 size-4 shrink-0", active ? "text-(--nav-ink)" : "text-(--semantic-color-text-secondary)")} />
                     <span className="min-w-0">
                       <span className="block">{item.label}</span>
                       <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{item.hint}</span>

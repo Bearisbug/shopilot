@@ -1,6 +1,6 @@
 "use client";
 
-// 指标名（voc2 方案 §6.1）：带一条很淡的细点线（globals.css 的 hint-underline），点开一个弹层，固定四行：一句话定义、带入实际数字的算式、样本、可靠程度；底部「全部口径」打开口径面板。
+// 指标名（voc2 方案 §6.1）：悬停或聚焦时显出一条细点线（globals.css 的 hint-underline），点开一个弹层，固定四行：一句话定义、带入实际数字的算式、样本、可靠程度；底部「全部口径」打开口径面板。
 // 文案只取 contracts/voc-metrics.ts 那一份。
 import { createContext, use } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

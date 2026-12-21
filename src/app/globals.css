@@ -13,6 +13,9 @@
      工作区以外没有 text.supporting，回退到 --muted-foreground。
      图标和装饰要用 Ofcourt 那一档浅灰时写 text-(--semantic-color-text-secondary)。 */
   --color-muted-foreground: var(--semantic-color-text-supporting, var(--muted-foreground));
+  /* 暗色下画布和主按钮各换一档（见下面的 --app-canvas、--app-primary），同样只换工具类的取值，品牌变量不动 */
+  --color-background: var(--app-canvas, var(--background));
+  --color-primary: var(--app-primary, var(--primary));
   --font-sans: var(--aui-font);
   --font-mono: var(--aui-font-mono);
   --shadow-field: var(--aui-shadow-card);
@@ -72,13 +75,14 @@
   color: var(--color-muted-foreground);
 }
 
-/* 能点开解释的指标名（口径）：一条细点线，离字 5px，平时很淡，悬停或聚焦才显出来 */
+/* 能点开解释的指标名（口径）：平时不画线，悬停或聚焦时显出一条细点线，离字 5px；一屏十几个指标名都带线会盖过数字 */
 @utility hint-underline {
   text-decoration: underline dotted 1px;
   text-underline-offset: 5px;
-  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+  text-decoration-color: transparent;
+  cursor: help;
   &:hover, &:focus-visible {
-    text-decoration-color: currentColor;
+    text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
   }
 }
 
@@ -113,14 +117,14 @@
 .group-strip:is([data-fade="start"], [data-fade="both"]) { --left: transparent, black 1rem; }
 .group-strip:is([data-fade="end"], [data-fade="both"]) { --right: black calc(100% - 1rem), transparent; }
 
-/* 模块色相（--nav-ink、--nav-soft、--nav-strong）：底栏每个入口各带一组，主内容区带当前模块那一组。
-   不属于任何模块的地方（搜索、账号页、挂到 body 的弹窗、工作区以外用到外壳组件的页面）用中性的一组。 */
+/* 强调色只有一组蓝（--nav-ink、--nav-soft、--nav-strong）：底栏的当前入口、页内的选中行和图标块都取它，各模块不再各带一种色相。
+   工作区以外（账号页、挂到 body 的弹窗、用到外壳组件的其他页面）用中性的一组。 */
 :root {
   --nav-ink: var(--semantic-color-text-secondary);
   --nav-soft: var(--semantic-color-surface-sunken);
   --nav-strong: var(--semantic-color-border-strong);
 }
-.app-dock {
+[data-shopilot-app] {
   --nav-ink: var(--semantic-color-dashboard-blue-text);
   --nav-soft: var(--semantic-color-dashboard-blue-soft);
   --nav-strong: var(--semantic-color-dashboard-blue-strong);
@@ -131,15 +135,22 @@
   --seg-track: color-mix(in srgb, var(--foreground) 5%, transparent);
   --seg-thumb: var(--card);
 }
-.dark {
-  --seg-track: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --seg-thumb: color-mix(in srgb, var(--foreground) 13%, transparent);
+/* 暗色跟随系统（prefers-color-scheme），没有 .dark 类。
+   表面层级：画布 #0f0f11 → 卡片 #1c1c1e → 浮层 #1f1f22，画布比品牌值（#141416）暗一档，卡片不靠边线也分得出层；
+   主按钮从 90% 白降到 80%，大块实心按钮在深色画布上不刺眼。 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --seg-track: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --seg-thumb: color-mix(in srgb, var(--foreground) 13%, transparent);
+    --app-canvas: #0f0f11;
+    --app-primary: rgba(255, 255, 255, 0.8);
+  }
 }
 
-.nav-glyph { color: var(--nav-ink); }
-/* 仅为闭合轮廓补浅色。折线、文字线与刻度保留描边。 */
-.nav-glyph :is(rect, circle, path[d$="z" i]) { fill: var(--nav-fill, var(--nav-soft)); }
-:is([aria-current], .nav-current) .nav-glyph { --nav-fill: var(--nav-strong); }
+/* 导航图标默认单色；只有当前入口上色，并给闭合轮廓补一层浅色（折线、文字线与刻度保留描边） */
+.nav-glyph { color: var(--semantic-color-text-secondary); }
+:is([aria-current], .nav-current) .nav-glyph { color: var(--nav-ink); }
+:is([aria-current], .nav-current) .nav-glyph :is(rect, circle, path[d$="z" i]) { fill: var(--nav-strong); }
 
 /* 手机入口和搜索的当前位置只有一层底色；强制配色下底色不显示，改画一圈轮廓 */
 @media (forced-colors: active) {

@@ -189,7 +189,7 @@ const SERIES_BG = [
   "bg-(--semantic-color-data-viz-series-5)",
   "bg-(--semantic-color-data-viz-series-6)",
 ];
-const SERIES_STRIPED = "bg-[repeating-linear-gradient(135deg,var(--semantic-color-data-viz-series-1)_0_2px,var(--semantic-color-surface-sunken)_2px_4px)]";
+const SERIES_STRIPED = "bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--semantic-color-surface-sunken)_30%,var(--semantic-color-data-viz-series-1))_0_1.5px,var(--semantic-color-data-viz-series-1)_1.5px_4px)]";
 
 /** 图表系列的色块；第一组数据在图上画斜纹，色块同样画斜纹 */
 export function SeriesSwatch({ index, striped = true, className }: { index: number; striped?: boolean; className?: string }) {

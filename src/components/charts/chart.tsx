@@ -88,7 +88,7 @@ export function useBrandColors(): BrandColors | null {
 /** 同一组颜色只生成一次图案：每次渲染拿到同一个对象，图表不会因为图案换了引用而整张重画 */
 const patterns = new Map<string, CanvasPattern>();
 
-/** 用斜纹区分主数据，颜色之外再给出纹理线索。 */
+/** 用斜纹区分主数据，颜色之外再给出纹理线索。底是系列色本身，纹路是叠在上面的细线（传了 bg 用表面色，三成透明），大面积铺开不闪。 */
 export function stripes(color: string, bg?: string): CanvasPattern | string {
   if (typeof document === "undefined") return color;
   const key = `${color}|${bg ?? ""}`;
@@ -99,12 +99,11 @@ export function stripes(color: string, bg?: string): CanvasPattern | string {
   c.height = 8;
   const g = c.getContext("2d");
   if (!g) return color;
-  if (bg) {
-    g.fillStyle = bg;
-    g.fillRect(0, 0, 8, 8);
-  }
-  g.strokeStyle = color;
-  g.lineWidth = 2.5;
+  g.fillStyle = color;
+  g.fillRect(0, 0, 8, 8);
+  g.globalAlpha = 0.3;
+  g.strokeStyle = bg ?? "#fff";
+  g.lineWidth = 1.5;
   g.beginPath();
   g.moveTo(-2, 10);
   g.lineTo(10, -2);
