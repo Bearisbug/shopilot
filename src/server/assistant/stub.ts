@@ -1,6 +1,6 @@
 // 悬浮助手的替身模型（AI_MODE=stub，DESIGN §8「悬浮助手」）：按问题里的关键词决定调哪个工具，回答由页面快照与工具结果拼成，结果确定，测试可跑。
 // 带附件时回答里逐个写出附件名，文件再带开头几个字，图片写明收到了第几张。
-// 问题里带「替身出错」时抛模型错误，带「慢慢说」时一段长回答慢慢流出（用来试停止生成）。替身记次数不记 token。
+// 问题里带「替身出错」时抛模型错误，带「慢慢说」时一段长回答慢慢流出（用来试停止生成），带「样式示例」时慢慢流出一段用到全部 Markdown 样式的回答（用来验收渲染）。替身记次数不记 token。
 import { AiError, type StreamEvent, type StreamMessage, type StreamTool } from "@/server/ai/client";
 import { FOLLOW_MARK, userText } from "./prompt";
 import { TOOL_LABELS } from "./tools";
@@ -21,6 +21,35 @@ function pickTool(question: string, path: string, has: (n: string) => boolean): 
   if (has("search") && /搜|找/.test(question) && token) return { name: "search", args: { q: token } };
   return null;
 }
+
+/** 「样式示例」的固定回答：标题、强调、引用块草稿、代码块草稿、表格、有序与嵌套列表、分隔线、站内与外部链接、长单号 */
+const STYLE_SAMPLE = `## 处理建议
+
+买家 **Maria Santos** 问包裹到哪了，*先安抚再给单号*，~~不要承诺具体到货日~~。订单号 \`VD0000001283\`。
+
+> 您好，您的包裹已经从仓库发出，目前在转运途中。
+> 物流单号是 SPXPH0123456789012345，可以在物流页面查看最新进度。
+
+\`\`\`text
+Hi Maria, your parcel has left our warehouse and is on its way. Tracking number: SPXPH0123456789012345. Thanks for your patience!
+\`\`\`
+
+| 订单 | 状态 | 物流单号 | 金额 |
+| --- | --- | --- | ---: |
+| VD0000001283 | 运输中 | SPXPH0123456789012345 | ₱1,299.00 |
+| VD0000001280 | 待发货 | — | ₱560.00 |
+
+1. 先回复上面的草稿
+2. 再核对物流：
+   - 超过 7 天没更新就开工单
+   - 买家要退款先看 [退款规则](/knowledge)
+3. 处理完在 [订单 VD0000001283](/orders?order=11111111-1111-1111-1111-111111111111) 里备注
+
+---
+
+外部资料只给文字：[Shopee 卖家中心](https://seller.shopee.ph/portal)。长链接照样折行：https://seller.shopee.ph/portal/sale/order/detail/VD0000001283?tab=logistics&from=assistant
+
+${FOLLOW_MARK}再给一版更短的|换成英文`;
 
 const lastUser = (messages: StreamMessage[]) => {
   for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "user") return i;
@@ -48,6 +77,11 @@ export async function* stubAssistant(messages: StreamMessage[], tools: StreamToo
   const page = user.match(/<page name="([^"]*)" path="([^"]*)">\n([\s\S]*?)\n<\/page>/);
   const [pageName, path, body] = page ? [page[1], page[2], page[3].replace(/^地址里的参数：.*\n/, "")] : ["当前页面", "/", ""];
   if (question.includes("替身出错")) throw new AiError("model_error", "替身：模型出错");
+  if (question.includes("样式示例")) {
+    yield* say(STYLE_SAMPLE, 60);
+    yield { type: "end", toolCalls: [], usage: null, model: "stub" };
+    return;
+  }
   const pace = question.includes("慢慢说") ? 150 : 12;
   const after = messages.slice(at + 1);
   const end = (): StreamEvent => ({ type: "end", toolCalls: [], usage: null, model: "stub" });

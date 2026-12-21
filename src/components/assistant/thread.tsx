@@ -3,16 +3,19 @@
 // 助手的对话线程（DESIGN §8「悬浮助手」）：提问下面写「已读取：页面名」，点开看这次发了什么；回答先列在查什么（工具），答完收成一行；
 // 回答下面是复制、有用、没用，最新一条回答下面是追问建议。贴底跟随只认用户往上滚来关闭（INT-024）。
 import { ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, CornerDownRightIcon, FileTextIcon, RotateCcwIcon, SearchIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SymbolLine } from "@/components/brand/logo";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import type { AssistantAttachmentView } from "@/contracts/assistant";
 import { SentAttachments } from "./attachments";
-import { Markdown } from "./markdown";
 import type { UiMessage, UiTool } from "./use-assistant";
 
 const nf = new Intl.NumberFormat("zh-CN");
+
+// Markdown 渲染（Streamdown 及其解析器，gzip 后约 170 KB）按需加载，不压在每个页面的首屏包里；对话窗一打开就预取
+const loadAnswer = () => import("./answer");
+const AnswerText = lazy(() => loadAnswer().then((m) => ({ default: m.Answer })));
 
 /** 新对话里给的问法：按当前页面挑 */
 export function suggestionsFor(path: string): string[] {
@@ -27,6 +30,7 @@ export function suggestionsFor(path: string): string[] {
 }
 
 export function Welcome({ path, onAsk }: { path: string; onAsk: (q: string) => void }) {
+  useEffect(() => void loadAnswer(), []);
   return (
     <div className="px-4 pt-6 pb-2">
       <h2 className="text-[0.9375rem] font-semibold">有什么想问的？</h2>
@@ -150,8 +154,10 @@ function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage;
     <div className="grid min-w-0 flex-1 gap-2 text-sm leading-[1.6]" aria-busy={live || undefined}>
       <Tools tools={m.tools} live={live} />
       {m.text ? (
-        <div className={cn(m.status === "failed" && "text-(--semantic-color-feedback-warning)")}>
-          <Markdown text={m.text} />
+        <div className={cn("min-w-0", m.status === "failed" && "text-(--semantic-color-feedback-warning)")}>
+          <Suspense fallback={<p className="break-words whitespace-pre-wrap">{m.text}</p>}>
+            <AnswerText text={m.text} streaming={live} />
+          </Suspense>
         </div>
       ) : (
         live &&
@@ -192,6 +198,7 @@ export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessa
   const following = useRef(true);
   const [away, setAway] = useState(false);
   const lastAnswer = messages.findLast((m) => m.role === "assistant")?.id;
+  useEffect(() => void loadAnswer(), []);
 
   // 贴底跟随：内容变了且在跟随时直接贴到底（不用平滑滚动，流式时不发飘）
   useLayoutEffect(() => {
