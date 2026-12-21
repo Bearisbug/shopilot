@@ -82,29 +82,24 @@ const STRIP_CELL = "row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-
 
 /**
  * 摘要条：一排指标共用一张面板，格间一条细线（宽度取 brand 的 hairline）。标签、数字、说明三行跨格对齐（subgrid），
- * 说明长短不一时数字仍在同一条基线上。列数由调用处按容器宽度给（className），每行要排满；
- * frameClassName 加在外框上，用来把摘要条放进页面栅格、让它撑满所在的行。
- * 格内三行照 affectUI stat-card-clean：指标名 13/20 带小图标，数值 24/32，说明 12px。
+ * 说明长短不一时数字仍在同一条基线上。列数由调用处按容器宽度给（className），每行要排满。
+ * 格内三行：指标名 13/20，数值 28/36（窄外框里降到 20px），说明 12px。
  */
-export function KpiStrip({ label, className, frameClassName, children }: { label: string; className?: string; frameClassName?: string; children: React.ReactNode }) {
+export function KpiStrip({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className={cn(STRIP_FRAME, frameClassName)}>
+    <div role="group" aria-label={label} className={STRIP_FRAME}>
       <dl className={cn(STRIP_GRID, className)}>{children}</dl>
     </div>
   );
 }
 
 export function Kpi({
-  icon,
-  hue,
   label,
   value,
   note,
   hint,
   className,
 }: {
-  icon?: LucideIcon;
-  hue?: Hue;
   label: string;
   value: React.ReactNode;
   note?: React.ReactNode;
@@ -114,31 +109,30 @@ export function Kpi({
 }) {
   return (
     <div className={cn(STRIP_CELL, className)}>
-      <dt className="flex items-start gap-1.5 text-[13px] leading-5 font-medium text-muted-foreground">
-        {icon && hue && <HueIcon icon={icon} hue={hue} className="mt-0.5" />}
+      <dt className="flex items-start gap-1.5 text-[13px] leading-5 text-muted-foreground">
         <span className="min-w-0 text-balance">{label}</span>
         {hint && <HintIcon label={`${label}的口径`}>{hint}</HintIcon>}
       </dt>
       {/* 两列排在窄外框里（22rem 到 28rem）时数值降到 20px，「1,234,567 段」这类长数值不顶出格子；行高不变 */}
-      <dd className="text-2xl leading-8 font-semibold tracking-tight tabular-nums @[22rem]:text-xl @md:text-2xl">{typeof value === "string" ? <UnitValue text={value} /> : value}</dd>
+      <dd className="text-2xl leading-9 font-semibold tracking-tight tabular-nums @[22rem]:text-xl @md:text-[1.75rem] @md:tracking-[-0.02em]">{typeof value === "string" ? <UnitValue text={value} /> : value}</dd>
       <dd className="text-xs leading-5 text-balance text-muted-foreground tabular-nums">{note}</dd>
     </div>
   );
 }
 
 /**
- * 摘要条的等待骨架：三个类名参数与 KpiStrip、Kpi 的含义相同，传同一组值时两者版式一致。
- * 每格按标签 20、数字 32、两行说明 40 的盒子占位；减少动态效果时脉冲静止。
+ * 摘要条的等待骨架：className 与 KpiStrip 的含义相同，传同一个值时两者版式一致。
+ * 每格按标签 20、数字 36、两行说明 40 的盒子占位；减少动态效果时脉冲静止。
  */
-export function KpiStripSkeleton({ cells, className, frameClassName, cellClassName }: { cells: number; className?: string; frameClassName?: string; cellClassName?: string }) {
+export function KpiStripSkeleton({ cells, className }: { cells: number; className?: string }) {
   const bar = "animate-none motion-safe:animate-pulse";
   return (
-    <div className={cn(STRIP_FRAME, frameClassName)}>
+    <div className={STRIP_FRAME}>
       <div className={cn(STRIP_GRID, className)}>
         {Array.from({ length: cells }, (_, i) => (
-          <div key={i} className={cn(STRIP_CELL, cellClassName)}>
+          <div key={i} className={STRIP_CELL}>
             <Skeleton className={cn(bar, "h-5 w-28")} />
-            <Skeleton className={cn(bar, "h-8 w-20")} />
+            <Skeleton className={cn(bar, "h-9 w-20")} />
             <Skeleton className={cn(bar, "h-10 w-full")} />
           </div>
         ))}
@@ -157,9 +151,14 @@ export function UnitValue({ text }: { text: string }) {
   ));
 }
 
-/** 样本不足时占数字的位置：用正文字号、不加粗到抢眼，和同排数字同一条基线，行高跟随所在的数字行 */
+/** 样本不足时占数字的位置：一个和数字同字号的「—」撑住这一行的高度和基线，后面跟一行小字说明；同一排的数字、说明行都不会高低错开 */
 export function Insufficient() {
-  return <span className="text-sm font-medium tracking-normal text-muted-foreground">数据不足</span>;
+  return (
+    <span className="font-medium tracking-normal text-muted-foreground">
+      <span aria-hidden>—</span>
+      <span className="ms-1.5 text-xs font-normal">数据不足</span>
+    </span>
+  );
 }
 
 /**
@@ -181,19 +180,12 @@ export function Vacant({ icon: Icon, title, description, action, className }: { 
   );
 }
 
-const SERIES_BG = [
-  "bg-(--semantic-color-data-viz-series-1)",
-  "bg-(--semantic-color-data-viz-series-2)",
-  "bg-(--semantic-color-data-viz-series-3)",
-  "bg-(--semantic-color-data-viz-series-4)",
-  "bg-(--semantic-color-data-viz-series-5)",
-  "bg-(--semantic-color-data-viz-series-6)",
-];
-const SERIES_STRIPED = "bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--semantic-color-surface-sunken)_30%,var(--semantic-color-data-viz-series-1))_0_1.5px,var(--semantic-color-data-viz-series-1)_1.5px_4px)]";
+const SERIES_BG = ["bg-(--viz-1)", "bg-(--viz-2)", "bg-(--viz-3)", "bg-(--viz-4)", "bg-(--viz-5)", "bg-(--viz-6)"];
+const SERIES_STRIPED = "contrast-more:bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--card)_30%,var(--viz-1))_0_1.5px,var(--viz-1)_1.5px_4px)] forced-colors:bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--card)_30%,var(--viz-1))_0_1.5px,var(--viz-1)_1.5px_4px)]";
 
-/** 图表系列的色块；第一组数据在图上画斜纹，色块同样画斜纹 */
+/** 图表系列的色块，按图表色板的顺序取色；第一组数据在增强对比度下画斜纹（见 charts/chart.tsx 的 stripes），色块同样画 */
 export function SeriesSwatch({ index, striped = true, className }: { index: number; striped?: boolean; className?: string }) {
-  return <span className={cn("size-2.5 shrink-0 rounded-sm", striped && index === 0 ? SERIES_STRIPED : SERIES_BG[index], className)} aria-hidden="true" />;
+  return <span className={cn("size-2.5 shrink-0 rounded-[3px]", SERIES_BG[index], striped && index === 0 && SERIES_STRIPED, className)} aria-hidden="true" />;
 }
 
 /** 图例：短项同排，放不下时整项换到下一行；比一行还长的项在项内换行，色块对着首行（行高 20、色块 10，上移 5） */

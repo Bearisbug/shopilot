@@ -121,7 +121,7 @@ export function AiQualityPanel({ tz }: { tz: string }) {
                     interaction: { mode: "index", intersect: false },
                     scales: {
                       x: { grid: { display: false }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 } } },
-                      y: { min: 0, max: 100, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, stepSize: 25, callback: (v) => `${v}%` } },
+                      y: { min: 0, max: 100, grid: { color: colors.grid }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, stepSize: 25, callback: (v) => `${v}%` } },
                     },
                     plugins: {
                       tooltip: {

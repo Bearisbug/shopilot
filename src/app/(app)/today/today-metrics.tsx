@@ -122,7 +122,11 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
           </Button>
         </p>
       ) : (
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @xl:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
+        // 宽屏一排排满：6 项以内一排，再多分成两排等数，不让最后一项单独落到第二排
+        <dl
+          className="grid grid-cols-2 gap-x-6 gap-y-5 @xl:grid-cols-3 @5xl:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
+          style={{ "--cols": shown.length <= 6 ? shown.length : Math.ceil(shown.length / 2) } as React.CSSProperties}
+        >
           {shown.map((m) => {
             const sample = metricSample(m);
             const delta = metricDelta(m, prev);

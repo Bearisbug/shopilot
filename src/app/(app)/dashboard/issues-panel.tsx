@@ -143,9 +143,10 @@ function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["is
           </TableHeader>
           <TableBody>
             {stats.byCategory.map((r) => (
-              <TableRow key={r.categoryId} className="h-11">
+              <TableRow key={r.categoryId} className="state-layer h-11 cursor-pointer" onClick={() => onOpen(r.categoryId)}>
                 <TableCell className="max-w-48 whitespace-normal">
-                  <Button variant="link" className="h-auto text-left whitespace-normal [overflow-wrap:anywhere]" aria-label={`查看「${nameOf(r.categoryId)}」的会话段`} onClick={() => onOpen(r.categoryId)}>
+                  {/* 整行可点，键盘和读屏走这个按钮；类别名是普通正文色，九行不排成一列蓝字 */}
+                  <Button variant="link" className="h-auto text-left font-normal whitespace-normal text-foreground [overflow-wrap:anywhere]" aria-label={`查看「${nameOf(r.categoryId)}」的会话段`} onClick={(e) => { e.stopPropagation(); onOpen(r.categoryId); }}>
                     {nameOf(r.categoryId)}
                   </Button>
                 </TableCell>

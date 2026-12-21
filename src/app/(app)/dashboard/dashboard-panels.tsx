@@ -1,7 +1,7 @@
 "use client";
 
 // 看板各面板：只接 API-DASH-001 的响应渲染，口径说明写在面板上。
-import { ArrowRightIcon, BotIcon, CircleCheckIcon, ClipboardCheckIcon, ClipboardListIcon, HeadsetIcon, MessageCircleIcon, MessagesSquareIcon, PencilLineIcon, StoreIcon, TimerIcon, TriangleAlertIcon, UsersIcon, ZapIcon } from "lucide-react";
+import { ArrowRightIcon, CircleCheckIcon, ClipboardCheckIcon, HeadsetIcon, MessagesSquareIcon, PencilLineIcon, StoreIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { HintIcon } from "@/components/shell/page";
@@ -39,60 +39,37 @@ const KPI_COLS = "grid-cols-1 @[22rem]:grid-cols-2 @4xl:grid-cols-4";
 
 // ---------- 会话指标摘要 ----------
 
-/**
- * 会话指标的版式，摘要与它的等待骨架共用。xl 以下是通栏摘要条，列数按自身宽度一、二、四列；
- * xl 起排在去向图右侧、与它同高：
- * - cols：四列那一档只在 xl 以下生效，右栏再宽也是两列成 2×2；说明行吃掉剩余高度（auto auto 1fr 按排重复），
- *   上下两排等高，标签、数字、说明仍连在一起靠上；
- * - frame：外框成纵向 flex，栅格长满所在的行；
- * - cell：格内边距与面板一致（20px），标签行和去向图的标题行在同一条顶线上。
- */
-const SUMMARY = {
-  frame: "xl:flex xl:flex-col",
-  cols: "grid-cols-1 @[22rem]:grid-cols-2 @4xl:max-xl:grid-cols-4 xl:grow xl:auto-rows-[auto_auto_1fr]",
-  cell: "xl:p-5",
-};
+/** 会话指标条的列数：按外框宽度一列、两列、四列，每行排满 */
+const SUMMARY_COLS = "grid-cols-1 @[22rem]:grid-cols-2 @4xl:grid-cols-4";
 
-export function KpiSummarySkeleton({ className }: { className?: string }) {
-  return <KpiStripSkeleton cells={4} frameClassName={cn(SUMMARY.frame, className)} className={SUMMARY.cols} cellClassName={SUMMARY.cell} />;
+export function KpiSummarySkeleton() {
+  return <KpiStripSkeleton cells={4} className={SUMMARY_COLS} />;
 }
 
-export function KpiSummary({ d, className }: { d: DashboardResponse; className?: string }) {
+export function KpiSummary({ d }: { d: DashboardResponse }) {
   const k = d.kpis;
   const top = d.handoffReasons[0];
   return (
-    <KpiStrip label="会话指标" frameClassName={cn(SUMMARY.frame, className)} className={SUMMARY.cols}>
+    <KpiStrip label="会话指标" className={SUMMARY_COLS}>
       <Kpi
-        className={SUMMARY.cell}
-        icon={BotIcon}
-        hue="purple"
         label="AI 独立解决"
         value={<RateValue r={k.aiResolved} />}
         note={k.aiResolved.rate === null ? insufficient(k.aiResolved) : `${num(k.aiResolved.num)} / ${num(k.aiResolved.den)} 段未经人工即结束`}
         hint={`分母是已结束的 AI 接待段（本期 ${num(k.aiResolved.den)} 段），未经人工即结束的算独立解决。`}
       />
       <Kpi
-        className={SUMMARY.cell}
-        icon={TimerIcon}
-        hue="blue"
         label="人工首响平均"
         value={replyTime(k.firstReplyAvgSec)}
         note={`样本 ${num(k.firstReplySamples)} 段`}
         hint="买家等人工到首次人工回复，含平台后台回复；只累计工作时段。"
       />
       <Kpi
-        className={SUMMARY.cell}
-        icon={MessageCircleIcon}
-        hue="teal"
         label="12 小时回复率"
         value={<RateValue r={k.replied12h} />}
         note={k.replied12h.rate === null ? insufficient(k.replied12h) : `${num(k.replied12h.num)} / ${num(k.replied12h.den)} 段 12 小时内回复`}
         hint="买家首条消息后 12 小时内有回复的会话段占比；人工、AI 与平台后台回复都算。"
       />
       <Kpi
-        className={SUMMARY.cell}
-        icon={HeadsetIcon}
-        hue="orange"
         label="转人工"
         value={`${num(k.handoffRate.num)} 段`}
         note={
@@ -127,7 +104,7 @@ const TREND_SERIES = [
  */
 const TREND_VACANT = "grow xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:content-center xl:bg-muted/60";
 
-export function TrendPanel({ d, canConnect, className }: { d: DashboardResponse; canConnect: boolean; className?: string }) {
+export function TrendPanel({ d, canConnect }: { d: DashboardResponse; canConnect: boolean }) {
   const colors = useBrandColors();
   const k = d.kpis;
   const perDay = k.segments / Math.max(1, d.period.days);
@@ -136,12 +113,12 @@ export function TrendPanel({ d, canConnect, className }: { d: DashboardResponse;
       title="每日会话段去向"
       description="按会话段开始的日期"
       hint="每段只归一种去向，依次按 AI 独立解决、转人工、Shopilot 回复、平台后台回复判定。"
-      className={cn("flex flex-col", className)}
+      className="flex flex-col"
     >
       {d.shopCount === 0 ? (
         <Vacant
-          className={TREND_VACANT}
           icon={StoreIcon}
+          className={TREND_VACANT}
           title="还没有接入店铺"
           description="接入 Shopee 或 TikTok Shop 店铺后，买家消息开始计入看板。"
           action={
@@ -378,7 +355,7 @@ export function HandoffReasonsChart({ rows }: { rows: DashboardResponse["handoff
         label={`转人工原因：${rows.map((r) => `${r.label} ${r.count} 段`).join("，")}`}
         data={{
           labels: rows.map((r) => r.label),
-          datasets: [{ label: "会话段", data: rows.map((r) => r.count), backgroundColor: rows.map((_, i) => (i === 0 ? stripes(colors.link, colors.surface) : colors.link)), borderRadius: 4, barPercentage: 0.7 }],
+          datasets: [{ label: "会话段", data: rows.map((r) => r.count), backgroundColor: colors.series[0], barPercentage: 0.7 }],
         }}
         options={{ indexAxis: "y", scales: axes(colors, { horizontal: true }) }}
       />
@@ -471,16 +448,14 @@ export function TicketStats({ d }: { d: DashboardResponse }) {
   const noDue = t.noDue > 0 ? `；无时限 ${num(t.noDue)} 张不计` : "";
   return (
     <KpiStrip label="工单指标" className={KPI_COLS}>
-      <Kpi icon={ClipboardListIcon} hue="orange" label="未结" value={`${num(t.open)} 张`} note={`6 小时内到期 ${t.due6h} · 已超时 ${t.overdue}`} />
+      <Kpi label="未结" value={`${num(t.open)} 张`} note={`6 小时内到期 ${t.due6h} · 已超时 ${t.overdue}`} />
       <Kpi
-        icon={CircleCheckIcon}
-        hue="green"
         label="按时完成率"
         value={<RateValue r={t.onTimeRate} />}
         note={t.onTimeRate.rate === null ? `已解决 ${num(t.resolved)} 张，${insufficient(t.onTimeRate)}${noDue}` : `已解决 ${num(t.resolved)} 张，按时 ${num(t.onTimeRate.num)} 张${noDue}`}
       />
-      <Kpi icon={TimerIcon} hue="blue" label="解决时长中位" value={t.resolveMedianSec === null ? "—" : duration(t.resolveMedianSec)} hint="从建单到已解决。" />
-      <Kpi icon={ZapIcon} hue="purple" label="超时后被平台自动处理" value={`${num(t.platformAutoHandled)} 次`} hint="Shopilot 推断：截止后由平台事件解决。" />
+      <Kpi label="解决时长中位" value={t.resolveMedianSec === null ? "—" : duration(t.resolveMedianSec)} hint="从建单到已解决。" />
+      <Kpi label="超时后被平台自动处理" value={`${num(t.platformAutoHandled)} 次`} hint="Shopilot 推断：截止后由平台事件解决。" />
     </KpiStrip>
   );
 }
