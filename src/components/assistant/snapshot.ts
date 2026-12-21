@@ -1,4 +1,4 @@
-// 读当前页面（§12.13）：提问时把主内容区与开着的对话框、抽屉里看得到的文字读下来，按优先级拼好随问题发出。
+// 读当前页面（DESIGN §8「悬浮助手」）：提问时把主内容区与开着的对话框、抽屉里看得到的文字读下来，按优先级拼好随问题发出。
 // 不读：助手自己、标了 data-assistant-skip 的区域、隐藏的元素、密码与密钥输入框。输入框只读有值的、带上它的名字。
 import { ASSISTANT_LIMIT } from "@/contracts/assistant";
 import { composeSnapshot, type ComposedSnapshot, type SnapshotPart } from "./snapshot-text";

@@ -1,6 +1,6 @@
 "use client";
 
-// 悬浮助手的对话状态（§12.13）：当前对话、流式回答、停止生成、历史、评价。
+// 悬浮助手的对话状态（DESIGN §8「悬浮助手」）：当前对话、流式回答、停止生成、历史、评价。
 // 状态挂在外壳里的助手组件上，换页不丢；没发出去的草稿按对话各存一份（INT-026）。
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";

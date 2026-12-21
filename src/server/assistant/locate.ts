@@ -1,4 +1,4 @@
-// 悬浮助手的位置行（§12.13）：从页面地址看出用户在哪个页面、哪个页签、看着哪个对象、开了哪些筛选。
+// 悬浮助手的位置行（DESIGN §8「悬浮助手」）：从页面地址看出用户在哪个页面、哪个页签、看着哪个对象、开了哪些筛选。
 // 对象名用提问人的权限去查（和他在页面上能打开的一样），查不到或没权限就不写。
 import type { AssistantPage } from "@/contracts/assistant";
 import type { MemberContext } from "@/server/auth/context";

@@ -1,4 +1,4 @@
-// 悬浮助手的替身模型（AI_MODE=stub，§12.13）：按问题里的关键词决定调哪个工具，回答由页面快照与工具结果拼成，结果确定，测试可跑。
+// 悬浮助手的替身模型（AI_MODE=stub，DESIGN §8「悬浮助手」）：按问题里的关键词决定调哪个工具，回答由页面快照与工具结果拼成，结果确定，测试可跑。
 // 问题里带「替身出错」时抛模型错误，带「慢慢说」时一段长回答慢慢流出（用来试停止生成）。替身记次数不记 token。
 import { AiError, type StreamEvent, type StreamMessage, type StreamTool } from "@/server/ai/client";
 import { FOLLOW_MARK } from "./prompt";

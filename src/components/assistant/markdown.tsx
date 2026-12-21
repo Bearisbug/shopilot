@@ -1,6 +1,6 @@
 "use client";
 
-// 助手回答的 Markdown（§12.13）：只认段落、列表、标题、加粗、行内代码、简单表格与站内链接，全部按文字渲染，不插 HTML。
+// 助手回答的 Markdown（DESIGN §8「悬浮助手」）：只认段落、列表、标题、加粗、行内代码、简单表格与站内链接，全部按文字渲染，不插 HTML。
 // 链接只放行以 / 开头的站内地址，别的照原文显示；流式时每次按全文重渲染，半截的标记先当文字。
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";

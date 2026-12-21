@@ -1,6 +1,6 @@
 "use client";
 
-// 助手的历史对话（§12.13）：从左边滑到对话上面，对话本身不动（输入的字、滚动位置都在）。
+// 助手的历史对话（DESIGN §8「悬浮助手」）：从左边滑到对话上面，对话本身不动（输入的字、滚动位置都在）。
 // 删除一段、清空全部都在行内确认，不弹对话框（助手开在顶层，对话框会被它盖住）。
 import { MessageSquareTextIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";

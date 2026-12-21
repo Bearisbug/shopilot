@@ -1,4 +1,4 @@
-// 助手圆按钮的避让（§12.13「位置与避让」）
+// 助手圆按钮的避让（DESIGN §8「悬浮助手」「位置与避让」）
 import { describe, expect, it } from "vitest";
 import { LAUNCHER_SIZE, placeLauncher } from "./placement";
 

@@ -1,4 +1,4 @@
-// 悬浮助手（§12.13、API-ASSIST-001…005），连库、AI_MODE=stub：
+// 悬浮助手（DESIGN §8「悬浮助手」、API-ASSIST-001…005），连库、AI_MODE=stub：
 // 工具按角色挑；只看页面的回答、要工具的回答都按行流出；历史、评价、删除只认本人；每人每天、每商户每月上限；没答上来不算次数；停止生成存已写出的部分。
 // DATABASE_URL 未设置时跳过（set -a && . ./.env && set +a && pnpm exec vitest run src/server/assistant/assistant.test.ts）；造的商户、账号在 afterAll 删除。
 import { and, eq } from "drizzle-orm";

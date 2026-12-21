@@ -81,7 +81,7 @@ export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?:
   }
 }
 
-// ── 流式与工具调用（悬浮助手，§12.13）──
+// ── 流式与工具调用（悬浮助手，DESIGN §8「悬浮助手」）──
 
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 export type StreamMessage =

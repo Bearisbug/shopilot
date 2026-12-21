@@ -1,6 +1,6 @@
 "use client";
 
-// 助手的对话线程（§12.13）：提问下面写「已读取：页面名」，点开看这次发了什么；回答先列在查什么（工具），答完收成一行；
+// 助手的对话线程（DESIGN §8「悬浮助手」）：提问下面写「已读取：页面名」，点开看这次发了什么；回答先列在查什么（工具），答完收成一行；
 // 回答下面是复制、有用、没用，最新一条回答下面是追问建议。贴底跟随只认用户往上滚来关闭（INT-024）。
 import { ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, CornerDownRightIcon, FileTextIcon, RotateCcwIcon, SearchIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

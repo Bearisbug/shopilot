@@ -1,4 +1,4 @@
-// 悬浮助手提示词（§12.13）：页面文字关在 <page> 里、不能提前闭合；追问标记在流式时扣下、收尾时截出来。
+// 悬浮助手提示词（DESIGN §8「悬浮助手」）：页面文字关在 <page> 里、不能提前闭合；追问标记在流式时扣下、收尾时截出来。
 import { describe, expect, it } from "vitest";
 import { ASSISTANT_LIMIT } from "@/contracts/assistant";
 import { buildMessages, contextBlock, FOLLOW_MARK, internalTerms, locationLine, pageBlock, PROMPT_BUSINESS, PROMPT_FORMAT, PROMPT_IDENTITY, PROMPT_LIMITS, PROMPT_PAGE, PROMPT_ROLE, PROMPT_TOOLS, splitFollowUps, systemPrompt, visiblePart } from "./prompt";

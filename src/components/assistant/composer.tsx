@@ -1,6 +1,6 @@
 "use client";
 
-// 助手的输入区（§12.13）：带不带这页是输入区里一个可去掉的条目（GAI-006）；发送和停止在同一个位置（GAI-002）。
+// 助手的输入区（DESIGN §8「悬浮助手」）：带不带这页是输入区里一个可去掉的条目（GAI-006）；发送和停止在同一个位置（GAI-002）。
 // Enter 发送、Shift+Enter 换行，输入法选词时不发送；输入框随内容长高，到 5 行后内部滚动。
 import { ArrowUpIcon, FileTextIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
 import { forwardRef, useState } from "react";

@@ -1,4 +1,4 @@
-// 页面快照的拼装（§12.13「读当前页面」）：优先级、去重、截长
+// 页面快照的拼装（DESIGN §8「悬浮助手」「读当前页面」）：优先级、去重、截长
 import { describe, expect, it } from "vitest";
 import { composeSnapshot } from "./snapshot-text";
 
