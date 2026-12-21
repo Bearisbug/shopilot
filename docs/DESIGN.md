@@ -12,7 +12,7 @@
 | 项目画像 | 生产产品，面向跨境卖家的多商户客服 SaaS |
 | Owner | 产品负责人：用户；实现：「Shopilot 实现」会话 |
 | 评审人 | 用户 |
-| 最后更新 | 2026-12-21 |
+| 最后更新 | 2026-12-22 |
 | 关联 | [开发环境](TEST.md#3-环境与前置) · [测试](TEST.md) · [角色](roles.md) · [视觉](../brand/DESIGN.md) · [契约](../src/contracts/) · [部署](DEPLOY.md) |
 | 链路层 | 部分 |
 
@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-22 | v1.97 | REQ-SHOP-006、REQ-DASH-001、REQ-MOCK-001、ENT-Shop、API-SHOP-008、API-DASH-001、PAGE-DASHBOARD、PAGE-SHOPS | 存下 Shopee 店铺表现七项与 TikTok 转化率、客服成交额，看板和店铺页显示，Shopee 指标改按编号取 | 功能 |
 | 2026-12-22 | v1.96 | REQ-AI-004 | 按真模型试题收紧补充规则：订单状态不照抄状态码、不自估时效，图片故障不判断正常与否、转人工不提退换 | 缺陷修复 |
 | 2026-12-21 | v1.95 | FLOW-AI-DRAFT、FLOW-AI-GENERATE、REQ-AI-004、REQ-RCP-001、ENT-ShopReception、API-RCP-001、API-RCP-002、API-MOCK-004、API-MOCK-008、PAGE-RECEPTION | 每家店可开「AI 读图片和卡片」：只发商品卡、订单卡、图片先等 90 秒再由 AI 出稿，表情不处理，视频照旧转人工 | 功能 |
 | 2026-12-21 | v1.94 | PAGE-ASSIST | 助手回答改用 Streamdown 渲染：加引用块、可复制的代码块、嵌套列表，流式时半截标记先压住 | 界面 |
@@ -3031,6 +3032,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-SHOP-006：「推送未订阅」与订单页 `API-ORD-001` 的 `pushOk` 是同一判定
 - REQ-SHOP-006：处理入口是应用卡与店铺详情的「重新校验」，进应用凭证页重新保存（`API-SHOP-003`），补订 9 类推送
 - REQ-SHOP-006：回复率图表横轴标「平台 站点」，一行放不下拆两行，还放不下只写站点，平台看图例
+- REQ-SHOP-006：店铺表格在平台回复率后加「店铺评分」列，写 Shopee 账户健康的店铺评分和平台目标，低于目标标警示色；TikTok 不提供，写「—」；窄屏一店一行时 Shopee 店在回复率后写「评分 4.8」
 - REQ-AUTH-005：用验证器 App 的 6 位验证码（TOTP），登录时也可改用开启时保存的备用码
 - REQ-AUTH-005：商户策略要求管理员或全员开启时，未开启者登录后只能先去开启，开好回到原来要去的页面
 - REQ-FEISHU-003：不论接待模式，进入待认领都推，含 AI 转人工、不出稿或影子模式的新会话段、处理人被停用或取消认领
@@ -3047,6 +3049,10 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-MOCK-004：发送替身的约定见 §17 飞书接口与卡片，发件箱见 `API-MOCK-011`
 - REQ-DASH-001：指标有会话段数、AI 独立解决、人工首响平均、12 小时回复率、转人工原因、每日去向、草稿处置、按人统计、工单区
 - REQ-DASH-001：平台口径单列，不与 Shopilot 口径合并
+- REQ-DASH-001：Shopee 店铺表现取同一次 `account_health/get_shop_performance` 返回，按 `metric_id` 取七项：店铺评分 22、迟发率 1、取消率 42、退货退款率 43、未履约率 3、买家满意度 95、严重违规商品 52；每项存当期值、平台目标、比较符、单位和是否达标
+- REQ-DASH-001：是否达标按平台给的比较符（`<` `<=` `>` `>=` `=`）判断；没有当期值或没有目标时不判，平台没返回的项不显示数
+- REQ-DASH-001：Shopee 回复率（11）、平均回复时长（21）、未回复聊天数（23）也按编号取，编号对不上时才按 `metric_name` 后备；文档只给了 23 和 95 的编号，没给名字
+- REQ-DASH-001：TikTok 平台口径另存转化率 `conversion_rate` 与客服带来的成交额 `cs_guided_gmv`（买家在客服回复后 7 天内下单的金额，带币种），与回复率同一次调用、同四个窗口
 - REQ-DASH-001：组长只看负责店铺，可导出 CSV
 - REQ-DASH-001：范围可选今天、昨天、近 7 天、近 28 天、本周、本月、上月、近 90 天，或自定义起止日，最长 180 天
 - REQ-DASH-001：各指标口径见 §3 与 §8.9 `API-DASH-001` 表下说明
@@ -3177,7 +3183,7 @@ flowchart LR
 | `ENT-OwnershipTransfer` | 所有权转让 | 待对方确认 |
 | `ENT-PlatformApp` | 平台应用 | 每商户每平台一个；密钥加密存储、只写不读 |
 | `ENT-ConnectDraft` | 接入草稿 | 每商户每平台一个 |
-| `ENT-Shop` | 店铺 | token 加密存储；能力表；授权到期 |
+| `ENT-Shop` | 店铺 | token 加密存储；能力表；授权到期；平台口径指标存 `metrics`（jsonb，四个窗口各一份，Shopee 含店铺表现 `kpis`，TikTok 含转化率与客服成交额） |
 | `ENT-ShopReception` | 店铺接待模式 | 工作时间内 / 外两个模式，是否让 AI 读图片和卡片 |
 | `ENT-AssistRequest` | 远程协助单 | 只记录 |
 | `ENT-InboundEvent` | 入站事件 | 幂等键 + 原始载荷 |
@@ -4466,6 +4472,8 @@ Agent 运行视图（`API-KB-039`）：
 | `API-BILL-009` | `POST /api/v1/billing/sales-leads` | REQ-BILL-002 | `{ contactName, contact, note? }` | 201 | — | 幂等键 |
 
 - `API-DASH-001` 的比率与首响按 §3「指标口径补充」计算
+- `platformMetrics[]` 每店一行：Shopee 行另含 `nonResponded`、`rating`（账户健康总评 1–4）与 `kpis`，键为 `shopRating`、`lateShipmentRate`、`cancellationRate`、`returnRefundRate`、`nonFulfillmentRate`、`customerSatisfaction`、`listingViolations`，每项 `{ value, target, comparator, unit, met }`；TikTok 行另含 `conversionRate`、`csGuidedGmv`、`currency`
+- `API-SHOP-008` 的 `metrics` 与上一条同一份存档，字段相同
 - 预设按商户时区切日：近 N 天含今天，本周从周一起，本月从 1 日到今天，上月整月
 - `kpis.firstReplyAvgSec` 是首响样本的算术平均，`firstReplySamples` 是样本数
 - `issues.views` 的 `all` 统计有买家发言的段，`handoff` 统计转人工的 AI 接待段
@@ -7488,6 +7496,7 @@ sequenceDiagram
 - 管理员的 AI 做了什么另加本月价值摘要（AI 接待段数与占比、节省人工时长），不做上线前基线对比
 - 成员可从本角色可见指标里增删「我的指标」显示项，选择存浏览器 localStorage、不进服务器
 - 组长与管理员在今日看板打开考核目标线设置，按平台维护人工首响上限与 12 小时回复率下限
+- 看板 Shopee、TikTok 两张平台口径表下面是整行宽的「Shopee · 店铺表现」：每店一行七列，每格写当期值和「目标 < 10%」，低于目标的标警示色，标题行写几项低于目标；TikTok 表加转化、客服成交两列
 - 数据页原看板当前只完成改名；8 个页签排第二批待实现（概览、会话与回复、平台口径、AI 接待、问题、知识、人员、工单）
 - 数据页当前页签写进 `?tab=`，时间范围、单店筛选 `&shopId=` 与 CSV 导出对全部页签生效
 - 现有看板面板原样迁入对应页签，质检与价值报告页签本轮不出现、不放假数
