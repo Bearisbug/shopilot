@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-21 | v1.95 | FLOW-AI-DRAFT、FLOW-AI-GENERATE、REQ-AI-004、REQ-RCP-001、ENT-ShopReception、API-RCP-001、API-RCP-002、API-MOCK-004、API-MOCK-008、PAGE-RECEPTION | 每家店可开「AI 读图片和卡片」：只发商品卡、订单卡、图片先等 90 秒再由 AI 出稿，表情不处理，视频照旧转人工 | 功能 |
 | 2026-12-21 | v1.94 | PAGE-ASSIST | 助手回答改用 Streamdown 渲染：加引用块、可复制的代码块、嵌套列表，流式时半截标记先压住 | 界面 |
 | 2026-12-21 | v1.93 | REQ-OPS-002、PAGE-VOC | 买家之声详情加第一步建议，产品详情带功能、需求与竞品，纠错可撤销，页上写出推送规则 | 界面 |
 | 2026-12-21 | v1.92 | REQ-ASSIST-001、ENT-AssistantAttachment、API-ASSIST-001、API-ASSIST-003、API-ASSIST-004、API-ASSIST-007、API-ASSIST-008、API-ASSIST-009、PAGE-ASSIST | 助手能附图片和文件，图片交给模型看、文件提取文字；按钮、标题与头像换成线性标志 | 功能 |
@@ -1210,6 +1211,9 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 并发 | 买家 6 秒内又发了消息 | 等最后一条到达满 6 秒再出稿，只出一份，按最后一条出 | 竞态「买家连发多条消息」；场景「买家连发时按最后一条出稿」 | TC-AI-031 |
+| 边界 | 店铺开了「AI 读图片和卡片」，买家最后一条是商品卡、订单卡或没配文字的图片 | 等最后一条到达满 90 秒再出稿，期间不发消息、不转人工 | 字段 shop_reception.read_non_text；场景「只发商品卡时等 90 秒再出稿」 | TC-AI-037 |
+| 并发 | 等 90 秒期间买家补了文字 | 文字到达满 6 秒就按文字出稿，只出一份 | 竞态「等买家补文字期间又来消息」；场景「商品卡后补文字按文字出稿」 | TC-AI-036 |
+| 边界 | 开关开着，买家最后一条是表情 | 不出稿、不转人工；表情之前还有没回的消息时按那条出稿 | 字段 shop_reception.read_non_text；场景「买家只发表情时等下一句」 | TC-AI-039 |
 | 边界 | 影子模式，本段还没有影子回复，买家又发来文字 | 照常排出稿任务，按这句文字出影子回复 | 迁移 ENT-Draft [*]→shadow；场景「影子模式开段不是文字时按第一句文字出稿」 | TC-AI-034 |
 | 边界 | 影子模式，本段已有影子回复，买家又发来消息 | 不再出影子回复 | 迁移 ENT-Draft [*]→shadow | TC-AI-034 |
 
@@ -1217,7 +1221,11 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 辅助或自动模式，买家最后一条不是文字 | 转人工，原因「非文本消息」 | 迁移 ENT-Conversation bot→awaiting_human；场景「转人工条件」；§15 非文本或命中关键词时不占用量 | TC-AI-018 |
+| 失败 | 辅助或自动模式，买家最后一条不是文字，店铺没开「AI 读图片和卡片」 | 转人工，原因「非文本消息」 | 迁移 ENT-Conversation bot→awaiting_human；场景「转人工条件」；§15 非文本或命中关键词时不占用量 | TC-AI-018、TC-AI-041 |
+| 失败 | 开关开着，买家最后一条是视频、退货卡、物流卡、优惠券卡或其他类型 | 停手 6 秒后转人工，原因「非文本消息」 | 迁移 ENT-Conversation bot→awaiting_human；场景「开了读图片和卡片时视频仍转人工」；§15 非文本或命中关键词时不占用量 | TC-AI-040 |
+| 边界 | 开关开着，等满 90 秒仍只有商品卡或订单卡 | 把商品名与价格、订单号与状态转成一句文字说明，交给模型出稿 | 字段 shop_reception.read_non_text；场景「只发商品卡时等 90 秒再出稿」 | TC-AI-037 |
+| 边界 | 开关开着，等满 90 秒仍只有图片 | 把图片取回来交给模型看，出稿 | 字段 message.payload；场景「只发图片时交给模型看图」 | TC-AI-038 |
+| 失败 | 卡上的商品名或订单查不到，图片取不回来或超过 10 MB，或当前模型不收图片 | 转人工，原因「非文本消息」 | 迁移 ENT-Conversation bot→awaiting_human；§12 非文字消息的处理；§15 非文本或命中关键词时不占用量 | 不测：代码仓 draft-nontext.test.ts 覆盖 |
 | 边界 | 影子模式，买家最后一条不是文字 | 这次不出影子回复，不计用量，不检索 | 迁移 ENT-Draft [*]→shadow；场景「影子模式下买家只发图片时不出稿」 | TC-AI-032 |
 | 失败 | 消息命中转人工关键词 | 转人工，自动模式先发一句安抚 | 迁移 ENT-Conversation bot→awaiting_human；场景「转人工条件」；§15 非文本或命中关键词时不占用量 | TC-AI-015 |
 
@@ -1273,7 +1281,7 @@
 | 步骤 | 位置 |
 | --- | --- |
 | S1 | `src/server/conversations/ingest.ts#enqueueDraft`；`src/server/conversations/ingest.ts#ingestMessage` |
-| S2–S3 | `src/server/ai/draft.ts#generateDraft`；`src/server/conversations/hours.ts#hitKeyword`；`src/server/billing/usage.ts#reserveDraft` |
+| S2–S3 | `src/server/ai/draft.ts#generateDraft`；`src/server/ai/non-text.ts#cardText`；`src/server/ai/non-text.ts#buyerImage`；`src/server/conversations/hours.ts#hitKeyword`；`src/server/billing/usage.ts#reserveDraft` |
 | S4–S6 | `src/server/knowledge/retrieve.ts#retrieveForDraft`；`src/server/knowledge/qa-retrieve.ts#retrieveQa`；`src/server/products/dictionary.ts#identifyProducts` |
 
 ### FLOW-AI-GENERATE · AI 生成草稿
@@ -1305,6 +1313,7 @@
 | 边界 | 命中的问答有本次回复语言的版本 | 交给模型的问答回复改用该语言版本，没有则用主回复由模型翻译 | 字段 knowledge_qa.answer_variants；RULE-KB-004 | 无用例 |
 | 边界 | 买家先和 Shopee 商店 AI 助手聊过再转人工 | 常见问题记录展开成逐条发言交给模型，还在拉取的最多等 4 秒 | 字段 message.payload；场景「出稿看到常见问题记录里的买家原话」；§15 出稿与飞书构卡前最多等 4 秒 | TC-AI-035 |
 | 边界 | 常见问题记录没拉到 | 告诉模型买家聊过但记录没取到，照常出稿 | 字段 message.payload；场景「常见问题记录拉不到」 | 无用例 |
+| 边界 | 店铺开了「AI 读图片和卡片」，上一条我方回复之后买家发过商品卡、订单卡或图片 | 卡片的文字说明写进对话，图片最多 3 张随请求交给模型，护栏后面加一段补充规则 | 字段 shop_reception.read_non_text；§12 非文字消息的处理 | TC-AI-036、TC-AI-038 |
 
 ##### S2 请 DeepSeek 出稿
 
@@ -2779,6 +2788,8 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-AI-002：无对外 API，见 12.2、12.8
 - REQ-AI-003：草稿 24 小时未处置过期；新买家消息到达时旧草稿作废并重新出稿，发送失败转人工。发送草稿、手工回复或忽略尚未结束时，同一会话不能再发送、修改或忽略草稿，仍能继续写下一句。切走再回来也一样。发送结果未知时，同一成员手动重试原草稿沿用原发送编号。
 - REQ-AI-004：转人工条件是命中关键词、置信度低于阈值、非文本消息、模型出错或超时、发送失败、买家要求人工、用量上限
+- REQ-AI-004：店铺开了「AI 读图片和卡片」（`shop_reception.read_non_text`，默认关）时，买家只发商品卡、订单卡或图片不再直接转人工：先等 90 秒，买家补了文字按文字出稿，没补就结合卡片或图片出稿；表情不出稿也不转人工；视频、退货卡、物流卡、优惠券卡与其他类型仍转人工。规则见 12.3「非文字消息的处理」。影子模式不受开关影响
+- REQ-AI-004：等待中的会话仍由 AI 接待，不算转人工；转人工原因的枚举不变，质检与看板口径不变
 - REQ-AI-004：无对外 API，见 11.1 `handoff`、12.3
 - REQ-AI-005：影子回复同样计 1 次；跨过提醒阈值按渠道提醒一次
 - REQ-AI-005：超量策略为「停止」时跳过出稿，转人工原因记「用量上限」
@@ -3166,7 +3177,7 @@ flowchart LR
 | `ENT-PlatformApp` | 平台应用 | 每商户每平台一个；密钥加密存储、只写不读 |
 | `ENT-ConnectDraft` | 接入草稿 | 每商户每平台一个 |
 | `ENT-Shop` | 店铺 | token 加密存储；能力表；授权到期 |
-| `ENT-ShopReception` | 店铺接待模式 | 工作时间内 / 外两个模式 |
+| `ENT-ShopReception` | 店铺接待模式 | 工作时间内 / 外两个模式，是否让 AI 读图片和卡片 |
 | `ENT-AssistRequest` | 远程协助单 | 只记录 |
 | `ENT-InboundEvent` | 入站事件 | 幂等键 + 原始载荷 |
 | `ENT-Conversation` | 会话 | 接待状态、处理人、版本号 |
@@ -3349,6 +3360,7 @@ erDiagram
     uuid shop_id PK
     text mode_in_hours
     text mode_off_hours
+    boolean read_non_text
   }
   ASSIST_REQUEST {
     uuid id PK
@@ -4284,8 +4296,8 @@ erDiagram
 
 | ID | 方法 路径 | 实现 | 请求 | 响应 | 特有错误 | 幂等 / 缓存 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `API-RCP-001` | `GET /api/v1/reception` | REQ-RCP-001、REQ-RCP-002、REQ-RCP-003 | — | `{ shops[{ shopId, name, platform, market, modeInHours, modeOffHours, autoAllowed, autoBlockedReason? }], hours{ timezone, schedule, holidays }, handoff{ keywords, confidenceThreshold, unclaimedRemindMinutes, responseSlaMinutes }, prompts{ brandVoice, stages{ presale, insale, aftersale }{ text, isDefault, versions[] }, unknownStageText, guardrails } }` | — | no-store |
-| `API-RCP-002` | `PUT /api/v1/reception/modes` | REQ-RCP-001 | `{ shops[{ shopId, modeInHours, modeOffHours }] }` | 200 | 409 `/errors/not-allowed`（Shopee 店选 auto） | 幂等 |
+| `API-RCP-001` | `GET /api/v1/reception` | REQ-RCP-001、REQ-RCP-002、REQ-RCP-003 | — | `{ shops[{ shopId, name, platform, market, modeInHours, modeOffHours, readNonText, autoAllowed, autoBlockedReason? }], hours{ timezone, schedule, holidays }, handoff{ keywords, confidenceThreshold, unclaimedRemindMinutes, responseSlaMinutes }, prompts{ brandVoice, stages{ presale, insale, aftersale }{ text, isDefault, versions[] }, unknownStageText, guardrails } }` | — | no-store |
+| `API-RCP-002` | `PUT /api/v1/reception/modes` | REQ-RCP-001、REQ-AI-004 | `{ shops[{ shopId, modeInHours, modeOffHours, readNonText? }] }`（`readNonText` 不带时保持原值） | 200 | 409 `/errors/not-allowed`（Shopee 店选 auto） | 幂等 |
 | `API-RCP-003` | `PUT /api/v1/reception/hours` | REQ-RCP-002 | `{ timezone, schedule{ mon..sun: { on, start, end } }, holidays[date], keywords[≤30], confidenceThreshold(0.5..0.95), unclaimedRemindMinutes: 5\|10\|15\|null, responseSlaMinutes }` | 200 | — | 幂等 |
 | `API-RCP-004` | `PUT /api/v1/reception/prompts` | REQ-RCP-003 | `{ brandVoice?, stages?{ presale?, insale?, aftersale? } }`（每段 ≤ 6,000 字） | 200 | — | 幂等 |
 | `API-RCP-005` | `POST /api/v1/reception/prompts/{stage}/reset` | REQ-RCP-003 | — | 200 | — | 幂等 |
@@ -4535,11 +4547,11 @@ Agent 运行视图（`API-KB-039`）：
 | `API-MOCK-001` | Shopee `/api/v2/...` | REQ-MOCK-001 | `public/get_shops_by_partner`、`shop/auth_partner`（授权页）、`shop/cancel_auth_partner`、`auth/token/get`、`auth/access_token/get`、`push/get_app_push_config`、`push/set_app_push_config`、`shop/get_shop_info`、`sellerchat/get_conversation_list`、`sellerchat/get_one_conversation`、`sellerchat/get_message`、`sellerchat/get_unread_conversation_count`、`sellerchat/send_message`、`sellerchat/upload_image`、`order/get_order_list`、`order/get_order_detail`、`order/cancel_order`、`order/handle_buyer_cancellation`、`logistics/get_tracking_info`、`returns/get_return_list`、`returns/get_return_detail`、`returns/confirm`、`returns/dispute`、`account_health/get_shop_performance` |
 | `API-MOCK-002` | TikTok `/...` | REQ-MOCK-001 | `open/authorize`（授权页）、`api/v2/token/get`、`api/v2/token/refresh`、`authorization/202309/shops`、`customer_service/202309/conversations`、`customer_service/202309/conversations/{id}/messages`（GET）、`customer_service/202606/conversations/{id}/messages`（POST 发送）、`customer_service/202309/conversations/{id}/messages`（POST 发视频，`vid` 不是本店上传的报 45101001）、`open/202512/file/init` 与 `file/v1/upload`（大文件分块上传，分块 PUT 不签名）、`customer_service/202309/images/upload`、`customer_service/202605/conversations/{id}/sessions/{sid}/end`、`customer_service/202309/agents/settings`（GET / PUT）、`customer_service/202407/performance`、`order/202309/orders/search`、`order/202507/orders`、`fulfillment/202309/orders/{id}/tracking`、`return_refund/202602/cancellations`（卖家取消订单）、`return_refund/202602/cancellations/search`、`return_refund/202309/cancellations/{id}/approve`、`return_refund/202309/cancellations/{id}/reject`、`return_refund/202602/returns/search`、`return_refund/202309/returns/{id}/approve`、`return_refund/202606/returns/{id}/reject`、`return_refund/202309/returns/{id}/records`、`return_refund/202309/reject_reasons`、`promotion/202406/coupons/search`、`event/202309/webhooks`（GET / PUT）；退货或退款批准到 `RETURN_OR_REFUND_REQUEST_SUCCESS` 后，模拟平台紧接着打款转 `_COMPLETE`，两次状态各推一次 webhook 12 |
 | `API-MOCK-003` | `GET /mock/shopee/{region}/api/v2/shop/auth_partner`、`GET /mock/shopee/{region}/api/v2/shop/cancel_auth_partner`、`GET /mock/tiktok/auth/open/authorize`；提交 `POST /mock/auth-submit/{shopee-authorize\|shopee-cancel\|tiktok-authorize}` | REQ-MOCK-001 | 模拟平台授权页，路径与真实平台相同：列出该应用可授权的店（Shopee 主账号下多店，可逐店取消勾选；TikTok 按 `shop_region`），点「授权」后 303 整页跳回 `API-SHOP-005` 并带 code；可选「模拟子账号授权」「模拟拒绝」（Shopee 回跳 `?error=access_denied`，TikTok `?error=auth_denied&state`）；授权链接时间戳超过 5 分钟拒绝打开；对已授权的店再授权只更新授权时间，旧 token 在 Shopilot 用新 code 换 token 时才作废 |
-| `API-MOCK-004` | `POST /api/mock/sim/{action}` | REQ-MOCK-002 | 模拟器动作：`buyer_message`、`buyer_image`、`buyer_order_card`、`buyer_product_card`、`create_order`、`advance_order`（UNPAID → … → COMPLETED / 各平台枚举）、`request_cancel`、`request_return`、`buyer_ship_return`、`platform_arbitrate`、`expire_auth`、`deauthorize`、`create_buyer`（新买家，首条消息后会话才出现）、`resend_push`、`seller_backend_reply`（Shopee 卖家在卖家中心回复：消息只进平台会话、不推送，随后推 code 10 通知 `mark_as_replied`；不带正文只推通知；`auto` 为真时消息时刻取最近一条买家消息的时刻，模拟店铺自动回复）；每个动作改模拟数据并按平台格式签名推送到已配置回调 |
+| `API-MOCK-004` | `POST /api/mock/sim/{action}` | REQ-MOCK-002 | 模拟器动作：`buyer_message`、`buyer_image`、`buyer_order_card`、`buyer_product_card`、`buyer_sticker`（买家发表情）、`buyer_video`（买家发视频，只有封面、播不了）、`create_order`、`advance_order`（UNPAID → … → COMPLETED / 各平台枚举）、`request_cancel`、`request_return`、`buyer_ship_return`、`platform_arbitrate`、`expire_auth`、`deauthorize`、`create_buyer`（新买家，首条消息后会话才出现）、`resend_push`、`seller_backend_reply`（Shopee 卖家在卖家中心回复：消息只进平台会话、不推送，随后推 code 10 通知 `mark_as_replied`；不带正文只推通知；`auto` 为真时消息时刻取最近一条买家消息的时刻，模拟店铺自动回复）；每个动作改模拟数据并按平台格式签名推送到已配置回调 |
 | `API-MOCK-005` | `GET /api/mock/sim/state` | REQ-MOCK-002 | 模拟器读数：店铺、买家会话（含卖家发出的消息与卡片）、订单、售后单、推送日志 |
 | `API-MOCK-006` | `GET /api/dev/outbox`、`POST /api/dev/outbox/{id}/bounce`、`GET /api/dev/outbox/{id}/attachments/{fileId}` | REQ-MOCK-003 | 发件箱列表与正文（`?to=` 按收件人筛选）、标记退信（发票邮件转 11.9 bounce）、下载附件；只在 `MOCK_PLATFORM=1` 时可用 |
 | `API-MOCK-007` | `GET/PUT /api/mock/sim/faults` | REQ-MOCK-002 | 故障注入：`{ platform, shopId, category: send_message\|order_read\|after_sale_write, mode: once\|sticky\|off, kind: error\|timeout }`；error 返回平台 5xx（Shopee `error_server`、TikTok 36009003），timeout 延迟 12 秒后照常响应 |
-| `API-MOCK-008` | `GET/PUT /api/dev/ai-stub` | REQ-MOCK-002 | AI 替身（`AI_MODE=stub`）：`next: normal\|low_confidence\|handoff\|invalid_json\|timeout\|insufficient`、`sticky`（否则用一次回到 normal）；请求带资料片段时 normal 回复在 `used_sources` 里引用第 1 段，`insufficient` 返回 `insufficient = true`、`confidence 0.9`；改写请求一律返回买家原话、不受 `next` 影响、不记入 `lastRequest`；GET 另返回各选项的回复 JSON 与 `lastRequest`（最近一次出稿请求的 system 与 messages） |
+| `API-MOCK-008` | `GET/PUT /api/dev/ai-stub` | REQ-MOCK-002 | AI 替身（`AI_MODE=stub`）：`next: normal\|low_confidence\|handoff\|invalid_json\|timeout\|insufficient`、`sticky`（否则用一次回到 normal）；请求带资料片段时 normal 回复在 `used_sources` 里引用第 1 段，`insufficient` 返回 `insufficient = true`、`confidence 0.9`；改写请求一律返回买家原话、不受 `next` 影响、不记入 `lastRequest`；GET 另返回各选项的回复 JSON 与 `lastRequest`（最近一次出稿请求的 system 与 messages，带图片时另有 `images` 张数）；出稿请求带图片时 normal 回复末尾加「（替身看了 N 张图片）」 |
 | `API-MOCK-009` | `POST /mock/erp/{path}` | REQ-MOCK-001 | 模拟商户自有系统的推送接收端，任何请求都回 200；把模拟应用的回调改到「别处」时用它，平台发的测试推送才能通过 |
 | `API-MOCK-010` | `GET/PUT /api/dev/knowledge-stub` | REQ-MOCK-002 | 检索替身（`KNOWLEDGE_MODE=stub`）：只管入库（文本类按 1,500 字切块、其余格式「替身解析：<文件名>」、上传即报索引完成）；`next: normal\|ingest_error`、`sticky`（否则用一次回到 normal）；GET 只返回 `next` 与 `sticky`，没有 `lastQuery`。出稿检索在本机与测试里照常查库，向量用替身向量（`embed.ts`：按字与相邻两字哈希到 1024 维，字面相近的文本向量也近，不出网） |
 | `API-MOCK-011` | `GET /api/dev/feishu`；页面 `/dev/outbox?tab=feishu` | REQ-MOCK-004 | 飞书投递记录（最近 100 条，最多 500）：卡种、状态、目标群、尝试次数、`message_id`、是否替身、失败原因与卡片 JSON；替身上传的图片 key 带着原图地址（上传的是图片字节时带 data URL），接口另返回 `images{ key: url }` 供页面显示；只在 `MOCK_PLATFORM=1` 时可用 |
@@ -5039,6 +5051,7 @@ Agent 运行视图（`API-KB-039`）：
 | 最近入站 | `lastInboundAt` | `shop.last_inbound_at` | timestamptz | 否 | — | — | — |
 | 回补状态 | `backfill` | `shop.backfill` | jsonb | 是 | `{ state: pending\|running\|done\|failed, conversations: int, orders: int, error? }` | — | — |
 | 接待模式 | `modeInHours` / `modeOffHours` | `shop_reception.mode_in_hours` / `mode_off_hours` | enum | 是 | `off` / `shadow` / `assist` / `auto`；Shopee 店不得为 `auto` | — | — |
+| AI 读图片和卡片 | `readNonText` | `shop_reception.read_non_text` | boolean | 是 | 默认 `false`；只对 `assist`、`auto` 起作用，见 REQ-AI-004 | — | — |
 | 协助单联系方式 | `contact` | `assist_request.contact` | text | 是 | — | — | 高 |
 | 入站事件幂等键 | — | `inbound_event.external_event_id` | text | 是 | 与 `platform_app_id` 联合唯一，规则见 `API-HOOK-001`、`API-HOOK-002` | — | — |
 | 入站事件类型 | — | `inbound_event.event_type` | text | 是 | `shopee:10`、`tiktok:14` 等「平台:代码」 | — | — |
@@ -6351,10 +6364,10 @@ sequenceDiagram
   API->>DB: 验签，幂等写 inbound_event
   API-->>MP: 200
   W->>DB: inbound.process：会话在 bot，当前模式 auto
-  alt 消息命中转人工关键词或不是文本
+  alt 消息命中转人工关键词，或不是文本且不归 AI 读
     W->>MP: 发安抚句（Send Message TEXT）
     W->>DB: 11.1 handoff(keyword / non_text)
-  else 正常文本
+  else 正常文本，或等满 90 秒的商品卡、订单卡、图片
     W->>DS: 出稿
     alt confidence ≥ 阈值 且 handoff=false
       W->>MP: Send Message（202606）
@@ -6370,6 +6383,23 @@ sequenceDiagram
 ```
 
 Shopee 店不进入本流程：`API-RCP-002` 拒绝 Shopee 店设 auto（REQ-RCP-001）。
+
+非文字消息的处理（REQ-AI-004，辅助与自动模式；影子模式最后一条不是文字不出影子回复，不受开关影响）：
+
+- 店铺没开「AI 读图片和卡片」：买家停手 6 秒时最后一条不是文字，一律转人工，原因 `non_text`。
+- 店铺开了以后，按买家最后一条的类型处理：
+
+| 最后一条 | 处理 |
+| --- | --- |
+| 商品卡、订单卡、没配文字的图片 | 等这条到达满 90 秒（`NON_TEXT_QUIET_MS`，在 `src/contracts/reception.ts`）。期间不发消息、不转人工，会话仍由 AI 接待；买家补了文字，文字到达满 6 秒就按文字出稿。等完仍没有文字，按下面两行出稿 |
+| 商品卡、订单卡（等完） | 转成一句文字说明交给模型：商品卡带商品名与价格区间（取商品信息缓存，没有时当场取，最多等 5 秒），订单卡带订单号、状态、下单时间、金额、商品、最晚发货、运单与最新物流（取本店订单）。商品名取不到或订单不在本店订单里，转人工 `non_text` |
+| 图片（等完，或图片自带文字） | 按消息里的图片地址取回来（8 秒超时，只收 JPEG、PNG、WebP、GIF，不超过 10 MB），转成 data URL 随请求交给模型。取不回来，或 `DEEPSEEK_MODEL` 不是收图片的模型（只有 `deepseek-flash` 收），转人工 `non_text`。图片自带文字时不等 90 秒 |
+| 表情 | 不出稿、不转人工。表情之前、上一条我方回复之后还有没回的买家消息时，按那条出稿（等待时间从表情到达算起）；没有就等买家下一句 |
+| 视频、退货卡、物流卡、优惠券卡、其他 | 停手 6 秒后转人工 `non_text`。退货卡与物流卡 Shopee 推送里不带订单号，优惠券没有本地数据，近 28 天 OBSBOT 也没有由这三种卡触发的转人工，先不接 |
+
+- 买家补了文字按文字出稿时，上一条我方回复之后买家发的商品卡、订单卡（最多 3 张）同样补成文字说明写进对话，图片（连触发那张最多 3 张）一起交给模型；这些图片取不回来时照常按文字出稿。
+- 用到卡片说明或图片的出稿，提示词在护栏之后、回复语言之前加一段补充规则（`NON_TEXT_RULES`）：方括号开头的是卡片或图片的说明；只发商品卡时确认是哪件商品并问买家想了解什么；只发订单卡时说明订单状态与物流；图片看不清或涉及破损、故障、错发漏发时转人工。模型照常给置信度，低于阈值按 `low_confidence` 转人工。
+- 一条买家消息只出一次稿；每张图片最多计 1,024 个输入 token。
 
 ### 12.4 TikTok 退货：自动建单 → 同意退货 → 推进（REQ-TKT-001、REQ-ORD-005、REQ-TKT-004）
 
@@ -7113,7 +7143,7 @@ sequenceDiagram
 | `PAGE-VOC` | `/voc`，视图 `?view=explore \| follow`（缺省本周），详情 `&d=` 或 `&item=`，原话 `&ev=1`，单段 `&seg=` | 管理员、组长 | `API-VOC-001` 至 `API-VOC-010`、`API-VOC-020`、`API-VOC-023` 至 `API-VOC-039`、`API-CONV-018` | 区块顺序见表下「买家之声页」；组长没分配店铺时显示专门空状态 |
 | `PAGE-VOC-SHARE` | `/voc-share/<token>` | 公开，持有效链接 | — | 链接不存在、分享已停止时只说明原因 |
 | `PAGE-QUALITY` | `/quality`（`?tab=review \| hits \| overview \| mine \| rules`、`&view=`、`&weeks=`、`&sample=`） | 管理员、组长；员工只有「我的质检」 | `API-QA-001`、`API-QA-002`、`API-QA-003`、`API-QA-004`、`API-QA-005`、`API-QA-006`、`API-QA-007`、`API-QA-008`、`API-QA-009`、`API-QA-010`、`API-QA-011`、`API-QA-012`、`API-QA-013`、`API-QA-014`、`API-QA-015`、`API-QA-016` | 页签带待复核数与未关闭命中数；还没抽到、都复核完、本周没有命中各有空态；命中卡片可展开原文；概览样本不足时「AI 对人工」写区间重叠、分不出高低；员工的命中卡给「觉得判错了？告诉组长」 |
-| `PAGE-RECEPTION` | `/reception` | 管理员 | `API-RCP-001`、`API-RCP-002` | Shopee 店 auto 置灰附原因 |
+| `PAGE-RECEPTION` | `/reception` | 管理员 | `API-RCP-001`、`API-RCP-002` | Shopee 店 auto 置灰附原因；每家店一行，行尾是「AI 读图片和卡片」开关（默认关），表下写明开关的作用，改了和模式一起保存 |
 | `PAGE-RECEPTION-HOURS` | `/reception/hours` | 管理员 | `API-RCP-001`、`API-RCP-003` | 关键词满 30 个 |
 | `PAGE-RECEPTION-PROMPTS` | `/reception/prompts` | 管理员 | `API-RCP-001`、`API-RCP-004`、`API-RCP-005` | 护栏只读；快捷回复一节只写「快捷回复在知识库里维护」，链接到 `/knowledge?tab=quick` |
 | `PAGE-RECEPTION-TICKETS` | `/reception/tickets` | 管理员 | `API-RCP-006`、`API-RCP-007` | 平台类时限只读 |
@@ -7796,6 +7826,7 @@ flowchart LR
 | 两人同时认领同一会话 | `API-CONV-004` × 2 或 `API-CONV-007`（认领并发送）× 2 | 先到者 200；后到者 409 `/errors/conflict`，附处理人 | `UPDATE conversation SET claimed_by=… WHERE id=? AND handling_state IN ('bot','awaiting_human') AND version=?`，影响行数 0 即冲突 |
 | 双击发送 | `API-CONV-007` × 2 同 `clientRequestId` | 只发一次；第二次返回首次结果 | 唯一索引 `(conversation_id, client_request_id)` |
 | 两人同时处置同一草稿 | `API-CONV-007`（带 `draftId`）× 2 | 一人成功；另一人 409 | `UPDATE draft … WHERE status='generated'` |
+| 等买家补文字期间又来消息 | `inbound.process` 与等 90 秒中的 `draft.generate` | 买家补了文字，文字到达满 6 秒就按文字出稿；一条消息只出一次稿 | 等待期间出稿任务每 6 秒重排一次（同一 `singletonKey`），新消息的投递并入排队中的那个，下一次执行按最新一条重新判断要等多久；同一条触发消息已有草稿时不再出 |
 | 买家连发多条消息 | `inbound.process` × n 与 `draft.generate` | 只出一份稿，按买家停手时的最后一条出 | 出稿任务延后 6 秒执行；`singletonKey = conversation_id`，队列策略同一键最多一个排队、一个执行中，排队期间的投递并入排队中的那个；执行时最后一条买家消息到达不满 6 秒就按剩余时间重排 |
 | 草稿生成期间买家又发消息 | `draft.generate` 与 `inbound.process` | 旧触发消息生成的草稿落库即标 `superseded`，再按最新消息出稿 | 保存草稿前比对 `trigger_message_id` 是否仍为会话最新买家消息；同会话出稿任务 `singletonKey = conversation_id` |
 | 同一会话短时间内多条 `mark_as_replied` 通知 | `inbound.refetch` × n | 排队中的补拉只有一个，后到的通知并进去；执行中再来通知最多再排一个 | `singletonKey = 店铺:会话`，队列策略同一键最多一个排队、一个执行中；入库靠唯一索引 `(conversation_id, external_message_id)` 去重 |
@@ -8667,8 +8698,38 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 买家先收到一句安抚，会话进入待认领，原因为 keyword，负责成员收到通知
   Given 置信度阈值 0.6，替身返回 confidence 0.4
   Then 不发送，转人工原因为 low_confidence
+  Given 店铺没开「AI 读图片和卡片」
   When 买家发一张图片
   Then 转人工原因为 non_text
+
+场景: 商品卡后补文字按文字出稿 (REQ-AI-004)
+  Given 店铺是辅助模式，开了「AI 读图片和卡片」
+  When 买家发一张商品卡，30 秒后补一句「这款能连 Mac 吗」
+  Then 文字到达 6 秒后生成一份草稿，触发消息是那句文字，对话里的商品卡带着商品名与价格
+  And 商品卡到达满 90 秒后不再生成第二份
+
+场景: 只发商品卡时等 90 秒再出稿 (REQ-AI-004)
+  Given 店铺是自动模式，开了「AI 读图片和卡片」
+  When 买家只发一张商品卡
+  Then 90 秒内不发任何消息，会话仍由 AI 接待
+  And 满 90 秒后按商品卡出稿，置信度达标就发出，低于阈值转人工原因为 low_confidence
+
+场景: 只发图片时交给模型看图 (REQ-AI-004)
+  Given 店铺是辅助模式，开了「AI 读图片和卡片」
+  When 买家只发一张图片
+  Then 满 90 秒后出稿请求带着这张图片，生成一份草稿
+  Given 图片地址取不回来
+  Then 转人工原因为 non_text
+
+场景: 买家只发表情时等下一句 (REQ-AI-004)
+  Given 店铺开了「AI 读图片和卡片」
+  When 买家只发一个表情
+  Then 不生成草稿，不转人工，会话仍由 AI 接待
+
+场景: 开了读图片和卡片时视频仍转人工 (REQ-AI-004)
+  Given 店铺开了「AI 读图片和卡片」
+  When 买家发一段视频
+  Then 停手 6 秒后转人工，原因为 non_text
 
 场景: 额度用尽 (REQ-AI-005)
   Given 当期额度 100、已用 100、超量策略为 stop
@@ -9123,6 +9184,8 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 选项置灰并说明「Shopee 平台规则禁止 chatbot 回复，评审前不开放」；直接调接口返回 409
   When 管理员把 TikTok 店设为 off
   Then 模拟平台该店坐席接单变为 false
+  When 管理员打开 TikTok MY 的「AI 读图片和卡片」并保存
+  Then 保存成功，审计有记录，其他店的开关不变
 
 场景: 工作时间与转人工设置 (REQ-RCP-002)
   When 管理员加第 31 个转人工关键词
@@ -9725,6 +9788,7 @@ AI Search 每次调用记一行（`msg = ai-search call`）：`method`、`path`�
 - `MOCK_PLATFORM` 控制模拟平台和开发页，开发验收用 `1`，生产用 `0`，平台地址另按环境配置。
 - `KNOWLEDGE_MODE` 选择资料解析服务，`FEISHU_MODE` 决定是否真实发卡，取值见 §17 运行时配置。
 - [今日看板开关](../src/lib/home.ts)只控制导航和登录落点。
+- 「AI 读图片和卡片」按店铺放量：`shop_reception.read_non_text` 默认关，管理员在 `/reception` 逐店打开；关掉后下一条入站消息起回到「非文本一律转人工」，不用回滚代码。
 
 ## 24. 契约同步与防漂移机制
 
@@ -9791,6 +9855,7 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 | 风险 | Shopee Chat 接口文档不公开，模拟平台按 Obsbot v2 现网代码实现，字段可能不全 | 实现 | 接真实平台时 |
 | 已决 | 悬浮助手每商户每月上限保持 3,000 次（2026-12-21 试问 12 题，高峰价每题约 0.004 元，3,000 次约 13 元），上线两周后看用量再议；员工也能用 `search_knowledge` 查已发布的知识库问答。用户 2026-12-21 定 | 用户 | 已定（2026-12-21） |
 | 风险 | 悬浮助手的图片交给 `deepseek-flash` 只按官方文档接入，没有用真模型试过看图效果和费用（每张图最多计 1,024 token）；附件文件存在单机 `DATA_DIR`，多实例部署时要换共享存储 | 实现 | 上线前用真模型试 3 到 5 张截图 |
+| 风险 | 「AI 读图片和卡片」只用替身验证过排队、等待和转人工，没有用真模型试过只凭商品卡、订单卡或图片写出的回复和它给的置信度；补充规则要求模型在看不出意图时只确认并询问，真模型可能仍给低置信度而转人工 | 实现 | 开关上线前用真模型试 12 题（商品卡、订单卡、图片各 4 题），再给第一家店打开 |
 | 风险 | 悬浮助手的停止回答靠进程内的表，只对单实例有效；1440 × 900 下按钮压住会话右栏订单卡「更多」按钮约 4 px | 实现 | 多实例部署前；下一轮界面调整 |
 | 风险 | 2026-12-21 真模型试问里，买家之声中文提问对「抱怨最多的功能」连续两次没查出来：意图模型给了不在清单里的 `filters.appeal`、`filters.attitude`、`sort` 值，被校验拦下（`voc ask intent rejected`）；助手照实回答查不了 | 买家之声 | 下一轮买家之声提示词调整 |
 | 已决 | Shopee 常见问题记录（`bundle_message`）的成员能拉回：2026-10-20 生产实测 `get_message` 带 `message_id_list=[原样数字串]` 返回成员，会话分页里读不到；按此实现 REQ-CONV-013 | 实现 | 已定（v1.23） |

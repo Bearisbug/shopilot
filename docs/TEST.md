@@ -21,6 +21,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-21 | DESIGN v1.95。新增 `TC-AI-036` 至 `TC-AI-041`：店铺开了「AI 读图片和卡片」后，商品卡后补文字、只发商品卡、只发图片、只发表情、发视频，以及开关关着时只发商品卡；新增 `TC-RCP-014` 核对接待设置页的开关。§3 AI 替身补带图片时的回复与 `lastRequest.images`，补 `readon` 函数与模拟器的表情、视频动作。 | 实现会话 |
 | 2026-12-21 | DESIGN v1.93。`TC-OPS-067` 第 4、6 步核对「先确认 / 动作」，加第 7 步转人工升时的挑原话按钮；`TC-OPS-085` 加第 5、6 步核对产品详情三段和售前、竞品的汇总；`TC-OPS-002` 加纠错提示的挪动说明与撤销。 | 实现会话 |
 | 2026-12-21 | DESIGN v1.92 附件与线性标志。新增 `TC-ASSIST-008` 至 `TC-ASSIST-011`：粘贴截图、拖入表格和 PDF、历史里再看附件，超限与类型不对的提示，附件只本人能看、删对话连文件删，线性标志的亮暗与状态；`TC-ASSIST-008` 列入冒烟集。`TC-ASSIST-003` 第 4 步改成员工有「查知识库问答」。 | 实现会话 |
 | 2026-12-21 | DESIGN v1.91。新增功能域「悬浮助手」`TC-ASSIST-001` 至 `TC-ASSIST-007`：抽屉里提问不关抽屉、流式事件与历史只认本人、工具按角色和页面给、每人每天与每商户每月上限、停止生成、避开新手指南与手机全屏，以及真模型 12 题试问；`TC-ASSIST-001` 列入冒烟集。 | 实现会话 |
@@ -236,7 +237,14 @@
 - 卖家后台回复（只有 Shopee 会话）：接口 `POST $B/api/mock/sim/seller_backend_reply`，请求体 `{"conversationId":"<模拟器会话 ID>","text":"<可选>","auto":<可选 true>}`。带 `text` 时把一条卖家消息写进平台会话（`get_message` 读得到）但不推送，与真实 Shopee 一致；随后推一条 code 10 的 `mark_as_replied` 会话通知。不带 `text` 时只推通知。`auto` 为 `true` 时这条消息的时刻取该会话最近一条买家消息的时刻，模拟店铺自动回复。
 - 新建模拟买家：接口 `POST $B/api/mock/sim/create_buyer`，请求体 `{"platform":"shopee","shopId":"220001","name":"<买家名>","language":"en"}`（Demo Shopee MY 为 `220001`，Demo Shopee SG 为 `220002`），返回 `conversationId` 即模拟器会话 ID；买家发第一条消息之前，Shopilot 里还没有这个会话。
 - 问过 AI 助手后转人工（只有 Shopee 会话）：接口 `POST $B/api/mock/sim/buyer_faq_transfer`，请求体 `{"conversationId":"<模拟器会话 ID>","question":"<可选>"}`；模拟器页同名按钮。先在平台写入会话分页读不到的商店 AI 助手对话（欢迎语、推荐 3 个商品、买家提问、助手回答「Thanks for asking! Our customer service team will check this for you shortly.」，买家提问带译文「[Shopee 机翻] <提问>」），再依次推送买家的 `faq_liveagent`「Chat with shop staff」与 `bundle_message`（只带成员消息 ID）。
-- AI 替身（`AI_MODE=stub`）：模拟器页「AI 替身」面板设定下一次出稿的回复，可选「正常回复」（默认，confidence 0.85）、「低置信 0.4」、「要求转人工」、「非 JSON 文本」、「超时」；设定只作用于下一次出稿，之后回到默认；面板显示所选回复的 JSON（含 `reason`）。面板同时显示最近一次出稿请求（接口 `GET /api/dev/ai-stub` 的 `lastRequest`），用例写「最近一次请求」即指它。翻译与开票字段抽取在 stub 下返回非空的替身文本。另有「资料不足」（`insufficient = true`、confidence 0.9、`used_sources` 为空）：面板没有这一项，用接口设 `curl -s -X PUT $B/api/dev/ai-stub -H 'Content-Type: application/json' -d '{"next":"insufficient"}'`，同样只作用于下一次；其他选项也可以这样设，加 `"sticky":true` 则一直生效，用完设回 `{"next":"normal"}`。出稿请求带资料片段时，「正常回复」在 `used_sources` 里引用第 1 段；检索前的改写请求一律返回买家原话，不受设定影响，也不记入「最近一次请求」。测试问答（`API-KB-012`）与出稿共用同一个替身。
+- AI 替身（`AI_MODE=stub`）：模拟器页「AI 替身」面板设定下一次出稿的回复，可选「正常回复」（默认，confidence 0.85）、「低置信 0.4」、「要求转人工」、「非 JSON 文本」、「超时」；设定只作用于下一次出稿，之后回到默认；面板显示所选回复的 JSON（含 `reason`）。面板同时显示最近一次出稿请求（接口 `GET /api/dev/ai-stub` 的 `lastRequest`），用例写「最近一次请求」即指它。翻译与开票字段抽取在 stub 下返回非空的替身文本。另有「资料不足」（`insufficient = true`、confidence 0.9、`used_sources` 为空）：面板没有这一项，用接口设 `curl -s -X PUT $B/api/dev/ai-stub -H 'Content-Type: application/json' -d '{"next":"insufficient"}'`，同样只作用于下一次；其他选项也可以这样设，加 `"sticky":true` 则一直生效，用完设回 `{"next":"normal"}`。出稿请求带资料片段时，「正常回复」在 `used_sources` 里引用第 1 段；检索前的改写请求一律返回买家原话，不受设定影响，也不记入「最近一次请求」。出稿请求带图片时，「正常回复」末尾多一句「（替身看了 N 张图片）」，`lastRequest.images` 是图片张数。测试问答（`API-KB-012`）与出稿共用同一个替身。
+- 买家发表情、发视频：接口 `POST $B/api/mock/sim/buyer_sticker`、`POST $B/api/mock/sim/buyer_video`，请求体都是 `{"conversationId":"<模拟器会话 ID>"}`；模拟器页回复框下方的「表情」「视频」按钮。视频只有封面，在工作台里播不了。
+- 「AI 读图片和卡片」开关函数（先执行「curl 会话」、知识库 curl 函数与经验卡函数，`login owner@demo.test`）：`readon true` 打开 Demo Shopee MY 的开关，`readon false` 关掉，输出 `HTTP 200`；`st <模拟器会话 ID>` 输出会话的接待状态、转人工原因（没有时为 `-`）与草稿数，如 `bot|-|0`。
+
+```bash
+readon() { api owner@demo.test -X PUT "$B/api/v1/reception/modes" -d "{\"shops\":[{\"shopId\":\"$(q "select id from shop where name = 'Demo Shopee MY'")\",\"modeInHours\":\"assist\",\"modeOffHours\":\"assist\",\"readNonText\":$1}]}" | tail -1; }
+st() { q "select c.handling_state, coalesce(c.handoff_reason, '-'), (select count(*) from draft d where d.conversation_id = c.id) from conversation c where c.external_conversation_id = '$1'"; }
+```
 - 检索替身（`KNOWLEDGE_MODE=stub`，DESIGN `API-MOCK-010`）：只管入库——文本类资料（md、txt、csv、html）按 1,500 字切块，其余格式生成一段「替身解析：<文件名>」，上传即报索引完成。下一次入库表现用接口设：`curl -s -X PUT $B/api/dev/knowledge-stub -H 'Content-Type: application/json' -d '{"next":"<值>"}'`，值为 `normal`（默认）、`ingest_error`（入库时条目索引报 `workers_ai_timeout_error（替身）`）；默认只作用于下一次条目上传，加 `"sticky":true` 一直生效，用完设回 `{"next":"normal"}`。`curl -s $B/api/dev/knowledge-stub` 只返回 `next` 与 `sticky`。出稿检索在本机与测试里照常查库，向量用替身向量（`embed.ts`：按字与相邻两字哈希到 1024 维，字面相近的文本向量也近，不出网）。`AI_MODE=deepseek` 时调真实 DeepSeek，改 `.env` 后重启 `pnpm dev`。
 - 飞书发送替身（`FEISHU_MODE=stub`，DESIGN `API-MOCK-011`）：不连飞书，「发出」的卡片记进投递记录，在 `/dev/outbox?tab=feishu` 查看（标题、颜色、正文、图片、按钮链接与卡片 JSON），接口 `GET /api/dev/feishu`。约定：App Secret 含 `bad` 时校验失败（飞书 10014）；Webhook 地址末段含 `bad` 时签名失败（19021）；机器人所在的群固定为「Shopilot 客服群（替身）」`oc_stub_service`、「售后处理群（替身）」`oc_stub_aftersale`、「泰国站客服（替身）」`oc_stub_th`。卡片里的 AI 总结在 `AI_MODE=stub` 下固定为「AI 替身总结：买家发来新消息，正在等待客服认领。」
 - 故障注入：模拟器页「故障注入」面板（接口 `GET` / `PUT /api/mock/sim/faults`）对指定店铺设定「卖家发送消息」「订单读取」「售后写操作」下一次或持续失败：返回平台错误，或 12 秒后超时。用例写「故障注入」即指它；设了「持续」的用例在后置里清除。
@@ -3861,6 +3869,79 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 后置：无。
 
+#### `TC-AI-036` 开了「AI 读图片和卡片」：商品卡后 30 秒补文字，只按文字出一份草稿 — 对应 `REQ-AI-004` · 级别: 回归 · 执行者: 皆可
+
+前置：基线（Demo Shopee MY 为辅助模式）；按 §3 定义 `readon`、`st`；`readon true` 输出 `HTTP 200`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `newbuyer shopee 220001 nt.card.text` 记为 S；`sim buyer_product_card '{"conversationId":"<S>","itemId":"24580011002"}' \| jq -r .ok` | `true` |
+| 2 | 等 30 秒，`st <S>` | `bot\|-\|0`：还在等买家补文字，没有草稿，没有转人工 |
+| 3 | `say <S> 'Boleh simpan air sejuk 24 jam?'`，等 20 秒，`q "select d.status, m.type, m.text from draft d join message m on m.id = d.trigger_message_id join conversation c on c.id = d.conversation_id where c.external_conversation_id = '<S>'"` | 只有一行：`generated\|text\|Boleh simpan air sejuk 24 jam?` |
+| 4 | `curl -s $B/api/dev/ai-stub \| jq -r '.lastRequest.messages[-1].content \| fromjson \| .conversation[] \| select(.type == "product_card") \| .text'` | 以 `[商品卡] 买家发来本店商品：Stainless Steel Vacuum Tumbler 900ml` 开头，后面带价格 |
+| 5 | 从第 1 步发商品卡起满 100 秒后，`st <S>` | `bot\|-\|1`：商品卡满 90 秒后没有再出第二份 |
+
+后置：`readon false`。
+
+#### `TC-AI-037` 开了「AI 读图片和卡片」：只发商品卡，90 秒后按卡片出稿 — 对应 `REQ-AI-004` · 级别: 回归 · 执行者: 皆可
+
+前置：同 `TC-AI-036` 前置。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `newbuyer shopee 220001 nt.card.only` 记为 S；`sim buyer_product_card '{"conversationId":"<S>","itemId":"24580011002"}' \| jq -r .ok` | `true` |
+| 2 | 等 60 秒，`st <S>` | `bot\|-\|0` |
+| 3 | 再等 40 秒，`q "select d.status, m.type from draft d join message m on m.id = d.trigger_message_id join conversation c on c.id = d.conversation_id where c.external_conversation_id = '<S>'"` | 只有一行：`generated\|product_card` |
+| 4 | `curl -s $B/api/dev/ai-stub \| jq -r '.lastRequest.messages[-1].content \| fromjson \| .latest_buyer_message'`；`st <S>` | 第一条以 `[商品卡] 买家发来本店商品：Stainless Steel Vacuum Tumbler 900ml` 开头；第二条 `bot\|-\|1` |
+
+后置：`readon false`。
+
+#### `TC-AI-038` 开了「AI 读图片和卡片」：只发图片，图片交给模型后出稿 — 对应 `REQ-AI-004` · 级别: 回归 · 执行者: 皆可
+
+前置：同 `TC-AI-036` 前置。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `newbuyer shopee 220001 nt.image` 记为 S；`curl -s -X POST $B/api/mock/sim/buyer_image -F conversationId=<S> \| jq -r .ok` | `true` |
+| 2 | 等 100 秒，`q "select d.status, m.type, d.text like '%（替身看了 1 张图片）' from draft d join message m on m.id = d.trigger_message_id join conversation c on c.id = d.conversation_id where c.external_conversation_id = '<S>'"` | 只有一行：`generated\|image\|t` |
+| 3 | `curl -s $B/api/dev/ai-stub \| jq .lastRequest.images`；`st <S>` | `1`；`bot\|-\|1` |
+
+后置：`readon false`。
+
+#### `TC-AI-039` 开了「AI 读图片和卡片」：只发表情，不出稿也不转人工 — 对应 `REQ-AI-004` · 级别: 回归 · 执行者: 皆可
+
+前置：同 `TC-AI-036` 前置。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `newbuyer shopee 220001 nt.sticker` 记为 S；`sim buyer_sticker '{"conversationId":"<S>"}' \| jq -r .ok` | `true` |
+| 2 | 等 100 秒，`st <S>` | `bot\|-\|0` |
+| 3 | `say <S> 'Hi, ada stok?'`，等 20 秒，`q "select d.status, m.type from draft d join message m on m.id = d.trigger_message_id join conversation c on c.id = d.conversation_id where c.external_conversation_id = '<S>'"` | 只有一行：`generated\|text` |
+
+后置：`readon false`。
+
+#### `TC-AI-040` 开了「AI 读图片和卡片」：发视频仍转人工 — 对应 `REQ-AI-004` · 级别: 回归 · 执行者: 皆可
+
+前置：同 `TC-AI-036` 前置。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `newbuyer shopee 220001 nt.video` 记为 S；`sim buyer_video '{"conversationId":"<S>"}' \| jq -r .ok` | `true` |
+| 2 | 等 20 秒，`st <S>` | `awaiting_human\|non_text\|0` |
+
+后置：`readon false`。
+
+#### `TC-AI-041` 「AI 读图片和卡片」关着：只发商品卡直接转人工 — 对应 `REQ-AI-004` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；按 §3 定义 `readon`、`st`；`q "select read_non_text from shop_reception r join shop s on s.id = r.shop_id where s.name = 'Demo Shopee MY'"` 输出 `f`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `newbuyer shopee 220001 nt.off` 记为 S；`sim buyer_product_card '{"conversationId":"<S>","itemId":"24580011002"}' \| jq -r .ok` | `true` |
+| 2 | 等 20 秒，`st <S>` | `awaiting_human\|non_text\|0` |
+
+后置：无。
+
 ### 订单、售后与开票
 
 #### `TC-ORD-001` 订单镜像与会话右栏 — 对应 `REQ-ORD-001` · 级别: 回归 · 执行者: 皆可
@@ -4623,6 +4704,21 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 3 | 交替打开售前和售中的历史版本，关闭再打开 | 新打开时直接看到目标阶段的版本，退场时不显示另一个阶段。 |
 
 后置：关闭隔离窗口。
+
+#### `TC-RCP-014` 按店开关「AI 读图片和卡片」并留痕 — 对应 `REQ-RCP-001`、`REQ-AI-004` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；按 §3 定义 `q`；以 owner@demo.test 打开 `/reception`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 看「店铺模式」表 | 每家店一行，行尾有「AI 读图片和卡片」开关，都是关着的；表下有一段写明开关作用的说明，含「90 秒」 |
+| 2 | 打开 Demo Shopee MY 的开关 | 该行与页头出现「未保存」，「保存」按钮可点 |
+| 3 | 点「保存」，刷新页面 | 提示「已保存 1 家店，下一条入站消息起生效」；刷新后 Demo Shopee MY 的开关仍开着，其他店仍关着 |
+| 4 | `q "select s.name, r.read_non_text from shop_reception r join shop s on s.id = r.shop_id where s.name like 'Demo%' order by s.name"` | Demo Shopee MY 为 `t`，其余为 `f` |
+| 5 | 打开 `/settings/audit` 模块接待设置 | 有一条「打开「Demo Shopee MY」的「AI 读图片和卡片」」 |
+| 6 | 关掉 Demo Shopee MY 的开关，点「保存」 | 提示已保存；第 4 步的查询全部为 `f` |
+
+后置：无。
 
 ### 质检、买家之声与底栏
 
