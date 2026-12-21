@@ -16,7 +16,7 @@
 | CI | GitHub Actions `.github/workflows/deploy.yml`；环境契约 = 仓库根 `deploy.yaml`。部署时经 AWS OIDC 角色 `shopilot-gha-deploy`（ARN 在仓库变量 `AWS_DEPLOY_ROLE_ARN`）给本次 runner IP 临时放行安全组（仓库变量 `DEPLOY_SG_ID`）的 22 端口，结束时收回 |
 | Synco 编排 | 未挂接 |
 | 进程 | `web`（Next，容器 3000）、`worker`（pg-boss 后台任务）、`db`（PostgreSQL 17 + pgvector，预加载 pg_stat_statements，不发布宿主端口）；数据卷 `shopilot_pgdata`、`shopilot_appdata`（上传、发票、导出包，挂在 `/data`） |
-| 端口 | `127.0.0.1:3001` → web 容器 `3000`（经 Caddy 反代对外；改端口须同步 `deploy/shopilot.caddy`）。仓库根 `compose.yaml` 的 `127.0.0.1:5460` 是本机开发库，不部署 |
+| 端口 | `127.0.0.1:3001` → web 容器 `3000`（经 Caddy 反代对外；改端口须同步 `deploy/shopilot.caddy`）。仓库根 `compose.yaml` 的 `127.0.0.1:5460` 是本机开发库，不部署。`127.0.0.1:3002` 是经典版演示实例（第 8 节），经 Caddy 的 8443 对外 |
 | 域名 | `https://shopilot.live` |
 | DNS | Cloudflare（账号令牌取自 Bitwarden `CLOUDFLARE_ACCOUNT_TOKEN_RW`）· A 记录 `shopilot.live → 服务器固定 IP`，DNS only 灰云；另有飞书企业邮箱的 TXT（站点验证、SPF）与 3 条 MX |
 | 反代配置 | `/etc/caddy/sites/shopilot.caddy`（事实源 `deploy/shopilot.caddy`；主 Caddyfile 只有 `import sites/*.caddy`），证书由 Caddy 自动向 Let's Encrypt 申请与续期 |
@@ -94,6 +94,48 @@ scp -i ~/.ssh/shopilot-hk.pem deploy/compose.yaml deploy/backup.sh deploy/remote
 /srv/shopilot/remote.sh health $TAG && /srv/shopilot/remote.sh confirm $TAG || /srv/shopilot/remote.sh rollback
 ```
 
+## 8. 经典版演示实例（8443 端口）
+
+给设计师看的 12-02 版（侧边导航、暖色主题），加上 `/ui-test` 设计师测试站，地址 `https://shopilot.live:8443`，所有人可访问，响应头带 `X-Robots-Tag: noindex, nofollow`。它和生产同机运行，但库、卷、密钥、端口都分开；数据全是种子假数据，平台、AI、知识库、飞书都用替身，不配 SMTP，所以不会发信。这个实例不进 CI，也不备份，坏了直接重建。
+
+| 项 | 值 |
+| --- | --- |
+| 代码 | 分支 `classic` = `ab81885` + `/ui-test` + `deploy/classic/`，不合回 main；push 这个分支不触发部署 |
+| 目录 | `/srv/shopilot-classic/`：`compose.yaml`（事实源 `classic` 分支 `deploy/classic/compose.yaml`）、`.env`（`TAG=`）、`.env.production`（服务器上随机生成的密钥加替身配置，不含任何生产密钥）、`build/`（源码） |
+| 容器 | Compose 项目 `shopilot-classic`：`db`、`web`（`SLOT=classic`，`127.0.0.1:3002`）、`worker`；镜像 `shopilot-classic:<commit>`，卷 `shopilot-classic_pgdata`、`shopilot-classic_appdata`。生产 `remote.sh` 只清理名为 `shopilot` 的镜像，不会动这里 |
+| 反代 | `/etc/caddy/sites/shopilot-classic.caddy`（事实源 `classic` 分支 `deploy/classic/shopilot-classic.caddy`），`health_body` 断言 `"slot":"classic"`；ufw 与安全组 `shopilot-web` 放行 TCP 8443 |
+| 演示账号 | `owner@demo.test`、`admin2@demo.test`、`lead@demo.test`、`agent@demo.test`，口令见 `classic` 分支 `scripts/seed.ts` |
+
+更新代码（`classic` 分支已提交）：
+
+```bash
+# 本机
+TAG=$(git rev-parse classic)
+git archive classic | gzip | ssh -i ~/.ssh/shopilot-hk.pem deploy@shopilot.live \
+  "cd /srv/shopilot-classic && rm -rf build && mkdir build && tar -xz -C build && cp build/deploy/classic/compose.yaml . && echo TAG=$TAG > .env"
+
+# 服务器（deploy 用户）
+cd /srv/shopilot-classic && . ./.env
+docker build -t shopilot-classic:$TAG build
+docker compose run --rm migrate </dev/null && docker compose up -d --wait web worker
+curl -s http://127.0.0.1:3002/api/health   # 应含 "slot":"classic" 与新 TAG
+```
+
+确认新版正常后，用 `docker rmi shopilot-classic:<旧 TAG>` 删掉旧镜像，磁盘紧张时只留一个。经 `ssh … 'bash -s' < 脚本` 执行时，`docker compose run` 和 `docker run` 都要加 `</dev/null`，否则它们会读走标准输入里后面的脚本，执行就停在那一步。
+
+重置数据（回到种子状态）：
+
+```bash
+cd /srv/shopilot-classic && . ./.env
+docker compose down -v && docker compose up -d --wait db
+docker compose run --rm migrate </dev/null && docker compose up --no-start web worker
+umask 077 && sed 's#@db:5432/#@127.0.0.1:5432/#' .env.production > .env.seed   # 种子脚本只接受本机地址的库
+docker run --rm --network container:$(docker compose ps -q db) --env-file .env.seed -v shopilot-classic_appdata:/data shopilot-classic:$TAG node --import tsx scripts/seed.ts </dev/null
+rm -f .env.seed && docker compose up -d --wait web worker
+```
+
+停用：`docker compose down -v`，`docker rmi shopilot-classic:$TAG`，删除 `/etc/caddy/sites/shopilot-classic.caddy` 后 `systemctl reload caddy`，`ufw delete allow 8443/tcp`，再撤掉安全组的 8443 入站规则。
+
 ## 10. 变更记录
 
 | 日期 | 事件 | 记录 |
@@ -118,3 +160,4 @@ scp -i ~/.ssh/shopilot-hk.pem deploy/compose.yaml deploy/backup.sh deploy/remote
 | 2026-12-16 | 买家之声按产品统计的只读排查 | 正式版 `179b65a`。经授权仅为当前出口临时放行 SSH，使用只读事务核对订单、商品目录和产品对应关系，未读取买家原文或导出明细。查询后立即撤销临时规则，入站 22 端口原有 5 条规则逐项一致。未发布或改写业务数据。 |
 | 2026-12-16 | 卖家 SKU 按店铺关联产品 | [`5475a60` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49719275914)。731 项自动化、lint、构建与类型检查通过。切换前完成备份 `20261216-1242`。迁移 `0026` 新增关联表，未预填商户数据。Web 和 Worker 启动成功，香港时间 12:44:36 首次探测到新版。216 次公开健康探测都返回 200 且数据库正常，其中最后 25 次为新版。确认版本后已收回运行器的临时 SSH 放行。公开页见 RUN-257。应用回滚时保留新表。 |
 | 2026-12-16 | 买家之声按日期看市场，产品补充系列、类目与颜色 | [`0517eea` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/49753079527)。隔离环境通过 858 项自动化、24 项免费冒烟、售前观察期复测及 14 项专项，未调付费模型。发布前备份 `20261216-1635`，迁移 `0027` 新增三个可空字段，未补填商户数据。Web、Worker 和数据库健康。110 次外部探测中，香港时间 16:37:22 有一次未取得有效响应，16:37:29 起连续 8 次读到新版且数据库正常。确认版本后已收回临时 SSH 放行，未回滚。公开页见 RUN-264。若回滚应用，保留新增字段。 |
+| 2026-12-21 | 经典版演示实例上线 | 分支 `classic` 的 `5146b30`（`ab81885` 加 `/ui-test`），在服务器上构建镜像 `shopilot-classic:5146b30…`（约 6 分钟，2.53 GB）。构建前清理了 1 小时前的构建缓存（释放 3.8 GB）。迁移、种子共 2 个商户、11 家模拟店、25 段会话、22 个订单。`127.0.0.1:3002` 与 `https://shopilot.live:8443/api/health` 都返回 `slot: classic`、`db: ok`。演示账号登录后会话详情、替身翻译、订单镜像正常，`/ui-test` 交互正常，控制台 0 报错。容器经公网访问 8443 可达。三个容器共占内存约 355 MB。上线后磁盘剩 8.8 GB（91%），其中 `/srv/shopilot/backups` 占 46 GB。生产健康检查始终返回 `4eeb21b`、`db: ok`。临时 SSH 放行已撤，22 端口规则与操作前一致 |
