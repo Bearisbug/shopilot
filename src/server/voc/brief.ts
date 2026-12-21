@@ -1,7 +1,7 @@
 // 买家之声周简报（voc2 §7.1，API-VOC-036、037）：每周一 voc.weekly 那一轮为「全部店铺」生成并存表；组长的范围、团队版在第一次打开那一周时
 // 先存规则版、入队 voc.brief 生成 AI 版（页面轮询）；同一商户同一周最多 VOC_BRIEF.scopesPerWeek 个范围版本，超出的只给规则版。
 // 带了市场、店铺、产品、类别筛选时现算规则版，不存、不生成。AI 输出过 brief-check 才用，不过重试一次，再不过或调用失败都用规则版。
-// 事实包里的原话是遮蔽过的（发给模型、进分享网页都用它）；登录后的页面按消息编号换回原文。
+// 事实包里的原话是遮蔽过的（发给模型、进分享网页都用它）；登录后的页面按消息编号换回原文，事项的状态、负责人和跟进进度换成现在的。
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { VOC_SHARE_TO_LABEL, VOC_TEAM_LABEL, type VocShareTo, type VocShareView, type VocTeam } from "@/contracts/voc";
 import { VOC_BRIEF, type VocBrief, type VocBriefFacts, type VocBriefQuery, type VocBriefText } from "@/contracts/voc-ai";
@@ -17,6 +17,7 @@ import { briefNames, weekFacts, weeksWithData, type WeekFilter } from "./brief-f
 import { briefMessages, briefPayload } from "./brief-prompt";
 import { briefByRule } from "./brief-rule";
 import { completeWeeks, toShareView } from "./calc";
+import { followOf, liveItems } from "./items";
 import { plusDays } from "./date-period";
 import { clip } from "./quotes";
 import { vocScope, type VocScope } from "./service";
@@ -119,6 +120,12 @@ async function unmask(merchantId: string, facts: VocBriefFacts): Promise<VocBrie
   return { ...facts, top: facts.top.map((x) => ({ ...x, quotes: x.quotes.map(swap) })) };
 }
 
+/** 登录后的页面：存下的事项换成现在的状态与查看人的权限，跟进进度现查（数字仍是生成那一刻的） */
+async function live(ctx: MemberContext, scope: VocScope, facts: VocBriefFacts): Promise<VocBriefFacts> {
+  const [items, follow] = await Promise.all([liveItems(scope, facts.top.map((t) => t.item), { id: ctx.membership.id, role: ctx.membership.role }), followOf(scope, facts.team)]);
+  return { ...facts, top: facts.top.map((t) => ({ ...t, item: items.get(t.item.id) ?? t.item })), follow };
+}
+
 function shopScope(scope: VocScope, shopId: string | undefined): VocScope {
   if (!shopId) return scope;
   if (scope.shopIds !== null && !scope.shopIds.includes(shopId)) throw validation("这家店不在你负责的范围里。", { shopId: "不在范围内" });
@@ -136,14 +143,14 @@ export async function getBrief(ctx: MemberContext, q: VocBriefQuery, now = new D
     const f: WeekFilter = { market: q.market, productId: q.productId, categoryId: q.categoryId };
     const facts = await weekFacts(shopScope(scope, q.shopId), week, team, now, f);
     const text: VocBriefText = { ...briefByRule(facts), source: "rule", model: null, generatedAt: now.toISOString() };
-    return { week: { start: week, end }, weeks, facts: await unmask(scope.merchantId, facts), text, generating: false, regenerateLeft: 0, canRegenerate: false };
+    return { week: { start: week, end }, weeks, facts: await live(ctx, scope, await unmask(scope.merchantId, facts)), text, generating: false, regenerateLeft: 0, canRegenerate: false };
   }
   const row = await ensureRow(scope, week, team, now);
   const left = Math.max(0, VOC_BRIEF.regeneratePerWeek - row.regenerated);
   return {
     week: { start: week, end },
     weeks,
-    facts: await unmask(scope.merchantId, row.facts),
+    facts: await live(ctx, scope, await unmask(scope.merchantId, row.facts)),
     text: row.text,
     generating: !!row.pendingAt && now.getTime() - row.pendingAt.getTime() < PENDING_MS,
     regenerateLeft: left,

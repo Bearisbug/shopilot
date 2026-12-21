@@ -34,6 +34,7 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声周简报（需要数据
   const { createVocShare, publicVocShare } = await import("./shares");
   const { plusDays } = await import("./date-period");
   const { vocScope } = await import("./service");
+  const { syncItems, weekCandidates } = await import("./items");
   type Seed = Awaited<ReturnType<typeof seedVocAi>>;
   let s: Seed;
   const B = schema.vocBrief;
@@ -58,6 +59,9 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声周简报（需要数据
 
   beforeAll(async () => {
     s = await seedVocAi("周简报测试商户");
+    // 事实包的三件事读事项：先按周一任务的做法把这周的突增建成事项
+    const scope = { merchantId: s.merchant.id, tz: s.merchant.timezone, shopIds: null };
+    await syncItems(s.merchant.id, s.week, await weekCandidates(scope, s.week));
   });
   beforeEach(() => {
     h.mode = null;

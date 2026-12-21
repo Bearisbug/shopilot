@@ -82,9 +82,9 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声中文提问（需要数
 
     const amount = await askVoc(s.admin, { question: `${s.catA.name}涉及多少订单和金额`, context: ctx4 });
     expect(amount).toMatchObject({ status: "ok", intent: { metric: "amount", group: "none", period: { weeks: 4 }, filters: { categoryIds: [s.catA.id] } } });
-    // 同一单问了两次只算一单；金额按整单、没折人民币的按原币
-    expect(amount.table?.rows[0]).toMatchObject({ orders: `${LAST.orders} 单`, amount: "MYR 1,000", afterSales: expect.stringMatching(new RegExp(`^${LAST.afterSales} 单`)) });
-    expect(amount.sentence).toBe(`近 4 周（${s.catA.name}）涉及 ${LAST.orders} 单，金额 MYR 1,000（估算）；售后单 ${LAST.afterSales} 单，MYR 200。`);
+    // 同一单问了两次只算一单；金额按参考汇率折人民币（MYR 1,000、售后 MYR 200）
+    expect(amount.table?.rows[0]).toMatchObject({ orders: `${LAST.orders} 单`, amount: "约 ¥1,603", afterSales: expect.stringMatching(new RegExp(`^${LAST.afterSales} 单`)) });
+    expect(amount.sentence).toBe(`近 4 周（${s.catA.name}）涉及 ${LAST.orders} 单，金额约 ¥1,603（估算）；售后单 ${LAST.afterSales} 单，约 ¥321。`);
 
     const rival = await askVoc(s.admin, { question: "买家都拿我们和谁比", context: ctx4 });
     expect(rival).toMatchObject({ status: "ok", intent: { metric: "rival", group: "rival" } });

@@ -67,7 +67,8 @@ export function sentenceOf(i: VocAskIntent, r: AskResult, cat: AskCatalog): stri
   if (group === "none") {
     const x = rows[0];
     if (i.metric === "amount" || i.metric === "afterSales") {
-      const orders = `涉及 ${x.extra?.orders}，金额 ${x.extra?.amount}（估算）`;
+      const amount = x.extra?.amount ?? "—";
+      const orders = `涉及 ${x.extra?.orders}，金额${amount.startsWith("约") ? "" : " "}${amount}（估算）`;
       const after = `售后单 ${x.extra?.afterSales}`;
       return `${head}${i.metric === "amount" ? `${orders}；${after}` : `${after}；${orders}`}。`;
     }

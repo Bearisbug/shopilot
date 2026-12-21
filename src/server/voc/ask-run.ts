@@ -6,15 +6,15 @@ import { ISSUE_APPEALS } from "@/contracts/issues";
 import { VOC_DEFAULT_WEEKS, VOC_SPIKE, VOC_TEAM_LABEL, ofName } from "@/contracts/voc";
 import type { VocAskIntent } from "@/contracts/voc-ai";
 import { VOC_CONCERNS, VOC_SCENES } from "@/contracts/voc-insights";
-import type { VocQuoteRef, VocReliability } from "@/contracts/voc-v2";
+import type { VocMoney, VocQuoteRef, VocReliability } from "@/contracts/voc-v2";
 import { db, schema } from "@/server/db/client";
 import { categoriesOf } from "@/server/issues/categories";
 import { featuresOf, subcategoriesOf } from "@/server/issues/catalog";
 import { catalog, facetSegments } from "@/server/issues/facets";
 import { competitorRows, featureRows, needRows, type FacetSeg } from "@/server/issues/facets-calc";
 import { weekIndex } from "./calc";
-import { impactByGroup, type ImpactRow } from "./core-standin";
-import { datesRange, monthRange, plusDays, weeksRange, type VocRange } from "./date-period";
+import { datesRange, dayIn, monthRange, plusDays, weeksRange, type VocRange } from "./date-period";
+import { impactLiteOf, impactOf, loadImpactData } from "./impact";
 import { vocInsights } from "./insights";
 import { plainQuoteRefs } from "./quotes";
 import { rateOf, type DayCounts } from "./rates";
@@ -260,8 +260,12 @@ export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new D
   // ── 涉及订单、金额、售后单 ──
   if (metric === "amount" || metric === "afterSales") {
     const g = group === "sku" ? new Map([["all", target]]) : groups.size ? groups : new Map([["all", target]]);
-    const impact = await impactByGroup(scope, g);
-    const money = (m: ImpactRow["amount"]) => (m.cny > 0 ? `约 ¥${fmt(Math.round(m.cny))}` : m.unconverted.map((c) => `${c} ${fmt(Math.round(m.byCurrency[c]))}`).join("、") || "—");
+    // 口径同问题表（impact.ts）：限定到一个产品时只算对得上这个产品的商品行，金额折人民币
+    const data = await loadImpactData(scope.merchantId, [...g.values()].flat().flatMap((s) => (s.orderKey ? [s.orderKey] : [])), idx);
+    const only = f.productIds.length === 1 ? f.productIds[0] : null;
+    const productOf = (k: string) => (group === "product" ? (k === "none" ? null : k) : only);
+    const impact = new Map([...g].map(([k, xs]) => [k, impactLiteOf(xs, data, productOf(k))]));
+    const money = (m: VocMoney) => (m.cny > 0 ? `约 ¥${fmt(Math.round(m.cny))}` : m.unconverted.map((c) => `${c} ${fmt(Math.round(m.byCurrency[c]))}`).join("、") || "—");
     const extraColumns = [
       { key: "orders", label: "涉及订单" },
       { key: "amount", label: "涉及金额（估算）" },
@@ -270,8 +274,8 @@ export async function runAsk(scope0: VocScope, intent: VocAskIntent, now = new D
     ];
     let rows: AskRow[];
     if (group === "sku") {
-      const one = impact.get("all")!;
-      rows = one.skus.map((s) => ({ key: s.sellerSku ?? "none", name: s.sellerSku ?? "没填卖家 SKU", value: s.orders, display: `${s.orders} 单`, count: null, href: null, extra: { orders: `${s.orders} 单`, amount: money(s.amount) } }));
+      const skus = impactOf(target, null, data, { productId: only, from: range.from, to: range.to, today: dayIn(scope.tz, now), baseWeeks: VOC_SPIKE.baseline }).skus;
+      rows = skus.map((s) => ({ key: s.sellerSku ?? "none", name: s.sellerSku ?? "没填卖家 SKU", value: s.orders, display: `${s.orders} 单`, count: null, href: null, extra: { orders: `${s.orders} 单`, amount: money(s.amount) } }));
     } else {
       rows = [...impact].map(([k, x]) => ({
         key: k,
