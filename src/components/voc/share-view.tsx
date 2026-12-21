@@ -2,7 +2,8 @@
 
 // FLOW-VOC 对外分享网页的内容（REQ-OPS-002）：只照 VocShareView 渲染，不取数、不放 Shopilot 内部链接；能打印，「导出 PDF」走浏览器打印。
 // 汇总：突增、问题率最高的几项、买家想要的与竞品前 3、问题类别逐周表、产品、市场、遮蔽后的买家原话；跟踪专题另有每周问题率、这周比上周、场景与售前顾虑、
-// 功能口碑；月报是一个月对上个月的场景、售前顾虑、功能口碑、买家想要的与竞品；突增专题渲染定稿的专题内容（只读）。较早生成的分享没有突增、原话等字段，对应的块不显示。
+// 功能口碑；月报是一个月对上个月的场景、售前顾虑、功能口碑、买家想要的与竞品；突增专题渲染定稿的专题内容（只读）；周简报是一周的结论、最该处理的几件事与关键数，
+// 可以是只含某个团队事项的团队版。较早生成的分享没有突增、原话等字段，对应的块不显示。
 // 表格的对齐、窄屏排法和打印展开都在 share-view.css 里；表格元素上的对齐与内边距不要再写工具类。
 import { format } from "date-fns";
 import { FileDownIcon, MessageSquareTextIcon } from "lucide-react";
@@ -10,6 +11,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { VOC_MIN_ORDERS, VOC_MOVE_MIN, VOC_PRESALE_ORDER_DAYS, VOC_SPIKE, vocDays, type VocShareView } from "@/contracts/voc";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BriefDocument, briefTeamVersion } from "./brief-content";
 import { AdviceList, MASKED_TEXT, QuoteList, SpikeReportContent, percent, permille, reportTitle, shareToText, teamText } from "./spike-report-content";
 import "./share-view.css";
 
@@ -158,6 +160,7 @@ export function ShareView({ view }: { view: VocShareView }) {
   const generated = useLocalTime(view.generatedAt);
   const totalId = useId();
   const report = view.kind === "spike" ? view.report : undefined;
+  const brief = view.kind === "brief" ? view.brief : undefined;
   const tracked = view.markets.some((m) => m.eligible !== undefined);
   const presaleDays = tracked ? "下单 / 满 7 天" : `${VOC_PRESALE_ORDER_DAYS} 天内下单`;
   const marketNote = tracked
@@ -197,6 +200,14 @@ export function ShareView({ view }: { view: VocShareView }) {
               {report.finalizedAt ? " · 已定稿" : ""} · {MASKED_TEXT}
             </span>
           </p>
+        ) : brief ? (
+          <p className="mt-4 pt-4 text-sm text-pretty shadow-[inset_0_var(--semantic-layout-hairline)_0_var(--border)] print:shadow-none">
+            <span className="font-medium">{brief.team ? briefTeamVersion(brief.team) : "周简报"}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              · {brief.team ? "只含交给这个团队的事项和相关的数" : "一周的结论、最该处理的几件事和关键数"} · 数字在生成时定格 · {MASKED_TEXT}
+            </span>
+          </p>
         ) : (
           <section aria-labelledby={totalId} className="mt-4 pt-4 shadow-[inset_0_var(--semantic-layout-hairline)_0_var(--border)] print:shadow-none">
             <h2 id={totalId} className="text-[13px] font-medium text-muted-foreground">
@@ -208,7 +219,9 @@ export function ShareView({ view }: { view: VocShareView }) {
         )}
       </div>
 
-      {report ? (
+      {brief ? (
+        <BriefDocument facts={brief.facts} text={brief.text} team={brief.team} />
+      ) : report ? (
         <section aria-label="专题分析" className={panel}>
           <SpikeReportContent snapshot={report.snapshot} advice={<AdviceList advice={report.advice} />} />
         </section>
@@ -319,7 +332,7 @@ export function ShareView({ view }: { view: VocShareView }) {
       )}
 
       <footer className="flex flex-wrap gap-x-4 gap-y-1 px-4 text-xs text-muted-foreground md:px-5 print:px-0">
-        <span>{view.quotes || report ? "本页只含汇总数字和遮蔽后的买家原话，不含买家信息、订单号与会话链接" : "本页只含汇总数字，不含买家信息与会话原文"}</span>
+        <span>{view.quotes || report || brief ? "本页只含汇总数字和遮蔽后的买家原话，不含买家信息、订单号与会话链接" : "本页只含汇总数字，不含买家信息与会话原文"}</span>
         <span className="print:hidden">导出 PDF 时在打印窗口里选「另存为 PDF」</span>
       </footer>
     </article>

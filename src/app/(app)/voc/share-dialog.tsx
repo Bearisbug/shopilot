@@ -1,6 +1,7 @@
 "use client";
 
-// 分享（FLOW-VOC、REQ-OPS-002）：生成一个免登录的分享网页。汇总在分享时定格，跟踪专题每次打开按最新数据重算，突增专题照专题生成时的数字。
+// 分享（FLOW-VOC、REQ-OPS-002）：生成一个免登录的分享网页。周简报、汇总、月报在分享时定格，跟踪专题每次打开按最新数据重算，突增专题照专题生成时的数字。
+// 周简报可以出全部团队的一版，也可以只出某个团队的一版（只含交给这个团队的事项）。
 // 这里填的名称只用在本商户的「已分享」列表里，分享网页的标题按类型固定生成，不显示这个名称和专题标题。
 // 「发给谁」只做记录（突增专题默认选负责团队），链接由分享人自己发；生成前在「他们看到的内容」里预览分享网页上的主要内容。
 // 创建走 POST /api/v1/voc/shares（201），成功后显示链接与复制按钮，「已分享」列表随之刷新。
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { BriefText } from "@/components/voc/brief-content";
 import { AdviceList, MASKED_TEXT, conclusion, ofName, permille } from "@/components/voc/spike-report-content";
 import { charCount } from "@/contracts/reception";
 import {
@@ -23,6 +25,8 @@ import {
   VOC_SHARE_TO,
   VOC_SHARE_TO_LABEL,
   VOC_SPIKE,
+  VOC_TEAMS,
+  VOC_TEAM_LABEL,
   VOC_TITLE_MAX,
   VOC_TOP_RATES,
   vocShareBody,
@@ -32,22 +36,26 @@ import {
   type VocShareBody,
   type VocShareTo,
   type VocSpikeReport,
+  type VocTeam,
   type VocTopic,
 } from "@/contracts/voc";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { num } from "../dashboard/dashboard-lib";
+import { useBrief } from "./voc-data";
 import { SpikeTag } from "./voc-parts";
-import { namesOf, overviewQs } from "./voc-lib";
+import { TEAM_FILTER_LABEL, namesOf, overviewQs, weekRange } from "./voc-lib";
+import { dateText } from "./voc-range";
 
 /**
- * 分享什么：当前筛选下的汇总（period 是时段，用作默认名称）、一个跟踪专题、一份突增专题或一个月的月报；
+ * 分享什么：当前筛选下的汇总（period 是时段，用作默认名称）、一个跟踪专题、一份突增专题、一个月的月报，或一周的周简报（week 是那周周一，team 是先选好的团队版）；
  * scope 是给分享人看的一句范围说明；dated 是页面上正按日期看专题
  */
 export type ShareTarget =
   | { kind: "summary"; query: VocQuery; period: string; scope: string }
   | { kind: "topic"; topic: VocTopic; scope: string; dated: boolean }
   | { kind: "spike"; report: VocSpikeReport }
-  | { kind: "monthly"; month: string };
+  | { kind: "monthly"; month: string }
+  | { kind: "brief"; week: string; team: VocTeam | null };
 
 export async function copyLink(url: string) {
   try {
@@ -67,16 +75,21 @@ export function ShareDialog({ target, open, onOpenChange }: { target: ShareTarge
 }
 
 function defaultTitle(t: ShareTarget): string {
-  const s = t.kind === "summary" ? `买家之声 · ${t.period}` : t.kind === "topic" ? t.topic.title : t.kind === "monthly" ? `买家之声 ${t.month} 月报` : t.report.title;
+  const s = t.kind === "summary" ? `买家之声 · ${t.period}` : t.kind === "topic" ? t.topic.title : t.kind === "monthly" ? `买家之声 ${t.month} 月报` : t.kind === "brief" ? `买家之声周简报 · ${t.week.slice(5)} 那周` : t.report.title;
   return Array.from(s).slice(0, VOC_TITLE_MAX).join("");
 }
 
-/** 默认发给谁：突增专题选负责团队（客服组长那类不预选），汇总、跟踪专题和月报选产品、市场 */
+/** 这个团队在「发给谁」里有没有对应的一项（客服组长没有） */
+const toOf = (team: VocTeam): VocShareTo[] => ((VOC_SHARE_TO as readonly string[]).includes(team) ? [team as VocShareTo] : []);
+
+/** 默认发给谁：突增专题和团队版周简报选那个团队（客服组长那类不预选），其余选产品、市场 */
 function defaultTo(t: ShareTarget): VocShareTo[] {
-  if (t.kind !== "spike") return ["product", "market"];
-  const team = t.report.team;
-  return (VOC_SHARE_TO as readonly string[]).includes(team) ? [team as VocShareTo] : [];
+  if (t.kind === "spike") return toOf(t.report.team);
+  if (t.kind === "brief" && t.team) return toOf(t.team);
+  return ["product", "market"];
 }
+
+const ALL_TEAMS = "all";
 
 const TO_EMPTY = "选一个要发给的团队";
 
@@ -84,6 +97,8 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
   const qc = useQueryClient();
   const [title, setTitle] = useState(() => defaultTitle(target));
   const [to, setTo] = useState<VocShareTo[]>(() => defaultTo(target));
+  /** 周简报出哪一版：null 是全部团队 */
+  const [team, setTeam] = useState<VocTeam | null>(target.kind === "brief" ? target.team : null);
   const [error, setError] = useState<string>();
   const [toError, setToError] = useState<string>();
   const [key, setKey] = useState(newKey);
@@ -103,7 +118,9 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         ? { kind: "topic", title: t, recipients: to, topicId: target.topic.id }
         : target.kind === "monthly"
           ? { kind: "monthly", title: t, recipients: to, month: target.month }
-          : { kind: "spike", title: t, recipients: to, reportId: target.report.id };
+          : target.kind === "brief"
+            ? { kind: "brief", title: t, recipients: to, week: target.week, ...(team ? { team } : {}) }
+            : { kind: "spike", title: t, recipients: to, reportId: target.report.id };
   const check = (t: string) => {
     const r = vocShareBody.safeParse(toBody(t));
     return r.success ? undefined : (r.error.issues.find((i) => i.path[0] === "title")?.message ?? r.error.issues.find((i) => i.path[0] !== "recipients")?.message);
@@ -127,7 +144,8 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
     e.preventDefault();
     if (create.isPending) return;
     const msg = check(title);
-    const toMsg = to.length ? undefined : TO_EMPTY;
+    // 客服团队版在「发给谁」里没有对应的一项，可以不选
+    const toMsg = to.length || (target.kind === "brief" && team === "cs") ? undefined : TO_EMPTY;
     setError(msg);
     setToError(toMsg);
     if (msg || toMsg) return;
@@ -140,7 +158,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         <DialogHeader>
           <DialogTitle>分享链接已生成</DialogTitle>
           <DialogDescription>
-            把链接发给{to.map((x) => VOC_SHARE_TO_LABEL[x]).join("、")}，打开就能看，不用登录；要 PDF 在网页上导出。不想再给人看时，到「专题与分享」页签里停止分享，停止后链接打不开。
+            把链接发给{to.length ? to.map((x) => VOC_SHARE_TO_LABEL[x]).join("、") : "对方"}，打开就能看，不用登录；要 PDF 在网页上导出。不想再给人看时，到「报告与分享」里停止分享，停止后链接打不开。
           </DialogDescription>
         </DialogHeader>
         <Field>
@@ -168,7 +186,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{target.kind === "summary" ? "分享汇总" : target.kind === "topic" ? "分享这个专题" : target.kind === "monthly" ? "分享这份月报" : "分享这份专题分析"}</DialogTitle>
+        <DialogTitle>{target.kind === "summary" ? "分享汇总" : target.kind === "topic" ? "分享这个专题" : target.kind === "monthly" ? "分享这份月报" : target.kind === "brief" ? "分享这周的周简报" : "分享这份专题分析"}</DialogTitle>
         <DialogDescription>
           {target.kind === "summary"
             ? `分享的是「${target.scope}」的汇总，内容在生成时定格，之后数据变了分享网页也不变。`
@@ -176,10 +194,43 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
               ? `分享的是专题「${target.topic.title}」（${target.scope}），对方每次打开都按最新数据重算，范围是你生成链接时负责、并且现在仍负责的店铺。${target.dated ? "分享网页显示整个跟踪期，不按页面上选的时间截取。" : ""}`
               : target.kind === "monthly"
                 ? `分享的是 ${target.month} 的月报，按你负责的店铺算，内容在生成链接时定格，之后纠错变了分享网页也不变。`
-                : `分享的是「${target.report.title}」，数字停在专题生成时，之后数据变了也不变。`}
+                : target.kind === "brief"
+                  ? `分享的是 ${dateText(weekRange(target.week))} 这周的周简报，按你负责的店铺算，内容在生成链接时定格，之后数据变了分享网页也不变。`
+                  : `分享的是「${target.report.title}」，数字停在专题生成时，之后数据变了也不变。`}
         </DialogDescription>
       </DialogHeader>
       <form id="voc-share" noValidate onSubmit={submit} className="flex flex-col gap-4">
+        {target.kind === "brief" && (
+          <Field>
+            <FieldTitle id="voc-share-team-label">出哪一版</FieldTitle>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={team ?? ALL_TEAMS}
+              onValueChange={(v) => {
+                if (!v) return;
+                const next = v === ALL_TEAMS ? null : (v as VocTeam);
+                setTeam(next);
+                // 「发给谁」跟着换成这个团队；全部团队版回到产品、市场
+                setTo(next ? toOf(next) : ["product", "market"]);
+                setToError(undefined);
+              }}
+              aria-labelledby="voc-share-team-label"
+              aria-describedby="voc-share-team-msg"
+              className="flex-wrap justify-start"
+            >
+              <ToggleGroupItem value={ALL_TEAMS} className="px-3">
+                全部
+              </ToggleGroupItem>
+              {VOC_TEAMS.map((x) => (
+                <ToggleGroupItem key={x} value={x} className="px-3">
+                  {TEAM_FILTER_LABEL[x]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <FieldDescription id="voc-share-team-msg">{team ? `${VOC_TEAM_LABEL[team]}这一版只含交给他们的事项，和跟他们有关的数。` : "全部团队的事项都在里面。只想给某个团队看和他们有关的，选那个团队。"}</FieldDescription>
+          </Field>
+        )}
         <Field data-invalid={Boolean(toError) || undefined}>
           <FieldTitle id="voc-share-to-label">发给谁</FieldTitle>
           <ToggleGroup
@@ -228,7 +279,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
             他们看到的内容
           </h3>
           <div className="rounded-(--semantic-radius-lg) bg-muted p-3 text-sm sm:p-4">
-            <SharePreview target={target} />
+            <SharePreview target={target} team={team} />
           </div>
         </section>
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-pretty text-muted-foreground marker:text-(--semantic-color-dashboard-pink-solid)">
@@ -250,7 +301,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
   );
 }
 
-function SharePreview({ target }: { target: ShareTarget }) {
+function SharePreview({ target, team }: { target: ShareTarget; /** 周简报出哪一版 */ team: VocTeam | null }) {
   if (target.kind === "summary") return <SummaryPreview query={target.query} scope={target.scope} />;
   if (target.kind === "topic")
     return (
@@ -264,6 +315,7 @@ function SharePreview({ target }: { target: ShareTarget }) {
         {target.month} 这个月对比上个月：买家拿它做什么、售前在问什么与问完下单的比例、功能口碑、买家想要的和拿来比的竞品，问题类别、产品、市场的段数，以及遮蔽后的买家原话。只有名称与数字。
       </p>
     );
+  if (target.kind === "brief") return <BriefPreview week={target.week} team={team} />;
   const r = target.report;
   return (
     <div className="flex flex-col gap-2">
@@ -359,6 +411,43 @@ function SummaryPreview({ query, scope }: { query: VocQuery; scope: string }) {
       <p className="text-xs text-muted-foreground">
         另有买家想要的功能与拿来比的竞品各前 {VOC_SHARE_FACETS} 项、产品与市场两张表，并附 {VOC_SHARE_QUOTES} 条遮蔽后的买家原话。
       </p>
+    </div>
+  );
+}
+
+/** 周简报预览：这一版的结论、要点和列进去的几件事；取的是页面上同一份周简报（按团队筛过） */
+function BriefPreview({ week, team }: { week: string; team: VocTeam | null }) {
+  const q = useBrief(week, { weeks: 1, ...(team ? { team } : {}) });
+  if (q.isError && !q.data) return <p className="text-muted-foreground">预览没取到，不影响生成；生成后可以打开分享网页看。</p>;
+  if (!q.data || q.isPlaceholderData)
+    return (
+      <div className="flex flex-col gap-2" aria-busy="true">
+        <span className="sr-only">预览加载中</span>
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+      </div>
+    );
+  const { facts, text } = q.data;
+  return (
+    <div className="flex flex-col gap-3">
+      <BriefText text={text} refs={facts.refs} />
+      <div className="flex flex-col gap-1">
+        <p className="font-medium tabular-nums">{facts.top.length ? `最该处理的 ${facts.top.length} 件事` : "最该处理的事"}</p>
+        {facts.top.length ? (
+          <ol className="flex flex-col gap-0.5">
+            {facts.top.map((x) => (
+              <li key={x.ref} className="flex flex-wrap gap-x-2">
+                <span className="[overflow-wrap:anywhere]">{x.item.title}</span>
+                <span className="text-muted-foreground">交给{VOC_TEAM_LABEL[x.item.team]}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-muted-foreground">{team ? `这周没有交给${VOC_TEAM_LABEL[team]}的事项。` : "上周没有需要处理的突增，也没有持续偏高的问题。"}</p>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">另有四个关键数、变化最大的、买家想要的与售前卡在哪，每件事附一句遮蔽后的买家原话。</p>
     </div>
   );
 }

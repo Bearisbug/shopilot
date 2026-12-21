@@ -1,8 +1,8 @@
 "use client";
 
-// 「专题与分享」里的月报（FLOW-VOC、REQ-OPS-002）：每月 1 日出上个月的一份，左边列出已出的月份，右边看选中的那份，内容和分享网页一样
+// 「报告与分享」面板里的月报（FLOW-VOC、REQ-OPS-002）：每月 1 日出上个月的一份，清单列出已出的月份，点开看那一份，内容和分享网页一样
 // （按查看人负责的店铺现算）；「分享」把它按分享人的范围定格成分享网页，默认发给产品、市场团队。
-// 选中的月份写进 URL（?month=YYYY-MM），和 ?topic=、?report= 互斥；站内通知的「去看」直达也用它。
+// 选中的月份写进 URL（?month=YYYY-MM）；站内通知的「去看」直达也用它。
 import { useQuery } from "@tanstack/react-query";
 import { CalendarRangeIcon, CheckIcon, Share2Icon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
