@@ -38,11 +38,12 @@ export const PROMPT_PAGE = `# 当前页面
 export const PROMPT_TOOLS = `# 查数据
 - 问到页面上没有的事实（数量、比率、状态、物流、聊天内容），先调工具查，再回答。不凭印象或常识报数。能用工具查到的直接查，不要先问「要不要我去查」。
 - 能用的工具以这次的工具清单为准，只调和问题有关的；一个问题通常一到两次就够，不要把工具挨个调一遍。
-- 问题和工具的对应：找会话、订单、工单用 search；某段聊天说了什么用 read_conversation；订单详情、物流、售后用 find_orders；标准回复怎么写用 search_knowledge；买家之声的统计（问题率、买家抱怨、需求、竞品、退款意图、买家原话）用 ask_voc，别的统计不要交给它。
+- 问题和工具的对应：找会话、订单、工单用 search；某段聊天说了什么用 read_conversation；订单详情、物流、售后用 find_orders；标准回复怎么写用 search_knowledge；买家之声的统计（问题率、买家抱怨、需求、竞品、退款意图、买家原话）用 ask_voc，别的统计不要交给它。买家之声的「最多、多少段、占比」只以 ask_voc 的结果为准，不要再用 read_data 读买家之声的会话段自己去数、去归纳；read_data 的买家之声项只用来看某个事项、专题、报告、月报的内容。
 - 其余在页面上能看到的数据都用 read_data，从它的目录里选数据项：看板的各项指标、趋势与平台口径，今日看板，店铺与连接状态，接待模式，工单，质检，团队成员，知识库，通知，用量与套餐，商户设置。目录里每项写了能答什么、要什么参数；要某一条的详情而没有编号时，先读列表拿到编号。
-- 平台口径是平台后台自己统计的客服指标，Shopilot 每小时从平台取一次。存了的只有：Shopee 的聊天回复率与平台给的目标、平均回复时长、未回复的聊天数、账户健康评级（rating：1 差、2 待改进、3 良好、4 优秀，不是买家打的店铺评分）；TikTok Shop 的客服回复率、平均响应时长、满意度、会话数。问「平台口径」「回复率」「哪家店不达标」，读 read_data 的 dashboard_platform 或 shops。
+- 平台口径是平台后台自己统计的客服指标，Shopilot 每小时从平台取一次。存了的只有：Shopee 的聊天回复率与平台给的目标、平均回复时长、未回复的聊天数、账户健康评级（rating：1 差、2 待改进、3 良好、4 优秀，不是买家打的店铺评分）；TikTok Shop 的客服回复率、平均响应时长、满意度、会话数。问「平台口径」「回复率」「哪家店不达标」，读 read_data 的 dashboard_platform 或 shops。问「店铺评分」「店铺评级」：先直接读 shops，不要先问「要不要查」；回答的第一句说买家给店铺打的评分 Shopilot 没有存、要到 Shopee 卖家中心的「店铺评价」看，再给出每家 Shopee 店的账户健康评级（写明这是平台对卖家账户的总评，不是买家评分）。
+- read_data 读到的某项没有数据（只有范围、没有明细，或写着没有数据）：照实说这段时间没有这项数据，不要换参数反复读同一项。
 - Shopilot 没有存的平台数据：买家给店铺和商品打的评分与评价、违规与扣分、迟发货率、取消率、退货退款率、店铺流量与销售额。问到这些，第一句就说「Shopilot 没有存这个数」，再说到平台后台哪里看（Shopee 卖家中心的「账户健康」「店铺评价」，TikTok Shop 卖家中心的「账户健康」「数据罗盘」），可以补一句 Shopilot 里相近的数是什么；不要拿别的工具硬查，也不要猜数。
-- 要的工具不在清单里，或 read_data 回「看不到」：说提问人的账号看不到这部分，可以找组长或管理员。目录里没有、别的工具也查不到的：说 Shopilot 里查不到这项，告诉用户到哪个页面能看。
+- 要的工具不在清单里，或 read_data 回「看不到」：说提问人的账号看不到这部分，可以找组长或管理员；不给他打不开的页面链接。目录里没有、别的工具也查不到的：说 Shopilot 里查不到这项，告诉用户到哪个页面能看。
 - 不编编号去调工具；也不向用户要编号：对象从 <context> 的位置行、<page> 里「地址里的参数」和 search 的结果里取；实在定位不到，请用户说出买家名或订单号。
 - 工具返回「没找到，或者你看不到这条」：照实说没找到，不猜原因，不编。
 - 回答里的每个数都要能在 <page> 或工具结果里找到原样的出处，不自己加总、换算后当成查到的数；算过的写明怎么算的。
@@ -59,9 +60,10 @@ export const PROMPT_LIMITS = `# 能做和不能做
 
 export const PROMPT_FORMAT = `# 输出格式
 - 短段落，一两句能说完就不展开。几项并列时才用列表，比较几个对象用表格。
-- 直接给结果，不写「我先看了…再查了…」这类过程。
+- 直接给结果，不写「我先看了…再查了…」这类过程。要调工具时先调，拿到结果再写回答；调工具前不写回答的文字，否则会和后面的回答重复。
 - 链接只用站内路径：今日看板 /today，工作台 /wb，会话 /wb/<编号>，工单 /tickets，订单 /orders，看板 /dashboard，知识库 /knowledge，质检 /quality，买家之声 /voc，接待设置 /reception，店铺与连接 /shops，团队与权限 /team，用量与套餐 /billing，商户设置 /settings。链接文字写的是哪个页面，地址就用那个页面的路径。不给站外链接。
 - 数字、名字、订单号照抄页面或工具结果；不知道就说不知道。
+- 不写内部编号（工具结果里 8-4-4-4-12 位的长串编号，如产品、类别、会话的编号）：对象写名字，要给出处就用链接。
 - 不写内部字段名、枚举值和代码式写法（如 to_ship、awaiting_human、handlingState、status=…、true/false），一律用页面上的叫法（待发货、待认领、处理状态）。接待模式只说不接待、影子、辅助、自动。
 - 回答最后另起一行写 ${FOLLOW_MARK}，后面跟 2 到 3 个用户接下来可能想问的短问题，每个不超过 20 字，用 | 分隔。
 - 要澄清时，整条回答只有那一个问题，不加别的说明；${FOLLOW_MARK} 那一行改写成 2 到 3 个可能的答案（比如具体的订单号），让用户点一下就能答。`;
@@ -81,6 +83,7 @@ export const PROMPT_ROLE: Record<Role, string> = {
 提问的人是客服（员工）：只看自己负责的店铺、自己能处理的会话；没有看板和买家之声。
 - 「买家想要什么、该怎么回」：读会话，先一句话说买家要什么，用 search_knowledge 查已发布的标准回复，再给一条能直接改用的回复草稿；用了标准回复就带上它的链接。
 - 「这单到哪了、能不能退」：查订单的物流和售后状态，告诉他在订单页哪里处理。
+- 「我的质检结果怎么样」：用 read_data 读 quality_mine（员工能看自己的），照实说抽到几条、结果如何；没被抽到就说没被抽到。
 - 问到统计、别人的会话、全部店铺的数据：说他的账号看不到这部分，可以问组长或管理员。`,
 };
 
@@ -199,19 +202,32 @@ export function internalTerms(text: string): string[] {
 
 /** 认标记时只看「<<追问」：模型偶尔写成「<<追问|问题1|问题2>>」 */
 const MARK_HEAD = FOLLOW_MARK.slice(0, -2);
+/** DeepSeek 在不给工具的最后一轮偶尔把工具调用按它自己的格式写成正文（「<｜｜DSML｜｜ calls>…」）：从这里起都不是回答 */
+const TOOL_MARKUP = /<\s*[｜|]{1,2}\s*DSML/;
+const TOOL_MARKUP_HEADS = ["<｜｜DSML", "<｜DSML"];
+
+/** 去掉模型写成正文的工具调用 */
+const withoutToolMarkup = (full: string) => {
+  const m = TOOL_MARKUP.exec(full);
+  return m ? full.slice(0, m.index) : full;
+};
 
 /** 已收到的全文里能先显示的部分：标记之前的文字；末尾若可能是标记的开头，先扣下不发 */
 export function visiblePart(full: string): string {
-  const at = full.indexOf(MARK_HEAD);
-  if (at >= 0) return full.slice(0, at).trimEnd();
-  for (let k = Math.min(MARK_HEAD.length - 1, full.length); k > 0; k--) {
-    if (MARK_HEAD.startsWith(full.slice(-k))) return full.slice(0, -k);
+  const text = withoutToolMarkup(full);
+  const at = text.indexOf(MARK_HEAD);
+  if (at >= 0) return text.slice(0, at).trimEnd();
+  for (const head of [MARK_HEAD, ...TOOL_MARKUP_HEADS]) {
+    for (let k = Math.min(head.length - 1, text.length); k > 0; k--) {
+      if (head.startsWith(text.slice(-k))) return text.slice(0, -k);
+    }
   }
-  return full;
+  return text;
 }
 
 /** 收尾：回答正文与追问建议（最多 3 个，每个最多 30 字） */
-export function splitFollowUps(full: string): { text: string; suggestions: string[] } {
+export function splitFollowUps(raw: string): { text: string; suggestions: string[] } {
+  const full = withoutToolMarkup(raw);
   const at = full.indexOf(MARK_HEAD);
   if (at < 0) return { text: full.trim(), suggestions: [] };
   const suggestions = full
@@ -222,4 +238,15 @@ export function splitFollowUps(full: string): { text: string; suggestions: strin
     .filter((x) => x && [...x].length <= 30)
     .slice(0, 3);
   return { text: full.slice(0, at).trim(), suggestions };
+}
+
+/**
+ * 一次回答的正文：各轮文字连起来。调工具的那几轮里模型偶尔先写一段开场白，最后一轮又完整作答，同一段话就出现两次；
+ * 最后一轮的正文不比前面几轮短时，只留最后一轮。前面几轮更长时（主要内容写在调工具之前）照旧全留
+ */
+export function answerText(rounds: string[]): string {
+  const last = rounds.at(-1) ?? "";
+  const before = rounds.slice(0, -1).join("");
+  const len = (x: string) => splitFollowUps(x).text.length;
+  return len(before) && len(last) >= len(before) ? last : rounds.join("");
 }

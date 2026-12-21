@@ -25,7 +25,7 @@ import { dayIn } from "@/server/voc/date-period";
 import { attachmentsOf, attachmentView, claimAttachments, linkAttachments, removeChatFiles, unlinkAttachments } from "./attachments";
 import { fixLinks, pageLinks } from "./links";
 import { locate } from "./locate";
-import { buildMessages, contextBlock, internalTerms, NO_VISION_NOTE, splitFollowUps, systemPrompt, visiblePart, type HistoryTurn, type PromptAttachment } from "./prompt";
+import { answerText, buildMessages, contextBlock, internalTerms, NO_VISION_NOTE, splitFollowUps, systemPrompt, visiblePart, type HistoryTurn, type PromptAttachment } from "./prompt";
 import { stubAssistant } from "./stub";
 import { assistantTools, runTool, TOOL_LABELS, toolSpecs, toolsForPage } from "./tools";
 
@@ -190,6 +190,8 @@ export async function askAssistant(
       let sent = 0;
       let status: "done" | "stopped" | "failed" = "done";
       let toolCalls = 0;
+      /** 每轮模型写的文字（调工具的那几轮可能顺带写了开场白） */
+      const rounds: string[] = [];
       send({ type: "start", chatId: chat.id, questionId: question.id, answerId, title: chat.title });
       if (full) {
         send({ type: "text", delta: full });
@@ -218,6 +220,7 @@ export async function askAssistant(
             tokens.cacheHitTokens += end.usage.cacheHitTokens;
             tokens.outputTokens += end.usage.outputTokens;
           }
+          rounds.push(roundText);
           if (abort.signal.aborted) throw new DOMException("stopped", "AbortError");
           const calls = (end?.toolCalls ?? []).filter((c) => c.function.name);
           if (!calls.length || last) break;
@@ -248,7 +251,10 @@ export async function askAssistant(
         clientSignal.removeEventListener("abort", onClientAbort);
         running.delete(answerId);
       }
-      const split = splitFollowUps(full);
+      const shown = splitFollowUps(full).text;
+      const split = splitFollowUps(status === "done" ? `${blind ? `${NO_VISION_NOTE}\n\n` : ""}${answerText(rounds)}` : full);
+      // 只写了工具调用、没写回答（去掉后什么都不剩）：按没答上来处理
+      if (!split.text && status === "done") status = "failed";
       const text = fixLinks(split.text, known);
       const suggestions = split.suggestions;
       const answer = (blind && text === NO_VISION_NOTE ? "" : text) || (status === "failed" ? FAILED : "");
@@ -275,7 +281,7 @@ export async function askAssistant(
         JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "assistant ask", merchantId: ctx.merchant.id, membershipId: ctx.membership.id, ms: Date.now() - started, status, modelCalls, tools: steps.map((s) => s.name), internalTerms: internalTerms(text), ...tokens }),
       );
       if (status === "failed") send({ type: "error", message: FAILED });
-      else send({ type: "done", status, suggestions: status === "done" ? suggestions : [], quota: await quotaOf(ctx, now), ...(text !== split.text ? { text } : {}) });
+      else send({ type: "done", status, suggestions: status === "done" ? suggestions : [], quota: await quotaOf(ctx, now), ...(text !== shown ? { text } : {}) });
       if (!closed) {
         closed = true;
         try {

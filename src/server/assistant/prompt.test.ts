@@ -1,7 +1,7 @@
 // 悬浮助手提示词（DESIGN §8「悬浮助手」）：页面文字关在 <page> 里、不能提前闭合；追问标记在流式时扣下、收尾时截出来。
 import { describe, expect, it } from "vitest";
 import { ASSISTANT_LIMIT } from "@/contracts/assistant";
-import { buildMessages, contextBlock, FOLLOW_MARK, internalTerms, locationLine, pageBlock, PROMPT_BUSINESS, PROMPT_FORMAT, PROMPT_IDENTITY, PROMPT_LIMITS, PROMPT_PAGE, PROMPT_ROLE, PROMPT_TOOLS, splitFollowUps, systemPrompt, visiblePart } from "./prompt";
+import { answerText, buildMessages, contextBlock, FOLLOW_MARK, internalTerms, locationLine, pageBlock, PROMPT_BUSINESS, PROMPT_FORMAT, PROMPT_IDENTITY, PROMPT_LIMITS, PROMPT_PAGE, PROMPT_ROLE, PROMPT_TOOLS, splitFollowUps, systemPrompt, visiblePart } from "./prompt";
 
 const page = (text: string, params: Record<string, string> = {}) => ({ path: "/orders?status=to_ship", name: "订单与开票", text, params });
 
@@ -112,5 +112,20 @@ describe("追问建议", () => {
     expect(splitFollowUps(`结论。\n${FOLLOW_MARK}- 5 张售后工单是什么|2、13 单待发货在哪几家店`)).toEqual({ text: "结论。", suggestions: ["5 张售后工单是什么", "13 单待发货在哪几家店"] });
     expect(splitFollowUps("没有追问")).toEqual({ text: "没有追问", suggestions: [] });
     expect(splitFollowUps("结论。\n<<追问|物流到哪了|买家说了什么>>")).toEqual({ text: "结论。", suggestions: ["物流到哪了", "买家说了什么"] });
+  });
+
+  it("工具调用写成了正文：从那里起截掉，流式时也先扣下", () => {
+    const leaked = "\n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"read_data\">";
+    expect(splitFollowUps(leaked).text).toBe("");
+    expect(splitFollowUps(`结论。${leaked}`).text).toBe("结论。");
+    expect(visiblePart("结论。<｜")).toBe("结论。");
+    expect(visiblePart(`结论。${leaked}`).trimEnd()).toBe("结论。");
+  });
+
+  it("调工具前写的开场白：最后一轮完整作答时去掉，主要内容在前面时照旧全留", () => {
+    expect(answerText(["我先查一下。", "三家店的评级是：优秀、良好、待改进。"])).toBe("三家店的评级是：优秀、良好、待改进。");
+    expect(answerText(["三家店的评级是：优秀、良好、待改进，详见下表。", "补充：数据更新于今天。"])).toBe("三家店的评级是：优秀、良好、待改进，详见下表。补充：数据更新于今天。");
+    expect(answerText(["", "结论。"])).toBe("结论。");
+    expect(answerText(["只有一轮。"])).toBe("只有一轮。");
   });
 });

@@ -101,7 +101,7 @@ describe.skipIf(!process.env.DATABASE_URL)("数据目录（需要数据库）", 
     const shops = await readData(s.admin, "shops", {});
     const text = JSON.stringify(shops.ok && shops.result);
     expect(text).toContain("店铺甲 MY");
-    expect(text).toContain('"platform":"Shopee"');
+    expect(text).toContain('"平台":"Shopee"');
     expect(text).not.toMatch(/appKey|webhookUrl|secret|token/i);
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
   });

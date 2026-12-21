@@ -93,6 +93,7 @@ import { CARD_STATUS_LABEL, LEARNING_STATUS_LABEL } from "@/contracts/cards";
 import { QA_STAGE_LABEL, QA_STATUS_LABEL } from "@/contracts/knowledge";
 import { STATUS_GROUP_LABEL } from "@/contracts/orders";
 import { RECEPTION_MODE_LABEL } from "@/contracts/reception";
+import type { AppStatus, ShopDetail, ShopMetric, ShopRow, ShopsResponse } from "@/contracts/shops";
 import { STATUS_LABEL as TICKET_STATUS_LABEL, TYPE_LABEL as TICKET_TYPE_LABEL, WAITING_LABEL } from "@/contracts/tickets";
 import { VOC_TEAM_LABEL } from "@/contracts/voc";
 import { VOC_ITEM_STATUS_LABEL } from "@/contracts/voc-v2";
@@ -195,19 +196,19 @@ const dashPlatform = (d: DashboardResponse, ctx: MemberContext) => ({
 const dashTrend = (d: DashboardResponse) => ({
   ...dashRange(d),
   说明: "每天开始的会话段按去向分：AI 独立解决、转人工、Shopilot 成员回复、只有平台后台回复、未回复或进行中",
-  每日: d.trend.filter((t) => t.segments > 0).map((t) => `${t.date}：共 ${t.segments} 段，AI 独立解决 ${t.aiResolved}，转人工 ${t.handedOff}，Shopilot 回复 ${t.shopilot}，平台后台回复 ${t.platform}，未回复或进行中 ${t.pending}`),
+  每日: d.trend.some((t) => t.segments > 0) ? d.trend.filter((t) => t.segments > 0).map((t) => `${t.date}：共 ${t.segments} 段，AI 独立解决 ${t.aiResolved}，转人工 ${t.handedOff}，Shopilot 回复 ${t.shopilot}，平台后台回复 ${t.platform}，未回复或进行中 ${t.pending}`) : "这段时间没有会话段",
 });
 
 const dashPeople = (d: DashboardResponse) => ({
   ...dashRange(d),
-  按人: d.people.map((p) => ({
+  按人: d.people.length ? d.people.map((p) => ({
     姓名: p.name,
     首个认领的会话段: p.segments,
     首响平均: p.firstReplyAvgSec === null ? null : replyTime(p.firstReplyAvgSec),
     十二小时回复率: rate(p.replied12h),
     转出比例: rate(p.transferRate),
     工单按时率: rate(p.ticketsOnTimeRate),
-  })),
+  })) : "这段时间没有成员认领过会话段，没有按人的数据",
 });
 
 const dashIssues = (d: DashboardResponse) => {
@@ -215,6 +216,53 @@ const dashIssues = (d: DashboardResponse) => {
   const view = (v: DashboardResponse["issues"]["views"]["all"]) => ({ 会话段: v.segments, 还没提取: v.pending, 按类别: v.byCategory.map((c) => ({ 类别: name.get(c.categoryId) ?? "其他", 段数: c.count, categoryId: c.categoryId })) });
   return { ...dashRange(d), 全部有买家发言的会话段: view(d.issues.views.all), 转人工的AI接待段: view(d.issues.views.handoff), 说明: "要看某个类别下具体是哪些会话，用 dashboard_issue_segments 带上 categoryId" };
 };
+
+// ---------- 店铺与连接：字段换成页面上的叫法，平台指标写明口径 ----------
+
+const SHOP_STATUS = { connected: "已连接", auth_expired: "授权过期", disconnected: "已断开" };
+const APP_STATUS: Record<AppStatus, string> = { unverified: "未校验", verified: "已校验", invalid: "凭证失效" };
+const HEALTH_RATING: Record<number, string> = { 1: "差", 2: "待改进", 3: "良好", 4: "优秀" };
+
+const shopMetric = (m: ShopMetric | null) =>
+  m && {
+    指标: m.platformLabel,
+    回复率: percent(m.responseRate) ?? "平台没给",
+    目标: typeof m.target === "number" ? `≥ ${m.target}%` : null,
+    平均回复时长: typeof m.responseTimeMins === "number" ? `${m.responseTimeMins} 分钟` : typeof m.responseTimeDays === "number" ? `${m.responseTimeDays} 天` : null,
+    未回复的聊天: m.nonResponded ?? null,
+    账户健康评级: typeof m.rating === "number" ? `${HEALTH_RATING[m.rating] ?? m.rating}（${m.rating} / 4，平台对卖家账户的总评，不是买家给店铺打的评分）` : null,
+    满意度: percent(m.satisfaction),
+    会话数: m.sessions ?? null,
+    口径: m.basis,
+  };
+
+const shopRow = (s: ShopRow) => ({
+  id: s.id,
+  店铺: s.name,
+  平台: PLATFORM_NAME[s.platform] ?? s.platform,
+  站点: s.market,
+  连接: SHOP_STATUS[s.status],
+  只读接入: s.readOnly ? "是：消息靠拉取进来，不能从 Shopilot 发送" : null,
+  授权到期: s.authExpiresAt ?? "没有记录",
+  接待模式: `工作时间内 ${RECEPTION_MODE_LABEL[s.modes.inHours as keyof typeof RECEPTION_MODE_LABEL] ?? s.modes.inHours}，工作时间外 ${RECEPTION_MODE_LABEL[s.modes.offHours as keyof typeof RECEPTION_MODE_LABEL] ?? s.modes.offHours}`,
+  最近收到买家消息: s.lastInboundAt,
+  平台指标: shopMetric(s.metrics),
+  平台指标更新于: s.metricsAt,
+  需要处理: s.issues.map((i) => i.text),
+  历史回补: s.backfill.state === "failed" ? `失败：${s.backfill.error ?? "平台接口出错"}` : s.backfill.state === "done" ? null : "进行中",
+  收发聊天: s.caps.chat ? null : "不可用",
+});
+
+const shopsShape = (d: ShopsResponse) => ({
+  店铺数: d.summary.total,
+  需要处理的店: d.summary.attention,
+  店铺: d.items.map(shopRow),
+  平台应用: d.apps.map((a) => ({ 平台: PLATFORM_NAME[a.platform] ?? a.platform, 状态: APP_STATUS[a.status], 授权到期: a.authExpiresAt, 店数: a.shopCount, 平台推送: a.pushSubscribed ? "已订阅" : "没订阅到 Shopilot" })),
+  近七天连接事件: d.events.map((e) => ({ 时间: e.createdAt, 店铺: e.shopName, 事件: e.text })),
+  说明: "授权在 7 天内到期的店会列进「需要处理」",
+});
+
+const shopShape = (d: ShopDetail) => ({ ...shopRow(d), 接入时间: d.connectedAt, 断开时间: d.disconnectedAt, 能力: d.capabilities, 最近事件: d.events.map((e) => ({ 时间: e.createdAt, 事件: e.text })) });
 
 // ---------- 目录 ----------
 
@@ -226,7 +274,7 @@ const omit =
 
 const item = (i: DataItem) => i;
 const LIST = { limit: "10" };
-const SHOP_STATUS = { connected: "已连接", auth_expired: "授权过期", disconnected: "已断开" };
+const MEMBER_STATUS = { active: "已启用", invited: "待接受", disabled: "已停用" };
 const TICKET_LABELS: Labels = { status: TICKET_STATUS_LABEL, type: TICKET_TYPE_LABEL, waitingOn: WAITING_LABEL, origin: { platform: "平台事件自动建", manual: "手动建", rule: "规则自动建" } };
 
 export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
@@ -308,9 +356,9 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
     items: [
       item({ key: "reception", title: "接待设置", answers: "每家店工作时间内外的接待模式、工作时间、提示词", route: reception, api: "reception", page: "/reception", link: "/reception" }),
       item({ key: "ticket_types", title: "工单类型与时限", answers: "各类工单的处理时限设置", route: ticketTypes, api: "reception/ticket-types", link: "/reception" }),
-      item({ key: "shops", title: "店铺与连接", answers: "接了哪些店铺、连接与授权状态、最近进线时间、平台指标（含 Shopee 账户健康评级）、哪些店需要处理", route: shops, api: "shops", hint: "status：attention 只看需要处理的；period 是平台指标窗口", page: "/shops", link: "/shops", labels: { status: SHOP_STATUS } }),
-      item({ key: "shop", title: "一家店铺", answers: "一家店的授权到期时间、能力、最近事件、平台指标", route: shop, api: "shops/[id]", path: ["id"], hint: "id 从 shops 的结果里取", link: "/shops", labels: { status: SHOP_STATUS } }),
-      item({ key: "members", title: "团队成员", answers: "有哪些成员、角色、负责的店铺、状态、近期处理量", route: members, api: "members", page: "/team", link: "/team", labels: { status: { active: "已启用", invited: "待接受", disabled: "已停用" } } }),
+      item({ key: "shops", title: "店铺与连接", answers: "接了哪些店铺、连接与授权状态、最近进线时间、平台指标（含 Shopee 账户健康评级）、哪些店需要处理", route: shops, api: "shops", hint: "status：attention 只看需要处理的；period 是平台指标窗口", page: "/shops", link: "/shops", shape: shopsShape }),
+      item({ key: "shop", title: "一家店铺", answers: "一家店的授权到期时间、能力、最近事件、平台指标", route: shop, api: "shops/[id]", path: ["id"], hint: "id 从 shops 的结果里取", link: "/shops", shape: shopShape }),
+      item({ key: "members", title: "团队成员", answers: "有哪些成员、角色、负责的店铺、状态、近期处理量", route: members, api: "members", page: "/team", link: "/team", labels: { status: MEMBER_STATUS } }),
       item({ key: "member_options", title: "可指派的成员", answers: "某家店（或全部）可以转交、指派的成员名单", route: memberOptions, api: "members/options" }),
       item({ key: "login_events", title: "登录记录", answers: "成员最近的登录成功与失败记录", route: loginEvents, api: "login-events", link: "/team" }),
       item({ key: "billing", title: "用量与套餐", answers: "当前套餐、本期已用与剩余的出稿次数、按天和按店铺的用量、账单", route: billing, api: "billing", page: "/billing", link: "/billing" }),
@@ -328,7 +376,7 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
       item({ key: "audit_logs", title: "审计日志", answers: "谁在什么时候改了什么", route: auditLogs, api: "audit-logs", fixed: { limit: "20" }, hint: "range：7d、30d、90d；module 是模块", link: "/settings" }),
       item({ key: "feishu", title: "飞书通知", answers: "飞书有没有接上、哪些通知开着", route: feishu, api: "feishu", link: "/settings" }),
       item({ key: "notifications", title: "我的通知", answers: "提问人收到的通知和未读数", route: notifications, api: "notifications" }),
-      item({ key: "me", title: "我的账号", answers: "提问人自己的角色、权限、负责的店铺、所在商户", route: me, api: "me", link: "/account" }),
+      item({ key: "me", title: "我的账号", answers: "提问人自己的角色、权限、负责的店铺、所在商户", route: me, api: "me", link: "/account", labels: { status: { ...MEMBER_STATUS, ...SHOP_STATUS } } }),
       item({ key: "me_sessions", title: "我的登录设备", answers: "提问人的账号在哪些设备上登录着", route: meSessions, api: "me/sessions", link: "/account" }),
     ],
   },
