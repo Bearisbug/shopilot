@@ -9,6 +9,7 @@ import {
   VOC_HANDOFF_UP_PP,
   VOC_NO_PRODUCT,
   VOC_TEAMS,
+  VOC_TEAM_ACTION,
   VOC_WEEK_OPTIONS,
   ofName,
   type VocOverview,
@@ -460,3 +461,15 @@ export const approxShare = (approx: number, shipped: number) => (approx / shippe
 /** 转人工比例比前几周高出 VOC_HANDOFF_UP_PP 个百分点以上：AI 答不上来 */
 // 百分点先按 0.0001 取整再比，免得 0.35 − 0.25 这类浮点误差（9.999…）落在门槛下面
 export const handoffUp = (h: VocSpike["handoff"]) => Boolean(h && h.base !== null && Math.round((h.now - h.base) * 1e6) / 1e4 >= VOC_HANDOFF_UP_PP);
+
+/**
+ * 详情抽屉的「先确认 / 动作」（voc2 方案 §8）：按突增状态、是否整列偏高、交给哪个团队、转人工是否升，写拿到这件事的人第一步做什么。
+ * 只说照现行规则会发生的事：观察中不推送、不交质检加抽；确认的交给负责团队并附专题分析
+ */
+export function actionText(o: { state: "confirm" | "observe"; column: boolean; product: boolean; team: VocTeam | null; handoffUp: boolean }): { check: string; act: string } {
+  const check = o.column ? "是不是活动、物流商或平台规则变了" : o.product ? "同类目其他型号有没有一起升；读 3 条代表性原话" : "是哪几个产品、店铺在升；读 3 条代表性原话";
+  if (o.state === "observe") return { check: o.column ? check : "样本量够不够；读几段代表性原话", act: "观察中：不推送、不交质检加抽，下周再达到就转为「确认」" };
+  const hand = o.team ? `${VOC_TEAM_ACTION[o.team]}，附一份专题分析` : "出一份专题分析，交给负责的团队";
+  const extra = (o.column ? "；组长核对问答库里的相关规则，必要时更新问答" : "") + (o.handoffUp ? "；转人工也升了，组长从原话里挑消息提交会话学习，让 AI 学会怎么答" : "");
+  return { check, act: hand + extra };
+}

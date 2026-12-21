@@ -63,7 +63,7 @@ export function ScenePanel({ insights, weeks, onScene }: { insights: VocInsights
     <VocPanel className="@container">
       <PanelHead
         title="哪类产品在什么场景用"
-        description="点场景看买家在这个场景想解决什么问题。"
+        description={`场景只在买家自己说出来时记，这段时间 ${num(insights.totals.segments)} 段里 ${num(insights.totals.sceneSegments)} 段说了，没说的不猜；来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。点场景看买家在这个场景想解决什么问题。`}
         hint={`按同类目中明确提到用途的会话段计算占比。「涨得快」表示占比上升至少 ${VOC_SCENE_RISE_PP} 个百分点；本期该场景、上一段该类目均需至少 ${VOC_SCENE_MIN} 段。`}
       >
         {range && (

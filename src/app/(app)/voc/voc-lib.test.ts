@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ usePathname: vi.fn(), useSearchParams: vi.fn() }));
 
 import {
+  actionText,
   approxShare,
   cellName,
   drillPatch,
@@ -553,6 +554,17 @@ describe("名称与数字写法", () => {
     expect(handoffUp({ now: 0.34, base: 0.25 })).toBe(false);
     expect(handoffUp({ now: 0.9, base: null })).toBe(false);
     expect(handoffUp(null)).toBe(false);
+  });
+
+  it("先确认 / 动作：观察中不推送不加抽，确认的按团队写第一步，整列偏高查规则，转人工升了提示挑原话学习", () => {
+    const base = { column: false, product: true, team: "product" as const, handoffUp: false };
+    expect(actionText({ ...base, state: "observe" }).act).toBe("观察中：不推送、不交质检加抽，下周再达到就转为「确认」");
+    expect(actionText({ ...base, state: "confirm" })).toEqual({ check: "同类目其他型号有没有一起升；读 3 条代表性原话", act: "交给产品：排查是不是固件、批次或设计的问题，附一份专题分析" });
+    expect(actionText({ ...base, state: "confirm", handoffUp: true }).act).toContain("转人工也升了，组长从原话里挑消息提交会话学习");
+    const column = actionText({ ...base, state: "confirm", column: true, product: false, team: "market" });
+    expect(column.check).toBe("是不是活动、物流商或平台规则变了");
+    expect(column.act).toBe("交给市场：核对商品页和活动规则，附一份专题分析；组长核对问答库里的相关规则，必要时更新问答");
+    expect(actionText({ ...base, state: "confirm", product: false, team: null }).act).toBe("出一份专题分析，交给负责的团队");
   });
 
   it("段数最多的几类、百分数、缺发货时间的占比", () => {

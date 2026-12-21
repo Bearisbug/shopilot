@@ -2,6 +2,8 @@
 
 // 标不符合（FLOW-VOC、REQ-OPS-002）：改问题类别、二级、产品（含未识别产品），或标「不是买家的问题」从统计里剔除。
 // 和 AI 原标签相同的项服务端不记，全部相同等于撤销；保存后 invalidate ["voc"]，统计、原文列表、专题一起按改后标签重算。
+// 保存后的提示写清从哪一格减 1 段、挪到哪一格，改了类别、二级或剔除时说明 AI 之后打标会参考；提示上的「撤销」把这一段改回保存前的标签
+//（原来没有纠错就删掉纠错，原来有就按原来的标签再存一次）。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -53,11 +55,34 @@ function CorrectionForm({ seg, d, names, close }: { seg: VocSegmentItem; d: VocO
   const unchanged = categoryId === seg.categoryId && subcategoryId === (seg.subcategoryId ?? NO_SUB) && productId === (seg.productId ?? VOC_NO_PRODUCT) && notBuyer === (seg.correction?.notBuyer ?? false);
   const known = d.filters.categories.some((c) => c.id === categoryId);
 
+  const subName = (id: string | null | undefined) => (id ? cats.data?.items.flatMap((c) => c.subcategories).find((x) => x.id === id)?.name : undefined);
+  const cell = (x: Pick<VocSegmentItem, "categoryId" | "subcategoryId" | "productId">) => [names.category(x.categoryId), subName(x.subcategoryId), names.product(x.productId)].filter(Boolean).join(" · ");
+  const url = `/api/v1/voc/segments/${seg.segmentId}/correction`;
+  const before = cell(seg);
+  const wasOut = seg.correction?.notBuyer ?? false;
+  // 撤销：改回保存前的标签
+  const undo = async () => {
+    try {
+      if (seg.correction) await api.put<VocSegmentItem>(url, { categoryId: seg.categoryId, ...(seg.subcategoryId ? { subcategoryId: seg.subcategoryId } : {}), productId: seg.productId, notBuyer: wasOut }, newKey());
+      else await api.delete<VocSegmentItem>(url);
+      toast.success("已撤销", { description: wasOut ? "这一段仍不计入统计。" : `这一段回到「${before}」，统计已重算。` });
+      qc.invalidateQueries({ queryKey: ["voc"] });
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+
   const save = useMutation({
-    mutationFn: (body: VocCorrectionBody) => api.put<VocSegmentItem>(`/api/v1/voc/segments/${seg.segmentId}/correction`, body, key),
+    mutationFn: (body: VocCorrectionBody) => api.put<VocSegmentItem>(url, body, key),
     onSuccess: (r) => {
+      const after = cell(r);
+      const moved = r.correction?.notBuyer ? (wasOut ? "这一段仍不计入统计。" : `「${before}」减 1 段，这一段不再计入统计。`) : wasOut ? `这一段回到统计，算在「${after}」。` : `「${before}」减 1 段，挪到「${after}」。`;
+      const learns = r.correction && (r.correction.notBuyer || r.categoryId !== r.auto.categoryId || (r.subcategoryId ?? null) !== (r.auto.subcategoryId ?? null));
       toast.success(r.correction ? "已保存纠错" : "和 AI 原标签一样，已撤销纠错", {
-        description: r.correction?.notBuyer ? "这一段不再计入统计。" : `现在算在「${names.category(r.categoryId)} · ${names.product(r.productId)}」，统计已按新标签重算。`,
+        description: `${moved}统计已重算${learns ? "；AI 之后给会话打标会参考这条纠正" : ""}。`,
+        action: { label: "撤销", onClick: () => void undo() },
+        // 留够时间读完再决定要不要撤销
+        duration: 10_000,
       });
       qc.invalidateQueries({ queryKey: ["voc"] });
       close();

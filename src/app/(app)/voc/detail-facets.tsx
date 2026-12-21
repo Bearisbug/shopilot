@@ -2,6 +2,7 @@
 
 // 详情抽屉里的功能、买家想要的、竞品（d=feature:<功能>:<产品>、need:<id>、rival:<id>）：这三种是 AI 从会话里抽出来的，按「比上一段」看，
 // 数据和分析视图同一个接口（API-VOC-020）。段数旁边的按钮打开同一组限定的原话列表。
+// 产品详情（d=product:<id>）另带这个产品的功能口碑、买家想要的、被拿来比的竞品三段（ProductFacets），按这个产品取同一个接口。
 import { PlusIcon, QuoteIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
@@ -9,17 +10,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { VocCompetitorRow, VocFacetQuote, VocFeatureRow, VocNeedRow } from "@/contracts/voc-facets";
 import { errorText } from "@/lib/api";
 import { num } from "../dashboard/dashboard-lib";
 import { Block, Figures } from "./detail-sheet";
 import { DivergingBar, DivergingLegend, divergingReach } from "./diverging-bar";
+import { NumButton } from "./lens-parts";
 import { MetricLabel } from "./metric-label";
 import type { VocCtx } from "./voc-ctx";
 import { useCreateItem, useFacets, useItems } from "./voc-data";
 import { pctText } from "./voc-fmt";
 import { periodLabel, type DetailRef, type Evidence, type VocNames } from "./voc-lib";
 import { QuoteBlock } from "./voc-quote";
+import { NameButton } from "./voc-parts";
 import { LowTag, StatusTag } from "./voc-tags";
 
 type Target = Extract<DetailRef, { kind: "feature" | "need" | "rival" }>;
@@ -70,6 +74,149 @@ export function FacetDetail({ target, ctx }: { target: Target; ctx: VocCtx }) {
           <p className="text-sm text-pretty text-muted-foreground">换了时间或筛选后，这段时间里没有买家再提到它。可以把时间放长到近 12 周再看。</p>
         )}
       </div>
+    </>
+  );
+}
+
+const WARN = "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)";
+const TABLE_HEAD = "[&_thead_th]:h-9 [&_thead_th]:text-xs [&_thead_th]:font-medium";
+
+/**
+ * 产品详情里的功能口碑、买家想要的、被拿来比的竞品（voc2 方案 §5.2）：按这个产品取 API-VOC-020，和上一段比。
+ * 段数点开的原话列表同样限定这个产品，所以和这里的数对得上；某一段没有内容就不显示
+ */
+export function ProductFacets({ productId, ctx }: { productId: string; ctx: VocCtx }) {
+  const { params, names } = ctx;
+  const q = useFacets({ ...params.period, productId });
+  const f = q.data;
+  if (q.isError && !f)
+    return (
+      <Block title="功能口碑、买家想要的与竞品">
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      </Block>
+    );
+  if (!f) return <LoadingRows rows={4} />;
+  const features = f.features.find((g) => g.productId === productId)?.rows ?? [];
+  const max = Math.max(1, ...features.map(divergingReach));
+  const product = names.product(productId);
+  return (
+    <>
+      {features.length > 0 && (
+        <Block title={<MetricLabel metric="feature" />} aside={<DivergingLegend />}>
+          <div className={`overflow-x-auto ${TABLE_HEAD}`}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>功能</TableHead>
+                  <TableHead className="w-2/5 min-w-32">
+                    <span className="sr-only">抱怨、问、夸的分叉条</span>
+                  </TableHead>
+                  <TableHead numeric>抱怨</TableHead>
+                  <TableHead numeric>问</TableHead>
+                  <TableHead numeric>夸</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {features.map((r) => {
+                  const dim = r.small ? "text-muted-foreground" : undefined;
+                  const open = (attitude: Evidence["attitude"]) => () => r.featureId && params.openEvidence({ featureId: r.featureId, productId, attitude });
+                  return (
+                    <TableRow key={r.featureId ?? `name:${r.name}`}>
+                      <TableCell className="max-w-56 whitespace-normal">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {r.featureId ? <NameButton text={r.name} label={`看${product}「${r.name}」的详情`} onClick={() => params.openDetail(`feature:${r.featureId}:${productId}`)} /> : <span className="[overflow-wrap:anywhere]">{r.name}</span>}
+                          {r.complainRising && <Badge className={WARN}>抱怨在涨</Badge>}
+                          {r.small && <LowTag why="问、夸、抱怨合计不到 15 次" />}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <DivergingBar ask={r.ask} praise={r.praise} complain={r.complain} max={max} />
+                      </TableCell>
+                      <TableCell numeric>
+                        {r.featureId ? <NumButton value={r.complain} label={`看抱怨「${r.name}」的 ${num(r.complain)} 段原话`} onClick={open("complain")} className={dim} /> : <span className={dim}>{num(r.complain)}</span>}
+                        <span className="block text-xs text-muted-foreground">上一段 {num(r.complainPrev)}</span>
+                      </TableCell>
+                      <TableCell numeric>{r.featureId ? <NumButton value={r.ask} label={`看问「${r.name}」的 ${num(r.ask)} 段原话`} onClick={open("ask")} className={dim} /> : <span className={dim}>{num(r.ask)}</span>}</TableCell>
+                      <TableCell numeric>{r.featureId ? <NumButton value={r.praise} label={`看夸「${r.name}」的 ${num(r.praise)} 段原话`} onClick={open("praise")} className={dim} /> : <span className={dim}>{num(r.praise)}</span>}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </Block>
+      )}
+      {f.needs.length > 0 && (
+        <Block title={<MetricLabel metric="need">买家想要的</MetricLabel>}>
+          <div className={`overflow-x-auto ${TABLE_HEAD}`}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>买家想要的</TableHead>
+                  <TableHead numeric>段数</TableHead>
+                  <TableHead numeric>上一段</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {f.needs.map((n) => (
+                  <TableRow key={n.needId}>
+                    <TableCell className="whitespace-normal">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium [overflow-wrap:anywhere]">{n.name}</span>
+                        {n.verdict === "cannot" ? <Badge variant="destructive">做不到</Badge> : <Badge variant="secondary">买家问有没有</Badge>}
+                        {n.rising && <Badge className={WARN}>在涨</Badge>}
+                        {n.small && <LowTag why="本期不到 5 段" />}
+                      </span>
+                    </TableCell>
+                    <TableCell numeric>
+                      <NumButton value={n.now} label={`看${product}上想要「${n.name}」的 ${num(n.now)} 段原话`} onClick={() => params.openEvidence({ needId: n.needId, productId })} className={n.small ? "text-muted-foreground" : undefined} />
+                    </TableCell>
+                    <TableCell numeric className="text-muted-foreground">
+                      {num(n.prev)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </Block>
+      )}
+      {f.competitors.length > 0 && (
+        <Block title="被拿来比的竞品">
+          <div className={`overflow-x-auto ${TABLE_HEAD}`}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>竞品</TableHead>
+                  <TableHead numeric>提到的会话</TableHead>
+                  <TableHead numeric>上一段</TableHead>
+                  <TableHead>买家觉得谁好</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {f.competitors.map((c) => (
+                  <TableRow key={c.competitorId}>
+                    <TableCell className="whitespace-normal">
+                      <span className="font-medium [overflow-wrap:anywhere]">{c.name}</span>
+                      {c.aspects.length > 0 && <span className="block text-xs text-muted-foreground">比{c.aspects.slice(0, 3).join("、")}</span>}
+                    </TableCell>
+                    <TableCell numeric>
+                      <NumButton value={c.now} label={`看${product}上提到「${c.name}」的 ${num(c.now)} 段原话`} onClick={() => params.openEvidence({ competitorId: c.competitorId, productId })} />
+                    </TableCell>
+                    <TableCell numeric className="text-muted-foreground">
+                      {num(c.prev)}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-normal tabular-nums">
+                      我们好 {pctText(c.us)} · 对方好 {pctText(c.them)} · 没结论 {pctText(c.none)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </Block>
+      )}
+      {(features.length > 0 || f.needs.length > 0 || f.competitors.length > 0) && <p className="type-note -mt-2 text-pretty">这三段和上一段（紧挨着的同样长的一段）比。来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。</p>}
     </>
   );
 }

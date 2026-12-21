@@ -43,7 +43,7 @@ export function LensRival({ ctx }: { ctx: VocCtx }) {
     <>
       <LensSummary>
         <span>
-          {periodWord(params)} {num(f.competitorSegments)} 段会话提到了竞品，共 {num(f.competitors.length)} 个
+          {periodWord(params)} {num(f.competitorSegments)} 段会话提到了竞品{f.segments > 0 && `（占全部会话 ${pct(f.competitorSegments / f.segments)}）`}，共 {num(f.competitors.length)} 个
         </span>
         {f.legacy > 0 && <span>{num(f.legacy)} 段是旧版提取，没算进来</span>}
       </LensSummary>
@@ -107,7 +107,7 @@ export function LensRival({ ctx }: { ctx: VocCtx }) {
             })}
           </TableBody>
         </Table>
-        <p className="type-note mt-3 max-w-[84ch] px-3 pb-2 text-pretty">同一品牌型号的不同写法算一个。「买家觉得谁好」按买家原话判断，没说倾向的算没结论。</p>
+        <p className="type-note mt-3 max-w-[84ch] px-3 pb-2 text-pretty">同一品牌型号的不同写法算一个。「买家觉得谁好」按买家原话判断，没说倾向的算没结论。来问客服的多是犹豫的和用出问题的买家，提得多不等于拿它比的人多。</p>
       </TablePanel>
     </>
   );

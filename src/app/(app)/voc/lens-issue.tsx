@@ -217,6 +217,7 @@ function CategoryTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
         </TableHeader>
         <TableBody>{rows.flatMap((r) => [line(r), ...(open.has(r.key) ? (r.children ?? []).map((c) => line(c, r)) : [])])}</TableBody>
       </Table>
+      {list.totals.changed > 0 && <p className="type-note mt-3 max-w-[84ch] px-3 pb-2 text-pretty">占比变了不等于这类真变多：一类占比升，也可能只是别的类变少，回到问题率和段数核对。</p>}
     </TablePanel>
   );
 }

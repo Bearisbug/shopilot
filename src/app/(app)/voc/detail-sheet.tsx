@@ -1,7 +1,7 @@
 "use client";
 
 // 详情抽屉（voc2 方案 §5.3）：全站唯一的下钻面板，宽 640，手机上全屏。从哪进结构都一样，没有内容的段不显示：
-// ① 标题区 ② 数字与算式、为什么判突增 ③ 趋势 ④ 拆开看 ⑤ 影响 ⑥ 买家原话 ⑦ 处理记录。
+// ① 标题区 ② 数字与算式、为什么判突增、先确认 / 动作 ③ 趋势 ④ 拆开看（产品另带功能口碑、买家想要的、被拿来比的竞品） ⑤ 影响 ⑥ 买家原话 ⑦ 处理记录。
 // 地址里 d=<种类>:<键> 是一个问题、产品、功能、需求或竞品，item=<id> 是跟进里的一件事（有对应的问题时带出同一份数字）。
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BookOpenIcon, FileTextIcon, PlusIcon, QuoteIcon } from "lucide-react";
@@ -13,13 +13,13 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { VOC_HANDOFF_UP_PP, VOC_NO_PRODUCT, VOC_SPIKE, VOC_TEAM_ACTION, type VocSpike, type VocSpikeReport } from "@/contracts/voc";
+import { VOC_HANDOFF_UP_PP, VOC_NO_PRODUCT, VOC_SPIKE, type VocSpike, type VocSpikeReport } from "@/contracts/voc";
 import { VOC_DISMISS_LABEL, VOC_REVIEW, type VocImpact, type VocIssueDetail, type VocIssueRow, type VocItemDetail } from "@/contracts/voc-v2";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
-import { FacetDetail } from "./detail-facets";
+import { FacetDetail, ProductFacets } from "./detail-facets";
 import { DetailTrend } from "./detail-trend";
 import { ItemActions } from "./item-actions";
 import { itemMetric } from "./item-card";
@@ -30,7 +30,7 @@ import type { VocCtx } from "./voc-ctx";
 import { SubcategoryEditor } from "./subcategory-editor";
 import { useCreateItem, useFacets, useIssueDetail, useItem, useSegments } from "./voc-data";
 import { DASH, RELIABILITY_TEXT, baseText, basisText, formulaText, pctText, ratioText, teamText, valueText } from "./voc-fmt";
-import { handoffUp, itemTarget, parseDetail, periodLabel, weekName, type Evidence } from "./voc-lib";
+import { actionText, handoffUp, itemTarget, parseDetail, periodLabel, weekName, type Evidence } from "./voc-lib";
 import { QuoteBlock } from "./voc-quote";
 import { ExtraTag, LowTag, Money, StateTag, StatusTag } from "./voc-tags";
 
@@ -194,7 +194,7 @@ function IssueDetail({ itemId, detailKey, ctx }: { itemId: string | null; detail
       ) : (
         <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 p-4 md:p-5">
           {item && <ItemSummary item={item} ctx={ctx} />}
-          {detail && row && <IssueBlocks detail={detail} row={row} ctx={ctx} />}
+          {detail && row && <IssueBlocks detail={detail} row={row} item={item} ctx={ctx} />}
           {key !== null && !detail && q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
           {key !== null && !detail && !q.isError && <LoadingRows rows={4} />}
           {item && key === null && item.quote && (
@@ -211,7 +211,7 @@ function IssueDetail({ itemId, detailKey, ctx }: { itemId: string | null; detail
           )}
           {item && (
             <Block title="处理记录" aside={detail && <ReportButton item={item} detail={detail} ctx={ctx} />}>
-              {item.state === "confirm" && item.status !== "resolved" && item.status !== "reviewed" && <p className="text-sm text-pretty text-(--semantic-color-text-secondary)">{VOC_TEAM_ACTION[item.team]}</p>}
+              {!detail && (item.state === "confirm" || item.state === "observe") && !CLOSED.includes(item.status) && <ActionBox action={actionText({ state: item.state, column: false, product: item.productId !== null, team: item.team, handoffUp: false })} />}
               <ItemTimeline events={item.events} tz={tz} />
             </Block>
           )}
@@ -314,7 +314,22 @@ function ReportButton({ item, detail, ctx }: { item: VocItemDetail; detail: VocI
   );
 }
 
-function IssueBlocks({ detail, row, ctx }: { detail: VocIssueDetail; row: VocIssueRow; ctx: VocCtx }) {
+/** 事项已经解决、复盘或不处理时，不再给第一步建议 */
+const CLOSED: ReadonlyArray<VocItemDetail["status"]> = ["resolved", "reviewed", "dismissed"];
+
+/** 先确认 / 动作：拿到这件事的人第一步做什么（文案见 voc-lib 的 actionText） */
+function ActionBox({ action }: { action: { check: string; act: string } }) {
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-(--semantic-radius-md) bg-well p-3 text-sm text-pretty">
+      <dt className="font-semibold">先确认</dt>
+      <dd>{action.check}</dd>
+      <dt className="font-semibold">动作</dt>
+      <dd>{action.act}</dd>
+    </dl>
+  );
+}
+
+function IssueBlocks({ detail, row, item, ctx }: { detail: VocIssueDetail; row: VocIssueRow; item: VocItemDetail | null; ctx: VocCtx }) {
   const { params, names, d } = ctx;
   const m = row.measure;
   const weeks = d.weeks.length || 1;
@@ -331,6 +346,11 @@ function IssueBlocks({ detail, row, ctx }: { detail: VocIssueDetail; row: VocIss
   const ho = detail.handoff;
   const hoUp = handoffUp(ho);
   const isProduct = row.key.startsWith("product:");
+  // 跟进里的事项按发现时定格的状态给建议（组长范围里这一格可能样本不够、不再算突增）
+  const state = item?.state ?? row.state;
+  const spikeState = state === "confirm" || state === "observe" ? state : null;
+  const action = spikeState && !(item && CLOSED.includes(item.status)) ? actionText({ state: spikeState, column: Boolean(row.spread?.column), product: row.productId !== null, team: item?.team ?? row.team, handoffUp: hoUp }) : null;
+  const learn = spikeState === "confirm" && hoUp;
   const productRow = isProduct ? d.products.find((p) => (p.productId ?? VOC_NO_PRODUCT) === row.key.slice(8)) : undefined;
   const byCategory = productRow
     ? Object.entries(productRow.byCategory)
@@ -380,6 +400,7 @@ function IssueBlocks({ detail, row, ctx }: { detail: VocIssueDetail; row: VocIss
             )}
           </ul>
         )}
+        {action && <ActionBox action={action} />}
       </Block>
       {row.trend.length > 1 && (
         <Block title={`趋势（近 ${row.trend.length} 周）`}>
@@ -425,10 +446,11 @@ function IssueBlocks({ detail, row, ctx }: { detail: VocIssueDetail; row: VocIss
           <SubEditor categoryId={row.categoryId} ctx={ctx} />
         </Block>
       )}
+      {isProduct && row.key !== `product:${VOC_NO_PRODUCT}` && <ProductFacets productId={row.key.slice(8)} ctx={ctx} />}
       {detail.impact && <ImpactBlock impact={detail.impact} />}
       {base && (
         <Block title={picked ? `买家原话：${picked.name}` : "买家原话"}>
-          {narrowed ? <NarrowedQuotes e={narrowed} ctx={ctx} /> : <QuoteList quotes={detail.quotes} e={base} count={m.count} ctx={ctx} />}
+          {narrowed ? <NarrowedQuotes e={narrowed} learn={learn} ctx={ctx} /> : <QuoteList quotes={detail.quotes} e={base} count={m.count} learn={learn} ctx={ctx} />}
           {row.state === "confirm" && row.categoryId && (
             <div>
               <Button asChild size="sm" variant="ghost">
@@ -489,7 +511,19 @@ function Bars({ rows, label, picked, onPick }: { rows: Array<{ key: string; name
   );
 }
 
-function QuoteList({ quotes, e, count, ctx }: { quotes: VocIssueDetail["quotes"]; e: Evidence; count: number; ctx: VocCtx }) {
+/** 原话列表的入口按钮：转人工也升了的确认突增，引导组长从原话里挑消息提交会话学习 */
+function AllQuotes({ e, count, learn, ctx }: { e: Evidence; count: number; learn: boolean; ctx: VocCtx }) {
+  return (
+    <div>
+      <Button size="sm" variant="outline" onClick={() => ctx.params.openEvidence(e)}>
+        <QuoteIcon aria-hidden />
+        {learn ? `从 ${num(count)} 段里挑原话提交学习` : `看全部 ${num(count)} 段`}
+      </Button>
+    </div>
+  );
+}
+
+function QuoteList({ quotes, e, count, learn, ctx }: { quotes: VocIssueDetail["quotes"]; e: Evidence; count: number; learn: boolean; ctx: VocCtx }) {
   const { params, names } = ctx;
   if (quotes.length === 0) return <p className="text-sm text-muted-foreground">这段时间没有可引用的原话。</p>;
   return (
@@ -503,18 +537,13 @@ function QuoteList({ quotes, e, count, ctx }: { quotes: VocIssueDetail["quotes"]
           </li>
         ))}
       </ul>
-      <div>
-        <Button size="sm" variant="outline" onClick={() => params.openEvidence(e)}>
-          <QuoteIcon aria-hidden />
-          看全部 {num(count)} 段
-        </Button>
-      </div>
+      <AllQuotes e={e} count={count} learn={learn} ctx={ctx} />
     </>
   );
 }
 
 /** 拆开看里点了一组：原话换成这一组的前几段（和原话列表同一个接口，段数对得上） */
-function NarrowedQuotes({ e, ctx }: { e: Evidence; ctx: VocCtx }) {
+function NarrowedQuotes({ e, learn, ctx }: { e: Evidence; learn: boolean; ctx: VocCtx }) {
   const { params, names } = ctx;
   const list = useSegments(params.period, e);
   const first = list.data?.pages[0];
@@ -536,12 +565,7 @@ function NarrowedQuotes({ e, ctx }: { e: Evidence; ctx: VocCtx }) {
           </li>
         ))}
       </ul>
-      <div>
-        <Button size="sm" variant="outline" onClick={() => params.openEvidence(e)}>
-          <QuoteIcon aria-hidden />
-          看全部 {num(first.counted ?? first.total)} 段
-        </Button>
-      </div>
+      <AllQuotes e={e} count={first.counted ?? first.total} learn={learn} ctx={ctx} />
     </>
   );
 }

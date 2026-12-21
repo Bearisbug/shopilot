@@ -1,9 +1,10 @@
 "use client";
 
 // 「报告与分享」面板（PAGE-VOC，voc2 方案 §4.1、§8）：右侧抽屉，定期出的报告和发出去的链接收在一处。
-// 清单自上而下：周简报存档、月报、突增专题、已分享的链接、团队与对接人、分类与清单（后两项里的修改只有管理员能做）。
+// 清单自上而下：周简报存档、月报、突增专题、已分享的链接、团队与对接人、推送规则、分类与清单（对接人与分类的修改只有管理员能做）。
 // 地址带 ?topic=、?report=、?month= 时直接显示那一份（跟踪专题、突增专题、月报的内容不变），左上角回到清单。
 import { ArrowLeftIcon, ChevronRightIcon, Share2Icon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, LoadingRows } from "@/components/shell/page";
@@ -13,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { VOC_TEAMS, VOC_TEAM_LABEL, type VocTeam } from "@/contracts/voc";
+import { QUALITY_VOC_FOCUS_PER_WEEK } from "@/contracts/quality";
+import { VOC_SPIKE, VOC_TEAMS, VOC_TEAM_LABEL, type VocTeam } from "@/contracts/voc";
 import { VOC_CONTACT_MAX, vocTeamContactsBody, type VocTeamContact } from "@/contracts/voc-v2";
 import { errorText } from "@/lib/api";
 import { ClusterDialog } from "./cluster-dialog";
@@ -75,6 +77,7 @@ function Body({ ctx }: { ctx: VocCtx }) {
             <SpikeReportsPanel selected={null} onSelect={(id) => params.openPanel("reports", { report: id })} />
             <SharesPanel tz={tz} isAdmin={isAdmin} />
             <TeamContacts isAdmin={isAdmin} />
+            <PushRules isAdmin={isAdmin} />
             {isAdmin && <Catalogs ctx={ctx} />}
           </div>
         )}
@@ -169,6 +172,36 @@ function TeamContacts({ isAdmin }: { isAdmin: boolean }) {
           <p className="mt-3 text-xs text-muted-foreground">对接人由管理员维护。</p>
         </>
       )}
+    </section>
+  );
+}
+
+/** 推送规则（REQ-OPS-002、任务 voc.weekly）：什么会推、推给谁、质检为什么会多抽，组长在页面上就能看到 */
+function PushRules({ isAdmin }: { isAdmin: boolean }) {
+  return (
+    <section aria-label="推送规则" className={STACKED_GROUP}>
+      <PanelHead title="推送规则" description="每周一商户当地 9 点判定上一周，按下面的规则推送。规则固定，只有飞书那一项能开关。" />
+      <ul className="flex list-disc flex-col gap-1.5 ps-5 text-sm text-pretty marker:text-muted-foreground">
+        <li>只推确认突增（连续 {VOC_SPIKE.confirm} 周达到），每商户每周只推一次。</li>
+        <li>负责范围里有这条突增的组长和管理员收到站内通知，通知里写明交给哪个团队和对接人。产品、市场、运营团队没有账号，由组长发专题分析或分享链接给对接人。</li>
+        <li>观察中（只有一周达到）不推送，也不交质检加抽；下周再达到就转为确认。</li>
+        <li>确认突增的会话交质检加抽，每商户每周最多 {QUALITY_VOC_FOCUS_PER_WEEK} 段。加抽只用来找问题，不算合格率，所以那一周质检抽样会比平时多。</li>
+        <li>
+          接了飞书、设了默认群，并且管理员打开「每周一买家之声突增推送」时，再往默认群发一张周简报卡。这个开关每商户一个，默认关
+          {isAdmin ? (
+            <>
+              ，在
+              <Link href="/settings/notify" className="focus-ring mx-0.5 rounded-sm link-underline hover:text-foreground">
+                通知设置
+              </Link>
+              里改。
+            </>
+          ) : (
+            "，由管理员在通知设置里改。"
+          )}
+        </li>
+        <li>员工看不到买家之声，也不收这些推送。</li>
+      </ul>
     </section>
   );
 }
