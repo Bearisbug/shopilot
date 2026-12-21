@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { VocBrief } from "@/contracts/voc-ai";
 import { errorText } from "@/lib/api";
+import { inTz } from "@/lib/format";
 import type { VocCtx } from "./voc-ctx";
 import { useRegenerateBrief } from "./voc-data";
 import { VocPanel } from "./voc-parts";
@@ -51,7 +52,7 @@ export function WeekBrief({ brief, ctx }: { brief: VocBrief; ctx: VocCtx }) {
           </Button>
         </div>
       </div>
-      <BriefText text={brief.text} refs={brief.facts.refs} onRef={(r) => r.href && window.history.pushState(null, "", r.href)} />
+      <BriefText text={brief.text} refs={brief.facts.refs} asOf={inTz(brief.text.generatedAt, ctx.tz, "MM-dd HH:mm")} onRef={(r) => r.href && window.history.pushState(null, "", r.href)} />
     </VocPanel>
   );
 }

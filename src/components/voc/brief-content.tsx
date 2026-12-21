@@ -47,8 +47,11 @@ export function briefRefOrder(text: VocBriefText): string[] {
   return order;
 }
 
-/** 结论一句加要点几条，要点末尾带引用编号；onRef 给了，编号是可点的按钮（站内），没给是纯文本（分享网页） */
-export function BriefText({ text, refs, onRef }: { text: VocBriefText; refs: VocFactRef[]; onRef?: (ref: VocFactRef) => void }) {
+/**
+ * 结论一句加要点几条，要点末尾带引用编号；onRef 给了，编号是可点的按钮（站内），没给是纯文本（分享网页）。
+ * asOf 是生成时刻：周简报的数字定格在那一刻，和页头现算的会话数可能差几段，脚注里说明
+ */
+export function BriefText({ text, refs, onRef, asOf }: { text: VocBriefText; refs: VocFactRef[]; onRef?: (ref: VocFactRef) => void; asOf?: string }) {
   const order = briefRefOrder(text);
   const byId = new Map(refs.map((r) => [r.id, r]));
   // 事实包里查不到的引用不显示编号，其余编号不变
@@ -97,7 +100,10 @@ export function BriefText({ text, refs, onRef }: { text: VocBriefText; refs: Voc
           ))}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">{briefSourceText(text.source)}</p>
+      <p className="text-xs text-muted-foreground">
+        {briefSourceText(text.source)}
+        {asOf && `；生成于 ${asOf}，之后新增的会话不算在内`}
+      </p>
     </div>
   );
 }

@@ -118,6 +118,12 @@ describe("周简报正文", () => {
     expect(briefSourceText("rule")).toBe("按规则生成");
   });
 
+  it("站内给了生成时刻：脚注说明之后新增的会话不算在内；分享网页不给就不写", () => {
+    const html = renderToStaticMarkup(createElement(BriefText, { text: text(), refs: facts().refs, onRef: () => {}, asOf: "12-15 09:00" }));
+    expect(html).toContain("按规则生成；生成于 12-15 09:00，之后新增的会话不算在内");
+    expect(renderToStaticMarkup(createElement(BriefText, { text: text(), refs: facts().refs }))).not.toContain("生成于");
+  });
+
   it("分享版整份不带站内链接和按钮", () => {
     const html = renderToStaticMarkup(createElement(BriefDocument, { facts: facts(), text: text(), team: null }));
     expect(html).not.toContain("<a");
