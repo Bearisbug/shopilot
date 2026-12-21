@@ -7,7 +7,7 @@
 // 底部分隔线用内阴影画、不占高度（VIS-020），页签整个落在列表的裁切范围里，列表没有纵向溢出
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { TabsList } from "@/components/ui/tabs";
+import { TabsList, pointerFocusProps } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 const FADE = 24;
@@ -86,6 +86,7 @@ export function KbTabList({ tabs, value, label, bare }: { tabs: ReadonlyArray<{ 
         <TabsPrimitive.Trigger
           key={t.value}
           value={t.value}
+          {...pointerFocusProps({})}
           className="state-layer focus-ring inline-flex h-10 shrink-0 items-center rounded-t-sm px-2 text-sm whitespace-nowrap text-muted-foreground [--focus-ring-offset:-2px] before:absolute before:inset-x-2 before:bottom-0 before:h-0.5 before:bg-(--semantic-color-text-link) before:opacity-0 data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) data-[state=active]:before:opacity-100"
         >
           {t.label}

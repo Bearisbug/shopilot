@@ -101,10 +101,10 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
 
   return (
     // 整栏一个表面，会话是平铺的行，不各套一张卡：栏的分栏线之外不再有第二圈边线。
-    // 头部和列表左右留白相同（列表右侧的 2px 加滚动条槽位等于左侧的 10px）：标题、搜索框、筛选和行的外缘在一条线上
+    // 两条左边线：搜索框、筛选和行的底色外缘在 10px（列表右侧的 2px 加滚动条槽位也是 10px），标题文字和行里的内容在 20px
     <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-card", className)}>
       <div className="shrink-0 space-y-2 border-b bg-card px-2.5 py-2.5 md:pt-3">
-        <h1 className="flex items-center gap-2 px-0.5 text-[15px] leading-6 font-semibold max-md:sr-only">
+        <h1 className="flex items-center gap-2 px-2.5 text-[15px] leading-6 font-semibold max-md:sr-only">
           {VIEW_LABEL[view]}
           {/* 手机上这个标题只给读屏（看得见的数量在列表上方的分组页签上）：数量不再排成一枚签，只留文字 */}
           {counts?.[view] ? <Tag tone={VIEW_TONE[view]} className="min-w-5 justify-center tabular-nums max-md:contents">{counts[view]}</Tag> : null}
@@ -161,7 +161,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           <ShopFilter shops={shops} disconnected={disconnectedShops} value={shopId} onChange={(v) => set({ shop: v === "all" ? null : v })} className="flex-[1.4] text-xs data-[size=sm]:h-11 md:data-[size=sm]:h-8" />
         </div>
         {term && (
-          <div className="flex items-center justify-between gap-2 px-0.5 text-xs">
+          <div className="flex items-center justify-between gap-2 px-2.5 text-xs">
             <span className="min-w-0 text-muted-foreground">{filtered ? "在筛选范围内跨分组查找" : "在全部可见店铺跨分组查找"}</span>
             <Link href={searchHref} prefetch={false} className="state-layer focus-ring -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 font-medium text-(--semantic-color-text-link) md:min-h-7">
               全局搜索

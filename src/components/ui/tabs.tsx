@@ -59,10 +59,33 @@ function TabsList({
   )
 }
 
+type TriggerProps = React.ComponentProps<typeof TabsPrimitive.Trigger>
+
+/**
+ * Radix 的页签在 mousedown 里自己调 focus()，Chrome 把它算成脚本聚焦，鼠标点一下也会画焦点环。
+ * 鼠标点出来的这一次在元素上标 data-pointer-focus（globals.css 据此不画环），按键或失焦时去掉，键盘聚焦照常画
+ */
+function pointerFocusProps({ onPointerDown, onKeyDown, onBlur }: Pick<TriggerProps, "onPointerDown" | "onKeyDown" | "onBlur">): Pick<TriggerProps, "onPointerDown" | "onKeyDown" | "onBlur"> {
+  return {
+    onPointerDown: (e) => {
+      e.currentTarget.setAttribute("data-pointer-focus", "")
+      onPointerDown?.(e)
+    },
+    onKeyDown: (e) => {
+      e.currentTarget.removeAttribute("data-pointer-focus")
+      onKeyDown?.(e)
+    },
+    onBlur: (e) => {
+      e.currentTarget.removeAttribute("data-pointer-focus")
+      onBlur?.(e)
+    },
+  }
+}
+
 function TabsTrigger({
   className,
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+}: TriggerProps) {
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
@@ -75,6 +98,7 @@ function TabsTrigger({
         className
       )}
       {...props}
+      {...pointerFocusProps(props)}
     />
   )
 }
@@ -92,4 +116,4 @@ function TabsContent({
   )
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants, pointerFocusProps }

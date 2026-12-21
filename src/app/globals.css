@@ -147,6 +147,10 @@
   }
 }
 
+/* 鼠标点出来的页签聚焦不画焦点环，也不留聚焦底色（标记由 tabs.tsx 的 pointerFocusProps 打）；键盘聚焦不受影响 */
+.focus-ring[data-pointer-focus]:focus-visible { outline: none; }
+.state-layer[data-pointer-focus]:focus-visible:not(:hover)::after { opacity: 0; }
+
 /* 导航图标默认单色；只有当前入口上色，并给闭合轮廓补一层浅色（折线、文字线与刻度保留描边） */
 .nav-glyph { color: var(--semantic-color-text-secondary); }
 :is([aria-current], .nav-current) .nav-glyph { color: var(--nav-ink); }
