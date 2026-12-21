@@ -2279,3 +2279,65 @@ export const vocAnnotation = pgTable(
   },
   (t) => [index("voc_annotation_merchant_day_idx").on(t.merchantId, t.day)],
 );
+
+/** 悬浮助手的对话：每个成员自己的，只有本人能看、能删 */
+export const assistantChat = pgTable(
+  "assistant_chat",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => membership.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("assistant_chat_member_idx").on(t.membershipId, t.updatedAt)],
+);
+
+/**
+ * 悬浮助手的一条消息：提问或回答。页面快照只存页面名、地址与字数，不存页面文字；
+ * 回答存用过的工具（名称与一句结果摘要）、追问建议、状态（停止生成的存已写出的部分）与这次回答的 token
+ */
+export const assistantMessage = pgTable(
+  "assistant_message",
+  {
+    id: id(),
+    chatId: uuid("chat_id")
+      .notNull()
+      .references(() => assistantChat.id, { onDelete: "cascade" }),
+    merchantId: merchantRef(),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    text: text("text").notNull(),
+    page: jsonb("page").$type<{ name: string; path: string; chars: number }>(),
+    tools: jsonb("tools").$type<Array<{ name: string; label: string; note: string; ok: boolean }>>(),
+    suggestions: jsonb("suggestions").$type<string[]>(),
+    status: text("status", { enum: ["done", "stopped", "failed"] }),
+    feedback: text("feedback", { enum: ["up", "down"] }),
+    inputTokens: integer("input_tokens"),
+    cacheHitTokens: integer("cache_hit_tokens"),
+    outputTokens: integer("output_tokens"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("assistant_message_chat_idx").on(t.chatId, t.createdAt)],
+);
+
+/** 悬浮助手用量：按商户、商户时区的日子、成员累计提问次数、模型调用次数与 token；每人每天、每商户每月的上限从这里算 */
+export const assistantUsage = pgTable(
+  "assistant_usage",
+  {
+    merchantId: merchantRef(),
+    day: date("day", { mode: "string" }).notNull(),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => membership.id, { onDelete: "cascade" }),
+    questions: integer("questions").notNull().default(0),
+    modelCalls: integer("model_calls").notNull().default(0),
+    inputTokens: bigint("input_tokens", { mode: "number" }).notNull().default(0),
+    cacheHitTokens: bigint("cache_hit_tokens", { mode: "number" }).notNull().default(0),
+    outputTokens: bigint("output_tokens", { mode: "number" }).notNull().default(0),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.day, t.membershipId] })],
+);

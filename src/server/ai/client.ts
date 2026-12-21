@@ -6,7 +6,7 @@ import { stubAskIntent } from "@/server/voc/ask-prompt";
 import { ruleFromPayload } from "@/server/voc/brief-rule";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
-export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge" | "voc_brief" | "voc_ask";
+export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge" | "voc_brief" | "voc_ask" | "assistant";
 
 export class AiError extends Error {
   constructor(public kind: "timeout" | "model_error" | "invalid_json", message: string) {
@@ -18,7 +18,7 @@ export class AiError extends Error {
 export type AiUsage = { inputTokens: number; cacheHitTokens: number; outputTokens: number };
 export type AiResult = { content: string; model: string; latencyMs: number; usage?: AiUsage | null };
 
-const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000 };
+const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, assistant: 45_000 };
 
 export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string } = {}): Promise<AiResult> {
   const e = env();
@@ -79,6 +79,103 @@ export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?:
     }
     throw err;
   }
+}
+
+// ── 流式与工具调用（悬浮助手，§12.13）──
+
+export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+export type StreamMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+export type StreamTool = { name: string; description: string; parameters: Record<string, unknown> };
+/** text 是回答的增量；end 收尾，带这一轮模型要调的工具（没有就是答完了）与 token */
+export type StreamEvent = { type: "text"; delta: string } | { type: "end"; toolCalls: ToolCall[]; usage: AiUsage | null; model: string };
+
+/**
+ * 流式调 DeepSeek chat/completions，可带工具（OpenAI 兼容格式）。signal 中止时抛 AbortError，调用方据此记「已停止」。
+ * AI_MODE=stub 时交给调用方给的替身，替身要给出确定性的增量与工具调用，测试才可跑。
+ */
+export async function* chatStream(
+  kind: "assistant",
+  messages: StreamMessage[],
+  opts: { tools: StreamTool[]; maxTokens: number; signal: AbortSignal; stub: (messages: StreamMessage[], tools: StreamTool[]) => AsyncIterable<StreamEvent> },
+): AsyncGenerator<StreamEvent> {
+  const e = env();
+  if (e.AI_MODE === "stub") {
+    yield* opts.stub(messages, opts.tools);
+    return;
+  }
+  if (!e.DEEPSEEK_API_KEY) throw new AiError("model_error", "DEEPSEEK_API_KEY 未配置");
+  const body = {
+    model: e.DEEPSEEK_MODEL,
+    messages,
+    stream: true,
+    stream_options: { include_usage: true },
+    max_tokens: opts.maxTokens,
+    thinking: { type: "disabled" },
+    ...(opts.tools.length ? { tools: opts.tools.map((t) => ({ type: "function", function: t })) } : {}),
+  };
+  const t0 = Date.now();
+  const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(TIMEOUT_MS[kind])]);
+  let res: Response;
+  try {
+    res = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${e.DEEPSEEK_API_KEY}` },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (opts.signal.aborted) throw err;
+    const timeout = isTimeout(err);
+    logCall(kind, body.model, t0, undefined, timeout ? "timeout" : "network");
+    throw new AiError(timeout ? "timeout" : "model_error", timeout ? "DeepSeek 超时" : String(err));
+  }
+  if (!res.ok || !res.body) {
+    logCall(kind, body.model, t0, undefined, `http_${res.status}`);
+    throw new AiError("model_error", `DeepSeek HTTP ${res.status}`);
+  }
+  type Chunk = { model?: string; usage?: Usage; choices?: Array<{ delta?: { content?: string | null; tool_calls?: Array<{ index: number; id?: string; function?: { name?: string; arguments?: string } }> } }> };
+  const calls: ToolCall[] = [];
+  let usage: Usage | undefined;
+  let model = body.model;
+  let buf = "";
+  const decoder = new TextDecoder();
+  try {
+    for await (const bytes of res.body as unknown as AsyncIterable<Uint8Array>) {
+      buf += decoder.decode(bytes, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") continue;
+        const chunk = JSON.parse(data) as Chunk;
+        if (chunk.model) model = chunk.model;
+        if (chunk.usage) usage = chunk.usage;
+        const delta = chunk.choices?.[0]?.delta;
+        if (delta?.content) yield { type: "text", delta: delta.content };
+        for (const c of delta?.tool_calls ?? []) {
+          const cur = (calls[c.index] ??= { id: "", type: "function", function: { name: "", arguments: "" } });
+          if (c.id) cur.id = c.id;
+          if (c.function?.name) cur.function.name += c.function.name;
+          if (c.function?.arguments) cur.function.arguments += c.function.arguments;
+        }
+      }
+    }
+  } catch (err) {
+    if (opts.signal.aborted) {
+      logCall(kind, model, t0, usage, "aborted");
+      throw err;
+    }
+    const timeout = isTimeout(err);
+    logCall(kind, model, t0, usage, timeout ? "timeout" : "bad_body");
+    throw new AiError(timeout ? "timeout" : "model_error", timeout ? "DeepSeek 超时" : "DeepSeek 流式返回中断");
+  }
+  logCall(kind, model, t0, usage, null);
+  yield { type: "end", toolCalls: calls.filter(Boolean), usage: usageOf(usage), model };
 }
 
 type Usage = { prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number };

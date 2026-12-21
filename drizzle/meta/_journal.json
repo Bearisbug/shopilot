@@ -267,6 +267,13 @@
       "when": 1797829054642,
       "tag": "0037_voc_brief_ask",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797830087457,
+      "tag": "0038_assistant",
+      "breakpoints": true
     }
   ]
 }
