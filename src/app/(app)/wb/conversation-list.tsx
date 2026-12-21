@@ -36,7 +36,7 @@ const VIEWS: ConvView[] = ["queue", "ai", "mine", "team", "done"];
 const VIEW_TONE: Record<ConvView, Tone> = { queue: "amber", ai: "cyan", mine: "blue", team: "neutral", done: "neutral" };
 
 const EMPTY: Record<ConvView, string> = {
-  queue: "没有待认领的会话。买家新消息在店铺为 off 或影子模式时进这里，转人工的会话也在这里。",
+  queue: "没有待认领的会话。买家新消息在店铺为不接待或影子模式时进这里，转人工的会话也在这里。",
   ai: "AI 正在接待的会话会出现在这里，草稿待审的排在前面。",
   mine: "你认领的会话会出现在这里。",
   team: "同事处理中的会话，以及平台后台有人回复过、还没有人接手的会话会出现在这里。",
@@ -100,15 +100,16 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   const items = q ? loaded.filter((x) => [x.buyerName, x.shop.name, x.preview].some((t) => t.toLowerCase().includes(q))) : loaded;
 
   return (
-    // 头部是一条白色横带，下面是浅灰泳道，会话各占一张白卡（affectUI Agent Inbox 的泳道与卡片）。
-    // 头部和泳道左右留白相同：标题、搜索框、筛选和卡片的外缘在一条线上
-    <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-background", className)}>
-      <div className="shrink-0 space-y-2 border-b bg-card px-2.5 py-2.5 md:pt-3">
-        <h1 className="flex items-center gap-2 px-0.5 text-[15px] leading-6 font-semibold max-md:sr-only">
+    // 整栏一个表面，会话是平铺的行，不各套一张卡：栏的分栏线之外不再有第二圈边线。
+    // 两条左边线：搜索框、筛选和行的底色外缘在 10px（列表右侧的 2px 加滚动条槽位也是 10px），标题文字和行里的内容在 20px
+    <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-card", className)}>
+      {/* 三栏的头部同高（md 起 52px），底线落在同一条横线上；搜索和筛选在线下面，和列表之间不再画第二条线，行滚上来时在下沿渐隐 */}
+      <h1 className="flex h-13 shrink-0 items-center gap-2 border-b px-5 text-[15px] leading-6 font-semibold max-md:sr-only">
           {VIEW_LABEL[view]}
           {/* 手机上这个标题只给读屏（看得见的数量在列表上方的分组页签上）：数量不再排成一枚签，只留文字 */}
           {counts?.[view] ? <Tag tone={VIEW_TONE[view]} className="min-w-5 justify-center tabular-nums max-md:contents">{counts[view]}</Tag> : null}
-        </h1>
+      </h1>
+      <div className="relative z-1 shrink-0 space-y-2 bg-card px-2.5 pt-2.5 pb-1.5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-linear-to-b after:from-card after:to-transparent">
         <div role="search" className="relative">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
@@ -161,7 +162,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           <ShopFilter shops={shops} disconnected={disconnectedShops} value={shopId} onChange={(v) => set({ shop: v === "all" ? null : v })} className="flex-[1.4] text-xs data-[size=sm]:h-11 md:data-[size=sm]:h-8" />
         </div>
         {term && (
-          <div className="flex items-center justify-between gap-2 px-0.5 text-xs">
+          <div className="flex items-center justify-between gap-2 px-2.5 text-xs">
             <span className="min-w-0 text-muted-foreground">{filtered ? "在筛选范围内跨分组查找" : "在全部可见店铺跨分组查找"}</span>
             <Link href={searchHref} prefetch={false} className="state-layer focus-ring -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 font-medium text-(--semantic-color-text-link) md:min-h-7">
               全局搜索
@@ -204,7 +205,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
             )}
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-1.5 p-2.5">
+          <ul className="grid grid-cols-1 gap-0.5 py-2 pr-0.5 pl-2.5">
             {items.map((item, i) => (
               <li key={item.id} data-tour={i === 0 ? "wb-first-row" : undefined} className="min-w-0">
                 <Row item={item} href={hrefFor(item.id)} selected={item.id === selectedId} tz={tz} view={view} now={list.dataUpdatedAt} />
@@ -213,7 +214,7 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
           </ul>
         )}
         {list.hasNextPage && !list.isError && (
-          <div className="px-2.5 pb-2.5">
+          <div className="pr-0.5 pb-2.5 pl-2.5">
             <Button variant="outline" size="sm" className="w-full" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
               {list.isFetchingNextPage ? "加载中…" : "加载更多"}
             </Button>
@@ -238,12 +239,12 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
   );
 }
 
-/** 加载占位：和会话卡同宽同位（头像、三行字），数据到了卡片不挪位 */
+/** 加载占位：和会话行同宽同位（头像、三行字），数据到了不挪位 */
 function LoadingCards() {
   return (
-    <div className="grid grid-cols-1 gap-1.5 p-2.5" aria-busy="true" aria-label="加载中">
+    <div className="grid grid-cols-1 gap-0.5 py-2 pr-0.5 pl-2.5" aria-busy="true" aria-label="加载中">
       {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className={cn(CARD, "flex items-start gap-2.5 px-3 py-2.5")}>
+        <div key={i} className="flex items-start gap-2.5 px-2.5 py-2.5">
           <Skeleton className={cn(BAR, "size-9 shrink-0 rounded-full")} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex h-5 items-center justify-between gap-2">
@@ -295,11 +296,11 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
       }}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        // 会话卡：三行字各 20px 高，状态怎么变卡片都一样高；有未结工单时底部多一行。
-        // 悬停、按下由状态层加深；键盘焦点环画在卡片内侧，不被滚动区裁掉
-        "state-layer focus-ring flex flex-col rounded-xl px-3 py-2.5 shadow-field [--focus-ring-offset:-2px]",
-        // 选中：整张卡换浅蓝底，左缘加一段色条。色条用边线画，强制配色下还在；颜色取蓝色的文字档，对浅蓝底不低于 3:1，不只靠底色区分
-        selected ? "bg-(--semantic-color-dashboard-blue-soft) before:absolute before:inset-y-2.5 before:left-0 before:rounded-full before:border-l-[3px] before:border-(--semantic-color-dashboard-blue-text)" : "bg-card",
+        // 会话行：三行字各 20px 高，状态怎么变行都一样高；有未结工单时底部多一行。
+        // 悬停、按下由状态层加深；键盘焦点环画在行内侧，不被滚动区裁掉
+        "state-layer focus-ring flex flex-col rounded-lg px-2.5 py-2.5 [--focus-ring-offset:-2px]",
+        // 选中：整行换浅蓝底，只这一层；强制配色下底色不显示，改画一圈轮廓
+        selected && "bg-(--semantic-color-dashboard-blue-soft) forced-colors:outline",
       )}
     >
       <span className="flex min-w-0 items-start gap-2.5">
@@ -340,9 +341,9 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
           </span>
         </span>
       </span>
-      {/* 未结工单另起一行，细线隔开，从卡片左缘排起，工单号和时限有整张卡的宽度 */}
+      {/* 未结工单另起一行，和上面三行字的左缘对齐，工单号和时限有整行的宽度 */}
       {ticket && (
-        <span className={cn("mt-2 flex min-w-0 items-center gap-1.5 border-t pt-1.5 text-xs tabular-nums", ticket.overdue ? "text-destructive" : "text-muted-foreground")}>
+        <span className={cn("mt-1 flex min-h-5 min-w-0 items-center gap-1.5 pl-11.5 text-xs tabular-nums", ticket.overdue ? "text-destructive" : "text-muted-foreground")}>
           {ticket.overdue ? <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" /> : <ClipboardListIcon className="size-3.5 shrink-0" aria-hidden="true" />}
           <span className="truncate">
             工单 {ticket.number}

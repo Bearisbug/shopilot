@@ -73,9 +73,9 @@ export function CardFields({ form }: { form: UseFormReturn<CardFormValues> }) {
               name="conditionMode"
               control={form.control}
               render={({ field }) => (
-                <ToggleGroup type="single" size="sm" variant="outline" spacing={0} value={field.value} onValueChange={(v) => v && field.onChange(v)} aria-label="调用条件怎么算成立">
+                <ToggleGroup type="single" size="sm" variant="segment" value={field.value} onValueChange={(v) => v && field.onChange(v)} aria-label="调用条件怎么算成立">
                   {CONDITION_MODES.map((m) => (
-                    <ToggleGroupItem key={m} value={m} className="px-3 whitespace-nowrap data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
+                    <ToggleGroupItem key={m} value={m} className="px-3 whitespace-nowrap">
                       {CONDITION_MODE_LABEL[m]}
                     </ToggleGroupItem>
                   ))}

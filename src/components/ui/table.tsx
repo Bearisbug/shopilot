@@ -31,13 +31,17 @@ function useOverflow(ref: React.RefObject<HTMLDivElement | null>) {
 }
 
 /**
+ * stickyHead：长表的表头吸顶。表格放得下时容器不做横向滚动（overflow-x: clip，不成为滚动容器），表头才能吸在页面的主滚动上，
+ * 停在页面吸顶页头的下面（--sticky-top 由 PageScroll 量出，没有吸顶页头时是 0）；放不下要横滚时照旧横滚、不吸顶。
+ * 表格到页面主滚动之间的祖先不能有 overflow: hidden / auto（卡片要裁圆角用 overflow-clip），表头的底色是卡片色。
  * scrollLabel：表格里没有链接、按钮等可聚焦内容时传。横向溢出时容器自己进 Tab 序列并带这个名字，
  * 键盘聚焦后用方向键横滚（A11Y-018）；放得下时不占 Tab 停靠点。表格里有可聚焦内容时不要传。
  */
-function Table({ className, scrollLabel, ...props }: React.ComponentProps<"table"> & { scrollLabel?: string }) {
+function Table({ className, scrollLabel, stickyHead, ...props }: React.ComponentProps<"table"> & { scrollLabel?: string; stickyHead?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null)
   const { more, scrollable } = useOverflow(ref)
   const region = !!scrollLabel && scrollable
+  const pinned = !!stickyHead && !scrollable
   return (
     <div
       ref={ref}
@@ -48,14 +52,20 @@ function Table({ className, scrollLabel, ...props }: React.ComponentProps<"table
       aria-label={region ? scrollLabel : undefined}
       tabIndex={region ? 0 : undefined}
       className={cn(
-        "relative w-full overflow-x-auto data-[overflow-end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]",
+        "relative w-full [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] data-[overflow-end]:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]",
+        pinned ? "overflow-x-clip" : "overflow-x-auto",
         // 焦点环内缩，不被祖先的 overflow 裁掉；遮罩会连焦点环一起裁（A11Y-045），键盘聚焦期间去掉右缘渐隐
         region && "focus-ring focus-visible:-outline-offset-2 data-[overflow-end]:focus-visible:[mask-image:none]"
       )}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn(
+          "w-full caption-bottom text-sm",
+          // 吸顶的表头自己带底色和底线（合并边框的表格里，行的边线不跟着吸顶的格子走）
+          pinned && "[&_thead_th]:sticky [&_thead_th]:top-(--sticky-top,0px) [&_thead_th]:z-11 [&_thead_th]:bg-card [&_thead_th]:shadow-[inset_0_calc(var(--semantic-layout-hairline)*-1)_0_var(--border)] [&_thead_tr]:border-b-0",
+          className
+        )}
         {...props}
       />
     </div>
@@ -66,7 +76,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("[&_tr]:border-b [&_tr]:border-line", className)}
       {...props}
     />
   )
@@ -100,7 +110,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border data-[state=selected]:bg-accent",
+        "border-b border-line-faint data-[state=selected]:bg-accent",
         className
       )}
       {...props}
@@ -114,7 +124,7 @@ function TableHead({ className, numeric, ...props }: React.ComponentProps<"th"> 
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle text-sm font-normal whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        "h-9 px-2 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
         numeric && "text-right tabular-nums",
         className
       )}
@@ -128,7 +138,7 @@ function TableCell({ className, numeric, ...props }: React.ComponentProps<"td"> 
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-2 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         numeric && "text-right tabular-nums",
         className
       )}

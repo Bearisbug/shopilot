@@ -29,6 +29,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -89,7 +90,7 @@ function Counter({ control, name, max }: { control: Control<FormValues>; name: "
 /**
  * 系统固定、不可编辑的正文：按原文的换行分段，「1. 」这类编号行悬挂缩进。
  * 先按词断行，只有放不下的长串（JSON 片段、a|b|c 这类枚举）才在任意处断开，不把页面撑宽。
- * 每段各行字数均衡，末行不只剩一两个字：text-balance 写在装文字的块上（编号行是文字那一列），
+ * 每段写满一行再折，末行不只剩一两个字（不用 text-balance：两行的段会在行中间把一个词拆开）：text-pretty 写在装文字的块上（编号行是文字那一列），
  * white-space 写在外层容器，两者不落在同一元素（white-space 是简写，部分浏览器版本会连 text-wrap 一起重置）。
  */
 function FixedText({ text, className }: { text: string; className?: string }) {
@@ -99,11 +100,11 @@ function FixedText({ text, className }: { text: string; className?: string }) {
         const item = /^(\d+)\.\s+(.*)$/.exec(line);
         return item ? (
           <p key={i} className="flex gap-2">
-            <span className="min-w-4 shrink-0 text-right text-muted-foreground tabular-nums">{item[1]}.</span>
-            <span className="min-w-0 text-balance">{item[2]}</span>
+            <span className="min-w-4 shrink-0 text-muted-foreground tabular-nums">{item[1]}.</span>
+            <span className="min-w-0 text-pretty">{item[2]}</span>
           </p>
         ) : (
-          <p key={i} className="text-balance">
+          <p key={i} className="text-pretty">
             {line}
           </p>
         );
@@ -122,6 +123,7 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
   });
   const { isDirty, dirtyFields } = form.formState;
   const [resetStage, setResetStage] = useState<PromptStageKey | null>(null);
+  const [shownStage, setShownStage] = useState<PromptStageKey | "unknown">(PROMPT_STAGE_KEYS[0]);
 
   const save = useMutation({
     mutationFn: (v: FormValues) => {
@@ -166,7 +168,18 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
         </Button>
       </PageActions>
       {/* lg 起两栏：左边按顺序是要编辑的内容和护栏，右边是写提示词时对照的参考，跟着滚动停在顶部；窄屏参考排在阶段提示词之后 */}
-      <form id={FORM_ID} noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+      <form
+        id={FORM_ID}
+        noValidate
+        onSubmit={form.handleSubmit(
+          (v) => save.mutate(v),
+          // 没显示出来的那一段有错时切过去，错误提示不会留在看不见的地方
+          (errors) => {
+            const bad = PROMPT_STAGE_KEYS.find((s) => errors.stages?.[s]);
+            if (bad && !errors.brandVoice) setShownStage(bad);
+          },
+        )}
+        className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <Panel className="lg:col-start-1">
           <Controller
             name="brandVoice"
@@ -196,8 +209,19 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
 
         <Panel className="lg:col-start-1">
           <PanelHeader title="按买家阶段的提示词" description="AI 先判断会话阶段，再用对应提示词出稿；保存保留最近 10 个版本" />
-          {/* 四段同一种排法：名称、状态、未保存标记一行；正文；动作在左、字数在右 */}
-          <div className={cn("flex flex-col", MEASURE)}>
+          {/* 四段一次只显示一段，用分段控件切换；改过还没保存的段在名称后带一个点。没显示的段仍留在表单里，保存时一起提交 */}
+          <div className={cn("flex flex-col gap-4", MEASURE)}>
+            <ToggleGroup type="single" variant="segment" size="sm" value={shownStage} onValueChange={(v) => v && setShownStage(v as typeof shownStage)} aria-label="买家阶段" className="self-start max-md:w-full">
+              {PROMPT_STAGE_KEYS.map((stage) => (
+                <ToggleGroupItem key={stage} value={stage} className="px-3 max-md:min-h-11 max-md:flex-1">
+                  {STAGE_LABEL[stage]}
+                  {dirtyFields.stages?.[stage] && <span className="size-1.5 rounded-full bg-(--semantic-color-text-link)" role="img" aria-label="有未保存的修改" />}
+                </ToggleGroupItem>
+              ))}
+              <ToggleGroupItem value="unknown" className="px-3 max-md:min-h-11 max-md:flex-1">
+                未确认
+              </ToggleGroupItem>
+            </ToggleGroup>
             {PROMPT_STAGE_KEYS.map((stage) => {
               const state = prompts.stages[stage];
               const savedAt = state.versions[0]?.savedAt;
@@ -207,15 +231,15 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
                   name={`stages.${stage}`}
                   control={form.control}
                   render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid} className="border-b border-border py-4 first:pt-0">
+                    <Field data-invalid={fieldState.invalid} hidden={shownStage !== stage}>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                        <FieldLabel htmlFor={`rcp-stage-${stage}`} className="text-base font-semibold">
-                          {STAGE_LABEL[stage]}
+                        <FieldLabel htmlFor={`rcp-stage-${stage}`} className="sr-only">
+                          {STAGE_LABEL[stage]}提示词
                         </FieldLabel>
                         <span className="text-xs text-muted-foreground tabular-nums">{state.isDefault ? "内置默认" : `已自定义${savedAt ? ` · ${inTz(savedAt, timezone)} 保存` : ""}`}</span>
                         <UnsavedMark show={Boolean(dirtyFields.stages?.[stage])} className="ml-auto text-foreground" />
                       </div>
-                      <Textarea {...field} id={`rcp-stage-${stage}`} rows={6} aria-invalid={fieldState.invalid} className="scroll-y max-h-96 min-h-32" />
+                      <Textarea {...field} id={`rcp-stage-${stage}`} rows={10} aria-invalid={fieldState.invalid} className="scroll-y max-h-[32rem] min-h-48" />
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Button type="button" variant="outline" size="sm" className="pointer-coarse:min-h-11" disabled={state.isDefault || reset.isPending} onClick={() => setResetStage(stage)}>
                           <RotateCcwIcon />
@@ -232,9 +256,8 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
                 />
               );
             })}
-            <div className="flex flex-col gap-2 pt-4">
+            <div className="flex flex-col gap-2" hidden={shownStage !== "unknown"}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                <p className="text-base font-semibold">阶段未确认</p>
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                   <LockIcon className="size-3.5" />
                   固定正文 · 不可编辑
@@ -252,7 +275,7 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
             {PROMPT_VARIABLES.map((v) => (
               <div key={v} className="contents">
                 <dt>
-                  <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">{v}</code>
+                  <code className="-ms-1.5 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">{v}</code>
                 </dt>
                 <dd>{VARIABLE_HELP[v]}</dd>
               </div>
@@ -263,8 +286,8 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
             <ol role="list" className="flex flex-col gap-2 text-sm">
               {STAGE_RULES.map((rule, i) => (
                 <li key={rule} className="flex items-start gap-2.5">
-                  <span aria-hidden className={cn(MODULE_TAG, "min-w-5 text-center tabular-nums")}>
-                    {i + 1}
+                  <span aria-hidden className="min-w-4 shrink-0 text-muted-foreground tabular-nums">
+                    {i + 1}.
                   </span>
                   <span className="min-w-0">{rule}</span>
                 </li>
@@ -294,6 +317,7 @@ function PromptsForm({ settings, timezone }: { settings: ReceptionSettings; time
         timezone={timezone}
         onUse={(stage, text) => {
           form.setValue(`stages.${stage}`, text, { shouldDirty: true, shouldValidate: true });
+          setShownStage(stage);
           toast.success(`已放回${STAGE_LABEL[stage]}编辑框，点「保存」后生效`);
         }}
       />

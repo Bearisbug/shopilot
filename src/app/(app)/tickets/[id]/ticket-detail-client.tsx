@@ -106,8 +106,8 @@ const SECTION = "min-w-0 p-4 md:p-5";
 const ASIDE = "lg:col-start-2 lg:row-span-2 lg:row-start-1";
 /** 手机上按钮和链接的点按高度 */
 const TOUCH = "max-md:min-h-11";
-/** 操作区的动作按钮：同一行里等分宽度，放不下就整个换行独占一行，右栏与单列下都不留半行空白 */
-const ACTION_BTN = cn(TOUCH, "grow basis-0");
+/** 操作区的动作按钮：一个一行、同宽，主操作排最上 */
+const ACTION_BTN = cn(TOUCH, "w-full");
 /** 字段名与进度卡属性块的标签（Prop）共用说明文字一档，两张卡的标签对得上 */
 const FIELD_LABEL = "type-note";
 
@@ -161,11 +161,8 @@ export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
   const facts = <Facts items={[t.buyerName, `${PLATFORM_NAME[t.shop.platform]} ${t.shop.market}`, t.shop.name, t.externalOrderId && `订单 ${t.externalOrderId}`]} />;
   return (
     <PageScroll>
-      <PageHeader title={`${t.number} · ${TYPE_LABEL[t.type]}`} facts={facts}>
+      <PageHeader title={`${t.number} · ${TYPE_LABEL[t.type]}`} facts={facts} back={{ href: listHref, label: "返回列表" }}>
         <ForwardButton d={d} />
-        <Button asChild variant="ghost" size="sm" className={TOUCH}>
-          <Link href={listHref}>返回列表</Link>
-        </Button>
       </PageHeader>
       <div className={LAYOUT}>
         <ProgressPanel d={d} />
@@ -228,6 +225,18 @@ const PHASE_TONE = {
 } as const;
 
 /** 平台状态码这类英文常量：原值一字不改，只在下划线后给断行机会，窄屏不会只掉一个字母到下一行 */
+/** 售后单「卖家下一步」的叫法：Shopee 的由服务端按状态归成四种，TikTok 的是平台常量 */
+const NEXT_ACTION_LABEL: Record<string, string> = {
+  respond_cancel: "处理取消申请",
+  respond: "处理退货退款申请",
+  await_buyer_return: "等买家寄回",
+  upload_evidence: "上传凭证",
+  SELLER_RESPOND_CANCEL: "处理取消申请",
+  SELLER_RESPOND_REFUND: "处理退款申请",
+  SELLER_RESPOND_RETURN: "处理退货申请",
+  SELLER_RESPOND_RECEIVE_PACKAGE: "确认收到退货",
+};
+
 function CodeValue({ value }: { value: string }) {
   return (
     <span className="tracking-tight">
@@ -269,8 +278,8 @@ function ProgressPanel({ d }: { d: TicketDetail }) {
       ),
     });
   }
-  // 平台给的是英文常量，没有对应的中文说法，原样显示
-  if (d.related.afterSale?.nextAction) rows.push({ label: "卖家下一步", value: <CodeValue value={d.related.afterSale.nextAction} /> });
+  // 认得的常量写成中文，平台新出的原样显示
+  if (d.related.afterSale?.nextAction) rows.push({ label: "卖家下一步", value: NEXT_ACTION_LABEL[d.related.afterSale.nextAction] ?? <CodeValue value={d.related.afterSale.nextAction} /> });
   if (t.description) rows.push({ label: "说明", value: ticketDescriptionText(t.description), wide: true });
   if (t.voidReason) rows.push({ label: "作废原因", value: t.voidReason, wide: true });
   return (
@@ -748,7 +757,7 @@ function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
         </div>
         {(actions.length > 0 || showVoid) && (
           <div className="flex flex-col gap-3 border-t border-border pt-4">
-            {actions.length > 0 && <div className="flex flex-wrap gap-2">{actions}</div>}
+            {actions.length > 0 && <div className="flex flex-col gap-2">{actions}</div>}
             {/* 置灰按钮的原因在触屏上悬停不出来，这里写成一行常驻说明 */}
             {platformOpen && (as || t.orderId) && <p className="text-xs text-balance text-muted-foreground">{PLATFORM_HINT}</p>}
             {showVoid && (

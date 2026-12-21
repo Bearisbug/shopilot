@@ -87,13 +87,13 @@ export function PlatformMark({ platform, className }: { platform: PlatformKey; c
 
 export function ConnectHeader({ subtitle, back = "/shops" }: { subtitle: React.ReactNode; back?: string }) {
   return (
-    <div className="flex flex-wrap items-start gap-3 pt-2 pb-5">
-      <Button asChild variant="ghost" size="icon-sm" className="mt-0.5">
-        <Link href={back} aria-label="返回">
-          <ArrowLeftIcon className="size-5" />
-        </Link>
-      </Button>
+    <div className="flex flex-wrap items-start gap-3 pb-5">
       <div className="min-w-0 flex-[1_1_14rem]">
+        {/* 返回是标题上方的一行小字，标题和下面的内容同一条左边线 */}
+        <Link href={back} className="state-layer focus-ring -ml-1.5 inline-flex h-7 items-center gap-1 rounded-md pr-2 pl-1 text-[13px] text-muted-foreground max-md:h-11">
+          <ArrowLeftIcon aria-hidden className="size-3.5" />
+          返回
+        </Link>
         <h1 className="type-page-title">接入平台应用</h1>
         {/* 按「 · 」分项，项间留白、整项换行，窄屏不会把分隔点甩到行首 */}
         <div className="mt-1 text-sm text-muted-foreground">{typeof subtitle === "string" ? <Facts items={subtitle.split(" · ")} /> : subtitle}</div>

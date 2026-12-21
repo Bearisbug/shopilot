@@ -90,31 +90,14 @@ export const pct = (r: number) => `${Math.round(r * 100)}%`;
 /** 面板表面：白底、大圆角、Clean 的卡片投影 */
 export const SURFACE = "rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)";
 
-export type Hue = "green" | "orange" | "red" | "blue" | "purple";
-
-/** 线形图标配同色相浅底；不给色相时用中性底 */
-export function IconChip({ icon: Icon, hue }: { icon: LucideIcon; hue?: Hue }) {
-  return (
-    <Icon
-      aria-hidden
-      className={cn("size-6 shrink-0 rounded-sm p-1", !hue && "bg-muted text-muted-foreground")}
-      style={hue && { color: `var(--semantic-color-dashboard-${hue}-text)`, backgroundColor: `var(--semantic-color-dashboard-${hue}-soft)` }}
-    />
-  );
-}
-
-/** 区块标题：图标、标题、一行说明，右侧放这一块的操作或状态；低频的口径解释放 hint，以标题旁「i」的悬停提示给出 */
+/** 区块标题：标题、一行说明，和下面的内容同一条左边线，右侧放这一块的操作或状态；低频的口径解释放 hint，以标题旁「i」的悬停提示给出 */
 export function SectionHeader({
-  icon,
-  hue,
   title,
   description,
   hint,
   level = 2,
   children,
 }: {
-  icon?: LucideIcon;
-  hue?: Hue;
   title: string;
   description?: string;
   hint?: React.ReactNode;
@@ -124,24 +107,21 @@ export function SectionHeader({
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-      <div className="flex min-w-0 items-start gap-2.5">
-        {icon && <IconChip icon={icon} hue={hue} />}
-        <div className="min-w-0">
-          <Heading className="type-section-title flex items-center gap-1.5 leading-6">
-            {title}
-            {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
-          </Heading>
-          {description && <p className="mt-0.5 text-xs text-pretty text-muted-foreground">{description}</p>}
-        </div>
+      <div className="min-w-0">
+        <Heading className="type-section-title flex items-center gap-1.5 leading-6">
+          {title}
+          {hint && <HintIcon label={`${title}说明`}>{hint}</HintIcon>}
+        </Heading>
+        {description && <p className="mt-0.5 text-xs text-pretty text-muted-foreground">{description}</p>}
       </div>
       {children}
     </div>
   );
 }
 
-export type StatItem = { label: string; value: React.ReactNode; note: React.ReactNode; tone?: "warn" | "error"; icon: LucideIcon; hue?: Hue };
+export type StatItem = { label: string; value: React.ReactNode; note: React.ReactNode; tone?: "warn" | "error" };
 
-const STAT_CELL = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 bg-card px-4 py-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:gap-y-1 sm:py-4 md:px-5";
+const STAT_CELL = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 bg-card px-4 py-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:py-4 md:px-5";
 
 /** 同一组数字放在一块面板里，格子之间只留一条细线。手机上每项一行：名称和说明在左，数字在右；宽屏按列排。
  *  细线是容器底色从 1px 间隙里透出来的，className 给的列数要能被项数整除，否则空格子会露出底色。 */
@@ -149,13 +129,10 @@ export function StatStrip({ label, items, className }: { label: string; items: S
   return (
     <div role="group" aria-label={label}>
       <dl className={cn(SURFACE, "grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden bg-border", className)}>
-        {items.map(({ label, value, note, tone, icon, hue }) => (
+        {items.map(({ label, value, note, tone }) => (
           <div key={label} className={STAT_CELL}>
-            <dt className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-              <IconChip icon={icon} hue={hue} />
-              {label}
-            </dt>
-            <dd className="col-start-2 row-span-2 row-start-1 self-center text-2xl font-semibold tabular-nums sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto">{value}</dd>
+            <dt className="text-[13px] leading-5 text-muted-foreground">{label}</dt>
+            <dd className="col-start-2 row-span-2 row-start-1 self-center text-2xl font-semibold tabular-nums sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto sm:text-[1.75rem] sm:leading-9 sm:tracking-[-0.02em]">{value}</dd>
             <dd className={cn("text-xs text-pretty", tone === "warn" ? "text-(--semantic-color-feedback-warning)" : tone === "error" ? "text-destructive" : "text-muted-foreground")}>{note}</dd>
           </div>
         ))}
@@ -187,12 +164,11 @@ export function Tag({ children, tone = "neutral", className }: { children: React
   );
 }
 
-/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格；有置信度时跟在结论后面 */
-export function FactTag({ status, verdict, confidence }: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence?: number | null }) {
-  if (status === "pending") return <Tag>AI 未检</Tag>;
+/** AI 初判状态：没初判、初判失败、没有依据都不显示成合格；有置信度时跟在结论后面。quiet：列表里用，还没初判是多数行的常态，不逐行写「AI 未检」 */
+export function FactTag({ status, verdict, confidence, quiet }: { status: QualityFactStatus; verdict: QualityFactVerdict | null; confidence?: number | null; quiet?: boolean }) {
   if (status === "failed") return <Tag tone="warn">AI 检查失败</Tag>;
   if (status === "no_basis") return <Tag>没有依据</Tag>;
-  if (!verdict) return <Tag>AI 未检</Tag>;
+  if (status === "pending" || !verdict) return quiet ? null : <Tag>AI 未检</Tag>;
   const tone = verdict === "fail" ? "error" : verdict === "unsure" ? "warn" : "success";
   return (
     <Tag tone={tone}>
@@ -222,7 +198,7 @@ export const TOUCH_TOGGLE = "pointer-coarse:min-h-11 pointer-coarse:px-3";
 /** 近 1 周 / 近 4 周 */
 export function WeeksToggle({ weeks, onChange }: { weeks: QualityWeeks; onChange: (w: QualityWeeks) => void }) {
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={String(weeks)} onValueChange={(v) => v && onChange(v === "4" ? 4 : 1)} aria-label="时间范围">
+    <ToggleGroup type="single" variant="segment" size="sm" value={String(weeks)} onValueChange={(v) => v && onChange(v === "4" ? 4 : 1)} aria-label="时间范围">
       <ToggleGroupItem value="1" className={TOUCH_TOGGLE}>
         近 1 周
       </ToggleGroupItem>
@@ -253,14 +229,14 @@ export function TabCount({ n, label }: { n: number | undefined; label: string })
 }
 
 const TYPE_TEXT: Record<string, string> = {
-  image: "[图片]",
-  video: "[视频]",
-  sticker: "[表情]",
-  product_card: "[商品卡片]",
-  order_card: "[订单卡片]",
-  logistics_card: "[物流卡片]",
-  return_card: "[退货卡片]",
-  coupon_card: "[优惠券]",
+  image: "图片",
+  video: "视频",
+  sticker: "表情",
+  product_card: "商品卡片",
+  order_card: "订单卡片",
+  logistics_card: "物流卡片",
+  return_card: "退货卡片",
+  coupon_card: "优惠券",
 };
 
 // 没有文字的消息在占位字前配一个图形，表里没有的类型用回形针
@@ -275,7 +251,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   coupon_card: TicketPercentIcon,
 };
 
-const msgText = (m: QualityMessage) => m.text?.trim() || TYPE_TEXT[m.type] || "[其他消息]";
+const msgText = (m: QualityMessage) => m.text?.trim() || TYPE_TEXT[m.type] || "其他消息";
 
 function senderLabel(m: QualityMessage, buyerName: string) {
   switch (m.from) {
@@ -409,8 +385,8 @@ export function StatStripSkeleton({ n, className }: { n: number; className?: str
     <div className={cn(SURFACE, "grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden bg-border", className)} aria-hidden>
       {Array.from({ length: n }, (_, i) => (
         <div key={i} className={STAT_CELL}>
-          <Skeleton className={cn(bar, "h-6 w-28")} />
-          <Skeleton className={cn(bar, "col-start-2 row-span-2 row-start-1 h-8 w-12 self-center sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto")} />
+          <Skeleton className={cn(bar, "h-5 w-28")} />
+          <Skeleton className={cn(bar, "col-start-2 row-span-2 row-start-1 h-8 w-12 self-center sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:h-9 sm:self-auto")} />
           <Skeleton className={cn(bar, "h-4 w-36 max-w-full")} />
         </div>
       ))}

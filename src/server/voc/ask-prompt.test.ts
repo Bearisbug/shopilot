@@ -87,3 +87,53 @@ describe("允许的组合（VOC_ASK_SHAPES）", () => {
     expect(shapeProblem(i({ metric: null }))).not.toBeNull();
   });
 });
+
+describe("两段对比、按倍数排、场景、顾虑", () => {
+  it("Tiny 2 的连接故障比上个月多了还是少了：本期是本月 1 日到今天，和上个月比", () => {
+    expect(ask("Tiny 2 的连接故障比上个月多了还是少了").intent).toMatchObject({
+      metric: "segments",
+      period: { from: "2026-12-01", to: "2026-12-21" },
+      compare: { month: "2026-11" },
+      filters: { productIds: [id(1)], categoryIds: [id(11)] },
+    });
+  });
+  it("这周的会话比上周：和紧挨着的前一段比", () => {
+    expect(ask("连接故障的会话比上周多了还是少了").intent).toMatchObject({ metric: "segments", period: { weeks: 1 }, compare: "prev" });
+  });
+  it("上周哪类问题涨得最快：按类别、按倍数排", () => {
+    expect(ask("上周哪类问题涨得最快").intent).toMatchObject({ metric: "segments", group: "category", period: { weeks: 1 }, sort: "ratio", compare: null });
+  });
+  it("视频会议场景下用户用哪个产品最多：场景 × 产品，限定场景", () => {
+    expect(ask("视频会议场景下用户用哪个产品最多").intent).toMatchObject({ metric: "scene", group: "product", filters: { scenes: ["meeting"] } });
+  });
+  it("买家买之前最担心什么：按提到的顾虑排，不是下单率", () => {
+    expect(ask("买家买之前最担心什么").intent).toMatchObject({ metric: "concern", group: "concern" });
+    expect(ask("哪个顾虑的下单率最低").intent).toMatchObject({ metric: "presaleRate", group: "concern" });
+  });
+  it("模型给的 compare、scenes 照样校验：场景代码不认得整条拒绝", () => {
+    const base = stub("近 4 周的问题率");
+    expect(askModelIntent.safeParse({ ...base, compare: "prev", filters: { ...base.filters, scenes: ["meeting"] } }).success).toBe(true);
+    expect(askModelIntent.safeParse({ ...base, compare: { month: "2026-11" } }).success).toBe(true);
+    expect(askModelIntent.safeParse({ ...base, compare: "last" }).success).toBe(false);
+    expect(askModelIntent.safeParse({ ...base, filters: { ...base.filters, scenes: ["office"] } }).success).toBe(false);
+    // 不给这两个字段也行（旧模型输出、存下的旧意图）
+    const noCompare: Partial<typeof base> = { ...base };
+    delete noCompare.compare;
+    expect(askModelIntent.safeParse(noCompare).success).toBe(true);
+    expect(resolveIntent(askModelIntent.parse(noCompare), CAT).intent).toMatchObject({ compare: null, filters: { scenes: [] } });
+  });
+  it("存下的旧意图没有 compare、scenes 也能读", () => {
+    const old: Partial<VocAskIntent> = { ...ask("近 4 周的问题率").intent };
+    delete old.compare;
+    const filters: Partial<VocAskIntent["filters"]> = { ...old.filters! };
+    delete filters.scenes;
+    expect(vocAskIntent.safeParse({ ...old, filters }).success).toBe(true);
+  });
+  it("对比不能和按周、突增、原话一起用；对比的那段也查天数", () => {
+    const i = (x: Partial<VocAskIntent>): VocAskIntent => ({ ...ask("近 4 周的问题率").intent, ...x });
+    expect(shapeProblem(i({ metric: "segments", group: "none", compare: "prev" }))).toBeNull();
+    expect(shapeProblem(i({ metric: "rate", group: "week", compare: "prev" }))).toMatch(/不能再和另一段时间对比/);
+    expect(shapeProblem(i({ metric: "spike", group: "none", compare: "prev" }))).toMatch(/不能再和另一段时间对比/);
+    expect(shapeProblem(i({ metric: "segments", group: "none", compare: { from: "2026-01-01", to: "2026-12-01" } }))).toMatch(/182/);
+  });
+});

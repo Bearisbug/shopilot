@@ -16,7 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Spinner } from "@/components/ui/spinner";
 import { api, errorText } from "@/lib/api";
 import { inTz, relative } from "@/lib/format";
-import { DiagnoseList, metricText, rateSub, rateText, StatusText, useDiagnose, useOpenDialog } from "./shop-ui";
+import { DiagnoseList, metricText, MODE_LABEL, rateSub, rateText, StatusText, useDiagnose, useOpenDialog } from "./shop-ui";
 import { Prop, PropGrid } from "@/components/common/prop-grid";
 
 const CARD_LABEL: Record<string, string> = { order_card: "订单卡", logistics_card: "物流卡", return_card: "退货退款卡", product_card: "商品卡" };
@@ -186,8 +186,8 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
             接待模式
           </h3>
           <PropGrid>
-            <Prop label="工作时间内">{gone ? "—" : s.modes.inHours}</Prop>
-            <Prop label="工作时间外">{gone ? "—" : s.modes.offHours}</Prop>
+            <Prop label="工作时间内">{gone ? "—" : (MODE_LABEL[s.modes.inHours] ?? s.modes.inHours)}</Prop>
+            <Prop label="工作时间外">{gone ? "—" : (MODE_LABEL[s.modes.offHours] ?? s.modes.offHours)}</Prop>
           </PropGrid>
         </section>
         {s.status !== "disconnected" && (

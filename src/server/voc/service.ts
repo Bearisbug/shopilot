@@ -17,6 +17,7 @@ import {
   type VocCorrectionBody,
   type VocCorrectionView,
   type VocMarketRef,
+  type VocShopRef,
   type VocMarketRow,
   type VocMessage,
   type VocOverview,
@@ -50,7 +51,7 @@ import { buyerQuotes, pickRepresentative } from "./quotes";
 import { plusDays, rangeGroups, resolveRange, weeksRange, type Span, type VocRange } from "./date-period";
 import { judgeSpikes, rateOf, shippedPerWeek, structureRows, sumDays, weeklyRates, type CellSeries, type DayCounts } from "./rates";
 import { categoryTeams, teamOf } from "./teams";
-import type { IssueFacets } from "@/contracts/issues";
+import { ISSUE_APPEAL_CODES, type IssueFacets } from "@/contracts/issues";
 
 const G = schema.segment;
 const C = schema.conversation;
@@ -534,6 +535,15 @@ export async function marketRefs(scope: VocScope): Promise<VocMarketRef[]> {
   return found.map((m) => ({ code: m.code, label: marketLabel(m.code) }));
 }
 
+/** 店铺筛选的选项：查看人负责的全部店铺（不随当前选中的那家收窄），按市场、名字排 */
+export async function shopRefs(scope: VocScope): Promise<VocShopRef[]> {
+  return db()
+    .select({ id: S.id, name: S.name, market: S.market, platform: S.platform })
+    .from(S)
+    .where(and(eq(S.merchantId, scope.merchantId), shopCond(S.id, scope)))
+    .orderBy(asc(S.market), asc(S.name));
+}
+
 export type PeriodInput = {
   range: VocRange;
   segs: Labeled[];
@@ -659,13 +669,14 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
   const weeks = range.weeks;
   const f: VocFilter = { productId: q.productId, market: q.market, categoryId: q.categoryId };
   const span = loadSpan(range, scope.tz);
-  const [{ segs: all, unextractedDays }, idx, categories, products, markets, teams] = await Promise.all([
+  const [{ segs: all, unextractedDays }, idx, categories, products, markets, teams, shops] = await Promise.all([
     loadSegments(scope, span, undefined, now),
     skuIndex(scope.merchantId),
     categoriesOf(scope.merchantId),
     productRefs(scope.merchantId),
     marketRefs(scope),
     categoryTeams(scope.merchantId),
+    shopRefs(vocScope(ctx)),
   ]);
   const [orders, shipped, reports] = await Promise.all([ordersByProduct(scope, range.span, idx, q.market), shippedDaily(scope, span, idx, q.market), reportIdsOf(scope.merchantId, range.spikeWeeks.at(-1)?.start)]);
   const team = teamOf(categories, teams);
@@ -680,7 +691,7 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
     generatedAt: now.toISOString(),
     scopeLabel: scopeLabel(scope),
     weeks,
-    filters: { products, markets, categories: categories.map((c) => ({ id: c.id, name: c.name, builtin: c.builtin, team: team(c.id) })) },
+    filters: { products, markets, categories: categories.map((c) => ({ id: c.id, name: c.name, builtin: c.builtin, team: team(c.id) })), shops },
     totals: {
       segments: r.total,
       prevSegments: r.prevTotal,
@@ -758,7 +769,44 @@ async function insightsWithLost(scope: VocScope, kept: Labeled[], previous: Labe
  * 去重同 issues.ts dedupe（本期按周分组，不看筛选）；场景、顾虑、产品类目与功能、需求、竞品这几种下钻的数字本来就不去重，列表也不去重、不列改走的段。
  * 计入的段默认按代表性排（不同买家 > 不同平台 > 不同市场 > 新的在前），sort = time 按时间倒序；每段带一句买家原话
  */
-export async function vocSegments(ctx: MemberContext, q: VocSegmentQuery): Promise<VocSegmentList> {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 行键 → 原话列表的筛选（和 issues.ts defOf 的键一一对应）；格式不对为 null */
+export function keyFilters(key: string): Partial<VocSegmentQuery> | null {
+  const [kind, a, b, ...rest] = key.split(":");
+  const id = (v: string | undefined): v is string => Boolean(v && UUID_RE.test(v));
+  if (rest.length) return null;
+  switch (kind) {
+    case "cat":
+      return id(a) && b === undefined ? { categoryId: a } : null;
+    case "sub":
+      if (b === "none") return id(a) ? { categoryId: a, subcategoryId: "none" } : null;
+      return id(a) && b === undefined ? { subcategoryId: a } : null;
+    case "cell":
+      return id(a) && (b === VOC_NO_PRODUCT || id(b)) ? { categoryId: a, productId: b } : null;
+    case "mcell":
+      return id(a) && /^[A-Z]{2}$/.test(b ?? "") ? { categoryId: a, market: b } : null;
+    case "product":
+      return (a === VOC_NO_PRODUCT || id(a)) && b === undefined ? { productId: a } : null;
+    case "appeal":
+      return ISSUE_APPEAL_CODES.some((c) => c === a) && b === undefined ? { appeal: a as VocSegmentQuery["appeal"] } : null;
+    case "market":
+      return /^[A-Z]{2}$/.test(a ?? "") && b === undefined ? { market: a } : null;
+    case "shop":
+      return id(a) && b === undefined ? { shopId: a } : null;
+    case "need":
+      return id(a) && b === undefined ? { needId: a } : null;
+    case "feature":
+      return id(a) && (b === VOC_NO_PRODUCT || id(b)) ? { featureId: a, productId: b } : null;
+    default:
+      return null;
+  }
+}
+
+export async function vocSegments(ctx: MemberContext, q0: VocSegmentQuery): Promise<VocSegmentList> {
+  const byKey = q0.key === undefined ? {} : keyFilters(q0.key);
+  if (!byKey) throw validation("这一行的键无效。", { key: "格式不对" });
+  const q: VocSegmentQuery = { ...q0, ...byKey };
   const scope = scopeFor(ctx, q.shopId);
   const range = resolveRange(scope.tz, q);
   const weeks = range.weeks;

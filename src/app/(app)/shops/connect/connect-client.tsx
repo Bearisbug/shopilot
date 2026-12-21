@@ -83,49 +83,49 @@ export function ConnectClient({ me }: { me: Me }) {
     <PageScroll>
       <ConnectHeader subtitle="第 1 步，共 4 步 · 先在平台建一个应用，Shopilot 带你做" />
       <Stepper platform={null} current="platform" />
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-        {/* 两张平台卡是要挑的对象，各自带框；外层只用标题和留白分组 */}
-        <Section title="选择要连接的平台" description="两个平台都要先由你在平台上建一个应用；已经有了就直接填">
+      {/* 两张平台卡是要挑的对象，各自带框；分组标题跨两栏排在上面，平台卡和右边的面板顶边对齐 */}
+      <Section title="选择要连接的平台" description="两个平台都要先由你在平台上建一个应用；已经有了就直接填">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {PLATFORMS.map((p) => (
               <PlatformCard key={p.key} p={p} />
             ))}
           </div>
-        </Section>
-        <Panel>
-          {!s ? (
-            <div className="flex flex-col gap-3" aria-busy="true" aria-label="加载中">
-              <Skeleton className="h-6 w-32 bg-muted motion-safe:animate-pulse" />
-              <Skeleton className="h-10 w-full bg-muted motion-safe:animate-pulse" />
+          <Panel>
+            {!s ? (
+              <div className="flex flex-col gap-3" aria-busy="true" aria-label="加载中">
+                <Skeleton className="h-6 w-32 bg-muted motion-safe:animate-pulse" />
+                <Skeleton className="h-10 w-full bg-muted motion-safe:animate-pulse" />
+              </div>
+            ) : (
+              <>
+                <h2 className="type-section-title">{s.summary.total ? `已连接 ${s.summary.total} 家店` : "还没有接入店铺"}</h2>
+                {s.apps.length > 0 && (
+                  <ul className="mt-3 flex flex-col">
+                    {s.apps.map((a) => (
+                      <li key={a.id} className="border-b border-border py-2.5 last:border-0">
+                        <p className="text-sm [overflow-wrap:anywhere]">
+                          {PLATFORM_LABEL[a.platform]} · {a.platform === "shopee" ? "Partner ID" : "App Key"} {a.appKey}
+                        </p>
+                        <p className="text-xs text-muted-foreground tabular-nums">{a.shopCount} 家店</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="mt-3 text-xs text-balance text-muted-foreground">每个平台接一个应用；同一应用下的店（Shopee 主账号下的店、TikTok 各站点）都从这里授权进来。</p>
+              </>
+            )}
+            <div className="mt-4 rounded-md bg-(--semantic-color-surface-warm) p-4">
+              <p className="text-sm font-semibold">卡在平台后台某一步？</p>
+              <p className="mt-1 text-xs text-balance text-muted-foreground">约 Shopilot 支持人员视频指导：由你本人操作，Shopilot 不要你的平台账号和密码。</p>
+              <Button variant="outline" className="mt-3 w-full" onClick={assist.openIt}>
+                <HeadsetIcon />
+                预约远程协助
+              </Button>
             </div>
-          ) : (
-            <>
-              <h2 className="type-section-title">{s.summary.total ? `已连接 ${s.summary.total} 家店` : "还没有接入店铺"}</h2>
-              {s.apps.length > 0 && (
-                <ul className="mt-3 flex flex-col">
-                  {s.apps.map((a) => (
-                    <li key={a.id} className="border-b border-border py-2.5 last:border-0">
-                      <p className="text-sm [overflow-wrap:anywhere]">
-                        {PLATFORM_LABEL[a.platform]} · {a.platform === "shopee" ? "Partner ID" : "App Key"} {a.appKey}
-                      </p>
-                      <p className="text-xs text-muted-foreground tabular-nums">{a.shopCount} 家店</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-3 text-xs text-balance text-muted-foreground">每个平台接一个应用；同一应用下的店（Shopee 主账号下的店、TikTok 各站点）都从这里授权进来。</p>
-            </>
-          )}
-          <div className="mt-4 rounded-md bg-(--semantic-color-surface-warm) p-4">
-            <p className="text-sm font-semibold">卡在平台后台某一步？</p>
-            <p className="mt-1 text-xs text-balance text-muted-foreground">约 Shopilot 支持人员视频指导：由你本人操作，Shopilot 不要你的平台账号和密码。</p>
-            <Button variant="outline" className="mt-3 w-full" onClick={assist.openIt}>
-              <HeadsetIcon />
-              预约远程协助
-            </Button>
-          </div>
-        </Panel>
-      </div>
+          </Panel>
+        </div>
+      </Section>
       <AssistDialog me={me} />
     </PageScroll>
   );

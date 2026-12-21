@@ -23,7 +23,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { Me } from "@/contracts/auth";
 import type { BillingResponse } from "@/contracts/billing";
-import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
+import { BrandChart, useBrandColors } from "@/components/charts/chart";
 import { Facts } from "@/components/common/facts";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel, PanelHeader } from "@/components/shell/page";
@@ -35,9 +35,9 @@ import { AlertsDialog, InvoiceInfoDialog, OverageDialog, PaymentDialog, TopupDia
 import { CYCLE_LABEL, forecast, num, useBilling, useOpenDialog } from "./billing-lib";
 
 const MODES = [
-  { key: "auto", label: "自动发送", icon: SendIcon, note: "AI 直接回复买家", bar: "bg-(--semantic-color-data-viz-series-1)" },
-  { key: "assist", label: "辅助草稿", icon: PencilLineIcon, note: "员工采纳或改写后发送", bar: "bg-(--semantic-color-data-viz-series-2)" },
-  { key: "shadow", label: "影子生成", icon: EyeIcon, note: "只生成不发送，也计出稿", bar: "bg-(--semantic-color-data-viz-series-3)" },
+  { key: "auto", label: "自动发送", icon: SendIcon, note: "AI 直接回复买家", bar: "bg-(--viz-1)" },
+  { key: "assist", label: "辅助草稿", icon: PencilLineIcon, note: "员工采纳或改写后发送", bar: "bg-(--viz-2)" },
+  { key: "shadow", label: "影子生成", icon: EyeIcon, note: "只生成不发送，也计出稿", bar: "bg-(--viz-3)" },
 ] as const;
 
 const DAY = 86_400_000;
@@ -124,7 +124,8 @@ export function BillingClient({ me }: { me: Me }) {
           <ReadonlyNotice d={d} me={me} />
           <div className="flex min-w-0 flex-col gap-4">
             <UsageOverview d={d} tz={tz} now={now} daily={daily} setDaily={setDaily} />
-            <Panel as="div" className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+            {/* 这三行面板共用三等分的列：行内的竖线都落在 1/3 和 2/3 处，上下对成两条 */}
+            <Panel as="div" className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-3 lg:divide-x lg:divide-y-0 lg:[&>:first-child]:col-span-2">
               <QuotaPanel d={d} />
               <ShadowPanel d={d} />
             </Panel>
@@ -178,8 +179,8 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
   const days = daily === "period" ? periodDays(d.period.start, d.period.end, tz) : d.daily.map((r) => r.date);
   const labels = days.map((day) => inTz(`${day}T12:00:00Z`, "UTC", "MM-dd"));
   return (
-    <Panel className="flex flex-col gap-6 lg:flex-row">
-      <div className="min-w-0 flex-1">
+    <Panel className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+      <div className="min-w-0 p-5 lg:col-span-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[1.875rem] leading-tight font-semibold tracking-tight tabular-nums">{num(d.usage.used)}</p>
@@ -231,10 +232,6 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
                     label: m.label,
                     data: days.map((day) => byDate.get(day)?.[m.key] ?? null),
                     backgroundColor: colors.series[i],
-                    borderColor: colors.surface,
-                    borderWidth: 0,
-                    borderRadius: 4,
-                    maxBarThickness: 32,
                     stack: "s",
                   })),
                 }}
@@ -242,7 +239,7 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
                   interaction: { mode: "index", intersect: false },
                   scales: {
                     x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, maxRotation: 0 } },
-                    y: { stacked: true, beginAtZero: true, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, precision: 0 } },
+                    y: { stacked: true, beginAtZero: true, grid: { color: colors.grid }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, precision: 0 } },
                   },
                   plugins: { tooltip: { callbacks: { title: (items) => `${days[items[0].dataIndex]} · 共 ${items.reduce((s, it) => s + Number(it.raw ?? 0), 0)} 次` } } },
                 }}
@@ -251,7 +248,7 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
           )}
         </div>
       </div>
-      <dl className="grid shrink-0 grid-cols-1 gap-x-5 gap-y-4 border-t border-border pt-5 sm:grid-cols-3 lg:flex lg:w-48 lg:flex-col lg:justify-between lg:border-t-0 lg:border-l lg:py-1 lg:pl-6">
+      <dl className="grid grid-cols-1 gap-x-5 gap-y-4 p-5 sm:grid-cols-3 lg:flex lg:flex-col lg:justify-between">
         <div className={STAT}>
           <dt className="text-sm text-muted-foreground">本期费用</dt>
           <dd className="text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums sm:mt-1">{money(Number(d.plan.price) + overageAmount, "USD")}</dd>
@@ -403,7 +400,7 @@ function ResolvedPanel({ d, tz }: { d: BillingResponse; tz: string }) {
                 type="doughnut"
                 height={120}
                 label={`AI 独立解决率 ${rate}%`}
-                data={{ datasets: [{ data: [resolved, total - resolved], backgroundColor: [stripes(colors.link, colors.surface), colors.surface], borderWidth: 0, borderRadius: 4 }] }}
+                data={{ datasets: [{ data: [resolved, total - resolved], backgroundColor: [colors.series[0], colors.track], borderWidth: 0, borderRadius: 4 }] }}
                 options={{ rotation: -90, circumference: 180, cutout: "68%", events: [], plugins: { tooltip: { enabled: false } } }}
               />
             )}
@@ -498,6 +495,12 @@ function PlanPanel({ d, tz }: { d: BillingResponse; tz: string }) {
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 text-sm tabular-nums">
           <span>
             店铺 {d.shops.used} / {d.shops.limit}
+            {d.shops.used > d.shops.limit && (
+              <span className="ms-2 inline-flex items-center gap-1 font-medium text-(--console-text-warning)">
+                <TriangleAlertIcon aria-hidden className="size-3.5" />
+                超出 {d.shops.used - d.shops.limit} 家
+              </span>
+            )}
             <br />
             出稿 {num(d.plan.draftQuota)} 次 / 月
           </span>

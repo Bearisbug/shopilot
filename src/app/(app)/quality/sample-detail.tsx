@@ -4,7 +4,7 @@
 // 面板够宽时原文在左、三块判断在右，两栏等高、各自滚动，读到哪一条都能直接下结论；窄了就上下排，跟着页面滚。
 // 没初判、初判失败的给「现在初判」；没有已发布问答可对照的，AI 不判对错，也不算合格。
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, ClipboardCheckIcon, InfoIcon, PencilIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react";
+import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, PencilIcon, SparklesIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -29,7 +29,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { FactTag, IconChip, SURFACE, SectionHeader, SourceTag, Tag, TranscriptSkeleton, Transcript, qualityKey, sampleKey, skeletonBar, subjectName, useSampleDetail } from "./quality-parts";
+import { FactTag, SURFACE, SectionHeader, SourceTag, Tag, TranscriptSkeleton, Transcript, qualityKey, sampleKey, skeletonBar, subjectName, useSampleDetail } from "./quality-parts";
 import { ReviewForm } from "./review-form";
 
 const END_REASON: Record<string, string> = {
@@ -50,23 +50,43 @@ function marksOf(d: QualitySampleDetail) {
 }
 
 /**
- * 把元素在所在滚动容器里还能占的高度写成它自己的 --fill-h：容器的可见高度，减去元素上方的内容（页头、页签、返回按钮）和容器的下内边距。
- * 直接当 ref 用，容器尺寸变了重算。上方有什么都按实际量，不按某个页面的页头高度写死。
+ * 把元素在所在滚动容器里此刻还能占的高度写成它自己的 --fill-h：容器的可见高度，减去元素顶边离容器顶边的距离（页头、页签还在眼前时）和容器的下内边距。
+ * 直接当 ref 用。页面往下滚、上面的内容滚出去以后，元素（吸顶）顶边贴到容器顶边，可占的高度跟着长到整屏；容器尺寸变了、页面滚动时重算。
  */
 export function fillHeightRef(el: HTMLElement | null): (() => void) | undefined {
   let port = el?.parentElement;
   while (port && !/auto|scroll/.test(getComputedStyle(port).overflowY)) port = port.parentElement;
   if (!el || !port) return undefined;
   const box = port;
+  let last = -1;
   const update = () => {
-    const above = el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop + box.scrollTop;
+    const top = Math.max(0, el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop);
     const padBottom = parseFloat(getComputedStyle(box).paddingBottom) || 0;
-    el.style.setProperty("--fill-h", `${Math.floor(box.clientHeight - above - padBottom)}px`);
+    const fill = Math.floor(box.clientHeight - top - padBottom);
+    if (fill === last) return;
+    last = fill;
+    el.style.setProperty("--fill-h", `${fill}px`);
   };
   update();
+  // 滚动时每帧最多算一次（PERF-016）
+  let frame = 0;
+  const onScroll = () => {
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
+  };
+  box.addEventListener("scroll", onScroll, { passive: true });
   const ro = new ResizeObserver(update);
   ro.observe(box);
-  return () => ro.disconnect();
+  // 上方内容的高度变了（页头的说明到了、页签换行）也要重算
+  if (box.firstElementChild) ro.observe(box.firstElementChild);
+  return () => {
+    box.removeEventListener("scroll", onScroll);
+    cancelAnimationFrame(frame);
+    ro.disconnect();
+  };
 }
 
 /** 详情标题的 id：列表据此把焦点移到新打开的详情 */
@@ -126,7 +146,6 @@ export function SampleDetail({
               <section className="grid gap-3" aria-label="复核结论">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <IconChip icon={ClipboardCheckIcon} hue="green" />
                     <h3
                       ref={(el) => {
                         if (el && focusConclusion.current) {
@@ -188,17 +207,19 @@ export function SampleDetail({
   );
 }
 
-// 分两栏时面板占满滚动容器里剩下的高度（--fill-h，见 fillHeightRef），视口很矮时不低于 24rem；头部一行，其余归两栏。
+// 分两栏时面板最高到滚动容器里剩下的高度（--fill-h，见 fillHeightRef；视口很矮时这个上限不低于 24rem），内容短就按内容的高度收住，
+// 下面不留一大块空白面板；头部一行，其余归两栏。
 // 头部和两栏各带自己的内边距，一直铺到面板边缘
-const BODY = "grid grid-cols-[minmax(0,1fr)] @3xl:h-[max(24rem,var(--fill-h))] @3xl:grid-rows-[auto_minmax(0,1fr)]";
+const BODY = "grid grid-cols-[minmax(0,1fr)] @3xl:max-h-[max(24rem,var(--fill-h))] @3xl:grid-rows-[auto_minmax(0,1fr)]";
 // 头部：头像占左边两行，右边是店铺和买家名，下缘一条细线。面板不到 32rem 宽时，客服和会话段那一行从左缘排起，不跟着头像缩进
 const HEAD =
   "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 px-4 py-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] md:px-5 md:py-4";
 // 面板满 48rem 时分两栏，排在同一行里等高；右栏 24rem 起，随面板加宽到 32rem
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)] @3xl:min-h-0 @3xl:grid-cols-[minmax(0,1fr)_clamp(24rem,38cqi,32rem)] @3xl:grid-rows-[minmax(0,1fr)]";
-// 两栏时每栏自己滚，滚到头不带动页面；滚动条外观同 .scroll-y（RESP-015）。滚动容器是定位元素，里面的 sr-only 文字才跟着它滚
+// 两栏时每栏内容超出才自己滚，滚到头接着带动页面（左边的列表跟着走），鼠标停在哪里滚轮都有反应；滚动条外观同 .scroll-y（RESP-015）。
+// 滚动容器是定位元素，里面的 sr-only 文字才跟着它滚
 const PANE_SCROLL =
-  "relative @3xl:min-h-0 @3xl:overflow-y-auto @3xl:overscroll-contain @3xl:[scrollbar-color:var(--semantic-color-border-control)_transparent] @3xl:[scrollbar-gutter:stable] @3xl:[scrollbar-width:thin]";
+  "relative @3xl:min-h-0 @3xl:overflow-y-auto @3xl:[scrollbar-color:var(--semantic-color-border-control)_transparent] @3xl:[scrollbar-width:thin]";
 // 原文铺满左栏，底色比面板低一档，内容靠上、气泡按自己的高度排；这一栏的焦点环画在栏内，不伸到面板外。
 // 强制配色下底色没了，补一圈系统色轮廓当边界
 const TRANSCRIPT = cn(
@@ -324,7 +345,7 @@ function CannotReview({ children }: { children: React.ReactNode }) {
 function RulesBlock({ hits, tz }: { hits: QualityRuleHit[]; tz: string }) {
   return (
     <section className="grid content-start gap-3" aria-label="平台规则（程序判定）">
-      <SectionHeader level={3} icon={ShieldCheckIcon} hue="orange" title="平台规则（程序判定）" hint="程序按 4 条规则检查整段会话，不经过 AI" />
+      <SectionHeader level={3} title="平台规则（程序判定）" hint="程序按 4 条规则检查整段会话，不经过 AI" />
       {hits.length === 0 ? (
         <p className="flex items-center gap-1.5 text-sm">
           <CircleCheckIcon aria-hidden className="size-4 shrink-0 text-(--console-text-success)" />
@@ -376,7 +397,7 @@ function FactBlock({ id, fact }: { id: string; fact: QualityFact }) {
 
   return (
     <section className="grid content-start gap-3" aria-label="事实正确（AI 初判）">
-      <SectionHeader level={3} icon={SparklesIcon} hue="purple" title="事实正确（AI 初判）" hint="AI 对照已发布的问答判断，结论以复核为准">
+      <SectionHeader level={3} title="事实正确（AI 初判）" hint="AI 对照已发布的问答判断，结论以复核为准">
         <FactTag status={fact.status} verdict={fact.verdict} confidence={fact.confidence} />
       </SectionHeader>
       {fact.status === "checked" ? (

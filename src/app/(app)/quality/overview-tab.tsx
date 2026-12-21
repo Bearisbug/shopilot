@@ -8,7 +8,7 @@
 // 表格行多时只在自己的包裹层里纵向滚，列头吸顶、第一列吸左（RESP-033）。
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { BotIcon, CalendarRangeIcon, CheckIcon, CircleCheckIcon, CircleHelpIcon, ClipboardListIcon, ScaleIcon, TimerIcon, TriangleAlertIcon, UsersIcon, WrenchIcon } from "lucide-react";
+import { BotIcon, CalendarRangeIcon, CheckIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { toast } from "sonner";
@@ -39,8 +39,9 @@ const weekText = (week: string) => `${format(parseISO(week), "M 月 d 日")}这�
 const rangeText = (from: string, to: string) => `${format(parseISO(from), "M 月 d 日")} 至 ${format(parseISO(to), "M 月 d 日")}`;
 
 const STATS = "sm:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))]";
-const PAIR = "grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]";
-const PANEL = "grid grid-cols-[minmax(0,1fr)] gap-4 p-4 md:p-5";
+// 并排的两张面板等高（内容靠上排），一行的上下边各在一条线上
+const PAIR = "grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]";
+const PANEL = "grid grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 md:p-5";
 
 export function OverviewTab() {
   const { week, update } = useQualityParams();
@@ -94,8 +95,6 @@ export function OverviewTab() {
             items={[
               {
                 label: "事实正确合格率",
-                icon: CircleCheckIcon,
-                hue: "green",
                 value: d.correctRate === null ? "—" : pct(d.correctRate),
                 note:
                   (d.correctRate === null ? "还没有复核过有依据的随机样本" : `随机抽样答对 ${d.totals.correct} / 有依据 ${d.totals.correct + d.totals.incorrect} 段`) +
@@ -103,23 +102,18 @@ export function OverviewTab() {
               },
               {
                 label: "待复核",
-                icon: ClipboardListIcon,
-                hue: "orange",
                 value: d.totals.pending,
                 tone: d.totals.pending > 0 ? "warn" : undefined,
                 note: `随机 ${d.totals.pendingRandom} 段 · 重点抽查 ${d.totals.pendingFocus} 段`,
               },
               {
                 label: "平台规则命中",
-                icon: TriangleAlertIcon,
-                hue: "red",
                 value: d.totals.ruleHits,
                 tone: d.totals.ruleHits > 0 ? "error" : undefined,
                 note: `客服 ${d.totals.ruleHitsAgent} · AI ${d.totals.ruleHitsAi} · 没人回复 ${d.totals.ruleHitsNone}；未关闭 ${d.totals.ruleHitsOpen}`,
               },
               {
                 label: "没抽到的不合格初判",
-                icon: CircleHelpIcon,
                 value: d.unsampledFails,
                 note: (
                   <>
@@ -135,13 +129,14 @@ export function OverviewTab() {
             ]}
           />
 
+          {/* 进度和近 4 周的表总有内容，排一行；两张对比图在没有样本时都只有一句话，排一行就一起变矮 */}
           <div className={PAIR}>
             <ProgressPanel d={d} />
-            <ComparePanel d={d.aiVsHuman} />
+            <WeeklyPanel rows={d.weekly} />
           </div>
           <div className={PAIR}>
+            <ComparePanel d={d.aiVsHuman} />
             <AttributionPanel counts={d.attribution} />
-            <WeeklyPanel rows={d.weekly} />
           </div>
           {d.members.length > 0 && <MembersPanel rows={d.members} />}
           <UnsampledPanel week={d.week} count={d.unsampledFails} />
@@ -158,8 +153,6 @@ function ProgressPanel({ d }: { d: QualityOverview }) {
   return (
     <section className={cn(SURFACE, PANEL)}>
       <SectionHeader
-        icon={TimerIcon}
-        hue="blue"
         title="复核进度"
         hint={`每周一中午抽好上一周：每名客服 ${s.perPerson} 段、每家店的 AI ${s.aiPerShop} 段随机抽；重点抽查在复核上限内补进来。工时按一段 1.5 分钟估。`}
       />
@@ -199,11 +192,11 @@ function BandRow({ name, icon: Icon, band }: { name: string; icon: typeof BotIco
         <Icon aria-hidden className="size-3.5 text-muted-foreground" />
         {name}
       </span>
-      <div className="relative h-2 rounded-(--semantic-radius-pill) bg-muted" aria-hidden>
+      <div className="relative h-2 rounded-(--semantic-radius-pill) bg-(--viz-track)" aria-hidden>
         {band.total > 0 && (
           <>
-            <div className="absolute inset-y-0 rounded-(--semantic-radius-pill) bg-(--semantic-color-action-primary)/35" style={{ left: `${band.low * 100}%`, right: `${100 - band.high * 100}%` }} />
-            <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-(--semantic-color-action-primary)" style={{ left: `${(band.rate ?? 0) * 100}%` }} />
+            <div className="absolute inset-y-0 rounded-(--semantic-radius-pill) bg-(--viz-1)/35" style={{ left: `${band.low * 100}%`, right: `${100 - band.high * 100}%` }} />
+            <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-(--viz-1) ring-2 ring-card" style={{ left: `${(band.rate ?? 0) * 100}%` }} />
           </>
         )}
       </div>
@@ -229,11 +222,14 @@ function ComparePanel({ d }: { d: QualityOverview["aiVsHuman"] }) {
           : "AI 不如人工，两边区间不重叠。";
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={ScaleIcon} hue="purple" title="AI 对人工" description={`近 ${d.weeks} 周的事实正确率，只用随机抽样`} hint="AI 含客服原样发出的 AI 草稿，改后发出的不进对比。浅色条是 95% 可信区间，样本越少越宽。" />
-      <div className="grid gap-3">
-        <BandRow name="AI" icon={BotIcon} band={d.ai} />
-        <BandRow name="人工" icon={UsersIcon} band={d.human} />
-      </div>
+      <SectionHeader title="AI 对人工" description={`近 ${d.weeks} 周的事实正确率，只用随机抽样`} hint="AI 含客服原样发出的 AI 草稿，改后发出的不进对比。浅色条是 95% 可信区间，样本越少越宽。" />
+      {/* 两边都还没有样本时不画两条空的量表，只留一句话 */}
+      {(d.ai.total > 0 || d.human.total > 0) && (
+        <div className="grid gap-3">
+          <BandRow name="AI" icon={BotIcon} band={d.ai} />
+          <BandRow name="人工" icon={UsersIcon} band={d.human} />
+        </div>
+      )}
       <p className="text-sm text-pretty text-muted-foreground">{verdict}</p>
     </section>
   );
@@ -243,13 +239,14 @@ function AttributionPanel({ counts }: { counts: QualityOverview["attribution"] }
   const total = ATTRIBUTIONS.reduce((n, a) => n + counts[a], 0);
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={WrenchIcon} hue="orange" title="确认的问题该谁改" description={`这一周复核为答错 ${total} 段（含重点抽查）`} />
-      <ul className="grid gap-2.5">
+      <SectionHeader title="确认的问题该谁改" description={`这一周复核为答错 ${total} 段（含重点抽查）`} />
+      {total === 0 && <p className="text-sm text-pretty text-muted-foreground">这一周还没有复核为答错的会话，有了以后按该谁改分成四类。</p>}
+      <ul className={cn("grid gap-2.5", total === 0 && "hidden")}>
         {ATTRIBUTIONS.map((a) => (
           <li key={a} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2rem] items-center gap-3 text-sm">
             <span className="truncate">{ATTRIBUTION_LABEL[a]}</span>
-            <div className="h-2 rounded-(--semantic-radius-pill) bg-muted" aria-hidden>
-              <div className="h-full rounded-(--semantic-radius-pill) bg-(--semantic-color-action-primary)" style={{ width: total ? `${(counts[a] / total) * 100}%` : 0 }} />
+            <div className="h-2 rounded-(--semantic-radius-pill) bg-(--viz-track)" aria-hidden>
+              <div className="h-full rounded-(--semantic-radius-pill) bg-(--viz-1)" style={{ width: total ? `${(counts[a] / total) * 100}%` : 0 }} />
             </div>
             <span className="text-right tabular-nums">{counts[a]}</span>
           </li>
@@ -269,7 +266,7 @@ function TableRegion({ caption, className, children }: { caption: string; classN
   const captionId = useId();
   return (
     <div role="region" tabIndex={0} aria-labelledby={captionId} className={cn("scroll-y focus-ring max-h-[min(28rem,70dvh)] max-w-full overflow-x-auto rounded-sm", className)}>
-      <table className="w-full caption-bottom border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_th]:border-b">
+      <table className="w-full caption-bottom border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-line-faint [&_th]:border-b [&_tr>*:first-child]:ps-0 [&_tr>*:last-child]:pe-0">
         <TableCaption id={captionId} className="sr-only">
           {caption}
         </TableCaption>
@@ -283,7 +280,7 @@ function WeeklyPanel({ rows }: { rows: QualityOverview["weekly"] }) {
   const sorted = [...rows].sort((a, b) => b.week.localeCompare(a.week));
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={CalendarRangeIcon} hue="green" title="近 4 周" hint="按会话段结束的那一周算；合格率只算随机抽样" />
+      <SectionHeader title="近 4 周" hint="按会话段结束的那一周算；合格率只算随机抽样" />
       <TableRegion caption="近 4 周每周的平台规则命中、事实正确合格率与没抽到的不合格初判，新的在前">
         <TableHeader className={stickyHead}>
           <TableRow>
@@ -333,7 +330,7 @@ function MembersPanel({ rows }: { rows: QualityOverview["members"] }) {
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   return (
     <section className={cn(SURFACE, PANEL, "@container")}>
-      <SectionHeader icon={UsersIcon} hue="green" title="按人" description="这一周，按姓名排序，不排名" hint="只有你和本人看得到各自的结果；答对、答错只算随机抽样" />
+      <SectionHeader title="按人" description="这一周，按姓名排序，不排名" hint="只有你和本人看得到各自的结果；答对、答错只算随机抽样" />
       <TableRegion caption="按人统计的抽检、复核结果与平台规则命中，按姓名排序" className="@max-xl:hidden">
         <TableHeader className={stickyHead}>
           <TableRow>
@@ -396,8 +393,6 @@ function UnsampledPanel({ week, count }: { week: string; count: number }) {
   return (
     <section id={UNSAMPLED_ID} className={cn(SURFACE, PANEL, "scroll-mt-4")}>
       <SectionHeader
-        icon={CircleHelpIcon}
-        hue="orange"
         title="没抽到的不合格初判"
         description={`这一周 ${count} 段`}
         hint="AI 对每个结束的会话段都初判一次；没被抽中的只看趋势，不通知人、不进合格率，要处理时打开会话看"
@@ -432,8 +427,11 @@ function UnsampledPanel({ week, count }: { week: string; count: number }) {
       )}
       {u && (
         <p className="border-t pt-3 text-xs text-pretty text-muted-foreground tabular-nums">
-          本月初判 {u.judged.toLocaleString("zh-CN")} 段，调用模型 {u.modelCalls.toLocaleString("zh-CN")} 次；输入 {tokens(u.inputTokens)} token（命中缓存 {tokens(u.cacheHitTokens)}），输出 {tokens(u.outputTokens)} token；
-          估算 {yuan(u.costIdle)}（全按闲时价）至 {yuan(u.costPeak)}（全按高峰价）。今天已判 {u.today.toLocaleString("zh-CN")} / 每天上限 {u.dailyCap.toLocaleString("zh-CN")} 段，超出的顺延到第二天。
+          本月 AI 初判 {u.judged.toLocaleString("zh-CN")} 段，
+          <span title={`调用模型 ${u.modelCalls.toLocaleString("zh-CN")} 次；输入 ${tokens(u.inputTokens)} token（命中缓存 ${tokens(u.cacheHitTokens)}），输出 ${tokens(u.outputTokens)} token；低的按闲时价算，高的按高峰价算`}>
+            模型费用估算 {yuan(u.costIdle)} 至 {yuan(u.costPeak)}
+          </span>
+          。今天已判 {u.today.toLocaleString("zh-CN")} / 每天上限 {u.dailyCap.toLocaleString("zh-CN")} 段，超出的顺延到第二天。
         </p>
       )}
     </section>
@@ -445,7 +443,7 @@ function AiIssuesPanel({ open }: { open: number }) {
   const q = useQuery({ queryKey: ["quality", "ai-issues", "open"], queryFn: () => api.get<QualityAiIssueList>("/api/v1/quality/ai-issues?status=open") });
   return (
     <section className={cn(SURFACE, PANEL)}>
-      <SectionHeader icon={BotIcon} hue="purple" title="AI 问题清单" description={`待处理 ${open} 条`} hint="复核确认「AI 没按知识回答」时自动记一条；改好接待设置或问答后标已处理" />
+      <SectionHeader title="AI 问题清单" description={`待处理 ${open} 条`} hint="复核确认「AI 没按知识回答」时自动记一条；改好接待设置或问答后标已处理" />
       {q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data ? (

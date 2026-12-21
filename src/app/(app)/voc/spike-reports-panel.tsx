@@ -1,9 +1,9 @@
 "use client";
 
-// 「专题与分享」里的突增专题列表（FLOW-VOC）：组长在产品、市场、售后页从一条确认的突增生成，按生成时的数字定稿。
-// 选中的专题写进 URL（?report=），和跟踪专题的 ?topic= 互斥：选了突增专题右边看它，再点跟踪专题时去掉 report。
+// 「报告与分享」面板里的突增专题列表（FLOW-VOC）：组长在一件突增事项的详情里生成，按生成时的数字定稿。
+// 选中的专题写进 URL（?report=），面板直接显示那一份。
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, FileTextIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ErrorState, HintIcon, LoadingRows } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,7 @@ export function SpikeReportsPanel({ selected, onSelect }: { selected: string | n
   const items = list.data?.items ?? [];
   return (
     <section aria-label="突增专题" className={STACKED_GROUP}>
-      <PanelHead icon={FileTextIcon} title="突增专题" />
+      <PanelHead title="突增专题" />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
@@ -49,7 +49,7 @@ export function SpikeReportsPanel({ selected, onSelect }: { selected: string | n
       ) : items.length === 0 ? (
         <p className="flex items-center gap-1 text-sm text-pretty text-muted-foreground">
           还没有专题分析
-          <HintIcon label="怎么生成专题分析">组长在产品、市场、售后页选一条确认的突增，点「出专题分析」生成。</HintIcon>
+          <HintIcon label="怎么生成专题分析">在一件确认突增的事项详情里点「出专题分析」生成。</HintIcon>
         </p>
       ) : (
         <ul className="-mx-2 flex flex-col gap-1" aria-label="突增专题">

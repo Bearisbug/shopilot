@@ -385,6 +385,8 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
     return xs;
   };
   const periodSegs = (def: RowDef) => counted(period).filter((x) => def.test(x.s)).map((x) => x.s);
+  /** 平时那 4 个整周同一组的段（影响里比平时多出的售后单用）；前面不满 4 个整周为 null */
+  const baseSegsOf = (def: RowDef) => (hasHistory ? counted(prior).filter((x) => x.g >= PRIOR_WEEKS - VOC_SPIKE.baseline && def.test(x.s)).map((x) => x.s) : null);
   const total = counted(period).length;
   const totalPrior = priorCounts({ key: "all", test: () => true, ship: {}, productId: null, categoryId: null, name: "", team: null });
 
@@ -430,7 +432,7 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
       state,
       spread: sp?.spread ?? null,
       top: null,
-      impact: impactData ? impactLiteOf(segsNow, impactData, def.productId) : null,
+      impact: impactData ? impactLiteOf(segsNow, impactData, def.productId, { segs: baseSegsOf(def), weeks: weeksN, baseWeeks: VOC_SPIKE.baseline }) : null,
       item: items.get(def.key) ?? null,
     };
   }
@@ -549,6 +551,10 @@ export async function issuesOf(scope: VocScope, range: VocRange, f: VocFilters, 
     if (dim === "product" || dim === "market" || dim === "shop") row.top = topCategories(e, def.test);
     if (dim === "category") {
       const catId = def.categoryId!;
+      const inner = [...e.spikes]
+        .filter(([k]) => k.startsWith(`cell:${catId}:`) || k.startsWith(`mcell:${catId}:`))
+        .map(([k, s]) => ({ key: k, name: e.defOf(k)?.name ?? k, state: s.state }));
+      if (inner.length) row.inner = inner;
       const mine = e.subs.filter((s) => s.categoryId === catId);
       if (mine.length) {
         row.children = [...mine.map((s) => `sub:${s.id}`), `sub:${catId}:none`]

@@ -2,7 +2,7 @@
 
 // 工单列表与看板共用：页头、关键数字条与新建工单入口、改状态。
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleCheckIcon, ClockIcon, InboxIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
@@ -66,7 +66,7 @@ export function TicketsFrame({ stats, loading, children }: { stats: TicketStats 
   }, [pathname, params]);
   return (
     <>
-      <PageHeader title="工单" className="sticky top-0 z-10 items-center bg-background pb-2">
+      <PageHeader title="工单" sticky className="items-center">
         {/* 加载中就占位，统计返回后页头高度不变 */}
         {(stats || loading) && (
           <Button size="sm" className="max-md:min-h-11" onClick={dialog.openIt}>
@@ -89,24 +89,21 @@ function KeyFigures({ stats: s, loading }: { stats: TicketStats | undefined; loa
       label="工单关键数字"
       unit="张"
       figures={[
-        { label: "未结", icon: InboxIcon, value: s?.open, note: s && dueBreakdown(s).join(" · ") },
+        { label: "未结", value: s?.open, note: s && dueBreakdown(s).join(" · ") },
         {
           label: "6 小时内到期",
-          icon: ClockIcon,
           value: s?.due6h,
           tone: s?.due6h ? "warn" : undefined,
           note: s && (s.due6h ? s.due6hNumbers.join(" · ") : "没有临近到期的工单"),
         },
         {
           label: "已超时",
-          icon: TriangleAlertIcon,
           value: s?.overdue,
           tone: s?.overdue ? "error" : undefined,
           note: s && (s.overdueOldest ? `${s.overdueOldest.number} · 已超时 ${dueDuration(s.overdueOldest.overdueSec)}` : "没有超时工单"),
         },
         {
           label: "本周已解决",
-          icon: CircleCheckIcon,
           value: s?.resolvedThisWeek,
           note: s && (s.resolveMedianSec === null ? "本周还没有解决的工单" : `解决时长中位 ${duration(s.resolveMedianSec)}`),
         },

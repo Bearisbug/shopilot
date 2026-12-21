@@ -1,9 +1,9 @@
 "use client";
 
-// 已分享的网页（FLOW-VOC、REQ-OPS-002）：管理员看全商户的分享，组长只看自己建的；每条有类型、发给谁、打开次数，能复制链接、打开、停止分享。
+// 「报告与分享」面板里已分享的链接（FLOW-VOC、REQ-OPS-002）：管理员看全商户的分享，组长只看自己建的；每条有类型、发给谁、打开次数，能复制链接、打开、停止分享。
 // 停止分享走 POST /api/v1/voc/shares/{id}/revoke，停止后链接打不开，不能恢复。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CopyIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -19,10 +19,10 @@ import { inTz, relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { copyLink } from "./share-dialog";
-import { CellLabel, Clip, PanelHead, STACK, VocEmpty, VocPanel } from "./voc-parts";
+import { CellLabel, Clip, PanelHead, STACK, STACKED_GROUP } from "./voc-parts";
 
 const KIND_LABEL = { summary: "汇总", topic: "跟踪专题", spike: "突增专题", monthly: "月报", brief: "周简报" } as const;
-/** 已分享列表的查询；页签条上预取时用同一份 */
+/** 已分享列表的查询 */
 export const sharesQuery = { queryKey: ["voc", "shares"], queryFn: () => api.get<VocShareList>("/api/v1/voc/shares") };
 
 export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
@@ -44,14 +44,14 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
   });
 
   return (
-    <VocPanel className="@container">
-      <PanelHead icon={LinkIcon} title="已分享" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。`} hint="汇总在生成时定格；跟踪专题每次打开按最新数据重算；突增专题的数字停在专题生成时。" />
+    <section aria-label="已分享的链接" className={cn(STACKED_GROUP, "@container")}>
+      <PanelHead title="已分享的链接" description={`${isAdmin ? "本商户所有人生成的分享网页" : "你生成的分享网页"}。`} hint="周简报、汇总和月报在生成时定格；跟踪专题每次打开按最新数据重算；突增专题的数字停在专题生成时。" />
       {list.isError && !list.data ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
         <LoadingRows rows={3} />
       ) : list.data.items.length === 0 ? (
-        <VocEmpty icon={LinkIcon} title="还没有分享过" description="在页面右上角点「分享汇总」，或在跟踪专题、突增专题里点分享，生成一个免登录的分享网页。" />
+        <p className="text-sm text-pretty text-muted-foreground">还没有分享过。在页面右上角点「分享」，或在月报、专题里点分享，生成一个免登录的分享网页。</p>
       ) : (
         <Table className={STACK.table}>
           <TableHeader className={STACK.head}>
@@ -137,6 +137,6 @@ export function SharesPanel({ tz, isAdmin }: { tz: string; isAdmin: boolean }) {
         pending={revoke.isPending}
         onConfirm={() => revoking && revoke.mutate(revoking)}
       />
-    </VocPanel>
+    </section>
   );
 }

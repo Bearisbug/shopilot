@@ -331,11 +331,7 @@ export function Timeline({
                 // 组内相邻两条间距 2px，组与组之间 12px
                 <div key={m.id} className={cn("flex flex-col gap-3", joined[i] && i !== unreadAt ? "mt-0.5" : "mt-3 first:mt-0")}>
                   {sep && (
-                    <p className="my-1 flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
-                      <span aria-hidden className="h-(--semantic-layout-hairline) flex-1 bg-foreground/8" />
-                      {dayLabel(m.sentAt, tz, now)}
-                      <span aria-hidden className="h-(--semantic-layout-hairline) flex-1 bg-foreground/8" />
-                    </p>
+                    <p className="my-1 text-center text-xs text-muted-foreground tabular-nums">{dayLabel(m.sentAt, tz, now)}</p>
                   )}
                   {i === unreadAt && <UnreadDivider count={unseen} />}
                   <div data-mid={m.id} className={cn("rounded-xl", flash === m.id && "outline-2 outline-offset-4 outline-(--semantic-color-text-link)")}>

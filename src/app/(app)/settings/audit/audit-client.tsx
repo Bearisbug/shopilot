@@ -27,7 +27,7 @@ function FilterSelect({ label, value, onChange, active, className, children }: {
       <SelectTrigger
         size="sm"
         aria-label={label}
-        className={cn("rounded-full px-3 data-[size=sm]:rounded-full", active && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)", className)}
+        className={cn("px-3", active && "border-(--semantic-color-text-link) bg-accent font-semibold text-(--semantic-color-text-link)", className)}
       >
         <SelectValue />
       </SelectTrigger>
@@ -67,7 +67,7 @@ export function AuditClient({ me }: { me: Me }) {
       </PageActions>
       <Panel>
         <PanelHeader title="审计日志" hint="配置、成员、店铺、工单、订单与售后等操作都会记录；系统任务与平台推送也会留痕" />
-        <div className="flex flex-wrap items-center gap-2 border-t border-border py-3">
+        <div className="flex flex-wrap items-center gap-2 pb-3">
           <FilterSelect label="按操作人筛选" value={actor} onChange={setActor} active={actor !== "all"} className="max-w-44">
             <SelectItem value="all">
               全部操作人
@@ -106,7 +106,7 @@ export function AuditClient({ me }: { me: Me }) {
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-full text-(--semantic-color-text-link)"
+              className="text-(--semantic-color-text-link)"
               onClick={() => {
                 setActor("all");
                 setModule("all");
@@ -141,7 +141,7 @@ export function AuditClient({ me }: { me: Me }) {
           />
         ) : (
           <>
-            <Table scrollLabel="审计日志" className="border-t border-border">
+            <Table stickyHead scrollLabel="审计日志">
               <TableHeader>
                 <TableRow>
                   {/* 手机上时间列只占时间本身的宽度，其余都给「操作」列 */}

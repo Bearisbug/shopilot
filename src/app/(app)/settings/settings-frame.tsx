@@ -3,7 +3,7 @@
 import { infiniteQueryOptions, type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRingIcon, Building2Icon, DatabaseIcon, type LucideIcon, ReceiptTextIcon, ScrollTextIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
@@ -15,6 +15,7 @@ import { HintIcon, PageHeader, PageScroll } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card-clean";
 import { useMarkerSlide, useMergedRef } from "@/components/ui/marker-slide";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { api, errorText } from "@/lib/api";
 import { constrainedNetwork } from "@/lib/constrained-network";
@@ -234,6 +235,7 @@ export function SettingsCard({
   wideAction,
   children,
 }: {
+  /** 只在 side 小卡里显示；正文卡的标题、说明和内容同一条左边线，标题前不放图标 */
   icon?: LucideIcon;
   side?: boolean;
   title?: string;
@@ -247,18 +249,8 @@ export function SettingsCard({
   const header = title && (
     <CardHeader
       titleAs="h2"
-      // 只有标题一行时，标题和图标底块对中
-      className={cn(wideAction && "min-w-0 flex-1 basis-64", Icon && !side && !description && "items-center!")}
-      icon={
-        Icon &&
-        (side ? (
-          <Icon aria-hidden />
-        ) : (
-          <span className="flex size-9 items-center justify-center rounded-md bg-(--nav-soft) text-(--nav-ink)">
-            <Icon className="size-5" aria-hidden />
-          </span>
-        ))
-      }
+      className={cn(wideAction && "min-w-0 flex-1 basis-64")}
+      icon={Icon && side && <Icon aria-hidden />}
       title={
         <span className={cn("flex items-center gap-1.5 leading-5 font-semibold text-balance", side ? "text-sm" : "text-base")}>
           {title}
@@ -339,6 +331,7 @@ let keyboardOpen: { membershipId: string; href: string; at: number } | undefined
  */
 export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const qc = useQueryClient();
   // 省流量模式或 2G：不主动预读，只在用户指向某个分组时读那一个
   const [constrained] = useState(constrainedNetwork);
@@ -390,6 +383,7 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
     },
     [pathname, membershipId],
   );
+  const currentNav = NAV.find((item) => item.href === pathname);
   return (
     <PageScroll>
       {/* 六个分组的页头、横幅和网格共用一个居中的限宽区域，宽度上限等于下面三栏网格各列加列距的合计，改列宽时这个上限一起改；路由加载态（loading.tsx）渲染的也是本组件，宽度跟着这里走。限宽放在这一层，PageScroll 是滚动容器，收窄它滚动条会离开页面右边 */}
@@ -397,9 +391,29 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
         {/* 各分组传来的事实按「 · 」分项，排成间距分隔、整项换行的一行 */}
         <PageHeader title="商户设置" facts={typeof facts === "string" ? <Facts items={facts.split(" · ")} /> : (facts ?? " ")} />
         <DeletionBanner me={me} />
-        <div className={cn("grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-6", aside ? "xl:grid-cols-[200px_minmax(0,48rem)_minmax(0,20rem)]" : undefined)}>
+        {/* 内容列最宽 48rem，有没有右边栏都一样：表单和开关行不被拉到上千像素宽，换分组时内容的左右缘也不动 */}
+        <div className={cn("grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,48rem)] lg:gap-x-6", aside ? "xl:grid-cols-[200px_minmax(0,48rem)_minmax(0,20rem)]" : undefined)}>
           <nav aria-label="商户设置分组" className="min-w-0 lg:sticky lg:top-0">
-            <ul ref={useMergedRef(listRef, slide)} data-hscroll="intended" data-fade={fade} className={cn("scroll-nav -m-1 flex gap-1 overflow-x-auto p-1 lg:m-0 lg:flex-col lg:overflow-x-visible lg:p-0", fade && "group-strip")}>
+            {/* 窄屏：六个分组收进一个下拉，上面已经有一条模块分组条，这里不再叠第二条横滑的导航 */}
+            <Select value={pathname} onValueChange={(href) => router.push(href)}>
+              <SelectTrigger aria-label="切换设置分组" className="h-11 w-full font-medium lg:hidden">
+                <SelectValue>
+                  <span className="flex items-center gap-2">
+                    {currentNav && <currentNav.icon aria-hidden className="text-(--semantic-color-text-secondary)" />}
+                    {currentNav?.label}
+                  </span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {NAV.map((item) => (
+                  <SelectItem key={item.href} value={item.href}>
+                    <item.icon aria-hidden className="text-(--semantic-color-text-secondary)" />
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <ul ref={useMergedRef(listRef, slide)} data-hscroll="intended" data-fade={fade} className={cn("scroll-nav -m-1 hidden gap-1 overflow-x-auto p-1 lg:m-0 lg:flex lg:flex-col lg:overflow-x-visible lg:p-0", fade && "group-strip")}>
               {NAV.map((item) => {
                 const active = pathname === item.href;
                 const Icon = item.icon;
@@ -426,21 +440,13 @@ export function SettingsFrame({ me, facts, aside, children }: { me: Me; facts?: 
                         if (e.relatedTarget) keyboardOpen = undefined;
                       }}
                       aria-current={active ? "page" : undefined}
-                      // 当前分组：模块浅色底加同色细边，文字加粗；未选中的边框透明但照样占 1px，两种状态盒子一样大
+                      // 当前分组：只换一层浅蓝底，文字加粗，图标上色；和接待设置的分组导航同一种写法
                       className={cn(
-                        "state-layer focus-ring flex h-10 items-center gap-2 rounded-md border border-transparent ps-1.5 pe-3 text-sm whitespace-nowrap",
-                        active ? "border-(--nav-strong) bg-(--nav-soft) font-semibold text-foreground" : "text-muted-foreground",
+                        "state-layer focus-ring flex h-10 items-center gap-3 rounded-md px-3 text-sm whitespace-nowrap forced-colors:aria-[current]:outline",
+                        active ? "bg-(--nav-soft) font-semibold text-foreground" : "text-muted-foreground",
                       )}
                     >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "flex size-7 shrink-0 items-center justify-center rounded-sm",
-                          active ? "bg-(--nav-strong) text-(--nav-ink)" : "bg-(--semantic-color-surface-sunken) text-(--semantic-color-text-secondary)",
-                        )}
-                      >
-                        <Icon className="size-4" />
-                      </span>
+                      <Icon aria-hidden className={cn("size-4 shrink-0", active ? "text-(--nav-ink)" : "text-(--semantic-color-text-secondary)")} />
                       {item.label}
                     </Link>
                   </li>

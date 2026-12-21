@@ -1,7 +1,7 @@
 "use client";
 
 // 今日看板的待处理队列、店铺面板与「AI 做了什么」：只接 API-DASH-008 的响应渲染。
-import { BotIcon, CircleAlertIcon, InboxIcon, SparklesIcon, StoreIcon, TrendingUpIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, InboxIcon, StoreIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { PlatformBadge } from "@/components/common/platform-badge";
@@ -12,7 +12,7 @@ import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
 import { SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiSummary, type TodayQueueItem, type TodayResponse, type TodayShop } from "@/contracts/today";
 import { duration, inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { BLOCK_FRAME, Block, HueIcon, Insufficient, STACK_BELOW_SM, SectionHeading, UnitValue, Vacant, stackLabels } from "../dashboard/board-parts";
+import { BLOCK_FRAME, Block, Insufficient, STACK_BELOW_SM, SectionHeading, UnitValue, Vacant, stackLabels } from "../dashboard/board-parts";
 import { num, pct, replyTime } from "../dashboard/dashboard-lib";
 
 /** 比率；样本不足时写「数据不足」，不写 0% 或 100% */
@@ -51,8 +51,6 @@ export function QueuePanel({ id, items, generatedAt, wbHref }: { id: string; ite
   return (
     <Block
       id={id}
-      icon={InboxIcon}
-      hue="amber"
       title="待处理队列"
       description="等你回复的会话，按截止时间排"
       hint="截止时间是最早一条没回的买家消息之后 12 小时。"
@@ -233,10 +231,7 @@ function savedTime(min: number) {
 function MonthValue({ v }: { v: NonNullable<TodayAiSummary["monthValue"]> }) {
   return (
     <div className="mb-5 rounded-md bg-(--semantic-color-dashboard-amber-tint) p-4">
-      <h3 className="flex items-center gap-1.5 text-sm leading-6 font-semibold">
-        <HueIcon icon={TrendingUpIcon} hue="amber" />
-        本月价值摘要
-      </h3>
+      <h3 className="text-sm leading-6 font-semibold">本月价值摘要</h3>
       <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 @xl:grid-cols-3">
         <Figure size="xl" label="AI 接待段" value={num(v.aiSegments)} note={v.aiShare.rate === null ? sampleNote(v.aiShare.den, false) : `占全部会话段 ${pct(v.aiShare)}%（共 ${num(v.aiShare.den)} 段）`} />
         <Figure size="xl" label="AI 独立解决" value={`${num(v.aiResolved)} 段`} hint="未经人工即结束的 AI 接待段。" />
@@ -328,7 +323,7 @@ export function AiPanel({ d, tz }: { d: TodayResponse; tz: string }) {
   const a = d.aiSummary;
   if (d.role === "agent") {
     return (
-      <Block icon={SparklesIcon} hue="amber" title="AI 帮我" description="本月你发出的 AI 辅助草稿" className="@container">
+      <Block title="AI 帮我" description="本月你发出的 AI 辅助草稿" className="@container">
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-3">
           <Figure size="xl" label="发出的 AI 草稿" value={`${num(a.draftsSent + a.draftsEditedSent)} 张`} />
           <Figure size="xl" label="原样发送" value={`${num(a.draftsSent)} 张`} />
@@ -338,7 +333,7 @@ export function AiPanel({ d, tz }: { d: TodayResponse; tz: string }) {
     );
   }
   return (
-    <Block icon={BotIcon} hue="amber" title="AI 做了什么" description="今天 0 点到现在" className="@container">
+    <Block title="AI 做了什么" description="今天 0 点到现在" className="@container">
       {a.monthValue && <MonthValue v={a.monthValue} />}
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-4 @2xl:grid-cols-4">

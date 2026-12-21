@@ -1,7 +1,7 @@
 "use client";
 
 import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { ArrowLeftIcon, FileTextIcon, FolderCogIcon, InfoIcon, LibraryBigIcon, MessageCircleQuestionIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
+import { FolderCogIcon, InfoIcon, LibraryBigIcon, RotateCcwIcon, SearchIcon, SparklesIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
@@ -126,7 +126,7 @@ const badge = (n: number | undefined, label: string) =>
     </span>
   ) : null;
 
-/** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：五个页签，缺省「待审核」；资料、测试问答由页头按钮打开，打开时页签条不选中任何页签 */
+/** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：七个页签，缺省「待审核」；资料、测试问答排在页签条末尾 */
 export function KnowledgePage({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
   const tab = kbTab(params.get("tab"), params.has("doc"), params.has("card"));
@@ -136,7 +136,7 @@ export function KnowledgePage({ me }: { me: Me }) {
   const card = useCardParams();
   const go = (t: KbTab) => update({ tab: t === "review" ? null : t }, "push");
   const qc = useQueryClient();
-  // 指到或聚焦「资料」按钮时先取默认列表第一屏，点开直接显示；只发一次、失败不重试，缓存里已有列表或预取失败过的不再取，资料视图打开后仍按自己的规则刷新
+  // 指到或聚焦「资料」页签时先取默认列表第一屏，点开直接显示；只发一次、失败不重试，缓存里已有列表或预取失败过的不再取，资料视图打开后仍按自己的规则刷新
   const warmDocs = () => {
     if (tab === "docs") return;
     const cur = new URLSearchParams(window.location.search);
@@ -151,32 +151,13 @@ export function KnowledgePage({ me }: { me: Me }) {
     { value: "cards", label: <>经验卡{badge(unseen, `${unseen} 张 Agent 改过、还没人看过`)}</> },
     { value: "quick", label: "快捷回复" },
     { value: "review", label: <>待审核{badge(reviewCount, `${reviewCount} 条要你处理`)}</> },
+    { value: "docs", label: "资料" },
+    { value: "test", label: "测试问答" },
   ];
-  const side = tab === "docs" || tab === "test";
   return (
-    <KnowledgeFrame
-      facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享"
-      actions={
-        <>
-          <Button variant="outline" aria-pressed={tab === "docs"} onClick={() => go("docs")} onPointerEnter={warmDocs} onFocus={warmDocs}>
-            <FileTextIcon />
-            资料
-          </Button>
-          <Button variant="outline" aria-pressed={tab === "test"} onClick={() => go("test")}>
-            <MessageCircleQuestionIcon />
-            测试问答
-          </Button>
-        </>
-      }
-    >
+    <KnowledgeFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
       <Tabs value={tab} onValueChange={(v) => go(v as KbTab)} className="gap-4">
-        <KbTabList tabs={TABS} value={tab} label="知识库" />
-        {side && (
-          <Button variant="ghost" size="sm" className="self-start" onClick={() => go("review")}>
-            <ArrowLeftIcon />
-            返回知识库
-          </Button>
-        )}
+        <KbTabList tabs={TABS} value={tab} label="知识库" onIntent={(v) => v === "docs" && warmDocs()} />
         <TabsContent value="products">
           <ProductsTab />
         </TabsContent>

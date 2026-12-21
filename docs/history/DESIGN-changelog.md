@@ -4,6 +4,10 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | v1.77 | REQ-OPS-002 | 判断买家要的功能「做不到」时也对照买家在问的产品档案，档案写明没有才标，没写到的仍按买家问有没有 | 功能 |
+| 2026-12-20 | v1.76 | REQ-OPS-002、API-VOC-008、API-VOC-010、API-VOC-023、API-VOC-024、API-VOC-025、PAGE-VOC | 跟踪专题加功能口碑、买家想要的与竞品，突增详情与格子抽屉按产品拆二级，每月 1 日出上个月的月报并可分享 | 功能 |
+| 2026-12-20 | v1.75 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-QA-VARIANT、FLOW-KB-QUICK、REQ-KB-011、REQ-KB-013、REQ-KB-016、REQ-KB-017、REQ-KB-018、REQ-KB-019、REQ-CONV-009、RULE-KB-006、RULE-KB-010、RULE-KB-011、RULE-KB-012、PAGE-KNOWLEDGE、API-KB-048、API-KB-049、API-KB-050、API-KB-051、API-KB-052、API-KB-053、API-KB-054 | 学习任务交客服确认并抽查，客服补语言版本，快捷回复分三级范围，产品带档案，卡步骤加话术，同题限同店合成 | 功能 |
+| 2026-12-20 | v1.74 | REQ-OPS-002、API-VOC-008、API-VOC-020、PAGE-VOC | 二级与需求、竞品接进产品页统计卡、突增专题「集中在哪」、汇总分享和原文标签，确认突增交质检加抽，纠错示例改由买家之声提供 | 功能 |
 | 2026-12-20 | v1.73 | REQ-OPS-001、PAGE-QUALITY、API-NAV-001、API-QA-001、API-QA-002、API-QA-003、API-QA-004、API-QA-005、API-QA-006、API-QA-007、API-QA-008、API-QA-009、API-QA-010、API-QA-011、API-QA-012、API-QA-013、API-QA-014、API-QA-015 | 质检按周抽，规则全量检查可辅导关闭，复核后自动出学习任务、问题清单与通知 | 功能 |
 | 2026-12-20 | v1.72 | REQ-OPS-002、REQ-DASH-002、ENT-IssueSubcategory、ENT-VocFeature、ENT-VocNeed、ENT-VocCompetitor、ENT-IssueReextractRun、API-VOC-001、API-VOC-020、API-VOC-021、API-VOC-022 | 问题提取一次抽出二级、客户诉求、功能口碑、买家要的功能与竞品，纠错可改二级并回灌提取，旧段可分批重提取 | 功能 |
 | 2026-12-20 | v1.71 | FLOW-VOC、REQ-OPS-002、API-VOC-001、API-VOC-002、API-VOC-003、API-VOC-004、API-VOC-005、API-VOC-006、API-VOC-007、API-VOC-008、API-VOC-009、API-VOC-010、API-DASH-008、API-NAV-001、PAGE-VOC、PAGE-VOC-SHARE、REQ-SET-002、REQ-DASH-005 | 买家之声改按每千单发货判突增，突增交给负责团队，可出专题、带遮蔽原话分享并每周一推送 | 功能 |

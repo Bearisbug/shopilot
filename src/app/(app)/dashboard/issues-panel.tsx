@@ -74,13 +74,12 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
   return (
     <Block
       level={3}
-      icon={MessageSquareTextIcon}
       title="问题与转人工原因"
       description={description}
       hint="买家停止发言 30 分钟后，AI 给每段写一句问题总结并归到一个类别，约 10 分钟一轮。"
       actions={
         <>
-          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={view} onValueChange={(x) => x && setView(x as IssueView)} aria-label="统计哪些会话段">
+          <ToggleGroup type="single" variant="segment" size="sm" value={view} onValueChange={(x) => x && setView(x as IssueView)} aria-label="统计哪些会话段">
             {ISSUE_VIEWS.map((x) => (
               <ToggleGroupItem key={x} value={x} className="px-2.5">
                 {VIEW_LABEL[x]}
@@ -144,9 +143,10 @@ function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["is
           </TableHeader>
           <TableBody>
             {stats.byCategory.map((r) => (
-              <TableRow key={r.categoryId} className="h-11">
+              <TableRow key={r.categoryId} className="state-layer h-11 cursor-pointer" onClick={() => onOpen(r.categoryId)}>
                 <TableCell className="max-w-48 whitespace-normal">
-                  <Button variant="link" className="h-auto text-left whitespace-normal [overflow-wrap:anywhere]" aria-label={`查看「${nameOf(r.categoryId)}」的会话段`} onClick={() => onOpen(r.categoryId)}>
+                  {/* 整行可点，键盘和读屏走这个按钮；类别名是普通正文色，九行不排成一列蓝字 */}
+                  <Button variant="link" className="h-auto text-left font-normal whitespace-normal text-foreground [overflow-wrap:anywhere]" aria-label={`查看「${nameOf(r.categoryId)}」的会话段`} onClick={(e) => { e.stopPropagation(); onOpen(r.categoryId); }}>
                     {nameOf(r.categoryId)}
                   </Button>
                 </TableCell>
@@ -204,7 +204,7 @@ function IssueTrend({ stats, nameOf }: { stats: DashboardResponse["issues"]["vie
         </summary>
         {/* 日期 × 类别的矩阵窄屏放不下，在本区域内左右滑动（RESP-033）：日期列与表头吸住，区域可用键盘聚焦后方向键滚动 */}
         <div role="region" aria-label="按日明细" tabIndex={0} data-hscroll="intended" className="scroll-y focus-ring mt-1 max-h-72 overflow-x-auto overscroll-contain rounded-sm">
-          <table className="w-max min-w-full border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-border [&_th]:border-b [&_th]:border-border">
+          <table className="w-max min-w-full border-separate border-spacing-0 text-sm [&_tr>*:first-child]:ps-0 [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-border [&_th]:border-b [&_th]:border-border">
             <TableHeader>
               <TableRow>
                 <TableHead scope="col" className="sticky top-0 left-0 z-30 bg-card">

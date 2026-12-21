@@ -1,7 +1,7 @@
 "use client";
 
 // PAGE-TICKETS-BOARD（/tickets/board）：四列看板；平台驱动卡片带锁、没有改状态菜单（REQ-TKT-003、API-TKT-001 view=board、API-TKT-004）。
-// 版面：列直接排在页面底色上，只有工单卡是白底；没有工单的列只剩列头和一句说明，不画空框。
+// 版面：每列一条浅底槽位，四列同高，工单卡是白底；没有工单的列也留着槽位，只写一句说明。
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, CircleCheckIcon, LockIcon, MoreHorizontalIcon } from "lucide-react";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import type { Me } from "@/contracts/auth";
 import { TYPE_LABEL, WAITING_LABEL, type BoardColumn, type TicketBoard, type TicketItem, type TicketStatus } from "@/contracts/tickets";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ErrorState, HintIcon, LoadingRows, PageScroll, SkeletonFade } from "@/components/shell/page";
-import { AssigneeCell, DUE_SOURCE_LABEL, DueBar, DueStatus, STATUS_ICON, STATUS_TONE, TYPE_ICON, isPendingCancel, remaining } from "@/components/tickets/ticket-ui";
+import { AssigneeCell, DUE_SOURCE_LABEL, DueBar, DueStatus, STATUS_ICON, STATUS_INK, STATUS_TONE, TYPE_ICON, isPendingCancel, remaining } from "@/components/tickets/ticket-ui";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -44,7 +44,7 @@ export function BoardClient({ me }: { me: Me }) {
           </SkeletonFade>
         ) : (
           <>
-            <div className="mt-group grid grid-cols-1 items-start gap-x-group gap-y-section md:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-group grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
               {cols.map((c) => (
                 <Column key={c.key} col={d.columns[c.key]} title={c.title} desc={c.desc} status={c.status} resolved={c.key === "resolved_today"} now={now} tz={me.active.timezone} />
               ))}
@@ -60,20 +60,18 @@ function Column({ col, title, desc, status, resolved, now, tz }: { col: BoardCol
   const rest = col.count - col.items.length;
   const Icon = STATUS_ICON[status];
   return (
-    <div className="flex min-w-0 flex-col gap-3" role="group" aria-label={`${title}，${col.count} 张`}>
+    <div className="flex min-w-0 flex-col gap-2 rounded-(--semantic-radius-lg) bg-foreground/4 p-2 xl:min-h-80" role="group" aria-label={`${title}，${col.count} 张`}>
       {/* 列头一行：状态图标、列名、张数；列的口径收进「i」 */}
-      <div className="flex items-center gap-2.5 border-b border-border pb-3">
-        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm", STATUS_TONE[status])} aria-hidden="true">
-          <Icon className="size-4" />
-        </span>
-        <h2 className="type-section-title flex min-w-0 items-baseline gap-2">
+      <div className="flex items-center gap-2 px-1.5 pt-1.5 pb-1">
+        <Icon className={cn("size-4 shrink-0", STATUS_INK[status])} aria-hidden="true" />
+        <h2 className="flex min-w-0 items-baseline gap-2 text-sm font-semibold">
           {title}
           <span className="text-sm font-normal text-muted-foreground tabular-nums">{col.count}</span>
         </h2>
         <HintIcon label={`${title}说明`}>{desc}</HintIcon>
       </div>
       {col.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{resolved ? "今天还没有解决的工单" : "没有工单"}</p>
+        <p className="px-1.5 text-sm text-muted-foreground">{resolved ? "今天还没有解决的工单" : "没有工单"}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {col.items.map((t) => (
@@ -84,7 +82,7 @@ function Column({ col, title, desc, status, resolved, now, tz }: { col: BoardCol
         </ul>
       )}
       {rest > 0 && (
-        <Link href={`/tickets?status=${status}`} className="focus-ring self-start rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline max-md:py-3">
+        <Link href={`/tickets?status=${status}`} className="focus-ring mx-1.5 self-start rounded-sm text-xs font-semibold text-(--semantic-color-text-link) underline-offset-4 hover:underline max-md:py-3">
           还有 {rest} 张，在列表查看
         </Link>
       )}

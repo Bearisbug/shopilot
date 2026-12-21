@@ -646,6 +646,40 @@ export async function itemsSummary(scope: VocScope): Promise<{ open: number; unc
   };
 }
 
+/** 周简报存下的事项换成现在的状态、负责人与按查看人算的权限（数字仍是生成那一刻的）；查看人范围外的不在返回里 */
+export async function liveItems(scope: VocScope, items: VocItem[], viewer: Viewer): Promise<Map<string, VocItem>> {
+  if (!items.length) return new Map();
+  const rows = (await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), inArray(I.id, items.map((x) => x.id))))).filter((r) => visibleTo(scope, r.shopIds));
+  const names = await memberNames(rows.map((r) => r.assigneeId));
+  const out = new Map<string, VocItem>();
+  for (const r of rows) {
+    const now = toItem(r, names, viewer);
+    const kept = items.find((x) => x.id === r.id)!;
+    out.set(r.id, { ...kept, status: now.status, assignee: now.assignee, resolution: now.resolution, resolvedAt: now.resolvedAt, review: now.review, dismiss: now.dismiss, updatedAt: now.updatedAt, can: now.can });
+  }
+  return out;
+}
+
+/** 本周视图 W8 跟进进度：待认领、处理中、解决后待回看的件数，和最近 3 条状态变化（组长只算有交集的；team 给了只算交给这个团队的） */
+export async function followOf(scope: VocScope, team: VocTeam | null): Promise<{ unclaimed: number; doing: number; awaitingReview: number; recent: Array<{ title: string; text: string; at: string }> }> {
+  const rows = (await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), team ? eq(I.team, team) : undefined))).filter((r) => visibleTo(scope, r.shopIds));
+  const title = new Map(rows.map((r) => [r.id, r.title]));
+  const events = rows.length
+    ? await db()
+        .select({ itemId: E.itemId, data: E.data, at: E.createdAt })
+        .from(E)
+        .where(and(eq(E.merchantId, scope.merchantId), inArray(E.itemId, [...title.keys()]), inArray(E.type, ["claimed", "assigned", "resolved", "reviewed", "dismissed", "reopened"])))
+        .orderBy(desc(E.createdAt))
+        .limit(3)
+    : [];
+  return {
+    unclaimed: rows.filter((r) => r.status === "new").length,
+    doing: rows.filter((r) => r.status === "doing").length,
+    awaitingReview: rows.filter((r) => r.status === "resolved").length,
+    recent: events.map((e) => ({ title: title.get(e.itemId)!, text: String(e.data?.text ?? ""), at: e.at.toISOString() })),
+  };
+}
+
 // ---------- 团队对接人 ----------
 
 export async function listTeamContacts(ctx: MemberContext): Promise<{ items: VocTeamContact[] }> {

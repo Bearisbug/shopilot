@@ -337,7 +337,7 @@ function InvoiceForm({
           render={({ field }) => (
             <Field orientation="horizontal" className="justify-between">
               <FieldLabel>类型</FieldLabel>
-              <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-md" value={field.value} onValueChange={(v) => v && field.onChange(v)} aria-label="发票类型">
+              <ToggleGroup type="single" variant="segment" size="sm" value={field.value} onValueChange={(v) => v && field.onChange(v)} aria-label="发票类型">
                 <ToggleGroupItem value="invoice" className="px-3 max-sm:min-h-11">
                   Invoice
                 </ToggleGroupItem>

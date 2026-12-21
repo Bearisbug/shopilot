@@ -23,7 +23,8 @@ export const unitGroups = (text: string) => text.split(/\s+(?=\d)/);
 /** 柱状图坐标轴：横向条形图把网格线放在 x 轴；堆叠时两轴都堆叠 */
 export function axes(colors: BrandColors, opts: { horizontal?: boolean; stacked?: boolean } = {}) {
   const tick = { color: colors.muted, font: { size: 12 } };
-  const value = { grid: { color: colors.border }, border: { display: false }, ticks: { ...tick, precision: 0 }, beginAtZero: true, stacked: opts.stacked };
-  const category = { grid: { display: false }, border: { display: false }, ticks: tick, stacked: opts.stacked };
+  const value = { grid: { color: colors.grid }, border: { display: false }, ticks: { ...tick, precision: 0 }, beginAtZero: true, stacked: opts.stacked };
+  // 类目轴的标签不斜着排：放不下时自动隔一个显示一个
+  const category = { grid: { display: false }, border: { display: false }, ticks: opts.horizontal ? tick : { ...tick, maxRotation: 0, autoSkipPadding: 8 }, stacked: opts.stacked };
   return opts.horizontal ? { x: value, y: category } : { x: category, y: value };
 }

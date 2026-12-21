@@ -63,9 +63,11 @@ export function ruleFromPayload(p: BriefPayload, prefix = ""): BriefWords {
         const tail = `${first.state}，交给${first.team}`;
         return `${clip(first.name, Math.max(4, room - charCount(tail)))}${tail}`;
       })()
-    : "这周没有需要处理的突增，也没有持续偏高的问题";
+    : // 没有事项时页面的三件事位置已经写了「没有需要处理的突增…」，总结论改报合计，不重复那句
+      `没有要专门处理的事；问题会话 ${total.figures["本周"]}${total.figures["比平时"] ? `，比平时${total.figures["比平时"]}` : ""}`;
 
-  const points: BriefWords["points"] = [{ text: totalPoint(total), refs: [total.id] }];
+  // 合计已经写进总结论时，要点里只在凑不够 2 条时才再放
+  const points: BriefWords["points"] = first ? [{ text: totalPoint(total), refs: [total.id] }] : [];
   for (const i of items) if (points.length < VOC_BRIEF.pointsMax) points.push({ text: itemPoint(i), refs: [i.id] });
   const used = new Set(items.map((i) => i.name));
   // 团队版先补这个团队自己的近 4 周三项（产品看需求和功能，市场看顾虑），再补升榜和新冒出来的
@@ -83,6 +85,7 @@ export function ruleFromPayload(p: BriefPayload, prefix = ""): BriefWords {
     f["问题率"] ? `问题率 ${f["问题率"]}${f["平时问题率"] ? `，平时 ${f["平时问题率"]}` : ""}` : null,
   ].filter((x): x is string => !!x);
   for (const text of more) if (points.length < VOC_BRIEF.pointsMin) points.push({ text: clip(text, VOC_BRIEF.pointMax), refs: [total.id] });
+  if (points.length < VOC_BRIEF.pointsMin) points.unshift({ text: totalPoint(total), refs: [total.id] });
   const actions = items.filter((i) => i.action).map((i) => ({ item: i.id, text: clip(i.action!, 40) }));
   return { headline: prefix + clip(headline, room), points, actions };
 }

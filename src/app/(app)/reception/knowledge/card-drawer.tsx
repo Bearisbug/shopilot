@@ -334,7 +334,7 @@ export function FlowHeading({ id, children }: { id: string; children?: React.Rea
 
 function ViewToggle({ value, onChange }: { value: FlowView; onChange: (v: FlowView) => void }) {
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v as FlowView)} aria-label="流程图看哪一版">
+    <ToggleGroup type="single" variant="segment" size="sm" value={value} onValueChange={(v) => v && onChange(v as FlowView)} aria-label="流程图看哪一版">
       <ToggleGroupItem value="compare">改前改后</ToggleGroupItem>
       <ToggleGroupItem value="current">只看当前</ToggleGroupItem>
     </ToggleGroup>
@@ -559,7 +559,7 @@ function RevisionFlows({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <FlowHeading id="card-compare-title">改前改后对比</FlowHeading>
         <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup type="single" variant="outline" size="sm" value={side} onValueChange={(v) => v && setSide(v as Side)} aria-label="看哪一版" className="lg:hidden">
+          <ToggleGroup type="single" variant="segment" size="sm" value={side} onValueChange={(v) => v && setSide(v as Side)} aria-label="看哪一版" className="lg:hidden">
             <ToggleGroupItem value="before">改前</ToggleGroupItem>
             <ToggleGroupItem value="after">改后</ToggleGroupItem>
           </ToggleGroup>

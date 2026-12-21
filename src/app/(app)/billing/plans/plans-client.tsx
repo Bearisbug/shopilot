@@ -2,8 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, CheckIcon, PhoneIcon } from "lucide-react";
-import Link from "next/link";
+import { CheckIcon, PhoneIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -112,27 +111,20 @@ export function PlansClient({ me }: { me: Me }) {
   const b = billing.data;
   return (
     <PageScroll>
-      <div className="flex items-start gap-2">
-        <Button asChild variant="ghost" size="icon-sm" className="mt-3">
-          <Link href="/billing" aria-label="返回用量与套餐">
-            <ArrowLeftIcon />
-          </Link>
-        </Button>
-        <PageHeader
-          className="flex-1"
-          title="全部套餐"
-          facts={cur ? <Facts items={[`当前${cur.planName}`, CYCLE_LABEL[cur.cycle], `已接入 ${d.shopsUsed} 家店`, b && `本期出稿 ${num(b.usage.used)} 次`]} /> : " "}
-        >
-          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="overflow-hidden rounded-full" value={cycle} onValueChange={setCycle} aria-label="付费周期">
-            <ToggleGroupItem value="monthly" className="px-3 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
-              月付
-            </ToggleGroupItem>
-            <ToggleGroupItem value="yearly" className="px-3 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-(--semantic-color-text-link)">
-              年付 · 省 2 个月
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </PageHeader>
-      </div>
+      <PageHeader
+        title="全部套餐"
+        facts={cur ? <Facts items={[`当前${cur.planName}`, CYCLE_LABEL[cur.cycle], `已接入 ${d.shopsUsed} 家店`, b && `本期出稿 ${num(b.usage.used)} 次`]} /> : " "}
+        back={{ href: "/billing", label: "用量与套餐" }}
+      >
+        <ToggleGroup type="single" variant="segment" size="sm" value={cycle} onValueChange={setCycle} aria-label="付费周期">
+          <ToggleGroupItem value="monthly" className="px-3">
+            月付
+          </ToggleGroupItem>
+          <ToggleGroupItem value="yearly" className="px-3">
+            年付 · 省 2 个月
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </PageHeader>
       {plans.isError ? (
         <ErrorState error={plans.error} onRetry={() => plans.refetch()} />
       ) : !d || !cur ? (
@@ -231,7 +223,8 @@ function PlanCard({
   } else if (r > cr) {
     action = (
       <OwnerOnly reason={lockedReason}>
-        <Button className="w-full" aria-disabled={locked} onClick={() => onChange({ plan: p, cycle, kind: "upgrade" })}>
+        {/* 只有紧挨着的上一档是实心主按钮，再往上的档用描边，一屏一个主操作 */}
+        <Button variant={r === cr + 1 ? "default" : "outline"} className="w-full" aria-disabled={locked} onClick={() => onChange({ plan: p, cycle, kind: "upgrade" })}>
           升级到{p.name}
         </Button>
       </OwnerOnly>

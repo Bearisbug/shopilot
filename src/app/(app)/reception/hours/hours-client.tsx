@@ -201,7 +201,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
         </Panel>
 
         <Panel>
-          <PanelHeader title="转人工" description="命中任一条件就转人工" hint="auto 模式转人工时 AI 先回一句安抚，买家不会被晾着" />
+          <PanelHeader title="转人工" description="命中任一条件就转人工" hint="自动模式转人工时 AI 先回一句安抚，买家不会被晾着" />
           <div className={TWO_COL}>
             <Controller
               name="keywords"

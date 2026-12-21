@@ -4,7 +4,7 @@
 // 建议在定稿前可改（管理员或生成的人，canEdit），保存走 PATCH {advice}；定稿走 PATCH {final: true}，定稿后只读、不能撤回。
 // 「分享」生成突增专题的分享网页，「发给谁」默认是负责团队。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileTextIcon, LockIcon, PencilIcon, PlusIcon, Share2Icon, Trash2Icon } from "lucide-react";
+import { LockIcon, PencilIcon, PlusIcon, Share2Icon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -75,7 +75,7 @@ export function SpikeReportPanel({ id, tz }: { id: string; tz: string }) {
 
   return (
     <VocPanel>
-      <PanelHead icon={FileTextIcon} title={reportTitle(s)} description={<span className="tabular-nums"><Facts items={facts} /></span>}>
+      <PanelHead title={reportTitle(s)} description={<span className="tabular-nums"><Facts items={facts} /></span>}>
         {draft ? <DraftTag /> : <Badge variant="secondary">已定稿</Badge>}
         <Button variant="outline" size="sm" onClick={() => setShare((x) => ({ open: true, key: (x?.key ?? 0) + 1 }))}>
           <Share2Icon />

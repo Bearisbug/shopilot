@@ -24,17 +24,6 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD_LABEL = { "7d": "近 7 天", "30d": "近 30 天", this_month: "本月", last_month: "上月" } as const;
 
 /**
- * 首行栅格，真实版面与等待骨架共用。源码顺序固定为会话指标、去向图（读屏与手机按这个顺序）：
- * xl 以下各占一行；xl 起去向图在左约占六成，会话指标在右成 2×2，两块同一行、同顶同底。
- * 类名不随数据变化，有没有店铺、会话段都是这一种排法。
- */
-const LEAD = {
-  grid: "grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
-  kpis: "xl:col-start-2 xl:row-start-1",
-  trend: "xl:col-start-1 xl:row-start-1",
-};
-
-/**
  * 范围写进 URL（INT-020）：预设写 ?range=，自定义写 ?from=&to=；非法值回默认「本月」。
  * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，选完立刻按新范围取数。
  */
@@ -72,8 +61,7 @@ export function DashboardClient({ me }: { me: Me }) {
   );
 
   return (
-    // 滚动容器向左多让 4px：贴左边的卡片投影不被它裁掉（VIS-022）
-    <PageScroll className="-ml-1 pl-1">
+    <PageScroll>
       <PageHeader title="看板" facts={facts}>
         <Button asChild variant="outline">
           <a href={`/api/v1/dashboard?${qs ? `${qs}&` : ""}format=csv`} download>
@@ -92,10 +80,8 @@ export function DashboardClient({ me }: { me: Me }) {
       ) : (
         // 只在换了范围、还显示着上一个范围的数时变淡；同一范围的后台刷新不动画面
         <div className={cn("flex flex-col gap-4", data.isPlaceholderData && "opacity-70")} aria-busy={data.isFetching}>
-          <div className={LEAD.grid}>
-            <KpiSummary d={d} className={LEAD.kpis} />
-            <TrendPanel d={d} canConnect={me.active.permissions.includes("shops.manage")} className={LEAD.trend} />
-          </div>
+          <KpiSummary d={d} />
+          <TrendPanel d={d} canConnect={me.active.permissions.includes("shops.manage")} />
           <DraftsPanel d={d} />
           {d.range.preset !== d.platformPeriod && (
             <p className="px-1 text-xs leading-5 text-pretty text-muted-foreground">平台只提供近 7 天、近 30 天、本月、上月四个窗口，当前范围下平台口径按{PERIOD_LABEL[d.platformPeriod]}显示。</p>
@@ -138,17 +124,15 @@ function DashboardSkeleton() {
   );
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="数据加载中">
-      <div className={LEAD.grid}>
-        <KpiSummarySkeleton className={LEAD.kpis} />
-        <div className={cn(card, LEAD.trend)}>
-          {heading}
-          {/* 段数与图例一行，放不下时图例那一条整条换到下一行，与真实版面同一种换行 */}
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-            <Skeleton className={cn(bar, "h-8 w-36")} />
-            <Skeleton className={cn(bar, "h-5 w-[min(100%,30rem)]")} />
-          </div>
-          <Skeleton className={cn(bar, "h-75 w-full")} />
+      <KpiSummarySkeleton />
+      <div className={card}>
+        {heading}
+        {/* 段数与图例一行，放不下时图例那一条整条换到下一行，与真实版面同一种换行 */}
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <Skeleton className={cn(bar, "h-8 w-36")} />
+          <Skeleton className={cn(bar, "h-5 w-[min(100%,30rem)]")} />
         </div>
+        <Skeleton className={cn(bar, "h-75 w-full")} />
       </div>
       <div className={cn(card, "@container")}>
         {heading}

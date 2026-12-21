@@ -1,32 +1,33 @@
 // 买家之声周简报的事实包（voc2 §7.1、§9.2）：程序把一周算成本周视图 W3 至 W9 的全部数字，AI 只负责写成话，不算数、不选事。
 // 口径同统计页：按查看人的店铺范围、合并纠错、同一组里同一单同一类只算一次（aggregate 的去重）；「平时」是那周之前 4 个整周的每周平均。
 // 买家想要的、抱怨在涨的、下单少的顾虑三项按近 4 周对前 4 周（一周的量太小）。原话一律先遮蔽再进事实包。
-import { VOC_SPIKE, ofName, type VocSpike, type VocTeam, type VocWeek } from "@/contracts/voc";
+import { VOC_NO_PRODUCT, VOC_SPIKE, ofName, type VocTeam, type VocWeek } from "@/contracts/voc";
 import type { VocBriefFacts, VocFactRef, VocMover } from "@/contracts/voc-ai";
 import { VOC_CONCERNS } from "@/contracts/voc-insights";
-import { VOC_MOVERS, type VocImpactLite, type VocMeasure } from "@/contracts/voc-v2";
+import { VOC_MOVERS, VOC_TOP_ITEMS } from "@/contracts/voc-v2";
 import { db, schema } from "@/server/db/client";
 import { and, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { categoriesOf } from "@/server/issues/categories";
-import { subcategoriesOf } from "@/server/issues/catalog";
 import { catalog, facetSegments } from "@/server/issues/facets";
 import { featureRows, needRows } from "@/server/issues/facets-calc";
 import { weekIndex, weeksSpan } from "./calc";
-import { emergingOf, impactByGroup, measureOf, topItemsFromSpikes } from "./core-standin";
-import { datesRange, plusDays } from "./date-period";
+import { plusDays } from "./date-period";
+import { vocEmerging } from "./emerging";
+import { buildEngine, weekRange } from "./issues";
+import { followOf, topItems } from "./items";
+import { measureOf } from "./measure";
 import { vocInsights } from "./insights";
 import { maskedQuoteRefs } from "./quotes";
-import { sumDays, weeklyRates, type DayCounts } from "./rates";
-import { aggregate, counted, loadSegments, marketLabel, productRefs, scopeLabel, shippedDaily, skuIndex, spikes, type Labeled, type VocFilter, type VocScope } from "./service";
-import { categoryTeams, teamOf } from "./teams";
+import { rateOf, sumDays, weeklyRates, type DayCounts } from "./rates";
+import { aggregate, counted, marketLabel, scopeLabel, shippedDaily, type Labeled, type VocFilter, type VocScope } from "./service";
 
 /** 每件事带几句原话进事实包；首屏升降各列几行；三项「近 4 周」各列几项 */
 const ITEM_QUOTES = 2;
 const LIST_TOP = 3;
+/** 四个关键数的迷你线画近几周 */
+const SPARK_WEEKS = 8;
 /** 升降榜：本周或平时（取大的）不少于这么多段才列，变化不到这个比例不列 */
 const MOVER_MIN_CHANGE = 0.2;
-/** 转人工比平时高这么多（比例）时给事项加一句提示 */
-const HANDOFF_HINT = 0.1;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -57,20 +58,14 @@ export type WeekFilter = VocFilter;
  */
 export async function weekFacts(scope: VocScope, week: string, team: VocTeam | null, now = new Date(), f: WeekFilter = {}): Promise<VocBriefFacts> {
   const end = plusDays(week, 6);
-  const range = datesRange(scope.tz, week, end, now);
-  const weeks = range.spikeWeeks;
+  // 合计、事项、新冒出来的和问题表同一个引擎（items.ts、issues.ts）；引擎加载的段覆盖下面要用的全部周
+  const e = await buildEngine(scope, weekRange(scope.tz, week, now), { market: f.market, productId: f.productId, categoryId: f.categoryId }, now);
+  const { segs, unextractedDays, idx, categories, products } = e;
+  const weeks = e.spikeWeeks;
   const w = weeks.length - 1;
   const load = weeksSpan(weeks, scope.tz);
-  const [{ segs, unextractedDays }, idx, categories, products, teams, subs] = await Promise.all([
-    loadSegments(scope, load, undefined, now),
-    skuIndex(scope.merchantId),
-    categoriesOf(scope.merchantId),
-    productRefs(scope.merchantId),
-    categoryTeams(scope.merchantId),
-    subcategoriesOf(scope.merchantId),
-  ]);
   const shipped = await shippedDaily(scope, load, idx, f.market);
-  const teamFn = teamOf(categories, teams);
+  const teamFn = e.team;
   const names = { products: new Map(products.map((p) => [p.id, p.name])), categories: new Map(categories.map((c) => [c.id, c.name])) };
   const other = categories.find((c) => c.builtin)?.id ?? null;
   const baseFrom = weeks[w - VOC_SPIKE.baseline].start;
@@ -79,8 +74,6 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
   const cur = byWeek[w];
   const base = byWeek.slice(w - VOC_SPIKE.baseline, w);
   const baseFlat = base.flat();
-  const hasBase = base.some((x) => x.length > 0);
-  const rateShipped: DayCounts | undefined = f.productId ? (f.productId === "none" ? undefined : shipped.byProduct.get(f.productId)) : shipped.all;
 
   // 诉求、二级、需求要读段上的抽取结果：本周对前 4 周（新冒出来的、想退款或换货），近 4 周对再前 4 周（买家想要的、抱怨在涨的）
   const four = { from: plusDays(week, -21), to: end };
@@ -97,53 +90,44 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
   const refs: VocFactRef[] = [];
   const explore = (lens: string, from: string, to: string, extra = "") => `/voc?view=explore&lens=${lens}&from=${from}&to=${to}${f.market ? `&market=${f.market}` : ""}${extra}`;
 
-  // 合计
-  const segments = measureOf(cur.length, week, end, null, hasBase ? baseFlat.length : null, baseFrom, baseTo);
-  const rate = measureOf(cur.length, week, end, rateShipped, hasBase ? baseFlat.length : null, baseFrom, baseTo);
+  // 合计：口径同问题表的合计（issues.ts issuesOf）；段数那个不按发货，够用时不带说明
+  const prior = e.priorCounts(e.defOf("all")!);
+  const rateShipped: DayCounts | undefined = f.productId ? (f.productId === VOC_NO_PRODUCT ? undefined : shipped.byProduct.get(f.productId)) : shipped.all;
+  const bySegments = measureOf({ count: e.total, from: week, to: end, shipped: undefined, prior, hasHistory: e.hasHistory });
+  const segments = bySegments.reliability === "ok" ? { ...bySegments, note: null } : bySegments;
+  const rate = measureOf({ count: e.total, from: week, to: end, shipped: e.shippedFor({}), prior, hasHistory: e.hasHistory });
   const totals: VocBriefFacts["totals"] = {
     ref: "t1",
     segments,
     rate,
     refundIntent: { count: refund(cur), share: cur.length ? refund(cur) / cur.length : 0, baseShare: baseFlat.length ? refund(baseFlat) / baseFlat.length : null },
     handoff: { now: cur.length ? handed(cur) / cur.length : 0, base: baseFlat.length ? handed(baseFlat) / baseFlat.length : null },
+    weekly: weeks.slice(-SPARK_WEEKS).map((wk, i) => {
+      const xs = byWeek[Math.max(0, weeks.length - SPARK_WEEKS) + i];
+      return { start: wk.start, label: wk.label, segments: xs.length, rate: rateOf(xs.length, wk.start, wk.end ?? plusDays(wk.start, 6), rateShipped), handoff: xs.length ? handed(xs) / xs.length : null };
+    }),
   };
   refs.push({ id: "t1", kind: "total", label: "问题会话", href: explore("issue", week, end) });
 
-  // 这周的突增 → 首屏的几件事（顶替线 A 的 topItems），每件带理由、提示与两句遮蔽后的原话
-  const spikeAgg = aggregate(segs, weeks, { market: f.market });
-  const list = spikes(spikeAgg, shipped, products, teamFn, f.productId).filter((s) => !f.categoryId || s.categoryId === f.categoryId);
-  const cellSegs = (s: Pick<VocSpike, "categoryId" | "productId">) => cur.filter((x) => x.categoryId === s.categoryId && (s.productId === null || x.productId === s.productId));
-  const measures = new Map<string, VocMeasure>();
-  for (const s of list) {
-    const segsHere = byWeek.map((xs) => xs.filter((x) => x.categoryId === s.categoryId && (s.productId === null || x.productId === s.productId)));
-    const baseCount = segsHere.slice(w - VOC_SPIKE.baseline, w).flat().length;
-    const sh = s.productId === null ? shipped.all : shipped.byProduct.get(s.productId);
-    measures.set(s.key, { ...measureOf(segsHere[w].length, week, end, s.basis === "rate" ? sh : null, baseCount, baseFrom, baseTo), ...(s.basis === "rate" ? { value: s.rate, base: s.baseRate, ratio: s.ratio } : { value: s.count, base: s.base, ratio: s.ratio }) });
-  }
-  const impact = await impactByGroup(scope, new Map(list.map((s) => [s.key, cellSegs(s)])));
-  const items = topItemsFromSpikes(list, { week, end, team, names, measures, impact: new Map<string, VocImpactLite>(impact) });
-  const spikeOf = new Map(list.map((s) => [s.key, s]));
+  // 最该处理的几件（items.ts topItems，按查看人范围与团队）；带了市场、产品、类别筛选时只留有段落在筛选里的事项。每件带两句遮蔽后的原话
+  const filtered = Boolean(f.market || f.productId || f.categoryId);
+  const hit = (x: Labeled) =>
+    (!f.market || x.market === f.market) &&
+    (!f.productId || (f.productId === VOC_NO_PRODUCT ? x.productId === null : x.productId === f.productId)) &&
+    (!f.categoryId || x.categoryId === f.categoryId);
+  const picked = (await topItems(scope, week, team, { now, limit: filtered ? Number.MAX_SAFE_INTEGER : VOC_TOP_ITEMS })).filter((t) => !filtered || t.segments.some(hit)).slice(0, VOC_TOP_ITEMS);
   const top: VocBriefFacts["top"] = [];
   let quoteNo = 0;
-  for (const [k, item] of items.entries()) {
+  for (const [k, t] of picked.entries()) {
     const ref = `i${k + 1}`;
-    const s = spikeOf.get(item.key);
-    const hints: string[] = [];
-    if (s?.spread?.column) hints.push(`整列偏高：${s.spread.of} 个产品里 ${s.spread.up} 个一起升`);
-    if (s?.peers) hints.push(s.peers.up ? "同类目其他型号也一起升了" : "同类目其他型号没有一起升");
-    if (s?.handoff && s.handoff.base !== null && s.handoff.now - s.handoff.base >= HANDOFF_HINT) hints.push(`转人工 ${Math.round(s.handoff.now * 100)}%，平时 ${Math.round(s.handoff.base * 100)}%`);
-    const sameState = items.filter((x) => x.state === item.state);
-    const pos = sameState.indexOf(item);
-    const label = item.state === "confirm" ? "确认突增" : item.state === "observe" ? "观察中" : item.state === "high" ? "持续偏高" : "机会";
-    const byMoney = (item.impact?.amount.cny ?? 0) > 0;
-    const reason = pos === 0 ? `${label}里${byMoney ? "涉及金额最高" : "段数最多"}` : `${label}里排在第 ${pos + 1}`;
-    const quotes = (await maskedQuoteRefs(scope, s ? cellSegs(s) : [], ITEM_QUOTES)).map((q) => ({ ref: `q${++quoteNo}`, ...q }));
-    top.push({ ref, rank: k + 1, item, reason, hints, quotes });
-    refs.push({ id: ref, kind: "item", label: item.title, href: item.href });
+    const quotes = (await maskedQuoteRefs(scope, t.segments, ITEM_QUOTES)).map((q) => ({ ref: `q${++quoteNo}`, ...q }));
+    top.push({ ref, rank: k + 1, item: t.item, reason: t.reason, hints: t.hints, quotes });
+    refs.push({ id: ref, kind: "item", label: t.item.title, href: t.item.href });
     for (const q of quotes) refs.push({ id: q.ref, kind: "quote", label: q.translation ?? q.text, href: `/voc?seg=${q.segmentId}` });
   }
 
   // 变化最大的：一级类别、产品 × 类别、市场 × 类别；能算问题率的按问题率比，否则按段数。已经作为事项列出的那类问题不再重复
+  const spikeAgg = aggregate(segs, weeks, { market: f.market });
   const topCats = new Set(top.map((t) => t.item.categoryId));
   type Cand = Omit<VocMover, "ref">;
   const cands: Cand[] = [];
@@ -194,14 +178,15 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
     down: asMovers(cands.filter((x) => x.now < x.base).sort((a, b) => a.now / a.base - b.now / b.base || b.count - a.count)),
   };
 
-  // 新冒出来的（顶替线 A 的 emerging）
-  const subName = new Map(subs.filter((s) => !team || teamFn(s.categoryId) === team).map((s) => [s.id, s.name]));
-  const emerging = emergingOf(weekFacets.cur, weekFacets.base, { subs: subName, needs: team && team !== "product" ? new Map() : cat.needs }).map((e, k) => {
-    const ref = `e${k + 1}`;
-    const href = e.kind === "sub" ? explore("issue", week, end, `&d=${encodeURIComponent(`sub:${e.id}`)}`) : explore("feature", week, end, `&d=${encodeURIComponent(`need:${e.id}`)}`);
-    refs.push({ id: ref, kind: "emerging", label: e.name, href });
-    return { ref, kind: e.kind, name: e.name, count: e.count, href };
-  });
+  // 新冒出来的：带团队时二级与聚类按所在类别的团队，买家需求只给产品团队
+  const subCat = new Map(e.subs.map((x) => [x.id, x.categoryId]));
+  const emerging = (await vocEmerging(e, week))
+    .filter((x) => !team || (x.kind === "need" ? team === "product" : teamFn(x.kind === "sub" ? subCat.get(x.id)! : e.other!) === team))
+    .map((x, k) => {
+      const ref = `e${k + 1}`;
+      refs.push({ id: ref, kind: "emerging", label: x.name, href: x.href });
+      return { ref, kind: x.kind, name: x.name, count: x.count, href: x.href };
+    });
 
   // 近 4 周：买家想要的（在涨）、抱怨在涨的功能、下单少的售前顾虑
   const withProduct = !team || team === "product";
@@ -264,8 +249,7 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
     corrected: inWeek.filter((s) => s.correction).length,
   };
 
-  // 跟进进度：线 A 的事项表合入前，只能数出这周确认突增里待认领的
-  const follow: VocBriefFacts["follow"] = { unclaimed: items.filter((x) => x.state === "confirm" && x.status === "new").length, doing: 0, awaitingReview: 0, recent: [] };
+  const follow = await followOf(scope, team);
 
   return {
     week: { start: week, end },

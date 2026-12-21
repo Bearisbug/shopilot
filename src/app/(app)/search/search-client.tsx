@@ -5,10 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRightIcon, ClipboardListIcon, MessageSquareTextIcon, PackageIcon, SearchIcon, SearchXIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { STATUS_GROUP_LABEL } from "@/contracts/orders";
 import { buyerMatches, SEARCH_LIMIT, SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type SearchConversationHit, type SearchOrderBuyerHit, type SearchOrderHit, type SearchResponse, type SearchTicketHit } from "@/contracts/search";
 import { OPEN_TICKET_STATUSES, TYPE_LABEL, statusText } from "@/contracts/tickets";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { useMe } from "@/hooks/use-me";
@@ -214,6 +216,37 @@ function TicketRow({ h, q, tz }: { h: SearchTicketHit; q: string; tz: string }) 
   );
 }
 
+/** 结果页自己的搜索框：改关键词不用回底栏；回车换地址里的 q，分类页签保持不变 */
+function QueryBox({ q }: { q: string }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [text, setText] = useState(q);
+  const [synced, setSynced] = useState(q);
+  if (synced !== q) {
+    setSynced(q);
+    setText(q);
+  }
+  return (
+    <form
+      role="search"
+      className={cn(PANEL, "mb-4")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const next = new URLSearchParams(params.toString());
+        next.set("q", text.trim());
+        router.push(`/search?${next.toString()}`);
+      }}
+    >
+      <InputGroup className="h-11 bg-card md:h-10">
+        <InputGroupAddon>
+          <SearchIcon />
+        </InputGroupAddon>
+        <InputGroupInput type="search" value={text} onChange={(e) => setText(e.target.value)} maxLength={SEARCH_MAX_CHARS} enterKeyHint="search" placeholder="买家名、订单号、工单号或消息里的词" aria-label="搜索买家、订单号、工单号、消息，回车查看结果" />
+      </InputGroup>
+    </form>
+  );
+}
+
 export function SearchClient() {
   const params = useSearchParams();
   const q = (params.get("q") ?? "").trim();
@@ -238,9 +271,10 @@ export function SearchClient() {
   return (
     <PageScroll>
       <PageHeader title="搜索结果" facts={facts} />
+      <QueryBox q={q} />
       {!ok ? (
         // 整页只剩一句提示：不套面板，居中一组
-        <EmptyState size="page" icon={SearchIcon} title={length > SEARCH_MAX_CHARS ? `关键词最多 ${SEARCH_MAX_CHARS} 个字` : q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="点底栏的搜索图标，输入买家名、订单号、工单号或消息里的词。" />
+        <EmptyState size="page" icon={SearchIcon} title={length > SEARCH_MAX_CHARS ? `关键词最多 ${SEARCH_MAX_CHARS} 个字` : q ? `至少输入 ${SEARCH_MIN_CHARS} 个字` : "输入关键词搜索"} description="在上面的搜索框里输入买家名、订单号、工单号或消息里的词。" />
       ) : res.isError ? (
         <Panel className={PANEL}>
           <ErrorState error={res.error} onRetry={() => res.refetch()} />

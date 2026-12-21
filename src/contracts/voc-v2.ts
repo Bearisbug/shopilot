@@ -36,6 +36,8 @@ export type VocImpactLite = {
   /** 对上订单的会话占比 0–1 */
   matchRate: number;
   reliability: VocReliability;
+  /** 售后单比平时多几单（同详情的 excess.afterSales）；平时算不出为 null，旧快照没有这个字段 */
+  excessAfterSales?: number | null;
 };
 /** 影响明细：详情抽屉用 */
 export type VocImpact = VocImpactLite & {
@@ -77,6 +79,8 @@ export type VocIssueRow = {
   item: { id: string; status: VocItemStatus } | null;
   /** cat 行可展开的二级行 */
   children?: VocIssueRow[];
+  /** cat 行：这个类别下正在突增的格子（某个产品或某个市场）；类别整体没判突增时页面据此提示「下面有格子在突增」 */
+  inner?: Array<{ key: string; name: string; state: "confirm" | "observe" }>;
 };
 export type VocIssueList = {
   generatedAt: string;
@@ -134,7 +138,7 @@ export type VocItem = {
   lastWeek: string;
   /** 达到过几周 */
   hitWeeks: number;
-  /** 发现时与现在的数（全部店铺口径） */
+  /** 发现时与最近一次达到线那周的数（全部店铺口径），没再达到的周不更新 */
   found: VocMeasure;
   latest: VocMeasure;
   impact: VocImpactLite | null;

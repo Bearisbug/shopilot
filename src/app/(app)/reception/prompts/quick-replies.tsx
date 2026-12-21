@@ -138,7 +138,7 @@ export function QuickRepliesPanel() {
 
   return (
     <Panel>
-      <PanelHeader title="快捷回复" description="工作台输入框打「/」就能选" hint="先列全商户和全组的，再列你自己加的。点选后插入输入框，不会直接发送。">
+      <PanelHeader hideTitle title="快捷回复" description="工作台输入框打「/」就能选" hint="先列全商户和全组的，再列你自己加的。点选后插入输入框，不会直接发送。">
         <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" disabled={!me.data} onClick={() => dialog.openFor()}>
           <PlusIcon />
           手写一条

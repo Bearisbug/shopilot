@@ -11,7 +11,7 @@ import { useMe } from "@/hooks/use-me";
 import { useWorkspaceTheme } from "@/hooks/use-workspace-theme";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { BottomBar, MobileGroups, navTone } from "./bottom-bar";
+import { BottomBar, MobileGroups } from "./bottom-bar";
 import { GlobalDialogs } from "./global-dialogs";
 import { moduleOf, navModules } from "./nav-modules";
 import { ModuleSwitch, routeMotion, type RouteMotion } from "./route-motion";
@@ -116,9 +116,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </a>
         <div data-shopilot-app data-workbench={inWb || undefined} className="relative flex h-dvh flex-col overflow-hidden bg-background">
           <MobileGroups me={me.data} permissions={permissions} summary={summary.data} />
-          <div className={cn("flex min-h-0 flex-1 flex-col", !inWb && "px-3 pt-3 md:px-6 md:pt-4")}>
+          {/* 工作台以外的页面是文档页：内容最宽 1200px、居中，左右边距相等（--page-pad，PageScroll 用同一个值把滚动容器铺回视口宽） */}
+          <div className={cn("flex min-h-0 flex-1 flex-col", !inWb && "px-(--page-pad) pt-3 [--page-pad:0.75rem] md:pt-4 md:[--page-pad:max(1.5rem,calc((100vw-1200px)/2))]")}>
             <ViewTransition update={route.motion === "none" ? "none" : `vt-${route.motion}`} default="none" onUpdate={settled}>
-              <main id="content" tabIndex={-1} style={moduleId ? navTone(moduleId) : undefined} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none">
+              <main id="content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none">
                 {children}
               </main>
             </ViewTransition>

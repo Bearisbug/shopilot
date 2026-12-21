@@ -4,14 +4,13 @@ import { VOC_SPIKE } from "@/contracts/voc";
 import { VOC_EMERGING_MIN } from "@/contracts/voc-v2";
 import { clusterSummaries } from "./clusters";
 import { plusDays } from "./date-period";
-import { buildEngine, weekRange } from "./issues";
+import type { Engine } from "./issues";
 import { PRIOR_WEEKS } from "./measure";
-import type { VocScope } from "./service";
 
 export type VocEmerging = { kind: "sub" | "need" | "cluster"; id: string; name: string; count: number; href: string };
 
-export async function vocEmerging(scope: VocScope, monday: string, now = new Date()): Promise<VocEmerging[]> {
-  const e = await buildEngine(scope, weekRange(scope.tz, monday, now), {}, now);
+/** e 是这一周（monday 起 7 天）的引擎，筛选随引擎 */
+export async function vocEmerging(e: Engine, monday: string): Promise<VocEmerging[]> {
   const [facets] = await Promise.all([e.loadFacets(), e.loadFacetNames()]);
   const cur = e.counted(e.period).map((x) => x.s);
   const base = e.counted(e.prior).filter((x) => x.g >= PRIOR_WEEKS - VOC_SPIKE.baseline).map((x) => x.s);

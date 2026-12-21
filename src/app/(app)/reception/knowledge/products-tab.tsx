@@ -92,10 +92,10 @@ export function ProductsTab() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
             <h2 id="kb-products-title" className="flex items-baseline gap-2 type-section-title">
-              产品清单
+              <span className="sr-only">产品清单</span>
               {products.data && (
-                <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                  {products.data.total} / {products.data.limit}
+                <span className="tabular-nums">
+                  {products.data.total} / {products.data.limit} 个产品
                 </span>
               )}
             </h2>
@@ -153,17 +153,18 @@ export function ProductsTab() {
             }
           />
         ) : (
-          // 定宽按比例分：名称拿剩下的宽度，系列和别名不被挤到右边
-          <Table className="table-fixed">
+          // 各列都显示出来（面板够宽）以后才定宽按比例分；窄的时候按内容排，名称拿剩下的宽度
+          <Table className="@3xl:table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead className="hidden w-[14%] @xl:table-cell">物料编码</TableHead>
-                <TableHead>官方产品名称</TableHead>
+                {/* 各列都显示出来以后每列都写百分比宽度，合计 100%：定宽表格里留一列不写宽，容器查询把别的列显示出来后 Chrome 不重算它，表格右边会空出一截 */}
+                <TableHead className="@3xl:w-[30%]">官方产品名称</TableHead>
                 <TableHead className="hidden w-[20%] @2xl:table-cell">产品系列 · 类目</TableHead>
                 <TableHead className="hidden w-[22%] @3xl:table-cell">别名</TableHead>
-                <TableHead numeric className="hidden w-24 @xl:table-cell">平台商品</TableHead>
+                <TableHead numeric className="hidden w-24 @xl:table-cell @3xl:w-[9%]">平台商品</TableHead>
                 {admin && (
-                  <TableHead className="w-12">
+                  <TableHead className="w-12 @3xl:w-[5%]">
                     <span className="sr-only">操作</span>
                   </TableHead>
                 )}
@@ -254,7 +255,7 @@ function SeriesCell({ product, onFill }: { product: Product; onFill?: () => void
 function ViewSwitch({ bindings, onChange }: { bindings: boolean; onChange: (bindings: boolean) => void }) {
   const item = "px-3 data-[state=on]:bg-accent data-[state=on]:text-(--semantic-color-text-link)";
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={bindings ? "bindings" : "list"} aria-label="产品页签的视图" onValueChange={(v) => v && onChange(v === "bindings")} className="data-[state=on]:*:font-semibold">
+    <ToggleGroup type="single" variant="segment" size="sm" value={bindings ? "bindings" : "list"} aria-label="产品页签的视图" onValueChange={(v) => v && onChange(v === "bindings")} className="data-[state=on]:*:font-semibold">
       <ToggleGroupItem value="list" className={item}>
         产品清单
       </ToggleGroupItem>
