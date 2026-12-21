@@ -23,6 +23,7 @@ import { v7 as uuidv7 } from "uuid";
 import type { AgentRunStep } from "../../contracts/agent";
 import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
 import type { IssueFacets } from "../../contracts/issues";
+import type { VocAskIntent, VocBriefFacts, VocBriefText } from "../../contracts/voc-ai";
 import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
 import type { ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
 import type { QuickReplyVariant } from "../../contracts/reception";
@@ -1972,7 +1973,7 @@ export const vocShare = pgTable(
     id: id(),
     merchantId: merchantRef(),
     token: text("token").notNull().unique(),
-    kind: text("kind", { enum: ["summary", "topic", "spike", "monthly"] }).notNull(),
+    kind: text("kind", { enum: ["summary", "topic", "spike", "monthly", "brief"] }).notNull(),
     title: text("title").notNull(),
     topicId: uuid("topic_id").references(() => vocTopic.id, { onDelete: "cascade" }),
     reportId: uuid("report_id").references(() => vocSpikeReport.id, { onDelete: "cascade" }),
@@ -2096,6 +2097,66 @@ export const vocCompetitor = pgTable(
     lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("voc_competitor_key_uq").on(t.merchantId, t.key)],
+);
+
+/**
+ * 买家之声周简报：一商户一周一个范围（scope_key：全部店铺是 *，否则是排序后店铺编号的 sha256 前 16 位）一个团队版（team：空串是全部团队）一行。
+ * facts 是程序算的事实包（原话已遮蔽），text 是 AI 或规则写的话；pending_at 不为空表示 AI 版在排队或生成中
+ */
+export const vocBrief = pgTable(
+  "voc_brief",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    week: date("week", { mode: "string" }).notNull(),
+    scopeKey: text("scope_key").notNull(),
+    team: text("team").notNull().default(""),
+    facts: jsonb("facts").$type<VocBriefFacts>().notNull(),
+    text: jsonb("text").$type<VocBriefText>().notNull(),
+    source: text("source", { enum: ["ai", "rule"] }).notNull(),
+    model: text("model"),
+    /** 调过几次模型（含校验没过的） */
+    attempts: integer("attempts").notNull().default(0),
+    /** 管理员重新生成了几次 */
+    regenerated: integer("regenerated").notNull().default(0),
+    pendingAt: ts("pending_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("voc_brief_uq").on(t.merchantId, t.week, t.scopeKey, t.team)],
+);
+
+/** 买家之声中文提问：intent 是校验后的查询意图（继承的页面筛选已填进去）；answer 不存原话文本，打开时按打开人的范围用 intent 重算 */
+export const vocQuestion = pgTable(
+  "voc_question",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    membershipId: uuid("membership_id").references(() => membership.id, { onDelete: "set null" }),
+    question: text("question").notNull(),
+    intent: jsonb("intent").$type<VocAskIntent>(),
+    status: text("status", { enum: ["ok", "unsupported", "empty", "failed"] }).notNull(),
+    answer: jsonb("answer"),
+    feedback: text("feedback", { enum: ["up", "down"] }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("voc_question_merchant_idx").on(t.merchantId, t.createdAt), index("voc_question_member_idx").on(t.membershipId, t.createdAt)],
+);
+
+/** 买家之声 AI 用量：按商户、商户时区的日子、用途（brief 周简报、ask 提问）累计调用次数与 token */
+export const vocAiUsage = pgTable(
+  "voc_ai_usage",
+  {
+    merchantId: merchantRef(),
+    day: date("day", { mode: "string" }).notNull(),
+    kind: text("kind", { enum: ["brief", "ask"] }).notNull(),
+    calls: integer("calls").notNull().default(0),
+    inputTokens: bigint("input_tokens", { mode: "number" }).notNull().default(0),
+    cacheHitTokens: bigint("cache_hit_tokens", { mode: "number" }).notNull().default(0),
+    outputTokens: bigint("output_tokens", { mode: "number" }).notNull().default(0),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.day, t.kind] })],
 );
 
 /**

@@ -245,6 +245,22 @@ export function testCard(input: { merchantName: string; targetName: string; sett
 }
 
 /** 买家之声每周一推送（红）：上周确认的突增，一条一行，标出交给哪个团队，带「去看」链接 */
+/** 买家之声每周一的周简报卡：第一行是那句总结论，下面最多三件事（名称 · 数字 · 交给谁 · 状态），两个链接「看这周结论」「去跟进」 */
+export function vocBriefCard(input: { weekText: string; headline: string; items: Array<{ name: string; figure: string; team: string; status: string }>; weekUrl: string; followUrl: string }): FeishuCard {
+  const title = "买家之声 · 上周结论";
+  const rows = input.items.slice(0, 3).map((i, k) => `${k + 1}. **${escapeMd(truncate(i.name, 60))}** · ${escapeMd(i.figure)} · 交给${escapeMd(i.team)} · ${escapeMd(i.status)}`);
+  const elements: unknown[] = [
+    md(grey(escapeMd(input.weekText))),
+    md(`**${escapeMd(truncate(input.headline, 60))}**`),
+    md(rows.length ? rows.join("\n") : grey("这周没有需要处理的突增，也没有持续偏高的问题")),
+    { tag: "hr" },
+    button("看这周结论", "primary", input.weekUrl),
+    button("去跟进", "default", input.followUrl),
+    md(grey("Shopilot · 每周一判定上一周；数字由程序算，结论按数字写成")),
+  ];
+  return card(title, input.items.length ? "red" : "blue", `${title}：${input.headline}`, elements);
+}
+
 export function vocSpikeCard(input: { weekText: string; spikes: Array<{ name: string; team: string; figure: string; url: string }>; vocUrl: string }): FeishuCard {
   const title = `买家之声 · 上周确认突增 ${input.spikes.length} 条`;
   const rows = input.spikes.slice(0, 10).map((s) => `- **${escapeMd(truncate(s.name, 60))}**　交给${escapeMd(s.team)}　${escapeMd(s.figure)}　[去看](${s.url})`);

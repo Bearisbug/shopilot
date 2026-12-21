@@ -76,6 +76,8 @@ export const QUEUES = {
   "ai.quality_weekly": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // 买家之声每周一推送：每小时一轮，只在商户当地周一 9 点那轮推上一周确认的突增，voc_push 保证一周一次；不重试
   "voc.weekly": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
+  // 买家之声周简报的 AI 版：一次最多两次 DeepSeek（各 20 秒）；按商户:周:范围:团队去重，失败显示规则版，不重试
+  "voc.brief": { policy: "stately" as const, expireInSeconds: 120, retryLimit: 0 },
 } as const;
 
 export type QueueName = keyof typeof QUEUES;

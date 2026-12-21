@@ -277,6 +277,13 @@ describe("买家之声接口的权限", () => {
       "team-contacts/route.ts": ["GET", "PUT"],
       "annotations/route.ts": ["GET", "POST"],
       "annotations/[id]/route.ts": ["DELETE"],
+      "brief/route.ts": ["GET"],
+      "brief/regenerate/route.ts": ["POST"],
+      "ask/route.ts": ["POST"],
+      "ask/[id]/route.ts": ["GET"],
+      "ask/[id]/rerun/route.ts": ["POST"],
+      "ask/[id]/feedback/route.ts": ["POST"],
+      "ask/history/route.ts": ["GET"],
     };
     const files = (await readdir(dir, { recursive: true }))
       .map((f) => f.split(path.sep).join("/"))

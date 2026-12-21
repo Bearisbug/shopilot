@@ -3,6 +3,7 @@
 // 遮蔽：买家名、收件人姓名、订单号、电话、邮箱、地址换成「[买家名]」等占位，店铺名不遮；原文与译文都遮。
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { VocQuote } from "@/contracts/voc";
+import type { VocQuoteRef } from "@/contracts/voc-v2";
 import { db, schema } from "@/server/db/client";
 import { tokens } from "./clusters";
 import type { Labeled, VocScope } from "./service";
@@ -72,32 +73,41 @@ export function pickRepresentative<T extends Pick<Labeled, "id" | "buyerName" | 
   return out;
 }
 
-const clip = (s: string) => (s.length > MAX_CHARS ? `${s.slice(0, MAX_CHARS)}…` : s);
+export const clip = (s: string) => (s.length > MAX_CHARS ? `${s.slice(0, MAX_CHARS)}…` : s);
 
 /**
  * 从这些段里挑 n 句遮蔽后的原话：先按买家、平台、市场分散挑段，每段取第一条够长的买家文字消息；
  * 段里没有够长的买家消息就换下一段
  */
 export async function maskedQuotes(scope: VocScope, segs: Labeled[], n: number): Promise<VocQuote[]> {
+  return (await maskedQuoteRefs(scope, segs, n)).map((q) => ({ text: q.text, translation: q.translation, platform: q.platform, market: q.market, date: q.day }));
+}
+
+/** 同 maskedQuotes，另带段与消息编号、店铺名：周简报的事实包要按编号换回原话、链接到那一段 */
+export const maskedQuoteRefs = (scope: VocScope, segs: Labeled[], n: number) => quoteRefs(scope, segs, n, true);
+/** 登录后页面（提问的回答）用：同样的挑法，不遮蔽 */
+export const plainQuoteRefs = (scope: VocScope, segs: Labeled[], n: number) => quoteRefs(scope, segs, n, false);
+
+async function quoteRefs(scope: VocScope, segs: Labeled[], n: number, mask: boolean): Promise<VocQuoteRef[]> {
   if (n <= 0 || segs.length === 0) return [];
   const order = pickRepresentative(segs, segs.length);
   const candidates = order.slice(0, Math.max(n * 4, 12));
   const ids = candidates.map((s) => s.id);
   const msgs = await db()
-    .select({ segmentId: M.segmentId, text: M.text, translation: M.translation })
+    .select({ id: M.id, segmentId: M.segmentId, text: M.text, translation: M.translation })
     .from(M)
     .where(and(eq(M.merchantId, scope.merchantId), inArray(M.segmentId, ids), eq(M.senderRole, "buyer"), eq(M.type, "text")))
     .orderBy(asc(M.sentAt));
-  const first = new Map<string, { text: string; translation: string | null }>();
+  const first = new Map<string, { id: string; text: string; translation: string | null }>();
   for (const m of msgs) {
     const text = m.text?.trim();
     if (!m.segmentId || !text || text.length < MIN_CHARS || first.has(m.segmentId)) continue;
-    first.set(m.segmentId, { text, translation: m.translation?.trim() || null });
+    first.set(m.segmentId, { id: m.id, text, translation: m.translation?.trim() || null });
   }
   const picked = candidates.filter((s) => first.has(s.id)).slice(0, n);
   const orderRefs = picked.flatMap((s) => (s.orderKey ? [s.orderKey] : []));
   const recipients = new Map<string, { name?: string; phone?: string; address?: string }>();
-  if (orderRefs.length) {
+  if (mask && orderRefs.length) {
     const rows = await db()
       .select({ shopId: O.shopId, ext: O.externalOrderId, recipient: O.recipient, buyerName: O.buyerName })
       .from(O)
@@ -106,6 +116,7 @@ export async function maskedQuotes(scope: VocScope, segs: Labeled[], n: number):
   }
   return picked.map((s) => {
     const q = first.get(s.id)!;
+    if (!mask) return { segmentId: s.id, messageId: q.id, text: clip(q.text), translation: q.translation && q.translation !== q.text ? clip(q.translation) : null, platform: s.platform, market: s.market, shopName: s.shopName, day: s.day };
     const r = s.orderKey ? recipients.get(s.orderKey) : undefined;
     const known: MaskKnown = {
       names: [s.buyerName, r?.name ?? ""],
@@ -114,7 +125,7 @@ export async function maskedQuotes(scope: VocScope, segs: Labeled[], n: number):
       addresses: r?.address ? [r.address] : [],
     };
     const translation = q.translation && q.translation !== q.text ? clip(maskText(q.translation, known)) : null;
-    return { text: clip(maskText(q.text, known)), translation, platform: s.platform, market: s.market, date: s.day };
+    return { segmentId: s.id, messageId: q.id, text: clip(maskText(q.text, known)), translation, platform: s.platform, market: s.market, shopName: s.shopName, day: s.day };
   });
 }
 

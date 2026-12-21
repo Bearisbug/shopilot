@@ -244,7 +244,11 @@ describe.skipIf(!process.env.DATABASE_URL)("飞书推送（需要数据库）", 
       const second = await pushMerchant({ id: A.merchant.id, timezone: "Asia/Ho_Chi_Minh" }, new Date(Date.now() + 7 * 86_400_000));
       expect(second).toMatchObject({ spikes: 1, feishu: true });
       expect(sent).toHaveBeenCalledTimes(1);
-      expect(JSON.stringify(sent.mock.calls[0][2])).toContain("全部产品 的 连接故障");
+      // 卡片是周简报卡：第一行那句结论，下面最多三件事，两个链接
+      const card = JSON.stringify(sent.mock.calls[0][2]);
+      expect(card).toContain("买家之声 · 上周结论");
+      expect(card).toContain("看这周结论");
+      expect(card).toContain("/voc?view=follow");
       sent.mockRestore();
       await settings.updateFeishuToggles(A.admin, { notifyVocWeekly: false });
     });

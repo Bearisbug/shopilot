@@ -26,6 +26,7 @@
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
 | 2026-12-21 | v1.8x-voc2a | REQ-OPS-002、ENT-VocItem、ENT-VocItemEvent、ENT-VocTeamContact、ENT-VocAnnotation、API-VOC-001、API-VOC-026、API-VOC-027、API-VOC-028、API-VOC-029、API-VOC-030、API-VOC-031、API-VOC-032、API-VOC-033、API-VOC-034、API-VOC-035、API-NAV-001、API-DASH-008、INV-VOC-001 | 买家之声的数带口径与可靠程度并估影响，突增变成有人跟、会回看的事项 | 功能 |
+| 2026-12-21 | v1.8x-voc2b | REQ-OPS-002、API-VOC-008、API-VOC-036、API-VOC-037、API-VOC-038、API-VOC-039 | 买家之声加周简报和中文提问：数由程序算，模型只写话或只出查询意图，另记 AI 用量与限额 | 功能 |
 | 2026-12-21 | v1.83 | REQ-GUIDE-001、PAGE-GUIDE | 新手指南要真实操作的步目标保持可点、卡片按钮为「先不做」，清单项写明打勾条件 | 界面 |
 | 2026-12-21 | v1.82 | REQ-OPS-003、PAGE-WB | 界面切换加过渡：底部导航与子页按方向交叉淡入，选中标记滑动，加载占位淡出，浮层从触发位置开合 | 界面 |
 | 2026-12-21 | v1.81 | REQ-OPS-003 | 全站版式统一：两级间距、分隔由弱到强、不框套框、属性两三列、次要操作收进更多、+N 与中间省略 | 界面 |
@@ -2857,9 +2858,17 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-002：侧栏「买家之声」入口显示待认领的确认突增事项数，组长只算和负责店铺有交集的
 - REQ-OPS-002：每周一商户当地 9 点判定上一周，只推送确认的突增，每商户每周只推一次
 - REQ-OPS-002：推送给范围内有这条突增的组长与管理员发站内通知
-- REQ-OPS-002：接了飞书、设了默认群且管理员打开「每周一买家之声突增推送」时，再往默认群发一张汇总卡。这个开关每商户一个，默认关
+- REQ-OPS-002：接了飞书、设了默认群且管理员打开「每周一买家之声突增推送」时，再往默认群发一张周简报卡：第一行是周简报的总结论，下面最多三件事，带「看这周结论」「去跟进」两个链接。这个开关每商户一个，默认关
 - REQ-OPS-002：确认突增的会话交质检加抽，只用来找问题，不算合格率
 - REQ-OPS-002：周一推送、月报生成、质检加抽与纠错示例无对外 API，见 §17 内部任务 `voc.weekly`
+- REQ-OPS-002：周简报按周写，每周一 9 点那一轮为全部店铺生成上一周的一份；程序先算事实包（合计、最多 3 件事项、升降最多的、新冒出来的、近 4 周的需求、功能抱怨、售前顾虑），模型只照事实包写 1 句总结论、2 到 4 条要点和每件事项一条动作
+- REQ-OPS-002：周简报的每个数必须能在它引用的那条事实里找到一模一样的写法，编号必须存在，不能出现事实包外的产品名或类别名，总结论不超过 40 字、要点不超过 60 字；不合格重试 1 次，再不合格或模型失败时用规则版，页面照常显示
+- REQ-OPS-002：组长或带团队、筛选打开的周简报：没有存好的先给规则版，团队版与组长范围每周每商户最多再生成 10 份 AI 版，带市场、店铺、产品、类别筛选时只现算规则版
+- REQ-OPS-002：管理员每周每份周简报最多重新生成 3 次；周简报可分享成免登录网页，原话遮蔽、不带编号和链接
+- REQ-OPS-002：中文提问每人每天 50 次、每商户每天 300 次（按商户当地日，没查出来的不算），问题最长 200 字；模型只把问题翻成查询意图，回答的那句话、图表和原话都由程序按意图算
+- REQ-OPS-002：提问的指标和分组只能是允许的组合（见 `src/contracts/voc-ai.ts` 的 `VOC_ASK_SHAPES`），时段最长 182 天；问原因、要预测、问别的系统的答「查不了」并给 3 个改写
+- REQ-OPS-002：同事打开别人问的问题时按自己的店铺范围重算；改「我是这样理解的」标签重算不调模型、不扣次数
+- REQ-OPS-002：周简报与提问每调一次模型按商户、当地日、用途累计调用次数与 token；替身只记次数
 - REQ-OPS-002：问题类别分两级。二级挂在一级下，由管理员维护，每个一级最多 12 个；没设或归不进二级的段显示为「未细分」
 - REQ-OPS-002：客户诉求是买家想要店铺做什么，按固定清单每段打一个：查进度、指导使用、退款、换货、维修或保修、补发配件、优惠咨询、其他
 - REQ-OPS-002：功能清单按产品类目预置、管理员可增删。买家每提到一个功能记一次问、夸或抱怨，清单外的名字单独标出
@@ -4288,7 +4297,7 @@ erDiagram
 | `API-VOC-005` | `POST /api/v1/voc/reports` | REQ-OPS-002 | `{ key }`，判定周一条确认突增的键 | 201 草稿专题，数字与遮蔽后的原话此刻定稿 | 409 已生成过，422 不是确认的突增 | 同商户同周同键唯一 |
 | `API-VOC-006` | `GET /api/v1/voc/reports/{id}` | REQ-OPS-002 | — | 200 一份专题，带定稿快照、建议与当前成员能否修改 | 404 不存在或不在范围 | no-store |
 | `API-VOC-007` | `PATCH /api/v1/voc/reports/{id}` | REQ-OPS-002 | `{ advice?, final? }`，建议最多 8 条、每条最多 200 字 | 200 改后的专题，带 final 时转定稿 | 409 已定稿，403 不是生成人或管理员 | 幂等 |
-| `API-VOC-008` | `POST /api/v1/voc/shares` | REQ-OPS-002 | kind 取 summary、topic、spike 或 monthly，都可带发给谁 `recipients` | 201 分享记录与免登录链接 | 404 专题不存在或不在范围 | 每次生成新链接 |
+| `API-VOC-008` | `POST /api/v1/voc/shares` | REQ-OPS-002 | kind 取 summary、topic、spike、monthly 或 brief（带 `week`，可带 `team`），都可带发给谁 `recipients` | 201 分享记录与免登录链接 | 404 专题不存在或不在范围，那周还没有周简报 | 每次生成新链接 |
 | `API-VOC-009` | `GET /api/v1/voc/shares` | REQ-OPS-002 | — | 200 分享列表，带类型、发给谁、打开次数与停止时间 | 403 员工无权访问 | no-store |
 | `API-VOC-010` | `GET /api/v1/voc/topics/{id}` | REQ-OPS-002 | 可带日期范围 | 200 跟踪专题报告，另带逐周问题率、这周比上周、场景、售前顾虑、功能口碑、买家想要的、竞品与原话 | 404 不存在或不在范围 | no-store |
 | `API-VOC-020` | `GET /api/v1/voc/facets` | REQ-OPS-002 | 同 API-VOC-001 | 200 功能口碑、买家要的功能、竞品、客户诉求、二级拆分与清单 | 403 员工无权访问，422 筛选无效 | no-store |
@@ -4307,6 +4316,10 @@ erDiagram
 | `API-VOC-033` | `POST /api/v1/voc/items/{id}/notes` | REQ-OPS-002 | `{ text }`（1..500 字） | 201 这条记录 | 404，422 | — |
 | `API-VOC-034` | `GET`、`PUT /api/v1/voc/team-contacts` | REQ-OPS-002 | PUT `{ items[{ team, name, note }] }` | 200 四个团队的对接人 | PUT 403 `code: voc_contact_forbidden` | 整组覆盖 |
 | `API-VOC-035` | `GET`、`POST /api/v1/voc/annotations`，`DELETE /api/v1/voc/annotations/{id}` | REQ-OPS-002 | GET `from`、`to`；POST `{ day, label, productId?, market? }` | 200 `{ items }`；201 新标注；204 | 403 员工或删别人加的（`code: voc_annotation_forbidden`），404，422 | — |
+| `API-VOC-036` | `GET /api/v1/voc/brief` | REQ-OPS-002 | `week?`（周一，缺省最近完整周）、`team?`、`market?`、`shopId?`、`productId?`、`categoryId?` | 200 `VocBrief`：可选的周、事实包、总结论与要点、是否正在生成、还能重新生成几次 | 403 员工，422 不是周一或那周没过完 | no-store |
+| `API-VOC-037` | `POST /api/v1/voc/brief/regenerate` | REQ-OPS-002 | `{ week, team? }` | 202 `{ generating: true, regenerateLeft }` | 403 不是管理员 `code: voc_brief_admin`，429 `code: voc_brief_limit` 本周 3 次用完 | 同一份同时只排一次 |
+| `API-VOC-038` | `POST /api/v1/voc/ask` | REQ-OPS-002 | `{ question, context }`，问题 2..200 字，`context` 是页面当前筛选 | 200 `VocAskAnswer`：状态、回答句、我是这样理解的标签、图表、表格、原话、样本与可靠程度、链接 | 403 员工，422 问题无效，429 `code: voc_ask_limit` | 不幂等，每次存一行 |
+| `API-VOC-039` | `GET /api/v1/voc/ask/{id}`、`POST .../rerun`、`POST .../feedback`、`GET /api/v1/voc/ask/history` | REQ-OPS-002 | rerun `{ intent }`；feedback `{ feedback: up \| down }` | 200 `VocAskAnswer`；204；200 `VocAskHistory`（本人最近 5 个问题、推荐问题、今天还剩几次） | 403 员工，404 不是本商户的或反馈的不是本人的问题，422 意图无效 | no-store |
 | `API-KB-029` | `GET /api/v1/knowledge/cards` | REQ-KB-011、REQ-KB-013 | `?status=&stage=&productId=<id>\|none&market=&q=&unseen=1&sample=1&cursor=&limit=`（`q` 匹配标题、调用条件与步骤正文；`unseen=1` 只列 Agent 改过、还没人看过的卡，不限状态；`sample=1` 只列客服确认发布、被抽中的卡，没看过的在前） | `{ items[经验卡视图], counts{ published, archived }, unseenCount, sample{ confirmed, sampled, unseen }, nextCursor }`，按更新时间倒序；`unseenCount` 只数已发布的卡 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-030` | `POST /api/v1/knowledge/cards` | REQ-KB-011 | 卡内容（字段与上限见表下） | 201 `{ card }`（已发布，第 1 版），同步向量化，失败也照常发布；审计 `EVT:knowledge_card_created` | 422 `/errors/validation`（产品或问答不属于本商户、跳转步号不对）；409 `/errors/not-allowed`（`code: card_quota`，满 2,000 张） | 幂等键 |
 | `API-KB-031` | `GET /api/v1/knowledge/cards/{id}` | REQ-KB-011、REQ-KB-014 | — | `{ card, versions[{ version, snapshot, author: member\|agent, memberName, learningTaskId, note, benefits?, retest?, seenByName, seenAt, createdAt }], reviews[{ taskId, createdAt, status, result, reason, version? }] }`，版本倒序最多 50 个，体检记录倒序最多 10 次 | 404 `/errors/not-found` | no-store |
@@ -4800,13 +4813,31 @@ Agent 运行视图（`API-KB-039`）：
   - 只挑提取版本不是当前版本的段。停止后等当前一批做完，接着跑从游标继续，重置游标会再试失败的段
   - `pnpm issues:estimate` 只拼提示词、不调 AI，按抽样段的字数估算 token 与费用
 
+### 买家之声的周简报与提问
+
+字段形状以 `src/contracts/voc-ai.ts` 为准，口径见 §5 REQ-OPS-002 的补充说明。
+
+- **API-VOC-036** 不带筛选时读存表的那一份，没有就先存规则版；同一周这一商户已有不到 10 份、且那周有数据时排 `voc.brief` 写 AI 版，`generating` 在排上后 150 秒内为真
+  - 带 `market`、`shopId`、`productId`、`categoryId` 任一项时现算规则版，不存、不排任务，`canRegenerate` 为假
+  - 返回的原话按消息编号换回没遮蔽的原文；`weeks` 是最近 26 个完整周里有已提取会话的周，新的在前
+  - 错误：403 /errors/forbidden、422 /errors/validation
+- **API-VOC-037** 只给管理员，重算事实包、先存规则版再排任务，`regenerated` 加 1
+  - 错误：403 /errors/forbidden、429 /errors/rate-limited
+- **API-VOC-038** 调 1 次模型（`voc_ask`，12 秒），输出不合格或失败重试 1 次；名称表里查不到的编号和范围外的店铺、市场丢掉并写进 `dropped`
+  - 意图没给时段时沿用 `context` 的时段，结束日晚于今天时截到今天；两次都失败时 `status: failed`，回答「这次没查出来，再试一次，或直接用分析页的筛选」，不扣次数
+  - `voc_question` 存问题、意图、状态与回答句，不存原话文本
+  - 错误：403 /errors/forbidden、422 /errors/validation、429 /errors/rate-limited
+- **API-VOC-039** 打开与重算都按调用人的店铺范围、用存下的意图算，不调模型；只有提问人自己重算时才更新存下的意图；反馈只记提问人自己的
+  - 推荐问题：最近整周有确认突增时先列「××最近升了，买家都说什么」，其余用固定例子
+  - 错误：403 /errors/forbidden、404 /errors/not-found、422 /errors/validation
+
 ## 9. 数据字典
 
 约定：API 名为 camelCase，DB 名为 snake_case，一一对应，下表只在两者不同时都写出。主键一律 `id`（uuid v7；Better Auth 表为 text）。每张业务表都有 `merchant_id uuid not null`、`created_at timestamptz not null default now()`、`updated_at timestamptz`，下表不重复列。时间一律存 UTC，按商户时区展示与切日。枚举只增不改义；前端遇到未知枚举值显示「未知（原值）」且不崩溃。PII 级别：高 = 姓名、邮箱、地址、电话、税号；中 = 买家平台 ID、IP、聊天正文；— = 无。
 
 ### 质检与买家之声
 
-质检与买家之声用到以下二十四张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果和本人的命中。时间按各表列出的业务事件记录。
+质检与买家之声用到以下二十七张表。商户内查询还要按负责店铺过滤，客服只能看本人已复核的结果和本人的命中。时间按各表列出的业务事件记录。
 
 | 记录 | 唯一性与范围 | 保存内容 | 可见范围 |
 | --- | --- | --- | --- |
@@ -4826,7 +4857,7 @@ Agent 运行视图（`API-KB-039`）：
 | 竞品 voc_competitor | 商户、归并键唯一 | 竞品名、归并键、其他写法、最近出现时间 | 经办团队 |
 | 重提取运行 issue_reextract_run | 每次运行一行 | 商户、起止时刻、状态、游标、成功与失败数、完成时间 | 内部运维 |
 | 专题 voc_topic | 按商户、专题编号区分 | 标题、产品或类别或市场、起始周、创建人和时间、停止时间 | 经办团队 |
-| 分享 voc_share | 每次生成唯一链接 | 类型分汇总、跟踪专题、突增专题、月报，存汇总与月报快照或专题编号 `topic_id` 或突增专题编号 `report_id`，月报另存月份 `month`，另存发给谁 `recipients`、店铺范围、创建人、创建和撤销时间、查看次数和最近查看时间 | 持有效链接只能看脱敏内容与遮蔽后的原话 |
+| 分享 voc_share | 每次生成唯一链接 | 类型分汇总、跟踪专题、突增专题、月报、周简报，存汇总、月报与周简报快照或专题编号 `topic_id` 或突增专题编号 `report_id`，月报另存月份 `month`，另存发给谁 `recipients`、店铺范围、创建人、创建和撤销时间、查看次数和最近查看时间 | 持有效链接只能看脱敏内容与遮蔽后的原话 |
 | 类别归属团队 voc_category_team | 每个问题类别至多一条，管理员改过才有 | 归属团队 product、market、ops 或 cs，改的人与时间；没有这一行时按类别名给默认团队 | 经办团队 |
 | 突增专题 voc_spike_report | 商户、判定周、突增键组合唯一 | 类别、产品、负责团队、标题、状态 draft 或 final、建议、定稿快照、生成人的店铺范围、生成人、生成与定稿时间 | 经办团队，定稿内容可经分享对外 |
 | 周推送 voc_push | 商户、判定周组成主键 | 推送时间与推了哪些突增键；有这一行就不再推 | 内部记录 |
@@ -4835,6 +4866,9 @@ Agent 运行视图（`API-KB-039`）：
 | 事项记录 voc_item_event | 随事项删除，按事项、时间查 | 类型、操作人（系统为空）、`data.text` 与附带字段 | 同事项 |
 | 团队对接人 voc_team_contact | 商户、团队组成主键 | 对接人名字、备注、改的人与时间 | 管理员维护，组长只读 |
 | 趋势标注 voc_annotation | 按商户、日期查 | 日期、标签（≤ 30 字）、产品、市场、加的人 | 经办团队 |
+| 周简报 voc_brief | 商户、周一、店铺范围键 `scope_key`、团队组成唯一 | 店铺范围键（全部店铺是 `*`，否则是排序后店铺编号 sha256 的前 16 位）、团队（空串是全部团队）、事实包、总结论与要点、来源 ai 或 rule、模型、模型调用次数、重新生成次数、排上生成任务的时间 `pending_at` | 经办团队，分享时定格进快照 |
+| 提问 voc_question | 按提问编号区分 | 提问成员（成员删除后置空）、问题原文、查询意图、状态 ok、unsupported、empty 或 failed、回答句与丢掉的项（不存原话文本）、反馈 up 或 down | 本商户管理员与组长，按打开人范围重算 |
+| AI 用量 voc_ai_usage | 商户、当地日期、用途 brief 或 ask 组成主键 | 调用次数、输入 token、其中命中缓存的、输出 token | 内部汇总 |
 
 ### 9.1 租户与账号
 
@@ -5330,6 +5364,8 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-KB-052` | — | — | 范围 | 员工补本人负责店铺站点的语言版本（RULE-KB-011）；管理员、组长用 `API-KB-016` 直接改 |
 | `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047` | ✓ | — | — | `products.manage`，只给管理员 |
 | `API-VOC-001`、`API-VOC-020`、`API-VOC-023`、`API-VOC-024`、`API-VOC-025` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺；月报列表全商户共用，内容按查看人范围算 |
+| `API-VOC-036`、`API-VOC-038`、`API-VOC-039` | ✓ | ✓ | — | 同 `API-VOC-001`；提问每人每天 50 次、每商户 300 次 |
+| `API-VOC-037` | ✓ | — | — | 重新生成周简报只给管理员，每周每份 3 次 |
 | `API-VOC-002`、`API-VOC-004`、`API-VOC-006`、`API-VOC-009`、`API-VOC-010` | ✓ | 范围 | — | 同 `API-VOC-001`，组长只看负责店铺的数据、专题与分享 |
 | `API-VOC-005`、`API-VOC-008` | ✓ | 范围 | — | 生成突增专题和分享只给组长与管理员，组长只能用负责店铺的数据 |
 | `API-VOC-007` | ✓ | 本人 | — | 改建议和定稿限管理员与生成这份专题的组长 |
@@ -7692,7 +7728,8 @@ flowchart LR
 | `learning.escalate` | 每小时第 12 分 | 单实例；满 2 个工作日没处理的待审核任务转给组长，审计 `EVT:learning_escalated` | 5 分钟 | 下轮补 | 同上 |
 | `card.review` | 每天 19:40 UTC | 单实例；每商户 ≤ 10 张卡，建体检任务后排 `learning.analyze` | 10 分钟 | 不重试，第二天再体检；同一张卡一天只建一个任务 | 同上 |
 | `ai.quality_weekly` | 每周一 00:30 UTC | 单实例；逐商户算上一周并判断是否暂停 | 10 分钟 | 不重试；重跑覆盖同一周，已暂停的不重复通知 | 同上 |
-| `voc.weekly` | 每小时；商户当地周一 9 点那一轮判定上一周，每月 1 日 9 点那一轮出上个月的月报 | 单实例；逐商户只推确认的突增，同时把这些会话段交质检加抽；月报只写一行并通知管理员与组长 | 10 分钟 | 不重试；`voc_push` 已有该商户该周的行就跳过，每商户每周只推一次；`voc_monthly` 已有该商户该月的行就跳过，周推送失败不影响月报 | 同上 |
+| `voc.weekly` | 每小时；商户当地周一 9 点那一轮判定上一周，每月 1 日 9 点那一轮出上个月的月报 | 单实例；逐商户先生成全部店铺的上周周简报（失败只记日志），再只推确认的突增，同时把这些会话段交质检加抽；月报只写一行并通知管理员与组长 | 10 分钟 | 不重试；`voc_push` 已有该商户该周的行就跳过，每商户每周只推一次；`voc_monthly` 已有该商户该月的行就跳过，周推送失败不影响月报 | 同上 |
+| `voc.brief` | `API-VOC-036` 首次打开组长范围或团队版、`API-VOC-037` 重新生成 | `stately`，按 商户:周:范围键:团队 去重 | 2 分钟 | 不重试；模型两次不合格或失败时存规则版；无论成败都清掉 `pending_at` | 无，页面照常显示规则版 |
 | `learning.analyze` | `API-CONV-018`、`learning.pick`、`card.review`、`API-KB-042` | `singletonKey = 任务 ID`；并发 2 | 10 分钟 | 不重试，Agent 或 AI 出错记分析失败、可重新分析，不计商户出稿用量 | 同上 |
 | `draft.translate` | 影子回复落库后入队 | 并发 2 | 20 秒 | 重试 1 次，仍失败不存译文 | 同上 |
 | `order.ship_backfill` | 手动（`scripts/job.ts order.ship_backfill`） | 逐店；每批 50 单一次订单详情，批间停 1 秒；缺省只查近 180 天下单、状态到过发货且没查过的订单；`dryRun` 只数不调平台 | 4 小时 | 不重试；被限流或出错只停那家店，没查的订单重跑时接着查 | 同上 |
