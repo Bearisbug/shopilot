@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import type { Dialog as DialogPrimitive } from "radix-ui"
 
 import { useReturnFocus } from "@/hooks/use-return-focus"
 
@@ -16,6 +17,8 @@ import { useReturnFocus } from "@/hooks/use-return-focus"
  *
  * 管不到的情况：内容里的组件自己从地址栏或全局状态读「当前对象」时，关闭的瞬间它仍会变，要在页面里改成由 props 传入。
  */
+type InteractOutside = NonNullable<React.ComponentProps<typeof DialogPrimitive.Content>["onInteractOutside"]>
+
 type OverlayState = {
   open: boolean
   /** 第几轮打开，给 Portal 当 key */
@@ -77,10 +80,12 @@ function useOverlayContent({
   className,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onInteractOutside,
 }: {
   className?: string
   onCloseAutoFocus?: (event: Event) => void
   onEscapeKeyDown?: (event: KeyboardEvent) => void
+  onInteractOutside?: InteractOutside
 }) {
   const { open, round } = React.useContext(OverlayContext)
   return {
@@ -93,6 +98,11 @@ function useOverlayContent({
         onEscapeKeyDown?.(event)
         if (event.target instanceof Element && event.target.closest("[data-assistant] [role='dialog']")) event.preventDefault()
       },
+      // 点提示条上的按钮（如「撤销」）不算点到外面，不关下面的对话框、抽屉
+      onInteractOutside: ((event) => {
+        onInteractOutside?.(event)
+        if (event.target instanceof Element && event.target.closest("[data-sonner-toast]")) event.preventDefault()
+      }) satisfies InteractOutside,
       ...(open ? undefined : leaving),
     },
   }

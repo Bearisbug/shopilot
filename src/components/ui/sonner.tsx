@@ -37,7 +37,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       mobileOffset={{ top: 16 }}
       toastOptions={{
         classNames: {
-          toast: "cn-toast shadow-float!",
+          // 对话框、抽屉开着时 body 不接点击，提示条上的按钮要自己接
+          toast: "cn-toast shadow-float! pointer-events-auto",
         },
       }}
       {...props}
