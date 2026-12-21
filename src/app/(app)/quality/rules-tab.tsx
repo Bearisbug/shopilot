@@ -2,7 +2,7 @@
 
 // 「规则与抽样」页签（FLOW-QUALITY、REQ-OPS-001）：只读。列出两个平台共用的 4 条平台规则与抽样、复核口径，数字取自契约常量。
 // 规则每条三项（规则名、管什么、怎么判）：面板够宽时三栏对齐、顶上一行栏名；窄了每条上下排，栏名跟在各项前面。两种排法都不需要横向滚。
-import { ListChecksIcon, ShieldCheckIcon } from "lucide-react";
+
 import {
   QUALITY_AI_PER_SHOP,
   QUALITY_FOCUS_PER_WEEK,
@@ -30,7 +30,7 @@ export function RulesTab() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <section className={cn(SURFACE, PANEL, "@container")}>
-        <SectionHeader icon={ShieldCheckIcon} hue="orange" title="平台规则" description={`Shopee、TikTok 两个平台共用这 4 条；每个结束满 ${QUALITY_SETTLE_HOURS} 小时的会话段都由程序检查整段，不只查抽中的，不经过 AI`} />
+        <SectionHeader title="平台规则" description={`Shopee、TikTok 两个平台共用这 4 条；每个结束满 ${QUALITY_SETTLE_HOURS} 小时的会话段都由程序检查整段，不只查抽中的，不经过 AI`} />
         <div>
           <div aria-hidden className={cn("hidden border-b border-border pb-2 text-sm text-muted-foreground", HEAD)}>
             <span>规则</span>
@@ -61,7 +61,7 @@ export function RulesTab() {
       </section>
 
       <section className={cn(SURFACE, PANEL)}>
-        <SectionHeader icon={ListChecksIcon} hue="green" title="抽样与复核" />
+        <SectionHeader title="抽样与复核" />
         <ul className="list-disc gap-x-10 ps-5 text-sm leading-relaxed marker:text-muted-foreground xl:columns-2 [&>li]:break-inside-avoid [&>li+li]:mt-2">
           <li>
             每周一抽上一周结束的会话段：每人每周随机抽 {QUALITY_PER_PERSON} 段，每家店的 AI 自动回复段另抽 {QUALITY_AI_PER_SHOP} 段；每位复核人每周最多 {QUALITY_REVIEWER_CAP} 段，人多时按人轮流抽。

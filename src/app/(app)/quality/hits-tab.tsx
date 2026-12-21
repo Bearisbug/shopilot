@@ -39,7 +39,7 @@ export function HitsTab({ tz }: { tz: string }) {
           <HintIcon label="平台规则命中说明">不论是否抽中都检查。客服发出的同时通知本人和组长，AI 发出的通知管理员。首版不计入考核，也不自动把 AI 降回草稿。</HintIcon>
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup type="single" variant="outline" size="sm" value={hitStatus} onValueChange={(v) => v && update({ hits: v === "open" ? null : v })} aria-label="未关闭或全部">
+          <ToggleGroup type="single" variant="segment" size="sm" value={hitStatus} onValueChange={(v) => v && update({ hits: v === "open" ? null : v })} aria-label="未关闭或全部">
             <ToggleGroupItem value="open" className={TOUCH_TOGGLE}>
               未关闭{d && <span className="ms-1 text-xs text-muted-foreground tabular-nums">{d.counts.open}</span>}
             </ToggleGroupItem>
@@ -60,11 +60,10 @@ export function HitsTab({ tz }: { tz: string }) {
           <HitsSkeleton />
         </SkeletonFade>
       ) : d.items.length === 0 ? (
-        <div className={SURFACE}>
+        <div className={cn(SURFACE, "px-4 md:px-5")}>
           <EmptyState
             icon={CheckIcon}
             title={hitStatus === "open" ? (d.counts.total ? "命中都处理完了" : "这段时间没有命中平台规则") : "这段时间没有命中平台规则"}
-            description="会话段结束满 12 小时后由程序检查，命中会列在这里。"
             action={hitStatus === "open" && d.counts.total > 0 && <Button variant="outline" onClick={() => update({ hits: "all" })}>查看全部 {d.counts.total}</Button>}
           />
         </div>

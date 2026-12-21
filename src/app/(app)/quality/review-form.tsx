@@ -3,7 +3,7 @@
 // 质检复核表单（FLOW-QUALITY、REQ-OPS-001）：有规则命中时先定「确认违规 / 规则误判」，再定事实「答对 / 答错 / 判不了」；
 // 答错要选这个错该谁来改（默认取建议归属），答错或确认违规要写一句说明，客服会看到。提交前按契约的同一份 zod 校验，带版本号防覆盖。
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ClipboardCheckIcon } from "lucide-react";
+
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -202,7 +202,7 @@ export function ReviewForm({
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-5" aria-label={prev ? "改判" : "复核"}>
-      <SectionHeader level={3} icon={ClipboardCheckIcon} hue="green" title={prev ? "改判" : "复核"} />
+      <SectionHeader level={3} title={prev ? "改判" : "复核"} />
       {hasHits && (
         <Choice
           name="rule"

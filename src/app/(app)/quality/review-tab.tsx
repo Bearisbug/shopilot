@@ -3,21 +3,23 @@
 // 「复核」页签（FLOW-QUALITY、REQ-OPS-001）：宽屏左边是抽到的会话段，右边是原文、平台规则、AI 初判与复核表单。
 // 窄屏一次只看一栏：没点开样本时是列表，点开后是详情，详情顶上有「回到列表」；打开的样本在地址栏里，浏览器后退同样回到列表。
 // 列表按待复核 / 已复核与近 1 / 4 周（按抽样时间）切换，都进地址栏；在待复核里保存后自动打开下一条。
-// 宽屏列表限高、自己滚（RESP-017）；用户点开一条或保存后跳到下一条时，焦点移到新详情的标题，后台刷新与首次自动选中不移焦（A11Y-048）。
+// 整页只有一个主滚动：宽屏列表按自己的长度排在页面里、跟着页面滚，表头吸顶；右边的详情吸顶、占满剩下的高度，原文和复核栏超出时才各自滚。
+// 用户点开一条或保存后跳到下一条时，焦点移到新详情的标题，后台刷新与首次自动选中不移焦（A11Y-048）。
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, CircleCheckIcon, ClipboardListIcon, Music2Icon, ShoppingBagIcon } from "lucide-react";
+import { ArrowLeftIcon, CircleCheckIcon, ClipboardListIcon, CrosshairIcon, Music2Icon, ShoppingBagIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
-import type { QualitySampleItem, QualitySampleList } from "@/contracts/quality";
+import { FOCUS_REASON_LABEL, type QualitySampleItem, type QualitySampleList } from "@/contracts/quality";
 import { EmptyState, ErrorState, SkeletonFade } from "@/components/shell/page";
 import { Avatar } from "@/components/ui/avatar-clean";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { FactTag, IconChip, ReviewTags, SURFACE, SourceTag, TOUCH_TOGGLE, Tag, WeeksToggle, skeletonBar, subjectName, useQualityParams } from "./quality-parts";
-import { SampleDetail, fillHeightRef, sampleTitleId } from "./sample-detail";
+import { FactTag, ReviewTags, SURFACE, TOUCH_TOGGLE, Tag, WeeksToggle, skeletonBar, subjectName, useQualityParams } from "./quality-parts";
+import { SampleDetail, sampleTitleId } from "./sample-detail";
 
 const NARROW = "(width < 64rem)";
 
@@ -28,19 +30,16 @@ function subscribeNarrow(notify: () => void) {
 }
 const useNarrow = () => useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
 
-/** 详情顶端不在眼前时滚到它：窄屏换了一栏，总是滚；宽屏列表吸顶，详情顶端滚出列表顶线时才滚 */
-function revealDetail(detail: HTMLElement | null, listPanel: HTMLElement | null) {
-  if (!detail) return;
-  const listTop = listPanel?.getBoundingClientRect().top ?? 0;
-  if (window.matchMedia(NARROW).matches || detail.getBoundingClientRect().top < listTop - 1) detail.scrollIntoView({ block: "start" });
+/** 窄屏换了一栏，把页面滚到详情顶端；宽屏详情吸顶，一直在眼前，不用滚 */
+function revealDetail(detail: HTMLElement | null) {
+  if (detail && window.matchMedia(NARROW).matches) detail.scrollIntoView({ block: "start" });
 }
 
 const rowIn = (box: HTMLElement | null, id: string | null) => (box && id ? box.querySelector<HTMLElement>(`[data-sample="${CSS.escape(id)}"]`) : null);
 
-/** 只滚列表自己，让这一行露出来；不动页面滚动，不移焦 */
-function revealRow(box: HTMLElement, row: HTMLElement) {
-  const top = row.offsetTop;
-  if (top < box.scrollTop || top + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, top - 8);
+/** 这一行不在眼前时把页面滚到它（行的 scroll-margin 让开吸顶的表头）；不移焦 */
+function revealRow(row: HTMLElement) {
+  row.scrollIntoView({ block: "nearest" });
 }
 
 /** 焦点回到列表：有那一行就落在那一行上，没有就落在列表面板上 */
@@ -79,9 +78,8 @@ export function ReviewTab({ tz }: { tz: string }) {
 
   // 当前那条在列表里滚出视野时（地址栏带进来、保存后跳到下一条）把列表滚到它
   useEffect(() => {
-    const box = listScrollRef.current;
-    const row = rowIn(box, selected);
-    if (box && row) revealRow(box, row);
+    const row = rowIn(listScrollRef.current, selected);
+    if (row) revealRow(row);
   }, [selected, hasItems]);
 
   useEffect(() => {
@@ -89,7 +87,7 @@ export function ReviewTab({ tz }: { tz: string }) {
     if (!todo) return;
     if (todo === "detail") {
       if (!detailRef.current) return;
-      revealDetail(detailRef.current, listRef.current);
+      revealDetail(detailRef.current);
     } else {
       if (!listRef.current) return;
       focusList(listRef.current, listScrollRef.current, todo.row);
@@ -100,13 +98,13 @@ export function ReviewTab({ tz }: { tz: string }) {
   const titleRef = useCallback((h: HTMLHeadingElement | null) => {
     if (!h || focusIntent.current !== h.id) return;
     focusIntent.current = null;
-    revealDetail(detailRef.current, listRef.current);
+    revealDetail(detailRef.current);
     h.focus({ preventScroll: true });
   }, []);
 
   /** 详情已经在页面上就马上滚；窄屏还在列表那一栏时，等详情渲染出来再滚 */
   const toDetail = () => {
-    if (detailRef.current) revealDetail(detailRef.current, listRef.current);
+    if (detailRef.current) revealDetail(detailRef.current);
     else afterSwap.current = "detail";
   };
   const toList = (row: string | null) => {
@@ -116,7 +114,7 @@ export function ReviewTab({ tz }: { tz: string }) {
 
   const pick = (id: string) => {
     if (id === selected) {
-      revealDetail(detailRef.current, listRef.current);
+      revealDetail(detailRef.current);
       document.getElementById(sampleTitleId(id))?.focus({ preventScroll: true });
       return;
     }
@@ -148,36 +146,33 @@ export function ReviewTab({ tz }: { tz: string }) {
     toList(selected);
   };
 
-  const switchList = (patch: Record<string, string | null>) => {
-    listScrollRef.current?.scrollTo({ top: 0 });
-    update({ ...patch, sample: null });
-  };
+  const switchList = (patch: Record<string, string | null>) => update({ ...patch, sample: null });
 
   return (
-    <div ref={fillHeightRef} className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-4", (selected || hasItems) && "lg:grid-cols-[20rem_minmax(0,1fr)]")}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-4", (selected || hasItems) && "lg:grid-cols-[20rem_minmax(0,1fr)]")}>
       {showList && (
         <section
           ref={listRef}
           tabIndex={-1}
           aria-labelledby={titleId}
-          className={cn(SURFACE, "focus-ring flex min-w-0 scroll-mt-4 flex-col lg:sticky lg:top-0 lg:max-h-(--fill-h)")}
+          className={cn(SURFACE, "focus-ring flex min-w-0 scroll-mt-4 flex-col")}
         >
-          <div className="grid shrink-0 gap-3 p-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] md:p-4 md:pb-3">
+          {/* 表头吸在页面滚动区顶上：列表滚走时标题、时间范围和待复核 / 已复核一直在 */}
+          <div className="sticky top-0 z-10 grid shrink-0 gap-3 rounded-t-(--semantic-radius-lg) bg-card p-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] md:p-4 md:pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={titleId} className="flex items-center gap-2 text-base font-semibold">
-                <IconChip icon={ClipboardListIcon} hue="green" />
+              <h2 id={titleId} className="text-base font-semibold">
                 抽到的会话
               </h2>
               <WeeksToggle weeks={weeks} onChange={(w) => switchList({ weeks: w === 1 ? null : String(w) })} />
             </div>
             <ToggleGroup
               type="single"
+              variant="segment"
               size="sm"
-              spacing={1}
               value={view}
               onValueChange={(v) => v && switchList({ view: v === "todo" ? null : v })}
               aria-label="待复核或已复核"
-              className="w-full rounded-md bg-background p-0.5"
+              className="w-full"
             >
               <ToggleGroupItem value="todo" className={cn(SEGMENT, TOUCH_TOGGLE)}>
                 待复核{list.data && <span className={SEGMENT_COUNT}>{list.data.counts.todo}</span>}
@@ -186,9 +181,10 @@ export function ReviewTab({ tz }: { tz: string }) {
                 已复核{list.data && <span className={SEGMENT_COUNT}>{list.data.counts.done}</span>}
               </ToggleGroupItem>
             </ToggleGroup>
+            <FocusLegend items={items} />
           </div>
           {/* 列表铺在比面板低一档的底上，四周留出的空隙容得下选中行的投影；空态、错误态再缩进一档，左缘对齐上面的标题 */}
-          <div ref={listScrollRef} className="scroll-y min-h-0 flex-1 rounded-b-(--semantic-radius-lg) bg-background p-1 md:p-2">
+          <div ref={listScrollRef} className="rounded-b-(--semantic-radius-lg) bg-background p-1 md:p-2">
             {list.isError && !list.data ? (
               <div className="px-2">
                 <ErrorState error={list.error} onRetry={() => list.refetch()} />
@@ -225,7 +221,7 @@ export function ReviewTab({ tz }: { tz: string }) {
       )}
 
       {selected && (
-        <div ref={detailRef} className="grid min-w-0 scroll-mt-4 gap-2">
+        <div ref={detailRef} className="grid min-w-0 scroll-mt-4 gap-2 lg:sticky lg:top-0">
           {narrow && (
             <Button type="button" variant="ghost" size="sm" className="justify-self-start pointer-coarse:min-h-11" onClick={backToList}>
               <ArrowLeftIcon aria-hidden />
@@ -239,15 +235,13 @@ export function ReviewTab({ tz }: { tz: string }) {
   );
 }
 
-// 待复核 / 已复核：一条浅底轨道，当前那一段是面板底加卡片投影；强制配色下底色和投影都没了，改用系统高亮色描边
-const SEGMENT =
-  "flex-1 rounded-sm text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-field forced-colors:data-[state=on]:not-focus-visible:outline-2 forced-colors:data-[state=on]:not-focus-visible:-outline-offset-2 forced-colors:data-[state=on]:not-focus-visible:outline-[Highlight]";
+const SEGMENT = "flex-1";
 const SEGMENT_COUNT = "text-xs font-normal text-muted-foreground tabular-nums";
 
 // 一行两列：头像一列，文字一列。选中的一行是面板底浮起来，加一圈模块色细线，细线画在行内，前后行不动；
 // 强制配色下底色、投影和细线都没了，改用系统高亮色描边
 const ROW =
-  "state-layer focus-ring grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 rounded-md px-2 py-2.5 text-left [--focus-ring-offset:-2px] aria-current:bg-card aria-current:shadow-(--aui-shadow-card) aria-current:inset-ring aria-current:inset-ring-(--nav-ink)/60 forced-colors:aria-current:not-focus-visible:outline-2 forced-colors:aria-current:not-focus-visible:-outline-offset-2 forced-colors:aria-current:not-focus-visible:outline-[Highlight]";
+  "state-layer focus-ring grid w-full scroll-mt-32 scroll-mb-10 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 rounded-md px-2 py-2.5 text-left [--focus-ring-offset:-2px] aria-current:bg-card aria-current:shadow-(--aui-shadow-card) aria-current:inset-ring aria-current:inset-ring-(--nav-ink)/60 forced-colors:aria-current:not-focus-visible:outline-2 forced-colors:aria-current:not-focus-visible:-outline-offset-2 forced-colors:aria-current:not-focus-visible:outline-[Highlight]";
 
 function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz: string; current: boolean; onPick: () => void }) {
   const ShopIcon = item.shop.platform === "shopee" ? ShoppingBagIcon : Music2Icon;
@@ -262,7 +256,10 @@ function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz:
       {/* 头像是按买家名取的色块和首字，名字就在右边，读屏不重复读；上下各收 2px，行高仍由名字那一行定 */}
       <Avatar name={item.buyerName} size={24} aria-hidden className="-my-0.5 self-center" />
       <span className="flex min-w-0 items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-medium">{item.buyerName}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate text-sm font-medium">{item.buyerName}</span>
+          {item.source === "focus" && <FocusMark reason={item.focusReason} />}
+        </span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{inTz(item.segmentEndedAt, tz, "MM-dd HH:mm")}</span>
       </span>
       {/* 客服和店铺排在一行里，店铺前有平台图形，写不下就截断，全名在详情头部。只有一枚状态时跟在这行末尾，放不下时整组状态另起一行，一枚一枚折 */}
@@ -275,13 +272,43 @@ function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz:
           </span>
         </span>
         <span className="flex max-w-full min-w-0 flex-wrap gap-1">
-          <SourceTag item={item} />
           {item.ruleHits > 0 && <Tag tone="error">平台规则命中 {item.ruleHits}</Tag>}
           <FactTag status={item.fact.status} verdict={item.fact.verdict} confidence={item.fact.confidence} />
           {item.review && <ReviewTags review={item.review} />}
         </span>
       </span>
     </button>
+  );
+}
+
+/** 重点抽查的行内记号：名字后一个警示色小图形。原因在列表顶上写一次、详情头部写全，不在每一行重复一枚标签 */
+function FocusMark({ reason }: { reason: QualitySampleItem["focusReason"] }) {
+  const text = `重点抽查${reason ? ` · ${FOCUS_REASON_LABEL[reason]}` : ""}`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span role="img" aria-label={text} className="inline-flex shrink-0 text-(--console-text-warning)">
+          <CrosshairIcon aria-hidden className="size-3.5" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** 列表顶上的一行：这批里有几段是重点抽查、各是什么原因 */
+function FocusLegend({ items }: { items: QualitySampleItem[] }) {
+  const focus = items.filter((it) => it.source === "focus");
+  if (focus.length === 0) return null;
+  const byReason = new Map<string, number>();
+  for (const it of focus) if (it.focusReason) byReason.set(FOCUS_REASON_LABEL[it.focusReason], (byReason.get(FOCUS_REASON_LABEL[it.focusReason]) ?? 0) + 1);
+  return (
+    <p className="type-note flex items-start gap-1.5 tabular-nums">
+      <CrosshairIcon aria-hidden className="mt-0.75 size-3.5 shrink-0 text-(--console-text-warning)" />
+      <span className="min-w-0 text-pretty">
+        重点抽查 {focus.length} 段{byReason.size > 0 && `：${[...byReason].map(([name, n]) => `${name} ${n}`).join("、")}`}
+      </span>
+    </p>
   );
 }
 
