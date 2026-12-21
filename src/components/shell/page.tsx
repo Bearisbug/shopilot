@@ -1,7 +1,7 @@
 "use client";
 
 import { PageActionSlot } from "./app-shell";
-import { CircleAlertIcon, InfoIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, CircleAlertIcon, InfoIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 import type { Me } from "@/contracts/auth";
@@ -34,6 +34,24 @@ export function PageScroll({ children, className, scrollLabel }: { children: Rea
     for (const child of el.children) ro.observe(child);
     return () => ro.disconnect();
   }, [scrollLabel]);
+  // 吸顶页头（PageHeader sticky）的高度写进 --sticky-top：下面吸顶的表头停在它的下沿
+  useEffect(() => {
+    const el = ref.current;
+    const head = el?.querySelector<HTMLElement>("[data-sticky-head]");
+    if (!el || !head) return;
+    const update = () => el.style.setProperty("--sticky-top", `${head.offsetHeight}px`);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(head);
+    // 滚动过以后页头下沿才出渐隐：停在顶上时它不盖住下面第一块内容的上边
+    const onScroll = () => head.toggleAttribute("data-stuck", el.scrollTop > 0);
+    onScroll();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", onScroll);
+    };
+  }, []);
   const region = !!scrollLabel && overflows;
   return (
     <div
@@ -56,11 +74,27 @@ export function PageScroll({ children, className, scrollLabel }: { children: Rea
 /**
  * 页头：标题行和按钮同高（36px），右侧操作对着标题行居中，说明另起一行；有没有说明和操作，标题的位置都不变。
  * 说明传空格时照样占一行，数据到了不把下面的内容往下推。RouteSkeleton 照这里的高度占位，改行高时两处一起改。
+ * back：子页面回上一级的入口，是标题上方的一行小字，标题和下面的内容仍在同一条左边线上。
+ * sticky：长列表页的页头吸在主滚动顶上，滚动后下沿出一段渐隐，滚上来的内容不被一条硬边切开；它的高度由 PageScroll 写进 --sticky-top。
  */
-export function PageHeader({ title, facts, children, className }: { title: string; facts?: React.ReactNode; children?: React.ReactNode; className?: string }) {
+export function PageHeader({ title, facts, children, className, sticky, back }: { title: string; facts?: React.ReactNode; children?: React.ReactNode; className?: string; sticky?: boolean; back?: { href: string; label: string } }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-x-group gap-y-item pb-3 md:pb-group", className)}>
+    <div
+      data-sticky-head={sticky || undefined}
+      className={cn(
+        "flex flex-wrap items-start justify-between gap-x-group gap-y-item pb-3 md:pb-group",
+        // 底色左右各悬出 8px（before）：下面滚过去的面板，边上的投影不从页头两侧露出来；页头自己的盒子仍在内容列里
+        sticky && "sticky top-0 z-10 bg-background before:pointer-events-none before:absolute before:inset-y-0 before:-inset-x-2 before:-z-10 before:bg-background after:pointer-events-none after:absolute after:-inset-x-2 after:top-full after:h-3 after:bg-linear-to-b after:from-background after:to-transparent after:opacity-0 data-stuck:after:opacity-100",
+        className,
+      )}
+    >
       <div className="min-w-0">
+        {back && (
+          <Link href={back.href} className="state-layer focus-ring -ml-1.5 inline-flex h-7 items-center gap-1 rounded-md pr-2 pl-1 text-[13px] text-muted-foreground max-md:h-11">
+            <ArrowLeftIcon aria-hidden className="size-3.5" />
+            {back.label}
+          </Link>
+        )}
         <h1 className="type-page-title flex min-h-9 items-center">{title}</h1>
         {facts && <p className="min-h-4 text-xs text-balance text-muted-foreground tabular-nums md:mt-0.5 md:min-h-5 md:text-sm">{facts}</p>}
       </div>
@@ -277,7 +311,7 @@ export function LoadingRows({ rows = 6 }: { rows?: number }) {
  * aside 是接待设置的分组导航，宽屏竖排在左（列宽与 reception-frame 相同），窄屏在页头下横排，
  * 五枚等分这一行、每枚最宽 7rem，高度不随宽度变。
  * settings 是商户设置：整块收进和 settings-frame 相同的居中限宽区域，页头下是同一套两栏网格，换成设置页时标题、分组导航和内容的左缘都不动（TC-SET-020）；
- * 六枚导航占位和真实导航项同高，lg 起竖排在左侧 200px 列，窄屏在页头下横排、六等分这一行。限宽和列宽改动时与 settings-frame 一起改。
+ * 六枚导航占位和真实导航项同高，lg 起竖排在左侧 200px 列；窄屏是页头下一个下拉框高的占位。限宽和列宽改动时与 settings-frame 一起改。
  */
 export function RouteSkeleton({ aside = false, settings = false }: { aside?: boolean; settings?: boolean }) {
   const bar = "animate-none bg-muted motion-safe:animate-pulse";
@@ -291,8 +325,9 @@ export function RouteSkeleton({ aside = false, settings = false }: { aside?: boo
             <Skeleton className={cn(bar, "h-4 w-64 max-w-full md:mt-0.5 md:h-5")} />
           </div>
           {settings ? (
-            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-6" aria-hidden>
-              <div className="flex min-w-0 gap-1 lg:flex-col">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,48rem)] lg:gap-x-6" aria-hidden>
+              <Skeleton className={cn(bar, "h-11 w-full lg:hidden")} />
+              <div className="hidden min-w-0 flex-col gap-1 lg:flex">
                 {Array.from({ length: 6 }, (_, i) => (
                   <Skeleton key={i} className={cn(bar, "h-10 w-full min-w-0")} />
                 ))}

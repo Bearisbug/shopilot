@@ -120,7 +120,7 @@ function RulesEditor({ saved }: { saved: NotificationRuleRow[] }) {
       </PageActions>
       <CardContent className="text-sm">
         {/* 两列开关各占等宽的一列，表头是小号的列名，和开关上下对齐 */}
-        <Table>
+        <Table stickyHead>
           <TableHeader>
             <TableRow>
               <TableHead className="h-9 pl-0 text-xs font-medium">事件</TableHead>

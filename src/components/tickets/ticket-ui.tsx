@@ -36,7 +36,7 @@ export const STATUS_TONE: Record<TicketStatus, string> = {
   void: "bg-muted text-muted-foreground",
 };
 /** 状态标签的字色：标签不带底色，排在行首或表格列里时字和左边线对齐 */
-const STATUS_INK: Record<TicketStatus, string> = {
+export const STATUS_INK: Record<TicketStatus, string> = {
   open: "text-(--semantic-color-dashboard-blue-text)",
   in_progress: "text-(--semantic-color-dashboard-teal-text)",
   waiting: "text-(--semantic-color-dashboard-amber-text)",

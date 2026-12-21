@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Me } from "@/contracts/auth";
 import { OPEN_TICKET_STATUSES, STATUS_LABEL, TICKET_STATUSES, TICKET_TYPES, TYPE_LABEL, statusText, type TicketItem, type TicketList, type TicketStatus, type TicketType } from "@/contracts/tickets";
-import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ListTools, filterClass } from "@/components/orders/list-controls";
 import { EmptyState, ErrorState, LoadingRows, PageScroll, PanelHeader, SkeletonFade } from "@/components/shell/page";
@@ -50,7 +49,7 @@ export function TicketsClient({ me }: { me: Me }) {
   return (
     <PageScroll>
       <TicketsFrame stats={first?.stats} loading={!first && !list.isError}>
-        <section aria-label="工单列表" className="@container mt-3 min-w-0 overflow-hidden rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
+        <section aria-label="工单列表" className="@container mt-3 min-w-0 overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
           <ListTools
             active={active}
             clear={filtered && (!first || items.length > 0) ? clear : undefined}
@@ -198,7 +197,7 @@ function UpdatedAt({ iso, tz, now }: { iso: string; tz: string; now: number }) {
 function TicketTable({ items, now, tz }: { items: TicketItem[]; now: number; tz: string }) {
   const router = useRouter();
   return (
-    <Table className="@max-2xl:block">
+    <Table stickyHead className="@max-2xl:block">
       <TableHeader className="@max-2xl:hidden [&_th]:h-9 [&_th]:text-xs [&_th]:font-medium">
         <TableRow>
           <TableHead className="w-36 pl-4">工单</TableHead>
@@ -291,41 +290,37 @@ function SectionEmpty({ title, description }: { title: string; description: stri
   );
 }
 
+const TYPE_FILL = ["bg-(--viz-1)", "bg-(--viz-2)", "bg-(--viz-3)", "bg-(--viz-4)", "bg-(--viz-5)", "bg-(--viz-6)"];
+
 function ByTypeSection({ list }: { list: TicketList }) {
-  const colors = useBrandColors();
-  const groups = TYPE_GROUPS.map((g) => ({ ...g, count: list.byType.filter((b) => g.types.includes(b.type)).reduce((a, b) => a + b.count, 0) }));
+  const groups = TYPE_GROUPS.map((g, i) => ({ ...g, slot: i, count: list.byType.filter((b) => g.types.includes(b.type)).reduce((a, b) => a + b.count, 0) }));
   const total = groups.reduce((a, g) => a + g.count, 0);
+  const shown = groups.filter((g) => g.count > 0);
+  const none = groups.filter((g) => g.count === 0);
   return (
     <section className="min-w-0 py-5 lg:pr-6">
       <PanelHeader title="按类型" description={`未结 ${total} 张`} hint="退货退款、取消申请、物流异常由平台事件建单" />
       {total === 0 ? (
         <SectionEmpty title="没有未结工单" description="有未结工单时，这里按类型显示分布。" />
       ) : (
-        <div className="grid grid-cols-1 items-center gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_200px]">
-          <ul className="flex flex-col gap-2.5 sm:order-1">
-            {groups.map((g, i) => (
-              <li key={g.label} className={cn("flex items-center gap-2 text-sm", g.count === 0 && "text-muted-foreground")}>
-                <span className="size-2.5 shrink-0 rounded-full" style={{ background: colors?.series[i] }} aria-hidden="true" />
+        <div className="border-t border-border pt-4">
+          {/* 一条细的分段条：各段宽度按张数，段间 2px 缝；颜色跟着类型走（按 TYPE_GROUPS 的顺序取色），没有工单的类型不占段 */}
+          <div role="img" aria-label={`未结工单按类型：${shown.map((g) => `${g.label} ${g.count} 张`).join("，")}`} className="flex h-2 gap-0.5">
+            {shown.map((g) => (
+              <span key={g.label} className={cn("h-full min-w-1 rounded-full", TYPE_FILL[g.slot])} style={{ width: `${(g.count / total) * 100}%` }} />
+            ))}
+          </div>
+          <ul className="mt-4 flex max-w-md flex-col gap-2">
+            {shown.map((g) => (
+              <li key={g.label} className="flex items-center gap-2 text-sm">
+                <span className={cn("size-2.5 shrink-0 rounded-[3px]", TYPE_FILL[g.slot])} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{g.label}</span>
                 <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{Math.round((g.count / total) * 100)}%</span>
                 <span className="w-8 text-right font-medium tabular-nums">{g.count}</span>
               </li>
             ))}
           </ul>
-          {colors && (
-            <div className="sm:order-2">
-              <BrandChart
-                type="doughnut"
-                height={200}
-                label={`未结工单按类型：${groups.map((g) => `${g.label} ${g.count}`).join("，")}`}
-                data={{
-                  labels: groups.map((g) => g.label),
-                  datasets: [{ data: groups.map((g) => g.count), backgroundColor: groups.map((_, i) => (i === 0 ? stripes(colors.series[0], colors.surface) : colors.series[i])), borderWidth: 0 }],
-                }}
-                options={{ cutout: "45%" }}
-              />
-            </div>
-          )}
+          {none.length > 0 && <p className="mt-3 type-note text-pretty">没有未结的：{none.map((g) => g.label).join("、")}</p>}
         </div>
       )}
     </section>

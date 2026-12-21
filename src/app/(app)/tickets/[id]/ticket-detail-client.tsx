@@ -106,8 +106,8 @@ const SECTION = "min-w-0 p-4 md:p-5";
 const ASIDE = "lg:col-start-2 lg:row-span-2 lg:row-start-1";
 /** 手机上按钮和链接的点按高度 */
 const TOUCH = "max-md:min-h-11";
-/** 操作区的动作按钮：同一行里等分宽度，放不下就整个换行独占一行，右栏与单列下都不留半行空白 */
-const ACTION_BTN = cn(TOUCH, "grow basis-0");
+/** 操作区的动作按钮：一个一行、同宽，主操作排最上 */
+const ACTION_BTN = cn(TOUCH, "w-full");
 /** 字段名与进度卡属性块的标签（Prop）共用说明文字一档，两张卡的标签对得上 */
 const FIELD_LABEL = "type-note";
 
@@ -161,11 +161,8 @@ export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
   const facts = <Facts items={[t.buyerName, `${PLATFORM_NAME[t.shop.platform]} ${t.shop.market}`, t.shop.name, t.externalOrderId && `订单 ${t.externalOrderId}`]} />;
   return (
     <PageScroll>
-      <PageHeader title={`${t.number} · ${TYPE_LABEL[t.type]}`} facts={facts}>
+      <PageHeader title={`${t.number} · ${TYPE_LABEL[t.type]}`} facts={facts} back={{ href: listHref, label: "返回列表" }}>
         <ForwardButton d={d} />
-        <Button asChild variant="ghost" size="sm" className={TOUCH}>
-          <Link href={listHref}>返回列表</Link>
-        </Button>
       </PageHeader>
       <div className={LAYOUT}>
         <ProgressPanel d={d} />
@@ -760,7 +757,7 @@ function ActionsPanel({ d, me, tz }: { d: TicketDetail; me: Me; tz: string }) {
         </div>
         {(actions.length > 0 || showVoid) && (
           <div className="flex flex-col gap-3 border-t border-border pt-4">
-            {actions.length > 0 && <div className="flex flex-wrap gap-2">{actions}</div>}
+            {actions.length > 0 && <div className="flex flex-col gap-2">{actions}</div>}
             {/* 置灰按钮的原因在触屏上悬停不出来，这里写成一行常驻说明 */}
             {platformOpen && (as || t.orderId) && <p className="text-xs text-balance text-muted-foreground">{PLATFORM_HINT}</p>}
             {showVoid && (

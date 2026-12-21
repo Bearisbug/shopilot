@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
-import { AlertTriangleIcon, FilePlusIcon, PackageIcon, PackageXIcon, RefreshCwIcon, SearchIcon, ShoppingBagIcon, TruckIcon, Undo2Icon, XCircleIcon } from "lucide-react";
+import { AlertTriangleIcon, FilePlusIcon, PackageXIcon, RefreshCwIcon, SearchIcon, Undo2Icon, XCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
@@ -162,7 +162,7 @@ export function OrdersClient({ me }: { me: Me }) {
       <PageHeader
         title="订单与开票"
         facts={head ? <Facts items={[`${head.syncState.length} 家店`, lastSync ? `${relative(lastSync)}同步` : "尚未同步"]} /> : " "}
-        className="sticky top-0 z-10 bg-background pb-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-background after:to-transparent"
+        sticky
       />
 
       <div className="flex flex-col">
@@ -174,15 +174,13 @@ export function OrdersClient({ me }: { me: Me }) {
             figures={[
               {
                 label: "待发货",
-                icon: PackageIcon,
                 value: stats?.toShip,
                 note: stats?.toShipDueToday ? `其中 ${stats.toShipDueToday} 单今天到发货时限` : "今天没有到发货时限的订单",
                 tone: stats?.toShipDueToday ? "warn" : undefined,
               },
-              { label: "运输中", icon: TruckIcon, value: stats?.shipped, note: "两个平台合计" },
+              { label: "运输中", value: stats?.shipped, note: "两个平台合计" },
               {
                 label: "售后待处理",
-                icon: Undo2Icon,
                 value: head ? pending.length : undefined,
                 href: "/tickets",
                 linkLabel: "查看工单",
@@ -191,7 +189,6 @@ export function OrdersClient({ me }: { me: Me }) {
               },
               {
                 label: "今日新订单",
-                icon: ShoppingBagIcon,
                 value: stats?.newToday,
                 note: stats && `Shopee ${stats.newTodayByPlatform.shopee} · TikTok ${stats.newTodayByPlatform.tiktok}`,
               },
@@ -225,7 +222,7 @@ export function OrdersClient({ me }: { me: Me }) {
           </div>
         )}
 
-        <section aria-labelledby="orders-list-title" className="@container mt-3 min-w-0 overflow-hidden rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
+        <section aria-labelledby="orders-list-title" className="@container mt-3 min-w-0 overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
           <h2 id="orders-list-title" className="sr-only">
             订单
           </h2>
@@ -307,7 +304,7 @@ export function OrdersClient({ me }: { me: Me }) {
             <>
               {/* 容器不足 42rem 时每张订单排成两列的卡片行；够宽后是表格，商品与更新时间两列到 64rem 才单独成列。
                   买家、商品两列按比例分掉剩余宽度并截断，其余列按内容定宽，表格不会比容器宽 */}
-              <Table className="@max-2xl:block">
+              <Table stickyHead className="@max-2xl:block">
                 <TableHeader className="@max-2xl:hidden [&_th]:h-9 [&_th]:text-xs [&_th]:font-medium">
                   <TableRow>
                     <TableHead className="pl-4">订单</TableHead>

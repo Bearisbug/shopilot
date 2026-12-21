@@ -141,7 +141,7 @@ export function AuditClient({ me }: { me: Me }) {
           />
         ) : (
           <>
-            <Table scrollLabel="审计日志">
+            <Table stickyHead scrollLabel="审计日志">
               <TableHeader>
                 <TableRow>
                   {/* 手机上时间列只占时间本身的宽度，其余都给「操作」列 */}
