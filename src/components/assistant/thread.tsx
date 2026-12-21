@@ -4,6 +4,7 @@
 // 回答下面是复制、有用、没用，最新一条回答下面是追问建议。贴底跟随只认用户往上滚来关闭（INT-024）。
 import { ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, CornerDownRightIcon, FileTextIcon, RotateCcwIcon, SearchIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SymbolLine } from "@/components/brand/logo";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { Markdown } from "./markdown";
@@ -144,7 +145,7 @@ function Actions({ m, onRate }: { m: UiMessage; onRate: (f: "up" | "down" | null
 function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage; newest: boolean; question: string | null; onAsk: (q: string) => void; onRate: (f: "up" | "down" | null) => void; onRetry: (q: string) => void }) {
   const live = m.status === "streaming" || m.status === "stopping";
   return (
-    <div className="grid min-w-0 gap-2 text-sm leading-[1.6]" aria-busy={live || undefined}>
+    <div className="grid min-w-0 flex-1 gap-2 text-sm leading-[1.6]" aria-busy={live || undefined}>
       <Tools tools={m.tools} live={live} />
       {m.text ? (
         <div className={cn(m.status === "failed" && "text-(--semantic-color-feedback-warning)")}>
@@ -232,7 +233,10 @@ export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessa
                 {m.page && <PageRead page={m.page} />}
               </li>
             ) : (
-              <li key={m.id}>
+              <li key={m.id} className="flex gap-2.5">
+                <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-muted text-foreground">
+                  <SymbolLine className="size-4" />
+                </span>
                 <Answer
                   m={m}
                   newest={m.id === lastAnswer}

@@ -7,11 +7,12 @@
 // - 窗口打开或被点到时压上一层不困焦点的 FocusScope，下面对话框的焦点陷阱暂停，输入框才打得进字；
 // - 滚轮与触摸滑动不往外冒，对话框的滚动锁不拦窗口里的滚动；Esc 在窗口里只收起助手（overlay-lifecycle）。
 // 按钮的位置见 placement.ts。
-import { ChevronDownIcon, HistoryIcon, SparklesIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, HistoryIcon, SquarePenIcon, XIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DismissableLayer, FocusScope } from "radix-ui/internal";
 import { toast } from "sonner";
+import { SymbolLine } from "@/components/brand/logo";
 import { useTour } from "@/components/guide/tour-store";
 import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
@@ -201,7 +202,7 @@ export function Assistant() {
             "active:scale-95",
           )}
         >
-          <SparklesIcon aria-hidden className={cn("col-start-1 row-start-1 size-5 transition-[opacity,rotate,scale] duration-(--semantic-motion-duration-base)", open && "rotate-90 scale-60 opacity-0")} />
+          <SymbolLine className={cn("col-start-1 row-start-1 size-5 transition-[opacity,rotate,scale] duration-(--semantic-motion-duration-base)", open && "rotate-90 scale-60 opacity-0")} />
           <XIcon aria-hidden className={cn("col-start-1 row-start-1 size-5 transition-[opacity,rotate,scale] duration-(--semantic-motion-duration-base)", !open && "-rotate-90 scale-60 opacity-0")} />
         </button>
         <div
@@ -246,7 +247,10 @@ export function Assistant() {
             >
               <HistoryIcon aria-hidden className="size-4.5" />
             </button>
-            <h2 className="min-w-0 flex-1 truncate px-1 text-[0.9375rem] font-semibold">{history ? "历史对话" : (a.title ?? "助手")}</h2>
+            <h2 className="flex min-w-0 flex-1 items-center gap-2 px-1 text-[0.9375rem] font-semibold">
+              {!history && <SymbolLine className="size-5 shrink-0 text-primary" />}
+              <span className="truncate">{history ? "历史对话" : (a.title ?? "助手")}</span>
+            </h2>
             <button
               type="button"
               aria-label="新对话"
