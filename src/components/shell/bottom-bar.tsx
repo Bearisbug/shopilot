@@ -275,7 +275,8 @@ function ModuleLink({ mod, active, iconOnly, compact, short, warm }: { mod: NavM
       aria-current={active && !mod.groups.length ? "page" : undefined}
       aria-label={withCount(mod.label, active ? undefined : mod.badge)}
       style={navTone(mod.id)}
-      className={cn(TOOL, !iconOnly && "w-auto gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap", active ? "font-semibold text-foreground" : "text-muted-foreground")}
+      // 当前模块的底色和边线画在外层那一块上；链接自己不再叠悬停层，否则两块圆角矩形对不齐
+      className={cn(TOOL, !iconOnly && "w-auto gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap", active ? "font-semibold text-foreground after:hidden" : "text-muted-foreground")}
     >
       <Icon className="nav-glyph size-5 shrink-0" />
       {!iconOnly && (mod.id === "orders" ? "订单" : mod.label)}
@@ -285,7 +286,7 @@ function ModuleLink({ mod, active, iconOnly, compact, short, warm }: { mod: NavM
     </Link>
   );
   if (active) return (
-    <div style={navTone(mod.id)} className="nav-current flex min-w-0 items-center gap-0.5 rounded-md border border-(--nav-strong) bg-(--nav-soft) pr-1">
+    <div style={navTone(mod.id)} className={cn("nav-current flex min-w-0 items-center gap-0.5 rounded-md bg-(--nav-soft) inset-ring inset-ring-(--nav-strong) forced-colors:outline", mod.groups.length > 0 && "pr-1")}>
       {link}
       {mod.groups.length > 0 && <GroupLinks mod={mod} compact={compact} short={short} />}
     </div>

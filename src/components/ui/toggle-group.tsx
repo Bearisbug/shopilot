@@ -47,6 +47,8 @@ function ToggleGroup({
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
         "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch",
+        // 分段控件：一条浅轨把几段收成一件；放不下时轨道自己横向滑，不换行、不撑宽页面
+        "data-[variant=segment]:max-w-full data-[variant=segment]:gap-0.5 data-[variant=segment]:overflow-x-auto data-[variant=segment]:rounded-md data-[variant=segment]:bg-(--seg-track) data-[variant=segment]:p-0.5 data-[variant=segment]:[scrollbar-width:none]",
         className
       )}
       {...props}

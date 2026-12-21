@@ -32,6 +32,8 @@
   /* 分隔由弱到强四级：留白（上面的间距）→ 分割线 line → 底色 well → 外框 frame。
      一块区域只用一种；外框只给能单独操作的对象（输入框、可选可拖的卡片、文件、浮层），不许框里套框 */
   --color-line: var(--border);
+  /* 表格行与行之间的线：比分割线再淡一半，行多时不成栅栏 */
+  --color-line-faint: color-mix(in srgb, var(--border) 55%, transparent);
   --color-well: var(--muted);
   --color-frame: var(--aui-border-strong);
 }
@@ -70,6 +72,26 @@
   color: var(--color-muted-foreground);
 }
 
+/* 能点开解释的指标名（口径）：一条细点线，离字 5px，平时很淡，悬停或聚焦才显出来 */
+@utility hint-underline {
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 5px;
+  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+  &:hover, &:focus-visible {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* 句子里能点的数字或短语：一条很淡的实线，悬停或聚焦才显出来。表格里的名称不用它，整行可点 */
+@utility link-underline {
+  text-decoration: underline solid 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+  &:hover, &:focus-visible {
+    text-decoration-color: currentColor;
+  }
+}
+
 /* 等距内缩的圆角（r = R − p）：rounded-nest-1 是外层圆角减 4px（--spacing(1)），外层默认面板、浮层的 10px，
    外层是输入框（7px）时在外层写 [--nest-outer:var(--radius-md)]。不小于 inner-min 4px */
 @utility rounded-nest-* {
@@ -104,20 +126,22 @@
   --nav-strong: var(--semantic-color-dashboard-blue-strong);
 }
 
+/* 分段控件（ToggleGroup variant="segment"）：一条浅轨上浮起当前一段。暗色下轨道比画布亮一档、当前段再亮一档 */
+:root {
+  --seg-track: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --seg-thumb: var(--card);
+}
+.dark {
+  --seg-track: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --seg-thumb: color-mix(in srgb, var(--foreground) 13%, transparent);
+}
+
 .nav-glyph { color: var(--nav-ink); }
 /* 仅为闭合轮廓补浅色。折线、文字线与刻度保留描边。 */
 .nav-glyph :is(rect, circle, path[d$="z" i]) { fill: var(--nav-fill, var(--nav-soft)); }
 :is([aria-current], .nav-current) .nav-glyph { --nav-fill: var(--nav-strong); }
 
-/* 手机入口和搜索的当前位置，强制配色下仍能辨识。::after 留给悬停和按压态。 */
-.nav-tab[aria-current]::before {
-  content: "";
-  position: absolute;
-  inset-inline: calc(50% - 0.75rem);
-  bottom: 0;
-  border-bottom: 2px solid var(--nav-ink);
-}
-
+/* 手机入口和搜索的当前位置只有一层底色；强制配色下底色不显示，改画一圈轮廓 */
 @media (forced-colors: active) {
   .nav-focus [aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
@@ -201,6 +225,10 @@
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--semantic-color-border-control) transparent;
+}
+/* 页面主滚动（PageScroll）：滚动条槽位左右各留一条，内容区左右边距相等 */
+.scroll-y.scroll-page {
+  scrollbar-gutter: stable both-edges;
 }
 /* 导航类容器（RESP-016）：隐藏滚动条视觉、保留滚动 */
 .scroll-nav {

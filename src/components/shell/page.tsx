@@ -14,8 +14,9 @@ import { ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 /**
- * 内容区自身滚动（RESP-007：滚动根槽位恒定）；负右边距与外壳主区的左右内边距（px-3 md:px-6）一致，滚动条贴视口右边。
- * 左边多让 4px：面板带投影，贴左边的面板投影不被滚动容器裁掉（VIS-022）；内容的左缘和宽度不变。
+ * 内容区自身滚动（RESP-007：滚动根槽位恒定）；左右负边距与外壳主区的内边距（px-3 md:px-6）一致，滚动容器铺满视口宽，滚动条贴视口右边。
+ * 滚动条槽位左右各留一条（both-edges），再加同样的内边距：内容区左右边距永远相等，任何卡片、表格、横条都不贴边、不出内容区；
+ * 面板的投影落在内边距里，不被滚动容器裁掉（VIS-022）。
  * scrollLabel：页面可能没有任何链接、按钮等可聚焦内容时传。内容超出一屏时容器自己进 Tab 序列并带这个名字，
  * 键盘聚焦后用方向键、翻页键滚动（A11Y-018）；放得下时不占 Tab 停靠点。溢出只跟着挂载时已有的直接子元素的尺寸重算，
  * 传 scrollLabel 的页面要让直接子元素保持是同一批节点，会变的内容放在它们里面。
@@ -41,7 +42,7 @@ export function PageScroll({ children, className, scrollLabel }: { children: Rea
       aria-label={region ? scrollLabel : undefined}
       tabIndex={region ? 0 : undefined}
       className={cn(
-        "scroll-y -mr-3 -ml-1 min-h-0 flex-1 pr-3 pb-8 pl-1 md:-mr-6 md:pr-6",
+        "scroll-y scroll-page -mx-3 min-h-0 flex-1 px-3 pb-8 md:-mx-6 md:px-4",
         // 容器贴着视口右边和底栏，焦点环内缩才不被外壳裁掉
         region && "focus-ring focus-visible:-outline-offset-2",
         className,

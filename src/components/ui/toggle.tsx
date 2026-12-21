@@ -12,6 +12,9 @@ const toggleVariants = cva(
       variant: {
         default: "bg-transparent",
         outline: "border border-input bg-transparent",
+        // 分段控件的一段：轨道由 ToggleGroup 画，当前段浮起（globals.css 的 --seg-track、--seg-thumb）
+        segment:
+          "rounded-[5px] bg-transparent text-muted-foreground aria-pressed:bg-(--seg-thumb) aria-pressed:text-foreground aria-pressed:shadow-field data-[state=on]:bg-(--seg-thumb) data-[state=on]:text-foreground data-[state=on]:shadow-field forced-colors:data-[state=on]:outline-2 forced-colors:data-[state=on]:-outline-offset-2 forced-colors:data-[state=on]:outline-[Highlight]",
       },
       size: {
         default:
