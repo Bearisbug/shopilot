@@ -43,8 +43,8 @@ function prevNote(g: VocSceneGroup) {
 /** 所有类目都用 0 至 100% 的同一刻度。读屏从对应文字获取数值。 */
 export function CompareBar({ value, base }: { value: number; base: number | null }) {
   return (
-    <span aria-hidden="true" className="relative block h-1.5 min-w-12 rounded-full bg-muted">
-      <span className="block h-full rounded-full bg-(--semantic-color-dashboard-pink-solid)" style={{ width: `${value * 100}%` }} />
+    <span aria-hidden="true" className="relative block h-1.5 min-w-12 rounded-full bg-(--viz-track)">
+      <span className="block h-full rounded-full bg-(--viz-1)" style={{ width: `${value * 100}%` }} />
       {base !== null && <span className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/75" style={{ left: `${base * 100}%` }} />}
     </span>
   );
@@ -68,7 +68,7 @@ export function ScenePanel({ insights, weeks, onScene }: { insights: VocInsights
       >
         {range && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-full bg-(--semantic-color-dashboard-pink-solid)" />本期 {range.current}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-full bg-(--viz-1)" />本期 {range.current}</span>
             <span className="inline-flex items-center gap-1.5"><span aria-hidden className="mx-1 h-3 w-0.5 bg-foreground/75" />上一段 {range.prior}</span>
           </div>
         )}
@@ -113,7 +113,8 @@ function SceneGroup({ g, onPick }: { g: VocSceneGroup; onPick: (r: VocSceneRow) 
                   <span className="font-medium">{share(r.share)}</span>
                 </span>
               </span>
-              {r.share !== null && <CompareBar value={r.share} base={r.prevShare} />}
+              {/* 这个类目只有一个场景时占比必然是 100%，不画一整条满的条 */}
+              {r.share !== null && g.rows.length > 1 && <CompareBar value={r.share} base={r.prevShare} />}
               {r.prevShare !== null ? (
                 <span className="text-xs text-muted-foreground tabular-nums">上一段 {pct(r.prevShare)} · {num(r.prevCount ?? 0)} 段</span>
               ) : g.rows.length > 1 && r !== g.rows.at(-1) ? (

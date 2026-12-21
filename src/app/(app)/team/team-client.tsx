@@ -8,7 +8,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { MemberRow, MembersResponse } from "@/contracts/team";
-import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Facts } from "@/components/common/facts";
 import { TagList } from "@/components/common/overflow-list";
@@ -50,6 +49,43 @@ function useQueryParam(name: string, fallback: string) {
   return [value, set] as const;
 }
 
+/** 按人的处理量：一人一行的横条。条粗 8px，长度按最多的那个人折算；「认领后处理完」和「转交他人」接在同一条上，数字写在条尾 */
+function HandledBars({ people }: { people: MemberRow[] }) {
+  const max = Math.max(1, ...people.map((p) => p.handled.segments));
+  return (
+    <div className="mt-group border-t border-line pt-group">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h3 className="text-[13px] leading-5 font-medium text-muted-foreground">按人</h3>
+        <ul aria-label="图例" className="flex items-center gap-4 text-xs leading-5">
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-[3px] bg-(--viz-1)" />
+            认领后处理完
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-[3px] bg-(--viz-2)" />
+            转交他人
+          </li>
+        </ul>
+      </div>
+      <ul className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 text-sm">
+        {people.map((p) => {
+          const done = Math.max(0, p.handled.segments - p.handled.transferred);
+          return (
+            <li key={p.userId} className="col-span-3 grid grid-cols-subgrid items-center" title={`${p.name}：认领后处理完 ${done} 段，转交他人 ${p.handled.transferred} 段`}>
+              <span className="truncate">{p.name}</span>
+              <span aria-hidden className="flex h-2 gap-0.5">
+                {done > 0 && <span className="h-full min-w-1 rounded-full bg-(--viz-1)" style={{ width: `${(done / max) * 100}%` }} />}
+                {p.handled.transferred > 0 && <span className="h-full min-w-1 rounded-full bg-(--viz-2)" style={{ width: `${(p.handled.transferred / max) * 100}%` }} />}
+              </span>
+              <span className={cn("min-w-6 text-right font-medium tabular-nums", p.handled.segments === 0 && "font-normal text-muted-foreground")}>{p.handled.segments}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function useOpenDialog() {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -68,20 +104,6 @@ function shopsText(m: MemberRow, me: Me) {
   if (m.shopIds.length === 0) return "未分配";
   const names = me.active.shops.filter((s) => m.shopIds.includes(s.id)).map((s) => s.name);
   return names.length <= 2 ? names.join("、") : `${names.length} 家`;
-}
-
-/** 图表横轴放不下全名时截断（CJK 按 12px、其余按 7px 估宽），tooltip 里仍是全名 */
-function fitLabel(name: string, room: number) {
-  const w = (c: string) => (/[\u2e80-\uffff]/.test(c) ? 12 : 7);
-  if ([...name].reduce((n, c) => n + w(c), 0) <= room) return name;
-  let out = "";
-  let used = 12;
-  for (const c of name) {
-    if (used + w(c) > room) break;
-    out += c;
-    used += w(c);
-  }
-  return `${out.trimEnd()}…`;
 }
 
 function statusText(m: MemberRow) {
@@ -152,7 +174,6 @@ export function TeamClient({ me }: { me: Me }) {
   const [status, setStatus] = useQueryParam("status", "all");
   const openDialog = useOpenDialog();
   const qc = useQueryClient();
-  const colors = useBrandColors();
   // 关闭只收起，对象留到下次打开：退场期间标题、说明和动作仍是本次确认的那一条
   const [confirm, setConfirm] = useState<{ open: boolean; target: ConfirmTarget | null }>({ open: false, target: null });
   const askConfirm = (target: ConfirmTarget) => setConfirm({ open: true, target });
@@ -311,42 +332,7 @@ export function TeamClient({ me }: { me: Me }) {
                   <EmptyState icon={HeadsetIcon} title="这个周期还没有人工处理的会话" description="成员认领并回复会话后，这里按人显示处理量。" />
                 </div>
               ) : (
-                colors && (
-                  <div className="mt-group border-t border-line pt-group">
-                    <BrandChart
-                      type="bar"
-                      label={`按人统计的人工处理会话段：${people.map((p) => `${p.name} ${p.handled.segments}`).join("，")}`}
-                      height={220}
-                      data={{
-                        labels: people.map((p) => p.name),
-                        datasets: [
-                          { label: "认领后处理完", data: people.map((p) => Math.max(0, p.handled.segments - p.handled.transferred)), backgroundColor: stripes(colors.link, colors.surface), borderRadius: 6, stack: "s" },
-                          { label: "转交他人", data: people.map((p) => p.handled.transferred), backgroundColor: colors.decorative, borderRadius: 6, stack: "s" },
-                        ],
-                      }}
-                      options={{
-                        plugins: { legend: { display: true, position: "top", align: "end" } },
-                        scales: {
-                          x: {
-                            stacked: true,
-                            grid: { display: false },
-                            border: { display: false },
-                            ticks: {
-                              color: colors.muted,
-                              font: { size: 12 },
-                              autoSkip: false,
-                              maxRotation: 0,
-                              callback(_v, i) {
-                                return fitLabel(people[i]?.name ?? "", (this.chart.chartArea?.width ?? this.chart.width) / people.length - 8);
-                              },
-                            },
-                          },
-                          y: { stacked: true, beginAtZero: true, grid: { color: colors.border }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 }, precision: 0 } },
-                        },
-                      }}
-                    />
-                  </div>
-                )
+                <HandledBars people={people} />
               )}
             </Panel>
 

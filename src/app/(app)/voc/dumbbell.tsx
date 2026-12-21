@@ -8,9 +8,9 @@ export function Dumbbell({ base, now, max, label, className }: { base: number; n
     <span role="img" aria-label={label} className={cn("relative block h-4 min-w-16", className)}>
       <span className="absolute inset-x-1.5 top-1/2 h-px -translate-y-1/2 bg-border" />
       <span className="absolute inset-x-1.5 inset-y-0">
-        <span className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-(--semantic-color-data-viz-series-1)/45" style={{ left: pos(left), width: `calc(${pos(Math.max(base, now))} - ${pos(left)})` }} />
-        <span className="absolute top-1/2 size-2 -translate-1/2 rounded-full bg-(--semantic-color-data-viz-series-1)/45 ring-2 ring-card" style={{ left: pos(base) }} />
-        <span className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-(--semantic-color-data-viz-series-1) ring-2 ring-card" style={{ left: pos(now) }} />
+        <span className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-(--viz-1)/45" style={{ left: pos(left), width: `calc(${pos(Math.max(base, now))} - ${pos(left)})` }} />
+        <span className="absolute top-1/2 size-2 -translate-1/2 rounded-full bg-(--viz-1)/45 ring-2 ring-card" style={{ left: pos(base) }} />
+        <span className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-(--viz-1) ring-2 ring-card" style={{ left: pos(now) }} />
       </span>
     </span>
   );

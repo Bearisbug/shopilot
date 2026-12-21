@@ -195,7 +195,7 @@ function BarList({ table, unit, onOpen }: { table: AskTable; unit: string; onOpe
               </span>
             )}
             <span aria-hidden className="block h-2.5">
-              {typeof v === "number" && v > 0 && <span className="block h-full min-w-0.5 rounded-r-sm bg-(--semantic-color-data-viz-series-1)" style={{ width: `${(v / (max || 1)) * 100}%` }} />}
+              {typeof v === "number" && v > 0 && <span className="block h-full min-w-0.5 rounded-r-sm bg-(--viz-1)" style={{ width: `${(v / (max || 1)) * 100}%` }} />}
             </span>
             <span className="text-right tabular-nums">{askValueText(v, value.unit ?? unit)}</span>
           </li>
@@ -240,7 +240,7 @@ function LineView({ series, unit, question }: { series: NonNullable<NonNullable<
           interaction: { mode: "index", intersect: false },
           scales: {
             x: { grid: { display: false }, border: { display: false }, ticks: tick },
-            y: { grid: { color: colors.border }, border: { display: false }, beginAtZero: true, ticks: { ...tick, callback: (v) => `${v}${inline}` } },
+            y: { grid: { color: colors.grid }, border: { display: false }, beginAtZero: true, ticks: { ...tick, callback: (v) => `${v}${inline}` } },
           },
           plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}：${c.parsed.y === null ? "算不了" : askValueText(c.parsed.y, unit)}` } } },
         }}
@@ -261,7 +261,7 @@ function CompareView({ view, table, onOpen }: { view: NonNullable<VocAskAnswer["
       {name}
     </span>
   );
-  const A = "bg-(--semantic-color-data-viz-series-1)";
+  const A = "bg-(--viz-1)";
   const B = "bg-muted-foreground/35";
   return (
     <div className="grid max-w-3xl min-w-0 grid-cols-[minmax(0,1fr)] gap-3">

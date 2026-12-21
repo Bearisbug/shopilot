@@ -26,8 +26,8 @@ export function Sparkline({ points, line, format, name, className }: { points: S
       <TooltipTrigger asChild>
         <svg tabIndex={0} role="img" aria-label={`${name}：${summary}${line != null ? `；突增线 ${format(line)}` : ""}`} viewBox={`0 0 ${W} ${H}`} className={cn("focus-ring h-7 w-24 shrink-0 overflow-visible rounded-sm", className)}>
           {line != null && <line x1={0} x2={W} y1={y(line)} y2={y(line)} strokeWidth={1} strokeDasharray="3 3" className="stroke-(--aui-border-strong)" />}
-          <path d={d} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="stroke-(--semantic-color-data-viz-series-1)" />
-          <circle cx={x(last)} cy={y(points[last].value as number)} r={4} strokeWidth={2} className="fill-(--semantic-color-data-viz-series-1) stroke-card" />
+          <path d={d} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="stroke-(--viz-1)" />
+          <circle cx={x(last)} cy={y(points[last].value as number)} r={4} strokeWidth={2} className="fill-(--viz-1) stroke-card" />
         </svg>
       </TooltipTrigger>
       <TooltipContent className="tabular-nums">

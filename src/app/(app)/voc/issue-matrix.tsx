@@ -17,10 +17,10 @@ import { VocPanel } from "./voc-parts";
 
 /** 色阶四档：系列色和卡片底色按 12%、26%、40%、54% 混（相邻两档的明度差不小于 0.06，最深一档上文字对比度亮色 7.5、暗色 5.1） */
 const STEPS = [
-  "bg-[color-mix(in_oklab,var(--semantic-color-data-viz-series-1)_12%,var(--card))]",
-  "bg-[color-mix(in_oklab,var(--semantic-color-data-viz-series-1)_26%,var(--card))]",
-  "bg-[color-mix(in_oklab,var(--semantic-color-data-viz-series-1)_40%,var(--card))]",
-  "bg-[color-mix(in_oklab,var(--semantic-color-data-viz-series-1)_54%,var(--card))]",
+  "bg-[color-mix(in_oklab,var(--viz-1)_12%,var(--card))]",
+  "bg-[color-mix(in_oklab,var(--viz-1)_26%,var(--card))]",
+  "bg-[color-mix(in_oklab,var(--viz-1)_40%,var(--card))]",
+  "bg-[color-mix(in_oklab,var(--viz-1)_54%,var(--card))]",
 ] as const;
 
 /** 问题率落在第几档（0 起）；0 不上色 */

@@ -4,9 +4,9 @@
 import { cn } from "@/lib/utils";
 
 export const DIVERGING = {
-  complain: "bg-[color-mix(in_oklab,var(--semantic-color-data-viz-series-3)_75%,var(--card))]",
+  complain: "bg-[color-mix(in_oklab,var(--viz-3)_75%,var(--card))]",
   ask: "bg-muted-foreground/40",
-  praise: "bg-[color-mix(in_oklab,var(--semantic-color-data-viz-series-1)_75%,var(--card))]",
+  praise: "bg-[color-mix(in_oklab,var(--viz-1)_75%,var(--card))]",
 } as const;
 
 /** 一侧的长度：这一侧的数加上「问」的一半 */

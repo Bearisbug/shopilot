@@ -115,7 +115,7 @@ export function BaseBar({ value, base, max, className }: { value: number; base?:
   const at = (v: number) => `${Math.min(100, (v / (max || 1)) * 100)}%`;
   return (
     <span aria-hidden="true" className={cn("relative block h-1.5 min-w-16 rounded-full bg-muted", className)}>
-      {value > 0 && <span className="block h-full min-w-1 rounded-full bg-(--semantic-color-data-viz-series-1)" style={{ width: at(value) }} />}
+      {value > 0 && <span className="block h-full min-w-1 rounded-full bg-(--viz-1)" style={{ width: at(value) }} />}
       {base != null && <span className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70" style={{ left: at(base) }} />}
     </span>
   );
@@ -126,7 +126,7 @@ export function BaseBarLegend({ now = "本期", base = "平时", className }: { 
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground", className)}>
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden className="h-1.5 w-3 rounded-full bg-(--semantic-color-data-viz-series-1)" />
+        <span aria-hidden className="h-1.5 w-3 rounded-full bg-(--viz-1)" />
         {now}
       </span>
       <span className="inline-flex items-center gap-1.5">

@@ -77,7 +77,7 @@ export function SpikeTrend({ trend, name }: { trend: VocTrendPoint[]; name: stri
       {colors && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <Line color={colors.link} />
+            <Line color={colors.series[0]} />
             {byRate ? name : `${name}（段数，发货量不够算问题率）`}
           </span>
           {hasPeers && (

@@ -172,7 +172,7 @@ export function TopTags({ items }: { items: Array<{ name: string; count: number 
 export function ShareBar({ value, max }: { value: number; max: number }) {
   return (
     <span aria-hidden="true" className="block h-1.5 min-w-12 rounded-full bg-muted">
-      <span className="block h-full rounded-full bg-(--semantic-color-dashboard-pink-solid)" style={{ width: `${Math.max(4, (value / Math.max(1, max)) * 100)}%` }} />
+      <span className="block h-full rounded-full bg-(--viz-1)" style={{ width: `${Math.max(4, (value / Math.max(1, max)) * 100)}%` }} />
     </span>
   );
 }
@@ -183,7 +183,7 @@ export function Spark({ weeks, values }: { weeks: VocWeek[]; values: number[] })
   return (
     <span role="img" aria-label={`各周段数：${values.map((v, i) => `${weeks[i]?.label ?? ""} ${v}`).join("，")}`} className="flex h-6 w-full max-w-28 min-w-12 items-end gap-px">
       {values.map((v, i) => (
-        <span key={i} className={cn("flex-1 rounded-[1px]", v ? "bg-(--semantic-color-dashboard-pink-solid)" : "bg-muted")} style={{ height: v ? `${Math.max(12, (v / max) * 100)}%` : "12%" }} />
+        <span key={i} className={cn("flex-1 rounded-[1px]", v ? "bg-(--viz-1)" : "bg-muted")} style={{ height: v ? `${Math.max(12, (v / max) * 100)}%` : "12%" }} />
       ))}
     </span>
   );

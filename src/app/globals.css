@@ -135,15 +135,60 @@
   --seg-track: color-mix(in srgb, var(--foreground) 5%, transparent);
   --seg-thumb: var(--card);
 }
+/* 图表色板（--viz-1 … --viz-6）：蓝、陶土、青绿、赭金、梅紫、玫瑰，色度约为品牌图表色的一半；顺序固定，按序取、不循环。
+   亮暗各一套，相邻两色在红绿色觉障碍模拟下的色差不低于 12、正常视觉下不低于 17，对卡片底色都不低于 3:1
+   （dataviz 的 validate_palette.js，亮色对 #ffffff、暗色对 #1c1c1e）。改值后重跑校验，顺序也是校验的一部分。
+   --viz-track 是进度条和量表没填满的那一段，--viz-grid 是网格线；这两个由画布读取，写成具体色值。 */
+:root {
+  --viz-1: #4982c9;
+  --viz-2: #bc653b;
+  --viz-3: #0e9a94;
+  --viz-4: #b28c32;
+  --viz-5: #7c4d90;
+  --viz-6: #d8758e;
+  --viz-track: rgba(0, 0, 0, 0.07);
+  --viz-grid: rgba(0, 0, 0, 0.07);
+}
 /* 暗色跟随系统（prefers-color-scheme），没有 .dark 类。
-   表面层级：画布 #0f0f11 → 卡片 #1c1c1e → 浮层 #1f1f22，画布比品牌值（#141416）暗一档，卡片不靠边线也分得出层；
-   主按钮从 90% 白降到 80%，大块实心按钮在深色画布上不刺眼。 */
+   表面层级：画布 #0f0f11 → 卡片 #1c1c1e → 浮层 #1f1f22，画布比品牌值（#141416）暗一档，卡片不靠边线也分得出层。
+   蓝色在暗色下分三层：主按钮是实心蓝底白字（--app-action），一屏里面积最小、最重；选中是一层灰蓝底（--nav-soft），字不变色；
+   链接只有浅蓝的字（text.link），没有底。实心蓝只给主按钮。 */
 @media (prefers-color-scheme: dark) {
   :root {
     --seg-track: color-mix(in srgb, var(--foreground) 6%, transparent);
     --seg-thumb: color-mix(in srgb, var(--foreground) 13%, transparent);
     --app-canvas: #0f0f11;
     --app-primary: rgba(255, 255, 255, 0.8);
+    --app-action: #2767d4;
+    --app-action-hover: #2f73de;
+    --app-action-pressed: #1f58bd;
+    --viz-1: #639be1;
+    --viz-2: #b86842;
+    --viz-3: #2bada7;
+    --viz-4: #b18c39;
+    --viz-5: #88589c;
+    --viz-6: #d5778e;
+    --viz-track: rgba(255, 255, 255, 0.1);
+    --viz-grid: rgba(255, 255, 255, 0.08);
+  }
+  /* 主按钮：白字对平时、悬停、按下三种底色是 5.28、4.54、6.59 比 1，都过 4.5。悬停提亮、按下压暗，都换底色；状态层那一层白在蓝底上会发灰，关掉。
+     禁用时退成中性灰底，不留一块淡蓝，免得和选中的灰蓝底混。焦点环用浅蓝，和按钮本身隔 2px 画布色。 */
+  [data-slot="button"][data-variant="default"] {
+    background: var(--app-action);
+    color: #fff;
+    --focus-ring-color: #92bfff;
+    transition-property: background-color, transform;
+  }
+  [data-slot="button"][data-variant="default"]::after { content: none; }
+  @media (hover: hover) {
+    [data-slot="button"][data-variant="default"]:hover { background: var(--app-action-hover); }
+  }
+  [data-slot="button"][data-variant="default"]:active { background: var(--app-action-pressed); }
+  [data-slot="button"][data-variant="default"]:is(:disabled, [aria-disabled="true"]) {
+    background: color-mix(in srgb, var(--foreground) 12%, transparent);
+    color: color-mix(in srgb, var(--foreground) 62%, transparent);
+    box-shadow: none;
+    opacity: 1;
   }
 }
 
@@ -241,8 +286,8 @@
   scrollbar-width: thin;
   scrollbar-color: var(--semantic-color-border-control) transparent;
 }
-/* 页面主滚动（PageScroll）：滚动条槽位左右各留一条，内容区左右边距相等 */
-.scroll-y.scroll-page {
+/* 页面主滚动（PageScroll）和栏内排面板的滚动区（scroll-even）：滚动条槽位左右各留一条，内容左右边距相等 */
+.scroll-y:is(.scroll-page, .scroll-even) {
   scrollbar-gutter: stable both-edges;
 }
 /* 导航类容器（RESP-016）：隐藏滚动条视觉、保留滚动 */

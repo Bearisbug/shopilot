@@ -9,16 +9,17 @@ import { MetricLabel } from "./metric-label";
 import type { VocCtx } from "./voc-ctx";
 import { basisText, ratioText } from "./voc-fmt";
 import { VocPanel } from "./voc-parts";
+import { cn } from "@/lib/utils";
 
 function Rows({ rows, up, max, ctx }: { rows: VocMover[]; up: boolean; max: number; ctx: VocCtx }) {
   const Icon = up ? ArrowUpRightIcon : ArrowDownRightIcon;
   return (
-    <ul aria-label={up ? "升得最多的" : "降得最多的"} className="flex flex-col">
+    <ul aria-label={up ? "升得最多的" : "降得最多的"} className={cn("col-span-4 grid grid-cols-subgrid", !up && "not-first:mt-4")}>
       {rows.map((m) => (
-        <li key={m.key}>
+        <li key={m.key} className="col-span-4 grid grid-cols-subgrid">
           <button
             type="button"
-            className="state-layer focus-ring -mx-2 grid w-[calc(100%+1rem)] grid-cols-[1rem_minmax(0,1fr)_4.5rem_auto] items-center gap-x-2.5 rounded-md px-2 py-1.5 text-left text-sm"
+            className="state-layer focus-ring col-span-4 -mx-2 grid grid-cols-subgrid items-center rounded-md px-2 py-1.5 text-left text-sm"
             onClick={() => ctx.params.openDetail(m.key)}
           >
             <Icon aria-hidden className="size-4 text-muted-foreground" />
@@ -54,7 +55,8 @@ export function WeekMovers({ movers, ctx }: { movers: { up: VocMover[]; down: Vo
       {all.length === 0 ? (
         <p className="text-sm text-muted-foreground">这周没有够样本的明显变化。</p>
       ) : (
-        <div className="flex flex-col gap-5">
+        // 升和降共用一套列：数字列按最宽的一行定宽，各行哑铃图的起点和「平时」那个点才落在同一条竖线上
+        <div className="grid grid-cols-[1rem_minmax(0,1fr)_6rem_auto] gap-x-2.5">
           {up.length > 0 && <Rows rows={up} up max={max} ctx={ctx} />}
           {down.length > 0 && <Rows rows={down} up={false} max={max} ctx={ctx} />}
         </div>

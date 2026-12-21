@@ -180,9 +180,9 @@ function FeatureBody({ row, rows, productId, ctx }: { row: VocFeatureRow; rows: 
 
 function RivalBody({ rival, ctx }: { rival: VocCompetitorRow; ctx: VocCtx }) {
   const lean = [
-    ["觉得我们好", rival.us, "bg-(--semantic-color-data-viz-series-1)"],
+    ["觉得我们好", rival.us, "bg-(--viz-1)"],
     ["没结论", rival.none, "bg-muted-foreground/40"],
-    ["觉得对方好", rival.them, "bg-(--semantic-color-data-viz-series-3)"],
+    ["觉得对方好", rival.them, "bg-(--viz-3)"],
   ] as const;
   return (
     <>

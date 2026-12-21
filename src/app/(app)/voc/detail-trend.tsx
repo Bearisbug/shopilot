@@ -84,7 +84,7 @@ export function DetailTrend({ name, trend, basis, annotations, productId, market
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <LegendLine color={colors.link}>
+            <LegendLine color={colors.series[0]}>
               {name}
               {byRate ? "" : "（段数）"}
             </LegendLine>
@@ -104,7 +104,7 @@ export function DetailTrend({ name, trend, basis, annotations, productId, market
             data={{
               labels: trend.map((p) => p.label),
               datasets: [
-                { label: name, data: own, borderColor: colors.link, backgroundColor: colors.link, borderWidth: 2, pointRadius: 4, pointHoverRadius: 5, pointBorderColor: colors.raised, pointBorderWidth: 2, tension: 0, order: 0 },
+                { label: name, data: own, borderColor: colors.series[0], backgroundColor: colors.series[0], borderWidth: 2, pointRadius: 4, pointHoverRadius: 5, pointBorderColor: colors.raised, pointBorderWidth: 2, tension: 0, order: 0 },
                 ...(peers ? [{ label: "同类目其他型号平均", data: peers, borderColor: colors.muted, backgroundColor: colors.muted, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0, order: 1 }] : []),
                 ...(line ? [{ label: "突增线", data: line, borderColor: colors.muted, backgroundColor: colors.muted, borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, tension: 0, order: 2 }] : []),
               ],
@@ -114,7 +114,7 @@ export function DetailTrend({ name, trend, basis, annotations, productId, market
               layout: { padding: { top: 4 } },
               scales: {
                 x: { grid: { display: false }, border: { display: false }, ticks: { color: colors.muted, font: { size: 12 } } },
-                y: { grid: { color: colors.border }, border: { display: false }, beginAtZero: true, grace: "12%", ticks: { color: colors.muted, font: { size: 12 }, precision: byRate ? undefined : 0, maxTicksLimit: 5, callback: (v) => `${v}${byRate ? "‰" : ""}` } },
+                y: { grid: { color: colors.grid }, border: { display: false }, beginAtZero: true, grace: "12%", ticks: { color: colors.muted, font: { size: 12 }, precision: byRate ? undefined : 0, maxTicksLimit: 5, callback: (v) => `${v}${byRate ? "‰" : ""}` } },
               },
               plugins: {
                 tooltip: {
