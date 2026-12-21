@@ -21,6 +21,7 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-12-21 | DESIGN v1.8x-assist 附件与线性标志。新增 `TC-ASSIST-008` 至 `TC-ASSIST-011`：粘贴截图、拖入表格和 PDF、历史里再看附件，超限与类型不对的提示，附件只本人能看、删对话连文件删，线性标志的亮暗与状态；`TC-ASSIST-008` 列入冒烟集。`TC-ASSIST-003` 第 4 步改成员工有「查知识库问答」。 | 实现会话 |
 | 2026-12-21 | DESIGN v1.8x-assist。新增功能域「悬浮助手」`TC-ASSIST-001` 至 `TC-ASSIST-007`：抽屉里提问不关抽屉、流式事件与历史只认本人、工具按角色和页面给、每人每天与每商户每月上限、停止生成、避开新手指南与手机全屏，以及真模型 12 题试问；`TC-ASSIST-001` 列入冒烟集。 | 实现会话 |
 | 2026-12-21 | DESIGN v1.8x-voc2a。新增 `TC-OPS-094` 至 `TC-OPS-098`，核对问题表的口径、影响与判定，原话列表与表上的数对得上，每周一建事项与重跑不追加，事项从认领到重新打开，团队对接人与标注的权限。状态机全表、回看三种结论、3 天提醒与组长范围由单元测试 items.test.ts 覆盖。 | 实现会话 |
 | 2026-12-21 | DESIGN v1.8x-voc2b。新增 `TC-OPS-120` 至 `TC-OPS-123`，核对周简报先给规则版、生成后换 AI 版、筛选只给规则版、重新生成 3 次与分享，以及中文提问的固定问题、查不了、按打开人范围重算、改标签不扣次数和每人每天 50 次；`TC-OPS-120`、`TC-OPS-122` 列入冒烟集。`TC-OPS-093` 第 4 步改成周简报卡。 | 实现会话 |
@@ -1437,7 +1438,7 @@ where c.id = '<会话>';
 | 1 | `ask agent@demo.test "买家之声里抱怨最多的功能" /wb` | 没有 `tool` 行，`done` 正常 |
 | 2 | `ask lead@demo.test "近 4 周买家之声里抱怨最多的功能" "/voc?weeks=4"` | 有一行 `tool` 的 `name` 为 `ask_voc`，结束为 `done` |
 | 3 | `ask agent@demo.test "看看会话 <V> 买家说了什么"` | `tool` 的 `name` 为 `read_conversation`、`status` 为 `error`、`note` 为「没找到」；回答里是「没找到，或者你看不到这条」，没有那段会话的任何消息 |
-| 4 | 浏览器以 agent@demo.test 打开助手，问「知识库里退款怎么回」 | 回答里没有「查知识库问答」一行（员工没有这个工具） |
+| 4 | 浏览器以 agent@demo.test 在 `/wb` 打开助手，问「知识库里退款怎么回」 | 回答上方有「查了：查知识库问答」一行，只列已发布的问答 |
 
 后置：无。
 
@@ -1492,6 +1493,63 @@ where c.id = '<会话>';
 | 4 | 对照结果 JSON 里每题的 `calls`，核对回答里的数和链接 | 每个数都能在页面或工具结果里找到；每个订单、会话链接都在工具结果里 |
 
 后置：无（试问的对话留在开发库）。
+
+#### `TC-ASSIST-008` 粘贴截图、拖入表格和 PDF 后提问，历史里能再看 — 对应 `REQ-ASSIST-001` · 级别: 冒烟 · 执行者: 皆可
+
+前置：基线；准备一个 xlsx（几行订单号与退货原因）和一个带文字层的 PDF；浏览器（1440×900，浅色）以 owner@demo.test 打开 `/orders` 并打开助手。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 截一张屏，在输入框里按 Cmd+V | 输入框上方出现缩略图，转圈后变清楚；悬停看到名字「截图 时-分-秒.png」；输入框里没有多出文字 |
+| 2 | 把 xlsx 和 PDF 一起拖到窗口上 | 拖到窗口上方时整个窗口盖一层「松开就附上」；松开后出现两张文件卡，读完写「Excel 表格 · N KB」「PDF · N KB」 |
+| 3 | 点回形针 | 打开选文件框，只列能附的类型；取消后附件不变 |
+| 4 | 去掉 PDF 卡右上角的叉，再问「表格里哪种退货原因最多」 | PDF 卡消失；提问上方显示截图缩略图和表格卡；替身回答里写出两个附件名，表格带开头几个字，截图写「图片，收到了 1 张里的一张」；输入框上方的附件清空 |
+| 5 | 只附一张截图、不写问题，按 Enter | 能发出；历史里这段对话的标题是「附件：截图 …」 |
+| 6 | 打开历史，点第 4 步那段对话 | 截图缩略图显示得出来，点开在新标签页看大图；点表格卡下载到原文件，文件名不变；控制台 0 个错误 |
+
+后置：删掉这两段对话。
+
+#### `TC-ASSIST-009` 附件超限、类型不对、内容和扩展名对不上 — 对应 `REQ-ASSIST-001` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；准备一个 12 MB 的 txt、一个 zip、一个把文本文件改名成「假图.png」的文件、一个没有文字层的扫描 PDF；浏览器以 owner@demo.test 打开助手。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 把 12 MB 的 txt 和 zip 一起拖进窗口 | 两个都没附上；输入框下方用警告色写「「…txt」超过 10 MB；「…zip」这种文件附不了，能附的有：…」 |
+| 2 | 一次拖进 6 个小 txt | 只附上 5 个，提示「一次最多附 5 个。」 |
+| 3 | 去掉 5 个，拖入「假图.png」 | 卡占一整行，警告色写「文件内容和扩展名 .png 对不上…」，没有「重试」；输入框下方写「有附件没传上，去掉或重试后再发。」，发送键不可用 |
+| 4 | 去掉假图，拖入扫描 PDF | 卡写「这份 PDF 里读不出文字，可能是扫描件。可以截图后粘贴进来。」 |
+| 5 | 去掉它，输入问题 | 提示恢复成「只读：不会替你发消息、改数据」，发送键可用 |
+
+后置：无。
+
+#### `TC-ASSIST-010` 附件只本人能看；已发出的不能单删；删对话连文件删 — 对应 `REQ-ASSIST-001` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；`login owner@demo.test`；`login lead@demo.test`；`up() { curl -s -b "$SP_TMP/$1" -H "Origin: $B" -w '\nHTTP %{http_code}\n' -F "file=@$2" $B/api/v1/assistant/attachments; }`；`printf '订单,原因\n1,破损\n' > $SP_TMP/a.csv`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `up owner@demo.test $SP_TMP/a.csv` | `HTTP 201`，`kind` 为 `file`、`format` 为 `csv`、`chars` 为 10；记 `id` 为 F |
+| 2 | `api lead@demo.test $B/api/v1/assistant/attachments/<F>`；`api lead@demo.test -X DELETE $B/api/v1/assistant/attachments/<F>` | 都是 `HTTP 404` |
+| 3 | `api owner@demo.test $B/api/v1/assistant/attachments/<F>` | 返回原文件内容；响应头 `content-disposition` 以 `attachment;` 开头、带 `x-content-type-options: nosniff` |
+| 4 | `api owner@demo.test -X POST $B/api/v1/assistant/chat -d '{"question":"","page":{"path":"/orders","name":"订单","text":"","params":{}},"attachments":["<F>"]}'` | 流正常结束，回答里有「a.csv（CSV 表格，开头是：「订单,原因 1,破损」）」；记 `chatId` 为 C |
+| 5 | 再发一次第 4 步；`api owner@demo.test -X DELETE $B/api/v1/assistant/attachments/<F>` | 第一个 `HTTP 422`，`code` 为 `assistant_attach_missing`；第二个 `HTTP 409`，`code` 为 `assistant_attach_sent` |
+| 6 | `api owner@demo.test -X DELETE $B/api/v1/assistant/chats/<C>`，再请求第 3 步 | 删除返回 `{ deleted: 1 }`；附件 `HTTP 404`；`q "select count(*) from assistant_attachment where id = '<F>'"` 为 0，`DATA_DIR/assistant/` 下没有这个文件 |
+
+后置：无。
+
+#### `TC-ASSIST-011` 助手用 Shopilot 线性标志，亮暗与各种状态都清楚 — 对应 `REQ-ASSIST-001` · 级别: 边缘 · 执行者: 皆可
+
+前置：基线；浏览器 1440×900 以 owner@demo.test 打开 `/orders`。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 看右下角按钮，再把鼠标悬停上去 | 按钮里是三层叠放的对话气泡线条图标（不是星星）；悬停时底色略变，图标不变形 |
+| 2 | 点开助手 | 按钮里的图标转成叉；窗口标题左边是同一个图标 |
+| 3 | 问一个问题 | 回答左边有圆形头像，里面是同一个图标，16 px 下三层气泡分得清 |
+| 4 | 切到深色再看第 1 至 3 步 | 按钮是浅底深色图标，标题与头像的图标是浅色，都看得清 |
+
+后置：恢复浅色。
 
 ### 权限与商户隔离
 
@@ -8907,6 +8965,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 三种角色的底栏、员工调管理员接口 403 | `TC-PERM-001`、`TC-PERM-002` |
 | 新员工的新手指南按真实操作打勾 | `TC-GUIDE-001` |
 | 在订单抽屉里问悬浮助手，页面问题与查订单都答得出 | `TC-ASSIST-001` |
+| 给悬浮助手粘贴截图、拖入表格后提问，历史里能再看附件 | `TC-ASSIST-008` |
 | 跨商户访问 404 | `TC-PERM-005` |
 | 上传资料 → 解析为可用 | `TC-KB-001` |
 | 买家提问 → 出稿检索资料 → 草稿显示依据 → 发送时不带依据 | `TC-KB-024` |

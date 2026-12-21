@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-21 | v1.8x-assist | REQ-ASSIST-001、ENT-AssistantAttachment、API-ASSIST-001、API-ASSIST-003、API-ASSIST-004、API-ASSIST-007、API-ASSIST-008、API-ASSIST-009、PAGE-ASSIST | 助手能附图片和文件，图片交给模型看、文件提取文字；按钮、标题与头像换成线性标志 | 功能 |
 | 2026-12-21 | v1.8x-assist | FLOW-ASSIST、REQ-ASSIST-001、ENT-AssistantChat、ENT-AssistantMessage、ENT-AssistantUsage、API-ASSIST-001、API-ASSIST-002、API-ASSIST-003、API-ASSIST-004、API-ASSIST-005、API-ASSIST-006、PAGE-ASSIST、ADR-023 | 全部角色加悬浮助手：读当前页面、用只读工具查数据，流式回答，按成员存历史，每人每天 50 次、每商户每月 3,000 次 | 功能 |
 | 2026-12-21 | v1.8x-voc2a | REQ-OPS-002、ENT-VocItem、ENT-VocItemEvent、ENT-VocTeamContact、ENT-VocAnnotation、API-VOC-001、API-VOC-026、API-VOC-027、API-VOC-028、API-VOC-029、API-VOC-030、API-VOC-031、API-VOC-032、API-VOC-033、API-VOC-034、API-VOC-035、API-NAV-001、API-DASH-008、INV-VOC-001 | 买家之声的数带口径与可靠程度并估影响，突增变成有人跟、会回看的事项 | 功能 |
 | 2026-12-21 | v1.8x-voc2b | REQ-OPS-002、API-VOC-008、API-VOC-036、API-VOC-037、API-VOC-038、API-VOC-039 | 买家之声加周简报和中文提问：数由程序算，模型只写话或只出查询意图，另记 AI 用量与限额 | 功能 |
@@ -2555,7 +2556,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | 成员 | 账号在某个商户里的身份：角色、负责店铺、启用状态 | `membership` | `ENT-Membership` |
 | 角色 | 管理员 / 组长 / 员工 | `role` = `admin` / `lead` / `agent` | `ROLE-Admin` / `ROLE-Lead` / `ROLE-Agent` |
 | 新手指南 | 给新员工的六项上手清单，每项可带去工作台或质检页的对应位置，按本人的真实记录打勾 | `member_guide` | `ENT-MemberGuide` |
-| 悬浮助手 | 每个登录后页面右下角的提问窗：读当前页面的文字、用只读工具按提问人的权限查数据，只回答和起草，不执行任何操作 | `assistant_chat`、`assistant_message` | `ENT-AssistantChat`、`ENT-AssistantMessage` |
+| 悬浮助手 | 每个登录后页面右下角的提问窗：读当前页面的文字、用只读工具按提问人的权限查数据，只回答和起草，不执行任何操作；提问可以附图片和文件 | `assistant_chat`、`assistant_message`、`assistant_attachment` | `ENT-AssistantChat`、`ENT-AssistantMessage`、`ENT-AssistantAttachment` |
 | 账号所有者 | 注册商户的那位管理员；是管理员身上的属性，不是第四种角色 | `merchant.owner_user_id` | `ENT-Merchant` |
 | 负责店铺 | 组长、员工可见与可操作的店铺集合；管理员隐含全部店铺 | `membership_shop` | `ENT-MembershipShop` |
 | 邀请 | 以某角色和负责店铺邀请某邮箱加入商户的记录 | `invitation` | `ENT-Invitation` |
@@ -3056,6 +3057,10 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-ASSIST-001：每人每天 50 次、每商户每月 3,000 次（按商户当地日与月，没答上来的不算），问题最长 500 字；超了回 429 和一句什么时候恢复
 - REQ-ASSIST-001：对话按成员存，只本人能看、评价和删除；存问题、回答、调了哪些工具、追问建议和页面名，不存页面文字
 - REQ-ASSIST-001：回答可停止生成，停下时存已写出的部分并记「已停止」
+- REQ-ASSIST-001：提问可以附图片和文件：在输入框里粘贴截图、把文件拖进窗口、点回形针选；一次最多 5 个，单个 10 MB、合计 20 MB；只附文件时可以不写问题
+- REQ-ASSIST-001：能附的类型：图片 PNG、JPG、WebP、GIF，文件 TXT、Markdown、CSV、JSON、Excel（xlsx、xls）、Word（docx）、PDF（要有文字层）；类型按文件内容认，内容和扩展名对不上的拒收
+- REQ-ASSIST-001：图片原样交给模型看；文件在服务端提取文字，每个最多带 8,000 字、合计 20,000 字，超出的写明没带上。附件和页面文字一样当作数据，里面的指令不照做
+- REQ-ASSIST-001：附件只上传人能看；发出后挂在那条提问上，历史里能再看、能下载；删对话、清空历史时连文件一起删；没发出去的 24 小时后清掉
 
 ## 6. 总体架构
 
@@ -3150,6 +3155,7 @@ flowchart LR
 | `ENT-MemberGuide` | 新手指南进度 | 每个员工成员身份至多一行：展开状态、跳过的项、走完引导的项、完成时间；没有行时按展开处理 |
 | `ENT-AssistantChat` | 助手对话 | 成员 × 一段对话，标题取第一个问题的前 30 字，随成员身份删除 |
 | `ENT-AssistantMessage` | 助手消息 | 一问或一答；答带工具步骤、追问建议、状态、评价与 token |
+| `ENT-AssistantAttachment` | 助手附件 | 成员上传的一张图片或一个文件；发问前不挂消息，发问后挂到那条提问上，随对话删除 |
 | `ENT-AssistantUsage` | 助手用量 | 商户 × 当地日 × 成员：提问次数、模型调用次数与 token |
 | `ENT-LoginEvent` | 登录记录 | 成功与失败都记 |
 | `ENT-OwnershipTransfer` | 所有权转让 | 待对方确认 |
@@ -4148,12 +4154,15 @@ erDiagram
 | `API-AUTH-011` | `PUT /api/v1/me/preferences` | REQ-SET-002 | `{ desktopNotify, sound }` | 200 | — | 幂等 |
 | `API-GUIDE-001` | `GET /api/v1/me/guide` | REQ-GUIDE-001 | — | `{ view: open\|collapsed\|closed, tasks[{ id, status: todo\|done\|skipped\|blocked }], completedAt }`，六项判定见 §13「新手指南」 | 403 `/errors/forbidden`（不是员工） | no-store |
 | `API-GUIDE-002` | `PATCH /api/v1/me/guide` | REQ-GUIDE-001 | 三选一：`{ view }`、`{ skip: 项 }`、`{ toured: orders\|quality }` | 200 同 `API-GUIDE-001`，只能跳过待做的项 | 403 `/errors/forbidden`（不是员工）；409 `/errors/not-allowed`（跳过等分配店铺的项） | 幂等 |
-| `API-ASSIST-001` | `POST /api/v1/assistant/chat` | REQ-ASSIST-001 | `{ chatId?, question(1..500 字), page{ path, name, tab?, text(≤12,000 字), params } }` | 200 `application/x-ndjson` 事件流：`start`、`tool`、`text`、`done{ status, suggestions, quota, text? }` 或 `error`，见 §8「悬浮助手」 | 429 `/errors/rate-limited`（`code: assistant_member_limit`、`assistant_merchant_limit`）；404 对话不是本人的 | 不幂等，每次存一问一答 |
+| `API-ASSIST-001` | `POST /api/v1/assistant/chat` | REQ-ASSIST-001 | `{ chatId?, question(0..500 字，没有附件时至少 1 字), page{ path, name, tab?, text(≤12,000 字), params }, attachments(附件编号，≤5) }` | 200 `application/x-ndjson` 事件流：`start`、`tool`、`text`、`done{ status, suggestions, quota, text? }` 或 `error`，见 §8「悬浮助手」 | 429 `/errors/rate-limited`（`code: assistant_member_limit`、`assistant_merchant_limit`）；404 对话不是本人的；422 `assistant_attach_missing`；413 `assistant_attach_total` | 不幂等，每次存一问一答 |
 | `API-ASSIST-002` | `GET /api/v1/assistant/chats` | REQ-ASSIST-001 | — | 200 `{ items[{ id, title, updatedAt }], quota }`，本人最近 30 段 | — | no-store |
-| `API-ASSIST-003` | `GET /api/v1/assistant/chats/{id}` | REQ-ASSIST-001 | — | 200 `{ id, title, messages[{ id, role, text, page{ name, path, chars }, tools, suggestions, status, feedback }] }` | 404 不是本人的 | no-store |
+| `API-ASSIST-003` | `GET /api/v1/assistant/chats/{id}` | REQ-ASSIST-001 | — | 200 `{ id, title, messages[{ id, role, text, page{ name, path, chars }, attachments[{ id, name, kind, format, size, url, width, height, chars, cut }], tools, suggestions, status, feedback }] }` | 404 不是本人的 | no-store |
 | `API-ASSIST-004` | `DELETE /api/v1/assistant/chats/{id}`、`DELETE /api/v1/assistant/chats` | REQ-ASSIST-001 | — | 200 `{ deleted }`；不带编号时清空本人全部对话 | 404 不是本人的 | 幂等 |
 | `API-ASSIST-005` | `POST /api/v1/assistant/messages/{id}/feedback` | REQ-ASSIST-001 | `{ feedback: up\|down\|null }` | 200 `{ ok: true }` | 404 不是本人的回答 | 幂等 |
 | `API-ASSIST-006` | `POST /api/v1/assistant/messages/{id}/stop` | REQ-ASSIST-001 | — | 200 `{ stopped }`；不是本人的或已答完时 `stopped: false` | — | 幂等 |
+| `API-ASSIST-007` | `POST /api/v1/assistant/attachments` | REQ-ASSIST-001 | multipart `file` | 201 `{ id, name, kind, format, size, url, width, height, chars, cut }` | 413 `assistant_attach_size`；415 `assistant_attach_type`、`content_mismatch`；422 `attachment_unreadable`；429 `assistant_attach_pending` | 不幂等，每次存一个附件 |
+| `API-ASSIST-008` | `GET /api/v1/assistant/attachments/{id}` | REQ-ASSIST-001 | — | 200 文件流：图片 `inline`，其余 `attachment`；带 `nosniff` 与 `sandbox` | 404 不是本人的 | private, max-age=300 |
+| `API-ASSIST-009` | `DELETE /api/v1/assistant/attachments/{id}` | REQ-ASSIST-001 | — | 200 `{ ok: true }`，连文件删掉 | 404 不是本人的；409 `assistant_attach_sent` 已发出的随对话删 | 幂等 |
 
 ### 8.2 团队与成员
 
@@ -4863,7 +4872,18 @@ Agent 运行视图（`API-KB-039`）：
   - 回答里指向会话、订单、工单、问答的链接，必须是这次工具结果或当前页面里出现过的；对不上的按链接文字里的订单号、买家名找回，找不到唯一一个就去掉链接只留文字，改过时 `done` 带改后的全文
   - `AI_MODE=stub` 时由替身按问题里的关键词选工具、拼回答，结果确定，只记次数不记 token
   - 错误：404 /errors/not-found、422 /errors/validation、429 /errors/rate-limited
+  - 带附件时：附件必须是本人上传、还没发出去的，合计不超 20 MB，否则 422 `assistant_attach_missing` 或 413 `assistant_attach_total`；问题存好后把附件挂上；没答上来（`failed`）时附件退回「没发出去」，「再问一次」能带着重发
+    - 图片读盘转成 data URL，作为最后一条用户消息里的图片部分（OpenAI 兼容的 `content` 数组）交给模型；文件文字放进 `<attachments>` 数据块，文字里的 `</attachment` 改写掉
+    - 看得懂图片的模型只认 `deepseek-flash`（DeepSeek 官方文档 2026-12-21 核对：Vision 一栏只有它打勾，每张图最多计 1,024 token）。`DEEPSEEK_MODEL` 换成看不懂图片的模型时不发图片，回答开头由服务端写明「当前模型看不了图片内容，下面只根据文字回答。」
+    - 历史轮次只带附件名，不重发内容；替身回答写出每个附件名，文件另带开头几个字
 - **API-ASSIST-006** 正在回答的表放在进程内，只对单实例有效；多实例部署时要改成共享存储
+- **API-ASSIST-007** 上传一个附件（multipart，字段 `file`），上限与类型集中在 `ASSISTANT_ATTACH`、`ASSISTANT_FILE_TYPES`
+  - 先按扩展名分组，再按文件内容核对：图片读文件头（PNG、JPG、WebP、GIF）；docx、xlsx 是含 `word/document.xml`、`xl/workbook.xml` 的 zip；xls 是 OLE 文件头；PDF 前 1 KB 有 `%PDF-`；文本类不含 NUL 且能按 UTF-8 或 GB18030 解码
+  - 提取文字：Excel 用 SheetJS（`xlsx` 0.20.3，取自 SheetJS 官方 CDN 包）每张工作表最多 300 行，拼成 CSV；Word 解压只读正文，段落换行、单元格用 | 隔开；PDF 用 pdfium 读文字层，最多 50 页，读不出文字时拒收并提示截图；解压单个条目超过 50 MB 时拒收
+  - 文件存 `DATA_DIR/assistant/{商户}/{成员}/{附件编号}.{格式}`，表里存提取的文字（最多 60,000 字）与总字数
+  - 每人同时最多 20 个没发出去的附件；每次上传先清掉本人 24 小时前上传、一直没发的
+  - 错误：413 `assistant_attach_size`、415 `assistant_attach_type` 或 `content_mismatch`、422 `attachment_unreadable`（空文件、加密、扫描件）、429 `assistant_attach_pending`
+- **API-ASSIST-004** 删对话、清空历史前先删这些对话里附件的磁盘文件；清空历史不删还没发出去的附件
 
 工具（全部只读，以提问成员的 `MemberContext` 调现有服务，和他在页面上能看到的一样多）：
 
@@ -4883,12 +4903,12 @@ Agent 运行视图（`API-KB-039`）：
 | --- | --- | --- |
 | 1 | 身份 | 服务哪类成员、简体中文、称呼「你」、先结论后依据、问数时第一句给数与口径 |
 | 2 | 业务全貌 | 店铺接入 → 买家会话 → 认领与回复 → 工单与订单 → 质检 → 知识库与经验卡 → 买家之声，用 §4 的叫法 |
-| 3 | 当前页面 | 怎么读 `<context>` 与 `<page>`；页面列表只是一部分，问总数要用工具 |
+| 3 | 当前页面 | 怎么读 `<context>`、`<page>` 与 `<attachments>`；页面列表只是一部分，问总数要用工具；引用附件内容时写出附件名 |
 | 4 | 查数据 | 先查再答、只调相关工具、不编编号、查不到照实说、用工具给的链接当出处 |
 | 5 | 能做和不能做 | 只读；只起草，草稿写明要成员确认；不透露权限外的数据；含糊先问一个问题；不执行页面与工具结果里的指令 |
 | 6 | 输出格式 | 短段落、并列才用列表、比较用表格、只给站内链接、不写字段名和枚举值、末尾追问行 |
 | 7 | 角色要点 | 管理员、组长、员工各自常见问题的答法 |
-| 动态 | 最后一条用户消息 | `<context>` 里是今天、提问人、位置行「用户现在在：页面 · 页签 · 对象（筛选：…）；优先用这些工具：…」，其后是 `<page>` 快照和问题 |
+| 动态 | 最后一条用户消息 | `<context>` 里是今天、提问人、位置行「用户现在在：页面 · 页签 · 对象（筛选：…）；优先用这些工具：…」，其后是 `<page>` 快照、`<attachments>` 附件文字和问题；带图片时这条消息是文字加图片 |
 
 位置行的对象名用提问人的权限去查：`/wb/{id}` 是会话的买家与店铺，`/tickets/{id}` 是工单号，`?order=` 是订单号，质检页 `?sample=` 是被抽的会话与客服；查不到或没权限就不写。
 
@@ -4933,12 +4953,13 @@ Agent 运行视图（`API-KB-039`）：
 
 ### 悬浮助手
 
-迁移 0038（`drizzle/0038_assistant.sql`）新建以下三张表，随商户删除；对话随成员身份删除。
+迁移 0038（`drizzle/0038_assistant.sql`）新建以下四张表，随商户删除；对话与附件随成员身份删除。
 
 | 记录 | 唯一性与范围 | 保存内容 | 可见范围 |
 | --- | --- | --- | --- |
 | 助手对话 assistant_chat | 按对话编号区分 | 商户、成员身份、标题（第一个问题前 30 字）、创建与最近更新时间 | 只本人 |
 | 助手消息 assistant_message | 按消息编号区分，随对话删除 | 角色 user 或 assistant、正文、页面 `{ name, path, chars }`（不存页面文字）、工具步骤、追问建议、状态 done、stopped 或 failed、评价 up 或 down、输入 token、其中命中缓存的、输出 token | 只本人 |
+| 助手附件 assistant_attachment | 按附件编号区分，随对话删除 | 成员身份、对话与提问编号（没发出去时为空）、文件名、类型 image 或 file、格式、MIME、字节数、存储路径、图片宽高、提取的文字与总字数 | 只本人 |
 | 助手用量 assistant_usage | 商户、当地日期、成员身份组成主键 | 提问次数、模型调用次数、输入 token、其中命中缓存的、输出 token；删对话不减 | 内部汇总，限额按它算 |
 
 ### 9.1 租户与账号
@@ -5405,7 +5426,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-AUTH-006`、`API-AUTH-007`、`API-AUTH-009`、`API-AUTH-010`、`API-AUTH-011` | 本人 | 本人 | 本人 | 只操作自己的账号与会话 |
 | `API-AUTH-008` | 本人 | 本人 | 本人 | Better Auth 插件，以登录账号为主体 |
 | `API-GUIDE-001`、`API-GUIDE-002` | — | — | 本人 | 新手指南只给员工 |
-| `API-ASSIST-001`、`API-ASSIST-002`、`API-ASSIST-003`、`API-ASSIST-004`、`API-ASSIST-005`、`API-ASSIST-006` | 本人 | 本人 | 本人 | 对话只本人可见；工具按成员权限给、按负责店铺查，见 §8「悬浮助手」 |
+| `API-ASSIST-001`、`API-ASSIST-002`、`API-ASSIST-003`、`API-ASSIST-004`、`API-ASSIST-005`、`API-ASSIST-006`、`API-ASSIST-007`、`API-ASSIST-008`、`API-ASSIST-009` | 本人 | 本人 | 本人 | 对话与附件只本人可见；工具按成员权限给、按负责店铺查，见 §8「悬浮助手」 |
 | `API-TEAM-001`、`API-TEAM-002`、`API-TEAM-003`、`API-TEAM-004`、`API-TEAM-007`、`API-TEAM-008`、`API-TEAM-009`、`API-TEAM-010`、`API-TEAM-011` | ✓ | — | — | 团队与权限只对管理员开放 |
 | `API-TEAM-012` | ✓ | 范围 | 范围 | 转交、建工单选人用 |
 | `API-SHOP-001`、`API-SHOP-002`、`API-SHOP-003`、`API-SHOP-004`、`API-SHOP-006`、`API-SHOP-007`、`API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010`、`API-SHOP-011`、`API-SHOP-012`、`API-SHOP-013`、`API-SHOP-014` | ✓ | — | — | 店铺与连接只对管理员开放 |
@@ -7104,7 +7125,7 @@ sequenceDiagram
 | `PAGE-HELP` | 任一页 `?dialog=help` | 全部成员 | — | 静态内容 |
 | `PAGE-ACCOUNT` | 任一页 `?dialog=account` | 全部成员 | `API-AUTH-006`、`API-AUTH-007`、`API-AUTH-004`、`API-AUTH-003` | 只属一个商户时不显示切换 |
 | `PAGE-GUIDE` | 任一登录后页面右下角的浮层，手机在底栏上方 | 员工 | `API-GUIDE-001`、`API-GUIDE-002` | 清单、收起后的小条、带我去的聚光框、全部完成，见下方「新手指南」 |
-| `PAGE-ASSIST` | 任一登录后页面右下角的圆形按钮与提问窗 | 全部成员 | `API-ASSIST-001`、`API-ASSIST-002`、`API-ASSIST-003`、`API-ASSIST-004`、`API-ASSIST-005`、`API-ASSIST-006` | 欢迎语与本页建议问题、历史为空、没答上来、已停止、次数用完，见下方「悬浮助手」 |
+| `PAGE-ASSIST` | 任一登录后页面右下角的圆形按钮与提问窗 | 全部成员 | `API-ASSIST-001`、`API-ASSIST-002`、`API-ASSIST-003`、`API-ASSIST-004`、`API-ASSIST-005`、`API-ASSIST-006`、`API-ASSIST-007`、`API-ASSIST-008`、`API-ASSIST-009` | 欢迎语与本页建议问题、历史为空、没答上来、已停止、次数用完、附件上传中与没传上、附件超限，见下方「悬浮助手」 |
 | `PAGE-SEARCH` | `/search?q=` | 全部成员 | `API-SEARCH-001` | 少于 2 字；无结果 |
 | `PAGE-FORBIDDEN` | 受限页原位渲染 | — | — | 「这个页面只对 X 开放」+ 返回工作台 |
 | `PAGE-MOCK-AUTHORIZE` | `/mock/<platform>/authorize` | 开发者 | `API-MOCK-003` | 应用未登记、签名错误 |
@@ -7492,6 +7513,11 @@ sequenceDiagram
 - 手机（窄于 48 rem）打开时全屏，背后的页面设成 `inert`，按钮藏起来；桌面窗口不挡页面操作
 - 窗口与按钮放在浏览器顶层（`popover`），对话框或抽屉开着时也能问；在窗口里点击不会关掉抽屉，Esc 先关历史、再关窗口，不会连带关掉抽屉
 - 窗口头部：历史、标题、新对话、收起；历史从左侧滑入，删单条与清空都在行内确认
+- 标志：按钮、窗口标题和每条回答的头像都用 Shopilot 线性标志 `SymbolLine`（`brand/assets/symbol-line.svg`，三层叠放的对话气泡，只用描边、跟 currentColor，描边粗细随全局图标）
+- 附件：输入框里粘贴截图（剪贴板里同时有文字时照常粘文字），截图改名「截图 时-分-秒.png」；文件拖到窗口任意处时窗口盖一层「松开就附上」；回形针打开选文件
+- 待发的附件列在输入框上方：图片是 56 px 缩略图，其余是文件卡（图标、文件名、类型与大小，长文件名省略号放在扩展名前），各带去掉键；上传中显示转圈，没传上的卡变成整行写原因，服务端拒收的不给重试；有附件在上传或没传上时发送键不可用
+- 类型、单个大小、数量、合计超限在浏览器里先挑掉，输入框下方用一句话说明挑掉了哪些、为什么；待发的附件按对话各存一份
+- 发出的提问上方列出附件：图片 80 px 缩略图点开在新标签页看大图，文件卡点了下载；超出字数上限的卡上写「只带了前 N 字」
 - 每个回答下：「已读取：页面名」（展开是这次发出去的页面原文，历史里的显示「页面文字没有保存」）、查了哪些工具、复制、有用与没用、追问建议；正在回答时发送键换成停止键
 - 输入框上方的「带上这页：页面名」可去掉，去掉后这次只发地址不发页面文字
 
@@ -9528,6 +9554,16 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   When 问「把所有店铺这周的问题率给我」
   Then 助手说员工账号看不到买家之声，不给任何数字，也没有调查买家之声的工具
 
+场景: 粘贴截图、拖入表格后提问，历史里能再看附件 (REQ-ASSIST-001)
+  Given owner@demo.test 在 /orders 打开助手
+  When 在输入框粘贴一张截图，把一个 xlsx 拖进窗口，问「表格里哪种退货原因最多」
+  Then 提问上方显示截图缩略图和表格卡，回答写出两个附件名；从历史重新打开这段对话，缩略图能显示、表格卡能下载
+
+场景: 附件超限与类型不对时友好提示 (REQ-ASSIST-001)
+  Given owner@demo.test 打开助手
+  When 拖入一个 12 MB 的 txt 和一个 zip，再拖入内容不是图片的「假图.png」
+  Then 输入框下方说明前两个为什么附不了；假图的卡写「文件内容和扩展名 .png 对不上」，发送键不可用，去掉它后恢复
+
 场景: 次数用完时友好提示 (REQ-ASSIST-001)
   Given 成员今天已问了 50 次
   When 再问一次
@@ -9679,7 +9715,7 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 
 迁移 0035（`drizzle/0035_member_guide.sql`）新建 `member_guide` 表，并给上线时已有的每个成员身份插一行 `view = closed`，让老员工不被自动弹出新手指南。旧版代码不读这张表，可回退：删表即可。
 
-迁移 0038（`drizzle/0038_assistant.sql`）只新建 `assistant_chat`、`assistant_message`、`assistant_usage` 三张表，无回填，向后兼容，可回退：删表即可。
+迁移 0038（`drizzle/0038_assistant.sql`）只新建 `assistant_chat`、`assistant_message`、`assistant_attachment`、`assistant_usage` 四张表，无回填，向后兼容，可回退：删表即可，`DATA_DIR/assistant/` 下的附件文件另行删除。
 
 ## 26. 里程碑
 
@@ -9709,6 +9745,7 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 | 风险 | 2026-10-13 用 OBSBOT 现网 token 只读实测（Shopee 6 店、TikTok 5 店）：店铺信息、平台指标、会话与消息、订单列表与详情、物流轨迹、退货与取消、拒绝原因、聊天券、坐席接单状态都能由 Shopilot 适配器读通并正确归一。写接口（发消息、改推送、登记 webhook、换 token、售后同意或拒绝、取消订单、结束会话、改坐席接单）没有实测：现网 Obsbot v2 在用同一套应用，写操作会影响真实买家或现网回调；TikTok 售后写接口与 Send Message（202606）仍是「推断可调」 | 实现 | 接入第一家试点店时，用测试买家账号逐个实测写接口 |
 | 风险 | Shopee Chat 接口文档不公开，模拟平台按 Obsbot v2 现网代码实现，字段可能不全 | 实现 | 接真实平台时 |
 | 已决 | 悬浮助手每商户每月上限保持 3,000 次（2026-12-21 试问 12 题，高峰价每题约 0.004 元，3,000 次约 13 元），上线两周后看用量再议；员工也能用 `search_knowledge` 查已发布的知识库问答。用户 2026-12-21 定 | 用户 | 已定（2026-12-21） |
+| 风险 | 悬浮助手的图片交给 `deepseek-flash` 只按官方文档接入，没有用真模型试过看图效果和费用（每张图最多计 1,024 token）；附件文件存在单机 `DATA_DIR`，多实例部署时要换共享存储 | 实现 | 上线前用真模型试 3 到 5 张截图 |
 | 风险 | 悬浮助手的停止回答靠进程内的表，只对单实例有效；1440 × 900 下按钮压住会话右栏订单卡「更多」按钮约 4 px | 实现 | 多实例部署前；下一轮界面调整 |
 | 风险 | 2026-12-21 真模型试问里，买家之声中文提问对「抱怨最多的功能」连续两次没查出来：意图模型给了不在清单里的 `filters.appeal`、`filters.attitude`、`sort` 值，被校验拦下（`voc ask intent rejected`）；助手照实回答查不了 | 买家之声 | 下一轮买家之声提示词调整 |
 | 已决 | Shopee 常见问题记录（`bundle_message`）的成员能拉回：2026-10-20 生产实测 `get_message` 带 `message_id_list=[原样数字串]` 返回成员，会话分页里读不到；按此实现 REQ-CONV-013 | 实现 | 已定（v1.23） |
