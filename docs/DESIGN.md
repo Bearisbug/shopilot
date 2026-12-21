@@ -25,7 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
-| 2026-12-21 | v1.89 | REQ-OPS-003、REQ-RCP-001、PAGE-KB、PAGE-DASH、PAGE-SETTINGS、PAGE-RECEPTION、PAGE-SEARCH、PAGE-BILLING | 界面精修：暗色主按钮用品牌蓝，图表统一用 Shopilot 六色色板；知识库七个页签（资料、测试问答并入）；统计条去图标；窄屏设置用下拉切换分组；提示词按阶段切换；搜索结果页带搜索框；套餐页店铺超限显示「超出 N 家」（只提示不拦截）；接待模式界面用中文叫法 | 界面 |
+| 2026-12-21 | v1.89 | REQ-OPS-003、REQ-RCP-001、PAGE-KNOWLEDGE、PAGE-DASHBOARD、PAGE-SETTINGS、PAGE-RECEPTION-PROMPTS、PAGE-SEARCH、PAGE-BILLING | 界面精修：暗色主按钮用品牌蓝，图表统一用 Shopilot 六色色板；知识库七个页签（资料、测试问答并入）；统计条去图标；窄屏设置用下拉切换分组；提示词按阶段切换；搜索结果页带搜索框；套餐页店铺超限显示「超出 N 家」（只提示不拦截）；接待模式界面用中文叫法 | 界面 |
 | 2026-12-21 | v1.88 | REQ-OPS-002、API-VOC-036、API-VOC-038、PAGE-VOC | 提问能对比两段时间、按比前一段的倍数排、按使用场景筛选，「担心什么」按提到的顾虑排；周简报脚注写生成时刻 | 功能 |
 | 2026-12-21 | v1.87 | REQ-OPS-002、API-VOC-001、API-VOC-026、API-VOC-036、PAGE-VOC | 原话列表按行键直接查，类别行提示下面的突增格子，影响带多出的售后单，周简报带近 8 周走势 | 功能 |
 | 2026-12-21 | v1.86 | REQ-OPS-002、PAGE-VOC、PAGE-VOC-SHARE、PAGE-TODAY | 买家之声页改成本周、分析、跟进三个视图，下钻三层各有地址，指标名可点开口径 | 界面 |
