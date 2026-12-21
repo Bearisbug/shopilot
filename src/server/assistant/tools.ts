@@ -128,8 +128,7 @@ export function assistantTools(ctx: MemberContext, page: { params: Record<string
         },
       }),
     );
-  if (ctx.can("knowledge.manage"))
-    tools.push(
+  tools.push(
       defineTool({
         name: "search_knowledge",
         description: "按关键词查本商户已发布的知识库问答（问法与标准回复），最多 8 条",

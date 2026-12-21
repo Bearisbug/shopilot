@@ -73,9 +73,9 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     await pool().end();
   });
 
-  it("工具按角色挑：员工没有知识库与买家之声，管理员五个都有，全部只读", () => {
+  it("工具按角色挑：员工能查知识库问答、没有买家之声，管理员五个都有，全部只读", () => {
     const names = (ctx: Ctx) => assistantTools(ctx, { params: {} }).map((t) => t.name);
-    expect(names(s.agent)).toEqual(["search", "read_conversation", "find_orders"]);
+    expect(names(s.agent)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge"]);
     expect(names(s.lead)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc"]);
     expect(names(s.admin)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc"]);
     expect(assistantTools(s.admin, { params: {} }).every((t) => t.tier === "read")).toBe(true);
@@ -85,7 +85,7 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     const names = (ctx: Ctx, path: string) => toolsForPage(assistantTools(ctx, { params: {} }), path).map((t) => t.name);
     expect(names(s.lead, "/voc?weeks=4")).toEqual(["search", "find_orders", "ask_voc"]);
     expect(names(s.lead, `/wb/${convId}`)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge"]);
-    expect(names(s.agent, "/wb")).toEqual(["search", "read_conversation", "find_orders"]);
+    expect(names(s.agent, "/wb")).toEqual(["search", "read_conversation", "find_orders", "search_knowledge"]);
     expect(names(s.agent, "/voc")).toEqual(["search", "find_orders"]);
     expect(names(s.admin, "/settings")).toEqual(["search", "read_conversation", "find_orders"]);
   });
