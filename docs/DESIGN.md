@@ -25,19 +25,16 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
-| 2026-12-21 | v1.8x-voc2a | REQ-OPS-002、ENT-VocItem、ENT-VocItemEvent、ENT-VocTeamContact、ENT-VocAnnotation、API-VOC-001、API-VOC-026、API-VOC-027、API-VOC-028、API-VOC-029、API-VOC-030、API-VOC-031、API-VOC-032、API-VOC-033、API-VOC-034、API-VOC-035、API-NAV-001、API-DASH-008、INV-VOC-001 | 买家之声的数带口径与可靠程度并估影响，突增变成有人跟、会回看的事项 | 功能 |
-| 2026-12-21 | v1.8x-voc2b | REQ-OPS-002、API-VOC-008、API-VOC-036、API-VOC-037、API-VOC-038、API-VOC-039 | 买家之声加周简报和中文提问：数由程序算，模型只写话或只出查询意图，另记 AI 用量与限额 | 功能 |
-| 2026-12-21 | v1.8x-voc2c | REQ-OPS-002、PAGE-VOC、PAGE-VOC-SHARE、PAGE-TODAY | 买家之声页改成本周、分析、跟进三个视图，下钻三层各有地址，指标名可点开口径 | 界面 |
+| 2026-12-21 | v1.87 | REQ-OPS-002、API-VOC-001、API-VOC-026、API-VOC-036、PAGE-VOC | 原话列表按行键直接查，类别行提示下面的突增格子，影响带多出的售后单，周简报带近 8 周走势 | 功能 |
+| 2026-12-21 | v1.86 | REQ-OPS-002、PAGE-VOC、PAGE-VOC-SHARE、PAGE-TODAY | 买家之声页改成本周、分析、跟进三个视图，下钻三层各有地址，指标名可点开口径 | 界面 |
+| 2026-12-21 | v1.85 | REQ-OPS-002、API-VOC-008、API-VOC-036、API-VOC-037、API-VOC-038、API-VOC-039 | 买家之声加周简报和中文提问：数由程序算，模型只写话或只出查询意图，另记 AI 用量与限额 | 功能 |
+| 2026-12-21 | v1.84 | REQ-OPS-002、ENT-VocItem、ENT-VocItemEvent、ENT-VocTeamContact、ENT-VocAnnotation、API-VOC-001、API-VOC-026、API-VOC-027、API-VOC-028、API-VOC-029、API-VOC-030、API-VOC-031、API-VOC-032、API-VOC-033、API-VOC-034、API-VOC-035、API-NAV-001、API-DASH-008、INV-VOC-001 | 买家之声的数带口径与可靠程度并估影响，突增变成有人跟、会回看的事项 | 功能 |
 | 2026-12-21 | v1.83 | REQ-GUIDE-001、PAGE-GUIDE | 新手指南要真实操作的步目标保持可点、卡片按钮为「先不做」，清单项写明打勾条件 | 界面 |
 | 2026-12-21 | v1.82 | REQ-OPS-003、PAGE-WB | 界面切换加过渡：底部导航与子页按方向交叉淡入，选中标记滑动，加载占位淡出，浮层从触发位置开合 | 界面 |
 | 2026-12-21 | v1.81 | REQ-OPS-003 | 全站版式统一：两级间距、分隔由弱到强、不框套框、属性两三列、次要操作收进更多、+N 与中间省略 | 界面 |
 | 2026-12-20 | v1.80 | FLOW-GUIDE、REQ-GUIDE-001、ENT-MemberGuide、API-GUIDE-001、API-GUIDE-002、PAGE-GUIDE | 员工新手指南：六项清单按真实记录打勾，每项可带去对应位置，进度存在成员身份上，上线前已有的成员默认不弹 | 功能 |
 | 2026-12-20 | v1.79 | REQ-OPS-001、PAGE-QUALITY、API-QA-002、API-QA-006、API-QA-016 | 每个结束的会话段都做一次 AI 初判，拿不准的进重点抽查，概览显示没抽到的不合格与用量 | 功能 |
 | 2026-12-20 | v1.78 | REQ-OPS-002、ENT-Order、ENT-FeishuIntegration、API-SET-017、API-SET-019、API-VOC-001、PAGE-VOC | 订单存真实发货时间并可回填，问题率分母按发货那天计；每周一飞书突增汇总卡改为商户开关，默认关 | 功能 |
-| 2026-12-20 | v1.77 | REQ-OPS-002 | 判断买家要的功能「做不到」时也对照买家在问的产品档案，档案写明没有才标，没写到的仍按买家问有没有 | 功能 |
-| 2026-12-20 | v1.76 | REQ-OPS-002、API-VOC-008、API-VOC-010、API-VOC-023、API-VOC-024、API-VOC-025、PAGE-VOC | 跟踪专题加功能口碑、买家想要的与竞品，突增详情与格子抽屉按产品拆二级，每月 1 日出上个月的月报并可分享 | 功能 |
-| 2026-12-20 | v1.75 | FLOW-KB-INGEST、FLOW-KB-MANAGE、FLOW-PRODUCT-DICT、FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-KB-CARD、FLOW-KB-CARD-EDIT、FLOW-KB-LEARN、FLOW-KB-LEARN-REVIEW、FLOW-KB-QA-VARIANT、FLOW-KB-QUICK、REQ-KB-011、REQ-KB-013、REQ-KB-016、REQ-KB-017、REQ-KB-018、REQ-KB-019、REQ-CONV-009、RULE-KB-006、RULE-KB-010、RULE-KB-011、RULE-KB-012、PAGE-KNOWLEDGE、API-KB-048、API-KB-049、API-KB-050、API-KB-051、API-KB-052、API-KB-053、API-KB-054 | 学习任务交客服确认并抽查，客服补语言版本，快捷回复分三级范围，产品带档案，卡步骤加话术，同题限同店合成 | 功能 |
-| 2026-12-20 | v1.74 | REQ-OPS-002、API-VOC-008、API-VOC-020、PAGE-VOC | 二级与需求、竞品接进产品页统计卡、突增专题「集中在哪」、汇总分享和原文标签，确认突增交质检加抽，纠错示例改由买家之声提供 | 功能 |
 
 </details>
 
@@ -4775,8 +4772,12 @@ Agent 运行视图（`API-KB-039`）：
 - `API-DASH-008` 的 `voc` 另带事项摘要 `items`（未关闭数、待认领数）和最该处理的 3 件 `top`，每件带名称、团队、状态与链接
 - 概览与原话列表 `GET /api/v1/voc/segments` 另认 `shopId`、`team`、`categoryId`；`shopId` 不在查看人负责的店铺里时 422，给了就把分母换成这家店的发货
 - 原话列表另认 `appeal`、`subcategoryId`（`none` 是未细分）、`needId`、`featureId`、`attitude`、`competitorId`、`sort`（pick 或 time），返回 `counted`、`duplicates`、`moved`，每段带 `buyerQuote.messageId` 与 `flag`（INV-VOC-001）
+- 原话列表另认 `key`（API-VOC-026 的行键），服务端换成对应筛选再计数，`counted` 等于表上那行的段数；键格式不对或指向查看人负责范围外的店铺时 422
+- 概览的 `filters.shops` 是查看人负责的全部店铺，不随已选的 `shopId` 收窄
 - 单段原文 `GET /api/v1/voc/segments/{id}` 可带 `quote`（列表里那句的消息编号），返回的消息里标 `quoted`
 - **API-VOC-026** 行键：`cat:<类别>`、`sub:<二级>` 或 `sub:<类别>:none`、`cell:<类别>:<产品或 none>`、`mcell:<类别>:<市场>`、`product:<产品或 none>`、`appeal:<诉求>`、`market:<市场>`、`shop:<店铺>`；类别行可带二级子行 `children`
+  - 按类别拆时类别行另带 `inner`：这一类下面在突增的格子（`cell`、`mcell` 行键、名称、状态），行本身没有状态时页面提示「下面有格子在突增」
+  - 行与事项的影响摘要另带 `excessAfterSales`：售后单比平时多几单，没有平时可比时为 null
   - 判定周是时段最后一周；问题率前 5 与持续偏高只在按问题率判时给
 - **API-VOC-027**、**API-VOC-028** 拆开看的平时按本期周数折算；影响的金额带参考汇率日期 `fxAsOf`
 - **API-VOC-029** 至 **API-VOC-033** 组长只看 `shop_ids` 与负责店铺有交集的事项，范围外的一律 404；状态机见 §11.22 买家之声事项，所有流转写审计 `voc_item_*`
@@ -4823,6 +4824,9 @@ Agent 运行视图（`API-KB-039`）：
 字段形状以 `src/contracts/voc-ai.ts` 为准，口径见 §5 REQ-OPS-002 的补充说明。
 
 - **API-VOC-036** 不带筛选时读存表的那一份，没有就先存规则版；同一周这一商户已有不到 10 份、且那周有数据时排 `voc.brief` 写 AI 版，`generating` 在排上后 150 秒内为真
+  - 合计另带 `totals.weekly`：截至这一周的近 8 周，每周的段数、问题率与转人工
+  - 三件事与跟进进度按打开时的事项状态、负责人现查，存下的那份只定格数字与文字
+  - 规则版在没有事项时，总结论写「没有要专门处理的事」加问题会话合计与平时的对比
   - 带 `market`、`shopId`、`productId`、`categoryId` 任一项时现算规则版，不存、不排任务，`canRegenerate` 为假
   - 返回的原话按消息编号换回没遮蔽的原文；`weeks` 是最近 26 个完整周里有已提取会话的周，新的在前
   - 错误：403 /errors/forbidden、422 /errors/validation
@@ -7372,9 +7376,11 @@ sequenceDiagram
 - 页面有本周、分析、跟进三个视图，地址写 `?view=`，没写时进本周
 - 页头是标题、时段与样本一行事实和提问框，时段与筛选在视图页签右侧
 - 筛选有店铺、产品、类别和团队，切视图保留
+- 手机宽度下筛选收进一个「筛选」按钮，按钮上写改了几项，点开从底部弹出
 - 本周视图固定看一个整周，地址写 `?week=<周一>`，可翻到已出过结论的周
 - 本周首屏是这周结论和最该处理的三件事，结论每条要点带编号，点了到它依据的数字或原话
 - 三件事每张卡写排名、状态、交给谁、主数字对平时、涉及订单与售后单、一句原话和动作
+- 卡上售后单比平时多出来时另写「比平时多 N 单」
 - 卡上的「看 N 段原话」只在卡片时段与页面一致时带数
 - 三件事下面依次是四个关键数、变化最大的、机会三列、新冒出来的、跟进进度、数据质量
 - 四个关键数是问题会话、问题率、想退款或换货、转人工比例，有逐周序列的带近 8 周迷你线
@@ -7387,6 +7393,7 @@ sequenceDiagram
 - 分析的每种看法第一行是一句汇总，其中的段数可点开原话
 - 问题表每行写类别、交给、会话、占比对平时、问题率、平时的倍数、近 8 周迷你线、涉及金额、售后单和跟进状态
 - 问题表只有问题率一种每千单口径，分母是发货订单
+- 按类别拆时，类别行本身没有突增、下面有格子在突增，行下写「下面有格子在突增」并可点开那一格
 - 矩阵按问题率分四档着色，样本少的格子不上色，突增用边框标出，算不了问题率的格子写段数
 - 产品看法保留未识别原因和关联店铺 SKU 入口
 - 售前与场景看法点场景打开「X 用在 Y」抽屉，可切「看全部类目的这个场景」
