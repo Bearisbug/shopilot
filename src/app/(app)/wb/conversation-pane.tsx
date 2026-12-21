@@ -413,14 +413,15 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
 
   return (
     // relative z-1：下沿的认领提示以会话头为定位基准，并随会话头盖在后面的搜索条和时间线之上；拖拽遮罩是 z-10，仍在最上
-    <div className="@container/head relative z-1 shrink-0 border-b bg-card px-2 pt-1.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
+    <div className="@container/head relative z-1 shrink-0">
       {/* 身份信息和操作并排，按会话头自身的宽度分三档（占位 ConversationPlaceholder 用同一组阈值）：
           34rem 起放头像、间距宽松；28rem 到 34rem 收起头像、收紧间距，图标仍直接可点（双栏 768 到 847、三栏 1075 到 1211 的视口落在这一档）；
           窄于 28rem 只留认领，其余操作收进「更多操作」菜单。
           手机单栏（md 以下）整行图标要到 36rem 才放：五个图标加认领之外还留得下约 12rem 的买家名与店铺名，再窄就用「更多操作」；
           头像不放（列表里刚看过），「买家与订单」由买家名按钮打开，不另放图标（TC-CONV-108）。
           名称放不下时截断；连 8rem（宽档 12rem）都留不出时操作才整排换到下一行（RESP-036） */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 @max-[34rem]/head:gap-x-1">
+      {/* 这一条和左栏标题、右栏页签同高（md 起最少 52px），三栏的底线在同一条横线上 */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-2 py-1.5 md:min-h-13 md:px-4 @max-[34rem]/head:gap-x-1">
         <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3 max-md:gap-1 @max-[34rem]/head:basis-32 @max-[34rem]/head:gap-1">
           <Button asChild variant="ghost" size="icon-sm" className="-ml-1 size-11 md:hidden">
             <Link href={listHref} aria-label="返回会话列表">
@@ -458,7 +459,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
               {/* 平台签用浅底、不描边，和下面状态行的签是同一种做法 */}
               <PlatformTag platform={c.shop.platform} market={c.shop.market} className="border-0 bg-muted" />
             </p>
-            <p className="mt-0.5 hidden truncate text-xs leading-5 text-muted-foreground @min-[60rem]/wb:block" title={c.shop.name}>{c.shop.name}</p>
+            <p className="hidden truncate text-xs leading-4 text-muted-foreground @min-[60rem]/wb:block" title={c.shop.name}>{c.shop.name}</p>
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1 @max-[34rem]/head:gap-0.5">
@@ -553,8 +554,9 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
           )}
         </div>
       </div>
-      {/* 状态行每个会话都有：处理状态在前，买家在等时接等待时长与接待时限，没在等时写买家最后发言的时间。切会话时会话头的高度不变 */}
-      <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground max-md:px-2 md:mt-2">
+      {/* 状态行每个会话都有：处理状态在前，买家在等时接等待时长与接待时限，没在等时写买家最后发言的时间。切会话时会话头的高度不变。
+          它排在头部那条线的下面、压在时间线的画布上，自己不画线；消息滚上来时在它的下沿渐隐 */}
+      <div className="relative flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-1 bg-background px-4 py-2 text-xs text-muted-foreground after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-background after:to-transparent">
         <Tag tone={stateTone}>{stateText}</Tag>
         {c.buyerKind === "affiliate" && <Tag>达人会话</Tag>}
         {c.waitingSinceSec !== null && (

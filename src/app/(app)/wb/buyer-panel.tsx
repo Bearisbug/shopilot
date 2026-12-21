@@ -44,12 +44,12 @@ const STAGE_LOOK: Record<Stage, { icon: LucideIcon; tile: string; on: string }> 
 
 /** 订单状态标签的颜色语义跟订单模块一致（components/orders/order-ui 的 StatusGroupText）：退货与取消申请用警示色，送达与完成用成功色，待发货与运输中用信息色，其余中性 */
 const ORDER_TONE: Partial<Record<string, string>> = {
-  returning: "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)",
-  in_cancel: "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)",
-  delivered: "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)",
-  completed: "bg-(--semantic-color-feedback-success-soft) text-(--console-text-success)",
-  to_ship: "bg-(--semantic-color-feedback-info-soft) text-(--console-text-info)",
-  shipped: "bg-(--semantic-color-feedback-info-soft) text-(--console-text-info)",
+  returning: "text-(--console-text-warning)",
+  in_cancel: "text-(--console-text-warning)",
+  delivered: "text-(--console-text-success)",
+  completed: "text-(--console-text-success)",
+  to_ship: "text-(--console-text-info)",
+  shipped: "text-(--console-text-info)",
 };
 
 /**
@@ -120,9 +120,9 @@ function BuyerPanelBody({ id, shown, inSheet = false }: { id: string; shown: boo
   };
   return (
     <TabsPrimitive.Root value={tab} onValueChange={(v) => set({ side: v === "buyer" ? null : v })} className="flex min-h-0 flex-1 flex-col">
-      {/* 页签条：白底、高 44px、底边一条线，两侧和下面的面板对齐。选中的那一枚是浅蓝底的片，字加重、图标变蓝；片本身高 32px，点按范围上下撑满整条。
+      {/* 页签条：白底、高 52px（和左栏标题、会话头同高）、底边一条线，两侧和下面的面板对齐。选中的那一枚是浅蓝底的片，字加重、图标变蓝；片本身高 32px，点按范围上下撑满整条。
           页签条内容宽不到 18rem 时不出图标，不到 20rem 时用 12px 字（320 宽的抽屉里三枚仍排得下） */}
-      <TabsPrimitive.List ref={slide} aria-label="右栏" className={cn("@container/buyer flex h-11 shrink-0 items-center gap-1 border-b px-3", inSheet && "pr-12")}>
+      <TabsPrimitive.List ref={slide} aria-label="右栏" className={cn("@container/buyer flex h-13 shrink-0 items-center gap-1 border-b px-3", inSheet && "pr-12")}>
         {TABS.map((t) => (
           <TabsPrimitive.Trigger
             key={t.value}
@@ -130,7 +130,7 @@ function BuyerPanelBody({ id, shown, inSheet = false }: { id: string; shown: boo
             onPointerEnter={t.value === "products" ? dwellStart : undefined}
             onPointerLeave={t.value === "products" ? dwellStop : undefined}
             onPointerDown={t.value === "products" ? pressWarm : undefined}
-            className="state-layer focus-ring group/tab flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-1.5 motion-safe:transition-transform motion-safe:active:scale-[0.98] data-[state=active]:bg-(--semantic-color-dashboard-blue-soft) data-[state=active]:font-semibold data-[state=active]:text-foreground forced-colors:data-[state=active]:not-focus-visible:outline-2 forced-colors:data-[state=active]:not-focus-visible:-outline-offset-2 forced-colors:data-[state=active]:not-focus-visible:outline-[Highlight] @xs/buyer:text-sm"
+            className="state-layer focus-ring group/tab flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-2.5 motion-safe:transition-transform motion-safe:active:scale-[0.98] data-[state=active]:bg-(--semantic-color-dashboard-blue-soft) data-[state=active]:font-semibold data-[state=active]:text-foreground forced-colors:data-[state=active]:not-focus-visible:outline-2 forced-colors:data-[state=active]:not-focus-visible:-outline-offset-2 forced-colors:data-[state=active]:not-focus-visible:outline-[Highlight] @xs/buyer:text-sm"
           >
             <t.icon className="hidden size-4 shrink-0 group-data-[state=active]/tab:text-(--semantic-color-dashboard-blue-text) @min-[18rem]/buyer:block" />
             {t.label}
@@ -144,7 +144,7 @@ function BuyerPanelBody({ id, shown, inSheet = false }: { id: string; shown: boo
       </TabsPrimitive.List>
       {/* 内容区是浅灰底，上面排白色面板 */}
       {TABS.map((t) => (
-        <TabsContent key={t.value} value={t.value} className="scroll-y min-h-0 min-w-0 flex-1 bg-background p-3">
+        <TabsContent key={t.value} value={t.value} className="scroll-y scroll-even min-h-0 min-w-0 flex-1 bg-background p-3">
           {conv.data ? (
             t.value === "buyer" ? (
               <BuyerTab d={conv.data} />
@@ -299,9 +299,9 @@ function BuyerTab({ d }: { d: ConversationDetail }) {
         )}
       </section>
 
-      {/* 订单：标题和开票入口同一行，镜像同步时间另起一行；下面每单一张面板 */}
-      <section aria-labelledby={ids.orders} data-tour="wb-orders" className="flex flex-col gap-3 pt-1">
-        <div className="px-1">
+      {/* 订单和上面几块一样是一张面板：标题和开票入口同一行，镜像同步时间另起一行；每单一段，段与段之间一条线 */}
+      <section aria-labelledby={ids.orders} data-tour="wb-orders" className={PANEL_CARD}>
+        <div className="px-4 pt-4 pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={ids.orders} className={PANEL_TITLE}>
               订单
@@ -319,21 +319,21 @@ function BuyerTab({ d }: { d: ConversationDetail }) {
           )}
         </div>
         {buyer.isPending ? (
-          <div className={cn(PANEL_CARD, "p-4")}>
+          <div className={cn("p-4", RULE_TOP)}>
             <LoadingRows rows={3} />
           </div>
         ) : buyer.isError ? (
-          <div className={cn(PANEL_CARD, "px-4")}>
+          <div className={cn("px-4", RULE_TOP)}>
             <ErrorState error={buyer.error} onRetry={() => buyer.refetch()} />
           </div>
         ) : buyer.data.orders.length === 0 ? (
-          <div className={cn(PANEL_CARD, "px-4")}>
+          <div className={cn("px-4", RULE_TOP)}>
             <EmptyState icon={PackageIcon} title="近 180 天没有订单" description="订单镜像按推送与每小时同步更新。" />
           </div>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col">
             {buyer.data.orders.map((o) => (
-              <li key={o.id} className={cn(PANEL_CARD, "text-sm")}>
+              <li key={o.id} className={cn("text-sm", RULE_TOP)}>
                 <OrderItem o={o} d={d} tz={tz} />
               </li>
             ))}
@@ -356,10 +356,10 @@ function OrderItem({ o, d, tz }: { o: BuyerOrder; d: ConversationDetail; tz: str
   const status = platformStatusText(c.shop.platform, o.status);
   const group = STATUS_GROUP_LABEL[o.statusGroup as StatusGroup];
   const open = (dialog: string, extra: Record<string, string>) => set({ dialog, ...extra }, "push");
-  // 面板本身是外层的 li：这里直接给它的两段，内容和底部的动作条
+  // 外层的 li 是订单面板里的一段：这里给它内容和底部的一排动作，两者之间不再画线
   return (
     <>
-      <div className="p-4 pt-3.5">
+      <div className="p-4 pt-3.5 pb-3">
         {/* 单号和状态放不下一行时，状态折到下一行，单号保持完整（比整行还长时才截断）；触屏上单号的点按范围上下各放大 12px */}
         <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <button
@@ -371,7 +371,7 @@ function OrderItem({ o, d, tz }: { o: BuyerOrder; d: ConversationDetail; tz: str
             {o.externalOrderId}
             <span className="sr-only">，查看订单详情</span>
           </button>
-          <Tag title={o.status} className={ORDER_TONE[o.statusGroup]}>
+          <Tag title={o.status} className={cn("bg-transparent px-0", ORDER_TONE[o.statusGroup] ?? "text-muted-foreground")}>
             <span className="truncate">{group ?? status}</span>
           </Tag>
         </p>
@@ -428,7 +428,7 @@ function OrderItem({ o, d, tz }: { o: BuyerOrder; d: ConversationDetail; tz: str
         )}
       </div>
       {/* 发卡、建工单常用，直接露出；开票与取消订单收进「更多」，取消仍要在对话框里确认。一张订单里只有排第一的动作有底色，其余只有图标和字 */}
-      <div className={cn("flex flex-wrap items-center gap-2 px-4 py-2.5 pointer-coarse:gap-y-4", RULE_TOP)}>
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-3 pointer-coarse:gap-y-4">
         {sendable && (
           <Button size="xs" variant="secondary" className={TOUCH_Y} disabled={send.isPending} onClick={() => send.mutate({ type: "order_card", orderId: o.externalOrderId }, { onSuccess: () => toast.success("已发订单卡") })}>
             <LayoutGridIcon />

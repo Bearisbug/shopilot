@@ -103,12 +103,13 @@ export function ConversationListPanel({ selectedId, className }: { selectedId: s
     // 整栏一个表面，会话是平铺的行，不各套一张卡：栏的分栏线之外不再有第二圈边线。
     // 两条左边线：搜索框、筛选和行的底色外缘在 10px（列表右侧的 2px 加滚动条槽位也是 10px），标题文字和行里的内容在 20px
     <section aria-label="会话列表" className={cn("flex min-h-0 flex-col bg-card", className)}>
-      <div className="shrink-0 space-y-2 border-b bg-card px-2.5 py-2.5 md:pt-3">
-        <h1 className="flex items-center gap-2 px-2.5 text-[15px] leading-6 font-semibold max-md:sr-only">
+      {/* 三栏的头部同高（md 起 52px），底线落在同一条横线上；搜索和筛选在线下面，和列表之间不再画第二条线，行滚上来时在下沿渐隐 */}
+      <h1 className="flex h-13 shrink-0 items-center gap-2 border-b px-5 text-[15px] leading-6 font-semibold max-md:sr-only">
           {VIEW_LABEL[view]}
           {/* 手机上这个标题只给读屏（看得见的数量在列表上方的分组页签上）：数量不再排成一枚签，只留文字 */}
           {counts?.[view] ? <Tag tone={VIEW_TONE[view]} className="min-w-5 justify-center tabular-nums max-md:contents">{counts[view]}</Tag> : null}
-        </h1>
+      </h1>
+      <div className="relative z-1 shrink-0 space-y-2 bg-card px-2.5 pt-2.5 pb-1.5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-linear-to-b after:from-card after:to-transparent">
         <div role="search" className="relative">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
