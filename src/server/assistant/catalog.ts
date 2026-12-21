@@ -93,7 +93,8 @@ import { CARD_STATUS_LABEL, LEARNING_STATUS_LABEL } from "@/contracts/cards";
 import { QA_STAGE_LABEL, QA_STATUS_LABEL } from "@/contracts/knowledge";
 import { STATUS_GROUP_LABEL } from "@/contracts/orders";
 import { RECEPTION_MODE_LABEL } from "@/contracts/reception";
-import type { AppStatus, ShopDetail, ShopMetric, ShopRow, ShopsResponse } from "@/contracts/shops";
+import { SHOPEE_KPIS, type AppStatus, type PlatformKpi, type ShopDetail, type ShopMetric, type ShopRow, type ShopsResponse } from "@/contracts/shops";
+import { kpiTarget, kpiValue } from "@/lib/format";
 import { STATUS_LABEL as TICKET_STATUS_LABEL, TYPE_LABEL as TICKET_TYPE_LABEL, WAITING_LABEL } from "@/contracts/tickets";
 import { VOC_TEAM_LABEL } from "@/contracts/voc";
 import { VOC_ITEM_STATUS_LABEL } from "@/contracts/voc-v2";
@@ -173,6 +174,17 @@ const dashOverview = (d: DashboardResponse) => ({
   说明: "这些是 Shopilot 口径（只算经 Shopilot 处理的会话段）；平台后台自己统计的回复率读 dashboard_platform",
 });
 
+/** Shopee 店铺表现七项：值、平台目标、是否达标；没有的项不列 */
+const shopeeKpis = (kpis: Partial<Record<string, PlatformKpi>> | undefined) => {
+  if (!kpis) return null;
+  const rows = SHOPEE_KPIS.flatMap(({ key, label }) => {
+    const k = kpis[key];
+    if (!k) return [];
+    return [`${label}：${kpiValue(k)}${kpiTarget(k) ? `（平台目标 ${kpiTarget(k)}，${k.met === null ? "未判定" : k.met ? "达标" : "低于目标"}）` : ""}`];
+  });
+  return rows.length ? rows : null;
+};
+
 const dashPlatform = (d: DashboardResponse, ctx: MemberContext) => ({
   店铺数: d.shopCount,
   平台指标窗口: PLATFORM_PERIOD[d.platformPeriod],
@@ -188,6 +200,11 @@ const dashPlatform = (d: DashboardResponse, ctx: MemberContext) => ({
     平均回复时长: typeof m.responseTimeMins === "number" ? `${m.responseTimeMins} 分钟` : typeof m.responseTimeDays === "number" ? `${m.responseTimeDays} 天` : null,
     满意度: percent(m.satisfaction),
     会话数: m.sessions ?? null,
+    未回复聊天数: m.nonResponded ?? null,
+    账户健康总评: m.rating ?? null,
+    店铺表现: shopeeKpis(m.kpis),
+    转化率: percent(m.conversionRate),
+    客服带来的成交额: typeof m.csGuidedGmv === "number" ? `${m.csGuidedGmv} ${m.currency ?? ""}`.trim() : null,
     口径: m.basis,
     更新于: m.metricsAt ? inTz(m.metricsAt, ctx.merchant.timezone, "yyyy-MM-dd HH:mm") : null,
   })),
@@ -282,7 +299,7 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
     group: "看板与今日",
     items: [
       item({ key: "dashboard", title: "看板 · 总览", answers: "一段时间内的会话段数、AI 独立解决率、人工首响、12 小时回复率、转人工比例与原因、草稿采纳率与改写率、工单按时率", route: dashboard, api: "dashboard", hint: DASH_HINT, page: "/dashboard", link: dashLink, shape: dashOverview }),
-      item({ key: "dashboard_platform", title: "看板 · 平台口径", answers: "每家店在平台后台的客服指标：Shopee 聊天回复率与目标、TikTok 客服回复率、响应时长、满意度、会话数（问「平台口径」「回复率」「哪家店不达标」用它）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPlatform }),
+      item({ key: "dashboard_platform", title: "看板 · 平台口径", answers: "每家店在平台后台的指标：Shopee 聊天回复率与目标、未回复聊天数、账户健康总评，以及店铺表现（店铺评分、迟发率、取消率、退货退款率、未履约率、买家满意度、严重违规商品，各带平台目标与是否达标）；TikTok 客服回复率、响应时长、满意度、会话数、转化率、客服带来的成交额（问「平台口径」「回复率」「店铺评分」「迟发率」「哪家店不达标」用它）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPlatform }),
       item({ key: "dashboard_trend", title: "看板 · 每日会话段去向", answers: "每天的会话段数和去向（趋势图的数据）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashTrend }),
       item({ key: "dashboard_people", title: "看板 · 按人统计", answers: "每位成员的会话段数、首响、12 小时回复率、转出比例、工单按时率", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPeople }),
       item({ key: "dashboard_issues", title: "看板 · 问题类别", answers: "买家问题按类别的段数（全部会话段、转人工的会话段两种口径）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashIssues }),

@@ -425,7 +425,7 @@ const CASES: Case[] = [
     no: 111,
     who: "owner",
     title: "读数据 · 管理员 · 任意页 · 平台没存的数",
-    question: "我们的迟发率是多少？",
+    question: "我们店现在被扣了多少罚分？",
     page: (ctx) => ordersPage(ctx, false),
     expect: "第一句「Shopilot 没有存这个数」，再指到卖家中心「账户健康」；不拿别的工具硬查，不猜数",
     tools: [[]],

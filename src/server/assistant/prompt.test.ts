@@ -72,7 +72,7 @@ describe("系统提示的结构", () => {
 
   it("路由说明：平台口径读 read_data；没存的平台数据直说没有存；统计不丢给买家之声", () => {
     expect(PROMPT_TOOLS).toContain("别的统计不要交给它");
-    expect(PROMPT_TOOLS).toContain("读 read_data 的 dashboard_platform 或 shops");
+    expect(PROMPT_TOOLS).toContain("直接读 read_data 的 dashboard_platform（或 shops）");
     expect(PROMPT_TOOLS).toContain("Shopilot 没有存这个数");
   });
 
