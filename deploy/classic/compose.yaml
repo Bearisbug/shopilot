@@ -1,0 +1,66 @@
+# 经典版演示实例：12-02 版（侧边导航、暖色）加 /ui-test 设计师测试站，和生产同机、互不相干。
+# 同步到服务器 /srv/shopilot-classic/compose.yaml；步骤见 main 分支 docs/DEPLOY.md「经典版演示实例」。
+# 同目录只在服务器上的两个文件：
+#   .env             → 一行 TAG=<classic 分支 commit>
+#   .env.production  → 本实例自己的随机密钥与 stub 配置，不含任何生产密钥
+# 独立的库与卷，数据全是种子假数据，不备份，坏了就重建。
+name: shopilot-classic
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    env_file: [.env.production]
+    environment:
+      POSTGRES_USER: shopilot
+      POSTGRES_DB: shopilot
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U shopilot -d shopilot]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: shopilot-classic:${TAG:?TAG is required}
+    profiles: [migrate]
+    env_file: [.env.production]
+    command: [node, --import, tsx, scripts/db-migrate.ts]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    image: shopilot-classic:${TAG:?TAG is required}
+    restart: unless-stopped
+    env_file: [.env.production]
+    environment:
+      SLOT: classic
+      APP_VERSION: ${TAG}
+    ports:
+      # 生产占 3001；对外只经 Caddy 的 8443
+      - "127.0.0.1:3002:3000"
+    volumes: [appdata:/data]
+    depends_on:
+      db: { condition: service_healthy }
+    stop_grace_period: 30s
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    image: shopilot-classic:${TAG:?TAG is required}
+    restart: unless-stopped
+    env_file: [.env.production]
+    environment:
+      APP_VERSION: ${TAG}
+    command: [node, --import, tsx, src/worker/main.ts]
+    volumes: [appdata:/data]
+    depends_on:
+      db: { condition: service_healthy }
+    stop_grace_period: 120s
+
+volumes:
+  pgdata:
+  appdata:

@@ -1,0 +1,13 @@
+# 服务器 /etc/caddy/sites/shopilot-classic.caddy 的事实源副本。
+# 经典版演示实例：同一域名的 8443 端口，证书沿用 shopilot.live 的。
+# health_body 断言 slot=classic，端口填错打到生产实例时返回 503 而不是串门。
+shopilot.live:8443 {
+	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy 127.0.0.1:3002 {
+		health_uri /api/health
+		health_interval 10s
+		health_timeout 3s
+		health_body `"slot":"classic"`
+	}
+}

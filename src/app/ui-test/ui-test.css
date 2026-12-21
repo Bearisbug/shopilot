@@ -1,0 +1,61 @@
+/* /ui-test 设计师测试站的取值层：数值取自设计稿 Main (2).png（2026-12-21，1512×982），
+   设计稿用的是 Tailwind 默认色板，注释里标了色名。只在 .ui-test 内生效，不影响工作区；页面固定浅色。
+   shadcn 组件读的变量（--primary、--border 等）在这里改值，组件照常用 bg-primary、border 这些类。 */
+.ui-test {
+  color-scheme: light;
+
+  --background: #e5e7eb; /* gray-200：页面底 */
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #155dfc; /* blue-600 */
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f5; /* neutral-100：灰标签 */
+  --secondary-foreground: #171717;
+  --muted: #f1f5f9; /* slate-100：输入区 */
+  /* 设计稿次要字是 #737476，在 gray-200 底上只有 3.8∶1；加深到 4.5∶1 以上 */
+  --muted-foreground: #5f6166;
+  --semantic-color-text-supporting: #5f6166;
+  --semantic-color-text-link: #155dfc;
+  --accent: #ffffff;
+  --accent-foreground: #0a0a0a;
+  --destructive: #c10007; /* red-700 */
+  --border: #d9dbdf;
+  --input: #d9dbdf;
+  --ring: #155dfc;
+  --aui-border-strong: #d9dbdf;
+  --focus-ring-color: #155dfc;
+
+  --ui-notice: #fef3c6; /* amber-100：等待提醒、打码说明 */
+  --ui-notice-border: #e5dbb2;
+  --ui-success: #00a63e; /* green-600：金额 */
+  --ui-dock: #000000;
+  --ui-dock-raised: #1a1a1a;
+  --ui-account: #fb2c36; /* red-500：账号头像底 */
+
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* 设计稿的字号档里 Tailwind 没有的两档：正文 13/18，时间与系统提示 11/16 */
+.ui-test .t-body {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.ui-test .t-micro {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+/* 右栏分区标题（本段阶段、工单、订单）统一 22/28 */
+.ui-test .t-heading {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+}
+/* 底栏入口 15/20 */
+.ui-test .t-nav {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
