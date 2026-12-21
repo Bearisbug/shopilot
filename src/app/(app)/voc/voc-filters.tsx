@@ -2,11 +2,12 @@
 
 // 买家之声的筛选条（voc2 方案 §4.2）：时间、范围（先市场后店铺）、产品（带搜索，按类目分组）、问题类别、团队。
 // 改筛选用 replace 写进 URL，三个视图共用，换视图不丢。「本周」视图的时间控件是周切换。
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, RotateCcwIcon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, ListFilterIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_NO_PRODUCT, VOC_TEAMS, type VocOverview, type VocTeam } from "@/contracts/voc";
@@ -181,6 +182,35 @@ export function VocFilters({ d, names, params, tz, weeks }: { d?: VocOverview; n
         </Button>
       )}
     </>
+  );
+}
+
+/** 手机宽度：时间、范围、产品、类别收进一个「筛选」按钮，从底部弹出；按钮上写已经改了几项 */
+export function VocFiltersButton(props: Parameters<typeof VocFilters>[0] & { className?: string }) {
+  const { params, className } = props;
+  const changed = (params.timeChosen || params.raw.get("week") ? 1 : 0) + [params.filters.productId, params.filters.market, params.filters.shopId, params.filters.categoryId].filter(Boolean).length;
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="outline" className={className}>
+          <ListFilterIcon />
+          筛选{changed > 0 && <span className="tabular-nums">· {changed}</span>}
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]" aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>筛选</SheetTitle>
+        </SheetHeader>
+        <div className="grid gap-2 px-4 *:w-full">
+          <VocFilters {...props} />
+        </div>
+        <SheetFooter>
+          <SheetClose asChild>
+            <Button>完成</Button>
+          </SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
 

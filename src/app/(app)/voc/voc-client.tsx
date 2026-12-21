@@ -26,7 +26,7 @@ import { ReportsSheet } from "./reports-sheet";
 import { ShareDialog, type ShareTarget } from "./share-dialog";
 import type { VocCtx } from "./voc-ctx";
 import { useBrief, useItems, useOverview } from "./voc-data";
-import { TeamFilter, VocFilters } from "./voc-filters";
+import { TeamFilter, VocFilters, VocFiltersButton } from "./voc-filters";
 import { VIEW_LABEL, itemDetailKey, legacyParams, namesOf, periodLabel, recentMondays, spikeFallback, useVocParams, weekRange } from "./voc-lib";
 import { VocEmpty, VocPanel, VocSkeleton } from "./voc-parts";
 import { dateText, tzOffset } from "./voc-range";
@@ -138,8 +138,11 @@ export function VocClient({ me }: { me: Me }) {
                   }))}
                 />
               </div>
-              <div className="grid w-full grid-cols-2 items-center gap-2 py-2 sm:flex sm:w-auto sm:flex-wrap">
-                <VocFilters d={d} names={names} params={params} tz={tz} weeks={weeks} />
+              <div className="grid w-full auto-cols-fr grid-flow-col items-center gap-2 py-2 sm:flex sm:w-auto sm:flex-wrap">
+                <div className="contents max-sm:hidden">
+                  <VocFilters d={d} names={names} params={params} tz={tz} weeks={weeks} />
+                </div>
+                <VocFiltersButton d={d} names={names} params={params} tz={tz} weeks={weeks} className="sm:hidden" />
                 {view !== "follow" && (
                   <Button variant="outline" disabled={!ctx} onClick={shareNow}>
                     <Share2Icon />
