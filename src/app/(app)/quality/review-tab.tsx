@@ -158,12 +158,15 @@ export function ReviewTab({ tz }: { tz: string }) {
           className={cn(SURFACE, "focus-ring flex min-w-0 scroll-mt-4 flex-col")}
         >
           {/* 表头吸在页面滚动区顶上：列表滚走时标题、时间范围和待复核 / 已复核一直在 */}
-          <div className="sticky top-0 z-10 grid shrink-0 gap-3 rounded-t-(--semantic-radius-lg) bg-card p-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] md:p-4 md:pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={titleId} className="text-base font-semibold">
+          {/* 手机上标题只给读屏，两组切换并成一行（待复核 / 已复核在左、周数在右），表头少占一行 */}
+          <div className="sticky top-0 z-10 grid shrink-0 gap-3 rounded-t-(--semantic-radius-lg) bg-card p-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2 max-md:gap-y-2 md:p-4 md:pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 max-md:contents">
+              <h2 id={titleId} className="text-base font-semibold max-md:sr-only">
                 抽到的会话
               </h2>
-              <WeeksToggle weeks={weeks} onChange={(w) => switchList({ weeks: w === 1 ? null : String(w) })} />
+              <div className="max-md:order-2">
+                <WeeksToggle weeks={weeks} onChange={(w) => switchList({ weeks: w === 1 ? null : String(w) })} />
+              </div>
             </div>
             <ToggleGroup
               type="single"
@@ -172,7 +175,7 @@ export function ReviewTab({ tz }: { tz: string }) {
               value={view}
               onValueChange={(v) => v && switchList({ view: v === "todo" ? null : v })}
               aria-label="待复核或已复核"
-              className="w-full"
+              className="w-full max-md:order-1"
             >
               <ToggleGroupItem value="todo" className={cn(SEGMENT, TOUCH_TOGGLE)}>
                 待复核{list.data && <span className={SEGMENT_COUNT}>{list.data.counts.todo}</span>}
@@ -181,7 +184,9 @@ export function ReviewTab({ tz }: { tz: string }) {
                 已复核{list.data && <span className={SEGMENT_COUNT}>{list.data.counts.done}</span>}
               </ToggleGroupItem>
             </ToggleGroup>
-            <FocusLegend items={items} />
+            <div className="empty:hidden max-md:order-3 max-md:col-span-2">
+              <FocusLegend items={items} />
+            </div>
           </div>
           {/* 列表铺在比面板低一档的底上，四周留出的空隙容得下选中行的投影；空态、错误态再缩进一档，左缘对齐上面的标题 */}
           <div ref={listScrollRef} className="rounded-b-(--semantic-radius-lg) bg-background p-1 md:p-2">

@@ -5,7 +5,7 @@
 // 每条复核结果可点「我知道了」记已读，有问答依据时可打开那条问答；命中卡给「觉得判错了？告诉组长」。
 // 只有本人和组长看得到，不排名；首版用于辅导，不计入考核，不做申诉。「看原文」按需取那段会话。
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpenIcon, CheckIcon, ChevronDownIcon, CircleCheckIcon, ClipboardListIcon, InboxIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
+import { BookOpenIcon, CheckIcon, ChevronDownIcon, InboxIcon, InfoIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -52,22 +52,16 @@ export function MineTab({ tz }: { tz: string }) {
             items={[
               {
                 label: `近 ${d.weeks} 周被随机抽检`,
-                icon: ClipboardListIcon,
-                hue: "blue",
                 value: d.totals.sampled,
                 note: `已复核 ${d.totals.reviewed} 段；组长每周从你的回复里随机抽`,
               },
               {
                 label: "事实正确合格",
-                icon: CircleCheckIcon,
-                hue: "green",
                 value: d.correctRate === null ? "—" : pct(d.correctRate),
                 note: d.correctRate === null ? "还没有复核过有依据的样本" : `答对 ${d.totals.correct} / 有依据 ${d.totals.correct + d.totals.incorrect} 段`,
               },
               {
                 label: "平台规则命中",
-                icon: TriangleAlertIcon,
-                hue: "red",
                 value: d.totals.ruleHits,
                 tone: d.totals.ruleHits > 0 ? "error" : undefined,
                 note: d.totals.ruleHits > 0 ? "看下面的说明" : `近 ${d.weeks} 周没有`,

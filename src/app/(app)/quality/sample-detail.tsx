@@ -207,9 +207,10 @@ export function SampleDetail({
   );
 }
 
-// 分两栏时面板占满滚动容器里剩下的高度（--fill-h，见 fillHeightRef），视口很矮时不低于 24rem；头部一行，其余归两栏。
+// 分两栏时面板最高到滚动容器里剩下的高度（--fill-h，见 fillHeightRef；视口很矮时这个上限不低于 24rem），内容短就按内容的高度收住，
+// 下面不留一大块空白面板；头部一行，其余归两栏。
 // 头部和两栏各带自己的内边距，一直铺到面板边缘
-const BODY = "grid grid-cols-[minmax(0,1fr)] @3xl:h-[max(24rem,var(--fill-h))] @3xl:grid-rows-[auto_minmax(0,1fr)]";
+const BODY = "grid grid-cols-[minmax(0,1fr)] @3xl:max-h-[max(24rem,var(--fill-h))] @3xl:grid-rows-[auto_minmax(0,1fr)]";
 // 头部：头像占左边两行，右边是店铺和买家名，下缘一条细线。面板不到 32rem 宽时，客服和会话段那一行从左缘排起，不跟着头像缩进
 const HEAD =
   "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 px-4 py-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] md:px-5 md:py-4";

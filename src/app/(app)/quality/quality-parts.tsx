@@ -90,19 +90,6 @@ export const pct = (r: number) => `${Math.round(r * 100)}%`;
 /** 面板表面：白底、大圆角、Clean 的卡片投影 */
 export const SURFACE = "rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)";
 
-export type Hue = "green" | "orange" | "red" | "blue" | "purple";
-
-/** 线形图标配同色相浅底；不给色相时用中性底 */
-export function IconChip({ icon: Icon, hue }: { icon: LucideIcon; hue?: Hue }) {
-  return (
-    <Icon
-      aria-hidden
-      className={cn("size-6 shrink-0 rounded-sm p-1", !hue && "bg-muted text-muted-foreground")}
-      style={hue && { color: `var(--semantic-color-dashboard-${hue}-text)`, backgroundColor: `var(--semantic-color-dashboard-${hue}-soft)` }}
-    />
-  );
-}
-
 /** 区块标题：标题、一行说明，和下面的内容同一条左边线，右侧放这一块的操作或状态；低频的口径解释放 hint，以标题旁「i」的悬停提示给出 */
 export function SectionHeader({
   title,
@@ -132,9 +119,9 @@ export function SectionHeader({
   );
 }
 
-export type StatItem = { label: string; value: React.ReactNode; note: React.ReactNode; tone?: "warn" | "error"; icon: LucideIcon; hue?: Hue };
+export type StatItem = { label: string; value: React.ReactNode; note: React.ReactNode; tone?: "warn" | "error" };
 
-const STAT_CELL = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 bg-card px-4 py-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:gap-y-1 sm:py-4 md:px-5";
+const STAT_CELL = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 bg-card px-4 py-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:py-4 md:px-5";
 
 /** 同一组数字放在一块面板里，格子之间只留一条细线。手机上每项一行：名称和说明在左，数字在右；宽屏按列排。
  *  细线是容器底色从 1px 间隙里透出来的，className 给的列数要能被项数整除，否则空格子会露出底色。 */
@@ -142,13 +129,10 @@ export function StatStrip({ label, items, className }: { label: string; items: S
   return (
     <div role="group" aria-label={label}>
       <dl className={cn(SURFACE, "grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden bg-border", className)}>
-        {items.map(({ label, value, note, tone, icon, hue }) => (
+        {items.map(({ label, value, note, tone }) => (
           <div key={label} className={STAT_CELL}>
-            <dt className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-              <IconChip icon={icon} hue={hue} />
-              {label}
-            </dt>
-            <dd className="col-start-2 row-span-2 row-start-1 self-center text-2xl font-semibold tabular-nums sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto">{value}</dd>
+            <dt className="text-[13px] leading-5 text-muted-foreground">{label}</dt>
+            <dd className="col-start-2 row-span-2 row-start-1 self-center text-2xl font-semibold tabular-nums sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto sm:text-[1.75rem] sm:leading-9 sm:tracking-[-0.02em]">{value}</dd>
             <dd className={cn("text-xs text-pretty", tone === "warn" ? "text-(--semantic-color-feedback-warning)" : tone === "error" ? "text-destructive" : "text-muted-foreground")}>{note}</dd>
           </div>
         ))}
@@ -401,8 +385,8 @@ export function StatStripSkeleton({ n, className }: { n: number; className?: str
     <div className={cn(SURFACE, "grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden bg-border", className)} aria-hidden>
       {Array.from({ length: n }, (_, i) => (
         <div key={i} className={STAT_CELL}>
-          <Skeleton className={cn(bar, "h-6 w-28")} />
-          <Skeleton className={cn(bar, "col-start-2 row-span-2 row-start-1 h-8 w-12 self-center sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:self-auto")} />
+          <Skeleton className={cn(bar, "h-5 w-28")} />
+          <Skeleton className={cn(bar, "col-start-2 row-span-2 row-start-1 h-8 w-12 self-center sm:col-start-1 sm:row-span-1 sm:row-start-auto sm:h-9 sm:self-auto")} />
           <Skeleton className={cn(bar, "h-4 w-36 max-w-full")} />
         </div>
       ))}

@@ -3,7 +3,6 @@
 // 修改产品（API-KB-022）：名称、别名、系列和类目；物料编码不能改。「产品清单」和「卖家 SKU 关联」共用。
 // 系列和类目挂在产品上，同一产品的各个颜色共用；类目参与买家之声按类目比较，保存后一并刷新买家之声
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { productPatch, zProductAliases, type Product, type ProductResult } from "@/contracts/products";
@@ -132,12 +131,11 @@ function EditForm({ product, focus, onClose }: { product: Product; focus?: "seri
   );
 }
 
-/** 产品还没填系列：一个待填的空位，点开修改产品并落在系列上。label 写明改的是哪个产品；上下各收 4px，和同排文字等高 */
+/** 产品还没填系列：一行灰字「填写系列」，点开修改产品并落在系列上。label 写明改的是哪个产品；不画框，一列里连着几行未填时不排成一摞虚线框 */
 export function FillSeries({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Button type="button" variant="outline" size="xs" className="-my-1 border-dashed font-normal text-muted-foreground" onClick={onClick} aria-label={`未填，${label}`}>
-      未填
-      <PencilIcon aria-hidden />
-    </Button>
+    <button type="button" className="focus-ring rounded-sm text-muted-foreground underline-offset-4 hover:text-(--semantic-color-text-link) hover:underline max-md:py-2" onClick={onClick} aria-label={`未填，${label}`}>
+      填写系列
+    </button>
   );
 }

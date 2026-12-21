@@ -10,7 +10,8 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { TabsList, pointerFocusProps } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-const FADE = 24;
+// 渐隐带 40px：比一个字宽，停在边上的那枚页签有一截是淡的，看得出后面还有
+const FADE = 40;
 
 /**
  * 横向滚动的页签条：两端渐隐，当前页签滚进可见区。返回值交给滚动容器的 style。
@@ -62,8 +63,11 @@ export function useTabStrip(ref: RefObject<HTMLElement | null>, count: number, v
   };
 }
 
-/** bare：所在的一行还放着别的东西、整行共用一条分隔线时传，页签条自己不画线，当前项的 2px 底边压在那一行的线上（一处只有一条线） */
-export function KbTabList({ tabs, value, label, bare }: { tabs: ReadonlyArray<{ value: string; label: React.ReactNode }>; value: string; label: string; bare?: boolean }) {
+/**
+ * bare：所在的一行还放着别的东西、整行共用一条分隔线时传，页签条自己不画线，当前项的 2px 底边压在那一行的线上（一处只有一条线）。
+ * onIntent：指到或聚焦某个页签时调用，给页面提前取这个页签的数据用
+ */
+export function KbTabList({ tabs, value, label, bare, onIntent }: { tabs: ReadonlyArray<{ value: string; label: React.ReactNode }>; value: string; label: string; bare?: boolean; onIntent?: (value: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const strip = useTabStrip(ref, tabs.length, value);
   return (
@@ -87,6 +91,8 @@ export function KbTabList({ tabs, value, label, bare }: { tabs: ReadonlyArray<{ 
           key={t.value}
           value={t.value}
           {...pointerFocusProps({})}
+          onPointerEnter={onIntent && (() => onIntent(t.value))}
+          onFocus={onIntent && (() => onIntent(t.value))}
           className="state-layer focus-ring inline-flex h-10 shrink-0 items-center rounded-t-sm px-2 text-sm whitespace-nowrap text-muted-foreground [--focus-ring-offset:-2px] before:absolute before:inset-x-2 before:bottom-0 before:h-0.5 before:bg-(--semantic-color-text-link) before:opacity-0 data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) data-[state=active]:before:opacity-100"
         >
           {t.label}
