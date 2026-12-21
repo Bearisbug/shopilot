@@ -1,7 +1,7 @@
 "use client";
 
 // 买家之声的统计时间（PAGE-VOC、API-VOC-001）：上面（宽屏在左边）预设点了立即生效，日历选起止日、点「应用」生效，写法同看板的范围选择。
-// 最近整周、近 4、8、12 周是最近几个完整周（没手选时按页签默认：售后最近整周，其余近 4 周）；上一周和自选日期按起止日写进地址，不对齐整周。
+// 最近整周、近 4、8、12 周是最近几个完整周（没手选时是近 4 周）；上一周和自选日期按起止日写进地址，不对齐整周。
 // 日期按商户当地日历（日历里的「今天」也是商户的今天），不能晚于今天，含首尾最多 VOC_MAX_RANGE_DAYS 天；同一天点两次只看这一天。
 // 按钮写时段名和实际起止日，手机上占满一行不截断；弹层底部写明比较的是哪几天、按哪个时区。
 import { addMonths, format, parseISO } from "date-fns";
@@ -48,12 +48,10 @@ type Props = {
   invalid: boolean;
   /** 选过时间（手选近几周、起止日，或链接里的日期用不了）：弹层里给「清空」回到默认 */
   chosen: boolean;
-  /** 在「专题与分享」页签：没选时间时专题看整个跟踪期，按钮照这样写 */
-  topics: boolean;
   onChange: (p: FilterPatch) => void;
 };
 
-export function VocRangePicker({ query, tz, invalid, chosen, topics, onChange }: Props) {
+export function VocRangePicker({ query, tz, invalid, chosen, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
   // 打开时预选的是当前时段；第一次点日期重新开始选，否则只会挪动这个时段的一端
@@ -64,16 +62,15 @@ export function VocRangePicker({ query, tz, invalid, chosen, topics, onChange }:
   const today = parseISO(todayYmd);
   const zone = tzOffset(tz);
   const current = rangeOf(query, tz);
-  const whole = topics && !chosen;
-  const name = whole ? "整个跟踪期" : rangeName(query, tz);
-  const dates = whole || dateText(current) === name ? null : shortDates(current, todayYmd);
+  const name = rangeName(query, tz);
+  const dates = dateText(current) === name ? null : shortDates(current, todayYmd);
   // 「最近整周」就是 weeks=1（链接里按起止日写的最近整周也算选中它）；「上一周」按起止日写
   const [lastWeek, prevWeek] = datePresets(tz);
   const sameRange = (r: { from: string; to: string }) => query.from === r.from && query.to === r.to;
   const presets: Array<{ label: string; patch: FilterPatch; active: boolean }> = [
-    { label: weeksName(1), patch: { weeks: 1 }, active: (!query.from && query.weeks === 1 && !whole) || sameRange(lastWeek.range) },
+    { label: weeksName(1), patch: { weeks: 1 }, active: (!query.from && query.weeks === 1) || sameRange(lastWeek.range) },
     { label: prevWeek.label, patch: { range: prevWeek.range }, active: sameRange(prevWeek.range) },
-    ...VOC_WEEK_OPTIONS.filter((n) => n > 1).map((n) => ({ label: weeksName(n), patch: { weeks: n }, active: !query.from && query.weeks === n && !whole })),
+    ...VOC_WEEK_OPTIONS.filter((n) => n > 1).map((n) => ({ label: weeksName(n), patch: { weeks: n }, active: !query.from && query.weeks === n })),
   ];
 
   const openWith = (o: boolean) => {

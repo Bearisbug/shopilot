@@ -1,0 +1,206 @@
+"use client";
+
+// 买家之声的筛选条（voc2 方案 §4.2）：时间、范围（先市场后店铺）、产品（带搜索，按类目分组）、问题类别、团队。
+// 改筛选用 replace 写进 URL，三个视图共用，换视图不丢。「本周」视图的时间控件是周切换。
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, RotateCcwIcon } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { VOC_NO_PRODUCT, VOC_TEAMS, type VocOverview, type VocTeam } from "@/contracts/voc";
+import { PLATFORM_LABEL } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { NO_PRODUCT_LABEL, TEAM_FILTER_LABEL, weekName, type VocNames, type VocParams } from "./voc-lib";
+import { VocRangePicker } from "./voc-range-picker";
+
+const ALL = "all";
+
+/** 周切换：左右各一周，中间下拉选有数据的周；最右是最近一个完整周 */
+export function WeekSwitcher({ week, weeks, onChange }: { week: string; /** 可选的周（周一），新的在前 */ weeks: string[]; onChange: (monday: string | null) => void }) {
+  const list = weeks.includes(week) ? weeks : [week, ...weeks].sort((a, b) => b.localeCompare(a));
+  const i = list.indexOf(week);
+  // 选回最新一周时不把 week 留在地址里，下周打开自动是新的一周
+  const pick = (monday: string) => onChange(monday === list[0] ? null : monday);
+  return (
+    <div className="flex items-center gap-1 max-sm:col-span-2">
+      <Button variant="outline" size="icon" aria-label="前一周" disabled={i >= list.length - 1} onClick={() => pick(list[i + 1])}>
+        <ChevronLeftIcon />
+      </Button>
+      <Select value={week} onValueChange={pick}>
+        <SelectTrigger aria-label="看哪一周" className="min-w-32 flex-1 tabular-nums">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {list.map((w) => (
+            <SelectItem key={w} value={w} className="tabular-nums">
+              {weekName(w)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button variant="outline" size="icon" aria-label="后一周" disabled={i <= 0} onClick={() => pick(list[i - 1])}>
+        <ChevronRightIcon />
+      </Button>
+    </div>
+  );
+}
+
+/** 范围：全部店铺，或某个市场、某家店；一个下拉里先市场后店铺 */
+function ScopeSelect({ d, params }: { d: VocOverview; params: VocParams }) {
+  const { market, shopId } = params.filters;
+  const shops = d.filters.shops ?? [];
+  const value = shopId ? `s:${shopId}` : market ? `m:${market}` : ALL;
+  const unknown = shopId && !shops.some((s) => s.id === shopId) ? value : market && !d.filters.markets.some((m) => m.code === market) ? value : null;
+  const pick = (v: string) => {
+    if (v === ALL) return params.setFilter({ market: null, shopId: null });
+    if (v.startsWith("m:")) return params.setFilter({ market: v.slice(2), shopId: null });
+    const shop = shops.find((s) => s.id === v.slice(2));
+    params.setFilter({ market: shop?.market ?? null, shopId: v.slice(2) });
+  };
+  return (
+    <Select value={value} onValueChange={pick}>
+      <SelectTrigger aria-label="范围" className="max-sm:w-full sm:max-w-52 sm:min-w-28">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>全部店铺</SelectItem>
+        {d.filters.markets.map((m) => (
+          <SelectGroup key={m.code}>
+            <SelectLabel>{m.label}</SelectLabel>
+            <SelectItem value={`m:${m.code}`}>{m.label}全部店铺</SelectItem>
+            {shops
+              .filter((s) => s.market === m.code)
+              .map((s) => (
+                <SelectItem key={s.id} value={`s:${s.id}`}>
+                  {s.name}（{PLATFORM_LABEL[s.platform]}）
+                </SelectItem>
+              ))}
+          </SelectGroup>
+        ))}
+        {unknown && <SelectItem value={unknown}>不在你的店铺范围里</SelectItem>}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** 产品：带搜索，按产品清单里的类目分组 */
+function ProductSelect({ d, names, params }: { d: VocOverview; names: VocNames; params: VocParams }) {
+  const [open, setOpen] = useState(false);
+  const value = params.filters.productId ?? null;
+  const groups = new Map<string, typeof d.filters.products>();
+  for (const p of d.filters.products) groups.set(p.category || "没填类目", [...(groups.get(p.category || "没填类目") ?? []), p]);
+  const pick = (id: string | null) => {
+    params.setFilter({ product: id });
+    setOpen(false);
+  };
+  const row = (id: string | null, label: string) => (
+    <CommandItem key={id ?? "all"} value={label} onSelect={() => pick(id)}>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+      <CheckIcon className={cn("size-4", value === id ? "opacity-100" : "opacity-0")} aria-hidden />
+    </CommandItem>
+  );
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" role="combobox" aria-expanded={open} aria-label="产品" className="justify-between font-normal max-sm:w-full sm:max-w-56 sm:min-w-32">
+          <span className="truncate">{value ? names.product(value) : "全部产品"}</span>
+          <ChevronsUpDownIcon className="opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 p-0">
+        <Command>
+          <CommandInput placeholder="搜产品" aria-label="搜产品" />
+          <CommandList>
+            <CommandEmpty>没有这个产品</CommandEmpty>
+            <CommandGroup>
+              {row(null, "全部产品")}
+            </CommandGroup>
+            {[...groups].map(([category, items]) => (
+              <CommandGroup key={category} heading={category}>
+                {items.map((p) => row(p.id, p.name))}
+              </CommandGroup>
+            ))}
+            <CommandGroup>
+              {row(VOC_NO_PRODUCT, NO_PRODUCT_LABEL)}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function CategorySelect({ d, names, params }: { d: VocOverview; names: VocNames; params: VocParams }) {
+  const value = params.filters.categoryId;
+  const unknown = value && !d.filters.categories.some((c) => c.id === value) ? value : null;
+  return (
+    <Select value={value ?? ALL} onValueChange={(v) => params.setFilter({ category: v === ALL ? null : v })}>
+      <SelectTrigger aria-label="问题类别" className="max-sm:w-full sm:max-w-48 sm:min-w-28">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>全部类别</SelectItem>
+        {d.filters.categories.map((c) => (
+          <SelectItem key={c.id} value={c.id}>
+            {c.name}
+          </SelectItem>
+        ))}
+        {unknown && <SelectItem value={unknown}>{names.category(unknown)}</SelectItem>}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/**
+ * 筛选条：时间总在（跟进视图没有时间）；范围、产品、类别要等清单到了才出现。
+ * 手机上两列等宽：时间占满一行，其余两个一行
+ */
+export function VocFilters({ d, names, params, tz, weeks }: { d?: VocOverview; names: VocNames | null; params: VocParams; tz: string; /** 本周视图可选的周 */ weeks: string[] }) {
+  const { filters } = params;
+  const filtered = params.timeChosen || Boolean(params.raw.get("week")) || Object.values(filters).some(Boolean);
+  return (
+    <>
+      {params.view === "week" ? (
+        <WeekSwitcher week={params.week} weeks={weeks} onChange={params.setWeek} />
+      ) : params.view === "explore" ? (
+        <VocRangePicker query={params.query} tz={tz} invalid={Boolean(params.rangeError)} chosen={params.timeChosen} onChange={params.setFilter} />
+      ) : null}
+      {d && names && (
+        <>
+          <ScopeSelect d={d} params={params} />
+          <ProductSelect d={d} names={names} params={params} />
+          <CategorySelect d={d} names={names} params={params} />
+        </>
+      )}
+      {filtered && (
+        <Button variant="ghost" onClick={params.resetFilter}>
+          <RotateCcwIcon />
+          恢复默认
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** 团队：只影响「本周」的事项卡、「跟进」列表和「分析·问题」的行，用来给某个团队单独看一版 */
+export function TeamFilter({ params, className }: { params: VocParams; className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      <span id="voc-team-label" className="text-sm text-muted-foreground">
+        团队
+      </span>
+      <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="voc-team-label" value={params.filters.team ?? ALL} onValueChange={(v) => v && params.setFilter({ team: v === ALL ? null : (v as VocTeam) })} className="flex-wrap justify-start">
+        <ToggleGroupItem value={ALL} className="flex-none px-3">
+          全部
+        </ToggleGroupItem>
+        {VOC_TEAMS.map((t) => (
+          <ToggleGroupItem key={t} value={t} className="flex-none px-3">
+            {TEAM_FILTER_LABEL[t]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
+}
