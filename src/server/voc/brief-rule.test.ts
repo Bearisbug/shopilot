@@ -17,14 +17,8 @@ describe("周简报规则版", () => {
     expect(briefByRule(factsOf(0))).toMatchInlineSnapshot(`
       {
         "actions": [],
-        "headline": "这周没有需要处理的突增，也没有持续偏高的问题",
+        "headline": "没有要专门处理的事；问题会话 120 段，比平时多 20%",
         "points": [
-          {
-            "refs": [
-              "t1",
-            ],
-            "text": "问题会话 120 段，比平时多 20%，转人工 35%，平时 22%",
-          },
           {
             "refs": [
               "m1",
