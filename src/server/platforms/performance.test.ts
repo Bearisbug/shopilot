@@ -47,6 +47,15 @@ describe("shopeePerformance", () => {
     expect(m.target).toBe(70);
   });
 
+  it("平均回复时长按单位换成小时：生产返回 5（小时），4（天）乘 24，认不出的单位为 null", async () => {
+    fetchMock.mockResolvedValue(shopeeReply([metric(21, 2.15, 5, 1, "<")]));
+    expect((await shopeePerformance(SHOPEE_APP, SHOPEE_SHOP)).responseTimeHours).toBe(2.15);
+    fetchMock.mockResolvedValue(shopeeReply([metric(21, 0.4, 4, 1, "<")]));
+    expect((await shopeePerformance(SHOPEE_APP, SHOPEE_SHOP)).responseTimeHours).toBe(9.6);
+    fetchMock.mockResolvedValue(shopeeReply([metric(21, 3, 9, 1, "<")]));
+    expect((await shopeePerformance(SHOPEE_APP, SHOPEE_SHOP)).responseTimeHours).toBeNull();
+  });
+
   it("编号对不上时按名字后备；两者都没有为 null，回复率目标缺省 70", async () => {
     fetchMock.mockResolvedValue(shopeeReply([{ ...metric(0, 5, 1, 10, "<", "no_of_non_responded_chats"), metric_id: undefined }]));
     const m = await shopeePerformance(SHOPEE_APP, SHOPEE_SHOP);

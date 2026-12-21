@@ -189,11 +189,19 @@ export function meetsTarget(value: number | null, comparator: string | null, tar
 export type ShopeePerformance = {
   responseRate: number | null;
   target: number;
-  responseTimeDays: number | null;
+  responseTimeHours: number | null;
   nonResponded: number | null;
   rating: number | null;
   kpis: Partial<Record<ShopeeKpiKey, PlatformKpi>>;
 };
+
+/** 平均回复时长换成小时：平台按 unit 给（3 秒、4 天、5 小时；实测返回 5），认不出的单位当缺值 */
+function toHours(m: Record<string, unknown> | undefined): number | null {
+  const v = numOrNull(m?.current_period);
+  const perHour: Record<number, number> = { 3: 1 / 3600, 4: 24, 5: 1 };
+  const k = perHour[Number(m?.unit)];
+  return v === null || k === undefined ? null : Math.round(v * k * 100) / 100;
+}
 
 export async function shopeePerformance(app: ShopeeApp, shop: ShopeeShopAuth): Promise<ShopeePerformance> {
   const r = resp(await call(app, "GET", "account_health/get_shop_performance", { shop }));
@@ -213,7 +221,7 @@ export async function shopeePerformance(app: ShopeeApp, shop: ShopeeShopAuth): P
   return {
     responseRate: numOrNull(rate?.current_period),
     target: numOrNull((rate?.target as { value?: unknown } | undefined)?.value) ?? 70,
-    responseTimeDays: numOrNull(pick(21, "response_time")?.current_period),
+    responseTimeHours: toHours(pick(21, "response_time")),
     nonResponded: numOrNull(pick(23, "no_of_non_responded_chats")?.current_period),
     rating: numOrNull((r.overall_performance as { rating?: unknown } | undefined)?.rating),
     kpis,

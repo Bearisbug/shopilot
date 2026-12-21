@@ -118,7 +118,7 @@ export function metricText(m: ShopMetric | null): string {
   const parts: string[] = [];
   if (m.currentOnly) {
     if (typeof m.rating === "number") parts.push(`总评 ${m.rating}`);
-    if (typeof m.responseTimeDays === "number") parts.push(`响应 ${m.responseTimeDays} 天`);
+    if (typeof m.responseTimeHours === "number") parts.push(`响应 ${m.responseTimeHours} 小时`);
     if (typeof m.nonResponded === "number") parts.push(`未回复 ${m.nonResponded}`);
   } else {
     if (typeof m.responseTimeMins === "number") parts.push(`响应 ${m.responseTimeMins} 分钟`);

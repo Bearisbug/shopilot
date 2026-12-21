@@ -148,7 +148,7 @@ export type ShopMetric = {
   basis: string;
   responseRate: number | null;
   target?: number | null;
-  responseTimeDays?: number | null;
+  responseTimeHours?: number | null;
   responseTimeMins?: number | null;
   satisfaction?: number | null;
   sessions?: number | null;

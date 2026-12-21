@@ -201,7 +201,7 @@ export type DashboardPlatformMetric = {
   /** 口径说明，来自 shop.metrics */
   basis: string | null;
   responseTimeMins?: number | null;
-  responseTimeDays?: number | null;
+  responseTimeHours?: number | null;
   satisfaction?: number | null;
   sessions?: number | null;
   /** Shopee：未回复聊天数（指标 23）、账户健康总评（1 差、2 待改进、3 良好、4 优秀） */

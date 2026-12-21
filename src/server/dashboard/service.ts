@@ -520,7 +520,7 @@ async function platformMetrics(ctx: MemberContext, period: ShopPeriod): Promise<
       target,
       basis: m?.basis ?? null,
       responseTimeMins: m?.responseTimeMins ?? null,
-      responseTimeDays: m?.responseTimeDays ?? null,
+      responseTimeHours: m?.responseTimeHours ?? null,
       satisfaction: m?.satisfaction ?? null,
       sessions: m?.sessions ?? null,
       nonResponded: m?.nonResponded ?? null,
