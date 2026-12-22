@@ -153,7 +153,7 @@ export function BuyerPanel({ buyer }: { buyer: BuyerProfile }) {
             ["history", `历史会话（${buyer.historyCount}）`],
           ] as const
         ).map(([value, label]) => (
-          <TabsTrigger key={value} value={value} className="h-auto! flex-none justify-center! px-0 py-1.5 text-xs font-normal [writing-mode:vertical-rl] before:hidden data-[state=active]:font-medium">
+          <TabsTrigger key={value} value={value} className="h-auto! flex-none justify-center! border-0 px-0 py-1.5 text-xs font-normal [writing-mode:vertical-rl] before:hidden data-[state=active]:font-medium">
             {label}
           </TabsTrigger>
         ))}
