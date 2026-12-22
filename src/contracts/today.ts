@@ -223,6 +223,16 @@ export type TodayAiSummary = {
   monthValue: { aiSegments: number; aiShare: Ratio; aiResolved: number; savedMinutes: number; handoffTop: Array<{ reason: string; label: string; count: number }> } | null;
 };
 
+/** 管理员「AI 用量」：本期 AI 出稿次数（自动、辅助、影子都算）对套餐额度与加购 */
+export type TodayUsage = {
+  used: number;
+  total: number;
+  remaining: number;
+  /** 近 7 天平均每天用多少次 */
+  perDay: number;
+  periodEnd: string;
+};
+
 /** 员工「AI 帮我」：都是本月本人的 */
 export type TodayAiHelp = {
   draftsSent: number;
@@ -253,6 +263,8 @@ export type TodayResponse = {
   aiSummary: TodayAiSummary;
   /** 只给员工 */
   aiHelp: TodayAiHelp | null;
+  /** 只给管理员 */
+  usage: TodayUsage | null;
   /** 算不出来时为 null，页面不显示这一块 */
   quality: TodayQuality | null;
   /** 只给组长 */

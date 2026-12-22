@@ -8,7 +8,7 @@ import { PlatformBadge } from "@/components/common/platform-badge";
 import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
-import { SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiHelp, type TodayAiSummary, type TodayKnowledge, type TodayMetricKey, type TodayResponse, type TodayShop } from "@/contracts/today";
+import { SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiHelp, type TodayAiSummary, type TodayKnowledge, type TodayMetricKey, type TodayResponse, type TodayShop, type TodayUsage } from "@/contracts/today";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BLOCK_FRAME, Block, Insufficient, SectionHeading, UnitValue, Vacant } from "../dashboard/board-parts";
@@ -273,6 +273,35 @@ function RecentActions({ items, tz, className }: { items: TodayAiAction[]; tz: s
   );
 }
 
+/** 管理员：本期 AI 用量，按近 7 天的速度估还能用几天，不够用到期末时标警示色 */
+function Usage({ u, at, tz }: { u: TodayUsage; at: string; tz: string }) {
+  const days = u.perDay > 0 ? Math.floor(u.remaining / u.perDay) : null;
+  const left = Math.ceil((new Date(u.periodEnd).getTime() - new Date(at).getTime()) / 86_400_000);
+  const short = u.remaining === 0 || (days !== null && days < left);
+  return (
+    <div className="mt-6 border-t border-border pt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="flex items-center gap-1.5 text-sm leading-6 font-semibold">
+          AI 用量
+          <HintIcon label="AI 用量的口径">AI 每写一次回复算 1 次，自动发送、辅助草稿、影子回复都算。总数是套餐额度加加购。</HintIcon>
+        </h3>
+        <Link href="/billing" className="focus-ring rounded-sm text-sm font-medium text-(--semantic-color-text-link)">
+          用量与套餐
+        </Link>
+      </div>
+      <p className="mt-1 text-sm leading-6 tabular-nums">
+        已用 <strong className="font-semibold">{num(u.used)}</strong> / {num(u.total)} 次，还剩 <strong className={cn("font-semibold", short && "text-(--console-text-warning)")}>{num(u.remaining)}</strong> 次
+      </p>
+      <div className="mt-1.5 h-1.5 rounded-full bg-muted" aria-hidden>
+        <div className={cn("h-full rounded-full", short ? "bg-(--semantic-color-feedback-warning)" : "bg-(--semantic-color-dashboard-orange-solid)")} style={{ width: `${Math.min(100, (u.used / Math.max(1, u.total)) * 100)}%` }} />
+      </div>
+      <p className="mt-1.5 text-xs leading-5 text-muted-foreground tabular-nums">
+        {days === null ? "近 7 天没有用过" : `近 7 天平均每天 ${num(u.perDay)} 次，照这样还能用约 ${num(days)} 天`}；本期到 {inTz(u.periodEnd, tz, "MM-dd")}，还有 {num(left)} 天
+      </p>
+    </div>
+  );
+}
+
 /** 员工「AI 帮我」：四件事各一个数，起草那项带怎么发出去的 */
 export function AiHelpPanel({ a }: { a: TodayAiHelp }) {
   return (
@@ -327,6 +356,7 @@ export function AiPanel({ d, tz }: { d: TodayResponse; tz: string }) {
           </dl>
           <HandoffTop admin title="AI 为什么转人工" empty="本月还没有转人工的会话段。" items={v.handoffTop} className="@2xl:border-s @2xl:border-border @2xl:ps-8" />
         </div>
+        {d.usage && <Usage u={d.usage} at={d.generatedAt} tz={tz} />}
       </Block>
     );
   }

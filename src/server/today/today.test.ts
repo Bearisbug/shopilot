@@ -256,6 +256,10 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     expect(segments(a)).toBe(7);
     expect(a.aiSummary.aiResolved).toBe(4);
     expect(a.assessmentTargets).toHaveLength(4);
+    // AI 用量只给管理员：新商户本期还没用过
+    expect(a.usage).toMatchObject({ used: 0, perDay: 0 });
+    expect(a.usage!.remaining).toBe(a.usage!.total);
+    expect([l.usage, g.usage]).toEqual([null, null]);
 
     expect(l).toMatchObject({ role: "lead", shopCount: 1, scopeLabel: "负责 1 家店", assessmentProgress: null });
     expect(l.shops.map((s) => [s.name, s.segments])).toEqual([["Today Shopee MY", 4]]);

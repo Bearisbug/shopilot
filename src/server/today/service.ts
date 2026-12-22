@@ -25,6 +25,7 @@ import {
   type TodayShop,
   type TodayShopStatus,
   type TodayTodo,
+  type TodayUsage,
   type TodayVoc,
 } from "@/contracts/today";
 import { ATTRIBUTION_LABEL, ATTRIBUTIONS } from "@/contracts/quality";
@@ -32,6 +33,7 @@ import { SHOPEE_KPIS, type ShopMetric } from "@/contracts/shops";
 import { duration } from "@/lib/format";
 import { HANDOFF_LABEL } from "@/server/ai/draft";
 import type { MemberContext } from "@/server/auth/context";
+import { ensureCurrentPeriod } from "@/server/billing/periods";
 import { isInHours, receptionContext } from "@/server/conversations/hours";
 import { pinnedSql, viewCounts, waitingSince } from "@/server/conversations/queries";
 import { shopScopedConversations, visibleConversations } from "@/server/conversations/scope";
@@ -386,6 +388,17 @@ async function knowledgeState(ctx: MemberContext, week: Span, pending: number): 
   };
 }
 
+/* ---------- 管理员「AI 用量」 ---------- */
+
+async function aiUsage(ctx: MemberContext, week: Span): Promise<TodayUsage> {
+  const [period, [recent]] = await Promise.all([
+    ensureCurrentPeriod(ctx.merchant.id),
+    db().select({ n: count() }).from(D).where(and(eq(D.merchantId, ctx.merchant.id), gte(D.createdAt, week.start))),
+  ]);
+  const total = period.quota + period.topupQuota;
+  return { used: period.draftsUsed, total, remaining: Math.max(0, total - period.draftsUsed), perDay: Math.round(recent.n / 7), periodEnd: period.periodEnd.toISOString() };
+}
+
 /* ---------- 员工「AI 帮我」 ---------- */
 
 async function aiHelp(ctx: MemberContext, scope: SegScope, month: Bounds, drafts: Pick<TodayAiHelp, "draftsSent" | "draftsEditedSent">): Promise<TodayAiHelp> {
@@ -624,6 +637,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       aiSummary: { ...aiBase, handoffTop: [], agentRuns: 0, recent: [], monthValue: null },
       aiHelp: await aiHelp(ctx, scope, month, { draftsSent: cur.drafts_sent.value ?? 0, draftsEditedSent: cur.drafts_edited_sent.value ?? 0 }),
       quality,
+      usage: null,
       people: null,
       knowledge: null,
       platformMetrics: [],
@@ -672,7 +686,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       : null,
   };
   const voc = digest && todayVoc(digest);
-  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, aiHelp: null, assessmentProgress: null, assessmentTargets: targets, voc, quality, people, platformMetrics: platform, knowledge: null };
+  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, aiHelp: null, usage: null, assessmentProgress: null, assessmentTargets: targets, voc, quality, people, platformMetrics: platform, knowledge: null };
 
   if (role === "lead") {
     // 超时未回：处理中、买家已等过接待时限（工作台标红的同一判定，只在工作时间内算）
@@ -722,5 +736,5 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     },
     backlogTodo("knowledge_backlog", backlog, now),
   ];
-  return { ...base, todos };
+  return { ...base, todos, usage: await aiUsage(ctx, week) };
 }
