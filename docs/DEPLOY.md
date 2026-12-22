@@ -136,6 +136,15 @@ rm -f .env.seed && docker compose up -d --wait web worker
 
 停用：`docker compose down -v`，`docker rmi shopilot-classic:$TAG`，删除 `/etc/caddy/sites/shopilot-classic.caddy` 后 `systemctl reload caddy`，`ufw delete allow 8443/tcp`，再撤掉安全组的 8443 入站规则。
 
+## 8.1 设计师测试站的开发模式实例
+
+`https://shopilot.live/ui-test`、`/design-system`、`/design-system/packages` 由同机一个 `next dev` 实例提供，推送 `ui-live` 分支后约 5 秒热更新到已打开的页面，不走 CI。它不连数据库、不带任何密钥，Compose 项目 `shopilot-ui-live`，目录 `/srv/shopilot-ui-live/`（事实源 `deploy/ui-live/`），`127.0.0.1:3003`，限 2.5 GB 内存、1 个 CPU。Caddy 只放行这三个页面和 `/ui-live/_next/` 下的静态资源与热更新；实例不健康时，三个页面回落到生产容器里的版本。
+
+- 更新：`git push -f origin HEAD:refs/heads/ui-live`。定稿后再推 `main`，让生产容器里的版本跟上。依赖变化时容器自己重启重装。
+- 日志：`cd /srv/shopilot-ui-live && docker compose logs --tail 100`。
+- 改了 `deploy/ui-live/`：把文件同步到上面的目录，执行 `docker compose up -d --build`。
+- 停用：恢复 `deploy/shopilot.caddy` 里只有 `127.0.0.1:3001` 的写法并 `systemctl reload caddy`，再 `docker compose down -v`。
+
 ## 10. 变更记录
 
 | 日期 | 事件 | 记录 |
@@ -164,3 +173,4 @@ rm -f .env.seed && docker compose up -d --wait web worker
 | 2026-12-22 | 磁盘腾空间 | 磁盘 96G 已用 88G（91%），其中备份 46G、构建缓存 22G。经用户批准：`docker builder prune -af` 清掉 22.05GB 构建缓存，数据库与文件备份各从 14 份删到最近 7 份，`backup.sh` 改为保留 7 份；之后已用 48G（50%），备份 24G。临时放行 22 端口，结束后收回 |
 | 2026-12-22 | OBSBOT.th 打开「AI 读图片和卡片」灰度 | 发布 `5cdd37d`（迁移 0039 加 `shop_reception.read_non_text`，默认关）后，经用户批准（D24、D28）用 SQL 只给 OBSBOT 商户的 OBSBOT.th（Shopee，工作时间内外都是辅助模式）设为开，其余 10 家店未动；直接改库没有走接待设置页，审计日志里没有这条操作。关掉：在接待设置页关闭该店开关，或把这一列改回 false。临时放行 22 端口，结束后收回 |
 | 2026-12-22 | 经典版演示实例更新 | 按设计师意见改 `/ui-test`（气泡区留白、右栏边距与页签、按钮图标尺寸、阶段条空心点、链接样式），`classic` 分支与 main 同步，按第 8 节在服务器上重建两次：`ce0aff2`（对应 main `fccfe87`），再到 `08aec04`（对应 main `2199df9`）。迁移无变化，web 与 worker 重建后健康；`https://shopilot.live:8443/api/health` 返回 `08aec04…`、`slot: classic`、`db: ok`。旧镜像随即删除，只留当前一个，之后磁盘已用 69G（72%）。生产健康检查始终返回 `db: ok`。每次临时放行 22 端口，结束后收回，22 端口规则与操作前一致 |
+| 2026-12-22 | 设计师测试站改为开发模式实例 | 第 8.1 节。服务器可用内存 4.5 GB 时启动，实例占 1.36 GB。推 `ui-live` 到已打开页面更新实测约 5 秒，页面不重载。`/ui-live/login`、`/ui-live/_next/mcp` 返回 404，生产健康检查 `db: ok`。回落到生产容器未演练。临时 SSH 放行已撤 |
