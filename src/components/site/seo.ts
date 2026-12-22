@@ -3,7 +3,7 @@ import { LOCALE_PATH, SITE_COPY, SITE_URL, type Locale } from "./content";
 
 /** 官网（PAGE-SITE）的元数据与结构化数据：两种语言各自自引用 canonical，互相声明 hreflang，x-default 指中文首页 */
 
-/** 分享图 1200×630，源文件是同目录的 SVG，用 rsvg-convert 导出 PNG */
+/** 分享图 1200×630，源文件是同目录的 SVG：rsvg-convert 导出 PNG，再用 ffmpeg 压成 256 色（palettegen=reserve_transparent=0，paletteuse=dither=atkinson；默认的 sierra2_4a 会在饱和红里积出灰点） */
 export const OG_IMAGE: Record<Locale, string> = { zh: "/og/shopilot-zh.png", en: "/og/shopilot-en.png" };
 /** 结构化数据里的组织标志：512×512 PNG，由 brand/assets/app-icon.svg 导出 */
 export const LOGO_IMAGE = "/og/shopilot-logo.png";
