@@ -92,7 +92,7 @@ export function ClaimButton({ item, size, variant, className }: { item: VocItem;
     <Button
       size={size}
       variant={variant}
-      className={className}
+      className={cn("pointer-coarse:min-h-11", className)}
       aria-disabled={pending || undefined}
       aria-label={`认领「${item.title}」`}
       onClick={(e) => {

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { axes, num } from "../dashboard/dashboard-lib";
 import { Legend } from "../dashboard/dashboard-panels";
 import { weekEnd } from "./voc-lib";
+import { TOUCH } from "./voc-fmt";
 
 /** 买家之声是粉色模块；另外几个色相只用来区分数字条里不同性质的数 */
 export type Hue = "pink" | "orange" | "teal" | "purple";
@@ -133,7 +134,7 @@ export function NameButton({ text, label, onClick }: { text: string; label: stri
   return (
     <Tooltip open={clamped && open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <Button variant="link" className="h-auto max-w-full justify-start px-0 py-0.5 text-left font-medium whitespace-normal text-foreground decoration-1 underline-offset-4" aria-label={label} onClick={onClick}>
+        <Button variant="link" className={cn(TOUCH, "h-auto max-w-full justify-start px-0 py-0.5 text-left font-medium whitespace-normal text-foreground decoration-1 underline-offset-4")} aria-label={label} onClick={onClick}>
           <span ref={ref} className="line-clamp-2 [overflow-wrap:anywhere]">
             {text}
           </span>

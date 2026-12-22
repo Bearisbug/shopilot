@@ -26,7 +26,7 @@ import { MetricLabel } from "./metric-label";
 import { TopicsPanel } from "./topics-panel";
 import type { VocCtx } from "./voc-ctx";
 import { useCreateItem, useItems } from "./voc-data";
-import { DASH, teamText, valueText } from "./voc-fmt";
+import { DASH, itemValue, teamText, valueText } from "./voc-fmt";
 import { FOLLOW_STATUS, cellName, itemDetailKey, onlyProduct, productsText, weekName, type FollowStatus } from "./voc-lib";
 import { COL, ROW_LINK } from "./lens-parts";
 import { PanelSkeleton, TablePanel, VocEmpty, VocPanel } from "./voc-parts";
@@ -72,7 +72,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
       <Toolbar label="事项筛选">
         <ToggleGroup type="single" variant="segment" size="sm" aria-label="状态" value={status} onValueChange={(v) => v && params.setFollow({ status: v as FollowStatus })}>
           {FOLLOW_STATUS.map((s) => (
-            <ToggleGroupItem key={s} value={s} className="gap-1.5 px-3 pointer-coarse:min-h-9">
+            <ToggleGroupItem key={s} value={s} className="gap-1.5 px-3 pointer-coarse:min-h-11">
               {FILTER_LABEL[s]}
               {list.data && <span className="text-muted-foreground tabular-nums group-data-[state=on]/toggle:text-current">{num(scoped.filter((i) => inStatus(i, s)).length)}</span>}
             </ToggleGroupItem>
@@ -207,7 +207,7 @@ function ItemRow({ item, onOpen }: { item: VocItem; onOpen: () => void }) {
       </TableCell>
       <TableCell className={cn("text-muted-foreground tabular-nums", COL[6])}>{weekName(item.firstWeek)}</TableCell>
       <TableCell numeric className={COL[2]}>
-        <span className={cn("font-medium", ink)}>{valueText(item.latest)}</span>
+        <span className={cn("font-medium", ink)}>{itemValue(item, item.latest)}</span>
         <span className="text-muted-foreground"> / {valueText(item.found)}</span>
       </TableCell>
       <TableCell numeric className={cn("whitespace-normal", COL[5])}>
@@ -226,6 +226,7 @@ function ItemRow({ item, onOpen }: { item: VocItem; onOpen: () => void }) {
           <Button
             size="sm"
             variant="outline"
+            className="pointer-coarse:min-h-11"
             aria-disabled={pending || undefined}
             aria-label={`认领「${item.title}」`}
             onClick={(e) => {

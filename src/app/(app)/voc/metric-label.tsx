@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { VOC_COMPARE_TEXT, VOC_METRICS, type VocMetricKey } from "@/contracts/voc-metrics";
 import type { VocMeasure } from "@/contracts/voc-v2";
 import { cn } from "@/lib/utils";
-import { RELIABILITY_TEXT, formulaText, sampleText } from "./voc-fmt";
+import { TOUCH, RELIABILITY_TEXT, formulaText, sampleText } from "./voc-fmt";
 
 /** 打开口径面板；分享网页这类没有面板的地方不提供，弹层里就没有「全部口径」 */
 export const MetricsPanelContext = createContext<(() => void) | null>(null);
@@ -40,7 +40,7 @@ export function MetricLabel({ metric, measure, weeks, detail, children, classNam
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`${def.name}的口径`} className={cn("focus-ring hint-underline cursor-help rounded-sm text-left", className)}>
+        <button type="button" aria-label={`${def.name}的口径`} className={cn(TOUCH, "focus-ring hint-underline cursor-help rounded-sm text-left", className)}>
           {children ?? def.name}
         </button>
       </PopoverTrigger>

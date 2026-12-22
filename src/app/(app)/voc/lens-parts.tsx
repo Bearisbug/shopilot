@@ -12,7 +12,7 @@ import type { VocImpactLite, VocIssueRow, VocMeasure } from "@/contracts/voc-v2"
 import { PLATFORM_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
-import { DASH, ratioText, valueText } from "./voc-fmt";
+import { TOUCH, DASH, ratioText, valueText } from "./voc-fmt";
 import type { VocParams } from "./voc-lib";
 import { PanelSkeleton, VocPanel } from "./voc-parts";
 import { LowTag, Money } from "./voc-tags";
@@ -189,7 +189,7 @@ export function AfterSalesText({ impact }: { impact: VocImpactLite | null }) {
 export function NumButton({ value, label, onClick, className }: { value: number; label: string; onClick: () => void; className?: string }) {
   if (value <= 0) return <span className={cn("text-muted-foreground", className)}>0</span>;
   return (
-    <button type="button" aria-label={label} onClick={onClick} className={cn("focus-ring rounded-sm tabular-nums decoration-1 underline-offset-4 hover:underline", className)}>
+    <button type="button" aria-label={label} onClick={onClick} className={cn(TOUCH, "focus-ring rounded-sm tabular-nums decoration-1 underline-offset-4 hover:underline", className)}>
       {num(value)}
     </button>
   );

@@ -29,7 +29,7 @@ import { TeamSelect } from "./team-select";
 import type { VocCtx } from "./voc-ctx";
 import { SubcategoryEditor } from "./subcategory-editor";
 import { useCreateItem, useFacets, useIssueDetail, useItem, useSegments } from "./voc-data";
-import { itemMetric, DASH, RELIABILITY_TEXT, baseText, basisText, formulaText, pctText, ratioText, teamText, valueText } from "./voc-fmt";
+import { itemMetric, itemValue, DASH, RELIABILITY_TEXT, baseText, basisText, formulaText, pctText, ratioText, teamText, valueText } from "./voc-fmt";
 import { actionText, handoffUp, itemTarget, parseDetail, pageOfBlock, periodLabel, weekName, type Evidence } from "./voc-lib";
 import { QuoteBlock } from "./voc-quote";
 import { ExtraTag, LowTag, Money, StateTag, StatusTag } from "./voc-tags";
@@ -246,8 +246,8 @@ function ItemSummary({ item, ctx }: { item: VocItemDetail; ctx: VocCtx }) {
       <Figures
         items={[
           { label: "发现", value: weekName(item.firstWeek) },
-          { label: <MetricLabel metric={metric} measure={item.found}>发现时</MetricLabel>, value: valueText(item.found) },
-          { label: <MetricLabel metric={metric} measure={item.latest}>最近达到</MetricLabel>, value: valueText(item.latest), muted: item.latest.reliability !== "ok" },
+          { label: <MetricLabel metric={metric} measure={item.found}>发现时</MetricLabel>, value: itemValue(item, item.found) },
+          { label: <MetricLabel metric={metric} measure={item.latest}>最近达到</MetricLabel>, value: itemValue(item, item.latest), muted: item.latest.reliability !== "ok" },
           ...(itemTarget(item).place ? [] : [{ label: "达到过", value: `${num(item.hitWeeks)} 周` }]),
         ]}
       />

@@ -14,6 +14,7 @@ import type { VocMetricKey } from "@/contracts/voc-metrics";
 import { VOC_BLOCKS, VOC_PAGES, VOC_PAGE_LABEL, VOC_PAGE_TITLE, type VocBlock } from "@/contracts/voc-pages";
 import { VOC_TOP_ITEMS, type VocMeasure } from "@/contracts/voc-v2";
 import { inTz } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { ClusterDialog } from "./cluster-dialog";
 import { ClaimButton } from "./item-actions";
@@ -22,7 +23,7 @@ import { FindingCard } from "./page-parts";
 import { Sparkline, type SparkPoint } from "./sparkline";
 import type { VocCtx } from "./voc-ctx";
 import { useWeekPages } from "./voc-data";
-import { DASH, baseText, deltaText, pctText, rateText, ratioText, teamText, valueText } from "./voc-fmt";
+import { TOUCH, DASH, baseText, deltaText, pctText, rateText, ratioText, teamText, valueText } from "./voc-fmt";
 import { weekRange } from "./voc-lib";
 import { PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
 import { ExtraTag, LowTag, StateTag, StatusTag } from "./voc-tags";
@@ -147,7 +148,7 @@ function TopItems({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
                   <div className="flex flex-wrap items-center gap-2">
                     {item.state && <StateTag state={item.state} />}
                     {item.relapsed && <ExtraTag kind="relapsed" />}
-                    <button type="button" className="focus-ring rounded-sm text-left text-sm font-medium [overflow-wrap:anywhere] hover:underline" onClick={() => params.openItem(item.id)}>
+                    <button type="button" className={cn(TOUCH, "focus-ring rounded-sm text-left text-sm font-medium [overflow-wrap:anywhere] hover:underline")} onClick={() => params.openItem(item.id)}>
                       {item.title}
                     </button>
                   </div>
@@ -206,7 +207,7 @@ function KeyNumbers({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
                 <MetricLabel metric={c.metric} measure={c.measure} />
               </dt>
               <dd className="flex items-baseline gap-2">
-                <button type="button" className="focus-ring rounded-sm text-2xl leading-8 font-semibold tracking-tight tabular-nums hover:underline" aria-label={`${c.value}，去售后页按问题看这一周`} onClick={explore}>
+                <button type="button" className="focus-ring rounded-sm text-2xl leading-8 pointer-coarse:min-h-11 font-semibold tracking-tight tabular-nums hover:underline" aria-label={`${c.value}，去售后页按问题看这一周`} onClick={explore}>
                   {c.value}
                 </button>
                 {c.low && <LowTag why={c.low} />}
@@ -235,7 +236,7 @@ function Emerging({ facts: f, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
       <ul className="flex flex-col">
         {f.emerging.map((e) => (
           <li key={e.ref}>
-            <button type="button" className="state-layer focus-ring -mx-2 flex w-[calc(100%+1rem)] items-baseline justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm" onClick={() => (e.kind === "cluster" || !e.href ? setClusters(true) : go(e.href))}>
+            <button type="button" className="state-layer focus-ring -mx-2 flex w-[calc(100%+1rem)] items-baseline justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm pointer-coarse:min-h-11" onClick={() => (e.kind === "cluster" || !e.href ? setClusters(true) : go(e.href))}>
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 「{e.name}」<span className="type-note ms-1.5">{KIND[e.kind]}</span>
               </span>
@@ -273,7 +274,7 @@ function FollowProgress({ follow, ctx }: { follow: VocBriefFacts["follow"]; ctx:
             ))}
           </dl>
         </div>
-        <Button size="sm" variant="outline" onClick={() => ctx.params.setView("follow")}>
+        <Button size="sm" variant="outline" className="pointer-coarse:min-h-11" onClick={() => ctx.params.setView("follow")}>
           去跟进
           <ArrowRightIcon aria-hidden />
         </Button>

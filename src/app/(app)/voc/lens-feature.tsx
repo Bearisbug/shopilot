@@ -68,7 +68,7 @@ function Features({ ctx, f, verdicts }: { ctx: VocCtx; f: VocFacets; verdicts?: 
           {f.features.length > 1 && current && (
             <ToggleGroup type="single" variant="segment" size="sm" value={current.productId} onValueChange={(v) => v && setPicked(v)} aria-label="看哪个产品的功能口碑">
               {f.features.map((p) => (
-                <ToggleGroupItem key={p.productId} value={p.productId} className="px-3 pointer-coarse:min-h-9">
+                <ToggleGroupItem key={p.productId} value={p.productId} className="px-3 pointer-coarse:min-h-11">
                   {names.product(p.productId)}
                 </ToggleGroupItem>
               ))}

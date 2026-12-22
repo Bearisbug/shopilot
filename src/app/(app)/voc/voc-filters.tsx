@@ -226,7 +226,7 @@ export function VocFiltersButton(props: Parameters<typeof VocFilters>[0] & { cla
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" className={className}>
+        <Button variant="outline" className={cn("pointer-coarse:min-h-11", className)}>
           <ListFilterIcon />
           筛选{changed > 0 && <span className="tabular-nums">· {changed}</span>}
         </Button>
@@ -266,11 +266,11 @@ export function TeamFilter({ params, className }: { params: VocParams; className
         value={params.filters.team ?? ALL}
         onValueChange={(v) => v && params.setFilter({ team: v === ALL ? null : (v as VocTeam) })}
       >
-        <ToggleGroupItem value={ALL} className="px-3 max-sm:px-2.5 pointer-coarse:min-h-9">
+        <ToggleGroupItem value={ALL} className="px-3 max-sm:px-2.5 pointer-coarse:min-h-11">
           全部
         </ToggleGroupItem>
         {VOC_TEAMS.map((t) => (
-          <ToggleGroupItem key={t} value={t} className="px-3 max-sm:px-2.5 pointer-coarse:min-h-9">
+          <ToggleGroupItem key={t} value={t} className="px-3 max-sm:px-2.5 pointer-coarse:min-h-11">
             {TEAM_FILTER_LABEL[t]}
           </ToggleGroupItem>
         ))}

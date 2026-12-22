@@ -13,8 +13,10 @@ import { KbTabList } from "@/components/knowledge/kb-tab-list";
 import { Tabs } from "@/components/ui/tabs";
 import { VOC_VIEWS, type VocView } from "@/contracts/voc-v2";
 import { inTz } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { AfterPage } from "./after-page";
+import { TOUCH } from "./voc-fmt";
 import { AskAnswer } from "./ask-answer";
 import { AskBox } from "./ask-box";
 import { DetailSheet } from "./detail-sheet";
@@ -85,7 +87,7 @@ export function VocClient({ me }: { me: Me }) {
       </span>
       <span>{d.scopeLabel}</span>
       {view !== "follow" && (
-        <button type="button" className="focus-ring rounded-sm link-underline hover:text-foreground" aria-label={`看这段时间全部 ${num(d.totals.segments)} 段问题会话的原话`} onClick={() => params.openEvidence({})}>
+        <button type="button" className={cn(TOUCH, "focus-ring rounded-sm link-underline hover:text-foreground")} aria-label={`看这段时间全部 ${num(d.totals.segments)} 段问题会话的原话`} onClick={() => params.openEvidence({})}>
           {num(d.totals.segments)} 段问题会话
         </button>
       )}
@@ -144,16 +146,16 @@ export function VocClient({ me }: { me: Me }) {
               {/* 手机宽度下操作只留图标，把一行让给页签 */}
               <div className="flex shrink-0 items-center gap-1 pb-1">
                 {view !== "follow" && (
-                  <Button variant="ghost" size="sm" disabled={!ctx} onClick={shareNow} className="max-sm:size-9 max-sm:px-0">
+                  <Button variant="ghost" size="sm" disabled={!ctx} onClick={shareNow} className={cn(TOUCH, "max-sm:size-9 max-sm:px-0")}>
                     <Share2Icon />
                     <span className="max-sm:sr-only">分享</span>
                   </Button>
                 )}
-                <Button variant="ghost" size="sm" onClick={() => params.openPanel("reports")} className="max-sm:size-9 max-sm:px-0">
+                <Button variant="ghost" size="sm" onClick={() => params.openPanel("reports")} className={cn(TOUCH, "max-sm:size-9 max-sm:px-0")}>
                   <FolderOpenIcon />
                   <span className="max-sm:sr-only">报告与分享</span>
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => params.openPanel("rules")} className="max-sm:size-9 max-sm:px-0">
+                <Button variant="ghost" size="sm" onClick={() => params.openPanel("rules")} className={cn(TOUCH, "max-sm:size-9 max-sm:px-0")}>
                   <SlidersHorizontalIcon />
                   <span className="max-sm:sr-only">规则与推送</span>
                 </Button>

@@ -389,12 +389,20 @@ const AVOID_ACT: Record<VocTeam, string> = {
   market: "活动规则、赠品和退差价写进商品页，活动前更新问答库",
   cs: "补问答，让 AI 一次讲全，不用买家再来追问",
 };
+/** 自带类别里和团队的常规做法对不上的几类，单独写 */
+const AVOID_ACT_BY_NAME: Record<string, string> = {
+  退换货与退款: "退换条件、寄回方式和到账时间写进问答库，退款有进展时先告诉买家",
+  开票: "怎么开、多久开好写进问答库，开好了主动发给买家",
+  订单修改与取消: "哪些能改、什么时候前能改写进商品页和问答库",
+};
 const RETURN_ACT: Record<VocTeam, string> = {
   product: "先远程排查、发配件或换新，修得好就不用退",
   ops: "先查物流节点，能补发、催派的先办",
   market: "说清楚优惠怎么算，能补差价的补差价",
   cs: "先问清原因，给替代办法再谈退款",
 };
+const avoidAct = (name: string, team: VocTeam) => AVOID_ACT_BY_NAME[name] ?? AVOID_ACT[team];
+const returnAct = (name: string, team: VocTeam) => (name === "退换货与退款" ? RETURN_ACT.cs : RETURN_ACT[team]);
 
 type SegFact = { ai: boolean; aiDone: boolean; minutes: number | null };
 async function segFacts(ids: string[]): Promise<Map<string, SegFact>> {
@@ -463,7 +471,7 @@ async function afterPage(scope: VocScope, range: VocRange, f: VocFilters, now: D
     .map(([categoryId, segs]): VocAvoidRow => {
       const team = e.team(categoryId);
       const key = `cat:${categoryId}`;
-      return { key, categoryId, name: e.nameOfCat(categoryId), count: dedupCount.get(categoryId) ?? 0, total: segs.length, repeat: segs.filter((s) => back.has(s.id)).length, minutes: minutesOf(segs, facts), team, act: AVOID_ACT[team], item: items.get(key) ?? null };
+      return { key, categoryId, name: e.nameOfCat(categoryId), count: dedupCount.get(categoryId) ?? 0, total: segs.length, repeat: segs.filter((s) => back.has(s.id)).length, minutes: minutesOf(segs, facts), team, act: avoidAct(e.nameOfCat(categoryId), team), item: items.get(key) ?? null };
     })
     .filter((r) => r.repeat > 0)
     .sort((a, b) => b.repeat - a.repeat || b.count - a.count)
@@ -486,7 +494,7 @@ async function afterPage(scope: VocScope, range: VocRange, f: VocFilters, now: D
   const returns: VocReturnRow[] = top(wants.map((s) => s.categoryId), 10).map(([categoryId]) => {
     const mine = wants.filter((s) => s.categoryId === categoryId);
     const matched = mine.filter((s) => s.orderKey && impact.orders.has(s.orderKey));
-    return { categoryId, name: e.nameOfCat(categoryId), refund: mine.filter((s) => s.appeal === "refund").length, exchange: mine.filter((s) => s.appeal === "exchange").length, matched: matched.length, kept: matched.filter((s) => !impact.afterSales.get(s.orderKey!)?.length).length, act: RETURN_ACT[e.team(categoryId)] };
+    return { categoryId, name: e.nameOfCat(categoryId), refund: mine.filter((s) => s.appeal === "refund").length, exchange: mine.filter((s) => s.appeal === "exchange").length, matched: matched.length, kept: matched.filter((s) => !impact.afterSales.get(s.orderKey!)?.length).length, act: returnAct(e.nameOfCat(categoryId), e.team(categoryId)) };
   });
 
   const findings: VocFinding[] = [];
