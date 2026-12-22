@@ -128,11 +128,11 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
               ["smart_toy", "交给 AI 接待"],
             ] as const
           ).map(([icon, label]) => (
-            <IconAction key={icon} icon={icon} label={label} className="size-9 rounded-full border border-foreground" />
+            <IconAction key={icon} icon={icon} label={label} className="size-9 rounded-full border border-foreground [&_svg]:size-4" />
           ))}
           <Divider className="mx-1" />
           <Button className="h-9 rounded-lg px-3.5">
-            <Ms name="room_service" />
+            <Ms name="room_service" className="size-4.5" />
             认领
           </Button>
         </div>

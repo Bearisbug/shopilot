@@ -13,7 +13,7 @@ function ShopMarks({ platform, brands }: { platform: Platform; brands: Record<Pl
   return (
     <span className="inline-flex shrink-0 items-center">
       <span className="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground ring-1 ring-background">
-        <Ms name="storefront" className="size-2.5" />
+        <Ms name="storefront" className="size-3" />
       </span>
       <BrandIcon mark={brands[platform]} className="-ml-0.5 ring-1 ring-background" />
     </span>
