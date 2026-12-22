@@ -18,4 +18,7 @@ function useOpenedByPointer() {
   return React.useState(() => !keyboard)[0]
 }
 
-export { useOpenedByPointer }
+/** 最近一次输入是不是键盘。脚本把焦点从菜单还给按钮时，:focus-visible 总是命中，要用这个区分 */
+const lastInputWasKeyboard = () => keyboard
+
+export { lastInputWasKeyboard, useOpenedByPointer }

@@ -4,10 +4,11 @@
 import { ActionButton, ButtonGroup, IconButton, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
 import { Card, Notice, PersonAvatar, StepTrack, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ds/menu";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import type { BuyerProfile } from "./mock";
+import { ORDER_ACTIONS, type BuyerProfile } from "./mock";
 
 function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
   const { order, stage } = buyer;
@@ -16,7 +17,16 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PersonAvatar name={buyer.name} src={buyer.avatar} size="xl" />
         <ButtonGroup size="m">
-          <IconButton variant="outline" icon="pending" label="更多操作" />
+          <Menu>
+            <MenuTrigger asChild>
+              <IconButton variant="outline" icon="pending" label="更多操作" />
+            </MenuTrigger>
+            <MenuContent>
+              {ORDER_ACTIONS.map((label) => (
+                <MenuItem key={label}>{label}</MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
           <VDivider />
           <ActionButton tone="destructive" icon="close">
             取消订单（买家要求）

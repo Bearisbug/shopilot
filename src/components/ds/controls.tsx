@@ -2,6 +2,7 @@
 
 import { createContext, use } from "react";
 import { Button } from "@/components/ui/button";
+import { lastInputWasKeyboard } from "@/components/ui/input-modality";
 import { SelectTrigger } from "@/components/ui/select";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -71,7 +72,8 @@ export function IconButton({
   const group = use(GroupSize);
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      {/* 提示只在悬停和键盘聚焦时出：用鼠标关掉菜单后焦点会回到按钮上，这时不该再弹 */}
+      <TooltipTrigger asChild onFocus={(e) => !lastInputWasKeyboard() && e.preventDefault()}>
         <Button variant="ghost" size="icon" aria-label={label} className={cn(ICON_SIZE[variant][size ?? group], variant === "outline" && "rounded-full border-foreground", className)} {...props}>
           <Ms name={icon} />
         </Button>

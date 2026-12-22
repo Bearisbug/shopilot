@@ -5,7 +5,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
 import { Bubble, Notice, PersonAvatar, Pill, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
-import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+import { SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { Select, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { PLATFORM_LABEL, type Conversation, type Message } from "./mock";
@@ -140,13 +141,13 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
                   实时译成<SelectValue />
                 </span>
               </GhostSelectTrigger>
-              <SelectContent>
+              <SelectMenu>
                 {languages.map((l) => (
-                  <SelectItem key={l.value} value={l.value}>
+                  <SelectMenuItem key={l.value} value={l.value}>
                     {l.label}
-                  </SelectItem>
+                  </SelectMenuItem>
                 ))}
-              </SelectContent>
+              </SelectMenu>
             </Select>
             <VDivider />
             <Tooltip>

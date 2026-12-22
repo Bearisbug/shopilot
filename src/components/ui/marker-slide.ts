@@ -1,6 +1,8 @@
 "use client"
 
+import { animate } from "motion/mini"
 import * as React from "react"
+import { MOTION } from "@/lib/motion"
 
 type Box = { x: number; y: number; w: number; h: number }
 
@@ -80,20 +82,9 @@ function drawMarker(el: HTMLElement, at: Box): HTMLSpanElement {
   return ghost
 }
 
-function motionToken(name: string) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-}
-
-/** 时长 token 转成毫秒：构建时 220ms 会被压成 .22s */
-function durationMs(value: string, fallback: number) {
-  const n = parseFloat(value)
-  if (Number.isNaN(n)) return fallback
-  return value.endsWith("ms") ? n : value.endsWith("s") ? n * 1000 : fallback
-}
-
 /**
  * 选中标记滑过去（底栏、分组条、页签、分段控件共用）：容器里的选中项换了时，照新选中项的选中态画一块临时标记，
- * 从原选中项的位置用 transform 滑到新位置（--motion-duration-move、--motion-ease-move），到位后移除，新选中项自己的样式接上。
+ * 从原选中项的位置用 transform 滑到新位置（lib/motion.ts 的 move），到位后移除，新选中项自己的样式接上。
  * 中途再换，从标记当前所在的位置接着滑。减少动态效果、两项有一项看不见时直接切换。
  * 不改选中项本身的结构和样式：选中态照旧由各组件的 aria-current、data-state 决定。
  *
@@ -108,7 +99,7 @@ export function useMarkerSlide<T extends HTMLElement>(selector: string | null, p
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)")
       let active = activeIn(container, selector)
       let last = active ? boxOf(active, container) : null
-      let running: { ghost: HTMLElement; el: HTMLElement; animation: Animation } | null = null
+      let running: { ghost: HTMLElement; el: HTMLElement; animation: ReturnType<typeof animate> } | null = null
 
       const settle = () => {
         if (!running) return
@@ -128,15 +119,14 @@ export function useMarkerSlide<T extends HTMLElement>(selector: string | null, p
         const ghost = drawMarker(el, to)
         container.prepend(ghost)
         el.setAttribute("data-marker-hold", "")
-        const animation = ghost.animate(
-          [
-            { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.w / to.w}, ${from.h / to.h})` },
-            { transform: "none" },
-          ],
-          { duration: durationMs(motionToken("--motion-duration-move"), 220), easing: motionToken("--motion-ease-move") || "ease-in-out" },
+        const animation = animate(
+          ghost,
+          { transform: [`translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.w / to.w}, ${from.h / to.h})`, "translate(0px, 0px) scale(1, 1)"] },
+          MOTION.move,
         )
         running = { ghost, el, animation }
-        animation.finished.then(settle, () => {})
+        // 中途换选时上一段也会走到这里，只收自己那一块
+        animation.finished.then(() => running?.ghost === ghost && settle())
       }
 
       const handoff = persist ? remembered.get(persist) : undefined

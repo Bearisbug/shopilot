@@ -129,6 +129,9 @@ export const SEND_LANGUAGES = [
   { value: "vi", label: "越南语" },
 ];
 
+/** 右栏「更多操作」菜单 */
+export const ORDER_ACTIONS = ["开票", "建工单", "发订单卡", "发物流卡"] as const;
+
 export const BUYER: BuyerProfile = {
   name: "JACKCRING",
   nicknameSource: "TikTok 昵称",

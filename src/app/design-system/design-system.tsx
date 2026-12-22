@@ -5,11 +5,13 @@ import { useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, NavPill, NavSegments, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Bubble, Card, Notice, PersonAvatar, Pill, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
+import { Menu, MENU_ITEM, MENU_PANEL, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { EmptyState } from "@/components/ui/empty-state-clean";
-import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, SEND_LANGUAGES, type Platform } from "../ui-test/mock";
+import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, ORDER_ACTIONS, SEND_LANGUAGES, type Platform } from "../ui-test/mock";
+import { MotionDemo, motionSpec } from "./motion-demo";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
 
 const SECTIONS = [
@@ -20,9 +22,11 @@ const SECTIONS = [
   ["button", "按钮"],
   ["group", "按钮组合"],
   ["input", "输入与选择"],
+  ["menu", "下拉菜单"],
   ["tag", "标签与提示"],
   ["avatar", "头像与标识"],
   ["surface", "容器"],
+  ["motion", "动效"],
 ] as const;
 
 /** 交互态：默认、悬停、按下、键盘焦点用 state-layer 的静态类画出来，禁用直接传 disabled */
@@ -48,8 +52,9 @@ const COLORS = [
   ["--muted", "输入底", "回复输入框"],
   ["--secondary", "灰标签底", "来源标签"],
   ["--border", "描边", "分隔线、气泡描边"],
-  ["--ui-dock", "底栏", "底部导航"],
-  ["--ui-dock-raised", "底栏按钮", "底栏里的工单、看板"],
+  ["--ui-dock", "黑底", "底部导航、下拉菜单"],
+  ["--ui-dock-raised", "黑底上的高亮", "底栏里的工单、看板，菜单里指到的选项"],
+  ["--ui-menu-line", "菜单内线", "下拉菜单黑边里面的 1px 灰线"],
 ] as const;
 
 const TYPE = [
@@ -66,6 +71,7 @@ const RADII = [
   ["rounded-sm", "视频时长这类小角标"],
   ["rounded-md", "S 档按钮、提示条、灰标签、字链底"],
   ["rounded-lg", "M、L 档按钮，气泡、输入框、头像"],
+  ["rounded-[14px]", "下拉菜单外框：选项 10 加留白 4"],
   ["rounded-3xl", "白卡片"],
   ["rounded-full", "描边圆按钮、底栏胶囊、小胶囊、平台标"],
 ] as const;
@@ -96,6 +102,10 @@ function Row({ title, use, spec, pick, dark, children }: { title: string; use: R
       <div className={cn("flex min-w-0 flex-wrap items-end gap-x-6 gap-y-4", dark && "rounded-lg bg-(--ui-dock) p-4 text-white")}>{children}</div>
     </div>
   );
+}
+
+function MotionSpec({ text }: { text: string }) {
+  return <span className="t-micro mt-2 block tabular-nums">{text}</span>;
 }
 
 /** 一个样例加下面的说明；Row 量的是第一个样例 */
@@ -152,6 +162,9 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
             </Link>{" "}
             用同一份代码
           </p>
+          <Link href="/design-system/packages" className="t-body focus-ring rounded-sm text-(--semantic-color-text-link)">
+            npm 包清单
+          </Link>
         </div>
         <nav aria-label="页内目录" data-hscroll="intended" className="scroll-nav mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 pb-2 sm:px-4">
           {SECTIONS.map(([id, label]) => (
@@ -201,7 +214,7 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           ))}
         </Section>
 
-        <Section id="radius" title="圆角" intro="5 档：5、7、10、24 和全圆。rounded-xl、rounded-2xl 在这套取值里和 rounded-lg 一样是 10，新代码统一写 rounded-lg。">
+        <Section id="radius" title="圆角" intro="6 档：5、7、10、14、24 和全圆。rounded-xl、rounded-2xl 在这套取值里和 rounded-lg 一样是 10，新代码统一写 rounded-lg。">
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-6">
             {RADII.map(([cls, use]) => (
               <RadiusTile key={cls} cls={cls} use={use} />
@@ -339,13 +352,13 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
                     实时译成<SelectValue />
                   </span>
                 </GhostSelectTrigger>
-                <SelectContent>
+                <SelectMenu>
                   {SEND_LANGUAGES.map((l) => (
-                    <SelectItem key={l.value} value={l.value}>
+                    <SelectMenuItem key={l.value} value={l.value}>
                       {l.label}
-                    </SelectItem>
+                    </SelectMenuItem>
                   ))}
-                </SelectContent>
+                </SelectMenu>
               </Select>
             </Sample>
           </Row>
@@ -363,6 +376,47 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
                   </TabsContent>
                 ))}
               </Tabs>
+            </Sample>
+          </Row>
+        </Section>
+
+        <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32，最窄 122，再长按内容撑开。">
+          <Row title="外框" use="黑边里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
+            <Sample label="第二项是鼠标指到时的样子">
+              <div aria-hidden="true" className={MENU_PANEL}>
+                {ORDER_ACTIONS.map((label, i) => (
+                  <div key={label} data-highlighted={i === 1 ? "" : undefined} className={MENU_ITEM}>
+                    {label}
+                  </div>
+                ))}
+              </div>
+            </Sample>
+          </Row>
+          <Row title="选项" use="默认、指到、禁用、当前项；当前项的勾只在下拉选择里出现" spec={["height", "radius", "pad", "font"]} pick="[data-item]">
+            <Sample>
+              <div aria-hidden="true" className={cn(MENU_PANEL, "w-40")}>
+                <div data-item className={MENU_ITEM}>默认</div>
+                <div data-highlighted="" className={MENU_ITEM}>指到</div>
+                <div data-disabled="" className={MENU_ITEM}>禁用</div>
+                <div className={cn(MENU_ITEM, "justify-between")}>
+                  当前项
+                  <Ms name="check" />
+                </div>
+              </div>
+            </Sample>
+          </Row>
+          <Row title="操作菜单" use="一组次要操作收进「更多」，可点" spec={[]}>
+            <Sample>
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton variant="outline" icon="pending" label="更多操作" />
+                </MenuTrigger>
+                <MenuContent>
+                  {ORDER_ACTIONS.map((label) => (
+                    <MenuItem key={label}>{label}</MenuItem>
+                  ))}
+                </MenuContent>
+              </Menu>
             </Sample>
           </Row>
         </Section>
@@ -501,6 +555,18 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
             <Sample className="w-full max-w-sm">
               <EmptyState icon={<Ms name="inventory_2" className="size-6" />} title="还没有推荐商品" text="买家问到商品时，这里列出店铺里相关的商品，点一下就能发卡片。" />
             </Sample>
+          </Row>
+        </Section>
+
+        <Section id="motion" title="动效" intro="界面的过渡用 Motion 这个库来做。只动位置、大小和透明度；进场慢一点，退场快一点。系统开了「减少动态效果」时，只留淡入淡出。">
+          <Row title="弹出与收起" use={<>菜单、下拉选择、提示<MotionSpec text={motionSpec("pop", "popExit")} /></>} spec={[]}>
+            <MotionDemo kind="pop" labels={["收起", "弹出"]} />
+          </Row>
+          <Row title="进场与退场" use={<>弹窗、抽屉、换页<MotionSpec text={motionSpec("enter", "exit")} /></>} spec={[]}>
+            <MotionDemo kind="enter" labels={["退场", "进场"]} />
+          </Row>
+          <Row title="滑动" use={<>页签和分段控件的选中标记<MotionSpec text={motionSpec("move")} /></>} spec={[]}>
+            <MotionDemo kind="move" labels={["滑回", "滑动"]} />
           </Row>
         </Section>
       </div>

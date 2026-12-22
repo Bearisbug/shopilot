@@ -1,7 +1,9 @@
 /* 设计系统（/design-system）与设计师测试站（/ui-test）共用的取值层：数值取自设计稿 Main (2).png（2026-12-21，1512×982），
    设计稿用的是 Tailwind 默认色板，注释里标了色名。只在 .ds 内生效，不影响工作区；页面固定浅色。
+   菜单这类浮层挂在 body 上、出了 .ds，面板自己带 .ds-layer 取同一套值。
    shadcn 组件读的变量（--primary、--border 等）在这里改值，组件照常用 bg-primary、border 这些类。 */
-.ds {
+.ds,
+.ds-layer {
   color-scheme: light;
 
   --background: #e5e7eb; /* gray-200：页面底 */
@@ -33,7 +35,9 @@
   --ui-success: #00a63e; /* green-600：金额 */
   --ui-dock: #000000;
   --ui-dock-raised: #1a1a1a;
-
+  --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
+}
+.ds {
   background: var(--background);
   color: var(--foreground);
 }
