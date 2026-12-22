@@ -1,7 +1,7 @@
 // 买家之声的指标口径表（voc2 方案 §6.2）：页面的口径弹层、口径面板、提问回答的脚注、分享网页的脚注都读这里，文案只此一份。
 import { VOC_HANDOFF_UP_PP, VOC_MIN_ORDERS, VOC_PRESALE_ORDER_DAYS, VOC_RATE_WINDOW, VOC_SHARE_DELTA_PP, VOC_SPIKE } from "./voc";
 
-export const VOC_METRIC_KEYS = ["segments", "rate", "base", "ratio", "share", "handoff", "intent", "orders", "amount", "afterSales", "lost", "presaleRate", "feature", "need", "match"] as const;
+export const VOC_METRIC_KEYS = ["segments", "rate", "base", "ratio", "share", "handoff", "intent", "orders", "amount", "afterSales", "lost", "presaleRate", "once", "feature", "need", "match"] as const;
 export type VocMetricKey = (typeof VOC_METRIC_KEYS)[number];
 
 /** 对比只有两种说法：base 比平时（本期开始前 4 个整周的每周平均），prev 比上一段（紧挨着的同样长的前一段） */
@@ -133,6 +133,15 @@ export const VOC_METRICS: Record<VocMetricKey, VocMetricDef> = {
     denominator: `满 ${VOC_PRESALE_ORDER_DAYS} 天的售前段`,
     compare: "prev",
     reliability: "满 7 天的售前段不足 15 段标「样本少」。",
+  },
+  once: {
+    key: "once",
+    name: "一次解决",
+    definition: "同一买家 7 天内没有再来问同一类问题的会话占比；要等满 7 天才算，所以比页面选的时段早。",
+    numerator: "7 天内没再来问的段",
+    denominator: "满 7 天的会话段",
+    compare: null,
+    reliability: `不到 ${VOC_SPIKE.minCount} 段标「样本少」。`,
   },
   feature: {
     key: "feature",

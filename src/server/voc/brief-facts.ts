@@ -4,6 +4,7 @@
 import { VOC_NO_PRODUCT, VOC_SPIKE, inProducts, ofName, type VocTeam, type VocWeek } from "@/contracts/voc";
 import type { VocBriefFacts, VocFactRef, VocMover } from "@/contracts/voc-ai";
 import { VOC_CONCERNS } from "@/contracts/voc-insights";
+import { lensQs } from "@/contracts/voc-pages";
 import { VOC_MOVERS, VOC_TOP_ITEMS } from "@/contracts/voc-v2";
 import { db, schema } from "@/server/db/client";
 import { and, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
@@ -88,7 +89,7 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
   const handed = (xs: Labeled[]) => xs.filter((s) => s.handedOff).length;
 
   const refs: VocFactRef[] = [];
-  const explore = (lens: string, from: string, to: string, extra = "") => `/voc?view=explore&lens=${lens}&from=${from}&to=${to}${f.market ? `&market=${f.market}` : ""}${extra}`;
+  const explore = (lens: string, from: string, to: string, extra = "") => `/voc?${lensQs(lens)}&from=${from}&to=${to}${f.market ? `&market=${f.market}` : ""}${extra}`;
 
   // 合计：口径同问题表的合计（issues.ts issuesOf）；段数那个不按发货，够用时不带说明
   const prior = e.priorCounts(e.defOf("all")!);
@@ -164,7 +165,7 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
   }
   const moverHref = (key: string) => {
     const m = key.match(/^market:([A-Z]{2}):(cat:.+)$/);
-    return m ? `/voc?view=explore&lens=issue&from=${week}&to=${end}&market=${m[1]}&d=${encodeURIComponent(m[2])}` : explore("issue", week, end, `&d=${encodeURIComponent(key)}`);
+    return m ? `/voc?${lensQs("issue")}&from=${week}&to=${end}&market=${m[1]}&d=${encodeURIComponent(m[2])}` : explore("issue", week, end, `&d=${encodeURIComponent(key)}`);
   };
   let moverNo = 0;
   const asMovers = (xs: Cand[]): VocMover[] =>
@@ -223,7 +224,7 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
       .slice(0, LIST_TOP)
       .map((r, k) => {
         const ref = `c${k + 1}`;
-        refs.push({ id: ref, kind: "concern", label: VOC_CONCERNS[r.concern].name, href: explore("presale", four.from, four.to, `&d=${encodeURIComponent(`concern:${r.concern}`)}`) });
+        refs.push({ id: ref, kind: "concern", label: VOC_CONCERNS[r.concern].name, href: explore("presale", four.from, four.to, `&ev=1&evcn=${r.concern}`) });
         return { ref, code: r.concern, name: VOC_CONCERNS[r.concern].name, rate: r.rate!, avg: avgRate!, lost: r.lost ?? null };
       });
   }

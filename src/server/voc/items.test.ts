@@ -12,6 +12,19 @@ import { dayIn, plusDays } from "./date-period";
 const TZ = "Asia/Kuala_Lumpur";
 const DAY = 86_400_000;
 
+describe("机会类与环节类事项的处理前后对比", () => {
+  it("段数少两成算有改善，比例升 5 个百分点算有改善；样本不到 10 或缺一边不下结论", async () => {
+    const { plainResult } = await import("./items");
+    expect(plainResult("count", { value: 10, n: 20 }, { value: 8, n: 16 })).toBe("effective");
+    expect(plainResult("count", { value: 10, n: 20 }, { value: 8.5, n: 17 })).toBe("unclear");
+    expect(plainResult("count", { value: 4, n: 8 }, { value: 0, n: 0 })).toBe("unclear");
+    expect(plainResult("pct", { value: 20, n: 30 }, { value: 25, n: 30 })).toBe("effective");
+    expect(plainResult("pct", { value: 20, n: 30 }, { value: 24, n: 30 })).toBe("unclear");
+    expect(plainResult("pct", { value: 20, n: 30 }, { value: 60, n: 9 })).toBe("unclear");
+    expect(plainResult("pct", { value: null, n: 0 }, { value: 60, n: 90 })).toBe("unclear");
+  });
+});
+
 describe.skipIf(!process.env.DATABASE_URL)("买家之声事项（需要数据库）", async () => {
   const { db, pool, schema } = await import("@/server/db/client");
   const { encrypt } = await import("@/server/core/crypto");
@@ -77,10 +90,10 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声事项（需要数据库
     throw new Error("没有抛出 Problem");
   }
   /** 一个会话一段，已提取问题；at 是段开始时刻 */
-  async function addSegment(shopId: string, categoryId: string, at: Date) {
+  async function addSegment(shopId: string, categoryId: string, at: Date, buyer = `b-${randomUUID()}`) {
     const [conv] = await db()
       .insert(schema.conversation)
-      .values({ merchantId: merchant.id, shopId, platform: "shopee", externalConversationId: `c-${randomUUID()}`, buyerExternalId: `b-${randomUUID()}`, buyerName: "买家", handlingState: "closed", lastBuyerAt: at, lastMessageAt: at })
+      .values({ merchantId: merchant.id, shopId, platform: "shopee", externalConversationId: `c-${randomUUID()}`, buyerExternalId: buyer, buyerName: "买家", handlingState: "closed", lastBuyerAt: at, lastMessageAt: at })
       .returning();
     await db().insert(schema.segment).values({ merchantId: merchant.id, conversationId: conv.id, stage: "aftersale", startedAt: at, firstBuyerAt: at, endedAt: new Date(at.getTime() + 30 * 60_000), endReason: "resolved", issueSummary: "测试", issueCategoryId: categoryId, issueExtractedAt: at });
   }
@@ -251,6 +264,25 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声事项（需要数据库
     expect(c).toMatchObject({ status: "doing", relapsed: true, review: expect.objectContaining({ result: "relapsed" }) });
     // 只回看一次
     expect(await items.reviewDue({ id: merchant.id, timezone: TZ }, now)).toBe(0);
+  });
+
+  it("一次解决的回看拿处理前后各 2 周的比例比：要再等 7 天才算，升够 5 个百分点是有改善", async () => {
+    const now = new Date();
+    const resolvedAt = new Date(now.getTime() - 35 * DAY);
+    const day = dayIn(TZ, resolvedAt);
+    const start = plusDays(day, (8 - new Date(`${day}T00:00:00Z`).getUTCDay()) % 7 || 7);
+    const at = (d: string, i: number) => new Date(localDay(d, TZ).getTime() + (9 + i) * 3_600_000);
+    // 处理前 12 段：6 个买家各隔一天又来一次（一次解决 6/12）；处理后 12 段各是一个买家
+    for (let i = 0; i < 6; i++) for (const d of [1, 2]) await addSegment(shopA, catB, at(plusDays(start, -21 + d), i), `again-${i}`);
+    for (let i = 0; i < 12; i++) await addSegment(shopA, catB, at(plusDays(start, 1), i % 10));
+    const key = `once:${catB}`;
+    await items.syncItems(merchant.id, "2026-10-05", [cand(key, { kind: "solve", measure: measure({ basis: "pct", value: 50, base: null }) })]);
+    const row = await rowOf(key);
+    await db().update(I).set({ status: "resolved", resolvedAt, assigneeId: admin.membership.id }).where(eq(I.id, row.id));
+    // 处理后 2 周刚过完、又来问的 7 天还没过完：先不看
+    expect(await items.reviewDue({ id: merchant.id, timezone: TZ }, localDay(plusDays(start, 16), TZ))).toBe(0);
+    expect(await items.reviewDue({ id: merchant.id, timezone: TZ }, now)).toBe(1);
+    expect(await rowOf(key)).toMatchObject({ status: "reviewed", review: expect.objectContaining({ result: "effective", before: 50, after: 100 }) });
   });
 
   it("已解决后同一个键再突增：新建一件，previousId 指向旧的；旧的不动", async () => {

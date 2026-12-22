@@ -44,7 +44,7 @@ function item(i: number, week: string): VocItem {
     createdAt: "2026-12-14T00:00:00.000Z",
     updatedAt: "2026-12-14T00:00:00.000Z",
     can: { claim: false, edit: false },
-    href: `/voc?view=explore&d=cat:cat-${i}`,
+    href: `/voc?view=after&d=cat:cat-${i}`,
   };
 }
 

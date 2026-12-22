@@ -3,6 +3,7 @@
 import { VOC_ASK_GROUP_LABEL, VOC_ASK_METRIC_LABEL, type VocAskAnswer, type VocAskIntent } from "@/contracts/voc-ai";
 import { ISSUE_APPEALS } from "@/contracts/issues";
 import { VOC_SCENES } from "@/contracts/voc-insights";
+import { VOC_LENS_PAGE } from "@/contracts/voc-pages";
 import type { AskCatalog } from "./ask-catalog";
 import { changeText, type AskResult, type AskRow } from "./ask-run";
 import { monthLast } from "./date-period";
@@ -203,15 +204,14 @@ export function chipsOf(i: VocAskIntent, r: AskResult, cat: AskCatalog): VocAskA
   return chips;
 }
 
-/** 「在分析里打开」：同样的时段与单选筛选 */
+/** 「打开这一页」：同样的时段与单选筛选 */
 export function exploreLink(i: VocAskIntent, r: AskResult): string {
   const f = i.filters;
-  const q = new URLSearchParams({ view: "explore", from: r.range.from, to: r.range.to });
+  const lens = { feature: "feature", need: "feature", rival: "rival", presaleRate: "presale", scene: "presale" }[i.metric as string] ?? (i.group === "product" ? "product" : "issue");
+  const q = new URLSearchParams({ ...VOC_LENS_PAGE[lens], from: r.range.from, to: r.range.to });
   if (f.markets.length === 1) q.set("market", f.markets[0]);
   if (f.productIds.length) q.set("product", f.productIds.join(","));
   if (f.categoryIds.length === 1) q.set("category", f.categoryIds[0]);
   if (f.shopIds.length === 1) q.set("shopId", f.shopIds[0]);
-  const lens = { feature: "feature", need: "feature", rival: "rival", presaleRate: "presale", scene: "presale", amount: "impact", afterSales: "impact" }[i.metric as string];
-  q.set("lens", lens ?? (i.group === "product" ? "product" : "issue"));
   return `/voc?${q}`;
 }

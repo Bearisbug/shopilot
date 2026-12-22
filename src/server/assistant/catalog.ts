@@ -77,6 +77,9 @@ import { GET as vocItem } from "@/app/api/v1/voc/items/[id]/route";
 import { GET as vocItems } from "@/app/api/v1/voc/items/route";
 import { GET as vocMonth } from "@/app/api/v1/voc/monthly/[month]/route";
 import { GET as vocMonthly } from "@/app/api/v1/voc/monthly/route";
+import { GET as vocDiagnosis } from "@/app/api/v1/voc/pages/diagnosis/route";
+import { GET as vocPage } from "@/app/api/v1/voc/pages/[page]/route";
+import { GET as vocWeekPages } from "@/app/api/v1/voc/pages/week/route";
 import { GET as vocReport } from "@/app/api/v1/voc/reports/[id]/route";
 import { GET as vocReports } from "@/app/api/v1/voc/reports/route";
 import { GET as voc } from "@/app/api/v1/voc/route";
@@ -401,6 +404,9 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
     group: "买家之声（要一句话问统计用 ask_voc；下面是页面上各块的原始数据）",
     items: [
       item({ key: "voc", title: "买家之声 · 总览", answers: "问题率、各类问题的段数与变化、突增", route: voc, api: "voc", hint: "weeks 是看最近几周", page: "/voc", link: "/voc", shape: omit("insights") }),
+      item({ key: "voc_page", title: "买家之声 · 市场、产品、售后页", answers: "使用场景、售前顾虑、各国差别、竞品；先改哪几件、功能口碑；买家在哪一步来问、哪些可以不用来问、一次解决、退换", route: vocPage, api: "voc/pages/[page]", path: ["page"], hint: "page 写 market、product 或 after", link: "/voc" }),
+      item({ key: "voc_diagnosis", title: "买家之声 · 问题是怎么来的", answers: "一个问题多在发货后第几天出现、哪一批货特别多", route: vocDiagnosis, api: "voc/pages/diagnosis", hint: "key 从 voc_page（product）的 work 里取", link: "/voc" }),
+      item({ key: "voc_week_pages", title: "买家之声 · 本周三条结论", answers: "这周市场、产品、售后各自最要紧的一条", route: vocWeekPages, api: "voc/pages/week", link: "/voc" }),
       item({ key: "voc_issues", title: "买家之声 · 问题列表", answers: "按产品与问题聚合的问题清单、段数、是否突增", route: vocIssues, api: "voc/issues", link: "/voc" }),
       item({ key: "voc_issue_detail", title: "买家之声 · 一个问题", answers: "一个问题的趋势、原话、涉及的店铺和产品", route: vocIssueDetail, api: "voc/issues/detail", hint: "参数从 voc_issues 的结果里取", link: "/voc" }),
       item({ key: "voc_impact", title: "买家之声 · 问题的影响", answers: "一个问题带来的退款意图、转人工等影响", route: vocImpact, api: "voc/impact", hint: "参数同 voc_issue_detail", link: "/voc" }),

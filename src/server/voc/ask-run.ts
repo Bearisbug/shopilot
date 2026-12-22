@@ -6,7 +6,8 @@ import { ISSUE_APPEALS } from "@/contracts/issues";
 import { VOC_DEFAULT_WEEKS, VOC_SPIKE, VOC_TEAM_LABEL, ofName, type VocWeek } from "@/contracts/voc";
 import type { VocAskIntent } from "@/contracts/voc-ai";
 import { VOC_CONCERNS, VOC_SCENES } from "@/contracts/voc-insights";
-import type { VocMoney, VocQuoteRef, VocReliability } from "@/contracts/voc-v2";
+import { lensQs } from "@/contracts/voc-pages";
+import type { VocLens, VocMoney, VocQuoteRef, VocReliability } from "@/contracts/voc-v2";
 import { db, schema } from "@/server/db/client";
 import { categoriesOf } from "@/server/issues/categories";
 import { featuresOf, subcategoriesOf } from "@/server/issues/catalog";
@@ -175,7 +176,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
   const kept = dedupe(passing, range.weeks);
   const target = kept.filter(appealOk);
 
-  const q = (extra: string) => `/voc?view=explore&from=${range.from}&to=${range.to}${f.markets.length === 1 ? `&market=${f.markets[0]}` : ""}${extra}`;
+  const q = (lens: VocLens, extra = "") => `/voc?${lensQs(lens)}&from=${range.from}&to=${range.to}${f.markets.length === 1 ? `&market=${f.markets[0]}` : ""}${extra}`;
   const keyOf = (s: Labeled): string => {
     switch (group) {
       case "week":
@@ -222,22 +223,22 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
     switch (group) {
       case "week": {
         const w = range.weeks[Number(k)];
-        return w ? `/voc?view=explore&lens=issue&from=${w.start}&to=${w.end ?? plusDays(w.start, 6)}` : null;
+        return w ? `/voc?${lensQs("issue")}&from=${w.start}&to=${w.end ?? plusDays(w.start, 6)}` : null;
       }
       case "category":
-        return q(`&lens=issue&d=${encodeURIComponent(`cat:${k}`)}`);
+        return q("issue", `&d=${encodeURIComponent(`cat:${k}`)}`);
       case "subcategory":
-        return k === "none" ? null : q(`&lens=issue&d=${encodeURIComponent(`sub:${k}`)}`);
+        return k === "none" ? null : q("issue", `&d=${encodeURIComponent(`sub:${k}`)}`);
       case "product":
-        return k === "none" ? q("&lens=product") : q(`&lens=product&d=${encodeURIComponent(`product:${k}`)}`);
+        return k === "none" ? q("product") : q("product", `&d=${encodeURIComponent(`product:${k}`)}`);
       case "market":
-        return `/voc?view=explore&lens=issue&from=${range.from}&to=${range.to}&market=${k}`;
+        return `/voc?${lensQs("issue")}&from=${range.from}&to=${range.to}&market=${k}`;
       case "shop":
-        return q(`&lens=issue&shopId=${k}`);
+        return q("issue", `&shopId=${k}`);
       case "appeal":
-        return q(`&lens=issue&dim=appeal`);
+        return q("issue", `&dim=appeal`);
       default:
-        return q("&lens=issue");
+        return q("issue");
     }
   };
   const groupOf = (xs: Labeled[]) => {
@@ -277,7 +278,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
     if (metric === "appeal" && group === "none") {
       const byAppeal = new Map<string, number>();
       for (const s of target) byAppeal.set(appeals.get(s.id) ?? "other", (byAppeal.get(appeals.get(s.id) ?? "other") ?? 0) + 1);
-      const rows = ISSUE_APPEALS.filter((a) => byAppeal.get(a.code)).map((a) => ({ key: a.code, name: a.name, value: byAppeal.get(a.code)!, display: `${byAppeal.get(a.code)} 段`, count: byAppeal.get(a.code)!, href: q(`&lens=issue&dim=appeal`) }));
+      const rows = ISSUE_APPEALS.filter((a) => byAppeal.get(a.code)).map((a) => ({ key: a.code, name: a.name, value: byAppeal.get(a.code)!, display: `${byAppeal.get(a.code)} 段`, count: byAppeal.get(a.code)!, href: q("issue", `&dim=appeal`) }));
       return done("段", rows, ["segments"], target);
     }
     let shipFor: (k: string, from: string, to: string) => DayCounts | undefined = () => undefined;
@@ -384,7 +385,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
     const perProduct = (count: (s: FacetSeg) => number): AskRow[] => {
       const m = new Map<string, number>();
       for (const s of cur) if (s.productId) m.set(s.productId, (m.get(s.productId) ?? 0) + count(s));
-      return [...m].filter(([, n]) => n > 0).map(([k, n]) => ({ key: k, name: nm.product.get(k) ?? "产品", value: n, display: `${n} ${metric === "feature" ? "次" : "段"}`, count: null, href: q(`&lens=product&d=${encodeURIComponent(`product:${k}`)}`) }));
+      return [...m].filter(([, n]) => n > 0).map(([k, n]) => ({ key: k, name: nm.product.get(k) ?? "产品", value: n, display: `${n} ${metric === "feature" ? "次" : "段"}`, count: null, href: q("product", `&d=${encodeURIComponent(`product:${k}`)}`) }));
     };
     if (metric === "feature") {
       const att = f.attitude;
@@ -405,7 +406,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
         const v = att ? a[att] : a.ask + a.praise + a.complain;
         const fid = featureId.get(name);
         const only = a.products.size === 1 ? [...a.products][0] : null;
-        return { key: name, name, value: v, display: `${v} 次`, count: null, href: fid && only ? q(`&lens=feature&d=${encodeURIComponent(`feature:${fid}:${only}`)}`) : q("&lens=feature"), extra: { ask: `${a.ask}`, praise: `${a.praise}`, complain: `${a.complain}` } };
+        return { key: name, name, value: v, display: `${v} 次`, count: null, href: fid && only ? q("feature", `&d=${encodeURIComponent(`feature:${fid}:${only}`)}`) : q("feature"), extra: { ask: `${a.ask}`, praise: `${a.praise}`, complain: `${a.complain}` } };
       });
       return done("次", rows.filter((r) => r.value > 0), ["feature"], sampleSegs, [
         { key: "ask", label: "问" },
@@ -415,14 +416,14 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
     }
     if (metric === "need") {
       if (group === "product") return done("段", perProduct((s) => ((s.facets?.needs ?? []).some((n) => cat.needs.has(n.id)) ? 1 : 0)), ["need"], sampleSegs);
-      const rows = needRows(cur, prev, cat, weeks).map((n) => ({ key: n.needId, name: n.name, value: n.now, display: `${n.now} 段`, count: n.now, href: q(`&lens=feature&d=${encodeURIComponent(`need:${n.needId}`)}`), extra: { prev: `${n.prev} 段`, verdict: n.verdict === "cannot" ? "做不到" : "买家问有没有" } }));
+      const rows = needRows(cur, prev, cat, weeks).map((n) => ({ key: n.needId, name: n.name, value: n.now, display: `${n.now} 段`, count: n.now, href: q("feature", `&d=${encodeURIComponent(`need:${n.needId}`)}`), extra: { prev: `${n.prev} 段`, verdict: n.verdict === "cannot" ? "做不到" : "买家问有没有" } }));
       return done("段", rows, ["need"], sampleSegs, [
         { key: "prev", label: "上一段" },
         { key: "verdict", label: "判断" },
       ]);
     }
     if (group === "product") return done("段", perProduct((s) => ((s.facets?.competitors ?? []).some((c) => cat.competitors.has(c.id)) ? 1 : 0)), ["rival"], sampleSegs);
-    const rows = competitorRows(cur, prev, cat).map((c) => ({ key: c.competitorId, name: c.name, value: c.now, display: `${c.now} 段`, count: c.now, href: q(`&lens=rival&d=${encodeURIComponent(`rival:${c.competitorId}`)}`), extra: { prev: `${c.prev} 段`, aspects: c.aspects.join("、") || "—" } }));
+    const rows = competitorRows(cur, prev, cat).map((c) => ({ key: c.competitorId, name: c.name, value: c.now, display: `${c.now} 段`, count: c.now, href: q("rival", `&d=${encodeURIComponent(`rival:${c.competitorId}`)}`), extra: { prev: `${c.prev} 段`, aspects: c.aspects.join("、") || "—" } }));
     return done("段", rows, ["rival"], sampleSegs, [
       { key: "prev", label: "上一段" },
       { key: "aspects", label: "比的方面" },
@@ -433,8 +434,8 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
   if (metric === "presaleRate" || metric === "scene" || metric === "concern") {
     const cur = passing.filter((s) => inRange(s) && appealOk(s));
     const prev = passing.filter((s) => s.day >= range.prev.from && s.day <= range.prev.to && appealOk(s));
-    const sceneQ = scenes.length === 1 ? `&scene=${scenes[0]}` : "";
-    const productHref = (k: string) => q(`&lens=presale&ev=1${sceneQ}${k === "none" ? "" : `&productId=${k}`}`);
+    const sceneQ = scenes.length === 1 ? `&evs=${scenes[0]}` : "";
+    const productHref = (k: string) => q("presale", `&ev=1${sceneQ}${k === "none" ? "" : `&evp=${k}`}`);
     const productName = (k: string) => (k === "none" ? "未识别产品" : (nm.product.get(k) ?? "产品"));
     /** 按产品或市场数段；kind 选数场景还是顾虑 */
     const countBy = async (xs: Labeled[], kind: "scene" | "concern") => {
@@ -445,7 +446,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
         const k = group === "market" ? s.market : (s.productId ?? "none");
         m.set(k, (m.get(k) ?? 0) + 1);
       }
-      const rows = [...m].map(([k, n]) => ({ key: k, name: group === "market" ? marketLabel(k) : productName(k), value: n, display: `${n} 段`, count: n, href: group === "market" ? `/voc?view=explore&lens=presale&from=${range.from}&to=${range.to}&market=${k}` : productHref(k) }));
+      const rows = [...m].map(([k, n]) => ({ key: k, name: group === "market" ? marketLabel(k) : productName(k), value: n, display: `${n} 段`, count: n, href: group === "market" ? `/voc?${lensQs("presale")}&from=${range.from}&to=${range.to}&market=${k}` : productHref(k) }));
       return { rows, hit };
     };
     if (metric === "concern") {
@@ -461,7 +462,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
         value: r.count,
         display: `${r.count} 段`,
         count: r.count,
-        href: q(`&lens=presale&ev=1&concern=${r.concern}`),
+        href: q("presale", `&ev=1&evcn=${r.concern}`),
         extra: { share: `${fmt(r.share * 100)}%`, rate: r.rate === null ? "—" : `${fmt(r.rate * 100)}%（满 7 天 ${r.eligible} 段）` },
       }));
       return done("段", rows, ["segments", "presaleRate"], pre, [
@@ -482,7 +483,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
         if (s.converted) x.c += 1;
         m.set(s.market, x);
       }
-      const rows = [...m].map(([k, x]) => ({ key: k, name: marketLabel(k), value: pctOf(x.c, x.e), display: `${fmt(pctOf(x.c, x.e) ?? 0)}%（满 7 天 ${x.e} 段）`, count: x.e, href: `/voc?view=explore&lens=presale&from=${range.from}&to=${range.to}&market=${k}` }));
+      const rows = [...m].map(([k, x]) => ({ key: k, name: marketLabel(k), value: pctOf(x.c, x.e), display: `${fmt(pctOf(x.c, x.e) ?? 0)}%（满 7 天 ${x.e} 段）`, count: x.e, href: `/voc?${lensQs("presale")}&from=${range.from}&to=${range.to}&market=${k}` }));
       return done("%", rows, ["presaleRate"], cur.filter((s) => s.stage === "presale"));
     }
     const ins = await vocInsights(scope, cur, prev, products, now);
@@ -493,17 +494,17 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
         value: r.rate === null ? null : round1(r.rate * 100),
         display: r.rate === null ? `—（满 7 天 0 段）` : `${fmt(r.rate * 100)}%（满 7 天 ${r.eligible} 段）`,
         count: r.count,
-        href: q(`&lens=presale&ev=1&concern=${r.concern}`),
+        href: q("presale", `&ev=1&evcn=${r.concern}`),
       }));
       return done("%", rows, ["presaleRate"], cur.filter((s) => s.stage === "presale"));
     }
     if (group === "productCategory") {
-      const rows = ins.groups.map((g) => ({ key: g.category ?? "none", name: g.kind === "unmatched" ? "未识别产品" : g.category || "没填类目", value: g.total, display: `${g.total} 段`, count: g.total, href: q("&lens=presale") }));
+      const rows = ins.groups.map((g) => ({ key: g.category ?? "none", name: g.kind === "unmatched" ? "未识别产品" : g.category || "没填类目", value: g.total, display: `${g.total} 段`, count: g.total, href: q("presale") }));
       return done("段", rows, ["scene"], cur);
     }
     const acc = new Map<string, number>();
     for (const g of ins.groups) for (const r of g.rows) acc.set(r.scene, (acc.get(r.scene) ?? 0) + r.count);
-    const rows = [...acc].map(([k, n]) => ({ key: k, name: VOC_SCENES[k as keyof typeof VOC_SCENES] ?? k, value: n, display: `${n} 段`, count: n, href: q(`&lens=presale&ev=1&scene=${k}`) }));
+    const rows = [...acc].map(([k, n]) => ({ key: k, name: VOC_SCENES[k as keyof typeof VOC_SCENES] ?? k, value: n, display: `${n} 段`, count: n, href: q("presale", `&ev=1&evs=${k}`) }));
     return done("段", rows, ["scene"], cur);
   }
 
@@ -520,7 +521,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
       value: s.ratio,
       display: `${s.basis === "rate" ? `${s.rate}‰，平时 ${s.baseRate}‰` : `${s.count} 段，平时 ${s.base} 段`}`,
       count: s.count,
-      href: q(`&lens=issue&d=${encodeURIComponent(s.productId === null ? `cat:${s.categoryId}` : `cell:${s.categoryId}:${s.productId}`)}`),
+      href: q("issue", `&d=${encodeURIComponent(s.productId === null ? `cat:${s.categoryId}` : `cell:${s.categoryId}:${s.productId}`)}`),
       extra: { state: s.state === "confirm" ? "确认突增" : "观察中", team: VOC_TEAM_LABEL[s.team] },
     }));
     const week = range.spikeWeeks.at(-1)!.start;

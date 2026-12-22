@@ -3,6 +3,7 @@ import { vocInsightPick, type VocInsights } from "./voc-insights";
 import { charCount } from "./reception";
 import { ISSUE_APPEAL_CODES } from "./issues";
 import type { VocBriefFacts, VocBriefText } from "./voc-ai";
+import type { VocPageShare } from "./voc-pages";
 
 // 买家之声契约（FLOW-VOC、REQ-OPS-002）：前后端共用。
 // 计数单位是会话段：统计范围内开始、AI 已提取问题、买家会话（不含达人、回补段）；纠错标「不是买家的问题」的段剔除。
@@ -216,7 +217,7 @@ const recipients = z
 
 /**
  * 分享：summary 是当前筛选下的汇总（分享时定格），topic 是跟踪专题（每周随数据更新），spike 是突增专题（生成时已定稿），
- * monthly 是一个月的月报（分享时按分享人的范围定格）；
+ * monthly 是一个月的月报（分享时按分享人的范围定格），page 是市场、产品、售后的整页（当前筛选，分享时定格）；
  * title 只在本商户的分享列表里显示，不出现在分享网页上
  */
 export const vocShareBody = z
@@ -226,9 +227,10 @@ export const vocShareBody = z
     z.object({ kind: z.literal("spike"), title, recipients, reportId: uuid }),
     z.object({ kind: z.literal("monthly"), title, recipients, month: vocMonth }),
     z.object({ kind: z.literal("brief"), title, recipients, week: day, team: z.enum(VOC_TEAMS).optional() }),
+    z.object({ kind: z.literal("page"), title, recipients, page: z.enum(["market", "product", "after"]), weeks, ...dates, productIds: productIds.optional(), market: market.optional(), shopId: uuid.optional(), categoryId: uuid.optional() }),
   ])
   .superRefine((v, ctx) => {
-    if (v.kind === "summary") checkDates(v, ctx);
+    if (v.kind === "summary" || v.kind === "page") checkDates(v, ctx);
   });
 export type VocShareBody = z.infer<typeof vocShareBody>;
 
@@ -554,10 +556,12 @@ export type VocShareView = {
   report?: { snapshot: VocReportSnapshot; advice: string[]; team: string; finalizedAt: string | null };
   /** 发给谁（分享人记下的） */
   to?: string[];
+  /** 市场、产品、售后的整页（kind = page） */
+  page?: VocPageShare;
   /** 周简报（kind = brief） */
   brief?: { facts: VocBriefFacts; text: VocBriefText; team: string | null };
 };
-export type VocShareKind = "summary" | "topic" | "spike" | "monthly" | "brief";
+export type VocShareKind = "summary" | "topic" | "spike" | "monthly" | "brief" | "page";
 export type VocShare = {
   id: string;
   kind: VocShareKind;

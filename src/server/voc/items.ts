@@ -3,7 +3,7 @@
 // 已解决、已复盘、不处理可重新打开回到处理中。同一商户同一个键只有一件未关闭（部分唯一索引兜底）。
 // 自动建：每周一 voc.weekly 判定后，突增（确认与观察）和持续偏高按键找未关闭的事项：
 // 有就追加「又达到了」并刷新数字，没有就新建（同键之前处理过的记 previousId）。确认突增新建或由观察升为确认时发通知。
-// 机会类（需求、功能、顾虑）只能手动加入跟进。
+// 机会类（需求、功能、顾虑、场景、竞品）与购买环节、一次解决只能手动转来；它们解决后拿处理前后各 2 周的同一个数比（VOC_REVIEW_PLAIN）。
 // 组长只看 shop_ids 和自己负责店铺有交集的事项；范围外的一律 404。
 import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { VOC_TEAM_LABEL, VOC_SPIKE, type VocTeam } from "@/contracts/voc";
@@ -11,6 +11,7 @@ import {
   VOC_DISMISS_LABEL,
   VOC_ITEM_STATUS,
   VOC_REVIEW,
+  VOC_REVIEW_PLAIN,
   VOC_STALE_DAYS,
   VOC_TOP_ITEMS,
   type VocItem,
@@ -47,8 +48,10 @@ export type Viewer = { id: string; role: Role };
 const href = (id: string) => `/voc?view=follow&item=${id}`;
 export const visibleTo = (scope: VocScope, shopIds: string[]) => scope.shopIds === null || shopIds.some((s) => scope.shopIds!.includes(s));
 
-/** 页面上说一个数：按问题率「3.2‰，平时 1.1‰」，按段数「16 段，平时每周 5 段」 */
+/** 页面上说一个数：按问题率「3.2‰，平时 1.1‰」，按段数「16 段，平时每周 5 段」，和上一段比的「21 段，上一段 8 段」，按比例「32%（40 段），上一段 41%」 */
 export function figure(m: VocMeasure): string {
+  if (m.basis === "pct") return m.value === null ? "还没有够数的会话" : `${m.value}%（${m.n} 段）${m.base === null ? "" : `，上一段 ${m.base}%`}`;
+  if (m.note === "比上一段") return `${m.count} 段，上一段 ${m.base} 段`;
   if (m.basis === "rate" && m.value !== null) return m.base === null ? `${m.value}‰` : `${m.value}‰，平时 ${m.base}‰`;
   return m.base === null ? `${m.count} 段` : `${m.count} 段，平时每周 ${m.base} 段`;
 }
@@ -372,7 +375,12 @@ export async function reviewDue(merchant: { id: string; timezone: string }, now 
     if (!r.resolvedAt) continue;
     const start = firstMondayAfter(dayIn(merchant.timezone, r.resolvedAt));
     const end = plusDays(start, 7 * VOC_REVIEW.weeks - 1);
-    if (end >= today) continue;
+    // 下单率、一次解决要多等 7 天才知道结果
+    if ((LATE.has(r.kind) ? plusDays(end, 7) : end) >= today) continue;
+    if (PLAIN.has(r.kind)) {
+      n += await reviewPlain(scope, r, start, end, now);
+      continue;
+    }
     const e = await buildEngine(scope, (await import("./date-period")).datesRange(merchant.timezone, start, end, now), {}, now);
     const def = e.defOf(r.key);
     const row = def ? e.rowOf(def, null, new Map(), false) : null;
@@ -407,6 +415,44 @@ export async function reviewDue(merchant: { id: string; timezone: string }, now 
     await notify({ merchantId: merchant.id, membershipIds: to, event: "voc_item", title: `${r.title}${result === "effective" ? "处理后回到了平时水平" : "处理后又升了"}`, body: text, link: href(r.id), dedupeKey: `voc_item:review:${r.id}` });
   }
   return n;
+}
+
+/** 不按突增线回看的事项：需求、功能、顾虑、场景、竞品、购买环节、一次解决 */
+const PLAIN = new Set<ItemRow["kind"]>(["need", "feature", "concern", "scene", "rival", "stage", "solve"]);
+const LATE = new Set<ItemRow["kind"]>(["scene", "solve"]);
+
+/** 处理前后各 2 周的同一个数：比例看高没高，段数看少没少；处理前样本不够的不判 */
+export function plainResult(kind: "pct" | "count", before: { value: number | null; n: number }, after: { value: number | null; n: number }): "effective" | "unclear" {
+  if (before.value === null || after.value === null || before.n < VOC_REVIEW_PLAIN.min) return "unclear";
+  if (kind === "pct") return after.n >= VOC_REVIEW_PLAIN.min && after.value - before.value >= VOC_REVIEW_PLAIN.upPp ? "effective" : "unclear";
+  return after.value <= before.value * (1 - VOC_REVIEW_PLAIN.lessBy) ? "effective" : "unclear";
+}
+
+/** 处理前 = 解决那周之前的 2 个整周，处理后 = 解决那周之后的 2 个整周 */
+async function reviewPlain(scope: VocScope, r: ItemRow, start: string, end: string, now: Date): Promise<number> {
+  const { datesRange } = await import("./date-period");
+  const measure = async (from: string, to: string) => {
+    const e = await buildEngine(scope, datesRange(scope.tz, from, to, now), {}, now);
+    await e.loadFor([r.key]);
+    const def = e.defOf(r.key);
+    const m = def && e.rowOf(def, null, new Map(), false).measure;
+    if (!m) return { basis: "count" as const, value: null, n: 0 };
+    return m.basis === "pct" ? { basis: "pct" as const, value: m.value, n: m.n ?? 0 } : { basis: "count" as const, value: Math.round((m.count / VOC_REVIEW.weeks) * 10) / 10, n: m.count };
+  };
+  const days = 7 * VOC_REVIEW.weeks;
+  const [before, after] = await Promise.all([measure(plusDays(start, -7 - days), plusDays(start, -8)), measure(start, end)]);
+  const result = plainResult(after.basis === "pct" || before.basis === "pct" ? "pct" : "count", before, after);
+  const unit = before.basis === "pct" ? "%" : " 段/周";
+  const text = before.value === null || after.value === null ? "处理前后的会话不够，比不出来" : `处理前 2 周 ${before.value}${unit}，处理后 2 周 ${after.value}${unit}，${result === "effective" ? "有改善" : before.n < VOC_REVIEW_PLAIN.min ? "样本少，不下结论" : "没有明显变化"}`;
+  const done = await db().transaction(async (tx) => {
+    const [u] = await tx.update(I).set({ status: "reviewed", review: { result, before: before.value, after: after.value, base: null, at: now.toISOString() }, updatedAt: now }).where(and(eq(I.id, r.id), eq(I.status, "resolved"))).returning();
+    if (!u) return false;
+    await addEvent(tx, u, "reviewed", null, text, { result }, now);
+    return true;
+  });
+  if (!done) return 0;
+  if (result === "effective" && r.assigneeId) await notify({ merchantId: r.merchantId, membershipIds: [r.assigneeId], event: "voc_item", title: `${r.title}处理后有改善`, body: text, link: href(r.id), dedupeKey: `voc_item:review:${r.id}` });
+  return 1;
 }
 
 /** 确认突增建的事项 VOC_STALE_DAYS 个自然日没人认领：提醒管理员一次 */
@@ -450,7 +496,7 @@ export async function topItems(scope: VocScope, monday: string, team: VocTeam | 
   const spikeE = await buildEngine(scope, weekRange(scope.tz, monday, now), {}, now);
   const needChance = rows.some((r) => r.state === "chance");
   const chanceE = needChance ? await buildEngine(scope, (await import("./date-period")).datesRange(scope.tz, plusDays(monday, -21), plusDays(monday, 6), now), {}, now) : null;
-  if (chanceE) await Promise.all([chanceE.loadFacets(), chanceE.loadSignals(), chanceE.loadFacetNames()]);
+  if (chanceE) await chanceE.loadFor(rows.map((r) => r.key));
   const names = await memberNames(rows.map((r) => r.assigneeId));
   const list: Array<{ r: ItemRow; c: Candidate }> = [];
   for (const r of rows) {
@@ -495,9 +541,6 @@ const ALLOWED: Record<Patch["action"], VocItemStatus[]> = {
   reopen: ["resolved", "reviewed", "dismissed"],
 };
 
-/** 不自动回看的事项：解决后直接是已复盘 */
-const NO_REVIEW = new Set(["need", "feature", "concern"]);
-
 /** API-VOC-032：状态机见文件头；认领、重新打开组长和管理员都能做，其余要负责人或管理员 */
 export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, now = new Date()): Promise<VocItemDetail> {
   const scope = vocScope(ctx);
@@ -535,7 +578,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
     }
     case "resolve":
       if (!body.resolution) throw validation("请写做了什么。", { resolution: "必填" });
-      Object.assign(set, { status: NO_REVIEW.has(r.kind) ? "reviewed" : "resolved", resolution: body.resolution, resolvedAt: now, assigneeId: r.assigneeId ?? me });
+      Object.assign(set, { status: "resolved", resolution: body.resolution, resolvedAt: now, assigneeId: r.assigneeId ?? me });
       event = { type: "resolved", text: `标已解决：${body.resolution}` };
       break;
     case "dismiss":
@@ -585,7 +628,7 @@ export async function addVocItemNote(ctx: MemberContext, id: string, body: z.inf
 
 /**
  * API-VOC-030：手动加入跟进。键指的东西要存在；同键已有未关闭的直接返回那一件（created = false）。
- * 数字按最近一个完整周、全部店铺口径定格（机会类按近 4 周）
+ * 数字按最近一个完整周、全部店铺口径定格（机会类、购买环节、一次解决按近 4 周）
  */
 export async function createVocItem(ctx: MemberContext, body: z.infer<typeof vocItemCreate>, now = new Date()): Promise<{ item: VocItemDetail; created: boolean }> {
   const scope = vocScope(ctx);
@@ -597,12 +640,14 @@ export async function createVocItem(ctx: MemberContext, body: z.infer<typeof voc
   }
   const { completeWeeks } = await import("./calc");
   const monday = completeWeeks(scope.tz, 1, now)[0].start;
-  const chance = /^(need|feature|concern):/.test(body.key);
+  const [prefix] = body.key.split(":");
+  const chance = ["need", "feature", "concern", "scene", "rival"].includes(prefix);
+  const recent = chance || prefix === "stage" || prefix === "once";
   const all: VocScope = { ...scope, shopIds: null };
-  const range = chance ? (await import("./date-period")).datesRange(scope.tz, plusDays(monday, -21), plusDays(monday, 6), now) : weekRange(scope.tz, monday, now);
+  const range = recent ? (await import("./date-period")).datesRange(scope.tz, plusDays(monday, -21), plusDays(monday, 6), now) : weekRange(scope.tz, monday, now);
   const e = await buildEngine(all, range, {}, now);
-  if (chance) await Promise.all([e.loadFacets(), e.loadSignals(), e.loadFacetNames()]);
-  const kind: Candidate["kind"] = body.key.startsWith("need:") ? "need" : body.key.startsWith("feature:") ? "feature" : body.key.startsWith("concern:") ? "concern" : "manual";
+  await e.loadFor([body.key]);
+  const kind: Candidate["kind"] = prefix === "once" ? "solve" : recent ? (prefix as Candidate["kind"]) : "manual";
   const c = await candidateOf(e, body.key, kind, "chance");
   if (!c) throw notFound("要跟进的这一项不存在，请刷新后重选。");
   // 范围里没有这类会话时，记成查看人负责的店铺，保证他自己看得到

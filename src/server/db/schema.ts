@@ -1980,7 +1980,7 @@ export const vocShare = pgTable(
     id: id(),
     merchantId: merchantRef(),
     token: text("token").notNull().unique(),
-    kind: text("kind", { enum: ["summary", "topic", "spike", "monthly", "brief"] }).notNull(),
+    kind: text("kind", { enum: ["summary", "topic", "spike", "monthly", "brief", "page"] }).notNull(),
     title: text("title").notNull(),
     topicId: uuid("topic_id").references(() => vocTopic.id, { onDelete: "cascade" }),
     reportId: uuid("report_id").references(() => vocSpikeReport.id, { onDelete: "cascade" }),
@@ -2156,7 +2156,7 @@ export const vocAiUsage = pgTable(
   {
     merchantId: merchantRef(),
     day: date("day", { mode: "string" }).notNull(),
-    kind: text("kind", { enum: ["brief", "ask"] }).notNull(),
+    kind: text("kind", { enum: ["brief", "ask", "say"] }).notNull(),
     calls: integer("calls").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" }).notNull().default(0),
     cacheHitTokens: bigint("cache_hit_tokens", { mode: "number" }).notNull().default(0),
@@ -2164,6 +2164,30 @@ export const vocAiUsage = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.merchantId, t.day, t.kind] })],
+);
+
+/**
+ * 买家之声市场页每个场景「可以直接用的说法」：一个场景一行。AI 起草或按规则起草，组长、管理员可改；
+ * 记了「市场确认过」才能复制和进分享网页，改动后确认作废
+ */
+export const vocSceneSay = pgTable(
+  "voc_scene_say",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    scene: text("scene").notNull(),
+    title: text("title").notNull(),
+    image: text("image").notNull(),
+    video: text("video").notNull(),
+    source: text("source", { enum: ["ai", "rule", "edited"] }).notNull(),
+    model: text("model"),
+    confirmedBy: uuid("confirmed_by").references(() => membership.id, { onDelete: "set null" }),
+    confirmedAt: ts("confirmed_at"),
+    updatedBy: uuid("updated_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("voc_scene_say_uq").on(t.merchantId, t.scene)],
 );
 
 /**
@@ -2206,7 +2230,7 @@ export const vocItem = pgTable(
     id: id(),
     merchantId: merchantRef(),
     key: text("key").notNull(),
-    kind: text("kind", { enum: ["spike", "high", "need", "feature", "concern", "manual"] }).notNull(),
+    kind: text("kind", { enum: ["spike", "high", "need", "feature", "concern", "manual", "scene", "rival", "stage", "solve"] }).notNull(),
     categoryId: uuid("category_id").references(() => issueCategory.id, { onDelete: "set null" }),
     productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
     title: text("title").notNull(),

@@ -7,7 +7,7 @@ import { ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema } from "@/server/db/client";
 import { validation } from "@/server/http/problem";
-import { counted, loadSegments, productRefs, vocScope, type Labeled, type VocFilter, type VocScope } from "@/server/voc/service";
+import { counted, loadSegments, productRefs, scopeFor, vocScope, type Labeled, type VocFilter, type VocScope } from "@/server/voc/service";
 import { daySpan, monthFirst, monthLast, plusDays, prevMonthOf, resolveRange } from "@/server/voc/date-period";
 import { featuresOf, productCategories, subcategoriesOf } from "./catalog";
 import { appealRows, competitorRows, featureRows, needRows, subBreakdown, type Catalog, type FacetSeg } from "./facets-calc";
@@ -58,11 +58,11 @@ export async function catalog(merchantId: string, scope: VocScope): Promise<Cata
 
 /** 本期、上期同 API-VOC-001；二级与诉求的基线是本期开始前的 VOC_FACET_BASELINE_WEEKS 个整周 */
 export async function vocFacets(ctx: MemberContext, q: VocQuery, now = new Date()): Promise<VocFacets> {
-  const scope = vocScope(ctx);
+  const scope = scopeFor(ctx, q.shopId);
   const range = resolveRange(scope.tz, q, now);
   const baseDays = VOC_FACET_BASELINE_WEEKS * 7;
   const p: Periods = { cur: { from: range.from, to: range.to }, prev: { from: range.prev.from, to: range.prev.to }, base: { from: plusDays(range.from, -baseDays), to: plusDays(range.from, -1) } };
-  const f: VocFilter = { productIds: productsOf(q), market: q.market };
+  const f: VocFilter = { productIds: productsOf(q), market: q.market, categoryId: q.categoryId };
   const [segs, cat] = await Promise.all([facetSegments(scope, p, f), catalog(ctx.merchant.id, scope)]);
   const weeks = range.days / 7;
   const fresh = (xs: Array<FacetSeg & { legacy: boolean }>) => xs.filter((s) => !s.legacy);

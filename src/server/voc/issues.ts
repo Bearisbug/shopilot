@@ -1,7 +1,8 @@
 // 买家之声「分析·问题」与详情抽屉（voc2 §5.2、§5.3、§6、§7.2、§7.3，API-VOC-026、027、028）。
 // 一次请求先建一个「引擎」：按查看人的店铺范围加载段与发货、做去重、判突增与持续偏高，再按行键算任意一行：
 //   cat:<类别> | sub:<二级> | sub:<类别>:none | cell:<类别>:<产品或 none> | mcell:<类别>:<市场> | product:<产品或 none>
-//   | appeal:<诉求> | market:<市场> | shop:<店铺> | need:<需求> | feature:<功能或 name-键>:<产品> | concern:<顾虑> | all
+//   | appeal:<诉求> | market:<市场> | shop:<店铺> | need:<需求> | feature:<功能或 name-键>:<产品> | concern:<顾虑>
+//   | scene:<场景> | rival:<竞品> | stage:<购买环节> | once:<类别>（一次解决） | all
 // 去重：同一组（本期按 r.weeks 的分组、平时按本期前的 7 天块、趋势按整周）里同一订单同一类只算最早那段；去重不看筛选，
 // 所以同一筛选下任何一行的 count 都等于原话列表的「计入 N 段」（INV-VOC-DRILL，vocSegments 用同一个 dedupe）。
 // 突增：按全部产品判（不受产品、类别、团队筛选），类别整体与类别 × 产品同 rates.ts judgeSpikes；类别整体没突增时再逐个市场判（mcell），
@@ -10,7 +11,8 @@ import { and, eq, gte, inArray, isNotNull, lt, min, or, isNull, sql } from "driz
 import { ISSUE_APPEALS, ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
 import { VOC_NO_PRODUCT, VOC_SHARE_DELTA_PP, VOC_SPIKE, inProducts, ofName, productsOf, vocSpikeKey, type VocQuery, type VocSpike, type VocTeam, type VocTrendPoint, type VocWeek } from "@/contracts/voc";
 import { VOC_FEATURE_SMALL, VOC_NEED_SMALL } from "@/contracts/voc-facets";
-import { VOC_CONCERNS, type VocConcernCode } from "@/contracts/voc-insights";
+import { VOC_CONCERNS, VOC_SCENES, VOC_SCENE_MIN, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
+import { VOC_STAGE_NAME, type VocStageCode } from "@/contracts/voc-pages";
 import {
   VOC_HIGH_PEER_MULTIPLE,
   VOC_ISSUE_DIMS,
@@ -33,7 +35,8 @@ import { SHIPPED_GROUPS } from "@/server/orders/status";
 import { productsOfItems, type SkuIndex } from "./calc";
 import { datesRange, daySpan, dayIn, plusDays, resolveRange, type Span, type VocRange } from "./date-period";
 import { impactLiteOf, impactOf, loadImpactData, type ImpactData } from "./impact";
-import { countMeasure, measureOf, priorBlocks, PRIOR_WEEKS } from "./measure";
+import { REPEAT_DAYS, repeatsOf, stageOf } from "./pages-calc";
+import { countMeasure, measureOf, pctMeasure, priorBlocks, PRIOR_WEEKS } from "./measure";
 import { buyerQuotes, pickRepresentative } from "./quotes";
 import { basisOf, judgeSpikes, spikeOf, trendOf, weeklyRates, type CellSeries, type DayCounts } from "./rates";
 import { loadSegments, marketLabel, productRefs, scopeLabel, skuIndex, vocScope, type Labeled, type VocScope } from "./service";
@@ -43,6 +46,8 @@ const DAY = 86_400_000;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const avg = (xs: number[]) => (xs.length ? sum(xs) / xs.length : null);
+/** 购买的每一步交给谁 */
+export const STAGE_TEAM: Record<VocStageCode, VocTeam> = { presale: "market", waiting: "ops", transit: "ops", arrived: "product", using: "product", return: "cs" };
 /** 持续偏高：本周问题率排进前几 */
 const HIGH_TOP = 5;
 /** 详情抽屉的代表性原话条数 */
@@ -92,8 +97,10 @@ type RowDef = {
   categoryId: string | null;
   name: string;
   team: VocTeam | null;
-  /** need / feature / concern：按「比上一段」数段，不算问题率 */
+  /** 需求、功能、顾虑、竞品、购买环节：按「比上一段」数段；场景下单率、一次解决按比例。都不算问题率 */
   facet?: boolean;
+  /** 按比例的行：分母里的段，和其中算数的段 */
+  pct?: { of: (s: Labeled) => boolean; hit: (s: Labeled) => boolean; min: number };
 };
 
 type SpikeInfo = Omit<VocSpike, "key" | "categoryId" | "productId" | "team"> & { rowKey: string };
@@ -322,6 +329,28 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
       case "feature":
       case "concern":
         return facetDef(key, kind, a, b);
+      case "scene":
+        if (!(a in VOC_SCENES)) return null;
+        return {
+          key, ship: null, productId: null, categoryId: null, name: `场景「${VOC_SCENES[a as VocSceneCode]}」的问完下单`, team: "market", facet: true,
+          test: (s) => signals?.get(s.id)?.scene === a,
+          pct: { of: (s) => s.eligible, hit: (s) => s.converted, min: VOC_SCENE_MIN },
+        };
+      case "rival": {
+        const name = facetTests.rival.get(a);
+        if (!name) return null;
+        return { key, test: (s) => Boolean(facets?.get(s.id)?.facets?.competitors.some((c) => c.id === a)), ship: null, productId: null, categoryId: null, name: `买家拿「${name}」来比`, team: "market", facet: true };
+      }
+      case "stage":
+        if (!(a in VOC_STAGE_NAME)) return null;
+        return { key, test: (s) => stageOfSeg(s) === a, ship: null, productId: null, categoryId: null, name: `「${VOC_STAGE_NAME[a as VocStageCode]}」来问的`, team: STAGE_TEAM[a as VocStageCode], facet: true };
+      case "once":
+        if (!catName.has(a)) return null;
+        return {
+          key, ship: null, productId: null, categoryId: a, name: `「${nameOfCat(a)}」的一次解决`, team: "cs", facet: true,
+          test: (s) => s.categoryId === a,
+          pct: { of: (s) => s.startedAt.getTime() + REPEAT_DAYS * DAY <= now.getTime(), hit: (s) => !repeats().again.has(s.id), min: VOC_SPIKE.minCount },
+        };
       default:
         return null;
     }
@@ -341,14 +370,30 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
     facets = out;
     return out;
   }
-  let signals: Map<string, { concern: VocConcernCode | null }> | null = null;
-  async function loadSignals() {
-    if (signals) return signals;
+  let signals: Map<string, { scene: VocSceneCode | null; concern: VocConcernCode | null }> | null = null;
+  let allSignals = false;
+  /** 售前段的顾虑；all 为真时连同全部段的使用场景 */
+  async function loadSignals(all = false) {
+    if (signals && (allSignals || !all)) return signals;
+    allSignals = all;
     const { segmentSignals } = await import("./insights");
-    signals = await segmentSignals(scope, [...new Set([...period, ...prior].map((x) => x.s))].filter((s) => s.stage === "presale"));
+    signals = await segmentSignals(scope, [...new Set([...period, ...prior].map((x) => x.s))].filter((s) => all || s.stage === "presale"));
     return signals;
   }
-  const facetTests = { need: new Map<string, string>(), feature: new Map<string, string>(), concern: new Map<string, string>() };
+  /** 一段在购买的哪一步（要先 loadImpact，订单的发货时间在里面） */
+  const stageOfSeg = (s: Labeled) => stageOf(s, (s.orderKey && impactData?.orders.get(s.orderKey)?.shippedAt) || null);
+  let repeatSets: ReturnType<typeof repeatsOf> | null = null;
+  const repeats = () => (repeatSets ??= repeatsOf(segs.filter((s) => !s.excluded)));
+  /** 算这些键之前要先备好的数据 */
+  async function loadFor(keys: string[]) {
+    const has = (re: RegExp) => keys.some((k) => re.test(k));
+    await Promise.all([
+      has(/^(need|feature|rival):/) ? Promise.all([loadFacets(), loadFacetNames()]) : null,
+      has(/^(concern|scene):/) ? loadSignals(has(/^scene:/)) : null,
+      has(/^stage:/) ? loadImpact() : null,
+    ]);
+  }
+  const facetTests = { need: new Map<string, string>(), feature: new Map<string, string>(), concern: new Map<string, string>(), rival: new Map<string, string>() };
   function facetDef(key: string, kind: "need" | "feature" | "concern", a: string, b?: string): RowDef | null {
     if (kind === "concern") {
       if (!(a in VOC_CONCERNS)) return null;
@@ -372,10 +417,12 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
   }
   /** 需求名、功能名：行名要用，键里只有编号 */
   async function loadFacetNames() {
-    const [needs, features] = await Promise.all([
+    const [needs, features, rivals] = await Promise.all([
       db().select({ id: schema.vocNeed.id, name: schema.vocNeed.name }).from(schema.vocNeed).where(eq(schema.vocNeed.merchantId, scope.merchantId)),
       featuresOf(scope.merchantId),
+      db().select({ id: schema.vocCompetitor.id, name: schema.vocCompetitor.name }).from(schema.vocCompetitor).where(eq(schema.vocCompetitor.merchantId, scope.merchantId)),
     ]);
+    for (const r of rivals) facetTests.rival.set(r.id, r.name);
     for (const n of needs) facetTests.need.set(n.id, n.name);
     for (const x of features) facetTests.feature.set(x.id, x.name);
   }
@@ -411,6 +458,13 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
 
   /** 机会类（需求、功能、顾虑）：本期段数比上一段 */
   function facetMeasure(def: RowDef, count: number): VocMeasure {
+    if (def.pct) {
+      const { of, hit, min } = def.pct;
+      const at = (xs: Labeled[]) => { const n = xs.filter((s) => def.test(s) && of(s)); return { n: n.length, hit: n.filter(hit).length }; };
+      const comparable = range.days <= PRIOR_WEEKS * 7;
+      // 和市场、售后两页同一份段：不去掉同一订单重复问的
+      return pctMeasure(at(period.map((x) => x.s)), comparable ? at(prior.filter((x) => x.s.day >= range.prev.from).map((x) => x.s)) : null, min);
+    }
     // 上一段在本期前 8 个 7 天块里：本期不长于 8 周才比得出
     const prevCount = range.days <= PRIOR_WEEKS * 7 ? prior.filter((x) => !x.dup && x.s.day >= range.prev.from && def.test(x.s)).length : null;
     return countMeasure(count, prevCount, def.key.startsWith("feature:") ? VOC_FEATURE_SMALL : VOC_NEED_SMALL);
@@ -481,10 +535,15 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
     loadFacets,
     loadSignals,
     loadFacetNames,
+    loadFor,
+    stageOfSeg,
+    repeats,
+    firstDay: first === null ? null : dayIn(scope.tz, first),
     shopById,
     productName,
     nameOfCat,
     counted,
+    pass,
   };
 }
 
@@ -675,7 +734,7 @@ export async function vocIssueDetail(ctx: MemberContext, q: VocDetailQuery, now 
 
 export async function detailOf(scope: VocScope, range: VocRange, f: VocFilters, key: string, now = new Date()): Promise<VocIssueDetail> {
   const e = await buildEngine(scope, range, f, now);
-  if (/^(need|feature|concern):/.test(key)) await Promise.all([e.loadFacets(), e.loadSignals(), e.loadFacetNames()]);
+  await e.loadFor([key]);
   const def = e.defOf(key);
   if (!def) throw notFound("这一项不存在，或不在你的范围里。");
   const [impactData, items] = await Promise.all([e.loadImpact(), openItemsByKey(scope)]);

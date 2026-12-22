@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { checkDates, day, market, uuid, VOC_TEAMS, vocQueryBase, type VocSpike, type VocTeam, type VocTrendPoint } from "./voc";
 
-export const VOC_VIEWS = ["week", "explore", "follow"] as const;
+export const VOC_VIEWS = ["week", "market", "product", "after", "follow"] as const;
 export type VocView = (typeof VOC_VIEWS)[number];
 export const VOC_LENSES = ["issue", "product", "feature", "presale", "rival"] as const;
 export type VocLens = (typeof VOC_LENSES)[number];
@@ -11,9 +11,9 @@ export type VocIssueDim = (typeof VOC_ISSUE_DIMS)[number];
 
 /** 可靠程度：ok 够；low 样本少（数字变灰、不标升降、不进首屏）；none 算不了（显示「—」） */
 export type VocReliability = "ok" | "low" | "none";
-/** 一个带口径的数：value 本期（rate 时是 ‰，count 时是段数），base 平时，ratio 倍数，count 去重会话，n 分母（本期折合发货单数，按段数判时为 null），interval 95% Wilson 区间（‰） */
+/** 一个带口径的数：value 本期（rate 时是 ‰，count 时是段数，pct 时是 0–100 的百分数，n 是它的分母），base 平时，ratio 倍数，count 去重会话，n 分母（本期折合发货单数，按段数判时为 null），interval 95% Wilson 区间（‰） */
 export type VocMeasure = {
-  basis: "rate" | "count";
+  basis: "rate" | "count" | "pct";
   value: number | null;
   base: number | null;
   ratio: number | null;
@@ -111,13 +111,16 @@ export type VocIssueDetail = {
 export const VOC_ITEM_STATUS = ["new", "doing", "resolved", "reviewed", "dismissed"] as const;
 export type VocItemStatus = (typeof VOC_ITEM_STATUS)[number];
 export const VOC_ITEM_STATUS_LABEL: Record<VocItemStatus, string> = { new: "待认领", doing: "处理中", resolved: "已解决", reviewed: "已复盘", dismissed: "不处理" };
-export const VOC_ITEM_KINDS = ["spike", "high", "need", "feature", "concern", "manual"] as const;
+/** scene 场景加推、rival 竞品、stage 购买环节、solve 一次解决：从市场、产品、售后三页的结论与各块转来 */
+export const VOC_ITEM_KINDS = ["spike", "high", "need", "feature", "concern", "manual", "scene", "rival", "stage", "solve"] as const;
 export const VOC_DISMISS_REASONS = ["normal", "campaign", "mislabel", "other"] as const;
 export const VOC_DISMISS_LABEL = { normal: "正常波动", campaign: "活动带来的", mislabel: "归类错了", other: "其他" } as const;
 export const VOC_ITEM_NOTE_MAX = 500;
 export const VOC_CONTACT_MAX = 40;
 /** 解决后满几个整周自动回看；回到平时的多少倍以内算有效 */
 export const VOC_REVIEW = { weeks: 2, effectiveMultiple: 1.2 } as const;
+/** 按段数、按比例跟进的事（需求、功能、顾虑、场景等）回看：处理后比处理前两周少 20% 以上，或比例高 5 个百分点以上算有效；处理前不足 10 段不判 */
+export const VOC_REVIEW_PLAIN = { lessBy: 0.2, upPp: 5, min: 10 } as const;
 /** 确认突增的事项几个自然日没人认领提醒管理员一次 */
 export const VOC_STALE_DAYS = 3;
 
@@ -170,7 +173,7 @@ export type VocItemEvent = {
 export type VocItemDetail = VocItem & { events: VocItemEvent[] };
 export type VocItemList = { items: VocItem[]; counts: Record<VocItemStatus, number> };
 
-export const vocItemCreate = z.object({ key: z.string().regex(/^(cat|sub|cell|mcell|need|feature|concern):[0-9a-z:_*-]{1,120}$/i), note: z.string().trim().max(VOC_ITEM_NOTE_MAX).optional() }).strict();
+export const vocItemCreate = z.object({ key: z.string().regex(/^(cat|sub|cell|mcell|need|feature|concern|scene|rival|stage|once):[0-9a-z:_*-]{1,120}$/i), note: z.string().trim().max(VOC_ITEM_NOTE_MAX).optional() }).strict();
 export const vocItemPatch = z
   .object({
     action: z.enum(["claim", "assign", "resolve", "dismiss", "reopen", "edit"]),

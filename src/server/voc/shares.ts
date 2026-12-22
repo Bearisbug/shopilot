@@ -1,8 +1,8 @@
-// 买家之声分享网页（FLOW-VOC、REQ-OPS-002）：组长、管理员把汇总、跟踪专题、突增专题、月报或周简报生成免登录链接，对方只看脱敏汇总，可随时停止。
+// 买家之声分享网页（FLOW-VOC、REQ-OPS-002）：组长、管理员把汇总、市场 / 产品 / 售后整页、跟踪专题、突增专题、月报或周简报生成免登录链接，对方只看脱敏汇总，可随时停止。
 // 网页内容经 toShareView 白名单：数字与类别、产品、市场名，加几句遮蔽了姓名、订单号、电话、邮箱、地址的买家原话；
 // 标题按类型固定生成，不带分享人或专题填的标题、会话链接、买家、店铺。突增专题每次打开读专题现在的建议与定稿状态。
 // 每次打开都按分享人现在的权限核对：分享人被移除、停用或不再是管理员、组长时链接当作已停止；
-// 专题分享按「分享时的店铺 ∩ 分享人现在的店铺」重算，汇总、月报与周简报快照超出分享人现在的范围时同样当作已停止。
+// 专题分享按「分享时的店铺 ∩ 分享人现在的店铺」重算，汇总、整页、月报与周简报快照超出分享人现在的范围时同样当作已停止。
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import {
@@ -34,8 +34,9 @@ import { plusDays, rangeLabel, resolveRange } from "./date-period";
 import { rowKeyOfSpike } from "./issues";
 import { noteItemEvent } from "./items";
 import { monthlyView, requireMonthly } from "./monthly";
+import { pageShareView } from "./page-share";
 import { maskedQuotes } from "./quotes";
-import { counted, loadSegments, loadSpan, marketLabel, ordersByProduct, periodRows, productRefs, shippedDaily, skuIndex, vocScope, type VocScope } from "./service";
+import { counted, loadSegments, loadSpan, marketLabel, ordersByProduct, periodRows, productRefs, scopeFor, shippedDaily, skuIndex, vocScope, type VocScope } from "./service";
 import { categoryTeams, teamOf } from "./teams";
 import { targetOf, targetText, topicStats } from "./topics";
 
@@ -196,6 +197,8 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
   } else if (body.kind === "monthly") {
     await requireMonthly(scope.merchantId, body.month);
     snapshot = await monthlyView(scope, body.month, new Date(), body.recipients);
+  } else if (body.kind === "page") {
+    snapshot = await pageShareView(scopeFor(ctx, body.shopId), body);
   } else if (body.kind === "topic") {
     const [topic] = await db().select({ id: T.id }).from(T).where(and(eq(T.id, body.topicId), eq(T.merchantId, scope.merchantId))).limit(1);
     if (!topic) throw notFound("专题不存在或已删除。");
@@ -295,7 +298,7 @@ export async function publicVocShare(token: string): Promise<PublicShare> {
   if (current === undefined) return { state: "revoked" };
 
   let view: VocShareView;
-  if (share.kind === "summary" || share.kind === "monthly" || share.kind === "brief") {
+  if (share.kind === "summary" || share.kind === "monthly" || share.kind === "brief" || share.kind === "page") {
     if (!share.snapshot || !withinShops(share.shopIds, current)) return { state: "revoked" };
     view = share.snapshot as VocShareView;
   } else if (share.kind === "topic") {

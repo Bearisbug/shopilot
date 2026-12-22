@@ -47,13 +47,16 @@ import { categoriesOf } from "@/server/issues/categories";
 import { SHIPPED_GROUPS } from "@/server/orders/status";
 import { buildSkuIndex, effectiveLabels, listingKey, normalizeCorrection, perThousand, productsOfItems, weekIndex, weeksSpan, type AutoLabels, type CorrectionRow, type SkuIndex } from "./calc";
 import { pickInsightSegments, vocInsights, type EvidenceSegment } from "./insights";
-import { aovOf, lostOf } from "./impact";
+import { aovOf, loadImpactData, lostOf } from "./impact";
 import { dedupe, groupsOfWeeks } from "./issues";
+import { REPEAT_DAYS, repeatsOf, stageOf } from "./pages-calc";
 import { buyerQuotes, pickRepresentative } from "./quotes";
 import { plusDays, rangeGroups, resolveRange, weeksRange, type Span, type VocRange } from "./date-period";
 import { judgeSpikes, rateOf, shippedPerWeek, structureRows, sumDays, weeklyRates, type CellSeries, type DayCounts } from "./rates";
 import { categoryTeams, teamOf } from "./teams";
 import { ISSUE_APPEAL_CODES, type IssueFacets } from "@/contracts/issues";
+import { VOC_CONCERNS, VOC_SCENES } from "@/contracts/voc-insights";
+import { VOC_STAGE_NAME } from "@/contracts/voc-pages";
 
 const G = schema.segment;
 const C = schema.conversation;
@@ -810,9 +813,35 @@ export function keyFilters(key: string): Partial<VocSegmentQuery> | null {
       return id(a) && b === undefined ? { needId: a } : null;
     case "feature":
       return id(a) && (b === VOC_NO_PRODUCT || id(b)) ? { featureId: a, productId: b } : null;
+    case "scene":
+      return a in VOC_SCENES && b === undefined ? { scene: a as VocSegmentQuery["scene"] } : null;
+    case "concern":
+      return a in VOC_CONCERNS && b === undefined ? { concern: a as VocSegmentQuery["concern"] } : null;
+    case "rival":
+      return id(a) && b === undefined ? { competitorId: a } : null;
+    case "once":
+    case "repeat":
+      return id(a) && b === undefined ? { categoryId: a } : null;
+    case "stage":
+      return a in VOC_STAGE_NAME && b === undefined ? {} : null;
     default:
       return null;
   }
+}
+
+/** stage:<环节>、repeat:<类别> 这两种键换不成筛选项，要按段的发货时间、同一买家的先后另判；别的键为 null */
+async function keyTest(scope: VocScope, key: string | undefined, span: Span, segs: Labeled[]): Promise<((s: Labeled) => boolean) | null> {
+  const [kind, a] = (key ?? "").split(":");
+  if (kind === "stage") {
+    const { orders } = await loadImpactData(scope.merchantId, segs.flatMap((s) => (s.orderKey ? [s.orderKey] : [])), await skuIndex(scope.merchantId));
+    return (s) => stageOf(s, (s.orderKey && orders.get(s.orderKey)?.shippedAt) || null) === a;
+  }
+  if (kind === "repeat") {
+    const before = await loadSegments(scope, { start: new Date(span.start.getTime() - REPEAT_DAYS * DAY), end: span.start });
+    const { back } = repeatsOf([...before.segs, ...segs].filter((s) => !s.excluded));
+    return (s) => back.has(s.id);
+  }
+  return null;
 }
 
 export async function vocSegments(ctx: MemberContext, q0: VocSegmentQuery): Promise<VocSegmentList> {
@@ -826,7 +855,8 @@ export async function vocSegments(ctx: MemberContext, q0: VocSegmentQuery): Prom
   const f: VocFilter = { productIds: productsOf(q), categoryId: q.categoryId, market: q.market };
   const insight = q.scene !== undefined || q.concern !== undefined || q.productCategory !== undefined;
   const facet = q.needId !== undefined || q.featureId !== undefined || q.competitorId !== undefined || q.attitude !== undefined;
-  const raw = insight || facet;
+  const own = await keyTest(scope, q0.key, range.span, segs);
+  const raw = insight || facet || q0.key?.startsWith("repeat:") === true;
   const [teams, categories, facets] = await Promise.all([
     q.team ? categoryTeams(scope.merchantId) : null,
     q.team ? categoriesOf(scope.merchantId) : null,
@@ -844,6 +874,7 @@ export async function vocSegments(ctx: MemberContext, q0: VocSegmentQuery): Prom
   };
   const matches = (s: Labeled) =>
     counted(s, f) &&
+    (!own || own(s)) &&
     (!team || team(s.categoryId) === q.team) &&
     (!q.appeal || s.appeal === q.appeal) &&
     (q.subcategoryId === undefined || (q.subcategoryId === "none" ? s.subcategoryId === null : s.subcategoryId === q.subcategoryId)) &&

@@ -1,6 +1,7 @@
 // 影响估算（voc2 §7.2）：一组去重会话涉及哪些订单、多少金额、多少售后单，按 SKU 拆；售前顾虑另给少成交估算。
 // 全部来自已有表（订单、售后单），不调模型；金额按参考汇率折成人民币，是估算，不是损失。
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { SHIPPED_GROUPS } from "@/server/orders/status";
 import { VOC_SCENE_MIN, type VocConcernRow } from "@/contracts/voc-insights";
 import type { VocImpact, VocImpactLite, VocMoney } from "@/contracts/voc-v2";
 import { db, schema } from "@/server/db/client";
@@ -19,7 +20,8 @@ export const IMPACT_MATURE_DAYS = 14;
 const SKU_TOP = 10;
 const CHUNK = 1000;
 
-export type OrderFact = { shopId: string; currency: string; total: number; items: OrderItem[] };
+/** shippedAt：发货时间；平台没给、状态到过发货的按下单时间；还没发货为 null */
+export type OrderFact = { shopId: string; currency: string; total: number; items: OrderItem[]; shippedAt?: Date | null };
 export type AfterSaleFact = { kind: "return" | "cancel"; amount: number | null; currency: string | null };
 /** 订单（键是 店铺:平台订单号，同 Labeled.orderKey）与它们的售后记录 */
 export type ImpactData = { orders: Map<string, OrderFact>; afterSales: Map<string, AfterSaleFact[]>; idx: SkuIndex };
@@ -45,7 +47,7 @@ export async function loadImpactData(merchantId: string, orderKeys: Iterable<str
       const part = exts.slice(i, i + CHUNK);
       const [orders, sales] = await Promise.all([
         db()
-          .select({ ext: O.externalOrderId, currency: O.currency, total: O.totalAmount, items: O.items })
+          .select({ ext: O.externalOrderId, currency: O.currency, total: O.totalAmount, items: O.items, shippedAt: O.shippedAt, status: O.statusGroup, createdAt: O.platformCreatedAt })
           .from(O)
           .where(and(eq(O.merchantId, merchantId), eq(O.shopId, shopId), inArray(O.externalOrderId, part))),
         db()
@@ -53,7 +55,7 @@ export async function loadImpactData(merchantId: string, orderKeys: Iterable<str
           .from(A)
           .where(and(eq(A.merchantId, merchantId), eq(A.shopId, shopId), inArray(A.externalOrderId, part))),
       ]);
-      for (const o of orders) out.orders.set(`${shopId}:${o.ext}`, { shopId, currency: o.currency, total: num(o.total), items: o.items });
+      for (const o of orders) out.orders.set(`${shopId}:${o.ext}`, { shopId, currency: o.currency, total: num(o.total), items: o.items, shippedAt: o.shippedAt ?? ((SHIPPED_GROUPS as readonly string[]).includes(o.status) ? o.createdAt : null) });
       for (const s of sales) {
         const key = `${shopId}:${s.ext}`;
         out.afterSales.set(key, [...(out.afterSales.get(key) ?? []), { kind: s.kind, amount: s.amount === null ? null : num(s.amount), currency: s.currency }]);
