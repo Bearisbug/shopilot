@@ -61,7 +61,7 @@ export function QualityClient({ me }: { me: Me }) {
               ),
             }))} />
           <TabsContent value="review">
-            <ReviewTab tz={tz} />
+            <ReviewTab tz={tz} meId={me.active.membershipId} />
           </TabsContent>
           <TabsContent value="hits">
             <HitsTab tz={tz} />

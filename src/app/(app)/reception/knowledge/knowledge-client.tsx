@@ -145,13 +145,13 @@ export function KnowledgePage({ me }: { me: Me }) {
     const state = qc.getQueryState(options.queryKey);
     if (state?.data === undefined && state?.status !== "error") void qc.prefetchInfiniteQuery({ ...options, retry: false });
   };
-  const TABS: Array<{ value: KbTab; label: React.ReactNode }> = [
-    { value: "products", label: "产品" },
+  const TABS: Array<{ value: KbTab; label: React.ReactNode; tour?: string }> = [
+    { value: "products", label: "产品", tour: "kb-products" },
     { value: "qa", label: "问答" },
     { value: "cards", label: <>经验卡{badge(unseen, `${unseen} 张 Agent 改过、还没人看过`)}</> },
     { value: "quick", label: "快捷回复" },
     { value: "review", label: <>待审核{badge(reviewCount, `${reviewCount} 条要你处理`)}</> },
-    { value: "docs", label: "资料" },
+    { value: "docs", label: "资料", tour: "kb-docs" },
     { value: "test", label: "测试问答" },
   ];
   return (

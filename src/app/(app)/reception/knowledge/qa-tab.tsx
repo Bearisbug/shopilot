@@ -168,7 +168,7 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
             ))}
           </SelectContent>
         </Select>
-        <Button size="sm" className="ml-auto max-md:min-h-11" onClick={onNew}>
+        <Button size="sm" data-tour="kb-new-qa" className="ml-auto max-md:min-h-11" onClick={onNew}>
           <PlusIcon />
           新建问答
         </Button>

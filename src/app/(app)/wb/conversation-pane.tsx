@@ -473,7 +473,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
               </IconAction>
             )}
             {d.permissions.canTransfer && (
-              <IconAction label={transferLabel} onClick={() => set({ dialog: "transfer" }, "push")}>
+              <IconAction label={transferLabel} tour="wb-transfer" onClick={() => set({ dialog: "transfer" }, "push")}>
                 <UserPlusIcon />
               </IconAction>
             )}
@@ -496,7 +496,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
-                  <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="更多操作" data-tour="wb-learn" className="text-foreground/70 max-md:size-11 md:@md/head:hidden max-md:@min-[36rem]/head:hidden">
+                  <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="更多操作" data-tour={d.permissions.canTransfer ? "wb-learn wb-transfer" : "wb-learn"} className="text-foreground/70 max-md:size-11 md:@md/head:hidden max-md:@min-[36rem]/head:hidden">
                     <EllipsisIcon />
                   </Button>
                 </DropdownMenuTrigger>

@@ -173,7 +173,7 @@ function TaskRow({ t, me, active, onOpen }: { t: LearningTask; me: Me; active: b
   const quote = (picked.at(-1) ?? t.messages.filter((m) => m.from === "buyer").at(-1))?.text ?? "";
   const who = t.conversation ? `${t.conversation.buyerName} · ${t.conversation.shopName}` : "会话已删除";
   return (
-    <li className="border-b border-line last:border-0">
+    <li data-tour={t.status === "pending_review" ? "kb-review-item" : undefined} className="border-b border-line last:border-0">
       <button type="button" onClick={onOpen} aria-current={active || undefined} className={cn("state-layer focus-ring flex w-full items-start gap-3 rounded-md px-2 py-3 text-left", active && "bg-(--semantic-color-surface-selected)")}>
         <Icon className="mt-1 size-4 shrink-0 text-muted-foreground" aria-label={originLabel(t)} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">

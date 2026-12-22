@@ -262,14 +262,14 @@ export function TeamClient({ me }: { me: Me }) {
   return (
     <PageScroll>
       <PageActions>
-        <Button onClick={() => openDialog("invite")}>
+        <Button data-tour="team-invite" onClick={() => openDialog("invite")}>
           <UserPlusIcon />
           邀请成员
         </Button>
       </PageActions>
       <PageHeader title="团队与权限" facts={d ? <Facts items={[`${d.stats.activeCount} 名成员`, `${pendingInvites} 个邀请待接受`, `席位 ${d.seats.used} / ${d.seats.limit}`]} /> : " "}>
         {/* 页头一个主按钮（邀请成员）加一个常用操作，登录记录与权限表收进更多 */}
-        <Button variant="outline" size="sm" className="rounded-full" onClick={() => openDialog("assign")}>
+        <Button variant="outline" size="sm" data-tour="team-assign" className="rounded-full" onClick={() => openDialog("assign")}>
           <StoreIcon />
           分配店铺
         </Button>

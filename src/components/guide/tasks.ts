@@ -1,10 +1,11 @@
-// 员工新手指南的清单项（REQ-GUIDE-001）：标题、一句它带来什么、「带我去」先到哪个地址、再高亮哪些元素。
+// 新手指南的清单项（REQ-GUIDE-001）：员工、组长、管理员各自的标题、一句它带来什么、「带我去」先到哪个地址、再高亮哪些元素，和按角色变的几句文案。
 // 是否完成由服务端按真实数据判定（src/server/guide/service.ts），这里不判。
-// 引导目标都用 data-tour 标在真实元素上；同名标了宽屏、窄屏两个元素时，取画出来的那个。
+// 引导目标都用 data-tour 标在真实元素上，一个元素可以标几个名字（空格分开）；同名标了宽屏、窄屏两个元素时，取画出来的那个。
 import type { GuideTaskId } from "@/contracts/guide";
+import type { Role } from "@/lib/permissions";
 import type { TourStep } from "./tour-types";
 
-const tour = (name: string) => `[data-tour="${name}"]`;
+export const tour = (name: string) => `[data-tour~="${name}"]`;
 
 /** 引导开始时的位置：当前路径、会话列表分组，和某个目标此刻是否已在屏上 */
 export type Where = { pathname: string; view: string | null; has: (name: string) => boolean };
@@ -31,7 +32,7 @@ function inConversation(at: Where, target: string, view: string, missing: string
   return { href: `/wb?view=${view}`, steps: [openFirst(missing), step] };
 }
 
-export const GUIDE_TASK_LIST: GuideTask[] = [
+const AGENT_TASK_LIST: GuideTask[] = [
   {
     id: "claim",
     title: "认领一条待处理会话",
@@ -130,3 +131,195 @@ export const GUIDE_TASK_LIST: GuideTask[] = [
     }),
   },
 ];
+
+/** 已经在这个页面（和页签）上就不跳，免得丢掉页面上的筛选 */
+const goTo = (at: Where, href: string) => (at.pathname === href ? undefined : href);
+
+const LEAD_TASK_LIST: GuideTask[] = [
+  {
+    id: "lead_scope",
+    title: "确认你负责的店铺和组员",
+    body: "会话、工单和质检都只给你看负责店铺的。店铺少了，找管理员补。",
+    doneWhen: "跟着引导看完店铺和组员后打勾。",
+    tour: (at) => ({
+      href: goTo(at, "/dashboard"),
+      steps: [
+        { id: "shops", target: tour("dash-shops"), title: "你负责的店铺在这里", body: "Shopee 和 TikTok 各一张表。少了哪家，找管理员分配。", side: "top" },
+        { id: "people", target: tour("dash-people"), title: "组员按人列在这里", body: "谁接了多少段、首响多快，都按人统计。这段时间没接过会话的人不会出现。", side: "top" },
+      ],
+    }),
+  },
+  {
+    id: "lead_assign",
+    title: "把一条会话分给组员",
+    body: "先认领再转交，买家不会没人管，也不会两个人同时回。",
+    doneWhen: "把任意一条会话转交或改派给同事后自动打勾。",
+    tour: (at) => {
+      const transfer: TourStep = {
+        id: "transfer",
+        target: tour("wb-transfer"),
+        title: "转交给组员",
+        body: "点这个按钮，选一位负责这家店的同事。屏幕窄时在「更多操作」里。",
+        advance: "click",
+        nextLabel: "先不做",
+        missing: "这条会话现在不能转交。回到「待认领」换一条试试。",
+      };
+      if (at.pathname.startsWith("/wb/") && at.has("wb-transfer")) return { steps: [transfer] };
+      return {
+        href: "/wb?view=queue",
+        steps: [
+          openFirst("现在没有待认领的会话。要改派组员手上的会话，到「他人处理中」点开一条，再点转交。"),
+          { id: "claim", target: tour("wb-claim"), title: "先点「认领」", body: "处理中的会话才能转交，所以先认领到自己名下。", advance: "click", nextLabel: "先不做", missing: "这条会话已经有人在处理了。回到「待认领」换一条试试。" },
+          transfer,
+        ],
+      };
+    },
+  },
+  {
+    id: "lead_review",
+    title: "审核一条问答或经验卡",
+    body: "AI 整理出的内容，你通过后才会用来回复买家。",
+    doneWhen: "通过或驳回一条后自动打勾；现在没有要审的，看完引导就打勾。",
+    tour: () => ({
+      href: "/knowledge?tab=review",
+      steps: [
+        { id: "lanes", target: tour("kb-review-lanes"), title: "要审的都在这里", body: "先看「要你处理」；「抽查」是客服确认过、抽给你看的卡。" },
+        { id: "item", target: tour("kb-review-item"), title: "处理这一条", body: "候选问答可以直接通过、改后通过或驳回；学习任务点开再定。", advance: "click", nextLabel: "先不做", wait: 1500 },
+      ],
+    }),
+  },
+  {
+    id: "lead_quality",
+    title: "复核一段质检",
+    body: "每周一抽上周的会话给你看，答得不对的写清楚该怎么改。",
+    doneWhen: "保存一次复核后自动打勾；现在没有要复核的，看完引导就打勾。",
+    tour: () => ({
+      // 近 4 周都列出来：和是否还有要复核的同一个范围
+      href: "/quality?weeks=4",
+      steps: [
+        { id: "list", target: tour("quality-review"), title: "抽到的会话在这里", body: "「待复核」是还没看的，看完一段少一段。" },
+        { id: "row", target: tour("quality-review-row"), title: "点开这一段", body: "能看到会话原文和 AI 的初判。", side: "right", advance: "click", wait: 1500 },
+        { id: "form", target: tour("quality-review-form"), title: "选结论，点「保存复核」", body: "答错的要写说明，被抽到的客服会看到。", side: "left", advance: "click", nextLabel: "先不做", wait: 3000 },
+      ],
+    }),
+  },
+  {
+    id: "lead_dashboard",
+    title: "看一眼看板",
+    body: "每天花一分钟，知道回得快不快、买家在问什么。",
+    doneWhen: "跟着引导看完后打勾。",
+    tour: (at) => ({
+      href: goTo(at, "/dashboard"),
+      steps: [
+        { id: "kpis", target: tour("dash-kpis"), title: "先看这四个数", body: "AI 独立解决、人工首响、12 小时回复率、转人工，只算你负责的店铺。" },
+        { id: "issues", target: tour("dash-issues"), title: "再看买家在问什么", body: "问得多、转人工多的问题，先补进知识库。", side: "top" },
+      ],
+    }),
+  },
+];
+
+const ADMIN_TASK_LIST: GuideTask[] = [
+  {
+    id: "admin_shop",
+    title: "接入第一家店铺",
+    body: "接入后买家消息进工作台，后面几项才用得上。",
+    doneWhen: "有一家店铺接入成功后自动打勾。",
+    tour: (at) => ({
+      href: goTo(at, "/shops"),
+      steps: [{ id: "connect", target: tour("shops-connect"), title: "从这里接入", body: "选 Shopee 或 TikTok，按向导填应用凭证，再让店铺授权。", advance: "click", nextLabel: "先不做" }],
+    }),
+  },
+  {
+    id: "admin_team",
+    title: "邀请成员并分配店铺",
+    body: "组长和员工只看得到分给自己的店铺。",
+    doneWhen: "有组长或员工分到店铺，或发出一条带店铺的邀请后自动打勾。",
+    tour: (at) => ({
+      href: goTo(at, "/team"),
+      steps: [
+        { id: "assign", target: tour("team-assign"), title: "已加入的人在这里分店铺", body: "一次可以给几个人分几家店。" },
+        { id: "invite", target: tour("team-invite"), title: "点「邀请成员」", body: "填邮箱、选角色，顺手把店铺勾上，对方进来就能干活。", advance: "click", nextLabel: "先不做" },
+      ],
+    }),
+  },
+  {
+    id: "admin_products",
+    title: "导入产品清单",
+    body: "AI 靠它认出买家问的是哪款产品。",
+    doneWhen: "清单里有产品后自动打勾。",
+    tour: () => ({
+      href: "/knowledge?tab=products",
+      steps: [{ id: "tab", target: tour("kb-products"), title: "产品清单在这里", body: "在这个页签里导入物料编码和产品名称。" }],
+    }),
+  },
+  {
+    id: "admin_knowledge",
+    title: "准备知识",
+    body: "AI 只按你给的内容回答，没有知识就只能转人工。",
+    doneWhen: "发布一条问答，或有一份资料解析完成后自动打勾。",
+    tour: () => ({
+      href: "/knowledge?tab=qa",
+      steps: [
+        { id: "docs", target: tour("kb-docs"), title: "有说明书就传到「资料」", body: "解析完成后 AI 就能引用，还能整理成问答。" },
+        { id: "qa", target: tour("kb-new-qa"), title: "没有就先写一条问答", body: "挑买家问得最多的一句，写好回复，保存就发布。", advance: "click", nextLabel: "先不做" },
+      ],
+    }),
+  },
+  {
+    id: "admin_mode",
+    title: "设好店铺接待模式",
+    body: "「辅助」是 AI 起草、客服确认后发；「自动」是 AI 直接发。",
+    doneWhen: "有店铺开了 AI，或保存过一次接待模式后自动打勾。",
+    tour: (at) => ({
+      href: goTo(at, "/reception"),
+      steps: [
+        {
+          id: "shop",
+          target: tour("modes-shop"),
+          title: "给这家店选模式",
+          body: "先选工作时间内的，第一次用建议选「辅助」。",
+          side: "top",
+          advance: "click",
+          emptyWhen: tour("modes-empty"),
+          missing: "还没有接入店铺。先做「接入第一家店铺」，再回来设。",
+        },
+        { id: "save", target: tour("modes-save"), title: "点「保存」", body: "从下一条买家消息起生效。工作时间外的模式也在这一行改。", advance: "click", nextLabel: "先不做" },
+      ],
+    }),
+  },
+  {
+    id: "admin_feishu",
+    title: "接上飞书通知",
+    body: "有会话等着认领时，飞书群里会收到卡片，点一下就能认领。",
+    doneWhen: "连接飞书并设好一个群后自动打勾。",
+    tour: (at) => ({
+      href: goTo(at, "/settings/notify"),
+      steps: [{ id: "feishu", target: tour("notify-feishu"), title: "在这里接飞书", body: "先选接法并保存，再选推送到哪个群。", side: "top", advance: "click", nextLabel: "先不做" }],
+    }),
+  },
+];
+
+/** 全部角色的清单项；显示哪几项、什么顺序由接口给 */
+export const GUIDE_TASK_LIST: GuideTask[] = [...AGENT_TASK_LIST, ...LEAD_TASK_LIST, ...ADMIN_TASK_LIST];
+
+/** 按角色变的文案：没有负责店铺时项上和卡片顶部的说明、祝贺卡的一句、帮助里的一句 */
+export const GUIDE_COPY: Record<Role, { blocked: string; blockedNote: string; finished: string; help: string }> = {
+  agent: {
+    blocked: "等组长给你分配店铺",
+    blockedNote: "你还没有负责的店铺。和会话有关的几项，等组长分配店铺后再做。",
+    finished: "认领、发草稿、快捷回复、查订单都会了。",
+    help: "认领、发草稿、快捷回复、查订单，一项项带你走一遍",
+  },
+  lead: {
+    blocked: "等管理员给你分配店铺",
+    blockedNote: "你还没有负责的店铺。和店铺有关的几项，等管理员分配店铺后再做。",
+    finished: "分会话、审核、复核质检、看看板都会了。",
+    help: "分会话、审核知识、复核质检、看看板，一项项带你走一遍",
+  },
+  admin: {
+    blocked: "",
+    blockedNote: "",
+    finished: "店铺、成员、知识、接待模式和通知都过了一遍，可以开始接待了。",
+    help: "接店铺、邀请成员、准备知识、设接待模式、接飞书，一项项带你走一遍",
+  },
+};

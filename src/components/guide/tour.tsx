@@ -59,10 +59,13 @@ export function TourLayer() {
       el.showPopover();
     }
     if (!active && el.matches(":popover-open")) {
+      // 点目标结束的，焦点已经在页面上（如刚打开的菜单），抢回来会把它关掉；焦点还在说明卡上才还回去
+      const at = document.activeElement;
+      const onPage = !!at && at !== document.body && !el.contains(at);
       el.hidePopover();
       const previous = returnFocus.current;
       returnFocus.current = null;
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
+      if (previous?.isConnected && !onPage) previous.focus({ preventScroll: true });
       const timer = setTimeout(() => setShown(null), 320);
       return () => clearTimeout(timer);
     }

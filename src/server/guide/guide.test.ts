@@ -1,16 +1,19 @@
-// 员工新手指南（REQ-GUIDE-001、API-GUIDE-001、API-GUIDE-002）。
+// 新手指南（REQ-GUIDE-001、API-GUIDE-001、API-GUIDE-002）。
 // 不要数据库：路由文件导出 GET、PATCH，都是 auth: "member" 且不带 perm；请求体一次只改一件事。
-// 要数据库：组长、管理员 403；新员工默认展开、全部未做；没有负责店铺时会话类五项为 blocked、不能跳过；
+// 不要数据库：三份清单的项 ID 不重复，每项所在页面的权限该角色都有。
+// 要数据库，员工：新员工默认展开、全部未做；没有负责店铺时会话类五项为 blocked、不能跳过；
 // 认领、发草稿、插快捷回复、提交学习都按真实记录打勾；查看订单走完引导才算；我的质检有待读结果时必须点「我知道了」；
 // 跳过算进度；全部完成写完成时间；显示状态跨请求保留；上线前已有的成员身份迁移为已关闭。
+// 组长按本人的转交、审核、复核打勾，没有待处理的时走完引导就算；没有负责店铺时只剩审核能做。管理员按商户现状打勾，谁做的都算。
+// 别的角色的项不能跳过、不能记引导；换角色后各看各的清单，原来的进度还在。迁移 0040 给当时的组长、管理员补已关闭，不动别人。
 // 怎么跑：set -a && . ./.env && set +a && pnpm exec vitest run src/server/guide（没有 DATABASE_URL 时只跑前两组）。
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql as rawSql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { guideBody, type GuideState } from "@/contracts/guide";
-import { can, permissionsFor, type Role } from "@/lib/permissions";
+import { GUIDE_TASKS, guideBody, type GuideState, type GuideTaskId } from "@/contracts/guide";
+import { can, permissionsFor, type Permission, type Role } from "@/lib/permissions";
 
 describe("新手指南的路由文件", () => {
   it("GET、PATCH 都只要求登录成员，不带 perm，角色在服务里校验", async () => {
@@ -21,13 +24,46 @@ describe("新手指南的路由文件", () => {
   });
 });
 
+describe("三种角色的清单", () => {
+  // 每项「带我去」的页面和要做的操作用到的权限
+  const NEEDS: Record<GuideTaskId, Permission> = {
+    claim: "wb.handle",
+    draft: "wb.handle",
+    quick_reply: "wb.handle",
+    orders: "orders.use",
+    learn: "wb.handle",
+    quality: "wb.handle",
+    lead_scope: "dashboard.view",
+    lead_assign: "wb.transfer",
+    lead_review: "knowledge.manage",
+    lead_quality: "wb.team",
+    lead_dashboard: "dashboard.view",
+    admin_shop: "shops.manage",
+    admin_team: "team.manage",
+    admin_products: "products.manage",
+    admin_knowledge: "knowledge.manage",
+    admin_mode: "reception.manage",
+    admin_feishu: "settings.manage",
+  };
+
+  it("项 ID 在角色之间不重复；每项用到的权限该角色都有（管理员按不是所有者算）", () => {
+    const all = Object.values(GUIDE_TASKS).flat();
+    expect(new Set(all).size).toBe(all.length);
+    for (const role of ["agent", "lead", "admin"] as const) for (const id of GUIDE_TASKS[role]) expect(can(role, false, NEEDS[id]), `${role} ${id}`).toBe(true);
+  });
+});
+
 describe("新手指南请求体（guideBody）", () => {
-  it("一次只改显示状态、跳过一项或记一项引导；只有查看订单、我的质检能记引导", () => {
+  it("一次只改显示状态、跳过一项或记一项引导；只有靠看就算的项能记引导", () => {
     expect(guideBody.safeParse({ view: "collapsed" }).success).toBe(true);
     expect(guideBody.safeParse({ skip: "claim" }).success).toBe(true);
     expect(guideBody.safeParse({ toured: "orders" }).success).toBe(true);
     expect(guideBody.safeParse({ toured: "quality" }).success).toBe(true);
     expect(guideBody.safeParse({ toured: "claim" }).success).toBe(false);
+    expect(guideBody.safeParse({ toured: "lead_dashboard" }).success).toBe(true);
+    expect(guideBody.safeParse({ toured: "lead_assign" }).success).toBe(false);
+    expect(guideBody.safeParse({ toured: "admin_shop" }).success).toBe(false);
+    expect(guideBody.safeParse({ skip: "admin_shop" }).success).toBe(true);
     expect(guideBody.safeParse({ view: "hidden" }).success).toBe(false);
     expect(guideBody.safeParse({ skip: "nope" }).success).toBe(false);
     expect(guideBody.safeParse({ view: "open", skip: "claim" }).success).toBe(false);
@@ -136,14 +172,6 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
     await pool().end();
   });
 
-  it("组长、管理员读写都是 403", async () => {
-    const lead = await addMember("lead", "指南测试组长", [shopId]);
-    for (const ctx of [admin, lead]) {
-      expect(await problemOf(getGuide(ctx))).toEqual({ type: "forbidden", detail: "新手指南只给员工使用。" });
-      expect(await problemOf(updateGuide(ctx, { view: "open" }))).toMatchObject({ type: "forbidden" });
-    }
-  });
-
   it("新员工默认展开，六项都没做，没有完成时间", async () => {
     const agent = await addMember("agent", "新员工", [shopId]);
     const s = await getGuide(agent);
@@ -240,5 +268,156 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
   it("迁移给上线前已有的成员身份补「已关闭」行，老员工不自动弹出", async () => {
     const sql = await readFile(path.resolve(import.meta.dirname, "../../../drizzle/0035_member_guide.sql"), "utf8");
     expect(sql).toMatch(/INSERT INTO "member_guide" \("membership_id", "merchant_id", "view"\) SELECT "id", "merchant_id", 'closed' FROM "membership"/);
+  });
+
+  it("组长默认展开五项；转交按本人的审计打勾，别人的不算；自己手写的问答不算审核", async () => {
+    const lead = await addMember("lead", "新组长", [shopId]);
+    const me = lead.membership.id;
+    const s = await getGuide(lead);
+    expect(s).toMatchObject({ role: "lead", view: "open", completedAt: null });
+    expect(statusOf(s)).toEqual({ lead_scope: "todo", lead_assign: "todo", lead_review: "todo", lead_quality: "todo", lead_dashboard: "todo" });
+
+    const base = { merchantId: merchant.id, actorSource: "page", module: "workbench", summary: "x" } as const;
+    await db().insert(schema.auditLog).values({ ...base, actorMembershipId: admin.membership.id, action: "conversation_reassigned" });
+    await db().insert(schema.knowledgeQa).values({ merchantId: merchant.id, questions: ["手写"], answer: "a", stage: "any", status: "published", source: "manual", createdBy: me, reviewedBy: me });
+    expect(statusOf(await getGuide(lead))).toMatchObject({ lead_assign: "todo", lead_review: "todo" });
+
+    await db().insert(schema.auditLog).values({ ...base, actorMembershipId: me, action: "conversation_reassigned" });
+    await db().insert(schema.knowledgeQa).values({ merchantId: merchant.id, questions: ["候选"], answer: "a", stage: "any", status: "rejected", source: "import", reviewedBy: me });
+    await sample(admin.membership.id, { reviewedAt: new Date(), reviewFact: "correct", reviewedBy: me });
+    expect(statusOf(await getGuide(lead))).toEqual({ lead_scope: "todo", lead_assign: "done", lead_review: "done", lead_quality: "done", lead_dashboard: "todo" });
+    await updateGuide(lead, { toured: "lead_scope" });
+    const all = await updateGuide(lead, { toured: "lead_dashboard" });
+    expect(all.tasks.every((t) => t.status === "done")).toBe(true);
+    expect(all.completedAt).not.toBeNull();
+  });
+
+  it("组长：有待审、待复核时走完引导不算；没有时走完就算，自己被抽到的不算在内", async () => {
+    const lead = await addMember("lead", "看引导的组长", [shopId]);
+    const [qa] = await db().insert(schema.knowledgeQa).values({ merchantId: merchant.id, questions: ["待审"], answer: "a", stage: "any", status: "pending", source: "import" }).returning();
+    const mine = await sample(lead.membership.id, {});
+    const other = await sample(admin.membership.id, {});
+    await updateGuide(lead, { toured: "lead_review" });
+    expect(statusOf(await updateGuide(lead, { toured: "lead_quality" }))).toMatchObject({ lead_review: "todo", lead_quality: "todo" });
+    await db().update(schema.knowledgeQa).set({ status: "archived" }).where(eq(schema.knowledgeQa.id, qa.id));
+    await db().update(schema.qualitySample).set({ reviewedAt: new Date(), reviewFact: "correct", reviewedBy: admin.membership.id }).where(eq(schema.qualitySample.id, other));
+    expect(statusOf(await getGuide(lead))).toMatchObject({ lead_review: "done", lead_quality: "done" });
+    await db().delete(schema.qualitySample).where(eq(schema.qualitySample.id, mine));
+  });
+
+  it("没有负责店铺的组长：和店铺有关的四项等管理员分配，审核照常可做", async () => {
+    const lead = await addMember("lead", "没店的组长", []);
+    expect(statusOf(await getGuide(lead))).toEqual({ lead_scope: "blocked", lead_assign: "blocked", lead_review: "todo", lead_quality: "blocked", lead_dashboard: "blocked" });
+    expect(await problemOf(updateGuide(lead, { skip: "lead_assign" }))).toEqual({ type: "not-allowed", detail: "这一项要等管理员给你分配店铺后才能做。" });
+  });
+
+  describe("管理员", () => {
+    let fresh: MemberContext;
+    let platformAppId = "";
+
+    beforeAll(async () => {
+      const userId = `test-${randomUUID()}`;
+      await db().insert(schema.user).values({ id: userId, name: "新商户管理员", email: `${userId}@test.invalid` });
+      userIds.push(userId);
+      const made = await db().transaction((tx) => provisionMerchant(tx, { name: "指南新商户", timezone: "Asia/Kuala_Lumpur", ownerUserId: userId }));
+      fresh = { ...ctxFor(made.membership.id, userId, "admin", null, "新商户管理员"), merchant: made.merchant };
+    });
+    afterAll(async () => {
+      await db().delete(schema.merchant).where(eq(schema.merchant.id, fresh.merchant.id));
+    });
+
+    it("新建商户的管理员默认展开六项，都是待做，没有等分配店铺的项", async () => {
+      const s = await getGuide(fresh);
+      expect(s).toMatchObject({ role: "admin", view: "open", completedAt: null });
+      expect(s.tasks.map((t) => t.id)).toEqual(["admin_shop", "admin_team", "admin_products", "admin_knowledge", "admin_mode", "admin_feishu"]);
+      expect(s.tasks.every((t) => t.status === "todo")).toBe(true);
+    });
+
+    it("只差一步的不算：断开的店铺、不带店铺或过期的邀请、待审的问答、没开 AI 的店铺、没设群的飞书", async () => {
+      const merchantId = fresh.merchant.id;
+      const [app] = await db()
+        .insert(schema.platformApp)
+        .values({ merchantId, platform: "shopee", appKey: `app-${randomUUID()}`, secretEnc: encrypt("secret"), apiHost: "http://platform.test", region: "sg", status: "verified" })
+        .returning();
+      platformAppId = app.id;
+      const caps = { chat: true, orders: true, piiMasked: false, productScope: false, cards: [], coupons: false, endSession: false, maxTextLength: 500 };
+      const [off] = await db().insert(schema.shop).values({ merchantId, platformAppId, platform: "shopee", externalShopId: `s-${randomUUID()}`, name: "断开的店", market: "MY", status: "disconnected", capabilities: caps }).returning();
+      await db().insert(schema.shopReception).values({ shopId: off.id, merchantId });
+      const invite = { merchantId, email: "x@test.invalid", role: "agent" as const, status: "pending" as const };
+      await db()
+        .insert(schema.invitation)
+        .values([
+          { ...invite, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 1e6) },
+          { ...invite, tokenHash: randomUUID(), expiresAt: new Date(Date.now() - 1e6), shopIds: [off.id] },
+        ]);
+      await db().insert(schema.knowledgeQa).values({ merchantId, questions: ["q"], answer: "a", stage: "any", status: "pending", source: "import" });
+      await db().insert(schema.feishuIntegration).values({ merchantId, method: "webhook" });
+      expect((await getGuide(fresh)).tasks.every((t) => t.status === "todo")).toBe(true);
+    });
+
+    it("商户里已经有的都算完成，不看是谁做的；全部完成写时间，之后断开店铺也不变", async () => {
+      const merchantId = fresh.merchant.id;
+      const caps = { chat: true, orders: true, piiMasked: false, productScope: false, cards: [], coupons: false, endSession: false, maxTextLength: 500 };
+      const [s] = await db().insert(schema.shop).values({ merchantId, platformAppId, platform: "shopee", externalShopId: `s-${randomUUID()}`, name: "新店", market: "MY", accessTokenEnc: encrypt("t"), capabilities: caps }).returning();
+      expect(statusOf(await getGuide(fresh))).toMatchObject({ admin_shop: "done", admin_mode: "todo" });
+      await db().insert(schema.shopReception).values({ shopId: s.id, merchantId, modeInHours: "assist" });
+      await db().insert(schema.invitation).values({ merchantId, email: "y@test.invalid", role: "lead", tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 1e6), shopIds: [s.id] });
+      await db().insert(schema.product).values({ merchantId, code: "G-1", name: "产品" });
+      await db().insert(schema.knowledgeQa).values({ merchantId, questions: ["q"], answer: "a", stage: "any", status: "published", source: "manual" });
+      await db().insert(schema.feishuTarget).values({ merchantId, kind: "webhook", name: "客服群" });
+      const done = await getGuide(fresh);
+      expect(done.tasks.every((t) => t.status === "done")).toBe(true);
+      expect(done.completedAt).not.toBeNull();
+      await db().update(schema.shop).set({ status: "disconnected" }).where(eq(schema.shop.id, s.id));
+      const later = await getGuide(fresh);
+      expect(statusOf(later).admin_shop).toBe("todo");
+      expect(later.completedAt).toBe(done.completedAt);
+    });
+  });
+
+  it("别的角色的项不能跳过，也不能记引导", async () => {
+    const lead = await addMember("lead", "越界的组长", [shopId]);
+    const detail = "这一项不在你当前角色的新手指南里，请刷新页面。";
+    expect(await problemOf(updateGuide(lead, { skip: "admin_shop" }))).toEqual({ type: "not-allowed", detail });
+    expect(await problemOf(updateGuide(lead, { skip: "claim" }))).toEqual({ type: "not-allowed", detail });
+    expect(await problemOf(updateGuide(admin, { toured: "lead_scope" }))).toEqual({ type: "not-allowed", detail });
+  });
+
+  it("换角色后看新角色的清单，显示状态与完成时间各记各的，换回来进度还在", async () => {
+    const agent = await addMember("agent", "升职的员工", [shopId]);
+    for (const id of ["claim", "draft", "quick_reply", "learn", "quality"] as const) await updateGuide(agent, { skip: id });
+    await updateGuide(agent, { toured: "orders" });
+    const before = await updateGuide(agent, { view: "closed" });
+    expect(before.completedAt).not.toBeNull();
+
+    const lead: MemberContext = { ...agent, membership: { ...agent.membership, role: "lead" } };
+    const s = await getGuide(lead);
+    expect(s).toMatchObject({ role: "lead", view: "open", completedAt: null });
+    expect(s.tasks.map((t) => t.id)).toEqual([...GUIDE_TASKS.lead]);
+    expect(s.tasks.every((t) => t.status === "todo")).toBe(true);
+    await updateGuide(lead, { skip: "lead_assign" });
+    await updateGuide(lead, { view: "collapsed" });
+
+    expect(await getGuide(agent)).toEqual(before);
+    expect(await getGuide(lead)).toMatchObject({ view: "collapsed", completedAt: null });
+    expect(statusOf(await getGuide(lead)).lead_assign).toBe("skipped");
+  });
+
+  it("迁移 0040 给当时的组长、管理员补已关闭，有没有行都补，不动员工和已有进度", async () => {
+    const withRow = await addMember("lead", "有行的组长", [shopId]);
+    const noRow = await addMember("lead", "没行的组长", [shopId]);
+    const boss = await addMember("admin", "没行的管理员", []);
+    const agent = await addMember("agent", "没行的员工", [shopId]);
+    await updateGuide(withRow, { skip: "lead_assign" });
+    const file = await readFile(path.resolve(import.meta.dirname, "../../../drizzle/0040_guide_roles.sql"), "utf8");
+    const inserts = file.split("--> statement-breakpoint").filter((x) => x.includes("INSERT INTO"));
+    expect(inserts).toHaveLength(2);
+    // 只对这个测试商户执行，不碰库里别的成员
+    for (const x of inserts) await db().execute(rawSql.raw(x.replace(' WHERE "role"', ` WHERE "merchant_id" = '${merchant.id}' AND "role"`)));
+    expect(await getGuide(withRow)).toMatchObject({ view: "closed" });
+    expect(statusOf(await getGuide(withRow)).lead_assign).toBe("skipped");
+    expect((await getGuide(noRow)).view).toBe("closed");
+    expect((await getGuide(boss)).view).toBe("closed");
+    expect((await getGuide(agent)).view).toBe("open");
   });
 });

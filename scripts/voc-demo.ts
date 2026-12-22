@@ -882,7 +882,7 @@ async function ensureLead(merchantId: string, shopIds: string[]): Promise<string
   let [mem] = await db().select({ id: schema.membership.id }).from(schema.membership).where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.userId, u.id))).limit(1);
   if (!mem) {
     [mem] = await db().insert(schema.membership).values({ merchantId, userId: u.id, role: "lead" }).returning({ id: schema.membership.id });
-    await db().insert(schema.memberGuide).values({ membershipId: mem.id, merchantId, view: "closed" }).onConflictDoNothing();
+    await db().insert(schema.memberGuide).values({ membershipId: mem.id, merchantId, leadView: "closed" }).onConflictDoNothing();
   }
   await db().delete(schema.membershipShop).where(eq(schema.membershipShop.membershipId, mem.id));
   await db().insert(schema.membershipShop).values(shopIds.map((shopId) => ({ membershipId: mem.id, shopId })));

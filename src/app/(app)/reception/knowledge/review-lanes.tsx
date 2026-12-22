@@ -69,6 +69,7 @@ export function ReviewLanes({ me, onEdit, onReject, onGoDocs }: { me: Me; onEdit
         variant="segment"
         size="sm"
         data-hscroll="intended"
+        data-tour="kb-review-lanes"
         className="w-fit max-w-full overflow-x-auto [scrollbar-width:none]"
         value={lane}
         aria-label="待审核分组"

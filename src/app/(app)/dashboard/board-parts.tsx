@@ -85,9 +85,9 @@ const STRIP_CELL = "row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-
  * 说明长短不一时数字仍在同一条基线上。列数由调用处按容器宽度给（className），每行要排满。
  * 格内三行：指标名 13/20，数值 28/36（窄外框里降到 20px），说明 12px。
  */
-export function KpiStrip({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+export function KpiStrip({ label, tour, className, children }: { label: string; tour?: string; className?: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className={STRIP_FRAME}>
+    <div role="group" aria-label={label} data-tour={tour} className={STRIP_FRAME}>
       <dl className={cn(STRIP_GRID, className)}>{children}</dl>
     </div>
   );

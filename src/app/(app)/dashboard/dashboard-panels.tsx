@@ -51,7 +51,7 @@ export function KpiSummary({ d }: { d: DashboardResponse }) {
   const k = d.kpis;
   const top = d.handoffReasons[0];
   return (
-    <KpiStrip label="会话指标" className={SUMMARY_COLS}>
+    <KpiStrip label="会话指标" tour="dash-kpis" className={SUMMARY_COLS}>
       <Kpi
         label="AI 独立解决"
         value={<RateValue r={k.aiResolved} />}
@@ -293,6 +293,7 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
   const cols: readonly string[] = shopee ? PLATFORM_COLS.shopee : PLATFORM_COLS.tiktok;
   return (
     <Block
+      data-tour={rows.length > 0 ? "dash-shops" : undefined}
       title={shopee ? "Shopee · 平台口径" : "TikTok Shop · 平台口径"}
       description={rows.length > 0 ? (latest ? `更新于 ${inTz(latest, tz)}，每小时刷新` : "还没有取到平台数据，每小时刷新") : undefined}
       hint={shopee ? `回复率取${basis ?? "账户健康当期值，不随周期变化"}；目标由平台按店给出。` : `回复率 = ${basis ?? "24 小时内首次响应的会话占比"}。转化率是平台算的潜在买家里成交的占比；客服成交是买家在客服回复后 7 天内下单的成交额。`}
@@ -432,6 +433,7 @@ const PEOPLE_COLS = ["会话段", "首响平均", "12 小时回复", "转交率"
 export function PeoplePanel({ d, canSeeTeam }: { d: DashboardResponse; canSeeTeam: boolean }) {
   return (
     <Block
+      data-tour="dash-people"
       level={3}
       title="按人统计"
       description="按会话段首个认领人统计"

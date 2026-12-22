@@ -91,7 +91,7 @@ export function ShopsClient({ me }: { me: Me }) {
   return (
     <PageScroll>
       <PageActions>
-        <Button asChild>
+        <Button asChild data-tour="shops-connect">
           <Link href="/shops/connect">
             <PlusIcon />
             接入平台应用

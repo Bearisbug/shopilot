@@ -54,7 +54,7 @@ function focusList(panel: HTMLElement, box: HTMLElement | null, rowId: string | 
   }
 }
 
-export function ReviewTab({ tz }: { tz: string }) {
+export function ReviewTab({ tz, meId }: { tz: string; meId: string }) {
   const { view, weeks, sample, update } = useQualityParams();
   const narrow = useNarrow();
   const list = useQuery({
@@ -75,6 +75,8 @@ export function ReviewTab({ tz }: { tz: string }) {
   const selected = sample ?? (narrow ? null : (items[0]?.id ?? null));
   const showList = !narrow || !sample;
   const hasItems = items.length > 0;
+  // 新手指南圈的那一条：自己被抽到的由别人复核，跳过
+  const tourId = view === "todo" ? items.find((it) => it.memberId !== meId)?.id : undefined;
 
   // 当前那条在列表里滚出视野时（地址栏带进来、保存后跳到下一条）把列表滚到它
   useEffect(() => {
@@ -159,7 +161,7 @@ export function ReviewTab({ tz }: { tz: string }) {
         >
           {/* 表头吸在页面滚动区顶上：列表滚走时标题、时间范围和待复核 / 已复核一直在 */}
           {/* 手机上标题只给读屏，两组切换并成一行（待复核 / 已复核在左、周数在右），表头少占一行 */}
-          <div className="sticky top-0 z-10 grid shrink-0 gap-3 rounded-t-(--semantic-radius-lg) bg-card p-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2 max-md:gap-y-2 md:p-4 md:pb-3">
+          <div data-tour="quality-review" className="sticky top-0 z-10 grid shrink-0 gap-3 rounded-t-(--semantic-radius-lg) bg-card p-3 shadow-[inset_0_calc(var(--semantic-layout-hairline)_*_-1)_0_var(--border)] max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2 max-md:gap-y-2 md:p-4 md:pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2 max-md:contents">
               <h2 id={titleId} className="text-base font-semibold max-md:sr-only">
                 抽到的会话
@@ -215,7 +217,7 @@ export function ReviewTab({ tz }: { tz: string }) {
               // 换筛选时旧列表留在原位、压淡，新数据到了直接换；后台刷新不动透明度
               <ul className={cn("grid gap-1", list.isPlaceholderData && "opacity-60")} aria-busy={list.isPlaceholderData}>
                 {items.map((it) => (
-                  <li key={it.id}>
+                  <li key={it.id} data-tour={it.id === tourId ? "quality-review-row" : undefined}>
                     <SampleRow item={it} tz={tz} current={it.id === selected} onPick={() => pick(it.id)} />
                   </li>
                 ))}

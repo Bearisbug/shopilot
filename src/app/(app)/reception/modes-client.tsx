@@ -114,7 +114,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
     <ReceptionFrame facts={facts} dirty={dirtyShops.length > 0}>
       {shops.length > 0 && (
         <PageActions>
-          <Button onClick={() => save.mutate()} disabled={dirtyShops.length === 0 || save.isPending}>
+          <Button data-tour="modes-save" onClick={() => save.mutate()} disabled={dirtyShops.length === 0 || save.isPending}>
             {save.isPending ? <Spinner /> : <CheckIcon />}
             保存
           </Button>
@@ -166,7 +166,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
             title="还没有接入店铺"
             description="接入 Shopee 或 TikTok 店铺后，在这里给每家店分别设工作时间内、外的接待模式。新接入的店按接入时选的 AI 初始方式开始。"
             action={
-              <Button asChild>
+              <Button asChild data-tour="modes-empty">
                 <Link href="/shops/connect">去接入店铺</Link>
               </Button>
             }
@@ -183,7 +183,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
                 </div>
               </div>
               <ul role="rowgroup">
-                {shops.map((s) => {
+                {shops.map((s, i) => {
                   const m = mode(s);
                   const dirty = dirtyShops.includes(s);
                   return (
@@ -195,7 +195,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
                           <UnsavedMark show={dirty} />
                         </p>
                       </div>
-                      <div role="cell" className="flex min-w-0 flex-col gap-1.5">
+                      <div role="cell" data-tour={i === 0 ? "modes-shop" : undefined} className="flex min-w-0 flex-col gap-1.5">
                         <span className="text-xs font-medium lg:hidden">工作时间内</span>
                         <ModeSegments shop={s} value={m.in} label="工作时间内" onChange={(v) => setMode(s, "in", v)} />
                       </div>
