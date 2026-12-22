@@ -119,8 +119,18 @@ export const CONVERSATION: Conversation = {
   ],
 };
 
-/** 回复框里已经选好、还没发出的附件 */
-export const PENDING_ATTACHMENTS = [product("#2A3346", "#C8DCEC"), product("#463A2A", "#ECD9C8")];
+/** 点「添加图片或视频」后放进来的示例图，最多 9 张 */
+export const UPLOADS = [
+  product("#4A3728", "#F0D9C4"),
+  product("#1F2A44", "#9DB4E0"),
+  product("#5B2333", "#F2B8C6"),
+  product("#22463A", "#A9DCC6"),
+  product("#C8DCEC", "#3D6585"),
+  product("#E9D8B4", "#7A5B1E"),
+  product("#3B2F5C", "#C9B8F2"),
+  product("#D9DDE3", "#4B5563"),
+  product("#7A3B12", "#FFD3A8"),
+];
 
 export const SEND_LANGUAGES = [
   { value: "en", label: "英语" },

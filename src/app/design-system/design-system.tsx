@@ -5,13 +5,14 @@ import { useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
+import { ImageStack } from "@/components/ds/image-stack";
 import { Menu, MENU_ITEM, MENU_PANEL, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { NavBar, NavPill, NavSegments } from "@/components/ds/nav-bar";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, ORDER_ACTIONS, SEND_LANGUAGES, type Platform } from "../ui-test/mock";
+import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, UPLOADS } from "../ui-test/mock";
 import { MotionDemo, motionSpec } from "./motion-demo";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
 
@@ -149,6 +150,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 
 export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }) {
   const [lang, setLang] = useState<string>(SEND_LANGUAGES[0].value);
+  const [images, setImages] = useState(UPLOADS);
   const [group, setGroup] = useState("我处理中");
   const [pinned, setPinned] = useState(true);
   const product = CONVERSATION.messages.find((m) => m.kind === "product");
@@ -550,6 +552,11 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           <Row title="商品图" use="商品卡 70、订单里 72。边缘压 1px 黑色 15% 的线，下面一层柔和阴影" spec={["size", "radius"]}>
             <Sample>
               <ProductImage src={BUYER.order.item.image} className="size-18" />
+            </Sample>
+          </Row>
+          <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，每张可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
+            <Sample className="pt-36 pl-20">
+              <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} />
             </Sample>
           </Row>
           <Row title="阶段条" use="已过的段实线，未到的段点线，空心点填页面底色；规格是圆点的" spec={["size", "border"]} pick="[data-sample] .rounded-full">

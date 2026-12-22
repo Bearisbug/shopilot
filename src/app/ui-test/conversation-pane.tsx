@@ -5,9 +5,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
 import { Bubble, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
+import { ImageStack } from "@/components/ds/image-stack";
 import { SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { PLATFORM_LABEL, type Conversation, type Message } from "./mock";
 
@@ -64,8 +64,9 @@ function MessageItem({ m }: { m: Message }) {
   }
 }
 
-export function ConversationPane({ conv, languages, attachments }: { conv: Conversation; languages: { value: string; label: string }[]; attachments: string[] }) {
+export function ConversationPane({ conv, languages, uploads }: { conv: Conversation; languages: { value: string; label: string }[]; uploads: string[] }) {
   const [draft, setDraft] = useState("");
+  const [images, setImages] = useState<string[]>([]);
   const [lang, setLang] = useState(languages[0].value);
   const langLabel = languages.find((l) => l.value === lang)?.label;
   const scroller = useRef<HTMLDivElement>(null);
@@ -125,7 +126,7 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
 
       <div className="shrink-0 border-t">
         <ButtonGroup size="m" tight role="toolbar" aria-label="回复工具" className="h-11 px-2">
-          <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
+          <div className="flex shrink-0 items-center gap-1">
             <Select value={lang} onValueChange={setLang}>
               <GhostSelectTrigger aria-label="发送前翻译">
                 <Ms name="emoji_language" />
@@ -142,17 +143,11 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
               </SelectMenu>
             </Select>
             <VDivider />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" aria-label={`待发送附件 ${attachments.length} 个`} className="focus-ring relative mx-1 size-9 shrink-0 rounded-md">
-                  {attachments.map((src, i) => (
-                    <img key={src} src={src} alt="" style={{ translate: `${i * 3}px ${-i * 3}px` }} className="absolute inset-0 size-8 rounded-md object-cover ring-1 ring-card" />
-                  ))}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>待发送附件 {attachments.length} 个</TooltipContent>
-            </Tooltip>
-            <IconButton icon="image_arrow_up" label="添加图片或视频" />
+            {/* 图片摞高出工具条，所以放在横向滚动区外面 */}
+            <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} className="mx-2 -mt-13" />
+          </div>
+          <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
+            <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setImages(uploads)} />
             <VDivider />
             <IconButton icon="delivery_truck_speed" label="发卡片：订单、物流、退货退款" />
             <VDivider />
