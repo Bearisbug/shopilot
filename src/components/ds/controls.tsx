@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, use } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectTrigger } from "@/components/ui/select";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,53 +12,67 @@ import { Ms, type MsName } from "./icons";
 
 type ButtonProps = Omit<React.ComponentProps<typeof Button>, "variant" | "size">;
 
-/* 图标档位跟着按钮走：带字的按钮高 36 配 18、高 44 配 20；纯图标按钮里，描边圆和 28 小方块配 16，32 方块配 20 */
+/** 按钮三档：s 高 28、m 高 36（默认）、l 高 44，每档差 8。所有按钮的高度、内边距、间距、字号、圆角、图标都从下面几张表取，用处不同只换档，不单独写尺寸 */
+export type ControlSize = "s" | "m" | "l";
 
-const ACTION_SIZE = {
-  md: "h-9 gap-1.5 px-3.5 text-sm [&_svg]:size-4.5",
-  lg: "h-11 gap-2 px-5 text-base [&_svg]:size-5",
+const TEXT_SIZE: Record<ControlSize, string> = {
+  s: "h-7 gap-1 rounded-md px-2.5 text-[0.8125rem]/4.5 [&_svg]:size-4",
+  m: "h-9 gap-1.5 rounded-lg px-3.5 text-sm [&_svg]:size-4.5",
+  l: "h-11 gap-2 rounded-lg px-5 text-base [&_svg]:size-5",
+};
+const ICON_SIZE = {
+  /* 无底方块：图标和同档文字按钮一样大 */
+  ghost: { s: "size-7 rounded-md [&_svg]:size-4", m: "size-9 rounded-lg [&_svg]:size-4.5", l: "size-11 rounded-lg [&_svg]:size-5" },
+  /* 描边圆：圆圈自带分量，图标比同档小 2 */
+  outline: { s: "size-7 [&_svg]:size-3.5", m: "size-9 [&_svg]:size-4", l: "size-11 [&_svg]:size-4.5" },
 } as const;
+const LINK_SIZE: Record<ControlSize, string> = {
+  s: "py-[3px] text-[0.8125rem]/4.5",
+  m: "py-0.5 text-sm",
+  l: "py-0.5 text-base",
+};
+
+const GroupSize = createContext<ControlSize>("m");
+
+/** 按钮组：一组只有一个尺寸，由组来定，里面的按钮自动跟随；间距 8，工具条里用 tight 收到 4 */
+export function ButtonGroup({ size = "m", tight = false, className, ...props }: { size?: ControlSize; tight?: boolean } & React.ComponentProps<"div">) {
+  return (
+    <GroupSize value={size}>
+      <div className={cn("flex items-center", tight ? "gap-1" : "gap-2", className)} {...props} />
+    </GroupSize>
+  );
+}
+
 const ACTION_TONE = {
   primary: "",
   destructive: "bg-destructive text-white",
 } as const;
 
-/** 文字按钮（矩形）：主色或危险色实底，圆角 10；md 高 36、左右 14，lg 高 44、左右 20 */
-export function ActionButton({
-  tone = "primary",
-  size = "md",
-  icon,
-  className,
-  children,
-  ...props
-}: { tone?: keyof typeof ACTION_TONE; size?: keyof typeof ACTION_SIZE; icon?: MsName } & ButtonProps) {
+/** 文字按钮：主色或危险色实底，尺寸默认跟随所在的按钮组 */
+export function ActionButton({ tone = "primary", size, icon, className, children, ...props }: { tone?: keyof typeof ACTION_TONE; size?: ControlSize; icon?: MsName } & ButtonProps) {
+  const group = use(GroupSize);
   return (
-    <Button className={cn("rounded-lg", ACTION_SIZE[size], ACTION_TONE[tone], className)} {...props}>
+    <Button className={cn(TEXT_SIZE[size ?? group], ACTION_TONE[tone], className)} {...props}>
       {icon && <Ms name={icon} />}
       {children}
     </Button>
   );
 }
 
-const ICON_VARIANT = {
-  outline: { size: "icon", className: "rounded-full border-foreground [&_svg]:size-4" },
-  ghost: { size: "icon-sm", className: "rounded-md [&_svg]:size-5" },
-  "ghost-sm": { size: "icon-xs", className: "rounded-sm [&_svg]:size-4" },
-} as const;
-
-/** 纯图标按钮，悬停出同名提示：outline 是 36 的描边圆，ghost 是 32 的无底方块，ghost-sm 是 28 的无底小方块 */
+/** 纯图标按钮，悬停出同名提示：ghost 是无底方块，outline 是描边圆；尺寸默认跟随所在的按钮组 */
 export function IconButton({
   icon,
   label,
   variant = "ghost",
+  size,
   className,
   ...props
-}: { icon: MsName; label: string; variant?: keyof typeof ICON_VARIANT } & Omit<ButtonProps, "children" | "aria-label">) {
-  const v = ICON_VARIANT[variant];
+}: { icon: MsName; label: string; variant?: keyof typeof ICON_SIZE; size?: ControlSize } & Omit<ButtonProps, "children" | "aria-label">) {
+  const group = use(GroupSize);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size={v.size} aria-label={label} className={cn(v.className, className)} {...props}>
+        <Button variant="ghost" size="icon" aria-label={label} className={cn(ICON_SIZE[variant][size ?? group], variant === "outline" && "rounded-full border-foreground", className)} {...props}>
           <Ms name={icon} />
         </Button>
       </TooltipTrigger>
@@ -66,32 +81,32 @@ export function IconButton({
   );
 }
 
-/** 字链：链接色 16/24 中粗，不加下划线，悬停出浅底；左右各让出 8 给底色，文字位置不动 */
-export function TextLink({ className, ...props }: ButtonProps) {
-  return <Button variant="link" className={cn("-mx-2 px-2! py-0.5 text-base font-medium hover:no-underline", className)} {...props} />;
+/** 字链：链接色中粗，不加下划线，悬停出浅底。它跟着文字排，不占按钮高度，三档只换字号；左右各让出 8 给底色，文字位置不动 */
+export function TextLink({ size = "m", className, ...props }: { size?: ControlSize } & ButtonProps) {
+  return <Button variant="link" className={cn("-mx-2 px-2! font-medium hover:no-underline", LINK_SIZE[size], className)} {...props} />;
 }
 
-/** 底栏入口：深色胶囊，高 36、左右 14，字 15/20 粗，图标 18 */
+/** 底栏入口：m 档的深色胶囊 */
 export function NavPill({ icon, className, children, ...props }: { icon: MsName } & ButtonProps) {
   return (
-    <Button className={cn("h-9 gap-1.5 rounded-full bg-(--ui-dock-raised) px-3.5 t-nav font-semibold text-white shadow-none [&_svg]:size-4.5", className)} {...props}>
+    <Button className={cn(TEXT_SIZE.m, "rounded-full bg-(--ui-dock-raised) font-semibold text-white shadow-none", className)} {...props}>
       <Ms name={icon} />
       {children}
     </Button>
   );
 }
 
-/** 底栏当前入口：主色胶囊，前面是入口名，后面是分组切换（高 32，未选 70% 白） */
+/** 底栏当前入口：m 档的主色胶囊，里面嵌一组 s 档的分组切换（未选 70% 白）；右边距 4，和上下留白相等 */
 export function NavSegments({ icon, label, items, value, onValueChange }: { icon: MsName; label: string; items: readonly string[]; value: string; onValueChange: (v: string) => void }) {
   return (
-    <div className="flex h-9 shrink-0 items-center gap-3 rounded-full bg-primary pr-1.5 pl-4 text-white">
-      <span aria-current="page" className="flex items-center gap-1.5 t-nav font-semibold [&_svg]:size-4.5">
+    <div className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-primary pr-1 pl-3.5 text-white">
+      <span aria-current="page" className="flex items-center gap-1.5 text-sm font-semibold [&_svg]:size-4.5">
         <Ms name={icon} />
         {label}
       </span>
       <ToggleGroup type="single" value={value} onValueChange={(v) => v && onValueChange(v)} spacing={0} aria-label={`${label}分组`}>
         {items.map((g) => (
-          <ToggleGroupItem key={g} value={g} className="h-8 rounded-full! px-2.5 text-sm font-medium text-white/70 data-[state=on]:bg-transparent data-[state=on]:text-white">
+          <ToggleGroupItem key={g} value={g} className={cn(TEXT_SIZE.s, "rounded-full! px-2.5! font-medium text-white/70 data-[state=on]:bg-transparent data-[state=on]:text-white")}>
             {g}
           </ToggleGroupItem>
         ))}
@@ -120,7 +135,7 @@ export function FilledTextarea({ className, ...props }: React.ComponentProps<typ
   return <Textarea className={cn("t-body resize-none rounded-lg border-0 bg-muted px-4 py-3 shadow-none", className)} {...props} />;
 }
 
-/** 无边框下拉：高 32、圆角 7，字 13/18，不显示右侧箭头，前面放一个 20 的图标 */
+/** 无边框下拉：m 档，和工具条里的图标按钮同高；不显示右侧箭头，前面放一个图标 */
 export function GhostSelectTrigger({ className, ...props }: React.ComponentProps<typeof SelectTrigger>) {
-  return <SelectTrigger size="sm" className={cn("t-body gap-1.5 border-0 bg-transparent px-2 shadow-none [&>svg:last-child]:hidden", className)} {...props} />;
+  return <SelectTrigger className={cn(TEXT_SIZE.m, "h-9! border-0 bg-transparent shadow-none [&>svg:last-child]:hidden", className)} {...props} />;
 }

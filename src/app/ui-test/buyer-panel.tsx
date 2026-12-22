@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- 占位图是内联 SVG，不走图片优化 */
-import { ActionButton, IconButton, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, IconButton, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
 import { Card, Notice, PersonAvatar, StepTrack, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { EmptyState } from "@/components/ui/empty-state-clean";
@@ -15,13 +15,13 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
     <div className="flex flex-col pb-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PersonAvatar src={buyer.avatar} size="xl" />
-        <div className="flex items-center gap-2">
+        <ButtonGroup size="m">
           <IconButton variant="outline" icon="pending" label="更多操作" />
           <VDivider />
           <ActionButton tone="destructive" icon="close">
             取消订单（买家要求）
           </ActionButton>
-        </div>
+        </ButtonGroup>
       </div>
 
       <h2 className="mt-4 text-sm font-medium">{buyer.name}</h2>
@@ -46,7 +46,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
             <h2 id="ui-test-tickets" className="t-heading shrink-0">
               工单
             </h2>
-            <TextLink>全部工单</TextLink>
+            <TextLink size="l">全部工单</TextLink>
           </div>
           <p className="mt-2 text-xs">{buyer.openTickets === 0 ? "这个会话没有未结工单。" : `${buyer.openTickets} 张未结工单`}</p>
         </section>
@@ -60,7 +60,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
             </h2>
             <span className="text-right text-base tabular-nums">{order.synced}</span>
           </div>
-          <ActionButton size="lg" icon="receipt_long" className="mt-4 w-full">
+          <ActionButton size="l" icon="receipt_long" className="mt-4 w-full">
             开 Invoice / Receipt
           </ActionButton>
 

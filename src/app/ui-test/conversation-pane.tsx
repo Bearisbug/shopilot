@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- 占位图是内联 SVG，不走图片优化 */
 import { useLayoutEffect, useRef, useState } from "react";
-import { ActionButton, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
 import { Bubble, Notice, PersonAvatar, Pill, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
@@ -97,7 +97,7 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
             {PLATFORM_LABEL[conv.platform]} · {conv.shop} · {conv.state} · {conv.aiNote}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <ButtonGroup size="m" className="shrink-0">
           {(
             [
               ["check_circle", "标记已解决"],
@@ -107,9 +107,9 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
           ).map(([icon, label]) => (
             <IconButton key={icon} variant="outline" icon={icon} label={label} />
           ))}
-          <VDivider className="mx-1" />
+          <VDivider />
           <ActionButton icon="room_service">认领</ActionButton>
-        </div>
+        </ButtonGroup>
       </header>
 
       <div className="shrink-0 px-4 py-2">
@@ -131,7 +131,7 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
       </div>
 
       <div className="shrink-0 border-t">
-        <div role="toolbar" aria-label="回复工具" className="flex h-10 items-center gap-1 px-3">
+        <ButtonGroup size="m" tight role="toolbar" aria-label="回复工具" className="h-11 px-2">
           <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
             <Select value={lang} onValueChange={setLang}>
               <GhostSelectTrigger aria-label="发送前翻译">
@@ -151,9 +151,9 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
             <VDivider />
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" aria-label={`待发送附件 ${attachments.length} 个`} className="focus-ring relative mx-1 size-8 shrink-0 rounded-md">
+                <button type="button" aria-label={`待发送附件 ${attachments.length} 个`} className="focus-ring relative mx-1 size-9 shrink-0 rounded-md">
                   {attachments.map((src, i) => (
-                    <img key={src} src={src} alt="" style={{ translate: `${i * 3}px ${-i * 3}px` }} className="absolute inset-0 size-7 rounded-md object-cover ring-1 ring-card" />
+                    <img key={src} src={src} alt="" style={{ translate: `${i * 3}px ${-i * 3}px` }} className="absolute inset-0 size-8 rounded-md object-cover ring-1 ring-card" />
                   ))}
                 </button>
               </TooltipTrigger>
@@ -171,7 +171,7 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
             {draft.length.toLocaleString("en-US")} / {MAX_LENGTH.toLocaleString("en-US")}
           </span>
           <IconButton icon="send" label="发送" disabled={!draft.trim()} />
-        </div>
+        </ButtonGroup>
         <div className="px-2 pb-2">
           <FilledTextarea
             aria-label="回复内容"

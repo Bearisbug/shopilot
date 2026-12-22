@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, FilledTextarea, GhostSelectTrigger, IconButton, NavPill, NavSegments, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, NavPill, NavSegments, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { AccountAvatar, Bubble, Card, Notice, PersonAvatar, Pill, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { EmptyState } from "@/components/ui/empty-state-clean";
@@ -18,6 +18,7 @@ const SECTIONS = [
   ["radius", "圆角"],
   ["icon", "图标"],
   ["button", "按钮"],
+  ["group", "按钮组合"],
   ["input", "输入与选择"],
   ["tag", "标签与提示"],
   ["avatar", "头像与标识"],
@@ -55,20 +56,32 @@ const COLORS = [
 const TYPE = [
   ["t-heading", "分区标题", "本段阶段、工单、订单", "本段阶段"],
   ["text-xl font-medium", "大号数字", "订单号", "586945929590703687"],
-  ["text-base", "大正文", "字链、大号按钮、订单镜像行", "镜像 · 11/13 14:15 同步"],
-  ["t-nav font-semibold", "导航", "底栏入口", "工作台"],
-  ["text-sm", "正文", "气泡中文、按钮；加中粗用于买家名", "不是相机的问题，而是遥控器的问题。"],
-  ["t-body", "紧凑正文", "会话头部副标题、列表预览、输入框", "TikTok · VNOBSBOT-VN · 待认领 · AI 置信度低"],
+  ["text-base", "大正文", "L 档按钮和字链、订单镜像行", "镜像 · 11/13 14:15 同步"],
+  ["text-sm", "正文", "气泡中文、M 档按钮；加中粗用于买家名", "不是相机的问题，而是遥控器的问题。"],
+  ["t-body", "紧凑正文", "列表预览、输入框、S 档按钮", "TikTok · VNOBSBOT-VN · 待认领 · AI 置信度低"],
   ["text-xs", "说明", "列表行信息、提示条、页签；加粗用于阶段名", "Y1An · 等 9 小时 34 分 · 超过接待时限"],
   ["t-micro", "微型", "时间、系统提示", "客服已结束对话 · 11:22"],
 ] as const;
 
 const RADII = [
-  ["rounded-sm", "28 小方块按钮"],
-  ["rounded-md", "32 方块按钮、下拉、提示条、灰标签、字链底"],
-  ["rounded-lg", "文字按钮、气泡、输入框、头像"],
+  ["rounded-sm", "视频时长这类小角标"],
+  ["rounded-md", "S 档按钮、提示条、灰标签、字链底"],
+  ["rounded-lg", "M、L 档按钮，气泡、输入框、头像"],
   ["rounded-3xl", "白卡片"],
   ["rounded-full", "描边圆按钮、底栏胶囊、小胶囊、平台标"],
+] as const;
+
+const SIZES: { size: ControlSize; use: string }[] = [
+  { size: "s", use: "列表行、表格行里的操作，或嵌在 M 档胶囊里" },
+  { size: "m", use: "默认。栏头、工具条、底栏" },
+  { size: "l", use: "卡片或弹窗里通栏的那一个主操作" },
+];
+
+const GROUP_RULES = [
+  ["同一组只用一个尺寸", "尺寸写在 ButtonGroup 上，里面的按钮自动跟随。"],
+  ["嵌进另一个控件时降一档", "M 档胶囊里放 S，外面一圈留白是 4。"],
+  ["一组最多一个实底按钮", "放最右，其余用描边圆或无底方块。"],
+  ["间距只有两种", "独立按钮之间 8，工具条里 4；换用途时加一条竖线。"],
 ] as const;
 
 /** 一行组件：左边名字、用途、实测规格，右边样例 */
@@ -170,7 +183,7 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           </ul>
         </Section>
 
-        <Section id="type" title="排版" intro="8 档字号，字重 3 种：常规 400、中粗 500、粗 600。13 和 15 两档来自设计稿，Tailwind 没有，用 t-body、t-nav 两个类。">
+        <Section id="type" title="排版" intro="7 档字号，字重 3 种：常规 400、中粗 500、粗 600。11、13、22 三档来自设计稿，Tailwind 没有，用 t-micro、t-body、t-heading 三个类。">
           {TYPE.map(([cls, name, use, sample]) => (
             <Row
               key={cls}
@@ -197,35 +210,114 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           </ul>
         </Section>
 
-        <Section id="icon" title="图标" intro="功能图标用 Material Symbols，品牌标用 Simple Icons。大小跟着按钮走，只有 16、18、20 三档。">
-          <Row title="16" use="描边圆按钮、28 小方块按钮、气泡里的语言标" spec={["size"]}>
+        <Section id="icon" title="图标" intro="功能图标用 Material Symbols，品牌标用 Simple Icons。大小跟着按钮的档位走：S 16、M 18、L 20；描边圆按钮里的图标比同档小 2。">
+          <Row title="16" use="S 档按钮、M 档描边圆按钮、气泡里的语言标" spec={["size"]}>
             <Sample><Ms name="check_circle" className="size-4" /></Sample>
           </Row>
-          <Row title="18" use="高 36 的文字按钮、底栏入口" spec={["size"]}>
+          <Row title="18" use="M 档按钮、工具条、底栏入口" spec={["size"]}>
             <Sample><Ms name="room_service" className="size-4.5" /></Sample>
           </Row>
-          <Row title="20" use="32 方块按钮、无边框下拉、高 44 的大号按钮" spec={["size"]}>
+          <Row title="20" use="L 档按钮" spec={["size"]}>
             <Sample><Ms name="image_arrow_up" className="size-5" /></Sample>
           </Row>
         </Section>
 
-        <Section id="button" title="按钮" intro="三类：带字的矩形按钮、纯图标按钮、字链。纯图标按钮悬停会出同名提示。">
-          <StateRow title="主按钮" use="当前页最主要的一步，如「认领」" spec={["height", "radius", "padX", "gap", "font", "icon"]} render={(p) => <ActionButton icon="room_service" {...p}>认领</ActionButton>} />
-          <StateRow title="危险按钮" use="不可逆或会通知买家的操作" spec={["height", "radius", "padX", "gap", "font", "icon"]} render={(p) => <ActionButton tone="destructive" icon="close" {...p}>取消订单</ActionButton>} />
-          <StateRow title="大号主按钮" use="卡片里的通栏主操作" spec={["height", "radius", "padX", "gap", "font", "icon"]} render={(p) => <ActionButton size="lg" icon="receipt_long" {...p}>开 Invoice</ActionButton>} />
-          <StateRow title="描边圆按钮" use="会话头部和右栏的次要操作" spec={["size", "radius", "border", "icon"]} render={(p) => <IconButton variant="outline" icon="check_circle" label="标记已解决" {...p} />} />
-          <StateRow title="方块图标按钮" use="输入框上方工具条" spec={["size", "radius", "icon"]} render={(p) => <IconButton icon="image_arrow_up" label="添加图片或视频" {...p} />} />
-          <StateRow
-            title="小方块图标按钮"
-            use="列表行角上的开关，如置顶"
-            spec={["size", "radius", "icon"]}
-            render={(p) => <IconButton variant="ghost-sm" icon={pinned ? "keep" : "keep_off"} label={pinned ? "取消置顶" : "置顶"} aria-pressed={pinned} onClick={() => setPinned((v) => !v)} {...p} />}
-          />
-          <StateRow title="字链" use="卡片标题右侧的跳转，如「全部工单」" spec={["height", "radius", "padX", "font"]} render={(p) => <TextLink {...p}>全部工单</TextLink>} />
-          <StateRow title="底栏入口" use="深色底栏里的一级入口" dark spec={["height", "radius", "padX", "gap", "font", "icon"]} render={(p) => <NavPill icon="assignment_turned_in" {...p}>工单</NavPill>} />
-          <Row title="底栏当前入口" use="主色胶囊，后面是分组切换，可点；规格是分组选项的" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
+        <Section id="button" title="按钮" intro="所有按钮只有 S、M、L 三个高度：28、36、44，每档差 8。换档时内边距、间距、字号、圆角、图标一起换，不单独改其中一项。默认用 M。">
+          {SIZES.map(({ size, use }) => (
+            <Row key={size} title={size.toUpperCase()} use={use} spec={["height", "radius", "padX", "gap", "font", "icon"]}>
+              <Sample label="文字">
+                <ActionButton size={size} icon="room_service">
+                  认领
+                </ActionButton>
+              </Sample>
+              <Sample label="危险">
+                <ActionButton size={size} tone="destructive" icon="close">
+                  取消订单
+                </ActionButton>
+              </Sample>
+              <Sample label="描边圆">
+                <IconButton size={size} variant="outline" icon="check_circle" label="标记已解决" />
+              </Sample>
+              <Sample label="方块">
+                <IconButton size={size} icon="image_arrow_up" label="添加图片或视频" />
+              </Sample>
+              <Sample label="字链">
+                <TextLink size={size} className="mx-0">
+                  全部工单
+                </TextLink>
+              </Sample>
+            </Row>
+          ))}
+          <h3 className="border-t pt-6 pb-4 text-base font-medium">类型与状态</h3>
+          <StateRow title="主按钮" use="当前区域最主要的一步，如「认领」" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton icon="room_service" {...p}>认领</ActionButton>} />
+          <StateRow title="危险按钮" use="不可逆或会通知买家的操作" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton tone="destructive" icon="close" {...p}>取消订单</ActionButton>} />
+          <StateRow title="描边圆按钮" use="主按钮旁边的次要操作" spec={["size", "radius", "border", "icon"]} render={(p) => <IconButton variant="outline" icon="check_circle" label="标记已解决" {...p} />} />
+          <StateRow title="方块按钮" use="工具条、列表行里的操作，平时无底" spec={["size", "radius", "icon"]} render={(p) => <IconButton icon="image_arrow_up" label="添加图片或视频" {...p} />} />
+          <StateRow title="字链" use="跟着文字排，不占按钮高度，三档只换字号" spec={["height", "radius", "padX", "font"]} render={(p) => <TextLink {...p}>全部工单</TextLink>} />
+          <StateRow title="底栏入口" use="M 档的深色胶囊" dark spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <NavPill icon="assignment_turned_in" {...p}>工单</NavPill>} />
+        </Section>
+
+        <Section id="group" title="按钮组合" intro="按钮放进界面时怎么选档、怎么排。先看它在哪：列表行和胶囊里面用 S，栏头、工具条和底栏用 M，卡片里通栏的那一个用 L。">
+          <ul className="mb-8 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+            {GROUP_RULES.map(([rule, why]) => (
+              <li key={rule}>
+                <p className="text-sm font-medium">{rule}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{why}</p>
+              </li>
+            ))}
+          </ul>
+          <Row title="栏头操作 · M" use="会话头部、右栏顶部。次要操作在左用描边圆，竖线隔开，主按钮放最右" spec={["height", "gap"]}>
             <Sample>
-              <NavSegments icon="call_to_action" label="工作台" items={["待认领", "我处理中", "他人处理"]} value={group} onValueChange={setGroup} />
+              <ButtonGroup size="m">
+                <IconButton variant="outline" icon="check_circle" label="标记已解决" />
+                <IconButton variant="outline" icon="assignment" label="建工单" />
+                <IconButton variant="outline" icon="smart_toy" label="交给 AI 接待" />
+                <VDivider />
+                <ActionButton icon="room_service">认领</ActionButton>
+              </ButtonGroup>
+            </Sample>
+          </Row>
+          <Row title="工具条 · M" use="输入框上方，条高 44、按钮 36。都用无底方块，竖线分开不同用途，发送放最右" spec={["gap"]}>
+            <Sample className="w-full max-w-md">
+              <ButtonGroup size="m" tight className="h-11 w-full">
+                <IconButton icon="image_arrow_up" label="添加图片或视频" />
+                <VDivider />
+                <IconButton icon="delivery_truck_speed" label="发卡片" />
+                <VDivider />
+                <IconButton icon="confirmation_number" label="发优惠券" />
+                <IconButton icon="send" label="发送" className="ml-auto" />
+              </ButtonGroup>
+            </Sample>
+          </Row>
+          <Row title="列表行 · S" use="行角上的开关，不抢行内文字" spec={["size", "icon"]} pick="[data-sample] button">
+            <Sample className="w-full max-w-xs">
+              <div className="flex w-full items-center gap-2.5 border-b pb-3">
+                <PersonAvatar src={CONVERSATIONS[0].avatar} size="sm" />
+                <span className="t-body min-w-0 flex-1 truncate font-medium">{CONVERSATIONS[0].buyer}</span>
+                <IconButton size="s" icon={pinned ? "keep" : "keep_off"} label={pinned ? "取消置顶" : "置顶"} aria-pressed={pinned} onClick={() => setPinned((v) => !v)} />
+              </div>
+            </Sample>
+          </Row>
+          <Row title="卡片操作 · L" use="标题配 L 字链；整张卡只有一个通栏的 L 主按钮" spec={["height", "font", "icon"]} pick="[data-sample] [data-variant=default]">
+            <Sample className="w-full max-w-sm">
+              <Card className="w-full">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h4 className="t-heading">订单</h4>
+                  <TextLink size="l">全部订单</TextLink>
+                </div>
+                <ActionButton size="l" icon="receipt_long" className="mt-4 w-full">
+                  开 Invoice / Receipt
+                </ActionButton>
+              </Card>
+            </Sample>
+          </Row>
+          <Row title="底栏 · M 里嵌 S" use="入口是 M 档胶囊，当前入口里面的分组切换降到 S，上下右各留 4；规格是分组选项的，可点" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
+            <Sample>
+              <div className="flex flex-wrap items-center gap-2">
+                <NavSegments icon="call_to_action" label="工作台" items={["待认领", "我处理中", "他人处理"]} value={group} onValueChange={setGroup} />
+                <VDivider tone="inverse" />
+                <NavPill icon="assignment_turned_in">工单</NavPill>
+              </div>
             </Sample>
           </Row>
         </Section>
@@ -345,7 +437,7 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
               <Card className="w-full">
                 <div className="flex items-baseline justify-between gap-3">
                   <h4 className="t-heading">工单</h4>
-                  <TextLink>全部工单</TextLink>
+                  <TextLink size="l">全部工单</TextLink>
                 </div>
                 <p className="mt-2 text-xs">这个会话没有未结工单。</p>
               </Card>

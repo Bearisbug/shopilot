@@ -63,7 +63,7 @@ export function ConversationList({ rows, activeId, onSelect, brands }: { rows: C
                 )}
               </button>
               <IconButton
-                variant="ghost-sm"
+                size="s"
                 icon={isPinned ? "keep" : "keep_off"}
                 label={isPinned ? `取消置顶 ${row.buyer}` : `置顶 ${row.buyer}`}
                 aria-pressed={isPinned}
