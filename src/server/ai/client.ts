@@ -272,6 +272,8 @@ const STUB_CANNOT = /不支持|做不到|不能|没有这个功能|not support|c
 const STUB_PAINS: Array<[RegExp, string]> = [
   [/识别不到|认不到|连不上|not detected|tak detect/i, "compat"],
   [/不会装|怎么设置|how to (?:setup|install)/i, "setup"],
+  [/卡顿|卡住|\blag/i, "lag"],
+  [/黑屏|开不了机|black screen/i, "dead"],
   [/太暗|光线暗|too dark|gelap/i, "dark"],
   [/跟丢|loses? track/i, "lost"],
   [/杂音|听不清|noise|bising/i, "sound"],

@@ -13,7 +13,7 @@ const ISSUE_CATEGORY_NAME_MAX = 20;
 export const ISSUE_SUMMARY_MAX = 60;
 
 /** 提取提示词版本：改了提示词或输出字段就加 1；段上记写它的版本，历史重提取按它挑还没用新版提取过的段 */
-export const ISSUE_EXTRACT_VERSION = 3;
+export const ISSUE_EXTRACT_VERSION = 4;
 /** 从哪一版起段上有功能、需求、竞品；更早的段没有这些 */
 export const ISSUE_FACETS_SINCE = 2;
 /** 从哪一版起段上有痛点、买家原词、出现条件、退换原因 */
@@ -50,6 +50,8 @@ export type CompetitorLean = "us" | "them" | "none";
 export const ISSUE_PAINS = [
   { code: "compat", name: "电脑或软件认不到" },
   { code: "setup", name: "不会装、不会设" },
+  { code: "lag", name: "画面卡住、有延迟" },
+  { code: "dead", name: "黑屏、开不了机" },
   { code: "dark", name: "光线暗，画面糊" },
   { code: "lost", name: "跟丢人、跟错人" },
   { code: "sound", name: "有杂音，听不清" },

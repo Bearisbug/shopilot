@@ -4923,7 +4923,7 @@ Agent 运行视图（`API-KB-039`）：
 - **API-VOC-022** 管理员维护功能清单。改名后已提取的段按功能编号显示新名字，删除后这些段的提及算清单外
   - 某个在用类目没有功能时，读取或提取前按类目名匹配预置组补齐。把一个类目删空会重新放回预置
   - 错误：403 /errors/forbidden、404 /errors/not-found、409 /errors/duplicate、422 /errors/validation
-- 第 3 版提取输出另有 `pains[]`、`words[]`、`conditions[]`、`return_reason`，上限分别为 3、3、4、1 项，写库前按买家消息原文核对。更早版本的段没有这几项，读取时按没有数据处理
+- 第 3 版起提取输出另有 `pains[]`、`words[]`、`conditions[]`、`return_reason`，上限分别为 3、3、4、1 项，写库前按买家消息原文核对。更早版本的段没有这几项，读取时按没有数据处理。第 4 版的痛点加「画面卡住、有延迟」「黑屏、开不了机」两类
 - 提取输出 JSON 增加 `subcategory`、`appeal`、`features[]`、`needs[]`、`competitors[]`，上限分别为 6、3、3 项
   - 需求的 `verdict` 为 `cannot` 时还要 `basis` 为 `agent`、`qa` 或 `profile`，否则按 `unknown` 写库
   - 提示词带买家在问的产品（商品卡、订单商品、买家文字，最多 3 个）填了的档案：参数、不能说的话与应该怎么说、卖点；写明档案没写到的不算做不到
