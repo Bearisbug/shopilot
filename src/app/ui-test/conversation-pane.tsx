@@ -146,7 +146,8 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
       </div>
 
       <div ref={scroller} className="scroll-y min-h-0 flex-1">
-        <ol aria-label="消息" className="mx-auto flex max-w-166 flex-col gap-4 px-4 pt-2 pb-6">
+        {/* 气泡区跟着栏宽走，两侧留白取栏宽的 8%、最多 60px（设计稿 1512 宽时正好 60） */}
+        <ol aria-label="消息" className="flex flex-col gap-4 px-[min(60px,8%)] pt-2 pb-6">
           {conv.messages.map((m) => (
             <li key={m.id}>
               <MessageItem m={m} />
