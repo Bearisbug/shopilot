@@ -3,7 +3,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { VOC_FACET_BASELINE_WEEKS, type VocFacets, type VocMonthlyFacets, type VocSubBreakdown } from "@/contracts/voc-facets";
 import { VOC_REPORT_FACETS, productsOf, vocDays, type VocFeatureGroup, type VocQuery, type VocRival, type VocShareView, type VocSubcategoryQuery, type VocWant } from "@/contracts/voc";
-import { ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
+import { ISSUE_DETAILS_SINCE, ISSUE_FACETS_SINCE, type IssueFacets } from "@/contracts/issues";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema } from "@/server/db/client";
 import { validation } from "@/server/http/problem";
@@ -28,10 +28,10 @@ export async function facetSegments(scope: VocScope, p: Periods, f: VocFilter, l
     const rows = await db().select({ id: G.id, appeal: G.issueAppeal, facets: G.issueFacets, version: G.issueExtractVersion }).from(G).where(inArray(G.id, ids));
     for (const r of rows) extra.set(r.id, r);
   }
-  const toSeg = (s: Labeled): FacetSeg & { legacy: boolean } => {
+  const toSeg = (s: Labeled): FacetSeg & { legacy: boolean; detailed: boolean } => {
     const e = extra.get(s.id);
-    const legacy = !e?.version || e.version < ISSUE_EXTRACT_VERSION;
-    return { id: s.id, day: s.day, productId: s.productId, categoryId: s.categoryId, subcategoryId: s.subcategoryId, platform: s.platform, market: s.market, appeal: e?.appeal ?? null, facets: e?.facets ?? null, legacy };
+    const legacy = !e?.version || e.version < ISSUE_FACETS_SINCE;
+    return { id: s.id, day: s.day, productId: s.productId, categoryId: s.categoryId, subcategoryId: s.subcategoryId, platform: s.platform, market: s.market, appeal: e?.appeal ?? null, facets: e?.facets ?? null, legacy, detailed: (e?.version ?? 0) >= ISSUE_DETAILS_SINCE };
   };
   const within = (r: { from: string; to: string }) => kept.filter((s) => s.day >= r.from && s.day <= r.to).map(toSeg);
   return { cur: within(p.cur), prev: within(p.prev), base: within(p.base) };

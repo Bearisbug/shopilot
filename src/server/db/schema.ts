@@ -2194,6 +2194,7 @@ export const vocSceneSay = pgTable(
  * 历史重提取：按商户、时间段把旧版提取的段用新提示词重提。每批推进游标并记数，停了从游标接着跑；
  * 只挑 issue_extract_version 不是当前版本的段，所以重跑、并发补扫都不会重复处理
  */
+export type ReextractBudget = { maxCost: number; miss: number; hit: number; out: number };
 export const issueReextractRun = pgTable(
   "issue_reextract_run",
   {
@@ -2207,6 +2208,16 @@ export const issueReextractRun = pgTable(
     done: integer("done").notNull().default(0),
     failed: integer("failed").notNull().default(0),
     noBuyer: integer("no_buyer").notNull().default(0),
+    /** 累计用量：接口返回的 token；接口没返回用量的那几次按字数估 */
+    inputTokens: integer("input_tokens").notNull().default(0),
+    cacheHitTokens: integer("cache_hit_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    /** 处理满几段就停（先跑一小批看质量）；为空跑到底 */
+    stopAfter: integer("stop_after"),
+    /** 费用上限与单价（元 / 百万 token）；到上限就停 */
+    budget: jsonb("budget").$type<ReextractBudget>(),
+    /** 连从没提取过的段一起跑 */
+    includeNew: boolean("include_new").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     finishedAt: ts("finished_at"),

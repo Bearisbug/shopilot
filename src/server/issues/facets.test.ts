@@ -8,7 +8,8 @@ import { VOC_NO_PRODUCT } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
 import { can, permissionsFor } from "@/lib/permissions";
 import { effectiveLabels, normalizeCorrection } from "@/server/voc/calc";
-import { parseExtraction, prompt, type PromptContext } from "./extract";
+import { parseExtraction, prompt, type extractIssue as ExtractIssue, type PromptContext } from "./extract";
+import { conditionOf, verbatim } from "./verbatim";
 import { appealRows, competitorRows, featureRows, needRows, subBreakdown, type Catalog, type FacetSeg } from "./facets-calc";
 
 const CATS: IssueCategory[] = [
@@ -113,6 +114,43 @@ describe("提取输出解析", () => {
   });
 });
 
+describe("痛点、买家原词、出现条件、退换原因", () => {
+  const SAID = ["my Macbook  Air tak detect camera ni", "using USB hub, firmware 2.2.0", "I want refund, too dark at night", "call me 0123456789"];
+  const read = (o: Record<string, unknown>, said = SAID) => parseExtraction(JSON.stringify({ summary: "x", category: "其他", ...o }), CTX, said);
+  it("只存买家消息里逐字找得到的原话，按消息里的写法存；改写的、译文、半个词、带号码的都丢掉", () => {
+    expect(verbatim("macbook air TAK detect", SAID, 200)).toBe("Macbook Air tak detect");
+    for (const bad of ["Macbook Air cannot detect", "电脑认不到摄像头", "detect cam", "call me 0123456789", ""]) expect(verbatim(bad, SAID, 200)).toBeNull();
+    expect(verbatim("too dark at night", SAID, 5)).toBeNull();
+  });
+  it("四项各自核对：代码不在清单里、抄不出原话的整项丢掉，同一项只留一个", () => {
+    const r = read({
+      pains: [{ code: "compat", quote: "tak detect camera" }, { code: "compat", quote: "too dark" }, { code: "dark", quote: "画面很暗" }, { code: "price", quote: "too dark" }],
+      words: [{ text: "at night", zh: "晚上" }, { text: "AT NIGHT" }, { text: "for livestream" }],
+      conditions: [{ kind: "system", quote: "Macbook Air" }, { kind: "firmware", quote: "firmware 2.2.0" }, { kind: "connection", quote: "USB hub" }, { kind: "system", quote: "camera" }, { kind: "lens", quote: "camera" }],
+      return_reason: { code: "mismatch", quote: "too dark at night" },
+    });
+    expect(r.pains).toEqual([{ code: "compat", quote: "tak detect camera" }]);
+    expect(r.words).toEqual([{ text: "at night", zh: "晚上" }]);
+    expect(r.conditions.map((c) => c.name)).toEqual(["Mac", "固件 2.2.0", "扩展坞或转接头"]);
+    expect(r.returnReason).toEqual({ code: "mismatch", quote: "too dark at night" });
+  });
+  it("没给、给错类型或没有买家原文时一律留空", () => {
+    const none = { pains: [], words: [], conditions: [], returnReason: null };
+    expect(read({})).toMatchObject(none);
+    expect(read({ pains: "compat", words: [null], conditions: {}, return_reason: "broken" })).toMatchObject(none);
+    expect(read({ pains: [{ code: "compat", quote: "tak detect" }], return_reason: { code: "broken", quote: null } }, [])).toMatchObject(none);
+  });
+  it("系统、固件、连接方式按原话归成固定写法，认不出的不算", () => {
+    expect([conditionOf("system", "Windows 11"), conditionOf("system", "iPad"), conditionOf("connection", "bluetooth"), conditionOf("connection", "Type-C")].map((x) => x?.name)).toEqual(["Windows", "iPhone、iPad", "蓝牙", "USB 直连"]);
+    expect([conditionOf("system", "laptop"), conditionOf("firmware", "latest firmware"), conditionOf("other", "Mac")]).toEqual([null, null, null]);
+  });
+  it("新增的固定说明排在已有需求之前，相同开头能命中缓存", () => {
+    const p = prompt(CTX);
+    expect(p).toContain("痛点：compat=电脑或软件认不到");
+    expect(p.indexOf("return_reason：")).toBeLessThan(p.indexOf("已有需求："));
+  });
+});
+
 describe("二级纠错的标签合并", () => {
   const auto = { categoryId: "c-tech", productId: null, subcategoryId: "s-conn" };
   it("只改二级记二级；改回原样等于撤销", () => {
@@ -195,7 +233,7 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
   const { vocCellSubcategories, vocFacets, vocMonthlyFacets, vocShareFacets, vocTopicFacets } = await import("./facets");
   const { listVocMonthly, monthlyMerchant, monthlyView, vocMonthlyReport } = await import("@/server/voc/monthly");
   const { createVocShare, publicVocShare } = await import("@/server/voc/shares");
-  const { createReextractRun, reextractBatch, resumeReextractRun, stopReextractRun, countPending } = await import("./reextract");
+  const { createReextractRun, reextractBatch, resumeReextractRun, stopReextractRun, countPending, costOf, haltOf } = await import("./reextract");
   const { loadSegments, saveVocCorrection, vocSegment } = await import("@/server/voc/service");
   const { listIssueCategories } = await import("./categories");
   const { dayIn, daySpan, plusDays, resolveRange } = await import("@/server/voc/date-period");
@@ -436,5 +474,62 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
     const again = await createReextractRun({ merchantId, ...range, queue: false });
     expect(await reextractBatch(again.id, { perSecond: 1000, extract: fake })).toBe("done");
     expect(calls).toHaveLength(2);
+  });
+
+  it("历史重提取：没有版本号、1 版、2 版的都纳入，从没提取过的默认不纳入", async () => {
+    const range = { from: ago(48), to: now };
+    const ids = [seg.ask, seg.rival, seg.refund];
+    const set = (id: string, v: number | null, at: Date | null = now) => db().update(schema.segment).set({ issueExtractVersion: v, issueExtractedAt: at }).where(eq(schema.segment.id, id));
+    await Promise.all(ids.map((id, i) => set(id, [null, 1, 2][i])));
+    const scope = { merchantId, fromAt: range.from, toAt: range.to };
+    expect(await countPending(scope)).toBe(3);
+    await set(seg.ask, null, null);
+    expect(await countPending(scope)).toBe(2);
+    expect(await countPending({ ...scope, includeNew: true })).toBe(3);
+    await Promise.all(ids.map((id) => set(id, ISSUE_EXTRACT_VERSION)));
+  });
+
+  it("历史重提取：跑满 limit 就停，接着跑从下一段开始；用量累计，再跑一段可能超过费用上限时停", async () => {
+    const range = { from: ago(48), to: now };
+    const ids = [seg.ask, seg.rival, seg.refund];
+    await db().update(schema.segment).set({ issueExtractVersion: 1, issueExtractedAt: now }).where(inArray(schema.segment.id, ids));
+    const calls: string[] = [];
+    // 单价 1 元 / 百万：每段 10,000 输入（4,000 命中不计价）+ 1,000 输出 = 0.007 元；预留 0.0071 元
+    const price = { miss: 1, hit: 0, out: 1 };
+    const fake: typeof ExtractIssue = async (id, _now, onCall) => {
+      calls.push(id);
+      onCall?.([], { inputTokens: 10_000, cacheHitTokens: 4_000, outputTokens: 1_000 });
+      await db().update(schema.segment).set({ issueExtractVersion: ISSUE_EXTRACT_VERSION }).where(eq(schema.segment.id, id));
+      return "done";
+    };
+    const opts = { perSecond: 1000, extract: fake };
+    const rowOf = async (id: string) => (await db().select().from(schema.issueReextractRun).where(eq(schema.issueReextractRun.id, id)))[0];
+    const run = await createReextractRun({ merchantId, ...range, queue: false, limit: 1, budget: { ...price, maxCost: 0.015 } });
+    expect(await reextractBatch(run.id, opts)).toBe("stopped");
+    expect(calls).toHaveLength(1);
+    expect(haltOf(await rowOf(run.id))).toBe("limit");
+    await resumeReextractRun(run.id, { queue: false });
+    expect(await reextractBatch(run.id, opts)).toBe("stopped");
+    const spent = await rowOf(run.id);
+    expect(spent).toMatchObject({ status: "stopped", done: 2, inputTokens: 20_000, cacheHitTokens: 8_000, outputTokens: 2_000 });
+    expect(haltOf(spent)).toBe("budget");
+    expect(costOf(spent, spent.budget!)).toBeCloseTo(0.014);
+    // 上限没提高时接着跑也不再调模型；提高后做完剩下的
+    await resumeReextractRun(run.id, { queue: false });
+    expect(await reextractBatch(run.id, opts)).toBe("stopped");
+    expect(calls).toHaveLength(2);
+    await resumeReextractRun(run.id, { queue: false, budget: { ...price, maxCost: 1 } });
+    expect(await reextractBatch(run.id, opts)).toBe("done");
+    expect(new Set(calls)).toEqual(new Set(ids));
+  });
+
+  it("历史重提取：接口没返回用量的那次按字数估，不当成没花钱", async () => {
+    await db().update(schema.segment).set({ issueExtractVersion: 1, issueExtractedAt: now }).where(eq(schema.segment.id, seg.ask));
+    const run = await createReextractRun({ merchantId, from: ago(48), to: now, queue: false, budget: { miss: 1, hit: 1, out: 1, maxCost: 1 } });
+    const fail: typeof ExtractIssue = async (_id, _now, onCall) => (onCall?.([{ role: "user", content: "买家消息".repeat(100) }], null), "failed");
+    expect(await reextractBatch(run.id, { perSecond: 1000, extract: fail })).toBe("done");
+    const [r] = await db().select().from(schema.issueReextractRun).where(eq(schema.issueReextractRun.id, run.id));
+    expect(r).toMatchObject({ failed: 1, inputTokens: 240, outputTokens: 1100 });
+    await db().update(schema.segment).set({ issueExtractVersion: ISSUE_EXTRACT_VERSION }).where(eq(schema.segment.id, seg.ask));
   });
 });

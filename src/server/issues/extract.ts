@@ -9,6 +9,8 @@ import {
   ISSUE_APPEAL_CODES,
   ISSUE_EXTRACT_VERSION,
   ISSUE_OTHER,
+  ISSUE_PAINS,
+  ISSUE_RETURN_REASONS,
   ISSUE_SUMMARY_MAX,
   type CompetitorLean,
   type FeatureAttitude,
@@ -19,7 +21,7 @@ import {
   type NeedVerdict,
 } from "@/contracts/issues";
 import { VOC_FACET_LIMITS } from "@/contracts/voc-facets";
-import { chat, parseJson, type ChatMessage } from "@/server/ai/client";
+import { chat, parseJson, type AiUsage, type ChatMessage } from "@/server/ai/client";
 import { db, schema } from "@/server/db/client";
 import { transcript } from "@/server/feishu/content";
 import { keywordTerms } from "@/server/knowledge/retrieve";
@@ -27,6 +29,7 @@ import { identifyProducts } from "@/server/products/dictionary";
 import { productsPayload } from "@/server/products/profile";
 import { getRecentCorrectionsForPrompt, type VocPromptCorrection } from "@/server/voc/corrections";
 import { categoriesOf, otherCategoryId } from "./categories";
+import { conditionOf, verbatim } from "./verbatim";
 import { facetKey, featuresOf, recentCompetitors, recentNeeds, resolveCompetitors, resolveNeeds, subcategoriesOf, type FeatureRef } from "./catalog";
 
 const G = schema.segment;
@@ -48,10 +51,12 @@ const PROMPT_QA = 3;
 /** 问答参考：买家原话切出的关键词最多取几个，一条问答至少命中几个才算相关 */
 const QA_TERMS = 16;
 const QA_MIN_HITS = 2;
-/** 模型输出上限：总结、类别之外还有功能、需求、竞品与原话 */
-const MAX_TOKENS = 700;
+/** 模型输出上限：总结、类别之外还有功能、需求、竞品、痛点、出现条件与原话 */
+const MAX_TOKENS = 1100;
 const NAME_MAX = 40;
 const QUOTE_MAX = 200;
+/** 买家原词最多几个字：要的是短语，不是整句 */
+const WORD_MAX = 40;
 
 const squash = (s: string) => s.replace(/[\s（）()、，,]/g, "");
 
@@ -89,7 +94,7 @@ export type ParsedExtraction = {
   features: IssueFacets["features"];
   needs: Array<{ name: string; verdict: NeedVerdict; quote: string | null; quoteZh: string | null }>;
   competitors: Array<{ name: string; aspects: string[]; lean: CompetitorLean; quote: string | null; quoteZh: string | null }>;
-};
+} & Required<Pick<IssueFacets, "pains" | "words" | "conditions" | "returnReason">>;
 
 const str = (v: unknown, max: number) => {
   const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
@@ -101,9 +106,9 @@ const oneOf = <T extends string>(v: unknown, xs: readonly T[], fallback: T): T =
 /**
  * 完整输出 → 写库的结果。二级只认所选一级下的；诉求不在清单里记 other；功能名按清单（忽略空白、标点、大小写）认，认不出记清单外；
  * 需求的 verdict 只有在 basis 是 agent（客服在会话里明确说了）、qa（问答库写了）或 profile（产品档案写了）时才算 cannot，否则一律 unknown（买家问有没有）；
- * 各项超过上限的截掉，同名的只留第一个
+ * 各项超过上限的截掉，同名的只留第一个。痛点、买家原词、出现条件、退换原因的原话必须在 buyerTexts（买家消息原文）里逐字找得到，找不到的整项丢掉
  */
-export function parseExtraction(content: string, ctx: PromptContext): ParsedExtraction {
+export function parseExtraction(content: string, ctx: PromptContext, buyerTexts: string[] = []): ParsedExtraction {
   const base = parseIssue(content, ctx.categories);
   const j = parseJson(content);
   const subName = str(j.subcategory, NAME_MAX);
@@ -131,6 +136,24 @@ export function parseExtraction(content: string, ctx: PromptContext): ParsedExtr
     const aspects = (Array.isArray(c.aspects) ? c.aspects : []).map((a) => str(a, 10)).filter((a): a is string => !!a).slice(0, 3);
     return [{ name, aspects, lean: oneOf<CompetitorLean>(c.lean, ["us", "them", "none"], "none"), quote: str(c.quote, QUOTE_MAX), quoteZh: str(c.quote_zh, QUOTE_MAX) }];
   });
+  const said = (v: unknown, max = QUOTE_MAX) => (typeof v === "string" ? verbatim(v, buyerTexts, max) : null);
+  const pains = list(j.pains).flatMap((p) => {
+    const code = ISSUE_PAINS.find((x) => x.code === p.code)?.code;
+    const quote = said(p.quote);
+    return code && quote && once(`p:${code}`) ? [{ code, quote }] : [];
+  });
+  const words = list(j.words).flatMap((w) => {
+    const text = said(w.text, WORD_MAX);
+    return text && once(`w:${text.toLowerCase()}`) ? [{ text, zh: str(w.zh, QUOTE_MAX) }] : [];
+  });
+  const conditions = list(j.conditions).flatMap((c) => {
+    const quote = said(c.quote);
+    const hit = quote && conditionOf(c.kind, quote);
+    return hit && once(`d:${hit.kind}:${hit.name}`) ? [{ ...hit, quote }] : [];
+  });
+  const why = j.return_reason && typeof j.return_reason === "object" ? (j.return_reason as Record<string, unknown>) : null;
+  const reason = ISSUE_RETURN_REASONS.find((x) => x.code === why?.code)?.code;
+  const reasonQuote = said(why?.quote);
   return {
     ...base,
     subcategoryId: sub?.id ?? null,
@@ -138,6 +161,10 @@ export function parseExtraction(content: string, ctx: PromptContext): ParsedExtr
     features: features.slice(0, VOC_FACET_LIMITS.features),
     needs: needs.slice(0, VOC_FACET_LIMITS.needs),
     competitors: competitors.slice(0, VOC_FACET_LIMITS.competitors),
+    pains: pains.slice(0, VOC_FACET_LIMITS.pains),
+    words: words.slice(0, VOC_FACET_LIMITS.words),
+    conditions: conditions.slice(0, VOC_FACET_LIMITS.conditions),
+    returnReason: reason && reasonQuote ? { code: reason, quote: reasonQuote } : null,
   };
 }
 
@@ -147,7 +174,7 @@ export function prompt(ctx: PromptContext): string {
   const featureCats = [...new Set(ctx.features.map((f) => f.category))];
   const lines = [
     "你是电商客服数据分析助手。阅读一段买家与店铺的对话，找出买家这次来咨询的主要问题，并按下面的清单打标。",
-    '只输出 JSON：{"summary": "…", "category": "…", "subcategory": "…或 null", "appeal": "…", "features": [{"name": "…", "attitude": "ask|praise|complain"}], "needs": [{"name": "…", "verdict": "cannot|unknown", "basis": "agent|qa|profile|none", "quote": "…", "quote_zh": "…或 null"}], "competitors": [{"name": "…", "aspects": ["…"], "lean": "us|them|none", "quote": "…", "quote_zh": "…或 null"}]}。',
+    '只输出 JSON：{"summary": "…", "category": "…", "subcategory": "…或 null", "appeal": "…", "features": [{"name": "…", "attitude": "ask|praise|complain"}], "needs": [{"name": "…", "verdict": "cannot|unknown", "basis": "agent|qa|profile|none", "quote": "…", "quote_zh": "…或 null"}], "competitors": [{"name": "…", "aspects": ["…"], "lean": "us|them|none", "quote": "…", "quote_zh": "…或 null"}], "pains": [{"code": "…", "quote": "…"}], "words": [{"text": "…", "zh": "…或 null"}], "conditions": [{"kind": "system|firmware|connection", "quote": "…"}], "return_reason": {"code": "…", "quote": "…"} 或 null}。',
     "summary：一句简体中文，不超过 40 个字，写买家想要什么或遇到了什么问题，例如「买家询问 Tiny 3 是否有现货」；不写买家姓名、订单号、电话、地址。",
     `category：从下面的类别里选一个最贴切的，原样照抄类别名；都不贴切时选「${ISSUE_OTHER}」。`,
     `类别：${ctx.categories.map((c) => c.name).join("、")}`,
@@ -160,6 +187,12 @@ export function prompt(ctx: PromptContext): string {
     "needs：买家想要、但不确定产品有没有的功能或用法（如「能不能竖屏直播」），最多 3 个，没有就是空数组。name 是一个简短的中文需求名；和下面已有需求是同一件事时原样照抄已有的名字。",
     "verdict 填 cannot 只限三种依据：客服或 AI 在对话里明确说做不到（basis 填 agent），下面的问答参考写了不支持（basis 填 qa），或下面的产品档案（参数、不能说的话）写明没有这个功能或做不到（basis 填 profile）；档案里没写到的不算做不到，其余拿不准的一律填 unknown，basis 填 none。",
     "quote：买家说这件事的原话（保留原文语言，去掉姓名、电话、订单号）；quote_zh：原话不是中文时的中文翻译，是中文时填 null。",
+    "pains：买家说自己遇到了、或担心会遇到的麻烦，从下面选代码，最多 3 个；只是问规格、问价格不算，没说就是空数组。",
+    `痛点：${ISSUE_PAINS.map((p) => `${p.code}=${p.name}`).join("、")}`,
+    "words：买家说自己拿它做什么、想要什么效果时用的短语（如「live seorang diri」「no cameraman」），最多 3 个，每个不超过 6 个词或 20 个字；zh 是中文翻译，原文是中文时填 null。问价、问物流、客套话不算，没有就是空数组。",
+    "conditions：出问题时买家提到的电脑或手机系统（system）、带版本号的固件（firmware）、连接方式（connection），最多 4 个；quote 只抄那几个字，如「Windows 11」「firmware 2.2.0」「usb hub」。只是下单前问兼不兼容不算，没说就是空数组。",
+    `return_reason：买家要退款或换货，并且自己说了为什么时填，code 从下面选；没要退换、没说原因或对不上时填 null。退换原因：${ISSUE_RETURN_REASONS.map((r) => `${r.code}=${r.name}`).join("、")}`,
+    "这四项的 quote、text 只能从买家消息的原文里逐字抄一段（保留原文语言，不抄译文、不改写、不拼接），抄不出来就不填这一项；买家没说的不猜。",
     ...(ctx.needs.length ? [`已有需求：${ctx.needs.map((n) => n.name).join("、")}`] : []),
     "competitors：买家明确说出名字、拿来和我们的产品比的竞品，最多 3 个，没说出竞品名就是空数组。name 写品牌加型号；和下面已有竞品是同一个时原样照抄。aspects 是比的方面（如画质、价格），每个不超过 6 个字；lean：买家觉得我们好填 us，觉得对方好填 them，没说倾向填 none。quote、quote_zh 同 needs。",
     ...(ctx.competitors.length ? [`已有竞品：${ctx.competitors.map((c) => c.name).join("、")}`] : []),
@@ -223,7 +256,7 @@ async function profileReference(merchantId: string, shopId: string, buyerExterna
 export async function buildExtraction(segmentId: string): Promise<
   | { kind: "missing" }
   | { kind: "no_buyer"; merchantId: string }
-  | { kind: "ok"; merchantId: string; messages: ChatMessage[]; text: string; ctx: PromptContext }
+  | { kind: "ok"; merchantId: string; messages: ChatMessage[]; text: string; ctx: PromptContext; /** 买家文字消息的原文（不含译文），核对原话用 */ buyerTexts: string[] }
 > {
   const [row] = await db()
     .select({ seg: G, shopId: schema.conversation.shopId, buyerExternalId: schema.conversation.buyerExternalId })
@@ -262,6 +295,7 @@ export async function buildExtraction(segmentId: string): Promise<
     merchantId: seg.merchantId,
     text,
     ctx,
+    buyerTexts: recent.slice(-TRANSCRIPT_MESSAGES).flatMap((m) => (m.senderRole === "buyer" && m.type === "text" && m.text ? [m.text] : [])),
     messages: [
       { role: "system", content: prompt(ctx) },
       { role: "user", content: text },
@@ -271,8 +305,8 @@ export async function buildExtraction(segmentId: string): Promise<
 
 export type ExtractResult = "done" | "no_buyer" | "failed";
 
-/** 提取一个会话段的问题；AI 超时、出错或输出不合规时不写库，留给下一轮 */
-export async function extractIssue(segmentId: string, now = new Date()): Promise<ExtractResult> {
+/** 提取一个会话段的问题；AI 超时、出错或输出不合规时不写库，留给下一轮。onCall 在每次调模型后收到发出的内容与接口返回的用量（没返回时为 null） */
+export async function extractIssue(segmentId: string, now = new Date(), onCall?: (messages: ChatMessage[], usage: AiUsage | null) => void): Promise<ExtractResult> {
   const built = await buildExtraction(segmentId);
   if (built.kind === "missing") return "failed";
   if (built.kind === "no_buyer") {
@@ -282,14 +316,20 @@ export async function extractIssue(segmentId: string, now = new Date()): Promise
       .where(eq(G.id, segmentId));
     return "no_buyer";
   }
+  let usage: AiUsage | null = null;
   try {
     const res = await chat("issue", built.messages, { json: true, maxTokens: MAX_TOKENS, stubHint: built.text });
-    const p = parseExtraction(res.content, built.ctx);
+    usage = res.usage ?? null;
+    const p = parseExtraction(res.content, built.ctx, built.buyerTexts);
     const [needIds, competitorIds] = await Promise.all([resolveNeeds(built.merchantId, p.needs.map((n) => n.name), now), resolveCompetitors(built.merchantId, p.competitors.map((c) => c.name), now)]);
     const facets: IssueFacets = {
       features: p.features,
       needs: p.needs.flatMap((n) => (needIds.has(n.name) ? [{ id: needIds.get(n.name)!, verdict: n.verdict, quote: n.quote, quoteZh: n.quoteZh }] : [])),
       competitors: p.competitors.flatMap((c) => (competitorIds.has(c.name) ? [{ id: competitorIds.get(c.name)!, aspects: c.aspects, lean: c.lean, quote: c.quote, quoteZh: c.quoteZh }] : [])),
+      pains: p.pains,
+      words: p.words,
+      conditions: p.conditions,
+      returnReason: p.returnReason,
     };
     await db()
       .update(G)
@@ -299,6 +339,8 @@ export async function extractIssue(segmentId: string, now = new Date()): Promise
   } catch (err) {
     console.warn(JSON.stringify({ t: new Date().toISOString(), level: "warn", msg: "issue extract failed", segmentId, err: err instanceof Error ? err.message : String(err) }));
     return "failed";
+  } finally {
+    onCall?.(built.messages, usage);
   }
 }
 

@@ -11,7 +11,7 @@ export const VOC_NEED_SMALL = 5;
 /** 二级拆分、客户诉求和前几周平均比 */
 export const VOC_FACET_BASELINE_WEEKS = 4;
 /** 一段里最多记几个功能、需求、竞品 */
-export const VOC_FACET_LIMITS = { features: 6, needs: 3, competitors: 3 } as const;
+export const VOC_FACET_LIMITS = { features: 6, needs: 3, competitors: 3, pains: 3, words: 3, conditions: 4 } as const;
 const NAME_MAX = 20;
 
 /** 抱怨「在涨」：比前一段涨一半以上，且至少 max(3, 1.5 × 周数) 次 */

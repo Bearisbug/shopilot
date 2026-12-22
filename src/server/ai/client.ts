@@ -268,13 +268,37 @@ const STUB_APPEAL_RULES: Array<[RegExp, string]> = [
 ];
 const STUB_NEED = /能不能|可不可以|可以.{0,12}吗|支持.{0,12}吗|can it|does it support|is it possible/i;
 const STUB_CANNOT = /不支持|做不到|不能|没有这个功能|not support|cannot|can't/i;
+/** 替身的痛点、退换原因、出现条件与买家原词：原话取整行或匹配到的几个字 */
+const STUB_PAINS: Array<[RegExp, string]> = [
+  [/识别不到|认不到|连不上|not detected|tak detect/i, "compat"],
+  [/不会装|怎么设置|how to (?:setup|install)/i, "setup"],
+  [/太暗|光线暗|too dark|gelap/i, "dark"],
+  [/跟丢|loses? track/i, "lost"],
+  [/杂音|听不清|noise|bising/i, "sound"],
+  [/没电|battery/i, "battery"],
+  [/竖屏|vertical/i, "frame"],
+];
+const STUB_REASONS: Array<[RegExp, string]> = [
+  [/识别不到|认不到|连不上|用不了|not working|not detected/i, "broken"],
+  [/少了|缺件|到货就坏|damaged/i, "damaged"],
+  [/和描述|not as described/i, "mismatch"],
+  [/太久|too long/i, "late"],
+  [/买错|wrong model/i, "wrong"],
+  [/不想要|changed? my mind/i, "regret"],
+];
+const STUB_CONDITIONS: Array<[RegExp, string]> = [
+  [/windows ?\d*|macbook|mac\b|iphone|android|安卓/i, "system"],
+  [/固件 ?\d[\d.]*|firmware v?\d[\d.]*/i, "firmware"],
+  [/usb hub|扩展坞|转接头|bluetooth|蓝牙|wi-?fi|hdmi/i, "connection"],
+];
+const STUB_WORD = /拿来[^，。！？\s]{2,12}|for my [a-z]+(?: [a-z]+)?|no cameraman|live seorang diri/i;
 const STUB_COMPETITOR = /(?:比|跟|和|vs\.?|than|compared (?:to|with))\s*([A-Z][A-Za-z0-9]*(?:\s+[A-Z0-9][A-Za-z0-9]*)?)/;
 
 /**
  * 替身问题提取：按关键词归到默认类别（类别表里没有就归「其他」），总结取买家第一句；
  * 所选类别列了二级且对话里出现某个二级名时取它；功能取买家原话里出现的清单名（有抱怨词记抱怨、有夸奖词记夸、否则记问）；
  * 买家问「能不能 / 支持…吗」记一条需求（名字取那句话去掉标点后的前 20 字），客服说了做不到才记 cannot；
- * 买家说「比 / 跟 / than + 大写开头的名字」记一个竞品。清单都从系统提示词里按「类别：」「二级：」「功能清单：」各行读
+ * 买家说「比 / 跟 / than + 大写开头的名字」记一个竞品；痛点、退换原因、出现条件、买家原词按关键词认。清单都从系统提示词里按「类别：」「二级：」「功能清单：」各行读
  */
 function stubIssue(system: string, transcript: string): string {
   const lines = transcript.split("\n");
@@ -308,6 +332,13 @@ function stubIssue(system: string, transcript: string): string {
         },
       ]
     : [];
+  const originals = buyerLines.map((l) => l.replace(/（译文：.*$/, "").trim());
+  const lineOf = (re: RegExp) => originals.find((l) => re.test(l));
+  const pains = STUB_PAINS.flatMap(([re, code]) => (lineOf(re) ? [{ code, quote: lineOf(re) }] : []));
+  const conditions = STUB_CONDITIONS.flatMap(([re, kind]) => originals.flatMap((l) => l.match(re)?.[0] ?? []).slice(0, 1).map((quote) => ({ kind, quote })));
+  const word = originals.map((l) => l.match(STUB_WORD)?.[0]).find(Boolean);
+  const wantsBack = /退款|退货|换货|refund|return|exchange/i.test(buyer);
+  const reason = wantsBack ? STUB_REASONS.find(([re]) => lineOf(re)) : undefined;
   return JSON.stringify({
     summary: `买家咨询：${firstBuyer.slice(0, 30) || "（无文字）"}`,
     category,
@@ -316,6 +347,10 @@ function stubIssue(system: string, transcript: string): string {
     features,
     needs,
     competitors,
+    pains,
+    words: word ? [{ text: word, zh: zh(word) }] : [],
+    conditions,
+    return_reason: reason ? { code: reason[1], quote: lineOf(reason[0]) } : null,
   });
 }
 

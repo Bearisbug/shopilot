@@ -8,7 +8,7 @@
 // 突增：按全部产品判（不受产品、类别、团队筛选），类别整体与类别 × 产品同 rates.ts judgeSpikes；类别整体没突增时再逐个市场判（mcell），
 // 让「泰国站的物流查询」这类只在一个市场升的问题也能被看到。持续偏高见 §6.4。
 import { and, eq, gte, inArray, isNotNull, lt, min, or, isNull, sql } from "drizzle-orm";
-import { ISSUE_APPEALS, ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
+import { ISSUE_APPEALS, ISSUE_FACETS_SINCE, type IssueFacets } from "@/contracts/issues";
 import { VOC_NO_PRODUCT, VOC_SHARE_DELTA_PP, VOC_SPIKE, inProducts, ofName, productsOf, vocSpikeKey, type VocQuery, type VocSpike, type VocTeam, type VocTrendPoint, type VocWeek } from "@/contracts/voc";
 import { VOC_FEATURE_SMALL, VOC_NEED_SMALL } from "@/contracts/voc-facets";
 import { VOC_CONCERNS, VOC_SCENES, VOC_SCENE_MIN, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
@@ -365,7 +365,7 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
     const out = new Map<string, { facets: IssueFacets | null; legacy: boolean }>();
     for (let i = 0; i < ids.length; i += 1000) {
       const rows = await db().select({ id: G.id, facets: G.issueFacets, version: G.issueExtractVersion }).from(G).where(inArray(G.id, ids.slice(i, i + 1000)));
-      for (const r of rows) out.set(r.id, { facets: r.facets, legacy: !r.version || r.version < ISSUE_EXTRACT_VERSION });
+      for (const r of rows) out.set(r.id, { facets: r.facets, legacy: !r.version || r.version < ISSUE_FACETS_SINCE });
     }
     facets = out;
     return out;
