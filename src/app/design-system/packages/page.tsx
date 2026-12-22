@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Metadata } from "next";
-import Link from "next/link";
 import "@/components/ds/theme.css";
 import pkg from "../../../../package.json";
+import { DocShell } from "../shell";
 import { GROUPS, NOTES } from "./notes";
 
 // npm 包清单：名单直接读 package.json，装了新包重新部署就会出现；免登录页面，不写版本号
@@ -54,28 +54,16 @@ export default async function PackagesPage() {
     all.filter((p) => !Object.hasOwn(NOTES, p.name)).map(async (p) => ({ ...p, text: (await ownDescription(p.name)) || "还没写说明" })),
   );
   return (
-    <main className="ds scroll-y scroll-page h-dvh">
-      <header className="sticky top-0 z-10 border-b bg-background">
-        <div className="mx-auto max-w-5xl px-4 pt-5 pb-3 sm:px-6">
-          <Link href="/design-system" className="t-body focus-ring rounded-sm text-(--semantic-color-text-link)">
-            设计系统
-          </Link>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <h1 className="text-2xl font-semibold">npm 包</h1>
-            <p className="t-body text-muted-foreground tabular-nums">
-              共 {all.length} 个：线上用 {all.filter((p) => !p.dev).length} 个，开发和测试用 {all.filter((p) => p.dev).length} 个
-            </p>
-          </div>
-        </div>
-      </header>
-      <div className="mx-auto max-w-5xl px-4 pb-24 sm:px-6">
-        <p className="max-w-prose py-8 text-sm text-muted-foreground">名单直接读项目的依赖文件，装了新包、发布之后就会出现在这里。</p>
-        {fresh.length > 0 && <PackageGroupSection title="新加入" rows={fresh} />}
-        {GROUPS.map((g) => {
-          const rows = all.filter((p) => Object.hasOwn(NOTES, p.name) && NOTES[p.name][0] === g).map((p) => ({ ...p, text: NOTES[p.name][1] }));
-          return rows.length > 0 && <PackageGroupSection key={g} title={g} rows={rows} />;
-        })}
-      </div>
-    </main>
+    <DocShell page="packages">
+      <h1 className="text-2xl font-semibold">npm 包</h1>
+      <p className="mt-2 mb-8 max-w-prose text-sm text-muted-foreground tabular-nums">
+        共 {all.length} 个：线上用 {all.filter((p) => !p.dev).length} 个，开发和测试用 {all.filter((p) => p.dev).length} 个。名单直接读项目的依赖文件，装了新包、发布之后就会出现在这里。
+      </p>
+      {fresh.length > 0 && <PackageGroupSection title="新加入" rows={fresh} />}
+      {GROUPS.map((g) => {
+        const rows = all.filter((p) => Object.hasOwn(NOTES, p.name) && NOTES[p.name][0] === g).map((p) => ({ ...p, text: NOTES[p.name][1] }));
+        return rows.length > 0 && <PackageGroupSection key={g} title={g} rows={rows} />;
+      })}
+    </DocShell>
   );
 }

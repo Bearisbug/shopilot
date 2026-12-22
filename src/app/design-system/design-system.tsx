@@ -15,24 +15,8 @@ import { cn } from "@/lib/utils";
 import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, UPLOADS } from "../ui-test/mock";
 import { GlassGuide, GlassPlayground } from "./glass-playground";
 import { MotionDemo, motionSpec } from "./motion-demo";
+import { DOC_GROUPS, DocShell } from "./shell";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
-
-const SECTIONS = [
-  ["color", "颜色"],
-  ["type", "排版"],
-  ["radius", "圆角"],
-  ["icon", "图标"],
-  ["button", "按钮"],
-  ["group", "按钮组合"],
-  ["input", "输入与选择"],
-  ["menu", "下拉菜单"],
-  ["nav", "底部导航"],
-  ["tag", "标签与提示"],
-  ["avatar", "头像与标识"],
-  ["surface", "容器"],
-  ["motion", "动效"],
-  ["glass", "液态玻璃"],
-] as const;
 
 /** 交互态：默认、悬停、按下、键盘焦点用 state-layer 的静态类画出来，禁用直接传 disabled */
 const STATES = [
@@ -142,7 +126,8 @@ function StateRow({ title, use, spec, dark, render }: { title: string; use: stri
 
 function Section({ id, title, intro, children }: { id: string; title: string; intro: string; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-28 pt-12">
+    <section id={id} aria-labelledby={`${id}-title`} className="pt-14">
+      <p className="t-body mb-1 text-muted-foreground">{DOC_GROUPS.find((g) => g.items.some(([item]) => item === id))?.title}</p>
       <h2 id={`${id}-title`} className="t-heading">
         {title}
       </h2>
@@ -160,445 +145,427 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
   const product = CONVERSATION.messages.find((m) => m.kind === "product");
 
   return (
-    <main className="ds scroll-y scroll-page h-dvh">
-      <header className="sticky top-0 z-10 border-b bg-background">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-5 pb-3 sm:px-6">
-          <h1 className="text-2xl font-semibold">设计系统</h1>
-          <p className="t-body text-muted-foreground">
-            Shopilot 客服工作台的取值和组件，和{" "}
-            <Link href="/ui-test" className="focus-ring rounded-sm text-(--semantic-color-text-link)">
-              UI 测试站
-            </Link>{" "}
-            用同一份代码
-          </p>
-          <Link href="/design-system/packages" className="t-body focus-ring rounded-sm text-(--semantic-color-text-link)">
-            npm 包清单
-          </Link>
-        </div>
-        <nav aria-label="页内目录" data-hscroll="intended" className="scroll-nav mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 pb-2 sm:px-4">
-          {SECTIONS.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="state-layer focus-ring shrink-0 rounded-md px-2 py-1 text-sm whitespace-nowrap">
-              {label}
-            </a>
-          ))}
-        </nav>
-      </header>
+    <DocShell page="components">
+      <h1 className="text-2xl font-semibold">设计系统</h1>
+      <p className="mt-2 max-w-prose text-sm text-muted-foreground">
+        Shopilot 客服工作台的取值和组件，和{" "}
+        <Link href="/ui-test" className="focus-ring rounded-sm text-(--semantic-color-text-link)">
+          UI 测试站
+        </Link>{" "}
+        用同一份代码。规格文字都是在浏览器里从组件上实时量出来的，单位 px；组件改了这里跟着变。
+      </p>
 
-      <div className="mx-auto max-w-5xl px-4 pb-24 sm:px-6">
-        <p className="pt-8 text-sm text-muted-foreground">规格文字都是在浏览器里从组件上实时量出来的，单位 px；组件改了这里跟着变。</p>
-
-        <Section id="color" title="颜色" intro="取值只在 .ds 这一层改，组件里只写变量名。">
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-5">
-            {COLORS.map(([token, name, use]) => (
-              <li key={token} className="flex gap-3">
-                <span aria-hidden="true" className="size-10 shrink-0 rounded-lg border" style={{ background: `var(${token})` }} />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {name} <span className="t-body font-normal text-muted-foreground"><TokenValue token={token} /></span>
-                  </span>
-                  <code className="t-micro block text-muted-foreground">{token}</code>
-                  <span className="t-micro block">{use}</span>
+      <Section id="color" title="颜色" intro="取值只在 .ds 这一层改，组件里只写变量名。">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-5">
+          {COLORS.map(([token, name, use]) => (
+            <li key={token} className="flex gap-3">
+              <span aria-hidden="true" className="size-10 shrink-0 rounded-lg border" style={{ background: `var(${token})` }} />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">
+                  {name} <span className="t-body font-normal text-muted-foreground"><TokenValue token={token} /></span>
                 </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section id="type" title="排版" intro="7 档字号，字重 3 种：常规 400、中粗 500、粗 600。11、13、22 三档来自设计稿，Tailwind 没有，用 t-micro、t-body、t-heading 三个类。">
-          {TYPE.map(([cls, name, use, sample]) => (
-            <Row
-              key={cls}
-              title={name}
-              use={
-                <>
-                  {use} · <code>{cls}</code>
-                </>
-              }
-              spec={["font"]}
-            >
-              <Sample>
-                <p className={cls}>{sample}</p>
-              </Sample>
-            </Row>
+                <code className="t-micro block text-muted-foreground">{token}</code>
+                <span className="t-micro block">{use}</span>
+              </span>
+            </li>
           ))}
-        </Section>
+        </ul>
+      </Section>
 
-        <Section id="radius" title="圆角" intro="6 档：5、7、10、14、24 和全圆。rounded-xl、rounded-2xl 在这套取值里和 rounded-lg 一样是 10，新代码统一写 rounded-lg。">
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-6">
-            {RADII.map(([cls, use]) => (
-              <RadiusTile key={cls} cls={cls} use={use} />
-            ))}
-          </ul>
-        </Section>
+      <Section id="type" title="排版" intro="7 档字号，字重 3 种：常规 400、中粗 500、粗 600。11、13、22 三档来自设计稿，Tailwind 没有，用 t-micro、t-body、t-heading 三个类。">
+        {TYPE.map(([cls, name, use, sample]) => (
+          <Row
+            key={cls}
+            title={name}
+            use={
+              <>
+                {use} · <code>{cls}</code>
+              </>
+            }
+            spec={["font"]}
+          >
+            <Sample>
+              <p className={cls}>{sample}</p>
+            </Sample>
+          </Row>
+        ))}
+      </Section>
 
-        <Section id="icon" title="图标" intro="功能图标用 Material Symbols，品牌标用 Simple Icons。大小跟着按钮的档位走：S 16、M 18、L 20；描边圆按钮里的图标比同档小 2。">
-          <Row title="16" use="S 档按钮、M 档描边圆按钮、气泡里的语言标" spec={["size"]}>
-            <Sample><Ms name="check_circle" className="size-4" /></Sample>
-          </Row>
-          <Row title="18" use="M 档按钮、工具条" spec={["size"]}>
-            <Sample><Ms name="room_service" className="size-4.5" /></Sample>
-          </Row>
-          <Row title="20" use="L 档按钮" spec={["size"]}>
-            <Sample><Ms name="image_arrow_up" className="size-5" /></Sample>
-          </Row>
-        </Section>
-
-        <Section id="button" title="按钮" intro="所有按钮只有 S、M、L 三个高度：28、36、44，每档差 8。换档时内边距、间距、字号、圆角、图标一起换，不单独改其中一项。默认用 M。">
-          {SIZES.map(({ size, use }) => (
-            <Row key={size} title={size.toUpperCase()} use={use} spec={["height", "radius", "padX", "gap", "font", "icon"]}>
-              <Sample label="文字">
-                <ActionButton size={size} icon="room_service">
-                  认领
-                </ActionButton>
-              </Sample>
-              <Sample label="危险">
-                <ActionButton size={size} tone="destructive" icon="close">
-                  取消订单
-                </ActionButton>
-              </Sample>
-              <Sample label="描边圆">
-                <IconButton size={size} variant="outline" icon="check_circle" label="标记已解决" />
-              </Sample>
-              <Sample label="方块">
-                <IconButton size={size} icon="image_arrow_up" label="添加图片或视频" />
-              </Sample>
-              <Sample label="字链">
-                <TextLink size={size} className="mx-0">
-                  全部工单
-                </TextLink>
-              </Sample>
-            </Row>
+      <Section id="radius" title="圆角" intro="6 档：5、7、10、14、24 和全圆。rounded-xl、rounded-2xl 在这套取值里和 rounded-lg 一样是 10，新代码统一写 rounded-lg。">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-6">
+          {RADII.map(([cls, use]) => (
+            <RadiusTile key={cls} cls={cls} use={use} />
           ))}
-          <h3 className="border-t pt-6 pb-4 text-base font-medium">类型与状态</h3>
-          <StateRow title="主按钮" use="当前区域最主要的一步，如「认领」" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton icon="room_service" {...p}>认领</ActionButton>} />
-          <StateRow title="危险按钮" use="不可逆或会通知买家的操作" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton tone="destructive" icon="close" {...p}>取消订单</ActionButton>} />
-          <StateRow title="描边圆按钮" use="主按钮旁边的次要操作" spec={["size", "radius", "border", "icon"]} render={(p) => <IconButton variant="outline" icon="check_circle" label="标记已解决" {...p} />} />
-          <StateRow title="方块按钮" use="工具条、列表行里的操作，平时无底" spec={["size", "radius", "icon"]} render={(p) => <IconButton icon="image_arrow_up" label="添加图片或视频" {...p} />} />
-          <StateRow title="字链" use="跟着文字排，不占按钮高度，三档只换字号" spec={["height", "radius", "padX", "font"]} render={(p) => <TextLink {...p}>全部工单</TextLink>} />
-        </Section>
+        </ul>
+      </Section>
 
-        <Section id="group" title="按钮组合" intro="按钮放进界面时怎么选档、怎么排。先看它在哪：列表行用 S，栏头和工具条用 M，卡片里通栏的那一个用 L。">
-          <ul className="mb-8 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            {GROUP_RULES.map(([rule, why]) => (
-              <li key={rule}>
-                <p className="text-sm font-medium">{rule}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{why}</p>
-              </li>
-            ))}
-          </ul>
-          <Row title="栏头操作 · M" use="会话头部、右栏顶部。次要操作在左用描边圆，竖线隔开，主按钮放最右" spec={["height", "gap"]}>
-            <Sample>
-              <ButtonGroup size="m">
-                <IconButton variant="outline" icon="check_circle" label="标记已解决" />
-                <IconButton variant="outline" icon="assignment" label="建工单" />
-                <IconButton variant="outline" icon="smart_toy" label="交给 AI 接待" />
-                <VDivider />
-                <ActionButton icon="room_service">认领</ActionButton>
-              </ButtonGroup>
-            </Sample>
-          </Row>
-          <Row title="工具条 · M" use="输入框上方，条高 44、按钮 36。都用无底方块，竖线分开不同用途，发送放最右" spec={["gap"]}>
-            <Sample className="w-full max-w-md">
-              <ButtonGroup size="m" tight className="h-11 w-full">
-                <IconButton icon="image_arrow_up" label="添加图片或视频" />
-                <VDivider />
-                <IconButton icon="delivery_truck_speed" label="发卡片" />
-                <VDivider />
-                <IconButton icon="confirmation_number" label="发优惠券" />
-                <IconButton icon="send" label="发送" className="ml-auto" />
-              </ButtonGroup>
-            </Sample>
-          </Row>
-          <Row title="列表行 · S" use="行角上的开关，不抢行内文字" spec={["size", "icon"]} pick="[data-sample] button">
-            <Sample className="w-full max-w-xs">
-              <div className="flex w-full items-center gap-2.5 border-b pb-3">
-                <PersonAvatar name={CONVERSATIONS[0].buyer} size="sm" />
-                <span className="t-body min-w-0 flex-1 truncate font-medium">{CONVERSATIONS[0].buyer}</span>
-                <IconButton size="s" icon={pinned ? "keep" : "keep_off"} label={pinned ? "取消置顶" : "置顶"} aria-pressed={pinned} onClick={() => setPinned((v) => !v)} />
-              </div>
-            </Sample>
-          </Row>
-          <Row title="卡片操作 · L" use="标题配 L 字链；整张卡只有一个通栏的 L 主按钮" spec={["height", "font", "icon"]} pick="[data-sample] [data-variant=default]">
-            <Sample className="w-full max-w-sm">
-              <Card className="w-full">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h4 className="t-heading">订单</h4>
-                  <TextLink size="l">全部订单</TextLink>
-                </div>
-                <ActionButton size="l" icon="receipt_long" className="mt-4 w-full">
-                  开 Invoice / Receipt
-                </ActionButton>
-              </Card>
-            </Sample>
-          </Row>
-        </Section>
+      <Section id="icon" title="图标" intro="功能图标用 Material Symbols，品牌标用 Simple Icons。大小跟着按钮的档位走：S 16、M 18、L 20；描边圆按钮里的图标比同档小 2。">
+        <Row title="16" use="S 档按钮、M 档描边圆按钮、气泡里的语言标" spec={["size"]}>
+          <Sample><Ms name="check_circle" className="size-4" /></Sample>
+        </Row>
+        <Row title="18" use="M 档按钮、工具条" spec={["size"]}>
+          <Sample><Ms name="room_service" className="size-4.5" /></Sample>
+        </Row>
+        <Row title="20" use="L 档按钮" spec={["size"]}>
+          <Sample><Ms name="image_arrow_up" className="size-5" /></Sample>
+        </Row>
+      </Section>
 
-        <Section id="input" title="输入与选择" intro="输入框靠底色区分，不加描边；工具条里的下拉不画边框和箭头。">
-          <Row title="填色输入框" use="回复输入框，可输入" spec={["radius", "pad", "font"]}>
-            <Sample className="w-full max-w-md">
-              <FilledTextarea aria-label="示例输入" placeholder="回复 JACKCRING，可写中文，发送前译成泰语" className="min-h-24" />
+      <Section id="button" title="按钮" intro="所有按钮只有 S、M、L 三个高度：28、36、44，每档差 8。换档时内边距、间距、字号、圆角、图标一起换，不单独改其中一项。默认用 M。">
+        {SIZES.map(({ size, use }) => (
+          <Row key={size} title={size.toUpperCase()} use={use} spec={["height", "radius", "padX", "gap", "font", "icon"]}>
+            <Sample label="文字">
+              <ActionButton size={size} icon="room_service">
+                认领
+              </ActionButton>
             </Sample>
-            <Sample label="禁用" className="w-full max-w-md">
-              <FilledTextarea aria-label="示例输入（禁用）" placeholder="会话已结束" disabled className="min-h-24" />
+            <Sample label="危险">
+              <ActionButton size={size} tone="destructive" icon="close">
+                取消订单
+              </ActionButton>
             </Sample>
-          </Row>
-          <Row title="无边框下拉" use="工具条里的发送前翻译，可选" spec={["height", "radius", "padX", "font", "icon"]}>
-            <Sample>
-              <Select value={lang} onValueChange={setLang}>
-                <GhostSelectTrigger aria-label="发送前翻译">
-                  <Ms name="emoji_language" />
-                  <span>
-                    实时译成<SelectValue />
-                  </span>
-                </GhostSelectTrigger>
-                <SelectMenu>
-                  {SEND_LANGUAGES.map((l) => (
-                    <SelectMenuItem key={l.value} value={l.value}>
-                      {l.label}
-                    </SelectMenuItem>
-                  ))}
-                </SelectMenu>
-              </Select>
+            <Sample label="描边圆">
+              <IconButton size={size} variant="outline" icon="check_circle" label="标记已解决" />
+            </Sample>
+            <Sample label="方块">
+              <IconButton size={size} icon="image_arrow_up" label="添加图片或视频" />
+            </Sample>
+            <Sample label="字链">
+              <TextLink size={size} className="mx-0">
+                全部工单
+              </TextLink>
             </Sample>
           </Row>
-          <Row title="竖排页签" use="右栏切换内容，可点；规格是选中的页签" spec={["size", "font"]} pick="[data-sample] [role=tab][data-state=active]">
-            <Sample>
-              <Tabs defaultValue="buyer" orientation="vertical" className="h-56 gap-0 rounded-lg border bg-card">
-                <SideTabsList aria-label="示例页签">
-                  <SideTabsTrigger value="buyer">买家与订单</SideTabsTrigger>
-                  <SideTabsTrigger value="products">商品</SideTabsTrigger>
-                  <SideTabsTrigger value="history">历史会话</SideTabsTrigger>
-                </SideTabsList>
-                {(["buyer", "products", "history"] as const).map((v) => (
-                  <TabsContent key={v} value={v} className="w-40 py-4 pr-4 text-xs text-muted-foreground">
-                    页签内容区只留右边距，左边由 56 宽的页签条占位。
-                  </TabsContent>
-                ))}
-              </Tabs>
-            </Sample>
-          </Row>
-        </Section>
+        ))}
+        <h3 className="border-t pt-6 pb-4 text-base font-medium">类型与状态</h3>
+        <StateRow title="主按钮" use="当前区域最主要的一步，如「认领」" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton icon="room_service" {...p}>认领</ActionButton>} />
+        <StateRow title="危险按钮" use="不可逆或会通知买家的操作" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton tone="destructive" icon="close" {...p}>取消订单</ActionButton>} />
+        <StateRow title="描边圆按钮" use="主按钮旁边的次要操作" spec={["size", "radius", "border", "icon"]} render={(p) => <IconButton variant="outline" icon="check_circle" label="标记已解决" {...p} />} />
+        <StateRow title="方块按钮" use="工具条、列表行里的操作，平时无底" spec={["size", "radius", "icon"]} render={(p) => <IconButton icon="image_arrow_up" label="添加图片或视频" {...p} />} />
+        <StateRow title="字链" use="跟着文字排，不占按钮高度，三档只换字号" spec={["height", "radius", "padX", "font"]} render={(p) => <TextLink {...p}>全部工单</TextLink>} />
+      </Section>
 
-        <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32，最窄 122，再长按内容撑开；下拉选择至少和它的按钮一样宽。">
-          <Row title="外框" use="黑边里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
-            <Sample label="第二项是鼠标指到时的样子">
-              <div aria-hidden="true" className={MENU_PANEL}>
-                {ORDER_ACTIONS.map((label, i) => (
-                  <div key={label} data-highlighted={i === 1 ? "" : undefined} className={MENU_ITEM}>
-                    {label}
-                  </div>
-                ))}
-              </div>
-            </Sample>
-          </Row>
-          <Row title="选项" use="默认、指到、禁用、当前项；当前项的勾只在下拉选择里出现" spec={["height", "radius", "pad", "font"]} pick="[data-item]">
-            <Sample>
-              <div aria-hidden="true" className={cn(MENU_PANEL, "w-40")}>
-                <div data-item className={MENU_ITEM}>默认</div>
-                <div data-highlighted="" className={MENU_ITEM}>指到</div>
-                <div data-disabled="" className={MENU_ITEM}>禁用</div>
-                <div className={cn(MENU_ITEM, "justify-between")}>
-                  当前项
-                  <Ms name="check" />
-                </div>
-              </div>
-            </Sample>
-          </Row>
-          <Row title="操作菜单" use="一组次要操作收进「更多」，可点" spec={[]}>
-            <Sample>
-              <Menu>
-                <MenuTrigger asChild>
-                  <IconButton variant="outline" icon="pending" label="更多操作" />
-                </MenuTrigger>
-                <MenuContent>
-                  {ORDER_ACTIONS.map((label) => (
-                    <MenuItem key={label}>{label}</MenuItem>
-                  ))}
-                </MenuContent>
-              </Menu>
-            </Sample>
-          </Row>
-        </Section>
-
-        <Section id="nav" title="底部导航" intro="几个入口同时只展开一个：点开一个，原来那个同步收起，按弹簧走：冲过头一点再弹回来。图标都是 22，字都是 14 粗。">
-          <Row title="整条" use="高 48，可点。每个入口有自己的颜色，收起后记住选中的分组。放不下时横向滑动" spec={["height", "gap"]}>
-            <Sample className="w-full">
-              <NavBar aria-label="示例导航" className="w-full rounded-lg">
-                <PersonAvatar name="Jc" round />
-                <NavTabs tabs={NAV_TABS} value={nav} onValueChange={setNav} />
-              </NavBar>
-            </Sample>
-          </Row>
-          <Row title="分组" use="选中：白色 20% 底、白字。未选：白色 20% 字，指到时 80%，不出底色。切换时底块化成玻璃滑过去；规格是选项的" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
-            <Sample>
-              <NavTabs tabs={NAV_TABS.slice(1, 2)} value={nav.tab === "tickets" ? nav : { ...nav, tab: "tickets" }} onValueChange={(next) => setNav({ ...nav, groups: next.groups })} />
-            </Sample>
-          </Row>
-        </Section>
-
-        <Section id="tag" title="标签与提示" intro="提示条用来说明「为什么」或「要注意什么」；标签只标来源和状态，不可点。">
-          <Row title="黄色提示条" use="等待提醒、打码说明；多行时自动撑高" spec={["height", "radius", "padX", "font"]}>
-            <Sample>
-              <Notice>
-                <span>买家已等 48 分钟</span>
-                <span>接待时限 15 分钟（商户设置）</span>
-              </Notice>
-            </Sample>
-            <Sample className="max-w-xs">
-              <Notice>{BUYER.maskNote}</Notice>
-            </Sample>
-          </Row>
-          <Row title="灰标签" use="消息来源，如「平台后台」" spec={["height", "radius", "padX", "font"]}>
-            <Sample>
-              <Tag>平台后台</Tag>
-            </Sample>
-          </Row>
-          <Row title="黑色小胶囊" use="一行文字开头的来源标记" spec={["height", "radius", "padX", "font"]}>
-            <Sample>
-              <Pill>译 · Shopilot</Pill>
-            </Sample>
-            <Sample>
-              <Pill>原文</Pill>
-            </Sample>
-          </Row>
-        </Section>
-
-        <Section id="avatar" title="头像与标识" intro="买家头像圆角 10，自己的账号用圆形。有自定义头像就用自定义的，没有就按名字生成一张默认头像，同一个名字永远是同一张。平台标是品牌色圆底加白色标志。">
-          <Row title="人物头像" use="sm 列表行、md 会话头部、xl 右栏买家" spec={["size", "radius"]}>
-            <Sample label="sm">
+      <Section id="group" title="按钮组合" intro="按钮放进界面时怎么选档、怎么排。先看它在哪：列表行用 S，栏头和工具条用 M，卡片里通栏的那一个用 L。">
+        <ul className="mb-8 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          {GROUP_RULES.map(([rule, why]) => (
+            <li key={rule}>
+              <p className="text-sm font-medium">{rule}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{why}</p>
+            </li>
+          ))}
+        </ul>
+        <Row title="栏头操作 · M" use="会话头部、右栏顶部。次要操作在左用描边圆，竖线隔开，主按钮放最右" spec={["height", "gap"]}>
+          <Sample>
+            <ButtonGroup size="m">
+              <IconButton variant="outline" icon="check_circle" label="标记已解决" />
+              <IconButton variant="outline" icon="assignment" label="建工单" />
+              <IconButton variant="outline" icon="smart_toy" label="交给 AI 接待" />
+              <VDivider />
+              <ActionButton icon="room_service">认领</ActionButton>
+            </ButtonGroup>
+          </Sample>
+        </Row>
+        <Row title="工具条 · M" use="输入框上方，条高 44、按钮 36。都用无底方块，竖线分开不同用途，发送放最右" spec={["gap"]}>
+          <Sample className="w-full max-w-md">
+            <ButtonGroup size="m" tight className="h-11 w-full">
+              <IconButton icon="image_arrow_up" label="添加图片或视频" />
+              <VDivider />
+              <IconButton icon="delivery_truck_speed" label="发卡片" />
+              <VDivider />
+              <IconButton icon="confirmation_number" label="发优惠券" />
+              <IconButton icon="send" label="发送" className="ml-auto" />
+            </ButtonGroup>
+          </Sample>
+        </Row>
+        <Row title="列表行 · S" use="行角上的开关，不抢行内文字" spec={["size", "icon"]} pick="[data-sample] button">
+          <Sample className="w-full max-w-xs">
+            <div className="flex w-full items-center gap-2.5 border-b pb-3">
               <PersonAvatar name={CONVERSATIONS[0].buyer} size="sm" />
-            </Sample>
-            <Sample label="md">
-              <PersonAvatar name={CONVERSATION.buyer} size="md" />
-            </Sample>
-            <Sample label="xl">
-              <PersonAvatar name={BUYER.name} size="xl" />
-            </Sample>
-          </Row>
-          <Row title="默认与自定义" use="没有自定义头像，或图片加载失败时，用默认头像" spec={["size", "radius"]} pick="[data-sample] [data-slot=avatar]">
-            <Sample label="默认，按名字生成">
-              <div className="flex flex-wrap gap-2">
-                {["Vandat", "JACKCRING", "Hafiz Rahman", "Siti Aminah", "Nguyễn Thảo", "สมชาย", "陈小明", "Felix"].map((n) => (
-                  <PersonAvatar key={n} name={n} />
+              <span className="t-body min-w-0 flex-1 truncate font-medium">{CONVERSATIONS[0].buyer}</span>
+              <IconButton size="s" icon={pinned ? "keep" : "keep_off"} label={pinned ? "取消置顶" : "置顶"} aria-pressed={pinned} onClick={() => setPinned((v) => !v)} />
+            </div>
+          </Sample>
+        </Row>
+        <Row title="卡片操作 · L" use="标题配 L 字链；整张卡只有一个通栏的 L 主按钮" spec={["height", "font", "icon"]} pick="[data-sample] [data-variant=default]">
+          <Sample className="w-full max-w-sm">
+            <Card className="w-full">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="t-heading">订单</h4>
+                <TextLink size="l">全部订单</TextLink>
+              </div>
+              <ActionButton size="l" icon="receipt_long" className="mt-4 w-full">
+                开 Invoice / Receipt
+              </ActionButton>
+            </Card>
+          </Sample>
+        </Row>
+      </Section>
+
+      <Section id="input" title="输入与选择" intro="输入框靠底色区分，不加描边；工具条里的下拉不画边框和箭头。">
+        <Row title="填色输入框" use="回复输入框，可输入" spec={["radius", "pad", "font"]}>
+          <Sample className="w-full max-w-md">
+            <FilledTextarea aria-label="示例输入" placeholder="回复 JACKCRING，可写中文，发送前译成泰语" className="min-h-24" />
+          </Sample>
+          <Sample label="禁用" className="w-full max-w-md">
+            <FilledTextarea aria-label="示例输入（禁用）" placeholder="会话已结束" disabled className="min-h-24" />
+          </Sample>
+        </Row>
+        <Row title="无边框下拉" use="工具条里的发送前翻译，可选" spec={["height", "radius", "padX", "font", "icon"]}>
+          <Sample>
+            <Select value={lang} onValueChange={setLang}>
+              <GhostSelectTrigger aria-label="发送前翻译">
+                <Ms name="emoji_language" />
+                <span>
+                  实时译成<SelectValue />
+                </span>
+              </GhostSelectTrigger>
+              <SelectMenu>
+                {SEND_LANGUAGES.map((l) => (
+                  <SelectMenuItem key={l.value} value={l.value}>
+                    {l.label}
+                  </SelectMenuItem>
                 ))}
-              </div>
-            </Sample>
-            <Sample label="自定义">
-              <PersonAvatar name="Vandat" src={CUSTOM_AVATAR} />
-            </Sample>
-          </Row>
-          <Row title="账号头像" use="底栏左端" spec={["size", "radius"]}>
-            <Sample>
-              <PersonAvatar name="Jc" round />
-            </Sample>
-          </Row>
-          <Row title="平台标与店铺标" use="16 圆；列表里店铺标叠在平台标前面" spec={["size", "radius"]}>
-            <Sample label="TikTok">
-              <BrandIcon mark={brands.tiktok} />
-            </Sample>
-            <Sample label="Shopee">
-              <BrandIcon mark={brands.shopee} />
-            </Sample>
-            <Sample label="店铺">
-              <ShopBadge />
-            </Sample>
-            <Sample label="组合">
-              <span className="inline-flex items-center">
-                <ShopBadge className="ring-1 ring-background" />
-                <BrandIcon mark={brands.tiktok} className="-ml-0.5 ring-1 ring-background" />
-              </span>
-            </Sample>
-          </Row>
-        </Section>
+              </SelectMenu>
+            </Select>
+          </Sample>
+        </Row>
+        <Row title="竖排页签" use="右栏切换内容，可点；规格是选中的页签" spec={["size", "font"]} pick="[data-sample] [role=tab][data-state=active]">
+          <Sample>
+            <Tabs defaultValue="buyer" orientation="vertical" className="h-56 gap-0 rounded-lg border bg-card">
+              <SideTabsList aria-label="示例页签">
+                <SideTabsTrigger value="buyer">买家与订单</SideTabsTrigger>
+                <SideTabsTrigger value="products">商品</SideTabsTrigger>
+                <SideTabsTrigger value="history">历史会话</SideTabsTrigger>
+              </SideTabsList>
+              {(["buyer", "products", "history"] as const).map((v) => (
+                <TabsContent key={v} value={v} className="w-40 py-4 pr-4 text-xs text-muted-foreground">
+                  页签内容区只留右边距，左边由 56 宽的页签条占位。
+                </TabsContent>
+              ))}
+            </Tabs>
+          </Sample>
+        </Row>
+      </Section>
 
-        <Section id="surface" title="容器" intro="白卡片收一组信息，气泡装一条消息；卡片只在需要和页面底分开时用，不套卡片。">
-          <Row title="白卡片" use="右栏的工单、订单区" spec={["radius", "pad"]}>
-            <Sample className="w-full max-w-sm">
-              <Card className="w-full">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h4 className="t-heading">工单</h4>
-                  <TextLink size="l">全部工单</TextLink>
+      <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32，最窄 122，再长按内容撑开；下拉选择至少和它的按钮一样宽。">
+        <Row title="外框" use="黑边里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
+          <Sample label="第二项是鼠标指到时的样子">
+            <div aria-hidden="true" className={MENU_PANEL}>
+              {ORDER_ACTIONS.map((label, i) => (
+                <div key={label} data-highlighted={i === 1 ? "" : undefined} className={MENU_ITEM}>
+                  {label}
                 </div>
-                <p className="mt-2 text-xs">这个会话没有未结工单。</p>
-              </Card>
-            </Sample>
-          </Row>
-          <Row title="气泡" use="一条消息；买家消息通栏，客服消息最宽 70%" spec={["radius", "pad", "border"]}>
-            <Sample className="w-full max-w-md">
-              <Bubble>
-                <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
-                <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-foreground/20" />
-                <p className="flex gap-2 text-sm">
-                  <Ms name="emoji_language" className="mt-0.5 size-4" />
-                  <span>
-                    <Pill className="mr-1.5 align-[1px]">译 · Shopilot</Pill>
-                    不是相机的问题，而是遥控器的问题。
-                  </span>
-                </p>
-              </Bubble>
-            </Sample>
-          </Row>
-          {product?.kind === "product" && (
-            <Row title="商品卡" use="买家从商品页发来的卡片。标题最多 3 行、贴图片上沿，价格贴下沿；外圆角 14 等于图片圆角 10 加留白 4" spec={["height", "radius", "border"]}>
-              <Sample label="长标题">
-                <ProductCard image={product.image} title={product.title} price={product.price} />
-              </Sample>
-              <Sample label="短标题">
-                <ProductCard image={BUYER.order.item.image} title="OBSBOT Tiny 2 Lite" price="MYR 544.00" />
-              </Sample>
-            </Row>
-          )}
-          <Row title="商品图" use="商品卡 70、订单里 72。边缘压 1px 黑色 15% 的线，下面一层柔和阴影" spec={["size", "radius"]}>
-            <Sample>
-              <ProductImage src={BUYER.order.item.image} className="size-18" />
-            </Sample>
-          </Row>
-          <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，每张可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
-            <Sample className="pt-36 pl-20">
-              <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} />
-            </Sample>
-          </Row>
-          <Row title="阶段条" use="已过的段实线，未到的段点线，空心点填页面底色；规格是圆点的" spec={["size", "border"]} pick="[data-sample] .rounded-full">
-            <Sample className="w-full max-w-sm">
-              <div className="w-full">
-                <StepTrack steps={BUYER.stage.steps} current={BUYER.stage.current} />
+              ))}
+            </div>
+          </Sample>
+        </Row>
+        <Row title="选项" use="默认、指到、禁用、当前项；当前项的勾只在下拉选择里出现" spec={["height", "radius", "pad", "font"]} pick="[data-item]">
+          <Sample>
+            <div aria-hidden="true" className={cn(MENU_PANEL, "w-40")}>
+              <div data-item className={MENU_ITEM}>默认</div>
+              <div data-highlighted="" className={MENU_ITEM}>指到</div>
+              <div data-disabled="" className={MENU_ITEM}>禁用</div>
+              <div className={cn(MENU_ITEM, "justify-between")}>
+                当前项
+                <Ms name="check" />
               </div>
-            </Sample>
-          </Row>
-          <Row title="竖线分隔" use="工具条和按钮组里隔开两组" spec={["size"]} pick="[data-sample] [data-slot=separator]">
-            <Sample>
-              <span className="flex h-8 items-center gap-1">
-                <IconButton icon="image_arrow_up" label="添加图片或视频" />
-                <VDivider />
-                <IconButton icon="delivery_truck_speed" label="发卡片" />
-              </span>
-            </Sample>
-          </Row>
-          <Row title="空状态" use="一块区域还没有内容时，说明原因和下一步" spec={[]}>
-            <Sample className="w-full max-w-sm">
-              <EmptyState icon={<Ms name="inventory_2" className="size-6" />} title="还没有推荐商品" text="买家问到商品时，这里列出店铺里相关的商品，点一下就能发卡片。" />
-            </Sample>
-          </Row>
-        </Section>
+            </div>
+          </Sample>
+        </Row>
+        <Row title="操作菜单" use="一组次要操作收进「更多」，可点" spec={[]}>
+          <Sample>
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton variant="outline" icon="pending" label="更多操作" />
+              </MenuTrigger>
+              <MenuContent>
+                {ORDER_ACTIONS.map((label) => (
+                  <MenuItem key={label}>{label}</MenuItem>
+                ))}
+              </MenuContent>
+            </Menu>
+          </Sample>
+        </Row>
+      </Section>
 
-        <Section id="motion" title="动效" intro="界面的过渡用 Motion 这个库来做。只动位置、大小和透明度；进场慢一点，退场快一点。系统开了「减少动态效果」时，只留淡入淡出。">
-          <Row title="弹出与收起" use={<>菜单、下拉选择、提示<MotionSpec text={motionSpec("pop", "popExit")} /></>} spec={[]}>
-            <MotionDemo kind="pop" labels={["收起", "弹出"]} />
-          </Row>
-          <Row title="进场与退场" use={<>弹窗、抽屉、换页<MotionSpec text={motionSpec("enter", "exit")} /></>} spec={[]}>
-            <MotionDemo kind="enter" labels={["退场", "进场"]} />
-          </Row>
-          <Row title="滑动" use={<>页签和分段控件的选中标记<MotionSpec text={motionSpec("move")} /></>} spec={[]}>
-            <MotionDemo kind="move" labels={["滑回", "滑动"]} />
-          </Row>
-        </Section>
+      <Section id="nav" title="底部导航" intro="几个入口同时只展开一个：点开一个，原来那个同步收起，按弹簧走：冲过头一点再弹回来。图标都是 22，字都是 14 粗。">
+        <Row title="整条" use="高 48，可点。每个入口有自己的颜色，收起后记住选中的分组。放不下时横向滑动" spec={["height", "gap"]}>
+          <Sample className="w-full">
+            <NavBar aria-label="示例导航" className="w-full rounded-lg">
+              <PersonAvatar name="Jc" round />
+              <NavTabs tabs={NAV_TABS} value={nav} onValueChange={setNav} />
+            </NavBar>
+          </Sample>
+        </Row>
+        <Row title="分组" use="选中：白色 20% 底、白字。未选：白色 20% 字，指到时 80%，不出底色。切换时底块化成玻璃滑过去；规格是选项的" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
+          <Sample>
+            <NavTabs tabs={NAV_TABS.slice(1, 2)} value={nav.tab === "tickets" ? nav : { ...nav, tab: "tickets" }} onValueChange={(next) => setNav({ ...nav, groups: next.groups })} />
+          </Sample>
+        </Row>
+      </Section>
 
-        <Section id="glass" title="液态玻璃" intro="一块会折射下层画面的玻璃，现在用在底部导航的切换上。下面的滑杆改的是全局默认值：没有单独配置的地方都跟着变，包括已经打开的测试站页面。">
-          <GlassPlayground />
-          <GlassGuide text={glassGuide} />
-        </Section>
-      </div>
-    </main>
+      <Section id="tag" title="标签与提示" intro="提示条用来说明「为什么」或「要注意什么」；标签只标来源和状态，不可点。">
+        <Row title="黄色提示条" use="等待提醒、打码说明；多行时自动撑高" spec={["height", "radius", "padX", "font"]}>
+          <Sample>
+            <Notice>
+              <span>买家已等 48 分钟</span>
+              <span>接待时限 15 分钟（商户设置）</span>
+            </Notice>
+          </Sample>
+          <Sample className="max-w-xs">
+            <Notice>{BUYER.maskNote}</Notice>
+          </Sample>
+        </Row>
+        <Row title="灰标签" use="消息来源，如「平台后台」" spec={["height", "radius", "padX", "font"]}>
+          <Sample>
+            <Tag>平台后台</Tag>
+          </Sample>
+        </Row>
+        <Row title="黑色小胶囊" use="一行文字开头的来源标记" spec={["height", "radius", "padX", "font"]}>
+          <Sample>
+            <Pill>译 · Shopilot</Pill>
+          </Sample>
+          <Sample>
+            <Pill>原文</Pill>
+          </Sample>
+        </Row>
+      </Section>
+
+      <Section id="avatar" title="头像与标识" intro="买家头像圆角 10，自己的账号用圆形。有自定义头像就用自定义的，没有就按名字生成一张默认头像，同一个名字永远是同一张。平台标是品牌色圆底加白色标志。">
+        <Row title="人物头像" use="sm 列表行、md 会话头部、xl 右栏买家" spec={["size", "radius"]}>
+          <Sample label="sm">
+            <PersonAvatar name={CONVERSATIONS[0].buyer} size="sm" />
+          </Sample>
+          <Sample label="md">
+            <PersonAvatar name={CONVERSATION.buyer} size="md" />
+          </Sample>
+          <Sample label="xl">
+            <PersonAvatar name={BUYER.name} size="xl" />
+          </Sample>
+        </Row>
+        <Row title="默认与自定义" use="没有自定义头像，或图片加载失败时，用默认头像" spec={["size", "radius"]} pick="[data-sample] [data-slot=avatar]">
+          <Sample label="默认，按名字生成">
+            <div className="flex flex-wrap gap-2">
+              {["Vandat", "JACKCRING", "Hafiz Rahman", "Siti Aminah", "Nguyễn Thảo", "สมชาย", "陈小明", "Felix"].map((n) => (
+                <PersonAvatar key={n} name={n} />
+              ))}
+            </div>
+          </Sample>
+          <Sample label="自定义">
+            <PersonAvatar name="Vandat" src={CUSTOM_AVATAR} />
+          </Sample>
+        </Row>
+        <Row title="账号头像" use="底栏左端" spec={["size", "radius"]}>
+          <Sample>
+            <PersonAvatar name="Jc" round />
+          </Sample>
+        </Row>
+        <Row title="平台标与店铺标" use="16 圆；列表里店铺标叠在平台标前面" spec={["size", "radius"]}>
+          <Sample label="TikTok">
+            <BrandIcon mark={brands.tiktok} />
+          </Sample>
+          <Sample label="Shopee">
+            <BrandIcon mark={brands.shopee} />
+          </Sample>
+          <Sample label="店铺">
+            <ShopBadge />
+          </Sample>
+          <Sample label="组合">
+            <span className="inline-flex items-center">
+              <ShopBadge className="ring-1 ring-background" />
+              <BrandIcon mark={brands.tiktok} className="-ml-0.5 ring-1 ring-background" />
+            </span>
+          </Sample>
+        </Row>
+      </Section>
+
+      <Section id="surface" title="容器" intro="白卡片收一组信息，气泡装一条消息；卡片只在需要和页面底分开时用，不套卡片。">
+        <Row title="白卡片" use="右栏的工单、订单区" spec={["radius", "pad"]}>
+          <Sample className="w-full max-w-sm">
+            <Card className="w-full">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="t-heading">工单</h4>
+                <TextLink size="l">全部工单</TextLink>
+              </div>
+              <p className="mt-2 text-xs">这个会话没有未结工单。</p>
+            </Card>
+          </Sample>
+        </Row>
+        <Row title="气泡" use="一条消息；买家消息通栏，客服消息最宽 70%" spec={["radius", "pad", "border"]}>
+          <Sample className="w-full max-w-md">
+            <Bubble>
+              <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
+              <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-foreground/20" />
+              <p className="flex gap-2 text-sm">
+                <Ms name="emoji_language" className="mt-0.5 size-4" />
+                <span>
+                  <Pill className="mr-1.5 align-[1px]">译 · Shopilot</Pill>
+                  不是相机的问题，而是遥控器的问题。
+                </span>
+              </p>
+            </Bubble>
+          </Sample>
+        </Row>
+        {product?.kind === "product" && (
+          <Row title="商品卡" use="买家从商品页发来的卡片。标题最多 3 行、贴图片上沿，价格贴下沿；外圆角 14 等于图片圆角 10 加留白 4" spec={["height", "radius", "border"]}>
+            <Sample label="长标题">
+              <ProductCard image={product.image} title={product.title} price={product.price} />
+            </Sample>
+            <Sample label="短标题">
+              <ProductCard image={BUYER.order.item.image} title="OBSBOT Tiny 2 Lite" price="MYR 544.00" />
+            </Sample>
+          </Row>
+        )}
+        <Row title="商品图" use="商品卡 70、订单里 72。边缘压 1px 黑色 15% 的线，下面一层柔和阴影" spec={["size", "radius"]}>
+          <Sample>
+            <ProductImage src={BUYER.order.item.image} className="size-18" />
+          </Sample>
+        </Row>
+        <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，每张可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
+          <Sample className="pt-36 pl-20">
+            <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} />
+          </Sample>
+        </Row>
+        <Row title="阶段条" use="已过的段实线，未到的段点线，空心点填页面底色；规格是圆点的" spec={["size", "border"]} pick="[data-sample] .rounded-full">
+          <Sample className="w-full max-w-sm">
+            <div className="w-full">
+              <StepTrack steps={BUYER.stage.steps} current={BUYER.stage.current} />
+            </div>
+          </Sample>
+        </Row>
+        <Row title="竖线分隔" use="工具条和按钮组里隔开两组" spec={["size"]} pick="[data-sample] [data-slot=separator]">
+          <Sample>
+            <span className="flex h-8 items-center gap-1">
+              <IconButton icon="image_arrow_up" label="添加图片或视频" />
+              <VDivider />
+              <IconButton icon="delivery_truck_speed" label="发卡片" />
+            </span>
+          </Sample>
+        </Row>
+        <Row title="空状态" use="一块区域还没有内容时，说明原因和下一步" spec={[]}>
+          <Sample className="w-full max-w-sm">
+            <EmptyState icon={<Ms name="inventory_2" className="size-6" />} title="还没有推荐商品" text="买家问到商品时，这里列出店铺里相关的商品，点一下就能发卡片。" />
+          </Sample>
+        </Row>
+      </Section>
+
+      <Section id="motion" title="动效" intro="界面的过渡用 Motion 这个库来做。只动位置、大小和透明度；进场慢一点，退场快一点。系统开了「减少动态效果」时，只留淡入淡出。">
+        <Row title="弹出与收起" use={<>菜单、下拉选择、提示<MotionSpec text={motionSpec("pop", "popExit")} /></>} spec={[]}>
+          <MotionDemo kind="pop" labels={["收起", "弹出"]} />
+        </Row>
+        <Row title="进场与退场" use={<>弹窗、抽屉、换页<MotionSpec text={motionSpec("enter", "exit")} /></>} spec={[]}>
+          <MotionDemo kind="enter" labels={["退场", "进场"]} />
+        </Row>
+        <Row title="滑动" use={<>页签和分段控件的选中标记<MotionSpec text={motionSpec("move")} /></>} spec={[]}>
+          <MotionDemo kind="move" labels={["滑回", "滑动"]} />
+        </Row>
+      </Section>
+
+      <Section id="glass" title="液态玻璃" intro="一块会折射下层画面的玻璃，现在用在底部导航的切换上。下面的滑杆改的是全局默认值：没有单独配置的地方都跟着变，包括已经打开的测试站页面。">
+        <GlassPlayground />
+        <GlassGuide text={glassGuide} />
+      </Section>
+    </DocShell>
   );
 }
 

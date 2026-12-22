@@ -42,7 +42,7 @@ export function GlassPlayground() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-28 lg:self-start">
+      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-8 lg:self-start">
         <div
           onPointerMove={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
