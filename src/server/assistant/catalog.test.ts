@@ -113,7 +113,7 @@ describe.skipIf(!process.env.DATABASE_URL)("数据目录（需要数据库）", 
     expect(agent).toContain("- tickets：");
     expect(agent).not.toContain("- shops：");
     expect(agent).not.toContain("- dashboard：");
-    expect(agent).toMatch(/读不了这些.*看板.*店铺与连接/);
+    expect(agent).toMatch(/读不了这些.*数据.*店铺与连接/);
     // 参数说明从接口自己的结构读出来
     expect(admin).toMatch(/- shops：.*platform（all\|shopee\|tiktok）/);
     expect(admin).toMatch(/- dashboard_platform：.*参数同 dashboard/);

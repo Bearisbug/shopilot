@@ -177,7 +177,7 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
 
   it("读数据：管理员在看板页问平台口径，读到各店的回复率；页面没带上时照样读得到", async () => {
     const r = await ask(s.admin, "四个店铺的平台口径怎么样", { page: page("", "/dashboard", "看板") });
-    expect(r.events.find((e) => e.type === "tool" && e.status === "done")).toMatchObject({ name: "read_data", label: "读数据", note: "看板 · 平台口径" });
+    expect(r.events.find((e) => e.type === "tool" && e.status === "done")).toMatchObject({ name: "read_data", label: "读数据", note: "数据 · 平台口径" });
     expect(r.text).toContain("店铺甲 MY");
     expect(r.text).toContain("回复率");
     // 没点名哪项数据：读这页的第一个数据项

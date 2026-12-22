@@ -306,7 +306,7 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
       item({ key: "dashboard_issue_segments", title: "数据 · 某类问题下的会话", answers: "某个问题类别下具体是哪些会话段", route: dashboardIssues, api: "dashboard/issues", hint: "range、from、to 同 dashboard；categoryId 从 dashboard_issues 的结果里取；view 是 all（全部）或 handoff（转人工的）", link: dashLink }),
       item({ key: "dashboard_draft_reviews", title: "数据 · AI 草稿与人工回复对比", answers: "AI 草稿和客服实际回复差在哪的样例（影子回复或辅助草稿，按修改分类）", route: dashboardDraftReviews, api: "dashboard/draft-reviews", hint: "range、from、to 同 dashboard；kind 是 shadow（影子回复）或 assist（辅助草稿）", link: dashLink }),
       item({ key: "issue_categories", title: "问题类别", answers: "商户定义了哪些问题类别", route: issueCategories, api: "issue-categories", link: "/dashboard" }),
-      item({ key: "today", title: "今日看板", answers: "今天的待办、简报、各店情况、本人或团队的指标、考核进度、买家之声本周变化", route: today, api: "today", page: "/today", link: "/today" }),
+      item({ key: "today", title: "今日看板", answers: "今天的待办、各店情况、本人或团队的指标（含引导 GMV）、考核进度、知识贡献、买家之声本周变化", route: today, api: "today", page: "/today", link: "/today" }),
       item({ key: "assessment_targets", title: "考核目标线", answers: "各项考核指标的目标线是多少", route: assessmentTargets, api: "assessment-targets", link: "/today" }),
       item({ key: "nav_summary", title: "各模块待办数", answers: "待认领与我的会话数、快到期的工单数、质检待办数、知识库待办数、要处理的店铺数、未读通知数", route: navSummary, api: "nav-summary" }),
     ],
