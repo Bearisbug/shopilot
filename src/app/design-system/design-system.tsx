@@ -420,7 +420,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
           </Row>
         </Section>
 
-        <Section id="nav" title="底部导航" intro="几个入口同时只展开一个：点开一个，原来那个同步收起。图标都是 22，字都是 14 粗。">
+        <Section id="nav" title="底部导航" intro="几个入口同时只展开一个：点开一个，原来那个同步收起，按弹簧走：冲过头一点再弹回来。图标都是 22，字都是 14 粗。">
           <Row title="整条" use="高 48，可点。每个入口有自己的颜色，收起后记住选中的分组。放不下时横向滑动" spec={["height", "gap"]}>
             <Sample className="w-full">
               <NavBar aria-label="示例导航" className="w-full rounded-lg">
