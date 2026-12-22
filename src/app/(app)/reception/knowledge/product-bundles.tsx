@@ -121,7 +121,7 @@ export function BundlesView({ admin }: { admin: boolean }) {
                   <dt className="leading-6 text-muted-foreground">主产品</dt>
                   <dd className="flex flex-wrap gap-1">{main.length ? main.map((i) => <ItemChip key={i.productId} item={i} />) : <span className="leading-6 text-muted-foreground">还没填</span>}</dd>
                   <dt className="leading-6 text-muted-foreground">配件</dt>
-                  <dd className="flex flex-wrap gap-1">{accessories.length ? accessories.map((i) => <ItemChip key={i.productId} item={i} />) : <span className="leading-6 text-muted-foreground">{isTodo(b) ? "还没填" : "没有"}</span>}</dd>
+                  <dd className="flex flex-wrap gap-1">{accessories.length ? accessories.map((i) => <ItemChip key={i.productId} item={i} />) : <span className="leading-6 text-muted-foreground">{b.state === "unknown" ? "还没填" : "没有"}</span>}</dd>
                   {b.note && <dd className="col-start-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{b.note}</dd>}
                 </dl>
                 {admin && (
