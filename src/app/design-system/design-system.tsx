@@ -13,6 +13,7 @@ import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, UPLOADS } from "../ui-test/mock";
+import { GlassGuide, GlassPlayground } from "./glass-playground";
 import { MotionDemo, motionSpec } from "./motion-demo";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
 
@@ -30,6 +31,7 @@ const SECTIONS = [
   ["avatar", "头像与标识"],
   ["surface", "容器"],
   ["motion", "动效"],
+  ["glass", "液态玻璃"],
 ] as const;
 
 /** 交互态：默认、悬停、按下、键盘焦点用 state-layer 的静态类画出来，禁用直接传 disabled */
@@ -148,7 +150,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
   );
 }
 
-export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }) {
+export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, BrandMark>; glassGuide: string }) {
   const [lang, setLang] = useState<string>(SEND_LANGUAGES[0].value);
   const [images, setImages] = useState(UPLOADS);
   const [group, setGroup] = useState("我处理中");
@@ -592,6 +594,11 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           <Row title="滑动" use={<>页签和分段控件的选中标记<MotionSpec text={motionSpec("move")} /></>} spec={[]}>
             <MotionDemo kind="move" labels={["滑回", "滑动"]} />
           </Row>
+        </Section>
+
+        <Section id="glass" title="液态玻璃" intro="一块会折射下层画面的玻璃，现在用在底部导航的切换上。下面的滑杆改的是全局默认值：没有单独配置的地方都跟着变，包括已经打开的测试站页面。">
+          <GlassPlayground />
+          <GlassGuide text={glassGuide} />
         </Section>
       </div>
     </main>

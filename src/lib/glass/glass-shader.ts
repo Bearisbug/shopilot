@@ -2,6 +2,8 @@
    做法：用圆角矩形的距离场算出边缘弧面，边缘按弧面把画面往里折、中间略放大，红绿蓝错开一点，再叠高光、内阴影和投影。
    光学参数参考 https://github.com/bilalgursen/liquid-glass（MIT）。 */
 
+import { getGlass, type GlassOptions } from "./defaults";
+
 export type GlassLens = {
   /** 中心和宽高，单位是目标画布的 CSS 像素 */
   x: number;
@@ -15,23 +17,6 @@ export type GlassLens = {
   /** 平的时候盖在画面上的颜色，0–1 的 RGBA */
   tint: readonly [number, number, number, number];
 };
-
-/** 光学参数，长度都是镜片高度的倍数 */
-export const GLASS = {
-  /** 弧面宽度：越大越厚 */
-  bevel: 0.7,
-  /** 边缘折射把画面往里拉多远 */
-  refract: 0.42,
-  /** 中间放大多少 */
-  magnify: 0.12,
-  /** 边缘色散，占折射量的比例 */
-  dispersion: 0.042,
-  /** 边缘高光 */
-  rim: 0.55,
-  /** 投影 */
-  shadow: 0.12,
-};
-export type GlassOptics = typeof GLASS;
 
 const VERTEX = `#version 300 es
 in vec2 a;
@@ -139,9 +124,9 @@ export function canDrawGlass() {
 
 /**
  * 在 target 上画一块玻璃。source 是玻璃下面的画面，铺满 target 的范围；scale 是 target 每个 CSS 像素对应几个画布像素。
- * 每次先清空 target，玻璃以外的地方透明。
+ * options 只写要改的项，其余用全局默认（defaults.ts）。每次先清空 target，玻璃以外的地方透明。
  */
-export function drawGlass(target: CanvasRenderingContext2D, source: TexImageSource, lens: GlassLens, scale: number, optics: Partial<GlassOptics> = {}) {
+export function drawGlass(target: CanvasRenderingContext2D, source: TexImageSource, lens: GlassLens, scale: number, options?: Partial<GlassOptions>) {
   if (!canDrawGlass() || !shared) return false;
   const { canvas, gl, at } = shared;
   const { width, height } = target.canvas;
@@ -152,7 +137,7 @@ export function drawGlass(target: CanvasRenderingContext2D, source: TexImageSour
   gl.viewport(0, 0, width, height);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.generateMipmap(gl.TEXTURE_2D);
-  const o = { ...GLASS, ...optics };
+  const o = { ...getGlass(), ...options };
   const h = lens.height * scale;
   gl.uniform2f(at.uSize, width, height);
   gl.uniform2f(at.uCenter, lens.x * scale, lens.y * scale);

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Metadata } from "next";
 import { siShopee, siTiktok } from "simple-icons";
 import type { BrandMark } from "@/components/ds/icons";
@@ -15,6 +17,7 @@ export const metadata: Metadata = {
 const mark = ({ title, hex, path }: BrandMark): BrandMark => ({ title, hex, path });
 const BRANDS: Record<Platform, BrandMark> = { tiktok: mark(siTiktok), shopee: mark(siShopee) };
 
-export default function DesignSystemPage() {
-  return <DesignSystem brands={BRANDS} />;
+export default async function DesignSystemPage() {
+  const glassGuide = await readFile(join(process.cwd(), "src/lib/glass/README.md"), "utf8");
+  return <DesignSystem brands={BRANDS} glassGuide={glassGuide} />;
 }

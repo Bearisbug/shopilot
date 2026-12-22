@@ -1,22 +1,26 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { getGlass, type GlassOptions } from "@/lib/glass/defaults";
 import { canDrawGlass, drawGlass } from "@/lib/glass/glass-shader";
 import { paintLayer } from "@/lib/glass/paint-layer";
 import { type Spring, stepSpring } from "@/lib/glass/spring";
 
-const SLIDE = { omega: 14, zeta: 0.75 };
+/** 化成玻璃、变回底块的快慢 */
 const SWELL = { omega: 16, zeta: 0.6 };
-/** 移动时宽加 12%、高加 35% */
-const GROW = { width: 0.12, height: 0.35 };
 
 /**
  * 选中块的玻璃切换：放进选项容器（relative），选中的选项里放一个带 data-glass-block 的底块。
  * value 变了，底块化成一块玻璃，从旧选项滑到新选项，路过的字被折射，到位后变回原来的底块。
  * 移动期间容器带 data-glass，用来藏底块、还原文字颜色。减少动态效果或不支持 WebGL2 时直接换位。
+ * options 只写要改的项，其余用全局默认；用法见 lib/glass/README.md
  */
-export function GlassSlide({ value }: { value: string }) {
+export function GlassSlide({ value, options }: { value: string; options?: Partial<GlassOptions> }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const own = useRef(options);
+  useLayoutEffect(() => {
+    own.current = options;
+  });
   const lens = useRef<Record<"x" | "y" | "w" | "h" | "clear", Spring>>(null);
 
   useLayoutEffect(() => {
@@ -37,8 +41,10 @@ export function GlassSlide({ value }: { value: string }) {
     const s = lens.current;
     if (!s || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !canDrawGlass()) return rest();
 
+    const o = { ...getGlass(), ...own.current };
+    const slide = { omega: o.speed, zeta: o.damping };
     // 画布比容器四周各大一圈，放得下变大的玻璃
-    const pad = Math.ceil(goal.h * GROW.height);
+    const pad = Math.ceil(goal.h * o.growHeight);
     const scale = Math.min(window.devicePixelRatio || 1, 3);
     const region = { left: area.left - pad, top: area.top - pad, width: area.width + 2 * pad, height: area.height + 2 * pad };
     canvas.width = Math.round(region.width * scale);
@@ -51,7 +57,7 @@ export function GlassSlide({ value }: { value: string }) {
     page.canvas.width = canvas.width;
     page.canvas.height = canvas.height;
     const active = getComputedStyle(host).color;
-    const paint = () => paintLayer(page, host.closest("[data-glass-layer]") ?? host, region, scale, { skip: "[data-glass-block], canvas", textColor: (el) => (host.contains(el) ? active : undefined), ready: paint });
+    const paint = () => paintLayer(page, host.closest("[data-glass-layer]") ?? host, region, scale, { skip: "[data-glass-block], [data-glass-canvas]", textColor: (el) => (host.contains(el) ? active : undefined), ready: paint });
     paint();
 
     const [r, g, bl, a] = rgba(getComputedStyle(block).backgroundColor);
@@ -61,7 +67,7 @@ export function GlassSlide({ value }: { value: string }) {
     const tick = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      const still = [stepSpring(s.x, goal.x, SLIDE, dt), stepSpring(s.y, goal.y, SLIDE, dt), stepSpring(s.w, goal.w, SLIDE, dt), stepSpring(s.h, goal.h, SLIDE, dt)].every(Boolean);
+      const still = [stepSpring(s.x, goal.x, slide, dt), stepSpring(s.y, goal.y, slide, dt), stepSpring(s.w, goal.w, slide, dt), stepSpring(s.h, goal.h, slide, dt)].every(Boolean);
       const travelling = Math.hypot(s.x.x - goal.x, s.y.x - goal.y) > goal.w * 0.06;
       const flat = stepSpring(s.clear, travelling ? 1 : 0, SWELL, dt);
       if (still && flat && !travelling) return rest();
@@ -72,13 +78,14 @@ export function GlassSlide({ value }: { value: string }) {
         {
           x: s.x.x + pad,
           y: s.y.x + pad,
-          width: s.w.x * (1 + GROW.width * s.clear.x),
-          height: s.h.x * (1 + GROW.height * s.clear.x),
-          radius: radius * (1 + GROW.height * clear),
+          width: s.w.x * (1 + o.growWidth * s.clear.x),
+          height: s.h.x * (1 + o.growHeight * s.clear.x),
+          radius: radius * (1 + o.growHeight * clear),
           clear,
           tint: [r, g, bl, a * (1 - 0.6 * clear)],
         },
         scale,
+        o,
       );
       host.dataset.glass = "";
       frame = requestAnimationFrame(tick);
@@ -87,7 +94,7 @@ export function GlassSlide({ value }: { value: string }) {
     return () => cancelAnimationFrame(frame);
   }, [value]);
 
-  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute z-10 max-w-none" />;
+  return <canvas ref={ref} data-glass-canvas aria-hidden="true" className="pointer-events-none absolute z-10 max-w-none" />;
 }
 
 /** 任意 CSS 颜色转成 0–1 的 RGBA */

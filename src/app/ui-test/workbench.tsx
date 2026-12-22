@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { followGlassTuning } from "@/lib/glass/defaults";
 import { BuyerPanel } from "./buyer-panel";
 import { ConversationList } from "./conversation-list";
 import { ConversationPane } from "./conversation-pane";
@@ -21,6 +22,8 @@ function paneWidths(grid: HTMLElement) {
 /** 三栏默认按设计稿 1512 宽时的 302 / 756 / 454 等比分，拖分栏线可以调；窄于 lg 收起右栏，窄于 md 收起列表 */
 export function UiTestWorkbench({ brands }: { brands: Record<Platform, BrandMark> }) {
   const [activeId, setActiveId] = useState(ACTIVE_ID);
+  // 设计系统页的玻璃滑杆调了什么，这里跟着变
+  useEffect(followGlassTuning, []);
   // 拖过之后左右两栏记成像素，中栏占剩下的；窗口变窄时先缩左右两栏，缩到最小为止
   const [widths, setWidths] = useState<{ list: number; buyer: number } | null>(null);
 
