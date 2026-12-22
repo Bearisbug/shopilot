@@ -58,3 +58,6 @@
   line-height: 1.75rem;
   font-weight: 600;
 }
+
+/* 线上测试站跑在开发模式：不让 Next 的开发角标盖住设计稿 */
+nextjs-portal { display: none; }
