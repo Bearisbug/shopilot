@@ -1,0 +1,880 @@
+/* 官网各章的版式。
+   先写平铺版：各章按普通段落往下排。没有脚本、浏览器画不了 WebGL2（页面根没有 data-film）、
+   窗口矮到一屏放不下文字（手机横过来、页面放得很大）时就是它。
+   后半是钉住版：每章是一段滚动行程（--span，单位是屏高的百分之一），画面钉住，文字叠在画布上。
+   横屏时画面在右、文字在左；竖屏时画面在上、文字在下，和画布的构图用同一个分界。 */
+
+/* ---------- 平铺版 ---------- */
+.film {
+  position: relative;
+}
+/* 画布的轨道和整段长镜头一样高，里面的画面沿着它钉住，走到头就跟着文字一起离开 */
+.film-rail {
+  position: absolute;
+  inset: 0;
+}
+.film-view {
+  position: relative;
+  block-size: 100svh;
+  overflow: clip;
+  mask-image: linear-gradient(#000 80%, transparent);
+}
+.film-poster {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.site-root canvas {
+  display: none;
+}
+.intro {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: clamp(1.25rem, 3svh, 2.25rem);
+  min-block-size: 100svh;
+  padding: calc(var(--site-header-room) + 1rem) var(--site-gutter) clamp(1.5rem, 5svh, 3.25rem);
+}
+.act,
+.faq {
+  position: relative;
+  outline: none;
+  padding: clamp(4rem, 10vw, 8rem) var(--site-gutter);
+}
+[data-scene] {
+  background: var(--site-paper);
+}
+.act-view {
+  display: grid;
+  gap: 1.75rem;
+}
+.voice-stop {
+  position: absolute;
+}
+.voices-head,
+.modes-copy,
+.hours-copy,
+.hours-clock,
+.knowledge-copy,
+.handoff-copy,
+.orders-copy {
+  display: grid;
+  gap: clamp(1rem, 2.4svh, 1.5rem);
+  align-content: start;
+}
+.act h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.act li p {
+  color: var(--site-soft-ink);
+}
+
+/* 首屏 */
+.intro-title {
+  font-size: min(14.4vw, 9svh);
+  white-space: nowrap;
+}
+.intro-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 3rem;
+}
+.intro-row .site-lead {
+  max-inline-size: 46rem;
+}
+.intro-actions,
+.finale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+@media (orientation: landscape) {
+  .intro-title {
+    display: flex;
+    justify-content: space-between;
+    font-size: min(7.5vw, 15svh);
+  }
+}
+/* 矮屏的首屏：文字靠左，图靠右。图形在图里的中线是 41%，对准顶栏以下的正中；左边和上下化进底色 */
+@media (orientation: landscape) and (max-height: 29.999rem) {
+  .film-poster {
+    --shot: min(119svh, 40vw);
+    inset: calc((var(--site-header-room) + 100svh) / 2 - 0.41 * var(--shot)) 0 auto auto;
+    inline-size: calc(1.6 * var(--shot));
+    block-size: var(--shot);
+    mask: linear-gradient(90deg, transparent, #000 45%) intersect, linear-gradient(transparent, #000 25% 75%, transparent);
+  }
+  .intro {
+    justify-content: center;
+    gap: 0.625rem;
+    padding-block: var(--site-header-room) 1rem;
+  }
+  .intro-title {
+    display: block;
+    font-size: min(5.6vw, 11.7svh);
+  }
+  .intro-row {
+    display: grid;
+    gap: 0.625rem;
+    max-inline-size: 42vw;
+  }
+  .intro-row .site-lead {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+}
+
+/* 宣言 */
+.statement {
+  font-size: clamp(2.25rem, min(11.4vw, 7.6svh), 6rem);
+}
+@media (orientation: landscape) {
+  .statement {
+    font-size: clamp(2rem, min(6.1vw, 11.4svh, (100svh - 8rem) / 7.2), 8.5rem);
+  }
+}
+
+/* 语言 */
+.voice-from {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--site-soft-ink);
+  font-size: 0.9375rem;
+}
+.voice-from span + span {
+  padding-inline-start: 0.625rem;
+  background: linear-gradient(var(--site-line), var(--site-line)) no-repeat left center / 1px 0.625rem;
+}
+.act .voice-read {
+  color: var(--site-ink);
+  font-weight: 600;
+  font-size: clamp(1.625rem, min(3vw, 6svh), 3rem);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.voices {
+  display: grid;
+  gap: 2rem;
+}
+.voice-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-inline-start: -0.75rem;
+}
+.voice-jump a {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border-radius: var(--semantic-radius-pill);
+  color: var(--site-soft-ink);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.voice-jump a[aria-current] {
+  color: var(--site-ink);
+  background: color-mix(in srgb, var(--site-ink) 9%, transparent);
+}
+/* 最窄的手机上六个代号收紧一点，不压到右下角的暂停按钮 */
+@media (max-width: 22rem) {
+  .voice-jump {
+    gap: 0;
+  }
+  .voice-jump a {
+    min-inline-size: 2.5rem;
+  }
+}
+
+/* 档位滑轨：四档等宽，圆钮停在选中的那一档 */
+.tiers {
+  --tier: 2;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  inline-size: min(100%, 28rem);
+  margin-block-start: 0.5rem;
+  margin-inline-start: -0.5rem;
+  touch-action: pan-y;
+  user-select: none;
+}
+.tiers:has([value="0"]:checked) {
+  --tier: 0;
+}
+.tiers:has([value="1"]:checked) {
+  --tier: 1;
+}
+.tiers:has([value="3"]:checked) {
+  --tier: 3;
+}
+.tiers::before {
+  content: "";
+  position: absolute;
+  inset: 1.3125rem calc(25% - 1.375rem) auto 1.375rem;
+  block-size: 0.125rem;
+  border-radius: var(--semantic-radius-pill);
+  background: var(--site-line);
+}
+.tiers::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 25%;
+  block-size: 2.75rem;
+  background: radial-gradient(circle at 1.375rem, var(--site-accent) 0.8125rem, transparent 0.875rem);
+  translate: calc(var(--tier) * 100%) 0;
+  pointer-events: none;
+}
+.tier {
+  display: grid;
+  justify-items: start;
+  cursor: pointer;
+  color: var(--site-soft-ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.tier input {
+  appearance: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--site-paper) 0.125rem, var(--site-soft-ink) 0.1875rem 0.3125rem, transparent 0.375rem);
+  cursor: inherit;
+}
+.tier span {
+  padding-inline-start: 0.5rem;
+}
+.tier input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: -0.375rem;
+}
+.tier:has(:checked) {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+.tier-notes {
+  display: grid;
+  max-inline-size: 27rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+.tier-notes p {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  color: var(--site-soft-ink);
+  text-wrap: balance;
+}
+.tier-notes strong {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+.modes-copy:has([value="0"]:checked) #site-tier-0,
+.modes-copy:has([value="1"]:checked) #site-tier-1,
+.modes-copy:has([value="2"]:checked) #site-tier-2,
+.modes-copy:has([value="3"]:checked) #site-tier-3 {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* 下班 */
+.clock {
+  display: none;
+}
+.shifts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+}
+.shifts li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--site-soft-ink);
+  font-size: 1.0625rem;
+}
+.shifts strong {
+  font-weight: 600;
+}
+
+/* 成列的条目：资料、权限、标注 */
+.sources,
+.guards,
+.layers {
+  display: grid;
+  gap: 1rem 2rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.guards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+}
+.triggers {
+  display: grid;
+  gap: 0.625rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.triggers li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.triggers li::before {
+  content: "";
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--site-accent);
+}
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.875rem;
+}
+.marks li {
+  display: flex;
+  gap: 0.5rem;
+}
+.marks time {
+  color: var(--site-soft-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 常见问题 */
+.faq {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4rem);
+}
+.faq-list {
+  border-block-end: 1px solid var(--site-line);
+}
+.faq details {
+  border-block-start: 1px solid var(--site-line);
+}
+.faq summary {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: clamp(1.125rem, 2vw, 1.625rem);
+  font-weight: 600;
+  font-size: clamp(1.1875rem, 0.95rem + 0.95vw, 1.75rem);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  cursor: pointer;
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::before {
+  content: "";
+  flex: none;
+  inline-size: 0.5em;
+  block-size: 0.5em;
+  border-inline-end: 0.11em solid var(--site-accent);
+  border-block-end: 0.11em solid var(--site-accent);
+  rotate: -45deg;
+  translate: 0 -0.08em;
+}
+.faq details[open] summary::before {
+  rotate: 45deg;
+  translate: 0 -0.18em;
+}
+.faq details p {
+  max-inline-size: 42rem;
+  padding-block-end: clamp(1.25rem, 2.4vw, 2rem);
+  padding-inline-start: calc(0.5 * clamp(1.1875rem, 0.95rem + 0.95vw, 1.75rem) + 1rem);
+  color: var(--site-soft-ink);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  text-wrap: pretty;
+  word-break: normal;
+}
+@media (min-width: 64rem) {
+  .faq {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+  .faq .site-title {
+    position: sticky;
+    inset-block-start: calc(var(--site-header-room) + 1.5rem);
+    align-self: start;
+  }
+}
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .faq details {
+      interpolate-size: allow-keywords;
+    }
+    .faq details::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size var(--semantic-motion-duration-slow) var(--semantic-motion-easing-standard), content-visibility var(--semantic-motion-duration-slow) allow-discrete;
+    }
+    .faq details[open]::details-content {
+      block-size: auto;
+    }
+    .faq summary::before {
+      transition: rotate var(--semantic-motion-duration-slow) var(--semantic-motion-easing-standard), translate var(--semantic-motion-duration-slow) var(--semantic-motion-easing-standard);
+    }
+  }
+}
+
+/* 收尾 */
+.finale-copy {
+  display: grid;
+  justify-items: center;
+  gap: clamp(1rem, 2.4svh, 1.5rem);
+  text-align: center;
+}
+.finale-title {
+  font-size: clamp(2rem, min(10.8vw, 8svh), 8.5rem);
+}
+@media (orientation: landscape) {
+  .finale-title {
+    font-size: clamp(2.25rem, min(7.6vw, 13svh), 9.5rem);
+  }
+}
+.finale-copy .site-note {
+  padding-inline: 3rem;
+}
+.finale-actions {
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-block-start: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tiers::after {
+    transition: translate var(--semantic-motion-duration-slow) var(--semantic-motion-easing-standard);
+  }
+  .tier-notes p {
+    transition: opacity var(--semantic-motion-duration-base);
+  }
+  .voice-jump a {
+    transition: background-color var(--semantic-motion-duration-base), color var(--semantic-motion-duration-base);
+  }
+}
+
+/* ---------- 钉住版 ---------- */
+@media (min-height: 30rem) {
+  .site-root[data-film] {
+    /* 画面上下各比一屏多画出的高度，构图和文字留在原位。只有 iOS 用得上：Safari 的状态栏和地址栏悬在页面上方，
+       和屏幕一样大的钉住元素会被当成固定栏，两条里填上一个取一次就不再变的纯色；比屏幕高出 5% 以上就不算，
+       画面从两条底下透出来，铺满整块屏幕。
+       每章还要自成一个合成层，否则钉住的画面会被裁在两条的边上；多画的部分只在本章范围里露出 */
+    --over: 0px;
+    @supports (-webkit-touch-callout: none) {
+      --over: 80px;
+      .film-rail,
+      .act {
+        will-change: transform;
+        overflow: clip;
+      }
+    }
+    .film-poster {
+      inset-block: var(--over);
+      block-size: calc(100% - 2 * var(--over));
+    }
+    canvas {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      inline-size: 100%;
+      block-size: 100%;
+      opacity: 0;
+      transition: opacity 0.7s;
+    }
+    canvas[data-live] {
+      opacity: 1;
+    }
+    .film-view,
+    .act-view {
+      position: sticky;
+      inset-block-start: calc(-1 * var(--over));
+      /* 手机上章节和画面的高度各自取整，收尾处会差一个物理像素、露出章节底色，往下多盖 1px */
+      margin-block: calc(-1 * var(--over)) calc(-1 * var(--over) - 1px);
+      block-size: calc(100lvh + 2 * var(--over));
+      isolation: isolate;
+    }
+    .film-view {
+      mask-image: none;
+    }
+    .film-view canvas {
+      z-index: 1;
+    }
+    /* 停在页首时，iOS 状态栏底下是文档根的底色：画面上沿从这个颜色化出来，两者之间不留硬边 */
+    @supports (-webkit-touch-callout: none) {
+      .film::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: 1;
+        block-size: 7rem;
+        background: linear-gradient(var(--site-paper), transparent);
+      }
+    }
+    .act {
+      display: flow-root;
+      z-index: 1;
+      block-size: calc(var(--span) * 1svh);
+      padding: 0;
+      /* 整屏的画面从视口顶边开始，锚点不用给顶栏让位 */
+      scroll-margin-block-start: calc(-1 * var(--site-header-room));
+      view-timeline: --act block;
+    }
+    /* 画布按最大视口高铺满，文字只排在始终看得见的那一截里（手机地址栏收放时不跳） */
+    .act-view {
+      padding: calc(var(--over) + var(--site-header-room) + clamp(0.5rem, 3svh, 2rem)) var(--site-gutter) calc(var(--over) + 100lvh - 100svh + clamp(1.25rem, 5svh, 3.25rem));
+      align-content: end;
+      overflow: clip;
+    }
+    .act li p,
+    .act li,
+    .site-lead,
+    .site-note {
+      transition: color 0.4s, opacity 0.4s;
+    }
+
+    .act-statement {
+      --span: 210;
+    }
+    .act-statement .act-view {
+      align-content: center;
+    }
+    .act-queue {
+      --span: 190;
+    }
+    .act-voices {
+      --span: 490;
+    }
+    .act-modes {
+      --span: 150;
+    }
+    .act-hours,
+    .act-knowledge {
+      --span: 250;
+    }
+    .act-handoff {
+      --span: 240;
+    }
+    .act-orders {
+      --span: 310;
+    }
+    .act-security {
+      --span: 170;
+    }
+    .act-finale {
+      --span: 125;
+    }
+
+    /* 语言：六句叠在同一处，轮到哪句显示哪句；原话由脚本贴到玻璃上 */
+    .voice-stop {
+      inset-block-start: calc(var(--i) * 70svh);
+      scroll-margin-block-start: calc(-1 * var(--site-header-room) - 6svh);
+    }
+    .voice {
+      grid-area: 1 / 1;
+      align-self: end;
+    }
+    .voice-from,
+    .voice-read {
+      opacity: 0;
+      transition: opacity 0.22s, translate 0.5s var(--semantic-motion-easing-standard);
+    }
+    .voice:not([data-on]) :is(.voice-from, .voice-read) {
+      translate: 0 0.75rem;
+    }
+    .voice[data-on] :is(.voice-from, .voice-read) {
+      opacity: 1;
+      transition-delay: 0.12s;
+    }
+    .voice .voice-said {
+      position: absolute;
+      inset: 50% auto auto 50%;
+      inline-size: max-content;
+      max-inline-size: min(58vw, 34svh);
+      translate: -50% -50%;
+      opacity: 0;
+      color: #fff8f1;
+      font-weight: 600;
+      font-size: clamp(1.25rem, min(5.4vw, 2.9svh), 2rem);
+      line-height: 1.4;
+      text-align: center;
+      text-wrap: balance;
+      text-shadow: 0 0 1.5rem rgb(47 31 22 / 0.45);
+      transition: none;
+      pointer-events: none;
+    }
+
+    /* 黄昏时底色是橙的，辅助文字跟着墨色走才看得清 */
+    .act-hours:not([data-night]) {
+      --site-soft-ink: color-mix(in srgb, var(--site-ink) 85%, transparent);
+    }
+    /* 没轮到的条目压暗，但仍不低于 4.5:1 */
+    .shifts li {
+      color: var(--site-ink);
+      opacity: 0.65;
+    }
+    .shifts li[data-on] {
+      opacity: 1;
+    }
+    .clock {
+      display: block;
+      font-weight: 560;
+      font-size: min(27vw, 15svh);
+      font-variant-numeric: tabular-nums;
+      line-height: 0.9;
+      letter-spacing: -0.06em;
+      margin-inline-start: -0.04em;
+    }
+    /* 钟点每帧都变，只能写在属性里：改文字节点会触发 html:has()，整页样式跟着重算，手机掉到 58 帧 */
+    .clock::before {
+      content: attr(data-time);
+    }
+
+    .sources li,
+    .triggers li {
+      opacity: 0.6;
+    }
+    :is(.sources, .triggers) li[data-on] {
+      opacity: 1;
+    }
+    .triggers li::before {
+      transition: background-color 0.4s, box-shadow 0.4s;
+      background: color-mix(in srgb, var(--site-ink) 40%, transparent);
+    }
+    .triggers li[data-on]::before {
+      background: var(--site-accent);
+      box-shadow: 0 0 0.75rem var(--site-accent);
+    }
+
+    /* 竖屏：标注叠在一处，看到哪层显示哪层 */
+    .layers li {
+      grid-area: 1 / 1;
+      opacity: 0;
+    }
+    .layers li[data-on] {
+      opacity: 1;
+    }
+  }
+
+  @media (orientation: portrait) {
+    .site-root[data-film] {
+      /* 右下角让给暂停按钮 */
+      .act-queue .site-lead,
+      .act-view .site-note,
+      .sources,
+      .layers {
+        padding-inline-end: 3rem;
+      }
+      .sources {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.875rem 1rem;
+        font-size: 0.875rem;
+      }
+      .act-handoff .act-view {
+        align-content: start;
+      }
+      /* 条目多，不钉住：画面占上半屏，条目接着往下排 */
+      .act-security {
+        block-size: auto;
+      }
+      .act-security .act-view {
+        --over: 0px;
+        position: relative;
+        block-size: auto;
+        min-block-size: 100lvh;
+        padding-block-start: 53svh;
+      }
+      .act-security canvas {
+        inset-block-end: auto;
+        block-size: 100lvh;
+      }
+    }
+  }
+  @media (orientation: landscape) {
+    .site-root[data-film] {
+      .act-queue .act-view {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 3rem;
+      }
+      .act-voices .act-view {
+        grid-template-rows: auto 1fr auto;
+        align-content: stretch;
+        inline-size: 100%;
+      }
+      .act-voices .act-view > * {
+        max-inline-size: 46vw;
+      }
+      .voice-said {
+        max-inline-size: min(29vw, 48svh);
+        font-size: clamp(1.25rem, min(2.8vw, 4.9svh), 3.25rem);
+      }
+      .act-modes .act-view {
+        align-content: center;
+      }
+      .modes-copy {
+        max-inline-size: 46vw;
+      }
+      .act-hours .act-view {
+        grid-template-rows: auto 1fr;
+        align-content: stretch;
+      }
+      .hours-clock {
+        align-self: end;
+      }
+      .clock {
+        font-size: min(14vw, 25svh);
+      }
+      .act-knowledge .act-view {
+        align-content: center;
+      }
+      .knowledge-copy {
+        max-inline-size: min(30rem, 37vw);
+      }
+      .act-handoff .act-view {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+        align-content: start;
+        gap: 3rem;
+      }
+      .act-orders .act-view {
+        align-content: center;
+      }
+      .orders-copy {
+        max-inline-size: 32vw;
+      }
+      /* 标注从每层的右角引一条细线出来，和那一层同高 */
+      .layers li {
+        --reach: clamp(2rem, 7vw, 8rem);
+        grid-area: auto;
+        position: absolute;
+        inset: var(--over) auto auto 0;
+        inline-size: calc(var(--reach) + 17rem);
+        padding-inline-start: calc(var(--reach) + 1rem);
+        translate: var(--x) calc(var(--y) - 0.75rem);
+        opacity: 0;
+      }
+      .layers li::before {
+        content: "";
+        position: absolute;
+        inset: 0.75rem auto auto 0;
+        inline-size: var(--reach);
+        block-size: 1px;
+        background: currentColor;
+        opacity: 0.4;
+      }
+      [data-open] .layers li {
+        opacity: 0.65;
+      }
+      .layers li:not([data-on]) p {
+        color: var(--site-ink);
+      }
+      [data-open] .layers li[data-on] {
+        opacity: 1;
+      }
+      .act-security .act-view {
+        grid-template-rows: auto auto;
+        align-content: space-between;
+      }
+      .guards {
+        grid-template-columns: repeat(2, minmax(0, 15rem));
+        gap: 1.5rem 2.5rem;
+        max-inline-size: 43vw;
+      }
+      @media (max-height: 40rem) {
+        .sources {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .guards {
+          row-gap: 0.75rem;
+        }
+      }
+      .marks li {
+        position: absolute;
+        inset: var(--over) auto auto 0;
+        translate: calc(var(--x) + 1rem) calc(var(--y) - 0.7rem);
+        opacity: 0;
+      }
+      .marks li[data-on] {
+        opacity: 1;
+      }
+      /* 头一个节点在气泡左边，字往外侧写 */
+      .marks li:first-child {
+        translate: calc(var(--x) - 100% - 1rem) calc(var(--y) - 0.7rem);
+      }
+    }
+  }
+
+  /* 跟着滚动走的入场和离场（MOTION-076、MOTION-083）：标题逐行升起，宣言逐句点亮。
+     不支持滚动时间线或开了减少动态效果时，上面的样式就是最终画面 */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .site-root[data-film] {
+        .act .site-title .site-line {
+          animation: site-rise auto cubic-bezier(0.2, 0.7, 0.2, 1) both;
+          animation-timeline: --act;
+          animation-range: entry calc(34% + var(--i) * 9%) entry calc(84% + var(--i) * 9%);
+        }
+        /* 点亮用文字形状的背景画，行高紧时要把盒子放高一圈，g、y 的下半截才不会被裁掉 */
+        .statement .site-line {
+          padding-block: 0.14em;
+          margin-block: -0.14em;
+          color: transparent;
+          background: linear-gradient(90deg, var(--site-ink) 40%, color-mix(in srgb, var(--site-ink) 14%, transparent) 60%) 100% 0 / 250% 100% no-repeat;
+          -webkit-background-clip: text;
+          background-clip: text;
+          animation: site-light auto linear both;
+          animation-timeline: --act;
+          animation-range: contain calc(-8% + var(--i) * 13%) contain calc(12% + var(--i) * 13%);
+        }
+      }
+    }
+    /* 竖屏上长镜头的文字松开以后会从画面中间穿过去，穿之前先淡出 */
+    @media (prefers-reduced-motion: no-preference) and (orientation: portrait) {
+      .site-root[data-film] {
+        .intro {
+          view-timeline: --act block;
+        }
+        .film :is(.intro, .act-view) > * {
+          animation: site-leave auto linear both;
+          animation-timeline: --act;
+          animation-range: exit 0% exit 26%;
+        }
+      }
+    }
+  }
+  @keyframes site-rise {
+    from {
+      opacity: 0;
+      translate: 0 0.6em;
+    }
+  }
+  @keyframes site-light {
+    to {
+      background-position-x: 0;
+    }
+  }
+  @keyframes site-leave {
+    to {
+      opacity: 0;
+    }
+  }
+}

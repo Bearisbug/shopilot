@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { LOCALE_PATH, SITE_COPY, SITE_URL, type Locale } from "./content";
 
 /** 官网（PAGE-SITE）的元数据与结构化数据：两种语言各自自引用 canonical，互相声明 hreflang，x-default 指中文首页 */
@@ -7,6 +7,14 @@ import { LOCALE_PATH, SITE_COPY, SITE_URL, type Locale } from "./content";
 export const OG_IMAGE: Record<Locale, string> = { zh: "/og/shopilot-zh.png", en: "/og/shopilot-en.png" };
 /** 结构化数据里的组织标志：512×512 PNG，由 brand/assets/app-icon.svg 导出 */
 export const LOGO_IMAGE = "/og/shopilot-logo.png";
+
+/** 地址栏跟着页面底色走，亮暗各一条（RESP-028），值同 --semantic-color-site-paper */
+export const siteViewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFCF8" },
+    { media: "(prefers-color-scheme: dark)", color: "#191410" },
+  ],
+};
 
 const abs = (path: string) => new URL(path, SITE_URL).toString();
 

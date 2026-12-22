@@ -1,16 +1,34 @@
-/* 官网的专用配色和布局。各场景沿用同一组明暗色变量。 */
+/* 官网的公共部分：文档根、配色变量、字号、顶栏、页脚、按钮。各章的版式在 site-chapters.css。 */
 
 /* ---------- 文档根 ----------
    官网在文档根滚动：槽位恒定、滚动条外观走 tokens（RESP-007、RESP-015）。
    只作用于官网：官网到登录、注册页和两种语言之间都是整页跳转，不会出现槽宽变化的那一帧。
-   顶栏悬浮在内容上方，锚点目标与键盘焦点靠 scroll-padding 让到它下面（RESP-008），各区块不再各写 scroll-margin。 */
+   顶栏悬浮在内容上方，锚点目标与键盘焦点靠 scroll-padding 让到它下面（RESP-008）。 */
 html:has(.site-root) {
   --site-header-h: 3.25rem;
   --site-header-gap: 0.5rem;
+  --site-header-top: var(--site-header-gap);
+  --site-header-room: calc(var(--site-header-h) + var(--site-header-top) + var(--site-header-gap));
+  background: var(--semantic-color-site-paper);
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--semantic-color-border-control) transparent;
-  scroll-padding-top: calc(var(--site-header-h) + 2 * var(--site-header-gap) + env(safe-area-inset-top, 0px));
+  scroll-padding-top: var(--site-header-room);
+}
+/* 装到主屏幕打开时没有浏览器的栏，顶栏自己让开状态栏。普通标签页里不看安全区：
+   有的手机浏览器已经让开了状态栏，仍把它的高度报进来 */
+@media (display-mode: standalone) {
+  html:has(.site-root) {
+    --site-header-top: calc(var(--site-header-gap) + env(safe-area-inset-top, 0px));
+  }
+}
+/* 滚动条占位的那一条露出文档根的底色，画面进入夜色时一起变深，右边不留白边 */
+html:has(.site-header[data-night]) {
+  background: #0e0a08;
+}
+/* iOS 滚到页面最顶上、最底下时，状态栏和地址栏底下露出的是 body 的底色 */
+html:has(.site-root) body {
+  background: inherit;
 }
 @media (min-width: 48rem) {
   html:has(.site-root) {
@@ -29,146 +47,93 @@ html:has(.site-root) {
   }
 }
 
-/* ---------- 页面根：布局量与场景别名 ----------
-   --site-gutter / --site-max 是全页统一的外边距与最大幅宽，各区块用 .site-wrap 或直接读这两个变量。
-   --site-scene-* 是「当前场景」的前景、辅助文字、细线与浅底：默认指向默认配色，深色收尾场景里换成反色，
-   语言切换、细线这类两处都出现的部件只读别名。flow-root 防止顶栏的上外边距穿出页面根。 */
+/* ---------- 页面根：配色别名、外边距、字号 ----------
+   字号同时看宽和高：横屏手机这类矮窗口里，标题跟着高度收小。 */
 .site-root {
   --site-paper: var(--semantic-color-site-paper);
   --site-ink: var(--semantic-color-site-ink);
   --site-soft-ink: var(--semantic-color-site-soft-ink);
   --site-accent: var(--semantic-color-site-accent);
-  --site-on-accent: var(--semantic-color-site-on-accent);
-  --site-link: var(--semantic-color-site-link);
-  --site-tint: var(--semantic-color-site-tint);
-  --site-line: color-mix(in srgb, var(--site-ink) 15%, transparent);
-  --site-milk: color-mix(in srgb, var(--site-paper) 65%, transparent);
-  --site-gutter: clamp(1.25rem, 5.6vw, 7rem);
-  --site-max: 84rem;
-  --site-scene-radius: calc(var(--semantic-radius-lg) * 2.4);
-  --site-scene-ink: var(--site-ink);
-  --site-scene-soft: var(--site-soft-ink);
-  --site-scene-line: var(--site-line);
-  --site-scene-wash: var(--site-tint);
-  --site-glass-edge: color-mix(in srgb, var(--semantic-color-text-on-inverse) 72%, transparent);
-  --site-shade: var(--site-ink);
+  --site-line: color-mix(in srgb, var(--site-ink) 16%, transparent);
+  /* 手机横放时左右有刘海：只有文字和顶栏让开它，画面和底色照样铺到屏幕边 */
+  --site-gutter: max(clamp(1.25rem, 5.6vw, 7rem), (100vw - 108rem) / 2, env(safe-area-inset-left, 0px) + 0.75rem, env(safe-area-inset-right, 0px) + 0.75rem);
+  --site-title: clamp(1.875rem, min(9.8vw, 6.2svh), 5.5rem);
+  --site-title-lh: 1.03;
+  --site-title-ls: -0.045em;
   display: flow-root;
   background: var(--site-paper);
   color: var(--site-ink);
 }
-@media (prefers-color-scheme: dark) {
-  .site-root {
-    --site-glass-edge: color-mix(in srgb, var(--site-ink) 16%, transparent);
-    --site-shade: var(--semantic-color-surface-sunken);
+.site-root:lang(zh) {
+  --site-title: clamp(2rem, min(11.2vw, 7svh), 5.5rem);
+  --site-title-lh: 1.18;
+  --site-title-ls: -0.03em;
+}
+/* 中文只在标点和空格处换行，不把词拆成两行。375px 以下两列小字放不下一个短句，标点会被挤到行首，所以照常断行 */
+@media (min-width: 23.4375rem) {
+  .site-root:lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 }
-.site-wrap {
-  inline-size: min(100% - 2 * var(--site-gutter), var(--site-max));
-  margin-inline: auto;
+@media (orientation: landscape) {
+  .site-root,
+  .site-root:lang(zh) {
+    --site-title: clamp(2rem, min(5.4vw, 10.4svh), 7.5rem);
+  }
+}
+/* 始终在夜色里的章节，和压在夜景上的顶栏：深色底、瓷白字，不分系统明暗 */
+.site-root :is(.site-night, [data-night]) {
+  --site-paper: #0e0a08;
+  --site-ink: #fff8f1;
+  --site-soft-ink: #e8d6c5;
+  --focus-ring-color: #fff8f1;
+  color: var(--site-ink);
 }
 
-/* ---------- 各区块共用的基础类 ---------- */
-.site-section {
-  padding-block: clamp(3.25rem, 6.4vw, 6rem);
-}
-.site-hero,
-.site-headline,
-.site-closing-title {
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.04em;
+/* ---------- 文字 ---------- */
+.site-title,
+.statement,
+.intro-title,
+.finale-title {
+  font-weight: 640;
+  font-size: var(--site-title);
+  line-height: var(--site-title-lh);
+  letter-spacing: var(--site-title-ls);
   text-wrap: balance;
 }
-.site-headline {
-  font-size: clamp(1.625rem, 3.2vw, 2.625rem);
-}
-.site-hero:lang(zh),
-.site-headline:lang(zh),
-.site-closing-title:lang(zh) {
-  letter-spacing: -0.025em;
-  line-height: 1.28;
+:is(.site-title, .statement, .intro-title, .finale-title):lang(zh) {
+  font-weight: 600;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-/* 导语随版面长大一档：窄屏仍是 16px，1440 上到 18px，和 42px 的标题拉开层次又不抢它 */
-.site-lead {
-  font-size: clamp(1rem, 0.94rem + 0.3vw, 1.125rem);
-  line-height: 1.7;
-  text-wrap: pretty;
+.site-line {
+  display: block;
 }
-@media (min-width: 64rem) {
-  .site-headline-half {
-    font-size: clamp(2rem, 3.1vw, 2.5rem);
+@media (orientation: landscape) {
+  .site-line {
+    white-space: nowrap;
   }
 }
+.site-lead {
+  max-inline-size: 27rem;
+  color: var(--site-soft-ink);
+  font-size: clamp(1.0625rem, 0.96rem + 0.42vw, 1.375rem);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.site-note {
+  color: var(--site-soft-ink);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  text-wrap: balance;
+}
 
-/* 细线用 inset 阴影画（VIS-020），宽度取 brand 的 hairline，颜色跟当前场景 */
-.site-rule-t {
-  box-shadow: inset 0 var(--semantic-layout-hairline) 0 var(--site-scene-line);
-}
-.site-rule-b {
-  box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--site-scene-line);
-}
-/* 产品界面的实底面板：工作台窗口与各区块的示意图共用，保持产品主题的白底与投影 */
-.site-panel {
-  border-radius: var(--semantic-radius-lg);
-  background: var(--semantic-color-surface-raised);
-  box-shadow: var(--aui-shadow-card);
-}
-
-/* 行动按钮只改 shadcn 按钮读的两个变量：首屏与收尾的主行动是杏橙实底，顶栏注册是深咖实底 */
-.site-cta {
-  --primary: var(--site-accent);
-  --primary-foreground: var(--site-on-accent);
-}
+/* 主行动用墨色实底：只改 shadcn 按钮读的变量，--app-primary 是 globals.css 里暗色版优先读的那个 */
 .site-ink-btn {
   --primary: var(--site-ink);
+  --app-primary: var(--site-ink);
   --primary-foreground: var(--site-paper);
-}
-.site-quiet {
-  box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--site-line);
-}
-/* ---------- 直达锚点与它的当前位置（RESP-055）----------
-   三处锚点共用这套样式：宽屏的顶栏、窄屏首屏底线、三章旁边的跳转条。
-   当前项由 anchor-spy.tsx 标：视口中线是阅读线，读到哪一节，就给 href 指向这一节的链接写 aria-current="location"，
-   自然滚动和点锚点走同一个判断；列表里没有这一节的链接时，这个列表不标任何一项。
-   服务端输出里没有这个属性，脚本没跑时锚点照常跳转，只是不标当前项。
-   这里不能用 scroll-target-group 加 :target-current：滚动位置落在一组链接的目标之外时，浏览器会把组里的首项或末项当成当前项，
-   页首、常见问题这些没有对应链接的位置会被标错。也不能用 :target：滚回页首后它仍标着点过的锚点。
-   当前态不只靠颜色（RESP-055）：浅底药丸加一道杏橙短线，和语言切换标当前语言是同一套记号。
-   开与关只写一处——`--site-anchor-on` 取 0 或 1，底色与短线都按它取值。 */
-.site-nav-link {
-  --site-anchor-on: 0;
-  color: var(--site-scene-ink);
-  background: color-mix(in srgb, var(--site-scene-wash) calc(var(--site-anchor-on) * 100%), transparent);
-}
-.site-nav-link::before {
-  content: "";
-  position: absolute;
-  inset-inline: 32%;
-  inset-block-end: 0.3125rem;
-  block-size: calc(2 * var(--semantic-layout-hairline));
-  border-radius: var(--semantic-radius-pill);
-  background: var(--site-accent);
-  opacity: var(--site-anchor-on);
-}
-.site-anchors a[aria-current] {
-  --site-anchor-on: 1;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .site-nav-link {
-    transition: background-color var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
-  }
-  .site-nav-link::before {
-    transition: opacity var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
-  }
-}
-.site-lang a {
-  color: var(--site-scene-soft);
-}
-.site-lang a[aria-current] {
-  color: var(--site-scene-ink);
-  background: var(--site-scene-wash);
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .site-start svg,
@@ -183,74 +148,114 @@ html:has(.site-root) {
   }
 }
 
-/* ---------- 悬浮玻璃：只给悬浮的操作用（顶栏、首屏的买家问题） ----------
-   基础是不透明的纸色加一圈细线，任何浏览器都可读；支持背景滤镜时才换成半透明材质：
-   温润的玻璃底、压在下面的一层纸色保证文字对比（--site-glass-fill 调它的厚度）、上半部一道光泽、
-   左上内亮边与右下暗边、brand 的浮层投影。减少透明度与高对比度偏好下退回不透明。
-   .site-glass-sheet 是同一份材质画在元素自己的底层上（::before），材质因此可以整体淡入淡出，
-   文字与按钮不受影响；用在顶栏，见下一节。 */
-.site-glass-sheet {
-  position: relative;
+/* ---------- 顶栏 ----------
+   悬浮的一条胶囊，标志左缘对齐全页外边距。停在页首时没有材质，标志和入口直接落在画面上；
+   往下滚约 3rem 材质凝起来（MOTION-079）。压在夜景上时由脚本标 data-night，整条换成夜色。 */
+.site-header {
+  --site-bar-pad: clamp(0.625rem, 1.2vw, 1.25rem);
+  position: sticky;
+  inset-block-start: var(--site-header-top);
+  z-index: 30;
   isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: var(--site-header-h);
+  inline-size: calc(100% - 2 * (var(--site-gutter) - var(--site-bar-pad)));
+  margin-block-start: var(--site-header-top);
+  margin-inline: auto;
+  padding: 0.25rem var(--site-bar-pad);
+  border-radius: var(--semantic-radius-pill);
 }
-.site-glass-sheet::before {
+.site-header::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-}
-.site-glass,
-.site-glass-sheet::before {
-  background: var(--site-paper);
+  background: color-mix(in srgb, var(--site-paper) 78%, transparent);
+  -webkit-backdrop-filter: blur(1.25rem) saturate(1.6);
+  backdrop-filter: blur(1.25rem) saturate(1.6);
   box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--site-line);
 }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .site-glass,
-  .site-glass-sheet::before {
-    background:
-      linear-gradient(to bottom, color-mix(in srgb, var(--site-glass-edge) 42%, transparent), transparent 62%),
-      linear-gradient(var(--site-milk), var(--site-milk)),
-      color-mix(in srgb, var(--site-paper) var(--site-glass-fill, 52%), transparent);
-    -webkit-backdrop-filter: blur(1.125rem) saturate(1.7);
-    backdrop-filter: blur(1.125rem) saturate(1.7);
-    box-shadow:
-      inset var(--semantic-layout-hairline) var(--semantic-layout-hairline) 0 0 var(--site-glass-edge),
-      inset calc(-1 * var(--semantic-layout-hairline)) calc(-1 * var(--semantic-layout-hairline)) 0 0 color-mix(in srgb, var(--site-glass-edge) 34%, transparent),
-      inset 0 0 0 var(--semantic-layout-hairline) var(--site-line),
-      var(--semantic-elevation-popover-lift),
-      var(--semantic-elevation-popover-blur);
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .site-header::before {
+      animation: site-bar-settle auto linear both;
+      animation-timeline: scroll(block root);
+      animation-range: 0 3rem;
+    }
+    @keyframes site-bar-settle {
+      from {
+        opacity: 0;
+      }
+    }
   }
 }
+/* 放在动画后面覆盖它：Safari 不认识 prefers-reduced-transparency，和别的条件写进同一条查询会整条失效 */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .site-glass,
-  .site-glass-sheet::before {
+  .site-header::before {
+    animation: none;
     background: var(--site-paper);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--site-ink);
   }
 }
-
-/* ---------- 顶栏：悬浮的一条胶囊，标志左缘对齐全页外边距 ----------
-   选择器带 .site-root > 是为了盖过 globals.css 里给官网顶栏加的安全区上内边距：胶囊离顶的距离已经含安全区。
-   材质画在底层上（.site-glass-sheet），停在页首时它淡出，标志与入口直接落在首屏的纸面上，
-   标题上方因此没有一条横贯画面的胶囊；往下滚约 3rem 材质就凝起来，之后一直在。见本节末尾。 */
-.site-root > .site-header {
-  --site-bar-pad: clamp(0.625rem, 1.2vw, 1.25rem);
-  --site-glass-fill: 64%;
-  position: sticky;
-  inset-block-start: calc(var(--site-header-gap) + env(safe-area-inset-top, 0px));
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-block-size: var(--site-header-h);
-  inline-size: min(100% - 2 * (var(--site-gutter) - var(--site-bar-pad)), var(--site-max) + 2 * var(--site-bar-pad));
-  margin-block-start: calc(var(--site-header-gap) + env(safe-area-inset-top, 0px));
-  margin-inline: auto;
-  padding: 0.25rem var(--site-bar-pad);
+/* 矮窗口里顶栏跟着页面滚走，屏幕留给正文 */
+@media (max-height: 29.999rem) {
+  html:has(.site-root) {
+    scroll-padding-top: 1rem;
+  }
+  .site-header {
+    position: relative;
+    inset-block-start: auto;
+  }
+}
+/* 浏览器画不了画面时没有脚本给顶栏换夜色，改成实底，压在深色章节上也清楚 */
+.site-root:not([data-film]) .site-header::before {
+  background: var(--site-paper);
+}
+.site-brand {
+  position: relative;
+  display: inline-block;
+}
+.site-brand img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.site-brand .site-brand-night {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+[data-night] > a .site-brand :is(picture, .site-brand-night) {
+  opacity: 1;
+}
+[data-night] > a .site-brand picture img {
+  opacity: 0;
+}
+/* 直达锚点：当前项由 anchor-spy.tsx 标 aria-current，浅底药丸加一道短线（RESP-055） */
+.site-nav-link::before {
+  content: "";
+  position: absolute;
+  inset-inline: 32%;
+  inset-block-end: 0.3125rem;
+  block-size: calc(2 * var(--semantic-layout-hairline));
   border-radius: var(--semantic-radius-pill);
+  background: var(--site-accent);
+  opacity: 0;
+}
+.site-nav-link[aria-current]::before {
+  opacity: 1;
+}
+.site-lang a {
+  color: var(--site-soft-ink);
+}
+.site-lang a[aria-current] {
+  color: var(--site-ink);
+  background: color-mix(in srgb, var(--site-ink) 9%, transparent);
 }
 @media (max-width: 47.999rem) {
   .site-header a {
@@ -265,7 +270,7 @@ html:has(.site-root) {
     padding-inline: 0.5rem;
   }
 }
-/* 触屏上顶栏、语言切换与页脚链接的命中区不低于 44px（A11Y-009）；顶栏高度正好容下 */
+/* 触屏上的命中区不低于 44px（A11Y-009） */
 @media (pointer: coarse) {
   .site-header a,
   .site-lang a,
@@ -277,575 +282,96 @@ html:has(.site-root) {
     justify-content: center;
   }
 }
-/* 顶栏材质跟着滚动位置凝结：范围只有页首那 3rem，滚过一点就到位，往回滚原路淡出。
-   只动材质层的不透明度，不动顶栏的尺寸与位置，所以标志和入口的落点全程不变。
-   开启减少动态效果、或浏览器没有滚动时间线时不加这条动画，材质保持默认的常亮。 */
-@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
-  @media (prefers-reduced-motion: no-preference) {
-    .site-root > .site-header::before {
-      animation: site-bar-settle auto linear both;
-      animation-timeline: scroll(block root);
-      animation-range: 0 3rem;
-    }
-    @keyframes site-bar-settle {
-      from {
-        opacity: 0;
-      }
-    }
-  }
-  /* 这两种偏好下顶栏的边界要一直看得见，材质不跟着滚动淡出 */
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .site-root > .site-header::before {
-      animation: none;
-    }
+@media (prefers-reduced-motion: no-preference) {
+  .site-header a,
+  .site-header img,
+  .site-header::before,
+  .site-nav-link::before {
+    transition: color var(--semantic-motion-duration-slow), background-color var(--semantic-motion-duration-slow), opacity var(--semantic-motion-duration-slow);
   }
 }
 
 /* 正文从页面最顶端开始，首屏画面铺到顶栏后面 */
 .site-main {
-  margin-block-start: calc(-1 * (var(--site-header-h) + var(--site-header-gap) + env(safe-area-inset-top, 0px)));
+  margin-block-start: calc(-1 * (var(--site-header-h) + var(--site-header-top)));
 }
 
-/* ---------- 首屏（#intro）----------
-   窄屏按内容高度：标题与行动在前，主图在后、占满内容宽。64rem 起左右两栏、整屏高：
-   左栏宽度取标题自身，其余都给主图，主图边长再受视口高度限制。
-   --site-intro 是首屏的滚动时间线，首屏里的部件（含主图组件）都可以引用。 */
-.site-intro {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  overflow-x: clip;
-  padding-block-start: calc(var(--site-header-h) + 2 * var(--site-header-gap) + env(safe-area-inset-top, 0px) + clamp(1.5rem, 6vw, 3rem));
-  view-timeline: --site-intro block;
-}
-.site-intro-stage {
-  display: grid;
-  gap: clamp(2rem, 8vw, 3.5rem);
-  padding-inline: var(--site-gutter);
-}
-.site-intro-copy {
-  min-inline-size: 0;
-}
-.site-hero {
-  font-weight: 650;
-  font-size: clamp(3rem, 1.1rem + 9.4vw, 6.25rem);
-  line-height: 1;
-  letter-spacing: -0.055em;
-}
-.site-hero:lang(zh) {
-  font-size: clamp(2.75rem, 1.15rem + 8vw, 5.5rem);
-  line-height: 1.14;
-  letter-spacing: -0.03em;
-}
-.site-hero-stop {
-  color: var(--site-accent);
-}
-.site-intro-lead {
-  max-inline-size: 26rem;
-  margin-block-start: clamp(1.125rem, 2.4vw, 1.75rem);
-  color: var(--site-soft-ink);
-  font-size: clamp(1rem, 0.92rem + 0.4vw, 1.1875rem);
-  text-wrap: balance;
-}
-.site-intro-actions {
-  display: flex;
-  flex-wrap: wrap;
-  flex-wrap: balance;
-  gap: 0.75rem;
-  margin-block-start: clamp(1.75rem, 3.2vw, 2.5rem);
-}
-.site-intro-art {
+/* ---------- 暂停动画 ---------- */
+.site-motion {
+  position: fixed;
+  inset-block-end: calc(1rem + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: calc(1rem + env(safe-area-inset-right, 0px));
+  z-index: 20;
   display: grid;
   place-items: center;
-  min-inline-size: 0;
-}
-.site-intro-figure {
-  position: relative;
-  inline-size: min(100%, 32rem);
-  aspect-ratio: 1;
-}
-/* 主图外层：主图组件铺满这一格；下面一片很淡的承托阴影，是雕塑落在纸面上的接触面 */
-.site-sculpture {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  isolation: isolate;
-}
-.site-sculpture::before {
-  content: "";
-  position: absolute;
-  inset: 84% 16% 8% 20%;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 64% 45%, color-mix(in srgb, var(--site-accent) 42%, transparent), transparent 58%),
-    radial-gradient(ellipse at 35% 50%, color-mix(in srgb, var(--site-shade) 18%, transparent), transparent 65%);
-  filter: blur(0.875rem);
-}
-
-/* 买家问题只在主图这一格里定位，始终可点。 */
-.site-intro-figure .site-question {
-  --site-glass-fill: 24%;
-  position: absolute;
-  inset-block-start: 3%;
-  inset-inline-start: 4%;
-  z-index: 1;
-  inline-size: min(16rem, 82%);
-  border-radius: calc(var(--semantic-radius-lg) * 1.6);
-  color: var(--site-ink);
-}
-.site-question-from {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--site-soft-ink);
-}
-/* 买家与站点之间的细竖线（I18N-011） */
-.site-question-sep {
-  inline-size: var(--semantic-layout-hairline);
-  block-size: 0.625rem;
-  background: var(--site-soft-ink);
-}
-.site-question-switch {
-  color: var(--site-link);
-}
-/* 平板竖屏把问题置于图形左上角，给标题和玻璃正面的三个点留白。
-   主图上移后，它透明的上沿盖在行动按钮那一行上：文字与按钮叠到主图上面；
-   这一栏自身不接指针，标题、导语、按钮之外的空白处指针仍落在主图上，悬停照常转动。 */
-@media (min-width: 40rem) and (max-width: 63.999rem) {
-  .site-intro-copy {
-    position: relative;
-    z-index: 1;
-    pointer-events: none;
-  }
-  .site-intro-copy :is(.site-hero, .site-intro-lead, a) {
-    pointer-events: auto;
-  }
-  .site-intro-art {
-    justify-items: end;
-  }
-  .site-intro-figure {
-    inline-size: min(80%, 34rem);
-    margin-block-start: -12vw;
-  }
-  /* 问题卡往左让出主图宽的 25%，把它的左缘拉回标题、导语、按钮那条线上：
-     主图宽 80%、靠右，让出的 25% 正好等于左边 20% 的留白。主图到 34rem 封顶之后留白比这更宽，
-     卡片仍停在版心里侧，只是不再严丝合缝。卡片顶边在主图 26% 处，落在按钮那一行下方，不挡入口 */
-  .site-intro-figure .site-question {
-    inset-inline-start: -25%;
-    inset-block-start: 26%;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .site-question [lang] {
-    animation: site-translate var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard);
-  }
-  @keyframes site-translate {
-    from { opacity: 0.4; transform: translateY(0.25rem); }
-  }
-}
-
-/* 首屏底线：一条细线，下面是滚动提示（宽屏）或三个直达锚点（窄屏），右侧是接入的平台 */
-.site-intro-rail {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1.5rem;
-  margin-block-start: clamp(1.5rem, 4vw, 2.5rem);
-  padding-block: 0.625rem 1rem;
-  box-shadow: inset 0 var(--semantic-layout-hairline) 0 var(--site-line);
-  color: var(--site-soft-ink);
-}
-.site-cue {
-  color: var(--site-ink);
-}
-.site-cue-ring {
-  display: grid;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
   border-radius: var(--semantic-radius-pill);
-  box-shadow: inset 0 0 0 var(--semantic-layout-hairline) var(--site-line);
+  color: #fff8f1;
+  background: color-mix(in srgb, #2f1f16 46%, transparent);
+  -webkit-backdrop-filter: blur(0.75rem);
+  backdrop-filter: blur(0.75rem);
+}
+.site-motion[hidden],
+.site-motion[data-away] {
+  display: none;
+}
+.site-motion svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.site-motion:not([data-paused]) .site-motion-play,
+.site-motion[data-paused] .site-motion-pause {
+  display: none;
 }
 
-@media (min-width: 64rem) {
-  .site-intro {
-    --site-intro-h: min(100svh, 70rem);
-    min-block-size: var(--site-intro-h);
-    padding-block-start: calc(var(--site-header-h) + 2 * var(--site-header-gap) + env(safe-area-inset-top, 0px) + 1rem);
-  }
-  .site-intro-stage {
-    grid-template-columns: minmax(0, max-content) minmax(18rem, 1fr);
-    align-items: center;
-    column-gap: clamp(1.5rem, 3vw, 3.5rem);
-    padding-inline: max(var(--site-gutter), calc((100% - var(--site-max)) / 2)) max(calc(var(--site-gutter) * 0.25), calc((100% - var(--site-max)) / 2 - 14rem));
-  }
-  .site-hero {
-    font-size: clamp(3.75rem, 0.5rem + 6.6vw, 8.5rem);
-  }
-  .site-hero:lang(zh) {
-    font-size: clamp(3.5rem, 0.5rem + 5.8vw, 7.5rem);
-  }
-  /* 主图约占视口宽的一半；上下各让出 1.5rem 的透明留边，可以伸到顶栏与底线后面 */
-  .site-intro-figure {
-    inline-size: min(100%, max(20rem, var(--site-intro-h) - 12.5rem));
-    margin-block: -1.5rem;
-  }
-  .site-intro-figure .site-question {
-    inset-block: auto 19%;
-    inset-inline-start: 0;
-    inline-size: min(17rem, 50%);
-  }
-}
-
-/* ---------- 工作台场景（#demo）----------
-   首屏之后升起的一整块暖色台面。窄屏铺满全宽；48rem 起四周留出一圈纸色、带圆角，内容左缘仍对齐全页外边距。
-   台面的底色画在伪元素上：滚动进场时只缩放这块底，里面的工作台不缩放、文字不发虚。
-   底色上有一片从台面下沿升起的杏色暖光，标题与说明所在的上半部仍是纯底色。
-   三段留白各有一个变量：台面上方 --site-stage-top、台面内上沿 --site-stage-pad、标题下方 --site-stage-head-gap。 */
-.site-stage {
-  --site-stage-top: clamp(0.5rem, 2vw, 1.5rem);
-  --site-stage-pad: clamp(2.5rem, 6vw, 5rem);
-  --site-stage-head-gap: clamp(1.5rem, 3vw, 2.25rem);
-  --site-stage-glow: 22%;
-  --site-stage-title-lh: 1.12;
-  padding-block: var(--site-stage-top) clamp(2rem, 5vw, 4rem);
-  view-timeline: --site-demo block;
-}
-.site-stage:lang(zh) {
-  --site-stage-title-lh: 1.28;
-}
-@media (prefers-color-scheme: dark) {
-  .site-stage {
-    --site-stage-glow: 16%;
-  }
-}
-.site-stage-frame {
-  --site-stage-inset: 0rem;
-  position: relative;
-  isolation: isolate;
-  margin-inline: var(--site-stage-inset);
-  padding-block: var(--site-stage-pad) clamp(2.5rem, 6vw, 5rem);
-  padding-inline: calc(var(--site-gutter) - var(--site-stage-inset));
-}
-.site-stage-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background:
-    radial-gradient(ellipse 70% 58% at 50% 106%, color-mix(in srgb, var(--site-accent) var(--site-stage-glow), transparent), transparent),
-    var(--site-tint);
-}
-.site-stage-inner {
-  max-inline-size: var(--site-max);
-  margin-inline: auto;
-}
-.site-stage-head {
-  display: grid;
-  gap: 0.75rem 2rem;
-  margin-block-end: var(--site-stage-head-gap);
-}
-.site-stage-note {
-  max-inline-size: 26rem;
-  color: var(--site-soft-ink);
-}
-/* 工作台窗口下面的一片接触阴影，和首屏雕塑的承托阴影是同一种画法：杏色的光叠在一层暗部上 */
-.site-stage-bench {
-  position: relative;
-  isolation: isolate;
-}
-.site-stage-bench::after {
-  content: "";
-  position: absolute;
-  inset: auto 7% -1.125rem;
-  z-index: -1;
-  block-size: 2.25rem;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 60% 45%, color-mix(in srgb, var(--site-accent) 44%, transparent), transparent 62%),
-    color-mix(in srgb, var(--site-shade) 16%, transparent);
-  filter: blur(1.25rem);
-}
-@media (min-width: 48rem) {
-  .site-stage-frame {
-    --site-stage-inset: calc(var(--site-gutter) * 0.3);
-    border-radius: var(--site-scene-radius);
-  }
-}
-@media (min-width: 64rem) {
-  .site-stage-head {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
-    align-items: end;
-  }
-  .site-stage-note {
-    justify-self: end;
-  }
-}
-/* 64rem 起按一屏排：跳到 #demo 后，标题、引导和整个工作台窗口（含底栏）都落在顶栏以下的这一屏里。
-   三段留白和窗口下方留的一条 --site-stage-foot 跟着视口高度伸缩，这一屏剩下的高度经 --wbd-fit 交给工作台，
-   由它减去引导行与底栏得到会话区的高度（workbench-demo.css）。
-   --site-stage-title 是标题那一行占的高度：字号与行高照 .site-headline 算，英文说明折两行时取两行说明的高度。
-   会话区不低于 --wbd-body-min，视口再矮就不再压缩，页面照常上下滚。 */
-@media (min-width: 64rem) {
-  .site-stage {
-    --site-stage-top: clamp(0rem, 6.67svh - 3rem, 1.5rem);
-    --site-stage-pad: clamp(0.75rem, 13.3svh - 5.235rem, 5rem);
-    --site-stage-head-gap: clamp(0.5rem, 7.2svh - 2.74rem, 2.25rem);
-    --site-stage-foot: clamp(0.5rem, 13.3svh - 5.485rem, 3rem);
-    --site-stage-title: max(clamp(1.625rem, 3.2vw, 2.625rem) * var(--site-stage-title-lh), 2.875rem);
-    --wbd-body-min: 34rem;
-    --wbd-fit: calc(
-      100svh - var(--site-header-h) - 2 * var(--site-header-gap) - env(safe-area-inset-top, 0px) - var(--site-stage-top) - var(--site-stage-pad) -
-        var(--site-stage-title) - var(--site-stage-head-gap) - var(--site-stage-foot)
-    );
-  }
-}
-/* 64rem 宽以上、56rem 高以下工作台内部用紧凑间距，会话区的下限跟着降：1024×720 起仍看得到底栏。
-   宽度下限必须等于上面一屏预算的起点，并与 workbench-demo.css 紧凑间距的条件一致：预算生效而间距没收紧的宽度上，底栏会掉出视口。 */
-@media (min-width: 64rem) and (max-height: 56rem) {
-  .site-stage {
-    --wbd-body-min: 28.4375rem;
-  }
-}
-
-/* ---------- 收尾与页脚：同一块深色场景 ----------
-   浅色模式下是深咖底、瓷白字；深色模式下页面本身已是深底，这里换成暖色区域，仍比页面亮一档。
-   收尾上沿带圆角，向上压住前一个区块底部留白的一小段，圆角外露出的是前一个区块自己的底色。 */
-.site-outro {
-  --site-outro-bg: var(--site-ink);
-  --site-scene-ink: var(--site-paper);
-  --site-scene-soft: color-mix(in oklab, var(--site-paper) 72%, var(--site-ink));
-  --site-scene-line: color-mix(in srgb, var(--site-paper) 18%, transparent);
-  --site-scene-wash: color-mix(in srgb, var(--site-paper) 12%, transparent);
-  --focus-ring-color: var(--site-paper);
-  background: var(--site-outro-bg);
-  color: var(--site-scene-ink);
-}
-@media (prefers-color-scheme: dark) {
-  .site-outro {
-    --site-outro-bg: var(--site-tint);
-    --site-scene-ink: var(--site-ink);
-    --site-scene-soft: var(--site-soft-ink);
-    --site-scene-line: var(--site-line);
-    --site-scene-wash: color-mix(in srgb, var(--site-ink) 10%, transparent);
-    --focus-ring-color: var(--site-ink);
-  }
-}
-/* 页面根在左右和底部留了安全区内边距（globals.css）：深色场景铺到屏幕边，内容仍让在安全区里 */
-.site-outro {
-  margin-left: calc(-1 * env(safe-area-inset-left, 0px));
-  margin-right: calc(-1 * env(safe-area-inset-right, 0px));
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-}
+/* ---------- 页脚 ---------- */
 .site-footer {
-  margin-block-end: calc(-1 * env(safe-area-inset-bottom, 0px));
-  padding-block-end: env(safe-area-inset-bottom, 0px);
-}
-.site-closing {
-  position: relative;
-  margin-block-start: calc(-1 * var(--site-scene-radius));
-  padding-block: clamp(4rem, 11vw, 9rem) clamp(3rem, 7vw, 5.5rem);
-  border-start-start-radius: var(--site-scene-radius);
-  border-start-end-radius: var(--site-scene-radius);
-}
-.site-closing-grid {
   display: grid;
-  gap: clamp(1.5rem, 4vw, 2.5rem);
-}
-/* 收尾标题与首屏标题同一套字重与字距，首尾呼应 */
-.site-closing-title {
-  font-weight: 650;
-  font-size: clamp(2.25rem, 0.75rem + 7.5vw, 5.625rem);
-  line-height: 1.04;
-  letter-spacing: -0.05em;
-}
-.site-closing-title:lang(zh) {
-  line-height: 1.16;
-  letter-spacing: -0.03em;
-}
-.site-outro-soft,
-.site-closing .site-lead,
-.site-footer-links a {
-  color: var(--site-scene-soft);
-}
-.site-outro-link {
-  color: var(--site-scene-ink);
+  gap: 1.5rem;
+  padding: 2rem var(--site-gutter) 1.75rem;
+  color: var(--site-soft-ink);
 }
 .site-footer-row {
-  display: grid;
-  gap: 1.25rem 2.5rem;
-  padding-block: clamp(1.75rem, 4vw, 2.5rem) 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem 3rem;
+}
+.site-footer-row:last-child {
+  align-items: center;
+}
+/* 外边距窄于暂停按钮时，右下角让给它 */
+@media (max-width: 67rem) {
+  .site-footer-row:last-child {
+    padding-inline-end: 3rem;
+  }
 }
 .site-footer-links {
   display: flex;
   flex-wrap: wrap;
-  flex-wrap: balance;
-  gap: 0 1.25rem;
-}
-.site-footer-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
-  padding-block: 0.5rem clamp(1.5rem, 4vw, 2.5rem);
-}
-@media (min-width: 64rem) {
-  .site-closing-grid {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    align-items: end;
-    column-gap: clamp(2rem, 5vw, 5rem);
-  }
-  .site-footer-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: start;
-  }
-}
-
-/* 页面最末的超大字标：字标 SVG 作遮罩，杏橙自上而下淡出，在基线处被页面底边裁掉。
-   不支持遮罩或强制颜色模式下不显示（它只是装饰，页脚已有标志）。 */
-.site-wordmark-box {
-  display: none;
-  overflow: clip;
-  view-timeline: --site-mark block;
-}
-@supports ((mask-image: none) or (-webkit-mask-image: none)) {
-  .site-wordmark-box {
-    display: block;
-  }
-}
-.site-wordmark {
-  aspect-ratio: 3943 / 739;
-  background: linear-gradient(to bottom, color-mix(in oklab, var(--site-accent) 84%, transparent), color-mix(in oklab, var(--site-accent) 10%, transparent)) no-repeat;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: top center;
-  mask-position: top center;
-  -webkit-mask-size: 100% auto;
-  mask-size: 100% auto;
-}
-
-/* ---------- 跟着滚动走的推进（MOTION-076、MOTION-081、MOTION-083）----------
-   全部是增强：不支持滚动时间线、开了减少动态效果或视口窄于 48rem 时，上面的静态样式就是最终画面。
-   进度只取决于滚动位置，往回滚原路退回；只动 translate、scale、opacity，不动布局。
-   首屏：离开时文字比页面略快、买家问题更快，和雕塑拉开前后层次；承托阴影淡出。
-   工作台：台面的底从略窄处铺开，工作台自下而上到位，跳到 #demo 时已经完全到位。
-   工作台只位移、不做透明度渐入：键盘焦点可能在它进场半途落进来，那时也要照常看得清。
-   页尾：超大字标从底边升起。 */
-@supports ((animation-timeline: view()) and (animation-range: entry 0% exit 100%)) {
-  @media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
-    .site-stage-frame::before {
-      animation: site-stage-open auto linear both;
-      animation-timeline: --site-demo;
-      animation-range: entry 0% entry 68%;
-    }
-    .site-stage-bench {
-      animation: site-bench-rise auto linear both;
-      animation-timeline: --site-demo;
-      animation-range: entry 8% entry 76%;
-    }
-    .site-wordmark {
-      animation: site-mark-rise auto linear both;
-      animation-timeline: --site-mark;
-      animation-range: entry 0% entry 100%;
-    }
-    @keyframes site-stage-open {
-      from { scale: 0.94 1; }
-    }
-    @keyframes site-bench-rise {
-      from { translate: 0 3rem; }
-    }
-    @keyframes site-mark-rise {
-      from { opacity: 0.3; translate: 0 30%; }
-    }
-  }
-  /* 首屏的前后层次只在左右两栏时做：上下排时买家问题上方就是行动按钮，不往上抬 */
-  @media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
-    .site-intro-copy {
-      animation: site-lift-copy auto linear both;
-      animation-timeline: --site-intro;
-      animation-range: exit 0% exit 100%;
-    }
-    .site-intro-figure .site-question {
-      animation: site-lift-question auto linear both;
-      animation-timeline: --site-intro;
-      animation-range: exit 0% exit 100%;
-    }
-    .site-sculpture::before {
-      animation: site-shade-out auto linear both;
-      animation-timeline: --site-intro;
-      animation-range: exit 0% exit 70%;
-    }
-    @keyframes site-lift-copy {
-      to { translate: 0 -2.5rem; }
-    }
-    @keyframes site-lift-question {
-      to { translate: 0 -5.5rem; }
-    }
-    @keyframes site-shade-out {
-      to { opacity: 0; scale: 0.8; }
-    }
-  }
+  gap: 0 1.5rem;
 }
 
 /* ---------- 高对比度与强制颜色 ---------- */
 @media (prefers-contrast: more) {
-  .site-root,
-  .site-outro {
-    --site-scene-soft: var(--site-scene-ink);
-    --site-scene-line: var(--site-scene-ink);
-  }
-  .site-intro-lead,
-  .site-intro-rail,
-  .site-stage-note,
-  .site-question-from,
-  .site-hero-stop {
-    color: var(--site-ink);
+  .site-root {
+    --site-soft-ink: var(--site-ink);
+    --site-line: var(--site-ink);
   }
 }
-/* 强制颜色模式不画阴影与背景：细线、面板、玻璃、台面改用系统色边框 */
 @media (forced-colors: active) {
-  .site-panel,
-  .site-glass,
-  .site-glass-sheet {
+  .site-header,
+  .site-motion {
     outline: 1px solid CanvasText;
-  }
-  /* 材质层这时已被系统清掉，边界由上面那条 outline 画；锚点的当前位置改用系统高亮色的下划线 */
-  .site-glass-sheet::before {
-    display: none;
-  }
-  .site-nav-link::before {
-    background: Highlight;
-    forced-color-adjust: none;
-  }
-  .site-rule-t,
-  .site-intro-rail {
-    border-block-start: 1px solid CanvasText;
-  }
-  .site-rule-b {
-    border-block-end: 1px solid CanvasText;
-  }
-  .site-stage-frame,
-  .site-quiet,
-  .site-cue-ring {
-    outline: 1px solid CanvasText;
-  }
-  .site-stage-frame::before,
-  .site-stage-bench::after {
-    background: none;
   }
   .site-lang a[aria-current] {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
-  .site-question-sep {
-    background: CanvasText;
-  }
-  .site-wordmark-box {
-    display: none;
+  .site-nav-link::before {
+    background: Highlight;
+    forced-color-adjust: none;
   }
 }

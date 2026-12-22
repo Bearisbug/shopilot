@@ -1,11 +1,12 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SiteLanding, siteMetadata } from "@/components/site/site-landing";
+import { SiteLanding, siteMetadata, siteViewport } from "@/components/site/site-landing";
 import { homePath } from "@/lib/home";
 import { auth } from "@/server/auth/auth";
 import { loadMemberContext } from "@/server/auth/context";
 
 export const metadata = siteMetadata("zh");
+export const viewport = siteViewport;
 
 // 官网中文版（PAGE-SITE）：已登录的成员按角色进今日看板或工作台
 export default async function Home() {
