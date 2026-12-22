@@ -62,6 +62,8 @@ export type VocSayText = z.infer<typeof vocSayBody>;
 /** 确认的是哪一版：updatedAt 对不上说明内容刚被别人改过 */
 export const vocSayConfirm = z.object({ updatedAt: z.iso.datetime() }).strict();
 export const vocSayScene = z.enum(VOC_SCENE_CODES as [VocSceneCode, ...VocSceneCode[]]);
+/** 让 AI 起草说法会调用付费模型，费用批准后改成 true；关着时只能自己写 */
+export const VOC_SAY_AI: boolean = false;
 /** 每个商户每天最多让 AI 起草几次说法 */
 export const VOC_SAY_PER_DAY = 20;
 /** 一个场景可以直接用的说法：AI 起草（模型不可用时按规则起草），市场确认后才能复制；改过要重新确认。avoid 是产品档案里登记的不能说的话 */

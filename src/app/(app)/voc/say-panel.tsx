@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { vocSayBody, type VocSayText, type VocSceneRowV5, type VocSceneSay } from "@/contracts/voc-pages";
+import { VOC_SAY_AI, vocSayBody, type VocSayText, type VocSceneRowV5, type VocSceneSay } from "@/contracts/voc-pages";
 import { errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { ToneTag } from "./page-parts";
@@ -64,12 +64,14 @@ export function SayPanel({ row, ctx }: { row: VocSceneRowV5; ctx: VocCtx }) {
         <SayForm initial={say ?? EMPTY} saving={doing("edit")} onCancel={() => setEditing(false)} onSave={(text) => run({ do: "edit", text }, "已保存，要市场重新确认才能复制", () => setEditing(false))} />
       ) : !say ? (
         <>
-          <p className="text-sm text-pretty text-(--semantic-color-text-secondary)">还没有说法。让 AI 按买家常问的事和产品档案里的参数起草一份，或者自己写。</p>
+          <p className="text-sm text-pretty text-(--semantic-color-text-secondary)">{VOC_SAY_AI ? "还没有说法。让 AI 按买家常问的事和产品档案里的参数起草一份，或者自己写。" : "还没有说法。照着买家常问的事写一份，市场确认后就能复制。"}</p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" className="pointer-coarse:min-h-11" disabled={act.isPending} onClick={() => run({ do: "draft" }, "草稿写好了，给市场确认后再用")}>
-              {doing("draft") ? <Spinner /> : <SparklesIcon aria-hidden />}
-              让 AI 起草
-            </Button>
+            {VOC_SAY_AI && (
+              <Button size="sm" className="pointer-coarse:min-h-11" disabled={act.isPending} onClick={() => run({ do: "draft" }, "草稿写好了，给市场确认后再用")}>
+                {doing("draft") ? <Spinner /> : <SparklesIcon aria-hidden />}
+                让 AI 起草
+              </Button>
+            )}
             <Button size="sm" variant="outline" className="pointer-coarse:min-h-11" onClick={() => setEditing(true)}>
               <PencilIcon aria-hidden />
               自己写
@@ -104,7 +106,7 @@ export function SayPanel({ row, ctx }: { row: VocSceneRowV5; ctx: VocCtx }) {
               <PencilIcon aria-hidden />
               改一下
             </Button>
-            {!say.confirmed && (
+            {VOC_SAY_AI && !say.confirmed && (
               <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" disabled={act.isPending} onClick={() => run({ do: "draft" }, "重新起草好了")}>
                 {doing("draft") ? <Spinner /> : <SparklesIcon aria-hidden />}
                 重新起草

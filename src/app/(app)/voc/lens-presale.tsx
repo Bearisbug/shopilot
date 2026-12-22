@@ -64,8 +64,10 @@ export function LensPresale({ ctx }: { ctx: VocCtx }) {
           </span>
         )}
       </LensSummary>
-      {totals.presale > 0 && <Concerns ctx={ctx} insights={insights} rateDetail={rateDetail} />}
-      <ScenePanel insights={insights} weeks={d.weeks} onScene={(g, r) => setPick({ group: groupKey(g), scene: r.scene })} />
+      <div className="grid min-w-0 gap-section">
+        {totals.presale > 0 && <Concerns ctx={ctx} insights={insights} rateDetail={rateDetail} />}
+        <ScenePanel insights={insights} weeks={d.weeks} onScene={(g, r) => setPick({ group: groupKey(g), scene: r.scene })} />
+      </div>
       <SceneSheet pick={pick} insights={insights} names={names} onClose={() => setPick(null)} onEvidence={(e) => params.openEvidence({ productId: e.productId, scene: e.scene, productCategory: e.productCategory })} />
     </>
   );

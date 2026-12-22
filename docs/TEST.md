@@ -6277,7 +6277,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-OPS-115` 场景说法起草、确认、复制、改过再确认 — 对应 `REQ-OPS-002` · 级别: 回归 · 执行者: AI
 
-前置：开发库执行过 `pnpm scenario voc-demo` 和 `pnpm job voc.weekly '{"force":true}'`，`AI_MODE=stub`。owner@demo.test 登录，视口 1440×900。 `voc_scene_say` 里没有这个商户的行。
+前置：开发库执行过 `pnpm scenario voc-demo` 和 `pnpm job voc.weekly '{"force":true}'`，`AI_MODE=stub`。owner@demo.test 登录，视口 1440×900。 `VOC_SAY_AI`（`src/contracts/voc-pages.ts`）为 true；为 false 时只有「自己写」，起草接口返回 409 `voc_say_off`，从第 2 步起用自己写的一份走。`voc_scene_say` 里没有这个商户的行。
 
 | # | 操作 | 预期 |
 | --- | --- | --- |

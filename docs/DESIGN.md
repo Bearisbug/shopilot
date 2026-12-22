@@ -4404,7 +4404,7 @@ erDiagram
 | `API-VOC-040` | `GET /api/v1/voc/pages/{page}` | REQ-OPS-002 | `page` 取 market、product 或 after；其余同 API-VOC-001，另带 `shopId` | 200 `VocPageData`：结论与各块的数字 | 403 员工，404 没有这一页，422 筛选无效或店铺不在范围 | no-store |
 | `API-VOC-041` | `GET /api/v1/voc/pages/diagnosis` | REQ-OPS-002 | 同 API-VOC-040，另带行键 `key` | 200 `VocDiagnosis`：发货后第几天来问、按发货周分批与判断 | 403 员工，404 键不存在，422 | no-store |
 | `API-VOC-042` | `GET /api/v1/voc/pages/week` | REQ-OPS-002 | `week?`（周一）与产品、市场、店铺、类别筛选 | 200 `VocWeekPages`：三页各自的第一条结论 | 403 员工，422 | no-store |
-| `API-VOC-043` | `POST /api/v1/voc/says/{scene}/draft` | REQ-OPS-002 | — | 200 `VocSceneSay` 草稿 | 403 员工，422 没有这个场景，429 `code: voc_say_limit` 当天 20 次用完 | 整份覆盖，清掉确认 |
+| `API-VOC-043` | `POST /api/v1/voc/says/{scene}/draft` | REQ-OPS-002 | — | 200 `VocSceneSay` 草稿 | 403 员工，422 没有这个场景，409 `code: voc_say_off` 没开通 AI 起草（`VOC_SAY_AI`），429 `code: voc_say_limit` 当天 20 次用完 | 整份覆盖，清掉确认 |
 | `API-VOC-044` | `PUT /api/v1/voc/says/{scene}` | REQ-OPS-002 | `{ title, image, video }`（1..60、1..200、1..200 字） | 200 改后的说法 | 403 员工，422 | 整份覆盖，清掉确认 |
 | `API-VOC-045` | `POST /api/v1/voc/says/{scene}/confirm` | REQ-OPS-002 | `{ updatedAt }`，确认的是哪一版 | 200 带确认人与时间的说法 | 403 员工，404 还没有说法，409 `code: voc_say_changed` 刚被别人改过 | 按版本守卫 |
 | `API-KB-029` | `GET /api/v1/knowledge/cards` | REQ-KB-011、REQ-KB-013 | `?status=&stage=&productId=<id>\|none&market=&q=&unseen=1&sample=1&cursor=&limit=`（`q` 匹配标题、调用条件与步骤正文；`unseen=1` 只列 Agent 改过、还没人看过的卡，不限状态；`sample=1` 只列客服确认发布、被抽中的卡，没看过的在前） | `{ items[经验卡视图], counts{ published, archived }, unseenCount, sample{ confirmed, sampled, unseen }, nextCursor }`，按更新时间倒序；`unseenCount` 只数已发布的卡 | 422 `/errors/validation`（游标无效） | no-store |
