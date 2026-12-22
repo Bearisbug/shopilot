@@ -266,7 +266,8 @@ export function Assistant() {
               ? "inset-0 h-dvh w-full pt-[env(safe-area-inset-top)]"
               : "inset-auto origin-bottom-right rounded-(--semantic-radius-lg) shadow-float ring-1 ring-border",
             "transition-[opacity,scale,display,overlay] transition-discrete duration-(--semantic-motion-duration-base) ease-(--semantic-motion-easing-standard)",
-            "not-[:popover-open]:opacity-0 motion-safe:not-[:popover-open]:scale-95 starting:open:opacity-0 motion-safe:starting:open:scale-95",
+            // flex 会盖掉浏览器给收起的 popover 的 display:none，不写 hidden 时透明的窗口会挡住下面的点击
+            "not-[:popover-open]:hidden not-[:popover-open]:opacity-0 motion-safe:not-[:popover-open]:scale-95 starting:open:opacity-0 motion-safe:starting:open:scale-95",
           )}
         >
           {open && <FocusScope.Root key={scopeKey} trapped={false} onMountAutoFocus={(e) => e.preventDefault()} onUnmountAutoFocus={(e) => e.preventDefault()} className="hidden" />}
