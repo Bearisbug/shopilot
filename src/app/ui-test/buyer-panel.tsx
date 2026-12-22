@@ -20,7 +20,7 @@ function StageTrack({ steps, current }: { steps: string[]; current: number }) {
         {steps.map((s, i) => (
           <span key={s} className={cn("flex items-center", i > 0 && "flex-1")}>
             {i > 0 && <span className={cn("flex-1 border-t-2 border-foreground", i > current && "border-dotted")} />}
-            <span className={cn("size-(--dot) shrink-0 rounded-full border-2 border-foreground", i <= current ? "bg-foreground" : "bg-card")} />
+            <span className={cn("size-(--dot) shrink-0 rounded-full border-2 border-foreground", i <= current ? "bg-foreground" : "bg-background")} />
           </span>
         ))}
       </div>
@@ -52,14 +52,14 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="更多操作" className="rounded-full border border-foreground">
-                <Ms name="pending" />
+                <Ms name="pending" className="size-4" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>更多操作</TooltipContent>
           </Tooltip>
           <Separator orientation="vertical" className="data-[orientation=vertical]:h-3.5 data-[orientation=vertical]:self-center" />
           <Button className="h-9 rounded-lg bg-destructive px-3 text-white">
-            <Ms name="close" />
+            <Ms name="close" className="size-4.5" />
             取消订单（买家要求）
           </Button>
         </div>
@@ -87,7 +87,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
             <h2 id="ui-test-tickets" className="t-heading shrink-0">
               工单
             </h2>
-            <Button variant="link" className="text-base font-medium">
+            <Button variant="link" className="-mr-2 px-2! py-0.5 text-base font-medium hover:no-underline">
               全部工单
             </Button>
           </div>
@@ -145,7 +145,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
 export function BuyerPanel({ buyer }: { buyer: BuyerProfile }) {
   return (
     <Tabs defaultValue="buyer" orientation="vertical" className="min-h-0 gap-0 max-lg:hidden">
-      <TabsList variant="line" aria-label="右栏内容" className="h-full! w-14 shrink-0 justify-end gap-1.5 rounded-none p-0 pb-4">
+      <TabsList variant="line" aria-label="右栏内容" className="h-full! w-14 shrink-0 justify-end gap-4 rounded-none p-0 pb-4">
         {(
           [
             ["buyer", "买家与订单"],
