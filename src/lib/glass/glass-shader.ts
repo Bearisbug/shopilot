@@ -1,5 +1,5 @@
 /* 液态玻璃着色器：给一张画面和一块圆角矩形的位置，画出这块玻璃。不依赖 React 和 DOM，画面可以是 canvas、图片或视频。
-   做法：用圆角矩形的距离场算出边缘弧面，边缘按弧面把画面往里折、中间略放大，红绿蓝错开一点，再叠高光、内阴影和投影。
+   做法：用圆角矩形的距离场算出边缘弧面，边缘按弧面把画面往里折、中间略放大，红绿蓝错开一点，需要磨砂时先把画面做高斯模糊，再叠高光、内阴影和投影。
    光学参数参考 https://github.com/bilalgursen/liquid-glass（MIT）。 */
 
 import { getGlass, type GlassOptions } from "./defaults";
@@ -27,7 +27,7 @@ precision highp float;
 uniform sampler2D uPage;
 uniform vec2 uSize, uCenter, uHalf;
 uniform float uRadius, uClear, uPx;
-uniform float uBevel, uRefract, uMagnify, uDispersion, uFrost, uRim, uShadow;
+uniform float uBevel, uRefract, uMagnify, uDispersion, uRim, uShadow;
 uniform vec4 uTint;
 out vec4 color;
 
@@ -43,21 +43,6 @@ float height(float d) {
 // 读下层画面，红绿蓝沿 split 错开一点
 vec3 page(vec2 at, vec2 split) {
   return vec3(texture(uPage, (at + split) / uSize).r, texture(uPage, at / uSize).g, texture(uPage, (at - split) / uSize).b);
-}
-// 磨砂：按黄金角螺旋取 32 个点做高斯平均，每个点读和点距差不多粗的缩略层，所以不出噪点
-vec3 frosted(vec2 at, vec2 split, float sigma) {
-  float lod = max(log2(sigma * 0.8) - 0.5, 0.0);
-  vec3 sum = vec3(0.0);
-  float total = 0.0;
-  for (int i = 0; i < 32; i++) {
-    float f = float(i) + 0.5;
-    float r = sqrt(f / 32.0) * 2.5;
-    vec2 p = at + r * sigma * vec2(cos(f * 2.39996323), sin(f * 2.39996323));
-    float w = exp(-0.5 * r * r);
-    sum += w * vec3(textureLod(uPage, (p + split) / uSize, lod).r, textureLod(uPage, p / uSize, lod).g, textureLod(uPage, (p - split) / uSize, lod).b);
-    total += w;
-  }
-  return sum / total;
 }
 
 void main() {
@@ -78,8 +63,7 @@ void main() {
   vec2 at = uCenter + p / (1.0 + uMagnify * uClear * height(d));
   vec2 bend = -dir * uRefract * uClear * pow(edge, 1.6);
   vec2 split = bend * uDispersion;
-  float sigma = uFrost * uClear;
-  vec3 glass = sigma > 0.05 ? frosted(at + bend, split, sigma) : page(at + bend, split);
+  vec3 glass = page(at + bend, split);
 
   // 平的底色
   glass = mix(glass, uTint.rgb, uTint.a);
@@ -95,20 +79,48 @@ void main() {
   color = vec4(clamp(glass, 0.0, 1.0) * mask, mask + shade * (1.0 - mask));
 }`;
 
-const UNIFORMS = ["uSize", "uCenter", "uHalf", "uRadius", "uClear", "uPx", "uBevel", "uRefract", "uMagnify", "uDispersion", "uFrost", "uRim", "uShadow", "uTint"] as const;
-type Renderer = { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; at: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null> };
+// 磨砂：高斯模糊。二维高斯可以拆成横、竖两遍一维，每遍把 3 个标准差内的像素全部按权重加起来，不抽样，所以没有噪点和条纹
+const BLUR = `#version 300 es
+precision highp float;
+uniform sampler2D uFrom;
+uniform vec2 uTo, uAxis;
+uniform float uSigma, uLod;
+out vec4 color;
+void main() {
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  int reach = int(ceil(uSigma * 3.0));
+  for (int i = -reach; i <= reach; i++) {
+    float w = exp(-0.5 * float(i * i) / (uSigma * uSigma));
+    sum += w * textureLod(uFrom, (gl_FragCoord.xy + uAxis * float(i)) / uTo, uLod);
+    total += w;
+  }
+  color = sum / total;
+}`;
+/** 模糊半径大时先缩小画面再糊，缩小后的标准差不超过这个像素数；结果看不出差别，计算量不随半径涨 */
+const MAX_SIGMA = 8;
+
+const UNIFORMS = ["uSize", "uCenter", "uHalf", "uRadius", "uClear", "uPx", "uBevel", "uRefract", "uMagnify", "uDispersion", "uRim", "uShadow", "uTint"] as const;
+const BLUR_UNIFORMS = ["uTo", "uAxis", "uSigma", "uLod"] as const;
+type Program<K extends string> = { program: WebGLProgram; at: Record<K, WebGLUniformLocation | null> };
+type Renderer = {
+  canvas: HTMLCanvasElement;
+  gl: WebGL2RenderingContext;
+  glass: Program<(typeof UNIFORMS)[number]>;
+  blur: Program<(typeof BLUR_UNIFORMS)[number]>;
+  page: WebGLTexture;
+  /** 横、竖两遍各自的输出 */
+  passes: { texture: WebGLTexture; buffer: WebGLFramebuffer }[];
+};
 
 // 整页共用一个 WebGL 环境（浏览器限制同时存在的数量），画完拷到各自的 2D 画布上
 let shared: Renderer | null | undefined;
 
-function create(): Renderer | null {
-  const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
-  if (!gl) return null;
+function compile<K extends string>(gl: WebGL2RenderingContext, fragment: string, uniforms: readonly K[]): Program<K> | null {
   const program = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
+    [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(type);
     if (!shader) return null;
@@ -116,24 +128,70 @@ function create(): Renderer | null {
     gl.compileShader(shader);
     gl.attachShader(program, shader);
   }
+  gl.bindAttribLocation(program, 0, "a");
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     console.error("玻璃着色器编译失败", gl.getProgramInfoLog(program), ...(gl.getAttachedShaders(program) ?? []).map((x) => gl.getShaderInfoLog(x)));
     return null;
   }
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const a = gl.getAttribLocation(program, "a");
-  gl.enableVertexAttribArray(a);
-  gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  return { program, at: Object.fromEntries(uniforms.map((n) => [n, gl.getUniformLocation(program, n)])) as Record<K, WebGLUniformLocation | null> };
+}
+
+function createTexture(gl: WebGL2RenderingContext, min: number) {
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return texture;
+}
+
+function create(): Renderer | null {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+  if (!gl) return null;
+  const glass = compile(gl, FRAGMENT, UNIFORMS);
+  const blur = compile(gl, BLUR, BLUR_UNIFORMS);
+  if (!glass || !blur) return null;
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const passes = [0, 1].map(() => {
+    const texture = createTexture(gl, gl.LINEAR);
+    const buffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    return { texture, buffer };
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   // 环境被系统回收后，下次调用重新建
   canvas.addEventListener("webglcontextlost", () => (shared = undefined), { once: true });
-  return { canvas, gl, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)])) as Renderer["at"] };
+  return { canvas, gl, glass, blur, page: createTexture(gl, gl.LINEAR_MIPMAP_LINEAR), passes };
+}
+
+/** 把当前画面按 sigma（画布像素）做高斯模糊，结果留在绑定的纹理里 */
+function blurPage({ gl, blur, passes }: Renderer, width: number, height: number, sigma: number) {
+  const level = Math.max(0, Math.ceil(Math.log2(sigma / MAX_SIGMA)));
+  const w = Math.max(1, Math.round(width / 2 ** level));
+  const h = Math.max(1, Math.round(height / 2 ** level));
+  gl.useProgram(blur.program);
+  gl.viewport(0, 0, w, h);
+  gl.uniform2f(blur.at.uTo, w, h);
+  gl.uniform1f(blur.at.uSigma, sigma / 2 ** level);
+  passes.forEach(({ texture, buffer }, i) => {
+    // 先给输出分配好尺寸，再绑回输入：第一遍读原画面，第二遍读第一遍的结果
+    const from = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindTexture(gl.TEXTURE_2D, from);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.uniform2f(blur.at.uAxis, i ? 0 : 1, i);
+    gl.uniform1f(blur.at.uLod, i ? 0 : level);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
 /** 这台设备能不能画玻璃；不能时调用方保留原来的平面样式 */
@@ -148,17 +206,22 @@ export function canDrawGlass() {
  */
 export function drawGlass(target: CanvasRenderingContext2D, source: TexImageSource, lens: GlassLens, scale: number, options?: Partial<GlassOptions>) {
   if (!canDrawGlass() || !shared) return false;
-  const { canvas, gl, at } = shared;
+  const { canvas, gl, glass, page } = shared;
+  const at = glass.at;
   const { width, height } = target.canvas;
   if (canvas.width < width || canvas.height < height) {
     canvas.width = Math.max(canvas.width, width);
     canvas.height = Math.max(canvas.height, height);
   }
-  gl.viewport(0, 0, width, height);
+  gl.bindTexture(gl.TEXTURE_2D, page);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.generateMipmap(gl.TEXTURE_2D);
   const o = { ...getGlass(), ...options };
   const h = lens.height * scale;
+  const sigma = o.frost * h * lens.clear;
+  if (sigma > 0.2) blurPage(shared, width, height, sigma);
+  gl.useProgram(glass.program);
+  gl.viewport(0, 0, width, height);
   gl.uniform2f(at.uSize, width, height);
   gl.uniform2f(at.uCenter, lens.x * scale, lens.y * scale);
   gl.uniform2f(at.uHalf, (lens.width * scale) / 2, h / 2);
@@ -169,7 +232,6 @@ export function drawGlass(target: CanvasRenderingContext2D, source: TexImageSour
   gl.uniform1f(at.uRefract, o.refract * h);
   gl.uniform1f(at.uMagnify, o.magnify);
   gl.uniform1f(at.uDispersion, o.dispersion);
-  gl.uniform1f(at.uFrost, o.frost * h);
   gl.uniform1f(at.uRim, o.rim);
   gl.uniform1f(at.uShadow, o.shadow);
   gl.uniform4f(at.uTint, ...lens.tint);
