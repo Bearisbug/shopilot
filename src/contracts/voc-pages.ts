@@ -1,5 +1,6 @@
 // 买家之声的市场、产品、售后三页与本周页的三条结论（PAGE-VOC、FLOW-VOC、REQ-OPS-002）：页面、分享网页共用。
 import { z } from "zod";
+import type { IssueCondition, IssuePain, IssueReturnReason } from "./issues";
 import { charCount } from "./reception";
 import { checkDates, vocQueryBase, type VocQuote, type VocTeam } from "./voc";
 import { VOC_SCENE_CODES, type VocConcernRow, type VocNeed, type VocSceneCode } from "./voc-insights";
@@ -12,7 +13,7 @@ export const VOC_PAGE_TITLE: Record<VocPage, string> = { market: "市场洞察",
 
 /** 各页从上到下的块：地址参数 at 用这些编号滚到对应的块 */
 export const VOC_BLOCKS = {
-  market: ["m-scene", "m-profile", "m-presale", "m-market", "m-rival"],
+  market: ["m-scene", "m-profile", "m-pain", "m-presale", "m-market", "m-rival"],
   product: ["p-work", "p-diag", "p-feature", "p-need", "p-rival", "p-release", "p-spike", "p-list"],
   after: ["a-stage", "a-avoid", "a-solve", "a-return", "a-change"],
 } as const satisfies Record<VocPage, readonly string[]>;
@@ -62,9 +63,9 @@ export type VocSayText = z.infer<typeof vocSayBody>;
 /** 确认的是哪一版：updatedAt 对不上说明内容刚被别人改过 */
 export const vocSayConfirm = z.object({ updatedAt: z.iso.datetime() }).strict();
 export const vocSayScene = z.enum(VOC_SCENE_CODES as [VocSceneCode, ...VocSceneCode[]]);
-/** 让 AI 起草说法会调用付费模型，费用批准后改成 true；关着时只能自己写 */
-export const VOC_SAY_AI: boolean = false;
-/** 每个商户每天最多让 AI 起草几次说法 */
+/** 让 AI 起草说法的开关：会调用付费模型；关着时只能自己写 */
+export const VOC_SAY_AI: boolean = true;
+/** 起草说法每个商户每天最多调几次模型，不合格重写的那次也算 */
 export const VOC_SAY_PER_DAY = 20;
 /** 一个场景可以直接用的说法：AI 起草（模型不可用时按规则起草），市场确认后才能复制；改过要重新确认。avoid 是产品档案里登记的不能说的话 */
 export type VocSceneSay = VocSayText & { source: "ai" | "rule" | "edited"; avoid: string[]; updatedAt: string; confirmed: { by: string; at: string } | null };
@@ -87,9 +88,16 @@ export type VocSceneRowV5 = {
   products: Array<{ id: string; name: string; count: number }>;
   asks: VocNeed[];
   concerns: Array<{ code: string; name: string; count: number }>;
+  /** 卡在哪：提到得最多的几个痛点 */
+  pains: Array<{ code: IssuePain; name: string; count: number }>;
+  words: VocBuyerWord[];
   say: VocSceneSay | null;
   item: VocItemRef | null;
 };
+/** 买家自己的说法：买家消息里的原词，zh 是中文意思（原词是中文时为 null），market 是说得最多的市场 */
+export type VocBuyerWord = { text: string; zh: string | null; market: string; count: number };
+/** 痛点分布的一行：total 是提到它的全部会话，cells 按场景数，没说用途的在 other；一段可以提几个痛点 */
+export type VocPainRow = { code: IssuePain; name: string; total: number; cells: Array<{ scene: VocSceneCode; count: number }>; other: number; item: VocItemRef | null };
 export type VocMarketConcern = VocConcernRow & { name: string; action: string; item: VocItemRef | null };
 export type VocMarketDiff = { code: string; name: string; count: number; prev: number | null; scenes: string[]; eligible: number; rate: number | null; low: boolean; concern: { code: string; name: string; count: number } | null; advice: string };
 /** 和一个竞品逐项比：aspects 按提到的会话从多到少 */
@@ -100,6 +108,8 @@ export type VocMarketPage = PageBase & {
   presale: number;
   avg: number | null;
   scenes: VocSceneRowV5[];
+  /** total 是这段时间的全部会话，covered 是其中有痛点数据的；更早提取的会话没有 */
+  pains: { total: number; covered: number; rows: VocPainRow[] };
   concerns: VocMarketConcern[];
   markets: VocMarketDiff[];
   rivals: VocRivalCompare[];
@@ -143,6 +153,8 @@ export type VocDiagnosis = {
   known: number;
   days: Array<{ label: string; now: number; share: number; usual: number | null }>;
   cohorts: Array<{ week: string; label: string; shipped: number; count: number; rate: number | null; pending: boolean }>;
+  /** 买家说了系统、固件或连接方式的 known 段里各占多少；detailed 是有这项数据的会话，一段可以说几样 */
+  conditions: { detailed: number; known: number; rows: Array<{ kind: IssueCondition["kind"]; name: string; now: number; share: number; usual: number | null }> };
   verdict: { code: "batch" | "unbox" | "wear" | "none" | "small"; title: string; text: string };
 };
 
@@ -159,13 +171,16 @@ export type VocAvoidRow = { key: string; categoryId: string; name: string; count
 export type VocSolveRow = { key: string; categoryId: string; name: string; n: number; ai: number | null; aiN: number; handoff: number; once: number; onceBase: number | null; minutes: number | null; low: boolean; small: boolean; item: VocItemRef | null };
 /** 要退、要换的会话；kept 是到现在也没有售后单的 */
 export type VocReturnRow = { categoryId: string; name: string; refund: number; exchange: number; matched: number; kept: number; act: string };
+/** 买家说出的退换原因：share 占说了原因的会话，说了原因的不够时为 null；usual 是平时的占比 */
+export type VocReasonRow = { code: IssueReturnReason; name: string; count: number; share: number | null; usual: number | null; matched: number; kept: number; act: string };
 export type VocAfterPage = PageBase & {
   page: "after";
   stages: VocStageRow[];
   unknownStage: number;
   avoid: VocAvoidRow[];
   solve: { from: string; to: string; total: Omit<VocSolveRow, "key" | "categoryId" | "name" | "item"> | null; rows: VocSolveRow[] };
-  returns: { rows: VocReturnRow[]; total: number };
+  /** detailed 是有退换原因数据的会话，known 是买家说了原因的 */
+  returns: { rows: VocReturnRow[]; total: number; reasons: { detailed: number; known: number; rows: VocReasonRow[] } };
 };
 
 export type VocPageData = VocMarketPage | VocProductPage | VocAfterPage;

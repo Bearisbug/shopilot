@@ -1,7 +1,8 @@
 // 市场、产品、售后三页的判断规则（FLOW-VOC、REQ-OPS-002）：场景推不推、功能算哪一档、问题是怎么来的、买家在哪一步来问、
 // 7 天内有没有再来问、改动前后有没有用。纯函数，不碰数据库；门槛都在这里。
-import { VOC_SCENE_MIN } from "@/contracts/voc-insights";
-import type { VocDiagnosis, VocFeatureVerdict, VocReleaseEffect, VocSceneVerdict, VocStageCode } from "@/contracts/voc-pages";
+import { ISSUE_PAINS, ISSUE_RETURN_REASONS, type IssueFacets, type IssueReturnReason } from "@/contracts/issues";
+import { VOC_SCENE_CODES, VOC_SCENE_MIN, type VocSceneCode } from "@/contracts/voc-insights";
+import type { VocBuyerWord, VocDiagnosis, VocFeatureVerdict, VocPainRow, VocReleaseEffect, VocSceneVerdict, VocStageCode } from "@/contracts/voc-pages";
 
 const DAY = 86_400_000;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -25,6 +26,48 @@ export function sceneVerdict(s: { count: number; deltaPp: number | null; eligibl
   if (s.rate < avg * SCENE_RULE.content) return { verdict: "content", reason: `问完下单 ${pct(s.rate)}，低于售前平均 ${pct(avg)}` };
   if (s.rate >= avg && s.deltaPp !== null && s.deltaPp >= SCENE_RULE.risePp) return { verdict: "push", reason: `占比涨了 ${s.deltaPp} 个百分点，问完下单 ${pct(s.rate)}，不低于售前平均 ${pct(avg)}` };
   return { verdict: "hold", reason: `问完下单 ${pct(s.rate)}，和售前平均 ${pct(avg)} 差不多，占比没有明显上涨` };
+}
+
+/** 一个场景的头号痛点至少几段才写出来 */
+export const PAIN_MIN = 5;
+/** 一个场景列几个痛点、几条买家说法 */
+const SCENE_PAINS = 4;
+const SCENE_WORDS = 6;
+type DetailSeg = { market: string; scene: VocSceneCode | null; facets: IssueFacets | null };
+
+/** 痛点 × 场景：每格是提到这个痛点的段数，同一段提几个就各算一次；没人提到的不列 */
+export function painRows(segs: DetailSeg[]): Array<Omit<VocPainRow, "item">> {
+  return ISSUE_PAINS.map(({ code, name }) => {
+    const mine = segs.filter((s) => s.facets?.pains?.some((p) => p.code === code));
+    const cells = VOC_SCENE_CODES.map((scene) => ({ scene, count: mine.filter((s) => s.scene === scene).length })).filter((c) => c.count > 0);
+    return { code, name, total: mine.length, cells, other: mine.filter((s) => !s.scene).length };
+  })
+    .filter((r) => r.total > 0)
+    .sort((a, b) => b.total - a.total);
+}
+export const scenePains = (rows: Array<Omit<VocPainRow, "item">>, scene: VocSceneCode) =>
+  rows
+    .flatMap((r) => r.cells.filter((c) => c.scene === scene).map((c) => ({ code: r.code, name: r.name, count: c.count })))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, SCENE_PAINS);
+
+/** 买家自己的说法：大小写不同的算同一个，按会话数；中文意思取第一个有的，市场取说得最多的 */
+export function buyerWords(segs: DetailSeg[]): VocBuyerWord[] {
+  const by = new Map<string, { text: string; zh: string | null; markets: string[] }>();
+  for (const s of segs) {
+    for (const w of s.facets?.words ?? []) {
+      const k = w.text.toLowerCase();
+      const g = by.get(k) ?? { text: w.text, zh: null, markets: [] };
+      g.zh ??= w.zh;
+      g.markets.push(s.market);
+      by.set(k, g);
+    }
+  }
+  const most = (xs: string[]) => [...new Set(xs)].sort((a, b) => xs.filter((x) => x === b).length - xs.filter((x) => x === a).length || a.localeCompare(b))[0];
+  return [...by.values()]
+    .map((g) => ({ text: g.text, zh: g.zh, market: most(g.markets), count: g.markets.length }))
+    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text))
+    .slice(0, SCENE_WORDS);
 }
 
 /** 一个市场该先做什么 */
@@ -86,6 +129,24 @@ export function diagVerdict(known: number, days: VocDiagnosis["days"], cohorts: 
   return { code: "none", title: "没有明显集中在哪一段", text: "各批货、各个时间都有人问，看原话找共同点。" };
 }
 
+/** 出现条件列几样 */
+const CONDITIONS = 8;
+/** 什么条件下出现：分母是说了任一条件的会话，买家没说的不猜；base 是平时 4 周的同一类，说了条件的不够 DIAG_MIN 段时不比 */
+export function conditionRows(now: Array<IssueFacets | null>, base: Array<IssueFacets | null> | null): VocDiagnosis["conditions"] {
+  const said = now.filter((f) => f?.conditions?.length);
+  const old = base?.filter((f) => f?.conditions?.length) ?? [];
+  const has = (xs: Array<IssueFacets | null>, name: string) => xs.filter((f) => f!.conditions!.some((c) => c.name === name)).length;
+  const kinds = new Map(said.flatMap((f) => f!.conditions!.map((c) => [c.name, c.kind] as const)));
+  return {
+    detailed: now.filter((f) => f?.conditions).length,
+    known: said.length,
+    rows: [...kinds]
+      .map(([name, kind]) => ({ kind, name, now: has(said, name), share: has(said, name) / said.length, usual: old.length >= DIAG_MIN ? has(old, name) / old.length : null }))
+      .sort((a, b) => b.now - a.now || a.name.localeCompare(b.name))
+      .slice(0, CONDITIONS),
+  };
+}
+
 /** 改动前后：满 2 个整周才判；降到八成以下算有用，升到 1.2 倍以上算更多了 */
 export function releaseResult(before: number | null, after: number | null, weeksAfter: number, countBefore: number): VocReleaseEffect["result"] {
   if (weeksAfter < 2) return "wait";
@@ -96,6 +157,25 @@ export function releaseResult(before: number | null, after: number | null, weeks
 }
 
 // ---------- 售后 ----------
+
+/** 占比至少要几段说了退换原因 */
+export const REASON_MIN = 10;
+/** 退换原因：分母是说了原因的会话；now 带上对没对上订单、有没有售后单 */
+export function reasonRows(now: Array<{ facets: IssueFacets | null; matched: boolean; kept: boolean }>, base: Array<IssueFacets | null> | null): { detailed: number; known: number; rows: Array<{ code: IssueReturnReason; name: string; count: number; share: number | null; usual: number | null; matched: number; kept: number }> } {
+  const said = now.filter((s) => s.facets?.returnReason);
+  const old = base?.filter((f) => f?.returnReason) ?? [];
+  const rows = ISSUE_RETURN_REASONS.map(({ code, name }) => {
+    const mine = said.filter((s) => s.facets!.returnReason!.code === code);
+    return {
+      code, name, count: mine.length,
+      share: said.length >= REASON_MIN ? mine.length / said.length : null,
+      usual: old.length >= REASON_MIN ? old.filter((f) => f!.returnReason!.code === code).length / old.length : null,
+      matched: mine.filter((s) => s.matched).length,
+      kept: mine.filter((s) => s.matched && s.kept).length,
+    };
+  });
+  return { detailed: now.filter((s) => s.facets?.returnReason !== undefined).length, known: said.length, rows: rows.filter((r) => r.count > 0).sort((a, b) => b.count - a.count) };
+}
 
 type StageSeg = { stage: "presale" | "insale" | "aftersale" | "unknown"; startedAt: Date; appeal?: string | null };
 /** 刚收到：没有签收时间，按发货后 14 天内算 */

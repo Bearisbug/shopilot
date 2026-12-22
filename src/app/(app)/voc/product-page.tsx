@@ -183,7 +183,7 @@ function Diagnosis({ rows, ctx }: { rows: VocWorkRow[]; ctx: VocCtx }) {
   const q = useDiagnosis(params.query, current.key);
   const x = q.data?.key === current.key ? q.data : null;
   return (
-    <Block id="p-diag" title="问题是怎么来的" description="发货后多久来问，分得出是一到手就遇到还是用着用着出现；按发货那周看，分得出是不是某一批货。" hint="平台没有给签收时间，所以从发货那天算起。每一批数发货 14 天内来问的，同一订单只算一次；没满 14 天的批次还会涨，不拿来比。">
+    <Block id="p-diag" title="问题是怎么来的" description="发货后多久来问，分得出是一到手就遇到还是用着用着出现；按发货那周看，分得出是不是某一批货；看出现的条件，知道先复现什么。" hint="平台没有给签收时间，所以从发货那天算起。每一批数发货 14 天内来问的，同一订单只算一次；没满 14 天的批次还会涨，不拿来比。出现条件只算买家自己说出来的系统、固件和连接方式，一段可以说几样。">
       {shown.length > 1 && (
         <ToggleGroup type="single" variant="outline" size="sm" value={current.key} onValueChange={(v) => v && params.setPick(v)} aria-label="看哪个问题" className="mb-group flex-wrap justify-start">
           {shown.map((r) => (
@@ -206,14 +206,18 @@ function Diagnosis({ rows, ctx }: { rows: VocWorkRow[]; ctx: VocCtx }) {
             </p>
             <p className="text-sm text-pretty text-(--semantic-color-text-secondary) tabular-nums">{x.verdict.text}</p>
           </div>
-          <div className="grid gap-section @3xl:grid-cols-2">
+          <div className="grid gap-section @3xl:grid-cols-2 @5xl:grid-cols-3">
             <section aria-label="发货后第几天来问" className="grid content-start gap-3">
               <h3 className="text-sm font-semibold">发货后第几天来问</h3>
-              {x.known === 0 ? <p className="text-sm text-muted-foreground">这些会话都对不上发货时间。</p> : <Days days={x.days} />}
+              {x.known === 0 ? <p className="text-sm text-muted-foreground">这些会话都对不上发货时间。</p> : <PairBars rows={x.days} />}
             </section>
             <section aria-label="哪几周发出的货" className="grid content-start gap-3">
               <h3 className="text-sm font-semibold">哪几周发出的货</h3>
               <Cohorts rows={x.cohorts} />
+            </section>
+            <section aria-label="什么条件下出现" className="grid content-start gap-3">
+              <h3 className="text-sm font-semibold">什么条件下出现</h3>
+              <Conditions c={x.conditions} total={x.count} />
             </section>
           </div>
         </>
@@ -222,7 +226,28 @@ function Diagnosis({ rows, ctx }: { rows: VocWorkRow[]; ctx: VocCtx }) {
   );
 }
 
-function Days({ days }: { days: VocDiagnosis["days"] }) {
+/** 说了条件的不到这么多段时不画占比 */
+const CONDITION_MIN = 10;
+
+/** 买家说自己用什么系统、固件、怎么连的：各占说了条件的会话多少 */
+function Conditions({ c, total }: { c: VocDiagnosis["conditions"]; total: number }) {
+  if (c.detailed === 0) return <p className="text-sm text-pretty text-muted-foreground">这些会话是早先提取的，还没有这项数据，重新提取后会显示。</p>;
+  if (c.known < CONDITION_MIN)
+    return (
+      <p className="text-sm text-pretty text-muted-foreground tabular-nums">
+        {num(total)} 段里只有 {num(c.known)} 段说了系统、固件或怎么连的，满 {CONDITION_MIN} 段再看集中在哪。
+      </p>
+    );
+  return (
+    <>
+      <p className="text-xs text-pretty text-muted-foreground tabular-nums">占说了条件的 {num(c.known)} 段；没说的不算</p>
+      <PairBars rows={c.rows.map((r) => ({ ...r, label: r.name }))} />
+    </>
+  );
+}
+
+/** 每行两条：这段时间的占比和平时的占比 */
+function PairBars({ rows: days }: { rows: VocDiagnosis["days"] }) {
   const max = Math.max(0.01, ...days.flatMap((d) => [d.share, d.usual ?? 0]));
   const usual = days.some((d) => d.usual !== null);
   return (

@@ -417,8 +417,8 @@ export async function reviewDue(merchant: { id: string; timezone: string }, now 
   return n;
 }
 
-/** 不按突增线回看的事项：需求、功能、顾虑、场景、竞品、购买环节、一次解决 */
-const PLAIN = new Set<ItemRow["kind"]>(["need", "feature", "concern", "scene", "rival", "stage", "solve"]);
+/** 不按突增线回看的事项：需求、功能、顾虑、痛点、场景、竞品、购买环节、一次解决 */
+const PLAIN = new Set<ItemRow["kind"]>(["need", "feature", "concern", "scene", "rival", "stage", "solve", "pain"]);
 const LATE = new Set<ItemRow["kind"]>(["scene", "solve"]);
 
 /** 处理前后各 2 周的同一个数：比例看高没高，段数看少没少；处理前样本不够的不判 */
@@ -641,7 +641,7 @@ export async function createVocItem(ctx: MemberContext, body: z.infer<typeof voc
   const { completeWeeks } = await import("./calc");
   const monday = completeWeeks(scope.tz, 1, now)[0].start;
   const [prefix] = body.key.split(":");
-  const chance = ["need", "feature", "concern", "scene", "rival"].includes(prefix);
+  const chance = ["need", "feature", "concern", "scene", "rival", "pain"].includes(prefix);
   const recent = chance || prefix === "stage" || prefix === "once";
   const all: VocScope = { ...scope, shopIds: null };
   const range = recent ? (await import("./date-period")).datesRange(scope.tz, plusDays(monday, -21), plusDays(monday, 6), now) : weekRange(scope.tz, monday, now);

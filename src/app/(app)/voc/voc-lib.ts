@@ -84,7 +84,7 @@ const productsOr = (v: string | null): string[] | undefined => {
 const marketOr = (v: string | null) => (v && /^[A-Z]{2}$/.test(v) ? v : undefined);
 const knownCode = <T extends string>(options: readonly T[], v: string | null): T | undefined => (v && (options as readonly string[]).includes(v) ? (v as T) : undefined);
 
-const ROW_KEY = /^(cat|sub|cell|mcell|product|appeal|market|shop|need|feature|scene|concern|rival|stage|once|repeat):[0-9a-z:_-]{1,120}$/i;
+const ROW_KEY = /^(cat|sub|cell|mcell|product|appeal|market|shop|need|feature|scene|concern|rival|stage|once|repeat|pain|reason):[0-9a-z:_-]{1,120}$/i;
 const EV_KEYS = ["ev", "evk", "evc", "evsc", "evp", "eva", "evn", "evf", "evat", "evr", "evm", "evsh", "evw", "evs", "evpc", "evcn", "evo"] as const;
 /** 关掉原话列表与单段 */
 const EV_CLOSED: Record<string, null> = { ...Object.fromEntries(EV_KEYS.map((k) => [k, null])), seg: null };
@@ -114,7 +114,7 @@ export type PagePlace = { at: VocBlock; pick?: string; detail?: string };
 
 /**
  * 一件事点下去看什么：detail 是问题详情的键，evidence 是原话列表的限定；
- * 需求、功能、顾虑、场景、竞品、购买环节、一次解决按近 4 周算，去市场、产品、售后页对应的块看（place）
+ * 需求、功能、顾虑、痛点、场景、竞品、购买环节、一次解决按近 4 周算，去市场、产品、售后页对应的块看（place）
  */
 export function itemTarget(item: { key: string; categoryId: string | null; productId: string | null }): { detail: string | null; evidence: Evidence | null; place: PagePlace | null } {
   const [kind, a] = item.key.split(":");
@@ -122,6 +122,7 @@ export function itemTarget(item: { key: string; categoryId: string | null; produ
   if (kind === "need") return at({ at: "p-need", detail: item.key });
   if (kind === "feature") return at({ at: "p-feature", detail: item.key });
   if (kind === "concern") return at({ at: "m-presale" });
+  if (kind === "pain") return at({ at: "m-pain" });
   if (kind === "scene") return at({ at: "m-profile", pick: a });
   if (kind === "rival") return at({ at: "m-rival", detail: item.key });
   if (kind === "stage") return at({ at: "a-stage" });

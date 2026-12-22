@@ -5,7 +5,7 @@
 import { TZDate } from "@date-fns/tz";
 import { and, desc, eq, like } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
-import { ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
+import { ISSUE_EXTRACT_VERSION, type IssueCondition, type IssueFacets, type IssuePain, type IssueReturnReason } from "@/contracts/issues";
 import { auth } from "@/server/auth/auth";
 import { db, schema } from "@/server/db/client";
 import type { OrderItem } from "@/server/db/schema";
@@ -203,6 +203,44 @@ const TEXT: Record<Kind, { summary: string; zh: string[]; en: string[]; ms: stri
     th: ["มีหน้าร้านให้ไปดูของไหมครับ", "ไปรับของเองที่ออฟฟิศได้ไหม"],
   },
 };
+/**
+ * 买家补的第二句：用在哪、碰到什么麻烦、什么条件下出现、为什么要退换。按段的序号轮着加，不用随机数，前面各情形的随机序列不变。
+ * 每项的原话都在 text 里逐字找得到，和线上提取的存法一样
+ */
+type Extra = { text: string; zh: string | null; pain?: IssuePain; painQuote?: string; words?: Array<{ text: string; zh: string | null }>; conditions?: IssueCondition[]; reason?: IssueReturnReason };
+const LIVE: Record<Lang, Extra> = {
+  zh: { text: "直播带货用的，就我一个人播，晚上房间比较暗", zh: null, pain: "dark", painQuote: "晚上房间比较暗", words: [{ text: "一个人播", zh: null }] },
+  en: { text: "It is for live selling, no cameraman, my room is quite dark at night", zh: "直播带货用的，没有摄影师，晚上房间比较暗", pain: "dark", painQuote: "my room is quite dark at night", words: [{ text: "no cameraman", zh: "没有摄影师" }] },
+  ms: { text: "Nak guna untuk jual live, saya live seorang diri, malam bilik gelap", zh: "直播带货用，我一个人播，晚上房间暗", pain: "dark", painQuote: "malam bilik gelap", words: [{ text: "live seorang diri", zh: "一个人直播" }] },
+  th: { text: "เอาไปไลฟ์ขายของ ไลฟ์คนเดียว กลางคืนห้องมืด", zh: "拿去直播带货，一个人直播，晚上房间暗", pain: "dark", painQuote: "กลางคืนห้องมืด", words: [{ text: "ไลฟ์คนเดียว", zh: "一个人直播" }] },
+};
+const CLASS: Record<Lang, Extra> = {
+  zh: { text: "上网课用的，学生说有杂音听不清", zh: null, pain: "sound", painQuote: "有杂音听不清", words: [{ text: "上网课", zh: null }] },
+  en: { text: "I use it for online class and students hear a lot of noise", zh: "上网课用的，学生听到很多杂音", pain: "sound", painQuote: "hear a lot of noise", words: [{ text: "online class", zh: "上网课" }] },
+  ms: { text: "Saya guna untuk kelas online, pelajar dengar bunyi bising", zh: "上网课用的，学生听到杂音", pain: "sound", painQuote: "dengar bunyi bising", words: [{ text: "kelas online", zh: "上网课" }] },
+  th: { text: "ใช้สอนออนไลน์ นักเรียนบอกว่ามีเสียงรบกวน", zh: "上网课用的，学生说有杂音", pain: "sound", painQuote: "มีเสียงรบกวน", words: [{ text: "สอนออนไลน์", zh: "上网课" }] },
+};
+const HUB: Extra = { text: "Windows 11, usb hub", zh: null, conditions: [{ kind: "system", name: "Windows", quote: "Windows 11" }, { kind: "connection", name: "扩展坞或转接头", quote: "usb hub" }] };
+const MACBOOK: Extra = { text: "MacBook, firmware 2.2.0", zh: null, conditions: [{ kind: "system", name: "Mac", quote: "MacBook" }, { kind: "firmware", name: "固件 2.2.0", quote: "firmware 2.2.0" }] };
+const WHY: Array<[IssueReturnReason, Record<Lang, [string, string | null]>]> = [
+  ["broken", { zh: ["怎么都连不上，用不了", null], en: ["It never connects, I cannot use it", "怎么都连不上，用不了"], ms: ["Langsung tak boleh sambung, tak boleh guna", "完全连不上，用不了"], th: ["ต่อไม่ติดเลย ใช้ไม่ได้", "连不上，用不了"] }],
+  ["mismatch", { zh: ["和商品页写的不一样", null], en: ["It is not what the product page says", "和商品页写的不一样"], ms: ["Tak sama macam dalam page produk", "和商品页写的不一样"], th: ["ไม่ตรงกับหน้าสินค้า", "和商品页写的不一样"] }],
+  ["broken", { zh: ["插上就是用不了", null], en: ["Plugged in and it does not work", "插上就是用不了"], ms: ["Dah cucuk tapi tak boleh guna", "插上就是用不了"], th: ["เสียบแล้วใช้ไม่ได้", "插上就是用不了"] }],
+  ["damaged", { zh: ["收到就少了支架", null], en: ["The stand was missing when it arrived", "收到就少了支架"], ms: ["Bila sampai, stand tak ada", "收到就少了支架"], th: ["ของมาถึงไม่มีขาตั้ง", "收到就少了支架"] }],
+  ["wrong", { zh: ["我买错型号了", null], en: ["I ordered the wrong model", "我买错型号了"], ms: ["Saya tersalah beli model", "我买错型号了"], th: ["ผมสั่งผิดรุ่น", "我买错型号了"] }],
+];
+function extraOf(p: Plan, idx: number, lang: Lang): Extra | null {
+  if (p.unextracted) return null;
+  if (p.kind === "drop" || p.kind === "detect") return idx % 4 === 0 ? null : idx % 4 === 1 && p.w >= LAST - 1 ? MACBOOK : HUB;
+  if (p.kind === "refund") {
+    if (idx % 4 === 0) return null;
+    const [reason, say] = WHY[idx % WHY.length];
+    return { text: say[lang][0], zh: say[lang][1], reason };
+  }
+  if ((p.kind === "consult" || p.kind === "promo") && idx % 3 === 0) return LIVE[lang];
+  if (p.kind === "quality" && idx % 4 === 0) return CLASS[lang];
+  return null;
+}
 const REPLY: Record<Lang, string> = {
   en: "Thanks for reaching out, let me check this for you.",
   ms: "Terima kasih, saya semak dan maklumkan segera.",
@@ -684,6 +722,8 @@ export async function vocDemo() {
     if (p.ident === "card") msg({ minute: 0, type: "product_card", payload: { productId: listingExt(p.product!) } });
     if ((p.ident === "order" || p.ident === "unlinked") && order) msg({ minute: 0, type: "order_card", payload: { orderId: order.externalOrderId } });
     msg({ minute: 1, text, translation: zh, translationSource: zh ? "shopilot" : null });
+    const extra = extraOf(p, idx, lang);
+    if (extra) msg({ minute: 2, text: extra.text, translation: extra.zh, translationSource: extra.zh ? "shopilot" : null });
     msg({ minute: 6, direction: "out", senderRole: "agent", sentBy: owner.id, text: REPLY[lang], sendStatus: "sent", clientRequestId: `vocdemo-${uuidv7()}` });
     msgs.push(...messages);
 
@@ -711,6 +751,13 @@ export async function vocDemo() {
       ],
       needs: p.facets.needs.map((n) => ({ id: needId[n], verdict: n === "mac" ? ("cannot" as const) : ("unknown" as const), ...quote })),
       competitors: p.facets.rival ? [{ id: rivalId[p.facets.rival], aspects: ["画质"], lean: p.facets.lean, ...quote }] : [],
+      pains: [
+        ...(p.kind === "detect" || p.kind === "drop" ? [{ code: "compat" as const, quote: text }] : p.kind === "track" ? [{ code: "lost" as const, quote: text }] : []),
+        ...(extra?.pain ? [{ code: extra.pain, quote: extra.painQuote! }] : []),
+      ],
+      words: extra?.words ?? [],
+      conditions: extra?.conditions ?? [],
+      returnReason: extra?.reason ? { code: extra.reason, quote: extra.text } : null,
     };
     segs.push({
       id: segId,

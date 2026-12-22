@@ -1,9 +1,62 @@
 // 市场、产品、售后三页的判断规则（FLOW-VOC、REQ-OPS-002）：门槛两侧各一例。纯函数，不连数据库。
 import { describe, expect, it } from "vitest";
+import { EMPTY_FACETS, type IssueFacets } from "@/contracts/issues";
 import type { VocDiagnosis } from "@/contracts/voc-pages";
-import { daysSince, diagVerdict, featureVerdict, marketAdvice, median, releaseResult, repeatsOf, risingNow, sceneVerdict, shipBucket, stageOf } from "./pages-calc";
+import { buyerWords, conditionRows, daysSince, diagVerdict, featureVerdict, marketAdvice, median, painRows, reasonRows, releaseResult, repeatsOf, risingNow, scenePains, sceneVerdict, shipBucket, stageOf } from "./pages-calc";
 
 const at = (day: number, hour = 0) => new Date(Date.UTC(2026, 11, day, hour));
+
+const fx = (o: Partial<IssueFacets>): IssueFacets => ({ ...EMPTY_FACETS, pains: [], words: [], conditions: [], returnReason: null, ...o });
+
+describe("痛点、买家说法、出现条件、退换原因", () => {
+  const pain = (...codes: Array<"dark" | "sound">) => fx({ pains: codes.map((code) => ({ code, quote: "x" })) });
+  it("痛点按场景数段：一段提两个各算一次，没说用途的只进合计，旧版的段不算", () => {
+    const rows = painRows([
+      { market: "MY", scene: "live", facets: pain("dark", "sound") },
+      { market: "MY", scene: "live", facets: pain("dark") },
+      { market: "TH", scene: null, facets: pain("dark") },
+      { market: "TH", scene: "class", facets: EMPTY_FACETS },
+      { market: "TH", scene: "class", facets: null },
+    ]);
+    expect(rows.map((r) => [r.code, r.total, r.other, r.cells])).toEqual([
+      ["dark", 3, 1, [{ scene: "live", count: 2 }]],
+      ["sound", 1, 0, [{ scene: "live", count: 1 }]],
+    ]);
+    expect(scenePains(rows, "live").map((p) => [p.code, p.count])).toEqual([["dark", 2], ["sound", 1]]);
+    expect(scenePains(rows, "class")).toEqual([]);
+  });
+  it("买家说法：大小写不同算同一个，中文意思取第一个有的，市场取最多的", () => {
+    const say = (market: string, text: string, zh: string | null) => ({ market, scene: "live" as const, facets: fx({ words: [{ text, zh }] }) });
+    expect(buyerWords([say("MY", "No Cameraman", null), say("PH", "no cameraman", "没有摄影师"), say("PH", "no cameraman", "无摄影"), say("MY", "live seorang diri", "一个人直播")])).toEqual([
+      { text: "No Cameraman", zh: "没有摄影师", market: "PH", count: 3 },
+      { text: "live seorang diri", zh: "一个人直播", market: "MY", count: 1 },
+    ]);
+  });
+  it("出现条件：分母是说了条件的会话；平时说了条件的不够 10 段不比", () => {
+    const on = (name: string) => fx({ conditions: [{ kind: "system", name, quote: name }] });
+    const now = [on("Mac"), on("Mac"), on("Windows"), fx({}), EMPTY_FACETS, null];
+    expect(conditionRows(now, Array(9).fill(on("Mac")))).toEqual({
+      detailed: 4,
+      known: 3,
+      rows: [
+        { kind: "system", name: "Mac", now: 2, share: 2 / 3, usual: null },
+        { kind: "system", name: "Windows", now: 1, share: 1 / 3, usual: null },
+      ],
+    });
+    expect(conditionRows(now, [...Array(9).fill(on("Mac")), on("Windows")]).rows.map((r) => r.usual)).toEqual([0.9, 0.1]);
+    expect(conditionRows([EMPTY_FACETS, null], null)).toEqual({ detailed: 0, known: 0, rows: [] });
+  });
+  it("退换原因：说了原因的不到 10 段不写占比；没走售后只数对得上订单的", () => {
+    const why = (code: "broken" | "wrong", matched = true, kept = true) => ({ facets: fx({ returnReason: { code, quote: "x" } }), matched, kept });
+    const few = reasonRows([why("broken"), why("broken", true, false), why("wrong", false, true), { facets: fx({}), matched: true, kept: true }, { facets: EMPTY_FACETS, matched: true, kept: true }], null);
+    expect(few).toMatchObject({ detailed: 4, known: 3 });
+    expect(few.rows).toEqual([
+      { code: "broken", name: "连不上、用不了", count: 2, share: null, usual: null, matched: 2, kept: 1 },
+      { code: "wrong", name: "买错型号", count: 1, share: null, usual: null, matched: 0, kept: 0 },
+    ]);
+    expect(reasonRows([...Array(8).fill(why("broken")), why("wrong"), why("wrong")], null).rows.map((r) => r.share)).toEqual([0.8, 0.2]);
+  });
+});
 
 describe("场景推不推", () => {
   const s = { count: 20, deltaPp: 2, eligible: 15, rate: 0.4 };

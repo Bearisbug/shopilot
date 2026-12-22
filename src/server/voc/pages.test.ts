@@ -102,6 +102,25 @@ describe.skipIf(!(await demoReady()))("三页的数字（演示数据）", async
     for (const r of after.solve.rows) expect(r.once, r.name).toBeLessThanOrEqual(1);
   });
 
+  it("痛点、退换原因的段数和点开的原话列表对得上，每段给的是对应的那句", async () => {
+    const market = (await vocPage(admin, "market", q)) as VocMarketPage;
+    expect(market.pains.rows.length).toBeGreaterThan(1);
+    expect(market.pains.covered).toBeLessThanOrEqual(market.pains.total);
+    for (const r of market.pains.rows) {
+      expect((await listed(admin, { key: `pain:${r.code}` })).raw, r.name).toBe(r.total);
+      expect(r.cells.reduce((n, c) => n + c.count, r.other), r.name).toBe(r.total);
+      for (const c of r.cells) expect((await listed(admin, { key: `pain:${r.code}`, scene: c.scene })).raw, `${r.name} ${c.scene}`).toBe(c.count);
+    }
+    const dark = await vocSegments(admin, vocSegmentQuery.parse({ ...q, key: "pain:dark" }));
+    for (const s of dark.items) expect(s.buyerQuote?.text).toMatch(/暗|dark|gelap|มืด/);
+    const { reasons, total } = ((await vocPage(admin, "after", q)) as VocAfterPage).returns;
+    expect(reasons.known).toBeGreaterThan(0);
+    expect(reasons.known).toBeLessThanOrEqual(total);
+    expect(reasons.rows.reduce((n, r) => n + r.count, 0)).toBe(reasons.known);
+    for (const r of reasons.rows) expect((await listed(admin, { key: `reason:${r.code}` })).counted, r.name).toBe(r.count);
+    for (const key of ["pain:nope", "reason:nope"]) await expect(vocSegments(admin, vocSegmentQuery.parse({ ...q, key }))).rejects.toMatchObject({ status: 422 });
+  });
+
   it("多选产品：只算所选产品，段数不超过两个产品各自相加；旧的单个参数和只选一个结果相同", async () => {
     const [a, b] = ["Tiny 2", "Meet 2"].map((n) => products.find((p) => p.name === n)!.id);
     const [one, old, other, both] = (await Promise.all([{ productIds: [a] }, { productId: a }, { productIds: [b] }, { productIds: [a, b] }].map((f) => vocPage(admin, "product", { ...q, ...f })))) as VocProductPage[];
@@ -117,6 +136,9 @@ describe.skipIf(!(await demoReady()))("三页的数字（演示数据）", async
     const d = await vocDiagnosis(admin, { ...q, key: fix.key });
     expect(d.days.reduce((n, x) => n + x.now, 0)).toBe(d.known);
     expect(d.known).toBeLessThanOrEqual(d.count);
+    expect(d.conditions.known).toBeLessThanOrEqual(d.conditions.detailed);
+    expect(d.conditions.detailed).toBeLessThanOrEqual(d.count);
+    for (const c of d.conditions.rows) expect(c.share, c.name).toBeCloseTo(c.now / d.conditions.known);
     for (const c of d.cohorts) if (c.rate !== null) expect(c.rate).toBeCloseTo((c.count / c.shipped) * 1000, 0);
   });
 
@@ -185,6 +207,12 @@ describe.skipIf(!process.env.DATABASE_URL)("场景说法的起草、改、确认
     const U = schema.vocAiUsage;
     await db().update(U).set({ calls: VOC_SAY_PER_DAY }).where(and(eq(U.merchantId, s.admin.merchant.id), eq(U.kind, "say")));
     await expect(draftSay(s.admin, "meeting")).rejects.toMatchObject({ status: 429 });
+    // 只剩一次时两个人同时点：一个起草成功，一个 429，总数停在上限
+    await db().update(U).set({ calls: VOC_SAY_PER_DAY - 1 }).where(and(eq(U.merchantId, s.admin.merchant.id), eq(U.kind, "say")));
+    const both = await Promise.allSettled([draftSay(s.admin, "meeting"), draftSay(s.admin, "class")]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const [used] = await db().select().from(U).where(and(eq(U.merchantId, s.admin.merchant.id), eq(U.kind, "say")));
+    expect(used.calls).toBe(VOC_SAY_PER_DAY);
     expect((await editSay(s.admin, "meeting", { title: "会议", image: "图", video: "视频" })).source).toBe("edited");
   });
 });

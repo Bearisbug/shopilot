@@ -2241,7 +2241,7 @@ export const vocItem = pgTable(
     id: id(),
     merchantId: merchantRef(),
     key: text("key").notNull(),
-    kind: text("kind", { enum: ["spike", "high", "need", "feature", "concern", "manual", "scene", "rival", "stage", "solve"] }).notNull(),
+    kind: text("kind", { enum: ["spike", "high", "need", "feature", "concern", "manual", "scene", "rival", "stage", "solve", "pain"] }).notNull(),
     categoryId: uuid("category_id").references(() => issueCategory.id, { onDelete: "set null" }),
     productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
     title: text("title").notNull(),

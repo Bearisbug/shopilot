@@ -3,6 +3,7 @@
 // 结论的每个数字都来自本页同一次计算；样本不够的不写结论，不凑数。
 // 点得开的数和原话列表同一口径：场景、顾虑、功能、需求、竞品按会话原数，问题类别、购买环节按去重后的会话。
 import { inArray } from "drizzle-orm";
+import type { IssueReturnReason } from "@/contracts/issues";
 import { VOC_SPIKE, ofName, productsOf, type VocQuery, type VocTeam } from "@/contracts/voc";
 import { VOC_FEATURE_SMALL } from "@/contracts/voc-facets";
 import { VOC_CONCERNS, VOC_SCENES, VOC_SCENE_CODES, VOC_SCENE_MIN, type VocConcernCode } from "@/contracts/voc-insights";
@@ -43,7 +44,7 @@ import { aovOf, lostOf } from "./impact";
 import { buildInsights, segmentSignals, topNeeds } from "./insights";
 import { STAGE_TEAM, annotationsIn, buildEngine, openItemsByKey, type Engine, type VocFilters } from "./issues";
 import { PRIOR_WEEKS } from "./measure";
-import { COHORT_DAYS, REPEAT_DAYS, SHIP_DAYS, daysSince, diagVerdict, featureVerdict, marketAdvice, median, releaseResult, risingNow, sceneVerdict, shareOf, shipBucket } from "./pages-calc";
+import { COHORT_DAYS, REPEAT_DAYS, SHIP_DAYS, PAIN_MIN, buyerWords, conditionRows, daysSince, diagVerdict, featureVerdict, marketAdvice, median, painRows, reasonRows, releaseResult, risingNow, scenePains, sceneVerdict, shareOf, shipBucket } from "./pages-calc";
 import { dayCount, rateOf, sumDays } from "./rates";
 import { saysOf } from "./says";
 import { marketLabel, scopeFor, scopeLabel, type Labeled, type VocScope } from "./service";
@@ -145,6 +146,9 @@ async function marketPage(b: Built, scope: VocScope, range: VocRange, f: VocFilt
   const avg = ins.concerns.avg;
   const sceneOf = (s: Labeled) => signals.get(s.id)?.scene ?? null;
   const concernOf = (s: Labeled) => (s.stage === "presale" ? (signals.get(s.id)?.concern ?? null) : null);
+  const facetById = new Map(facets.cur.map((s) => [s.id, s]));
+  const detailOf = (s: Labeled) => ({ market: s.market, scene: sceneOf(s), facets: facetById.get(s.id)?.facets ?? null });
+  const pains = painRows(cur.map(detailOf));
   const total = cur.filter(sceneOf).length;
   const prevTotal = prev?.filter(sceneOf).length ?? 0;
 
@@ -173,6 +177,8 @@ async function marketPage(b: Built, scope: VocScope, range: VocRange, f: VocFilt
         products: top(now_.flatMap((s) => (s.productId ? [s.productId] : [])), 3).map(([id, count]) => ({ id, name: e.productName.get(id) ?? "已删除的产品", count })),
         asks: topNeeds(now_, old, signals).slice(0, 3),
         concerns: top(now_.flatMap((s) => concernOf(s) ?? []), 4).map(([code, count]) => ({ code, name: VOC_CONCERNS[code].name, count })),
+        pains: scenePains(pains, scene),
+        words: buyerWords(now_.map(detailOf)).map((w) => ({ ...w, market: marketLabel(w.market) })),
         say: says.get(scene) ?? null,
         item: items.get(key) ?? null,
       },
@@ -209,13 +215,19 @@ async function marketPage(b: Built, scope: VocScope, range: VocRange, f: VocFilt
     const amount = moneyText(worst.lost!.amount);
     findings.push(finding(items, { id: "concern", tag: "流失", tone: "bad", title: `问「${worst.name}」的买家，下单明显少`, proof: `${fmt(worst.count)} 段，问完下单 ${pct(worst.rate!)}，售前平均 ${pct(avg!)}；约少成交 ${fmt(worst.lost!.orders)} 单${amount ? `、${amount}` : ""}（估算）。`, act: worst.action, to: "m-presale", pick: null, key: `concern:${worst.concern}` }));
   }
+  const pain = pains[0];
+  if (pain && pain.total >= VOC_SCENE_MIN) {
+    const most = [...pain.cells].sort((a, b) => b.count - a.count)[0];
+    const where = most && most.count >= PAIN_MIN ? { name: VOC_SCENES[most.scene], count: most.count } : null;
+    findings.push(finding(items, { id: "pain", tag: "痛点", tone: "warn", title: `最多人碰到的麻烦是「${pain.name}」`, proof: `${fmt(pain.total)} 段提到${where ? `；用在「${where.name}」的最多，有 ${fmt(where.count)} 段` : ""}。`, act: where ? `在「${where.name}」的内容里先把这件事讲清楚，再讲画质和参数。` : "在商品页前面先把这件事讲清楚，再讲画质和参数。", to: "m-pain", pick: null, key: `pain:${pain.code}` }));
+  }
   const rival = facets.rivals.find((r) => r.now >= 5);
   if (rival) {
     const lost = rival.them > rival.us;
     findings.push(finding(items, { id: "rival", tag: "竞品", tone: "warn", title: `买家最常拿「${rival.name}」来比`, proof: `${fmt(rival.now)} 段${rival.prev === null ? "" : `，上一段 ${fmt(rival.prev)} 段`}；觉得我们好的 ${pct(rival.us)}，觉得对方好的 ${pct(rival.them)}${rival.aspects[0] ? `；比得最多的是${rival.aspects[0].name}` : ""}。`, act: lost ? "对方占上风的地方不硬比，交给产品；商品页讲我们赢的几项。" : "把买家认可的几项放到商品页前面讲。", to: "m-rival", pick: null, key: `rival:${rival.id}` }));
   }
 
-  return { page: "market", generatedAt: now.toISOString(), scopeLabel: scopeLabel(scope), period: b.period, segments: b.dedup.length, findings: findings.slice(0, FINDINGS), sceneSegments: total, presale: ins.totals.presale, avg, scenes, concerns, markets, rivals: facets.rivals };
+  return { page: "market", generatedAt: now.toISOString(), scopeLabel: scopeLabel(scope), period: b.period, segments: b.dedup.length, findings: findings.slice(0, FINDINGS), sceneSegments: total, presale: ins.totals.presale, avg, scenes, pains: { total: facets.cur.length, covered: facets.cur.filter((s) => s.detailed).length, rows: pains.map((r) => ({ ...r, item: items.get(`pain:${r.code}`) ?? null })) }, concerns, markets, rivals: facets.rivals };
 }
 
 // ---------- 产品 ----------
@@ -340,7 +352,10 @@ export async function diagnosisOf(scope: VocScope, range: VocRange, f: VocFilter
   };
   const mine = e.periodSegs(def);
   const nowCounts = spread(mine);
-  const baseCounts = e.hasHistory ? spread(e.counted(e.prior).filter((x) => x.g >= PRIOR_WEEKS - VOC_SPIKE.baseline && def.test(x.s)).map((x) => x.s)) : null;
+  const base = e.hasHistory ? e.counted(e.prior).filter((x) => x.g >= PRIOR_WEEKS - VOC_SPIKE.baseline && def.test(x.s)).map((x) => x.s) : null;
+  const baseCounts = base && spread(base);
+  const facets = await e.loadFacets();
+  const facetsOfSegs = (segs: Labeled[]) => segs.map((s) => facets.get(s.id)?.facets ?? null);
   const shares = shareOf(nowCounts);
   const usual = baseCounts && sum(baseCounts) >= 10 ? shareOf(baseCounts) : null;
   const known = sum(nowCounts);
@@ -365,7 +380,7 @@ export async function diagnosisOf(scope: VocScope, range: VocRange, f: VocFilter
     return { week: w.start, label: w.label, shipped: n, count, rate: n >= 20 ? round1((count / n) * 1000) : null, pending: plusDays(end, COHORT_DAYS) > until };
   });
   const days = SHIP_DAYS.map((d, i) => ({ label: d.label, now: nowCounts[i], share: shares[i], usual: usual?.[i] ?? null }));
-  return { key, name: def.name, count: mine.length, known, days, cohorts, verdict: diagVerdict(known, days, cohorts) };
+  return { key, name: def.name, count: mine.length, known, days, cohorts, conditions: conditionRows(facetsOfSegs(mine), base && facetsOfSegs(base)), verdict: diagVerdict(known, days, cohorts) };
 }
 
 /** 引擎加载的全部段里这一类、对得上发货时间的：订单、发货时间、来问的时间 */
@@ -398,6 +413,15 @@ const RETURN_ACT: Record<VocTeam, string> = {
   ops: "先查物流节点，能补发、催派的先办",
   market: "说清楚优惠怎么算，能补差价的补差价",
   cs: "先问清原因，给替代办法再谈退款",
+};
+/** 按买家说的退换原因先怎么办 */
+const REASON_ACT: Record<IssueReturnReason, string> = {
+  broken: "先远程排查连接和设置，修得好就不用退",
+  damaged: "当场补发配件或换新，照片转给仓库核对",
+  mismatch: "问清哪里不一样，能教会的教会用，商品页跟着改",
+  late: "先查物流节点，能催派、补发的先办",
+  wrong: "帮他换成合适的型号，再谈退款",
+  regret: "按店铺规则直接办，不和买家耗",
 };
 const avoidAct = (name: string, team: VocTeam) => AVOID_ACT_BY_NAME[name] ?? AVOID_ACT[team];
 const returnAct = (name: string, team: VocTeam) => (name === "退换货与退款" ? RETURN_ACT.cs : RETURN_ACT[team]);
@@ -489,11 +513,19 @@ async function afterPage(b: Built, scope: VocScope, range: VocRange, f: VocFilte
     .filter(([, n]) => n >= WORK_MIN)
     .map(([categoryId]) => ({ key: `once:${categoryId}`, categoryId, name: e.nameOfCat(categoryId), ...solveOf(solved.filter((s) => s.categoryId === categoryId), solvedBase?.filter((s) => s.categoryId === categoryId) ?? null), item: items.get(`once:${categoryId}`) ?? null }));
 
-  const wants = dedup.filter((s) => s.stage !== "presale" && (s.appeal === "refund" || s.appeal === "exchange"));
+  const wantsBack = (s: Labeled) => s.stage !== "presale" && (s.appeal === "refund" || s.appeal === "exchange");
+  const wants = dedup.filter(wantsBack);
+  const noCase = (s: Labeled) => !impact.afterSales.get(s.orderKey!)?.length;
+  const details = await e.loadFacets();
+  const facetsOfSeg = (s: Labeled) => details.get(s.id)?.facets ?? null;
+  const reasons = reasonRows(
+    wants.map((s) => ({ facets: facetsOfSeg(s), matched: Boolean(s.orderKey && impact.orders.has(s.orderKey)), kept: noCase(s) })),
+    baseSegs && baseSegs.filter(wantsBack).map(facetsOfSeg),
+  );
   const returns: VocReturnRow[] = top(wants.map((s) => s.categoryId), 10).map(([categoryId]) => {
     const mine = wants.filter((s) => s.categoryId === categoryId);
     const matched = mine.filter((s) => s.orderKey && impact.orders.has(s.orderKey));
-    return { categoryId, name: e.nameOfCat(categoryId), refund: mine.filter((s) => s.appeal === "refund").length, exchange: mine.filter((s) => s.appeal === "exchange").length, matched: matched.length, kept: matched.filter((s) => !impact.afterSales.get(s.orderKey!)?.length).length, act: returnAct(e.nameOfCat(categoryId), e.team(categoryId)) };
+    return { categoryId, name: e.nameOfCat(categoryId), refund: mine.filter((s) => s.appeal === "refund").length, exchange: mine.filter((s) => s.appeal === "exchange").length, matched: matched.length, kept: matched.filter(noCase).length, act: returnAct(e.nameOfCat(categoryId), e.team(categoryId)) };
   });
 
   const findings: VocFinding[] = [];
@@ -504,7 +536,7 @@ async function afterPage(b: Built, scope: VocScope, range: VocRange, f: VocFilte
   const drop = rows.filter((r) => r.low).sort((a, b) => a.once - a.onceBase! - (b.once - b.onceBase!))[0];
   if (drop) findings.push(finding(items, { id: "solve", tag: "没解决好", tone: "bad", title: `「${drop.name}」一次解决的比例掉了`, proof: `${win.from.slice(5)} 至 ${win.to.slice(5)} 的 ${fmt(drop.n)} 段里 ${pct(drop.once)} 一次解决，平时 ${pct(drop.onceBase!)}。`, act: "看又来问的那几段，把 AI 和客服没讲清楚的地方补进问答库。", to: "a-solve", pick: null, key: drop.key }));
 
-  return { page: "after", generatedAt: now.toISOString(), scopeLabel: scopeLabel(scope), period: b.period, segments: dedup.length, findings, stages, unknownStage, avoid, solve: { ...win, total: solved.length ? solveOf(solved, solvedBase) : null, rows }, returns: { rows: returns, total: wants.length } };
+  return { page: "after", generatedAt: now.toISOString(), scopeLabel: scopeLabel(scope), period: b.period, segments: dedup.length, findings, stages, unknownStage, avoid, solve: { ...win, total: solved.length ? solveOf(solved, solvedBase) : null, rows }, returns: { rows: returns, total: wants.length, reasons: { ...reasons, rows: reasons.rows.map((r) => ({ ...r, act: REASON_ACT[r.code] })) } } };
 }
 
 // ---------- 入口 ----------

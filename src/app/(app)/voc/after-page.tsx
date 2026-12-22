@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_TEAM_LABEL } from "@/contracts/voc";
-import { VOC_PAGE_TITLE, type VocAfterPage, type VocStageRow } from "@/contracts/voc-pages";
+import { VOC_PAGE_TITLE, type VocAfterPage, type VocReasonRow, type VocStageRow } from "@/contracts/voc-pages";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { LensIssue } from "./lens-issue";
@@ -125,8 +125,9 @@ export function AfterPage({ ctx }: { ctx: VocCtx }) {
         id="a-return"
         table
         title="退换怎么留住"
-        description={p.returns.total > 0 ? `${num(p.returns.total)} 段会话来谈退款或换货。没走售后的是到现在平台上还没有售后单的，按最后问的是哪类事分。` : undefined}
+        description={p.returns.total > 0 ? `${num(p.returns.total)} 段会话来谈退款或换货。没走售后的是到现在平台上还没有售后单的。先看买家说的原因，再看最后问的是哪类事。` : undefined}
       >
+        {p.returns.total > 0 && <Reasons r={p.returns.reasons} total={p.returns.total} params={params} />}
         {p.returns.rows.length === 0 ? (
           <None>这段时间没有买家来谈退款或换货。</None>
         ) : (
@@ -151,14 +152,7 @@ export function AfterPage({ ctx }: { ctx: VocCtx }) {
                     <NumButton value={r.exchange} label={`看「${r.name}」要换货的 ${num(r.exchange)} 段原话`} onClick={() => params.openEvidence({ categoryId: r.categoryId, appeal: "exchange" })} />
                   </TableCell>
                   <TableCell numeric className={COL[2]}>
-                    {r.matched === 0 ? (
-                      <span className="text-muted-foreground">对不上订单</span>
-                    ) : (
-                      <>
-                        {num(r.kept)}
-                        <span className="text-muted-foreground"> / {num(r.matched)}</span>
-                      </>
-                    )}
+                    <Kept kept={r.kept} matched={r.matched} />
                   </TableCell>
                   <TableCell className={cn("text-pretty whitespace-normal text-(--semantic-color-text-secondary)", COL[3])}>{r.act}</TableCell>
                 </TableRow>
@@ -195,6 +189,59 @@ function Stage({ s, i, max, ctx }: { s: VocStageRow; i: number; max: number; ctx
       {s.top.length > 0 && <span className="text-xs text-pretty text-(--semantic-color-text-secondary) tabular-nums">{s.top.map((t) => `${t.name} ${num(t.count)}`).join("、")}</span>}
       {s.count > 0 && <FollowButton itemKey={`stage:${s.stage}`} item={s.item} name={s.name} ctx={ctx} className="-ms-3 mt-auto" />}
     </li>
+  );
+}
+
+/** 说了原因的不到这么多段时不写占比 */
+const REASON_SHOWN = 10;
+
+/** 买家说的退换原因：各占说了原因的会话多少、和平时比、对得上订单的里多少还没走售后 */
+function Reasons({ r, total, params }: { r: VocAfterPage["returns"]["reasons"]; total: number; params: VocParams }) {
+  if (r.detailed === 0) return <None>这些会话是早先提取的，还没有退换原因，重新提取后会显示。</None>;
+  if (r.known === 0) return <None>这段时间来谈退换的买家都没说原因。</None>;
+  const share = (x: VocReasonRow) => (x.share === null ? null : `${pctText(x.share)}${x.usual === null ? "" : `，平时 ${pctText(x.usual)}`}`);
+  return (
+    <div className="mb-section">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>买家说的原因</TableHead>
+            <TableHead numeric>会话</TableHead>
+            <TableHead numeric className={COL[2]}>没走售后</TableHead>
+            <TableHead className={cn("w-2/5", COL[3])}>先怎么做</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {r.rows.map((x) => (
+            <TableRow key={x.code}>
+              <TableCell className="font-medium whitespace-normal">{x.name}</TableCell>
+              <TableCell numeric>
+                <NumButton value={x.count} label={`看因为「${x.name}」要退换的 ${num(x.count)} 段原话`} onClick={() => params.openEvidence({ key: `reason:${x.code}` })} />
+                {share(x) && <span className="block text-xs text-muted-foreground">{share(x)}</span>}
+              </TableCell>
+              <TableCell numeric className={COL[2]}>
+                <Kept kept={x.kept} matched={x.matched} />
+              </TableCell>
+              <TableCell className={cn("text-pretty whitespace-normal text-(--semantic-color-text-secondary)", COL[3])}>{x.act}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="type-note px-3 pt-2 tabular-nums">
+        {num(total)} 段里 {num(r.known)} 段说了原因，没说的不猜{r.known < REASON_SHOWN && `；不到 ${REASON_SHOWN} 段，先不算占比`}。
+      </p>
+    </div>
+  );
+}
+
+/** 对得上订单的里，还没有售后单的有几段 */
+function Kept({ kept, matched }: { kept: number; matched: number }) {
+  if (matched === 0) return <span className="text-muted-foreground">对不上订单</span>;
+  return (
+    <>
+      {num(kept)}
+      <span className="text-muted-foreground"> / {num(matched)}</span>
+    </>
   );
 }
 

@@ -309,6 +309,8 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声事项（需要数据库
     expect(first.item.events.map((e) => e.type)).toEqual(["detected", "note"]);
     const again = await items.createVocItem(admin, { key: sub });
     expect(again).toMatchObject({ created: false, item: { id: first.item.id } });
+    expect((await items.createVocItem(admin, { key: "pain:dark" })).item).toMatchObject({ kind: "pain", team: "market", title: "买家的麻烦「光线暗，画面糊」" });
+    expect(await problemOf(items.createVocItem(admin, { key: "pain:nope" }))).toMatchObject({ status: 404 });
     const ops = (await items.listVocItems(admin, { team: "ops" })).items;
     expect(ops.every((x) => x.team === "ops")).toBe(true);
   });

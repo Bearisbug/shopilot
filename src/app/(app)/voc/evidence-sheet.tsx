@@ -21,7 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_MESSAGE_LIMIT, type VocMessage, type VocOverview, type VocQuery, type VocSegmentDetail, type VocSegmentItem } from "@/contracts/voc";
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
-import { ISSUE_APPEALS, type IssueCategoryList } from "@/contracts/issues";
+import { ISSUE_APPEALS, ISSUE_PAINS, ISSUE_RETURN_REASONS, type IssueCategoryList } from "@/contracts/issues";
 import { VOC_CONCERNS, VOC_SCENES, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
 import { VOC_STAGE_NAME, type VocStageCode } from "@/contracts/voc-pages";
 import { api, errorText } from "@/lib/api";
@@ -84,6 +84,8 @@ function useScopeTitle(q: VocQuery, e: Evidence, d: VocOverview, names: VocNames
   const [kind, code] = e.key?.split(":") ?? [];
   const parts = [
     kind === "stage" && VOC_STAGE_NAME[code as VocStageCode],
+    kind === "pain" && ISSUE_PAINS.find((p) => p.code === code)?.name,
+    kind === "reason" && `要退换：${ISSUE_RETURN_REASONS.find((r) => r.code === code)?.name}`,
     e.productCategory === undefined ? undefined : e.productCategory || "未填类目的产品",
     e.scene && VOC_SCENES[e.scene as VocSceneCode],
     e.concern && VOC_CONCERNS[e.concern as VocConcernCode]?.name,

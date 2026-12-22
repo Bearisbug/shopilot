@@ -1,6 +1,6 @@
 "use client";
 
-// 市场页（PAGE-VOC，API-VOC-040 page=market）：哪些场景值得推、场景画像与说法、为什么问完没买、各国有什么不同、和竞品怎么比。
+// 市场页（PAGE-VOC，API-VOC-040 page=market）：哪些场景值得推、场景画像与说法、痛点分布、为什么问完没买、各国有什么不同、和竞品怎么比。
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_PRESALE_ORDER_DAYS } from "@/contracts/voc";
@@ -11,6 +11,7 @@ import { num } from "../dashboard/dashboard-lib";
 import { BaseBar, COL, NumButton, ROW_LINK, lensPending, rowClick } from "./lens-parts";
 import { LensPresale } from "./lens-presale";
 import { pct } from "./market-scenes";
+import { PainHeat } from "./pain-heat";
 import { Block, Findings, FollowButton, None, PageIntro, ToneTag, jump, prevText, useScrollToBlock } from "./page-parts";
 import { RivalCompare } from "./rival-compare";
 import { SayPanel } from "./say-panel";
@@ -21,6 +22,8 @@ import { NameButton } from "./voc-parts";
 import { LowTag } from "./voc-tags";
 
 const VERDICT_TONE: Record<VocSceneVerdict, VocTone | "neutral"> = { push: "good", content: "warn", avoid: "bad", hold: "neutral", small: "neutral" };
+/** 头号痛点不到这么多段时不写 */
+const PAIN_SHOWN = 5;
 /** 占比变化：+3.2 点、−1.1 点；不到 0.5 点写持平 */
 export const pointsText = (pp: number) => (Math.abs(pp) < 0.5 ? "持平" : `${pp > 0 ? "+" : "−"}${Math.abs(pp).toFixed(1)} 点`);
 
@@ -46,6 +49,7 @@ export function MarketPage({ ctx }: { ctx: VocCtx }) {
         asks={[
           { q: "哪些场景值得推", at: "m-scene" },
           { q: "这些人是谁，怎么跟他们说", at: "m-profile" },
+          { q: "他们有什么痛点", at: "m-pain" },
           { q: "为什么问完没买", at: "m-presale" },
           { q: "各国有什么不同", at: "m-market" },
           { q: "和竞品怎么比", at: "m-rival" },
@@ -62,6 +66,20 @@ export function MarketPage({ ctx }: { ctx: VocCtx }) {
         {p.scenes.length === 0 ? <None>这段时间没有买家说出拿它做什么。</None> : <Scenes p={p} current={current} onPick={pick} ctx={ctx} />}
       </Block>
       {current && <Profile rows={p.scenes} s={current} ctx={ctx} />}
+      <Block
+        id="m-pain"
+        table
+        title="痛点分布"
+        description="一行是一个痛点，一列是一个场景，格里是提到的段数，越深越多。整行都深是通用痛点，适合放商品页前面；只有一格深的，只在那个场景的内容里讲。"
+        hint="只算买家自己说出来的麻烦，每段都能对回一句原话。一段可以提到几件事，各算一次；没说拿来做什么的只算进合计。"
+      >
+        {p.pains.rows.length === 0 ? (
+          <None>{p.pains.covered === 0 ? "这段时间的会话是早先提取的，还没有痛点数据，重新提取后会显示。" : "这段时间没有买家说遇到了什么麻烦。"}</None>
+        ) : (
+          <PainHeat p={p} onPick={pick} ctx={ctx} />
+        )}
+        <PainNote p={p} />
+      </Block>
       <div id="m-presale" className="flex min-w-0 scroll-mt-4 flex-col gap-item">
         <LensPresale ctx={ctx} />
       </div>
@@ -107,6 +125,13 @@ export function MarketPage({ ctx }: { ctx: VocCtx }) {
   );
 }
 
+/** 有一部分会话是早先提取的：写明多少段没有痛点数据，免得把少当成没有 */
+function PainNote({ p }: { p: VocMarketPage }) {
+  const missing = p.pains.total - p.pains.covered;
+  if (p.pains.covered === 0 || missing <= 0) return null;
+  return <p className="type-note px-3 pt-3 pb-2 tabular-nums">{num(p.pains.total)} 段会话里有 {num(missing)} 段是早先提取的，没有痛点数据，没算进来。</p>;
+}
+
 /** 问完下单的比例，下面写分母；满 7 天的不到 15 段时变灰 */
 function Rate({ rate, eligible }: { rate: number | null; eligible: number }) {
   const small = eligible < VOC_SCENE_MIN;
@@ -132,7 +157,7 @@ function Scenes({ p, current, onPick, ctx }: { p: VocMarketPage; current: VocSce
           <TableHead numeric className={COL[3]}>占比变化</TableHead>
           <TableHead numeric>问完下单</TableHead>
           <TableHead className={cn("w-1/5", COL[4])}>竖线是售前平均{p.avg !== null && ` ${pct(p.avg)}`}</TableHead>
-          <TableHead className={COL[5]}>最在意的事</TableHead>
+          <TableHead className={COL[5]}>头号痛点</TableHead>
           <TableHead>判断</TableHead>
         </TableRow>
       </TableHeader>
@@ -153,7 +178,7 @@ function Scenes({ p, current, onPick, ctx }: { p: VocMarketPage; current: VocSce
               <Rate rate={s.rate} eligible={s.eligible} />
             </TableCell>
             <TableCell className={COL[4]}>{s.rate !== null && <BaseBar value={s.rate} base={p.avg} max={max} />}</TableCell>
-            <TableCell className={cn("whitespace-normal", COL[5])}>{s.concerns[0]?.name ?? <span className="text-muted-foreground">{DASH}</span>}</TableCell>
+            <TableCell className={cn("whitespace-normal", COL[5])}>{s.pains[0] && s.pains[0].count >= PAIN_SHOWN ? `${s.pains[0].name}（${num(s.pains[0].count)} 段）` : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
             <TableCell className="whitespace-normal">
               {s.verdict === "small" ? <LowTag why={s.reason} /> : <ToneTag tone={VERDICT_TONE[s.verdict]}>{VOC_SCENE_VERDICT[s.verdict]}</ToneTag>}
             </TableCell>
@@ -164,12 +189,11 @@ function Scenes({ p, current, onPick, ctx }: { p: VocMarketPage; current: VocSce
   );
 }
 
-/** 场景画像：多在哪几国、问哪几款、想解决什么、下单前在意什么，右边是可以直接用的说法 */
+/** 场景画像：多在哪几国、问哪几款、想解决什么、卡在哪、下单前在意什么，右边是买家自己的说法和可以直接用的说法 */
 function Profile({ rows, s, ctx }: { rows: VocSceneRowV5[]; s: VocSceneRowV5; ctx: VocCtx }) {
   const { params } = ctx;
-  const max = Math.max(1, ...s.concerns.map((c) => c.count));
   return (
-    <Block id="m-profile" title="场景画像" description="选一个场景，看这群人在哪、想解决什么、下单前在意什么，再看可以直接用的说法。">
+    <Block id="m-profile" title="场景画像" description="选一个场景，看这群人在哪、想解决什么、卡在哪，再看可以直接用的说法。">
       <ToggleGroup type="single" variant="outline" size="sm" value={s.scene} onValueChange={(v) => v && params.setPick(v)} aria-label="选场景" className="mb-group flex-wrap justify-start">
         {rows.map((x) => (
           <ToggleGroupItem key={x.scene} value={x.scene} className="flex-none px-3 pointer-coarse:min-h-11">
@@ -206,25 +230,62 @@ function Profile({ rows, s, ctx }: { rows: VocSceneRowV5[]; s: VocSceneRowV5; ct
               </ul>
             )}
           </section>
+          <section aria-label="卡在哪" className="grid gap-2">
+            <h4 className="text-sm font-semibold">卡在哪</h4>
+            {s.pains.length === 0 ? <p className="text-sm text-muted-foreground">这个场景的买家没有说遇到了什么麻烦。</p> : <CountBars rows={s.pains} />}
+          </section>
           <section aria-label="下单前在意什么" className="grid gap-2">
             <h4 className="text-sm font-semibold">下单前在意什么</h4>
             {s.concerns.length === 0 ? (
               <p className="text-sm text-muted-foreground">这个场景的售前会话没有归到兼容性、价格这些事上。</p>
             ) : (
-              <ul className="grid gap-2.5">
-                {s.concerns.map((c) => (
-                  <li key={c.code} className="grid grid-cols-[8rem_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
-                    <span className="[overflow-wrap:anywhere]">{c.name}</span>
-                    <BaseBar value={c.count} max={max} />
-                    <span className="text-right tabular-nums">{num(c.count)} 段</span>
-                  </li>
-                ))}
-              </ul>
+              <CountBars rows={s.concerns} />
             )}
           </section>
         </div>
-        <SayPanel key={s.scene} row={s} ctx={ctx} />
+        <div className="grid min-w-0 content-start gap-group">
+          <section aria-label="买家自己的说法" className="grid gap-2">
+            <h4 className="text-sm font-semibold">买家自己的说法</h4>
+            {s.words.length === 0 ? (
+              <p className="text-sm text-muted-foreground">还没有从这个场景的消息里摘出说法。</p>
+            ) : (
+              <>
+                <p className="type-note">买家消息里的原词，可以放进标题和搜索关键词</p>
+                <ul className="grid gap-2">
+                  {s.words.map((w) => (
+                    <li key={w.text} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-sm">
+                      <span className="[overflow-wrap:anywhere]">
+                        <span className="font-medium">{w.text}</span>
+                        {w.zh && <span className="ms-2 text-(--semantic-color-text-secondary)">{w.zh}</span>}
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {w.market}，{num(w.count)} 段
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+          <SayPanel key={s.scene} row={s} ctx={ctx} />
+        </div>
       </div>
     </Block>
+  );
+}
+
+/** 名称、横条、段数：卡在哪、下单前在意什么共用 */
+function CountBars({ rows }: { rows: Array<{ code: string; name: string; count: number }> }) {
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  return (
+    <ul className="grid gap-2.5">
+      {rows.map((r) => (
+        <li key={r.code} className="grid grid-cols-[8rem_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
+          <span className="[overflow-wrap:anywhere]">{r.name}</span>
+          <BaseBar value={r.count} max={max} />
+          <span className="text-right tabular-nums">{num(r.count)} 段</span>
+        </li>
+      ))}
+    </ul>
   );
 }

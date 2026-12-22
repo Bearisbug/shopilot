@@ -2,13 +2,13 @@
 // 一次请求先建一个「引擎」：按查看人的店铺范围加载段与发货、做去重、判突增与持续偏高，再按行键算任意一行：
 //   cat:<类别> | sub:<二级> | sub:<类别>:none | cell:<类别>:<产品或 none> | mcell:<类别>:<市场> | product:<产品或 none>
 //   | appeal:<诉求> | market:<市场> | shop:<店铺> | need:<需求> | feature:<功能或 name-键>:<产品> | concern:<顾虑>
-//   | scene:<场景> | rival:<竞品> | stage:<购买环节> | once:<类别>（一次解决） | all
+//   | pain:<痛点> | scene:<场景> | rival:<竞品> | stage:<购买环节> | once:<类别>（一次解决） | all
 // 去重：同一组（本期按 r.weeks 的分组、平时按本期前的 7 天块、趋势按整周）里同一订单同一类只算最早那段；去重不看筛选，
 // 所以同一筛选下任何一行的 count 都等于原话列表的「计入 N 段」（INV-VOC-DRILL，vocSegments 用同一个 dedupe）。
 // 突增：按全部产品判（不受产品、类别、团队筛选），类别整体与类别 × 产品同 rates.ts judgeSpikes；类别整体没突增时再逐个市场判（mcell），
 // 让「泰国站的物流查询」这类只在一个市场升的问题也能被看到。持续偏高见 §6.4。
 import { and, eq, gte, inArray, isNotNull, lt, min, or, isNull, sql } from "drizzle-orm";
-import { ISSUE_APPEALS, ISSUE_FACETS_SINCE, type IssueFacets } from "@/contracts/issues";
+import { ISSUE_APPEALS, ISSUE_FACETS_SINCE, ISSUE_PAINS, type IssueFacets } from "@/contracts/issues";
 import { VOC_NO_PRODUCT, VOC_SHARE_DELTA_PP, VOC_SPIKE, inProducts, ofName, productsOf, vocSpikeKey, type VocQuery, type VocSpike, type VocTeam, type VocTrendPoint, type VocWeek } from "@/contracts/voc";
 import { VOC_FEATURE_SMALL, VOC_NEED_SMALL } from "@/contracts/voc-facets";
 import { VOC_CONCERNS, VOC_SCENES, VOC_SCENE_MIN, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
@@ -341,6 +341,11 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
         if (!name) return null;
         return { key, test: (s) => Boolean(facets?.get(s.id)?.facets?.competitors.some((c) => c.id === a)), ship: null, productId: null, categoryId: null, name: `买家拿「${name}」来比`, team: "market", facet: true };
       }
+      case "pain": {
+        const pain = ISSUE_PAINS.find((x) => x.code === a);
+        if (!pain || b !== undefined) return null;
+        return { key, test: (s) => Boolean(facets?.get(s.id)?.facets?.pains?.some((p) => p.code === a)), ship: null, productId: null, categoryId: null, name: `买家的麻烦「${pain.name}」`, team: "market", facet: true };
+      }
       case "stage":
         if (!(a in VOC_STAGE_NAME)) return null;
         return { key, test: (s) => stageOfSeg(s) === a, ship: null, productId: null, categoryId: null, name: `「${VOC_STAGE_NAME[a as VocStageCode]}」来问的`, team: STAGE_TEAM[a as VocStageCode], facet: true };
@@ -389,6 +394,7 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
     const has = (re: RegExp) => keys.some((k) => re.test(k));
     await Promise.all([
       has(/^(need|feature|rival):/) ? Promise.all([loadFacets(), loadFacetNames()]) : null,
+      has(/^pain:/) ? loadFacets() : null,
       has(/^(concern|scene):/) ? loadSignals(has(/^scene:/)) : null,
       has(/^stage:/) ? loadImpact() : null,
     ]);

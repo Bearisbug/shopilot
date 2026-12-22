@@ -54,7 +54,7 @@ import { buyerQuotes, pickRepresentative } from "./quotes";
 import { plusDays, rangeGroups, resolveRange, weeksRange, type Span, type VocRange } from "./date-period";
 import { judgeSpikes, rateOf, shippedPerWeek, structureRows, sumDays, weeklyRates, type CellSeries, type DayCounts } from "./rates";
 import { categoryTeams, teamOf } from "./teams";
-import { ISSUE_APPEAL_CODES, type IssueFacets } from "@/contracts/issues";
+import { ISSUE_APPEAL_CODES, ISSUE_PAINS, ISSUE_RETURN_REASONS, type IssueFacets } from "@/contracts/issues";
 import { VOC_CONCERNS, VOC_SCENES } from "@/contracts/voc-insights";
 import { VOC_STAGE_NAME } from "@/contracts/voc-pages";
 
@@ -824,13 +824,25 @@ export function keyFilters(key: string): Partial<VocSegmentQuery> | null {
       return id(a) && b === undefined ? { categoryId: a } : null;
     case "stage":
       return a in VOC_STAGE_NAME && b === undefined ? {} : null;
+    case "pain":
+      return ISSUE_PAINS.some((x) => x.code === a) && b === undefined ? {} : null;
+    case "reason":
+      return ISSUE_RETURN_REASONS.some((x) => x.code === a) && b === undefined ? {} : null;
     default:
       return null;
   }
 }
 
-/** stage:<环节>、repeat:<类别> 这两种键换不成筛选项，要按段的发货时间、同一买家的先后另判；别的键为 null */
-async function keyTest(scope: VocScope, key: string | undefined, span: Span, segs: Labeled[]): Promise<((s: Labeled) => boolean) | null> {
+/** 这一段里和键对应的那句原话：pain:<痛点>、reason:<退换原因>；没有时为 undefined */
+function detailQuote(key: string | undefined, fx: IssueFacets | undefined): string | undefined {
+  const [kind, a] = (key ?? "").split(":");
+  if (kind === "pain") return fx?.pains?.find((p) => p.code === a)?.quote;
+  if (kind === "reason" && fx?.returnReason?.code === a) return fx.returnReason.quote;
+  return undefined;
+}
+
+/** stage:<环节>、repeat:<类别>、pain:<痛点>、reason:<退换原因> 这几种键换不成筛选项，要按段的发货时间、同一买家的先后、抽取结果另判；别的键为 null */
+async function keyTest(scope: VocScope, key: string | undefined, span: Span, segs: Labeled[], facets: Map<string, IssueFacets> | null): Promise<((s: Labeled) => boolean) | null> {
   const [kind, a] = (key ?? "").split(":");
   if (kind === "stage") {
     const { orders } = await loadImpactData(scope.merchantId, segs.flatMap((s) => (s.orderKey ? [s.orderKey] : [])), await skuIndex(scope.merchantId));
@@ -841,6 +853,9 @@ async function keyTest(scope: VocScope, key: string | undefined, span: Span, seg
     const { back } = repeatsOf([...before.segs, ...segs].filter((s) => !s.excluded));
     return (s) => back.has(s.id);
   }
+  if (kind === "pain") return (s) => detailQuote(key, facets?.get(s.id)) !== undefined;
+  // 和售后页「退换怎么留住」同一批会话：不是下单前问的，而且要退款或换货
+  if (kind === "reason") return (s) => s.stage !== "presale" && (s.appeal === "refund" || s.appeal === "exchange") && detailQuote(key, facets?.get(s.id)) !== undefined;
   return null;
 }
 
@@ -855,13 +870,14 @@ export async function vocSegments(ctx: MemberContext, q0: VocSegmentQuery): Prom
   const f: VocFilter = { productIds: productsOf(q), categoryId: q.categoryId, market: q.market };
   const insight = q.scene !== undefined || q.concern !== undefined || q.productCategory !== undefined;
   const facet = q.needId !== undefined || q.featureId !== undefined || q.competitorId !== undefined || q.attitude !== undefined;
-  const own = await keyTest(scope, q0.key, range.span, segs);
-  const raw = insight || facet || q0.key?.startsWith("repeat:") === true;
+  const byDetail = /^(pain|reason):/.test(q0.key ?? "");
+  const raw = insight || facet || /^(repeat|pain):/.test(q0.key ?? "");
   const [teams, categories, facets] = await Promise.all([
     q.team ? categoryTeams(scope.merchantId) : null,
     q.team ? categoriesOf(scope.merchantId) : null,
-    facet ? segmentFacets(segs.map((s) => s.id)) : null,
+    facet || byDetail ? segmentFacets(segs.map((s) => s.id)) : null,
   ]);
+  const own = await keyTest(scope, q0.key, range.span, segs, facets);
   const team = teams && categories ? teamOf(categories, teams) : null;
   const facetOk = (id: string) => {
     if (!facets) return true;
@@ -891,11 +907,11 @@ export async function vocSegments(ctx: MemberContext, q0: VocSegmentQuery): Prom
   const list: Array<EvidenceSegment & { flag?: "duplicate" | "moved" }> = [...main, ...dups.sort(newest), ...moved.sort(newest)];
   const start = q.cursor ?? 0;
   const page = list.slice(start, start + VOC_SEGMENT_PAGE);
-  // 每段一句买家原话：需求、竞品下钻优先用抽取出的那句
+  // 每段一句买家原话：需求、竞品、痛点、退换原因下钻优先用抽取出的那句
   const preferred = new Map<string, string>();
   for (const s of page) {
     const fx = facets?.get(s.id);
-    const q2 = fx?.needs.find((n) => n.id === q.needId)?.quote ?? fx?.competitors.find((c) => c.id === q.competitorId)?.quote;
+    const q2 = detailQuote(q0.key, fx) ?? fx?.needs.find((n) => n.id === q.needId)?.quote ?? fx?.competitors.find((c) => c.id === q.competitorId)?.quote;
     if (q2) preferred.set(s.id, q2);
     else if (s.buyerQuote?.text) preferred.set(s.id, s.buyerQuote.text);
   }

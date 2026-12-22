@@ -16,7 +16,7 @@ import { STATE_LABEL } from "./voc-tags";
 import { VocPanel } from "./voc-parts";
 
 /** 色阶四档：系列色和卡片底色按 12%、26%、40%、54% 混（相邻两档的明度差不小于 0.06，最深一档上文字对比度亮色 7.5、暗色 5.1） */
-const STEPS = [
+export const HEAT_STEPS = [
   "bg-[color-mix(in_oklab,var(--viz-1)_12%,var(--card))]",
   "bg-[color-mix(in_oklab,var(--viz-1)_26%,var(--card))]",
   "bg-[color-mix(in_oklab,var(--viz-1)_40%,var(--card))]",
@@ -24,7 +24,7 @@ const STEPS = [
 ] as const;
 
 /** 问题率落在第几档（0 起）；0 不上色 */
-export const heatStep = (value: number, max: number) => (value <= 0 || max <= 0 ? -1 : Math.min(STEPS.length - 1, Math.floor((value / max) * STEPS.length)));
+export const heatStep = (value: number, max: number) => (value <= 0 || max <= 0 ? -1 : Math.min(HEAT_STEPS.length - 1, Math.floor((value / max) * HEAT_STEPS.length)));
 
 const productKey = (r: VocIssueRow) => r.key.split(":")[2] ?? VOC_NO_PRODUCT;
 const shaded = (r: VocIssueRow) => r.measure.basis === "rate" && r.measure.reliability === "ok" && r.measure.value !== null;
@@ -35,7 +35,7 @@ export function IssueMatrix({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) 
   const products = [...new Set(list.rows.map(productKey))];
   const cell = new Map(list.rows.map((r) => [`${productKey(r)}:${r.categoryId}`, r]));
   const max = Math.max(0, ...list.rows.filter(shaded).map((r) => r.measure.value as number));
-  const bounds = STEPS.map((_, i) => (max * (i + 1)) / STEPS.length);
+  const bounds = HEAT_STEPS.map((_, i) => (max * (i + 1)) / HEAT_STEPS.length);
   return (
     <VocPanel>
       <p className="mb-3 text-sm text-(--semantic-color-text-secondary)">
@@ -80,10 +80,10 @@ export function IssueMatrix({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) 
         {max > 0 && (
           <li className="flex items-center gap-1.5">
             <span>问题率</span>
-            {STEPS.map((cls, i) => (
+            {HEAT_STEPS.map((cls, i) => (
               <span key={cls} className="inline-flex items-center gap-1">
                 <span aria-hidden className={cn("size-3 rounded-sm", cls)} />
-                {i === STEPS.length - 1 ? `${bounds[i - 1].toFixed(1)}‰ 以上` : `${i === 0 ? "0" : bounds[i - 1].toFixed(1)}–${bounds[i].toFixed(1)}‰`}
+                {i === HEAT_STEPS.length - 1 ? `${bounds[i - 1].toFixed(1)}‰ 以上` : `${i === 0 ? "0" : bounds[i - 1].toFixed(1)}–${bounds[i].toFixed(1)}‰`}
               </span>
             ))}
           </li>
@@ -127,7 +127,7 @@ function Cell({ r, max, onOpen }: { r: VocIssueRow; max: number; onOpen: () => v
           onClick={onOpen}
           className={cn(
             "focus-ring flex h-9 w-full items-center justify-center rounded-sm border-2 border-transparent px-1.5 text-sm tabular-nums transition-[filter] hover:brightness-95 motion-reduce:transition-none",
-            step >= 0 ? STEPS[step] : "hover:bg-muted",
+            step >= 0 ? HEAT_STEPS[step] : "hover:bg-muted",
             (m.reliability !== "ok" || !byRate) && "text-muted-foreground",
             state === "confirm" && "border-destructive",
             state === "observe" && "border-dashed border-(--console-text-warning)",

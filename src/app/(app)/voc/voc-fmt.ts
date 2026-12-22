@@ -65,6 +65,6 @@ export const RELIABILITY_TEXT = { ok: "够", low: "样本少", none: "算不了"
 /** 触屏上把表格里的小按钮的可点范围撑到 44px，不改看上去的大小 */
 export const TOUCH = "relative pointer-coarse:before:absolute pointer-coarse:before:top-1/2 pointer-coarse:before:left-1/2 pointer-coarse:before:h-11 pointer-coarse:before:w-full pointer-coarse:before:min-w-8 pointer-coarse:before:-translate-1/2";
 
-const FOUR_WEEKS = new Set<VocItem["kind"]>(["need", "feature", "concern", "scene", "rival", "stage", "solve"]);
+const FOUR_WEEKS = new Set<VocItem["kind"]>(["need", "feature", "concern", "scene", "rival", "stage", "solve", "pain"]);
 /** 事项上的数：机会、购买环节、一次解决按近 4 周算，写明时段，别当成那一周的数 */
 export const itemValue = (item: VocItem, m: VocMeasure) => `${FOUR_WEEKS.has(item.kind) ? "近 4 周 " : ""}${valueText(m)}`;

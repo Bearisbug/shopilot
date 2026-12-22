@@ -112,7 +112,7 @@ export const VOC_ITEM_STATUS = ["new", "doing", "resolved", "reviewed", "dismiss
 export type VocItemStatus = (typeof VOC_ITEM_STATUS)[number];
 export const VOC_ITEM_STATUS_LABEL: Record<VocItemStatus, string> = { new: "待认领", doing: "处理中", resolved: "已解决", reviewed: "已复盘", dismissed: "不处理" };
 /** scene 场景加推、rival 竞品、stage 购买环节、solve 一次解决：从市场、产品、售后三页的结论与各块转来 */
-export const VOC_ITEM_KINDS = ["spike", "high", "need", "feature", "concern", "manual", "scene", "rival", "stage", "solve"] as const;
+export const VOC_ITEM_KINDS = ["spike", "high", "need", "feature", "concern", "manual", "scene", "rival", "stage", "solve", "pain"] as const;
 export const VOC_DISMISS_REASONS = ["normal", "campaign", "mislabel", "other"] as const;
 export const VOC_DISMISS_LABEL = { normal: "正常波动", campaign: "活动带来的", mislabel: "归类错了", other: "其他" } as const;
 export const VOC_ITEM_NOTE_MAX = 500;
@@ -173,7 +173,7 @@ export type VocItemEvent = {
 export type VocItemDetail = VocItem & { events: VocItemEvent[] };
 export type VocItemList = { items: VocItem[]; counts: Record<VocItemStatus, number> };
 
-export const vocItemCreate = z.object({ key: z.string().regex(/^(cat|sub|cell|mcell|need|feature|concern|scene|rival|stage|once):[0-9a-z:_*-]{1,120}$/i), note: z.string().trim().max(VOC_ITEM_NOTE_MAX).optional() }).strict();
+export const vocItemCreate = z.object({ key: z.string().regex(/^(cat|sub|cell|mcell|need|feature|concern|scene|rival|stage|once|pain):[0-9a-z:_*-]{1,120}$/i), note: z.string().trim().max(VOC_ITEM_NOTE_MAX).optional() }).strict();
 export const vocItemPatch = z
   .object({
     action: z.enum(["claim", "assign", "resolve", "dismiss", "reopen", "edit"]),
