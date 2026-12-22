@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
 import type { BuyerOrder, ConversationDetail, DraftItem, MessageItem, ProductCardInfo } from "@/contracts/conversations";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { ErrorState } from "@/components/shell/page";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import { ConversationSearch } from "./conversation-search";
 import { LearningBar, useLearnedMessages } from "./learning-bar";
 import { Timeline } from "./timeline";
 import { useHistoryTranslations } from "./use-history-translations";
-import { Avatar, focusReply, HANDOFF_LABEL, listItemFor, PANE_MEASURE, PlatformTag, PollErrorBar, readReply, rememberClaimLost, Tag, type Tone, useBuyer, useConversation, useProductProgress, useReplyText, useWbParams, WaitNote, writeReply } from "./wb-shared";
+import { focusReply, HANDOFF_LABEL, listItemFor, PANE_MEASURE, PlatformTag, PollErrorBar, readReply, rememberClaimLost, Tag, type Tone, useBuyer, useConversation, useProductProgress, useReplyText, useWbParams, WaitNote, writeReply } from "./wb-shared";
 
 export function ConversationPane({ id }: { id: string }) {
   const q = useConversation(id);
@@ -428,7 +429,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
               <ChevronLeftIcon />
             </Link>
           </Button>
-          <Avatar name={c.buyerName} src={c.buyerAvatarUrl} className="size-9 max-md:hidden @max-[34rem]/head:hidden" />
+          <PersonAvatar name={c.buyerName} src={c.buyerAvatarUrl} className="size-9 max-md:hidden @max-[34rem]/head:hidden" />
           <div className="min-w-0 flex-1">
             {/* 名称由买家名、平台站点、店铺名读出，与屏幕上的字一致；点开后的去向放在描述里 */}
             <button

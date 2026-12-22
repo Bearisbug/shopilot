@@ -80,7 +80,7 @@ export type ConversationListItem = {
   id: string;
   shop: ShopRef;
   buyerName: string;
-  /** 平台给的买家头像；没有或加载失败时界面显示名字首字 */
+  /** 平台给的买家头像；没有或加载失败时界面按名字生成默认头像 */
   buyerAvatarUrl: string | null;
   preview: string;
   lastMessageAt: string | null;

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ConversationList, ConversationListItem, ConvView } from "@/contracts/conversations";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { ShopFilter } from "@/components/common/shop-filter";
 import { conversationListKey } from "@/components/shell/nav-modules";
@@ -20,7 +21,7 @@ import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BuyerSearchResults } from "./buyer-search-results";
-import { Avatar, listPoll, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, Tag, type Tone, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
+import { listPoll, PollErrorBar, prefetchConversation, remainText, setPendingOpen, STAGE_LABEL, Tag, type Tone, useReplyText, useWbParams, VIEW_LABEL, waitedText } from "./wb-shared";
 
 /** 空工作区的「搜索买家或订单」按钮按这个 id 把焦点交给列表搜索框 */
 export const LIST_SEARCH_ID = "wb-list-search";
@@ -305,7 +306,7 @@ function Row({ item, href, selected, tz, view, now }: { item: ConversationListIt
     >
       <span className="flex min-w-0 items-start gap-2.5">
         <span className="relative shrink-0">
-          <Avatar name={item.buyerName} src={item.buyerAvatarUrl} className="size-9" />
+          <PersonAvatar name={item.buyerName} src={item.buyerAvatarUrl} className="size-9" />
           {item.pinned && (
             <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-card text-foreground/70">
               <PinIcon className="size-2.5" aria-label="置顶" />

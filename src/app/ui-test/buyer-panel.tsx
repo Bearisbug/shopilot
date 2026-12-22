@@ -14,7 +14,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
   return (
     <div className="flex flex-col pb-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PersonAvatar src={buyer.avatar} size="xl" />
+        <PersonAvatar name={buyer.name} src={buyer.avatar} size="xl" />
         <ButtonGroup size="m">
           <IconButton variant="outline" icon="pending" label="更多操作" />
           <VDivider />

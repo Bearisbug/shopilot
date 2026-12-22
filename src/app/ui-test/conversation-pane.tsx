@@ -85,7 +85,7 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
   return (
     <section aria-label={`与 ${conv.buyer} 的会话`} className="flex min-h-0 min-w-0 flex-col border-r">
       <header className="flex h-17 shrink-0 items-center gap-3 border-b px-4">
-        <PersonAvatar src={conv.avatar} size="md" />
+        <PersonAvatar name={conv.buyer} src={conv.avatar} size="md" />
         <div className="min-w-0 flex-1">
           <h1 className="t-body flex items-baseline gap-1.5">
             <span className="max-w-full shrink-0 truncate font-medium">{conv.buyer}</span>

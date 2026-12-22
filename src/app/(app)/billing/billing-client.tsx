@@ -23,6 +23,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { Me } from "@/contracts/auth";
 import type { BillingResponse } from "@/contracts/billing";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { BrandChart, useBrandColors } from "@/components/charts/chart";
 import { Facts } from "@/components/common/facts";
 import { PageActions } from "@/components/shell/app-shell";
@@ -539,9 +540,7 @@ function PlanPanel({ d, tz }: { d: BillingResponse; tz: string }) {
       <ul className="mt-3 flex flex-wrap gap-4">
         {d.alerts.recipients.map((r) => (
           <li key={r.membershipId} className="flex w-12 flex-col items-center gap-1.5">
-            <span className="flex size-11 items-center justify-center rounded-full bg-secondary text-xs font-semibold" aria-hidden>
-              {r.name.slice(0, 1)}
-            </span>
+            <PersonAvatar name={r.name} className="size-11" />
             <span className="w-full truncate text-center text-xs">{r.name}</span>
           </li>
         ))}

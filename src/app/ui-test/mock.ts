@@ -7,7 +7,8 @@ export const PLATFORM_LABEL: Record<Platform, string> = { tiktok: "TikTok", shop
 export type ConversationRow = {
   id: string;
   buyer: string;
-  avatar: string;
+  /** 买家自己的头像；没有就按名字生成默认头像 */
+  avatar?: string;
   platform: Platform;
   shop: string;
   preview: string;
@@ -25,7 +26,8 @@ export type Message =
 
 export type Conversation = {
   buyer: string;
-  avatar: string;
+  /** 买家自己的头像；没有就按名字生成默认头像 */
+  avatar?: string;
   platform: Platform;
   market: string;
   shop: string;
@@ -38,7 +40,8 @@ export type Conversation = {
 
 export type BuyerProfile = {
   name: string;
-  avatar: string;
+  /** 买家自己的头像；没有就按名字生成默认头像 */
+  avatar?: string;
   nicknameSource: string;
   buyerId: string;
   maskNote: string;
@@ -66,24 +69,24 @@ const svg = (body: string, w = 96, h = 96) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
 
 // 占位图是「平台返回的图片」，不是界面元素，颜色直接写在图里
-const avatar = (bg: string, fg: string) => svg(`<rect width="96" height="96" fill="${bg}"/><circle cx="48" cy="38" r="17" fill="${fg}"/><path d="M16 96c4-22 17-32 32-32s28 10 32 32z" fill="${fg}"/>`);
+/** 设计系统页用来示意「自定义头像」 */
+export const CUSTOM_AVATAR = svg(`<rect width="96" height="96" fill="#2A3346"/><circle cx="66" cy="30" r="12" fill="#F4C95D"/><path d="M0 96V74l26-28 22 22 14-12 34 34v6z" fill="#7FA99B"/>`);
 const product = (bg: string, fg: string, w = 120, h = 120) =>
   svg(`<rect width="${w}" height="${h}" fill="${bg}"/><rect x="${w / 2 - 26}" y="${h / 2 - 22}" width="52" height="40" rx="10" fill="${fg}"/><circle cx="${w / 2}" cy="${h / 2 - 2}" r="11" fill="${bg}"/><circle cx="${w / 2}" cy="${h / 2 - 2}" r="6" fill="${fg}"/>`, w, h);
 
 const VN_PREVIEW = "Hiện tượng giật hình thường do cấu hình thiết bị chưa đầy đủ hoặc sự cố mạng, bạn thử kiểm tra lại giúp mình nhé.";
 
 export const CONVERSATIONS: ConversationRow[] = [
-  { id: "c1", buyer: "Vandat", avatar: avatar("#D5E5C3", "#4F6B35"), platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: true, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
-  { id: "c2", buyer: "JACKCRING", avatar: avatar("#E5E7EB", "#111111"), platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
-  { id: "c3", buyer: "Vandat", avatar: avatar("#D5E5C3", "#4F6B35"), platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
-  { id: "c4", buyer: "Vandat", avatar: avatar("#D5E5C3", "#4F6B35"), platform: "shopee", shop: "OBSBOT-MY", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
+  { id: "c1", buyer: "Vandat", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: true, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
+  { id: "c2", buyer: "JACKCRING", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
+  { id: "c3", buyer: "Vandat", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
+  { id: "c4", buyer: "Vandat", platform: "shopee", shop: "OBSBOT-MY", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
 ];
 
 export const ACTIVE_ID = "c2";
 
 export const CONVERSATION: Conversation = {
   buyer: "JACKCRING",
-  avatar: avatar("#E5E7EB", "#111111"),
   platform: "tiktok",
   market: "TH",
   shop: "VNOBSBOT-VN",
@@ -128,7 +131,6 @@ export const SEND_LANGUAGES = [
 
 export const BUYER: BuyerProfile = {
   name: "JACKCRING",
-  avatar: avatar("#F6F6F6", "#111111"),
   nicknameSource: "TikTok 昵称",
   buyerId: "7495992910377159239",
   maskNote: "收件人姓名、电话、地址由平台打码返回，Shopilot 只显示打码后的值。",

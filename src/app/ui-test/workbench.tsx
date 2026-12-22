@@ -18,7 +18,7 @@ export function UiTestWorkbench({ brands }: { brands: Record<Platform, BrandMark
         <ConversationPane conv={CONVERSATION} languages={SEND_LANGUAGES} attachments={PENDING_ATTACHMENTS} />
         <BuyerPanel buyer={BUYER} />
       </main>
-      <Dock account="J" />
+      <Dock account="Jc" />
     </div>
   );
 }

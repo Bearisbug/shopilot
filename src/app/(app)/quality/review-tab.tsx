@@ -10,7 +10,7 @@ import { ArrowLeftIcon, ChevronRightIcon, CircleCheckIcon, ClipboardListIcon, Cr
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { FOCUS_REASON_LABEL, type QualitySampleItem, type QualitySampleList } from "@/contracts/quality";
 import { EmptyState, ErrorState, SkeletonFade } from "@/components/shell/page";
-import { Avatar } from "@/components/ui/avatar-clean";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -258,8 +258,8 @@ function SampleRow({ item, tz, current, onPick }: { item: QualitySampleItem; tz:
       aria-current={current || undefined}
       className={ROW}
     >
-      {/* 头像是按买家名取的色块和首字，名字就在右边，读屏不重复读；上下各收 2px，行高仍由名字那一行定 */}
-      <Avatar name={item.buyerName} size={24} aria-hidden className="-my-0.5 self-center" />
+      {/* 头像按买家名生成，名字就在右边，读屏不重复读；上下各收 2px，行高仍由名字那一行定 */}
+      <PersonAvatar name={item.buyerName} className="-my-0.5 size-6 self-center" />
       <span className="flex min-w-0 items-baseline justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 truncate text-sm font-medium">{item.buyerName}</span>

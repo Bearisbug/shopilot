@@ -8,6 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { MemberRow, MembersResponse } from "@/contracts/team";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Facts } from "@/components/common/facts";
 import { TagList } from "@/components/common/overflow-list";
@@ -413,12 +414,7 @@ export function TeamClient({ me }: { me: Me }) {
                       <TableRow key={m.membershipId} className={ROW}>
                         <TableCell className={CELL_MAIN}>
                           <div className="flex items-start gap-3 sm:items-center">
-                            <span
-                              aria-hidden
-                              className={cn(AVATAR, m.status === "disabled" ? "bg-muted text-muted-foreground" : "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)")}
-                            >
-                              {m.name.slice(0, 1)}
-                            </span>
+                            <PersonAvatar name={m.name} className={cn(m.status === "disabled" && "opacity-50 grayscale")} />
                             <div className="min-w-0 sm:max-w-64">
                               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">
                                 <span className="min-w-0 [overflow-wrap:anywhere]">{m.name}</span>

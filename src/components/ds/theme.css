@@ -33,7 +33,6 @@
   --ui-success: #00a63e; /* green-600：金额 */
   --ui-dock: #000000;
   --ui-dock-raised: #1a1a1a;
-  --ui-account: #fb2c36; /* red-500：账号头像底 */
 
   background: var(--background);
   color: var(--foreground);

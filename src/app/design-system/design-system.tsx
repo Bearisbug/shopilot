@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, NavPill, NavSegments, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { AccountAvatar, Bubble, Card, Notice, PersonAvatar, Pill, StepTrack, Tag, VDivider } from "@/components/ds/display";
+import { Bubble, Card, Notice, PersonAvatar, Pill, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { BUYER, CONVERSATION, CONVERSATIONS, SEND_LANGUAGES, type Platform } from "../ui-test/mock";
+import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, SEND_LANGUAGES, type Platform } from "../ui-test/mock";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
 
 const SECTIONS = [
@@ -50,7 +50,6 @@ const COLORS = [
   ["--border", "描边", "分隔线、气泡描边"],
   ["--ui-dock", "底栏", "底部导航"],
   ["--ui-dock-raised", "底栏按钮", "底栏里的工单、看板"],
-  ["--ui-account", "账号色", "底栏账号头像"],
 ] as const;
 
 const TYPE = [
@@ -292,7 +291,7 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           <Row title="列表行 · S" use="行角上的开关，不抢行内文字" spec={["size", "icon"]} pick="[data-sample] button">
             <Sample className="w-full max-w-xs">
               <div className="flex w-full items-center gap-2.5 border-b pb-3">
-                <PersonAvatar src={CONVERSATIONS[0].avatar} size="sm" />
+                <PersonAvatar name={CONVERSATIONS[0].buyer} size="sm" />
                 <span className="t-body min-w-0 flex-1 truncate font-medium">{CONVERSATIONS[0].buyer}</span>
                 <IconButton size="s" icon={pinned ? "keep" : "keep_off"} label={pinned ? "取消置顶" : "置顶"} aria-pressed={pinned} onClick={() => setPinned((v) => !v)} />
               </div>
@@ -395,21 +394,33 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           </Row>
         </Section>
 
-        <Section id="avatar" title="头像与标识" intro="人物头像统一圆角 10；账号头像是圆形首字母。平台标是品牌色圆底加白色标志。">
+        <Section id="avatar" title="头像与标识" intro="买家头像圆角 10，自己的账号用圆形。有自定义头像就用自定义的，没有就按名字生成一张默认头像，同一个名字永远是同一张。平台标是品牌色圆底加白色标志。">
           <Row title="人物头像" use="sm 列表行、md 会话头部、xl 右栏买家" spec={["size", "radius"]}>
             <Sample label="sm">
-              <PersonAvatar src={CONVERSATIONS[0].avatar} size="sm" />
+              <PersonAvatar name={CONVERSATIONS[0].buyer} size="sm" />
             </Sample>
             <Sample label="md">
-              <PersonAvatar src={CONVERSATION.avatar} size="md" />
+              <PersonAvatar name={CONVERSATION.buyer} size="md" />
             </Sample>
             <Sample label="xl">
-              <PersonAvatar src={BUYER.avatar} size="xl" />
+              <PersonAvatar name={BUYER.name} size="xl" />
+            </Sample>
+          </Row>
+          <Row title="默认与自定义" use="没有自定义头像，或图片加载失败时，用默认头像" spec={["size", "radius"]} pick="[data-sample] [data-slot=avatar]">
+            <Sample label="默认，按名字生成">
+              <div className="flex flex-wrap gap-2">
+                {["Vandat", "JACKCRING", "Hafiz Rahman", "Siti Aminah", "Nguyễn Thảo", "สมชาย", "陈小明", "Felix"].map((n) => (
+                  <PersonAvatar key={n} name={n} />
+                ))}
+              </div>
+            </Sample>
+            <Sample label="自定义">
+              <PersonAvatar name="Vandat" src={CUSTOM_AVATAR} />
             </Sample>
           </Row>
           <Row title="账号头像" use="底栏左端" spec={["size", "radius"]}>
             <Sample>
-              <AccountAvatar letter="J" />
+              <PersonAvatar name="Jc" round />
             </Sample>
           </Row>
           <Row title="平台标与店铺标" use="16 圆；列表里店铺标叠在平台标前面" spec={["size", "radius"]}>

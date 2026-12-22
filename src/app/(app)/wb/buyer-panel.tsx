@@ -8,6 +8,7 @@ import { type PointerEvent, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { BuyerOrder, ConversationDetail, Stage } from "@/contracts/conversations";
 import { STATUS_GROUP_LABEL, type StatusGroup } from "@/contracts/orders";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { OrderItems } from "@/components/orders/order-items";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ import { inTz, money } from "@/lib/format";
 import { platformStatusText } from "@/lib/ticket-text";
 import { cn } from "@/lib/utils";
 import { MetaItem, MetaRow, PANEL_CARD, PANEL_TITLE, ProductsTab, ROW_SPLIT, RULE_TOP, TOUCH_ICON, TOUCH_Y } from "./products-tab";
-import { Avatar, latestEvent, prefetchShopProducts, remainText, STAGE_LABEL, Tag, useBuyer, useConversation, useSend, useWbParams } from "./wb-shared";
+import { latestEvent, prefetchShopProducts, remainText, STAGE_LABEL, Tag, useBuyer, useConversation, useSend, useWbParams } from "./wb-shared";
 
 const TABS = [
   { value: "buyer", label: "买家与订单", icon: UserRoundIcon },
@@ -196,7 +197,7 @@ function BuyerTab({ d }: { d: ConversationDetail }) {
       {/* 身份：头像、昵称、平台账号与买家 ID；下面一格是近 180 天成交，面板脚是打码说明 */}
       <section aria-label="买家" className={PANEL_CARD}>
         <div className="flex items-start gap-3 p-4">
-          <Avatar name={c.buyerName} src={c.buyerAvatarUrl} className="size-10" />
+          <PersonAvatar name={c.buyerName} src={c.buyerAvatarUrl} className="size-10" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-base leading-6 font-semibold">{c.buyerName}</p>
             <MetaRow className="mt-0.5">

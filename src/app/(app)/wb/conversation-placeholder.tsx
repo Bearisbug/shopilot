@@ -5,11 +5,12 @@
 import { ChevronLeftIcon } from "lucide-react";
 import Link from "next/link";
 import type { ConversationListItem } from "@/contracts/conversations";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
-import { Avatar, HANDOFF_LABEL, PANE_MEASURE, PlatformTag, setPendingOpen, STATE_LABEL, Tag, type Tone, useWbParams, WaitNote } from "./wb-shared";
+import { HANDOFF_LABEL, PANE_MEASURE, PlatformTag, setPendingOpen, STATE_LABEL, Tag, type Tone, useWbParams, WaitNote } from "./wb-shared";
 
 const bar = "animate-none bg-muted motion-safe:animate-pulse";
 // 一买家、一本方交替，宽度错开，像一段对话
@@ -42,7 +43,7 @@ export function ConversationPlaceholder({ item, withBuyer = false }: { item?: Co
                   <ChevronLeftIcon />
                 </Link>
               </Button>
-              {item ? <Avatar name={item.buyerName} src={item.buyerAvatarUrl} className="size-9 max-md:hidden @max-[34rem]/head:hidden" /> : <Skeleton className={cn(bar, "size-9 shrink-0 rounded-full max-md:hidden @max-[34rem]/head:hidden")} />}
+              {item ? <PersonAvatar name={item.buyerName} src={item.buyerAvatarUrl} className="size-9 max-md:hidden @max-[34rem]/head:hidden" /> : <Skeleton className={cn(bar, "size-9 shrink-0 rounded-full max-md:hidden @max-[34rem]/head:hidden")} />}
               {/* 买家名一行、店铺一行：右栏没并排时平台写在店铺前，并排时平台签跟在买家名后（同真实会话头） */}
               <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center @min-[60rem]/wb:min-h-0">
                 {item ? (

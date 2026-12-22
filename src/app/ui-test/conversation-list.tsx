@@ -36,7 +36,7 @@ export function ConversationList({ rows, activeId, onSelect, brands }: { rows: C
             <li key={row.id} className={cn("relative border-b", active && "bg-card")}>
               <button type="button" aria-current={active ? "true" : undefined} onClick={() => onSelect(row.id)} className="state-layer focus-ring flex w-full flex-col gap-2 px-4 pt-3 pb-3.5 text-left">
                 <span className="flex w-full items-center gap-2.5 pr-8">
-                  <PersonAvatar src={row.avatar} size="sm" />
+                  <PersonAvatar name={row.buyer} src={row.avatar} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="t-body block truncate font-medium">{row.buyer}</span>
                     <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">

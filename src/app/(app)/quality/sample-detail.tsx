@@ -22,7 +22,7 @@ import {
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { ErrorState } from "@/components/shell/page";
-import { Avatar } from "@/components/ui/avatar-clean";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -269,8 +269,8 @@ function SampleHead({ d, tz, titleRef }: { d: QualitySampleDetail; tz: string; t
 
   return (
     <header className={HEAD}>
-      {/* 头像是按买家名取的色块和首字，和列表里那一行同色；名字就在右边，读屏不重复读 */}
-      <Avatar name={d.buyerName} size={40} aria-hidden className="row-span-2" />
+      {/* 头像按买家名生成，和列表里那一行是同一张；名字就在右边，读屏不重复读 */}
+      <PersonAvatar name={d.buyerName} className="row-span-2 size-10" />
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
         <PlatformBadge platform={d.shop.platform} market={d.shop.market} />
         {/* 按钮的名字不随开合变，开合由 aria-expanded 和箭头方向表示；它排在平台标记那一行的右端，店铺名另起一行 */}

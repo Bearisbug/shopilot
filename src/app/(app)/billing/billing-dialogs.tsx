@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { Me } from "@/contracts/auth";
 import { ALERT_THRESHOLD_OPTIONS, cardBody, invoiceInfoBody, type BillingResponse, type TopupResult } from "@/contracts/billing";
 import type { MemberOption } from "@/contracts/team";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -345,9 +346,7 @@ function AlertsForm({ d, close }: { d: BillingResponse; close: () => void }) {
         <ul className="flex flex-wrap gap-2">
           {recipients.map((r) => (
             <li key={r.membershipId} className="inline-flex h-8 items-center gap-2 rounded-full border border-border pr-1 pl-1">
-              <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-xs font-semibold" aria-hidden>
-                {r.name.slice(0, 1)}
-              </span>
+              <PersonAvatar name={r.name} className="size-6" />
               <span className="text-sm">{r.name}</span>
               <Button type="button" variant="ghost" size="icon-xs" aria-label={`移除 ${r.name}`} onClick={() => setRecipients((cur) => cur.filter((x) => x.membershipId !== r.membershipId))}>
                 <XIcon />

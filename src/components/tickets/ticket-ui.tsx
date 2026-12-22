@@ -1,6 +1,7 @@
 "use client";
 
 // 工单页面共用的小块：时限条与剩余时间、负责人、来源标签、类型图标。
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { ArrowLeftRightIcon, BanIcon, CircleCheckIcon, CircleDashedIcon, CircleDotIcon, ClipboardCheckIcon, HourglassIcon, PackageSearchIcon, ReceiptTextIcon, TriangleAlertIcon, TruckIcon, Undo2Icon, UserRoundIcon, XCircleIcon, type LucideIcon } from "lucide-react";
@@ -149,15 +150,6 @@ export function DueCell({ ticket, now, inline }: { ticket: TicketItem; now: numb
   );
 }
 
-export function Initial({ name, className }: { name: string; className?: string }) {
-  const ch = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
-  return (
-    <span aria-hidden="true" className={cn("flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground", className)}>
-      {ch}
-    </span>
-  );
-}
-
 /** 列表里的头像位：直径 24px，上下各让出 2px，只占一行文字的 20px 高，名字和同一行其他列的首行落在同一条基线上 */
 const ROW_AVATAR = "-my-0.5 size-6";
 
@@ -176,7 +168,7 @@ export function AssigneeCell({ assignee, small }: { assignee: TicketItem["assign
   }
   return (
     <span className="flex max-w-full min-w-0 items-center gap-2">
-      <Initial name={assignee.name} className={small ? "size-6" : ROW_AVATAR} />
+      <PersonAvatar name={assignee.name} className={small ? "size-6" : ROW_AVATAR} />
       <span className={cn("truncate", small ? "text-xs" : "text-sm")} title={assignee.name}>{assignee.name}</span>
     </span>
   );

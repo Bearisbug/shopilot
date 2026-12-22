@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonAvatar as BasePersonAvatar } from "@/components/common/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -19,27 +19,14 @@ export function Pill({ className, ...props }: React.ComponentProps<typeof Badge>
 }
 
 const AVATAR_SIZE = {
-  sm: "size-8 rounded-lg after:rounded-lg",
-  md: "size-9 rounded-lg after:rounded-lg",
-  xl: "size-18 rounded-lg after:rounded-lg",
+  sm: "size-8",
+  md: "size-9",
+  xl: "size-18",
 } as const;
 
-/** 人物头像：sm 32、md 36、xl 72，圆角都是 10；图片由调用方传入 */
-export function PersonAvatar({ src, size = "md", className }: { src: string; size?: keyof typeof AVATAR_SIZE; className?: string }) {
-  return (
-    <Avatar className={cn(AVATAR_SIZE[size], className)}>
-      <AvatarImage src={src} alt="" className="rounded-[inherit]" />
-    </Avatar>
-  );
-}
-
-/** 账号头像：36 圆、账号色底，白色首字母 */
-export function AccountAvatar({ letter, className }: { letter: string; className?: string }) {
-  return (
-    <Avatar className={cn("size-9 after:hidden", className)}>
-      <AvatarFallback className="bg-(--ui-account) text-sm font-semibold text-white">{letter}</AvatarFallback>
-    </Avatar>
-  );
+/** 人的头像：sm 32、md 36、xl 72；买家用圆角 10，自己的账号用 round 圆形。有自定义头像（src）用自定义的，没有就按名字生成默认头像 */
+export function PersonAvatar({ size = "md", round, className, ...props }: { name: string; src?: string | null; size?: keyof typeof AVATAR_SIZE; round?: boolean; className?: string }) {
+  return <BasePersonAvatar className={cn(AVATAR_SIZE[size], round ? "rounded-full" : "rounded-lg", className)} {...props} />;
 }
 
 /** 白卡片：圆角 24、内边距 24，用来收一组信息（如右栏的工单与订单） */

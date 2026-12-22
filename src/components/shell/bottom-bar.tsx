@@ -25,6 +25,7 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, use
 import type { Me } from "@/contracts/auth";
 import type { ConversationList, ConvView } from "@/contracts/conversations";
 import type { NavSummary } from "@/contracts/nav";
+import { PersonAvatar } from "@/components/common/person-avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMarkerSlide, useMergedRef } from "@/components/ui/marker-slide";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -492,8 +493,8 @@ export function BottomBar({ me, permissions, summary }: NavProps) {
     >
       <Tooltip>
         <TooltipTrigger asChild>
-          <Link href={dialogHref("account")} prefetch={autoPrefetch()} scroll={false} onClick={openDialogClick} aria-label={account} className={cn(TOOL, "size-8 rounded-full bg-(--semantic-color-dashboard-teal-strong) text-sm font-semibold text-foreground max-md:hidden")}>
-            {me?.user.name.slice(0, 1).toUpperCase()}
+          <Link href={dialogHref("account")} prefetch={autoPrefetch()} scroll={false} onClick={openDialogClick} aria-label={account} className={cn(TOOL, "size-8 rounded-full max-md:hidden")}>
+            {me && <PersonAvatar name={me.user.name} className="size-8" />}
           </Link>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={8}>{account}</TooltipContent>

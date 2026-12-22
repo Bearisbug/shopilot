@@ -8,7 +8,6 @@ import { Fragment, useId, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { CARD_ACTION_LABEL } from "@/contracts/cards";
 import type { BuyerPanel, ConversationDetail, ConversationList, ConversationListItem, ConvView, DraftCardItem, DraftCitationItem, HandlingState, ProductCardInfo, SendBody, SendResult, ShopProducts, Stage } from "@/contracts/conversations";
-import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-me";
 import { api, ApiError, errorText, newKey } from "@/lib/api";
@@ -259,25 +258,6 @@ export function DraftCardLine({ card, className }: { card: DraftCardItem | null;
         </p>
       )}
     </div>
-  );
-}
-
-/** 买家头像：平台给了地址就显示图片，没有、加载中或加载失败（TikTok 的 CDN 链接会过期）时显示名字首字。名字已在旁边写出，头像本身对读屏隐藏 */
-export function Avatar({ name, src, className }: { name: string; src?: string | null; className?: string }) {
-  const ch = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
-  const tones = [
-    "bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)",
-    "bg-(--semantic-color-dashboard-purple-soft) text-(--semantic-color-dashboard-purple-text)",
-    "bg-(--semantic-color-dashboard-teal-soft) text-(--semantic-color-dashboard-teal-text)",
-    "bg-(--semantic-color-dashboard-orange-soft) text-(--semantic-color-dashboard-orange-text)",
-    "bg-(--semantic-color-dashboard-pink-soft) text-(--semantic-color-dashboard-pink-text)",
-  ];
-  const tone = tones[(ch.charCodeAt(0) + name.length) % tones.length];
-  return (
-    <AvatarRoot aria-hidden="true" className={cn("size-8 after:hidden", className)}>
-      {src && <AvatarImage src={src} alt="" referrerPolicy="no-referrer" />}
-      <AvatarFallback className={cn("text-xs font-semibold", tone)}>{ch}</AvatarFallback>
-    </AvatarRoot>
   );
 }
 
