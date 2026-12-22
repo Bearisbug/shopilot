@@ -25,6 +25,7 @@ export const NOTES: Record<string, readonly [PackageGroup, string]> = {
   "@dicebear/styles": ["图标与头像", "默认头像的画风，用的是 Shape Face"],
 
   motion: ["动效", "过渡动画引擎：菜单弹出和收起、选中标记滑动"],
+  "motion-ai": ["动效", "Motion 官方给 AI 编程工具用的安装器，网页本身不用它"],
   "tw-animate-css": ["动效", "一组现成的 CSS 进出场动画类"],
 
   "chart.js": ["图表与图形", "看板和买家之声里的折线图、柱状图"],
