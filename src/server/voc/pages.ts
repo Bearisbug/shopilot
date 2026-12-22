@@ -415,6 +415,8 @@ async function segFacts(ids: string[]): Promise<Map<string, SegFact>> {
   }
   return out;
 }
+/** 又来问的占到这个比例才写成结论 */
+const AVOID_SHARE_MIN = 0.03;
 /** 用时的中位数至少要几段 */
 const MINUTES_MIN = 5;
 const minutesOf = (segs: Labeled[], facts: Map<string, SegFact>) => {
@@ -500,7 +502,8 @@ async function afterPage(scope: VocScope, range: VocRange, f: VocFilters, now: D
   const findings: VocFinding[] = [];
   const hot = stages.filter((s) => s.hot).sort((a, b) => b.count - b.usual! - (a.count - a.usual!))[0];
   if (hot) findings.push(finding(items, { id: "stage", tag: "变多了", tone: "bad", title: `「${hot.name}」来问的比平时多 ${hot.deltaPct}%`, proof: `${fmt(hot.count)} 段，平时同样长的时间约 ${hot.usual} 段；问得最多的是${hot.top.map((t) => `${t.name}（${fmt(t.count)}）`).join("、")}。`, act: `先看「${hot.top[0].name}」的原话，再定是${STAGE_TEAM[hot.stage] === "ops" ? "催物流还是提前通知买家" : "改说明还是补问答"}。`, to: "a-stage", pick: hot.stage, key: `stage:${hot.stage}` }));
-  if (repeats >= 5 && avoid[0]) findings.push(finding(items, { id: "avoid", tag: "能少来", tone: "warn", title: `${fmt(repeats)} 段是同一个人 7 天内又来问同一类事`, proof: `占 ${fmt(cur.length)} 段的 ${pct(repeats / cur.length)}；最多的是「${avoid[0].name}」，${fmt(avoid[0].repeat)} 段。`, act: `${avoid[0].act}。`, to: "a-avoid", pick: null, key: avoid[0].key }));
+  // 占比太低时少来不了多少，不当结论
+  if (repeats >= 5 && repeats / cur.length >= AVOID_SHARE_MIN && avoid[0]) findings.push(finding(items, { id: "avoid", tag: "能少来", tone: "warn", title: `${fmt(repeats)} 段是同一个人 7 天内又来问同一类事`, proof: `占 ${fmt(cur.length)} 段的 ${pct(repeats / cur.length)}；最多的是「${avoid[0].name}」，${fmt(avoid[0].repeat)} 段。`, act: `${avoid[0].act}。`, to: "a-avoid", pick: null, key: avoid[0].key }));
   const drop = rows.filter((r) => r.low).sort((a, b) => a.once - a.onceBase! - (b.once - b.onceBase!))[0];
   if (drop) findings.push(finding(items, { id: "solve", tag: "没解决好", tone: "bad", title: `「${drop.name}」一次解决的比例掉了`, proof: `${win.from.slice(5)} 至 ${win.to.slice(5)} 的 ${fmt(drop.n)} 段里 ${pct(drop.once)} 一次解决，平时 ${pct(drop.onceBase!)}。`, act: "看又来问的那几段，把 AI 和客服没讲清楚的地方补进问答库。", to: "a-solve", pick: null, key: drop.key }));
 
