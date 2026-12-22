@@ -147,6 +147,10 @@ export function PanelHeader({ title, description, hint, hideTitle, children }: {
   );
 }
 
+/** 触屏上把小图标按钮的可点范围撑到 44×44px，不改看上去的大小 */
+export const TOUCH_ICON =
+  "relative pointer-coarse:before:absolute pointer-coarse:before:top-1/2 pointer-coarse:before:left-1/2 pointer-coarse:before:size-11 pointer-coarse:before:-translate-1/2";
+
 /**
  * 「i」提示：把低频的解释文字收起来，悬停或键盘聚焦时出现，读屏把它当作按钮名之后的描述读出。
  * 只放解释，不放业务数据和操作入口；常用信息要直接显示。
@@ -155,7 +159,7 @@ export function HintIcon({ label, children }: { label: string; children: React.R
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={label} className="focus-ring inline-flex size-5 shrink-0 items-center justify-center rounded-full text-(--semantic-color-text-secondary) hover:text-foreground">
+        <button type="button" aria-label={label} className={cn(TOUCH_ICON, "focus-ring inline-flex size-5 shrink-0 items-center justify-center rounded-full text-(--semantic-color-text-secondary) hover:text-foreground")}>
           <InfoIcon className="size-3.5" aria-hidden />
         </button>
       </TooltipTrigger>

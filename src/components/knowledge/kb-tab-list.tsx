@@ -95,7 +95,7 @@ export function KbTabList({ tabs, value, label, bare, onIntent }: { tabs: Readon
           {...pointerFocusProps({})}
           onPointerEnter={onIntent && (() => onIntent(t.value))}
           onFocus={onIntent && (() => onIntent(t.value))}
-          className="state-layer focus-ring inline-flex h-10 shrink-0 items-center rounded-t-sm px-2 text-sm whitespace-nowrap text-muted-foreground [--focus-ring-offset:-2px] before:absolute before:inset-x-2 before:bottom-0 before:h-0.5 before:bg-(--semantic-color-text-link) before:opacity-0 data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) data-[state=active]:before:opacity-100"
+          className="state-layer focus-ring inline-flex h-10 shrink-0 pointer-coarse:h-11 items-center rounded-t-sm px-2 text-sm whitespace-nowrap text-muted-foreground [--focus-ring-offset:-2px] before:absolute before:inset-x-2 before:bottom-0 before:h-0.5 before:bg-(--semantic-color-text-link) before:opacity-0 data-[state=active]:font-semibold data-[state=active]:text-(--semantic-color-text-link) data-[state=active]:before:opacity-100"
         >
           {t.label}
         </TabsPrimitive.Trigger>

@@ -5,6 +5,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { TOUCH_ICON } from "@/components/shell/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { IssueAppeal } from "@/contracts/issues";
 import type { VocIssueList, VocIssueRow } from "@/contracts/voc-v2";
@@ -126,7 +127,7 @@ function CategoryTable({ ctx, list }: { ctx: VocCtx; list: VocIssueList }) {
           <span className={cn("flex items-start gap-1", parent && "ps-11")}>
             {!parent &&
               (kids.length > 0 ? (
-                <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "收起" : "展开"}「${r.name}」的 ${kids.length} 个二级`} onClick={() => toggle(r.key)} className="focus-ring mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
+                <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "收起" : "展开"}「${r.name}」的 ${kids.length} 个二级`} onClick={() => toggle(r.key)} className={cn(TOUCH_ICON, "focus-ring mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground")}>
                   <ChevronRightIcon aria-hidden className={cn("size-4 transition-transform duration-(--motion-duration-pop) motion-reduce:transition-none", expanded && "rotate-90")} />
                 </button>
               ) : (

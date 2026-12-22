@@ -5,6 +5,7 @@
 import { CornerDownLeftIcon, SearchIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { TOUCH_ICON } from "@/components/shell/page";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import type { VocQuery } from "@/contracts/voc";
@@ -205,7 +206,7 @@ export function AskBox({ ctx }: { ctx: VocCtx }) {
               {ask.isPending ? (
                 <Spinner aria-label="正在查" className="mx-1 text-muted-foreground" />
               ) : (
-                <InputGroupButton size="icon-xs" aria-label="提问" disabled={typed.length < MIN_CHARS || over} onClick={() => submit(text, done)}>
+                <InputGroupButton size="icon-xs" className={TOUCH_ICON} aria-label="提问" disabled={typed.length < MIN_CHARS || over} onClick={() => submit(text, done)}>
                   <CornerDownLeftIcon />
                 </InputGroupButton>
               )}

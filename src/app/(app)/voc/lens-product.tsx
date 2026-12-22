@@ -16,7 +16,7 @@ import { AfterSalesText, AmountText, COL, LensEmpty, LensSummary, ROW_LINK, Rate
 import { MetricLabel } from "./metric-label";
 import type { VocCtx } from "./voc-ctx";
 import { useFacets, useIssues } from "./voc-data";
-import { DASH, pctText } from "./voc-fmt";
+import { DASH, TOUCH, pctText } from "./voc-fmt";
 import { NO_PRODUCT_LABEL } from "./voc-lib";
 import { NameButton, TablePanel, TopTags } from "./voc-parts";
 
@@ -169,7 +169,7 @@ function Unmatched({ count, share, reasons, isAdmin, onEvidence }: { count: numb
   const [open, setOpen] = useState(false);
   return (
     <div className="mx-3 mt-2 border-t border-line pt-2 pb-1">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className="focus-ring -ml-1 inline-flex min-h-8 items-center gap-1 rounded-sm pr-2 text-sm tabular-nums">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className={cn(TOUCH, "focus-ring -ml-1 inline-flex min-h-8 items-center gap-1 rounded-sm pr-2 text-sm tabular-nums")}>
         <ChevronRightIcon aria-hidden className={cn("size-4 text-muted-foreground transition-transform duration-(--motion-duration-pop) motion-reduce:transition-none", open && "rotate-90")} />
         {NO_PRODUCT_LABEL} {num(count)} 段（占 {pctText(share)}）
       </button>

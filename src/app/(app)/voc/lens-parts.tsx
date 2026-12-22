@@ -89,6 +89,8 @@ export function SortHead<K extends string>({ sort, by, children, className }: { 
           onClick={() => sort.set(by)}
           className={cn(
             "focus-ring absolute right-full inline-flex size-5 items-center justify-center rounded-sm hover:text-foreground focus-visible:opacity-100",
+            // 触屏的可点范围 44px，只往左撑，不盖住右边列名上的口径按钮
+            "pointer-coarse:before:absolute pointer-coarse:before:top-1/2 pointer-coarse:before:right-0 pointer-coarse:before:size-11 pointer-coarse:before:-translate-y-1/2",
             active ? "text-foreground" : "text-muted-foreground opacity-0 group-hover/sort:opacity-100 pointer-coarse:opacity-100",
           )}
         >
