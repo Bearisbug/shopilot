@@ -27,7 +27,7 @@ precision highp float;
 uniform sampler2D uPage;
 uniform vec2 uSize, uCenter, uHalf;
 uniform float uRadius, uClear, uPx;
-uniform float uBevel, uRefract, uMagnify, uDispersion, uRim, uShadow;
+uniform float uBevel, uRefract, uMagnify, uDispersion, uFrost, uRim, uShadow;
 uniform vec4 uTint;
 out vec4 color;
 
@@ -40,7 +40,25 @@ float height(float d) {
   float t = pow(clamp(-d / uBevel, 0.0, 1.0), 1.0 / 1.4);
   return sqrt(1.0 - (1.0 - t) * (1.0 - t));
 }
-vec3 page(vec2 at) { return texture(uPage, at / uSize).rgb; }
+// 读下层画面，红绿蓝沿 split 错开一点
+vec3 page(vec2 at, vec2 split) {
+  return vec3(texture(uPage, (at + split) / uSize).r, texture(uPage, at / uSize).g, texture(uPage, (at - split) / uSize).b);
+}
+// 磨砂：按黄金角螺旋取 32 个点做高斯平均，每个点读和点距差不多粗的缩略层，所以不出噪点
+vec3 frosted(vec2 at, vec2 split, float sigma) {
+  float lod = max(log2(sigma * 0.8) - 0.5, 0.0);
+  vec3 sum = vec3(0.0);
+  float total = 0.0;
+  for (int i = 0; i < 32; i++) {
+    float f = float(i) + 0.5;
+    float r = sqrt(f / 32.0) * 2.5;
+    vec2 p = at + r * sigma * vec2(cos(f * 2.39996323), sin(f * 2.39996323));
+    float w = exp(-0.5 * r * r);
+    sum += w * vec3(textureLod(uPage, (p + split) / uSize, lod).r, textureLod(uPage, p / uSize, lod).g, textureLod(uPage, (p - split) / uSize, lod).b);
+    total += w;
+  }
+  return sum / total;
+}
 
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) - uCenter;
@@ -59,7 +77,9 @@ void main() {
   // 折射：中间放大，边缘往里拉，三个颜色各拉一点不同的距离
   vec2 at = uCenter + p / (1.0 + uMagnify * uClear * height(d));
   vec2 bend = -dir * uRefract * uClear * pow(edge, 1.6);
-  vec3 glass = vec3(page(at + bend * (1.0 + uDispersion)).r, page(at + bend).g, page(at + bend * (1.0 - uDispersion)).b);
+  vec2 split = bend * uDispersion;
+  float sigma = uFrost * uClear;
+  vec3 glass = sigma > 0.05 ? frosted(at + bend, split, sigma) : page(at + bend, split);
 
   // 平的底色
   glass = mix(glass, uTint.rgb, uTint.a);
@@ -75,7 +95,7 @@ void main() {
   color = vec4(clamp(glass, 0.0, 1.0) * mask, mask + shade * (1.0 - mask));
 }`;
 
-const UNIFORMS = ["uSize", "uCenter", "uHalf", "uRadius", "uClear", "uPx", "uBevel", "uRefract", "uMagnify", "uDispersion", "uRim", "uShadow", "uTint"] as const;
+const UNIFORMS = ["uSize", "uCenter", "uHalf", "uRadius", "uClear", "uPx", "uBevel", "uRefract", "uMagnify", "uDispersion", "uFrost", "uRim", "uShadow", "uTint"] as const;
 type Renderer = { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; at: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null> };
 
 // 整页共用一个 WebGL 环境（浏览器限制同时存在的数量），画完拷到各自的 2D 画布上
@@ -149,6 +169,7 @@ export function drawGlass(target: CanvasRenderingContext2D, source: TexImageSour
   gl.uniform1f(at.uRefract, o.refract * h);
   gl.uniform1f(at.uMagnify, o.magnify);
   gl.uniform1f(at.uDispersion, o.dispersion);
+  gl.uniform1f(at.uFrost, o.frost * h);
   gl.uniform1f(at.uRim, o.rim);
   gl.uniform1f(at.uShadow, o.shadow);
   gl.uniform4f(at.uTint, ...lens.tint);

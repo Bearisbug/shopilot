@@ -14,6 +14,7 @@ const OPTICS: Control[] = [
   { key: "refract", label: "折射", hint: "边缘把画面往里拉多远", min: 0, max: 1.2, step: 0.01 },
   { key: "magnify", label: "放大", hint: "中间放大多少", min: 0, max: 0.6, step: 0.01 },
   { key: "dispersion", label: "色散", hint: "边缘的彩色错位", min: 0, max: 0.3, step: 0.002 },
+  { key: "frost", label: "磨砂", hint: "下面的内容糊多少，0 是全透", min: 0, max: 0.3, step: 0.005 },
   { key: "rim", label: "高光", hint: "边缘那圈亮线", min: 0, max: 1.5, step: 0.01 },
   { key: "shadow", label: "投影", hint: "玻璃下面的影子", min: 0, max: 0.5, step: 0.01 },
 ];

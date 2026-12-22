@@ -10,6 +10,8 @@ export const GLASS_DEFAULTS = {
   magnify: 0.12,
   /** 边缘色散，占折射量的比例 */
   dispersion: 0.042,
+  /** 磨砂：下层画面糊多少，模糊半径是镜片高度的倍数，0 为全透 */
+  frost: 0,
   /** 边缘高光 */
   rim: 0.55,
   /** 投影 */
