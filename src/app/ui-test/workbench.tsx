@@ -10,16 +10,16 @@ import type { BrandMark } from "@/components/ds/icons";
 import { PaneResizer } from "@/components/ds/pane-resizer";
 import { ACTIVE_ID, BUYER, CONVERSATION, CONVERSATIONS, UPLOADS, SEND_LANGUAGES, type Platform } from "./mock";
 
-/** 三栏最小宽度：列表放得下一行店铺名和时间，会话放得下回复工具条，右栏放得下订单和四个操作 */
-const MIN = { list: 256, chat: 416, buyer: 352 };
-const MAX = { list: 480, buyer: 560 };
+/** 三栏最小宽度：左右两栏由设计定；中栏取 408，刚好 768 宽放得下两栏、1280 宽放得下三栏 */
+const MIN = { list: 360, chat: 408, buyer: 480 };
+const MAX = { list: 560, buyer: 720 };
 
 function paneWidths(grid: HTMLElement) {
   const [list, chat, buyer = 0] = getComputedStyle(grid).gridTemplateColumns.split(" ").map(parseFloat);
   return { list, chat, buyer };
 }
 
-/** 三栏默认按设计稿 1512 宽时的 302 / 756 / 454 等比分，拖分栏线可以调；窄于 lg 收起右栏，窄于 md 收起列表 */
+/** 三栏默认按设计稿 1512 宽时的 302 / 756 / 454 等比分，拖分栏线可以调；窄于 xl（1280）收起右栏，窄于 md 收起列表 */
 export function UiTestWorkbench({ brands }: { brands: Record<Platform, BrandMark> }) {
   const [activeId, setActiveId] = useState(ACTIVE_ID);
   // 设计系统页的玻璃滑杆调了什么，这里跟着变
@@ -48,13 +48,13 @@ export function UiTestWorkbench({ brands }: { brands: Record<Platform, BrandMark
             "--buyer": `minmax(${MIN.buyer}px, ${widths ? `${widths.buyer}px` : "3fr"})`,
           } as React.CSSProperties
         }
-        className="relative grid min-h-0 grid-cols-1 md:grid-cols-[var(--list)_var(--chat)] lg:grid-cols-[var(--list)_var(--chat)_var(--buyer)]"
+        className="relative grid min-h-0 grid-cols-1 md:grid-cols-[var(--list)_var(--chat)] xl:grid-cols-[var(--list)_var(--chat)_var(--buyer)]"
       >
         <ConversationList rows={CONVERSATIONS} activeId={activeId} onSelect={setActiveId} brands={brands} />
         <ConversationPane conv={CONVERSATION} languages={SEND_LANGUAGES} uploads={UPLOADS} />
         <BuyerPanel buyer={BUYER} />
         <PaneResizer label="调整会话列表宽度" grow="right" measure={measure("list")} onResize={resize("list")} onReset={reset} className="col-start-2 hidden md:block" />
-        <PaneResizer label="调整买家信息宽度" grow="left" measure={measure("buyer")} onResize={resize("buyer")} onReset={reset} className="col-start-3 hidden lg:block" />
+        <PaneResizer label="调整买家信息宽度" grow="left" measure={measure("buyer")} onResize={resize("buyer")} onReset={reset} className="col-start-3 hidden xl:block" />
       </main>
       <Dock account="Jc" />
     </div>

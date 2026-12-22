@@ -109,7 +109,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
 
 export function BuyerPanel({ buyer }: { buyer: BuyerProfile }) {
   return (
-    <Tabs defaultValue="buyer" orientation="vertical" className="min-h-0 gap-0 max-lg:hidden">
+    <Tabs defaultValue="buyer" orientation="vertical" className="min-h-0 gap-0 max-xl:hidden">
       <SideTabsList aria-label="右栏内容">
         {(
           [
