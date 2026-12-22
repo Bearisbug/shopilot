@@ -143,6 +143,7 @@ rm -f .env.seed && docker compose up -d --wait web worker
 - 更新：`git push -f origin HEAD:refs/heads/ui-live`。定稿后再推 `main`，让生产容器里的版本跟上。依赖变化时容器自己重启重装。
 - 日志：`cd /srv/shopilot-ui-live && docker compose logs --tail 100`。
 - 改了 `deploy/ui-live/`：把文件同步到上面的目录，执行 `docker compose up -d --build`。
+- 发布期间会停：`remote.sh switch` 构建前停掉这个实例、结束后拉起来，把内存让给构建，期间三个页面显示生产容器里的版本。没拉起来时执行 `cd /srv/shopilot-ui-live && docker compose start`。
 - 停用：恢复 `deploy/shopilot.caddy` 里只有 `127.0.0.1:3001` 的写法并 `systemctl reload caddy`，再 `docker compose down -v`。
 
 ## 10. 变更记录
