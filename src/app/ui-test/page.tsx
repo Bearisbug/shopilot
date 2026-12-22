@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { siShopee, siTiktok } from "simple-icons";
-import type { BrandMark } from "./icons";
+import type { BrandMark } from "@/components/ds/icons";
+import "@/components/ds/theme.css";
 import type { Platform } from "./mock";
 import { UiTestWorkbench } from "./workbench";
-import "./ui-test.css";
 
 // 设计师测试站：照设计稿还原的工作台会话页，免登录、全是假数据，不进搜索引擎
 export const metadata: Metadata = {

@@ -1,67 +1,26 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- 占位图是内联 SVG，不走图片优化 */
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { ActionButton, IconButton, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
+import { Card, Notice, PersonAvatar, StepTrack, VDivider } from "@/components/ds/display";
+import { Ms } from "@/components/ds/icons";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import { Ms } from "./icons";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import type { BuyerProfile } from "./mock";
-
-/** 阶段条：圆点之间等分，已过的段实线、未到的段点线；文字对准各自的圆点，两端贴边 */
-function StageTrack({ steps, current }: { steps: string[]; current: number }) {
-  const last = steps.length - 1;
-  return (
-    <div className="[--dot:0.75rem]">
-      <div aria-hidden="true" className="flex items-center">
-        {steps.map((s, i) => (
-          <span key={s} className={cn("flex items-center", i > 0 && "flex-1")}>
-            {i > 0 && <span className={cn("flex-1 border-t-2 border-foreground", i > current && "border-dotted")} />}
-            <span className={cn("size-(--dot) shrink-0 rounded-full border-2 border-foreground", i <= current ? "bg-foreground" : "bg-background")} />
-          </span>
-        ))}
-      </div>
-      <ol className="relative mt-2 h-4 text-xs font-semibold">
-        {steps.map((s, i) => (
-          <li
-            key={s}
-            aria-current={i === current ? "step" : undefined}
-            style={{ left: `calc(var(--dot) / 2 + ${i} * (100% - var(--dot)) / ${last})` }}
-            className={cn("absolute top-0 -translate-x-1/2 whitespace-nowrap", i === 0 && "translate-x-[calc(var(--dot)/-2)]", i === last && "-translate-x-[calc(100%-var(--dot)/2)]")}
-          >
-            {s}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
 
 function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
   const { order, stage } = buyer;
   return (
     <div className="flex flex-col pb-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <Avatar className="size-18 rounded-2xl after:rounded-2xl">
-          <AvatarImage src={buyer.avatar} alt="" className="rounded-2xl" />
-        </Avatar>
+        <PersonAvatar src={buyer.avatar} size="xl" />
         <div className="flex items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="更多操作" className="rounded-full border border-foreground">
-                <Ms name="pending" className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>更多操作</TooltipContent>
-          </Tooltip>
-          <Separator orientation="vertical" className="data-[orientation=vertical]:h-3.5 data-[orientation=vertical]:self-center" />
-          <Button className="h-9 rounded-lg bg-destructive px-3 text-white">
-            <Ms name="close" className="size-4.5" />
+          <IconButton variant="outline" icon="pending" label="更多操作" />
+          <VDivider />
+          <ActionButton tone="destructive" icon="close">
             取消订单（买家要求）
-          </Button>
+          </ActionButton>
         </div>
       </div>
 
@@ -69,7 +28,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
       <p className="mt-0.5 text-xs">
         {buyer.nicknameSource} · 买家 ID <span className="tabular-nums">{buyer.buyerId}</span>
       </p>
-      <p className="mt-3 rounded-md border border-(--ui-notice-border) bg-(--ui-notice) px-2 py-1.5 text-xs">{buyer.maskNote}</p>
+      <Notice className="mt-3">{buyer.maskNote}</Notice>
       <p className="mt-3 text-xs">{buyer.history}</p>
 
       <div className="mt-6 flex items-baseline justify-between gap-3">
@@ -77,19 +36,17 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
         <span className="text-right text-sm">{stage.override}</span>
       </div>
       <div className="mt-4">
-        <StageTrack steps={stage.steps} current={stage.current} />
+        <StepTrack steps={stage.steps} current={stage.current} />
       </div>
       <p className="mt-3 text-xs">{stage.auto}</p>
 
-      <div className="mt-5 rounded-3xl bg-card p-6">
+      <Card className="mt-5">
         <section aria-labelledby="ui-test-tickets">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="ui-test-tickets" className="t-heading shrink-0">
               工单
             </h2>
-            <Button variant="link" className="-mr-2 px-2! py-0.5 text-base font-medium hover:no-underline">
-              全部工单
-            </Button>
+            <TextLink>全部工单</TextLink>
           </div>
           <p className="mt-2 text-xs">{buyer.openTickets === 0 ? "这个会话没有未结工单。" : `${buyer.openTickets} 张未结工单`}</p>
         </section>
@@ -103,10 +60,9 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
             </h2>
             <span className="text-right text-base tabular-nums">{order.synced}</span>
           </div>
-          <Button size="lg" className="mt-4 h-11 w-full rounded-xl text-base">
-            <Ms name="receipt_long" />
+          <ActionButton size="lg" icon="receipt_long" className="mt-4 w-full">
             开 Invoice / Receipt
-          </Button>
+          </ActionButton>
 
           <Separator className="my-4" />
 
@@ -137,7 +93,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
             </span>
           </p>
         </section>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -145,7 +101,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
 export function BuyerPanel({ buyer }: { buyer: BuyerProfile }) {
   return (
     <Tabs defaultValue="buyer" orientation="vertical" className="min-h-0 gap-0 max-lg:hidden">
-      <TabsList variant="line" aria-label="右栏内容" className="h-full! w-14 shrink-0 justify-end gap-4 rounded-none p-0 pb-4">
+      <SideTabsList aria-label="右栏内容">
         {(
           [
             ["buyer", "买家与订单"],
@@ -153,11 +109,11 @@ export function BuyerPanel({ buyer }: { buyer: BuyerProfile }) {
             ["history", `历史会话（${buyer.historyCount}）`],
           ] as const
         ).map(([value, label]) => (
-          <TabsTrigger key={value} value={value} className="h-auto! flex-none justify-center! border-0 px-0 py-1.5 text-xs font-normal [writing-mode:vertical-rl] before:hidden data-[state=active]:font-medium">
+          <SideTabsTrigger key={value} value={value}>
             {label}
-          </TabsTrigger>
+          </SideTabsTrigger>
         ))}
-      </TabsList>
+      </SideTabsList>
       <TabsContent value="buyer" className="scroll-y min-h-0 py-4 pr-4">
         <BuyerAndOrder buyer={buyer} />
       </TabsContent>

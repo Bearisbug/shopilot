@@ -1,7 +1,7 @@
-/* /ui-test 设计师测试站的取值层：数值取自设计稿 Main (2).png（2026-12-21，1512×982），
-   设计稿用的是 Tailwind 默认色板，注释里标了色名。只在 .ui-test 内生效，不影响工作区；页面固定浅色。
+/* 设计系统（/design-system）与设计师测试站（/ui-test）共用的取值层：数值取自设计稿 Main (2).png（2026-12-21，1512×982），
+   设计稿用的是 Tailwind 默认色板，注释里标了色名。只在 .ds 内生效，不影响工作区；页面固定浅色。
    shadcn 组件读的变量（--primary、--border 等）在这里改值，组件照常用 bg-primary、border 这些类。 */
-.ui-test {
+.ds {
   color-scheme: light;
 
   --background: #e5e7eb; /* gray-200：页面底 */
@@ -40,22 +40,22 @@
 }
 
 /* 设计稿的字号档里 Tailwind 没有的两档：正文 13/18，时间与系统提示 11/16 */
-.ui-test .t-body {
+.ds .t-body {
   font-size: 0.8125rem;
   line-height: 1.125rem;
 }
-.ui-test .t-micro {
+.ds .t-micro {
   font-size: 0.6875rem;
   line-height: 1rem;
 }
 /* 右栏分区标题（本段阶段、工单、订单）统一 22/28 */
-.ui-test .t-heading {
+.ds .t-heading {
   font-size: 1.375rem;
   line-height: 1.75rem;
   font-weight: 600;
 }
 /* 底栏入口 15/20 */
-.ui-test .t-nav {
+.ds .t-nav {
   font-size: 0.9375rem;
   line-height: 1.25rem;
 }

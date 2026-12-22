@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /* Material Symbols（Google，Apache-2.0）Outlined 400，路径取自 @material-symbols/svg-400@0.51.0；名字带 -fill 的取实心款。
-   这里只收 /ui-test 用到的几个，内联成路径，颜色跟随 currentColor。 */
+   这里只收设计系统和 /ui-test 用到的几个，内联成路径，颜色跟随 currentColor。 */
 const MS = {
   keep: "m634-448 86 77v60H510v241l-30 30-30-30v-241H240v-60l80-77v-333h-50v-60h414v60h-50v333Z",
   keep_off: "M664-840v60h-30v394L320-700v-80h-30v-60h374ZM480-40l-30-30v-241H240v-60l80-77v-84L55-797l42-42L846-89l-42 42-264-264h-30v241l-30 30Z",
@@ -48,6 +48,15 @@ export function BrandIcon({ mark, className }: { mark: BrandMark; className?: st
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" className="size-[62%]">
         <path d={mark.path} />
       </svg>
+    </span>
+  );
+}
+
+/** 店铺标：16 圆、主色底，图案 12（约占 75%）；列表里叠在平台标前面 */
+export function ShopBadge({ className }: { className?: string }) {
+  return (
+    <span className={cn("grid size-4 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground", className)}>
+      <Ms name="storefront" className="size-3" />
     </span>
   );
 }

@@ -1,20 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ds/controls";
+import { Notice, PersonAvatar, Tag } from "@/components/ds/display";
+import { BrandIcon, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { cn } from "@/lib/utils";
-import { BrandIcon, Ms, type BrandMark } from "./icons";
 import { PLATFORM_LABEL, type ConversationRow, type Platform } from "./mock";
 
 /** 店铺 + 平台：蓝底店铺标叠在平台品牌标前面 */
 function ShopMarks({ platform, brands }: { platform: Platform; brands: Record<Platform, BrandMark> }) {
   return (
     <span className="inline-flex shrink-0 items-center">
-      <span className="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground ring-1 ring-background">
-        <Ms name="storefront" className="size-3" />
-      </span>
+      <ShopBadge className="ring-1 ring-background" />
       <BrandIcon mark={brands[platform]} className="-ml-0.5 ring-1 ring-background" />
     </span>
   );
@@ -39,9 +36,7 @@ export function ConversationList({ rows, activeId, onSelect, brands }: { rows: C
             <li key={row.id} className={cn("relative border-b", active && "bg-card")}>
               <button type="button" aria-current={active ? "true" : undefined} onClick={() => onSelect(row.id)} className="state-layer focus-ring flex w-full flex-col gap-2 px-4 pt-3 pb-3.5 text-left">
                 <span className="flex w-full items-center gap-2.5 pr-8">
-                  <Avatar className="size-8 rounded-lg after:rounded-lg">
-                    <AvatarImage src={row.avatar} alt="" className="rounded-lg" />
-                  </Avatar>
+                  <PersonAvatar src={row.avatar} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="t-body block truncate font-medium">{row.buyer}</span>
                     <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
@@ -57,28 +52,24 @@ export function ConversationList({ rows, activeId, onSelect, brands }: { rows: C
                   <time className="text-xs text-muted-foreground tabular-nums">{row.time}</time>
                 </span>
                 {row.status.kind === "overdue" ? (
-                  <Badge className="h-6 w-full justify-start rounded-md border-(--ui-notice-border) bg-(--ui-notice) px-2 text-xs font-normal text-foreground">
+                  <Notice as="span" className="w-full">
                     <span className="truncate">{row.status.text}</span>
-                  </Badge>
+                  </Notice>
                 ) : (
                   <span className="flex items-center gap-2 text-xs">
-                    <Badge variant="secondary" className="h-6 rounded-md px-2 text-xs font-normal">
-                      {row.status.source}
-                    </Badge>
+                    <Tag>{row.status.source}</Tag>
                     {row.status.text}
                   </span>
                 )}
               </button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={isPinned ? `取消置顶 ${row.buyer}` : `置顶 ${row.buyer}`}
+              <IconButton
+                variant="ghost-sm"
+                icon={isPinned ? "keep" : "keep_off"}
+                label={isPinned ? `取消置顶 ${row.buyer}` : `置顶 ${row.buyer}`}
                 aria-pressed={isPinned}
                 onClick={() => toggle(row.id)}
                 className={cn("absolute top-3 right-3", !isPinned && "text-muted-foreground")}
-              >
-                <Ms name={isPinned ? "keep" : "keep_off"} className="size-4" />
-              </Button>
+              />
             </li>
           );
         })}

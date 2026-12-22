@@ -2,43 +2,22 @@
 
 /* eslint-disable @next/next/no-img-element -- 占位图是内联 SVG，不走图片优化 */
 import { useLayoutEffect, useRef, useState } from "react";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
+import { ActionButton, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
+import { Bubble, Notice, PersonAvatar, Pill, VDivider } from "@/components/ds/display";
+import { Ms } from "@/components/ds/icons";
+import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Ms, type MsName } from "./icons";
 import { PLATFORM_LABEL, type Conversation, type Message } from "./mock";
 
 const MAX_LENGTH = 2000;
-
-/** 工具条里的竖线分隔 */
-function Divider({ className }: { className?: string }) {
-  return <Separator orientation="vertical" className={cn("data-[orientation=vertical]:h-3.5 data-[orientation=vertical]:self-center", className)} />;
-}
-
-function IconAction({ icon, label, className, ...props }: { icon: MsName; label: string } & React.ComponentProps<typeof Button>) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} className={className} {...props}>
-          <Ms name={icon} />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 /** 气泡里的双语：上面是平台上的外文，虚线下面是中文（买家消息是译文，客服消息是原文） */
 function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   const buyer = m.from === "buyer";
   return (
     <div className={cn("flex flex-col gap-2", buyer ? "items-start" : "items-end")}>
-      <div className={cn("rounded-2xl border bg-card px-3 py-3", buyer ? "w-full" : "max-w-[70%]")}>
+      <Bubble className={buyer ? "w-full" : "max-w-[70%]"}>
         <p lang={m.lang} className="t-body text-muted-foreground">
           {m.text}
         </p>
@@ -46,11 +25,11 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
         <p className="flex gap-2 text-sm">
           <Ms name={buyer ? "emoji_language" : "language"} className="mt-0.5 size-4" />
           <span>
-            <Badge className="mr-1.5 h-4.5 rounded-full bg-foreground px-1.5 align-[1px] font-normal text-background">{buyer ? "译 · Shopilot" : "原文"}</Badge>
+            <Pill className="mr-1.5 align-[1px]">{buyer ? "译 · Shopilot" : "原文"}</Pill>
             {m.zh}
           </span>
         </p>
-      </div>
+      </Bubble>
       <time className="t-micro text-muted-foreground tabular-nums">{m.time}</time>
     </div>
   );
@@ -60,13 +39,13 @@ function MessageItem({ m }: { m: Message }) {
   switch (m.kind) {
     case "product":
       return (
-        <div className="flex w-fit max-w-full items-center gap-3 rounded-2xl border bg-card p-2 pr-4">
+        <Bubble className="flex w-fit max-w-full items-center gap-3 p-2 pr-4">
           <img src={m.image} alt="" className="size-14 rounded-lg object-cover" />
           <div className="min-w-0">
             <p className="t-body truncate text-muted-foreground">{m.title}</p>
             <p className="text-sm font-medium tabular-nums">{m.price}</p>
           </div>
-        </div>
+        </Bubble>
       );
     case "text":
       return <TextBubble m={m} />;
@@ -106,9 +85,7 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
   return (
     <section aria-label={`与 ${conv.buyer} 的会话`} className="flex min-h-0 min-w-0 flex-col border-r">
       <header className="flex h-17 shrink-0 items-center gap-3 border-b px-4">
-        <Avatar className="size-9 rounded-lg after:rounded-lg">
-          <AvatarImage src={conv.avatar} alt="" className="rounded-lg" />
-        </Avatar>
+        <PersonAvatar src={conv.avatar} size="md" />
         <div className="min-w-0 flex-1">
           <h1 className="t-body flex items-baseline gap-1.5">
             <span className="max-w-full shrink-0 truncate font-medium">{conv.buyer}</span>
@@ -128,21 +105,18 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
               ["smart_toy", "交给 AI 接待"],
             ] as const
           ).map(([icon, label]) => (
-            <IconAction key={icon} icon={icon} label={label} className="size-9 rounded-full border border-foreground [&_svg]:size-4" />
+            <IconButton key={icon} variant="outline" icon={icon} label={label} />
           ))}
-          <Divider className="mx-1" />
-          <Button className="h-9 rounded-lg px-3.5">
-            <Ms name="room_service" className="size-4.5" />
-            认领
-          </Button>
+          <VDivider className="mx-1" />
+          <ActionButton icon="room_service">认领</ActionButton>
         </div>
       </header>
 
       <div className="shrink-0 px-4 py-2">
-        <p role="status" className="flex h-6 items-center gap-4 rounded-md border border-(--ui-notice-border) bg-(--ui-notice) px-2 text-xs">
+        <Notice role="status">
           <span>买家已等 {conv.waited}</span>
           <span>接待时限 {conv.limit}</span>
-        </p>
+        </Notice>
       </div>
 
       <div ref={scroller} className="scroll-y min-h-0 flex-1">
@@ -160,12 +134,12 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
         <div role="toolbar" aria-label="回复工具" className="flex h-10 items-center gap-1 px-3">
           <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
             <Select value={lang} onValueChange={setLang}>
-              <SelectTrigger size="sm" aria-label="发送前翻译" className="t-body gap-1.5 border-0 bg-transparent px-2 shadow-none [&>svg:last-child]:hidden">
+              <GhostSelectTrigger aria-label="发送前翻译">
                 <Ms name="emoji_language" />
                 <span>
                   实时译成<SelectValue />
                 </span>
-              </SelectTrigger>
+              </GhostSelectTrigger>
               <SelectContent>
                 {languages.map((l) => (
                   <SelectItem key={l.value} value={l.value}>
@@ -174,7 +148,7 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
                 ))}
               </SelectContent>
             </Select>
-            <Divider />
+            <VDivider />
             <Tooltip>
               <TooltipTrigger asChild>
                 <button type="button" aria-label={`待发送附件 ${attachments.length} 个`} className="focus-ring relative mx-1 size-8 shrink-0 rounded-md">
@@ -185,27 +159,27 @@ export function ConversationPane({ conv, languages, attachments }: { conv: Conve
               </TooltipTrigger>
               <TooltipContent>待发送附件 {attachments.length} 个</TooltipContent>
             </Tooltip>
-            <IconAction icon="image_arrow_up" label="添加图片或视频" />
-            <Divider />
-            <IconAction icon="delivery_truck_speed" label="发卡片：订单、物流、退货退款" />
-            <Divider />
-            <IconAction icon="confirmation_number" label="发优惠券" />
-            <Divider />
-            <IconAction icon="bolt_boost" label="快捷回复（也可在输入框输入 / 唤起）" />
+            <IconButton icon="image_arrow_up" label="添加图片或视频" />
+            <VDivider />
+            <IconButton icon="delivery_truck_speed" label="发卡片：订单、物流、退货退款" />
+            <VDivider />
+            <IconButton icon="confirmation_number" label="发优惠券" />
+            <VDivider />
+            <IconButton icon="bolt_boost" label="快捷回复（也可在输入框输入 / 唤起）" />
           </div>
           <span className="t-body shrink-0 pl-2 text-muted-foreground tabular-nums" aria-live="polite">
             {draft.length.toLocaleString("en-US")} / {MAX_LENGTH.toLocaleString("en-US")}
           </span>
-          <IconAction icon="send" label="发送" disabled={!draft.trim()} />
+          <IconButton icon="send" label="发送" disabled={!draft.trim()} />
         </div>
         <div className="px-2 pb-2">
-          <Textarea
+          <FilledTextarea
             aria-label="回复内容"
             value={draft}
             maxLength={MAX_LENGTH}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={`回复 ${conv.buyer}，可写中文，发送前译成${langLabel}`}
-            className="t-body max-h-60 min-h-33 resize-none rounded-2xl border-0 bg-muted px-4 py-3 shadow-none"
+            className="max-h-60 min-h-33"
           />
         </div>
       </div>
