@@ -76,7 +76,7 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
   const shown = d.metrics.filter((m) => (chosen ? chosen.includes(m.key) : m.defaultVisible));
   const shownKeys = new Set<TodayMetricKey>(shown.map((m) => m.key));
   const staff = d.role === "agent";
-  const prev = staff ? "上月" : "昨天";
+  const prev = staff ? "上月" : "前 7 天";
 
   const update = (keys: string[] | null) => {
     setChosen(keys);
@@ -86,8 +86,8 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
 
   return (
     <Block
-      title="我的指标"
-      description={staff ? "本月本人数据，对比上月" : "今天 0 点到现在，对比昨天"}
+      title={staff ? "我的指标" : "团队指标"}
+      description={staff ? "本月本人数据，对比上月" : "近 7 天（含今天），对比再前 7 天"}
       hint={`比率的样本满 ${MIN_SAMPLE} 才计算，不满时写「数据不足」。`}
       className="@container"
       actions={

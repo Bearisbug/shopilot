@@ -3,7 +3,7 @@
 // 今日看板的待处理队列、店铺面板与「AI 做了什么」：只接 API-DASH-008 的响应渲染。
 import { CircleAlertIcon, InboxIcon, StoreIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useState } from "react";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
@@ -41,26 +41,17 @@ export function Figure({ label, value, note, hint, size = "lg" }: { label: strin
 
 const QUEUE_COLS = ["剩余时间", "AI 草稿", "店铺"] as const;
 
-export function QueuePanel({ id, items, generatedAt, wbHref }: { id: string; items: TodayQueueItem[]; generatedAt: string; wbHref?: string }) {
-  // 窄屏上队列在简报下面、可能在视口外：展开后滚到能看见
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(id)?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
-  }, [id]);
+export function QueuePanel({ items, generatedAt, wbHref }: { items: TodayQueueItem[]; generatedAt: string; wbHref: string }) {
   const at = new Date(generatedAt).getTime();
   return (
     <Block
-      id={id}
       title="待处理队列"
       description="等你回复的会话，按截止时间排"
       hint="截止时间是最早一条没回的买家消息之后 12 小时。"
-      className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-(--semantic-motion-duration-base)"
       actions={
-        wbHref && (
-          <Link href={wbHref} className="focus-ring rounded-sm text-sm font-medium text-(--semantic-color-text-link)">
-            在工作台查看
-          </Link>
-        )
+        <Link href={wbHref} className="focus-ring rounded-sm text-sm font-medium text-(--semantic-color-text-link)">
+          在工作台查看
+        </Link>
       }
     >
       {items.length === 0 ? (
@@ -127,8 +118,8 @@ function ShopStatus({ s }: { s: TodayShop }) {
   );
 }
 
-const SHOP_COLS = ["会话段", "等待回复", "AI 独立解决", "转人工", "人工首响平均", "12 小时回复率"] as const;
-// 店名一列、六项指标一列；表头行和每家店用同一组列宽，上下对在一条线上
+const SHOP_COLS = ["会话段", "等待回复", "AI 独立解决", "转人工", "人工首响平均", "12 小时回复率", "平台回复率"] as const;
+// 店名一列、七项指标一列；表头行和每家店用同一组列宽，上下对在一条线上
 const SHOP_GRID = "grid grid-cols-1 gap-x-6 gap-y-3 @4xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]";
 
 /** 店铺行里的一项指标：面板够宽时项名只在表头出现一次，这里的项名留给读屏，数值靠右对着表头；变窄时每项带自己的项名、靠左 */
@@ -142,8 +133,13 @@ function ShopFigure({ label, value, note }: { label: string; value: React.ReactN
   );
 }
 
+function PlatformRate({ r }: { r: TodayShop["platformRate"] }) {
+  if (!r) return <>—</>;
+  return <span className={cn(r.below && "text-(--console-text-warning)")}>{r.value}%</span>;
+}
+
 /**
- * 一家店一行，所有店排在同一张面板里，行间一条细线。够宽时店名在左、六项指标在右排成一行，上下几家店的同一项对在一列上；
+ * 一家店一行，所有店排在同一张面板里，行间一条细线。够宽时店名在左、七项指标在右排成一行，上下几家店的同一项对在一列上；
  * 变窄时店名在上，指标三列或两列。
  */
 function ShopRow({ s }: { s: TodayShop }) {
@@ -155,15 +151,22 @@ function ShopRow({ s }: { s: TodayShop }) {
           <ShopStatus s={s} />
         </div>
         <PlatformBadge platform={s.platform} market={s.market} className="mt-1" />
+        {s.kpisBelow.length > 0 && (
+          <p className="mt-1.5 flex items-start gap-1 text-xs leading-5 text-(--console-text-warning)">
+            <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
+            没达到平台目标：{s.kpisBelow.join("、")}
+          </p>
+        )}
         {s.status !== "ok" && s.statusDetail && <p className="mt-1.5 text-xs leading-5 text-pretty text-muted-foreground [overflow-wrap:anywhere]">{s.statusDetail}</p>}
       </div>
-      <dl className="grid grid-cols-3 gap-x-4 gap-y-3 @4xl:grid-cols-6">
+      <dl className="grid grid-cols-3 gap-x-4 gap-y-3 @4xl:grid-cols-7">
         <ShopFigure label={SHOP_COLS[0]} value={num(s.segments)} />
         <ShopFigure label={SHOP_COLS[1]} value={num(s.waiting)} />
         <ShopFigure label={SHOP_COLS[2]} value={num(s.aiResolved)} />
         <ShopFigure label={SHOP_COLS[3]} value={num(s.handedOff)} />
         <ShopFigure label={SHOP_COLS[4]} value={replyTime(s.firstReplyAvgSec)} />
         <ShopFigure label={SHOP_COLS[5]} value={<RatioValue r={s.replied12h} />} note={`样本 ${num(s.replied12h.den)}`} />
+        <ShopFigure label={SHOP_COLS[6]} value={<PlatformRate r={s.platformRate} />} note={s.platformRate?.target != null && `目标 ${s.platformRate.target}%`} />
       </dl>
     </div>
   );
@@ -176,7 +179,7 @@ export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: 
         id="today-shops"
         title="店铺"
         description={`今天 0 点到现在，${d.scopeLabel}`}
-        hint={`人工首响平均写「—」表示今天还没有人工首响；12 小时回复率的样本满 ${MIN_SAMPLE} 才计算，不满时写「数据不足」。`}
+        hint={`人工首响平均写「—」表示今天还没有人工首响；12 小时回复率的样本满 ${MIN_SAMPLE} 才计算，不满时写「数据不足」。平台回复率由平台计算：Shopee 是当期值，TikTok 是近 7 天。`}
       />
       <div className={cn(BLOCK_FRAME, "@container")}>
         {d.shops.length === 0 ? (
@@ -198,7 +201,7 @@ export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: 
           <div className="grid grid-cols-[minmax(0,1fr)] gap-(--semantic-layout-hairline) bg-border">
             <div aria-hidden className={cn(SHOP_GRID, "hidden bg-(--aui-surface) pb-2 text-xs leading-5 text-muted-foreground @4xl:grid")}>
               <span>店铺</span>
-              <div className="grid grid-cols-6 gap-x-4 text-end">
+              <div className="grid grid-cols-7 gap-x-4 text-end">
                 {SHOP_COLS.map((c) => (
                   <span key={c}>{c}</span>
                 ))}
@@ -228,44 +231,57 @@ function savedTime(min: number) {
   return `${num(Math.floor(min / 60))} 小时${rest ? ` ${rest} 分钟` : ""}`;
 }
 
-function MonthValue({ v }: { v: NonNullable<TodayAiSummary["monthValue"]> }) {
+/** 一组同口径的数按大小比：一行名称、数，下面一条横条；action 是这一项能做的下一步 */
+export function Bars({ items, unit }: { items: Array<{ key: string; label: string; count: number; action?: { label: string; href: string } }>; unit: string }) {
+  const max = Math.max(1, ...items.map((x) => x.count));
   return (
-    <div className="mb-5 rounded-md bg-(--semantic-color-dashboard-amber-tint) p-4">
-      <h3 className="text-sm leading-6 font-semibold">本月价值摘要</h3>
-      <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 @xl:grid-cols-3">
-        <Figure size="xl" label="AI 接待段" value={num(v.aiSegments)} note={v.aiShare.rate === null ? sampleNote(v.aiShare.den, false) : `占全部会话段 ${pct(v.aiShare)}%（共 ${num(v.aiShare.den)} 段）`} />
-        <Figure size="xl" label="AI 独立解决" value={`${num(v.aiResolved)} 段`} hint="未经人工即结束的 AI 接待段。" />
-        <Figure size="xl" label="节省人工时长" value={savedTime(v.savedMinutes)} hint={`AI 独立解决段 × 每段 ${SAVED_MINUTES_PER_SEGMENT} 分钟。`} />
-      </dl>
-    </div>
+    <ol className="mt-2 flex flex-col gap-3">
+      {items.map((x) => (
+        <li key={x.key}>
+          <div className="flex items-baseline gap-3 text-sm leading-6">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{x.label}</span>
+            {x.action && (
+              <Link href={x.action.href} className="focus-ring shrink-0 rounded-sm text-(--semantic-color-text-link)">
+                {x.action.label}
+              </Link>
+            )}
+            <span className="ms-auto shrink-0 font-medium tabular-nums">
+              {num(x.count)} {unit}
+            </span>
+          </div>
+          <div className="mt-1 h-1.5 rounded-full bg-muted" aria-hidden>
+            <div className="h-full rounded-full bg-(--semantic-color-dashboard-orange-solid)" style={{ width: `${(x.count / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-function HandoffTop({ items, className }: { items: TodayAiSummary["handoffTop"]; className?: string }) {
-  const max = Math.max(1, ...items.map((h) => h.count));
+/** 转人工原因能做的下一步；接待设置只有管理员进得去 */
+function handoffAction(reason: string, admin: boolean) {
+  if (reason === "low_confidence") return { label: "去补知识", href: "/knowledge?tab=review" };
+  if (!admin) return undefined;
+  if (reason === "non_text") return { label: "开「AI 读图片和卡片」", href: "/reception" };
+  if (reason === "keyword") return { label: "看转人工关键词", href: "/reception/hours" };
+  return undefined;
+}
+
+function HandoffTop({ items, title, empty, admin, className }: { items: TodayAiSummary["handoffTop"]; title: string; empty: string; admin: boolean; className?: string }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <h3 className="text-sm leading-6 font-semibold">转人工原因前三</h3>
+      <h3 className="text-sm leading-6 font-semibold">{title}</h3>
       {items.length === 0 ? (
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">今天还没有转人工的会话段。</p>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">{empty}</p>
       ) : (
-        <ol className="mt-2 flex flex-col gap-3">
-          {items.map((h) => (
-            <li key={h.reason}>
-              <div className="flex items-baseline justify-between gap-3 text-sm leading-6">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{h.label}</span>
-                <span className="shrink-0 font-medium tabular-nums">{num(h.count)} 段</span>
-              </div>
-              <div className="mt-1 h-1.5 rounded-full bg-muted" aria-hidden>
-                <div className="h-full rounded-full bg-(--semantic-color-dashboard-orange-solid)" style={{ width: `${(h.count / max) * 100}%` }} />
-              </div>
-            </li>
-          ))}
-        </ol>
+        <Bars unit="段" items={items.map((h) => ({ key: h.reason, label: h.label, count: h.count, action: handoffAction(h.reason, admin) }))} />
       )}
     </div>
   );
 }
+
+/** 最近 AI 动作先露几条，其余点开看 */
+const RECENT_SHOWN = 6;
 
 // 动作文字在窄面板的栅格里放第二行、从行首排起，宽度随文字；面板够宽时它的父层是普通块，栅格定位不起作用，文字留在行内
 const ACTION_TEXT = "col-span-full row-start-2 justify-self-start text-balance";
@@ -275,6 +291,7 @@ const ACTION_TEXT = "col-span-full row-start-2 justify-self-start text-balance";
  * 窄面板里一条排两行：时间、动作类型、店铺在上，动作文字在下、可用整行的宽度，长买家名折行时两行字数均衡
  */
 function RecentActions({ items, tz, className }: { items: TodayAiAction[]; tz: string; className?: string }) {
+  const [all, setAll] = useState(false);
   return (
     <div className={cn("min-w-0", className)}>
       <h3 className="text-sm leading-6 font-semibold">最近 AI 动作</h3>
@@ -282,7 +299,7 @@ function RecentActions({ items, tz, className }: { items: TodayAiAction[]; tz: s
         <p className="mt-1 text-sm leading-6 text-muted-foreground">今天 AI 还没有接待或起草。</p>
       ) : (
         <ol className="mt-1 @4xl:columns-2 @4xl:gap-x-10">
-          {items.map((r, i) => (
+          {(all ? items : items.slice(0, RECENT_SHOWN)).map((r, i) => (
             <li key={`${r.at}-${i}`} className="grid grid-cols-[auto_auto_minmax(0,1fr)] break-inside-avoid items-baseline gap-x-3 border-b border-border py-2 text-sm leading-6 @lg:flex">
               <time dateTime={r.at} className="w-10 shrink-0 text-xs text-muted-foreground tabular-nums">
                 {inTz(r.at, tz, "HH:mm")}
@@ -315,6 +332,11 @@ function RecentActions({ items, tz, className }: { items: TodayAiAction[]; tz: s
           ))}
         </ol>
       )}
+      {items.length > RECENT_SHOWN && (
+        <Button variant="ghost" size="sm" className="mt-2" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+          {all ? "收起" : `看全部 ${items.length} 条`}
+        </Button>
+      )}
     </div>
   );
 }
@@ -332,9 +354,24 @@ export function AiPanel({ d, tz }: { d: TodayResponse; tz: string }) {
       </Block>
     );
   }
+  const v = a.monthValue;
+  if (v) {
+    return (
+      <Block title="AI 成效" description="本月 1 日到现在" className="@container">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 @2xl:grid-cols-2">
+          <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-5">
+            <Figure size="xl" label="AI 接待" value={`${num(v.aiSegments)} 段`} note={v.aiShare.rate === null ? sampleNote(v.aiShare.den, false) : `占全部 ${num(v.aiShare.den)} 段的 ${pct(v.aiShare)}%`} />
+            <Figure size="xl" label="AI 独立解决" value={`${num(v.aiResolved)} 段`} hint="未经人工即结束的 AI 接待段。" />
+            <Figure size="xl" label="节省人工时长" value={savedTime(v.savedMinutes)} hint={`AI 独立解决段 × 每段 ${SAVED_MINUTES_PER_SEGMENT} 分钟。`} />
+            <Figure size="xl" label="今天 Agent 完成任务" value={`${num(a.agentRuns)} 个`} />
+          </dl>
+          <HandoffTop admin title="AI 为什么转人工" empty="本月还没有转人工的会话段。" items={v.handoffTop} className="@2xl:border-s @2xl:border-border @2xl:ps-8" />
+        </div>
+      </Block>
+    );
+  }
   return (
     <Block title="AI 做了什么" description="今天 0 点到现在" className="@container">
-      {a.monthValue && <MonthValue v={a.monthValue} />}
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-4 @2xl:grid-cols-4">
           <Figure
@@ -347,7 +384,7 @@ export function AiPanel({ d, tz }: { d: TodayResponse; tz: string }) {
           <Figure size="xl" label="转人工" value={`${num(a.handedOff)} 段`} />
           <Figure size="xl" label="Agent 完成任务" value={`${num(a.agentRuns)} 个`} />
         </dl>
-        <HandoffTop items={a.handoffTop} className="@4xl:border-s @4xl:border-border @4xl:ps-8" />
+        <HandoffTop admin={false} title="转人工原因前三" empty="今天还没有转人工的会话段。" items={a.handoffTop} className="@4xl:border-s @4xl:border-border @4xl:ps-8" />
       </div>
       <RecentActions items={a.recent} tz={tz} className="mt-6 border-t border-border pt-4" />
     </Block>

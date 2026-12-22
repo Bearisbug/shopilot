@@ -287,6 +287,36 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     expect(g.todos.find((t) => t.key === "my_drafts")?.count).toBe(1);
   });
 
+  it("待办按角色给：员工四格带待我确认的知识，组长五格带质检与买家之声，管理员四格带平台指标", async () => {
+    const [a, l, g] = await Promise.all([today(admin), today(lead), today(agent)]);
+    expect(g.todos.map((t) => t.key)).toEqual(["my_waiting", "my_drafts", "my_tickets", "my_confirm"]);
+    expect(l.todos.map((t) => t.key)).toEqual(["unclaimed_overdue", "review_backlog", "tickets_due", "quality_review", "voc_unclaimed"]);
+    expect(a.todos.map((t) => t.key)).toEqual(["shop_health", "platform_below", "unmapped_products", "knowledge_backlog"]);
+    expect([g.quality?.kind, l.quality?.kind, a.quality?.kind]).toEqual(["mine", "team", "team"]);
+  });
+
+  it("团队现在只给组长：负责店铺的成员按手上等回复的会话排，算出快超时的", async () => {
+    const [a, l, g] = await Promise.all([today(admin), today(lead), today(agent)]);
+    expect([a.people, g.people]).toEqual([null, null]);
+    expect(l.people?.[0]).toMatchObject({ membershipId: agent.membership.id, waiting: 3, late: 0, soon: 1, segments: 2 });
+    expect(l.people?.map((p) => p.waiting)).toEqual([...(l.people ?? [])].map((p) => p.waiting).sort((x, y) => y - x));
+    expect(l.people?.some((p) => p.membershipId === admin.membership.id)).toBe(false);
+  });
+
+  it("平台指标：回复率低于目标、店铺表现没达标的店计入管理员待办，没有目标或没有值的不算", async () => {
+    const [before] = await db().select({ metrics: schema.shop.metrics }).from(schema.shop).where(eq(schema.shop.id, shopA));
+    const kpi = (met: boolean | null) => ({ value: met === null ? null : 1, target: 5, comparator: "<", unit: 2, met });
+    const metric = { platformLabel: "Shopee 聊天回复率", basis: "", responseRate: 64, target: 70, kpis: { lateShipmentRate: kpi(false), cancellationRate: kpi(true), returnRefundRate: kpi(null) } };
+    await db().update(schema.shop).set({ metrics: { "7d": metric } }).where(eq(schema.shop.id, shopA));
+    try {
+      const a = await today(admin);
+      expect(a.shops.find((s) => s.shopId === shopA)).toMatchObject({ platformRate: { value: 64, target: 70, below: true }, kpisBelow: ["迟发率"] });
+      expect(a.todos.find((t) => t.key === "platform_below")).toMatchObject({ count: 1, detail: "Today Shopee MY 回复率、迟发率" });
+    } finally {
+      await db().update(schema.shop).set({ metrics: before.metrics }).where(eq(schema.shop.id, shopA));
+    }
+  });
+
   it("考核目标线：四项都在、没保存过的 Shopee 回复率带预填；最后保存生效；同一项重复提交 422；值变了才写审计", async () => {
     const keys = (list: Awaited<ReturnType<typeof assessmentTargets>>) => list.map((x) => `${x.platform}:${x.metric}`);
     const initial = await assessmentTargets(merchantId);
@@ -343,7 +373,7 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
       expect.objectContaining({ platform: "shopee", metric: "first_reply_avg_sec", target: 240, actual: null, status: "insufficient" }),
       { platform: "shopee", metric: "replied_12h_rate", target: 0.9, actual: null, sample: 2, status: "insufficient" },
     ]);
-    // 组长、管理员按今天，团队样本同样不到 10
+    // 组长、管理员按近 7 天，团队样本同样不到 10
     const l = await today(lead);
     expect(l.metrics.find((m) => m.key === "replied_12h_rate")).toMatchObject({ value: null, sample: 4 });
     expect(l.shops[0].replied12h).toMatchObject({ num: 4, den: 4, rate: null });

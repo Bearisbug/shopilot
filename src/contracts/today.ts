@@ -3,6 +3,7 @@
 import { z } from "zod";
 import type { Role } from "@/lib/permissions";
 import type { Ratio } from "./dashboard";
+import type { QualityAttribution } from "./quality";
 import type { PlatformKey } from "./shops";
 import type { VocItemStatus } from "./voc-v2";
 
@@ -62,16 +63,20 @@ export type TodayTodoKey =
   | "my_waiting"
   | "my_drafts"
   | "my_tickets"
+  | "my_confirm"
   // 组长
   | "unclaimed_overdue"
   | "review_backlog"
   | "tickets_due"
+  | "quality_review"
+  | "voc_unclaimed"
   // 管理员
   | "shop_health"
+  | "platform_below"
   | "unmapped_products"
   | "knowledge_backlog";
 
-/** 待办三格之一：大数字 + 一句说明 + 点开去哪 */
+/** 待办一格（员工、管理员四格，组长五格）：大数字 + 一句说明 + 点开去哪 */
 export type TodayTodo = { key: TodayTodoKey; label: string; count: number; detail: string; href: string };
 
 /** 简报一句：固定句式拼出，parts 依次拼接，strong 的部分加粗、tone=error 的部分标红 */
@@ -96,7 +101,42 @@ export type TodayShop = {
   /** 今天的人工首响平均秒数；没有人工首响时为 null */
   firstReplyAvgSec: number | null;
   replied12h: Ratio;
+  /** 平台算的回复率（百分数）与目标：Shopee 当期值、TikTok 近 7 天；还没取到时为 null。TikTok 没有目标 */
+  platformRate: { value: number; target: number | null; below: boolean } | null;
+  /** 低于平台目标的店铺表现项名（只有 Shopee） */
+  kpisBelow: string[];
 };
+
+/** 组长「团队现在」一行：手上等回复的会话与今天的接待；没有负载的成员也列出 */
+export type TodayPerson = {
+  membershipId: string;
+  name: string;
+  waiting: number;
+  /** waiting 里已超过 12 小时回复时限的、30 分钟内会超过的 */
+  late: number;
+  soon: number;
+  segments: number;
+  firstReplyAvgSec: number | null;
+  replied12h: Ratio;
+};
+
+type TodayRate = { pass: number; total: number };
+/** 质检：员工看本人近几周的结果；组长与管理员看最近抽样的那一周，合格率取近 4 周随机抽样 */
+export type TodayQuality =
+  | { kind: "mine"; weeks: number; sampled: number; reviewed: number; correct: number; incorrect: number; ruleHits: number; unread: number }
+  | {
+      kind: "team";
+      week: { start: string; end: string };
+      sampled: number;
+      reviewed: number;
+      ruleHitsAgent: number;
+      ruleHitsAi: number;
+      weeks: number;
+      ai: TodayRate;
+      human: TodayRate;
+      /** 这一周确认答错的该谁改，只列有数的，从多到少 */
+      attribution: Array<{ key: QualityAttribution; label: string; count: number }>;
+    };
 
 export type TodayMetricKey =
   | "segments"
@@ -113,7 +153,7 @@ export type TodayMetricKey =
 
 export type TodayMetricUnit = "count" | "seconds" | "ratio";
 
-/** 「我的指标」一项：员工按本月对上月，组长与管理员按今天；sample 是比率的分母 */
+/** 「我的指标」「团队指标」一项：员工按本月对上月，组长与管理员按近 7 天对再前 7 天；sample 是比率的分母 */
 export type TodayMetric = {
   key: TodayMetricKey;
   label: string;
@@ -121,7 +161,7 @@ export type TodayMetric = {
   /** 比率样本不足时为 null（页面显示「数据不足」） */
   value: number | null;
   sample: number | null;
-  /** 对照期的值（员工为上月，组长与管理员为昨天）；没有可比数据时为 null */
+  /** 对照期的值（员工为上月，组长与管理员为再前 7 天）；没有可比数据时为 null */
   previous: number | null;
   /** 首次打开（本地没有选择时）是否显示 */
   defaultVisible: boolean;
@@ -177,7 +217,7 @@ export type TodayAiSummary = {
   /** 最近 20 条 AI 动作（组长、管理员；员工为空数组） */
   recent: TodayAiAction[];
   /** 本月价值摘要（只给管理员）：节省人工时长 = AI 独立解决段 × 4 分钟 */
-  monthValue: { aiSegments: number; aiShare: Ratio; aiResolved: number; savedMinutes: number } | null;
+  monthValue: { aiSegments: number; aiShare: Ratio; aiResolved: number; savedMinutes: number; handoffTop: Array<{ reason: string; label: string; count: number }> } | null;
 };
 
 export const TODAY_RECENT_AI_LIMIT = 20;
@@ -197,6 +237,10 @@ export type TodayResponse = {
   shops: TodayShop[];
   metrics: TodayMetric[];
   aiSummary: TodayAiSummary;
+  /** 算不出来时为 null，页面不显示这一块 */
+  quality: TodayQuality | null;
+  /** 只给组长 */
+  people: TodayPerson[] | null;
   /** 只给员工 */
   pendingQueue: TodayQueueItem[] | null;
   assessmentProgress: AssessmentProgress[] | null;
