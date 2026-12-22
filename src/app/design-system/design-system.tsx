@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, NavPill, NavSegments, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { Bubble, Card, Notice, PersonAvatar, Pill, StepTrack, Tag, VDivider } from "@/components/ds/display";
+import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
+import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { Menu, MENU_ITEM, MENU_PANEL, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { NavBar, NavPill, NavSegments } from "@/components/ds/nav-bar";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -23,6 +24,7 @@ const SECTIONS = [
   ["group", "按钮组合"],
   ["input", "输入与选择"],
   ["menu", "下拉菜单"],
+  ["nav", "底部导航"],
   ["tag", "标签与提示"],
   ["avatar", "头像与标识"],
   ["surface", "容器"],
@@ -52,6 +54,7 @@ const COLORS = [
   ["--muted", "输入底", "回复输入框"],
   ["--secondary", "灰标签底", "来源标签"],
   ["--border", "描边", "分隔线、气泡描边"],
+  ["--ui-primary-line", "主色描边", "底栏当前入口的 1px 描边"],
   ["--ui-dock", "黑底", "底部导航、下拉菜单"],
   ["--ui-dock-raised", "黑底上的高亮", "底栏里的工单、看板，菜单里指到的选项"],
   ["--ui-menu-line", "菜单内线", "下拉菜单黑边里面的 1px 灰线"],
@@ -71,20 +74,20 @@ const RADII = [
   ["rounded-sm", "视频时长这类小角标"],
   ["rounded-md", "S 档按钮、提示条、灰标签、字链底"],
   ["rounded-lg", "M、L 档按钮，气泡、输入框、头像"],
-  ["rounded-[14px]", "下拉菜单外框：选项 10 加留白 4"],
+  ["ui-crdc rounded-[14px]", "菜单外框、商品卡：里面的 10 加留白 4，内外两条弧线平行"],
   ["rounded-3xl", "白卡片"],
   ["rounded-full", "描边圆按钮、底栏胶囊、小胶囊、平台标"],
 ] as const;
 
 const SIZES: { size: ControlSize; use: string }[] = [
-  { size: "s", use: "列表行、表格行里的操作，或嵌在 M 档胶囊里" },
-  { size: "m", use: "默认。栏头、工具条、底栏" },
+  { size: "s", use: "列表行、表格行里的操作" },
+  { size: "m", use: "默认。栏头、工具条" },
   { size: "l", use: "卡片或弹窗里通栏的那一个主操作" },
 ];
 
 const GROUP_RULES = [
   ["同一组只用一个尺寸", "尺寸写在 ButtonGroup 上，里面的按钮自动跟随。"],
-  ["嵌进另一个控件时降一档", "M 档胶囊里放 S，外面一圈留白是 4。"],
+  ["嵌进另一个控件时降一档", "如 36 高的胶囊里放 28 高的选项，外面一圈留白是 4。"],
   ["一组最多一个实底按钮", "放最右，其余用描边圆或无底方块。"],
   ["间距只有两种", "独立按钮之间 8，工具条里 4；换用途时加一条竖线。"],
 ] as const;
@@ -226,7 +229,7 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           <Row title="16" use="S 档按钮、M 档描边圆按钮、气泡里的语言标" spec={["size"]}>
             <Sample><Ms name="check_circle" className="size-4" /></Sample>
           </Row>
-          <Row title="18" use="M 档按钮、工具条、底栏入口" spec={["size"]}>
+          <Row title="18" use="M 档按钮、工具条" spec={["size"]}>
             <Sample><Ms name="room_service" className="size-4.5" /></Sample>
           </Row>
           <Row title="20" use="L 档按钮" spec={["size"]}>
@@ -266,10 +269,9 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           <StateRow title="描边圆按钮" use="主按钮旁边的次要操作" spec={["size", "radius", "border", "icon"]} render={(p) => <IconButton variant="outline" icon="check_circle" label="标记已解决" {...p} />} />
           <StateRow title="方块按钮" use="工具条、列表行里的操作，平时无底" spec={["size", "radius", "icon"]} render={(p) => <IconButton icon="image_arrow_up" label="添加图片或视频" {...p} />} />
           <StateRow title="字链" use="跟着文字排，不占按钮高度，三档只换字号" spec={["height", "radius", "padX", "font"]} render={(p) => <TextLink {...p}>全部工单</TextLink>} />
-          <StateRow title="底栏入口" use="M 档的深色胶囊" dark spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <NavPill icon="assignment_turned_in" {...p}>工单</NavPill>} />
         </Section>
 
-        <Section id="group" title="按钮组合" intro="按钮放进界面时怎么选档、怎么排。先看它在哪：列表行和胶囊里面用 S，栏头、工具条和底栏用 M，卡片里通栏的那一个用 L。">
+        <Section id="group" title="按钮组合" intro="按钮放进界面时怎么选档、怎么排。先看它在哪：列表行用 S，栏头和工具条用 M，卡片里通栏的那一个用 L。">
           <ul className="mb-8 grid gap-x-8 gap-y-4 sm:grid-cols-2">
             {GROUP_RULES.map(([rule, why]) => (
               <li key={rule}>
@@ -321,15 +323,6 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
                   开 Invoice / Receipt
                 </ActionButton>
               </Card>
-            </Sample>
-          </Row>
-          <Row title="底栏 · M 里嵌 S" use="入口是 M 档胶囊，当前入口里面的分组切换降到 S，上下右各留 4；规格是分组选项的，可点" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
-            <Sample>
-              <div className="flex flex-wrap items-center gap-2">
-                <NavSegments icon="call_to_action" label="工作台" items={["待认领", "我处理中", "他人处理"]} value={group} onValueChange={setGroup} />
-                <VDivider tone="inverse" />
-                <NavPill icon="assignment_turned_in">工单</NavPill>
-              </div>
             </Sample>
           </Row>
         </Section>
@@ -419,6 +412,27 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
               </Menu>
             </Sample>
           </Row>
+        </Section>
+
+        <Section id="nav" title="底部导航" intro="当前入口是主色胶囊，里面切换分组；其他入口是深色胶囊。图标都是 22，字都是 14 粗。">
+          <Row title="整条" use="高 48，可点。放不下时横向滑动" spec={["height", "gap"]}>
+            <Sample className="w-full">
+              <NavBar aria-label="示例导航" className="w-full rounded-lg">
+                <PersonAvatar name="Jc" round />
+                <NavSegments icon="call_to_action" label="工作台" items={["待认领", "我处理中", "他人处理"]} value={group} onValueChange={setGroup} />
+                <VDivider tone="inverse" />
+                <NavPill icon="assignment_turned_in">工单</NavPill>
+                <VDivider tone="inverse" />
+                <NavPill icon="insert_chart">看板</NavPill>
+              </NavBar>
+            </Sample>
+          </Row>
+          <Row title="分组切换" use="选中：白色 20% 底、白字。未选：白色 20% 字，指到时 80%，不出底色。切换时底块滑过去；规格是选项的" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
+            <Sample>
+              <NavSegments icon="call_to_action" label="工作台" items={["待认领", "我处理中", "他人处理"]} value={group} onValueChange={setGroup} />
+            </Sample>
+          </Row>
+          <StateRow title="其他入口" use="点了换到对应页面" dark spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <NavPill icon="assignment_turned_in" {...p}>工单</NavPill>} />
         </Section>
 
         <Section id="tag" title="标签与提示" intro="提示条用来说明「为什么」或「要注意什么」；标签只标来源和状态，不可点。">
@@ -522,18 +536,21 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
                 </p>
               </Bubble>
             </Sample>
-            {product?.kind === "product" && (
-              <Sample label="商品卡">
-                <Bubble className="flex w-fit max-w-full items-center gap-3 p-2 pr-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- 占位图是内联 SVG */}
-                  <img src={product.image} alt="" className="size-14 rounded-lg object-cover" />
-                  <div className="min-w-0">
-                    <p className="t-body truncate text-muted-foreground">{product.title}</p>
-                    <p className="text-sm font-medium tabular-nums">{product.price}</p>
-                  </div>
-                </Bubble>
+          </Row>
+          {product?.kind === "product" && (
+            <Row title="商品卡" use="买家从商品页发来的卡片。标题最多 3 行、贴图片上沿，价格贴下沿；外圆角 14 等于图片圆角 10 加留白 4" spec={["height", "radius", "border"]}>
+              <Sample label="长标题">
+                <ProductCard image={product.image} title={product.title} price={product.price} />
               </Sample>
-            )}
+              <Sample label="短标题">
+                <ProductCard image={BUYER.order.item.image} title="OBSBOT Tiny 2 Lite" price="MYR 544.00" />
+              </Sample>
+            </Row>
+          )}
+          <Row title="商品图" use="商品卡 70、订单里 72。边缘压 1px 黑色 15% 的线，下面一层柔和阴影" spec={["size", "radius"]}>
+            <Sample>
+              <ProductImage src={BUYER.order.item.image} className="size-18" />
+            </Sample>
           </Row>
           <Row title="阶段条" use="已过的段实线，未到的段点线，空心点填页面底色；规格是圆点的" spec={["size", "border"]} pick="[data-sample] .rounded-full">
             <Sample className="w-full max-w-sm">

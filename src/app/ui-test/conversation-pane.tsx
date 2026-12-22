@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- 占位图是内联 SVG，不走图片优化 */
 import { useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
-import { Bubble, Notice, PersonAvatar, Pill, VDivider } from "@/components/ds/display";
+import { Bubble, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
@@ -39,15 +39,7 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
 function MessageItem({ m }: { m: Message }) {
   switch (m.kind) {
     case "product":
-      return (
-        <Bubble className="flex w-fit max-w-full items-center gap-3 p-2 pr-4">
-          <img src={m.image} alt="" className="size-14 rounded-lg object-cover" />
-          <div className="min-w-0">
-            <p className="t-body truncate text-muted-foreground">{m.title}</p>
-            <p className="text-sm font-medium tabular-nums">{m.price}</p>
-          </div>
-        </Bubble>
-      );
+      return <ProductCard image={m.image} title={m.title} price={m.price} />;
     case "text":
       return <TextBubble m={m} />;
     case "video":

@@ -35,6 +35,7 @@
   --ui-success: #00a63e; /* green-600：金额 */
   --ui-dock: #000000;
   --ui-dock-raised: #1a1a1a;
+  --ui-primary-line: #2b7fff; /* blue-500：底栏当前入口的 1px 描边 */
   --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
 }
 .ds {
