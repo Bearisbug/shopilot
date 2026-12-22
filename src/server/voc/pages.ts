@@ -137,8 +137,7 @@ function rivalsOf(b: Built, cur: FacetSeg[], rows: ReturnType<typeof competitorR
 
 // ---------- 市场 ----------
 
-async function marketPage(scope: VocScope, range: VocRange, f: VocFilters, now: Date): Promise<VocMarketPage> {
-  const b = await build(scope, range, f, now);
+async function marketPage(b: Built, scope: VocScope, range: VocRange, f: VocFilters, now: Date): Promise<VocMarketPage> {
   const { e, items, cur, prev } = b;
   const [signals, prevSignals, aov, facets, says] = await Promise.all([segmentSignals(scope, cur, true), segmentSignals(scope, prev ?? []), aovOf(scope, range.span), facetsOf(b, scope, f), saysOf(scope.merchantId)]);
   for (const [id, s] of prevSignals) signals.set(id, s);
@@ -223,8 +222,7 @@ async function marketPage(scope: VocScope, range: VocRange, f: VocFilters, now: 
 
 const isProductTeam = (e: Engine, s: Pick<Labeled, "categoryId">) => e.team(s.categoryId) === "product";
 
-async function productPage(scope: VocScope, range: VocRange, f: VocFilters, now: Date): Promise<VocProductPage> {
-  const b = await build(scope, range, f, now);
+async function productPage(b: Built, scope: VocScope, range: VocRange, f: VocFilters, now: Date): Promise<VocProductPage> {
   const { e, items, dedup, dedupPrev, cur } = b;
   const [impact, facets, aov] = await Promise.all([e.loadImpact(), facetsOf(b, scope, f), aovOf(scope, range.span)]);
   const presale = cur.filter((s) => s.eligible);
@@ -431,8 +429,7 @@ export function solveWindow(range: { from: string; to: string }, today: string):
   return { from: plusDays(range.from, -7 * shift), to: plusDays(range.to, -7 * shift) };
 }
 
-async function afterPage(scope: VocScope, range: VocRange, f: VocFilters, now: Date): Promise<VocAfterPage> {
-  const b = await build(scope, range, f, now);
+async function afterPage(b: Built, scope: VocScope, range: VocRange, f: VocFilters, now: Date): Promise<VocAfterPage> {
   const { e, items, dedup, cur } = b;
   const impact = await e.loadImpact();
   const { again, back } = e.repeats();
@@ -514,7 +511,7 @@ async function afterPage(scope: VocScope, range: VocRange, f: VocFilters, now: D
 
 const BUILD = { market: marketPage, product: productPage, after: afterPage } as const;
 type PageOf<P extends VocPage> = Extract<VocPageData, { page: P }>;
-export const pageOf = <P extends VocPage>(scope: VocScope, page: P, range: VocRange, f: VocFilters, now = new Date()): Promise<PageOf<P>> => BUILD[page](scope, range, f, now) as unknown as Promise<PageOf<P>>;
+export const pageOf = async <P extends VocPage>(scope: VocScope, page: P, range: VocRange, f: VocFilters, now = new Date()): Promise<PageOf<P>> => (await BUILD[page](await build(scope, range, f, now), scope, range, f, now)) as unknown as PageOf<P>;
 
 const pageFilters = (q: Partial<VocQuery>): VocFilters => ({ market: q.market, productIds: productsOf(q), categoryId: q.categoryId });
 
@@ -538,10 +535,14 @@ export async function vocWeekPages(ctx: MemberContext, q: Partial<VocQuery> & { 
   const monday = briefWeek(scope.tz, q.week, now);
   const f = pageFilters(q);
   const to = plusDays(monday, 6);
+  // 市场、产品看的是同一段日期，会话和订单只加载一次
+  const loaded = new Map<string, Promise<Built>>();
   const cards = await Promise.all(
     VOC_PAGES.map(async (page) => {
       const from = page === "after" ? monday : plusDays(monday, -21);
-      const p = await pageOf(scope, page, datesRange(scope.tz, from, to, now), f, now);
+      const range = datesRange(scope.tz, from, to, now);
+      if (!loaded.has(from)) loaded.set(from, build(scope, range, f, now));
+      const p = await BUILD[page](await loaded.get(from)!, scope, range, f, now);
       return { page, from, to, finding: p.findings[0] ?? null };
     }),
   );
