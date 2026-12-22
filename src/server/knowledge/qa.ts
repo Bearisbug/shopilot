@@ -6,6 +6,7 @@ import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
 import { Problem, conflict, notFound, validation } from "@/server/http/problem";
+import { familySql, labelsOf, productLabels } from "@/server/products/family";
 import { EMBED_MODEL, embedTexts, qaEmbedText } from "./embed";
 
 const q = schema.knowledgeQa;
@@ -20,12 +21,11 @@ export async function qaViews(rows: QaRow[], tx: Executor = db()): Promise<Knowl
   const dupIds = [...new Set(rows.map((r) => r.duplicateOf).filter((v): v is string => !!v))];
   const memberIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.reviewedBy]).filter((v): v is string => !!v))];
   const [products, docs, dups, names] = await Promise.all([
-    productIds.length ? tx.select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(inArray(schema.product.id, productIds)) : [],
+    productLabels(productIds, tx),
     docIds.length ? tx.select({ id: schema.knowledgeDocument.id, name: schema.knowledgeDocument.name }).from(schema.knowledgeDocument).where(and(inArray(schema.knowledgeDocument.id, docIds), sql`${schema.knowledgeDocument.status} <> 'deleting'`)) : [],
     dupIds.length ? tx.select({ id: q.id, questions: q.questions, status: q.status }).from(q).where(inArray(q.id, dupIds)) : [],
     memberIds.length ? tx.select({ id: schema.membership.id, name: schema.user.name }).from(schema.membership).innerJoin(schema.user, eq(schema.user.id, schema.membership.userId)).where(inArray(schema.membership.id, memberIds)) : [],
   ]);
-  const productOf = new Map(products.map((p) => [p.id, p]));
   const docOf = new Map(docs.map((d) => [d.id, d]));
   const dupOf = new Map(dups.map((d) => [d.id, d]));
   const nameOf = new Map(names.map((n) => [n.id, n.name]));
@@ -36,7 +36,7 @@ export async function qaViews(rows: QaRow[], tx: Executor = db()): Promise<Knowl
       questions: r.questions,
       answer: r.answer,
       answerVariants: r.answerVariants,
-      products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
+      products: labelsOf(r.productIds, products),
       stage: r.stage,
       markets: r.markets,
       tags: r.tags,
@@ -126,7 +126,7 @@ export async function listQa(ctx: MemberContext, query: QaListQuery): Promise<Kn
   if (query.status) where.push(eq(q.status, query.status));
   if (query.stage) where.push(eq(q.stage, query.stage));
   if (query.productId === "none") where.push(sql`cardinality(${q.productIds}) = 0`);
-  else if (query.productId) where.push(sql`${query.productId}::uuid = any(${q.productIds})`);
+  else if (query.productId) where.push(sql`${q.productIds} && ${await familySql(ctx.merchant.id, [query.productId])}`);
   if (query.market === "ALL") where.push(sql`${q.markets} @> '["ALL"]'::jsonb`);
   else if (query.market) where.push(sql`(${q.markets} @> '["ALL"]'::jsonb or ${q.markets} @> ${JSON.stringify([query.market])}::jsonb)`);
   if (query.documentId) where.push(eq(q.sourceDocumentId, query.documentId));

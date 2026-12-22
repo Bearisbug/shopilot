@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-22 | v2.07 | FLOW-PRODUCT-DICT、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductBundle、INV-KB-005、API-KB-020、API-KB-021、API-KB-022、API-KB-023、API-KB-054、API-KB-055、API-KB-056、API-KB-057、API-VOC-001、PAGE-KNOWLEDGE、PAGE-VOC | 产品库按系列、产品、规格、编码、链接排，一个卖家 SKU 装几样东西时认成套装并分主产品和配件，买家之声把套装算到主产品 | 功能 |
 | 2026-12-22 | v2.06 | REQ-SITE-001、PAGE-SITE | 官网首页重做成十二章长页，一片玻璃气泡随滚动串起各章的实时画面，取代三层标志主图和可操作的工作台示例 | 界面 |
 | 2026-12-22 | v2.05 | REQ-OPS-002、ENT-VocItem、API-VOC-001、API-VOC-030、API-VOC-040、API-VOC-041、API-VOC-043、PAGE-VOC、PAGE-VOC-SHARE | 买家之声补痛点、买家说法、出现条件与退换原因，打开 AI 起草说法，历史重提取有费用上限 | 功能 |
 | 2026-12-22 | v2.04 | REQ-OPS-002、ENT-VocSceneSay、ENT-VocItem、API-VOC-001、API-VOC-008、API-VOC-030、API-VOC-040、API-VOC-041、API-VOC-042、API-VOC-043、API-VOC-044、API-VOC-045、INV-VOC-001、PAGE-VOC、PAGE-VOC-SHARE | 买家之声改成五页，每页先给结论，结论可转跟进、整页可分享，场景说法确认后可复制，产品可多选 | 功能 |
@@ -365,17 +366,17 @@
 - **执行者**：管理员（ROLE-Admin）；组长只读
 - **触发**：在知识库页打开「产品」页签（PAGE-KNOWLEDGE）
 - **进入条件**：有 `products.manage` 权限才能写
-- **结果**：平台商品和订单先用本店确认的对应关系，再按物料编码认产品
+- **结果**：平台商品和订单先用本店确认的对应关系，再看套装、物料编码，认到产品和规格
 - **不管**：在平台上改卖家 SKU；问答里选哪些产品
 
 #### 主流程
 
-1. S1 打开产品页签，看清单与对应商品数（API-KB-020） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
+1. S1 打开产品页签看三个视图（API-KB-055、API-KB-056） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/product-library.tsx〕
 2. S2 粘贴 CSV 或 TSV 导入（API-KB-021） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
 3. S3 后台按卖家 SKU 重算对应 〔无界面〕
-4. S4 改名称、别名、系列和类目或删除产品（API-KB-022、API-KB-023） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
+4. S4 改产品信息或删除产品（API-KB-022、API-KB-023） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
 5. S5 点「同步平台商品」重新拉各店目录（API-KB-025） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
-6. S6 查看未对应的平台商品（API-KB-024） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/products-tab.tsx〕
+6. S6 在「要处理」里确认或填写套装组成（API-KB-057） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/product-bundles.tsx〕
 7. S7 管理员按店铺核对卖家 SKU 的产品、颜色和系列（API-KB-046） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/sku-bindings.tsx〕
 8. S8 确认、更正或解除关联并核对统计（API-KB-047、API-VOC-001） 〔界面：Web 知识库页｜src/app/(app)/reception/knowledge/sku-bindings.tsx〕
 
@@ -392,6 +393,7 @@
 | 边界 | 物料编码已存在 | 更新名称；别名列为空时不改原有别名 | API-KB-021 | TC-KB-043 |
 | 失败 | 一次超过 2,000 行 | 409 `/errors/not-allowed`〔提示：一次最多导入 2,000 行〕 | `/errors/not-allowed`；API-KB-021 | 无用例 |
 | 失败 | 导入后超过 5,000 个产品 | 409 `/errors/not-allowed`〔提示：产品清单最多 5,000 个〕 | `/errors/not-allowed`；API-KB-021 | 无用例 |
+| 边界 | 几行名称相同，带「规格」列 | 归成一款产品的几个规格；规格也相同的归成同一规格的几个编码 | API-KB-021 | TC-KB-124 |
 | 失败 | 组长导入 | 403 `/errors/forbidden` | `/errors/forbidden`；API-KB-021 | TC-KB-123 |
 
 ##### S3 重算对应
@@ -399,6 +401,8 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 卖家 SKU 大小写或空白不同 | 去空白、不分大小写比较 | 字段 product.code | TC-KB-045、TC-OPS-059 |
+| 边界 | 卖家 SKU 本身就是一个物料编码，里面带 `*`、`;`、`+` | 整串先对，不拆 | 字段 product.code | TC-KB-125 |
+| 边界 | 拆开后有一段不是已知编码 | 整串不认，进「要处理」 | 字段 product.code | TC-KB-125 |
 | 边界 | 店铺从没拉过商品目录 | 商品卡要先同步目录，已有订单可以按卖家 SKU 关联 | 字段 product_listing.sku；API-KB-025 | TC-KB-045、TC-OPS-059 |
 
 ##### S4 改名与删除
@@ -409,7 +413,8 @@
 | 失败 | 产品已被别人删除 | 404 `/errors/not-found` | `/errors/not-found`；API-KB-022；API-KB-023 | 无用例 |
 | 边界 | 删除没被关联的产品 | 去掉关联，若还有相符的物料编码则恢复自动对应 | 字段 product_listing.product_id；API-KB-023 | TC-KB-044 |
 | 边界 | 想改物料编码 | 不能改，要删了重新导入 | API-KB-022 | 无用例 |
-| 边界 | 同一款有多个颜色 | 改产品系列和类目后各色共用，颜色仍按店铺和编码分开 | API-KB-022 | TC-KB-102 |
+| 失败 | 删除存下的套装装着的产品 | 409 `/errors/conflict` | `/errors/conflict`；API-KB-023；INV-KB-005 | TC-KB-126 |
+| 边界 | 同一款有多个规格 | 改名称、系列、类目、类型后各规格共用，颜色仍按店铺和编码分开 | API-KB-022 | TC-KB-102 |
 
 ##### S5 同步平台商品
 
@@ -417,6 +422,14 @@
 | --- | --- | --- | --- | --- |
 | 边界 | 店铺没有商品读取权限或已断开 | 不排这家店，不计入数量 | API-KB-025 | 无用例 |
 | 边界 | 店铺目录没被截断 | 删掉这家店本次没出现的旧对应记录 | 字段 product_listing.sku | 不测：代码仓测试 qa.test.ts 覆盖 |
+
+##### S6 确认套装
+
+| 类型 | 分支 | 结果 | 依据 | 测试 |
+| --- | --- | --- | --- | --- |
+| 边界 | 某家店给同一卖家 SKU 单独关联过产品 | 那家店仍按人工关联，其余店按套装 | API-KB-057 | TC-KB-126 |
+| 失败 | 组成里没有主产品 | 422 `/errors/validation` | `/errors/validation` | TC-KB-126 |
+| 并发 | 另一管理员刚改过这个套装 | 409 `/errors/conflict`，刷新后再改 | `/errors/conflict`；API-KB-057 | TC-KB-126 |
 
 ##### S7 核对建议
 
@@ -445,7 +458,7 @@
 
 #### 关联
 
-- **契约锚点**：API-KB-020；API-KB-021；API-KB-022；API-KB-023；API-KB-024；API-KB-025；API-KB-046；API-KB-047；API-VOC-001；ENT-Product；ENT-ProductListing；ENT-ProductSkuBinding
+- **契约锚点**：API-KB-020；API-KB-021；API-KB-022；API-KB-023；API-KB-024；API-KB-025；API-KB-046；API-KB-047；API-KB-055；API-KB-056；API-KB-057；API-VOC-001；ENT-Product；ENT-ProductBundle；ENT-ProductListing；ENT-ProductSkuBinding
 - **上游**：—
 - **下游**：FLOW-KB-QA、FLOW-KB-QA-REVIEW、FLOW-AI-DRAFT、FLOW-KB-CARD、FLOW-VOC
 - **守住的不变量**：INV-KB-005
@@ -2482,7 +2495,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | INV-KB-002 | 出稿与测试问答只引用解析完成、AI 可用开着且站点相符的资料 | RULE-KB-001；字段 knowledge_document.ai_enabled | TC-KB-012、TC-KB-013、TC-KB-026 |
 | INV-KB-003 | 资料记录删掉之前，它在检索服务里的条目已全部删除 | 迁移 ENT-KnowledgeDocument deleting→[*] | TC-KB-016 |
 | INV-KB-004 | 出稿与测试问答只引用已发布、有向量且站点相符的问答 | RULE-KB-004；迁移 ENT-KnowledgeQa published→archived | TC-KB-049、TC-KB-053 |
-| INV-KB-005 | 还有问答关联的产品不能删除 | API-KB-023 | TC-KB-044 |
+| INV-KB-005 | 还有问答关联、或存下的套装装着的产品不能删除 | API-KB-023 | TC-KB-044、TC-KB-126 |
 | INV-KB-006 | 问答的写操作只在版本号与当前一致时生效 | API-KB-016；API-KB-018 | TC-KB-048 |
 | INV-KB-007 | 经验卡的写操作只在版本号与当前一致时生效 | API-KB-032；API-KB-036；API-KB-037；竞态「两人同时改同一张经验卡」 | 无用例 |
 | INV-KB-008 | 经验卡每次内容变化都写一个版本，版本号从 1 起连续 | 字段 experience_card_version.version；API-KB-032；API-KB-036；迁移 ENT-LearningTask analyzing→published | 不测：代码仓 card-core.test.ts 覆盖 |
@@ -2614,10 +2627,13 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | 检索降级 | 两路资料检索都出错，改为不带资料出稿 | `draft.retrieval.degraded` | `ENT-Draft` |
 | 依据 | 模型声明用到的资料，显示在草稿下方，只给成员看，买家看不到 | `draft.citations` | `ENT-Draft` |
 | 资料不足 | 模型判定订单事实与资料片段都不足以回答买家的问题 | `draft.insufficient` | `ENT-Draft` |
-| 产品 | 商户的一个官方产品，物料编码与官方产品名称一一对应，可带别名 | `product` | `ENT-Product` |
+| 产品 | 商户的一款官方产品，下面可以有几个规格，每个规格可以有几个物料编码，可带别名 | `product` | `ENT-Product` |
+| 规格 | 同一款产品的不同样子，由按顺序的几个属性组成，如「黑色 · XL」；没有属性就是没有规格 | `product.attrs` | `ENT-Product` |
+| 主产品、配件 | 产品单卖时的类型。在套装里由套装定，同一款产品单卖是主产品、在套装里可以是配件 | `product.kind`、`product_bundle.items` | `ENT-Product`、`ENT-ProductBundle` |
+| 套装 | 一个卖家 SKU 里有几样东西，或同一样东西几件 | `product_bundle` | `ENT-ProductBundle` |
 | 产品档案 | 管理员给产品写的卖点、参数与不能说的话，出稿时照着说 | `product.points`、`params`、`dont_say` | `ENT-Product` |
 | 物料编码 | 商户内部给产品的唯一编码，填在平台商品的卖家 SKU 里 | `product.code` | `ENT-Product` |
-| 平台商品对应 | 平台商品的某个卖家 SKU 等于某个物料编码时，这件商品对应到该产品 | `product_listing` | `ENT-ProductListing` |
+| 平台商品对应 | 平台商品的某个卖家 SKU 认得出产品时，这件商品对应到该产品，套装对应到第一个主产品 | `product_listing` | `ENT-ProductListing` |
 | 问答 | 一条买家会问的问题及标准回复，按产品、阶段、站点组织，发布后才被出稿检索 | `knowledge_qa` | `ENT-KnowledgeQa` |
 | 问法 | 同一个问答的不同问法，检索按问法匹配买家的话 | `knowledge_qa.questions` | `ENT-KnowledgeQa` |
 | 问答候选 | AI 从资料整理出、还没审核的问答（状态待审核） | `knowledge_qa.status` | `ENT-KnowledgeQa` |
@@ -2968,13 +2984,17 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-TKT-002、REQ-OPS-003：从买家订单进入建工单时选中该单。关闭后清掉这次的预选，保留原有筛选或上层详情。切换会话或返回列表都不带入前一位买家的订单、售后或发票。加载中和会话已不可见时，也只保留列表原有筛选。重新从会话顶部建单只可关联当前买家可选的订单。没有订单时留空。
 - REQ-TEAM-003、REQ-OPS-003：从成员行进入分配店铺时预选该成员。关闭后保留列表原有筛选。从页头进入时先选择成员，忽略旧地址里上一次的预选。直接打开有效的分配链接时，等成员列表加载后再显示预选。关闭后再后退一次可回到来时的页面。
 - REQ-SHOP-011、REQ-OPS-003：取消预约远程协助时不新添字段错误。按下取消后按钮保持原位，一次即可关闭并回到原入口。正常离开联系字段仍提示格式问题。
-- REQ-KB-007：导入粘贴的 CSV 或 TSV，每行物料编码、官方产品名称、别名，按编码新增或更新
+- REQ-KB-007：导入粘贴的 CSV 或 TSV，每行物料编码、官方产品名称，可选别名、规格、系列、类型，按编码新增或更新
+- REQ-KB-007：认一个卖家 SKU 依次看本店人工关联、存下的套装、整串等于物料编码、拆开后每一段都是物料编码，都不是就进「要处理」
+- REQ-KB-007：拆的写法是 `编码*数量`，用 `;`、`+` 或空白隔开。能拆出来的套装读的时候现算，不存；短编码和人确认过的存一行，全商户共用
+- REQ-KB-007：自动拆出的套装按产品类型分主产品和配件。勾了「和别的主产品装在一起时算配件」的，旁边有别的主产品时算配件
+- REQ-KB-007：程序里不写任何商户的编码规则。整理 OBSBOT 产品库用 `scripts/product-catalog.ts`，只新增和修改，先预览、可还原
 - REQ-KB-007：管理员给产品填系列和类目，给店铺卖家 SKU 填颜色。重复导入、同步目录保留已有设置
-- REQ-KB-007：选产品时显示其系列，变更系列作用于同一产品的各色。不同颜色无需新建产品
-- REQ-KB-007：同店多个卖家 SKU 可归到同一个已有产品。人工关联优先，未确认的按物料编码自动对应
+- REQ-KB-007：选产品时显示其系列，变更系列作用于同一产品的各规格。不同颜色、尺码无需新建产品
+- REQ-KB-007：同店多个卖家 SKU 可归到同一个已有产品。人工关联优先，未确认的按套装和物料编码自动对应
 - REQ-KB-007：卖家 SKU 和物料编码去首尾空白、不分大小写。不同店铺独立处理，目录刷新保留人工关联
 - REQ-KB-007：目录或近期订单里出现过的卖家 SKU 可以按店查看，建议只供管理员核对，确认才生效
-- REQ-KB-007：只有管理员能改产品清单，组长可读；还有问答关联的产品不能删
+- REQ-KB-007：只有管理员能改产品清单，组长、员工可读；还有问答关联、或存下的套装装着的产品不能删
 - REQ-KB-008：问答默认版含 1–10 个问法和一条回复。额外版本各有独立的 0–10 个问法与一条回复。产品、阶段、适用站点和标签由各版共用
 - REQ-KB-008：编辑带版本号，版本不一致时拒绝；改了问法会重新生成检索向量
 - REQ-KB-009：同一份资料重新整理时，先删掉它尚未审核的候选再生成
@@ -3251,8 +3271,9 @@ flowchart LR
 | `ENT-KnowledgeDocument` | 资料 | 处理状态、AI 可用、适用站点、原文件 |
 | `ENT-KnowledgePart` | 检索条目 | 资料在检索服务里的一份副本 |
 | `ENT-KnowledgeChunk` | 分块 | 检索服务切出的文字，供「解析内容」与检索明细 |
-| `ENT-Product` | 产品 | 物料编码在商户内唯一，另有官方名称、别名、可选系列与可选类目，以及卖点、参数与不能说的话 |
+| `ENT-Product` | 产品 | 一款产品一行，它的其余规格和编码各一行、指到这一行；带别名、系列、类型和产品资料 |
 | `ENT-ProductListing` | 平台商品对应 | 店铺 × 平台商品 × 卖家 SKU，指向人工关联或按物料编码对应的产品 |
+| `ENT-ProductBundle` | 套装 | 每个商户、规范化卖家 SKU 最多一条，记名称、状态（自动识别、待确认、已确认）和组成（规格行、数量、主产品或配件）。只存拆不出来的和人确认过的 |
 | `ENT-ProductSkuBinding` | 手工关联 | 每个商户、店铺和规范化卖家 SKU 最多一条，记录产品、可选颜色与更新时间。删除店铺或产品时移除 |
 | `ENT-KnowledgeQa` | 问答 | 问法、回复、其他语言问法与回复（客服补的带作者与审核状态）、产品、阶段、站点、状态、检索向量 |
 | `ENT-DraftReview` | 草稿对比 | 每份草稿最多一条：人工回复、修改分类、一致性、理由与证据 |
@@ -4369,14 +4390,17 @@ erDiagram
 | `API-KB-026` | `POST /api/v1/knowledge/qa/{id}/archive` | REQ-KB-008 | `{ version }` | 200 `{ qa }`，已发布转已下架，不再参与检索；审计 `EVT:knowledge_qa_archived` | 409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`） | 按版本号守卫 |
 | `API-KB-027` | `POST /api/v1/knowledge/qa/{id}/restore` | REQ-KB-008 | `{ version }` | 200 `{ qa }`，已下架转已发布；审计 `EVT:knowledge_qa_restored` | 409 `/errors/conflict`（`code: version_conflict` 或 `invalid_state`） | 按版本号守卫 |
 | `API-KB-028` | `POST /api/v1/knowledge/documents/{id}/qa-extract` | REQ-KB-009 | — | 202 `{ document }`（整理中），排 `knowledge.qa_extract`；审计 `EVT:knowledge_qa_extract` | 409 `/errors/conflict`（`code: not_ready` 资料没解析完；`extract_running` 正在整理） | 状态守卫；整理中超过 30 分钟可重新发起 |
-| `API-KB-020` | `GET /api/v1/products` | REQ-KB-007、REQ-KB-018 | `?q=`（编码、名称、别名包含匹配，不分大小写） | `{ items[{ id, code, name, aliases[], series, category, listingCount, points[], params[], dontSay[], createdAt, updatedAt }], total, limit }`，按编码排序；全部成员可读 | — | no-store |
-| `API-KB-021` | `POST /api/v1/products/import` | REQ-KB-007 | `{ text }`（每行 `编码,名称[,别名;别名]`，制表符分隔也可，≤ 20 万字符） | 200 `{ created, updated, skipped, errors[{ line, message }] }`；有新增或更新时排 `product.listing_sync`；审计 `EVT:products_imported` | 409 `/errors/not-allowed`（`code: too_many_rows` 超过 2,000 行；`product_limit` 超过 5,000 个） | 按编码新增或更新，重复导入结果相同 |
-| `API-KB-022` | `PATCH /api/v1/products/{id}` | REQ-KB-007、REQ-KB-018 | `{ name?, aliases?, series?, category?, points?[{ text, src? }], params?[{ k, v }], dontSay?[{ bad, fix }] }`（编码不能改，别名 ≤ 20 个；档案三栏整组替换，上限见 §9 知识库） | 200 `{ product }`；审计 `EVT:product_updated` | — | 幂等 |
-| `API-KB-023` | `DELETE /api/v1/products/{id}` | REQ-KB-007 | — | 204；去掉关联并按物料编码重算；审计 `EVT:product_deleted` | 409 `/errors/conflict`（`code: product_in_use`，还有问答关联） | 不幂等：再删已删除的产品返回 404 `/errors/not-found` |
+| `API-KB-020` | `GET /api/v1/products` | REQ-KB-007、REQ-KB-018 | `?q=`（编码、名称、别名包含匹配，不分大小写） | `{ items[{ id, code, name, aliases[], series, category, listingCount, points[], params[], dontSay[], createdAt, updatedAt }], total, limit }`，按编码排序，一款一条，`codes[]` 是它的全部编码；全部成员可读 | — | no-store |
+| `API-KB-021` | `POST /api/v1/products/import` | REQ-KB-007 | `{ text }`（每行 `编码,名称[,别名;别名[,规格[,系列[,类型]]]]`，规格写成 `颜色:黑色;尺码:XL`，类型是主产品或配件，制表符分隔也可，≤ 20 万字符） | 200 `{ created, updated, skipped, errors[{ line, message }] }`；有新增或更新时排 `product.listing_sync`；审计 `EVT:products_imported` | 409 `/errors/not-allowed`（`code: too_many_rows` 超过 2,000 行；`product_limit` 超过 5,000 个） | 按编码新增或更新，重复导入结果相同 |
+| `API-KB-022` | `PATCH /api/v1/products/{id}` | REQ-KB-007、REQ-KB-018 | `{ name?, aliases?, series?, category?, kind?: main\|accessory, accessoryInBundle?, points?[{ text, src? }], params?[{ k, v }], dontSay?[{ bad, fix }] }`（编码不能改，别名 ≤ 20 个；档案三栏整组替换，上限见 §9 知识库） | 200 `{ product }`；审计 `EVT:product_updated` | — | 幂等 |
+| `API-KB-023` | `DELETE /api/v1/products/{id}` | REQ-KB-007 | — | 204；连同它的各规格一起删，去掉关联并重算；审计 `EVT:product_deleted` | 409 `/errors/conflict`（`code: product_in_use`，还有问答关联或存下的套装装着） | 不幂等：再删已删除的产品返回 404 `/errors/not-found` |
 | `API-KB-024` | `GET /api/v1/products/unmapped` | REQ-KB-007 | — | `{ shops[{ shop, items[{ externalProductId, sku, name? }] }], total }`，按店分组，最多 500 条 | — | no-store |
 | `API-KB-025` | `POST /api/v1/products/listings/sync` | REQ-KB-007 | — | 202 `{ queuedShops }`，对已连接且有商品读取权限的店排 `product.listing_sync` | — | 任务单例，重复调用合并 |
 | `API-KB-046` | `GET /api/v1/products/sku-bindings` | REQ-KB-007 | 店铺、关键词、状态、偏移与条数 | 200 当前页、店铺、匹配总数和建议，区分已保存与建议颜色 | 422 筛选无效 | no-store |
 | `API-KB-047` | `PUT /api/v1/products/sku-bindings` | REQ-KB-007 | 1 至 100 组产品与颜色选择，产品为空时解除 | 200 改动数，写审计 | 422 未知、越界或重复，409 关联已变 | 重复保存不重复写 |
+| `API-KB-055` | `GET /api/v1/products/library` | REQ-KB-007 | `kind=main\|accessory`、`q`（系列、名称、别名、规格、编码包含匹配）、`offset`，一次 50 款 | `{ items[{ id, name, series, kind, variants[{ id, attrs[], codes[], links{ shopee, tiktok }, orders, bundled }] }], total, hasSeries, counts{ main, accessory, bundles, todo } }`；订单是近 90 天有效订单，`bundled` 是其中套装里的；组长、员工只数负责店铺 | 422 筛选无效 | no-store |
+| `API-KB-056` | `GET /api/v1/products/bundles` | REQ-KB-007 | `filter=todo\|all`、`q`（卖家 SKU、套装名、产品名）、`offset`，一次 50 个 | `{ items[{ sku, name, state: auto\|pending\|confirmed\|unknown, items[], note, links, orders, updatedAt }], total, counts }`；只列查看人的店里出现过的和已确认的 | 422 筛选无效 | no-store |
+| `API-KB-057` | `PUT /api/v1/products/bundles` | REQ-KB-007 | `{ sku, name, items[{ productId, qty, role }], expected }`，至少一个主产品，`expected` 是读到的更新时间 | 200 改动后的套装，状态记已确认，重算各店对应；写审计 | 422 `/errors/validation`；409 `/errors/conflict`（`code: bundle_stale`） | 用旧值重试返回 409 |
 | `API-VOC-001` | `GET /api/v1/voc` | REQ-OPS-002 | 完整周数或日期范围、市场和产品筛选（`productIds` 逗号分隔，最多 100 个；单个 `productId` 照认） | 200 汇总、使用场景、售前顾虑、未识别原因、突增、问题率前 5、问题结构与分母说明 | 403 员工无权访问 | no-store |
 | `API-VOC-002` | `GET /api/v1/voc/clusters` | REQ-OPS-002 | 同 `API-VOC-001` 的筛选 | 200 「其他」段数与聚类建议，每组带建议名、段数、总结样例和段编号 | 403 员工无权访问 | no-store |
 | `API-VOC-003` | `PUT /api/v1/voc/teams` | REQ-OPS-002 | `{ categoryId, team }`，team 取 product、market、ops 或 cs | 200 改后的类别与归属团队 | 403 不是管理员，404 类别不存在 | 幂等 |
@@ -4436,7 +4460,7 @@ erDiagram
 | `API-KB-051` | `POST /api/v1/knowledge/qa/{id}/variants/compare` | REQ-KB-017 | `{ lang, text }`（1..2,000 字） | 200 `{ consistent, diffs[], back }`：和主回复意思是否一致、对不上的地方、回译成的中文；不保存，不计出稿用量 | 404 `/errors/not-found`；422 `/errors/validation`；502 `/errors/ai-unavailable` | 不幂等 |
 | `API-KB-052` | `PUT /api/v1/knowledge/qa/{id}/variants/{lang}` | REQ-KB-017 | `{ text, questions?[0..10], note? }`（`note` 是交组长时的说明，≤ 200 字） | 200 `{ qa }`：服务端重新比对，一致时这一版生效、标还没人看过，不一致时等组长审核；问法改了重算向量；审计 `EVT:knowledge_qa_variant_submitted` | 409 `/errors/conflict`（`code: not_yours`，这一版是组长或管理员写的，或同事补的这一版已生效）；422 `/errors/validation`（语言不是本人负责店铺站点的、不一致却没写说明）；502 `/errors/ai-unavailable` | 同内容重复提交结果相同 |
 | `API-KB-053` | `POST /api/v1/knowledge/qa/{id}/variants/{lang}/review` | REQ-KB-017 | `{ action: seen\|approve\|return\|withdraw, reason? }`（退回必须带原因，≤ 200 字） | 200 `{ qa }`：看过没问题标已看，通过转生效并标已看，退回转已退回并写原因，撤回删掉客服补的这一版；审计 `EVT:knowledge_qa_variant_<action>` | 409 `/errors/conflict`（`code: invalid_state`，这一版的状态不允许这个动作）；422 `/errors/validation` | 状态守卫 |
-| `API-KB-054` | `GET /api/v1/products/{id}` | REQ-KB-018 | — | `{ product, qa[{ id, question }], listings[{ shopId, shopName, platform, market, sku, externalProductId, title, price, onSale, syncedAt }] }`：档案四栏（常见问题是关联它的已发布问答）与商品明细；管理员看全部店铺，组长、员工只列负责店铺的商品 | 404 `/errors/not-found` | no-store |
+| `API-KB-054` | `GET /api/v1/products/{id}` | REQ-KB-018 | — | `{ product, variants[], bundles[], qa[{ id, question }], listings[{ variantId, shopId, shopName, platform, market, sku, externalProductId, title, price, onSale, syncedAt }] }`：档案四栏（常见问题是关联它的已发布问答）与商品明细；管理员看全部店铺，组长、员工只列负责店铺的商品 | 404 `/errors/not-found` | no-store |
 
 问答视图（`API-KB-013` 至 `API-KB-019`、`API-KB-026`、`API-KB-027` 共用）：
 
@@ -4448,7 +4472,7 @@ erDiagram
 - 客服补的版本另带 `by`、`byName`、`at`、`status: live\|review\|returned`、`seen`、`diffs[]`、`back`、`note`、`returnReason`，规则见 RULE-KB-011
 - 这些元数据由 `API-KB-052`、`API-KB-053` 写，`API-KB-014`、`API-KB-016` 请求里带了也忽略；只有 `live` 的版本参与检索与出稿
 - `embedded` 为 false 的已发布问答检索不到，由 `knowledge.qa_embed` 在 5 分钟内补上向量
-- 产品读接口 `API-KB-020`、`API-KB-054` 全部成员可读，`API-KB-024` 要求 `knowledge.manage`，店铺关联查询与所有写接口要求 `products.manage`
+- 产品读接口 `API-KB-020`、`API-KB-054`、`API-KB-055`、`API-KB-056` 全部成员可读，`API-KB-024` 要求 `knowledge.manage`，店铺关联查询与所有写接口要求 `products.manage`
 
 经验卡视图（`API-KB-029` 至 `API-KB-037`、`API-KB-049` 共用）：
 
@@ -4782,6 +4806,12 @@ Agent 运行视图（`API-KB-039`）：
 
 - **API-KB-021** 现有产品清单导入仍检查单次行数和产品总数。
   - 错误：403 /errors/forbidden、409 /errors/not-allowed、422 /errors/validation
+- **API-KB-055** 产品库，按类型分页列产品和它的规格。
+  - 错误：422 /errors/validation
+- **API-KB-056** 套装列表，缺省只列要处理的。
+  - 错误：422 /errors/validation
+- **API-KB-057** 确认一个套装的组成，全部店铺生效，本店人工关联仍优先。
+  - 错误：403 /errors/forbidden、422 /errors/validation、409 /errors/conflict
 - API-KB-020、API-KB-022 在产品上读写系列 `series` 和类目 `category`，各限 60 字。类目描述产品类型，与系列分开
 - 已有表只增加可空文本列，旧行留空。系列与类目跟随产品，颜色 `color` 跟随人工关联，最多 40 字
 - 不传字段保留原值，明确传空才清除。产品改绑不沿用旧颜色，解除关联一并移除其颜色
@@ -4813,6 +4843,7 @@ Agent 运行视图（`API-KB-039`）：
   - 公开页面只展示允许分享的字段与遮蔽后的原话，不输出整段会话、场景证据、需求摘要或内部地址
   - 错误：403 /errors/forbidden、422 /errors/validation
 
+- 产品编号可以是规格那一行的：接口读到时换成它的产品，旧的问答关联、经验卡、买家之声纠错和链接照常可用
 - API-KB-046 从本商户目录、最近 270 天订单和已有人工关联取候选。按店铺和卖家 SKU 合并。只返回商品信息和数量，不返回订单号、买家资料或会话。
 - 查询可按店铺、关键词、关联状态翻页，每页最多 100 行。无匹配和多解留空。唯一名称、别名或编码线索可推荐，不自动保存。
 - API-KB-047 只接受本商户已有的店铺、卖家 SKU 和产品。提交包含上次读取的人工关联目标，过期时整批拒绝。解除只移除手工关系。
@@ -4877,6 +4908,7 @@ Agent 运行视图（`API-KB-039`）：
 - **API-VOC-027**、**API-VOC-028** 拆开看的平时按本期周数折算；影响的金额带参考汇率日期 `fxAsOf`
 - **API-VOC-029** 至 **API-VOC-033** 组长只看 `shop_ids` 与负责店铺有交集的事项，范围外的一律 404；状态机见 §11.22 买家之声事项，所有流转写审计 `voc_item_*`
 - 概览、原话、问题表、分页、周简报各接口的产品筛选认 `productIds`（逗号分隔）与旧的 `productId`，两个都给时以 `productId` 为准；页面地址写 `?product=<id>,<id>`。专题与突增专题仍绑定一个产品
+- 套装会话算到套装的第一个主产品，套装订单在里面每个主产品上各算一次，配件单卖才算。选了几款产品时，分母是含其中任一款的订单数，一单只算一次。分子和分母用同一套认法
 - **API-VOC-030** 事项的数字按最近一个完整周、全部店铺口径定格；need、feature、concern、scene、rival、stage、once（一次解决）按近 4 周
 - `API-NAV-001` 给组长与管理员另带 `vocSpikes`，是待认领的确认突增事项数，组长只算和负责店铺有交集的
 - 推送任务调质检的 `addFocusSamples` 把确认突增的会话段交质检加抽，每商户每周最多 20 段，超出的跳过
@@ -5360,13 +5392,21 @@ Agent 运行视图（`API-KB-039`）：
 | 已发布问答数 | `publishedQaCount` | —（按 `knowledge_qa` 统计） | int | 是 | 由这份资料整理出、现在已发布的问答数；大于 0 时提示管理员可关掉资料的 AI 可用 | 条 | — |
 | 物料编码 | `code` | `product.code` | text | 是 | 1..64 字，商户内唯一，创建后不能改；比较卖家 SKU 时去空白、不分大小写 | — | — |
 | 官方产品名称 | `name` | `product.name` | text | 是 | 1..200 字 | — | — |
+| 所属产品 | — | `product.parent_id` | uuid | 否 | 为空是产品本身；其余规格和编码各一行，指到产品那一行 | — | — |
+| 规格 | `attrs` | `product.attrs` | jsonb | 是 | `[{ name, value }]`，默认 `[]`，按顺序；同一产品里规格相同的几行是同一规格的几个编码 | — | — |
+| 类型 | `kind` | `product.kind` | enum | 是 | `main`（默认）/ `accessory`，单卖时的类型 | — | — |
+| 套装里算配件 | `accessoryInBundle` | `product.accessory_in_bundle` | boolean | 是 | 默认 false；只影响自动拆出的套装 | — | — |
+| 旧编码 | — | `product.code_hidden` | boolean | 是 | 默认 false；true 时只用来认历史订单，不列出 | — | — |
+| 先后 | — | `product.sort` | int | 是 | 产品库与产品筛选里的先后，小的在前 | — | — |
+| 套装状态 | `state` | `product_bundle.state` | enum | 是 | `auto` / `pending` / `confirmed`；整理脚本不改 `confirmed` 的 | — | — |
+| 套装组成 | `items` | `product_bundle.items` | jsonb | 是 | `[{ productId, qty, role }]`，`productId` 指到规格那一行 | — | — |
 | 产品别名 | `aliases` | `product.aliases` | text[] | 是 | 默认空；≤ 20 个，每个 ≤ 100 字，不重复；识别买家文字里提到的产品时用 | — | — |
 | 卖点 | `points` | `product.points` | jsonb | 是 | `[{ text, src }]`，默认 `[]`；≤ 10 条，每条 1..200 字，出处 `src` 选填、≤ 100 字 | — | — |
 | 参数 | `params` | `product.params` | jsonb | 是 | `[{ k, v }]`，默认 `[]`；≤ 30 条，参数名 1..50 字且不重复，值 1..200 字 | — | — |
 | 不能说的话 | `dontSay` | `product.dont_say` | jsonb | 是 | `[{ bad, fix }]`，默认 `[]`；≤ 20 条，不能说的话与应该怎么说各 1..200 字 | — | — |
 | 平台商品 ID | `externalProductId` | `product_listing.external_product_id` | text | 是 | 平台的商品 ID；`(shop_id, external_product_id, sku)` 唯一 | — | — |
 | 卖家 SKU | `sku` | `product_listing.sku` | text | 是 | 平台商品某个规格的卖家 SKU 原文 | — | — |
-| 对应产品 | — | `product_listing.product_id` | uuid | 否 | 卖家 SKU 对上某个物料编码时写入；对不上、或产品被删时为空 | — | — |
+| 对应产品 | — | `product_listing.product_id` | uuid | 否 | 卖家 SKU 认得出产品时写入，套装写第一个主产品；认不出、或产品被删时为空 | — | — |
 | 问法 | `questions` | `knowledge_qa.questions` | text[] | 是 | 1..10 个，每个 1..200 字，不重复；多个问法用「；」连起来算检索向量 | — | — |
 | 回复 | `answer` | `knowledge_qa.answer` | text | 是 | 1..2,000 字 | — | — |
 | 其他语言回复 | `answerVariants` | `knowledge_qa.answer_variants` | jsonb | 是 | `[{ lang, text }]`，默认 `[]`；`lang` 取马来语 `ms`、英语 `en`、泰语 `th`、越南语 `vi`、印尼语 `id`、菲律宾语 `tl`、中文 `zh`；每种语言最多一版，每版 1..2,000 字 | — | — |
@@ -5563,10 +5603,10 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-KB-050` | ✓ | 本人 | 本人 | 员工只加自己的，组长加自己的或全组，管理员加全商户或自己的；改删只限自己加的，管理员能改删全部（RULE-KB-012） |
 | `API-KB-001`、`API-KB-002`、`API-KB-003`、`API-KB-004`、`API-KB-005`、`API-KB-006`、`API-KB-007`、`API-KB-008`、`API-KB-009`、`API-KB-010`、`API-KB-011`、`API-KB-012` | ✓ | ✓ | — | `knowledge.manage`；资料全商户共享，组长可管理全部资料；测试问答的店铺下拉只列本人可见的店铺 |
 | `API-KB-013`、`API-KB-014`、`API-KB-015`、`API-KB-016`、`API-KB-017`、`API-KB-018`、`API-KB-019`、`API-KB-026`、`API-KB-027`、`API-KB-028`、`API-KB-024`、`API-KB-053` | ✓ | ✓ | — | `knowledge.manage`；问答与产品清单全商户共享，组长可录入、审核与发布问答，审核客服补的语言版本 |
-| `API-KB-020`、`API-KB-054` | ✓ | 范围 | 范围 | 产品档案全部成员只读；组长、员工的商品明细只列负责店铺 |
+| `API-KB-020`、`API-KB-054`、`API-KB-055`、`API-KB-056` | ✓ | 范围 | 范围 | 产品库全部成员只读；组长、员工的商品明细、链接数和订单数只算负责店铺 |
 | `API-KB-051` | ✓ | ✓ | 范围 | AI 比对语言版本；员工只能比对本人负责店铺站点的语言 |
 | `API-KB-052` | — | — | 范围 | 员工补本人负责店铺站点的语言版本（RULE-KB-011）；管理员、组长用 `API-KB-016` 直接改 |
-| `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047` | ✓ | — | — | `products.manage`，只给管理员 |
+| `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047`、`API-KB-057` | ✓ | — | — | `products.manage`，只给管理员 |
 | `API-VOC-001`、`API-VOC-020`、`API-VOC-023`、`API-VOC-024`、`API-VOC-025` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺；月报列表全商户共用，内容按查看人范围算 |
 | `API-VOC-036`、`API-VOC-038`、`API-VOC-039` | ✓ | ✓ | — | 同 `API-VOC-001`；提问每人每天 50 次、每商户 300 次 |
 | `API-VOC-040`、`API-VOC-041`、`API-VOC-042` | ✓ | 范围 | — | `dashboard.view`，组长只算负责店铺 |
@@ -7386,7 +7426,9 @@ sequenceDiagram
 - 产品页签：清单列物料编码、官方名称、别名与对应的平台商品数，可按编码、名称、别名搜索；管理员有「导入产品」主按钮与「同步平台商品」，行上可改名称别名、删除
 - 产品页签（续）：组长看不到这些按钮，顶部提示「产品清单由管理员导入和维护，组长可以查看」；被问答关联的产品删除时提示先在问答里去掉
 - 产品导入弹窗：粘贴 CSV 或 TSV，写明格式与表头会跳过；导入后显示新增、更新、跳过与逐行错误
-- 产品档案：点产品打开详情，四栏是卖点、参数、不能说的话与应该怎么说、常见问题（API-KB-054）
+- 产品页签分主产品、套装、配件三个视图（`ptab=bundles \| accessory`，搜索 `pq`），没有配件时不出「配件」。主产品按系列分组，商户没填过系列就不分组；一款超过 6 个规格先收起；不同规格各一行，写编码、各平台链接数和近 90 天订单
+- 套装视图缺省列「要处理」：待确认的点「确认」，认不出的填组成，或按店单独关联
+- 产品侧栏：点产品从右侧打开，先选规格看编码、订单、链接和包含它的套装，下面是产品资料，四栏是卖点、参数、不能说的话与应该怎么说、常见问题（API-KB-054）
 - 产品档案（续）：常见问题列关联这个产品的已发布问答；管理员在产品编辑弹窗里改前三栏，组长、员工只读
 - 商品明细：详情下方按平台、店铺、站点列卖家 SKU、价格、在售与最近同步时间；组长、员工只看负责店铺的
 - 未对应的平台商品：按店铺分组列出卖家 SKU 不在清单里的商品，没填 SKU 的显示「（没有填）」；没有时写「没有未对应的平台商品」
@@ -7597,7 +7639,7 @@ sequenceDiagram
 
 - 页面有本周、市场、产品、售后、跟进五页，地址写 `?view=`，没写时进本周；页签右边是分享、「报告与分享」和「规则与推送」
 - 页头是标题、时段与样本一行事实和提问框，时段与筛选在页签下面一行
-- 筛选有店铺、产品和类别，切页保留；产品可多选、可搜索、按系列分组，点系列名等于全选或清掉这个系列。团队只在本周、跟进两页有，筛的是事项
+- 筛选有店铺、产品和类别，切页保留；产品可多选，按名称、系列、编码搜，有系列时按系列分组，点系列名等于全选或清掉这个系列，配件要打开「列出配件」才列。一次画 100 个，更多的靠搜索。团队只在本周、跟进两页有，筛的是事项
 - 手机宽度下筛选收进一个「筛选」按钮，按钮上写改了几项，点开从底部弹出
 - 本周视图固定看一个整周，地址写 `?week=<周一>`，可翻到已出过结论的周
 - 本周首屏是这周结论和「三个团队各先做这一件」三张卡，结论每条要点带编号，点了到它依据的数字或原话
@@ -9988,6 +10030,8 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 迁移 0035（`drizzle/0035_member_guide.sql`）新建 `member_guide` 表，并给上线时已有的每个成员身份插一行 `view = closed`，让老员工不被自动弹出新手指南。旧版代码不读这张表，可回退：删表即可。
 
 迁移 0040（`drizzle/0040_guide_roles.sql`）给 `member_guide` 加 `lead_view`、`lead_completed_at`、`admin_view`、`admin_completed_at` 四列，并把当时的组长、管理员在各自清单上记为已关闭（没有行的补一行）。只加列，旧版代码照常读写员工的列，回滚只切镜像。
+
+迁移 0043（`drizzle/0043_damp_lily_hollister.sql`）新建 `product_bundle`，给 `product` 加 `parent_id`、`attrs`、`kind`、`accessory_in_bundle`、`code_hidden`、`sort` 六列，都有默认值或可空。旧版代码照常读写，回滚只切镜像。跑过整理脚本后再回滚镜像，先用脚本的 `--restore` 还原，否则旧版会把各规格当成同名的几款产品。
 
 迁移 0038（`drizzle/0038_assistant.sql`）只新建 `assistant_chat`、`assistant_message`、`assistant_attachment`、`assistant_usage` 四张表，无回填，向后兼容，可回退：删表即可，`DATA_DIR/assistant/` 下的附件文件另行删除。
 

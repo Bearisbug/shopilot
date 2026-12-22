@@ -19,6 +19,7 @@ import { impactLiteOf, impactOf, loadImpactData } from "./impact";
 import { segmentSignals, vocInsights } from "./insights";
 import { plainQuoteRefs } from "./quotes";
 import { rateOf, type DayCounts } from "./rates";
+import { productRoots, rootOf } from "@/server/products/family";
 import { aggregate, loadSegments, loadSpan, marketLabel, productRefs, shippedDaily, shippedOfProducts, skuIndex, spikes, type Labeled, type Shipped, type VocScope } from "./service";
 import { categoryTeams, teamOf } from "./teams";
 
@@ -115,7 +116,8 @@ export async function runAsk(scope: VocScope, intent: VocAskIntent, now = new Da
 async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promise<AskResult> {
   const metric = intent.metric!;
   const group = intent.group ?? "none";
-  const f = intent.filters;
+  const roots = await productRoots(scope0.merchantId);
+  const f = { ...intent.filters, productIds: [...new Set(intent.filters.productIds.map((id) => rootOf(roots, id)))] };
   const scope: VocScope = f.shopIds.length ? { ...scope0, shopIds: scope0.shopIds === null ? f.shopIds : f.shopIds.filter((id) => scope0.shopIds!.includes(id)) } : scope0;
   const range = rangeOfIntent(scope.tz, intent.period, now);
   const span = loadSpan(range, scope.tz);

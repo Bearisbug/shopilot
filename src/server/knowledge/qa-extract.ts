@@ -99,9 +99,9 @@ export async function extractQa(data: Record<string, unknown>): Promise<void> {
   if (!doc || doc.status !== "ready" || doc.qaExtractStatus !== "running") return;
   try {
     const chunks = await db().select({ text: schema.knowledgeChunk.text }).from(schema.knowledgeChunk).where(eq(schema.knowledgeChunk.documentId, doc.id)).orderBy(asc(schema.knowledgeChunk.no));
-    const products = await db().select({ id: schema.product.id, code: schema.product.code, name: schema.product.name, aliases: schema.product.aliases }).from(schema.product).where(eq(schema.product.merchantId, doc.merchantId));
-    const codeToId = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.id]));
-    const productList = products.map((p) => ({ code: p.code, name: p.name, aliases: p.aliases }));
+    const products = await db().select({ id: schema.product.id, code: schema.product.code, name: schema.product.name, aliases: schema.product.aliases, parentId: schema.product.parentId }).from(schema.product).where(eq(schema.product.merchantId, doc.merchantId));
+    const codeToId = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.parentId ?? p.id]));
+    const productList = products.filter((p) => !p.parentId).map((p) => ({ code: p.code, name: p.name, aliases: p.aliases }));
 
     const candidates: Candidate[] = [];
     for (const text of batchChunks(chunks.map((c) => c.text))) {

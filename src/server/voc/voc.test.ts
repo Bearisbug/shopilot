@@ -67,10 +67,7 @@ describe("周切分（商户时区，周一开始）", () => {
 
 describe("按订单商品认产品与每千单", () => {
   const idx = {
-    byCode: new Map([
-      ["SKU-A", "pA"],
-      ["SKU-B", "pB"],
-    ]),
+    ofSku: (sku: string) => ({ "SKU-A": ["pA"], "SKU-B": ["pB"] })[sku],
     byListing: new Map([
       [listingKey("shop1", "L-1"), "pC"],
       [listingKey("shop1", "L-2"), "pA"],

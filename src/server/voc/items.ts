@@ -34,6 +34,7 @@ import { db, schema, type Executor } from "@/server/db/client";
 import { conflict, forbidden, notFound, validation } from "@/server/http/problem";
 import { dayIn, plusDays } from "./date-period";
 import { buildEngine, quoteRefs, weekRange, type Engine } from "./issues";
+import { keyAliases, productRoots } from "@/server/products/family";
 import { vocScope, type Labeled, type VocScope } from "./service";
 
 const I = schema.vocItem;
@@ -110,9 +111,12 @@ const sortItems = (a: VocItem, b: VocItem) =>
   (b.impact?.amount.cny ?? -1) - (a.impact?.amount.cny ?? -1) ||
   b.updatedAt.localeCompare(a.updatedAt);
 
+/** 键对得上的事项（含产品合并前按规格行建的） */
+const sameKey = async (merchantId: string, key: string, ex: Executor = db()) => inArray(I.key, keyAliases(await productRoots(merchantId, ex), key));
+
 /** 这个键最近的一件：未关闭的优先，其次最近更新的；范围外为 null */
 export async function itemForKey(scope: VocScope, key: string, viewer: Viewer | null = null): Promise<VocItem | null> {
-  const rows = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), eq(I.key, key))).orderBy(desc(I.updatedAt));
+  const rows = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), await sameKey(scope.merchantId, key))).orderBy(desc(I.updatedAt));
   const r = rows.filter((x) => visibleTo(scope, x.shopIds)).sort((a, b) => Number(OPEN.includes(b.status)) - Number(OPEN.includes(a.status)))[0];
   if (!r) return null;
   return toItem(r, await memberNames([r.assigneeId]), viewer);
@@ -279,7 +283,7 @@ async function previousOf(tx: Executor, merchantId: string, key: string): Promis
   const [p] = await tx
     .select({ id: I.id })
     .from(I)
-    .where(and(eq(I.merchantId, merchantId), eq(I.key, key), inArray(I.status, ["resolved", "reviewed"])))
+    .where(and(eq(I.merchantId, merchantId), await sameKey(merchantId, key, tx), inArray(I.status, ["resolved", "reviewed"])))
     .orderBy(desc(I.updatedAt))
     .limit(1);
   return p?.id ?? null;
@@ -291,9 +295,10 @@ async function previousOf(tx: Executor, merchantId: string, key: string): Promis
  */
 export async function syncItems(merchantId: string, monday: string, candidates: Candidate[], now = new Date()): Promise<ItemRow[]> {
   const notifyList: ItemRow[] = [];
+  const roots = await productRoots(merchantId);
   for (const c of candidates) {
     await db().transaction(async (tx) => {
-      const [open] = await tx.select().from(I).where(and(eq(I.merchantId, merchantId), eq(I.key, c.key), inArray(I.status, OPEN))).limit(1);
+      const [open] = await tx.select().from(I).where(and(eq(I.merchantId, merchantId), inArray(I.key, keyAliases(roots, c.key)), inArray(I.status, OPEN))).limit(1);
       const text = `${monday} 那周：${figure(c.measure)}`;
       if (!open) {
         const r = await insertItem(tx, merchantId, c, monday, null, await previousOf(tx, merchantId, c.key));
@@ -588,7 +593,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
       event = { type: "dismissed", text: `不处理：${VOC_DISMISS_LABEL[body.reason]}${body.note ? `，${body.note}` : ""}` };
       break;
     case "reopen": {
-      const [other] = await db().select({ id: I.id }).from(I).where(and(eq(I.merchantId, scope.merchantId), eq(I.key, r.key), inArray(I.status, OPEN))).limit(1);
+      const [other] = await db().select({ id: I.id }).from(I).where(and(eq(I.merchantId, scope.merchantId), await sameKey(scope.merchantId, r.key), inArray(I.status, OPEN))).limit(1);
       if (other) throw conflict("同一个问题已经有一件未关闭的事项，请在那一件里跟进。", { itemId: other.id }, "voc_item_state");
       Object.assign(set, { status: "doing", assigneeId: r.assigneeId ?? me });
       event = { type: "reopened", text: `${ctx.user.name} 重新打开` };
@@ -633,7 +638,7 @@ export async function addVocItemNote(ctx: MemberContext, id: string, body: z.inf
 export async function createVocItem(ctx: MemberContext, body: z.infer<typeof vocItemCreate>, now = new Date()): Promise<{ item: VocItemDetail; created: boolean }> {
   const scope = vocScope(ctx);
   const viewer = { id: ctx.membership.id, role: ctx.membership.role };
-  const [open] = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), eq(I.key, body.key), inArray(I.status, OPEN))).limit(1);
+  const [open] = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), await sameKey(scope.merchantId, body.key), inArray(I.status, OPEN))).limit(1);
   if (open) {
     if (!visibleTo(scope, open.shopIds)) throw notFound("这件事不存在，或不在你负责的店铺范围里。");
     return { item: await detail(open, viewer), created: false };
@@ -665,7 +670,7 @@ export async function createVocItem(ctx: MemberContext, body: z.infer<typeof voc
 
 /** 事项记录里记一条「出专题」「分享」（突增专题、分享那边调） */
 export async function noteItemEvent(merchantId: string, key: string, type: "report" | "shared", by: string | null, text: string, reportId?: string): Promise<void> {
-  const [open] = await db().select().from(I).where(and(eq(I.merchantId, merchantId), eq(I.key, key), inArray(I.status, OPEN))).limit(1);
+  const [open] = await db().select().from(I).where(and(eq(I.merchantId, merchantId), await sameKey(merchantId, key), inArray(I.status, OPEN))).limit(1);
   if (!open) return;
   await db().transaction(async (tx) => {
     if (reportId) await tx.update(I).set({ reportId, updatedAt: new Date() }).where(eq(I.id, open.id));

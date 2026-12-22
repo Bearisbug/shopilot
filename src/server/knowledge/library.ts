@@ -8,6 +8,7 @@ import { ownLangs } from "@/contracts/reception";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema } from "@/server/db/client";
 import { Problem } from "@/server/http/problem";
+import { labelsOf, productLabels } from "@/server/products/family";
 import { qaMatches } from "./qa";
 import { cardContentOf } from "./card-store";
 
@@ -47,16 +48,9 @@ function cursorWhere(t: typeof q | typeof c, cursor: string): SQL {
   throw new Problem("validation", { detail: "分页参数无效，请刷新后重试。" });
 }
 
-async function productNames(merchantId: string, ids: string[]): Promise<Map<string, LibraryProduct>> {
-  if (ids.length === 0) return new Map();
-  const rows = await db()
-    .select({ id: schema.product.id, name: schema.product.name })
-    .from(schema.product)
-    .where(and(eq(schema.product.merchantId, merchantId), inArray(schema.product.id, ids)));
-  return new Map(rows.map((p) => [p.id, p]));
+async function productNames(ids: string[]): Promise<Map<string, LibraryProduct>> {
+  return new Map([...(await productLabels(ids))].map(([ref, { id, name }]) => [ref, { id, name }]));
 }
-
-const pick = (ids: string[], of: Map<string, LibraryProduct>) => ids.map((id) => of.get(id)).filter((p): p is LibraryProduct => !!p);
 
 /** 缺这种语言版本：没有这个语言的版本，或只有被组长退回的（REQ-KB-017） */
 const missingLang = (lang: string) => sql`not exists (select 1 from jsonb_array_elements(${q.answerVariants}) v where v->>'lang' = ${lang} and coalesce(v->>'status', 'live') <> 'returned')`;
@@ -89,7 +83,7 @@ export async function libraryQa(ctx: MemberContext, query: LibraryQuery): Promis
     .orderBy(desc(sql`coalesce(${q.updatedAt}, ${q.createdAt})`), desc(q.id))
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
-  const products = await productNames(ctx.merchant.id, [...new Set(page.flatMap((r) => r.row.productIds))]);
+  const products = await productNames([...new Set(page.flatMap((r) => r.row.productIds))]);
   const last = page[page.length - 1];
   return {
     items: page.map(({ row }) => ({
@@ -97,7 +91,7 @@ export async function libraryQa(ctx: MemberContext, query: LibraryQuery): Promis
       questions: row.questions,
       answer: row.answer,
       answerVariants: row.answerVariants,
-      products: pick(row.productIds, products),
+      products: labelsOf(row.productIds, products),
       stage: row.stage,
       markets: row.markets,
       tags: row.tags,
@@ -130,7 +124,7 @@ export async function libraryCards(ctx: MemberContext, query: LibraryQuery): Pro
   const qaWhere: SQL[] = [eq(q.merchantId, ctx.merchant.id), eq(q.status, "published")];
   if (markets) qaWhere.push(marketWhere(q.markets, markets));
   const [products, qaRows] = await Promise.all([
-    productNames(ctx.merchant.id, [...new Set(page.flatMap((r) => r.content.productIds))]),
+    productNames([...new Set(page.flatMap((r) => r.content.productIds))]),
     qaIds.length
       ? db()
           .select({ id: q.id, questions: q.questions, variants: q.answerVariants })
@@ -146,7 +140,7 @@ export async function libraryCards(ctx: MemberContext, query: LibraryQuery): Pro
       return {
         id: row.id,
         title: content.title,
-        products: pick(content.productIds, products),
+        products: labelsOf(content.productIds, products),
         stage: content.stage,
         markets: content.markets,
         tags: content.tags,

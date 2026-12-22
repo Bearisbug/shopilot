@@ -29,6 +29,7 @@ import { plusDays, topicDateWindow } from "./date-period";
 import { vocInsights } from "./insights";
 import { maskedQuotes } from "./quotes";
 import { rateOf, stateAt, weeklyRates } from "./rates";
+import { productRoots, rootOf } from "@/server/products/family";
 import { aggregate, counted, loadSegments, marketLabel, marketRefs, ordersByProduct, productRefs, rows, shippedDaily, skuIndex, vocScope, weeksBefore, type Labeled, type VocFilter, type VocScope } from "./service";
 
 const T = schema.vocTopic;
@@ -69,13 +70,15 @@ function toTopic(ctx: MemberContext, row: TopicRow, n: Names, by: string | null)
 }
 
 async function topicRows(merchantId: string, id?: string) {
-  return db()
+  const roots = await productRoots(merchantId);
+  const found = await db()
     .select({ topic: T, by: schema.user.name })
     .from(T)
     .leftJoin(schema.membership, eq(schema.membership.id, T.createdBy))
     .leftJoin(schema.user, eq(schema.user.id, schema.membership.userId))
     .where(and(eq(T.merchantId, merchantId), id ? eq(T.id, id) : undefined))
     .orderBy(desc(T.createdAt), desc(T.id));
+  return found.map((r) => ({ ...r, topic: { ...r.topic, productId: r.topic.productId && rootOf(roots, r.topic.productId) } }));
 }
 
 async function loadTopic(merchantId: string, id: string) {

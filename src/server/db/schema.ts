@@ -25,7 +25,7 @@ import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardI
 import type { IssueFacets } from "../../contracts/issues";
 import type { VocAskIntent, VocBriefFacts, VocBriefText } from "../../contracts/voc-ai";
 import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
-import type { ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
+import type { BundleItem, ProductAttr, ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
 import type { QuickReplyVariant } from "../../contracts/reception";
 import type { VocTrendPoint } from "../../contracts/voc";
 import type { VocImpactLite, VocMeasure, VocQuoteRef } from "../../contracts/voc-v2";
@@ -1211,7 +1211,10 @@ export const knowledgeChunk = pgTable(
 
 // ---------- 产品清单与问答 ----------
 
-/** 产品清单：官方产品名称与物料编码一一对应；平台商品按卖家 SKU = code 对应到产品 */
+/**
+ * 产品清单：一行一个编码。parent_id 为空的行就是一款产品；同一款的其他规格、其他编码各占一行，parent_id 指向那款产品，
+ * attrs 相同的几行是同一个规格的几个编码。旧行的 id 不变，指向规格行的引用读取时归到产品（server/products/family.ts）
+ */
 export const product = pgTable(
   "product",
   {
@@ -1227,13 +1230,44 @@ export const product = pgTable(
     points: jsonb("points").$type<ProductPoint[]>().notNull().default([]),
     params: jsonb("params").$type<ProductParam[]>().notNull().default([]),
     dontSay: jsonb("dont_say").$type<ProductDontSay[]>().notNull().default([]),
+    parentId: uuid("parent_id").references((): AnyPgColumn => product.id, { onDelete: "set null" }),
+    /** 规格：按顺序的「名称、取值」（颜色 太空灰、尺码 XL）；没有规格为空数组 */
+    attrs: jsonb("attrs").$type<ProductAttr[]>().notNull().default([]),
+    kind: text("kind", { enum: ["main", "accessory"] }).notNull().default("main"),
+    /** 单卖是主产品，和别的主产品装在一起时算配件（自动识别套装时用） */
+    accessoryInBundle: boolean("accessory_in_bundle").notNull().default(false),
+    /** 旧编码：只用来认历史订单，产品库里不列 */
+    codeHidden: boolean("code_hidden").notNull().default(false),
+    /** 在产品库里的先后，小的在前；导入时按行号往后排 */
+    sort: integer("sort").notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("product_merchant_code_uq").on(t.merchantId, t.code)],
+  (t) => [uniqueIndex("product_merchant_code_uq").on(t.merchantId, t.code), index("product_parent_idx").on(t.parentId)],
 );
 
-/** 平台商品的卖家 SKU 与产品的对应：拉商品目录时写入；product_id 先取本店人工关联（product_sku_binding），没有再按 sku = code，目录、产品清单或人工关联变更时重算 */
+/**
+ * 套装：一个卖家 SKU 里有几样东西，全商户共用。能从卖家 SKU 拆出来的套装不存，读的时候现算；
+ * 这里只存拆不出来的（短编码）和人确认过的。主产品还是配件在套装里定，items.productId 指到规格那一行
+ */
+export const productBundle = pgTable(
+  "product_bundle",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    /** 卖家 SKU，去首尾空白、转大写 */
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    state: text("state", { enum: ["auto", "pending", "confirmed"] }).notNull(),
+    items: jsonb("items").$type<BundleItem[]>().notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("product_bundle_merchant_sku_uq").on(t.merchantId, t.sku)],
+);
+
+/** 平台商品的卖家 SKU 与产品的对应：拉商品目录时写入；product_id 先取本店人工关联（product_sku_binding），再看套装、编码（见 server/products/resolve.ts），套装取第一个主产品，目录、产品清单或人工关联变更时重算 */
 export const productListing = pgTable(
   "product_listing",
   {

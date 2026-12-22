@@ -32,6 +32,7 @@ import { notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
 import { facetKey, featuresOf, subcategoriesOf } from "@/server/issues/catalog";
 import { SHIPPED_GROUPS } from "@/server/orders/status";
+import { productRoots, rootKey, rootOf } from "@/server/products/family";
 import { productsOfItems, type SkuIndex } from "./calc";
 import { datesRange, daySpan, dayIn, plusDays, resolveRange, type Span, type VocRange } from "./date-period";
 import { impactLiteOf, impactOf, loadImpactData, type ImpactData } from "./impact";
@@ -282,7 +283,8 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
   const nameOfProduct = (p: string | null) => (p === null ? "未识别产品" : (productName.get(p) ?? "已删除的产品"));
   const nameOfCat = (c: string) => catName.get(c) ?? "已删除的类别";
   const appealName = new Map<string, string>(ISSUE_APPEALS.map((a) => [a.code, a.name]));
-  function defOf(key: string): RowDef | null {
+  function defOf(raw: string): RowDef | null {
+    const key = raw.split(":").map((x) => idx.root?.(x) ?? x).join(":");
     const [kind, a, b] = key.split(":");
     switch (kind) {
       case "all":
@@ -560,7 +562,8 @@ export async function openItemsByKey(scope: VocScope): Promise<Map<string, { id:
     .select({ id: I.id, key: I.key, status: I.status, shopIds: I.shopIds })
     .from(I)
     .where(and(eq(I.merchantId, scope.merchantId), inArray(I.status, ["new", "doing"])));
-  return new Map(rows.filter((r) => scope.shopIds === null || r.shopIds.some((s) => scope.shopIds!.includes(s))).map((r) => [r.key, { id: r.id, status: r.status }]));
+  const roots = await productRoots(scope.merchantId);
+  return new Map(rows.filter((r) => scope.shopIds === null || r.shopIds.some((s) => scope.shopIds!.includes(s))).map((r) => [rootKey(roots, r.key), { id: r.id, status: r.status }]));
 }
 
 /** 这一拆法有哪些行 */
@@ -716,14 +719,16 @@ export const rowKeyOfSpike = (spikeKey: string) => {
 /** 范围里的标注：和这一行限定的产品、市场相关的 */
 export async function annotationsIn(merchantId: string, from: string, to: string, productId: string | null, market: string | null): Promise<VocAnnotation[]> {
   const A = schema.vocAnnotation;
-  const rows = await db()
+  const roots = await productRoots(merchantId);
+  const found = await db()
     .select({ id: A.id, day: A.day, label: A.label, productId: A.productId, market: A.market, by: schema.user.name })
     .from(A)
     .leftJoin(schema.membership, eq(schema.membership.id, A.createdBy))
     .leftJoin(schema.user, eq(schema.user.id, schema.membership.userId))
     .where(and(eq(A.merchantId, merchantId), gte(A.day, from), sql`${A.day} <= ${to}`))
     .orderBy(A.day);
-  return rows
+  return found
+    .map((r) => ({ ...r, productId: r.productId && rootOf(roots, r.productId) }))
     .filter((r) => (r.productId === null || productId === null || r.productId === productId) && (r.market === null || market === null || r.market === market))
     .map((r) => ({ id: r.id, day: r.day, label: r.label, productId: r.productId, market: r.market, createdBy: r.by ?? null }));
 }

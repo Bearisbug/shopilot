@@ -11,6 +11,7 @@ import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
 import { conflict, notFound, Problem, validation } from "@/server/http/problem";
 import { notify } from "@/server/core/notify";
+import { familySql, labelsOf, productLabels } from "@/server/products/family";
 import { reviewHistory } from "./card-review";
 import { fillScriptMeanings } from "./card-scripts";
 import { cardContentOf, cardEmbedText, checkCardRefs, insertCard, needsEmbed, sameCardContent, tryEmbedCard, writeCardVersion, type CardRow } from "./card-store";
@@ -109,7 +110,7 @@ export async function cardViews(rows: CardRow[], ex: Executor = db()): Promise<E
   const qaIds = [...new Set(rows.flatMap((r) => cardContentOf(r).qaIds))];
   const memberIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.updatedBy, r.confirmedBy]).filter((x): x is string => !!x))];
   const [products, qa, names, latest, stats] = await Promise.all([
-    productIds.length ? ex.select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(inArray(schema.product.id, productIds)) : [],
+    productLabels(productIds, ex),
     qaIds.length ? ex.select({ id: schema.knowledgeQa.id, questions: schema.knowledgeQa.questions, status: schema.knowledgeQa.status, variants: schema.knowledgeQa.answerVariants }).from(schema.knowledgeQa).where(inArray(schema.knowledgeQa.id, qaIds)) : [],
     memberIds.length ? ex.select({ id: schema.membership.id, name: schema.user.name }).from(schema.membership).innerJoin(schema.user, eq(schema.user.id, schema.membership.userId)).where(inArray(schema.membership.id, memberIds)) : [],
     ex
@@ -128,7 +129,6 @@ export async function cardViews(rows: CardRow[], ex: Executor = db()): Promise<E
       ex,
     ),
   ]);
-  const productOf = new Map(products.map((p) => [p.id, p]));
   const qaOf = new Map(qa.map((q) => [q.id, q]));
   const nameOf = new Map(names.map((n) => [n.id, n.name]));
   const authorOf = new Map(latest.map((l) => [l.cardId, l.author]));
@@ -145,7 +145,7 @@ export async function cardViews(rows: CardRow[], ex: Executor = db()): Promise<E
       // 删掉的问答不再挂在步骤上（与整卡 qa 一致）
       steps: content.steps.map((st) => ({ ...st, qaIds: st.qaIds.filter((id) => qaOf.has(id)) })),
       tips: content.tips,
-      products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
+      products: labelsOf(r.productIds, products),
       qa: content.qaIds.flatMap((id) => {
         const q = qaOf.get(id);
         return q ? [{ id: q.id, question: q.questions[0] ?? "", status: q.status, langs: q.variants.filter(liveVariant).map((x) => x.lang) }] : [];
@@ -201,7 +201,7 @@ export async function listCards(ctx: MemberContext, query: CardListQuery): Promi
   if (query.status) where.push(eq(c.status, query.status));
   if (query.stage) where.push(eq(c.stage, query.stage));
   if (query.productId === "none") where.push(sql`cardinality(${c.productIds}) = 0`);
-  else if (query.productId) where.push(sql`${query.productId}::uuid = any(${c.productIds})`);
+  else if (query.productId) where.push(sql`${c.productIds} && ${await familySql(ctx.merchant.id, [query.productId])}`);
   if (query.market === "ALL") where.push(sql`${c.markets} @> '["ALL"]'::jsonb`);
   else if (query.market) where.push(sql`(${c.markets} @> '["ALL"]'::jsonb or ${c.markets} @> ${JSON.stringify([query.market])}::jsonb)`);
   if (query.unseen) where.push(eq(c.agentUnseen, true));

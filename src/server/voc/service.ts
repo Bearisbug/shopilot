@@ -141,18 +141,22 @@ export function skuIndex(merchantId: string): Promise<SkuIndex> {
   return loading;
 }
 
-/** 产品清单、各店人工关联的卖家 SKU、店铺商品目录各查一次 */
+/** 产品清单、套装表、各店人工关联的卖家 SKU、店铺商品目录各查一次 */
 async function loadSkuIndex(merchantId: string): Promise<SkuIndex> {
   const B = schema.productSkuBinding;
-  const [products, bindings, listings] = await Promise.all([
-    db().select({ id: schema.product.id, code: schema.product.code }).from(schema.product).where(eq(schema.product.merchantId, merchantId)),
+  const [products, bundles, bindings, listings] = await Promise.all([
+    db()
+      .select({ id: schema.product.id, code: schema.product.code, parentId: schema.product.parentId, kind: schema.product.kind, accessoryInBundle: schema.product.accessoryInBundle })
+      .from(schema.product)
+      .where(eq(schema.product.merchantId, merchantId)),
+    db().select({ sku: schema.productBundle.sku, items: schema.productBundle.items }).from(schema.productBundle).where(eq(schema.productBundle.merchantId, merchantId)),
     db().select({ shopId: B.shopId, sku: B.sku, productId: B.productId }).from(B).where(eq(B.merchantId, merchantId)),
     db()
       .selectDistinct({ shopId: schema.productListing.shopId, ext: schema.productListing.externalProductId, productId: schema.productListing.productId })
       .from(schema.productListing)
       .where(and(eq(schema.productListing.merchantId, merchantId), sql`${schema.productListing.productId} is not null`)),
   ]);
-  return buildSkuIndex({ products, bindings, listings });
+  return buildSkuIndex({ products, bundles, bindings, listings });
 }
 
 /**
@@ -296,7 +300,7 @@ export async function loadSegments(scope: VocScope, span: Span, segmentIds?: str
     const reason = clue ? "unlinked" : missed ? "noOrder" : "insufficient";
     const auto: AutoLabels = { categoryId: r.categoryId ?? other, productId, subcategoryId: r.subcategoryId };
     const c = corrBySeg.get(r.id);
-    const row: CorrectionRow | null = c ? { categoryId: c.categoryId, subcategoryId: c.subcategoryId, productSet: c.productSet, productId: c.productId, notBuyer: c.notBuyer } : null;
+    const row: CorrectionRow | null = c ? { categoryId: c.categoryId, subcategoryId: c.subcategoryId, productSet: c.productSet, productId: c.productId && (idx.root?.(c.productId) ?? c.productId), notBuyer: c.notBuyer } : null;
     const eff = effectiveLabels(auto, row);
     const t = r.startedAt.getTime();
     const presaleOrdered = r.stage === "presale" && orders.some((o) => o.at.getTime() >= t && o.at.getTime() < t + VOC_PRESALE_ORDER_DAYS * DAY);
@@ -533,12 +537,13 @@ export async function ordersByProduct(scope: VocScope, span: Span, idx: SkuIndex
   return out;
 }
 
+/** 全部产品（规格不单列），按产品库里的先后 */
 export async function productRefs(merchantId: string): Promise<VocProductRef[]> {
   return db()
-    .select({ id: schema.product.id, name: schema.product.name, code: schema.product.code, category: schema.product.category, series: schema.product.series })
+    .select({ id: schema.product.id, name: schema.product.name, code: schema.product.code, category: schema.product.category, series: schema.product.series, kind: schema.product.kind })
     .from(schema.product)
-    .where(eq(schema.product.merchantId, merchantId))
-    .orderBy(asc(schema.product.name), asc(schema.product.code));
+    .where(and(eq(schema.product.merchantId, merchantId), isNull(schema.product.parentId)))
+    .orderBy(asc(schema.product.sort), asc(schema.product.name), asc(schema.product.code));
 }
 
 export async function marketRefs(scope: VocScope): Promise<VocMarketRef[]> {

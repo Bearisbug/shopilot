@@ -25,6 +25,19 @@ export const SKU_BINDING_PAGE_MAX = 100;
 /** 一次最多保存多少组关联 */
 export const SKU_BINDING_BATCH_MAX = 100;
 export const SKU_BINDING_SKU_MAX = 200;
+/** 规格：一款产品最多几个属性（颜色、尺码、容量…），名称和取值各最多几个字 */
+export const PRODUCT_ATTRS_MAX = 5;
+export const PRODUCT_ATTR_NAME_MAX = 20;
+export const PRODUCT_ATTR_VALUE_MAX = 40;
+/** 编码（一款产品的各规格、各编码都算）最多多少行；产品最多 PRODUCT_LIMIT 款 */
+export const PRODUCT_CODE_LIMIT = 20_000;
+/** 产品库、套装一次给几条 */
+export const PRODUCT_LIBRARY_PAGE = 50;
+/** 产品库的订单数看最近多少天 */
+export const PRODUCT_ORDER_DAYS = 90;
+export const BUNDLE_NAME_MAX = 40;
+export const BUNDLE_ITEMS_MAX = 20;
+export const BUNDLE_QTY_MAX = 999;
 export const SKU_BINDING_STATES = ["unmapped", "manual", "automatic", "suggested", "all"] as const;
 
 const zName = z
@@ -52,8 +65,9 @@ export const zSkuColor = zClearable("颜色", SKU_COLOR_MAX);
 // ── 请求 ──
 
 /**
- * API-KB-021：粘贴的 CSV / TSV 文本。每行「物料编码,官方产品名称[,别名;别名]」（制表符分隔也可）；
- * 首行像表头（含「编码」「code」）时跳过；空行跳过；按物料编码新增或更新，别名列为空时不改原有别名。
+ * API-KB-021：粘贴的 CSV / TSV 文本。每行「编码,产品名称[,别名;别名[,规格[,系列[,类型]]]]」（制表符分隔也可）；
+ * 首行像表头（含「编码」「code」）时跳过；空行跳过；按编码新增或更新，后几列为空时不改原有内容。
+ * 规格写「颜色:黑色;尺码:XL」：填了规格的行，名称相同的归到同一款产品。类型写「主产品」或「配件」。
  */
 export const productImportBody = z.object({
   text: z
@@ -74,6 +88,11 @@ export const PRODUCT_PARAM_KEY_MAX = 50;
 export type ProductPoint = { text: string; src: string | null };
 export type ProductParam = { k: string; v: string };
 export type ProductDontSay = { bad: string; fix: string };
+/** 规格的一个属性：名称（颜色、尺码、容量）与取值；一个规格按填写的顺序带几个 */
+export type ProductAttr = { name: string; value: string };
+export type ProductKind = "main" | "accessory";
+/** 套装里的一样东西：productId 指到规格那一行；算主产品还是配件由这个套装定 */
+export type BundleItem = { productId: string; qty: number; role: ProductKind };
 
 const zProfileText = (label: string, max = PRODUCT_PROFILE_TEXT_MAX) =>
   z
@@ -100,12 +119,44 @@ export const productPatch = z
     points: zProductPoints.optional(),
     params: zProductParams.optional(),
     dontSay: zProductDontSay.optional(),
+    kind: z.enum(["main", "accessory"]).optional(),
+    accessoryInBundle: z.boolean().optional(),
   })
   .refine((b) => Object.values(b).some((v) => v !== undefined), "没有要修改的内容");
 export type ProductPatch = z.infer<typeof productPatch>;
 
 /** API-KB-020：q 按编码、名称、别名包含匹配（不分大小写） */
 export const productsQuery = z.object({ q: z.string().trim().max(PRODUCT_NAME_MAX).optional() });
+
+/** 产品库（API-KB-055）：一次给 PRODUCT_LIBRARY_PAGE 款；q 按系列、产品名、别名、规格、编码包含匹配（不分大小写） */
+export const productLibraryQuery = z.object({
+  kind: z.enum(["main", "accessory"]).default("main"),
+  q: z.string().trim().max(PRODUCT_NAME_MAX).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type ProductLibraryQuery = z.infer<typeof productLibraryQuery>;
+
+/** 套装列表（API-KB-056）：todo 只列要处理的；q 按卖家 SKU、套装名、里面的产品名匹配 */
+export const productBundlesQuery = z.object({
+  filter: z.enum(["todo", "all"]).default("todo"),
+  q: z.string().trim().max(PRODUCT_NAME_MAX).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type ProductBundlesQuery = z.infer<typeof productBundlesQuery>;
+
+/** 确认一个套装的组成（API-KB-057）：全部店铺里同一个卖家 SKU 都按它算；expected 是读到时的 updatedAt，没存过为 null，对不上 409 */
+export const productBundleBody = z.object({
+  sku: z.string().trim().min(1, "卖家 SKU 不能为空").max(SKU_BINDING_SKU_MAX, `卖家 SKU 最多 ${SKU_BINDING_SKU_MAX} 个字符`),
+  name: z.string().trim().min(1, "请填写套装名称").refine((s) => charCount(s) <= BUNDLE_NAME_MAX, `套装名称最多 ${BUNDLE_NAME_MAX} 个字`),
+  items: z
+    .array(z.object({ productId: zUuid, qty: z.number().int().min(1).max(BUNDLE_QTY_MAX), role: z.enum(["main", "accessory"]) }))
+    .min(1, "请至少加一样东西")
+    .max(BUNDLE_ITEMS_MAX, `一个套装最多 ${BUNDLE_ITEMS_MAX} 样东西`)
+    .refine((xs) => new Set(xs.map((x) => x.productId)).size === xs.length, "同一个规格只加一次，数量写在后面")
+    .refine((xs) => xs.some((x) => x.role === "main"), "至少要有一个主产品"),
+  expected: z.string().nullable(),
+});
+export type ProductBundleBody = z.infer<typeof productBundleBody>;
 
 /**
  * API-KB-046：q 按卖家 SKU、商品标题包含匹配（不分大小写）；state 按关联状态筛：
@@ -157,6 +208,11 @@ export type Product = {
   category?: string | null;
   /** 按卖家 SKU 对应到这个产品的平台商品数（不同店、不同规格各算一个） */
   listingCount: number;
+  /** 主产品还是配件；accessoryInBundle = 单卖是主产品，和别的主产品装在一起时算配件 */
+  kind: ProductKind;
+  accessoryInBundle: boolean;
+  /** 这款产品的全部编码（各规格、各编码），旧编码不列；code 是其中第一个 */
+  codes: string[];
   points: ProductPoint[];
   params: ProductParam[];
   dontSay: ProductDontSay[];
@@ -172,6 +228,9 @@ export type ProductListingView = {
   market: string;
   sku: string;
   externalProductId: string;
+  /** 对到的规格行；经套装对到的为 null */
+  variantId: string | null;
+  url: string | null;
   title: string | null;
   price: string | null;
   onSale: boolean;
@@ -182,9 +241,52 @@ export type ProductDetail = {
   product: Product;
   qa: Array<{ id: string; question: string }>;
   listings: ProductListingView[];
+  variants: ProductVariant[];
+  /** 装着它的套装，最多 PRODUCT_LIBRARY_PAGE 个 */
+  bundles: ProductBundle[];
 };
 
-/** API-KB-020：全部产品，按物料编码排序 */
+/** 一个规格：id 是它第一个编码那一行；没有规格的产品只有一个，attrs 为空 */
+export type ProductVariant = {
+  id: string;
+  attrs: ProductAttr[];
+  codes: string[];
+  /** 单卖的平台商品数（一件商品在一家店算一个） */
+  links: { shopee: number; tiktok: number };
+  /** 最近 PRODUCT_ORDER_DAYS 天含它的订单，其中装在套装里的；同一单只算一次 */
+  orders: number;
+  bundled: number;
+};
+export type LibraryProductRow = { id: string; name: string; series: string | null; kind: ProductKind; variants: ProductVariant[] };
+/** API-KB-055：产品库的一页。hasSeries 为 false 时一款产品都没填系列，不分组 */
+export type ProductLibrary = {
+  items: LibraryProductRow[];
+  total: number;
+  hasSeries: boolean;
+  counts: { main: number; accessory: number; bundles: number; todo: number };
+};
+
+/** 套装里的一样东西，带上名称与规格 */
+export type BundleItemView = BundleItem & { name: string; attrs: ProductAttr[]; rootId: string };
+export type BundleLink = { shopId: string; shopName: string; platform: "shopee" | "tiktok"; market: string; externalProductId: string; title: string | null; url: string | null };
+/**
+ * 一个套装。state：auto 自动识别、pending 待确认、confirmed 人确认过、unknown 认不出（items 是认得的几样，还不参与统计）。
+ * updatedAt 没存过为 null；links 最多 20 条，linkCount 是全部
+ */
+export type ProductBundle = {
+  sku: string;
+  name: string;
+  state: "auto" | "pending" | "confirmed" | "unknown";
+  note: string | null;
+  items: BundleItemView[];
+  orders: number;
+  linkCount: { shopee: number; tiktok: number };
+  links: BundleLink[];
+  updatedAt: string | null;
+};
+export type ProductBundles = { items: ProductBundle[]; total: number; counts: { todo: number; all: number } };
+
+/** API-KB-020：全部产品（规格不单列），按物料编码排序 */
 export type ProductList = { items: Product[]; total: number; limit: number };
 
 /** API-KB-021 */

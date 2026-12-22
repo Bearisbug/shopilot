@@ -5,6 +5,7 @@
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { CardContent } from "@/contracts/cards";
 import { db, schema } from "@/server/db/client";
+import { familySql } from "@/server/products/family";
 import { cardContentOf } from "./card-store";
 import type { RouteVector } from "./qa-retrieve";
 import { interleave, type Ranker } from "./rerank";
@@ -46,11 +47,10 @@ export async function hasPublishedCards(merchantId: string, market: string | nul
 }
 
 /** 阶段已知时取「该阶段 + 全部阶段」；识别出产品时取「通用 + 有交集」，没识别出不按产品过滤（同问答） */
-function filterWhere(merchantId: string, market: string | null, stage: string | null, productIds: string[]): SQL[] {
+async function filterWhere(merchantId: string, market: string | null, stage: string | null, productIds: string[]): Promise<SQL[]> {
   const where = usableCardWhere(merchantId, market);
   if (stage === "presale" || stage === "insale" || stage === "aftersale") where.push(sql`${c.stage} in (${stage}, 'any')`);
-  const ids = productIds.filter((id) => UUID.test(id));
-  if (ids.length) where.push(sql`(cardinality(${c.productIds}) = 0 or ${c.productIds} && ${sql.raw(`'{${ids.join(",")}}'`)}::uuid[])`);
+  if (productIds.some((id) => UUID.test(id))) where.push(sql`(cardinality(${c.productIds}) = 0 or ${c.productIds} && ${await familySql(merchantId, productIds)})`);
   return where;
 }
 
@@ -86,7 +86,7 @@ export async function retrieveCards(input: {
   let lists: Array<Awaited<ReturnType<typeof nearest>>> = [];
   if (!error && input.vectors.length) {
     try {
-      const where = filterWhere(input.merchantId, input.market, input.stage, input.productIds);
+      const where = await filterWhere(input.merchantId, input.market, input.stage, input.productIds);
       lists = await Promise.all(input.vectors.map((v) => nearest(where, v, input.rank ? CARD_WIDE_KEEP : CARD_ROUTE_KEEP)));
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);

@@ -623,7 +623,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       label: "未对应产品的平台商品",
       count: unmapped?.n ?? 0,
       detail: unmapped?.n ? `涉及 ${unmapped.shops} 家店，卖家 SKU 没对应到产品清单` : "平台商品都已对应到产品清单",
-      href: `${KB}?tab=products`,
+      href: `${KB}?tab=products&ptab=bundles`,
     },
     backlogTodo("knowledge_backlog", backlog, now),
   ];

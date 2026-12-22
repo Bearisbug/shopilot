@@ -39,6 +39,7 @@ import { audit, systemActor } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { enqueue } from "@/server/jobs/boss";
 import { identifyProductsWithBasis } from "@/server/products/dictionary";
+import { productRoots, rootOf } from "@/server/products/family";
 import { agentApplyAllowed, recordAgentUpdate } from "./agent-apply";
 import { loadReviewCases, sentCases } from "./card-review";
 import { cardContentOf, sameCardContent, needsEmbed, tryEmbedCard, writeCardVersion, type CardRow } from "./card-store";
@@ -80,12 +81,14 @@ async function neighbors(task: TaskRow, market: string | null): Promise<{ cards:
         .groupBy(schema.draft.cardId)
     : [];
   const callsOf = new Map(calls.map((c) => [c.id, c.n]));
+  const roots = await productRoots(task.merchantId);
+  const mine = new Set(task.productIds.map((id) => rootOf(roots, id)));
   return {
     cards: found.cards.map((c, i) => ({
       key: `S${i + 1}`,
       row: c.row,
       distance: c.distance,
-      productMatch: c.row.productIds.length === 0 || task.productIds.length === 0 || c.row.productIds.some((id) => task.productIds.includes(id)),
+      productMatch: c.row.productIds.length === 0 || task.productIds.length === 0 || c.row.productIds.some((id) => mine.has(rootOf(roots, id))),
       stageMatch: c.row.stage === "any" || task.stage === "unknown" || c.row.stage === task.stage,
       calls30: callsOf.get(c.row.id) ?? 0,
     })),
@@ -253,9 +256,10 @@ type Common = Partial<typeof T.$inferInsert>;
 async function analyze(task: TaskRow, finish: Finish) {
   if (task.kind === "card_review") return analyzeCardReview(task, finish);
   const [shop] = await db().select({ market: schema.shop.market }).from(schema.shop).where(eq(schema.shop.id, task.shopId)).limit(1);
-  const products = await db().select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(eq(schema.product.merchantId, task.merchantId));
+  const products = await db().select({ id: schema.product.id, code: schema.product.code, name: schema.product.name, parentId: schema.product.parentId }).from(schema.product).where(eq(schema.product.merchantId, task.merchantId));
   const near = await neighbors(task, shop?.market ?? null);
-  const taskProducts = products.filter((p) => task.productIds.includes(p.id));
+  const taskIds = new Set(products.filter((p) => task.productIds.includes(p.id)).map((p) => p.parentId ?? p.id));
+  const taskProducts = products.filter((p) => taskIds.has(p.id));
   const conversation = {
     source: task.source,
     note: task.note,
@@ -266,7 +270,7 @@ async function analyze(task: TaskRow, finish: Finish) {
     related_qa: near.qa.map((q) => ({ questions: q.questions, answer: q.answer })),
   };
   const keys: CardKeys = new Map(near.cards.map((c) => [c.key, c.row]));
-  const codeToId = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.id]));
+  const codeToId = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.parentId ?? p.id]));
   const memo: RetrievalMemo = new Map();
   const { output: out } = await runAgent({
     purpose: "learn",

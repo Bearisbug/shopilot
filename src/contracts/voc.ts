@@ -239,7 +239,7 @@ export type VocWeek = { start: string; label: string; end?: string };
 /** team：突增交给哪个团队（管理员没改过时按类别名给默认值） */
 export type VocCategoryRef = { id: string; name: string; builtin: boolean; team: VocTeam };
 /** category、series：产品清单里填的类目和系列，没填为 null */
-export type VocProductRef = { id: string; name: string; code: string; category?: string | null; series?: string | null };
+export type VocProductRef = { id: string; name: string; code: string; category?: string | null; series?: string | null; kind?: "main" | "accessory" };
 export type VocMarketRef = { code: string; label: string };
 /** 查看人范围内的店铺：范围筛选「先市场后店铺」用 */
 export type VocShopRef = { id: string; name: string; market: string; platform: "shopee" | "tiktok" };

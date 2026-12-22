@@ -44,6 +44,8 @@ import { GET as navSummary } from "@/app/api/v1/nav-summary/route";
 import { GET as notificationRules } from "@/app/api/v1/notification-rules/route";
 import { GET as notifications } from "@/app/api/v1/notifications/route";
 import { GET as product } from "@/app/api/v1/products/[id]/route";
+import { GET as productBundles } from "@/app/api/v1/products/bundles/route";
+import { GET as productLibrary } from "@/app/api/v1/products/library/route";
 import { GET as products } from "@/app/api/v1/products/route";
 import { GET as skuBindings } from "@/app/api/v1/products/sku-bindings/route";
 import { GET as productsUnmapped } from "@/app/api/v1/products/unmapped/route";
@@ -367,6 +369,8 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
       item({ key: "knowledge_agent_status", title: "知识库 · AI 自动维护状态", answers: "AI 自动改知识库有没有被暂停、今天改了几处、近几周的采纳率与一致率", route: knowledgeAgentStatus, api: "knowledge/agent-status", link: "/knowledge" }),
       item({ key: "products", title: "产品清单", answers: "产品清单里有哪些产品（物料编码、官方名称）", route: products, api: "products", hint: "q 是产品名或编码", link: "/knowledge" }),
       item({ key: "product", title: "一个产品", answers: "一个产品的详情和绑定的平台商品", route: product, api: "products/[id]", path: ["id"], link: "/knowledge" }),
+      item({ key: "product_library", title: "产品库", answers: "各产品有哪些规格和编码、各平台几个商品链接、近 90 天多少单", route: productLibrary, api: "products/library", hint: "kind：main 主产品、accessory 配件；q 是系列、产品名、规格或编码", link: "/knowledge?tab=products" }),
+      item({ key: "product_bundles", title: "套装", answers: "哪些卖家 SKU 是套装、里面有什么、哪些还要确认", route: productBundles, api: "products/bundles", hint: "filter：todo 要处理的、all 全部；q 是卖家 SKU、套装名或产品名", link: "/knowledge?tab=products&ptab=bundles" }),
       item({ key: "sku_bindings", title: "平台商品与产品的对应", answers: "哪些平台商品还没对应到产品清单", route: skuBindings, api: "products/sku-bindings", fixed: LIST, hint: "state：unmapped 没对应的、mapped 已对应的、all 全部", link: "/knowledge" }),
       item({ key: "products_unmapped", title: "没对应到产品的平台商品", answers: "会话里出现过、还没对应到产品清单的平台商品", route: productsUnmapped, api: "products/unmapped", link: "/knowledge" }),
     ],

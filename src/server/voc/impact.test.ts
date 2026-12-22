@@ -5,7 +5,7 @@ import type { OrderItem } from "@/server/db/schema";
 import { toCny } from "@/lib/fx-reference";
 import { impactLiteOf, impactOf, lostOf, type AfterSaleFact, type ImpactData, type OrderFact } from "./impact";
 
-const idx = { byCode: new Map([["SKU-T2", "pTiny"], ["SKU-M2", "pMeet"]]), byListing: new Map<string, string>() };
+const idx = { ofSku: (sku: string) => ({ "SKU-T2": ["pTiny"], "SKU-M2": ["pMeet"] })[sku], byListing: new Map<string, string>() };
 const line = (sellerSku: string, qty: number, unitPrice: string): OrderItem => ({ name: sellerSku, sellerSku, qty, unitPrice });
 const order = (currency: string, total: number, items: OrderItem[]): OrderFact => ({ shopId: "s1", currency, total, items });
 

@@ -32,6 +32,7 @@ import { sentCases } from "./card-review";
 import { proposalHash, retestProposal, type TaskRow } from "./retest";
 import { sampledCard } from "@/contracts/kb-policy";
 import { receptionContext } from "@/server/conversations/hours";
+import { labelsOf, productLabels } from "@/server/products/family";
 import { tasksTouchedBy, waitingDays } from "./learning-confirm";
 import { snapshotOf } from "./snapshot";
 
@@ -113,14 +114,13 @@ export async function taskViews(rows: TaskRow[], ex: Executor = db()): Promise<L
       .from(schema.conversation)
       .innerJoin(schema.shop, eq(schema.shop.id, schema.conversation.shopId))
       .where(inArray(schema.conversation.id, convIds)),
-    productIds.length ? ex.select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(inArray(schema.product.id, productIds)) : [],
+    productLabels(productIds, ex),
     cardIds.length
       ? ex.select({ id: schema.experienceCard.id, title: schema.experienceCard.title, version: schema.experienceCard.version, status: schema.experienceCard.status }).from(schema.experienceCard).where(inArray(schema.experienceCard.id, cardIds))
       : [],
     memberNames(memberIds, ex),
   ]);
   const convOf = new Map(convs.map((c) => [c.id, c]));
-  const productOf = new Map(products.map((p) => [p.id, p]));
   const cardOf = new Map(cards.map((c) => [c.id, c]));
   return rows.map((r) => {
     const conv = convOf.get(r.conversationId);
@@ -135,7 +135,7 @@ export async function taskViews(rows: TaskRow[], ex: Executor = db()): Promise<L
       note: r.note,
       conversation: conv ? { id: conv.id, buyerName: conv.buyerName, shopName: conv.shopName, platform: conv.platform } : null,
       messages: r.messages,
-      products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
+      products: labelsOf(r.productIds, products),
       productBasis: r.productBasis,
       productStatus: r.productStatus,
       stage: r.stage,

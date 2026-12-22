@@ -36,7 +36,7 @@ import {
   weekName,
   weekRange,
 } from "./voc-lib";
-import { seriesGroups, toggleSeries } from "./voc-filters";
+import { seriesGroups, toggleSeries, wholeSeries } from "./voc-filters";
 import { VOC_MAX_RANGE_DAYS, compareRange, dateText, dayCount, isFullWeek, isYmd, lastFullWeek, lastWeeks, rangeName, rangeOf, readRange, shortDates, spanText, todayIn, tzOffset, weekEnd, weekSpan } from "./voc-range";
 
 const TZ = "Asia/Bangkok";
@@ -291,9 +291,11 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect(new URLSearchParams(segmentsQs(q, {})).get("productIds")).toBe(`${U(2)},${U(3)}`);
   });
 
-  it("产品按系列分组，没系列的排最后；点系列名补齐整个系列，已全选时全部去掉，别的系列不动", () => {
+  it("产品按系列分组，先后跟清单走，没系列的排最后；一个系列都没有时只有一组；点系列名补齐整个系列，已全选时全部去掉，别的系列不动", () => {
     const list = [{ id: "a", series: "Tiny" }, { id: "x", series: null }, { id: "b", series: " Tiny " }, { id: "c", series: "Meet" }];
-    expect(seriesGroups(list).map((g) => [g.series, g.products.map((p) => p.id)])).toEqual([["Meet", ["c"]], ["Tiny", ["a", "b"]], [null, ["x"]]]);
+    expect(seriesGroups(list).map((g) => [g.series, g.products.map((p) => p.id)])).toEqual([["Tiny", ["a", "b"]], ["Meet", ["c"]], [null, ["x"]]]);
+    expect(seriesGroups([{ id: "a" }, { id: "b", series: "" }]).map((g) => [g.series, g.products.length])).toEqual([[null, 2]]);
+    expect([wholeSeries(["b", "a"], list), wholeSeries(["a", "c"], list), wholeSeries(["c"], list)]).toEqual(["Tiny", undefined, undefined]);
     expect(toggleSeries(["c", "a"], ["a", "b"])).toEqual(["c", "a", "b"]);
     expect(toggleSeries(["c", "a", "b"], ["a", "b"])).toEqual(["c"]);
   });

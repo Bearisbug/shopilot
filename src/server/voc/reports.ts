@@ -27,6 +27,7 @@ import { rowKeyOfSpike } from "./issues";
 import { noteItemEvent } from "./items";
 import { maskedQuotes } from "./quotes";
 import { cellNow, weeklyRates } from "./rates";
+import { productRoots, rootKey } from "@/server/products/family";
 import { counted, currentSpikes, vocScope, type Labeled, type VocScope } from "./service";
 import { withinShops } from "./shares";
 
@@ -157,7 +158,8 @@ export async function createVocReport(ctx: MemberContext, body: VocReportBody, n
   const scope = vocScope(ctx);
   const cur = await currentSpikes(scope, now);
   const week = cur.weeks.at(-1)?.start;
-  const s = cur.spikes.find((x) => x.key === body.key);
+  const key = rootKey(await productRoots(scope.merchantId), body.key);
+  const s = cur.spikes.find((x) => x.key === key);
   if (!week || !s || s.state !== "confirm") {
     throw new Problem("validation", { detail: "只有最近整周确认的突增能出专题分析，请刷新后再试。", code: "voc_report_not_confirmed" });
   }

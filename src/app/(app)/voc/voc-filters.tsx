@@ -1,19 +1,25 @@
 "use client";
 
-// 买家之声的筛选条（voc2 方案 §4.2）：时间、范围（先市场后店铺）、产品（可多选，带搜索，按系列分组）、问题类别、团队。
+// 买家之声的筛选条（voc2 方案 §4.2）：时间、范围（先市场后店铺）、产品（可多选，带搜索，有系列时按系列分组）、问题类别、团队。
 // 改筛选用 replace 写进 URL，三个视图共用，换视图不丢。「本周」视图的时间控件是周切换。
+import { useQuery } from "@tanstack/react-query";
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, ListFilterIcon, RotateCcwIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { VOC_NO_PRODUCT, VOC_TEAMS, type VocOverview, type VocTeam } from "@/contracts/voc";
+import type { ProductList } from "@/contracts/products";
+import { VOC_NO_PRODUCT, VOC_PRODUCTS_MAX, VOC_TEAMS, type VocOverview, type VocProductRef, type VocTeam } from "@/contracts/voc";
+import { api } from "@/lib/api";
 import { PLATFORM_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { productsKey } from "../reception/knowledge/qa-ui";
 import { NO_PRODUCT_LABEL, isPage, TEAM_FILTER_LABEL, productsText, weekName, type VocNames, type VocParams } from "./voc-lib";
 import { VocRangePicker } from "./voc-range-picker";
 
@@ -87,14 +93,22 @@ function ScopeSelect({ d, params }: { d: VocOverview; params: VocParams }) {
   );
 }
 
-/** 产品按系列分组：没填系列的归到最后的「未分系列」 */
+/** 产品按系列分组：组的先后跟着清单里系列第一次出现的位置，没填系列的归到最后的「未分系列」；一个系列都没有时只有一组 */
 export function seriesGroups<P extends { series?: string | null }>(products: P[]): Array<{ series: string | null; products: P[] }> {
   const by = new Map<string | null, P[]>();
   for (const p of products) {
     const key = p.series?.trim() || null;
-    by.set(key, [...(by.get(key) ?? []), p]);
+    const group = by.get(key);
+    if (group) group.push(p);
+    else by.set(key, [p]);
   }
-  return [...by].map(([series, items]) => ({ series, products: items })).sort((a, b) => (a.series === null ? 1 : b.series === null ? -1 : a.series.localeCompare(b.series, "zh-CN")));
+  return [...by].map(([series, items]) => ({ series, products: items })).sort((a, b) => Number(a.series === null) - Number(b.series === null));
+}
+
+/** 正好选中了一个完整系列时是它的名字 */
+export function wholeSeries(ids: string[] | undefined, products: Array<{ id: string; series?: string | null }>): string | undefined {
+  if (!ids || ids.length < 2) return undefined;
+  return seriesGroups(products).find((g) => g.series && g.products.length === ids.length && g.products.every((p) => ids.includes(p.id)))?.series ?? undefined;
 }
 
 /** 点系列名：这个系列还没全选就补齐，已经全选就全部去掉；别的系列里选的不动 */
@@ -104,56 +118,93 @@ export function toggleSeries(picked: string[], ids: string[]): string[] {
 
 const boxOf = (on: number, of: number) => (on === 0 ? false : on === of ? true : "indeterminate");
 
-/** 产品：可多选，带搜索，按系列分组；点系列名选中整个系列。每点一下就生效，浮层不关 */
+/** 浮层里一次画出的产品数；再多就提示用搜索缩小 */
+const PICKER_ROWS = 100;
+
+/** 产品：可多选，按名称、系列、物料编码搜；有系列时按系列分组，点系列名选中整个系列。每点一下就生效，浮层不关 */
 function ProductSelect({ d, names, params }: { d: VocOverview; names: VocNames; params: VocParams }) {
   const [open, setOpen] = useState(false);
-  const picked = params.filters.productIds ?? [];
-  const set = (ids: string[]) => params.setFilter({ product: ids.length ? ids : null });
-  const row = (id: string, label: string, keywords: string[]) => (
-    <CommandItem key={id} value={id} keywords={[label, ...keywords]} onSelect={() => set(toggleSeries(picked, [id]))} aria-checked={picked.includes(id)} className="ps-7 pointer-coarse:min-h-11 [&>svg]:hidden">
+  const [search, setSearch] = useState("");
+  const [accessories, setAccessories] = useState(false);
+  // 各规格的编码不在汇总接口里，打开浮层才取
+  const library = useQuery({ queryKey: productsKey, queryFn: () => api.get<ProductList>("/api/v1/products"), enabled: open });
+  const all = d.filters.products;
+  const { productIds } = params.filters;
+  const picked = useMemo(() => productIds ?? [], [productIds]);
+  const { groups, more } = useMemo(() => {
+    const codes = new Map(library.data?.items.map((p) => [p.id, p.codes.join(" ")]));
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = (p: VocProductRef) => {
+      const text = `${p.series ?? ""} ${p.name} ${p.code} ${codes.get(p.id) ?? ""}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    };
+    const found = all.filter((p) => (accessories || p.kind !== "accessory" || picked.includes(p.id)) && hit(p));
+    const shown = new Set(seriesGroups(found).flatMap((g) => g.products).slice(0, PICKER_ROWS));
+    const groups = seriesGroups(found).map((g) => ({ ...g, shown: g.products.filter((p) => shown.has(p)) })).filter((g) => g.shown.length);
+    return { groups, more: Math.max(0, found.length - PICKER_ROWS) };
+  }, [all, library.data, search, accessories, picked]);
+  const flat = !all.some((p) => p.series?.trim());
+  const label = (() => {
+    const series = wholeSeries(params.filters.productIds, all.filter((p) => p.kind !== "accessory"));
+    return series ? `${series} 系列` : (productsText(params.filters.productIds, names) ?? "全部产品");
+  })();
+  const set = (ids: string[]) => {
+    if (ids.length > VOC_PRODUCTS_MAX) return toast.error(`一次最多选 ${VOC_PRODUCTS_MAX} 个产品`);
+    params.setFilter({ product: ids.length ? ids : null });
+  };
+  const row = (id: string, label: string) => (
+    <CommandItem key={id} value={id} onSelect={() => set(toggleSeries(picked, [id]))} aria-checked={picked.includes(id)} className={cn("pointer-coarse:min-h-11 [&>svg]:hidden", !flat && "ps-7")}>
       <Checkbox checked={picked.includes(id)} tabIndex={-1} aria-hidden className="pointer-events-none" />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
     </CommandItem>
   );
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setSearch("");
+      }}
+    >
       <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" aria-expanded={open} aria-label={`产品：${productsText(params.filters.productIds, names) ?? "全部产品"}`} className="justify-between font-normal max-sm:w-full sm:max-w-64 sm:min-w-32">
-          <span className="truncate">{productsText(params.filters.productIds, names) ?? "全部产品"}</span>
+        <Button variant="outline" role="combobox" aria-expanded={open} aria-label={`产品：${label}`} className="justify-between font-normal max-sm:w-full sm:max-w-64 sm:min-w-32">
+          <span className="truncate">{label}</span>
           <ChevronsUpDownIcon className="opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0">
-        <Command filter={(_, search, keywords) => (keywords?.join(" ").toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
-          <CommandInput placeholder="搜产品或系列" aria-label="搜产品或系列" />
+      <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">
+        <Command shouldFilter={false}>
+          <CommandInput value={search} onValueChange={setSearch} placeholder="搜产品、系列或物料编码" aria-label="搜产品、系列或物料编码" />
           <CommandList aria-multiselectable>
-            <CommandEmpty>没有这个产品</CommandEmpty>
-            {seriesGroups(d.filters.products).map((g) => {
+            {groups.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">没有对得上的产品</p>}
+            {groups.map((g) => {
+              if (flat) return <CommandGroup key="all">{g.shown.map((p) => row(p.id, p.name))}</CommandGroup>;
               const ids = g.products.map((p) => p.id);
               const on = ids.filter((id) => picked.includes(id)).length;
               const name = g.series ?? "未分系列";
               return (
-                <CommandGroup key={name}>
-                  <CommandItem
-                    value={`series:${name}`}
-                    keywords={[name, ...g.products.map((p) => p.name)]}
-                    onSelect={() => set(toggleSeries(picked, ids))}
-                    aria-label={`${name}，整个系列，已选 ${on} / ${ids.length}`}
-                    className="font-medium pointer-coarse:min-h-11 [&>svg]:hidden"
-                  >
+                <CommandGroup key={g.series ?? ""}>
+                  <CommandItem value={`series:${g.series ?? ""}`} onSelect={() => set(toggleSeries(picked, ids))} aria-label={`${name}，整组，已选 ${on} / ${ids.length}`} className="font-medium pointer-coarse:min-h-11 [&>svg]:hidden">
                     <Checkbox checked={boxOf(on, ids.length)} tabIndex={-1} aria-hidden className="pointer-events-none" />
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>
                     <span className="text-xs font-normal text-muted-foreground tabular-nums">
                       {on} / {ids.length}
                     </span>
                   </CommandItem>
-                  {g.products.map((p) => row(p.id, p.name, [name, p.code]))}
+                  {g.shown.map((p) => row(p.id, p.name))}
                 </CommandGroup>
               );
             })}
-            <CommandGroup>{row(VOC_NO_PRODUCT, NO_PRODUCT_LABEL, [])}</CommandGroup>
+            {more > 0 && <p className="px-3 py-2 text-xs text-muted-foreground tabular-nums">还有 {more} 个没列出来，输入名称、系列或编码缩小范围。</p>}
+            {!search.trim() && <CommandGroup>{row(VOC_NO_PRODUCT, NO_PRODUCT_LABEL)}</CommandGroup>}
           </CommandList>
         </Command>
+        {all.some((p) => p.kind === "accessory") && (
+          <label className="flex cursor-pointer items-center justify-between gap-2 border-t border-line px-3 py-2 text-sm">
+            列出配件
+            <Switch checked={accessories} onCheckedChange={setAccessories} />
+          </label>
+        )}
         {picked.length > 0 && (
           <div className="flex items-center justify-between border-t border-line px-3 py-1.5 text-xs text-muted-foreground tabular-nums">
             已选 {picked.length} 个

@@ -65,10 +65,10 @@ export async function loadImpactData(merchantId: string, orderKeys: Iterable<str
   return out;
 }
 
-/** 一单里算进这一组的商品行：限定产品时只留对得上这个产品的行，否则整单 */
+/** 一单里算进这一组的商品行：限定产品时只留对得上这个产品的行（装着它的套装整行算），否则整单 */
 function linesOf(o: OrderFact, productId: string | null | undefined, idx: SkuIndex): OrderItem[] {
   if (!productId) return o.items;
-  return o.items.filter((it) => productsOfItems([it], o.shopId, idx)[0] === productId);
+  return o.items.filter((it) => productsOfItems([it], o.shopId, idx).includes(productId));
 }
 
 /** 一单算进这一组的金额：限定产品时是对得上的商品行 数量 × 单价之和，否则整单金额 */
