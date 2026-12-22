@@ -12,6 +12,8 @@ import {
   VOC_SEGMENT_PAGE,
   VOC_SPIKE,
   VOC_TOP_RATES,
+  inProducts,
+  productsOf,
   vocSpikeKey,
   type VocCategoryRow,
   type VocCorrectionBody,
@@ -64,7 +66,8 @@ const DAY = 86_400_000;
 const CHUNK = 1000;
 
 export type VocScope = { merchantId: string; tz: string; shopIds: string[] | null };
-export type VocFilter = { productId?: string; categoryId?: string; market?: string };
+/** productIds：选中的任一产品就算，含 VOC_NO_PRODUCT 时连没认出产品的段一起算；空的等于不筛 */
+export type VocFilter = { productIds?: string[]; categoryId?: string; market?: string };
 
 /** 管理员全商户、组长负责店铺；员工 403 */
 export function vocScope(ctx: MemberContext): VocScope {
@@ -331,8 +334,7 @@ export function counted(s: Labeled, f: VocFilter): boolean {
   if (s.excluded) return false;
   if (f.market && s.market !== f.market) return false;
   if (f.categoryId && s.categoryId !== f.categoryId) return false;
-  if (f.productId && (f.productId === VOC_NO_PRODUCT ? s.productId !== null : s.productId !== f.productId)) return false;
-  return true;
+  return inProducts(f.productIds, s.productId);
 }
 
 type Series = { weekly: number[]; byCategory: Map<string, number[]> };
@@ -430,9 +432,9 @@ export function rows(agg: Aggregate, from: number, n: number, orders: Map<string
 
 /**
  * 突增：判定那周是 weeks 的最后一周（都是完整周）。按全部产品（不受产品筛选）判，再按产品筛选留下：
- * 只看一个产品时留这个产品的和整列偏高的，只看未识别产品时只留整列偏高的
+ * 选了产品时留这些产品的和整列偏高的，只看未识别产品时只留整列偏高的
  */
-export function spikes(agg: Aggregate, shipped: Shipped, products: VocProductRef[], team: (categoryId: string) => VocTeam, productId?: string): VocSpike[] {
+export function spikes(agg: Aggregate, shipped: Shipped, products: VocProductRef[], team: (categoryId: string) => VocTeam, productIds?: string[]): VocSpike[] {
   const weeks = agg.weeks;
   const zero = () => Array<number>(weeks.length).fill(0);
   const categories = new Map<string, CellSeries>();
@@ -450,13 +452,20 @@ export function spikes(agg: Aggregate, shipped: Shipped, products: VocProductRef
     cells.set(categoryId, byProduct);
   }
   const list = judgeSpikes({ weeks, categories, cells, productCategory: new Map(products.map((p) => [p.id, p.category])), team });
-  if (!productId) return list;
-  return list.filter((s) => (s.productId === null ? s.spread?.column : s.productId === productId));
+  if (!productIds?.length) return list;
+  return list.filter((s) => (s.productId === null ? s.spread?.column : productIds.includes(s.productId)));
 }
 
 /** byProduct：各产品每天的发货订单（一单含几个产品各算一次）；all：范围内全部发货订单；mapped：其中对得上产品清单的；
- *  approx：其中缺发货时间、按下单日兜底的 */
-export type Shipped = { byProduct: Map<string, DayCounts>; all: DayCounts; mapped: DayCounts; approx: DayCounts };
+ *  approx：其中缺发货时间、按下单日兜底的；orders：对得上产品清单的每一单，算几个产品合起来的发货用 */
+export type Shipped = { byProduct: Map<string, DayCounts>; all: DayCounts; mapped: DayCounts; approx: DayCounts; orders: Array<{ day: string; products: string[] }> };
+
+/** 含任一所选产品的发货订单（逐天）：同一单含其中几个产品也只算一单，所以不等于各产品相加 */
+export function shippedOfProducts(shipped: Pick<Shipped, "orders">, productIds: string[]): DayCounts {
+  const out: DayCounts = new Map();
+  for (const o of shipped.orders) if (o.products.some((p) => productIds.includes(p))) out.set(o.day, (out.get(o.day) ?? 0) + 1);
+  return out;
+}
 
 /**
  * span 往前多取 3 周（问题率分母是近 4 周），按天数发货订单（商户时区）。
@@ -481,13 +490,16 @@ export async function shippedDaily(scope: VocScope, span: Span, idx: SkuIndex, m
         ),
       ),
     );
-  const out: Shipped = { byProduct: new Map(), all: new Map(), mapped: new Map(), approx: new Map() };
+  const out: Shipped = { byProduct: new Map(), all: new Map(), mapped: new Map(), approx: new Map(), orders: [] };
   const bump = (m: DayCounts, day: string) => m.set(day, (m.get(day) ?? 0) + 1);
   for (const o of found) {
     bump(out.all, o.day);
     if (o.approx) bump(out.approx, o.day);
     const ps = productsOfItems(o.items, o.shopId, idx);
-    if (ps.length) bump(out.mapped, o.day);
+    if (ps.length) {
+      bump(out.mapped, o.day);
+      out.orders.push({ day: o.day, products: ps });
+    }
     for (const p of ps) {
       const m = out.byProduct.get(p) ?? new Map<string, number>();
       bump(m, o.day);
@@ -604,7 +616,7 @@ export function periodRows(input: PeriodInput) {
     ...base,
     products,
     duplicates: agg.duplicates.slice(cur).reduce((a, b) => a + b, 0),
-    spikes: r.spikeWeeks.length ? spikes(spikeAgg, shipped, input.products, input.team, f.productId) : [],
+    spikes: r.spikeWeeks.length ? spikes(spikeAgg, shipped, input.products, input.team, f.productIds) : [],
     topRates,
     structure,
     coverage: { shipped: sumDays(shipped.all, last4, r.to), mapped: sumDays(shipped.mapped, last4, r.to), approx: sumDays(shipped.approx, last4, r.to) },
@@ -667,7 +679,7 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
   const now = new Date();
   const range = resolveRange(scope.tz, q, now);
   const weeks = range.weeks;
-  const f: VocFilter = { productId: q.productId, market: q.market, categoryId: q.categoryId };
+  const f: VocFilter = { productIds: productsOf(q), market: q.market, categoryId: q.categoryId };
   const span = loadSpan(range, scope.tz);
   const [{ segs: all, unextractedDays }, idx, categories, products, markets, teams, shops] = await Promise.all([
     loadSegments(scope, span, undefined, now),
@@ -722,7 +734,7 @@ export async function vocOverview(ctx: MemberContext, q: VocQuery): Promise<VocO
 export async function vocPeriodSegments(ctx: MemberContext, q: VocQuery, now = new Date()): Promise<{ range: VocRange; current: Labeled[]; previous: Labeled[] }> {
   const scope = vocScope(ctx);
   const range = resolveRange(scope.tz, q, now);
-  const f: VocFilter = { productId: q.productId, market: q.market };
+  const f: VocFilter = { productIds: productsOf(q), market: q.market };
   const { segs } = await loadSegments(scope, range.load, undefined, now);
   return { range, ...periodSegments(range, segs, f) };
 }
@@ -811,7 +823,7 @@ export async function vocSegments(ctx: MemberContext, q0: VocSegmentQuery): Prom
   const range = resolveRange(scope.tz, q);
   const weeks = range.weeks;
   const { segs } = await loadSegments(scope, range.span);
-  const f: VocFilter = { productId: q.productId, categoryId: q.categoryId, market: q.market };
+  const f: VocFilter = { productIds: productsOf(q), categoryId: q.categoryId, market: q.market };
   const insight = q.scene !== undefined || q.concern !== undefined || q.productCategory !== undefined;
   const facet = q.needId !== undefined || q.featureId !== undefined || q.competitorId !== undefined || q.attitude !== undefined;
   const raw = insight || facet;

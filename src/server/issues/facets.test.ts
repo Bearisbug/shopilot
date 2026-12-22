@@ -350,11 +350,11 @@ describe.skipIf(!process.env.DATABASE_URL)("提取写库、统计接口、二级
     const scope = { merchantId, tz: "Asia/Kuala_Lumpur", shopIds: null };
     const span = { from: plusDays(today, -6), to: today };
     const { segs } = await loadSegments(scope, daySpan(span.from, span.to, scope.tz));
-    const t = await vocTopicFacets(scope, span, { productId }, segs);
+    const t = await vocTopicFacets(scope, span, { productIds: [productId] }, segs);
     expect(t.features).toEqual([{ product: "网络摄像头 C2", rows: expect.arrayContaining([{ name: "自动追踪", ask: 0, praise: 1, complain: 0 }]) }]);
     expect(t.wants).toEqual([{ name: expect.any(String), now: 2, cannot: true }]);
     expect(t.rivals).toEqual([{ name: "Lumio Pro", now: 2, aspects: expect.arrayContaining(["价格"]) }]);
-    expect(await vocTopicFacets(scope, span, { productId: VOC_NO_PRODUCT }, segs)).toEqual({ features: [], wants: [], rivals: [] });
+    expect(await vocTopicFacets(scope, span, { productIds: [VOC_NO_PRODUCT] }, segs)).toEqual({ features: [], wants: [], rivals: [] });
   });
 
   it("月报：每月 1 日出上个月的，只出、只通知一次；内容带场景、功能口碑、买家想要的与竞品，可分享", async () => {

@@ -208,8 +208,8 @@ export function exploreLink(i: VocAskIntent, r: AskResult): string {
   const f = i.filters;
   const q = new URLSearchParams({ view: "explore", from: r.range.from, to: r.range.to });
   if (f.markets.length === 1) q.set("market", f.markets[0]);
-  if (f.productIds.length === 1) q.set("productId", f.productIds[0]);
-  if (f.categoryIds.length === 1) q.set("categoryId", f.categoryIds[0]);
+  if (f.productIds.length) q.set("product", f.productIds.join(","));
+  if (f.categoryIds.length === 1) q.set("category", f.categoryIds[0]);
   if (f.shopIds.length === 1) q.set("shopId", f.shopIds[0]);
   const lens = { feature: "feature", need: "feature", rival: "rival", presaleRate: "presale", scene: "presale", amount: "impact", afterSales: "impact" }[i.metric as string];
   q.set("lens", lens ?? (i.group === "product" ? "product" : "issue"));

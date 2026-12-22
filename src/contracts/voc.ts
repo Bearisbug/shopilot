@@ -113,11 +113,28 @@ export function checkDates(v: { from?: string; to?: string }, ctx: z.RefinementC
   else if (n > VOC_MAX_DAYS) ctx.addIssue({ code: "custom", path: ["to"], message: `自选日期最长 ${VOC_MAX_DAYS} 天` });
 }
 
+export const productRef = z.union([uuid, z.literal(VOC_NO_PRODUCT)]);
+/** 产品筛选一次最多选几个 */
+export const VOC_PRODUCTS_MAX = 100;
+/** 产品筛选：查询串里逗号分隔，请求体里也可以给数组；重复的只留一个，空的等于不筛 */
+export const productIds = z.preprocess(
+  (v) => (typeof v === "string" ? v.split(",") : v),
+  z
+    .array(z.string().trim())
+    .transform((xs) => [...new Set(xs.filter(Boolean))])
+    .pipe(z.array(productRef).max(VOC_PRODUCTS_MAX, `产品一次最多选 ${VOC_PRODUCTS_MAX} 个`)),
+);
+/** 按哪些产品筛：productId 是下钻时限定的那一个（也读旧链接），给了就只看它；否则是页面上选的 productIds；都没有为不筛 */
+export const productsOf = (q: { productId?: string; productIds?: string[] }): string[] | undefined => (q.productId ? [q.productId] : q.productIds?.length ? q.productIds : undefined);
+/** 这个产品（null 是未识别）在不在所选的产品里；没筛都算在 */
+export const inProducts = (ids: string[] | undefined, productId: string | null) => !ids?.length || ids.includes(productId ?? VOC_NO_PRODUCT);
+
 /** 统计时段：给了起止日按日期，否则按最近 weeks 个完整周 */
 export const vocQueryBase = z.object({
   weeks,
   ...dates,
-  productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(),
+  productId: productRef.optional(),
+  productIds: productIds.optional(),
   market: market.optional(),
   categoryId: uuid.optional(),
   shopId: uuid.optional(),
@@ -204,7 +221,7 @@ const recipients = z
  */
 export const vocShareBody = z
   .discriminatedUnion("kind", [
-    z.object({ kind: z.literal("summary"), title, recipients, weeks, ...dates, productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(), market: market.optional() }),
+    z.object({ kind: z.literal("summary"), title, recipients, weeks, ...dates, productId: productRef.optional(), productIds: productIds.optional(), market: market.optional() }),
     z.object({ kind: z.literal("topic"), title, recipients, topicId: uuid }),
     z.object({ kind: z.literal("spike"), title, recipients, reportId: uuid }),
     z.object({ kind: z.literal("monthly"), title, recipients, month: vocMonth }),

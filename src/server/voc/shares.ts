@@ -19,6 +19,7 @@ import {
   type VocShareList,
   type VocShareTo,
   type VocShareView,
+  productsOf,
 } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
@@ -55,13 +56,14 @@ const cellName = (nm: { products: Map<string, string>; categories: Map<string, s
 /** 汇总分享的内容：和统计页同一套时段与口径（完整周或自选起止日），带突增、问题率前几位、买家想要的与竞品前 3、2 句遮蔽原话，分享时定格 */
 export async function summaryView(
   scope: VocScope,
-  q: { weeks: number; from?: string; to?: string; productId?: string; market?: string },
+  q: { weeks: number; from?: string; to?: string; productId?: string; productIds?: string[]; market?: string },
   now = new Date(),
   recipients: VocShareTo[] = [],
 ): Promise<VocShareView> {
   const range = resolveRange(scope.tz, q, now);
   const span = loadSpan(range, scope.tz);
-  const f = { productId: q.productId, market: q.market };
+  const picked = productsOf(q);
+  const f = { productIds: picked, market: q.market };
   const [{ segs }, idx, categories, products, teams] = await Promise.all([
     loadSegments(scope, span, undefined, now),
     skuIndex(scope.merchantId),
@@ -74,7 +76,7 @@ export async function summaryView(
   const nm = { products: new Map(products.map((p) => [p.id, p.name])), categories: new Map(categories.map((c) => [c.id, c.name])) };
   const current = segs.filter((s) => counted(s, f) && s.day >= range.from && s.day <= range.to);
   const filters = [
-    q.productId && `产品：${q.productId === VOC_NO_PRODUCT ? "未识别产品" : (nm.products.get(q.productId) ?? "产品")}`,
+    picked && `产品：${picked.map((p) => (p === VOC_NO_PRODUCT ? "未识别产品" : (nm.products.get(p) ?? "产品"))).join("、")}`,
     q.market && `市场：${marketLabel(q.market)}`,
   ].filter(Boolean);
   return toShareView({
@@ -188,7 +190,7 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
   let snapshot: VocShareView | null = null;
   let spikeKey: string | null = null;
   if (body.kind === "summary") {
-    snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productId: body.productId, market: body.market }, new Date(), body.recipients);
+    snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productIds: productsOf(body), market: body.market }, new Date(), body.recipients);
   } else if (body.kind === "brief") {
     snapshot = await briefShareView(scope, body.week, body.team ?? null, new Date(), body.recipients);
   } else if (body.kind === "monthly") {

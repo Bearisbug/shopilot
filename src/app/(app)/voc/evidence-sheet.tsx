@@ -31,7 +31,7 @@ import { LearningBar, useLearnedMessages } from "../wb/learning-bar";
 import { CorrectionDialog } from "./correction-dialog";
 import { useFacets, useIssues, useSegment, useSegments } from "./voc-data";
 import { VocEmpty } from "./voc-parts";
-import { STAGE_LABEL, periodLabel, segmentsQs, type Evidence, type VocNames, type VocParams } from "./voc-lib";
+import { STAGE_LABEL, periodLabel, productsText, segmentsQs, type Evidence, type VocNames, type VocParams } from "./voc-lib";
 
 const ROLE_LABEL: Record<VocMessage["role"], string> = { buyer: "买家", agent: "客服", ai: "AI", platform_human: "平台后台客服" };
 const TYPE_LABEL: Record<string, string> = {
@@ -135,7 +135,7 @@ function SegmentList({ q, e, d, names, tz, onOpen, onSort }: { q: VocQuery; e: E
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const first = list.data?.pages[0];
   const total = first?.total ?? 0;
-  const scope = [periodLabel(d.weeks), !e.productId && q.productId && names.product(q.productId), !e.market && q.market && names.market(q.market)].filter(Boolean) as string[];
+  const scope = [periodLabel(d.weeks), !e.productId && productsText(q.productIds, names), !e.market && q.market && names.market(q.market)].filter(Boolean) as string[];
 
   return (
     <>

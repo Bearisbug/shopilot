@@ -23,7 +23,7 @@ const LIMITED = "今天的提问次数用完了，明天再来，或直接用分
 /** 存进 voc_question.answer 的部分：不含原话文本 */
 type StoredAnswer = { sentence: string; dropped: string[]; segments: number; quoteSegments: string[] };
 
-type Context = { weeks?: number; from?: string; to?: string; productId?: string; market?: string; categoryId?: string; shopId?: string; team?: string };
+type Context = { weeks?: number; from?: string; to?: string; productId?: string; productIds?: string[]; market?: string; categoryId?: string; shopId?: string; team?: string };
 
 async function usedToday(ctx: MemberContext, now: Date): Promise<{ member: number; merchant: number }> {
   const tz = ctx.merchant.timezone;

@@ -8,7 +8,7 @@
 // 让「泰国站的物流查询」这类只在一个市场升的问题也能被看到。持续偏高见 §6.4。
 import { and, eq, gte, inArray, isNotNull, lt, min, or, isNull, sql } from "drizzle-orm";
 import { ISSUE_APPEALS, ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
-import { VOC_NO_PRODUCT, VOC_SHARE_DELTA_PP, VOC_SPIKE, ofName, vocSpikeKey, type VocQuery, type VocSpike, type VocTeam, type VocTrendPoint, type VocWeek } from "@/contracts/voc";
+import { VOC_NO_PRODUCT, VOC_SHARE_DELTA_PP, VOC_SPIKE, inProducts, ofName, productsOf, vocSpikeKey, type VocQuery, type VocSpike, type VocTeam, type VocTrendPoint, type VocWeek } from "@/contracts/voc";
 import { VOC_FEATURE_SMALL, VOC_NEED_SMALL } from "@/contracts/voc-facets";
 import { VOC_CONCERNS, type VocConcernCode } from "@/contracts/voc-insights";
 import {
@@ -48,7 +48,7 @@ const HIGH_TOP = 5;
 /** 详情抽屉的代表性原话条数 */
 const DETAIL_QUOTES = 6;
 
-export type VocFilters = { market?: string; shopId?: string; productId?: string; categoryId?: string; team?: VocTeam };
+export type VocFilters = { market?: string; shopId?: string; productIds?: string[]; categoryId?: string; team?: VocTeam };
 
 /** 段在某个分组里的位置与是否计数（dup = 同组同一订单同一类的第二段起） */
 type Slot = { s: Labeled; g: number; dup: boolean };
@@ -131,9 +131,9 @@ async function shipRows(scope: VocScope, span: Span, idx: SkuIndex): Promise<Shi
 }
 
 /** 查询串里的筛选：shopId 必须在查看人的范围里，否则 422 */
-export function filtersOf(scope: VocScope, q: Partial<VocQuery> & VocFilters): VocFilters {
+export function filtersOf(scope: VocScope, q: Partial<VocQuery>): VocFilters {
   if (q.shopId && scope.shopIds !== null && !scope.shopIds.includes(q.shopId)) throw validation("这家店不在你负责的范围里。", { shopId: "不在范围里" });
-  return { market: q.market, shopId: q.shopId, productId: q.productId, categoryId: q.categoryId, team: q.team };
+  return { market: q.market, shopId: q.shopId, productIds: productsOf(q), categoryId: q.categoryId, team: q.team };
 }
 
 /**
@@ -168,7 +168,7 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
   const pass = (s: Labeled) =>
     inScope(s) &&
     (!f.categoryId || s.categoryId === f.categoryId) &&
-    (!f.productId || (f.productId === VOC_NO_PRODUCT ? s.productId === null : s.productId === f.productId)) &&
+    inProducts(f.productIds, s.productId) &&
     (!f.team || team(s.categoryId) === f.team);
 
   const periodGroups = groupsOfWeeks(range.weeks);
@@ -181,19 +181,22 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
   const hasHistory = first !== null && dayIn(scope.tz, first) <= blocks[PRIOR_WEEKS - VOC_SPIKE.baseline].start;
 
   // 分母：按筛选与这一行的限定取逐天发货
+  // 选了产品时是含任一所选产品的订单，同一单只算一次；连「未识别产品」一起选时，没认出产品的段对不上发货，不算问题率
+  const picked = f.productIds?.filter((p) => p !== VOC_NO_PRODUCT) ?? [];
+  const mixed = picked.length > 0 && picked.length !== f.productIds!.length;
   const shipMemo = new Map<string, DayCounts>();
   const shippedFor = (sel: ShipSel | null): DayCounts | undefined => {
     if (!sel) return undefined;
     const market = sel.market ?? f.market;
     const shopId = sel.shopId ?? f.shopId;
-    const productId = sel.productId === undefined ? (f.productId && f.productId !== VOC_NO_PRODUCT ? f.productId : undefined) : sel.productId;
-    if (productId === null) return undefined;
-    const key = `${market ?? ""}|${shopId ?? ""}|${productId ?? ""}`;
+    if (sel.productId === null || (sel.productId === undefined && mixed)) return undefined;
+    const ids = sel.productId === undefined ? picked : [sel.productId];
+    const key = `${market ?? ""}|${shopId ?? ""}|${ids.join(",")}`;
     let m = shipMemo.get(key);
     if (!m) {
       m = new Map();
       for (const r of ships) {
-        if ((market && r.market !== market) || (shopId && r.shopId !== shopId) || (productId && !r.products.includes(productId))) continue;
+        if ((market && r.market !== market) || (shopId && r.shopId !== shopId) || (ids.length && !r.products.some((p) => ids.includes(p)))) continue;
         m.set(r.day, (m.get(r.day) ?? 0) + 1);
       }
       shipMemo.set(key, m);
@@ -418,7 +421,8 @@ export async function buildEngine(scope: VocScope, range: VocRange, f: VocFilter
     const count = segsNow.length;
     const p4 = priorCounts(def);
     const measure = def.facet ? facetMeasure(def, count) : measureOf({ count, from: range.from, to: range.to, shipped: shippedFor(def.ship), prior: p4, hasHistory });
-    const sp = spikes.get(def.key) ?? (f.productId && def.key.startsWith("cat:") && f.productId !== VOC_NO_PRODUCT ? spikes.get(`cell:${def.categoryId}:${f.productId}`) : undefined);
+    // 只看一个产品时，类别这一行就是这一格；看几个产品时不替它们合起来判
+    const sp = spikes.get(def.key) ?? (picked.length === 1 && !mixed && def.key.startsWith("cat:") ? spikes.get(`cell:${def.categoryId}:${picked[0]}`) : undefined);
     const state: VocIssueRow["state"] = sp ? sp.state : high.has(def.key) ? "high" : null;
     return {
       key: def.key,
@@ -526,7 +530,7 @@ function topCategories(e: Engine, test: (s: Labeled) => boolean): Array<{ catego
   return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([categoryId, count]) => ({ categoryId, count }));
 }
 
-export type VocIssuesQuery = Partial<VocQuery> & VocFilters & { weeks: number; dim?: VocIssueDim };
+export type VocIssuesQuery = Partial<VocQuery> & { weeks: number; dim?: VocIssueDim };
 
 /** API-VOC-026：分析·问题的一张表 */
 export async function vocIssues(ctx: MemberContext, q: VocIssuesQuery, now = new Date()): Promise<VocIssueList> {

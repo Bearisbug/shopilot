@@ -2,7 +2,7 @@
 // 以及月报里依赖它们的部分。段、范围、纠错合并沿用买家之声的 loadSegments（同一套店铺范围与口径），这里只多读段上的抽取结果。
 import { eq, inArray } from "drizzle-orm";
 import { VOC_FACET_BASELINE_WEEKS, type VocFacets, type VocMonthlyFacets, type VocSubBreakdown } from "@/contracts/voc-facets";
-import { VOC_REPORT_FACETS, vocDays, type VocFeatureGroup, type VocQuery, type VocRival, type VocShareView, type VocSubcategoryQuery, type VocWant } from "@/contracts/voc";
+import { VOC_REPORT_FACETS, productsOf, vocDays, type VocFeatureGroup, type VocQuery, type VocRival, type VocShareView, type VocSubcategoryQuery, type VocWant } from "@/contracts/voc";
 import { ISSUE_EXTRACT_VERSION, type IssueFacets } from "@/contracts/issues";
 import type { MemberContext } from "@/server/auth/context";
 import { db, schema } from "@/server/db/client";
@@ -62,7 +62,7 @@ export async function vocFacets(ctx: MemberContext, q: VocQuery, now = new Date(
   const range = resolveRange(scope.tz, q, now);
   const baseDays = VOC_FACET_BASELINE_WEEKS * 7;
   const p: Periods = { cur: { from: range.from, to: range.to }, prev: { from: range.prev.from, to: range.prev.to }, base: { from: plusDays(range.from, -baseDays), to: plusDays(range.from, -1) } };
-  const f: VocFilter = { productId: q.productId, market: q.market };
+  const f: VocFilter = { productIds: productsOf(q), market: q.market };
   const [segs, cat] = await Promise.all([facetSegments(scope, p, f), catalog(ctx.merchant.id, scope)]);
   const weeks = range.days / 7;
   const fresh = (xs: Array<FacetSeg & { legacy: boolean }>) => xs.filter((s) => !s.legacy);
@@ -126,7 +126,7 @@ export async function vocCellSubcategories(ctx: MemberContext, q: VocSubcategory
   if (q.week !== undefined && !group) throw validation("统计时段里没有这一组，请刷新后再试。", { week: "超出统计时段" });
   const cur = group ? { from: group.start, to: group.end ?? plusDays(group.start, 6) } : { from: range.from, to: range.to };
   const base = { from: plusDays(cur.from, -VOC_FACET_BASELINE_WEEKS * 7), to: plusDays(cur.from, -1) };
-  const f: VocFilter = { productId: q.productId, market: q.market, categoryId: q.categoryId };
+  const f: VocFilter = { productIds: productsOf(q), market: q.market, categoryId: q.categoryId };
   const [segs, subs] = await Promise.all([facetSegments(scope, { cur, prev: NONE, base }, f), subcategoriesOf(scope.merchantId)]);
   return subBreakdown(q.categoryId, segs.cur, segs.base, subs, (vocDays(cur.from, cur.to) ?? 7) / 7, VOC_FACET_BASELINE_WEEKS);
 }

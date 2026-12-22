@@ -1,6 +1,6 @@
 // 「其他」的聚类建议（FLOW-VOC、REQ-OPS-002）：把本期计入「其他」的会话段按 AI 问题总结的字面相似分组，给管理员挑哪组新建问题类别。
 // 不调模型：去掉「买家」开头和虚字后，两句总结的字与相邻两字合起来比 Jaccard，≥ CLUSTER_SIMILAR 算同一组；按段的先后贪心归组，结果确定。
-import type { VocClusterList, VocQuery } from "@/contracts/voc";
+import { productsOf, type VocClusterList, type VocQuery } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
 import { categoriesOf } from "@/server/issues/categories";
 import { resolveRange } from "./date-period";
@@ -69,7 +69,7 @@ export async function vocClusters(ctx: MemberContext, q: VocQuery): Promise<VocC
   if (!other) return { otherCount: 0, items: [] };
   const { segs } = await loadSegments(scope, range.span);
   const kept = segs
-    .filter((s) => s.day >= range.from && s.day <= range.to && counted(s, { productId: q.productId, market: q.market, categoryId: other.id }))
+    .filter((s) => s.day >= range.from && s.day <= range.to && counted(s, { productIds: productsOf(q), market: q.market, categoryId: other.id }))
     .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || a.id.localeCompare(b.id));
   return { otherCount: kept.length, items: clusterSummaries(kept.flatMap((s) => (s.summary?.trim() ? [{ id: s.id, summary: s.summary.trim() }] : []))) };
 }

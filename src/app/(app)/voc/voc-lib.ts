@@ -8,6 +8,7 @@ import {
   VOC_DEFAULT_WEEKS,
   VOC_HANDOFF_UP_PP,
   VOC_NO_PRODUCT,
+  VOC_PRODUCTS_MAX,
   VOC_TEAMS,
   VOC_TEAM_ACTION,
   VOC_WEEK_OPTIONS,
@@ -68,6 +69,11 @@ const SPIKE_KEY = /^[0-9a-f-]{36}:([0-9a-f-]{36}|\*)$/i;
 const DETAIL_KEY = /^(cat|sub|cell|product|feature|need|rival):[0-9a-z:_*-]{1,120}$/i;
 const uuidOr = (v: string | null) => (v && UUID.test(v) ? v : undefined);
 const productOr = (v: string | null) => (v === VOC_NO_PRODUCT ? v : uuidOr(v));
+/** 地址里的产品：逗号分隔，认不出的跳过；只有一个时和原来的单选地址一样 */
+const productsOr = (v: string | null): string[] | undefined => {
+  const ids = [...new Set((v ?? "").split(",").flatMap((x) => productOr(x) ?? []))].slice(0, VOC_PRODUCTS_MAX);
+  return ids.length ? ids : undefined;
+};
 const marketOr = (v: string | null) => (v && /^[A-Z]{2}$/.test(v) ? v : undefined);
 const knownCode = <T extends string>(options: readonly T[], v: string | null): T | undefined => (v && (options as readonly string[]).includes(v) ? (v as T) : undefined);
 
@@ -230,7 +236,7 @@ function useUrl() {
 }
 
 /** 改筛选：weeks 和 range 二选一，选了哪个就清掉另一个；weeks 为 null 是清掉所选时间、回到默认 */
-export type FilterPatch = { weeks?: number | null; range?: DateRangeYmd; product?: string | null; market?: string | null; shopId?: string | null; category?: string | null; team?: VocTeam | null };
+export type FilterPatch = { weeks?: number | null; range?: DateRangeYmd; product?: string[] | null; market?: string | null; shopId?: string | null; category?: string | null; team?: VocTeam | null };
 
 /**
  * 视图、筛选、下钻层都写进 URL（INT-020），地址是唯一状态来源：复制给同事打开是同一屏，刷新、后退按历史记录还原。
@@ -248,7 +254,7 @@ export function useVocParams(tz: string) {
   const dates = readRange(f.get("from"), f.get("to"), todayIn(tz));
   const weeksOk = f.has("weeks") && (VOC_WEEK_OPTIONS as readonly number[]).includes(rawWeeks);
   const filters = {
-    productId: productOr(f.get("product")),
+    productIds: productsOr(f.get("product")),
     market: marketOr(f.get("market")),
     shopId: uuidOr(f.get("shopId")),
     categoryId: uuidOr(f.get("category")),
@@ -320,7 +326,7 @@ export function useVocParams(tz: string) {
       filter({
         ...(patch.weeks !== undefined ? { weeks: patch.weeks === null ? null : String(patch.weeks), from: null, to: null } : {}),
         ...(patch.range ? { weeks: null, from: patch.range.from, to: patch.range.to } : {}),
-        product: patch.product,
+        product: patch.product === undefined ? undefined : patch.product?.length ? patch.product.join(",") : null,
         market: patch.market,
         // 换了市场，原来选的店可能不在这个市场里
         shopId: patch.shopId !== undefined ? patch.shopId : patch.market !== undefined ? null : undefined,
@@ -380,6 +386,7 @@ export function overviewQs(q: VocQuery, insights = false): string {
     s.set("to", q.to);
   }
   if (q.productId) s.set("productId", q.productId);
+  else if (q.productIds?.length) s.set("productIds", q.productIds.join(","));
   if (q.market) s.set("market", q.market);
   if (q.shopId) s.set("shopId", q.shopId);
   if (q.categoryId) s.set("categoryId", q.categoryId);
@@ -405,6 +412,12 @@ export function segmentsQs(q: VocQuery, e: Evidence): string {
   if (e.sort) s.set("sort", e.sort);
   return s.toString();
 }
+
+/** 正好选了一个认得出的产品时是它的 id：只能按单个产品做的事（加事项、标注、专题）用它预填 */
+export const onlyProduct = (ids: string[] | undefined): string | undefined => (ids?.length === 1 && ids[0] !== VOC_NO_PRODUCT ? ids[0] : undefined);
+/** 所选产品的叫法：两个以内写全名，多了写「前两个等 N 个产品」 */
+export const productsText = (ids: string[] | undefined, names: VocNames): string | undefined =>
+  !ids?.length ? undefined : ids.length <= 2 ? ids.map((id) => names.product(id)).join("、") : `${ids.slice(0, 2).map((id) => names.product(id)).join("、")} 等 ${ids.length} 个产品`;
 
 export type VocNames = { category: (id: string) => string; product: (id: string | null) => string; market: (code: string) => string };
 

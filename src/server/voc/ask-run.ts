@@ -18,7 +18,7 @@ import { impactLiteOf, impactOf, loadImpactData } from "./impact";
 import { segmentSignals, vocInsights } from "./insights";
 import { plainQuoteRefs } from "./quotes";
 import { rateOf, type DayCounts } from "./rates";
-import { aggregate, loadSegments, loadSpan, marketLabel, productRefs, shippedDaily, skuIndex, spikes, type Labeled, type Shipped, type VocScope } from "./service";
+import { aggregate, loadSegments, loadSpan, marketLabel, productRefs, shippedDaily, shippedOfProducts, skuIndex, spikes, type Labeled, type Shipped, type VocScope } from "./service";
 import { categoryTeams, teamOf } from "./teams";
 
 /**
@@ -284,7 +284,7 @@ async function runOnce(scope0: VocScope, intent: VocAskIntent, now: Date): Promi
     if (metric === "rate") {
       const shippedOf = async (s: VocScope, market?: string) => shippedDaily(s, span, idx, market);
       const byMarket = async (ms: string[]): Promise<Shipped[]> => Promise.all(ms.map((m) => shippedOf(scope, m)));
-      const pickAll = (xs: Shipped[]) => (f.productIds.length ? mergeDays(xs.flatMap((x) => f.productIds.map((p) => x.byProduct.get(p)))) : mergeDays(xs.map((x) => x.all)));
+      const pickAll = (xs: Shipped[]) => (f.productIds.length ? mergeDays(xs.map((x) => shippedOfProducts(x, f.productIds))) : mergeDays(xs.map((x) => x.all)));
       if (group === "market") {
         const ms = [...groups.keys()];
         const each = await byMarket(ms);

@@ -34,7 +34,7 @@ export function ItemCard({ top, ctx }: { top: VocBriefFacts["top"][number]; ctx:
   const target = itemTarget(item);
   const f = params.filters;
   // 卡上的段数是这件事在全部店铺、最近达到那一周的数；页面筛了范围或看的是别的周时，原话列表按页面的条件数，按钮就不带数
-  const exact = item.lastWeek === params.week && !f.market && !f.shopId && !f.productId && !f.categoryId;
+  const exact = item.lastWeek === params.week && !f.market && !f.shopId && !f.productIds && !f.categoryId;
   const chance = item.state === "chance";
   const low = m.reliability !== "ok";
   const open = () => params.openItem(item.id);

@@ -43,7 +43,7 @@ export function useBrief(week: string, query: VocQuery, enabled = true) {
   if (query.team) s.set("team", query.team);
   if (query.market) s.set("market", query.market);
   if (query.shopId) s.set("shopId", query.shopId);
-  if (query.productId) s.set("productId", query.productId);
+  if (query.productIds?.length) s.set("productIds", query.productIds.join(","));
   if (query.categoryId) s.set("categoryId", query.categoryId);
   const qs = s.toString();
   return useQuery({

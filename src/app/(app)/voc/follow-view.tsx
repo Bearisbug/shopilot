@@ -27,7 +27,7 @@ import { TopicsPanel } from "./topics-panel";
 import type { VocCtx } from "./voc-ctx";
 import { useCreateItem, useItems } from "./voc-data";
 import { DASH, teamText, valueText } from "./voc-fmt";
-import { FOLLOW_STATUS, cellName, itemDetailKey, weekName, type FollowStatus } from "./voc-lib";
+import { FOLLOW_STATUS, cellName, itemDetailKey, onlyProduct, productsText, weekName, type FollowStatus } from "./voc-lib";
 import { COL, ROW_LINK } from "./lens-parts";
 import { PanelSkeleton, TablePanel, VocEmpty, VocPanel } from "./voc-parts";
 import { ExtraTag, Money, StateTag, StatusTag, reliabilityInk } from "./voc-tags";
@@ -42,7 +42,7 @@ const ALL = "all";
 export function FollowView({ ctx }: { ctx: VocCtx }) {
   const { params, names, tz, me } = ctx;
   const { followStatus: status, followWho: who } = params;
-  const { team, productId, categoryId } = params.filters;
+  const { team, productIds, categoryId } = params.filters;
   // 「没人认领」接口筛不了，取回来再筛；「我」和某个人交给接口
   const list = useItems({ team, assignee: who && who !== "none" ? who : undefined });
   // 负责人下拉里的人名取自全部事项（和页签上的待认领数是同一份）
@@ -51,7 +51,9 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
   const add = () => setAdding((a) => ({ open: true, key: (a?.key ?? 0) + 1 }));
 
   const fetched = list.data?.items ?? [];
-  const scoped = fetched.filter((i) => (who !== "none" || !i.assignee) && (!categoryId || i.categoryId === categoryId) && (!productId || productId === VOC_NO_PRODUCT || i.productId === productId));
+  // 事项不会挂在「未识别产品」上，只选了它时不按产品筛
+  const known = productIds?.filter((id) => id !== VOC_NO_PRODUCT);
+  const scoped = fetched.filter((i) => (who !== "none" || !i.assignee) && (!categoryId || i.categoryId === categoryId) && (!known?.length || (i.productId !== null && known.includes(i.productId))));
   const hidden = fetched.filter((i) => who !== "none" || !i.assignee).length - scoped.length;
   const rows = scoped.filter((i) => inStatus(i, status));
   const people = new Map<string, string>();
@@ -97,7 +99,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
       </Toolbar>
       {hidden > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
-          上方选了{[categoryId && `「${names.category(categoryId)}」`, productId && productId !== VOC_NO_PRODUCT && `「${names.product(productId)}」`].filter(Boolean).join("、")}，另有 {num(hidden)} 件别的事没列出来。
+          上方选了{[categoryId && `「${names.category(categoryId)}」`, known?.length && `「${productsText(known, names)}」`].filter(Boolean).join("、")}，另有 {num(hidden)} 件别的事没列出来。
           <button type="button" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)" onClick={() => params.setFilter({ product: null, category: null })}>
             列出全部
           </button>
@@ -245,7 +247,7 @@ function AddItemDialog({ ctx, open, onOpenChange, items }: { ctx: VocCtx; open: 
   const { d, names, params } = ctx;
   const create = useCreateItem();
   const [categoryId, setCategoryId] = useState(params.filters.categoryId ?? "");
-  const [productId, setProductId] = useState(params.filters.productId && params.filters.productId !== VOC_NO_PRODUCT ? params.filters.productId : ALL);
+  const [productId, setProductId] = useState(onlyProduct(params.filters.productIds) ?? ALL);
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<{ category?: string; note?: string }>({});
   const key = categoryId ? (productId === ALL ? `cat:${categoryId}` : `cell:${categoryId}:${productId}`) : null;

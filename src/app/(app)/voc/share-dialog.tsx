@@ -110,7 +110,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
           title: t,
           recipients: to,
           weeks: target.query.weeks,
-          productId: target.query.productId,
+          productIds: target.query.productIds,
           market: target.query.market,
           ...(target.query.from && target.query.to ? { from: target.query.from, to: target.query.to } : {}),
         }

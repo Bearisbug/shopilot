@@ -1,7 +1,7 @@
 // 买家之声周简报与中文提问的契约（voc2 方案 §9.2）：线 B 写，页面读。
 import { z } from "zod";
 import { ISSUE_APPEAL_CODES } from "./issues";
-import { day, market, uuid, VOC_NO_PRODUCT, VOC_TEAMS, vocMonth, vocQueryBase, type VocTeam, type VocUnmatchedReasons } from "./voc";
+import { day, market, productIds, productRef, uuid, VOC_TEAMS, vocMonth, vocQueryBase, type VocTeam, type VocUnmatchedReasons } from "./voc";
 import { VOC_SCENE_CODES, type VocSceneCode } from "./voc-insights";
 import type { VocItem, VocMeasure, VocMoney, VocQuoteRef, VocReliability } from "./voc-v2";
 
@@ -119,13 +119,14 @@ export type VocAskAnswer = {
 };
 export type VocAskHistory = { items: Array<{ id: string; question: string; status: VocAskAnswer["status"]; createdAt: string }>; suggested: string[]; left: { member: number; merchant: number } };
 
-/** GET /voc/brief：week 是那周周一，缺省最近一个完整周；带了 market、shopId、productId、categoryId 任一筛选时只给规则版，不存、不生成 AI 版 */
+/** GET /voc/brief：week 是那周周一，缺省最近一个完整周；带了 market、shopId、productIds、categoryId 任一筛选时只给规则版，不存、不生成 AI 版 */
 export const vocBriefQuery = z.object({
   week: day.optional(),
   team: z.enum(VOC_TEAMS).optional(),
   market: market.optional(),
   shopId: uuid.optional(),
-  productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(),
+  productId: productRef.optional(),
+  productIds: productIds.optional(),
   categoryId: uuid.optional(),
 });
 export type VocBriefQuery = z.infer<typeof vocBriefQuery>;

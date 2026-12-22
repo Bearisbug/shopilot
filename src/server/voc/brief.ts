@@ -3,7 +3,7 @@
 // 带了市场、店铺、产品、类别筛选时现算规则版，不存、不生成。AI 输出过 brief-check 才用，不过重试一次，再不过或调用失败都用规则版。
 // 事实包里的原话是遮蔽过的（发给模型、进分享网页都用它）；登录后的页面按消息编号换回原文，事项的状态、负责人和跟进进度换成现在的。
 import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { VOC_SHARE_TO_LABEL, VOC_TEAM_LABEL, type VocShareTo, type VocShareView, type VocTeam } from "@/contracts/voc";
+import { VOC_SHARE_TO_LABEL, VOC_TEAM_LABEL, productsOf, type VocShareTo, type VocShareView, type VocTeam } from "@/contracts/voc";
 import { VOC_BRIEF, type VocBrief, type VocBriefFacts, type VocBriefQuery, type VocBriefText } from "@/contracts/voc-ai";
 import type { MemberContext } from "@/server/auth/context";
 import { AiError, chat, parseJson, type ChatMessage } from "@/server/ai/client";
@@ -140,9 +140,9 @@ export async function getBrief(ctx: MemberContext, q: VocBriefQuery, now = new D
   const team = q.team ?? null;
   const weeks = await weeksWithData(scope, completeWeeks(scope.tz, WEEKS_BACK, now));
   const end = plusDays(week, 6);
-  const filtered = q.market !== undefined || q.shopId !== undefined || q.productId !== undefined || q.categoryId !== undefined;
+  const filtered = q.market !== undefined || q.shopId !== undefined || productsOf(q) !== undefined || q.categoryId !== undefined;
   if (filtered) {
-    const f: WeekFilter = { market: q.market, productId: q.productId, categoryId: q.categoryId };
+    const f: WeekFilter = { market: q.market, productIds: productsOf(q), categoryId: q.categoryId };
     const facts = await weekFacts(shopScope(scope, q.shopId), week, team, now, f);
     const text: VocBriefText = { ...briefByRule(facts), source: "rule", model: null, generatedAt: now.toISOString() };
     return { week: { start: week, end }, weeks, facts: await live(ctx, scope, await unmask(scope.merchantId, facts)), text, generating: false, regenerateLeft: 0, canRegenerate: false };

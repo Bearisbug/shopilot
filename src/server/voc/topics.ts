@@ -51,7 +51,7 @@ export function targetText(t: VocTopicTarget): string {
   return `${t.kind === "product" ? "产品" : t.kind === "category" ? "问题类别" : "市场"}：${t.label}`;
 }
 
-const filterOf = (row: TopicRow): VocFilter => (row.productId ? { productId: row.productId } : row.categoryId ? { categoryId: row.categoryId } : { market: row.market! });
+const filterOf = (row: TopicRow): VocFilter => (row.productId ? { productIds: [row.productId] } : row.categoryId ? { categoryId: row.categoryId } : { market: row.market! });
 
 const canStopTopic = (ctx: MemberContext, row: TopicRow) => !row.stoppedAt && (ctx.membership.role === "admin" || row.createdBy === ctx.membership.id);
 

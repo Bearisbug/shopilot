@@ -27,7 +27,7 @@ import { ShareDialog, type ShareTarget } from "./share-dialog";
 import type { VocCtx } from "./voc-ctx";
 import { useBrief, useItems, useOverview } from "./voc-data";
 import { TeamFilter, VocFilters, VocFiltersButton } from "./voc-filters";
-import { VIEW_LABEL, itemDetailKey, legacyParams, namesOf, periodLabel, recentMondays, spikeFallback, useVocParams, weekRange } from "./voc-lib";
+import { VIEW_LABEL, itemDetailKey, legacyParams, namesOf, periodLabel, productsText, recentMondays, spikeFallback, useVocParams, weekRange } from "./voc-lib";
 import { VocEmpty, VocPanel, VocSkeleton } from "./voc-parts";
 import { dateText, tzOffset } from "./voc-range";
 import { WeekView } from "./week-view";
@@ -101,7 +101,7 @@ export function VocClient({ me }: { me: Me }) {
   const shareNow = () => {
     if (!d || !names) return;
     if (view === "week") openShare({ kind: "brief", week: params.week, team: params.filters.team ?? null });
-    else openShare({ kind: "summary", query: params.query, period: periodText, scope: [periodText, params.filters.productId && names.product(params.filters.productId), params.filters.market && names.market(params.filters.market)].filter(Boolean).join(" · ") });
+    else openShare({ kind: "summary", query: params.query, period: periodText, scope: [periodText, productsText(params.filters.productIds, names), params.filters.market && names.market(params.filters.market)].filter(Boolean).join(" · ") });
   };
 
   return (

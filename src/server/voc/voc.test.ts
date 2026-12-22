@@ -10,6 +10,7 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   VOC_NO_PRODUCT,
+  productsOf,
   vocCorrectionBody,
   vocDays,
   vocQuery,
@@ -29,6 +30,7 @@ import { can, permissionsFor, type Role } from "@/lib/permissions";
 import type { MessagePayload, OrderItem } from "@/server/db/schema";
 import { SHARE_TITLE, buildSkuIndex, completeWeeks, effectiveLabels, listingKey, localDay, normalizeCorrection, perThousand, productsOfItems, thisMonday, toShareView, weekIndex, weeksBetween } from "./calc";
 import { dayIn, plusDays } from "./date-period";
+import { shippedOfProducts } from "./service";
 
 const KL = "Asia/Kuala_Lumpur";
 /** 吉隆坡 2026-12-15 周二 11:00 */
@@ -82,6 +84,17 @@ describe("按订单商品认产品与每千单", () => {
     // 商品目录按店铺区分：别的店同一个平台商品编号对不上
     expect(productsOfItems([item({ productId: "L-1" })], "shop2", idx)).toEqual([]);
     expect(productsOfItems([item({ sellerSku: "", productId: "L-9" }), item({})], "shop1", idx)).toEqual([]);
+  });
+
+  it("几个产品合起来的发货：同一订单含几件所选产品也只算一单，不含的不算", () => {
+    const orders = [
+      { day: "2026-12-07", products: ["pA", "pB"] },
+      { day: "2026-12-07", products: ["pB"] },
+      { day: "2026-12-08", products: ["pC"] },
+      { day: "2026-12-08", products: ["pA"] },
+    ];
+    expect([...shippedOfProducts({ orders }, ["pA", "pB"])]).toEqual([["2026-12-07", 2], ["2026-12-08", 1]]);
+    expect([...shippedOfProducts({ orders }, ["pC"])]).toEqual([["2026-12-08", 1]]);
   });
 
   it("每千单：订单不足 20 单为空", () => {
@@ -215,6 +228,15 @@ describe("买家之声契约", () => {
     expect(vocQuery.safeParse({ productId: VOC_NO_PRODUCT }).success).toBe(true);
     expect(vocQuery.safeParse({ productId: UUID }).success).toBe(true);
     expect(vocQuery.safeParse({ productId: "abc" }).success).toBe(false);
+  });
+
+  it("产品多选：查询串里逗号分隔，去重，空的等于不筛；任一个编号不对就不收；下钻给的单个产品优先于多选", () => {
+    const other = randomUUID();
+    expect(vocQuery.parse({ productIds: `${UUID}, ${other},${UUID},${VOC_NO_PRODUCT}` }).productIds).toEqual([UUID, other, VOC_NO_PRODUCT]);
+    expect(productsOf(vocQuery.parse({ productIds: "" }))).toBeUndefined();
+    expect(vocQuery.safeParse({ productIds: `${UUID},abc` }).success).toBe(false);
+    expect(productsOf(vocQuery.parse({ productIds: `${UUID},${other}` }))).toEqual([UUID, other]);
+    expect(productsOf(vocQuery.parse({ productId: other, productIds: UUID }))).toEqual([other]);
   });
 
   it("vocTopicBody：目标是产品、问题类别、市场三选一，不收多余字段；标题 1 到 40 个字，起始周 YYYY-MM-DD", () => {
@@ -640,6 +662,8 @@ describe.skipIf(!process.env.DATABASE_URL)("买家之声（需要数据库）", 
     const segments = async (q: Record<string, unknown>) => (await vocOverview(admin, vocQuery.parse(q))).totals.segments;
     expect(await segments({ productId: P2 })).toBe(2);
     expect(await segments({ productId: VOC_NO_PRODUCT })).toBe(2);
+    expect(await segments({ productIds: `${P2},${VOC_NO_PRODUCT}` })).toBe(4);
+    expect(await segments({ productIds: `${P1},${P2}` })).toBe((await segments({ productId: P1 })) + 2);
     expect(await segments({ market: "TH" })).toBe(1);
     expect(await segments({ market: "MY", productId: P1 })).toBe(1);
     const list = await vocSegments(admin, vocSegmentQuery.parse({ productId: P2 }));

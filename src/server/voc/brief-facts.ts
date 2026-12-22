@@ -1,7 +1,7 @@
 // 买家之声周简报的事实包（voc2 §7.1、§9.2）：程序把一周算成本周视图 W3 至 W9 的全部数字，AI 只负责写成话，不算数、不选事。
 // 口径同统计页：按查看人的店铺范围、合并纠错、同一组里同一单同一类只算一次（aggregate 的去重）；「平时」是那周之前 4 个整周的每周平均。
 // 买家想要的、抱怨在涨的、下单少的顾虑三项按近 4 周对前 4 周（一周的量太小）。原话一律先遮蔽再进事实包。
-import { VOC_NO_PRODUCT, VOC_SPIKE, ofName, type VocTeam, type VocWeek } from "@/contracts/voc";
+import { VOC_NO_PRODUCT, VOC_SPIKE, inProducts, ofName, type VocTeam, type VocWeek } from "@/contracts/voc";
 import type { VocBriefFacts, VocFactRef, VocMover } from "@/contracts/voc-ai";
 import { VOC_CONCERNS } from "@/contracts/voc-insights";
 import { VOC_MOVERS, VOC_TOP_ITEMS } from "@/contracts/voc-v2";
@@ -19,7 +19,7 @@ import { measureOf } from "./measure";
 import { vocInsights } from "./insights";
 import { maskedQuoteRefs } from "./quotes";
 import { rateOf, sumDays, weeklyRates, type DayCounts } from "./rates";
-import { aggregate, counted, marketLabel, scopeLabel, shippedDaily, type Labeled, type VocFilter, type VocScope } from "./service";
+import { aggregate, counted, marketLabel, scopeLabel, shippedDaily, shippedOfProducts, type Labeled, type VocFilter, type VocScope } from "./service";
 
 /** 每件事带几句原话进事实包；首屏升降各列几行；三项「近 4 周」各列几项 */
 const ITEM_QUOTES = 2;
@@ -59,7 +59,7 @@ export type WeekFilter = VocFilter;
 export async function weekFacts(scope: VocScope, week: string, team: VocTeam | null, now = new Date(), f: WeekFilter = {}): Promise<VocBriefFacts> {
   const end = plusDays(week, 6);
   // 合计、事项、新冒出来的和问题表同一个引擎（items.ts、issues.ts）；引擎加载的段覆盖下面要用的全部周
-  const e = await buildEngine(scope, weekRange(scope.tz, week, now), { market: f.market, productId: f.productId, categoryId: f.categoryId }, now);
+  const e = await buildEngine(scope, weekRange(scope.tz, week, now), { market: f.market, productIds: f.productIds, categoryId: f.categoryId }, now);
   const { segs, unextractedDays, idx, categories, products } = e;
   const weeks = e.spikeWeeks;
   const w = weeks.length - 1;
@@ -92,7 +92,7 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
 
   // 合计：口径同问题表的合计（issues.ts issuesOf）；段数那个不按发货，够用时不带说明
   const prior = e.priorCounts(e.defOf("all")!);
-  const rateShipped: DayCounts | undefined = f.productId ? (f.productId === VOC_NO_PRODUCT ? undefined : shipped.byProduct.get(f.productId)) : shipped.all;
+  const rateShipped: DayCounts | undefined = f.productIds?.length ? (f.productIds.includes(VOC_NO_PRODUCT) ? undefined : shippedOfProducts(shipped, f.productIds)) : shipped.all;
   const bySegments = measureOf({ count: e.total, from: week, to: end, shipped: undefined, prior, hasHistory: e.hasHistory });
   const segments = bySegments.reliability === "ok" ? { ...bySegments, note: null } : bySegments;
   const rate = measureOf({ count: e.total, from: week, to: end, shipped: e.shippedFor({}), prior, hasHistory: e.hasHistory });
@@ -110,10 +110,10 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
   refs.push({ id: "t1", kind: "total", label: "问题会话", href: explore("issue", week, end) });
 
   // 最该处理的几件（items.ts topItems，按查看人范围与团队）；带了市场、产品、类别筛选时只留有段落在筛选里的事项。每件带两句遮蔽后的原话
-  const filtered = Boolean(f.market || f.productId || f.categoryId);
+  const filtered = Boolean(f.market || f.productIds?.length || f.categoryId);
   const hit = (x: Labeled) =>
     (!f.market || x.market === f.market) &&
-    (!f.productId || (f.productId === VOC_NO_PRODUCT ? x.productId === null : x.productId === f.productId)) &&
+    inProducts(f.productIds, x.productId) &&
     (!f.categoryId || x.categoryId === f.categoryId);
   const picked = (await topItems(scope, week, team, { now, limit: filtered ? Number.MAX_SAFE_INTEGER : VOC_TOP_ITEMS })).filter((t) => !filtered || t.segments.some(hit)).slice(0, VOC_TOP_ITEMS);
   const top: VocBriefFacts["top"] = [];
@@ -150,9 +150,9 @@ export async function weekFacts(scope: VocScope, week: string, team: VocTeam | n
   for (const [categoryId, counts] of spikeAgg.categories) {
     if (f.categoryId && categoryId !== f.categoryId) continue;
     const catName = names.categories.get(categoryId) ?? "已删除的类别";
-    if (!f.productId) consider(`cat:${categoryId}`, catName, counts, shipped.all, categoryId);
+    if (!f.productIds?.length) consider(`cat:${categoryId}`, catName, counts, shipped.all, categoryId);
     for (const [productId, series] of spikeAgg.products) {
-      if (!productId || (f.productId && productId !== f.productId)) continue;
+      if (!productId || !inProducts(f.productIds, productId)) continue;
       const c = series.byCategory.get(categoryId);
       if (c) consider(`cell:${categoryId}:${productId}`, ofName(names.products.get(productId) ?? "产品", catName), c, shipped.byProduct.get(productId), categoryId);
     }

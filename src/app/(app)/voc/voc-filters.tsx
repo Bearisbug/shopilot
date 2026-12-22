@@ -1,10 +1,11 @@
 "use client";
 
-// 买家之声的筛选条（voc2 方案 §4.2）：时间、范围（先市场后店铺）、产品（带搜索，按类目分组）、问题类别、团队。
+// 买家之声的筛选条（voc2 方案 §4.2）：时间、范围（先市场后店铺）、产品（可多选，带搜索，按系列分组）、问题类别、团队。
 // 改筛选用 replace 写进 URL，三个视图共用，换视图不丢。「本周」视图的时间控件是周切换。
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, ListFilterIcon, RotateCcwIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, ListFilterIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from "@/components/ui/sheet";
@@ -13,7 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_NO_PRODUCT, VOC_TEAMS, type VocOverview, type VocTeam } from "@/contracts/voc";
 import { PLATFORM_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { NO_PRODUCT_LABEL, TEAM_FILTER_LABEL, weekName, type VocNames, type VocParams } from "./voc-lib";
+import { NO_PRODUCT_LABEL, TEAM_FILTER_LABEL, productsText, weekName, type VocNames, type VocParams } from "./voc-lib";
 import { VocRangePicker } from "./voc-range-picker";
 
 const ALL = "all";
@@ -86,48 +87,81 @@ function ScopeSelect({ d, params }: { d: VocOverview; params: VocParams }) {
   );
 }
 
-/** 产品：带搜索，按产品清单里的类目分组 */
+/** 产品按系列分组：没填系列的归到最后的「未分系列」 */
+export function seriesGroups<P extends { series?: string | null }>(products: P[]): Array<{ series: string | null; products: P[] }> {
+  const by = new Map<string | null, P[]>();
+  for (const p of products) {
+    const key = p.series?.trim() || null;
+    by.set(key, [...(by.get(key) ?? []), p]);
+  }
+  return [...by].map(([series, items]) => ({ series, products: items })).sort((a, b) => (a.series === null ? 1 : b.series === null ? -1 : a.series.localeCompare(b.series, "zh-CN")));
+}
+
+/** 点系列名：这个系列还没全选就补齐，已经全选就全部去掉；别的系列里选的不动 */
+export function toggleSeries(picked: string[], ids: string[]): string[] {
+  return ids.every((id) => picked.includes(id)) ? picked.filter((id) => !ids.includes(id)) : [...new Set([...picked, ...ids])];
+}
+
+const boxOf = (on: number, of: number) => (on === 0 ? false : on === of ? true : "indeterminate");
+
+/** 产品：可多选，带搜索，按系列分组；点系列名选中整个系列。每点一下就生效，浮层不关 */
 function ProductSelect({ d, names, params }: { d: VocOverview; names: VocNames; params: VocParams }) {
   const [open, setOpen] = useState(false);
-  const value = params.filters.productId ?? null;
-  const groups = new Map<string, typeof d.filters.products>();
-  for (const p of d.filters.products) groups.set(p.category || "没填类目", [...(groups.get(p.category || "没填类目") ?? []), p]);
-  const pick = (id: string | null) => {
-    params.setFilter({ product: id });
-    setOpen(false);
-  };
-  const row = (id: string | null, label: string) => (
-    <CommandItem key={id ?? "all"} value={label} onSelect={() => pick(id)}>
+  const picked = params.filters.productIds ?? [];
+  const set = (ids: string[]) => params.setFilter({ product: ids.length ? ids : null });
+  const row = (id: string, label: string, keywords: string[]) => (
+    <CommandItem key={id} value={id} keywords={[label, ...keywords]} onSelect={() => set(toggleSeries(picked, [id]))} aria-checked={picked.includes(id)} className="ps-7 pointer-coarse:min-h-11 [&>svg]:hidden">
+      <Checkbox checked={picked.includes(id)} tabIndex={-1} aria-hidden className="pointer-events-none" />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
-      <CheckIcon className={cn("size-4", value === id ? "opacity-100" : "opacity-0")} aria-hidden />
     </CommandItem>
   );
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" aria-expanded={open} aria-label="产品" className="justify-between font-normal max-sm:w-full sm:max-w-56 sm:min-w-32">
-          <span className="truncate">{value ? names.product(value) : "全部产品"}</span>
+        <Button variant="outline" role="combobox" aria-expanded={open} aria-label={`产品：${productsText(params.filters.productIds, names) ?? "全部产品"}`} className="justify-between font-normal max-sm:w-full sm:max-w-64 sm:min-w-32">
+          <span className="truncate">{productsText(params.filters.productIds, names) ?? "全部产品"}</span>
           <ChevronsUpDownIcon className="opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-0">
-        <Command>
-          <CommandInput placeholder="搜产品" aria-label="搜产品" />
-          <CommandList>
+      <PopoverContent align="start" className="w-72 p-0">
+        <Command filter={(_, search, keywords) => (keywords?.join(" ").toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
+          <CommandInput placeholder="搜产品或系列" aria-label="搜产品或系列" />
+          <CommandList aria-multiselectable>
             <CommandEmpty>没有这个产品</CommandEmpty>
-            <CommandGroup>
-              {row(null, "全部产品")}
-            </CommandGroup>
-            {[...groups].map(([category, items]) => (
-              <CommandGroup key={category} heading={category}>
-                {items.map((p) => row(p.id, p.name))}
-              </CommandGroup>
-            ))}
-            <CommandGroup>
-              {row(VOC_NO_PRODUCT, NO_PRODUCT_LABEL)}
-            </CommandGroup>
+            {seriesGroups(d.filters.products).map((g) => {
+              const ids = g.products.map((p) => p.id);
+              const on = ids.filter((id) => picked.includes(id)).length;
+              const name = g.series ?? "未分系列";
+              return (
+                <CommandGroup key={name}>
+                  <CommandItem
+                    value={`series:${name}`}
+                    keywords={[name, ...g.products.map((p) => p.name)]}
+                    onSelect={() => set(toggleSeries(picked, ids))}
+                    aria-label={`${name}，整个系列，已选 ${on} / ${ids.length}`}
+                    className="font-medium pointer-coarse:min-h-11 [&>svg]:hidden"
+                  >
+                    <Checkbox checked={boxOf(on, ids.length)} tabIndex={-1} aria-hidden className="pointer-events-none" />
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>
+                    <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                      {on} / {ids.length}
+                    </span>
+                  </CommandItem>
+                  {g.products.map((p) => row(p.id, p.name, [name, p.code]))}
+                </CommandGroup>
+              );
+            })}
+            <CommandGroup>{row(VOC_NO_PRODUCT, NO_PRODUCT_LABEL, [])}</CommandGroup>
           </CommandList>
         </Command>
+        {picked.length > 0 && (
+          <div className="flex items-center justify-between border-t border-line px-3 py-1.5 text-xs text-muted-foreground tabular-nums">
+            已选 {picked.length} 个
+            <Button variant="ghost" size="sm" onClick={() => set([])}>
+              看全部产品
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -188,7 +222,7 @@ export function VocFilters({ d, names, params, tz, weeks }: { d?: VocOverview; n
 /** 手机宽度：时间、范围、产品、类别收进一个「筛选」按钮，从底部弹出；按钮上写已经改了几项 */
 export function VocFiltersButton(props: Parameters<typeof VocFilters>[0] & { className?: string }) {
   const { params, className } = props;
-  const changed = (params.timeChosen || params.raw.get("week") ? 1 : 0) + [params.filters.productId, params.filters.market, params.filters.shopId, params.filters.categoryId].filter(Boolean).length;
+  const changed = (params.timeChosen || params.raw.get("week") ? 1 : 0) + [params.filters.productIds, params.filters.market, params.filters.shopId, params.filters.categoryId].filter(Boolean).length;
   return (
     <Sheet>
       <SheetTrigger asChild>

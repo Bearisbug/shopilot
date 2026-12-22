@@ -18,12 +18,14 @@ import {
   legacyParams,
   namesOf,
   ofName,
+  onlyProduct,
   overviewQs,
   parseDetail,
   parseSpike,
   patchParams,
   pct,
   periodLabel,
+  productsText,
   readWeek,
   recentMondays,
   segmentsQs,
@@ -34,6 +36,7 @@ import {
   weekName,
   weekRange,
 } from "./voc-lib";
+import { seriesGroups, toggleSeries } from "./voc-filters";
 import { VOC_MAX_RANGE_DAYS, compareRange, dateText, dayCount, isFullWeek, isYmd, lastFullWeek, lastWeeks, rangeName, rangeOf, readRange, shortDates, spanText, todayIn, tzOffset, weekEnd, weekSpan } from "./voc-range";
 
 const TZ = "Asia/Bangkok";
@@ -256,14 +259,16 @@ describe("地址里的视图、筛选与下钻层", () => {
   it("视图、看法、拆法、五项筛选都从地址读；认不出的值按默认", () => {
     const { p } = open(`view=explore&lens=feature&dim=cell&weeks=8&product=${U(2)}&market=TH&shopId=${U(3)}&category=${U(1)}&team=product`);
     expect([p.view, p.lens, p.dim]).toEqual(["explore", "feature", "cell"]);
-    expect(p.period).toEqual({ weeks: 8, productId: U(2), market: "TH", shopId: U(3), categoryId: U(1), team: "product" });
+    expect(p.period).toEqual({ weeks: 8, productIds: [U(2)], market: "TH", shopId: U(3), categoryId: U(1), team: "product" });
     expect(p.timeChosen).toBe(true);
     const bad = open("view=x&lens=y&dim=product&weeks=5&product=1&market=th&shopId=s&category=c&team=boss").p;
     expect([bad.view, bad.lens, bad.dim]).toEqual(["week", "issue", "category"]);
     expect(bad.query.weeks).toBe(4);
     expect(bad.timeChosen).toBe(false);
-    expect(bad.filters).toEqual({ productId: undefined, market: undefined, shopId: undefined, categoryId: undefined, team: undefined });
-    expect(open("product=none").p.filters.productId).toBe("none");
+    expect(bad.filters).toEqual({ productIds: undefined, market: undefined, shopId: undefined, categoryId: undefined, team: undefined });
+    expect(open("product=none").p.filters.productIds).toEqual(["none"]);
+    // 多选：逗号分隔，重复的只留一个，认不出的跳过
+    expect(open(`product=${U(2)},${U(3)},${U(2)},x,none`).p.filters.productIds).toEqual([U(2), U(3), "none"]);
   });
 
   it("明确写了 weeks（含和默认相同的周数）算手选；选了起止日时以起止日为准", () => {
@@ -275,12 +280,35 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect(open("view=explore&from=2026-12-10&to=2026-12-01").p.rangeError).toContain("晚于结束日期");
   });
 
+  it("请求地址：选了几个产品带 productIds；下钻限定到一个产品时只带那一个", () => {
+    const q = { weeks: 4, productIds: [U(2), U(3)] };
+    expect(new URLSearchParams(overviewQs(q)).get("productIds")).toBe(`${U(2)},${U(3)}`);
+    const one = new URLSearchParams(segmentsQs(q, { productId: U(3) }));
+    expect([one.get("productId"), one.get("productIds")]).toEqual([U(3), null]);
+    expect(new URLSearchParams(segmentsQs(q, {})).get("productIds")).toBe(`${U(2)},${U(3)}`);
+  });
+
+  it("产品按系列分组，没系列的排最后；点系列名补齐整个系列，已全选时全部去掉，别的系列不动", () => {
+    const list = [{ id: "a", series: "Tiny" }, { id: "x", series: null }, { id: "b", series: " Tiny " }, { id: "c", series: "Meet" }];
+    expect(seriesGroups(list).map((g) => [g.series, g.products.map((p) => p.id)])).toEqual([["Meet", ["c"]], ["Tiny", ["a", "b"]], [null, ["x"]]]);
+    expect(toggleSeries(["c", "a"], ["a", "b"])).toEqual(["c", "a", "b"]);
+    expect(toggleSeries(["c", "a", "b"], ["a", "b"])).toEqual(["c"]);
+  });
+
+  it("所选产品的叫法：两个以内写全名，多了写前两个和总数；只选一个认得出的才当作单个产品", () => {
+    const names = { product: (id: string | null) => `P${id}`, category: String, market: String };
+    expect(productsText(undefined, names)).toBeUndefined();
+    expect(productsText(["1", "2"], names)).toBe("P1、P2");
+    expect(productsText(["1", "2", "3"], names)).toBe("P1、P2 等 3 个产品");
+    expect([onlyProduct(["1"]), onlyProduct(["none"]), onlyProduct(["1", "2"])]).toEqual(["1", undefined, undefined]);
+  });
+
   it("本周视图的 week 必须是已经过完的周一，否则按最近一个完整周；分析里手选的时间留在地址里不受影响", () => {
     expect(open("week=2026-11-30").p.week).toBe("2026-11-30");
     expect(open("week=2026-12-08").p.week).toBe("2026-12-07");
     expect(open("week=2026-12-14").p.week).toBe("2026-12-07");
     const { p } = open("week=2026-11-30&weeks=8&market=TH");
-    expect(p.weekQuery).toEqual({ weeks: 1, productId: undefined, market: "TH", shopId: undefined, categoryId: undefined, team: undefined, from: "2026-11-30", to: "2026-12-06" });
+    expect(p.weekQuery).toEqual({ weeks: 1, productIds: undefined, market: "TH", shopId: undefined, categoryId: undefined, team: undefined, from: "2026-11-30", to: "2026-12-06" });
     expect(p.query.weeks).toBe(8);
   });
 
@@ -334,8 +362,10 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect(a.replaced()).toEqual({ view: "explore", from: "2026-12-01", to: "2026-12-07", market: "MY" });
     a.p.setFilter({ market: "MY", shopId: U(4) });
     expect(a.replaced()).toMatchObject({ market: "MY", shopId: U(4) });
-    a.p.setFilter({ range: { from: "2026-11-02", to: "2026-11-15" }, product: U(2), category: U(1), team: "ops" });
-    expect(a.replaced()).toEqual({ view: "explore", from: "2026-11-02", to: "2026-11-15", market: "TH", shopId: U(3), product: U(2), category: U(1), team: "ops" });
+    a.p.setFilter({ range: { from: "2026-11-02", to: "2026-11-15" }, product: [U(2), U(5)], category: U(1), team: "ops" });
+    expect(a.replaced()).toEqual({ view: "explore", from: "2026-11-02", to: "2026-11-15", market: "TH", shopId: U(3), product: `${U(2)},${U(5)}`, category: U(1), team: "ops" });
+    a.p.setFilter({ product: [] });
+    expect(a.replaced()).not.toHaveProperty("product");
     expect(a.calls().push).toBe(0);
   });
 
