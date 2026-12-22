@@ -18,8 +18,8 @@ import { dayIn, daySpan, monthFirst, monthLast } from "./date-period";
 import { currentSpikes, vocScope, type VocScope } from "./service";
 
 const Q = schema.vocQuestion;
-const FAILED = "这次没查出来，再试一次，或直接用分析页的筛选";
-const LIMITED = "今天的提问次数用完了，明天再来，或直接用分析页的筛选";
+const FAILED = "这次没查出来，再试一次，或直接用页面上的筛选";
+const LIMITED = "今天的提问次数用完了，明天再来，或直接用页面上的筛选";
 /** 存进 voc_question.answer 的部分：不含原话文本 */
 type StoredAnswer = { sentence: string; dropped: string[]; segments: number; quoteSegments: string[] };
 
