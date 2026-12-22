@@ -25,7 +25,6 @@ import { productDetailKey } from "./product-profile";
 import { productsKey, unmappedKey } from "./qa-ui";
 
 type Filter = "todo" | "all";
-const isTodo = (b: ProductBundle) => b.state === "unknown" || b.state === "pending";
 
 function useSaveBundle(onDone?: () => void) {
   const qc = useQueryClient();
