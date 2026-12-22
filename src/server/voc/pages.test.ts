@@ -111,6 +111,9 @@ describe.skipIf(!(await demoReady()))("三页的数字（演示数据）", async
       expect(r.cells.reduce((n, c) => n + c.count, r.other), r.name).toBe(r.total);
       for (const c of r.cells) expect((await listed(admin, { key: `pain:${r.code}`, scene: c.scene })).raw, `${r.name} ${c.scene}`).toBe(c.count);
     }
+    // 结论里点名的场景自己要够 15 段
+    const said = market.findings.find((f) => f.id === "pain")?.proof ?? "";
+    for (const c of market.scenes.filter((x) => x.verdict === "small")) expect(said).not.toContain(c.name);
     const dark = await vocSegments(admin, vocSegmentQuery.parse({ ...q, key: "pain:dark" }));
     for (const s of dark.items) expect(s.buyerQuote?.text).toMatch(/暗|dark|gelap|มืด/);
     const { reasons, total } = ((await vocPage(admin, "after", q)) as VocAfterPage).returns;

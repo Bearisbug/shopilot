@@ -217,8 +217,9 @@ async function marketPage(b: Built, scope: VocScope, range: VocRange, f: VocFilt
   }
   const pain = pains[0];
   if (pain && pain.total >= VOC_SCENE_MIN) {
-    const most = [...pain.cells].sort((a, b) => b.count - a.count)[0];
-    const where = most && most.count >= PAIN_MIN ? { name: VOC_SCENES[most.scene], count: most.count } : null;
+    // 场景自己不够 VOC_SCENE_MIN 段时不点名
+    const most = pain.cells.filter((c) => c.count >= PAIN_MIN && scenes.some((s) => s.scene === c.scene && s.count >= VOC_SCENE_MIN)).sort((a, b) => b.count - a.count)[0];
+    const where = most ? { name: VOC_SCENES[most.scene], count: most.count } : null;
     findings.push(finding(items, { id: "pain", tag: "痛点", tone: "warn", title: `最多人碰到的麻烦是「${pain.name}」`, proof: `${fmt(pain.total)} 段提到${where ? `；用在「${where.name}」的最多，有 ${fmt(where.count)} 段` : ""}。`, act: where ? `在「${where.name}」的内容里先把这件事讲清楚，再讲画质和参数。` : "在商品页前面先把这件事讲清楚，再讲画质和参数。", to: "m-pain", pick: null, key: `pain:${pain.code}` }));
   }
   const rival = facets.rivals.find((r) => r.now >= 5);
