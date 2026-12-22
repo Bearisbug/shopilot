@@ -7,12 +7,12 @@ import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, St
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { Menu, MENU_ITEM, MENU_PANEL, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
-import { NavBar, NavPill, NavSegments } from "@/components/ds/nav-bar";
+import { initialNav, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, UPLOADS } from "../ui-test/mock";
+import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, UPLOADS } from "../ui-test/mock";
 import { GlassGuide, GlassPlayground } from "./glass-playground";
 import { MotionDemo, motionSpec } from "./motion-demo";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
@@ -57,9 +57,11 @@ const COLORS = [
   ["--muted", "输入底", "回复输入框"],
   ["--secondary", "灰标签底", "来源标签"],
   ["--border", "描边", "分隔线、气泡描边"],
-  ["--ui-primary-line", "主色描边", "底栏当前入口的 1px 描边"],
+  ["--ui-primary-line", "主色描边", "底栏「工作台」展开时的 1px 描边"],
+  ["--ui-nav-orange", "橙", "底栏「工单」展开"],
+  ["--ui-nav-green", "绿", "底栏「看板」展开"],
   ["--ui-dock", "黑底", "底部导航、下拉菜单"],
-  ["--ui-dock-raised", "黑底上的高亮", "底栏里的工单、看板，菜单里指到的选项"],
+  ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口，菜单里指到的选项"],
   ["--ui-menu-line", "菜单内线", "下拉菜单黑边里面的 1px 灰线"],
 ] as const;
 
@@ -153,7 +155,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, BrandMark>; glassGuide: string }) {
   const [lang, setLang] = useState<string>(SEND_LANGUAGES[0].value);
   const [images, setImages] = useState(UPLOADS);
-  const [group, setGroup] = useState("我处理中");
+  const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [pinned, setPinned] = useState(true);
   const product = CONVERSATION.messages.find((m) => m.kind === "product");
 
@@ -418,25 +420,20 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
           </Row>
         </Section>
 
-        <Section id="nav" title="底部导航" intro="当前入口是主色胶囊，里面切换分组；其他入口是深色胶囊。图标都是 22，字都是 14 粗。">
-          <Row title="整条" use="高 48，可点。放不下时横向滑动" spec={["height", "gap"]}>
+        <Section id="nav" title="底部导航" intro="几个入口同时只展开一个：点开一个，原来那个同步收起。图标都是 22，字都是 14 粗。">
+          <Row title="整条" use="高 48，可点。每个入口有自己的颜色，收起后记住选中的分组。放不下时横向滑动" spec={["height", "gap"]}>
             <Sample className="w-full">
               <NavBar aria-label="示例导航" className="w-full rounded-lg">
                 <PersonAvatar name="Jc" round />
-                <NavSegments icon="call_to_action" label="工作台" items={["待认领", "我处理中", "他人处理"]} value={group} onValueChange={setGroup} />
-                <VDivider tone="inverse" />
-                <NavPill icon="assignment_turned_in">工单</NavPill>
-                <VDivider tone="inverse" />
-                <NavPill icon="insert_chart">看板</NavPill>
+                <NavTabs tabs={NAV_TABS} value={nav} onValueChange={setNav} />
               </NavBar>
             </Sample>
           </Row>
-          <Row title="分组切换" use="选中：白色 20% 底、白字。未选：白色 20% 字，指到时 80%，不出底色。切换时底块滑过去；规格是选项的" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
+          <Row title="分组" use="选中：白色 20% 底、白字。未选：白色 20% 字，指到时 80%，不出底色。切换时底块化成玻璃滑过去；规格是选项的" dark spec={["height", "radius", "padX", "font"]} pick="[data-sample] [role=radio]">
             <Sample>
-              <NavSegments icon="call_to_action" label="工作台" items={["待认领", "我处理中", "他人处理"]} value={group} onValueChange={setGroup} />
+              <NavTabs tabs={NAV_TABS.slice(1, 2)} value={nav.tab === "tickets" ? nav : { ...nav, tab: "tickets" }} onValueChange={(next) => setNav({ ...nav, groups: next.groups })} />
             </Sample>
           </Row>
-          <StateRow title="其他入口" use="点了换到对应页面" dark spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <NavPill icon="assignment_turned_in" {...p}>工单</NavPill>} />
         </Section>
 
         <Section id="tag" title="标签与提示" intro="提示条用来说明「为什么」或「要注意什么」；标签只标来源和状态，不可点。">

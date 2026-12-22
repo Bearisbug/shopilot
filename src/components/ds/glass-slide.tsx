@@ -57,7 +57,7 @@ export function GlassSlide({ value, options }: { value: string; options?: Partia
     page.canvas.width = canvas.width;
     page.canvas.height = canvas.height;
     const active = getComputedStyle(host).color;
-    const paint = () => paintLayer(page, host.closest("[data-glass-layer]") ?? host, region, scale, { skip: "[data-glass-block], [data-glass-canvas]", textColor: (el) => (host.contains(el) ? active : undefined), ready: paint });
+    const paint = () => paintLayer(page, host.closest("[data-glass-layer]") ?? host, region, scale, { skip: "[data-glass-block], [data-glass-canvas], [inert]", textColor: (el) => (host.contains(el) ? active : undefined), ready: paint });
     paint();
 
     const [r, g, bl, a] = rgba(getComputedStyle(block).backgroundColor);

@@ -1,3 +1,5 @@
+import type { NavTab } from "@/components/ds/nav-bar";
+
 // /ui-test 的假数据：照设计稿 Main (2).png 的内容填，换数据只改这里。图片是现画的占位 SVG，不连任何接口。
 
 export type Platform = "tiktok" | "shopee";
@@ -172,3 +174,10 @@ export const BUYER: BuyerProfile = {
     latestAt: "11–05 18:37",
   },
 };
+
+/** 底栏入口 */
+export const NAV_TABS: NavTab[] = [
+  { value: "wb", label: "工作台", icon: "call_to_action", activeIcon: "call_to_action", tone: "blue", groups: ["待认领", "我处理中", "他人处理"] },
+  { value: "tickets", label: "工单", icon: "assignment_turned_in", activeIcon: "assignment_turned_in-fill", tone: "orange", groups: ["和我相关", "全部"] },
+  { value: "dashboard", label: "看板", icon: "insert_chart", activeIcon: "insert_chart-fill", tone: "green", groups: [] },
+];

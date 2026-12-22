@@ -36,6 +36,8 @@
   --ui-dock: #000000;
   --ui-dock-raised: #1a1a1a;
   --ui-primary-line: #2b7fff; /* blue-500：底栏当前入口的 1px 描边 */
+  --ui-nav-orange: #bb4d00; /* amber-700：底栏「工单」展开 */
+  --ui-nav-green: #007a55; /* emerald-700：底栏「看板」展开 */
   --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
 }
 .ds {

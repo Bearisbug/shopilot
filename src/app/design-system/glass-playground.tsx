@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActionButton, ButtonGroup } from "@/components/ds/controls";
 import { ProductImage } from "@/components/ds/display";
 import { GlassLayer } from "@/components/ds/glass-layer";
-import { NavBar, NavSegments } from "@/components/ds/nav-bar";
+import { initialNav, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { followGlassTuning, getGlass, GLASS_DEFAULTS, type GlassOptions, subscribeGlass, tuneGlass } from "@/lib/glass/defaults";
-import { UPLOADS } from "../ui-test/mock";
+import { NAV_TABS, UPLOADS } from "../ui-test/mock";
 
 type Control = { key: keyof GlassOptions; label: string; hint: string; min: number; max: number; step: number };
 const OPTICS: Control[] = [
@@ -24,12 +24,11 @@ const SLIDE: Control[] = [
   { key: "speed", label: "速度", hint: "越大滑得越快", min: 5, max: 30, step: 0.5 },
   { key: "damping", label: "阻尼", hint: "越小到位时回弹越多", min: 0.3, max: 0.95, step: 0.01 },
 ];
-const TABS = ["待认领", "我处理中", "他人处理"];
 
 /** 滑杆加实时预览：上面的玻璃跟着指针走，下面的导航点一下看切换 */
 export function GlassPlayground() {
   const glass = useSyncExternalStore(subscribeGlass, getGlass, () => GLASS_DEFAULTS);
-  const [tab, setTab] = useState(TABS[0]);
+  const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [at, setAt] = useState({ x: 170, y: 120 });
   const [copied, setCopied] = useState(false);
   const lens = useMemo(() => ({ ...at, width: 200, height: 96, radius: 48 }), [at]);
@@ -61,7 +60,7 @@ export function GlassPlayground() {
           <GlassLayer lens={lens} />
         </div>
         <NavBar aria-label="玻璃切换示例" className="w-full rounded-lg">
-          <NavSegments icon="call_to_action" label="工作台" items={TABS} value={tab} onValueChange={setTab} />
+          <NavTabs tabs={NAV_TABS} value={nav} onValueChange={setNav} />
         </NavBar>
       </div>
 
