@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-22 | v2.02 | REQ-CONV-013 | 买家只跟 Shopee 商店 AI 助手说话就被转人工时，会话重新打开进待认领；常见问题记录里的商品、订单等卡片显示中文名 | 缺陷修复 |
 | 2026-12-22 | v2.01 | REQ-DASH-001 | Shopee 平均回复时长按平台给的单位换成小时显示（生产返回单位 5 = 小时，原先当天数显示） | 修正 |
 | 2026-12-22 | v2.00 | REQ-ASSIST-001 | 助手读得到 Shopee 店铺表现七项与 TikTok 转化、客服成交，问店铺评分、迟发率直接读平台口径 | 功能 |
 | 2026-12-22 | v1.99 | REQ-ASSIST-001、API-ASSIST-001 | 读数据验收后修正：店铺数据换中文键并写清账户健康评级，空数据写明没有，开场白和写成正文的工具调用不进回答 | 功能 |
@@ -5142,7 +5143,7 @@ Agent 运行视图（`API-KB-039`）：
 | 译文 | `translation` | `message.translation` | text | 否 | — | — | 中 |
 | 译文来源 | `translationSource` | `message.translation_source` | enum | 否 | `platform`（Shopee 文字消息的 `content.translation.text`，推送 code 10 与 `get_message` 拉取都带，与原文相同时不存）/ `shopilot` | — | — |
 | 出站原文 | `originalText` | `message.original_text` | text | 否 | 发送前译成买家语言时保存客服写的原文 | — | 中 |
-| 卡片载荷 | `payload` | `message.payload` | jsonb | 否 | 订单卡 `{ orderId }`、物流卡 `{ orderId, packageId? }`、退货卡 `{ orderId, skuId }`、券 `{ couponId }`、商品卡 `{ productId }`、图片 `{ fileId?, url, width, height }`、视频 `{ fileId?, url, cover?, width?, height?, duration? }`；Shopee 常见问题记录 `{ platformType: bundle_message, bundle{ ids, status: pending\|ok\|failed, items?, error?, fetchedAt? } }`，`ids` 按原样数字串保存，`items[]` 每条带 `role: buyer\|bot`、`kind`、`text`、`translation`、`sentAt` | — | 中 |
+| 卡片载荷 | `payload` | `message.payload` | jsonb | 否 | 订单卡 `{ orderId }`、物流卡 `{ orderId, packageId? }`、退货卡 `{ orderId, skuId }`、券 `{ couponId }`、商品卡 `{ productId }`、图片 `{ fileId?, url, width, height }`、视频 `{ fileId?, url, cover?, width?, height?, duration? }`；Shopee 常见问题记录 `{ platformType: bundle_message, bundle{ ids, status: pending\|ok\|failed, items?, error?, fetchedAt? } }`，`ids` 按原样数字串保存，`items[]` 每条带 `role: buyer\|bot`、`kind`、`text`、`translation`、`sentAt`，商品卡带 `productId`、订单卡带 `orderId` | — | 中 |
 | 客户端请求 ID | `clientRequestId` | `message.client_request_id` | text | 否 | 出站必填；`(conversation_id, client_request_id)` 唯一 | — | — |
 | 发送状态 | `sendStatus` | `message.send_status` | enum | 否 | 出站：`sending` / `sent` / `failed`；入站为 null | — | — |
 | 发送失败原因 | `sendError` | `message.send_error` | text | 否 | 平台错误码 + 中文说明 | — | — |
@@ -5673,6 +5674,7 @@ stateDiagram-v2
 | human → closed | idle_close | `now − last_message_at > 72h` | 同上；`claimed_by` 保留供统计 | 定时任务 `conversation.idle_close` | 内部任务 `conversation.idle_close` |
 | closed → bot | reopen | 新买家消息 且 `buyer_kind = buyer` 且 当前模式 ∈ {assist, auto} | 开新段并记开段模式，重判阶段，清空 `handoff_reason`、`claimed_by`，置顶；排 `draft.generate` | 内部任务 `inbound.process` | `API-HOOK-001`（推送; code=10）/ `API-HOOK-002`（webhook; type=14） |
 | closed → awaiting_human | reopen_to_queue | 新买家消息 且 `buyer_kind = buyer` 且 当前模式 ∈ {off, shadow} | 开新段并记开段模式，重判阶段，`handoff_reason = shop_off` 或 `shadow`，置顶；shadow 时排影子出稿；推飞书待认领卡（12.9） | 内部任务 `inbound.process` | `API-HOOK-001`（推送; code=10）/ `API-HOOK-002`（webhook; type=14） |
+| closed / bot → awaiting_human | buyer_turn | 常见问题记录拉到内容 30 秒后：记录里有买家发言、收到不满 1 小时、前 2 分钟起没有单独的买家消息、之后没有人回复，且 `buyer_kind = buyer`；closed 时上一段须在记录之前结束 | closed 时开新段并把记录归到新段；段标已转人工，`handoff_reason = human_request`，清空处理人，`last_buyer_at` 取记录时间，写系统事件；推飞书待认领卡。已是 awaiting_human 或 human 的只更新 `last_buyer_at` 重新置顶 | 内部任务 `shopee.bundle`（`buyerTurn`） | 无对外接口 |
 
 不改状态的事件：`awaiting_human` / `human` 下收到买家消息只更新 `last_buyer_at` 并置顶（`human` 状态不出稿）；`bot` 下收到新买家消息：作废未处置草稿（11.2 `supersede`）并重新出稿。处理人发消息（`API-CONV-007`）只写出站消息与审计 `EVT:agent_reply_sent`。内部任务 `unclaimed.remind` 对 `awaiting_human` 超过 `unclaimed_remind_minutes` 且本段未提醒过的会话，通知负责该店的组长一次（REQ-CONV-010），同时推飞书超时卡（REQ-FEISHU-004），不改状态；提醒时长为「不提醒」时两者都不做。
 
@@ -8601,6 +8603,11 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   When Shopilot 收到 bundle_message 推送
   Then shopee.bundle 按成员 ID 拉回对话，时间线显示「常见问题记录 · Shopee 商店 AI 助手」
   And 收起时显示最后 2 条，展开看全部，买家原话下带平台译文
+
+场景: 买家只跟商店 AI 助手说话就被转人工 (REQ-CONV-013)
+  Given 会话已结束，买家在 Shopee 商店 AI 助手里说「我要发差评」，助手转人工，没有另外发消息
+  When 常见问题记录拉到内容满 30 秒
+  Then 会话重新打开进「待认领」，列表预览是买家在记录里的最后一句，飞书推待认领卡
 
 场景: 常见问题记录先于会话建立到达 (REQ-CONV-013)
   Given 买家的第一条消息还没到，会话还没建立

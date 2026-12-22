@@ -9,8 +9,9 @@ import { likePattern } from "@/server/search/service";
 import { afterSaleOpen } from "@/server/orders/status";
 import { isReadOnlyShop, shopAppRegion } from "@/server/platforms/clients";
 import { READ_ONLY_COMPOSER_NOTICE } from "@/server/platforms/readonly";
+import { faqItemText } from "@/lib/faq-record";
 import { productCards } from "@/server/products/info";
-import { displayPayload } from "./bundle";
+import { displayPayload, faqRecordOf } from "./bundle";
 import { isInHours, receptionContext } from "./hours";
 import { viewCondition, visibleConversations, type ConvView } from "./scope";
 
@@ -21,6 +22,9 @@ const REPLY_WINDOW_MS = 7 * 86400_000;
 
 /** 置顶：待认领或处理中，且买家最后发言晚于本方最后发言 */
 export const pinnedSql = sql<boolean>`(${c.handlingState} in ('awaiting_human','human') and ${c.lastBuyerAt} is not null and (${c.lastAgentAt} is null or ${c.lastBuyerAt} > ${c.lastAgentAt}))`;
+
+/** Shopee 常见问题记录：买家只跟商店 AI 助手说话时没有单独的买家消息，等待时长和列表预览也看它 */
+const isBundle = sql`(${schema.message.senderRole} = 'system' and ${schema.message.payload}->>'platformType' = 'bundle_message')`;
 
 const PREVIEW_LABEL: Record<string, string> = {
   image: "[图片]",
@@ -82,7 +86,7 @@ export async function waitingSince(ids: string[]): Promise<Map<string, Date>> {
     .select({ conversationId: schema.message.conversationId, at: sql<Date>`min(${schema.message.sentAt})` })
     .from(schema.message)
     .innerJoin(c, eq(c.id, schema.message.conversationId))
-    .where(and(inArray(schema.message.conversationId, ids), eq(schema.message.senderRole, "buyer"), sql`${schema.message.sentAt} > coalesce(${c.lastAgentAt}, '-infinity'::timestamptz)`))
+    .where(and(inArray(schema.message.conversationId, ids), or(eq(schema.message.senderRole, "buyer"), isBundle), sql`${schema.message.sentAt} > coalesce(${c.lastAgentAt}, '-infinity'::timestamptz)`))
     .groupBy(schema.message.conversationId);
   for (const r of rows) out.set(r.conversationId, new Date(r.at));
   return out;
@@ -123,12 +127,16 @@ export async function listConversations(ctx: MemberContext, q: ConversationsQuer
 
   const lastMsgs = ids.length
     ? await db()
-        .selectDistinctOn([schema.message.conversationId], { conversationId: schema.message.conversationId, type: schema.message.type, text: schema.message.text, senderRole: schema.message.senderRole })
+        .selectDistinctOn([schema.message.conversationId], { conversationId: schema.message.conversationId, type: schema.message.type, text: schema.message.text, senderRole: schema.message.senderRole, payload: sql<Record<string, unknown> | null>`case when ${isBundle} then ${schema.message.payload} end` })
         .from(schema.message)
-        .where(and(inArray(schema.message.conversationId, ids), sql`${schema.message.senderRole} <> 'system'`))
+        .where(and(inArray(schema.message.conversationId, ids), or(sql`${schema.message.senderRole} <> 'system'`, isBundle)))
         .orderBy(schema.message.conversationId, desc(schema.message.sentAt), desc(schema.message.createdAt))
     : [];
-  const previewOf = new Map(lastMsgs.map((m) => [m.conversationId, `${m.senderRole === "buyer" ? "" : "我方："}${m.type === "text" ? (m.text ?? "") : PREVIEW_LABEL[m.type] ?? "[消息]"}`]));
+  const faqPreview = (m: (typeof lastMsgs)[number]) => {
+    const said = faqRecordOf(m)?.items?.findLast((x) => x.role === "buyer");
+    return said ? faqItemText(said) : "[常见问题记录]";
+  };
+  const previewOf = new Map(lastMsgs.map((m) => [m.conversationId, m.senderRole === "system" ? faqPreview(m) : `${m.senderRole === "buyer" ? "" : "我方："}${m.type === "text" ? (m.text ?? "") : PREVIEW_LABEL[m.type] ?? "[消息]"}`]));
   const drafts = ids.length
     ? await db().selectDistinct({ conversationId: schema.draft.conversationId }).from(schema.draft).where(and(inArray(schema.draft.conversationId, ids), eq(schema.draft.status, "generated")))
     : [];
@@ -353,7 +361,9 @@ export async function getConversation(ctx: MemberContext, id: string, before?: s
     messages,
     products: await productCards(
       shop,
-      page.filter((m) => m.type === "product_card").map((m) => String((m.payload as Record<string, unknown>).productId ?? "")),
+      page.flatMap((m) =>
+        m.type === "product_card" ? [String((m.payload as Record<string, unknown>).productId ?? "")] : (faqRecordOf(m)?.items ?? []).flatMap((x) => x.productId ?? []),
+      ),
     ),
     cardOrders: await cardOrders(conv.shopId, page),
     hasMore: rows.length > MSG_PAGE,
@@ -414,7 +424,7 @@ async function cardOrders(shopId: string, page: Array<{ type: string; payload: u
   return rows.map((o) => toBuyerOrder(o, []));
 }
 
-/** 商品卡片的商品信息（API-CONV-016）：前端对「获取中」的卡片轮询；只认这个会话里出现过的商品卡 */
+/** 商品卡片的商品信息（API-CONV-016）：前端对「获取中」的卡片轮询；只认这个会话里出现过的商品卡，含常见问题记录里的 */
 export async function getProductCards(ctx: MemberContext, id: string, ids: string[]): Promise<{ products: Record<string, ProductCardInfo> }> {
   const conv = await loadVisible(ctx, id);
   const productId = sql<string>`${schema.message.payload}->>'productId'`;
@@ -422,8 +432,12 @@ export async function getProductCards(ctx: MemberContext, id: string, ids: strin
     .selectDistinct({ productId })
     .from(schema.message)
     .where(and(eq(schema.message.conversationId, conv.id), eq(schema.message.type, "product_card"), inArray(productId, ids)));
+  const inFaq = await db().execute<{ productId: string }>(sql`
+    select distinct i->>'productId' as "productId"
+    from ${schema.message}, jsonb_array_elements(${schema.message.payload}->'bundle'->'items') i
+    where ${schema.message.conversationId} = ${conv.id} and ${isBundle} and i->>'productId' in (${sql.join(ids.map((x) => sql`${x}`), sql`, `)})`);
   const [shop] = await db().select().from(schema.shop).where(eq(schema.shop.id, conv.shopId)).limit(1);
-  return { products: await productCards(shop, own.map((r) => r.productId)) };
+  return { products: await productCards(shop, [...own, ...inFaq.rows].map((r) => r.productId)) };
 }
 
 export async function getBuyerPanel(ctx: MemberContext, id: string): Promise<BuyerPanel> {

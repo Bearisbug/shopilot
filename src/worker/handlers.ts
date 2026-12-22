@@ -5,7 +5,8 @@ import { backfillShop, reconcileShopee, scanLogistics, syncRecentOrders } from "
 import { pollReadOnlyShops } from "@/server/inbound/poll";
 import { processInbound, sweepInbound } from "@/server/inbound/process";
 import { refetchConversation } from "@/server/inbound/refetch";
-import { fillBundle } from "@/server/conversations/bundle";
+import { enqueueBuyerTurn, fillBundle } from "@/server/conversations/bundle";
+import { applyBuyerTurn } from "@/server/conversations/ingest";
 import { generateDraft } from "@/server/ai/draft";
 import { translateDraft, translateMessage } from "@/server/ai/translate";
 import { shopMetricsJob, tokenRefreshJob } from "@/server/shops/jobs";
@@ -57,7 +58,9 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "inbound.poll": () => pollReadOnlyShops(),
   "inbound.refetch": refetchConversation,
   "shopee.bundle": async (data) => {
-    await fillBundle(data);
+    if (data.buyerTurn) return void (await applyBuyerTurn(String(data.messageId ?? "")));
+    const record = await fillBundle(data);
+    if (record?.items?.some((x) => x.role === "buyer")) await enqueueBuyerTurn(String(data.messageId));
   },
   "shop.backfill": backfillShop,
   "order.sync": syncRecentOrders,

@@ -385,7 +385,15 @@ export function normalizeBundleMember(m: Record<string, unknown>, shopId: string
     case "image":
       return { ...base, kind: "image", text: null, translation: null, ...(typeof c.url === "string" && c.url ? { url: c.url } : {}) };
     default:
-      return { ...base, kind: "other", text: clip(c.text), translation: null, rawType: t };
+      return {
+        ...base,
+        kind: "other",
+        text: clip(c.text),
+        translation: null,
+        rawType: t,
+        ...(c.item_id ? { productId: String(c.item_id) } : {}),
+        ...(c.order_sn ? { orderId: String(c.order_sn) } : {}),
+      };
   }
 }
 

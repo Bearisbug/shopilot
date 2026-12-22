@@ -22,6 +22,7 @@ import { identifyProducts } from "@/server/products/dictionary";
 import { productsPayload } from "@/server/products/profile";
 import { CARD_ACTIONS, type CardAction } from "@/contracts/cards";
 import { NON_TEXT_QUIET_MS } from "@/contracts/reception";
+import { faqItemText } from "@/lib/faq-record";
 import { AiError, chat, modelSeesImages, parseJson, type ChatMessage } from "./client";
 import { replyLang, replyLanguageName } from "./language";
 import { buyerImage, cardText, DRAFT_IMAGES_MAX, IMAGE_ONLY_TEXT, messageBeforeSticker, READABLE_TYPES, shopReadsNonText } from "./non-text";
@@ -135,7 +136,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
       // 常见问题记录展开成买家与 Shopee 商店 AI 助手的逐条对话；成员早于记录本身，下面按时间重排
       const faq = faqRecordOf(m);
       if (faq?.status === "ok" && faq.items?.length)
-        return faq.items.map((x) => ({ t: new Date(x.sentAt), from: x.role === "buyer" ? "buyer" : "shopee_ai_assistant", type: x.kind === "product_rcmd" ? "product_recommendation" : x.kind, text: x.kind === "product_rcmd" ? `推荐了 ${x.count ?? 0} 个商品` : (x.text ?? ""), card: undefined }));
+        return faq.items.map((x) => ({ t: new Date(x.sentAt), from: x.role === "buyer" ? "buyer" : "shopee_ai_assistant", type: x.kind === "product_rcmd" ? "product_recommendation" : x.kind, text: x.kind === "text" || x.kind === "image" ? (x.text ?? "") : faqItemText(x), card: undefined }));
       if (faq) return [{ t: m.sentAt, from: "system", type: "other", text: "买家转人工前和 Shopee 商店 AI 助手聊过，记录内容没有取到", card: undefined }];
       return [{ t: m.sentAt, from: m.senderRole === "buyer" ? "buyer" : m.senderRole === "system" ? "system" : "seller", type: m.type as string, text: m.text?.trim() ? m.text : (notes.get(m.id) ?? m.text ?? ""), card: m.type.endsWith("_card") ? m.payload : undefined }];
     })
