@@ -211,13 +211,6 @@
   --focus-ring-offset: -3px;
 }
 
-/* 底栏搜索是键盘入口：面板直接出现和消失，不做位移、缩放和淡入淡出；收起的当帧就卸载，紧接着重开时输入框立刻可用。
-   important：要盖过 overlay.css 里按 data-pointer、data-state 选中的开合动画。 */
-[data-slot="popover-content"].bar-search {
-  animation: none !important;
-  transition: none;
-}
-
 /* 顶部和横屏刘海由外壳避让，底栏自身带下方安全区，输入时不留双份空隙。 */
 [data-shopilot-app] {
   padding-top: env(safe-area-inset-top);

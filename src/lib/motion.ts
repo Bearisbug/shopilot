@@ -1,5 +1,3 @@
-import type { Transition } from "motion/react";
-
 /* 动效的时长（秒）和缓动，和 app/motion.css 的 --motion-* 同值（motion.test.ts 核对）：CSS 写的过渡读那边，Motion 写的读这里 */
 
 type Bezier = [number, number, number, number];
@@ -23,4 +21,4 @@ export const MOTION = {
   swap: { duration: 0.16, ease: EASE.move },
   /** 选中标记滑动 */
   move: { duration: 0.22, ease: EASE.move },
-} satisfies Record<string, Transition>;
+} satisfies Record<string, { duration: number; ease: Bezier }>;

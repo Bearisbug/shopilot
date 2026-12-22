@@ -411,7 +411,9 @@ function BarSearch() {
         side="top"
         align="end"
         sideOffset={10}
-        className="bar-search w-[min(26rem,calc(100vw-1rem))] p-1"
+        // 键盘入口：直接出现和消失，紧接着重开时输入框立刻可用
+        animated={false}
+        className="w-[min(26rem,calc(100vw-1rem))] p-1"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           inputRef.current?.focus();

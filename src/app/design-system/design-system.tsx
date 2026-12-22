@@ -380,7 +380,7 @@ export function DesignSystem({ brands }: { brands: Record<Platform, BrandMark> }
           </Row>
         </Section>
 
-        <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32，最窄 122，再长按内容撑开。">
+        <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32，最窄 122，再长按内容撑开；下拉选择至少和它的按钮一样宽。">
           <Row title="外框" use="黑边里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
             <Sample label="第二项是鼠标指到时的样子">
               <div aria-hidden="true" className={MENU_PANEL}>
