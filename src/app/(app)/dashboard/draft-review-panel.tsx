@@ -237,7 +237,7 @@ function ReviewList({ kind, editClass, rangeQs, tz }: { kind: DraftReviewKind; e
       </div>
     );
   const r = q.data;
-  if (r.items.length === 0) return <EmptyState icon={GitCompareArrowsIcon} title="这个分类下没有样例" description="改了范围或数据刚刷新时会出现这种情况，关掉后看板会刷新。" />;
+  if (r.items.length === 0) return <EmptyState icon={GitCompareArrowsIcon} title="这个分类下没有样例" description="改了范围或数据刚刷新时会出现这种情况，关掉后数据会刷新。" />;
   return (
     <div className="scroll-y min-h-0 flex-1 overscroll-contain">
       <p className="px-4 pt-3 text-xs text-muted-foreground tabular-nums">

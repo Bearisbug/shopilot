@@ -45,7 +45,7 @@ const PAGE_TITLES: [prefix: string, title: string][] = [
   ["/wb", "工作台"],
   ["/tickets", "工单"],
   ["/orders", "订单与开票"],
-  ["/dashboard", "看板"],
+  ["/dashboard", "数据"],
   ["/knowledge", "知识库"],
   ["/quality", "质检"],
   ["/voc", "买家之声"],

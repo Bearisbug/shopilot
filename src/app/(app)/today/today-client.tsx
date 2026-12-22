@@ -22,7 +22,7 @@ import { Facts } from "@/components/common/facts";
 import { BLOCK_FRAME, Block, HueIcon } from "../dashboard/board-parts";
 import { num } from "../dashboard/dashboard-lib";
 import { AssessmentTargetsDialog } from "./targets-dialog";
-import { MetricsPanel } from "./today-metrics";
+import { LeadAssessmentPanel, LeadsPanel, MetricsPanel } from "./today-metrics";
 import { ShopeeKpiPanel, PlatformPanel } from "../dashboard/dashboard-panels";
 import { AiHelpPanel, AiPanel, KnowledgeCreditPanel, KnowledgePanel, ShopsSection } from "./today-panels";
 import { QualityPanel, TeamPanel } from "./today-team";
@@ -76,6 +76,8 @@ export function TodayClient({ me }: { me: Me }) {
           ) : (
             <>
               {d.role === "admin" && <AiPanel d={d} tz={tz} />}
+              {d.leads && <LeadsPanel leads={d.leads} />}
+              {d.assessmentProgress && <LeadAssessmentPanel items={d.assessmentProgress} />}
               <ShopsSection d={d} canConnect={me.active.permissions.includes("shops.manage")} />
               <ShopeeKpiPanel d={d} />
               {d.platformMetrics.some((m) => m.platform === "tiktok") && <PlatformPanel d={d} platform="tiktok" tz={tz} title="TikTok Shop · 店铺表现" />}
@@ -95,7 +97,7 @@ export function TodayClient({ me }: { me: Me }) {
           )}
         </div>
       )}
-      {canSetTargets && <AssessmentTargetsDialog open={targetsOpen} onOpenChange={setTargetsOpen} tz={tz} />}
+      {canSetTargets && <AssessmentTargetsDialog open={targetsOpen} onOpenChange={setTargetsOpen} role={me.active.role} tz={tz} />}
     </PageScroll>
   );
 }

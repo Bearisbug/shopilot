@@ -24,11 +24,11 @@ describe("navModules：按角色权限给出底栏模块", () => {
   it("员工有今日看板、工作台、工单、订单与开票、知识库、质检", () => {
     expect(ids(modulesFor("agent", false))).toEqual(["today", "wb", "tickets", "orders", "knowledge", "quality"]);
   });
-  it("组长多看板与买家之声，没有接待设置和管理", () => {
+  it("组长多数据页与买家之声，没有接待设置和管理", () => {
     const mods = modulesFor("lead", false);
     expect(ids(mods)).toEqual(["today", "wb", "tickets", "orders", "dashboard", "knowledge", "quality", "voc"]);
     const dashboard = pick(mods, "dashboard");
-    expect(dashboard.label).toBe("看板");
+    expect(dashboard.label).toBe("数据");
     expect(dashboard.href).toBe("/dashboard");
   });
   it("管理员（所有者）再加接待设置和管理，分组按固定顺序", () => {
@@ -128,7 +128,7 @@ describe("activeGroupKey：当前分组", () => {
     expect(activeGroupKey(reception, "/reception", null)).toBe("modes");
     expect(activeGroupKey(reception, "/reception/hours", null)).toBe("hours");
   });
-  it("工单详情归列表，看板归看板", () => {
+  it("工单详情归列表，工单看板归看板", () => {
     const tickets = pick(mods, "tickets");
     expect(activeGroupKey(tickets, "/tickets/123", null)).toBe("list");
     expect(activeGroupKey(tickets, "/tickets/board", null)).toBe("board");

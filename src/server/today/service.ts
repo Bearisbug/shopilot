@@ -6,16 +6,18 @@ import { format, subDays } from "date-fns";
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
 import {
-  ASSESSMENT_METRICS,
+  AGENT_ASSESSMENT_METRICS,
   ASSESSMENT_PLATFORMS,
   SAVED_MINUTES_PER_SEGMENT,
   TODAY_RECENT_AI_LIMIT,
   type AssessmentPlatform,
   type AssessmentProgress,
+  type AssessmentTarget,
   type TodayAiAction,
   type TodayAiHelp,
   type TodayAiSummary,
   type TodayKnowledge,
+  type TodayLead,
   type TodayMetric,
   type TodayMetricKey,
   type TodayMetricUnit,
@@ -307,7 +309,7 @@ async function assessment(scope: SegScope, platforms: AssessmentPlatform[], mont
     byPlatform
       .filter(({ p }) => only(p))
       .flatMap(({ p, replies, r12 }) =>
-        ASSESSMENT_METRICS.map((metric) => {
+        AGENT_ASSESSMENT_METRICS.map((metric) => {
           const target = targets.find((x) => x.platform === p && x.metric === metric)?.targetValue ?? null;
           const own = r12.byPerson.get(memberId) ?? { num: 0, den: 0 };
           const sample = metric === "first_reply_avg_sec" ? (replies.byPersonSamples.get(memberId) ?? 0) : own.den;
@@ -317,6 +319,34 @@ async function assessment(scope: SegScope, platforms: AssessmentPlatform[], mont
           return { platform: p, metric, target, actual: enough ? value : null, sample, status };
         }),
       );
+}
+
+/** 组长考核：本月负责店铺的 AI 独立解决率按平台对照目标线，样本是已结束的 AI 接待段；两位组长共管的店两边都算 */
+function leadProgress(targets: AssessmentTarget[], shops: Array<{ id: string; platform: AssessmentPlatform }>, month: Array<SegTotals & { shopId: string }>): AssessmentProgress[] {
+  return ASSESSMENT_PLATFORMS.filter((p) => shops.some((s) => s.platform === p)).map((platform) => {
+    const t = totals(month.filter((r) => shops.some((s) => s.id === r.shopId && s.platform === platform)));
+    const target = targets.find((x) => x.platform === platform && x.metric === "ai_resolution_rate")?.targetValue ?? null;
+    const actual = ratio(t.aiResolved, t.aiEnded).rate === null ? null : t.aiResolved / t.aiEnded;
+    const status = target === null ? "no_target" : actual === null ? "insufficient" : actual >= target ? "met" : "missed";
+    return { platform, metric: "ai_resolution_rate", target, actual, sample: t.aiEnded, status };
+  });
+}
+
+/** 管理员看的每位组长：按姓名排 */
+async function leadsOf(ctx: MemberContext, targets: AssessmentTarget[], month: Array<SegTotals & { shopId: string }>): Promise<TodayLead[]> {
+  const rows = await db()
+    .select({ id: schema.membership.id, name: schema.user.name, shopId: schema.shop.id, platform: schema.shop.platform })
+    .from(schema.membership)
+    .innerJoin(schema.user, eq(schema.user.id, schema.membership.userId))
+    .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, schema.membership.id))
+    .innerJoin(schema.shop, eq(schema.shop.id, schema.membershipShop.shopId))
+    .where(and(eq(schema.membership.merchantId, ctx.merchant.id), eq(schema.membership.status, "active"), eq(schema.membership.role, "lead"), ne(schema.shop.status, "disconnected")));
+  return [...new Map(rows.map((r) => [r.id, r.name]))]
+    .map(([id, name]) => {
+      const shops = rows.filter((r) => r.id === id).map((r) => ({ id: r.shopId, platform: r.platform }));
+      return { membershipId: id, name, shopCount: shops.length, assessment: leadProgress(targets, shops, month) };
+    })
+    .sort((x, y) => x.name.localeCompare(y.name, "zh-CN"));
 }
 
 /** 负责店铺与组长有交集的启用成员（含组长本人），按手上等回复的会话从多到少 */
@@ -656,6 +686,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       knowledge: null,
       platformMetrics: [],
       assessmentProgress: progressOf(me),
+      leads: null,
       assessmentTargets: null,
     };
   }
@@ -665,7 +696,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
   const localDate = (daysAgo: number) => format(subDays(new TZDate(now, tz), daysAgo), "yyyy-MM-dd");
   const weekBefore = rangeBounds({ from: localDate(13), to: localDate(7) }, tz, nowDate);
   const month = range("this_month");
-  const [cur, prev, reasons, runs, recent, backlog, counts, rc, targets, monthSeg, monthReasons, unmapped, digest, quality, qualityTodo, people, platform] = await Promise.all([
+  const [cur, prev, reasons, runs, recent, backlog, counts, rc, targets, monthByShop, monthReasons, unmapped, digest, quality, qualityTodo, people, platform] = await Promise.all([
     periodValues(ctx, week, segStats(scope, week)),
     periodValues(ctx, weekBefore, segStats(scope, weekBefore)),
     handoffReasons(ctx, day),
@@ -675,7 +706,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     viewCounts(ctx),
     receptionContext(ctx.merchant.id),
     assessmentTargets(ctx.merchant.id),
-    role === "admin" ? segmentsByShop(scope, month).then(totals) : null,
+    segmentsByShop(scope, month),
     role === "admin" ? handoffReasons(ctx, month) : [],
     role === "admin"
       ? db()
@@ -690,6 +721,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     role === "lead" ? team(ctx, waiting, todaySeg, day, month, platforms, now) : null,
     platformMetrics(ctx, "7d"),
   ]);
+  const monthSeg = role === "admin" ? totals(monthByShop) : null;
   const aiSummary: TodayAiSummary = {
     ...aiBase,
     handoffTop: reasons.slice(0, 3),
@@ -700,7 +732,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       : null,
   };
   const voc = digest && todayVoc(digest);
-  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, aiHelp: null, knowledgeCredit: null, usage: null, assessmentProgress: null, assessmentTargets: targets, voc, quality, people, platformMetrics: platform, knowledge: null };
+  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, aiHelp: null, knowledgeCredit: null, usage: null, assessmentProgress: null, leads: null, assessmentTargets: targets, voc, quality, people, platformMetrics: platform, knowledge: null };
 
   if (role === "lead") {
     // 超时未回：处理中、买家已等过接待时限（工作台标红的同一判定，只在工作时间内算）
@@ -719,7 +751,9 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       },
       { key: "voc_unclaimed", label: "买家之声待认领", count: voc?.items?.unclaimed ?? 0, detail: voc?.items?.open ? `未关闭的事项共 ${voc.items.open} 件` : "没有未关闭的事项", href: "/voc?view=follow" },
     ];
-    return { ...base, todos, knowledge: await optional("knowledge", ctx, knowledgeState(ctx, week, backlog.qa + backlog.tasks)) };
+    const progress = leadProgress(targets, shops.map((s) => ({ id: s.shop.id, platform: s.shop.platform })), monthByShop);
+    const withMine = people?.map((p) => (p.membershipId === me ? { ...p, month: { ...p.month, assessment: progress } } : p)) ?? null;
+    return { ...base, todos, people: withMine, assessmentProgress: progress, knowledge: await optional("knowledge", ctx, knowledgeState(ctx, week, backlog.qa + backlog.tasks)) };
   }
 
   const expiring = shops.filter((s) => s.status === "expiring");
@@ -750,5 +784,5 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     },
     backlogTodo("knowledge_backlog", backlog, now),
   ];
-  return { ...base, todos, usage: await aiUsage(ctx, week) };
+  return { ...base, todos, usage: await aiUsage(ctx, week), leads: await leadsOf(ctx, targets, monthByShop) };
 }

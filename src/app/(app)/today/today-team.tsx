@@ -34,7 +34,7 @@ function Waiting({ p }: { p: TodayPerson }) {
 /** 考核结果：达标几项，没达标的写出是哪一项 */
 function Assessment({ p }: { p: TodayPerson }) {
   const items = p.month.assessment;
-  if (!items) return <span className="text-muted-foreground">组长不考核</span>;
+  if (!items) return <span className="text-muted-foreground">—</span>;
   const withTarget = items.filter((x) => x.status !== "no_target");
   if (!withTarget.length) return <span className="text-muted-foreground">未设目标</span>;
   const judged = withTarget.filter((x) => x.status !== "insufficient");
@@ -112,7 +112,7 @@ export function TeamPanel({ people }: { people: TodayPerson[] }) {
       hint={
         view === "now"
           ? `超时指买家等了超过 12 小时。首响与回复率只算今天；回复率的样本满 ${MIN_SAMPLE} 才计算。`
-          : `考核看人工首响平均与 12 小时回复率，按平台对照考核目标线，样本满 ${MIN_SAMPLE} 才判定。其他列不计入考核。引导 GMV 是买家下单前 7 天内最后由这位客服人工回复的单，只算付过款的，折成人民币估算；净额去掉取消和已退的。${CREDIT_STANDARD}`
+          : `客服考核看人工首响平均与 12 小时回复率，组长看负责店铺的 AI 独立解决率，按平台对照考核目标线，样本满 ${MIN_SAMPLE} 才判定。其他列不计入考核。引导 GMV 是买家下单前 7 天内最后由这位客服人工回复的单，只算付过款的，折成人民币估算；净额去掉取消和已退的。${CREDIT_STANDARD}`
       }
       actions={
         <>

@@ -2,7 +2,7 @@ import { assessmentTargetsBody, type AssessmentTargetsResponse } from "@/contrac
 import { route } from "@/server/http/route";
 import { assessmentTargets, saveAssessmentTargets } from "@/server/today/targets";
 
-// API-DASH-009 考核目标线：管理员、组长可读写，员工 403
+// API-DASH-009 考核目标线：管理员、组长可读写（组长只能改 12 小时回复率），员工 403
 export const GET = route({
   auth: "member",
   perm: "assessment.manage",

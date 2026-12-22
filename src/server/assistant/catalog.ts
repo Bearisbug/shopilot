@@ -296,15 +296,15 @@ const TICKET_LABELS: Labels = { status: TICKET_STATUS_LABEL, type: TICKET_TYPE_L
 
 export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
   {
-    group: "看板与今日",
+    group: "数据与今日看板",
     items: [
-      item({ key: "dashboard", title: "看板 · 总览", answers: "一段时间内的会话段数、AI 独立解决率、人工首响、12 小时回复率、转人工比例与原因、草稿采纳率与改写率、工单按时率", route: dashboard, api: "dashboard", hint: DASH_HINT, page: "/dashboard", link: dashLink, shape: dashOverview }),
-      item({ key: "dashboard_platform", title: "看板 · 平台口径", answers: "每家店在平台后台的指标：Shopee 聊天回复率与目标、未回复聊天数、账户健康总评，以及店铺表现（店铺评分、迟发率、取消率、退货退款率、未履约率、买家满意度、严重违规商品，各带平台目标与是否达标）；TikTok 客服回复率、响应时长、满意度、会话数、转化率、客服带来的成交额（问「平台口径」「回复率」「店铺评分」「迟发率」「哪家店不达标」用它）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPlatform }),
-      item({ key: "dashboard_trend", title: "看板 · 每日会话段去向", answers: "每天的会话段数和去向（趋势图的数据）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashTrend }),
-      item({ key: "dashboard_people", title: "看板 · 按人统计", answers: "每位成员的会话段数、首响、12 小时回复率、转出比例、工单按时率", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPeople }),
-      item({ key: "dashboard_issues", title: "看板 · 问题类别", answers: "买家问题按类别的段数（全部会话段、转人工的会话段两种口径）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashIssues }),
-      item({ key: "dashboard_issue_segments", title: "看板 · 某类问题下的会话", answers: "某个问题类别下具体是哪些会话段", route: dashboardIssues, api: "dashboard/issues", hint: "range、from、to 同 dashboard；categoryId 从 dashboard_issues 的结果里取；view 是 all（全部）或 handoff（转人工的）", link: dashLink }),
-      item({ key: "dashboard_draft_reviews", title: "看板 · AI 草稿与人工回复对比", answers: "AI 草稿和客服实际回复差在哪的样例（影子回复或辅助草稿，按修改分类）", route: dashboardDraftReviews, api: "dashboard/draft-reviews", hint: "range、from、to 同 dashboard；kind 是 shadow（影子回复）或 assist（辅助草稿）", link: dashLink }),
+      item({ key: "dashboard", title: "数据 · 总览", answers: "一段时间内的会话段数、AI 独立解决率、人工首响、12 小时回复率、转人工比例与原因、草稿采纳率与改写率、工单按时率", route: dashboard, api: "dashboard", hint: DASH_HINT, page: "/dashboard", link: dashLink, shape: dashOverview }),
+      item({ key: "dashboard_platform", title: "数据 · 平台口径", answers: "每家店在平台后台的指标：Shopee 聊天回复率与目标、未回复聊天数、账户健康总评，以及店铺表现（店铺评分、迟发率、取消率、退货退款率、未履约率、买家满意度、严重违规商品，各带平台目标与是否达标）；TikTok 客服回复率、响应时长、满意度、会话数、转化率、客服带来的成交额（问「平台口径」「回复率」「店铺评分」「迟发率」「哪家店不达标」用它）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPlatform }),
+      item({ key: "dashboard_trend", title: "数据 · 每日会话段去向", answers: "每天的会话段数和去向（趋势图的数据）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashTrend }),
+      item({ key: "dashboard_people", title: "数据 · 按人统计", answers: "每位成员的会话段数、首响、12 小时回复率、转出比例、工单按时率", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPeople }),
+      item({ key: "dashboard_issues", title: "数据 · 问题类别", answers: "买家问题按类别的段数（全部会话段、转人工的会话段两种口径）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashIssues }),
+      item({ key: "dashboard_issue_segments", title: "数据 · 某类问题下的会话", answers: "某个问题类别下具体是哪些会话段", route: dashboardIssues, api: "dashboard/issues", hint: "range、from、to 同 dashboard；categoryId 从 dashboard_issues 的结果里取；view 是 all（全部）或 handoff（转人工的）", link: dashLink }),
+      item({ key: "dashboard_draft_reviews", title: "数据 · AI 草稿与人工回复对比", answers: "AI 草稿和客服实际回复差在哪的样例（影子回复或辅助草稿，按修改分类）", route: dashboardDraftReviews, api: "dashboard/draft-reviews", hint: "range、from、to 同 dashboard；kind 是 shadow（影子回复）或 assist（辅助草稿）", link: dashLink }),
       item({ key: "issue_categories", title: "问题类别", answers: "商户定义了哪些问题类别", route: issueCategories, api: "issue-categories", link: "/dashboard" }),
       item({ key: "today", title: "今日看板", answers: "今天的待办、简报、各店情况、本人或团队的指标、考核进度、买家之声本周变化", route: today, api: "today", page: "/today", link: "/today" }),
       item({ key: "assessment_targets", title: "考核目标线", answers: "各项考核指标的目标线是多少", route: assessmentTargets, api: "assessment-targets", link: "/today" }),

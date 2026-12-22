@@ -255,17 +255,21 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     ]);
     expect(segments(a)).toBe(7);
     expect(a.aiSummary.aiResolved).toBe(4);
-    expect(a.assessmentTargets).toHaveLength(4);
+    expect(a.assessmentTargets).toHaveLength(6);
     // AI 用量只给管理员：新商户本期还没用过
     expect(a.usage).toMatchObject({ used: 0, perDay: 0 });
     expect(a.usage!.remaining).toBe(a.usage!.total);
     expect([l.usage, g.usage]).toEqual([null, null]);
 
-    expect(l).toMatchObject({ role: "lead", shopCount: 1, scopeLabel: "负责 1 家店", assessmentProgress: null });
+    expect(l).toMatchObject({ role: "lead", shopCount: 1, scopeLabel: "负责 1 家店" });
+    // 组长考核负责店铺的 AI 独立解决率：只有 1 段，还没设目标；管理员看每位组长
+    expect(l.assessmentProgress).toEqual([{ platform: "shopee", metric: "ai_resolution_rate", target: null, actual: null, sample: 1, status: "no_target" }]);
+    expect(a.leads).toEqual([{ membershipId: lead.membership.id, name: "看板测试组长", shopCount: 1, assessment: l.assessmentProgress }]);
+    expect([l.leads, g.leads]).toEqual([null, null]);
     expect(l.shops.map((s) => [s.name, s.segments])).toEqual([["Today Shopee MY", 4]]);
     expect(segments(l)).toBe(4);
     expect(l.aiSummary.aiResolved).toBe(1);
-    expect(l.assessmentTargets).toHaveLength(4);
+    expect(l.assessmentTargets).toHaveLength(6);
 
     // 员工：同事认领的段与 AI 段都不算；指标按本月
     expect(g).toMatchObject({ role: "agent", shopCount: 1, scopeLabel: "负责 1 家店 · 只看本人", assessmentTargets: null });
@@ -295,7 +299,7 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     expect([g.quality?.kind, l.quality?.kind, a.quality?.kind]).toEqual(["mine", "team", "team"]);
   });
 
-  it("团队只给组长：负责店铺的成员按手上等回复的会话排，算出快超时的；本月带考核进度，组长本人不考核", async () => {
+  it("团队只给组长：负责店铺的成员按手上等回复的会话排，算出快超时的；本月带考核进度，组长本人看 AI 独立解决率", async () => {
     const [a, l, g] = await Promise.all([today(admin), today(lead), today(agent)]);
     expect([a.people, g.people]).toEqual([null, null]);
     expect(l.people?.[0]).toMatchObject({ membershipId: agent.membership.id, waiting: 3, late: 0, soon: 1, segments: 2 });
@@ -304,7 +308,7 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     // 员工只负责 Shopee 店，本月就是今天这 2 段；与员工自己看到的考核进度一致
     expect(l.people?.[0].month).toMatchObject({ segments: 2, replied12h: { num: 2, den: 2, rate: null }, quality: { pass: 0, total: 0 } });
     expect(l.people?.[0].month.assessment).toEqual(g.assessmentProgress);
-    expect(l.people?.find((p) => p.membershipId === lead.membership.id)?.month.assessment).toBeNull();
+    expect(l.people?.find((p) => p.membershipId === lead.membership.id)?.month.assessment).toEqual(l.assessmentProgress);
   });
 
   it("知识库只给组长、AI 帮我只给员工：缺口按负责店铺里 AI 没把握转人工的段归类", async () => {
@@ -407,26 +411,27 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     }
   });
 
-  it("考核目标线：四项都在、没保存过的 Shopee 回复率带预填；最后保存生效；同一项重复提交 422；值变了才写审计", async () => {
+  it("考核目标线：六项都在、没保存过的 Shopee 回复率带预填；最后保存生效；同一项重复提交 422；值变了才写审计", async () => {
     const keys = (list: Awaited<ReturnType<typeof assessmentTargets>>) => list.map((x) => `${x.platform}:${x.metric}`);
     const initial = await assessmentTargets(merchantId);
-    expect(keys(initial)).toEqual(["shopee:first_reply_avg_sec", "shopee:replied_12h_rate", "tiktok:first_reply_avg_sec", "tiktok:replied_12h_rate"]);
+    expect(keys(initial)).toEqual(["shopee:first_reply_avg_sec", "shopee:replied_12h_rate", "shopee:ai_resolution_rate", "tiktok:first_reply_avg_sec", "tiktok:replied_12h_rate", "tiktok:ai_resolution_rate"]);
     expect(initial.map((x) => [x.targetValue, x.suggestedValue, x.updatedByName])).toEqual([
       [null, null, null],
       [null, 0.85, null],
       [null, null, null],
       [null, null, null],
+      [null, null, null],
+      [null, null, null],
     ]);
 
     const dup = { platform: "shopee" as const, metric: "first_reply_avg_sec" as const, targetValue: 60 };
-    expect(await problemOf(saveAssessmentTargets(lead, { targets: [dup, { ...dup, targetValue: 90 }] }))).toMatchObject({ status: 422, type: "validation" });
+    expect(await problemOf(saveAssessmentTargets(admin, { targets: [dup, { ...dup, targetValue: 90 }] }))).toMatchObject({ status: 422, type: "validation" });
 
-    await saveAssessmentTargets(lead, {
-      targets: [
-        { platform: "shopee", metric: "first_reply_avg_sec", targetValue: 300 },
-        { platform: "shopee", metric: "replied_12h_rate", targetValue: 0.9 },
-      ],
-    });
+    // 组长只能改 12 小时回复率，带了别的项整单拒绝
+    for (const metric of ["first_reply_avg_sec", "ai_resolution_rate"] as const)
+      expect(await problemOf(saveAssessmentTargets(lead, { targets: [{ platform: "shopee", metric: "replied_12h_rate", targetValue: 0.5 }, { platform: "shopee", metric, targetValue: 1 }] }))).toMatchObject({ status: 403 });
+    await saveAssessmentTargets(lead, { targets: [{ platform: "shopee", metric: "replied_12h_rate", targetValue: 0.9 }] });
+    await saveAssessmentTargets(admin, { targets: [{ platform: "shopee", metric: "first_reply_avg_sec", targetValue: 300 }] });
     const { targets } = await saveAssessmentTargets(admin, {
       targets: [
         { platform: "shopee", metric: "first_reply_avg_sec", targetValue: 240 },
@@ -448,7 +453,7 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     expect(rows).toHaveLength(3);
     expect(rows).toEqual(
       expect.arrayContaining([
-        { by: "lead", platform: "shopee", metric: "first_reply_avg_sec", before: null, after: 300 },
+        { by: "admin", platform: "shopee", metric: "first_reply_avg_sec", before: null, after: 300 },
         { by: "lead", platform: "shopee", metric: "replied_12h_rate", before: null, after: 0.9 },
         { by: "admin", platform: "shopee", metric: "first_reply_avg_sec", before: 300, after: 240 },
       ]),

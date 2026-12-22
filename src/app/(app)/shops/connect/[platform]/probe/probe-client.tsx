@@ -216,7 +216,7 @@ export function ProbeClient({ me, platform }: { me: Me; platform: PlatformKey })
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-muted-foreground">拉回来的历史会话标为「历史」：不触发 AI、不发通知、不计入看板。</p>
+                <p className="mt-2 text-xs text-muted-foreground">拉回来的历史会话标为「历史」：不触发 AI、不发通知、不计入数据。</p>
               </Panel>
             )}
 

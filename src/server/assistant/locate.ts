@@ -21,7 +21,7 @@ const PAGE_NAMES: Array<[string, string]> = [
   ["/quality", "质检"],
   ["/voc", "买家之声"],
   ["/knowledge", "知识库"],
-  ["/dashboard", "看板"],
+  ["/dashboard", "数据"],
   ["/today", "今日看板"],
   ["/reception", "接待设置"],
   ["/shops", "店铺与连接"],

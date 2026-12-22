@@ -1482,8 +1482,8 @@ export const assessmentTarget = pgTable(
     id: id(),
     merchantId: merchantRef(),
     platform: text("platform", { enum: ["shopee", "tiktok"] }).notNull(),
-    /** first_reply_avg_sec：人工首响上限（正整数秒）；replied_12h_rate：12 小时回复率下限（0 到 1） */
-    metric: text("metric", { enum: ["first_reply_avg_sec", "replied_12h_rate"] }).notNull(),
+    /** first_reply_avg_sec：人工首响上限（正整数秒）；replied_12h_rate、ai_resolution_rate：12 小时回复率、AI 独立解决率下限（0 到 1） */
+    metric: text("metric", { enum: ["first_reply_avg_sec", "replied_12h_rate", "ai_resolution_rate"] }).notNull(),
     targetValue: numeric("target_value", { mode: "number" }),
     updatedBy: uuid("updated_by").references(() => membership.id, { onDelete: "set null" }),
     updatedAt: ts("updated_at").notNull().defaultNow(),

@@ -121,7 +121,7 @@ export function TrendPanel({ d, canConnect }: { d: DashboardResponse; canConnect
           icon={StoreIcon}
           className={TREND_VACANT}
           title="还没有接入店铺"
-          description="接入 Shopee 或 TikTok Shop 店铺后，买家消息开始计入看板。"
+          description="接入 Shopee 或 TikTok Shop 店铺后，买家消息开始计入数据。"
           action={
             canConnect && (
               <Button asChild variant="outline" size="sm">
@@ -131,7 +131,7 @@ export function TrendPanel({ d, canConnect }: { d: DashboardResponse; canConnect
           }
         />
       ) : k.segments === 0 ? (
-        <Vacant className={TREND_VACANT} icon={MessagesSquareIcon} title="这个范围内没有会话段" description="买家发来消息后开始一个会话段；接入时回补的历史会话不计入看板。" />
+        <Vacant className={TREND_VACANT} icon={MessagesSquareIcon} title="这个范围内没有会话段" description="买家发来消息后开始一个会话段；接入时回补的历史会话不计入数据。" />
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">

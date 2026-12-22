@@ -274,7 +274,7 @@ function SegmentList({ categoryId, view, rangeQs, tz }: { categoryId: string; vi
       </div>
     );
   const r = q.data;
-  if (r.items.length === 0) return <EmptyState icon={MessageSquareTextIcon} title="这个类别下没有会话段" description="类别刚被删除或改了范围时会出现这种情况，关掉后看板会刷新。" />;
+  if (r.items.length === 0) return <EmptyState icon={MessageSquareTextIcon} title="这个类别下没有会话段" description="类别刚被删除或改了范围时会出现这种情况，关掉后数据会刷新。" />;
   return (
     <div className="scroll-y min-h-0 flex-1 overscroll-contain">
       <p className="px-4 pt-3 text-xs text-muted-foreground tabular-nums">

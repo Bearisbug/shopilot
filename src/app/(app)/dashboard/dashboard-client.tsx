@@ -62,7 +62,7 @@ export function DashboardClient({ me }: { me: Me }) {
 
   return (
     <PageScroll>
-      <PageHeader title="看板" facts={facts}>
+      <PageHeader title="数据" facts={facts}>
         <Button asChild variant="outline">
           <a href={`/api/v1/dashboard?${qs ? `${qs}&` : ""}format=csv`} download>
             <DownloadIcon />

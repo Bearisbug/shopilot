@@ -12,13 +12,17 @@ import type { VocItemStatus, VocMoney } from "./voc-v2";
 export const ASSESSMENT_PLATFORMS = ["shopee", "tiktok"] as const satisfies readonly PlatformKey[];
 export type AssessmentPlatform = (typeof ASSESSMENT_PLATFORMS)[number];
 
-/** first_reply_avg_sec：人工首响平均上限（正整数秒）；replied_12h_rate：12 小时回复率下限（0 到 1） */
-export const ASSESSMENT_METRICS = ["first_reply_avg_sec", "replied_12h_rate"] as const;
+/** first_reply_avg_sec：人工首响平均上限（正整数秒）；replied_12h_rate：12 小时回复率下限（0 到 1），这两项考核员工；ai_resolution_rate：AI 独立解决率下限（0 到 1），考核组长 */
+export const ASSESSMENT_METRICS = ["first_reply_avg_sec", "replied_12h_rate", "ai_resolution_rate"] as const;
 export type AssessmentMetric = (typeof ASSESSMENT_METRICS)[number];
+export const AGENT_ASSESSMENT_METRICS = ["first_reply_avg_sec", "replied_12h_rate"] as const satisfies readonly AssessmentMetric[];
+/** 目标线谁能改：管理员全部能改，组长只能改 12 小时回复率 */
+export const canEditTarget = (role: Role, metric: AssessmentMetric) => role === "admin" || (role === "lead" && metric === "replied_12h_rate");
 
 export const ASSESSMENT_METRIC_LABEL: Record<AssessmentMetric, string> = {
   first_reply_avg_sec: "人工首响上限",
   replied_12h_rate: "12 小时回复率下限",
+  ai_resolution_rate: "AI 独立解决率下限",
 };
 
 /** 首响上限的取值范围（秒），取值集中定义在这里 */
@@ -36,7 +40,7 @@ export type AssessmentTarget = {
   updatedAt: string | null;
 };
 
-/** GET 与 PUT 都返回两平台四项，顺序按 ASSESSMENT_PLATFORMS × ASSESSMENT_METRICS */
+/** GET 与 PUT 都返回两平台六项，顺序按 ASSESSMENT_PLATFORMS × ASSESSMENT_METRICS */
 export type AssessmentTargetsResponse = { targets: AssessmentTarget[] };
 
 const zTargetItem = z
@@ -49,8 +53,8 @@ const zTargetItem = z
     if (t.targetValue === null) return;
     if (t.metric === "first_reply_avg_sec" && !(Number.isInteger(t.targetValue) && t.targetValue >= FIRST_REPLY_TARGET_MIN_SEC && t.targetValue <= FIRST_REPLY_TARGET_MAX_SEC))
       ctx.addIssue({ code: "custom", path: ["targetValue"], message: `人工首响上限要填 ${FIRST_REPLY_TARGET_MIN_SEC} 到 ${FIRST_REPLY_TARGET_MAX_SEC} 之间的整数秒。` });
-    if (t.metric === "replied_12h_rate" && !(t.targetValue >= 0 && t.targetValue <= 1))
-      ctx.addIssue({ code: "custom", path: ["targetValue"], message: "12 小时回复率下限要在 0 到 1 之间。" });
+    if (t.metric !== "first_reply_avg_sec" && !(t.targetValue >= 0 && t.targetValue <= 1))
+      ctx.addIssue({ code: "custom", path: ["targetValue"], message: `${ASSESSMENT_METRIC_LABEL[t.metric]}要在 0 到 1 之间。` });
   });
 
 export const assessmentTargetsBody = z.object({ targets: z.array(zTargetItem).min(1).max(ASSESSMENT_PLATFORMS.length * ASSESSMENT_METRICS.length) });
@@ -126,7 +130,7 @@ export type TodayPerson = {
     quality: TodayRate;
     sales: TodaySales;
     knowledge: TodayKnowledgeCredit;
-    /** 对照考核目标线，只列本人负责店铺所在的平台；组长不考核，为 null */
+    /** 对照考核目标线，只列本人负责店铺所在的平台；组长只算看板本人的，别的组长为 null */
     assessment: AssessmentProgress[] | null;
   };
 };
@@ -218,7 +222,7 @@ export type TodayMetric = {
 
 export type AssessmentProgressStatus = "met" | "missed" | "no_target" | "insufficient";
 
-/** 员工「我的考核进度」：本月本人在该平台的实际值对照目标线 */
+/** 考核进度：员工是本月本人在该平台的实际值，组长是本月负责店铺在该平台的 AI 独立解决率，对照目标线 */
 export type AssessmentProgress = {
   platform: AssessmentPlatform;
   metric: AssessmentMetric;
@@ -227,6 +231,8 @@ export type AssessmentProgress = {
   sample: number;
   status: AssessmentProgressStatus;
 };
+
+export type TodayLead = { membershipId: string; name: string; shopCount: number; assessment: AssessmentProgress[] };
 
 export type TodayAiAction = {
   at: string;
@@ -302,8 +308,10 @@ export type TodayResponse = {
   knowledge: TodayKnowledge | null;
   /** 只给组长与管理员：各店平台给的指标，用来画「店铺表现」 */
   platformMetrics: DashboardPlatformMetric[];
-  /** 只给员工 */
+  /** 员工与组长本人的考核进度；管理员为 null */
   assessmentProgress: AssessmentProgress[] | null;
+  /** 只给管理员：每位组长的考核进度 */
+  leads: TodayLead[] | null;
   /** 只给组长与管理员（页面上打开考核目标线设置） */
   assessmentTargets: AssessmentTarget[] | null;
   /** 买家之声这周的变化（只给组长与管理员；没算出来时为 null，页面不显示这一块） */

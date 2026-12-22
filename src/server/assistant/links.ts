@@ -33,7 +33,7 @@ const PAGE_NAMES: [name: string, path: string, ...also: string[]][] = [
   ["订单与开票", "/orders"],
   ["订单", "/orders"],
   ["发票记录", "/orders/invoices"],
-  ["看板", "/dashboard"],
+  ["数据", "/dashboard"],
   ["知识库", "/knowledge", "/reception/knowledge"],
   ["质检", "/quality"],
   ["买家之声", "/voc"],

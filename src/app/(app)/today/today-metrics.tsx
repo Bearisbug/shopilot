@@ -5,7 +5,7 @@ import { CircleCheckIcon, RotateCcwIcon, Settings2Icon, TriangleAlertIcon } from
 import Link from "next/link";
 import { useState } from "react";
 import { MIN_SAMPLE } from "@/contracts/dashboard";
-import { todayMetricsStorageKey, type AssessmentMetric, type AssessmentPlatform, type AssessmentProgress, type TodayMetric, type TodayMetricKey, type TodayQuality, type TodayResponse } from "@/contracts/today";
+import { todayMetricsStorageKey, type AssessmentMetric, type AssessmentPlatform, type AssessmentProgress, type TodayLead, type TodayMetric, type TodayMetricKey, type TodayQuality, type TodayResponse } from "@/contracts/today";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -171,16 +171,22 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
           })}
         </dl>
       )}
-      {d.assessmentProgress && <AssessmentProgressTable items={d.assessmentProgress} />}
+      {d.assessmentProgress && (
+        <div className="mt-5 border-t border-border pt-4">
+          <h3 className="text-sm leading-6 font-semibold">我的考核进度</h3>
+          <p className="text-xs leading-5 text-balance text-muted-foreground">本月本人数据，对照考核目标线</p>
+          <AssessmentProgressTable items={d.assessmentProgress} />
+        </div>
+      )}
       {d.quality?.kind === "mine" && <MyQuality q={d.quality} />}
     </Block>
   );
 }
 
-// ---------- 员工「我的考核进度」（REQ-DASH-006） ----------
+// ---------- 考核进度（REQ-DASH-006）：员工在「我的指标」里，组长单独一块，管理员看每位组长 ----------
 
 export const PLATFORM_NAME: Record<AssessmentPlatform, string> = { shopee: "Shopee", tiktok: "TikTok Shop" };
-export const PROGRESS_LABEL: Record<AssessmentMetric, string> = { first_reply_avg_sec: "人工首响平均", replied_12h_rate: "12 小时回复率" };
+export const PROGRESS_LABEL: Record<AssessmentMetric, string> = { first_reply_avg_sec: "人工首响平均", replied_12h_rate: "12 小时回复率", ai_resolution_rate: "AI 独立解决率" };
 
 function targetText(p: AssessmentProgress) {
   if (p.target === null) return <span className="text-muted-foreground">未设目标</span>;
@@ -214,45 +220,97 @@ const PROGRESS_COLS = ["考核项", "目标线", "本月实际", "样本", "结�
 
 function AssessmentProgressTable({ items }: { items: AssessmentProgress[] }) {
   return (
-    <div className="mt-5 border-t border-border pt-4">
-      <h3 className="text-sm leading-6 font-semibold">我的考核进度</h3>
-      <p className="text-xs leading-5 text-balance text-muted-foreground">本月本人数据，对照考核目标线</p>
-      <div className="@container -mx-2 mt-2">
-        <Table className={STACK_BELOW_LG} style={stackLabels(PROGRESS_COLS)}>
-          <TableCaption className="sr-only">我的考核进度：按平台对照考核目标线</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">平台</TableHead>
-              <TableHead scope="col">考核项</TableHead>
-              <TableHead scope="col" numeric>
-                目标线
-              </TableHead>
-              <TableHead scope="col" numeric>
-                本月实际
-              </TableHead>
-              <TableHead scope="col" numeric>
-                样本
-              </TableHead>
-              <TableHead scope="col">结果</TableHead>
+    <div className="@container -mx-2 mt-2">
+      <Table className={STACK_BELOW_LG} style={stackLabels(PROGRESS_COLS)}>
+        <TableCaption className="sr-only">我的考核进度：按平台对照考核目标线</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">平台</TableHead>
+            <TableHead scope="col">考核项</TableHead>
+            <TableHead scope="col" numeric>
+              目标线
+            </TableHead>
+            <TableHead scope="col" numeric>
+              本月实际
+            </TableHead>
+            <TableHead scope="col" numeric>
+              样本
+            </TableHead>
+            <TableHead scope="col">结果</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((p) => (
+            <TableRow key={`${p.platform}-${p.metric}`}>
+              <TableCell>{PLATFORM_NAME[p.platform]}</TableCell>
+              <TableCell>{PROGRESS_LABEL[p.metric]}</TableCell>
+              <TableCell numeric>{targetText(p)}</TableCell>
+              <TableCell numeric>{actualText(p)}</TableCell>
+              <TableCell numeric>{num(p.sample)}</TableCell>
+              <TableCell className="whitespace-normal">
+                <ProgressStatus status={p.status} />
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((p) => (
-              <TableRow key={`${p.platform}-${p.metric}`}>
-                <TableCell>{PLATFORM_NAME[p.platform]}</TableCell>
-                <TableCell>{PROGRESS_LABEL[p.metric]}</TableCell>
-                <TableCell numeric>{targetText(p)}</TableCell>
-                <TableCell numeric>{actualText(p)}</TableCell>
-                <TableCell numeric>{num(p.sample)}</TableCell>
-                <TableCell className="whitespace-normal">
-                  <ProgressStatus status={p.status} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+          ))}
+        </TableBody>
+      </Table>
     </div>
+  );
+}
+
+const LEAD_HINT = `负责店铺里已结束的 AI 接待会话中，全程没有人工参与就结束的占比，两个平台分开算，样本满 ${MIN_SAMPLE} 才判定。目标线由管理员设。`;
+
+/** 组长「我的考核」 */
+export function LeadAssessmentPanel({ items }: { items: AssessmentProgress[] }) {
+  return (
+    <Block title="我的考核" description="本月负责店铺的 AI 独立解决率，对照考核目标线" hint={LEAD_HINT}>
+      <AssessmentProgressTable items={items} />
+    </Block>
+  );
+}
+
+const LEAD_COLS = ["平台", "目标线", "本月实际", "样本", "结果"] as const;
+
+/** 管理员「组长考核」：每位组长每个平台一行 */
+export function LeadsPanel({ leads }: { leads: TodayLead[] }) {
+  return (
+    <Block title="组长考核" description="本月各组长负责店铺的 AI 独立解决率" hint={LEAD_HINT}>
+      {leads.length === 0 ? (
+        <p className="text-sm leading-6 text-muted-foreground">还没有负责店铺的组长。</p>
+      ) : (
+        <div className="@container -mx-2">
+          <Table className={STACK_BELOW_LG} style={stackLabels(LEAD_COLS)}>
+            <TableCaption className="sr-only">组长考核：按组长和平台对照 AI 独立解决率目标线</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">组长</TableHead>
+                {LEAD_COLS.map((c) => (
+                  <TableHead key={c} scope="col" numeric={c === "目标线" || c === "本月实际" || c === "样本"}>
+                    {c}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {leads.flatMap((l) =>
+                l.assessment.map((p) => (
+                  <TableRow key={`${l.membershipId}-${p.platform}`}>
+                    <TableCell>{l.name}</TableCell>
+                    <TableCell>{PLATFORM_NAME[p.platform]}</TableCell>
+                    <TableCell numeric>{targetText(p)}</TableCell>
+                    <TableCell numeric>{actualText(p)}</TableCell>
+                    <TableCell numeric>{num(p.sample)}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      <ProgressStatus status={p.status} />
+                    </TableCell>
+                  </TableRow>
+                )),
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </Block>
   );
 }
 

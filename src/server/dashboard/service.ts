@@ -646,5 +646,5 @@ export async function dashboardCsv(ctx: MemberContext, spec: DashRangeSpec): Pro
   rows.push(["合计", ...header.slice(1).map((_, k) => (k + 1 === AVG_COL ? l.replies.mean : total(k + 1)))]);
   const first = l.b.days[0];
   const last = l.b.days[l.b.days.length - 1];
-  return csv(`看板_${l.b.preset ? PRESET_LABEL[l.b.preset] : "自定义"}_${first}_${last}.csv`, [header, ...rows]);
+  return csv(`数据_${l.b.preset ? PRESET_LABEL[l.b.preset] : "自定义"}_${first}_${last}.csv`, [header, ...rows]);
 }
