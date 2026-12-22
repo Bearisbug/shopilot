@@ -145,7 +145,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
 export function BuyerPanel({ buyer }: { buyer: BuyerProfile }) {
   return (
     <Tabs defaultValue="buyer" orientation="vertical" className="min-h-0 gap-0 max-lg:hidden">
-      <TabsList variant="line" aria-label="右栏内容" className="h-full! w-10 shrink-0 justify-end gap-1.5 rounded-none p-0 pb-4">
+      <TabsList variant="line" aria-label="右栏内容" className="h-full! w-14 shrink-0 justify-end gap-1.5 rounded-none p-0 pb-4">
         {(
           [
             ["buyer", "买家与订单"],
@@ -158,13 +158,13 @@ export function BuyerPanel({ buyer }: { buyer: BuyerProfile }) {
           </TabsTrigger>
         ))}
       </TabsList>
-      <TabsContent value="buyer" className="scroll-y min-h-0 px-4 py-4">
+      <TabsContent value="buyer" className="scroll-y min-h-0 py-4 pr-4">
         <BuyerAndOrder buyer={buyer} />
       </TabsContent>
-      <TabsContent value="products" className="scroll-y min-h-0 p-4">
+      <TabsContent value="products" className="scroll-y min-h-0 py-4 pr-4">
         <EmptyState icon={<Ms name="inventory_2" className="size-6" />} title="还没有推荐商品" text="买家问到商品时，这里列出店铺里相关的商品，点一下就能发卡片。" />
       </TabsContent>
-      <TabsContent value="history" className="scroll-y min-h-0 p-4">
+      <TabsContent value="history" className="scroll-y min-h-0 py-4 pr-4">
         <EmptyState icon={<Ms name="history" className="size-6" />} title={`这位买家有 ${buyer.historyCount} 段历史会话`} text="测试站只做了当前会话，历史会话没有接数据。" />
       </TabsContent>
     </Tabs>
