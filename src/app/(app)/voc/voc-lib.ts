@@ -20,12 +20,19 @@ import {
   type VocTeam,
   type VocWeek,
 } from "@/contracts/voc";
-import { VOC_ITEM_STATUS, VOC_LENSES, VOC_VIEWS, type VocLens, type VocView } from "@/contracts/voc-v2";
+import { VOC_BLOCKS, VOC_LENS_PAGE, VOC_PAGES, VOC_PAGE_LABEL, type VocBlock, type VocPage } from "@/contracts/voc-pages";
+import { VOC_ITEM_STATUS, VOC_VIEWS, type VocView } from "@/contracts/voc-v2";
 import { dateText, isYmd, lastWeeks, readRange, todayIn, weekEnd as rangeWeekEnd, weekSpan, type DateRangeYmd } from "./voc-range";
 
-export const VIEW_LABEL: Record<VocView, string> = { week: "本周", explore: "分析", follow: "跟进" };
-export const LENS_LABEL: Record<VocLens, string> = { issue: "问题", product: "产品", feature: "功能与需求", presale: "售前与场景", rival: "竞品" };
-/** 「分析·问题」的拆法；按产品拆是单独的「产品」看法，不在这里 */
+export const VIEW_LABEL: Record<VocView, string> = { week: "本周", ...VOC_PAGE_LABEL, follow: "跟进" };
+/** 按一段时间看的三页（市场、产品、售后）；本周和跟进固定看一个整周 */
+export const isPage = (v: VocView): v is VocPage => (VOC_PAGES as readonly string[]).includes(v);
+/** 没手选时间时看多久：市场、产品量小，看近 4 周；售后看最近一个完整周 */
+export const PAGE_WEEKS: Record<VocPage, number> = { market: VOC_DEFAULT_WEEKS, product: VOC_DEFAULT_WEEKS, after: 1 };
+const ALL_BLOCKS: readonly VocBlock[] = Object.values(VOC_BLOCKS).flat();
+/** 块编号（m-…、p-…、a-…）在哪一页 */
+export const pageOfBlock = (at: VocBlock): VocPage => VOC_PAGES.find((p) => (VOC_BLOCKS[p] as readonly string[]).includes(at))!;
+/** 售后页「哪里变了」的拆法；按产品拆在产品页 */
 export const ISSUE_DIMS = ["category", "cell", "appeal", "market", "shop"] as const;
 export type IssueDim = (typeof ISSUE_DIMS)[number];
 export const DIM_LABEL: Record<IssueDim, string> = { category: "按类别", cell: "矩阵", appeal: "按诉求", market: "按市场", shop: "按店铺" };
@@ -33,8 +40,8 @@ export const DIM_LABEL: Record<IssueDim, string> = { category: "按类别", cell
 export const TEAM_FILTER_LABEL: Record<VocTeam, string> = { product: "产品", market: "市场", ops: "运营", cs: "客服" };
 export const STAGE_LABEL: Record<VocStage, string> = { presale: "售前", insale: "售中", aftersale: "售后", unknown: "阶段未判断" };
 export const NO_PRODUCT_LABEL = "未识别产品";
-/** 右侧面板：报告与分享、全部口径 */
-export const VOC_PANELS = ["reports", "metrics"] as const;
+/** 右侧面板：报告与分享、规则与推送、全部口径 */
+export const VOC_PANELS = ["reports", "rules", "metrics"] as const;
 export type VocPanelKey = (typeof VOC_PANELS)[number];
 /** 跟进视图的状态筛选（URL 参数 st）：open 是未关闭，即待认领、处理中、已解决待回看三种 */
 export const FOLLOW_STATUS = ["open", ...VOC_ITEM_STATUS] as const;
@@ -77,12 +84,14 @@ const productsOr = (v: string | null): string[] | undefined => {
 const marketOr = (v: string | null) => (v && /^[A-Z]{2}$/.test(v) ? v : undefined);
 const knownCode = <T extends string>(options: readonly T[], v: string | null): T | undefined => (v && (options as readonly string[]).includes(v) ? (v as T) : undefined);
 
-const ROW_KEY = /^(cat|sub|cell|mcell|product|appeal|market|shop|need|feature):[0-9a-z:_-]{1,120}$/i;
+const ROW_KEY = /^(cat|sub|cell|mcell|product|appeal|market|shop|need|feature|scene|concern|rival|stage|once|repeat):[0-9a-z:_-]{1,120}$/i;
 const EV_KEYS = ["ev", "evk", "evc", "evsc", "evp", "eva", "evn", "evf", "evat", "evr", "evm", "evsh", "evw", "evs", "evpc", "evcn", "evo"] as const;
 /** 关掉原话列表与单段 */
 const EV_CLOSED: Record<string, null> = { ...Object.fromEntries(EV_KEYS.map((k) => [k, null])), seg: null };
 /** 关掉全部下钻层：详情抽屉、原话列表、单段 */
 const DRILL_CLOSED: Record<string, null> = { d: null, item: null, ...EV_CLOSED };
+/** 离开这一页时去掉滚到哪一块、选中了哪一项 */
+const PLACE_CLOSED: Record<string, null> = { at: null, pick: null };
 const PANEL_CLOSED: Record<string, null> = { panel: null, topic: null, report: null, month: null };
 
 /** 地址里的突增键（类别:产品，全部产品写 *）；格式不对时为 null */
@@ -100,17 +109,25 @@ export function itemDetailKey(itemKey: string): string | null {
   return /^(cat|sub|cell):/.test(itemKey) ? itemKey : null;
 }
 
+/** 跳到某一页的某一块；pick 是那一块里要选中的一项（场景、要看原因的问题） */
+export type PagePlace = { at: VocBlock; pick?: string; detail?: string };
+
 /**
  * 一件事点下去看什么：detail 是问题详情的键，evidence 是原话列表的限定；
- * 需求、功能、顾虑这三种机会按近 4 周算，在分析里看（explore）
+ * 需求、功能、顾虑、场景、竞品、购买环节、一次解决按近 4 周算，去市场、产品、售后页对应的块看（place）
  */
-export function itemTarget(item: { key: string; categoryId: string | null; productId: string | null }): { detail: string | null; evidence: Evidence | null; explore: { lens: VocLens; detail?: string } | null } {
+export function itemTarget(item: { key: string; categoryId: string | null; productId: string | null }): { detail: string | null; evidence: Evidence | null; place: PagePlace | null } {
   const [kind, a] = item.key.split(":");
-  if (kind === "need") return { detail: null, evidence: null, explore: { lens: "feature", detail: item.key } };
-  if (kind === "feature") return { detail: null, evidence: null, explore: { lens: "feature", detail: item.key } };
-  if (kind === "concern") return { detail: null, evidence: null, explore: { lens: "presale" } };
-  if (kind === "sub") return { detail: item.key, evidence: { key: item.key, categoryId: item.categoryId ?? undefined, subcategoryId: a }, explore: null };
-  return { detail: itemDetailKey(item.key), evidence: item.categoryId ? { key: item.key, categoryId: item.categoryId, productId: item.productId ?? undefined } : null, explore: null };
+  const at = (place: PagePlace, evidence: Evidence | null = null) => ({ detail: null, evidence, place });
+  if (kind === "need") return at({ at: "p-need", detail: item.key });
+  if (kind === "feature") return at({ at: "p-feature", detail: item.key });
+  if (kind === "concern") return at({ at: "m-presale" });
+  if (kind === "scene") return at({ at: "m-profile", pick: a });
+  if (kind === "rival") return at({ at: "m-rival", detail: item.key });
+  if (kind === "stage") return at({ at: "a-stage" });
+  if (kind === "once") return at({ at: "a-solve" });
+  if (kind === "sub") return { detail: item.key, evidence: { key: item.key, categoryId: item.categoryId ?? undefined, subcategoryId: a }, place: null };
+  return { detail: itemDetailKey(item.key), evidence: item.categoryId ? { key: item.key, categoryId: item.categoryId, productId: item.productId ?? undefined } : null, place: null };
 }
 
 export type DetailRef =
@@ -148,22 +165,32 @@ export function readWeek(v: string | null, tz: string, now = new Date()): string
   return v <= lastFullWeekStart(tz, now) ? v : null;
 }
 
+/** 旧「分析」的一种看法换成新地址里的页与块；原来没写时间的是近 4 周，售后页默认只看一周，所以写明 */
+function toPage(next: URLSearchParams, lens: string) {
+  const p = VOC_LENS_PAGE[lens] ?? VOC_LENS_PAGE.issue;
+  next.delete("lens");
+  next.set("view", p.view);
+  next.set("at", p.at);
+  if (p.view === "after" && !next.has("weeks") && !next.has("from")) next.set("weeks", String(VOC_DEFAULT_WEEKS));
+}
+
 /**
- * 旧地址换成新地址（页签改成了三个视图）；不是旧地址时返回 null。
- * tab=product → 分析·产品，market → 分析·售前与场景，aftersale → 分析·问题，topics → 跟进；topic、report 打开「报告与分享」面板；
+ * 旧地址换成新地址；不是旧地址时返回 null。
+ * 三个视图时的 view=explore&lens=…：问题 → 售后，产品、功能与需求 → 产品，售前与场景、竞品 → 市场，滚到对应的块；
+ * 四个页签时的 tab：product → 产品，market → 市场，aftersale → 售后，topics → 跟进；topic、report 打开「报告与分享」面板；
  * 带 spike 的先落到跟进并留着 spike，由页面按事项清单换成 item，找不到事项时用 spikeFallback
  */
 export function legacyParams(p: URLSearchParams): URLSearchParams | null {
   const tab = p.get("tab");
   const spike = parseSpike(p.get("spike"));
   const report = p.has("topic") || p.has("report") || p.has("month");
-  if (tab === null && !p.has("spike") && !(report && !p.has("panel"))) return null;
+  const explore = p.get("view") === "explore";
+  if (tab === null && !explore && !p.has("spike") && !(report && !p.has("panel"))) return null;
   const next = new URLSearchParams(p);
   next.delete("tab");
-  if (tab === "product" || tab === "market" || tab === "aftersale") {
-    next.set("view", "explore");
-    next.set("lens", tab === "product" ? "product" : tab === "market" ? "presale" : "issue");
-  } else if (tab === "topics") next.set("view", "follow");
+  if (explore) toPage(next, p.get("lens") ?? "issue");
+  if (tab === "product" || tab === "market" || tab === "aftersale") toPage(next, tab === "product" ? "product" : tab === "market" ? "presale" : "issue");
+  else if (tab === "topics") next.set("view", "follow");
   if (report) next.set("panel", "reports");
   if (p.has("spike")) {
     if (spike) next.set("view", "follow");
@@ -172,12 +199,11 @@ export function legacyParams(p: URLSearchParams): URLSearchParams | null {
   return next;
 }
 
-/** 旧地址里的突增没有对应事项时：落到分析·问题并打开那一格的详情 */
+/** 旧地址里的突增没有对应事项时：落到售后页「哪里变了」并打开那一格的详情 */
 export function spikeFallback(p: URLSearchParams, spikeKey: string): URLSearchParams {
   const next = new URLSearchParams(p);
   next.delete("spike");
-  next.set("view", "explore");
-  next.set("lens", "issue");
+  toPage(next, "issue");
   next.set("d", spikeDetailKey(spikeKey));
   return next;
 }
@@ -216,11 +242,11 @@ export const evidencePatch = (e: Evidence): Record<string, string | null> => ({
 });
 
 /**
- * 下钻链接（详情抽屉、原话列表）要带着数字来源的时段走：本周视图写明 week，分析视图写明 weeks 或起止日。
- * 这样复制出去的地址不随「最近一个完整周」「默认近 4 周」变化，抽屉里的数字等于点的那个数字
+ * 下钻链接（详情抽屉、原话列表）要带着数字来源的时段走：本周视图写明 week，市场、产品、售后页写明 weeks 或起止日。
+ * 这样复制出去的地址不随「最近一个完整周」「默认近几周」变化，抽屉里的数字等于点的那个数字
  */
 export function drillPatch(view: VocView, period: { week: string; query: VocQuery }): Record<string, string | null> {
-  if (view !== "explore") return { week: period.week };
+  if (!isPage(view)) return { week: period.week };
   return period.query.from && period.query.to ? { from: period.query.from, to: period.query.to } : { weeks: String(period.query.weeks) };
 }
 
@@ -232,7 +258,7 @@ function useUrl() {
     const qs = next.toString();
     window.history[`${mode}State`](null, "", qs ? `${pathname}?${qs}` : pathname);
   };
-  return { params, write, go: (patch: Record<string, string | null | undefined>, mode: "push" | "replace") => write(patchParams(params, patch), mode) };
+  return { params, write };
 }
 
 /** 改筛选：weeks 和 range 二选一，选了哪个就清掉另一个；weeks 为 null 是清掉所选时间、回到默认 */
@@ -241,14 +267,18 @@ export type FilterPatch = { weeks?: number | null; range?: DateRangeYmd; product
 /**
  * 视图、筛选、下钻层都写进 URL（INT-020），地址是唯一状态来源：复制给同事打开是同一屏，刷新、后退按历史记录还原。
  * 换视图、换看法、开抽屉进历史（push），后退先关最上面一层；改筛选、关抽屉回原地址（replace）。
- * 时间：「本周」视图固定看一个整周（week，那周周一，缺省最近一个完整周）；「分析」五种看法默认都是近 4 周，手选的近几周或起止日在视图之间不丢。
+ * 时间：「本周」视图固定看一个整周（week，那周周一，缺省最近一个完整周）；市场、产品默认近 4 周，售后默认最近一个完整周，手选的近几周或起止日在三页之间不丢。
+ * at 是要滚到的块，pick 是块里选中的一项（场景、要看原因的问题）。
  * 下钻层自下而上三层：详情抽屉（d 或 item）、原话列表（ev=1 加限定）、单段（seg）
  */
 export function useVocParams(tz: string) {
-  const { params, write, go } = useUrl();
-  const f = params;
+  const url = useUrl();
+  const { write } = url;
+  // 旧地址当场按新地址读（页面随后把地址也换掉），不先按默认的「本周」取一遍数
+  const f = legacyParams(new URLSearchParams(url.params)) ?? new URLSearchParams(url.params);
+  const params = f;
+  const go = (patch: Record<string, string | null | undefined>, mode: "push" | "replace") => write(patchParams(f, patch), mode);
   const view = knownCode(VOC_VIEWS, f.get("view")) ?? "week";
-  const lens = knownCode(VOC_LENSES, f.get("lens")) ?? "issue";
   const dim = knownCode(ISSUE_DIMS, f.get("dim")) ?? "category";
   const rawWeeks = Number(f.get("weeks"));
   const dates = readRange(f.get("from"), f.get("to"), todayIn(tz));
@@ -260,14 +290,14 @@ export function useVocParams(tz: string) {
     categoryId: uuidOr(f.get("category")),
     team: knownCode(VOC_TEAMS, f.get("team")),
   };
-  /** 分析视图的时段与筛选 */
-  const query: VocQuery = { weeks: weeksOk ? rawWeeks : VOC_DEFAULT_WEEKS, ...filters, ...(dates.range ?? {}) };
+  /** 市场、产品、售后页的时段与筛选；团队只筛本周与跟进里的事项，这三页不按它筛 */
+  const query: VocQuery = { weeks: weeksOk ? rawWeeks : isPage(view) ? PAGE_WEEKS[view] : VOC_DEFAULT_WEEKS, ...filters, team: undefined, ...(dates.range ?? {}) };
   const week = readWeek(f.get("week"), tz) ?? lastFullWeekStart(tz);
   /** 本周、跟进视图的时段：一个整周 */
   const weekQuery: VocQuery = { weeks: 1, ...filters, ...weekRange(week) };
   /** 当前视图下数字用的时段（下钻层跟着它） */
-  const period = view === "explore" ? query : weekQuery;
-  const weekCount = view === "explore" ? (dates.range ? weekSpan(dates.range) : query.weeks) : 1;
+  const period = isPage(view) ? query : weekQuery;
+  const weekCount = isPage(view) ? (dates.range ? weekSpan(dates.range) : query.weeks) : 1;
   const evw = Number(f.get("evw"));
   const evidence: Evidence | null =
     f.get("ev") === "1"
@@ -295,8 +325,10 @@ export function useVocParams(tz: string) {
   const filter = (patch: Record<string, string | null | undefined>) => write(patchParams(params, { ...DRILL_CLOSED, ...patch }), "replace");
   return {
     view,
-    lens,
     dim,
+    /** 要滚到的块、块里选中的一项 */
+    at: knownCode(ALL_BLOCKS, f.get("at")) ?? null,
+    pick: f.get("pick"),
     query,
     week,
     weekQuery,
@@ -318,8 +350,10 @@ export function useVocParams(tz: string) {
     followStatus: knownCode(FOLLOW_STATUS, f.get("st")) ?? "open",
     followWho: f.get("who") === "me" || f.get("who") === "none" ? (f.get("who") as "me" | "none") : (uuidOr(f.get("who")) ?? null),
     setFollow: (patch: { status?: FollowStatus; who?: string | null }) => go({ st: patch.status === undefined ? undefined : patch.status === "open" ? null : patch.status, who: patch.who }, "replace"),
-    setView: (v: VocView) => go({ ...DRILL_CLOSED, view: v === "week" ? null : v }, "push"),
-    setLens: (l: VocLens) => go({ ...DRILL_CLOSED, lens: l === "issue" ? null : l }, "push"),
+    setView: (v: VocView) => go({ ...DRILL_CLOSED, ...PLACE_CLOSED, view: v === "week" ? null : v }, "push"),
+    /** 滚到了就去掉 at */
+    clearAt: () => go({ at: null }, "replace"),
+    setPick: (pick: string) => go({ pick }, "replace"),
     setDim: (d: IssueDim) => go({ ...DRILL_CLOSED, dim: d === "category" ? null : d }, "replace"),
     /** 手选的近几周照写进 URL（含默认的 4 周），清掉所选时间时 weeks、from、to 都不留 */
     setFilter: (patch: FilterPatch) =>
@@ -335,13 +369,14 @@ export function useVocParams(tz: string) {
       }),
     resetFilter: () => filter({ weeks: null, from: null, to: null, week: null, product: null, market: null, shopId: null, category: null, team: null }),
     setWeek: (monday: string | null) => filter({ week: monday }),
-    /** 跳到分析的某种看法：写明时段（近几周或起止日），可同时打开详情。本周视图里按近 4 周算的几块、四个关键数用 */
-    goExplore: (to: { lens: VocLens; dim?: IssueDim; weeks?: number; range?: DateRangeYmd; detail?: string }) =>
+    /** 去某一页的某一块：写明时段（近几周或起止日），可同时打开详情 */
+    goTo: (to: PagePlace & { dim?: IssueDim; weeks?: number; range?: DateRangeYmd }) =>
       go(
         {
           ...DRILL_CLOSED,
-          view: "explore",
-          lens: to.lens === "issue" ? null : to.lens,
+          view: pageOfBlock(to.at),
+          at: to.at,
+          pick: to.pick ?? null,
           dim: to.dim && to.dim !== "category" ? to.dim : null,
           ...(to.range ? { weeks: null, from: to.range.from, to: to.range.to } : to.weeks ? { weeks: String(to.weeks), from: null, to: null } : {}),
           d: to.detail ?? null,
@@ -350,7 +385,7 @@ export function useVocParams(tz: string) {
       ),
     openDetail: (key: string) => go({ ...DRILL_CLOSED, ...drill, d: key }, "push"),
     /** 打开一件事的详情，留在当前视图；itemWeek 给了，数字按那一周算（这件事最近达到的那周）；follow 为真时同时换到跟进视图 */
-    openItem: (id: string, itemWeek?: string, follow?: boolean) => go({ ...DRILL_CLOSED, ...(view === "explore" && !follow ? {} : { week }), ...(follow ? { view: "follow" } : {}), item: id, ...(itemWeek ? { week: itemWeek } : {}) }, "push"),
+    openItem: (id: string, itemWeek?: string, follow?: boolean) => go({ ...DRILL_CLOSED, ...(isPage(view) && !follow ? {} : { week }), ...(follow ? { view: "follow" } : {}), item: id, ...(itemWeek ? { week: itemWeek } : {}) }, "push"),
     closeDetail: () => go(DRILL_CLOSED, "replace"),
     /** 打开原话列表；at 给了时把时段换成那一周（事项详情里按事项那一周看） */
     openEvidence: (e: Evidence, at?: { week: string }) => go({ ...drill, ...(at ? { week: at.week } : {}), ...evidencePatch(e) }, "push"),
@@ -367,8 +402,8 @@ export function useVocParams(tz: string) {
     closePanel: () => go(PANEL_CLOSED, "replace"),
     /** 报告面板里从某一份回到清单 */
     showPanelList: () => go({ topic: null, report: null, month: null }, "replace"),
-    /** 从报告面板去别处：关掉面板和下钻层，换到某个视图，可带看法和周（看某一周的周简报用） */
-    leavePanel: (to: { view: VocView; lens?: VocLens; week?: string }) => go({ ...DRILL_CLOSED, ...PANEL_CLOSED, view: to.view === "week" ? null : to.view, lens: to.lens && to.lens !== "issue" ? to.lens : null, week: to.week }, "push"),
+    /** 从报告面板去别处：关掉面板和下钻层，换到某个视图，可带要滚到的块和周（看某一周的周简报用） */
+    leavePanel: (to: { view: VocView; at?: VocBlock; week?: string }) => go({ ...DRILL_CLOSED, ...PANEL_CLOSED, ...PLACE_CLOSED, view: to.view === "week" ? null : to.view, at: to.at ?? null, week: to.week }, "push"),
     setTopic: (id: string) => go({ panel: "reports", topic: id }, "push"),
     /** 旧地址跳转用：整个查询串换掉 */
     replaceAll: (next: URLSearchParams) => write(next, "replace"),

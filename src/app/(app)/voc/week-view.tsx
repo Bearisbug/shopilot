@@ -1,7 +1,7 @@
 "use client";
 
-// 本周视图（voc2 方案 §5.1）：一句结论、最该处理的 3 件事、四个关键数，往下是变化最大的、买家想要的、新冒出来的、跟进进度、这页数字有多可靠。
-// 数字都来自这一周的周简报事实包（API-VOC-036），和结论引用的是同一份；点任何一个数落到详情抽屉、原话列表或分析视图。
+// 本周视图：一句结论、三个团队各先做哪一件、这周哪里突增、跟进到哪了，往下是四个关键数、变化最大的、新冒出来的、这页数字有多可靠。
+// 三张卡来自市场、产品、售后页的第一条结论（API-VOC-042），其余数字来自这一周的周简报事实包（API-VOC-036），和结论引用的是同一份。
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArrowRightIcon, InboxIcon } from "lucide-react";
 import { useState } from "react";
@@ -9,20 +9,23 @@ import { ErrorState, HintIcon, SkeletonFade } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VOC_SPIKE } from "@/contracts/voc";
-import type { VocBrief, VocBriefFacts, VocFactRef } from "@/contracts/voc-ai";
+import type { VocBrief, VocBriefFacts } from "@/contracts/voc-ai";
 import type { VocMetricKey } from "@/contracts/voc-metrics";
-import type { VocMeasure } from "@/contracts/voc-v2";
+import { VOC_BLOCKS, VOC_PAGES, VOC_PAGE_LABEL, VOC_PAGE_TITLE, type VocBlock } from "@/contracts/voc-pages";
+import { VOC_TOP_ITEMS, type VocMeasure } from "@/contracts/voc-v2";
 import { inTz } from "@/lib/format";
 import { num } from "../dashboard/dashboard-lib";
 import { ClusterDialog } from "./cluster-dialog";
-import { ItemCard } from "./item-card";
+import { ClaimButton } from "./item-actions";
 import { MetricLabel } from "./metric-label";
+import { FindingCard } from "./page-parts";
 import { Sparkline, type SparkPoint } from "./sparkline";
 import type { VocCtx } from "./voc-ctx";
-import { DASH, deltaText, moneyText, pctText, rateText, valueText } from "./voc-fmt";
+import { useWeekPages } from "./voc-data";
+import { DASH, baseText, deltaText, pctText, rateText, ratioText, teamText, valueText } from "./voc-fmt";
 import { weekRange } from "./voc-lib";
-import { VocEmpty, VocPanel } from "./voc-parts";
-import { LowTag } from "./voc-tags";
+import { PanelSkeleton, VocEmpty, VocPanel } from "./voc-parts";
+import { ExtraTag, LowTag, StateTag, StatusTag } from "./voc-tags";
 import { WeekBrief } from "./week-brief";
 import { WeekMovers } from "./week-movers";
 import { WeekQuality } from "./week-quality";
@@ -57,56 +60,123 @@ export function WeekView({ ctx, brief }: { ctx: VocCtx; brief: UseQueryResult<Vo
         <FollowProgress follow={f.follow} ctx={ctx} />
       </div>
     );
-  const refOf = (id: string) => f.refs.find((r) => r.id === id);
   return (
     <div className="flex min-w-0 flex-col gap-group">
       <WeekBrief brief={b} ctx={ctx} />
-      <TopItems facts={f} ctx={ctx} />
-      <KeyNumbers facts={f} ctx={ctx} />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-group xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <WeekMovers movers={f.movers} ctx={ctx} />
-        <div className="flex min-w-0 flex-col gap-group">
-          <Chances facts={f} refOf={refOf} />
-          <Emerging facts={f} ctx={ctx} />
-        </div>
+      <PageCards ctx={ctx} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-group lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <TopItems facts={f} ctx={ctx} />
+        <FollowProgress follow={f.follow} ctx={ctx} />
       </div>
-      <FollowProgress follow={f.follow} ctx={ctx} />
+      <KeyNumbers facts={f} ctx={ctx} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-group xl:grid-cols-2">
+        <WeekMovers movers={f.movers} ctx={ctx} />
+        <Emerging facts={f} ctx={ctx} />
+      </div>
       <WeekQuality quality={f.quality} ctx={ctx} />
     </div>
   );
 }
 
-/** W3 最该处理的 3 件事：有几件放几件，不凑 */
-function TopItems({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
+/** 三个团队各先做哪一件：各页的第一条结论（API-VOC-042） */
+function PageCards({ ctx }: { ctx: VocCtx }) {
+  const { params } = ctx;
+  const q = useWeekPages(params.week, params.weekQuery);
   return (
-    <section aria-labelledby="voc-top-title" className="mt-2 min-w-0">
-      <h2 id="voc-top-title" className="type-section-title mb-3 flex items-center gap-1.5">
-        {facts.top.length > 0 ? `最该处理的 ${facts.top.length} 件事` : "最该处理的事"}
-        <HintIcon label="排序怎么定的">先看是不是确认突增，再看涉及金额。样本少的不进这里。</HintIcon>
+    <section aria-labelledby="voc-first-title" className="mt-2 min-w-0">
+      <h2 id="voc-first-title" className="type-section-title">
+        三个团队各先做这一件
       </h2>
-      {facts.top.length === 0 ? (
-        <VocPanel className="flex flex-wrap items-center justify-between gap-x-group gap-y-2">
-          <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-            上周没有需要处理的突增，也没有持续偏高的问题。进这里要是平时的 {VOC_SPIKE.multiple} 倍并且至少 {VOC_SPIKE.minCount} 段，或者连着几周偏高；可比的 {VOC_SPIKE.baseline} 周还没攒够时不判。
-          </p>
-          <Button variant="outline" size="sm" onClick={() => ctx.params.goExplore({ lens: "issue" })}>
-            在分析里看全部问题
-          </Button>
+      <p className="type-note mt-tight mb-3">市场、产品看近 4 周，售后看这一周。每页还有别的结论和依据。</p>
+      {q.isError && !q.data ? (
+        <VocPanel>
+          <ErrorState error={q.error} onRetry={() => q.refetch()} />
         </VocPanel>
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-group lg:grid-cols-3">
-          {facts.top.map((t) => (
-            <ItemCard key={t.item.id} top={t} ctx={ctx} />
-          ))}
+          {!q.data
+            ? VOC_PAGES.map((p) => <PanelSkeleton key={p} rows={2} />)
+            : q.data.cards.map((c) => {
+                const range = { from: c.from, to: c.to };
+                const f = c.finding;
+                const go = () => params.goTo({ at: (f?.to ?? VOC_BLOCKS[c.page][0]) as VocBlock, pick: f?.pick ?? undefined, range });
+                return f ? (
+                  <FindingCard key={c.page} f={f} label={VOC_PAGE_TITLE[c.page]} go={go} goLabel={`去${VOC_PAGE_LABEL[c.page]}页看`} ctx={ctx} />
+                ) : (
+                  <VocPanel key={c.page} className="flex flex-col items-start gap-3">
+                    <p className="text-sm font-medium text-(--semantic-color-text-secondary)">{VOC_PAGE_TITLE[c.page]}</p>
+                    <p className="text-sm text-pretty text-muted-foreground">这段时间的会话还不够下结论。</p>
+                    <Button size="sm" variant="outline" className="mt-auto pointer-coarse:min-h-11" onClick={go}>
+                      去{VOC_PAGE_LABEL[c.page]}页看
+                      <ArrowRightIcon aria-hidden />
+                    </Button>
+                  </VocPanel>
+                );
+              })}
         </div>
       )}
     </section>
   );
 }
 
+/** 这周哪里突增、哪里一直偏高：周简报里排在前面的几件，有几件放几件；认领就在这里点 */
+function TopItems({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
+  const { params } = ctx;
+  return (
+    <VocPanel aria-labelledby="voc-top-title">
+      <h2 id="voc-top-title" className="type-section-title flex items-center gap-1.5">
+        这周哪里突增
+        <HintIcon label="怎么排的">先看是不是确认突增，再看涉及金额，最多列 {VOC_TOP_ITEMS} 件，样本少的不进这里。</HintIcon>
+      </h2>
+      {facts.top.length === 0 ? (
+        <div className="mt-2 grid justify-items-start gap-3">
+          <p className="max-w-prose text-sm text-pretty text-muted-foreground">
+            这周没有需要处理的突增，也没有持续偏高的问题。进这里要是平时的 {VOC_SPIKE.multiple} 倍并且至少 {VOC_SPIKE.minCount} 段，或者连着几周偏高；可比的 {VOC_SPIKE.baseline} 周还没攒够时不判。
+          </p>
+          <Button variant="outline" size="sm" onClick={() => params.goTo({ at: "a-change", range: weekRange(params.week) })}>
+            去售后页看全部问题
+          </Button>
+        </div>
+      ) : (
+        <ul className="mt-1 divide-y divide-line-faint">
+          {facts.top.map(({ item, reason }) => {
+            const m = item.latest;
+            return (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 last:pb-0">
+                <div className="grid min-w-0 flex-1 basis-60 gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {item.state && <StateTag state={item.state} />}
+                    {item.relapsed && <ExtraTag kind="relapsed" />}
+                    <button type="button" className="focus-ring rounded-sm text-left text-sm font-medium [overflow-wrap:anywhere] hover:underline" onClick={() => params.openItem(item.id)}>
+                      {item.title}
+                    </button>
+                  </div>
+                  <p className="text-xs text-pretty text-(--semantic-color-text-secondary) tabular-nums" title={reason}>
+                    {m.basis === "rate" ? `每千单 ${m.value?.toFixed(1)} 段` : valueText(m)}
+                    {m.base !== null && `，平时 ${m.basis === "rate" ? `${m.base.toFixed(1)} 段` : baseText(m)}`}
+                    {m.ratio !== null && `，${ratioText(m.ratio)}`}；交给{teamText(item.team, item.contact)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <StatusTag plain status={item.status} className="me-1" />
+                  <ClaimButton item={item} size="sm" variant="secondary" />
+                  <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" aria-label={`看「${item.title}」的原因`} onClick={() => params.openItem(item.id)}>
+                    看原因
+                    <ArrowRightIcon aria-hidden />
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </VocPanel>
+  );
+}
+
 type Cell = { metric: VocMetricKey; measure?: VocMeasure; value: string; note: React.ReactNode; low?: string | null; spark?: { points: SparkPoint[]; format: (v: number) => string } };
 
-/** W4 四个关键数：数字点了去分析·问题（同一周），指标名点开口径 */
+/** W4 四个关键数：数字点了去售后页「哪里变了」（同一周），指标名点开口径 */
 function KeyNumbers({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
   const t = facts.totals;
   const weekly = t.weekly ?? [];
@@ -125,7 +195,7 @@ function KeyNumbers({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
     { metric: "intent", value: `${num(t.refundIntent.count)} 段`, note: `占 ${pctText(t.refundIntent.share)}${t.refundIntent.baseShare === null ? `，${noBase}` : `，平时 ${pctText(t.refundIntent.baseShare)}`}` },
     { metric: "handoff", value: pctText(t.handoff.now), note: t.handoff.base === null ? noBase : `平时 ${pctText(t.handoff.base)}`, spark: spark((w) => w.handoff, pctText) },
   ];
-  const explore = () => ctx.params.goExplore({ lens: "issue", range: weekRange(ctx.params.week) });
+  const explore = () => ctx.params.goTo({ at: "a-change", range: weekRange(ctx.params.week) });
   return (
     <section aria-label="这周的四个关键数" className="overflow-clip rounded-(--semantic-radius-lg) bg-card shadow-(--aui-shadow-card)">
       <dl className="grid grid-cols-1 gap-px bg-line-faint sm:grid-cols-2 xl:grid-cols-4">
@@ -136,7 +206,7 @@ function KeyNumbers({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
                 <MetricLabel metric={c.metric} measure={c.measure} />
               </dt>
               <dd className="flex items-baseline gap-2">
-                <button type="button" className="focus-ring rounded-sm text-2xl leading-8 font-semibold tracking-tight tabular-nums hover:underline" aria-label={`${c.value}，去分析里按问题看这一周`} onClick={explore}>
+                <button type="button" className="focus-ring rounded-sm text-2xl leading-8 font-semibold tracking-tight tabular-nums hover:underline" aria-label={`${c.value}，去售后页按问题看这一周`} onClick={explore}>
                   {c.value}
                 </button>
                 {c.low && <LowTag why={c.low} />}
@@ -148,77 +218,6 @@ function KeyNumbers({ facts, ctx }: { facts: VocBriefFacts; ctx: VocCtx }) {
         ))}
       </dl>
     </section>
-  );
-}
-
-function ChanceList({ title, metric, rows, empty }: { title: string; metric: VocMetricKey; rows: Array<{ key: string; name: string; value: string; note: React.ReactNode; tag?: string; ref?: VocFactRef }>; empty: string }) {
-  return (
-    <div className="min-w-0">
-      <h3 className="mb-1.5 text-sm font-semibold">
-        <MetricLabel metric={metric}>{title}</MetricLabel>
-      </h3>
-      {rows.length === 0 ? (
-        <p className="type-note">{empty}</p>
-      ) : (
-        <ul className="flex flex-col">
-          {rows.map((r) => (
-            <li key={r.key}>
-              <button type="button" disabled={!r.ref?.href} className="state-layer focus-ring -mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1.5 text-left" onClick={() => r.ref && go(r.ref.href)}>
-                <span className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    {r.name}
-                    {r.tag && <span className="text-xs whitespace-nowrap text-muted-foreground"> {r.tag}</span>}
-                  </span>
-                  <span className="shrink-0 font-medium tabular-nums">{r.value}</span>
-                </span>
-                <span className="type-note block tabular-nums">{r.note}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** W7 买家想要的、抱怨在涨的、售前卡在哪：一周的量太小，这三项固定按近 4 周算 */
-function Chances({ facts: f, refOf }: { facts: VocBriefFacts; refOf: (id: string) => VocFactRef | undefined }) {
-  if (f.wants.length + f.complaints.length + f.concerns.length === 0 && f.quality.legacy === 0) return null;
-  return (
-    <VocPanel aria-labelledby="voc-chances-title" className="@container">
-      <h2 id="voc-chances-title" className="type-section-title">
-        买家想要的、抱怨在涨的、售前卡在哪
-      </h2>
-      <p className="type-note mt-tight mb-3">这三项按近 4 周算，和上一段（再往前 4 周）比。</p>
-      {/* 按面板自己的宽度分栏：面板占半行时三组上下排，每行名称和数字各在一端 */}
-      <div className="grid grid-cols-1 gap-group @2xl:grid-cols-3">
-        <ChanceList
-          title="买家想要的"
-          metric="need"
-          empty="近 4 周没有在涨的需求。"
-          rows={f.wants.map((w) => ({ key: w.ref, name: w.name, value: `${num(w.now)} 段`, note: `上一段 ${num(w.prev)} 段`, tag: w.cannot ? "做不到" : undefined, ref: refOf(w.ref) }))}
-        />
-        <ChanceList
-          title="抱怨在涨的"
-          metric="feature"
-          empty="近 4 周没有抱怨在涨的功能。"
-          rows={f.complaints.map((c) => ({ key: c.ref, name: `${c.product} 的${c.name}`, value: `${num(c.now)} 次`, note: `上一段 ${num(c.prev)} 次`, ref: refOf(c.ref) }))}
-        />
-        <ChanceList
-          title="售前卡在哪"
-          metric="presaleRate"
-          empty="近 4 周没有下单明显偏少的顾虑。"
-          rows={f.concerns.map((c) => ({
-            key: c.ref,
-            name: c.name,
-            value: `下单率 ${pctText(c.rate)}`,
-            note: `售前平均 ${pctText(c.avg)}${c.lost ? `，少成交约 ${num(c.lost.orders)} 单（${moneyText(c.lost.amount)}，估算）` : ""}`,
-            ref: refOf(c.ref),
-          }))}
-        />
-      </div>
-      {f.quality.legacy > 0 && <p className="type-note mt-3 tabular-nums">{num(f.quality.legacy)} 段是旧版提取，没算进来。</p>}
-    </VocPanel>
   );
 }
 
@@ -263,7 +262,7 @@ function FollowProgress({ follow, ctx }: { follow: VocBriefFacts["follow"]; ctx:
       <div className="flex flex-wrap items-center justify-between gap-x-group gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-group gap-y-1">
           <h2 id="voc-follow-title" className="type-section-title">
-            跟进进度
+            跟进到哪了
           </h2>
           <dl className="flex flex-wrap gap-x-group gap-y-1 text-sm">
             {counts.map(([label, n]) => (

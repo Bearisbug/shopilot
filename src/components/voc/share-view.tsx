@@ -3,7 +3,7 @@
 // FLOW-VOC 对外分享网页的内容（REQ-OPS-002）：只照 VocShareView 渲染，不取数、不放 Shopilot 内部链接；能打印，「导出 PDF」走浏览器打印。
 // 汇总：突增、问题率最高的几项、买家想要的与竞品前 3、问题类别逐周表、产品、市场、遮蔽后的买家原话；跟踪专题另有每周问题率、这周比上周、场景与售前顾虑、
 // 功能口碑；月报是一个月对上个月的场景、售前顾虑、功能口碑、买家想要的与竞品；突增专题渲染定稿的专题内容（只读）；周简报是一周的结论、最该处理的几件事与关键数，
-// 可以是只含某个团队事项的团队版。较早生成的分享没有突增、原话等字段，对应的块不显示。
+// 可以是只含某个团队事项的团队版；市场、产品、售后整页是那一页的结论、几张表与确认过的说法。较早生成的分享没有突增、原话等字段，对应的块不显示。
 // 表格的对齐、窄屏排法和打印展开都在 share-view.css 里；表格元素上的对齐与内边距不要再写工具类。
 import { format } from "date-fns";
 import { FileDownIcon, MessageSquareTextIcon } from "lucide-react";
@@ -12,6 +12,7 @@ import { VOC_MIN_ORDERS, VOC_MOVE_MIN, VOC_PRESALE_ORDER_DAYS, VOC_SPIKE, vocDay
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BriefDocument, briefTeamVersion } from "./brief-content";
+import { PageShareContent } from "./page-share-content";
 import { AdviceList, MASKED_TEXT, QuoteList, SpikeReportContent, percent, permille, reportTitle, shareToText, teamText } from "./spike-report-content";
 import "./share-view.css";
 
@@ -161,6 +162,7 @@ export function ShareView({ view }: { view: VocShareView }) {
   const totalId = useId();
   const report = view.kind === "spike" ? view.report : undefined;
   const brief = view.kind === "brief" ? view.brief : undefined;
+  const page = view.kind === "page" ? view.page : undefined;
   const tracked = view.markets.some((m) => m.eligible !== undefined);
   const presaleDays = tracked ? "下单 / 满 7 天" : `${VOC_PRESALE_ORDER_DAYS} 天内下单`;
   const marketNote = tracked
@@ -225,6 +227,8 @@ export function ShareView({ view }: { view: VocShareView }) {
         <section aria-label="专题分析" className={panel}>
           <SpikeReportContent snapshot={report.snapshot} advice={<AdviceList advice={report.advice} />} />
         </section>
+      ) : page ? (
+        <PageShareContent page={page} panel={panel} />
       ) : (
         <>
           {view.spikes && <SpikesSection view={view} />}

@@ -1,12 +1,13 @@
 "use client";
 
-// 买家之声三个视图的取数（API-VOC-001、020、026–039）：页面只通过这里的 hook 读写，地址和查询键集中在这一个文件。
+// 买家之声各页的取数（API-VOC-001、020、026–045）：页面只通过这里的 hook 读写，地址和查询键集中在这一个文件。
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import type { VocOverview, VocQuery, VocSegmentDetail, VocSegmentList } from "@/contracts/voc";
 import type { VocAskAnswer, VocAskHistory, VocAskIntent, VocBrief } from "@/contracts/voc-ai";
 import type { MemberOption } from "@/contracts/team";
 import type { VocFacets } from "@/contracts/voc-facets";
+import type { VocDiagnosis, VocPage, VocPageData, VocSayText, VocSceneSay, VocWeekPages } from "@/contracts/voc-pages";
 import type { VocAnnotation, VocIssueDetail, VocIssueDim, VocIssueList, VocItemDetail, VocItemEvent, VocItemList, VocItemStatus, VocTeamContact, vocAnnotationBody, vocItemPatch, vocTeamContactsBody } from "@/contracts/voc-v2";
 import { vocApi } from "./voc-api";
 import { overviewQs, segmentsQs, type Evidence } from "./voc-lib";
@@ -19,7 +20,7 @@ export function useOverview(query: VocQuery, opts: { insights?: boolean; enabled
   return useQuery({ queryKey: ["voc", "overview", qs], queryFn: () => vocApi.get<VocOverview>(`${BASE}?${qs}`), placeholderData: keepPreviousData, enabled: opts.enabled ?? true });
 }
 
-/** 分析·问题的行（API-VOC-026） */
+/** 问题表的行（API-VOC-026） */
 export function useIssues(query: VocQuery, dim: VocIssueDim, enabled = true) {
   const qs = `${overviewQs(query)}&dim=${dim}`;
   return useQuery({ queryKey: ["voc", "issues", qs], queryFn: () => vocApi.get<VocIssueList>(`${BASE}/issues?${qs}`), placeholderData: keepPreviousData, enabled });
@@ -35,6 +36,41 @@ export function useIssueDetail(query: VocQuery, key: string | null) {
 export function useFacets(query: VocQuery, enabled = true) {
   const qs = overviewQs(query);
   return useQuery({ queryKey: ["voc", "facets", qs], queryFn: () => vocApi.get<VocFacets>(`${BASE}/facets?${qs}`), placeholderData: keepPreviousData, enabled });
+}
+
+/** 市场、产品、售后的一整页（API-VOC-040） */
+export function usePageData<P extends VocPage>(page: P, query: VocQuery) {
+  const qs = overviewQs(query);
+  return useQuery({ queryKey: ["voc", "page", page, qs], queryFn: () => vocApi.get<Extract<VocPageData, { page: P }>>(`${BASE}/pages/${page}?${qs}`), placeholderData: keepPreviousData });
+}
+
+/** 一个问题是怎么来的（API-VOC-041） */
+export function useDiagnosis(query: VocQuery, key: string) {
+  const qs = `${overviewQs(query)}&key=${encodeURIComponent(key)}`;
+  return useQuery({ queryKey: ["voc", "diagnosis", qs], queryFn: () => vocApi.get<VocDiagnosis>(`${BASE}/pages/diagnosis?${qs}`), placeholderData: keepPreviousData });
+}
+
+/** 本周页的三张卡（API-VOC-042）：和周简报同一周、同一组筛选 */
+export function useWeekPages(week: string, query: VocQuery) {
+  const s = new URLSearchParams({ week });
+  if (query.market) s.set("market", query.market);
+  if (query.shopId) s.set("shopId", query.shopId);
+  if (query.productIds?.length) s.set("productIds", query.productIds.join(","));
+  if (query.categoryId) s.set("categoryId", query.categoryId);
+  const qs = s.toString();
+  return useQuery({ queryKey: ["voc", "week-pages", qs], queryFn: () => vocApi.get<VocWeekPages>(`${BASE}/pages/week?${qs}`), placeholderData: keepPreviousData });
+}
+
+/** 场景的说法：起草、改、确认（API-VOC-043 至 045） */
+export function useSay(scene: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { do: "draft" } | { do: "edit"; text: VocSayText } | { do: "confirm"; updatedAt: string }) => {
+      const url = `${BASE}/says/${scene}`;
+      return a.do === "draft" ? vocApi.post<VocSceneSay>(`${url}/draft`) : a.do === "edit" ? vocApi.put<VocSceneSay>(url, a.text) : vocApi.post<VocSceneSay>(`${url}/confirm`, { updatedAt: a.updatedAt });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["voc", "page", "market"] }),
+  });
 }
 
 /** 周简报（API-VOC-036）；AI 版还在生成时每 3 秒再取一次，最多等 30 秒 */
@@ -83,7 +119,7 @@ function useItemsChanged() {
   const qc = useQueryClient();
   return (item?: VocItemDetail) => {
     if (item) qc.setQueryData(["voc", "item", item.id], item);
-    for (const key of ["items", "item", "brief", "issues", "issue-detail"]) void qc.invalidateQueries({ queryKey: ["voc", key] });
+    for (const key of ["items", "item", "brief", "issues", "issue-detail", "page", "week-pages"]) void qc.invalidateQueries({ queryKey: ["voc", key] });
     void qc.invalidateQueries({ queryKey: ["nav-summary"] });
   };
 }

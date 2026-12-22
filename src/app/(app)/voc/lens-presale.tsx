@@ -1,6 +1,6 @@
 "use client";
 
-// 分析·售前与场景（voc2 方案 §5.2，API-VOC-001 insights=1）：上半块售前顾虑（段数、占售前、满 7 天下单率、少成交估算、商品页该补什么），
+// 市场页「为什么问完没买」（API-VOC-001 insights=1）：上半块售前顾虑（段数、占售前、满 7 天下单率、少成交估算、商品页该补什么），
 // 下半块类目 × 使用场景。下单率和场景占比都和上一段比。点顾虑的段数看原话，点场景打开场景抽屉。
 import { useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -77,7 +77,7 @@ function Concerns({ ctx, insights, rateDetail }: { ctx: VocCtx; insights: VocIns
   const max = Math.min(1, Math.max(0.0001, concerns.avg ?? 0, ...concerns.rows.map((r) => r.rate ?? 0)) * 1.1);
   return (
     <TablePanel>
-      <h2 className="type-section-title mb-item px-3 pt-2">售前买家在顾虑什么</h2>
+      <h2 className="type-section-title mb-item px-3 pt-2">为什么问完没买</h2>
       {concerns.rows.length === 0 ? (
         <p className="px-3 pb-2 text-sm text-muted-foreground tabular-nums">这 {num(totals.presale)} 段售前咨询没有归到兼容性、价格这些顾虑里。</p>
       ) : (

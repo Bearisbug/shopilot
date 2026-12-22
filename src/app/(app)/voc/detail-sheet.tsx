@@ -14,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_HANDOFF_UP_PP, VOC_NO_PRODUCT, VOC_SPIKE, type VocSpike, type VocSpikeReport } from "@/contracts/voc";
+import { VOC_PAGE_LABEL } from "@/contracts/voc-pages";
 import { VOC_DISMISS_LABEL, VOC_REVIEW, type VocImpact, type VocIssueDetail, type VocIssueRow, type VocItemDetail } from "@/contracts/voc-v2";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
@@ -22,15 +23,14 @@ import { num } from "../dashboard/dashboard-lib";
 import { FacetDetail, ProductFacets } from "./detail-facets";
 import { DetailTrend } from "./detail-trend";
 import { ItemActions } from "./item-actions";
-import { itemMetric } from "./item-card";
-import { ItemTimeline, REVIEW_TEXT } from "./item-timeline";
+import { ItemTimeline, reviewText } from "./item-timeline";
 import { MetricLabel } from "./metric-label";
 import { TeamSelect } from "./team-select";
 import type { VocCtx } from "./voc-ctx";
 import { SubcategoryEditor } from "./subcategory-editor";
 import { useCreateItem, useFacets, useIssueDetail, useItem, useSegments } from "./voc-data";
-import { DASH, RELIABILITY_TEXT, baseText, basisText, formulaText, pctText, ratioText, teamText, valueText } from "./voc-fmt";
-import { actionText, handoffUp, itemTarget, parseDetail, periodLabel, weekName, type Evidence } from "./voc-lib";
+import { itemMetric, DASH, RELIABILITY_TEXT, baseText, basisText, formulaText, pctText, ratioText, teamText, valueText } from "./voc-fmt";
+import { actionText, handoffUp, itemTarget, parseDetail, pageOfBlock, periodLabel, weekName, type Evidence } from "./voc-lib";
 import { QuoteBlock } from "./voc-quote";
 import { ExtraTag, LowTag, Money, StateTag, StatusTag } from "./voc-tags";
 
@@ -200,10 +200,10 @@ function IssueDetail({ itemId, detailKey, ctx }: { itemId: string | null; detail
           {item && key === null && item.quote && (
             <Block title="买家原话">
               <QuoteBlock quote={item.quote} names={names} />
-              {target?.explore && (
+              {target?.place && (
                 <div>
-                  <Button size="sm" variant="outline" onClick={() => target.explore && params.goExplore({ ...target.explore, weeks: 4 })}>
-                    在分析里看
+                  <Button size="sm" variant="outline" onClick={() => target.place && params.goTo({ ...target.place, weeks: 4 })}>
+                    去{VOC_PAGE_LABEL[pageOfBlock(target.place.at)]}页看
                   </Button>
                 </div>
               )}
@@ -248,7 +248,7 @@ function ItemSummary({ item, ctx }: { item: VocItemDetail; ctx: VocCtx }) {
           { label: "发现", value: weekName(item.firstWeek) },
           { label: <MetricLabel metric={metric} measure={item.found}>发现时</MetricLabel>, value: valueText(item.found) },
           { label: <MetricLabel metric={metric} measure={item.latest}>最近达到</MetricLabel>, value: valueText(item.latest), muted: item.latest.reliability !== "ok" },
-          { label: "达到过", value: `${num(item.hitWeeks)} 周` },
+          ...(itemTarget(item).place ? [] : [{ label: "达到过", value: `${num(item.hitWeeks)} 周` }]),
         ]}
       />
       {item.resolution && (
@@ -260,7 +260,7 @@ function ItemSummary({ item, ctx }: { item: VocItemDetail; ctx: VocCtx }) {
       )}
       {r ? (
         <p className="rounded-(--semantic-radius-md) bg-well p-3 text-sm text-pretty tabular-nums">
-          <span className="font-semibold">{REVIEW_TEXT[r.result]}</span>
+          <span className="font-semibold">{reviewText(item)}</span>
           {r.before !== null && r.after !== null && (
             <span className="ms-2">
               处理前 {basisText(r.before, basis)}，处理后两周平均 {basisText(r.after, basis)}
@@ -269,7 +269,11 @@ function ItemSummary({ item, ctx }: { item: VocItemDetail; ctx: VocCtx }) {
           )}
         </p>
       ) : (
-        item.status === "resolved" && <p className="text-sm text-pretty text-muted-foreground">解决后满 {VOC_REVIEW.weeks} 个整周自动回看：回到平时的 {VOC_REVIEW.effectiveMultiple} 倍以内算有效。</p>
+        item.status === "resolved" && (
+          <p className="text-sm text-pretty text-muted-foreground">
+            {itemTarget(item).place ? `解决后满 ${VOC_REVIEW.weeks} 个整周自动回看：拿同一个数和解决前 ${VOC_REVIEW.weeks} 个整周比，没有明显变化也会写出来。` : `解决后满 ${VOC_REVIEW.weeks} 个整周自动回看：回到平时的 ${VOC_REVIEW.effectiveMultiple} 倍以内算有效。`}
+          </p>
+        )
       )}
       {item.dismiss && (
         <p className="text-sm text-pretty">

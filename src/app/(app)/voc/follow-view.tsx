@@ -116,7 +116,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
       ) : rows.length === 0 ? (
         <VocPanel>
           {scoped.length === 0 && !filtered ? (
-            <VocEmpty icon={ClipboardListIcon} title="还没有要跟进的事" description="每周一判出的突增会自动列在这里，等人认领；想盯着某类问题，也可以自己加一件。">
+            <VocEmpty icon={ClipboardListIcon} title="还没有要跟进的事" description="每周一判出的突增会自动列在这里，等人认领；想盯着某类问题，也可以自己加一件，或者在市场、产品、售后页的结论上点「转成跟进」。">
               {addButton}
             </VocEmpty>
           ) : (
@@ -278,7 +278,7 @@ function AddItemDialog({ ctx, open, onOpenChange, items }: { ctx: VocCtx; open: 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>加一件事</DialogTitle>
-          <DialogDescription>想盯着某类问题、但它还没到突增线时，自己加进来跟进。买家想要的功能、功能抱怨、售前顾虑在「分析」里对应的行上加。</DialogDescription>
+          <DialogDescription>想盯着某类问题、但它还没到突增线时，自己加进来跟进。场景、竞品、改进清单里的事，在市场、产品、售后页对应的行上点「转成跟进」。</DialogDescription>
         </DialogHeader>
         <form id="voc-item-add" noValidate onSubmit={submit} className="flex flex-col gap-4">
           <Field data-invalid={Boolean(errors.category) || undefined}>

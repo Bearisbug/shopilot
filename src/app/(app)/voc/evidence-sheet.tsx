@@ -23,6 +23,7 @@ import { VOC_MESSAGE_LIMIT, type VocMessage, type VocOverview, type VocQuery, ty
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
 import { ISSUE_APPEALS, type IssueCategoryList } from "@/contracts/issues";
 import { VOC_CONCERNS, VOC_SCENES, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
+import { VOC_STAGE_NAME, type VocStageCode } from "@/contracts/voc-pages";
 import { api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL, inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -80,7 +81,9 @@ function useScopeTitle(q: VocQuery, e: Evidence, d: VocOverview, names: VocNames
   const week = e.week !== undefined ? d.weeks[e.week] : undefined;
   const sub = e.subcategoryId === "none" ? "未细分" : e.subcategoryId && (issues.data?.rows.flatMap((r) => r.children ?? []).find((r) => r.key === `sub:${e.subcategoryId}`)?.name ?? "二级类别");
   const feature = e.featureId && (facets.data?.features.flatMap((g) => g.rows).find((r) => r.featureId === e.featureId)?.name ?? "功能");
+  const [kind, code] = e.key?.split(":") ?? [];
   const parts = [
+    kind === "stage" && VOC_STAGE_NAME[code as VocStageCode],
     e.productCategory === undefined ? undefined : e.productCategory || "未填类目的产品",
     e.scene && VOC_SCENES[e.scene as VocSceneCode],
     e.concern && VOC_CONCERNS[e.concern as VocConcernCode]?.name,
@@ -89,6 +92,7 @@ function useScopeTitle(q: VocQuery, e: Evidence, d: VocOverview, names: VocNames
     e.competitorId && (facets.data?.competitors.find((c) => c.competitorId === e.competitorId)?.name ?? "竞品"),
     e.categoryId && names.category(e.categoryId),
     sub,
+    kind === "repeat" && "7 天内又来问",
     e.appeal && `诉求：${ISSUE_APPEALS.find((a) => a.code === e.appeal)?.name}`,
     e.productId && names.product(e.productId),
     e.market && names.market(e.market),

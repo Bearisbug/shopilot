@@ -1,5 +1,5 @@
 // 买家之声页面的时间、查询串与地址状态（PAGE-VOC、API-VOC-001、REQ-OPS-002）：商户今天、起止日校验、预设时段、时段文案、残周，
-// 概览与原文列表的查询串，三个视图、筛选、下钻层在地址里的读写，旧地址跳转，下钻带着时段走。纯函数，不连数据库。
+// 概览与原文列表的查询串，五个视图、筛选、下钻层在地址里的读写，旧地址跳转，下钻带着时段走。纯函数，不连数据库。
 import { usePathname, useSearchParams } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -243,10 +243,11 @@ describe("地址里的视图、筛选与下钻层", () => {
     return { p, replaced: () => read(replaceState), pushed: () => read(pushState), calls: () => ({ replace: replaceState.mock.calls.length, push: pushState.mock.calls.length }) };
   };
 
-  it("什么都没写：本周视图，看最近一个完整周；分析默认近 4 周、按类别看问题", () => {
+  it("什么都没写：本周视图，看最近一个完整周；市场和产品默认近 4 周，售后默认近 1 周，按类别看问题", () => {
     const { p } = open("");
     expect(p.view).toBe("week");
-    expect(p.lens).toBe("issue");
+    expect([p.at, p.pick]).toEqual([null, null]);
+    expect([open("view=market").p.query.weeks, open("view=product").p.query.weeks, open("view=after").p.query.weeks]).toEqual([4, 4, 1]);
     expect(p.dim).toBe("category");
     expect(p.week).toBe("2026-12-07");
     expect(p.weekQuery).toMatchObject({ weeks: 1, from: "2026-12-07", to: "2026-12-13" });
@@ -256,13 +257,15 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect([p.detail, p.item, p.evidence, p.segment, p.ask, p.panel, p.topic, p.spike]).toEqual([null, null, null, null, null, null, null, null]);
   });
 
-  it("视图、看法、拆法、五项筛选都从地址读；认不出的值按默认", () => {
-    const { p } = open(`view=explore&lens=feature&dim=cell&weeks=8&product=${U(2)}&market=TH&shopId=${U(3)}&category=${U(1)}&team=product`);
-    expect([p.view, p.lens, p.dim]).toEqual(["explore", "feature", "cell"]);
-    expect(p.period).toEqual({ weeks: 8, productIds: [U(2)], market: "TH", shopId: U(3), categoryId: U(1), team: "product" });
+  it("视图、要滚到的块、拆法、五项筛选都从地址读；认不出的值按默认", () => {
+    const { p } = open(`view=product&at=p-feature&dim=cell&weeks=8&product=${U(2)}&market=TH&shopId=${U(3)}&category=${U(1)}&team=product`);
+    expect([p.view, p.at, p.dim]).toEqual(["product", "p-feature", "cell"]);
+    expect(p.period).toEqual({ weeks: 8, productIds: [U(2)], market: "TH", shopId: U(3), categoryId: U(1), team: undefined });
+    // 团队只筛本周与跟进里的事项
+    expect([p.filters.team, p.weekQuery.team]).toEqual(["product", "product"]);
     expect(p.timeChosen).toBe(true);
-    const bad = open("view=x&lens=y&dim=product&weeks=5&product=1&market=th&shopId=s&category=c&team=boss").p;
-    expect([bad.view, bad.lens, bad.dim]).toEqual(["week", "issue", "category"]);
+    const bad = open("view=x&at=y&dim=product&weeks=5&product=1&market=th&shopId=s&category=c&team=boss").p;
+    expect([bad.view, bad.at, bad.dim]).toEqual(["week", null, "category"]);
     expect(bad.query.weeks).toBe(4);
     expect(bad.timeChosen).toBe(false);
     expect(bad.filters).toEqual({ productIds: undefined, market: undefined, shopId: undefined, categoryId: undefined, team: undefined });
@@ -273,11 +276,11 @@ describe("地址里的视图、筛选与下钻层", () => {
 
   it("明确写了 weeks（含和默认相同的周数）算手选；选了起止日时以起止日为准", () => {
     expect(open("weeks=4").p.timeChosen).toBe(true);
-    expect(open("view=explore&weeks=12").p.period.weeks).toBe(12);
-    const { p } = open("view=explore&weeks=8&from=2026-12-01&to=2026-12-07");
+    expect(open("view=product&weeks=12").p.period.weeks).toBe(12);
+    const { p } = open("view=product&weeks=8&from=2026-12-01&to=2026-12-07");
     expect(p.period).toMatchObject({ from: "2026-12-01", to: "2026-12-07" });
     expect(p.timeChosen).toBe(true);
-    expect(open("view=explore&from=2026-12-10&to=2026-12-01").p.rangeError).toContain("晚于结束日期");
+    expect(open("view=product&from=2026-12-10&to=2026-12-01").p.rangeError).toContain("晚于结束日期");
   });
 
   it("请求地址：选了几个产品带 productIds；下钻限定到一个产品时只带那一个", () => {
@@ -303,7 +306,7 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect([onlyProduct(["1"]), onlyProduct(["none"]), onlyProduct(["1", "2"])]).toEqual(["1", undefined, undefined]);
   });
 
-  it("本周视图的 week 必须是已经过完的周一，否则按最近一个完整周；分析里手选的时间留在地址里不受影响", () => {
+  it("本周视图的 week 必须是已经过完的周一，否则按最近一个完整周；三个分页里手选的时间留在地址里不受影响", () => {
     expect(open("week=2026-11-30").p.week).toBe("2026-11-30");
     expect(open("week=2026-12-08").p.week).toBe("2026-12-07");
     expect(open("week=2026-12-14").p.week).toBe("2026-12-07");
@@ -320,10 +323,10 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect(p.evidence).toMatchObject({ categoryId: U(1), subcategoryId: "none", productId: "none", appeal: "refund", needId: U(6), featureId: U(7), attitude: "complain", competitorId: U(8), market: "TH", shopId: U(3), week: 0, sort: "time" });
     expect(p.segment).toBe(U(9));
     expect(open(`seg=${U(9)}`).p.segment).toBeNull();
-    // 周序号超出当前时段的周数就不算：本周视图只有 1 周，分析近 4 周有 0 到 3
+    // 周序号超出当前时段的周数就不算：本周视图只有 1 周，产品页近 4 周有 0 到 3
     expect(open("ev=1&evw=1").p.evidence?.week).toBeUndefined();
-    expect(open("view=explore&ev=1&evw=3").p.evidence?.week).toBe(3);
-    expect(open("view=explore&ev=1&evw=4").p.evidence?.week).toBeUndefined();
+    expect(open("view=product&ev=1&evw=3").p.evidence?.week).toBe(3);
+    expect(open("view=product&ev=1&evw=4").p.evidence?.week).toBeUndefined();
     const loose = open("ev=1&eva=bad&evat=love").p.evidence;
     expect([loose?.appeal, loose?.attitude]).toEqual([undefined, undefined]);
   });
@@ -335,53 +338,55 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect([bad.ask, bad.panel, bad.spike, bad.followStatus, bad.followWho]).toEqual([null, null, null, "open", null]);
   });
 
-  it("换视图、换看法进历史并关掉下钻层，筛选留着；回到默认值时不留参数", () => {
+  it("换视图进历史并关掉下钻层，筛选留着；回到默认值时不留参数", () => {
     const a = open(`weeks=8&market=TH&d=cat:${U(1)}&ev=1&evc=${U(1)}&seg=${U(9)}`);
-    a.p.setView("explore");
-    expect(a.pushed()).toEqual({ weeks: "8", market: "TH", view: "explore" });
+    a.p.setView("after");
+    expect(a.pushed()).toEqual({ weeks: "8", market: "TH", view: "after" });
     expect(a.calls()).toEqual({ replace: 0, push: 1 });
-    const b = open("view=explore&lens=rival&weeks=8");
+    const b = open("view=market&at=m-scene&pick=live&weeks=8");
     b.p.setView("week");
-    expect(b.pushed()).toEqual({ lens: "rival", weeks: "8" });
-    b.p.setLens("product");
-    expect(b.pushed()).toEqual({ view: "explore", lens: "product", weeks: "8" });
-    b.p.setLens("issue");
-    expect(b.pushed()).toEqual({ view: "explore", weeks: "8" });
-    const c = open("view=explore&dim=cell");
+    expect(b.pushed()).toEqual({ weeks: "8" });
+    b.p.setView("product");
+    expect(b.pushed()).toEqual({ view: "product", weeks: "8" });
+    b.p.setPick("travel");
+    expect(b.replaced()).toEqual({ view: "market", at: "m-scene", pick: "travel", weeks: "8" });
+    b.p.clearAt();
+    expect(b.replaced()).toEqual({ view: "market", pick: "live", weeks: "8" });
+    const c = open("view=after&dim=cell");
     c.p.setDim("market");
-    expect(c.replaced()).toEqual({ view: "explore", dim: "market" });
+    expect(c.replaced()).toEqual({ view: "after", dim: "market" });
     c.p.setDim("category");
-    expect(c.replaced()).toEqual({ view: "explore" });
+    expect(c.replaced()).toEqual({ view: "after" });
   });
 
   it("改筛选回原地址（replace）并关掉下钻层；换市场清掉店铺，换周数清掉起止日", () => {
-    const a = open(`view=explore&from=2026-12-01&to=2026-12-07&market=TH&shopId=${U(3)}&d=cat:${U(1)}&ev=1`);
+    const a = open(`view=after&from=2026-12-01&to=2026-12-07&market=TH&shopId=${U(3)}&d=cat:${U(1)}&ev=1`);
     a.p.setFilter({ weeks: 8 });
-    expect(a.replaced()).toEqual({ view: "explore", weeks: "8", market: "TH", shopId: U(3) });
+    expect(a.replaced()).toEqual({ view: "after", weeks: "8", market: "TH", shopId: U(3) });
     a.p.setFilter({ market: "MY" });
-    expect(a.replaced()).toEqual({ view: "explore", from: "2026-12-01", to: "2026-12-07", market: "MY" });
+    expect(a.replaced()).toEqual({ view: "after", from: "2026-12-01", to: "2026-12-07", market: "MY" });
     a.p.setFilter({ market: "MY", shopId: U(4) });
     expect(a.replaced()).toMatchObject({ market: "MY", shopId: U(4) });
     a.p.setFilter({ range: { from: "2026-11-02", to: "2026-11-15" }, product: [U(2), U(5)], category: U(1), team: "ops" });
-    expect(a.replaced()).toEqual({ view: "explore", from: "2026-11-02", to: "2026-11-15", market: "TH", shopId: U(3), product: `${U(2)},${U(5)}`, category: U(1), team: "ops" });
+    expect(a.replaced()).toEqual({ view: "after", from: "2026-11-02", to: "2026-11-15", market: "TH", shopId: U(3), product: `${U(2)},${U(5)}`, category: U(1), team: "ops" });
     a.p.setFilter({ product: [] });
     expect(a.replaced()).not.toHaveProperty("product");
     expect(a.calls().push).toBe(0);
   });
 
   it("清空时间只去掉 weeks、from、to；恢复默认连周、产品、范围、类别、团队一起去掉，视图留着", () => {
-    const a = open("view=explore&weeks=4&market=TH");
+    const a = open("view=after&weeks=4&market=TH");
     a.p.setFilter({ weeks: null });
-    expect(a.replaced()).toEqual({ view: "explore", market: "TH" });
-    const b = open(`view=explore&lens=product&from=2026-12-01&to=2026-12-07&week=2026-11-30&market=TH&shopId=${U(3)}&product=${U(2)}&category=${U(1)}&team=cs`);
+    expect(a.replaced()).toEqual({ view: "after", market: "TH" });
+    const b = open(`view=product&from=2026-12-01&to=2026-12-07&week=2026-11-30&market=TH&shopId=${U(3)}&product=${U(2)}&category=${U(1)}&team=cs`);
     b.p.resetFilter();
-    expect(b.replaced()).toEqual({ view: "explore", lens: "product" });
+    expect(b.replaced()).toEqual({ view: "product" });
     const c = open("market=TH");
     c.p.setWeek("2026-11-30");
     expect(c.replaced()).toEqual({ market: "TH", week: "2026-11-30" });
   });
 
-  it("下钻带着数字来源的时段走：本周视图写明 week，分析视图写明 weeks 或起止日", () => {
+  it("下钻带着数字来源的时段走：本周视图写明 week，三个分页写明 weeks 或起止日", () => {
     const a = open("market=TH");
     a.p.openDetail(`cat:${U(1)}`);
     expect(a.pushed()).toEqual({ market: "TH", week: "2026-12-07", d: `cat:${U(1)}` });
@@ -389,12 +394,12 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect(a.pushed()).toEqual({ market: "TH", week: "2026-12-07", ev: "1", evc: U(1), evp: U(2) });
     a.p.openEvidence({ categoryId: U(1) }, { week: "2026-11-30" });
     expect(a.pushed()).toMatchObject({ week: "2026-11-30", ev: "1" });
-    const b = open("view=explore");
+    const b = open("view=after");
     b.p.openDetail(`cell:${U(1)}:${U(2)}`);
-    expect(b.pushed()).toEqual({ view: "explore", weeks: "4", d: `cell:${U(1)}:${U(2)}` });
-    const c = open("view=explore&from=2026-11-02&to=2026-11-15");
+    expect(b.pushed()).toEqual({ view: "after", weeks: "1", d: `cell:${U(1)}:${U(2)}` });
+    const c = open("view=after&from=2026-11-02&to=2026-11-15");
     c.p.openEvidence({ appeal: "refund" });
-    expect(c.pushed()).toEqual({ view: "explore", from: "2026-11-02", to: "2026-11-15", ev: "1", eva: "refund" });
+    expect(c.pushed()).toEqual({ view: "after", from: "2026-11-02", to: "2026-11-15", ev: "1", eva: "refund" });
   });
 
   it("三层各有各的地址：开一层进历史，关一层只去掉这一层", () => {
@@ -414,7 +419,7 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect(b.replaced()).not.toHaveProperty("seg");
   });
 
-  it("事项、提问、面板、跳到分析", () => {
+  it("事项、提问、面板、跳到某一页的某一块", () => {
     const a = open("market=TH");
     a.p.openItem(U(5), "2026-11-30", true);
     expect(a.pushed()).toEqual({ market: "TH", view: "follow", week: "2026-11-30", item: U(5) });
@@ -426,10 +431,12 @@ describe("地址里的视图、筛选与下钻层", () => {
     expect(a.pushed()).toEqual({ market: "TH", panel: "reports", month: "2026-11" });
     a.p.openPanel("metrics");
     expect(a.pushed()).toEqual({ market: "TH", panel: "metrics" });
-    a.p.goExplore({ lens: "feature", weeks: 4, detail: `need:${U(6)}` });
-    expect(a.pushed()).toEqual({ market: "TH", view: "explore", lens: "feature", weeks: "4", d: `need:${U(6)}` });
-    a.p.goExplore({ lens: "issue", dim: "appeal", range: { from: "2026-12-07", to: "2026-12-13" } });
-    expect(a.pushed()).toEqual({ market: "TH", view: "explore", dim: "appeal", from: "2026-12-07", to: "2026-12-13" });
+    a.p.goTo({ at: "p-need", weeks: 4, detail: `need:${U(6)}` });
+    expect(a.pushed()).toEqual({ market: "TH", view: "product", at: "p-need", weeks: "4", d: `need:${U(6)}` });
+    a.p.goTo({ at: "a-change", dim: "appeal", range: { from: "2026-12-07", to: "2026-12-13" } });
+    expect(a.pushed()).toEqual({ market: "TH", view: "after", at: "a-change", dim: "appeal", from: "2026-12-07", to: "2026-12-13" });
+    a.p.goTo({ at: "m-profile", pick: "live" });
+    expect(a.pushed()).toEqual({ market: "TH", view: "market", at: "m-profile", pick: "live" });
     a.p.setFollow({ status: "doing", who: "me" });
     expect(a.replaced()).toEqual({ market: "TH", st: "doing", who: "me" });
     const b = open(`ask=${U(4)}`);
@@ -489,12 +496,12 @@ describe("地址里的键", () => {
     expect(entries(patchParams(new URLSearchParams(`ev=1&evp=${U(2)}&seg=${U(9)}&market=TH`), patch))).toEqual({ ev: "1", evc: U(1), evw: "0", market: "TH" });
   });
 
-  it("下钻的时段：本周、跟进写 week，分析写 weeks，选了起止日写 from、to", () => {
+  it("下钻的时段：本周、跟进写 week，三个分页写 weeks，选了起止日写 from、to", () => {
     const week = "2026-12-07";
     expect(drillPatch("week", { week, query: { weeks: 8 } })).toEqual({ week });
     expect(drillPatch("follow", { week, query: { weeks: 8, from: "2026-11-02", to: "2026-11-15" } })).toEqual({ week });
-    expect(drillPatch("explore", { week, query: { weeks: 8 } })).toEqual({ weeks: "8" });
-    expect(drillPatch("explore", { week, query: { weeks: 8, from: "2026-11-02", to: "2026-11-15" } })).toEqual({ from: "2026-11-02", to: "2026-11-15" });
+    expect(drillPatch("after", { week, query: { weeks: 8 } })).toEqual({ weeks: "8" });
+    expect(drillPatch("after", { week, query: { weeks: 8, from: "2026-11-02", to: "2026-11-15" } })).toEqual({ from: "2026-11-02", to: "2026-11-15" });
   });
 });
 
@@ -526,12 +533,21 @@ describe("旧地址跳转（四个页签时的 tab、spike、topic、report）",
   };
   const key = `${U(1)}:${U(2)}`;
 
-  it("tab=product、market、aftersale 落到分析的三种看法，topics 落到跟进；时间和筛选原样带着", () => {
-    expect(to("tab=product")).toEqual({ view: "explore", lens: "product" });
-    expect(to("tab=market&market=TH")).toEqual({ market: "TH", view: "explore", lens: "presale" });
-    expect(to("tab=aftersale&weeks=8")).toEqual({ weeks: "8", view: "explore", lens: "issue" });
-    expect(legacyParams(new URLSearchParams("tab=aftersale&weeks=8"))?.toString()).toBe("weeks=8&view=explore&lens=issue");
+  it("tab=product、market、aftersale 落到产品、市场、售后三页，topics 落到跟进；时间和筛选原样带着", () => {
+    expect(to("tab=product")).toEqual({ view: "product", at: "p-list" });
+    expect(to("tab=market&market=TH")).toEqual({ market: "TH", view: "market", at: "m-presale" });
+    expect(to("tab=aftersale&weeks=8")).toEqual({ weeks: "8", view: "after", at: "a-change" });
     expect(to("tab=topics")).toEqual({ view: "follow" });
+  });
+
+  it("分析的五种看法各落到对应的页和块，时间、筛选、下钻层原样带着；售后没写时间的补上原来的近 4 周", () => {
+    expect(to("view=explore")).toEqual({ view: "after", at: "a-change", weeks: "4" });
+    expect(to(`view=explore&lens=issue&weeks=8&dim=cell&d=cat:${U(1)}`)).toEqual({ view: "after", at: "a-change", weeks: "8", dim: "cell", d: `cat:${U(1)}` });
+    expect(to("view=explore&lens=issue&from=2026-12-01&to=2026-12-07")).toEqual({ view: "after", at: "a-change", from: "2026-12-01", to: "2026-12-07" });
+    expect(to(`view=explore&lens=product&product=${U(2)}`)).toEqual({ view: "product", at: "p-list", product: U(2) });
+    expect(to(`view=explore&lens=feature&d=need:${U(6)}`)).toEqual({ view: "product", at: "p-feature", d: `need:${U(6)}` });
+    expect(to("view=explore&lens=presale")).toEqual({ view: "market", at: "m-presale" });
+    expect(to(`view=explore&lens=rival&d=rival:${U(8)}`)).toEqual({ view: "market", at: "m-rival", d: `rival:${U(8)}` });
   });
 
   it("带 spike 的先落到跟进并留着 spike，等页面按事项清单换成 item；格式不对的 spike 直接去掉", () => {
@@ -547,13 +563,13 @@ describe("旧地址跳转（四个页签时的 tab、spike、topic、report）",
 
   it("新地址不动", () => {
     expect(to("")).toBeNull();
-    expect(to("view=explore&lens=issue&weeks=8")).toBeNull();
+    expect(to("view=after&at=a-change&weeks=8")).toBeNull();
     expect(to(`panel=reports&topic=${U(5)}`)).toBeNull();
     expect(to(`view=follow&item=${U(5)}`)).toBeNull();
   });
 
-  it("旧地址里的突增没有对应事项：落到分析·问题并打开那一格的详情", () => {
-    expect(entries(spikeFallback(new URLSearchParams(`view=follow&spike=${key}&weeks=8`), key))).toEqual({ view: "explore", weeks: "8", lens: "issue", d: `cell:${U(1)}:${U(2)}` });
+  it("旧地址里的突增没有对应事项：落到售后页「哪里变了」并打开那一格的详情", () => {
+    expect(entries(spikeFallback(new URLSearchParams(`view=follow&spike=${key}&weeks=8`), key))).toEqual({ view: "after", weeks: "8", at: "a-change", d: `cell:${U(1)}:${U(2)}` });
     expect(spikeFallback(new URLSearchParams(`spike=${U(1)}:*`), `${U(1)}:*`).get("d")).toBe(`cat:${U(1)}`);
   });
 });

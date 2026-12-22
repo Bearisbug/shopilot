@@ -63,7 +63,7 @@ const withParams = (href: string, patch: Record<string, string | null>) => {
   return `${path}?${patchParams(new URLSearchParams(qs), patch)}`;
 };
 
-/** 回答对应的原话列表地址：接口给了就用它；没给时落到「在分析里打开」的那一屏，再按意图里的限定打开原话列表 */
+/** 回答对应的原话列表地址：接口给了就用它；没给时落到「打开对应页面」的那一屏，再按意图里的限定打开原话列表 */
 export function askEvidenceHref(a: VocAskAnswer, current: string, segmentId?: string): string {
   const f = a.intent?.filters;
   const limits =
@@ -581,7 +581,7 @@ function AnswerCard({ ctx, a }: { ctx: VocCtx; a: VocAskAnswer }) {
             {a.links.explore && (
               <Button variant="ghost" size="xs" onClick={() => go(withParams(a.links.explore as string, { ask: null }))}>
                 <ArrowUpRightIcon />
-                在分析里打开
+                打开对应页面
               </Button>
             )}
             {voted ? (

@@ -1,7 +1,8 @@
 "use client";
 
 // 「报告与分享」面板（PAGE-VOC，voc2 方案 §4.1、§8）：右侧抽屉，定期出的报告和发出去的链接收在一处。
-// 清单自上而下：周简报存档、月报、突增专题、已分享的链接、团队与对接人、推送规则、分类与清单（对接人与分类的修改只有管理员能做）。
+// 清单自上而下：周简报存档、月报、突增专题、已分享的链接。
+// 「规则与推送」是另一个抽屉（RulesSheet）：怎么判突增、推送规则、团队与对接人、分类与清单（对接人与分类的修改只有管理员能做）、全部口径。
 // 地址带 ?topic=、?report=、?month= 时直接显示那一份（跟踪专题、突增专题、月报的内容不变），左上角回到清单。
 import { ArrowLeftIcon, ChevronRightIcon, Share2Icon } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { QUALITY_VOC_FOCUS_PER_WEEK } from "@/contracts/quality";
 import { VOC_SPIKE, VOC_TEAMS, VOC_TEAM_LABEL, type VocTeam } from "@/contracts/voc";
-import { VOC_CONTACT_MAX, vocTeamContactsBody, type VocTeamContact } from "@/contracts/voc-v2";
+import { VOC_CONTACT_MAX, VOC_REVIEW, VOC_REVIEW_PLAIN, vocTeamContactsBody, type VocTeamContact } from "@/contracts/voc-v2";
 import { errorText } from "@/lib/api";
 import { ClusterDialog } from "./cluster-dialog";
 import { FeatureCatalogDialog } from "./product-facets";
@@ -76,13 +77,57 @@ function Body({ ctx }: { ctx: VocCtx }) {
             <MonthlyListPanel selected={null} onSelect={(m) => params.openPanel("reports", { month: m })} />
             <SpikeReportsPanel selected={null} onSelect={(id) => params.openPanel("reports", { report: id })} />
             <SharesPanel tz={tz} isAdmin={isAdmin} />
-            <TeamContacts isAdmin={isAdmin} />
-            <PushRules isAdmin={isAdmin} />
-            {isAdmin && <Catalogs ctx={ctx} />}
           </div>
         )}
       </div>
     </>
+  );
+}
+
+/** 规则与推送：怎么判、怎么推、交给谁、分类怎么管，口径入口放最后 */
+export function RulesSheet({ ctx }: { ctx: VocCtx }) {
+  const { params, isAdmin } = ctx;
+  const open = params.panel === "rules";
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && params.closePanel()}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-2xl">
+        <SheetHeader className="border-b border-border pr-12 md:pl-5">
+          <SheetTitle>规则与推送</SheetTitle>
+          <SheetDescription>突增怎么判、什么会推给谁、每个团队找谁，都写在这里。</SheetDescription>
+        </SheetHeader>
+        {open && (
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
+            <JudgeRules onMetrics={() => params.openPanel("metrics")} />
+            <PushRules isAdmin={isAdmin} />
+            <TeamContacts isAdmin={isAdmin} />
+            {isAdmin && <Catalogs ctx={ctx} />}
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** 突增、回看怎么判：数字都取自同一份常量 */
+function JudgeRules({ onMetrics }: { onMetrics: () => void }) {
+  return (
+    <section aria-label="怎么判" className={STACKED_GROUP}>
+      <PanelHead title="怎么判" description="规则对所有店铺一样，不能单独改。">
+        <Button variant="outline" size="sm" onClick={onMetrics}>
+          看全部口径
+        </Button>
+      </PanelHead>
+      <ul className="flex list-disc flex-col gap-1.5 ps-5 text-sm text-pretty marker:text-muted-foreground">
+        <li>
+          突增：这一周的问题率达到平时的 {VOC_SPIKE.multiple} 倍，并且不少于 {VOC_SPIKE.minCount} 段。平时是前 {VOC_SPIKE.baseline} 个整周的平均。只有一周达到是「观察中」，连续 {VOC_SPIKE.confirm} 周是「确认突增」。
+        </li>
+        <li>样本少：不到 {VOC_SPIKE.minCount} 段的数字变灰，不写结论，也不进每页最上面的三条。</li>
+        <li>突增的事解决后满 {VOC_REVIEW.weeks} 个整周回看：回到平时的 {VOC_REVIEW.effectiveMultiple} 倍以内算有用。</li>
+        <li>
+          需求、场景、竞品这类转来的事，解决后拿前后各 {VOC_REVIEW.weeks} 个整周的同一个数比：段数少了 {VOC_REVIEW_PLAIN.lessBy * 100}% 以上，或比例高了 {VOC_REVIEW_PLAIN.upPp} 个百分点以上，算有用；否则写「没有明显变化」。
+        </li>
+      </ul>
+    </section>
   );
 }
 
@@ -287,7 +332,7 @@ function Catalogs({ ctx }: { ctx: VocCtx }) {
   const rows: Array<{ title: string; text: string; action: string; disabled?: boolean; run: () => void }> = [
     { title: "功能清单", text: "AI 认功能用的名单，按产品类目列，可以加、可以删。", action: "维护", disabled: !facets.data, run: () => setFeatures(true) },
     { title: "「其他」的聚类建议", text: "把归不进任何类别的会话按说的事分组，哪组该单独成类就建成新的问题类别。", action: "看建议", run: () => setClusters(true) },
-    { title: "二级类别", text: "一类问题往下再分几种。在「分析 · 问题」里点开一类，在详情的「拆开看」里加。", action: "去维护", run: () => params.leavePanel({ view: "explore", lens: "issue" }) },
+    { title: "二级类别", text: "一类问题往下再分几种。在售后页「哪里变了」里点开一类，在详情的「拆开看」里加。", action: "去维护", run: () => params.leavePanel({ view: "after", at: "a-change" }) },
   ];
   return (
     <section aria-label="分类与清单" className={STACKED_GROUP}>

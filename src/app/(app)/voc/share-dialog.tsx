@@ -1,11 +1,11 @@
 "use client";
 
-// 分享（FLOW-VOC、REQ-OPS-002）：生成一个免登录的分享网页。周简报、汇总、月报在分享时定格，跟踪专题每次打开按最新数据重算，突增专题照专题生成时的数字。
+// 分享（FLOW-VOC、REQ-OPS-002）：生成一个免登录的分享网页。周简报、整页、月报在分享时定格，跟踪专题每次打开按最新数据重算，突增专题照专题生成时的数字。
 // 周简报可以出全部团队的一版，也可以只出某个团队的一版（只含交给这个团队的事项）。
 // 这里填的名称只用在本商户的「已分享」列表里，分享网页的标题按类型固定生成，不显示这个名称和专题标题。
 // 「发给谁」只做记录（突增专题默认选负责团队），链接由分享人自己发；生成前在「他们看到的内容」里预览分享网页上的主要内容。
 // 创建走 POST /api/v1/voc/shares（201），成功后显示链接与复制按钮，「已分享」列表随之刷新。
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CopyIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,20 +17,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BriefText } from "@/components/voc/brief-content";
-import { AdviceList, MASKED_TEXT, conclusion, ofName, permille } from "@/components/voc/spike-report-content";
+import { AdviceList, MASKED_TEXT, conclusion } from "@/components/voc/spike-report-content";
 import { charCount } from "@/contracts/reception";
 import {
-  VOC_SHARE_FACETS,
   VOC_SHARE_QUOTES,
   VOC_SHARE_TO,
   VOC_SHARE_TO_LABEL,
-  VOC_SPIKE,
   VOC_TEAMS,
   VOC_TEAM_LABEL,
   VOC_TITLE_MAX,
-  VOC_TOP_RATES,
   vocShareBody,
-  type VocOverview,
   type VocQuery,
   type VocShare,
   type VocShareBody,
@@ -39,19 +35,19 @@ import {
   type VocTeam,
   type VocTopic,
 } from "@/contracts/voc";
+import { VOC_PAGE_TITLE, type VocPage } from "@/contracts/voc-pages";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { num } from "../dashboard/dashboard-lib";
-import { useBrief } from "./voc-data";
-import { SpikeTag } from "./voc-parts";
-import { TEAM_FILTER_LABEL, namesOf, overviewQs, weekRange } from "./voc-lib";
+import { useBrief, usePageData } from "./voc-data";
+import { TEAM_FILTER_LABEL, weekRange } from "./voc-lib";
 import { dateText } from "./voc-range";
 
 /**
- * 分享什么：当前筛选下的汇总（period 是时段，用作默认名称）、一个跟踪专题、一份突增专题、一个月的月报，或一周的周简报（week 是那周周一，team 是先选好的团队版）；
+ * 分享什么：市场、产品、售后里当前筛选下的一整页（period 是时段，用作默认名称）、一个跟踪专题、一份突增专题、一个月的月报，或一周的周简报（week 是那周周一，team 是先选好的团队版）；
  * scope 是给分享人看的一句范围说明；dated 是页面上正按日期看专题
  */
 export type ShareTarget =
-  | { kind: "summary"; query: VocQuery; period: string; scope: string }
+  | { kind: "page"; page: VocPage; query: VocQuery; period: string; scope: string }
   | { kind: "topic"; topic: VocTopic; scope: string; dated: boolean }
   | { kind: "spike"; report: VocSpikeReport }
   | { kind: "monthly"; month: string }
@@ -75,7 +71,7 @@ export function ShareDialog({ target, open, onOpenChange }: { target: ShareTarge
 }
 
 function defaultTitle(t: ShareTarget): string {
-  const s = t.kind === "summary" ? `买家之声 · ${t.period}` : t.kind === "topic" ? t.topic.title : t.kind === "monthly" ? `买家之声 ${t.month} 月报` : t.kind === "brief" ? `买家之声周简报 · ${t.week.slice(5)} 那周` : t.report.title;
+  const s = t.kind === "page" ? `${VOC_PAGE_TITLE[t.page]} · ${t.period}` : t.kind === "topic" ? t.topic.title : t.kind === "monthly" ? `买家之声 ${t.month} 月报` : t.kind === "brief" ? `买家之声周简报 · ${t.week.slice(5)} 那周` : t.report.title;
   return Array.from(s).slice(0, VOC_TITLE_MAX).join("");
 }
 
@@ -86,6 +82,7 @@ const toOf = (team: VocTeam): VocShareTo[] => ((VOC_SHARE_TO as readonly string[
 function defaultTo(t: ShareTarget): VocShareTo[] {
   if (t.kind === "spike") return toOf(t.report.team);
   if (t.kind === "brief" && t.team) return toOf(t.team);
+  if (t.kind === "page") return t.page === "after" ? ["ops"] : [t.page];
   return ["product", "market"];
 }
 
@@ -104,14 +101,17 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
   const [key, setKey] = useState(newKey);
   const [made, setMade] = useState<VocShare | null>(null);
   const toBody = (t: string): VocShareBody =>
-    target.kind === "summary"
+    target.kind === "page"
       ? {
-          kind: "summary",
+          kind: "page",
+          page: target.page,
           title: t,
           recipients: to,
           weeks: target.query.weeks,
           productIds: target.query.productIds,
           market: target.query.market,
+          shopId: target.query.shopId,
+          categoryId: target.query.categoryId,
           ...(target.query.from && target.query.to ? { from: target.query.from, to: target.query.to } : {}),
         }
       : target.kind === "topic"
@@ -186,10 +186,10 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{target.kind === "summary" ? "分享汇总" : target.kind === "topic" ? "分享这个专题" : target.kind === "monthly" ? "分享这份月报" : target.kind === "brief" ? "分享这周的周简报" : "分享这份专题分析"}</DialogTitle>
+        <DialogTitle>{target.kind === "page" ? `分享${VOC_PAGE_TITLE[target.page]}这一页` : target.kind === "topic" ? "分享这个专题" : target.kind === "monthly" ? "分享这份月报" : target.kind === "brief" ? "分享这周的周简报" : "分享这份专题分析"}</DialogTitle>
         <DialogDescription>
-          {target.kind === "summary"
-            ? `分享的是「${target.scope}」的汇总，内容在生成时定格，之后数据变了分享网页也不变。`
+          {target.kind === "page"
+            ? `分享的是「${target.scope}」的整页内容，内容在生成时定格，之后数据变了分享网页也不变。`
             : target.kind === "topic"
               ? `分享的是专题「${target.topic.title}」（${target.scope}），对方每次打开都按最新数据重算，范围是你生成链接时负责、并且现在仍负责的店铺。${target.dated ? "分享网页显示整个跟踪期，不按页面上选的时间截取。" : ""}`
               : target.kind === "monthly"
@@ -287,7 +287,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-pretty text-muted-foreground marker:text-(--semantic-color-dashboard-pink-solid)">
           <li>拿到链接的人免登录就能打开；你可以随时停止分享，停止后链接打不开。</li>
           <li>{MASKED_TEXT}，不带会话链接；网页上不含买家、店铺、订单号、内部链接，也不含这里填的名称和专题标题。</li>
-          <li>你被移出商户、停用或不再是组长、管理员时，链接按停止处理；负责的店铺变少后，汇总链接打不开，专题只算你还负责的店铺。</li>
+          <li>你被移出商户、停用或不再是组长、管理员时，链接按停止处理；负责的店铺变少后，整页、月报和周简报的链接打不开，专题只算你还负责的店铺。</li>
         </ul>
       </form>
       <DialogFooter>
@@ -304,7 +304,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
 }
 
 function SharePreview({ target, team }: { target: ShareTarget; /** 周简报出哪一版 */ team: VocTeam | null }) {
-  if (target.kind === "summary") return <SummaryPreview query={target.query} scope={target.scope} />;
+  if (target.kind === "page") return <PagePreview page={target.page} query={target.query} scope={target.scope} />;
   if (target.kind === "topic")
     return (
       <p className="text-pretty">
@@ -333,15 +333,9 @@ function SharePreview({ target, team }: { target: ShareTarget; /** 周简报出�
   );
 }
 
-/** 汇总预览：页面上同一份概览里会进分享的部分；概览没在缓存里时现取（只取不带洞察的那份） */
-function SummaryPreview({ query, scope }: { query: VocQuery; scope: string }) {
-  const qc = useQueryClient();
-  const qs = overviewQs(query);
-  const q = useQuery({
-    queryKey: ["voc", "overview", qs],
-    queryFn: async () => ({ qs, v: await api.get<VocOverview>(`/api/v1/voc?${qs}`) }),
-    placeholderData: () => qc.getQueryData<{ qs: string; v: VocOverview }>(["voc", "overview", overviewQs(query, true)]),
-  });
+/** 整页预览：页面上同一份数据里的结论，和会带上哪几张表 */
+function PagePreview({ page, query, scope }: { page: VocPage; query: VocQuery; scope: string }) {
+  const q = usePageData(page, query);
   if (q.isError && !q.data) return <p className="text-muted-foreground">预览没取到，不影响生成；生成后可以打开分享网页看。</p>;
   if (!q.data)
     return (
@@ -352,70 +346,41 @@ function SummaryPreview({ query, scope }: { query: VocQuery; scope: string }) {
         <Skeleton className="h-4 w-2/3" />
       </div>
     );
-  const d = q.data.v;
-  const n = namesOf(d);
-  const spikeName = (categoryId: string, productId: string | null) => ofName(productId === null ? "全部产品" : n.product(productId), n.category(categoryId));
-  const cats = [...d.categories].filter((c) => c.total > 0).sort((a, b) => b.total - a.total);
-  const top = (d.topRates ?? []).slice(0, VOC_TOP_RATES);
+  const d = q.data;
+  const says = d.page === "market" ? d.scenes.filter((s) => s.say?.confirmed).length : 0;
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="font-medium [overflow-wrap:anywhere]">{scope}</p>
-        <p className="text-muted-foreground tabular-nums">
-          买家来问客服的会话 {num(d.totals.segments)} 段{d.totals.prevSegments !== null && `，此前同长时段 ${num(d.totals.prevSegments)} 段`}
+        <p className="font-medium [overflow-wrap:anywhere]">
+          {VOC_PAGE_TITLE[page]} · {scope}
         </p>
+        <p className="text-muted-foreground tabular-nums">买家来问客服的会话 {num(d.segments)} 段</p>
       </div>
-      <div className="flex flex-col gap-1">
-        <p className="font-medium">突增{d.spikeWeek && <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">按 {d.spikeWeek} 那周判</span>}</p>
-        {d.spikes.length ? (
-          <ul className="flex flex-col gap-1">
-            {d.spikes.map((s) => (
-              <li key={s.key} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <SpikeTag state={s.state} />
-                <span className="[overflow-wrap:anywhere]">{spikeName(s.categoryId, s.productId)}</span>
-                <span className="text-muted-foreground tabular-nums">
-                  {s.basis === "rate" && s.rate !== null && s.baseRate !== null ? `${permille(s.rate)}‰，前 ${VOC_SPIKE.baseline} 周平均 ${permille(s.baseRate)}‰` : `${num(s.count)} 段，前 ${VOC_SPIKE.baseline} 周平均 ${permille(s.base)} 段`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">那周没有突增。</p>
-        )}
-      </div>
-      {top.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p className="font-medium">问题率最高的 {top.length} 项</p>
-          <ol className="flex flex-col gap-0.5">
-            {top.map((r) => (
-              <li key={`${r.productId}:${r.categoryId}`} className="flex flex-wrap gap-x-2">
-                <span className="[overflow-wrap:anywhere]">
-                  {n.product(r.productId)} · {n.category(r.categoryId)}
-                </span>
-                <span className="text-muted-foreground tabular-nums">
-                  {permille(r.rate)}‰（{num(r.count)} 段）
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+      {d.findings.length === 0 ? (
+        <p className="text-muted-foreground">这段时间的会话还不够下结论，网页上只有数字。</p>
+      ) : (
+        <ol className="flex list-decimal flex-col gap-1.5 ps-5">
+          {d.findings.map((f) => (
+            <li key={f.id} className="[overflow-wrap:anywhere]">
+              <span className="font-medium">{f.title}</span>
+              <span className="block text-muted-foreground tabular-nums">{f.proof}</span>
+            </li>
+          ))}
+        </ol>
       )}
-      {cats.length > 0 && (
-        <p className="text-pretty tabular-nums">
-          <span className="font-medium">问题类别逐周表：</span>
-          {cats
-            .slice(0, 5)
-            .map((c) => `${n.category(c.categoryId)} ${num(c.total)} 段`)
-            .join("、")}
-          {cats.length > 5 ? ` 等 ${cats.length} 类` : ""}
-        </p>
-      )}
-      <p className="text-xs text-muted-foreground">
-        另有买家想要的功能与拿来比的竞品各前 {VOC_SHARE_FACETS} 项、产品与市场两张表，并附 {VOC_SHARE_QUOTES} 条遮蔽后的买家原话。
+      <p className="text-xs text-pretty text-muted-foreground tabular-nums">
+        另有{PAGE_TABLES[page]}
+        {page === "market" && (says > 0 ? `，${num(says)} 份市场确认过的说法` : "；说法还没有市场确认过的，不会带上")}，并附最多 {VOC_SHARE_QUOTES} 条遮蔽后的买家原话。
       </p>
     </div>
   );
 }
+
+const PAGE_TABLES: Record<VocPage, string> = {
+  market: "场景、下单前在意的事、各国和竞品四张表",
+  product: "改进清单、功能口碑、竞品和改动前后四张表",
+  after: "来问的环节、可以少来的、解决得怎么样和退换四张表",
+};
 
 /** 周简报预览：这一版的结论、要点和列进去的几件事；取的是页面上同一份周简报（按团队筛过） */
 function BriefPreview({ week, team }: { week: string; team: VocTeam | null }) {

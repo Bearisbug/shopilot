@@ -1,6 +1,6 @@
 "use client";
 
-// 分析视图五种看法共用的小件（voc2 方案 §5.2）：一行摘要句、一句话加一个动作的空状态、可排序的表头、带平时竖线的横条、
+// 市场、产品、售后页里各块共用的小件：一行摘要句、一句话加一个动作的空状态、可排序的表头、带平时竖线的横条、
 // 按可靠程度写的问题率与倍数、可点的数字、一句原话。
 import { ArrowDownIcon, ArrowUpDownIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
@@ -20,7 +20,7 @@ import { LowTag, Money } from "./voc-tags";
 /** 摘要句里的时段叫法：近几周照写，自选起止日写「这段时间」 */
 export const periodWord = (params: VocParams) => (params.query.from && params.query.to ? "这段时间" : params.query.weeks === 1 ? "最近一个整周" : `近 ${params.query.weeks} 周`);
 
-/** 每种看法顶上的一行摘要句：几项之间用间隔分开，窄了折行 */
+/** 每块顶上的一行摘要句：几项之间用间隔分开，窄了折行 */
 export function LensSummary({ children, className }: { children: React.ReactNode; className?: string }) {
   return <p className={cn("flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-pretty text-(--semantic-color-text-secondary) tabular-nums", className)}>{children}</p>;
 }
@@ -35,7 +35,7 @@ export function LensEmpty({ children, action }: { children: React.ReactNode; act
   );
 }
 
-/** 「这种看法没数据」时的动作：还没看到最长的 12 周就换成近 12 周；已经是 12 周而带着别的筛选时恢复默认 */
+/** 「这段时间没数据」时的动作：还没看到最长的 12 周就换成近 12 周；已经是 12 周而带着别的筛选时恢复默认 */
 export function WidenAction({ params }: { params: VocParams }) {
   const widest = !params.query.from && params.query.weeks === 12;
   if (!widest)
@@ -56,7 +56,7 @@ export function ResetAction({ params }: { params: VocParams }) {
   );
 }
 
-/** 一种看法的取数状态：没读到给重试，还在读给占位；读到了返回 null，由调用处接着画 */
+/** 一块的取数状态：没读到给重试，还在读给占位；读到了返回 null，由调用处接着画 */
 export function lensPending(q: { data: unknown; isError: boolean; error: unknown; refetch: () => unknown }, rows = 5): React.ReactNode | null {
   if (q.data) return null;
   if (q.isError)

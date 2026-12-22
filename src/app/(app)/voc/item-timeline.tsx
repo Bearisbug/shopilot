@@ -74,8 +74,11 @@ export function ItemTimeline({ events, tz }: { events: VocItemEvent[]; tz: strin
   );
 }
 
+/** 场景、需求这类没有突增线的事，回看说的是同一个数处理前后变没变 */
+export const reviewText = (item: Pick<VocItem, "review" | "kind">) => (item.review ? (["spike", "high", "manual"].includes(item.kind) ? REVIEW_TEXT : PLAIN_TEXT)[item.review.result] : "");
 /** 回看结论（解决满 2 个整周后自动算）的三种说法 */
-export const REVIEW_TEXT = { effective: "处理后回到了平时水平", relapsed: "处理后又升了", unclear: "变化不明显" } as const;
+const REVIEW_TEXT = { effective: "处理后回到了平时水平", relapsed: "处理后又升了", unclear: "变化不明显" } as const;
+const PLAIN_TEXT = { effective: "处理后有改善", relapsed: "处理后又升了", unclear: "没有明显变化" } as const;
 const REVIEW_STYLE = {
   effective: { icon: CheckCheckIcon, className: "text-(--console-text-success)" },
   relapsed: { icon: RotateCwIcon, className: "text-(--console-text-error)" },
@@ -83,7 +86,7 @@ const REVIEW_STYLE = {
 } as const;
 
 /** 回看结论：一句话，下面是处理前后两个数和平时；这件事还没回看时不渲染 */
-export function ReviewResult({ item, className }: { item: Pick<VocItem, "review" | "found">; className?: string }) {
+export function ReviewResult({ item, className }: { item: Pick<VocItem, "review" | "found" | "kind">; className?: string }) {
   const r = item.review;
   if (!r) return null;
   const s = REVIEW_STYLE[r.result];
@@ -92,7 +95,7 @@ export function ReviewResult({ item, className }: { item: Pick<VocItem, "review"
     <span className={cn("flex flex-col gap-0.5", className)}>
       <span className="inline-flex items-center gap-1 text-sm">
         <s.icon aria-hidden className={cn("size-3.5 shrink-0", s.className)} />
-        {REVIEW_TEXT[r.result]}
+        {reviewText(item)}
       </span>
       {(r.before !== null || r.after !== null) && (
         <span className="text-xs text-muted-foreground tabular-nums">

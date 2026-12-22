@@ -1,7 +1,7 @@
 "use client";
 
-// 分析·功能与需求（voc2 方案 §5.2，API-VOC-020）：上半块功能口碑，按产品切换，每个功能一条以「问」为中心的左右分叉条；
-// 下半块买家要而产品没有的功能排行。两块都和上一段比（每周的量太小，不和平时比）。点功能、需求的名称打开详情抽屉，点数字看原话。
+// 产品页的「每个功能口碑怎样」和「买家还想要什么」（API-VOC-020）：功能口碑按产品切换，每个功能一条以「问」为中心的左右分叉条，末列是判断；
+// 买家要而产品没有的功能另成一张排行。两块都和上一段比（每周的量太小，不和平时比）。点功能、需求的名称打开详情抽屉，点数字看原话。
 import { ListChecksIcon } from "lucide-react";
 import { useState } from "react";
 import { TagList } from "@/components/common/overflow-list";
@@ -10,11 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_FEATURE_SMALL, VOC_NEED_SMALL, type VocFacets, type VocFeatureRow } from "@/contracts/voc-facets";
+import { VOC_FEATURE_VERDICT, type VocFeatureVerdict, type VocTone } from "@/contracts/voc-pages";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
 import { DivergingBar, DivergingLegend, divergingReach } from "./diverging-bar";
 import { COL, FacetQuote, LensEmpty, LensSummary, NumButton, ROW_LINK, WidenAction, lensPending, periodWord, rowClick } from "./lens-parts";
 import { MetricLabel } from "./metric-label";
+import { ToneTag } from "./page-parts";
 import { FeatureCatalogDialog } from "./product-facets";
 import type { VocCtx } from "./voc-ctx";
 import { useFacets } from "./voc-data";
@@ -22,16 +24,19 @@ import { DASH } from "./voc-fmt";
 import { NameButton, TablePanel } from "./voc-parts";
 import { LowTag } from "./voc-tags";
 
+const VERDICT_TONE: Record<VocFeatureVerdict, VocTone | "neutral"> = { fix: "bad", tell: "warn", sell: "good", watch: "neutral", small: "neutral" };
 const WARN = "bg-(--semantic-color-feedback-warning-soft) text-(--console-text-warning)";
 
-export function LensFeature({ ctx }: { ctx: VocCtx }) {
+/** part 是这一块画哪张表；verdicts 是产品页算好的判断，键是 feature:<功能>:<产品> */
+export function LensFeature({ ctx, part, verdicts }: { ctx: VocCtx; part: "feature" | "need"; verdicts?: Map<string, VocFeatureVerdict> }) {
   const { params } = ctx;
   const q = useFacets(params.query);
   const pending = lensPending(q, 6);
   if (pending) return pending;
   const f = q.data as VocFacets;
   if (f.segments > 0 && f.legacy >= f.segments) return <LensEmpty>这段时间的 {num(f.segments)} 段是旧版提取，没有功能、需求和竞品</LensEmpty>;
-  if (f.features.length === 0 && f.needs.length === 0) return <LensEmpty action={<WidenAction params={params} />}>这段时间买家没有提到具体功能，也没有问产品没有的功能</LensEmpty>;
+  if (part === "need") return <Needs ctx={ctx} f={f} />;
+  if (f.features.length === 0) return <LensEmpty action={<WidenAction params={params} />}>这段时间买家没有提到具体功能</LensEmpty>;
   const rising = f.features.flatMap((p) => p.rows).filter((r) => r.complainRising).length;
   return (
     <>
@@ -39,18 +44,14 @@ export function LensFeature({ ctx }: { ctx: VocCtx }) {
         <span>
           {periodWord(params)}买家提到功能 {num(f.featureMentions)} 次{rising > 0 && `，${num(rising)} 个功能抱怨在涨`}
         </span>
-        <span>
-          买家想要而没有的 {num(f.needs.length)} 项（{num(f.needSegments)} 段），做不到 {num(f.needs.filter((n) => n.verdict === "cannot").length)} 项，在涨 {num(f.needs.filter((n) => n.rising).length)} 项
-        </span>
         {f.legacy > 0 && <span>{num(f.legacy)} 段是旧版提取，没算进来</span>}
       </LensSummary>
-      <Features ctx={ctx} f={f} />
-      <Needs ctx={ctx} f={f} />
+      <Features ctx={ctx} f={f} verdicts={verdicts} />
     </>
   );
 }
 
-function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
+function Features({ ctx, f, verdicts }: { ctx: VocCtx; f: VocFacets; verdicts?: Map<string, VocFeatureVerdict> }) {
   const { params, names } = ctx;
   const [picked, setPicked] = useState<string | null>(null);
   const [manage, setManage] = useState(false);
@@ -61,7 +62,7 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
     <TablePanel>
       <div className="mb-item flex flex-wrap items-center justify-between gap-x-group gap-y-item px-3 pt-2">
         <h2 className="type-section-title">
-          <MetricLabel metric="feature" />
+          <MetricLabel metric="feature">每个功能口碑怎样</MetricLabel>
         </h2>
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-item">
           {f.features.length > 1 && current && (
@@ -95,10 +96,12 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
                 <TableHead numeric>抱怨</TableHead>
                 <TableHead numeric>问</TableHead>
                 <TableHead numeric>夸</TableHead>
+                <TableHead className={COL[2]}>判断</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {current.rows.map((r) => {
+                const verdict = r.featureId ? verdicts?.get(`feature:${r.featureId}:${current.productId}`) : undefined;
                 const dim = r.small ? "text-muted-foreground" : undefined;
                 return (
                   <TableRow key={r.featureId ?? `name:${r.name}`}>
@@ -125,12 +128,13 @@ function Features({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
                     <TableCell numeric>
                       {r.featureId ? <NumButton value={r.praise} label={`看夸「${r.name}」的 ${num(r.praise)} 段原话`} onClick={evidence(r, "praise")} className={dim} /> : <span className={dim}>{num(r.praise)}</span>}
                     </TableCell>
+                    <TableCell className={COL[2]}>{verdict && verdict !== "small" ? <ToneTag tone={VERDICT_TONE[verdict]}>{VOC_FEATURE_VERDICT[verdict]}</ToneTag> : <span className="text-muted-foreground">{DASH}</span>}</TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
-          <p className="type-note mt-3 max-w-[84ch] px-3 pb-2 text-pretty">一段会话提到几个功能就各记一次。来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。</p>
+          <p className="type-note mt-3 max-w-[84ch] px-3 pb-2 text-pretty">抱怨占三成以上的「要修」；三分之二都在问的「没说清」，多半是商品页没写；夸占三成以上的「可以当卖点」。一段会话提到几个功能就各记一次。来问客服的多是犹豫的和用出问题的买家，提得多不等于用得多。</p>
         </>
       )}
       {f.canManage && <FeatureCatalogDialog f={f} open={manage} onOpenChange={setManage} />}
@@ -143,7 +147,7 @@ function Needs({ ctx, f }: { ctx: VocCtx; f: VocFacets }) {
   return (
     <TablePanel>
       <h2 className="type-section-title mb-item px-3 pt-2">
-        <MetricLabel metric="need">买家要而没有的功能</MetricLabel>
+        <MetricLabel metric="need">买家还想要什么</MetricLabel>
       </h2>
       {f.needs.length === 0 ? (
         <p className="px-3 pb-2 text-sm text-muted-foreground">这段时间没有买家要而拿不准产品有没有的功能。</p>

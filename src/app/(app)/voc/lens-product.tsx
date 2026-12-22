@@ -1,6 +1,6 @@
 "use client";
 
-// 分析·产品（voc2 方案 §5.2，API-VOC-026 dim=product）：按类目分组的产品表，点一行打开产品详情抽屉。
+// 产品页「各产品的问题」（API-VOC-026 dim=product）：按类目分组的产品表，点一行打开产品详情抽屉。
 // 表底固定一行「未识别产品 N 段（占 x%）」，展开是四种原因；管理员多一个「关联店铺 SKU」入口（FLOW-PRODUCT-DICT S7）。
 import { ChevronRightIcon, PackageSearchIcon, QuoteIcon } from "lucide-react";
 import Link from "next/link";

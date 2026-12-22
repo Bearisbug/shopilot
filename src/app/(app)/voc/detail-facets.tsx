@@ -1,7 +1,7 @@
 "use client";
 
 // 详情抽屉里的功能、买家想要的、竞品（d=feature:<功能>:<产品>、need:<id>、rival:<id>）：这三种是 AI 从会话里抽出来的，按「比上一段」看，
-// 数据和分析视图同一个接口（API-VOC-020）。段数旁边的按钮打开同一组限定的原话列表。
+// 数据和产品页同一个接口（API-VOC-020）。段数旁边的按钮打开同一组限定的原话列表。
 // 产品详情（d=product:<id>）另带这个产品的功能口碑、买家想要的、被拿来比的竞品三段（ProductFacets），按这个产品取同一个接口。
 import { PlusIcon, QuoteIcon } from "lucide-react";
 import { toast } from "sonner";

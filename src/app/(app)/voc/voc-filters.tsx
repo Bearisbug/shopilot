@@ -14,7 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_NO_PRODUCT, VOC_TEAMS, type VocOverview, type VocTeam } from "@/contracts/voc";
 import { PLATFORM_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { NO_PRODUCT_LABEL, TEAM_FILTER_LABEL, productsText, weekName, type VocNames, type VocParams } from "./voc-lib";
+import { NO_PRODUCT_LABEL, isPage, TEAM_FILTER_LABEL, productsText, weekName, type VocNames, type VocParams } from "./voc-lib";
 import { VocRangePicker } from "./voc-range-picker";
 
 const ALL = "all";
@@ -199,7 +199,7 @@ export function VocFilters({ d, names, params, tz, weeks }: { d?: VocOverview; n
     <>
       {params.view === "week" ? (
         <WeekSwitcher week={params.week} weeks={weeks} onChange={params.setWeek} />
-      ) : params.view === "explore" ? (
+      ) : isPage(params.view) ? (
         <VocRangePicker query={params.query} tz={tz} invalid={Boolean(params.rangeError)} chosen={params.timeChosen} onChange={params.setFilter} />
       ) : null}
       {d && names && (
@@ -248,7 +248,7 @@ export function VocFiltersButton(props: Parameters<typeof VocFilters>[0] & { cla
   );
 }
 
-/** 团队：只影响「本周」的事项卡、「跟进」列表和「分析·问题」的行，用来给某个团队单独看一版 */
+/** 团队：只影响「本周」的结论与事项和「跟进」列表，用来给某个团队单独看一版 */
 export function TeamFilter({ params, className }: { params: VocParams; className?: string }) {
   return (
     <div className={cn("flex items-center gap-2", className)}>

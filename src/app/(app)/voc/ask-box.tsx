@@ -15,7 +15,7 @@ import type { VocCtx } from "./voc-ctx";
 import { useAsk, useAskHistory } from "./voc-data";
 
 const PLACEHOLDER = "上周泰国退款最多的是哪个产品";
-export const ASK_LIMIT_TEXT = "今天的提问次数用完了，明天再来，或直接用分析页的筛选。";
+export const ASK_LIMIT_TEXT = "今天的提问次数用完了，明天再来，或直接去市场、产品、售后页看。";
 const MIN_CHARS = 2;
 /** 剩余次数少于这个数才提示 */
 const LEFT_WARN = 10;
