@@ -7,17 +7,27 @@ import { useState } from "react";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
-import { SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiHelp, type TodayAiSummary, type TodayKnowledge, type TodayMetricKey, type TodayResponse, type TodayShop, type TodayUsage } from "@/contracts/today";
-import { inTz } from "@/lib/format";
+import { KNOWLEDGE_VALID_MIN_RATE, KNOWLEDGE_VALID_MIN_USES, SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiHelp, type TodayAiSummary, type TodayKnowledge, type TodayKnowledgeCredit, type TodayMetricKey, type TodayResponse, type TodayShop, type TodayUsage } from "@/contracts/today";
+import type { VocMoney } from "@/contracts/voc-v2";
+import { inTz, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { BLOCK_FRAME, Block, Insufficient, SectionHeading, UnitValue, Vacant } from "../dashboard/board-parts";
+import { BLOCK_FRAME, Block, Insufficient, STACK_BELOW_LG, SectionHeading, UnitValue, Vacant, stackLabels } from "../dashboard/board-parts";
 import { num, pct, replyTime } from "../dashboard/dashboard-lib";
 
 /** 比率；样本不足时写「数据不足」，不写 0% 或 100% */
 export function RatioValue({ r }: { r: Ratio }) {
   const p = pct(r);
   return p === null ? <Insufficient /> : <>{p}%</>;
+}
+
+export const cny = (v: number) => `¥${num(v)}`;
+
+/** 各币种原值，放在口径说明里 */
+export function originals(m: VocMoney) {
+  const list = Object.entries(m.byCurrency).map(([c, v]) => money(v, c));
+  return `${list.length ? `原币：${list.join("、")}。` : ""}${m.unconverted.length ? `${m.unconverted.join("、")} 没有参考汇率，没折进来。` : ""}`;
 }
 
 export const sampleNote = (den: number, sufficient: boolean) => (sufficient ? `样本 ${num(den)}` : `样本 ${num(den)}，满 ${MIN_SAMPLE} 才计算`);
@@ -302,16 +312,70 @@ function Usage({ u, at, tz }: { u: TodayUsage; at: string; tz: string }) {
   );
 }
 
-/** 员工「AI 帮我」：四件事各一个数，起草那项带怎么发出去的 */
+/** 员工「AI 帮我」：三件事各一个数，起草那项带怎么发出去的 */
 export function AiHelpPanel({ a }: { a: TodayAiHelp }) {
   return (
     <Block title="AI 帮我" description="本月 AI 替你做的事" className="@container">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @3xl:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @3xl:grid-cols-3">
         <Figure size="xl" label="替你起草" value={`${num(a.draftsSent + a.draftsEditedSent)} 条`} note={`原样发出 ${num(a.draftsSent)} · 改后发出 ${num(a.draftsEditedSent)}`} hint="你发出去的 AI 草稿，没用的不算。" />
         <Figure size="xl" label="先替你接待" value={`${num(a.aiFirst)} 段`} hint="你认领的会话里，AI 已经先回复过买家的。" />
-        <Figure size="xl" label="从你这里学会" value={`${num(a.learned)} 条`} hint="你提交或确认后发布的经验，之后 AI 遇到同类问题会用。" />
         <Figure size="xl" label="回答你的提问" value={`${num(a.asked)} 次`} hint="你向悬浮助手提问的次数。" />
       </dl>
+    </Block>
+  );
+}
+
+const CREDIT_COLS = ["本月提交", "本月审核", "被 AI 用到", "原样发出率", "有效贡献"] as const;
+export const CREDIT_STANDARD = `一条知识本月被 AI 用过至少 ${KNOWLEDGE_VALID_MIN_USES} 次，且原样发出率不低于 ${KNOWLEDGE_VALID_MIN_RATE * 100}%，算 1 条有效贡献。`;
+
+/** 员工「我的知识贡献」：问答、经验卡各一行，从提交到有没有用 */
+export function KnowledgeCreditPanel({ k }: { k: TodayKnowledgeCredit }) {
+  const rows = [
+    { key: "qa", name: "问答", unit: "条", r: k.qa },
+    { key: "card", name: "经验卡", unit: "张", r: k.card },
+  ];
+  return (
+    <Block
+      title="我的知识贡献"
+      description="你给 AI 的问答和经验卡，本月用得怎么样，不计入考核"
+      hint={`${CREDIT_STANDARD}被 AI 用到按你写的、提交的、审核过的全部知识算，不限哪个月发布。原样发出率是用到它们的回复里没改就发出、质检也没判错的占比，样本满 ${MIN_SAMPLE} 才计算。`}
+      actions={
+        <Button asChild variant="outline" size="sm">
+          <Link href="/reception/knowledge">去知识库</Link>
+        </Button>
+      }
+    >
+      <div className="@container -mx-2">
+        <Table className={STACK_BELOW_LG} style={stackLabels(CREDIT_COLS)}>
+          <TableCaption className="sr-only">我的知识贡献：问答与经验卡的提交、审核和使用</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">知识</TableHead>
+              {CREDIT_COLS.map((c) => (
+                <TableHead key={c} scope="col" numeric>
+                  {c}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map(({ key, name, unit, r }) => (
+              <TableRow key={key}>
+                <TableCell>{name}</TableCell>
+                <TableCell numeric>{`${num(r.submitted)} ${unit}`}</TableCell>
+                <TableCell numeric>{`${num(r.reviewed)} ${unit}`}</TableCell>
+                <TableCell numeric>{num(r.used)} 次</TableCell>
+                <TableCell numeric>
+                  <RatioValue r={r.asIs} />
+                </TableCell>
+                <TableCell numeric>
+                  <span className="font-medium">{num(r.valid)}</span> / {num(r.owned)} {unit}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </Block>
   );
 }

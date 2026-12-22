@@ -12,7 +12,7 @@ import { todayTeamStorageKey, type TodayPerson, type TodayQuality } from "@/cont
 import { Block, STACK_BELOW_LG, UnitValue, stackLabels } from "../dashboard/board-parts";
 import { num, replyTime } from "../dashboard/dashboard-lib";
 import { PLATFORM_NAME, PROGRESS_LABEL, useDisplayItems } from "./today-metrics";
-import { Bars, Figure, RatioValue } from "./today-panels";
+import { Bars, CREDIT_STANDARD, Figure, RatioValue, cny } from "./today-panels";
 
 type Column = { key: string; label: string; defaultVisible: boolean; cell: (p: TodayPerson) => React.ReactNode };
 
@@ -54,6 +54,28 @@ function Assessment({ p }: { p: TodayPerson }) {
   );
 }
 
+function Sales({ p }: { p: TodayPerson }) {
+  const s = p.month.sales;
+  return (
+    <>
+      <span className="block">{cny(s.gmv.cny)}</span>
+      {s.orders > 0 && <span className="block text-xs whitespace-nowrap text-muted-foreground">净 {cny(s.net.cny)} · {num(s.orders)} 单</span>}
+    </>
+  );
+}
+
+function Knowledge({ p }: { p: TodayPerson }) {
+  const { qa, card } = p.month.knowledge;
+  return (
+    <>
+      <span className="block">有效 {num(qa.valid + card.valid)} 条</span>
+      <span className="block text-xs whitespace-nowrap text-muted-foreground">
+        被 AI 用 {num(qa.used + card.used)} 次
+      </span>
+    </>
+  );
+}
+
 const COLUMNS: Record<"now" | "month", Column[]> = {
   now: [
     { key: "waiting", label: "等回复", defaultVisible: true, cell: (p) => <Waiting p={p} /> },
@@ -66,6 +88,8 @@ const COLUMNS: Record<"now" | "month", Column[]> = {
     { key: "first_reply", label: "人工首响平均", defaultVisible: true, cell: (p) => <UnitValue text={replyTime(p.month.firstReplyAvgSec)} /> },
     { key: "replied_12h", label: "12 小时回复率", defaultVisible: true, cell: (p) => <RatioValue r={p.month.replied12h} /> },
     { key: "segments", label: "会话段", defaultVisible: true, cell: (p) => num(p.month.segments) },
+    { key: "sales", label: "引导 GMV", defaultVisible: true, cell: (p) => <Sales p={p} /> },
+    { key: "knowledge", label: "知识贡献", defaultVisible: true, cell: (p) => <Knowledge p={p} /> },
     { key: "quality", label: "质检答对", defaultVisible: true, cell: (p) => rate(p.month.quality) },
     { key: "tickets", label: "工单按时解决率", defaultVisible: false, cell: (p) => <RatioValue r={p.month.ticketsOnTimeRate} /> },
     { key: "transfer", label: "转交率", defaultVisible: false, cell: (p) => <RatioValue r={p.month.transferRate} /> },
@@ -88,7 +112,7 @@ export function TeamPanel({ people }: { people: TodayPerson[] }) {
       hint={
         view === "now"
           ? `超时指买家等了超过 12 小时。首响与回复率只算今天；回复率的样本满 ${MIN_SAMPLE} 才计算。`
-          : `考核看人工首响平均与 12 小时回复率，按平台对照考核目标线，样本满 ${MIN_SAMPLE} 才判定。质检答对、工单按时解决率、转交率不计入考核。`
+          : `考核看人工首响平均与 12 小时回复率，按平台对照考核目标线，样本满 ${MIN_SAMPLE} 才判定。其他列不计入考核。引导 GMV 是买家下单前 7 天内最后由这位客服人工回复的单，只算付过款的，折成人民币估算；净额去掉取消和已退的。${CREDIT_STANDARD}`
       }
       actions={
         <>

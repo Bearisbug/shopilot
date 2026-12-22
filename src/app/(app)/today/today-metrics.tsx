@@ -5,7 +5,7 @@ import { CircleCheckIcon, RotateCcwIcon, Settings2Icon, TriangleAlertIcon } from
 import Link from "next/link";
 import { useState } from "react";
 import { MIN_SAMPLE } from "@/contracts/dashboard";
-import { todayMetricsStorageKey, type AssessmentMetric, type AssessmentPlatform, type AssessmentProgress, type TodayMetric, type TodayQuality, type TodayResponse } from "@/contracts/today";
+import { todayMetricsStorageKey, type AssessmentMetric, type AssessmentPlatform, type AssessmentProgress, type TodayMetric, type TodayMetricKey, type TodayQuality, type TodayResponse } from "@/contracts/today";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import {
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Block, Insufficient, STACK_BELOW_LG, UnitValue, stackLabels } from "../dashboard/board-parts";
 import { num, replyTime } from "../dashboard/dashboard-lib";
-import { Figure } from "./today-panels";
+import { Figure, cny, originals } from "./today-panels";
 
 /** 存过的显示项；没存过或读不出来时为 null（按默认） */
 function readChoice(storageKey: string): string[] | null {
@@ -90,11 +90,13 @@ function metricValue(m: TodayMetric): React.ReactNode {
   if (m.value === null) return m.unit === "ratio" ? <Insufficient /> : "—";
   if (m.unit === "ratio") return percent(m.value);
   if (m.unit === "seconds") return replyTime(m.value);
+  if (m.unit === "money") return cny(m.value);
   return num(m.value);
 }
 
 function metricSample(m: TodayMetric): string | null {
   if (m.sample === null || m.unit === "count") return null;
+  if (m.unit === "money") return `${num(m.sample)} 单`;
   return m.unit === "seconds" ? `样本 ${num(m.sample)} 段` : `样本 ${num(m.sample)}`;
 }
 
@@ -110,8 +112,14 @@ function metricDelta(m: TodayMetric, prev: string): string | null {
     const s = Math.round(diff);
     return s === 0 ? `与${prev}持平` : `较${prev}${s < 0 ? "快" : "慢"} ${replyTime(Math.abs(s))}`;
   }
+  if (m.unit === "money") return diff === 0 ? `与${prev}持平` : `较${prev} ${diff > 0 ? "+" : "−"}${cny(Math.abs(diff))}`;
   return diff === 0 ? `与${prev}持平` : `较${prev} ${diff > 0 ? "+" : "−"}${num(Math.abs(diff))}`;
 }
+
+const SALES_HINT: Partial<Record<TodayMetricKey, string>> = {
+  gmv: "买家下单前 7 天内，最后一位人工回复他的客服算这一单，一单只算一个人。只算付过款的单，按参考汇率折成人民币，是估算，不计入考核。",
+  net_gmv: "引导 GMV 去掉已取消的单和已退的金额。退款会晚几天到几周才发生，近期的数之后还会降。",
+};
 
 export function MetricsPanel({ d }: { d: TodayResponse }) {
   const { shown, menu, reset } = useDisplayItems(todayMetricsStorageKey(d.role), d.metrics);
@@ -148,6 +156,7 @@ export function MetricsPanel({ d }: { d: TodayResponse }) {
                 size="xl"
                 label={m.label}
                 value={metricValue(m)}
+                hint={SALES_HINT[m.key] && `${SALES_HINT[m.key]}${m.money ? originals(m.money) : ""}`}
                 note={
                   (sample || delta) && (
                     <>

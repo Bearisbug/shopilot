@@ -5,7 +5,7 @@ import type { Role } from "@/lib/permissions";
 import type { DashboardPlatformMetric, Ratio } from "./dashboard";
 import type { QualityAttribution } from "./quality";
 import type { PlatformKey } from "./shops";
-import type { VocItemStatus } from "./voc-v2";
+import type { VocItemStatus, VocMoney } from "./voc-v2";
 
 /* ---------- 考核目标线（API-DASH-009） ---------- */
 
@@ -124,10 +124,35 @@ export type TodayPerson = {
     ticketsOnTimeRate: Ratio;
     /** 本月随机抽样里复核过、有依据能判的段；不计入考核 */
     quality: TodayRate;
+    sales: TodaySales;
+    knowledge: TodayKnowledgeCredit;
     /** 对照考核目标线，只列本人负责店铺所在的平台；组长不考核，为 null */
     assessment: AssessmentProgress[] | null;
   };
 };
+
+/** 客服引导的销售额：买家下单前 7 天内最后一位人工回复他的成员算这一单；不计入考核 */
+export type TodaySales = { orders: number; gmv: VocMoney; net: VocMoney };
+
+/** 有效贡献的标准：一条知识本月被 AI 用过至少这么多次，且原样发出的占比不低于这个数 */
+export const KNOWLEDGE_VALID_MIN_USES = 3;
+export const KNOWLEDGE_VALID_MIN_RATE = 0.8;
+
+export type TodayKnowledgeCreditRow = {
+  /** 本月提交、审核（含确认）的条数 */
+  submitted: number;
+  reviewed: number;
+  /** 名下已发布过的条数（写的、提交的、审核过的），不限哪个月 */
+  owned: number;
+  /** 名下的知识本月被 AI 用在发出去的回复里的次数 */
+  used: number;
+  /** 用到名下知识的回复里原样发出、复核也没判错的占比 */
+  asIs: Ratio;
+  /** 名下达到有效贡献标准的条数 */
+  valid: number;
+};
+/** 知识贡献：问答与经验卡各一行；不计入考核 */
+export type TodayKnowledgeCredit = { qa: TodayKnowledgeCreditRow; card: TodayKnowledgeCreditRow };
 
 /** 组长「知识库」：已发布的是全商户共用的；待审核与缺口只算负责店铺 */
 export type TodayKnowledge = {
@@ -159,6 +184,8 @@ export type TodayQuality =
     };
 
 export type TodayMetricKey =
+  | "gmv"
+  | "net_gmv"
   | "segments"
   | "first_reply_avg_sec"
   | "replied_12h_rate"
@@ -171,9 +198,9 @@ export type TodayMetricKey =
   | "ai_share"
   | "handoff_rate";
 
-export type TodayMetricUnit = "count" | "seconds" | "ratio";
+export type TodayMetricUnit = "count" | "seconds" | "ratio" | "money";
 
-/** 「我的指标」「团队指标」一项：员工按本月对上月，组长与管理员按近 7 天对再前 7 天；sample 是比率的分母 */
+/** 「我的指标」「团队指标」一项：员工按本月对上月，组长与管理员按近 7 天对再前 7 天；sample 是比率的分母、销售额的订单数 */
 export type TodayMetric = {
   key: TodayMetricKey;
   label: string;
@@ -181,6 +208,8 @@ export type TodayMetric = {
   /** 比率样本不足时为 null（页面显示「数据不足」） */
   value: number | null;
   sample: number | null;
+  /** 只有销售额有：各币种原值；value 是折成人民币的估算 */
+  money?: VocMoney;
   /** 对照期的值（员工为上月，组长与管理员为再前 7 天）；没有可比数据时为 null */
   previous: number | null;
   /** 首次打开（本地没有选择时）是否显示 */
@@ -239,8 +268,6 @@ export type TodayAiHelp = {
   draftsEditedSent: number;
   /** 本人认领、AI 已经先回复过的会话段 */
   aiFirst: number;
-  /** 本人提交或确认后发布的经验卡（新卡与更新） */
-  learned: number;
   /** 向悬浮助手提问的次数 */
   asked: number;
 };
@@ -263,6 +290,8 @@ export type TodayResponse = {
   aiSummary: TodayAiSummary;
   /** 只给员工 */
   aiHelp: TodayAiHelp | null;
+  /** 只给员工：本月本人的知识贡献 */
+  knowledgeCredit: TodayKnowledgeCredit | null;
   /** 只给管理员 */
   usage: TodayUsage | null;
   /** 算不出来时为 null，页面不显示这一块 */

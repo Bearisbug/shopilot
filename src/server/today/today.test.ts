@@ -319,10 +319,77 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
       expect([a.knowledge, g.knowledge, a.aiHelp, l.aiHelp]).toEqual([null, null, null, null]);
       expect(l.knowledge).toEqual({ qaPublished: 0, cardsPublished: 0, added: 0, pending: 0, gaps: { segments: 1, items: [{ key: "none", label: "还没归类", count: 1 }] } });
       expect(l.aiSummary.handoffTop).toEqual([expect.objectContaining({ reason: "low_confidence", count: 1 })]);
-      expect(g.aiHelp).toEqual({ draftsSent: 0, draftsEditedSent: 0, aiFirst: 1, learned: 0, asked: 0 });
+      expect(g.aiHelp).toEqual({ draftsSent: 0, draftsEditedSent: 0, aiFirst: 1, asked: 0 });
     } finally {
       await db().update(schema.conversation).set({ currentSegmentId: null, handoffReason: null }).where(eq(schema.conversation.id, conv.id));
       await db().delete(schema.segment).where(eq(schema.segment.id, seg.id));
+    }
+  });
+
+  it("引导销售额：下单前 7 天内最后人工回复的人算一单；付款前取消的不算 GMV，付款后取消与已退的只从净额里去掉", async () => {
+    const HOUR = 60 * MIN;
+    const now = Date.now();
+    const me = agent.membership.id;
+    const mate = (await today(lead)).people!.find((p) => p.name === "看板测试员工二")!.membershipId;
+    const buyer = `gmv-${randomUUID()}`;
+    const [conv] = await db().insert(schema.conversation).values({ merchantId, shopId: shopA, platform: "shopee", externalConversationId: buyer, buyerExternalId: buyer, buyerName: "GMV", handlingState: "closed" }).returning();
+    const reply = (sentBy: string, ago: number) => ({ merchantId, conversationId: conv.id, externalMessageId: `m-${randomUUID()}`, direction: "out" as const, senderRole: "agent" as const, sentBy, sendStatus: "sent" as const, type: "text" as const, text: "hi", sentAt: new Date(now - ago * HOUR) });
+    await db().insert(schema.message).values([reply(me, 200), reply(me, 30), reply(mate, 10)]);
+    const order = (ago: number, total: string, extra: Partial<typeof schema.order.$inferInsert> = {}) => ({
+      merchantId, shopId: shopA, platform: "shopee" as const, externalOrderId: `o-${randomUUID()}`, buyerExternalId: buyer, platformStatus: "COMPLETED", statusGroup: "completed" as const, totalAmount: total, currency: "CNY", payment: { paidAt: new Date(now).toISOString() }, platformCreatedAt: new Date(now - ago * HOUR), ...extra,
+    });
+    const orders = [
+      order(20, "100"),
+      order(20, "50", { statusGroup: "cancelled" }),
+      order(20, "7", { statusGroup: "cancelled", payment: null }),
+      order(20, "9", { statusGroup: "unpaid", payment: null }),
+      order(20, "30", { externalOrderId: `${buyer}-r` }),
+      order(5, "1000"), // 同事最后回复
+      order(31, "5000"), // 上一次回复在 7 天以前
+    ];
+    await db().insert(schema.order).values(orders);
+    await db().insert(schema.afterSale).values([
+      { merchantId, shopId: shopA, platform: "shopee", kind: "return", externalId: "r1", externalOrderId: `${buyer}-r`, platformStatus: "ACCEPTED", amount: "10", currency: "CNY" },
+      { merchantId, shopId: shopA, platform: "shopee", kind: "return", externalId: "r2", externalOrderId: `${buyer}-r`, platformStatus: "CANCELLED", amount: "20", currency: "CNY" },
+    ]);
+    try {
+      const { guidedSales } = await import("./sales");
+      const s = await guidedSales(lead, { start: new Date(now - 40 * HOUR), end: new Date(now + HOUR) });
+      expect(s.of(me)).toMatchObject({ orders: 3, gmv: { cny: 180 }, net: { cny: 120 } });
+      expect(s.of(mate)).toMatchObject({ orders: 1, gmv: { cny: 1000 }, net: { cny: 1000 } });
+      expect(s.total).toMatchObject({ orders: 4, gmv: { cny: 1180 } });
+      expect((await guidedSales({ ...lead, shopIds: [randomUUID()] }, { start: new Date(now - 40 * HOUR), end: new Date(now) })).total.orders).toBe(0);
+    } finally {
+      await db().delete(schema.afterSale).where(eq(schema.afterSale.merchantId, merchantId));
+      await db().delete(schema.order).where(eq(schema.order.merchantId, merchantId));
+      await db().delete(schema.conversation).where(eq(schema.conversation.id, conv.id));
+    }
+  });
+
+  it("知识贡献：提交与审核按本月算，用量按名下知识算；用过 3 次且原样发出率到 80% 才算有效贡献", async () => {
+    const me = agent.membership.id;
+    const [card] = await db().insert(schema.experienceCard).values({ merchantId, title: "卡", stage: "any", conditions: ["x"], conditionMode: "all", steps: [], source: "member", createdBy: lead.membership.id, publishedAt: new Date() }).returning();
+    const [qa] = await db().insert(schema.knowledgeQa).values({ merchantId, questions: ["q"], answer: "a", stage: "any", status: "published", source: "import", reviewedBy: lead.membership.id, reviewedAt: new Date(), publishedAt: new Date() }).returning();
+    const [task] = await db()
+      .insert(schema.learningTask)
+      .values({ merchantId, shopId: shopA, conversationId: queue.q45, source: "member", submittedBy: me, messages: [], productStatus: "none", stage: "any", status: "published", result: "new_card", reviewedBy: lead.membership.id, reviewedAt: new Date(), publishedCardId: card.id })
+      .returning();
+    const draft = (status: "sent" | "edited_sent" | "superseded", byCard: boolean) => ({ merchantId, conversationId: queue.q360, mode: "assist" as const, text: "t", confidence: 0.9, status, model: "test", latencyMs: 1, ...(byCard ? { cardId: card.id } : { citations: [{ n: 1, kind: "qa" as const, qaId: qa.id, name: "q" }] }) });
+    const drafts = await db()
+      .insert(schema.draft)
+      .values([draft("sent", true), draft("sent", true), draft("sent", true), draft("superseded", true), draft("sent", false), draft("sent", false), draft("edited_sent", false)])
+      .returning({ id: schema.draft.id });
+    try {
+      const [l, g] = await Promise.all([today(lead), today(agent)]);
+      expect(l.knowledgeCredit).toBeNull();
+      expect(g.knowledgeCredit).toMatchObject({ card: { submitted: 1, reviewed: 0, owned: 1, used: 3, valid: 1 }, qa: { submitted: 0, reviewed: 0, owned: 0, used: 0, valid: 0 } });
+      // 组长：卡从学习任务发布，算审核不算提交；问答 3 次里改过 1 次，不到 80%
+      expect(l.people?.find((p) => p.membershipId === lead.membership.id)?.month.knowledge).toMatchObject({ card: { submitted: 0, reviewed: 1, owned: 1, used: 3, valid: 1 }, qa: { submitted: 0, reviewed: 1, owned: 1, used: 3, asIs: { num: 2, den: 3 }, valid: 0 } });
+    } finally {
+      await db().delete(schema.draft).where(inArray(schema.draft.id, drafts.map((d) => d.id)));
+      await db().delete(schema.learningTask).where(eq(schema.learningTask.id, task.id));
+      await db().delete(schema.experienceCard).where(eq(schema.experienceCard.id, card.id));
+      await db().delete(schema.knowledgeQa).where(eq(schema.knowledgeQa.id, qa.id));
     }
   });
 

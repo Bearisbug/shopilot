@@ -24,7 +24,7 @@ import { num } from "../dashboard/dashboard-lib";
 import { AssessmentTargetsDialog } from "./targets-dialog";
 import { MetricsPanel } from "./today-metrics";
 import { ShopeeKpiPanel, PlatformPanel } from "../dashboard/dashboard-panels";
-import { AiHelpPanel, AiPanel, KnowledgePanel, ShopsSection } from "./today-panels";
+import { AiHelpPanel, AiPanel, KnowledgeCreditPanel, KnowledgePanel, ShopsSection } from "./today-panels";
 import { QualityPanel, TeamPanel } from "./today-team";
 import { VocChangePanel } from "./today-voc";
 
@@ -69,6 +69,7 @@ export function TodayClient({ me }: { me: Me }) {
           {d.role === "agent" ? (
             <>
               <MetricsPanel key={d.role} d={d} />
+              {d.knowledgeCredit && <KnowledgeCreditPanel k={d.knowledgeCredit} />}
               {d.aiHelp && <AiHelpPanel a={d.aiHelp} />}
               <ShopsSection d={d} canConnect={false} />
             </>

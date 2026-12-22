@@ -29,6 +29,7 @@ import {
   type TodayVoc,
 } from "@/contracts/today";
 import { ATTRIBUTION_LABEL, ATTRIBUTIONS } from "@/contracts/quality";
+import type { VocMoney } from "@/contracts/voc-v2";
 import { SHOPEE_KPIS, type ShopMetric } from "@/contracts/shops";
 import { duration } from "@/lib/format";
 import { HANDOFF_LABEL } from "@/server/ai/draft";
@@ -47,6 +48,8 @@ import { issuesOf } from "@/server/shops/service";
 import { visibleTickets } from "@/server/tickets/scope";
 import { vocDigest, type VocDigest } from "@/server/voc/digest";
 import { vocScope } from "@/server/voc/service";
+import { knowledgeCredit } from "./knowledge-credit";
+import { guidedSales } from "./sales";
 import { assessmentTargets } from "./targets";
 
 type Span = { start: Date; end: Date };
@@ -114,6 +117,8 @@ type SegStats = Awaited<ReturnType<typeof segStats>>;
 /* ---------- 我的指标 ---------- */
 
 const METRIC_DEF: Record<TodayMetricKey, { label: string; unit: TodayMetricUnit }> = {
+  gmv: { label: "引导 GMV", unit: "money" },
+  net_gmv: { label: "引导净 GMV", unit: "money" },
   segments: { label: "会话段", unit: "count" },
   first_reply_avg_sec: { label: "人工首响平均", unit: "seconds" },
   replied_12h_rate: { label: "12 小时回复率", unit: "ratio" },
@@ -129,6 +134,8 @@ const METRIC_DEF: Record<TodayMetricKey, { label: string; unit: TodayMetricUnit 
 
 /** 员工只看本人（不出 AI 接待占比这类全店指标）；组长与管理员看团队。第二项 = 首次打开时显示 */
 const AGENT_METRICS: Array<[TodayMetricKey, boolean]> = [
+  ["gmv", true],
+  ["net_gmv", true],
   ["segments", true],
   ["first_reply_avg_sec", true],
   ["replied_12h_rate", true],
@@ -139,6 +146,8 @@ const AGENT_METRICS: Array<[TodayMetricKey, boolean]> = [
   ["drafts_edited_sent", false],
 ];
 const TEAM_METRICS: Array<[TodayMetricKey, boolean]> = [
+  ["gmv", true],
+  ["net_gmv", true],
   ["segments", true],
   ["first_reply_avg_sec", true],
   ["replied_12h_rate", true],
@@ -152,7 +161,7 @@ const TEAM_METRICS: Array<[TodayMetricKey, boolean]> = [
   ["drafts_edited_sent", false],
 ];
 
-type MetricValue = { value: number | null; sample: number | null };
+type MetricValue = { value: number | null; sample: number | null; money?: VocMoney };
 type PeriodValues = Record<TodayMetricKey, MetricValue>;
 
 /** 转交：EVT conversation_transferred（看板「按人」同源）；员工只算本人转出的 */
@@ -183,14 +192,18 @@ type TicketStats = Awaited<ReturnType<typeof ticketStats>>;
 
 async function periodValues(ctx: MemberContext, b: Bounds, seg: SegStats | Promise<SegStats>, tk: TicketStats | Promise<TicketStats> = ticketStats(ctx, b)): Promise<PeriodValues> {
   const own = ctx.membership.role === "agent" ? ctx.membership.id : null;
-  const [st, tickets, transfers, drafts] = await Promise.all([seg, tk, transferCount(ctx, b, own), draftCounts(ctx, b, own)]);
+  const [st, tickets, transfers, drafts, guided] = await Promise.all([seg, tk, transferCount(ctx, b, own), draftCounts(ctx, b, own), guidedSales(ctx, b)]);
+  const sales = own ? guided.of(own) : guided.total;
   const t = st.total;
   const firstReply = own ? { value: st.replies.byPersonMean.get(own) ?? null, sample: st.replies.byPersonSamples.get(own) ?? 0 } : { value: st.replies.mean, sample: st.replies.samples };
   const r12 = own ? (st.r12.byPerson.get(own) ?? { num: 0, den: 0 }) : st.r12.total;
   const resolved = tickets.res?.resolved ?? 0;
   const rate = (x: Ratio): MetricValue => ({ value: x.rate, sample: x.den });
   const n = (v: number): MetricValue => ({ value: v, sample: null });
+  const m = (v: VocMoney): MetricValue => ({ value: v.cny, sample: sales.orders, money: v });
   return {
+    gmv: m(sales.gmv),
+    net_gmv: m(sales.net),
     segments: n(t.segments),
     first_reply_avg_sec: firstReply,
     replied_12h_rate: rate(ratio(r12.num, r12.den)),
@@ -206,7 +219,7 @@ async function periodValues(ctx: MemberContext, b: Bounds, seg: SegStats | Promi
 }
 
 const metricsOf = (list: Array<[TodayMetricKey, boolean]>, cur: PeriodValues, prev: PeriodValues): TodayMetric[] =>
-  list.map(([key, defaultVisible]) => ({ key, ...METRIC_DEF[key], value: cur[key].value, sample: cur[key].sample, previous: prev[key].value, defaultVisible }));
+  list.map(([key, defaultVisible]) => ({ key, ...METRIC_DEF[key], value: cur[key].value, sample: cur[key].sample, ...(cur[key].money && { money: cur[key].money }), previous: prev[key].value, defaultVisible }));
 
 /* ---------- 等待回复、店铺、积压 ---------- */
 
@@ -309,7 +322,7 @@ async function assessment(scope: SegScope, platforms: AssessmentPlatform[], mont
 /** 负责店铺与组长有交集的启用成员（含组长本人），按手上等回复的会话从多到少 */
 async function team(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Span, month: Bounds, platforms: AssessmentPlatform[], now: number): Promise<TodayPerson[]> {
   if (!ctx.shopIds?.length) return [];
-  const [rows, segs, monthRows, quality, progressOf] = await Promise.all([
+  const [rows, segs, monthRows, quality, progressOf, sales, credit] = await Promise.all([
     db()
       .select({ id: schema.membership.id, name: schema.user.name, role: schema.membership.role, platform: schema.shop.platform })
       .from(schema.membership)
@@ -326,6 +339,8 @@ async function team(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Sp
     Promise.all([firstReplyStats(ctx, month), replied12hStats(ctx, month)]).then(([replies, r12]) => peopleStats(ctx, month, replies, r12)),
     memberCorrect(ctx, month.days[0], month.days[month.days.length - 1]),
     assessment({ ctx }, platforms, month),
+    guidedSales(ctx, month),
+    knowledgeCredit(ctx, month),
   ]);
   const members = new Map(rows.map((r) => [r.id, { ...r, platforms: new Set(rows.filter((x) => x.id === r.id).map((x) => x.platform)) }]));
   return [...members.values()]
@@ -351,6 +366,8 @@ async function team(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Sp
           transferRate: mo?.transferRate ?? ratio(0, 0),
           ticketsOnTimeRate: mo?.ticketsOnTimeRate ?? ratio(0, 0),
           quality: { pass: q?.correct ?? 0, total: (q?.correct ?? 0) + (q?.incorrect ?? 0) },
+          sales: sales.of(m.id),
+          knowledge: credit(m.id),
           assessment: m.role === "agent" ? progressOf(m.id, (p) => m.platforms.has(p)) : null,
         },
       };
@@ -402,25 +419,20 @@ async function aiUsage(ctx: MemberContext, week: Span): Promise<TodayUsage> {
 /* ---------- 员工「AI 帮我」 ---------- */
 
 async function aiHelp(ctx: MemberContext, scope: SegScope, month: Bounds, drafts: Pick<TodayAiHelp, "draftsSent" | "draftsEditedSent">): Promise<TodayAiHelp> {
-  const L = schema.learningTask;
   const U = schema.assistantUsage;
   const me = ctx.membership.id;
-  const [[first], [learned], [asked]] = await Promise.all([
+  const [[first], [asked]] = await Promise.all([
     db()
       .select({ n: count() })
       .from(G)
       .innerJoin(C, eq(C.id, G.conversationId))
       .where(and(segmentWhere(scope.ctx, month), scope.extra, eq(G.aiReplied, true))),
     db()
-      .select({ n: count() })
-      .from(L)
-      .where(and(eq(L.merchantId, ctx.merchant.id), eq(L.status, "published"), gte(L.reviewedAt, month.start), or(eq(L.submittedBy, me), eq(L.reviewedBy, me)))),
-    db()
       .select({ n: sql<number>`coalesce(sum(${U.questions}), 0)::int` })
       .from(U)
       .where(and(eq(U.merchantId, ctx.merchant.id), eq(U.membershipId, me), gte(U.day, month.days[0]))),
   ]);
-  return { ...drafts, aiFirst: first.n, learned: learned.n, asked: asked.n };
+  return { ...drafts, aiFirst: first.n, asked: asked.n };
 }
 
 /** 质检、买家之声算不出来时看板照常出，只是不带那一块 */
@@ -596,7 +608,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     const month = range("this_month");
     const lastMonth = range("last_month");
     const mine = waiting.filter((w) => w.state === "human" && w.claimedBy === me).sort((x, y) => x.deadline - y.deadline);
-    const [cur, prev, pendingDrafts, progressOf, toConfirm, quality] = await Promise.all([
+    const [cur, prev, pendingDrafts, progressOf, toConfirm, quality, credit] = await Promise.all([
       periodValues(ctx, month, segStats(scope, month)),
       periodValues(ctx, lastMonth, segStats(scope, lastMonth)),
       db()
@@ -608,6 +620,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       assessment(scope, platforms, month),
       knowledgeBadge(ctx),
       optional("quality", ctx, todayQuality(ctx)),
+      knowledgeCredit(ctx, month),
     ]);
     const first = mine[0];
     const remaining = first ? Math.floor((first.deadline - now) / 1000) : 0;
@@ -636,6 +649,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       metrics: metricsOf(AGENT_METRICS, cur, prev),
       aiSummary: { ...aiBase, handoffTop: [], agentRuns: 0, recent: [], monthValue: null },
       aiHelp: await aiHelp(ctx, scope, month, { draftsSent: cur.drafts_sent.value ?? 0, draftsEditedSent: cur.drafts_edited_sent.value ?? 0 }),
+      knowledgeCredit: credit(me),
       quality,
       usage: null,
       people: null,
@@ -686,7 +700,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       : null,
   };
   const voc = digest && todayVoc(digest);
-  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, aiHelp: null, usage: null, assessmentProgress: null, assessmentTargets: targets, voc, quality, people, platformMetrics: platform, knowledge: null };
+  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, aiHelp: null, knowledgeCredit: null, usage: null, assessmentProgress: null, assessmentTargets: targets, voc, quality, people, platformMetrics: platform, knowledge: null };
 
   if (role === "lead") {
     // 超时未回：处理中、买家已等过接待时限（工作台标红的同一判定，只在工作时间内算）
