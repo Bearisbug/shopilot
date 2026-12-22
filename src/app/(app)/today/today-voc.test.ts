@@ -7,7 +7,6 @@ import { VocChangePanel } from "./today-voc";
 
 const base: TodayVoc = {
   week: { start: "2026-12-07", end: "2026-12-13" },
-  judgedToday: true,
   spikes: [{ key: "c:p", name: "Tiny 2 的连接故障", team: "产品", state: "confirm", rate: 3.2, baseRate: 1.1, ratio: 2.9, count: 16, base: 5.5, href: "/voc?tab=product&spike=c:p" }],
   structure: [{ name: "连接故障", from: 0.08, to: 0.12 }],
   other: { share: 0.08, baseShare: 0.05 },

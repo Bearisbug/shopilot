@@ -2,7 +2,7 @@
 // 只看今天与本月，每次请求实时计算；比率沿用看板的 Ratio（样本不足 MIN_SAMPLE 时 rate 为 null，页面显示「数据不足」）。
 import { z } from "zod";
 import type { Role } from "@/lib/permissions";
-import type { Ratio } from "./dashboard";
+import type { DashboardPlatformMetric, Ratio } from "./dashboard";
 import type { QualityAttribution } from "./quality";
 import type { PlatformKey } from "./shops";
 import type { VocItemStatus } from "./voc-v2";
@@ -79,9 +79,6 @@ export type TodayTodoKey =
 /** 待办一格（员工、管理员四格，组长五格）：大数字 + 一句说明 + 点开去哪 */
 export type TodayTodo = { key: TodayTodoKey; label: string; count: number; detail: string; href: string };
 
-/** 简报一句：固定句式拼出，parts 依次拼接，strong 的部分加粗、tone=error 的部分标红 */
-export type TodayBriefLine = Array<{ text: string; strong?: boolean; tone?: "error" | "warning" }>;
-
 export type TodayShopStatus = "ok" | "expiring" | "error";
 
 export type TodayShop = {
@@ -107,10 +104,11 @@ export type TodayShop = {
   kpisBelow: string[];
 };
 
-/** 组长「团队现在」一行：手上等回复的会话与今天的接待；没有负载的成员也列出 */
+/** 组长「团队」一行：现在（手上等回复的会话与今天的接待）和本月；没有负载的成员也列出 */
 export type TodayPerson = {
   membershipId: string;
   name: string;
+  role: Role;
   waiting: number;
   /** waiting 里已超过 12 小时回复时限的、30 分钟内会超过的 */
   late: number;
@@ -118,6 +116,28 @@ export type TodayPerson = {
   segments: number;
   firstReplyAvgSec: number | null;
   replied12h: Ratio;
+  month: {
+    segments: number;
+    firstReplyAvgSec: number | null;
+    replied12h: Ratio;
+    transferRate: Ratio;
+    ticketsOnTimeRate: Ratio;
+    /** 本月随机抽样里复核过、有依据能判的段；不计入考核 */
+    quality: TodayRate;
+    /** 对照考核目标线，只列本人负责店铺所在的平台；组长不考核，为 null */
+    assessment: AssessmentProgress[] | null;
+  };
+};
+
+/** 组长「知识库」：已发布的是全商户共用的；待审核与缺口只算负责店铺 */
+export type TodayKnowledge = {
+  qaPublished: number;
+  cardsPublished: number;
+  /** 近 7 天新发布的问答与经验卡 */
+  added: number;
+  pending: number;
+  /** 近 7 天 AI 因为没把握转人工的会话段，按买家问题归类，最多 5 类；categoryId 为空的是还没归类的 */
+  gaps: { segments: number; items: Array<{ key: string; label: string; count: number }> };
 };
 
 type TodayRate = { pass: number; total: number };
@@ -167,20 +187,6 @@ export type TodayMetric = {
   defaultVisible: boolean;
 };
 
-/** 员工待处理队列一行：截止 = 最早未回买家消息 + 12 小时 */
-export type TodayQueueItem = {
-  conversationId: string;
-  buyerName: string;
-  shopName: string;
-  platform: PlatformKey;
-  oldestUnrepliedAt: string;
-  deadlineAt: string;
-  /** 截止前剩余秒数，已超时为负 */
-  remainingSec: number;
-  hasDraft: boolean;
-  href: string;
-};
-
 export type AssessmentProgressStatus = "met" | "missed" | "no_target" | "insufficient";
 
 /** 员工「我的考核进度」：本月本人在该平台的实际值对照目标线 */
@@ -211,13 +217,22 @@ export type TodayAiSummary = {
   handoffTop: Array<{ reason: string; label: string; count: number }>;
   /** 今天 Agent 跑完的任务数（组长、管理员） */
   agentRuns: number;
-  /** AI 帮我：本月本人原样发送与改后发送的草稿数（员工） */
-  draftsSent: number;
-  draftsEditedSent: number;
   /** 最近 20 条 AI 动作（组长、管理员；员工为空数组） */
   recent: TodayAiAction[];
   /** 本月价值摘要（只给管理员）：节省人工时长 = AI 独立解决段 × 4 分钟 */
   monthValue: { aiSegments: number; aiShare: Ratio; aiResolved: number; savedMinutes: number; handoffTop: Array<{ reason: string; label: string; count: number }> } | null;
+};
+
+/** 员工「AI 帮我」：都是本月本人的 */
+export type TodayAiHelp = {
+  draftsSent: number;
+  draftsEditedSent: number;
+  /** 本人认领、AI 已经先回复过的会话段 */
+  aiFirst: number;
+  /** 本人提交或确认后发布的经验卡（新卡与更新） */
+  learned: number;
+  /** 向悬浮助手提问的次数 */
+  asked: number;
 };
 
 export const TODAY_RECENT_AI_LIMIT = 20;
@@ -233,16 +248,20 @@ export type TodayResponse = {
   scopeLabel: string;
   shopCount: number;
   todos: TodayTodo[];
-  briefing: TodayBriefLine[];
   shops: TodayShop[];
   metrics: TodayMetric[];
   aiSummary: TodayAiSummary;
+  /** 只给员工 */
+  aiHelp: TodayAiHelp | null;
   /** 算不出来时为 null，页面不显示这一块 */
   quality: TodayQuality | null;
   /** 只给组长 */
   people: TodayPerson[] | null;
+  /** 只给组长；算不出来时为 null，页面不显示这一块 */
+  knowledge: TodayKnowledge | null;
+  /** 只给组长与管理员：各店平台给的指标，用来画「店铺表现」 */
+  platformMetrics: DashboardPlatformMetric[];
   /** 只给员工 */
-  pendingQueue: TodayQueueItem[] | null;
   assessmentProgress: AssessmentProgress[] | null;
   /** 只给组长与管理员（页面上打开考核目标线设置） */
   assessmentTargets: AssessmentTarget[] | null;
@@ -251,13 +270,11 @@ export type TodayResponse = {
 };
 
 /**
- * 今日看板的买家之声（周期复盘「VOC 变化」与日报突增行）：week 是判定的那周（最后一个完整周）。
- * judgedToday：今天是判定日（那周之后的周一），日报只在这天出突增行，只列确认的。
+ * 今日看板的买家之声：week 是判定的那周（最后一个完整周）。
  * spikes 含确认与观察；href 直达买家之声负责那一页并选中这条突增。structure 是占比变化最大的两类（变了的才列）；other 是「其他」占比
  */
 export type TodayVoc = {
   week: { start: string; end: string };
-  judgedToday: boolean;
   spikes: Array<{ key: string; name: string; team: string; state: "observe" | "confirm"; rate: number | null; baseRate: number | null; ratio: number | null; count: number; base: number; href: string }>;
   structure: Array<{ name: string; from: number; to: number }>;
   other: { share: number; baseShare: number | null } | null;
@@ -270,3 +287,6 @@ export type TodayVoc = {
 
 /** 「我的指标」显示项存浏览器本地的键（按角色分开） */
 export const todayMetricsStorageKey = (role: Role) => `shopilot.today.metrics.${role}`;
+
+/** 组长「团队」显示项存浏览器本地的键：现在、本月各存一份 */
+export const todayTeamStorageKey = (view: "now" | "month") => `shopilot.today.team.${view}`;

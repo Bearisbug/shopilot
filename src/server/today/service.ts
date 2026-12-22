@@ -6,19 +6,21 @@ import { format, subDays } from "date-fns";
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
 import {
+  ASSESSMENT_METRICS,
   ASSESSMENT_PLATFORMS,
   SAVED_MINUTES_PER_SEGMENT,
   TODAY_RECENT_AI_LIMIT,
+  type AssessmentPlatform,
   type AssessmentProgress,
   type TodayAiAction,
+  type TodayAiHelp,
   type TodayAiSummary,
-  type TodayBriefLine,
+  type TodayKnowledge,
   type TodayMetric,
   type TodayMetricKey,
   type TodayMetricUnit,
   type TodayPerson,
   type TodayQuality,
-  type TodayQueueItem,
   type TodayResponse,
   type TodayShop,
   type TodayShopStatus,
@@ -33,11 +35,11 @@ import type { MemberContext } from "@/server/auth/context";
 import { isInHours, receptionContext } from "@/server/conversations/hours";
 import { pinnedSql, viewCounts, waitingSince } from "@/server/conversations/queries";
 import { shopScopedConversations, visibleConversations } from "@/server/conversations/scope";
-import { AI, AI_RECEIVED, draftStats, firstReplyStats, handoffReasons, rangeBounds, ratio, replied12hStats, segmentWhere, ticketStats } from "@/server/dashboard/service";
+import { AI, AI_RECEIVED, draftStats, firstReplyStats, handoffReasons, lowConfidenceIssues, people as peopleStats, platformMetrics, rangeBounds, ratio, replied12hStats, segmentWhere, ticketStats } from "@/server/dashboard/service";
 import { db, schema } from "@/server/db/client";
 import { knowledgeBadge } from "@/server/knowledge/badge";
 import { visibleShops } from "@/server/orders/scope";
-import { myQuality, qualityOverview, qualitySummary } from "@/server/quality/service";
+import { memberCorrect, myQuality, qualityOverview, qualitySummary } from "@/server/quality/service";
 import type { StoredMetrics } from "@/server/shops/jobs";
 import { issuesOf } from "@/server/shops/service";
 import { visibleTickets } from "@/server/tickets/scope";
@@ -56,9 +58,9 @@ const T = schema.ticket;
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
-/** 待处理队列的截止 = 最早未回买家消息 + 12 小时（与 12 小时回复率同一时限） */
+/** 等回复会话的截止 = 最早未回买家消息 + 12 小时（与 12 小时回复率同一时限） */
 const REPLY_DEADLINE_MS = 12 * HOUR;
-/** 组长简报的「即将超时」：截止在 30 分钟内 */
+/** 「快超时」：截止在 30 分钟内 */
 const SOON_MS = 30 * MIN;
 const KB = "/reception/knowledge";
 
@@ -278,15 +280,40 @@ async function todayQuality(ctx: MemberContext): Promise<TodayQuality> {
   };
 }
 
+/* ---------- 考核进度 ---------- */
+
+/** 本月按平台对照考核目标线；返回按成员取进度的函数，platforms 是要列出的平台 */
+async function assessment(scope: SegScope, platforms: AssessmentPlatform[], month: Bounds) {
+  const [targets, byPlatform] = await Promise.all([
+    assessmentTargets(scope.ctx.merchant.id),
+    Promise.all(platforms.map(async (p) => ({ p, ...(await segStats({ ...scope, extra: and(scope.extra, eq(C.platform, p)) }, month)) }))),
+  ]);
+  return (memberId: string, only: (p: AssessmentPlatform) => boolean = () => true): AssessmentProgress[] =>
+    byPlatform
+      .filter(({ p }) => only(p))
+      .flatMap(({ p, replies, r12 }) =>
+        ASSESSMENT_METRICS.map((metric) => {
+          const target = targets.find((x) => x.platform === p && x.metric === metric)?.targetValue ?? null;
+          const own = r12.byPerson.get(memberId) ?? { num: 0, den: 0 };
+          const sample = metric === "first_reply_avg_sec" ? (replies.byPersonSamples.get(memberId) ?? 0) : own.den;
+          const value = metric === "first_reply_avg_sec" ? (replies.byPersonMean.get(memberId) ?? null) : own.den ? own.num / own.den : null;
+          const enough = sample >= MIN_SAMPLE && value !== null;
+          const status = target === null ? "no_target" : !enough ? "insufficient" : (metric === "first_reply_avg_sec" ? value <= target : value >= target) ? "met" : "missed";
+          return { platform: p, metric, target, actual: enough ? value : null, sample, status };
+        }),
+      );
+}
+
 /** 负责店铺与组长有交集的启用成员（含组长本人），按手上等回复的会话从多到少 */
-async function teamNow(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Span, now: number): Promise<TodayPerson[]> {
+async function team(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Span, month: Bounds, platforms: AssessmentPlatform[], now: number): Promise<TodayPerson[]> {
   if (!ctx.shopIds?.length) return [];
-  const [members, segs] = await Promise.all([
+  const [rows, segs, monthRows, quality, progressOf] = await Promise.all([
     db()
-      .selectDistinct({ id: schema.membership.id, name: schema.user.name })
+      .select({ id: schema.membership.id, name: schema.user.name, role: schema.membership.role, platform: schema.shop.platform })
       .from(schema.membership)
       .innerJoin(schema.user, eq(schema.user.id, schema.membership.userId))
       .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, schema.membership.id))
+      .innerJoin(schema.shop, eq(schema.shop.id, schema.membershipShop.shopId))
       .where(and(eq(schema.membership.merchantId, ctx.merchant.id), eq(schema.membership.status, "active"), inArray(schema.membership.role, ["agent", "lead"]), inArray(schema.membershipShop.shopId, ctx.shopIds))),
     db()
       .select({ id: G.firstClaimedBy, n: count() })
@@ -294,23 +321,93 @@ async function teamNow(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b:
       .innerJoin(C, eq(C.id, G.conversationId))
       .where(segmentWhere(ctx, b))
       .groupBy(G.firstClaimedBy),
+    Promise.all([firstReplyStats(ctx, month), replied12hStats(ctx, month)]).then(([replies, r12]) => peopleStats(ctx, month, replies, r12)),
+    memberCorrect(ctx, month.days[0], month.days[month.days.length - 1]),
+    assessment({ ctx }, platforms, month),
   ]);
-  return members
+  const members = new Map(rows.map((r) => [r.id, { ...r, platforms: new Set(rows.filter((x) => x.id === r.id).map((x) => x.platform)) }]));
+  return [...members.values()]
     .map((m) => {
       const mine = waiting.filter((w) => w.state === "human" && w.claimedBy === m.id);
       const r12 = seg.r12.byPerson.get(m.id) ?? { num: 0, den: 0 };
+      const mo = monthRows.find((x) => x.membershipId === m.id);
+      const q = quality.find((x) => x.memberId === m.id);
       return {
         membershipId: m.id,
         name: m.name,
+        role: m.role,
         waiting: mine.length,
         late: mine.filter((w) => w.deadline <= now).length,
         soon: mine.filter((w) => w.deadline > now && w.deadline - now <= SOON_MS).length,
         segments: segs.find((s) => s.id === m.id)?.n ?? 0,
         firstReplyAvgSec: seg.replies.byPersonMean.get(m.id) ?? null,
         replied12h: ratio(r12.num, r12.den),
+        month: {
+          segments: mo?.segments ?? 0,
+          firstReplyAvgSec: mo?.firstReplyAvgSec ?? null,
+          replied12h: mo?.replied12h ?? ratio(0, 0),
+          transferRate: mo?.transferRate ?? ratio(0, 0),
+          ticketsOnTimeRate: mo?.ticketsOnTimeRate ?? ratio(0, 0),
+          quality: { pass: q?.correct ?? 0, total: (q?.correct ?? 0) + (q?.incorrect ?? 0) },
+          assessment: m.role === "agent" ? progressOf(m.id, (p) => m.platforms.has(p)) : null,
+        },
       };
     })
     .sort((x, y) => y.waiting - x.waiting || y.segments - x.segments || x.name.localeCompare(y.name, "zh-CN"));
+}
+
+/* ---------- 知识库 ---------- */
+
+const KNOWLEDGE_GAPS = 5;
+
+async function knowledgeState(ctx: MemberContext, week: Span, pending: number): Promise<TodayKnowledge> {
+  const Q = schema.knowledgeQa;
+  const E = schema.experienceCard;
+  const [[qa], [cards], gaps] = await Promise.all([
+    db()
+      .select({ n: count(), added: sql<number>`count(*) filter (where ${Q.publishedAt} >= ${week.start})::int` })
+      .from(Q)
+      .where(and(eq(Q.merchantId, ctx.merchant.id), eq(Q.status, "published"))),
+    db()
+      .select({ n: count(), added: sql<number>`count(*) filter (where ${E.publishedAt} >= ${week.start})::int` })
+      .from(E)
+      .where(and(eq(E.merchantId, ctx.merchant.id), eq(E.status, "published"))),
+    lowConfidenceIssues(ctx, week),
+  ]);
+  return {
+    qaPublished: qa.n,
+    cardsPublished: cards.n,
+    added: qa.added + cards.added,
+    pending,
+    gaps: {
+      segments: gaps.reduce((n, g) => n + g.n, 0),
+      items: gaps.slice(0, KNOWLEDGE_GAPS).map((g) => ({ key: g.categoryId ?? "none", label: g.name ?? "还没归类", count: g.n })),
+    },
+  };
+}
+
+/* ---------- 员工「AI 帮我」 ---------- */
+
+async function aiHelp(ctx: MemberContext, scope: SegScope, month: Bounds, drafts: Pick<TodayAiHelp, "draftsSent" | "draftsEditedSent">): Promise<TodayAiHelp> {
+  const L = schema.learningTask;
+  const U = schema.assistantUsage;
+  const me = ctx.membership.id;
+  const [[first], [learned], [asked]] = await Promise.all([
+    db()
+      .select({ n: count() })
+      .from(G)
+      .innerJoin(C, eq(C.id, G.conversationId))
+      .where(and(segmentWhere(scope.ctx, month), scope.extra, eq(G.aiReplied, true))),
+    db()
+      .select({ n: count() })
+      .from(L)
+      .where(and(eq(L.merchantId, ctx.merchant.id), eq(L.status, "published"), gte(L.reviewedAt, month.start), or(eq(L.submittedBy, me), eq(L.reviewedBy, me)))),
+    db()
+      .select({ n: sql<number>`coalesce(sum(${U.questions}), 0)::int` })
+      .from(U)
+      .where(and(eq(U.merchantId, ctx.merchant.id), eq(U.membershipId, me), gte(U.day, month.days[0]))),
+  ]);
+  return { ...drafts, aiFirst: first.n, learned: learned.n, asked: asked.n };
 }
 
 /** 质检、买家之声算不出来时看板照常出，只是不带那一块 */
@@ -431,50 +528,11 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
   return items.sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit);
 }
 
-/* ---------- 简报 ---------- */
-
-type Part = TodayBriefLine[number];
-const t = (text: string): Part => ({ text });
-const b = (text: string | number, tone?: "error" | "warning"): Part => ({ text: String(text), strong: true, ...(tone ? { tone } : {}) });
-const pct = (r: number) => `${Number((r * 100).toFixed(1))}%`;
-const rateText = (r: Ratio) => (r.rate === null ? `数据不足（n=${r.den}）` : pct(r.rate));
-
-function noShopBriefing(role: MemberContext["membership"]["role"]): TodayBriefLine[] {
-  if (role !== "admin") return [[t("你还没有负责的店铺，请联系管理员在「团队与权限」里分配。")]];
-  return [
-    [t("还没有接入店铺：接好 Shopee 或 TikTok Shop 店铺后，买家消息和 AI 接待会每天汇总到这里。")],
-    [t("店铺接好后，系统会自动同步各店的授权状态与平台回复率。")],
-    [t("可以先到「接待设置」录入常用问答，买家进线后 AI 就能起草回复。")],
-  ];
-}
-
-function ticketsClause(due6h: number, overdue: number): Part[] {
-  if (due6h + overdue === 0) return [t("；6 小时内没有到期的工单。")];
-  const out: Part[] = [t("；你的工单 "), b(due6h), t(" 张 6 小时内到期")];
-  if (overdue) out.push(t("、"), b(overdue, "error"), t(" 张已超时"));
-  out.push(t("。"));
-  return out;
-}
-
 /* ---------- 买家之声 ---------- */
 
 /** 今日看板的「买家之声这周的变化」：只给页面要的字段 */
 function todayVoc(d: VocDigest): TodayVoc {
-  return { week: d.week, judgedToday: d.judgedToday, spikes: d.spikes, structure: d.structure, other: d.other, href: d.href, ...(d.items && { items: d.items }), ...(d.top && { top: d.top }) };
-}
-
-/** 判定那周之后的周一，日报加一行确认突增：交给谁、问题率与前 4 周（按段数判的写段数） */
-function vocBriefLine(d: VocDigest): TodayBriefLine | null {
-  if (!d.judgedToday) return null;
-  const confirmed = d.spikes.filter((s) => s.state === "confirm");
-  if (!confirmed.length) return [t("买家之声上周没有确认的突增。")];
-  const parts: Part[] = [t("确认突增：")];
-  confirmed.slice(0, 2).forEach((s, i) => {
-    const figure = s.rate !== null && s.baseRate !== null ? `${s.rate}‰，前 4 周 ${s.baseRate}‰` : `${s.count} 段，前 4 周平均 ${s.base} 段`;
-    parts.push(...(i ? [t("；")] : []), b(s.name, "warning"), t(`，已推给${s.team}（${figure}）`));
-  });
-  parts.push(t(confirmed.length > 2 ? `；另有 ${confirmed.length - 2} 条，见下方买家之声。` : "。"));
-  return parts;
+  return { week: d.week, spikes: d.spikes, structure: d.structure, other: d.other, href: d.href, ...(d.items && { items: d.items }), ...(d.top && { top: d.top }) };
 }
 
 /* ---------- 入口 ---------- */
@@ -518,14 +576,14 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
   const scopeLabel = role === "admin" ? `全部 ${shops.length} 家店` : isAgent ? `负责 ${shops.length} 家店 · 只看本人` : `负责 ${shops.length} 家店`;
   const todayTotal = todaySeg.total;
   const aiBase: Pick<TodayAiSummary, "aiShare" | "aiResolved" | "handedOff"> = { aiShare: ratio(todayTotal.aiSegments, todayTotal.segments), aiResolved: todayTotal.aiResolved, handedOff: todayTotal.handedOff };
+  const platforms = ASSESSMENT_PLATFORMS.filter((p) => shops.some((s) => s.shop.platform === p));
   const common = { role, generatedAt: nowDate.toISOString(), timezone: tz, date: day.days[0], scopeLabel, shopCount: shops.length, shops: shopCards };
 
   if (isAgent) {
     const month = range("this_month");
     const lastMonth = range("last_month");
     const mine = waiting.filter((w) => w.state === "human" && w.claimedBy === me).sort((x, y) => x.deadline - y.deadline);
-    const platforms = ASSESSMENT_PLATFORMS.filter((p) => shops.some((s) => s.shop.platform === p));
-    const [cur, prev, pendingDrafts, targets, byPlatform, toConfirm, quality] = await Promise.all([
+    const [cur, prev, pendingDrafts, progressOf, toConfirm, quality] = await Promise.all([
       periodValues(ctx, month, segStats(scope, month)),
       periodValues(ctx, lastMonth, segStats(scope, lastMonth)),
       db()
@@ -534,46 +592,18 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
         .innerJoin(C, eq(C.id, D.conversationId))
         .where(and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), ne(C.handlingState, "closed"), eq(D.mode, "assist"), eq(D.status, "generated")))
         .then((r) => r[0]),
-      assessmentTargets(ctx.merchant.id),
-      Promise.all(platforms.map(async (p) => ({ p, ...(await segStats({ ...scope, extra: and(scope.extra, eq(C.platform, p)) }, month)) }))),
+      assessment(scope, platforms, month),
       knowledgeBadge(ctx),
       optional("quality", ctx, todayQuality(ctx)),
     ]);
-    const withDraft = new Set(
-      mine.length
-        ? (await db().selectDistinct({ id: D.conversationId }).from(D).where(and(inArray(D.conversationId, mine.map((w) => w.id)), eq(D.status, "generated")))).map((r) => r.id)
-        : [],
-    );
-    const pendingQueue: TodayQueueItem[] = mine.map((w) => ({
-      conversationId: w.id,
-      buyerName: w.buyerName,
-      shopName: w.shopName,
-      platform: w.platform,
-      oldestUnrepliedAt: w.since.toISOString(),
-      deadlineAt: new Date(w.deadline).toISOString(),
-      remainingSec: Math.floor((w.deadline - now) / 1000),
-      hasDraft: withDraft.has(w.id),
-      href: `/wb/${w.id}`,
-    }));
-    const assessmentProgress: AssessmentProgress[] = byPlatform.flatMap(({ p, replies, r12 }) =>
-      (["first_reply_avg_sec", "replied_12h_rate"] as const).map((metric) => {
-        const target = targets.find((x) => x.platform === p && x.metric === metric)?.targetValue ?? null;
-        const own = r12.byPerson.get(me) ?? { num: 0, den: 0 };
-        const sample = metric === "first_reply_avg_sec" ? (replies.byPersonSamples.get(me) ?? 0) : own.den;
-        const value = metric === "first_reply_avg_sec" ? (replies.byPersonMean.get(me) ?? null) : own.den ? own.num / own.den : null;
-        const enough = sample >= MIN_SAMPLE && value !== null;
-        const status = target === null ? "no_target" : !enough ? "insufficient" : (metric === "first_reply_avg_sec" ? value <= target : value >= target) ? "met" : "missed";
-        return { platform: p, metric, target, actual: enough ? value : null, sample, status };
-      }),
-    );
-
-    const first = pendingQueue[0];
+    const first = mine[0];
+    const remaining = first ? Math.floor((first.deadline - now) / 1000) : 0;
     const todos: TodayTodo[] = [
       {
         key: "my_waiting",
         label: "等我回复",
-        count: pendingQueue.length,
-        detail: !first ? "没有等你回复的买家" : first.remainingSec >= 0 ? `最急一条还剩 ${duration(first.remainingSec)} 到 12 小时回复时限` : `最急一条已超过 12 小时回复时限 ${duration(-first.remainingSec)}`,
+        count: mine.length,
+        detail: !first ? "没有等你回复的买家" : remaining >= 0 ? `最急一条还剩 ${duration(remaining)} 到 12 小时回复时限` : `最急一条已超过 12 小时回复时限 ${duration(-remaining)}`,
         href: "/wb?view=mine",
       },
       {
@@ -587,43 +617,17 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       { key: "my_confirm", label: "待我确认的知识", count: toConfirm, detail: toConfirm ? "AI 从你的会话里学到的，确认后才给 AI 用" : "没有要你确认的知识", href: `${KB}?tab=confirm` },
     ];
 
-    const fr = cur.first_reply_avg_sec;
-    const rr = cur.replied_12h_rate;
-    const drafts = { sent: cur.drafts_sent.value ?? 0, editedSent: cur.drafts_edited_sent.value ?? 0 };
-    const withTarget = assessmentProgress.filter((x) => x.status !== "no_target");
-    const met = withTarget.filter((x) => x.status === "met").length;
-    const missed = withTarget.filter((x) => x.status === "missed").length;
-    const unsure = withTarget.filter((x) => x.status === "insufficient").length;
-    const assessParts: Part[] = !withTarget.length
-      ? [t("；组长还没设考核目标线。")]
-      : [t("；对照考核目标线达标 "), b(met), t(" 项"), ...(missed ? [t("、未达标 "), b(missed, "error"), t(" 项")] : []), ...(unsure ? [t(`，${unsure} 项样本不足`)] : []), t("。")];
-    const briefing: TodayBriefLine[] = !shops.length
-      ? noShopBriefing(role)
-      : [
-          [
-            ...(!first
-              ? [t("现在没有等你回复的买家")]
-              : first.remainingSec >= 0
-                ? [t("你名下最急的买家 "), b(first.buyerName), t(" 还剩 "), b(duration(first.remainingSec), first.remainingSec * 1000 <= SOON_MS ? "error" : undefined), t(" 到 12 小时回复时限")]
-                : [t("你名下最急的买家 "), b(first.buyerName), t(" 已超过 12 小时回复时限 "), b(duration(-first.remainingSec), "error")]),
-            ...ticketsClause(due6h, overdueTickets),
-          ],
-          [t("本月你的人工首响平均 "), b(fr.value === null ? "暂无" : duration(fr.value)), t("、12 小时回复率 "), b(rr.value === null ? `数据不足（n=${rr.sample ?? 0}）` : pct(rr.value)), ...assessParts],
-          quality?.kind === "mine" && quality.unread
-            ? [t("质检有 "), b(quality.unread, "warning"), t(" 条要你看，附了正确答案。")]
-            : [t("质检没有要你看的新结果。")],
-        ];
-
     return {
       ...common,
       todos,
-      briefing,
       metrics: metricsOf(AGENT_METRICS, cur, prev),
-      aiSummary: { ...aiBase, handoffTop: [], agentRuns: 0, draftsSent: drafts.sent, draftsEditedSent: drafts.editedSent, recent: [], monthValue: null },
+      aiSummary: { ...aiBase, handoffTop: [], agentRuns: 0, recent: [], monthValue: null },
+      aiHelp: await aiHelp(ctx, scope, month, { draftsSent: cur.drafts_sent.value ?? 0, draftsEditedSent: cur.drafts_edited_sent.value ?? 0 }),
       quality,
       people: null,
-      pendingQueue,
-      assessmentProgress,
+      knowledge: null,
+      platformMetrics: [],
+      assessmentProgress: progressOf(me),
       assessmentTargets: null,
     };
   }
@@ -633,7 +637,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
   const localDate = (daysAgo: number) => format(subDays(new TZDate(now, tz), daysAgo), "yyyy-MM-dd");
   const weekBefore = rangeBounds({ from: localDate(13), to: localDate(7) }, tz, nowDate);
   const month = range("this_month");
-  const [cur, prev, reasons, runs, recent, backlog, counts, rc, targets, monthSeg, monthReasons, unmapped, digest, quality, qualityTodo, people] = await Promise.all([
+  const [cur, prev, reasons, runs, recent, backlog, counts, rc, targets, monthSeg, monthReasons, unmapped, digest, quality, qualityTodo, people, platform] = await Promise.all([
     periodValues(ctx, week, segStats(scope, week)),
     periodValues(ctx, weekBefore, segStats(scope, weekBefore)),
     handoffReasons(ctx, day),
@@ -655,26 +659,20 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     optional("voc digest", ctx, vocDigest(vocScope(ctx), nowDate)),
     optional("quality", ctx, todayQuality(ctx)),
     qualitySummary(ctx),
-    role === "lead" ? teamNow(ctx, waiting, todaySeg, day, now) : null,
+    role === "lead" ? team(ctx, waiting, todaySeg, day, month, platforms, now) : null,
+    platformMetrics(ctx, "7d"),
   ]);
-  const soon = waiting.filter((w) => w.deadline > now && w.deadline - now <= SOON_MS).length;
-  const late = waiting.filter((w) => w.deadline <= now).length;
-  const kbTotal = backlog.qa + backlog.tasks;
-  const kbLine: TodayBriefLine = kbTotal ? [t("知识审核积压 "), b(kbTotal), t(" 条，最久一条等了 "), b(waitedText(backlog.oldest, now)), t("。")] : [t("知识审核没有积压。")];
   const aiSummary: TodayAiSummary = {
     ...aiBase,
     handoffTop: reasons.slice(0, 3),
     agentRuns: runs,
-    draftsSent: 0,
-    draftsEditedSent: 0,
     recent,
     monthValue: monthSeg
       ? { aiSegments: monthSeg.aiSegments, aiShare: ratio(monthSeg.aiSegments, monthSeg.segments), aiResolved: monthSeg.aiResolved, savedMinutes: monthSeg.aiResolved * SAVED_MINUTES_PER_SEGMENT, handoffTop: monthReasons.slice(0, 5) }
       : null,
   };
   const voc = digest && todayVoc(digest);
-  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, pendingQueue: null, assessmentProgress: null, assessmentTargets: targets, voc, quality, people };
-  const vocLine = digest && vocBriefLine(digest);
+  const base = { ...common, metrics: metricsOf(TEAM_METRICS, cur, prev), aiSummary, aiHelp: null, assessmentProgress: null, assessmentTargets: targets, voc, quality, people, platformMetrics: platform, knowledge: null };
 
   if (role === "lead") {
     // 超时未回：处理中、买家已等过接待时限（工作台标红的同一判定，只在工作时间内算）
@@ -693,26 +691,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       },
       { key: "voc_unclaimed", label: "买家之声待认领", count: voc?.items?.unclaimed ?? 0, detail: voc?.items?.open ? `未关闭的事项共 ${voc.items.open} 件` : "没有未关闭的事项", href: "/voc?view=follow" },
     ];
-    const busiest = people?.find((p) => p.waiting > 0);
-    const briefing: TodayBriefLine[] = !shops.length
-      ? noShopBriefing(role)
-      : [
-          todayTotal.aiSegments ? [t("今天 AI 接待 "), b(todayTotal.aiSegments), t(" 段会话，独立解决 "), b(todayTotal.aiResolved), t(" 段，转人工 "), b(todayTotal.handedOff), t(" 段。")] : [t("今天还没有 AI 接待的会话。")],
-          waiting.length
-            ? [
-                t("当前积压 "),
-                b(waiting.length),
-                t(" 条等待回复"),
-                ...(soon ? [t("，"), b(soon, "error"), t(" 条 30 分钟内超过 12 小时回复时限")] : []),
-                ...(late ? [t("，"), b(late, "error"), t(soon ? " 条已超过" : " 条已超过 12 小时回复时限")] : []),
-                t("。"),
-              ]
-            : [t("当前没有等待回复的会话。")],
-          ...(busiest ? [[t("手上等回复最多的是 "), b(busiest.name), t("，"), b(busiest.waiting), t(" 段"), ...(busiest.late ? [t("，其中 "), b(busiest.late, "error"), t(" 段已超时")] : []), t("。")]] : []),
-          kbLine,
-          ...(vocLine ? [vocLine] : []),
-        ];
-    return { ...base, todos, briefing };
+    return { ...base, todos, knowledge: await optional("knowledge", ctx, knowledgeState(ctx, week, backlog.qa + backlog.tasks)) };
   }
 
   const expiring = shops.filter((s) => s.status === "expiring");
@@ -743,17 +722,5 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     },
     backlogTodo("knowledge_backlog", backlog, now),
   ];
-  const names = unhealthy.slice(0, 3).map((s) => s.shop.name).join("、") + (unhealthy.length > 3 ? " 等" : "");
-  const saved = aiSummary.monthValue!;
-  const briefing: TodayBriefLine[] = !shops.length
-    ? noShopBriefing(role)
-    : [
-        todayTotal.segments ? [t("今天全店 "), b(todayTotal.segments), t(" 段会话，AI 接待 "), b(todayTotal.aiSegments), t(" 段，占 "), b(rateText(aiBase.aiShare)), t("。")] : [t("今天还没有会话。")],
-        unhealthy.length
-          ? [t("授权 7 天内到期 "), b(expiring.length, expiring.length ? "warning" : undefined), t(" 家、授权或同步异常 "), b(broken.length, broken.length ? "error" : undefined), t(` 家：${names}。`)]
-          : [t("全部 "), b(shops.length), t(" 家店授权与同步正常。")],
-        saved.aiResolved ? [t("本月 AI 独立解决 "), b(saved.aiResolved), t(` 段，按每段 ${SAVED_MINUTES_PER_SEGMENT} 分钟折算节省人工 `), b(duration(saved.savedMinutes * 60)), t("。")] : [t("本月还没有 AI 独立解决的会话。")],
-        ...(vocLine ? [vocLine] : []),
-      ];
-  return { ...base, todos, briefing };
+  return { ...base, todos };
 }

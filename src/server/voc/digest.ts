@@ -43,7 +43,6 @@ async function build(scope: VocScope, now: Date): Promise<VocDigest> {
   }
   return {
     week: { start: week.start, end },
-    judgedToday: dayIn(scope.tz, now) === plusDays(week.start, 7),
     spikes: c.spikes.map((s) => ({ key: s.key, name: name(s), team: VOC_TEAM_LABEL[s.team], state: s.state, rate: s.rate, baseRate: s.baseRate, ratio: s.ratio, count: s.count, base: s.base, href: spikeHref(s, week.start, items) })),
     structure: structure.filter((r) => r.changed && r.categoryId !== other?.id && r.baseShare !== null).map((r) => ({ name: categories.get(r.categoryId) ?? "已删除的类别", from: r.baseShare!, to: r.share })),
     other: otherRow ? { share: otherRow.share, baseShare: otherRow.baseShare } : null,

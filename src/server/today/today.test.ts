@@ -1,5 +1,5 @@
 // 今日看板（DESIGN API-DASH-008）与考核目标线（API-DASH-009）：提交校验、员工无权、最后保存生效并写审计（EVT:assessment_target_updated）、
-// 三种角色的统计范围、员工待处理队列按剩余时间排序、样本不足时比率为 null。
+// 三种角色的统计范围、待办与团队、样本不足时比率为 null。
 // 需要数据库的部分在 DATABASE_URL 未设置时跳过（set -a && . ./.env && set +a && pnpm exec vitest run src/server/today）；造的商户、账号在 afterAll 删除。
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -248,7 +248,7 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     const [a, l, g] = await Promise.all([today(admin), today(lead), today(agent)]);
     const segments = (r: typeof a) => r.metrics.find((m) => m.key === "segments")?.value;
 
-    expect(a).toMatchObject({ role: "admin", shopCount: 2, scopeLabel: "全部 2 家店", pendingQueue: null, assessmentProgress: null });
+    expect(a).toMatchObject({ role: "admin", shopCount: 2, scopeLabel: "全部 2 家店", assessmentProgress: null });
     expect(a.shops.map((s) => [s.name, s.segments])).toEqual([
       ["Today Shopee MY", 4],
       ["Today TikTok MY", 3],
@@ -257,7 +257,7 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     expect(a.aiSummary.aiResolved).toBe(4);
     expect(a.assessmentTargets).toHaveLength(4);
 
-    expect(l).toMatchObject({ role: "lead", shopCount: 1, scopeLabel: "负责 1 家店", pendingQueue: null, assessmentProgress: null });
+    expect(l).toMatchObject({ role: "lead", shopCount: 1, scopeLabel: "负责 1 家店", assessmentProgress: null });
     expect(l.shops.map((s) => [s.name, s.segments])).toEqual([["Today Shopee MY", 4]]);
     expect(segments(l)).toBe(4);
     expect(l.aiSummary.aiResolved).toBe(1);
@@ -275,15 +275,11 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     ]);
   });
 
-  it("员工待处理队列：只列本人名下等回复的会话，按剩余时间从少到多，从最早一条未回买家消息起算 12 小时", async () => {
+  it("等我回复：只算本人名下等回复的会话，最急一条从最早一条未回买家消息起算 12 小时", async () => {
     const g = await today(agent);
-    const q = g.pendingQueue ?? [];
-    expect(q.map((x) => x.conversationId)).toEqual([queue.q700, queue.q360, queue.q45]);
-    expect(q.map((x) => x.remainingSec)).toEqual([...q.map((x) => x.remainingSec)].sort((x, y) => x - y));
-    expect(Math.abs(q[0].remainingSec - 20 * 60)).toBeLessThan(30);
-    expect(Date.parse(q[0].deadlineAt) - Date.parse(q[0].oldestUnrepliedAt)).toBe(12 * 3600_000);
-    expect(q.map((x) => x.hasDraft)).toEqual([false, true, false]);
-    expect(g.todos.find((t) => t.key === "my_waiting")).toMatchObject({ count: 3, href: "/wb?view=mine" });
+    const mine = g.todos.find((t) => t.key === "my_waiting");
+    expect(mine).toMatchObject({ count: 3, href: "/wb?view=mine" });
+    expect(mine?.detail).toMatch(/最急一条还剩 (19|20) 分/);
     expect(g.todos.find((t) => t.key === "my_drafts")?.count).toBe(1);
   });
 
@@ -295,12 +291,35 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
     expect([g.quality?.kind, l.quality?.kind, a.quality?.kind]).toEqual(["mine", "team", "team"]);
   });
 
-  it("团队现在只给组长：负责店铺的成员按手上等回复的会话排，算出快超时的", async () => {
+  it("团队只给组长：负责店铺的成员按手上等回复的会话排，算出快超时的；本月带考核进度，组长本人不考核", async () => {
     const [a, l, g] = await Promise.all([today(admin), today(lead), today(agent)]);
     expect([a.people, g.people]).toEqual([null, null]);
     expect(l.people?.[0]).toMatchObject({ membershipId: agent.membership.id, waiting: 3, late: 0, soon: 1, segments: 2 });
     expect(l.people?.map((p) => p.waiting)).toEqual([...(l.people ?? [])].map((p) => p.waiting).sort((x, y) => y - x));
     expect(l.people?.some((p) => p.membershipId === admin.membership.id)).toBe(false);
+    // 员工只负责 Shopee 店，本月就是今天这 2 段；与员工自己看到的考核进度一致
+    expect(l.people?.[0].month).toMatchObject({ segments: 2, replied12h: { num: 2, den: 2, rate: null }, quality: { pass: 0, total: 0 } });
+    expect(l.people?.[0].month.assessment).toEqual(g.assessmentProgress);
+    expect(l.people?.find((p) => p.membershipId === lead.membership.id)?.month.assessment).toBeNull();
+  });
+
+  it("知识库只给组长、AI 帮我只给员工：缺口按负责店铺里 AI 没把握转人工的段归类", async () => {
+    const [conv] = await db().select({ id: schema.conversation.id }).from(schema.conversation).where(eq(schema.conversation.id, queue.q45));
+    const [seg] = await db()
+      .insert(schema.segment)
+      .values({ merchantId, conversationId: conv.id, stage: "presale", startedAt: new Date(Date.now() - MIN), openMode: "auto", aiReplied: true, handedOff: true, firstClaimedBy: agent.membership.id })
+      .returning();
+    await db().update(schema.conversation).set({ currentSegmentId: seg.id, handoffReason: "low_confidence" }).where(eq(schema.conversation.id, conv.id));
+    try {
+      const [a, l, g] = await Promise.all([today(admin), today(lead), today(agent)]);
+      expect([a.knowledge, g.knowledge, a.aiHelp, l.aiHelp]).toEqual([null, null, null, null]);
+      expect(l.knowledge).toEqual({ qaPublished: 0, cardsPublished: 0, added: 0, pending: 0, gaps: { segments: 1, items: [{ key: "none", label: "还没归类", count: 1 }] } });
+      expect(l.aiSummary.handoffTop).toEqual([expect.objectContaining({ reason: "low_confidence", count: 1 })]);
+      expect(g.aiHelp).toEqual({ draftsSent: 0, draftsEditedSent: 0, aiFirst: 1, learned: 0, asked: 0 });
+    } finally {
+      await db().update(schema.conversation).set({ currentSegmentId: null, handoffReason: null }).where(eq(schema.conversation.id, conv.id));
+      await db().delete(schema.segment).where(eq(schema.segment.id, seg.id));
+    }
   });
 
   it("平台指标：回复率低于目标、店铺表现没达标的店计入管理员待办，没有目标或没有值的不算", async () => {

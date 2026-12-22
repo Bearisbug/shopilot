@@ -1,18 +1,17 @@
 "use client";
 
-// 今日看板的待处理队列、店铺面板与「AI 做了什么」：只接 API-DASH-008 的响应渲染。
-import { CircleAlertIcon, InboxIcon, StoreIcon, TriangleAlertIcon } from "lucide-react";
+// 今日看板的店铺面板、AI 与知识库几块：只接 API-DASH-008 的响应渲染。
+import { CircleAlertIcon, StoreIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
-import { SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiSummary, type TodayQueueItem, type TodayResponse, type TodayShop } from "@/contracts/today";
-import { duration, inTz } from "@/lib/format";
+import { SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiHelp, type TodayAiSummary, type TodayKnowledge, type TodayMetricKey, type TodayResponse, type TodayShop } from "@/contracts/today";
+import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { BLOCK_FRAME, Block, Insufficient, STACK_BELOW_SM, SectionHeading, UnitValue, Vacant, stackLabels } from "../dashboard/board-parts";
+import { BLOCK_FRAME, Block, Insufficient, SectionHeading, UnitValue, Vacant } from "../dashboard/board-parts";
 import { num, pct, replyTime } from "../dashboard/dashboard-lib";
 
 /** 比率；样本不足时写「数据不足」，不写 0% 或 100% */
@@ -34,73 +33,6 @@ export function Figure({ label, value, note, hint, size = "lg" }: { label: strin
       <dd className={cn("font-semibold tracking-tight tabular-nums", size === "xl" ? "mt-1 text-2xl leading-8" : "mt-0.5 text-lg leading-7")}>{typeof value === "string" ? <UnitValue text={value} /> : value}</dd>
       {note && <dd className="mt-0.5 text-xs leading-5 text-balance text-muted-foreground tabular-nums">{note}</dd>}
     </div>
-  );
-}
-
-// ---------- 员工待处理队列（FLOW-TODAY S3） ----------
-
-const QUEUE_COLS = ["剩余时间", "AI 草稿", "店铺"] as const;
-
-export function QueuePanel({ items, generatedAt, wbHref }: { items: TodayQueueItem[]; generatedAt: string; wbHref: string }) {
-  const at = new Date(generatedAt).getTime();
-  return (
-    <Block
-      title="待处理队列"
-      description="等你回复的会话，按截止时间排"
-      hint="截止时间是最早一条没回的买家消息之后 12 小时。"
-      actions={
-        <Link href={wbHref} className="focus-ring rounded-sm text-sm font-medium text-(--semantic-color-text-link)">
-          在工作台查看
-        </Link>
-      }
-    >
-      {items.length === 0 ? (
-        <Vacant icon={InboxIcon} title="没有等你回复的会话" description="你处理中的会话里买家发来新消息后，会按截止时间排在这里。" />
-      ) : (
-        <div className="@container -mx-2">
-          <Table className={STACK_BELOW_SM} style={stackLabels(QUEUE_COLS)}>
-            <TableCaption className="sr-only">待处理队列，按截止时间排序</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">买家</TableHead>
-                <TableHead scope="col">剩余时间 · 最久等待</TableHead>
-                <TableHead scope="col">AI 草稿</TableHead>
-                <TableHead scope="col">店铺</TableHead>
-                <TableHead scope="col" className="text-right">
-                  操作
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((q) => {
-                const late = q.remainingSec < 0;
-                return (
-                  <TableRow key={q.conversationId}>
-                    <TableCell className="max-w-56 font-medium whitespace-normal [overflow-wrap:anywhere]">{q.buyerName}</TableCell>
-                    <TableCell className="tabular-nums">
-                      <span className={cn("block text-balance", late && "font-medium text-destructive")}>{late ? `已超时 ${duration(-q.remainingSec)}` : `剩 ${duration(q.remainingSec)}`}</span>
-                      <span className="block text-xs text-balance text-muted-foreground">最久等待 {duration((at - new Date(q.oldestUnrepliedAt).getTime()) / 1000)}</span>
-                    </TableCell>
-                    <TableCell className={q.hasDraft ? undefined : "text-muted-foreground"}>{q.hasDraft ? "有草稿" : "无"}</TableCell>
-                    <TableCell className="max-w-64 whitespace-normal">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <PlatformBadge platform={q.platform} />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{q.shopName}</span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link href={q.href} aria-label={`去回复 ${q.buyerName}`} className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)">
-                        去回复
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </Block>
   );
 }
 
@@ -140,9 +72,9 @@ function PlatformRate({ r }: { r: TodayShop["platformRate"] }) {
 
 /**
  * 一家店一行，所有店排在同一张面板里，行间一条细线。够宽时店名在左、七项指标在右排成一行，上下几家店的同一项对在一列上；
- * 变窄时店名在上，指标三列或两列。
+ * 变窄时店名在上，指标三列或两列。没达标的店铺表现项只在下面没有「店铺表现」表时（员工）写在店名下。
  */
-function ShopRow({ s }: { s: TodayShop }) {
+function ShopRow({ s, showKpis }: { s: TodayShop; showKpis: boolean }) {
   return (
     <div className={SHOP_GRID}>
       <div className="min-w-0">
@@ -151,7 +83,7 @@ function ShopRow({ s }: { s: TodayShop }) {
           <ShopStatus s={s} />
         </div>
         <PlatformBadge platform={s.platform} market={s.market} className="mt-1" />
-        {s.kpisBelow.length > 0 && (
+        {showKpis && s.kpisBelow.length > 0 && (
           <p className="mt-1.5 flex items-start gap-1 text-xs leading-5 text-(--console-text-warning)">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
             没达到平台目标：{s.kpisBelow.join("、")}
@@ -177,7 +109,7 @@ export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: 
     <section aria-labelledby="today-shops" className="flex flex-col gap-3">
       <SectionHeading
         id="today-shops"
-        title="店铺"
+        title={d.role === "agent" ? "店铺" : "店铺接待"}
         description={`今天 0 点到现在，${d.scopeLabel}`}
         hint={`人工首响平均写「—」表示今天还没有人工首响；12 小时回复率的样本满 ${MIN_SAMPLE} 才计算，不满时写「数据不足」。平台回复率由平台计算：Shopee 是当期值，TikTok 是近 7 天。`}
       />
@@ -210,7 +142,7 @@ export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: 
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-(--semantic-layout-hairline)">
               {d.shops.map((s) => (
                 <li key={s.shopId} className="bg-(--aui-surface) py-4 last:pb-0 @max-4xl:first:pt-0 @4xl:py-3">
-                  <ShopRow s={s} />
+                  <ShopRow s={s} showKpis={d.role === "agent"} />
                 </li>
               ))}
             </ul>
@@ -341,19 +273,47 @@ function RecentActions({ items, tz, className }: { items: TodayAiAction[]; tz: s
   );
 }
 
+/** 员工「AI 帮我」：四件事各一个数，起草那项带怎么发出去的 */
+export function AiHelpPanel({ a }: { a: TodayAiHelp }) {
+  return (
+    <Block title="AI 帮我" description="本月 AI 替你做的事" className="@container">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @3xl:grid-cols-4">
+        <Figure size="xl" label="替你起草" value={`${num(a.draftsSent + a.draftsEditedSent)} 条`} note={`原样发出 ${num(a.draftsSent)} · 改后发出 ${num(a.draftsEditedSent)}`} hint="你发出去的 AI 草稿，没用的不算。" />
+        <Figure size="xl" label="先替你接待" value={`${num(a.aiFirst)} 段`} hint="你认领的会话里，AI 已经先回复过买家的。" />
+        <Figure size="xl" label="从你这里学会" value={`${num(a.learned)} 条`} hint="你提交或确认后发布的经验，之后 AI 遇到同类问题会用。" />
+        <Figure size="xl" label="回答你的提问" value={`${num(a.asked)} 次`} hint="你向悬浮助手提问的次数。" />
+      </dl>
+    </Block>
+  );
+}
+
+/** 组长「知识库」：有多少、新增多少、还差什么 */
+export function KnowledgePanel({ k }: { k: TodayKnowledge }) {
+  return (
+    <Block
+      title="知识库"
+      description="问答与经验卡全商户共用"
+      actions={
+        <Button asChild variant="outline" size="sm">
+          <Link href="/reception/knowledge?tab=review">去审核</Link>
+        </Button>
+      }
+    >
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
+        <Figure size="xl" label="已发布问答" value={`${num(k.qaPublished)} 条`} />
+        <Figure size="xl" label="已发布经验卡" value={`${num(k.cardsPublished)} 张`} />
+        <Figure size="xl" label="近 7 天新增" value={`${num(k.added)} 条`} />
+        <Figure size="xl" label="待审核" value={`${num(k.pending)} 条`} />
+      </dl>
+      <h3 className="mt-5 text-sm leading-6 font-semibold">AI 还答不上来的</h3>
+      <p className="text-xs leading-5 text-pretty text-muted-foreground">近 7 天 AI 没把握、转给人工的 {num(k.gaps.segments)} 段，按买家问题归类</p>
+      {k.gaps.items.length > 0 && <Bars unit="段" items={k.gaps.items} />}
+    </Block>
+  );
+}
+
 export function AiPanel({ d, tz }: { d: TodayResponse; tz: string }) {
   const a = d.aiSummary;
-  if (d.role === "agent") {
-    return (
-      <Block title="AI 帮我" description="本月你发出的 AI 辅助草稿" className="@container">
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-3">
-          <Figure size="xl" label="发出的 AI 草稿" value={`${num(a.draftsSent + a.draftsEditedSent)} 张`} />
-          <Figure size="xl" label="原样发送" value={`${num(a.draftsSent)} 张`} />
-          <Figure size="xl" label="改后发送" value={`${num(a.draftsEditedSent)} 张`} />
-        </dl>
-      </Block>
-    );
-  }
   const v = a.monthValue;
   if (v) {
     return (
@@ -370,18 +330,29 @@ export function AiPanel({ d, tz }: { d: TodayResponse; tz: string }) {
       </Block>
     );
   }
+  /** 近 7 天的同一比率，放在今天的数下面作对照 */
+  const week = (key: TodayMetricKey, name = "") => {
+    const m = d.metrics.find((x) => x.key === key);
+    return m?.value == null ? "近 7 天数据不足" : `近 7 天${name} ${Math.round(m.value * 100)}%`;
+  };
   return (
-    <Block title="AI 做了什么" description="今天 0 点到现在" className="@container">
+    <Block title="AI 情况" description="今天 0 点到现在，对照近 7 天" className="@container">
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-4 @2xl:grid-cols-4">
           <Figure
             size="xl"
             label="AI 接待占比"
             value={<RatioValue r={a.aiShare} />}
-            note={a.aiShare.rate === null ? sampleNote(a.aiShare.den, false) : `AI 接待 ${num(a.aiShare.num)} / 全部 ${num(a.aiShare.den)} 段`}
+            note={
+              <>
+                {a.aiShare.rate === null ? sampleNote(a.aiShare.den, false) : `${num(a.aiShare.num)} / ${num(a.aiShare.den)} 段`}
+                <br />
+                {week("ai_share")}
+              </>
+            }
           />
-          <Figure size="xl" label="AI 独立解决" value={`${num(a.aiResolved)} 段`} />
-          <Figure size="xl" label="转人工" value={`${num(a.handedOff)} 段`} />
+          <Figure size="xl" label="AI 独立解决" value={`${num(a.aiResolved)} 段`} note={week("ai_resolution_rate", "解决率")} />
+          <Figure size="xl" label="转人工" value={`${num(a.handedOff)} 段`} note={week("handoff_rate", "转人工率")} />
           <Figure size="xl" label="Agent 完成任务" value={`${num(a.agentRuns)} 个`} />
         </dl>
         <HandoffTop admin={false} title="转人工原因前三" empty="今天还没有转人工的会话段。" items={a.handoffTop} className="@4xl:border-s @4xl:border-border @4xl:ps-8" />

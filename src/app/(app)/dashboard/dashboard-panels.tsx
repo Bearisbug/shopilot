@@ -284,7 +284,7 @@ function MetricStatus({ m }: { m: DashboardPlatformMetric }) {
 
 const PLATFORM_COLS = { shopee: ["回复率", "目标", "状态"], tiktok: ["回复率", "响应", "满意", "会话", "转化", "客服成交"] } as const;
 
-export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platform: "shopee" | "tiktok"; tz: string }) {
+export function PlatformPanel({ d, platform, tz, title }: { d: Pick<DashboardResponse, "platformMetrics">; platform: "shopee" | "tiktok"; tz: string; title?: string }) {
   const rows = d.platformMetrics.filter((m) => m.platform === platform);
   const basis = rows.find((r) => r.basis)?.basis;
   const times = rows.map((r) => r.metricsAt).filter((t): t is string => !!t);
@@ -293,7 +293,7 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
   const cols: readonly string[] = shopee ? PLATFORM_COLS.shopee : PLATFORM_COLS.tiktok;
   return (
     <Block
-      title={shopee ? "Shopee · 平台口径" : "TikTok Shop · 平台口径"}
+      title={title ?? (shopee ? "Shopee · 平台口径" : "TikTok Shop · 平台口径")}
       description={rows.length > 0 ? (latest ? `更新于 ${inTz(latest, tz)}，每小时刷新` : "还没有取到平台数据，每小时刷新") : undefined}
       hint={shopee ? `回复率取${basis ?? "账户健康当期值，不随周期变化"}；目标由平台按店给出。` : `回复率 = ${basis ?? "24 小时内首次响应的会话占比"}。转化率是平台算的潜在买家里成交的占比；客服成交是买家在客服回复后 7 天内下单的成交额。`}
     >
@@ -346,7 +346,7 @@ export function PlatformPanel({ d, platform, tz }: { d: DashboardResponse; platf
 const KPI_COLS_SHOPEE = SHOPEE_KPIS.map((k) => k.label);
 
 /** Shopee 店铺表现：同一次账户健康返回里的店铺评分、迟发率等，每格当期值 + 平台目标，没达标的标警示色 */
-export function ShopeeKpiPanel({ d }: { d: DashboardResponse }) {
+export function ShopeeKpiPanel({ d }: { d: Pick<DashboardResponse, "platformMetrics"> }) {
   const rows = d.platformMetrics.filter((m) => m.platform === "shopee");
   if (rows.length === 0) return null;
   const fetched = rows.some((m) => Object.keys(m.kpis ?? {}).length > 0);
@@ -355,7 +355,7 @@ export function ShopeeKpiPanel({ d }: { d: DashboardResponse }) {
     <Block
       title="Shopee · 店铺表现"
       description={!fetched ? "还没有取到店铺表现，每小时刷新" : failed > 0 ? `${failed} 项低于平台目标` : "没有低于平台目标的项"}
-      hint="取自 Shopee 账户健康的当期值，与上方回复率同一次同步；目标由平台按店给出，低于目标的标警示色。严重违规商品是禁售、仿冒侵权、垃圾商品的件数。"
+      hint="取自 Shopee 账户健康的当期值，与平台回复率同一次同步；目标由平台按店给出，低于目标的标警示色。严重违规商品是禁售、仿冒侵权、垃圾商品的件数。"
     >
       <div className="@container -mx-2">
         <Table className={STACK_BELOW_LG} style={stackLabels(KPI_COLS_SHOPEE)}>

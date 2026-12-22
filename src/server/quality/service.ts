@@ -419,6 +419,16 @@ type Counts = { [K in keyof typeof COUNTS]: number };
 const rate = (correct: number, incorrect: number) => (correct + incorrect > 0 ? correct / (correct + incorrect) : null);
 const weekKey = (col: typeof S.day | typeof H.day | typeof J.day) => sql<string>`to_char(date_trunc('week', ${col}::timestamp), 'YYYY-MM-DD')`;
 
+/** 一段日子里每个成员随机抽样的答对、答错段数（复核过、有依据能判的） */
+export async function memberCorrect(ctx: MemberContext, from: string, to: string) {
+  requireReviewer(ctx);
+  return db()
+    .select({ memberId: S.memberId, correct: COUNTS.correct, incorrect: COUNTS.incorrect })
+    .from(S)
+    .where(and(scopeWhere(ctx), eq(S.subject, "member"), gte(S.day, from), lte(S.day, to)))
+    .groupBy(S.memberId);
+}
+
 export async function qualityOverview(ctx: MemberContext, week?: string): Promise<QualityOverview> {
   requireReviewer(ctx);
   const tz = ctx.merchant.timezone;

@@ -219,23 +219,38 @@ export async function replied12hStats(ctx: MemberContext, b: Span, extra?: SQL) 
   return { total, byDay, byShop, byPerson };
 }
 
-/** 转人工的 AI 接待段按原因：取段内最后一次 EVT:handoff 的 reason；没有事件时取会话当前的 handoff_reason（仅当前段） */
-export async function handoffReasons(ctx: MemberContext, b: Span) {
-  const res = await db().execute<{ reason: string | null; n: number }>(sql`
-    select coalesce(ev.reason, case when ${C.currentSegmentId} = ${G.id} then ${C.handoffReason} end) as reason, count(*)::int as n
-    from ${G}
-    join ${C} on ${C.id} = ${G.conversationId}
-    left join lateral (
-      select ${A.data}->>'reason' as reason from ${A}
+/** 转人工原因：段内最后一次 EVT:handoff 的 reason；没有事件时取会话当前的 handoff_reason（仅当前段） */
+const HANDOFF_REASON = sql<string | null>`coalesce((
+      select ${A.data}->>'reason' from ${A}
       where ${A.merchantId} = ${G.merchantId} and ${A.action} = 'handoff' and ${A.targetType} = 'conversation'
         and ${A.targetId} = ${C.id}::text and ${A.createdAt} >= ${G.startedAt}
         and (${G.endedAt} is null or ${A.createdAt} <= ${G.endedAt})
       order by ${A.createdAt} desc limit 1
-    ) ev on true
-    where ${segmentWhere(ctx, b)} and ${HANDED} and ${AI_RECEIVED}
-    group by 1
-    order by 2 desc, 1`);
-  return res.rows.map((r) => ({ reason: r.reason ?? "unknown", label: r.reason ? (HANDOFF_LABEL[r.reason] ?? `未知（${r.reason}）`) : "未记录原因", count: Number(r.n) }));
+    ), case when ${C.currentSegmentId} = ${G.id} then ${C.handoffReason} end)`;
+
+/** 转人工的 AI 接待段按原因 */
+export async function handoffReasons(ctx: MemberContext, b: Span) {
+  const rows = await db()
+    .select({ reason: HANDOFF_REASON, n: sql<number>`count(*)::int` })
+    .from(G)
+    .innerJoin(C, eq(C.id, G.conversationId))
+    .where(and(segmentWhere(ctx, b), HANDED, AI_RECEIVED))
+    .groupBy(sql`1`)
+    .orderBy(sql`2 desc, 1`);
+  return rows.map((r) => ({ reason: r.reason ?? "unknown", label: r.reason ? (HANDOFF_LABEL[r.reason] ?? `未知（${r.reason}）`) : "未记录原因", count: r.n }));
+}
+
+/** AI 因为没把握（置信度低于阈值）转人工的段，按买家问题类别从多到少；类别为 null 的是还没提取或类别已删 */
+export async function lowConfidenceIssues(ctx: MemberContext, b: Span) {
+  const I = schema.issueCategory;
+  return db()
+    .select({ categoryId: I.id, name: I.name, n: sql<number>`count(*)::int` })
+    .from(G)
+    .innerJoin(C, eq(C.id, G.conversationId))
+    .leftJoin(I, eq(I.id, G.issueCategoryId))
+    .where(and(segmentWhere(ctx, b), HANDED, AI_RECEIVED, sql`${HANDOFF_REASON} = 'low_confidence'`))
+    .groupBy(I.id, I.name)
+    .orderBy(sql`3 desc`);
 }
 
 /** 问题提取：两个视图下各类别的段数与按日趋势；提取后类别被删（外键置空）的段计入「其他」 */
@@ -449,7 +464,7 @@ export async function ticketStats(ctx: MemberContext, b: Span) {
   return { snap, res, byType, daily };
 }
 
-async function people(ctx: MemberContext, b: Bounds, replies: Awaited<ReturnType<typeof firstReplyStats>>, r12: Awaited<ReturnType<typeof replied12hStats>>): Promise<DashboardPerson[]> {
+export async function people(ctx: MemberContext, b: Bounds, replies: Awaited<ReturnType<typeof firstReplyStats>>, r12: Awaited<ReturnType<typeof replied12hStats>>): Promise<DashboardPerson[]> {
   const segs = await db()
     .select({ id: G.firstClaimedBy, segments: sql<number>`count(*)::int` })
     .from(G)
@@ -499,7 +514,7 @@ export function platformPeriodOf(b: Pick<Bounds, "preset" | "days">): ShopPeriod
   return b.days.length <= 7 ? "7d" : "30d";
 }
 
-async function platformMetrics(ctx: MemberContext, period: ShopPeriod): Promise<DashboardPlatformMetric[]> {
+export async function platformMetrics(ctx: MemberContext, period: ShopPeriod): Promise<DashboardPlatformMetric[]> {
   const shops = await db()
     .select({ id: schema.shop.id, name: schema.shop.name, platform: schema.shop.platform, market: schema.shop.market, metrics: schema.shop.metrics, metricsAt: schema.shop.metricsAt })
     .from(schema.shop)

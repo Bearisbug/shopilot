@@ -1,15 +1,16 @@
 "use client";
 
-// PAGE-TODAY（/today）：页头 → 待办一排 → 主块与简报并排（员工是待处理队列，组长是团队现在，管理员是 AI 成效）→ 各角色其余的块（REQ-DASH-004、API-DASH-008）。
+// PAGE-TODAY（/today）：页头 → 待办一排 → 各角色的块（REQ-DASH-004、API-DASH-008）。员工看本人的指标与考核、AI 帮了什么、店铺；
+// 组长按店铺接待、店铺表现、团队、AI 与知识库、质检与买家之声排；管理员先看 AI 成效再看店铺。
 // 只看今天与本月：打开页面时取一次，不轮询，切回标签页也不重取（FLOW-TODAY S1）。
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { zhCN } from "date-fns/locale";
-import { AudioLinesIcon, BookOpenCheckIcon, ClipboardCheckIcon, ClockIcon, GaugeIcon, InboxIcon, MessageCircleIcon, PackageSearchIcon, PencilLineIcon, StoreIcon, TargetIcon, TicketIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
+import { AudioLinesIcon, BookOpenCheckIcon, ClipboardCheckIcon, ClockIcon, GaugeIcon, InboxIcon, MessageCircleIcon, PackageSearchIcon, PencilLineIcon, StoreIcon, TargetIcon, TicketIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import type { Me } from "@/contracts/auth";
-import type { TodayBriefLine, TodayResponse, TodayTodo, TodayTodoKey } from "@/contracts/today";
+import type { TodayResponse, TodayTodo, TodayTodoKey } from "@/contracts/today";
 import { ErrorState, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,8 +23,9 @@ import { BLOCK_FRAME, Block, HueIcon } from "../dashboard/board-parts";
 import { num } from "../dashboard/dashboard-lib";
 import { AssessmentTargetsDialog } from "./targets-dialog";
 import { MetricsPanel } from "./today-metrics";
-import { AiPanel, QueuePanel, ShopsSection } from "./today-panels";
-import { PeopleNowPanel, QualityPanel } from "./today-team";
+import { ShopeeKpiPanel, PlatformPanel } from "../dashboard/dashboard-panels";
+import { AiHelpPanel, AiPanel, KnowledgePanel, ShopsSection } from "./today-panels";
+import { QualityPanel, TeamPanel } from "./today-team";
 import { VocChangePanel } from "./today-voc";
 
 const MAIN_SIDE = "grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]";
@@ -64,28 +66,30 @@ export function TodayClient({ me }: { me: Me }) {
       ) : (
         <div className={cn("flex flex-col gap-4", today.isFetching && "opacity-70")} aria-busy={today.isFetching}>
           <TodosPanel todos={d.todos} />
-          <div className={MAIN_SIDE}>
-            {d.pendingQueue ? <QueuePanel items={d.pendingQueue} generatedAt={d.generatedAt} wbHref="/wb?view=mine" /> : d.people ? <PeopleNowPanel people={d.people} /> : <AiPanel d={d} tz={tz} />}
-            <BriefPanel lines={d.briefing} />
-          </div>
           {d.role === "agent" ? (
             <>
               <MetricsPanel key={d.role} d={d} />
-              <div className={HALVES}>
-                {d.quality && <QualityPanel q={d.quality} />}
-                <AiPanel d={d} tz={tz} />
-              </div>
+              {d.aiHelp && <AiHelpPanel a={d.aiHelp} />}
               <ShopsSection d={d} canConnect={false} />
             </>
           ) : (
             <>
+              {d.role === "admin" && <AiPanel d={d} tz={tz} />}
               <ShopsSection d={d} canConnect={me.active.permissions.includes("shops.manage")} />
+              <ShopeeKpiPanel d={d} />
+              {d.platformMetrics.some((m) => m.platform === "tiktok") && <PlatformPanel d={d} platform="tiktok" tz={tz} title="TikTok Shop · 店铺表现" />}
+              {d.people && <TeamPanel people={d.people} />}
+              {d.role === "lead" && (
+                <div className={MAIN_SIDE}>
+                  <AiPanel d={d} tz={tz} />
+                  {d.knowledge && <KnowledgePanel k={d.knowledge} />}
+                </div>
+              )}
               <div className={HALVES}>
-                {d.quality && <QualityPanel q={d.quality} />}
+                {d.quality?.kind === "team" && <QualityPanel q={d.quality} />}
                 {d.voc && <VocChangePanel voc={d.voc} />}
               </div>
-              <MetricsPanel key={d.role} d={d} />
-              {d.role === "lead" && <AiPanel d={d} tz={tz} />}
+              {d.role === "admin" && <MetricsPanel key={d.role} d={d} />}
             </>
           )}
         </div>
@@ -140,37 +144,7 @@ function TodosPanel({ todos }: { todos: TodayTodo[] }) {
   );
 }
 
-/** 简报一句：parts 依次拼接，strong 加粗，tone 标色（warning 带三角图标；字用加深的警告前景，图标留浅彩） */
-function BriefText({ line }: { line: TodayBriefLine }) {
-  return line.map((p, i) => {
-    const tone = p.tone === "error" ? "text-destructive" : p.tone === "warning" ? "text-(--console-text-warning)" : undefined;
-    const content = (
-      <>
-        {p.tone === "warning" && <TriangleAlertIcon className="me-0.5 inline size-3.5 align-[-0.125em] text-(--semantic-color-feedback-warning)" aria-hidden />}
-        {p.text}
-      </>
-    );
-    if (p.strong) return <strong key={i} className={cn("font-semibold", tone)}>{content}</strong>;
-    if (tone) return <span key={i} className={tone}>{content}</span>;
-    return <Fragment key={i}>{p.text}</Fragment>;
-  });
-}
-
-function BriefPanel({ lines }: { lines: TodayBriefLine[] }) {
-  return (
-    <Block title="简报">
-      <ol className="flex list-decimal flex-col gap-2.5 ps-5 text-sm leading-6 marker:text-muted-foreground marker:tabular-nums">
-        {lines.map((line, i) => (
-          <li key={i} className="ps-1 text-pretty [overflow-wrap:anywhere]">
-            <BriefText line={line} />
-          </li>
-        ))}
-      </ol>
-    </Block>
-  );
-}
-
-/** 加载态按真实版面占位（IA-006）：待办一排、主块与简报并排、下面一块 */
+/** 加载态按真实版面占位（IA-006）：待办一排、下面两块 */
 function TodaySkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="今日看板加载中">
@@ -182,15 +156,11 @@ function TodaySkeleton() {
           ))}
         </div>
       </div>
-      <div className={MAIN_SIDE}>
-        {[0, 1].map((i) => (
-          <div key={i} className={cn(BLOCK_FRAME, "flex flex-col gap-3")}>
-            <Skeleton className="h-6 w-24" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-4/5" />
-          </div>
-        ))}
+      <div className={cn(BLOCK_FRAME, "flex flex-col gap-3")}>
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-4/5" />
       </div>
       <div className={cn(BLOCK_FRAME, "flex flex-col gap-4")}>
         <Skeleton className="h-6 w-28" />
