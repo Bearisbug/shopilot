@@ -9,9 +9,9 @@ import { AiError, chat, parseJson, type ChatMessage } from "@/server/ai/client";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { conflict, notFound, Problem } from "@/server/http/problem";
-import { recordAiUsage } from "./ai-usage";
+import { addAiTokens, reserveAiCall } from "./ai-usage";
 import { completeWeeks } from "./calc";
-import { datesRange, dayIn, plusDays } from "./date-period";
+import { datesRange, plusDays } from "./date-period";
 import { vocScope, type VocScope } from "./service";
 
 const Y = schema.vocSceneSay;
@@ -79,15 +79,19 @@ const SYSTEM = [
 async function compose(f: SayFacts, merchant: { id: string; tz: string }, now: Date): Promise<{ text: VocSayText; source: "ai" | "rule"; model: string | null }> {
   let messages: ChatMessage[] = [{ role: "system", content: SYSTEM }, { role: "user", content: JSON.stringify(f) }];
   for (let i = 0; i < 2; i++) {
+    // 每次调模型前占一次当天的次数，重写那次也占；第一次就占不到说明今天用完了，重写占不到就按规则起草
+    if (!(await reserveAiCall(merchant.id, merchant.tz, "say", VOC_SAY_PER_DAY, now))) {
+      if (i > 0) break;
+      throw new Problem("rate-limited", { detail: "今天起草的次数用完了，明天再来，或点「改一下」自己写。", code: "voc_say_limit" });
+    }
     try {
       const r = await chat("voc_say", messages, { json: true, maxTokens: 600 });
-      await recordAiUsage(merchant.id, merchant.tz, "say", r.usage, now);
+      await addAiTokens(merchant.id, merchant.tz, "say", r.usage, now);
       const c = checkSay(parseJson(r.content), f);
       if (c.ok) return { text: c.value, source: "ai", model: r.model };
       messages = [...messages.slice(0, 2), { role: "assistant", content: r.content }, { role: "user", content: `不合格：${c.errors.slice(0, 5).join("；")}。按同样的 JSON 格式重写。` }];
     } catch (e) {
       if (!(e instanceof AiError)) throw e;
-      if (e.kind !== "invalid_json") await recordAiUsage(merchant.id, merchant.tz, "say", null, now);
       break;
     }
   }
@@ -127,12 +131,9 @@ async function save(ctx: MemberContext, scene: VocSceneCode, set: VocSayText & {
   return one(ctx.merchant.id, scene);
 }
 
-/** API-VOC-043：让 AI 起草；每个商户每天最多 VOC_SAY_PER_DAY 次 */
+/** API-VOC-043：让 AI 起草；每个商户每天最多调 VOC_SAY_PER_DAY 次模型 */
 export async function draftSay(ctx: MemberContext, scene: VocSceneCode, now = new Date()): Promise<VocSceneSay> {
   const scope = vocScope(ctx);
-  const U = schema.vocAiUsage;
-  const [used] = await db().select({ calls: U.calls }).from(U).where(and(eq(U.merchantId, scope.merchantId), eq(U.day, dayIn(scope.tz, now)), eq(U.kind, "say")));
-  if ((used?.calls ?? 0) >= VOC_SAY_PER_DAY) throw new Problem("rate-limited", { detail: "今天起草的次数用完了，明天再来，或点「改一下」自己写。", code: "voc_say_limit" });
   const { text, source, model } = await compose(await sayFacts(scope, scene, now), { id: scope.merchantId, tz: scope.tz }, now);
   return save(ctx, scene, { ...text, source, model });
 }
