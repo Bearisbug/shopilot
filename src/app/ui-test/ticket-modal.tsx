@@ -8,6 +8,7 @@ import { Tag } from "@/components/ds/display";
 import { Modal, ModalContent, ModalHeader, ModalSection } from "@/components/ds/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import feishu from "./feishu.png";
 import { PLATFORM_LABEL, TICKET_DETAIL as D, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, type Ticket } from "./mock";
 
 /** 工单详情：点列表里的一行打开。ticket 为空时关着 */
@@ -30,7 +31,7 @@ function TicketDetail({ ticket: t }: { ticket: Ticket }) {
       <ModalHeader title={`${t.id} · ${t.type}`} description={`${t.buyer} · ${PLATFORM_LABEL[t.platform]} TH · obsbot-TH · 订单 ${t.order}`}>
         <button type="button" className="focus-ring mt-5.5 rounded-md text-right font-medium text-primary max-sm:mt-0 max-sm:mb-4 max-sm:text-left">
           <span className="flex items-center gap-1.5 text-xl/8 max-sm:text-base sm:justify-end">
-            <img src="/brand/feishu.png" alt="" width={48} height={48} className="size-6" />
+            <img src={feishu.src} alt="" width={feishu.width} height={feishu.height} className="size-6" />
             发送到飞书
           </span>
           <span className="block text-sm/6">{t.order}</span>
