@@ -1,0 +1,316 @@
+GET after-sales/[id] 所有者可 管理员可 组长可 员工可
+POST after-sales/[id]/cancellation-decision 所有者可 管理员可 组长可 员工可
+GET after-sales/[id]/reject-reasons 所有者可 管理员可 组长可 员工可
+POST after-sales/[id]/return-decision 所有者可 管理员可 组长可 员工可
+GET assessment-targets 所有者可 管理员可 组长可 员工拒
+PUT assessment-targets 所有者可 管理员可 组长可 员工拒
+POST assist-requests 所有者可 管理员可 组长拒 员工拒
+POST assistant/attachments 所有者可 管理员可 组长可 员工可
+GET assistant/attachments/[id] 所有者可 管理员可 组长可 员工可
+DELETE assistant/attachments/[id] 所有者可 管理员可 组长可 员工可
+POST assistant/chat 所有者可 管理员可 组长可 员工可
+GET assistant/chats 所有者可 管理员可 组长可 员工可
+GET assistant/chats/[id] 所有者可 管理员可 组长可 员工可
+DELETE assistant/chats/[id] 所有者可 管理员可 组长可 员工可
+POST assistant/messages/[id]/feedback 所有者可 管理员可 组长可 员工可
+POST assistant/messages/[id]/stop 所有者可 管理员可 组长可 员工可
+GET audit-logs 所有者可 管理员可 组长拒 员工拒
+GET billing 所有者可 管理员可 组长拒 员工拒
+PUT billing/alerts 所有者可 管理员可 组长拒 员工拒
+PUT billing/invoice-info 所有者可 管理员可 组长拒 员工拒
+PUT billing/overage 所有者可 管理员可 组长拒 员工拒
+PUT billing/payment 所有者可 管理员拒 组长拒 员工拒
+POST billing/plan 所有者可 管理员拒 组长拒 员工拒
+GET billing/plans 所有者可 管理员可 组长拒 员工拒
+POST billing/sales-leads 所有者可 管理员可 组长拒 员工拒
+POST billing/topups 所有者可 管理员可 组长拒 员工拒
+POST connect/[platform]/complete 所有者可 管理员可 组长拒 员工拒
+GET connect/[platform]/probe 所有者可 管理员可 组长拒 员工拒
+GET connect/drafts/[platform] 所有者可 管理员可 组长拒 员工拒
+PUT connect/drafts/[platform] 所有者可 管理员可 组长拒 员工拒
+GET conversations 所有者可 管理员可 组长可 员工可
+GET conversations/[id] 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/assign 所有者可 管理员可 组长可 员工可
+GET conversations/[id]/buyer 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/claim 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/close 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/drafts/[draftId]/ignore 所有者可 管理员可 组长可 员工可
+GET conversations/[id]/learning 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/learning 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/messages 所有者可 管理员可 组长可 员工可
+GET conversations/[id]/messages/[messageId]/media 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/messages/[messageId]/retry 所有者可 管理员可 组长可 员工可
+GET conversations/[id]/messages/search 所有者可 管理员可 组长可 员工可
+GET conversations/[id]/products 所有者可 管理员可 组长可 员工可
+PATCH conversations/[id]/segment 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/translations 所有者可 管理员可 组长可 员工可
+POST conversations/[id]/unclaim 所有者可 管理员可 组长可 员工可
+GET dashboard 所有者可 管理员可 组长可 员工拒
+GET dashboard/draft-reviews 所有者可 管理员可 组长可 员工拒
+GET dashboard/issues 所有者可 管理员可 组长可 员工拒
+GET data-policy 所有者可 管理员可 组长拒 员工拒
+PUT data-policy 所有者可 管理员可 组长拒 员工拒
+POST data/erasures 所有者可 管理员可 组长拒 员工拒
+GET data/exports 所有者可 管理员可 组长拒 员工拒
+POST data/exports 所有者可 管理员可 组长拒 员工拒
+POST feature-catalog 所有者可 管理员可 组长拒 员工拒
+PATCH feature-catalog/[id] 所有者可 管理员可 组长拒 员工拒
+DELETE feature-catalog/[id] 所有者可 管理员可 组长拒 员工拒
+GET feishu 所有者可 管理员可 组长拒 员工拒
+PUT feishu 所有者可 管理员可 组长拒 员工拒
+PATCH feishu 所有者可 管理员可 组长拒 员工拒
+DELETE feishu 所有者可 管理员可 组长拒 员工拒
+GET feishu/chats 所有者可 管理员可 组长拒 员工拒
+POST feishu/targets 所有者可 管理员可 组长拒 员工拒
+DELETE feishu/targets/[id] 所有者可 管理员可 组长拒 员工拒
+POST feishu/targets/[id]/test 所有者可 管理员可 组长拒 员工拒
+POST files 所有者可 管理员可 组长可 员工可
+GET files/[id] 所有者可 管理员可 组长可 员工可
+POST invitations 所有者可 管理员可 组长拒 员工拒
+POST invitations/[id]/resend 所有者可 管理员可 组长拒 员工拒
+POST invitations/[id]/revoke 所有者可 管理员可 组长拒 员工拒
+GET invoice-profile 所有者可 管理员可 组长拒 员工拒
+PUT invoice-profile 所有者可 管理员可 组长拒 员工拒
+POST invoice-profile/logo 所有者可 管理员可 组长拒 员工拒
+DELETE invoice-profile/logo 所有者可 管理员可 组长拒 员工拒
+PUT invoice-profile/shops/[shopId] 所有者可 管理员可 组长拒 员工拒
+DELETE invoice-profile/shops/[shopId] 所有者可 管理员可 组长拒 员工拒
+GET invoices 所有者可 管理员可 组长可 员工可
+POST invoices 所有者可 管理员可 组长可 员工可
+GET invoices/[id]/pdf 所有者可 管理员可 组长可 员工可
+POST invoices/[id]/resend-email 所有者可 管理员可 组长可 员工可
+POST invoices/extract 所有者可 管理员可 组长可 员工可
+GET invoices/preview 所有者可 管理员可 组长可 员工可
+GET issue-categories 所有者可 管理员可 组长可 员工拒
+POST issue-categories 所有者可 管理员可 组长拒 员工拒
+PATCH issue-categories/[id] 所有者可 管理员可 组长拒 员工拒
+DELETE issue-categories/[id] 所有者可 管理员可 组长拒 员工拒
+POST issue-categories/[id]/subcategories 所有者可 管理员可 组长拒 员工拒
+PATCH issue-subcategories/[id] 所有者可 管理员可 组长拒 员工拒
+DELETE issue-subcategories/[id] 所有者可 管理员可 组长拒 员工拒
+POST knowledge/agent-autoapply/resume 所有者可 管理员可 组长拒 员工拒
+GET knowledge/agent-status 所有者可 管理员可 组长可 员工拒
+GET knowledge/cards 所有者可 管理员可 组长可 员工拒
+POST knowledge/cards 所有者可 管理员可 组长可 员工拒
+GET knowledge/cards/[id] 所有者可 管理员可 组长可 员工拒
+PATCH knowledge/cards/[id] 所有者可 管理员可 组长可 员工拒
+DELETE knowledge/cards/[id] 所有者可 管理员可 组长可 员工拒
+POST knowledge/cards/[id]/archive 所有者可 管理员可 组长可 员工拒
+POST knowledge/cards/[id]/restore 所有者可 管理员可 组长可 员工拒
+POST knowledge/cards/[id]/rollback 所有者可 管理员可 组长可 员工拒
+POST knowledge/cards/[id]/sample-seen 所有者可 管理员可 组长可 员工拒
+POST knowledge/cards/[id]/seen 所有者可 管理员可 组长可 员工拒
+GET knowledge/categories 所有者可 管理员可 组长可 员工拒
+POST knowledge/categories 所有者可 管理员可 组长可 员工拒
+PATCH knowledge/categories/[id] 所有者可 管理员可 组长可 员工拒
+DELETE knowledge/categories/[id] 所有者可 管理员可 组长可 员工拒
+GET knowledge/documents 所有者可 管理员可 组长可 员工拒
+POST knowledge/documents 所有者可 管理员可 组长可 员工拒
+GET knowledge/documents/[id] 所有者可 管理员可 组长可 员工拒
+PATCH knowledge/documents/[id] 所有者可 管理员可 组长可 员工拒
+DELETE knowledge/documents/[id] 所有者可 管理员可 组长可 员工拒
+GET knowledge/documents/[id]/chunks 所有者可 管理员可 组长可 员工拒
+POST knowledge/documents/[id]/qa-extract 所有者可 管理员可 组长可 员工拒
+POST knowledge/documents/[id]/reparse 所有者可 管理员可 组长可 员工拒
+GET knowledge/learning 所有者可 管理员可 组长可 员工可
+GET knowledge/learning/[id] 所有者可 管理员可 组长可 员工可
+POST knowledge/learning/[id]/close 所有者可 管理员可 组长可 员工可
+POST knowledge/learning/[id]/escalate 所有者可 管理员可 组长可 员工可
+POST knowledge/learning/[id]/publish 所有者可 管理员可 组长可 员工可
+POST knowledge/learning/[id]/reanalyze 所有者可 管理员可 组长可 员工拒
+POST knowledge/learning/[id]/retest 所有者可 管理员可 组长可 员工可
+GET knowledge/library/cards 所有者可 管理员可 组长可 员工可
+GET knowledge/library/qa 所有者可 管理员可 组长可 员工可
+GET knowledge/qa 所有者可 管理员可 组长可 员工拒
+POST knowledge/qa 所有者可 管理员可 组长可 员工拒
+GET knowledge/qa/[id] 所有者可 管理员可 组长可 员工拒
+PATCH knowledge/qa/[id] 所有者可 管理员可 组长可 员工拒
+DELETE knowledge/qa/[id] 所有者可 管理员可 组长可 员工拒
+POST knowledge/qa/[id]/approve 所有者可 管理员可 组长可 员工拒
+POST knowledge/qa/[id]/archive 所有者可 管理员可 组长可 员工拒
+POST knowledge/qa/[id]/reject 所有者可 管理员可 组长可 员工拒
+POST knowledge/qa/[id]/restore 所有者可 管理员可 组长可 员工拒
+PUT knowledge/qa/[id]/variants/[lang] 所有者可 管理员可 组长可 员工可
+POST knowledge/qa/[id]/variants/[lang]/review 所有者可 管理员可 组长可 员工拒
+POST knowledge/qa/[id]/variants/compare 所有者可 管理员可 组长可 员工可
+POST knowledge/test 所有者可 管理员可 组长可 员工拒
+GET login-events 所有者可 管理员可 组长拒 员工拒
+GET me 所有者可 管理员可 组长可 员工可
+GET me/guide 所有者可 管理员可 组长可 员工可
+PATCH me/guide 所有者可 管理员可 组长可 员工可
+PUT me/preferences 所有者可 管理员可 组长可 员工可
+GET me/sessions 所有者可 管理员可 组长可 员工可
+GET members 所有者可 管理员可 组长拒 员工拒
+PATCH members/[id] 所有者可 管理员可 组长拒 员工拒
+POST members/[id]/disable 所有者可 管理员可 组长拒 员工拒
+POST members/[id]/enable 所有者可 管理员可 组长拒 员工拒
+POST members/[id]/reset-password 所有者可 管理员可 组长拒 员工拒
+GET members/options 所有者可 管理员可 组长可 员工可
+GET merchant 所有者可 管理员可 组长拒 员工拒
+PUT merchant 所有者可 管理员可 组长拒 员工拒
+POST merchant/deletion 所有者可 管理员拒 组长拒 员工拒
+POST merchant/ownership-transfers 所有者可 管理员拒 组长拒 员工拒
+GET nav-summary 所有者可 管理员可 组长可 员工可
+GET notification-rules 所有者可 管理员可 组长拒 员工拒
+PUT notification-rules 所有者可 管理员可 组长拒 员工拒
+GET notifications 所有者可 管理员可 组长可 员工可
+POST notifications/read 所有者可 管理员可 组长可 员工可
+GET orders 所有者可 管理员可 组长可 员工可
+GET orders/[id] 所有者可 管理员可 组长可 员工可
+POST orders/[id]/cancel 所有者可 管理员可 组长可 员工可
+POST orders/sync 所有者可 管理员可 组长可 员工可
+PUT platform-apps/[platform] 所有者可 管理员可 组长拒 员工拒
+POST platform-apps/[platform]/auth-url 所有者可 管理员可 组长拒 员工拒
+POST platform-apps/[platform]/rotate 所有者可 管理员可 组长拒 员工拒
+GET products 所有者可 管理员可 组长可 员工可
+GET products/[id] 所有者可 管理员可 组长可 员工可
+PATCH products/[id] 所有者可 管理员可 组长拒 员工拒
+DELETE products/[id] 所有者可 管理员可 组长拒 员工拒
+GET products/bundles 所有者可 管理员可 组长可 员工可
+PUT products/bundles 所有者可 管理员可 组长拒 员工拒
+POST products/import 所有者可 管理员可 组长拒 员工拒
+GET products/library 所有者可 管理员可 组长可 员工可
+POST products/listings/sync 所有者可 管理员可 组长拒 员工拒
+GET products/sku-bindings 所有者可 管理员可 组长拒 员工拒
+PUT products/sku-bindings 所有者可 管理员可 组长拒 员工拒
+GET products/unmapped 所有者可 管理员可 组长可 员工拒
+GET quality/ai-issues 所有者可 管理员可 组长可 员工拒
+POST quality/ai-issues/[id]/resolve 所有者可 管理员可 组长可 员工拒
+GET quality/hits 所有者可 管理员可 组长可 员工拒
+GET quality/hits/[id] 所有者可 管理员可 组长可 员工可
+POST quality/hits/[id]/coach 所有者可 管理员可 组长可 员工拒
+POST quality/hits/[id]/dispute 所有者可 管理员可 组长可 员工可
+POST quality/hits/[id]/report 所有者可 管理员可 组长可 员工拒
+GET quality/judgements 所有者可 管理员可 组长可 员工可
+GET quality/mine 所有者可 管理员可 组长可 员工可
+GET quality/overview 所有者可 管理员可 组长可 员工拒
+GET quality/samples 所有者可 管理员可 组长可 员工拒
+GET quality/samples/[id] 所有者可 管理员可 组长可 员工可
+POST quality/samples/[id]/fact-check 所有者可 管理员可 组长可 员工拒
+POST quality/samples/[id]/read 所有者可 管理员可 组长可 员工可
+PUT quality/samples/[id]/review 所有者可 管理员可 组长可 员工可
+GET quality/summary 所有者可 管理员可 组长可 员工可
+GET quick-replies 所有者可 管理员可 组长可 员工可
+POST quick-replies 所有者可 管理员可 组长可 员工可
+PATCH quick-replies/[id] 所有者可 管理员可 组长可 员工可
+DELETE quick-replies/[id] 所有者可 管理员可 组长可 员工可
+POST quick-replies/[id]/use 所有者可 管理员可 组长可 员工可
+GET reception 所有者可 管理员可 组长拒 员工拒
+PUT reception/hours 所有者可 管理员可 组长拒 员工拒
+PUT reception/modes 所有者可 管理员可 组长拒 员工拒
+PUT reception/prompts 所有者可 管理员可 组长拒 员工拒
+POST reception/prompts/[stage]/reset 所有者可 管理员可 组长拒 员工拒
+GET reception/ticket-types 所有者可 管理员可 组长拒 员工拒
+PUT reception/ticket-types 所有者可 管理员可 组长拒 员工拒
+GET search 所有者可 管理员可 组长可 员工可
+GET security-policy 所有者可 管理员可 组长拒 员工拒
+PUT security-policy 所有者可 管理员可 组长拒 员工拒
+GET shops 所有者可 管理员可 组长拒 员工拒
+GET shops/[id] 所有者可 管理员可 组长拒 员工拒
+POST shops/[id]/cancel-auth-url 所有者可 管理员可 组长拒 员工拒
+GET shops/[id]/coupons 所有者可 管理员可 组长可 员工可
+POST shops/[id]/disconnect 所有者可 管理员可 组长拒 员工拒
+GET shops/[id]/products 所有者可 管理员可 组长可 员工可
+POST shops/diagnose 所有者可 管理员可 组长拒 员工拒
+GET tickets 所有者可 管理员可 组长可 员工可
+POST tickets 所有者可 管理员可 组长可 员工可
+GET tickets/[id] 所有者可 管理员可 组长可 员工可
+POST tickets/[id]/assign 所有者可 管理员可 组长可 员工拒
+PATCH tickets/[id]/due 所有者可 管理员可 组长可 员工拒
+GET tickets/[id]/feishu 所有者可 管理员可 组长可 员工可
+POST tickets/[id]/feishu 所有者可 管理员可 组长可 员工可
+POST tickets/[id]/notes 所有者可 管理员可 组长可 员工可
+POST tickets/[id]/status 所有者可 管理员可 组长可 员工可
+POST tickets/[id]/void 所有者可 管理员可 组长可 员工拒
+GET today 所有者可 管理员可 组长可 员工可
+POST translate 所有者可 管理员可 组长可 员工可
+GET voc 所有者可 管理员可 组长可 员工拒
+GET voc/annotations 所有者可 管理员可 组长可 员工拒
+POST voc/annotations 所有者可 管理员可 组长可 员工拒
+DELETE voc/annotations/[id] 所有者可 管理员可 组长可 员工拒
+POST voc/ask 所有者可 管理员可 组长可 员工拒
+GET voc/ask/[id] 所有者可 管理员可 组长可 员工拒
+POST voc/ask/[id]/feedback 所有者可 管理员可 组长可 员工拒
+POST voc/ask/[id]/rerun 所有者可 管理员可 组长可 员工拒
+GET voc/ask/history 所有者可 管理员可 组长可 员工拒
+GET voc/brief 所有者可 管理员可 组长可 员工拒
+POST voc/brief/regenerate 所有者可 管理员可 组长可 员工拒
+GET voc/clusters 所有者可 管理员可 组长可 员工拒
+GET voc/facets 所有者可 管理员可 组长可 员工拒
+GET voc/impact 所有者可 管理员可 组长可 员工拒
+GET voc/issues 所有者可 管理员可 组长可 员工拒
+GET voc/issues/detail 所有者可 管理员可 组长可 员工拒
+GET voc/items 所有者可 管理员可 组长可 员工拒
+POST voc/items 所有者可 管理员可 组长可 员工拒
+GET voc/items/[id] 所有者可 管理员可 组长可 员工拒
+PATCH voc/items/[id] 所有者可 管理员可 组长可 员工拒
+POST voc/items/[id]/notes 所有者可 管理员可 组长可 员工拒
+GET voc/monthly 所有者可 管理员可 组长可 员工拒
+GET voc/monthly/[month] 所有者可 管理员可 组长可 员工拒
+GET voc/pages/[page] 所有者可 管理员可 组长可 员工拒
+GET voc/pages/diagnosis 所有者可 管理员可 组长可 员工拒
+GET voc/pages/week 所有者可 管理员可 组长可 员工拒
+GET voc/reports 所有者可 管理员可 组长可 员工拒
+POST voc/reports 所有者可 管理员可 组长可 员工拒
+GET voc/reports/[id] 所有者可 管理员可 组长可 员工拒
+PATCH voc/reports/[id] 所有者可 管理员可 组长可 员工拒
+PUT voc/says/[scene] 所有者可 管理员可 组长可 员工拒
+POST voc/says/[scene]/confirm 所有者可 管理员可 组长可 员工拒
+POST voc/says/[scene]/draft 所有者可 管理员可 组长可 员工拒
+GET voc/segments 所有者可 管理员可 组长可 员工拒
+GET voc/segments/[id] 所有者可 管理员可 组长可 员工拒
+PUT voc/segments/[id]/correction 所有者可 管理员可 组长可 员工拒
+DELETE voc/segments/[id]/correction 所有者可 管理员可 组长可 员工拒
+GET voc/shares 所有者可 管理员可 组长可 员工拒
+POST voc/shares 所有者可 管理员可 组长可 员工拒
+POST voc/shares/[id]/revoke 所有者可 管理员可 组长可 员工拒
+GET voc/subcategories 所有者可 管理员可 组长可 员工拒
+GET voc/team-contacts 所有者可 管理员可 组长可 员工拒
+PUT voc/team-contacts 所有者可 管理员可 组长可 员工拒
+PUT voc/teams 所有者可 管理员可 组长可 员工拒
+GET voc/topics 所有者可 管理员可 组长可 员工拒
+POST voc/topics 所有者可 管理员可 组长可 员工拒
+GET voc/topics/[id] 所有者可 管理员可 组长可 员工拒
+POST voc/topics/[id]/stop 所有者可 管理员可 组长可 员工拒
+
+看得到的内容
+所有者 店铺：my1,my2,th,vn
+所有者 会话 queue（4）：my1:awaiting_human,my2:awaiting_human,th:awaiting_human,vn:awaiting_human
+所有者 会话 ai（4）：my1:bot,my2:bot,th:bot,vn:bot
+所有者 会话 mine（0）：
+所有者 会话 team（10）：my1:human,my1:human,my1:human,my2:human,my2:human,th:human,th:human,th:human,vn:human,vn:human
+所有者 会话 done（8）：my1:closed,my1:closed,my2:closed,my2:closed,th:closed,th:closed,vn:closed,vn:closed
+所有者 工单：my1:assigned,my1:none,my2:none,th:assigned,th:none,vn:none
+所有者 订单：my1:order,my2:order,th:order,vn:order
+所有者 今日看板：admin，my1 段7 等4,my2 段6 等3,th 段7 等4,vn 段6 等3，指标 segments=26,first_reply_avg_sec=null,replied_12h_rate=null,ai_resolution_rate=null,handoff_rate=null,tickets_on_time_rate=null,ai_share=0,tickets_resolved=0,transfer_rate=0,drafts_sent=0,drafts_edited_sent=0
+所有者 看板：{"range":{"preset":"this_month"},"period":{},"timezone":"Asia/Kuala_Lumpur","shopCount":4,"kpis":{"segments":26,"aiResolved":{"num":0,"den":0,"rate":null},"firstReplyAvgSec":null,"firstReplySamples":0,"replied12h":{"num":0,"den":0,"rate":null},"handoffRate":{"num":0,"den":0,"rate":null}},"handoffReasons":[],"issues":{"categories":[{"name":"物流查询","builtin":false},{"name":"退换货与退款","builtin":false},{"name":"产品使用与故障","builtin":false},{"name":"商品咨询（库存、规格、价格）","builtin":false},{"name":"优惠与活动","builtin":false},{"name":"开票","builtin":false},{"name":"订单修改与取消","builtin":false},{"name":"其他","builtin":true}],"views":{"all":{"segments":0,"byCategory":[]},"handoff":{"segments":0,"byCategory":[]}}},"drafts":{"generated":0,"sent":0,"editedSent":0,"ignored":0,"expired":0,"other":0,"shadow":0,"adoptionRate":{"num":0,"den":0,"rate":null},"editRate":{"num":0,"den":0,"rate":null}},"draftReview":{"shadow":{"compared":0,"same":0,"partial":0,"different":0,"consistency":{"num":0,"den":0,"rate":null}},"assist":{"compared":0,"sent":0,"editedSent":0,"ignored":0},"byClass":{"shadow":[{"editClass":"same","count":0},{"editClass":"polish","count":0},{"editClass":"supplement","count":0},{"editClass":"correction","count":0},{"editClass":"process","count":0},{"editClass":"rewrite","count":0}],"assist":[{"editClass":"same","count":0},{"editClass":"polish","count":0},{"editClass":"supplement","count":0},{"editClass":"correction","count":0},{"editClass":"process","count":0},{"editClass":"rewrite","count":0}]}},"people":[{"name":"组长","segments":8,"firstReplyAvgSec":null,"replied12h":{"num":0,"den":0,"rate":null},"transferRate":{"num":0,"den":8,"rate":null},"ticketsOnTimeRate":{"num":0,"den":0,"rate":null}},{"name":"员工","segments":6,"firstReplyAvgSec":null,"replied12h":{"num":0,"den":0,"rate":null},"transferRate":{"num":0,"den":6,"rate":null},"ticketsOnTimeRate":{"num":0,"den":0,"rate":null}}],"tickets":{"open":6,"due6h":0,"overdue":0,"resolved":0,"onTimeRate":{"num":0,"den":0,"rate":null},"noDue":0,"resolveMedianSec":null,"platformAutoHandled":0,"byType":[]},"platformMetrics":[{"shopName":"my1","platform":"shopee","market":"MY","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"},{"shopName":"my2","platform":"shopee","market":"MY","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"},{"shopName":"vn","platform":"shopee","market":"VN","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"},{"shopName":"th","platform":"tiktok","market":"TH","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"}],"platformPeriod":"this_month"}
+管理员 店铺：my1,my2,th,vn
+管理员 会话 queue（4）：my1:awaiting_human,my2:awaiting_human,th:awaiting_human,vn:awaiting_human
+管理员 会话 ai（4）：my1:bot,my2:bot,th:bot,vn:bot
+管理员 会话 mine（0）：
+管理员 会话 team（10）：my1:human,my1:human,my1:human,my2:human,my2:human,th:human,th:human,th:human,vn:human,vn:human
+管理员 会话 done（8）：my1:closed,my1:closed,my2:closed,my2:closed,th:closed,th:closed,vn:closed,vn:closed
+管理员 工单：my1:assigned,my1:none,my2:none,th:assigned,th:none,vn:none
+管理员 订单：my1:order,my2:order,th:order,vn:order
+管理员 今日看板：admin，my1 段7 等4,my2 段6 等3,th 段7 等4,vn 段6 等3，指标 segments=26,first_reply_avg_sec=null,replied_12h_rate=null,ai_resolution_rate=null,handoff_rate=null,tickets_on_time_rate=null,ai_share=0,tickets_resolved=0,transfer_rate=0,drafts_sent=0,drafts_edited_sent=0
+管理员 看板：{"range":{"preset":"this_month"},"period":{},"timezone":"Asia/Kuala_Lumpur","shopCount":4,"kpis":{"segments":26,"aiResolved":{"num":0,"den":0,"rate":null},"firstReplyAvgSec":null,"firstReplySamples":0,"replied12h":{"num":0,"den":0,"rate":null},"handoffRate":{"num":0,"den":0,"rate":null}},"handoffReasons":[],"issues":{"categories":[{"name":"物流查询","builtin":false},{"name":"退换货与退款","builtin":false},{"name":"产品使用与故障","builtin":false},{"name":"商品咨询（库存、规格、价格）","builtin":false},{"name":"优惠与活动","builtin":false},{"name":"开票","builtin":false},{"name":"订单修改与取消","builtin":false},{"name":"其他","builtin":true}],"views":{"all":{"segments":0,"byCategory":[]},"handoff":{"segments":0,"byCategory":[]}}},"drafts":{"generated":0,"sent":0,"editedSent":0,"ignored":0,"expired":0,"other":0,"shadow":0,"adoptionRate":{"num":0,"den":0,"rate":null},"editRate":{"num":0,"den":0,"rate":null}},"draftReview":{"shadow":{"compared":0,"same":0,"partial":0,"different":0,"consistency":{"num":0,"den":0,"rate":null}},"assist":{"compared":0,"sent":0,"editedSent":0,"ignored":0},"byClass":{"shadow":[{"editClass":"same","count":0},{"editClass":"polish","count":0},{"editClass":"supplement","count":0},{"editClass":"correction","count":0},{"editClass":"process","count":0},{"editClass":"rewrite","count":0}],"assist":[{"editClass":"same","count":0},{"editClass":"polish","count":0},{"editClass":"supplement","count":0},{"editClass":"correction","count":0},{"editClass":"process","count":0},{"editClass":"rewrite","count":0}]}},"people":[{"name":"组长","segments":8,"firstReplyAvgSec":null,"replied12h":{"num":0,"den":0,"rate":null},"transferRate":{"num":0,"den":8,"rate":null},"ticketsOnTimeRate":{"num":0,"den":0,"rate":null}},{"name":"员工","segments":6,"firstReplyAvgSec":null,"replied12h":{"num":0,"den":0,"rate":null},"transferRate":{"num":0,"den":6,"rate":null},"ticketsOnTimeRate":{"num":0,"den":0,"rate":null}}],"tickets":{"open":6,"due6h":0,"overdue":0,"resolved":0,"onTimeRate":{"num":0,"den":0,"rate":null},"noDue":0,"resolveMedianSec":null,"platformAutoHandled":0,"byType":[]},"platformMetrics":[{"shopName":"my1","platform":"shopee","market":"MY","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"},{"shopName":"my2","platform":"shopee","market":"MY","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"},{"shopName":"vn","platform":"shopee","market":"VN","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"},{"shopName":"th","platform":"tiktok","market":"TH","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"}],"platformPeriod":"this_month"}
+组长 店铺：my1,th
+组长 会话 queue（2）：my1:awaiting_human,th:awaiting_human
+组长 会话 ai（2）：my1:bot,th:bot
+组长 会话 mine（2）：my1:human,th:human
+组长 会话 team（4）：my1:human,my1:human,th:human,th:human
+组长 会话 done（4）：my1:closed,my1:closed,th:closed,th:closed
+组长 工单：my1:assigned,my1:none,th:assigned,th:none
+组长 订单：my1:order,th:order
+组长 今日看板：lead，my1 段7 等4,th 段7 等4，指标 segments=14,first_reply_avg_sec=null,replied_12h_rate=null,ai_resolution_rate=null,handoff_rate=null,tickets_on_time_rate=null,ai_share=0,tickets_resolved=0,transfer_rate=0,drafts_sent=0,drafts_edited_sent=0
+组长 看板：{"range":{"preset":"this_month"},"period":{},"timezone":"Asia/Kuala_Lumpur","shopCount":2,"kpis":{"segments":14,"aiResolved":{"num":0,"den":0,"rate":null},"firstReplyAvgSec":null,"firstReplySamples":0,"replied12h":{"num":0,"den":0,"rate":null},"handoffRate":{"num":0,"den":0,"rate":null}},"handoffReasons":[],"issues":{"categories":[{"name":"物流查询","builtin":false},{"name":"退换货与退款","builtin":false},{"name":"产品使用与故障","builtin":false},{"name":"商品咨询（库存、规格、价格）","builtin":false},{"name":"优惠与活动","builtin":false},{"name":"开票","builtin":false},{"name":"订单修改与取消","builtin":false},{"name":"其他","builtin":true}],"views":{"all":{"segments":0,"byCategory":[]},"handoff":{"segments":0,"byCategory":[]}}},"drafts":{"generated":0,"sent":0,"editedSent":0,"ignored":0,"expired":0,"other":0,"shadow":0,"adoptionRate":{"num":0,"den":0,"rate":null},"editRate":{"num":0,"den":0,"rate":null}},"draftReview":{"shadow":{"compared":0,"same":0,"partial":0,"different":0,"consistency":{"num":0,"den":0,"rate":null}},"assist":{"compared":0,"sent":0,"editedSent":0,"ignored":0},"byClass":{"shadow":[{"editClass":"same","count":0},{"editClass":"polish","count":0},{"editClass":"supplement","count":0},{"editClass":"correction","count":0},{"editClass":"process","count":0},{"editClass":"rewrite","count":0}],"assist":[{"editClass":"same","count":0},{"editClass":"polish","count":0},{"editClass":"supplement","count":0},{"editClass":"correction","count":0},{"editClass":"process","count":0},{"editClass":"rewrite","count":0}]}},"people":[{"name":"员工","segments":4,"firstReplyAvgSec":null,"replied12h":{"num":0,"den":0,"rate":null},"transferRate":{"num":0,"den":4,"rate":null},"ticketsOnTimeRate":{"num":0,"den":0,"rate":null}},{"name":"组长","segments":4,"firstReplyAvgSec":null,"replied12h":{"num":0,"den":0,"rate":null},"transferRate":{"num":0,"den":4,"rate":null},"ticketsOnTimeRate":{"num":0,"den":0,"rate":null}}],"tickets":{"open":4,"due6h":0,"overdue":0,"resolved":0,"onTimeRate":{"num":0,"den":0,"rate":null},"noDue":0,"resolveMedianSec":null,"platformAutoHandled":0,"byType":[]},"platformMetrics":[{"shopName":"my1","platform":"shopee","market":"MY","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"},{"shopName":"th","platform":"tiktok","market":"TH","value":null,"target":null,"basis":null,"responseTimeMins":null,"responseTimeHours":null,"satisfaction":null,"sessions":null,"nonResponded":null,"rating":null,"kpis":{},"conversionRate":null,"csGuidedGmv":null,"currency":null,"status":"not_returned"}],"platformPeriod":"this_month"}
+员工 店铺：my1,th
+员工 会话 queue（2）：my1:awaiting_human,th:awaiting_human
+员工 会话 ai（2）：my1:bot,th:bot
+员工 会话 mine（2）：my1:human,th:human
+员工 会话 team（2）：my1:human,th:human
+员工 会话 done（2）：my1:closed,th:closed
+员工 工单：my1:assigned,th:assigned
+员工 订单：my1:order,th:order
+员工 今日看板：agent，my1 段2 等3,th 段2 等3，指标 segments=4,first_reply_avg_sec=null,replied_12h_rate=null,tickets_on_time_rate=null,tickets_resolved=0,transfer_rate=null,drafts_sent=0,drafts_edited_sent=0
+员工 看板：拒

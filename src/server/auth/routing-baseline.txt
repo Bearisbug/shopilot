@@ -1,0 +1,22 @@
+my1 新工单给：先来的组长
+my2 新工单给：先来的组长
+th 新工单给：先来的组长
+vn 新工单给：所有者
+my1 ticket_assigned 通知：先来的组长
+my1 ticket_overdue 通知：先来的组长
+my1 ticket_overdue 通知：后来的组长
+my1 unclaimed_timeout 通知：先来的组长
+my1 unclaimed_timeout 通知：后来的组长
+my2 ticket_assigned 通知：先来的组长
+my2 ticket_overdue 通知：先来的组长
+my2 ticket_overdue 通知：后来的组长
+my2 unclaimed_timeout 通知：先来的组长
+my2 unclaimed_timeout 通知：后来的组长
+th ticket_assigned 通知：先来的组长
+th ticket_overdue 通知：先来的组长
+th unclaimed_timeout 通知：先来的组长
+vn ticket_assigned 通知：所有者
+vn ticket_overdue 通知：所有者
+vn ticket_overdue 通知：管理员
+vn unclaimed_timeout 通知：所有者
+vn unclaimed_timeout 通知：管理员
