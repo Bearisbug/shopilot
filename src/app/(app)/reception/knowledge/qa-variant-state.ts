@@ -33,7 +33,8 @@ export function missingLangs(variants: QaVariant[], langs: QuickReplyLang[]): Qu
 export function canContribute(variants: QaVariant[], lang: string, me: string): boolean {
   const v = variants.find((x) => x.lang === lang);
   if (!v) return true;
-  if (!v.by) return false;
+  // AI 补的、合并带来的在等组长看，别再写一份
+  if (!v.by || (v.from && v.status === "review")) return false;
   return v.by === me || !liveVariant(v);
 }
 

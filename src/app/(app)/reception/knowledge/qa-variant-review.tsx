@@ -1,6 +1,6 @@
 "use client";
 
-// 「待审核 › 语言版本」（REQ-KB-017）：客服补的、AI 判和主回复意思对不上的语言版本，点一行打开问答弹窗的那一页审
+// 「待审核 › 语言版本」（REQ-KB-017）：客服补的 AI 判和主回复意思对不上、AI 补的、合并带来的语言版本，点一行打开问答弹窗的那一页审
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { LanguagesIcon } from "lucide-react";
 import type { KnowledgeQaList } from "@/contracts/knowledge";
@@ -22,11 +22,11 @@ export function VariantReviewList() {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   // 一条问答可能同时有几种语言等审：每种一行
-  const rows = (list.data?.pages.flatMap((p) => p.items) ?? []).flatMap((qa) => qa.answerVariants.filter((v) => v.by && v.status === "review").map((v) => ({ qa, v })));
+  const rows = (list.data?.pages.flatMap((p) => p.items) ?? []).flatMap((qa) => qa.answerVariants.filter((v) => (v.by || v.from) && v.status === "review").map((v) => ({ qa, v })));
 
   if (list.isError) return <ErrorState error={list.error} onRetry={() => list.refetch()} />;
   if (!list.data) return <LoadingRows rows={3} />;
-  if (rows.length === 0) return <EmptyState icon={LanguagesIcon} title="没有等你审的语言版本" description="客服补的语言版本 AI 判和主回复意思对不上时，会列在这里等你通过或退回。" />;
+  if (rows.length === 0) return <EmptyState icon={LanguagesIcon} title="没有等你审的语言版本" description="客服补的和主回复意思对不上时，AI 补的、合并带来的，都列在这里等你看过。" />;
   return (
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col">
@@ -42,7 +42,7 @@ export function VariantReviewList() {
                   </Badge>
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  客服 {v.byName ?? "（已离开）"} 补的 · {diffs > 0 ? `AI 找到 ${diffs} 处对不上` : "AI 判意思对不上"}
+                  {v.from === "ai" ? "AI 补的" : v.from === "merge" ? "合并时从另一条带过来的" : `客服 ${v.byName ?? "（已离开）"} 补的`} · {diffs > 0 ? `AI 找到 ${diffs} 处对不上` : v.from ? "看过才生效" : "AI 判意思对不上"}
                 </span>
                 {v.note && <span className="line-clamp-2 text-xs [overflow-wrap:anywhere]">说明：{v.note}</span>}
               </button>

@@ -316,6 +316,13 @@
       "when": 1798006319562,
       "tag": "0044_perfect_mad_thinker",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798010234062,
+      "tag": "0045_kb_check",
+      "breakpoints": true
     }
   ]
 }

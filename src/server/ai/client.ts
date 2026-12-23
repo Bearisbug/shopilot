@@ -6,7 +6,7 @@ import { stubAskIntent } from "@/server/voc/ask-prompt";
 import { ruleFromPayload } from "@/server/voc/brief-rule";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
-export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge" | "voc_brief" | "voc_ask" | "voc_say" | "assistant";
+export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge" | "voc_brief" | "voc_ask" | "voc_say" | "assistant" | "kb_pair" | "kb_variant";
 
 export class AiError extends Error {
   constructor(public kind: "timeout" | "model_error" | "invalid_json", message: string) {
@@ -18,7 +18,7 @@ export class AiError extends Error {
 export type AiUsage = { inputTokens: number; cacheHitTokens: number; outputTokens: number };
 export type AiResult = { content: string; model: string; latencyMs: number; usage?: AiUsage | null };
 
-const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, voc_say: 15_000, assistant: 45_000 };
+const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, voc_say: 15_000, assistant: 45_000, kb_pair: 30_000, kb_variant: 45_000 };
 
 /** 看得懂图片的模型（DeepSeek 官方文档 2026-12-21 核对：只有 deepseek-flash 收图片）；替身当作看得懂 */
 const VISION_MODELS = new Set(["deepseek-flash"]);
@@ -455,6 +455,8 @@ async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | un
   if (kind === "voc_brief") return done(stubVocBrief(rest));
   if (kind === "voc_say") return done(stubVocSay(rest));
   if (kind === "voc_ask") return done(JSON.stringify(stubAskIntent(rest.find((m) => m.role === "user")?.content ?? "{}")));
+  // 重复内容的建议按规则给，由调用方算好传进来
+  if (kind === "kb_pair") return done(hint ?? "{}");
   if (kind === "extract") return done(JSON.stringify({ buyerName: "PT Contoh Sdn Bhd", address: "12 Jalan Contoh, 50000 Kuala Lumpur", email: "finance@contoh.example", taxId: "C1234567890" }));
   const reply = STUB_REPLIES[next];
   if (!reply) throw new AiError("timeout", "替身：超时");

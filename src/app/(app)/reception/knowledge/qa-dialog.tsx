@@ -1,6 +1,7 @@
 "use client";
 
-// 问答编辑弹窗（API-KB-014、016、018）：新建、编辑已发布或已下架的问答、审核待审核的候选共用一张表单
+// 问答编辑弹窗（API-KB-014、016、018）：新建、编辑已发布或已下架的问答、审核待审核的候选共用一张表单。
+// 新建前先查重（API-KB-068）；别的国家也在用、本人改不了的，保存换成「提交修改」（API-KB-064）
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeftIcon, CircleAlertIcon, PlusIcon, XIcon } from "lucide-react";
@@ -26,6 +27,9 @@ import { qaFormPath, qaFormSchema, qaToForm, toQaBody, type QaFormValues } from 
 import { cn } from "@/lib/utils";
 import { LANG_LABEL } from "../../wb/wb-shared";
 import { LANG_DIALOG_ANCHOR, LangVersionTabs } from "../lang-versions";
+import { canDirect, joinMarkets, Reach, short, useKbScope } from "./check/shared";
+import { CarriedText, SimilarDialog, useSimilarGate } from "./check/similar";
+import { SubmitDialog, type Ask } from "./check/submit-dialog";
 import { MarketsPicker, marketsText } from "./knowledge-ui";
 import { ProductPicker, qaItemKey, qaKey, STAGE_OPTIONS, stageText, useProducts } from "./qa-ui";
 import { PendingVariantsNotice, VariantReviewBlock } from "./qa-variant-ui";
@@ -47,6 +51,9 @@ export function QaDialog({ open, qaId, onClose, onReject }: { open: boolean; qaI
   const item = useQuery({ queryKey: qaItemKey(qaId ?? ""), queryFn: () => api.get<KnowledgeQaResult>(`/api/v1/knowledge/qa/${qaId}`), enabled: open && Boolean(qaId) });
   const qa = item.data?.qa;
   const review = qa?.status === "pending";
+  const scope = useKbScope();
+  // 查重时转去改原有的那条：刚写的内容带过去给人抄
+  const [carried, setCarried] = useState<{ id: string; lines: string[] } | null>(null);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       {/* 视口高度够 30rem 时弹窗自己不滚：标题和语言栏留在原位，语言栏以下的表单在自己的区域里滚（见 QaForm 的滚动区）。
@@ -59,32 +66,37 @@ export function QaDialog({ open, qaId, onClose, onReject }: { open: boolean; qaI
         <DialogHeader>
           <DialogTitle>{!qaId ? "新建问答" : review ? "审核候选问答" : "编辑问答"}</DialogTitle>
           <DialogDescription className="text-pretty">
-            {!qaId ? "保存即发布，AI 出稿时按问法检索，按回复作答。" : review ? "核对 AI 从资料里整理出的内容，可以先改再通过；通过后立即发布。" : "保存后立即生效，AI 按新内容出稿。"}
+            {!qaId ? "保存即发布，AI 出稿时按问法检索，按回复作答。" : review ? "核对 AI 从资料里整理出的内容，可以先改再通过；通过后立即发布。" : canDirect(scope.data, qa?.markets ?? []) ? "保存后立即生效，AI 按新内容出稿。" : "提交后等有权限的人通过才生效，通过前 AI 照现在的内容出稿。"}
           </DialogDescription>
         </DialogHeader>
         {qaId && item.isError ? (
           <ErrorState error={item.error} onRetry={() => item.refetch()} />
-        ) : qaId && !qa ? (
+        ) : (qaId && !qa) || scope.isPending ? (
           <LoadingRows rows={4} />
         ) : (
           // key：切换到另一条或版本变了时重建表单
-          <QaForm key={qa ? `${qa.id}:${qa.version}` : "new"} qa={qa} onClose={onClose} onReject={onReject} onStale={() => item.refetch()} />
+          <QaForm key={qa ? `${qa.id}:${qa.version}` : "new"} qa={qa} onClose={onClose} onReject={onReject} onStale={() => item.refetch()} carried={carried && carried.id === qaId ? carried.lines : null} onCarry={(id, lines) => setCarried({ id, lines })} />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose: () => void; onReject: (qa: KnowledgeQa) => void; onStale: () => void }) {
+type QaFormProps = { qa?: KnowledgeQa; onClose: () => void; onReject: (qa: KnowledgeQa) => void; onStale: () => void; carried: string[] | null; onCarry: (id: string, lines: string[]) => void };
+
+function QaForm({ qa, onClose, onReject, onStale, carried, onCarry }: QaFormProps) {
   const qc = useQueryClient();
   const products = useProducts();
   const [key, setKey] = useState(newKey);
   const review = qa?.status === "pending";
-  const form = useForm<QaFormValues>({ resolver: zodResolver(qaFormSchema), mode: "onTouched", defaultValues: qaToForm(qa) });
+  const scope = useKbScope().data;
+  // 只能管本国内容的人，新建默认只给自己的国家用
+  const own = scope?.level === "local" && scope.markets?.length ? scope.markets : null;
+  const form = useForm<QaFormValues>({ resolver: zodResolver(qaFormSchema), mode: "onTouched", defaultValues: qa ? qaToForm(qa) : { ...qaToForm(), ...(own ? { markets: own } : {}) } });
   const variants = useFieldArray({ control: form.control, name: "answerVariants" });
   const langs = variants.fields.map((f) => f.lang);
   // 有客服补的版本等审时直接打开那一页
-  const [tab, setTab] = useState(() => qa?.answerVariants.find((v) => v.by && v.status === "review")?.lang ?? "default");
+  const [tab, setTab] = useState(() => qa?.answerVariants.find((v) => (v.by || v.from) && v.status === "review")?.lang ?? "default");
   const errors = form.formState.errors;
   const tabError = (t: string) => (t === "default" ? !!(errors.questions || errors.answer) : !!errors.answerVariants?.[langs.findIndex((lang) => lang === t)]);
   const tabName = (t: string) => (t === "default" ? "默认" : LANG_LABEL[t]);
@@ -148,8 +160,23 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
     },
   });
 
+  const gate = useSimilarGate<QaFormValues>((v) => save.mutate(v));
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const markets = useWatch({ control: form.control, name: "markets" });
+  const reach = joinMarkets(qa?.markets ?? [], markets);
+  const direct = canDirect(scope, reach);
+  // 候选与已下架的不能走提交，只能由改得了的人处理
+  const blocked = !direct && (!qa || qa.status !== "published");
+  const busy = save.isPending || gate.pending;
+  const submit = (v: QaFormValues) => {
+    if (busy || blocked) return;
+    if (!qa) return gate.run({ kind: "qa", questions: [...v.questions, ...v.answerVariants.flatMap((x) => x.questions ?? [])].map((q) => q.value.trim()).filter(Boolean).slice(0, 20) }, v);
+    if (direct) return save.mutate(v);
+    setAsk({ change: { t: "qa_edit", id: qa.id, qa: toQaBody(v) }, versions: { [qa.id]: qa.version }, title: `改问答「${short(qa.questions[0])}」`, markets: reach });
+  };
+
   return (
-    <form noValidate onSubmit={form.handleSubmit((v) => !save.isPending && save.mutate(v), onInvalid)} className="flex flex-col [@media(min-height:30rem)]:min-h-0">
+    <form noValidate onSubmit={form.handleSubmit(submit, onInvalid)} className="flex flex-col [@media(min-height:30rem)]:min-h-0">
       {/* 语言栏在滚动区外面，底线铺满弹窗内宽：语言栏上方没有会滚动、会变高的内容，换语言、聚焦页签、内容变短时页签都不动。
           这里不能改回吸顶：吸顶的栏跟着滚动区的 scrollTop 走，内容变短或聚焦让位时会被带着上下移动 */}
       <LangVersionTabs
@@ -181,6 +208,7 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
           // 弹窗整体滚动的矮视口下它不是滚动容器，不截留滚轮和触摸。scroll-py-3：键盘聚焦的控件连同焦点线完整露出。
           // 预留滚动条槽位：换语言时内容长短变化、滚动条出没，输入框宽度不变（RESP-007）
           <div data-slot="qa-dialog-body" className="relative -mx-4 -mb-4 flex flex-col gap-4 scroll-py-3 px-4 pt-3 pb-4 [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] *:shrink-0 [@media(min-height:30rem)]:overflow-y-auto [@media(min-height:30rem)]:overscroll-contain [@media(min-height:30rem)]:[scrollbar-gutter:stable]">
+            {carried && <CarriedText lines={carried} />}
             {qa && qa.status !== "published" && qa.status !== "pending" && (
               <Notice tone="info">这条问答目前「{QA_STATUS_LABEL[qa.status]}」，AI 出稿不会引用；保存只改内容，不改状态。</Notice>
             )}
@@ -255,6 +283,13 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
               />
             </FieldGroup>
             {(!qa || review) && <PublishSummary control={form.control} products={products.data?.items ?? []} />}
+            {blocked ? (
+              <Notice tone="info">{qa ? "别的国家也用得到这条，要由能改共用内容的人处理。" : "你的知识库权限只能新建只给自己负责国家用的问答，请在「适用站点」里只选你负责的国家。"}</Notice>
+            ) : !direct ? (
+              <Notice tone="info">别的国家也在用这条，你改完要提交，有权限的人通过后才生效。</Notice>
+            ) : (
+              qa?.status === "published" && <Reach markets={reach} scope={scope} />
+            )}
             <DialogFooter>
               {qa?.status === "published" && (
                 <div className="me-auto">
@@ -265,19 +300,21 @@ function QaForm({ qa, onClose, onReject, onStale }: { qa?: KnowledgeQa; onClose:
                 取消
               </Button>
               {review && qa && (
-                <Button type="button" variant="outline" disabled={save.isPending} onClick={() => onReject(qa)}>
+                <Button type="button" variant="outline" disabled={save.isPending || blocked} onClick={() => onReject(qa)}>
                   驳回
                 </Button>
               )}
               {/* aria-disabled：按下后不失焦，提交中仍可被读屏发现（A11Y-013） */}
-              <Button type="submit" aria-disabled={save.isPending || undefined}>
-                {save.isPending && <Spinner />}
-                {review ? "通过并发布" : qa ? "保存" : "发布"}
+              <Button type="submit" disabled={blocked} aria-disabled={busy || undefined}>
+                {busy && <Spinner />}
+                {review ? "通过并发布" : !qa ? "发布" : direct ? "保存" : "提交修改"}
               </Button>
             </DialogFooter>
           </div>
         )}
       />
+      <SimilarDialog gate={gate} onPick={(x, v) => onCarry(x.id, [...v.questions.map((q) => q.value.trim()), v.answer.trim()])} />
+      <SubmitDialog ask={ask} onClose={() => setAsk(null)} onSubmitted={onClose} />
     </form>
   );
 }

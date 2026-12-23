@@ -16,6 +16,7 @@ import { reviewHistory } from "./card-review";
 import { fillScriptMeanings } from "./card-scripts";
 import { cardContentOf, cardEmbedText, checkCardRefs, insertCard, needsEmbed, sameCardContent, tryEmbedCard, writeCardVersion, type CardRow } from "./card-store";
 import { EMBED_MODEL, embedTexts } from "./embed";
+import { assertWrite } from "./scope";
 
 const c = schema.experienceCard;
 const v = schema.experienceCardVersion;
@@ -31,7 +32,7 @@ const EMPTY_STATS: CardStats = { calls: 0, sent: 0, edited: 0, ignored: 0, hando
  * 全接管按卡转人工或建工单即成功，其余看这一段：AI 独立解决成功，段里之后按这张卡转了人工也算成功，
  * 因别的原因转人工或有人接手后结束算失败，段还没结束不算。没存草稿的按卡转人工（辅助、全接管）都算成功。
  */
-async function statsFor(merchantId: string, cardIds: string[], ex: Executor = db()): Promise<Map<string, CardStats>> {
+export async function statsFor(merchantId: string, cardIds: string[], ex: Executor = db()): Promise<Map<string, CardStats>> {
   if (cardIds.length === 0) return new Map();
   const d = schema.draft;
   const r = schema.draftReview;
@@ -280,6 +281,7 @@ export async function getCard(ctx: MemberContext, id: string): Promise<CardDetai
 
 /** API-KB-030：保存即发布，写第 1 版 */
 export async function createCard(ctx: MemberContext, input: CardContent) {
+  await assertWrite(ctx, input.markets);
   await checkCardRefs(ctx.merchant.id, input);
   const body = await fillScriptMeanings(null, input);
   const vec = await tryEmbedCard(body);
@@ -304,6 +306,7 @@ async function markSeen(tx: Executor, row: CardRow, memberId: string) {
 /** API-KB-032：整张卡提交；内容没变时不写新版本；标题或调用条件变了才重算向量 */
 export async function updateCard(ctx: MemberContext, id: string, body: CardPatch) {
   const row = await loadCard(ctx.merchant.id, id);
+  await assertWrite(ctx, row.markets, body.card.markets);
   checkVersion(row, body.version);
   const content = await fillScriptMeanings(cardContentOf(row), body.card);
   if (sameCardContent(cardContentOf(row), content)) return view(row);
@@ -330,6 +333,7 @@ export async function rollbackCard(ctx: MemberContext, id: string, body: CardRol
     .limit(1);
   if (!target) throw notFound(`第 ${body.toVersion} 版不存在。`);
   const content = await withExistingRefs(ctx.merchant.id, normalizeCardContent(target.snapshot));
+  await assertWrite(ctx, row.markets, content.markets);
   const vec = needsEmbed(row, content) ? await tryEmbedCard(content) : undefined;
   const updated = await db().transaction(async (tx) => {
     await markSeen(tx, row, ctx.membership.id);
@@ -341,7 +345,7 @@ export async function rollbackCard(ctx: MemberContext, id: string, body: CardRol
 }
 
 /** 旧版本里关联的产品、问答只留现在还在的 */
-async function withExistingRefs(merchantId: string, snap: CardContent): Promise<CardContent> {
+export async function withExistingRefs(merchantId: string, snap: CardContent): Promise<CardContent> {
   const [products, qa] = await Promise.all([
     snap.productIds.length
       ? db()
@@ -365,6 +369,7 @@ async function withExistingRefs(merchantId: string, snap: CardContent): Promise<
 /** API-KB-037：标为已看（当前版本） */
 export async function markCardSeen(ctx: MemberContext, id: string, version: number) {
   const row = await loadCard(ctx.merchant.id, id);
+  await assertWrite(ctx, row.markets);
   checkVersion(row, version);
   if (!row.agentUnseen) return view(row);
   const updated = await db().transaction(async (tx) => {
@@ -386,6 +391,7 @@ const STATUS_TEXT: Record<CardStatus, string> = { published: "已发布", archiv
 /** 下架与恢复只改状态，不写版本（版本只记内容变化）；version 仍作并发校验 */
 async function setStatus(ctx: MemberContext, id: string, version: number, from: CardStatus, to: CardStatus, action: string, verb: string) {
   const row = await loadCard(ctx.merchant.id, id);
+  await assertWrite(ctx, row.markets);
   checkVersion(row, version);
   if (row.status !== from) throw conflict(`这张经验卡现在是「${STATUS_TEXT[row.status]}」，不能${verb}。`, { status: row.status }, "invalid_state");
   const updated = await db().transaction(async (tx) => {
@@ -404,6 +410,12 @@ async function setStatus(ctx: MemberContext, id: string, version: number, from: 
 /** API-KB-034：已发布 → 已下架（不参与出稿）；客服确认发布的卡被下架（撤回）时通知确认它的客服 */
 export async function archiveCard(ctx: MemberContext, id: string, version: number) {
   const out = await setStatus(ctx, id, version, "published", "archived", "knowledge_card_archived", "下架");
+  await notifyWithdrawn(ctx, id);
+  return out;
+}
+
+/** 客服确认发布的卡被别人下架：告诉确认它的客服 */
+export async function notifyWithdrawn(ctx: MemberContext, id: string) {
   const [row] = await db().select({ confirmedBy: c.confirmedBy, title: c.title }).from(c).where(eq(c.id, id)).limit(1);
   if (row?.confirmedBy && row.confirmedBy !== ctx.membership.id)
     await notify({
@@ -415,12 +427,12 @@ export async function archiveCard(ctx: MemberContext, id: string, version: numbe
       link: `/knowledge?tab=cards&card=${id}`,
       dedupeKey: `card_withdrawn:${id}`,
     });
-  return out;
 }
 
 /** API-KB-049：组长抽查时「看过没问题」：只对客服确认发布、被抽中的卡 */
 export async function markSampleSeen(ctx: MemberContext, id: string) {
   const row = await loadCard(ctx.merchant.id, id);
+  await assertWrite(ctx, row.markets);
   if (!row.sampled || !row.confirmedBy) throw conflict("这张卡不在抽查里。", undefined, "invalid_state");
   if (row.sampleSeenAt) return view(row);
   const [u] = await db().update(c).set({ sampleSeenBy: ctx.membership.id, sampleSeenAt: new Date() }).where(eq(c.id, row.id)).returning();
@@ -433,6 +445,7 @@ export const restoreCard = (ctx: MemberContext, id: string, version: number) => 
 /** API-KB-033：任何状态都可删；版本一起删，草稿里的卡快照保留 */
 export async function deleteCard(ctx: MemberContext, id: string) {
   const row = await loadCard(ctx.merchant.id, id);
+  await assertWrite(ctx, row.markets);
   await db().transaction(async (tx) => {
     await tx.delete(c).where(eq(c.id, row.id));
     await audit(ctx.actor, { module: "reception", action: "knowledge_card_deleted", summary: `删除经验卡「${row.title}」`, targetType: "experience_card", targetId: row.id, data: { status: row.status, version: row.version } }, tx);

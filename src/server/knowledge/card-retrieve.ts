@@ -35,9 +35,12 @@ export type CardOutcome = {
   activeStep: number | null;
 };
 
+/** 这个国家有自己另存的那份在用时，不再用原卡（RULE-KB-014）；另存的那份下架、删除或改成别的国家用，原卡自动恢复 */
+export const notForkedFor = (market: string) => sql`not exists (select 1 from experience_card f where f.forked_from = ${c.id} and f.status = 'published' and f.embedding is not null and f.markets @> ${JSON.stringify([market])}::jsonb)`;
+
 function usableCardWhere(merchantId: string, market: string | null): SQL[] {
   const where: SQL[] = [eq(c.merchantId, merchantId), eq(c.status, "published"), isNotNull(c.embedding)];
-  if (market) where.push(sql`(${c.markets} @> '["ALL"]'::jsonb or ${c.markets} @> ${JSON.stringify([market])}::jsonb)`);
+  if (market) where.push(sql`(${c.markets} @> '["ALL"]'::jsonb or ${c.markets} @> ${JSON.stringify([market])}::jsonb)`, notForkedFor(market));
   return where;
 }
 
