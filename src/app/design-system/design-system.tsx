@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, FilterSelect, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { Donut, SeriesChart } from "@/components/ds/chart";
+import { Donut, RampStrip, SeriesChart } from "@/components/ds/chart";
 import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
-import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
@@ -46,6 +46,7 @@ const COLORS = [
   ["--secondary", "灰标签底", "来源标签"],
   ["--border", "描边", "分隔线、气泡描边"],
   ["--ui-overdue", "超时", "已超时标签、时限条走满"],
+  ["--ui-overdue-line", "超时描边", "已超时标签的 1px 描边"],
   ["--ui-track", "底槽", "时限条没填满的部分"],
   ["--ui-tag-solid", "深灰标签底", "平台事件的状态标签"],
   ["--ui-shop", "店铺标", "店铺标的蓝底，不随模块变"],
@@ -53,8 +54,6 @@ const COLORS = [
   ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口，菜单里指到的选项"],
   ["--ui-menu-line", "菜单内线", "下拉菜单黑边里面的 1px 灰线"],
 ] as const;
-
-const CHART_COLORS = [1, 2, 3, 4, 5].map((n) => [`--ui-chart-${n}`, `图表 ${n}`, n === 1 ? "占比最大的一类" : `第 ${n} 大`] as const);
 
 /** 模块色：组件只写 --primary，外层的 data-module 决定它是哪个模块的颜色 */
 const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; colors: (readonly [string, string, string])[] }[] = [
@@ -215,10 +214,8 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             ))}
           </TabsList>
           <TabsContent value="common">
-            <p className="mb-5 max-w-prose text-muted-foreground">每个模块都用、不随模块变：底色、文字、线、状态和图表。</p>
+            <p className="mb-5 max-w-prose text-muted-foreground">每个模块都用、不随模块变：底色、文字、线和状态。</p>
             <Swatches items={COLORS} />
-            <h3 className="mt-8 mb-4 text-base font-medium">图表分类色</h3>
-            <Swatches items={CHART_COLORS} />
           </TabsContent>
           {MODULE_COLORS.map((m) => (
             <TabsContent key={m.id} value={m.id} data-module={m.id}>
@@ -228,6 +225,13 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
               <Swatches items={m.colors} />
               <h3 className="mt-8 mb-4 text-base font-medium">用在组件上</h3>
               <ModuleSample id={m.id} />
+              <h3 className="mt-8 mb-2 text-base font-medium">图表梯度</h3>
+              <p className="mb-5 max-w-prose text-muted-foreground">由主色算出来，不写死：色相不变，明度以主色为中心等距铺开，浅的几级顺带变柔和，有几类就算几级，从深到浅对应从多到少。改了主色，图表跟着变。</p>
+              <div className="grid max-w-2xl gap-5">
+                {[2, 3, 5, 6].map((n) => (
+                  <RampStrip key={n} count={n} />
+                ))}
+              </div>
             </TabsContent>
           ))}
         </Tabs>
@@ -417,7 +421,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             <FilledTextarea aria-label="示例输入（禁用）" placeholder="会话已结束" disabled className="min-h-24" />
           </Sample>
         </Row>
-        <Row title="筛选胶囊" use="列表上方的筛选，可点。没选时显示筛选项名字，选了显示选中的值" spec={["height", "radius", "font", "border", "icon"]}>
+        <Row title="筛选胶囊" use="列表上方的筛选，可点。没选是描边，显示筛选项名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上" spec={["height", "radius", "font", "border", "icon"]}>
           <Sample>
             <FilterSelect label="类型" options={TICKET_TYPES.map((t) => ({ value: t, label: t }))} value={type} onValueChange={setType} />
           </Sample>
@@ -464,7 +468,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         </Row>
       </Section>
 
-      <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32，最窄 122，再长按内容撑开；下拉选择至少和它的按钮一样宽。">
+      <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32。操作菜单最窄 122，再长按内容撑开；下拉选择按最长的选项定宽，不短于它的按钮，每项右边都留出勾的位置。">
         <Row title="外框" use="黑边里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
           <Sample label="第二项是鼠标指到时的样子">
             <div aria-hidden="true" className={MENU_PANEL}>
@@ -482,9 +486,9 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
               <div data-item className={MENU_ITEM}>默认</div>
               <div data-highlighted="" className={MENU_ITEM}>指到</div>
               <div data-disabled="" className={MENU_ITEM}>禁用</div>
-              <div className={cn(MENU_ITEM, "justify-between")}>
+              <div className={cn(MENU_ITEM, SELECT_ITEM)}>
                 当前项
-                <Ms name="check" />
+                <Ms name="check" className={SELECT_CHECK} />
               </div>
             </div>
           </Sample>
@@ -733,16 +737,17 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
               <DeadlineBar used={1} tone="overdue" note={["已超时 3 天", "平台截止"]} />
             </Sample>
           </Row>
-          <Row title="时间牌" use="今天的只写时间，今年的加月日，往年的写全" spec={["height", "gap", "font"]}>
-            <Sample label="今天"><TimeFlap time="21:37" /></Sample>
-            <Sample label="今年"><TimeFlap date="11/18" time="09:41" /></Sample>
-            <Sample label="往年"><TimeFlap date="2025/11/18" time="15:02" /></Sample>
+          <Row title="时间牌" use="今天的只写时间，今年的加月日，往年的写全；指到出提示，写完整时间" spec={["height", "gap", "font"]}>
+            <Sample label="今天"><TimeFlap time="21:37" full="2026/11/19 周四 21:37:08" /></Sample>
+            <Sample label="今年"><TimeFlap date="11/18" time="09:41" full="2026/11/18 周三 09:41:26" /></Sample>
+            <Sample label="往年"><TimeFlap date="2025/11/18" time="15:02" full="2025/11/18 周二 15:02:51" /></Sample>
           </Row>
         </div>
       </Section>
 
-      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，配色和样式在这里统一：颜色按顺序取「图表分类色」，提示框和下拉菜单同一套黑底。换颜色只改 theme.css。">
-        <Row title="环形图" use="看占比，最多 5 类，从多到少排。数字写在图例里，指到扇区出提示" spec={[]}>
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，配色和样式在这里统一：颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），提示框和下拉菜单同一套黑底。下面用的是工单色。">
+        <div data-module="tickets">
+        <Row title="环形图" use="看占比，最多 6 类，从多到少排。数字写在图例里，指到扇区出提示" spec={[]}>
           <Sample className="w-full max-w-lg">
             <Donut items={TICKETS_BY_TYPE} unit=" 张" label="示例：未结工单按类型的占比" className="w-full" />
           </Sample>
@@ -757,6 +762,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             <SeriesChart type="line" labels={WEEK} series={WEEK_TICKETS} unit=" 张" label="示例：一周新增与解决的工单走势" />
           </Sample>
         </Row>
+        </div>
       </Section>
 
       <Section id="motion" title="动效" intro="进场、展开、滑动默认都是弹簧，快慢和回弹在「全局配置」里统一调。退场不弹，用固定的短时长。系统开了「减少动态效果」时，只留淡入淡出。">

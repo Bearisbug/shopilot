@@ -18,7 +18,7 @@ export function AccountMenu({ account }: { account: { name: string; email: strin
         <MenuSeparator />
         <MenuSub>
           <MenuSubTrigger textValue={account.name} className="mt-0.5 h-11.5">
-            <PersonAvatar name={account.name} className="size-7.5 rounded-md border border-white" />
+            <PersonAvatar name={account.name} className="size-7.5 rounded-md" />
             <span className="grid min-w-0">
               <span className="truncate leading-3.5">{account.name}</span>
               <span className="truncate text-xs leading-3.5 font-normal text-(--ui-on-dock-muted)">{account.email}</span>

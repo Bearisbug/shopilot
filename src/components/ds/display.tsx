@@ -11,10 +11,10 @@ export function Notice({ as: Tag = "p", className, ...props }: { as?: "p" | "spa
 const TAG_TONE = {
   neutral: "font-normal",
   solid: "bg-(--ui-tag-solid) font-medium text-white",
-  overdue: "bg-(--ui-overdue) font-medium text-white",
+  overdue: "rounded-sm border-(--ui-overdue-line) bg-(--ui-overdue) font-medium text-white",
 } as const;
 
-/** 标签：字 12/16，默认高 24，跟在一行文字后面用 s（高 18）。neutral 浅灰标来源，solid 深灰标事件状态，overdue 红底标超时 */
+/** 标签：字 12/16，默认高 24，跟在一行文字后面用 s（高 18）。neutral 浅灰标来源，solid 深灰标事件状态，overdue 红底深红描边标超时 */
 export function Tag({ tone = "neutral", size = "m", className, ...props }: { tone?: keyof typeof TAG_TONE; size?: "s" | "m" } & React.ComponentProps<typeof Badge>) {
   return <Badge variant="secondary" className={cn("rounded-md text-xs", size === "s" ? "h-4.5 px-1.5" : "h-6 px-2", TAG_TONE[tone], className)} {...props} />;
 }

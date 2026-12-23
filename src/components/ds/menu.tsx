@@ -19,6 +19,9 @@ export const ENTRY_MENU = "w-46.5 *:px-3";
 export const ENTRY_SUBMENU = "w-37.5 *:px-3";
 /** 分隔线：1px，左右顶到选项的边 */
 export const MENU_SEPARATOR = "h-px bg-(--ui-dock-raised)";
+/** 下拉选择的选项右边：文字、6、勾 18、6 */
+export const SELECT_ITEM = "relative pr-7.5";
+export const SELECT_CHECK = "absolute right-1.5";
 export const MENU_DANGER = "text-(--ui-menu-danger)";
 
 export const Menu = DropdownMenu;
@@ -80,17 +83,17 @@ function MenuSubPanel({ className, ...props }: React.ComponentProps<typeof MenuP
   );
 }
 
-/** 下拉选择的面板：放在 Select 里，代替 SelectContent */
+/** 下拉选择的面板：放在 Select 里，代替 SelectContent。宽度按最长的选项，不短于按钮 */
 export function SelectMenu({ className, ...props }: React.ComponentProps<typeof SelectContent>) {
-  return <SelectContent position="popper" align="start" collisionPadding={8} className={cn(MENU_PANEL, className)} {...props} />;
+  return <SelectContent position="popper" align="start" collisionPadding={8} className={cn(MENU_PANEL, "min-w-0", className)} {...props} />;
 }
 
-/** 下拉选择的选项：当前项右侧打勾 */
+/** 下拉选择的选项：当前项右侧打勾，每项都留出勾的位置，换选项时菜单宽度不变 */
 export function SelectMenuItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
   return (
-    <SelectPrimitive.Item className={cn(MENU_ITEM, "justify-between", className)} {...props}>
+    <SelectPrimitive.Item className={cn(MENU_ITEM, SELECT_ITEM, className)} {...props}>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      <SelectPrimitive.ItemIndicator>
+      <SelectPrimitive.ItemIndicator className={SELECT_CHECK}>
         <Ms name="check" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>

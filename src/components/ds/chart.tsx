@@ -1,13 +1,14 @@
 "use client";
 
 import type { ChartData, ChartOptions } from "chart.js";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { BrandChart } from "@/components/charts/chart";
+import { chartRamp } from "@/lib/chart-ramp";
 import { cn } from "@/lib/utils";
 
 /* 设计系统的图表：都用 Chart.js 画（components/charts/chart.tsx 负责注册和自适应），这里只管配色和样式。
    canvas 读不到 CSS 变量，所以从 .ds 上取值再传进去；取值改 theme.css，图跟着变 */
-type Look = { series: string[]; text: string; muted: string; line: string; dock: string; dockLine: string; font: string };
+type Look = { text: string; muted: string; line: string; dock: string; dockLine: string; font: string };
 let look: Look | null = null;
 
 function read(): Look | null {
@@ -15,7 +16,7 @@ function read(): Look | null {
   if (!el) return null;
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(name).trim();
-  return { series: [1, 2, 3, 4, 5].map((n) => v(`--ui-chart-${n}`)), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), dock: v("--ui-dock"), dockLine: v("--ui-menu-line"), font: cs.fontFamily };
+  return { text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), dock: v("--ui-dock"), dockLine: v("--ui-menu-line"), font: cs.fontFamily };
 }
 const snapshot = () => (look ??= read());
 /** 字体下载完再画一遍：canvas 里的字不会自己换 */
@@ -29,6 +30,14 @@ function subscribe(notify: () => void) {
   return () => void (on = false);
 }
 const useLook = () => useSyncExternalStore(subscribe, snapshot, () => null);
+
+/** 图表颜色：按所在模块的主色算出 count 个深浅，从深到浅。ref 挂在图表外框上，用来取那里的 --primary */
+function useRamp(count: number) {
+  const [primary, setPrimary] = useState("");
+  const [ref] = useState(() => (el: HTMLElement | null) => void (el && setPrimary(getComputedStyle(el).getPropertyValue("--primary").trim())));
+  const colors = useMemo(() => (primary ? chartRamp(primary, count) : []), [primary, count]);
+  return [colors, ref] as const;
+}
 
 /** 提示框和下拉菜单同一套：黑底、灰内线、圆角 10、白字 */
 const tooltip = (c: Look) => ({
@@ -51,11 +60,12 @@ const swatch = (color = "") => ({ backgroundColor: color, borderColor: "#fff", b
 
 type Series = { label: string; values: number[] };
 
-/** 柱状图、折线图：系列按顺序取图表色，横轴不画网格，纵轴只留细横线。两组以上才出图例 */
+/** 柱状图、折线图：系列颜色由模块主色算出，从深到浅，横轴不画网格，纵轴只留细横线。两组以上才出图例 */
 export function SeriesChart({ type, labels, series, unit = "", label, height = 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; height?: number }) {
   const c = useLook();
+  const [colors, ref] = useRamp(series.length);
   const { data, options } = useMemo(() => {
-    const color = (i: number) => c?.series[i];
+    const color = (i: number) => colors[i];
     const data: ChartData<"bar" | "line"> = {
       labels,
       datasets: series.map((s, i) => ({
@@ -71,21 +81,21 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = 2
     const ticks = { color: c.muted, font: { family: c.font, size: 11 } };
     const options: ChartOptions<"bar" | "line"> = {
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { labelColor: (t) => swatch(c.series[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
+      plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
       scales: {
         x: { grid: { display: false }, border: { color: c.line }, ticks },
         y: { grid: { color: c.line }, border: { display: false }, ticks: { ...ticks, precision: 0, maxTicksLimit: 5 }, beginAtZero: true },
       },
     };
     return { data, options };
-  }, [c, labels, series, type, unit]);
+  }, [c, colors, labels, series, type, unit]);
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-3">
+    <div ref={ref} className="flex w-full min-w-0 flex-col gap-3">
       {series.length > 1 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {series.map((s, i) => (
-            <LegendItem key={s.label} index={i}>
+            <LegendItem key={s.label} color={colors[i]}>
               {s.label}
             </LegendItem>
           ))}
@@ -96,34 +106,49 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = 2
   );
 }
 
-function LegendItem({ index, children }: { index: number; children: React.ReactNode }) {
+function LegendItem({ color, children }: { color?: string; children: React.ReactNode }) {
   return (
     <li className="flex items-center gap-1.5 text-[0.8125rem]/4 font-medium tabular-nums">
-      <span aria-hidden="true" className="size-4 shrink-0" style={{ background: `var(--ui-chart-${index + 1})` }} />
+      <span aria-hidden="true" className="size-4 shrink-0" style={{ background: color }} />
       {children}
     </li>
   );
 }
 
-/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色按顺序取图表色；左边图例写全数字，指到扇区出提示 */
+/** 一条梯度色带，设计系统用来展示算出来的颜色 */
+export function RampStrip({ count }: { count: number }) {
+  const [colors, ref] = useRamp(count);
+  return (
+    <ul ref={ref} className="flex min-h-14">
+      {colors.map((c) => (
+        <li key={c} className="t-micro min-w-0 flex-1 text-muted-foreground">
+          <span aria-hidden="true" className="mb-1.5 block h-10" style={{ background: c }} />
+          {c}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色由模块主色算出，从深到浅；左边图例写全数字，指到扇区出提示 */
 export function Donut({ items, unit = "", label, className }: { items: readonly { label: string; count: number }[]; unit?: string; label: string; className?: string }) {
   const c = useLook();
+  const [colors, ref] = useRamp(items.length);
   const total = items.reduce((n, d) => n + d.count, 0);
   const { data, options } = useMemo(() => {
     const share = (n: number) => `${Math.round((n / total) * 100)}%`;
-    const colors = items.map((_, i) => c?.series[i]);
     const data: ChartData<"doughnut"> = { labels: items.map((d) => d.label), datasets: [{ data: items.map((d) => d.count), backgroundColor: colors, hoverBackgroundColor: colors, borderWidth: 0 }] };
     const options: ChartOptions<"doughnut"> | undefined = c
-      ? { cutout: "40%", rotation: 90, plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { title: () => "", labelColor: (t) => swatch(c.series[t.dataIndex]), label: (t) => `${t.label} ${t.parsed}${unit} · ${share(t.parsed)}` } } } }
+      ? { cutout: "40%", rotation: 90, plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { title: () => "", labelColor: (t) => swatch(colors[t.dataIndex]), label: (t) => `${t.label} ${t.parsed}${unit} · ${share(t.parsed)}` } } } }
       : undefined;
     return { data, options };
-  }, [c, items, total, unit]);
+  }, [c, colors, items, total, unit]);
 
   return (
-    <div className={cn("flex flex-wrap items-center justify-between gap-8", className)}>
+    <div ref={ref} className={cn("flex flex-wrap items-center justify-between gap-8", className)}>
       <ul className="flex flex-col gap-2.5">
         {items.map((d, i) => (
-          <LegendItem key={d.label} index={i}>
+          <LegendItem key={d.label} color={colors[i]}>
             {d.label} {Math.round((d.count / total) * 100)}%（{d.count}）
           </LegendItem>
         ))}

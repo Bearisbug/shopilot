@@ -210,7 +210,7 @@ export type Ticket = {
   deadline: [string, string];
   owner: { name: string; shop: string };
   /** 今天更新的不写日期，今年的写月日，往年的写全 */
-  updated: { date?: string; time: string };
+  updated: { date?: string; time: string; full: string };
   /** 和当前账号相关 */
   mine: boolean;
 };
@@ -218,11 +218,11 @@ export type Ticket = {
 const OWNER = { name: "JACKCRING", shop: "THobsbot-TH" };
 
 export const TICKETS: Ticket[] = [
-  { id: "T-1185", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808158", reason: "72 小时没有新的物流轨迹", step: 0, progress: "待处理 • 物流异常 • In_Transit", used: 0.26, deadline: ["剩 9 小时 32 分", "运输中"], owner: OWNER, updated: { time: "21:37" }, mine: true },
-  { id: "T-1183", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808142", reason: "72 小时没有新的物流轨迹", step: 1, progress: "处理中 • 物流异常 • In_Transit", used: 0.51, deadline: ["剩 5 小时 12 分", "运输中"], owner: OWNER, updated: { date: "11/18", time: "09:41" }, mine: true },
-  { id: "T-1174", type: "退货退款", platform: "shopee", buyer: "vandat_91", order: "261110UF905BK8", reason: "买家申请退货，等仓库签收", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "15:02" }, mine: false },
-  { id: "T-1168", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808097", reason: "72 小时没有新的物流轨迹", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "11:26" }, mine: true },
-  { id: "T-1161", type: "取消申请", platform: "shopee", buyer: "somchai.k", order: "261108QK773XM2", reason: "买家要求取消，已出库", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 2 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "08:50" }, mine: false },
+  { id: "T-1185", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808158", reason: "72 小时没有新的物流轨迹", step: 0, progress: "待处理 • 物流异常 • In_Transit", used: 0.26, deadline: ["剩 9 小时 32 分", "运输中"], owner: OWNER, updated: { time: "21:37", full: "2026/11/19 周四 21:37:08" }, mine: true },
+  { id: "T-1183", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808142", reason: "72 小时没有新的物流轨迹", step: 1, progress: "处理中 • 物流异常 • In_Transit", used: 0.51, deadline: ["剩 5 小时 12 分", "运输中"], owner: OWNER, updated: { date: "11/18", time: "09:41", full: "2026/11/18 周三 09:41:26" }, mine: true },
+  { id: "T-1174", type: "退货退款", platform: "shopee", buyer: "vandat_91", order: "261110UF905BK8", reason: "买家申请退货，等仓库签收", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "15:02", full: "2025/11/18 周二 15:02:51" }, mine: false },
+  { id: "T-1168", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808097", reason: "72 小时没有新的物流轨迹", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "11:26", full: "2025/11/18 周二 11:26:14" }, mine: true },
+  { id: "T-1161", type: "取消申请", platform: "shopee", buyer: "somchai.k", order: "261108QK773XM2", reason: "买家要求取消，已出库", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 2 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "08:50", full: "2025/11/18 周二 08:50:37" }, mine: false },
 ];
 
 export const TICKET_SUMMARY = "未结 43 · 6 小时内到期 7 · 已超时 3 · 平台截止 12 张 / 商户时限 0 张";

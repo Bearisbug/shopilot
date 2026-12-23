@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Tag } from "./display";
 
@@ -72,16 +73,23 @@ export function DeadlineBar({ used, tone, note }: { used: number; tone: keyof ty
   );
 }
 
-/** 时间牌：时、分各一块 25 见方的黑底白字；不是今天的，前面加一颗描边日期胶囊 */
-export function TimeFlap({ date, time, className }: { date?: string; time: string; className?: string }) {
+/** 时间牌：时、分各一块 25 见方的黑底白字；不是今天的，前面加一颗描边日期胶囊。指到出提示，写完整时间 full */
+export function TimeFlap({ date, time, full, className }: { date?: string; time: string; full: string; className?: string }) {
   const [hour, minute] = time.split(":");
   const flap = "grid size-6.25 place-items-center rounded-md bg-foreground text-background";
   return (
-    <time className={cn("inline-flex items-center gap-0.5 text-base leading-none font-semibold tabular-nums", className)}>
-      {date && <span className="mr-0.5 flex h-6.25 items-center rounded-full border border-foreground px-1.75">{date}</span>}
-      <span className={flap}>{hour}</span>
-      <span className="sr-only">:</span>
-      <span className={flap}>{minute}</span>
-    </time>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <time className={cn("inline-flex cursor-default items-center text-base leading-none font-semibold tabular-nums", className)}>
+          <span className="sr-only">{full}</span>
+          <span aria-hidden="true" className="flex items-center gap-0.5">
+            {date && <span className="mr-0.5 flex h-6.25 items-center rounded-full border border-foreground px-1.75">{date}</span>}
+            <span className={flap}>{hour}</span>
+            <span className={flap}>{minute}</span>
+          </span>
+        </time>
+      </TooltipTrigger>
+      <TooltipContent className="ds-layer tabular-nums">{full}</TooltipContent>
+    </Tooltip>
   );
 }

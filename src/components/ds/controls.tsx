@@ -100,7 +100,7 @@ export function SideTabsList({ className, ...props }: React.ComponentProps<typeo
 export function SideTabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsTrigger>) {
   return (
     <TabsTrigger
-      className={cn("h-auto! flex-none justify-center! border-0 px-0 py-1.5 text-xs font-normal [writing-mode:vertical-rl] transition-colors before:hidden after:hidden hover:text-foreground data-[state=active]:font-medium", className)}
+      className={cn("h-auto! flex-none justify-center! border-0 px-0 select-none py-1.5 text-xs font-normal [writing-mode:vertical-rl] transition-colors before:hidden after:hidden hover:text-foreground data-[state=active]:font-medium", className)}
       {...props}
     />
   );
@@ -108,16 +108,16 @@ export function SideTabsTrigger({ className, ...props }: React.ComponentProps<ty
 
 /** 横排页签：选中黑字加下划线，悬停只把字变成正文色 */
 export function LineTabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsTrigger>) {
-  return <TabsTrigger className={cn("flex-none px-0 transition-colors after:hidden hover:text-foreground", className)} {...props} />;
+  return <TabsTrigger className={cn("flex-none px-0 select-none transition-colors after:hidden hover:text-foreground", className)} {...props} />;
 }
 
-/** 筛选胶囊：S 档，黑色描边、全圆角。没选时显示筛选项的名字，选了显示选中的值，菜单第一项回到全部 */
+/** 筛选胶囊：S 档，全圆角。没选是黑色描边，显示筛选项的名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上。菜单第一项回到全部 */
 export function FilterSelect({ label, options, value, onValueChange }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger aria-label={label} className={cn(TEXT_SIZE.s, "h-7! rounded-full border-foreground bg-transparent px-3 pr-2 font-medium shadow-none [&>svg:last-child]:hidden")}>
+      <SelectTrigger aria-label={label} className={cn(TEXT_SIZE.s, "group/filter h-7! rounded-full border-foreground bg-transparent px-3 pr-2 font-medium shadow-none data-[state=open]:bg-foreground data-[state=open]:text-background [&>svg:last-child]:hidden", value !== "all" && "bg-foreground text-background")}>
         {value === "all" ? <span>{label}</span> : <SelectValue />}
-        <Ms name="keyboard_arrow_down" />
+        <Ms name="keyboard_arrow_down" className="text-current transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) group-data-[state=open]/filter:rotate-180 motion-reduce:transition-none" />
       </SelectTrigger>
       <SelectMenu>
         <SelectMenuItem value="all">全部{label}</SelectMenuItem>

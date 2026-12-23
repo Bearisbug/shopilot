@@ -44,17 +44,11 @@
   --ui-dock-raised: #1a1a1a;
   --ui-shop: #155dfc; /* 店铺标，不随模块变 */
   --ui-overdue: #e7000b; /* red-600：已超时 */
+  --ui-overdue-line: #c40008; /* 已超时标签的 1px 描边 */
   --ui-tag-solid: #6a7282; /* gray-500：事件状态标签 */
   --ui-track: #d1d5dc; /* gray-300：时限条的底槽 */
 
-  /* 图表分类色，按占比从大到小取 */
-  --ui-chart-1: #000000;
-  --ui-chart-2: #754a82;
-  --ui-chart-3: #f71e61;
-  --ui-chart-4: #323fe1;
-  --ui-chart-5: #61e132;
-
-  /* 模块色板：每个模块一组，主色加 1px 描边。新模块在这里加一组，再到下面加一条 data-module */
+  /* 模块色板：每个模块一组，主色加 1px 描边；图表颜色由主色算出（lib/chart-ramp.ts）。新模块在这里加一组，再到下面加一条 data-module */
   --ui-wb: #155dfc; /* 工作台，blue-600 */
   --ui-wb-line: #2b7fff;
   --ui-tickets: #bb4d00; /* 工单，amber-700 */
