@@ -5,7 +5,7 @@ import { TRANSLATE_TARGETS } from "./conversations";
 import { QA_ANSWER_MAX, qaBody, zMarkets, type KnowledgeMarket, type QaBody, type QaStage, type QaStatus, type QaVariant } from "./knowledge";
 import { charCount, type QuickReplyLang } from "./reception";
 
-// 知识库检查页（DESIGN §8.8 API-KB-054 至 API-KB-065，REQ-KB-020 至 REQ-KB-023）：语种覆盖、经验卡使用、重复内容、提交修改、操作记录。
+// 知识库检查页（DESIGN §8.8 API-KB-058 至 API-KB-069，REQ-KB-020 至 REQ-KB-023）：语种覆盖、经验卡使用、重复内容、提交修改、操作记录。
 
 /** 余弦相似度到这个数才算看着像重复 */
 export const DUP_MIN: Record<DupKind, number> = { qa: 0.88, card: 0.85 };
@@ -59,9 +59,9 @@ export type KbChange =
 const zVersions = z.record(zUuid, z.number().int().min(1));
 export type KbVersions = z.infer<typeof zVersions>;
 
-/** API-KB-058：直接改 */
+/** API-KB-062：直接改 */
 export const kbActionBody = z.object({ change: zKbChange, versions: zVersions });
-/** API-KB-059：另存一份只给本国用 */
+/** API-KB-063：另存一份只给本国用 */
 export const cardForkBody = z.object({
   version: z.number().int().min(1),
   markets: zMarkets.refine((m) => !m.includes("ALL"), "请选具体的国家"),
@@ -69,11 +69,11 @@ export const cardForkBody = z.object({
   conditionMode: z.enum(CONDITION_MODES).optional(),
 });
 export type CardForkBody = z.infer<typeof cardForkBody>;
-/** API-KB-060：提交修改 */
+/** API-KB-064：提交修改 */
 export const kbSubmitBody = z.object({ change: zKbChange, versions: zVersions, note: z.string().trim().max(KB_NOTE_MAX, `最多 ${KB_NOTE_MAX} 个字`).optional() });
 export type KbSubmitBody = z.infer<typeof kbSubmitBody>;
 /**
- * API-KB-061：处理提交来的修改。pass 带上当时看到的内容版本；内容在提交之后变过时还要 confirmed，
+ * API-KB-065：处理提交来的修改。pass 带上当时看到的内容版本；内容在提交之后变过时还要 confirmed，
  * return 要写原因；withdraw 只有提交人能用
  */
 export const kbReviewBody = z
@@ -107,11 +107,11 @@ export type KbUndo = {
   returned?: boolean;
 };
 export type KbOp = { id: string; title: string; memberName: string | null; mine: boolean; at: string; undoneAt: string | null };
-/** API-KB-063：操作记录，近 30 天，最多 100 条 */
+/** API-KB-067：操作记录，近 30 天，最多 100 条 */
 export type KbOpList = { items: KbOp[] };
 export type KbOpResult = { op: KbOp };
 
-// ── 语种覆盖（API-KB-055、API-KB-056） ──
+// ── 语种覆盖（API-KB-059、API-KB-060） ──
 
 export const kbCoverageQuery = z.object({
   lang: z.enum(TRANSLATE_TARGETS).optional(),
@@ -168,7 +168,7 @@ export type KbCoverage = {
   waiting: KbWaiting[];
 };
 
-// ── 经验卡使用（API-KB-057） ──
+// ── 经验卡使用（API-KB-061） ──
 
 export type KbCardUse = {
   id: string;
@@ -194,7 +194,7 @@ export type KbCardUse = {
 };
 export type KbCardUsage = { items: KbCardUse[]; zero: number; zeroFresh: number; calls: number };
 
-// ── 重复内容（API-KB-062） ──
+// ── 重复内容（API-KB-066） ──
 
 export type DupAdvice = { do: "merge" | "check" | "distinct"; keep: Side | null; why: string };
 export type DupScanStats = { candidates: number; advised: number; reused: number; failed: number; unembedded: number; truncated: number };
@@ -223,7 +223,7 @@ export type DupScan = { status: "running" | "done" | "failed"; trigger: "weekly"
 export type DupList = { items: DupPair[]; counts: Record<DupKind, number>; scan: DupScan | null };
 export const kbDupQuery = z.object({ kind: z.enum(DUP_KINDS).optional() });
 
-// ── 我的范围（API-KB-054） ──
+// ── 我的范围（API-KB-058） ──
 
 export type KbScope = {
   level: "suggest" | "local" | "shared";
@@ -269,7 +269,7 @@ export type KbChangeView = {
 };
 export type KbChangeList = { items: KbChangeView[] };
 
-// ── 保存前查重（API-KB-064） ──
+// ── 保存前查重（API-KB-068） ──
 
 export const kbSimilarBody = z
   .object({

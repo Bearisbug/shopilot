@@ -2,7 +2,7 @@
 
 // 写卡弹窗（API-KB-030、API-KB-032、API-KB-012 带卡测试）：新建与编辑共用一张表单，保存即发布，内容没变不写新版本；
 // 左边填表，右边流程图实时预览，编辑时标出和已保存版本比改了哪几步、逐句列出改了什么；编辑时可写「这次改了什么」，写进版本记录。
-// 新建前先查重（API-KB-064）；别的国家也在用、本人改不了的，保存换成「提交修改」（API-KB-060）。
+// 新建前先查重（API-KB-068）；别的国家也在用、本人改不了的，保存换成「提交修改」（API-KB-064）。
 // 字段多，输入停 3 秒自动存本机草稿（按用户、商户、卡与版本区分），提交成功后清掉。
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -58,7 +58,7 @@ export function CardDialog({ me, open, cardId, onClose }: { me: Me; open: boolea
         <DialogHeader>
           <DialogTitle>{cardId ? "编辑经验卡" : "新建经验卡"}</DialogTitle>
           <DialogDescription>
-            {cardId ? "保存即发布；内容没变不写新版本。保存后立即生效，AI 之后的出稿按新内容。" : "保存即发布：买家情况满足调用条件时，AI 按步骤出稿。"}
+            {!cardId ? "保存即发布：买家情况满足调用条件时，AI 按步骤出稿。" : canDirect(scope.data, card?.markets ?? []) ? "保存即发布；内容没变不写新版本。保存后立即生效，AI 之后的出稿按新内容。" : "提交后等有权限的人通过才生效，通过前 AI 照现在的内容出稿。"}
           </DialogDescription>
         </DialogHeader>
         {cardId && item.isError ? (
@@ -218,7 +218,7 @@ function CardForm({ me, card, onClose, onStale, carried, onCarry }: CardFormProp
             </Field>
           )}
           <TestBox form={form} card={card} />
-          <PublishSummary control={form.control} products={products.data?.items ?? []} editing={Boolean(card)} />
+          <PublishSummary control={form.control} products={products.data?.items ?? []} when={!card ? "发布后 AI 出稿立即可用" : direct ? "保存后立即生效" : "通过后生效"} />
         </div>
         <FlowPreview control={form.control} card={card} />
       </div>
@@ -385,14 +385,14 @@ function TestBox({ form, card }: { form: UseFormReturn<CardFormValues>; card?: E
 }
 
 /** 发布前核对（INT-003 ⑤）：保存后 AI 出稿立即会用，写出当前实际的范围与流程 */
-function PublishSummary({ control, products, editing }: { control: Control<CardFormValues>; products: Product[]; editing: boolean }) {
+function PublishSummary({ control, products, when }: { control: Control<CardFormValues>; products: Product[]; when: string }) {
   const [ids, stage, markets, conds, mode, steps] = useWatch({ control, name: ["productIds", "stage", "markets", "conditions", "conditionMode", "steps"] });
   const names = products.filter((p) => ids.includes(p.id)).map((p) => p.name);
   const branchCount = steps.reduce((n, s) => n + s.branches.length, 0);
   const handoffs = steps.flatMap((s) => s.branches).filter((b) => b.action === "handoff" || b.action === "ticket").length;
   return (
     <ul className="flex flex-col gap-0.5 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-      <li>{editing ? "保存后立即生效" : "发布后 AI 出稿立即可用"}：{names.length ? names.join("、") : "通用（全部产品）"} · {stageText(stage)} · {markets.length ? marketsText(markets) : "未选站点"}</li>
+      <li>{when}：{names.length ? names.join("、") : "通用（全部产品）"} · {stageText(stage)} · {markets.length ? marketsText(markets) : "未选站点"}</li>
       <li>
         调用条件 {conds.length} 条（{CONDITION_MODE_LABEL[mode]}）· {steps.length} 步 · {branchCount} 个分支{handoffs ? `，其中 ${handoffs} 个转人工或建工单` : ""}
       </li>

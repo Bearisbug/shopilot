@@ -1,6 +1,6 @@
 "use client";
 
-// 提交来的修改（API-KB-061，REQ-KB-022）：「待审核 › 提交来的修改」审别人交的，「我提交的」看自己交的结果与退回原因
+// 提交来的修改（API-KB-065，REQ-KB-022）：「待审核 › 提交来的修改」审别人交的，「我提交的」看自己交的结果与退回原因
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, InboxIcon, UndoIcon } from "lucide-react";
 import Link from "next/link";
@@ -160,7 +160,7 @@ function ChangeRow({ c, hit, busy, onPass, onReturn }: { c: KbChangeView; hit: b
             )}
           </h3>
           <p className={cn(NOTE, "tabular-nums")}>
-            {c.byName ?? "（已离开）"}提交 · {inTz(c.at, tz)}
+            {c.byName ?? "（已离开）"} 提交 · {inTz(c.at, tz)}
           </p>
         </div>
         <CopyLink to={loc.mods(c.id)} what="这条提交" />
@@ -207,7 +207,7 @@ export function MyChanges() {
         我提交的 <span className="font-normal text-muted-foreground tabular-nums">{items.length}</span>
       </h2>
       <p className={NOTE}>还在等审的，和近 30 天处理过的。</p>
-      <ul className="scroll-y mt-1 max-h-96">
+      <ul className="scroll-y mt-1 max-h-[27rem]">
         {items.map((c) => {
           const [text, tone] = STATUS[c.status];
           const busy = act.isPending && act.variables?.c.id === c.id;

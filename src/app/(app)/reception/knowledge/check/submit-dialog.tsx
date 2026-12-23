@@ -1,6 +1,6 @@
 "use client";
 
-// 没有权限直接改时，把这一步交给有权限的人（API-KB-060，REQ-KB-022）：通过前现在的内容照常使用
+// 没有权限直接改时，把这一步交给有权限的人（API-KB-064，REQ-KB-022）：通过前现在的内容照常使用
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SendIcon } from "lucide-react";
 import { useState } from "react";

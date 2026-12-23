@@ -1,6 +1,6 @@
 "use client";
 
-// 新建问答、经验卡保存前查重（API-KB-064，REQ-KB-023）：列出最像的几条，可以改原有的，也可以照样新建。查不成不挡保存
+// 新建问答、经验卡保存前查重（API-KB-068，REQ-KB-023）：列出最像的几条，可以改原有的，也可以照样新建。查不成不挡保存
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRightIcon } from "lucide-react";
 import { useState } from "react";

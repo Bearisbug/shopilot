@@ -1,6 +1,6 @@
 "use client";
 
-// 重复内容（API-KB-062、API-KB-065，REQ-KB-021）：问答和经验卡分开，一对一对左右比；合并前先看合并结果，永不自动合并
+// 重复内容（API-KB-066、API-KB-069，REQ-KB-021）：问答和经验卡分开，一对一对左右比；合并前先看合并结果，永不自动合并
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, MergeIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -21,11 +21,11 @@ import { diffText, mergeConditions, pairFacts, uniqText, type PairFacts } from "
 import { cn } from "@/lib/utils";
 import { LANG_LABEL } from "../../../wb/wb-shared";
 import { useUrlParams } from "../knowledge-ui";
-import { checkKey, CopyLink, HIT, joinMarkets, KEY_MARK, loc, Marked, NOTE, Reach, short, SideName, TIP, useKbAction, useReveal } from "./shared";
+import { checkKey, CopyLink, countries, HIT, joinMarkets, KEY_MARK, loc, Marked, NOTE, Reach, short, SideName, TIP, useKbAction, useReveal } from "./shared";
 import { SubmitDialog, type Ask } from "./submit-dialog";
 
 const PAGE = 5;
-const GROUP = { merge: "建议合并", check: "先核对，再决定", distinct: "建议标「不是重复」", none: "还没有建议" } as const;
+const GROUP = { merge: "建议合并", check: "先核对，再合并", distinct: "建议标「不是重复」", none: "还没有建议" } as const;
 const groupOf = (p: DupPair) => p.advice?.do ?? "none";
 const unitOf = (k: DupKind) => (k === "qa" ? "条" : "张");
 const langNames = (l: string[]) => l.map((x) => LANG_LABEL[x] ?? x).join("、");
@@ -266,7 +266,7 @@ function PairPanel({ p, hit, busy, onOpen, onDistinct }: { p: DupPair; hit: bool
         {(["a", "b"] as const).map((s) => (
           <Button key={s} size="sm" variant="ghost" className="pointer-coarse:h-11" onClick={() => onOpen("keep", s)}>
             <span>
-              {p.direct ? "只留" : "提交：只留"}
+              {p.direct ? "保留" : "提交：只留"}
               <SideName side={s} />
             </span>
           </Button>
@@ -326,7 +326,7 @@ function Compare({ p }: { p: DupPair }) {
           <div key={side} className={cn("min-w-0", side === "b" && "max-md:border-t max-md:border-line max-md:pt-4")}>
             <p className="text-xs font-medium text-muted-foreground">
               <SideName side={side} />
-              {!x.markets.includes("ALL") && ` · 只给 ${x.markets.join("、")}`}
+              {!x.markets.includes("ALL") && ` · 只给${countries(x.markets)}`}
             </p>
             <h4 className="mt-0.5 text-base/6 font-semibold [overflow-wrap:anywhere]">
               <Marked bits={heads[i]} />
@@ -455,7 +455,7 @@ function MergeForm({ open, scope, pending, onMerge, onClose }: { open: Open; sco
                     <li key={l}>{LANG_LABEL[l]}：照旧生效</li>
                   ))}
                   {carried.map((l) => (
-                    <li key={l}>{LANG_LABEL[l]}：从另一条带过来，先进「等人看」。它译的是另一条的回复，要对一遍意思</li>
+                    <li key={l}>{LANG_LABEL[l]}：从另一条带过来，先进「待组长看」。它译的是另一条的回复，要对一遍意思</li>
                   ))}
                 </ul>
               )}

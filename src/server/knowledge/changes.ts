@@ -6,7 +6,7 @@ import { CARD_CONDITION_MAX, CONDITION_MODE_LABEL, normalizeCardContent, zCardCo
 import { answerFits, appendAnswer, KB_CHECK_DAYS, type CardForkBody, type KbChange, type KbChangeBase, type KbChangeLine, type KbChangeList, type KbChangeView, type KbOp, type KbOpList, type KbOpResult, type KbReviewBody, type KbSubmitBody, type KbUndo, type KbUndoItem, type KbVersions, type DupKind } from "@/contracts/kb-check";
 import { liveVariant, QA_ANSWER_MAX, qaBody, QA_STAGE_LABEL, type KnowledgeMarket, type QaBody, type QaVariant } from "@/contracts/knowledge";
 import { charCount } from "@/contracts/reception";
-import { mergeConditions, uniqText } from "@/lib/kb-diff";
+import { countries, mergeConditions, uniqText } from "@/lib/kb-diff";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { notify } from "@/server/core/notify";
@@ -353,12 +353,12 @@ async function execute(ctx: MemberContext, change: KbChange, versions: KbVersion
 const opView = (ctx: MemberContext, op: typeof O.$inferSelect, name: string | null): KbOp => ({ id: op.id, title: op.title, memberName: name, mine: op.memberId === ctx.membership.id, at: op.createdAt.toISOString(), undoneAt: op.undoneAt?.toISOString() ?? null });
 export const opResult = (ctx: MemberContext, op: typeof O.$inferSelect): KbOpResult => ({ op: opView(ctx, op, ctx.user.name) });
 
-/** API-KB-058：直接改；改不了的 403，页面改走提交 */
+/** API-KB-062：直接改；改不了的 403，页面改走提交 */
 export async function applyChange(ctx: MemberContext, body: { change: KbChange; versions: KbVersions }): Promise<KbOpResult> {
   return opResult(ctx, await execute(ctx, body.change, body.versions));
 }
 
-/** API-KB-059：共用的卡另存一份只给本国用（RULE-KB-014）；原卡不动，这几个国家改用新的这份 */
+/** API-KB-063：共用的卡另存一份只给本国用（RULE-KB-014）；原卡不动，这几个国家改用新的这份 */
 export async function forkCard(ctx: MemberContext, id: string, body: CardForkBody): Promise<KbOpResult & { cardId: string }> {
   await assertWrite(ctx, body.markets);
   if (!UUID.test(id)) throw notFound();
@@ -374,10 +374,10 @@ export async function forkCard(ctx: MemberContext, id: string, body: CardForkBod
     const others = await tx.select({ markets: C.markets }).from(C).where(and(eq(C.forkedFrom, id), eq(C.status, "published")));
     const taken = body.markets.filter((m) => others.some((o) => o.markets.includes(m)));
     if (taken.length) throw conflict(`${taken.join("、")} 已经有自己另存的一份，直接改那一份就行。`, { markets: taken }, "already_forked");
-    const card = await insertCard(tx, { merchantId: ctx.merchant.id, content, author: { kind: "member", memberId: ctx.membership.id }, vec, note: `从「${cut(row.title, 40)}」另存，只给 ${body.markets.join("、")} 用` });
+    const card = await insertCard(tx, { merchantId: ctx.merchant.id, content, author: { kind: "member", memberId: ctx.membership.id }, vec, note: `从「${cut(row.title, 40)}」另存，只给 ${countries(body.markets)}用` });
     await tx.update(C).set({ forkedFrom: id }).where(eq(C.id, card.id));
     const undo: KbUndo = { items: [{ kind: "card", id: card.id, version: card.version, status: "published", before: { status: "archived" } }] };
-    return { copy: card, op: await insertOp(tx, ctx, { kind: "fork", title: `把经验卡「${cut(row.title)}」另存一份只给 ${body.markets.join("、")} 用`, undo }) };
+    return { copy: card, op: await insertOp(tx, ctx, { kind: "fork", title: `把经验卡「${cut(row.title)}」另存一份只给${countries(body.markets)}用`, undo }) };
   });
   return { ...opResult(ctx, op), cardId: copy.id };
 }
@@ -386,7 +386,7 @@ export async function forkCard(ctx: MemberContext, id: string, body: CardForkBod
 
 const baseOf = (r: Row): KbChangeBase => ({ kind: r.kind, id: r.row.id, version: r.row.version, status: r.row.status, name: nameOf(r), ...(r.kind === "qa" ? { qa: qaPlain(r.row) } : { card: cardContentOf(r.row) }) });
 
-/** API-KB-060：提交修改，通过前内容不变。只能提建议的人只能给回复补一句 */
+/** API-KB-064：提交修改，通过前内容不变。只能提建议的人只能给回复补一句 */
 export async function submitChange(ctx: MemberContext, body: KbSubmitBody): Promise<{ id: string }> {
   const { change } = body;
   const scope = await writeScope(ctx);
@@ -542,7 +542,7 @@ async function changeViews(ctx: MemberContext, list: Array<typeof S.$inferSelect
   });
 }
 
-/** API-KB-061 的列表：review = 等我审的，mine = 我提交的（近 30 天处理过的也列） */
+/** API-KB-065 的列表：review = 等我审的，mine = 我提交的（近 30 天处理过的也列） */
 export async function listChanges(ctx: MemberContext, box: "review" | "mine"): Promise<KbChangeList> {
   const scope = await writeScope(ctx);
   if (box === "review" && scope.level === "suggest") return { items: [] };
@@ -568,7 +568,7 @@ export async function waitingChanges(ctx: MemberContext): Promise<number> {
   return (await listChanges(ctx, "review")).items.length;
 }
 
-/** API-KB-061：通过、退回、撤回 */
+/** API-KB-065：通过、退回、撤回 */
 export async function reviewChange(ctx: MemberContext, id: string, body: KbReviewBody): Promise<{ change: KbChangeView; op: KbOp | null }> {
   if (!UUID.test(id)) throw notFound();
   const [row] = await db().select().from(S).where(and(eq(S.id, id), eq(S.merchantId, ctx.merchant.id))).limit(1);
@@ -609,7 +609,7 @@ export async function reviewChange(ctx: MemberContext, id: string, body: KbRevie
 
 // ── 操作记录与撤销 ──
 
-/** API-KB-063：近 30 天；能改共用内容的人看全部，其他人看自己的 */
+/** API-KB-067：近 30 天；能改共用内容的人看全部，其他人看自己的 */
 export async function listOps(ctx: MemberContext): Promise<KbOpList> {
   const scope = await writeScope(ctx);
   const rows = await db()
@@ -623,7 +623,7 @@ export async function listOps(ctx: MemberContext): Promise<KbOpList> {
   return { items: rows.map((r) => opView(ctx, r.op, r.name)) };
 }
 
-/** API-KB-063：撤销。涉及的内容在这之后又被改过、上下架过就不撤，免得盖掉后来的改动 */
+/** API-KB-067：撤销。涉及的内容在这之后又被改过、上下架过就不撤，免得盖掉后来的改动 */
 export async function undoOp(ctx: MemberContext, id: string): Promise<KbOpResult> {
   if (!UUID.test(id)) throw notFound();
   const scope = await writeScope(ctx);

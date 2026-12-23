@@ -170,7 +170,7 @@ export async function dupScanJob(data: Record<string, unknown> = {}): Promise<vo
   for (const id of new Set([...rows, ...cards].map((r) => r.id))) await enqueue("knowledge.dup_scan", { merchantId: id, trigger: "weekly" }, { singletonKey: id });
 }
 
-/** API-KB-065：手动重新比对。内容没变的不重复问模型，连着点也不多花钱 */
+/** API-KB-069：手动重新比对。内容没变的不重复问模型，连着点也不多花钱 */
 export async function requestScan(ctx: MemberContext): Promise<{ scan: DupScan | null }> {
   assertChecker(ctx);
   const last = await lastScan(ctx.merchant.id);
@@ -191,7 +191,7 @@ async function lastScan(merchantId: string): Promise<DupScan | null> {
 
 const RANK = { merge: 0, check: 1, distinct: 2 } as const;
 
-/** API-KB-062：只列两条都还在发布、本人看得到的；内容在比对之后改过的不给旧建议 */
+/** API-KB-066：只列两条都还在发布、本人看得到的；内容在比对之后改过的不给旧建议 */
 export async function listDuplicates(ctx: MemberContext, kind?: DupKind): Promise<DupList> {
   assertChecker(ctx);
   const merchantId = ctx.merchant.id;
@@ -262,7 +262,7 @@ export async function pendingCardsLike(merchantId: string, vec: number[], opts: 
     .sort((a, b) => b.similarity - a.similarity);
 }
 
-/** API-KB-064：手写新内容保存前列出最像的几条，可以改成改原有的。向量服务没响应时不挡保存 */
+/** API-KB-068：手写新内容保存前列出最像的几条，可以改成改原有的。向量服务没响应时不挡保存 */
 export async function similarTo(ctx: MemberContext, body: KbSimilarBody): Promise<KbSimilar> {
   assertChecker(ctx);
   const { markets } = await serviceScope(ctx);

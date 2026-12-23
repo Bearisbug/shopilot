@@ -124,3 +124,6 @@ type Conditions = { conditions: string[]; conditionMode: "all" | "any" };
 const asAny = (c: Conditions) => (c.conditionMode === "all" && c.conditions.length > 1 ? [c.conditions.map((x) => x.replace(/[；;。]+$/, "")).join("；并且")] : c.conditions);
 /** 两张卡合并后的调用条件（RULE-KB-015），合并后按「满足任一」算；服务端执行与页面预览同一份 */
 export const mergeConditions = (keep: Conditions, other: Conditions) => uniqText([...asAny(keep), ...asAny(other)]);
+
+const COUNTRY: Record<string, string> = { MY: "马来西亚", TH: "泰国", VN: "越南", PH: "菲律宾", SG: "新加坡", ID: "印尼" };
+export const countries = (list: string[]) => list.map((m) => COUNTRY[m] ?? m).join("、");

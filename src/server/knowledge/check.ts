@@ -18,7 +18,7 @@ const Q = schema.knowledgeQa;
 const C = schema.experienceCard;
 const HITS_TTL_MS = 5 * 60_000;
 
-/** API-KB-054：三档都能读，页面按它决定给「直接改」还是「提交修改」 */
+/** API-KB-058：三档都能读，页面按它决定给「直接改」还是「提交修改」 */
 export async function scopeView(ctx: MemberContext): Promise<KbScope> {
   const { hasShops, markets } = await serviceScope(ctx);
   const [langs, shops, waiting] = await Promise.all([checkLangs(ctx), shopCounts(ctx.merchant.id), waitingChanges(ctx)]);
@@ -45,7 +45,7 @@ export const clearHits = () => hitsCache.clear();
 
 const versionOf = (list: QaVariant[], lang: string) => list.find((v) => v.lang === lang && v.status !== "returned");
 
-/** API-KB-055 */
+/** API-KB-059 */
 export async function coverage(ctx: MemberContext, query: KbCoverageQuery): Promise<KbCoverage> {
   assertChecker(ctx);
   const [langs, { markets }, hits, rows, jobs] = await Promise.all([
@@ -118,7 +118,7 @@ export async function coverage(ctx: MemberContext, query: KbCoverageQuery): Prom
   };
 }
 
-/** API-KB-057：口径同经验卡页签（RULE-KB-008） */
+/** API-KB-061：口径同经验卡页签（RULE-KB-008） */
 export async function cardUsage(ctx: MemberContext): Promise<KbCardUsage> {
   assertChecker(ctx);
   const [scope, { markets }, all] = await Promise.all([writeScope(ctx), serviceScope(ctx), db().select().from(C).where(and(eq(C.merchantId, ctx.merchant.id), eq(C.status, "published")))]);

@@ -66,7 +66,7 @@ function Checks({ me, scope }: { me: Me; scope: KbScope }) {
     queryKey: [...checkKey, "coverage", qs.toString()],
     queryFn: () => api.get<KbCoverage>(`${CHECK}/coverage?${qs}`),
     placeholderData: keepPreviousData,
-    // 有在写的就勤一点刷新，写完自动出现在「等人看」
+    // 有在写的就勤一点刷新，写完自动出现在「待组长看」
     refetchInterval: (q) => (q.state.data?.items.some((g) => g.job?.status === "queued" || g.job?.status === "running") ? POLL_MS : false),
   });
   const cards = useQuery({ queryKey: [...checkKey, "cards"], queryFn: () => api.get<KbCardUsage>(`${CHECK}/cards`) });
@@ -94,7 +94,7 @@ function Checks({ me, scope }: { me: Me; scope: KbScope }) {
       q: coverage,
       body: c && {
         ...(missing === 0
-          ? { big: c.waiting.length, unit: c.waiting.length ? "版等人看" : "条缺语种" }
+          ? { big: c.waiting.length, unit: c.waiting.length ? "版待组长看" : "条缺语种" }
           : allLangs || !c.langs.length
             ? { big: c.bare.count, unit: "条问答没有任何外语版" }
             : { big: c.langs[0].missing, unit: `条问答缺${LANG_LABEL[c.langs[0].lang]}版` }),
@@ -194,7 +194,7 @@ function OpsPopover({ me, scope }: { me: Me; scope: KbScope }) {
           处理记录{ops.data ? ` ${items.length}` : ""}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="scroll-y max-h-80 w-[min(24rem,calc(100vw-1.5rem))] gap-0 text-sm">
+      <PopoverContent align="end" collisionPadding={12} className="scroll-y max-h-80 w-[min(24rem,calc(100vw-1.5rem))] gap-0 text-sm">
         <p className="mb-1 text-xs text-muted-foreground">近 30 天{scope.level === "shared" ? "所有人" : "你"}在这里做的改动。内容之后又被改过的不能撤销。</p>
         {ops.isError ? (
           <ErrorState error={ops.error} onRetry={() => ops.refetch()} />

@@ -333,7 +333,7 @@ function AppendForm({ qa }: { qa: LibraryQa }) {
   const waiting = mine.data?.items.some((c) => c.status === "open" && c.t === "append" && qa.id in c.versions);
   const add = text.trim();
   const error = charCount(add) > KB_APPEND_MAX ? `最多 ${KB_APPEND_MAX} 个字` : add && !answerFits(appendAnswer(qa.answer, add)) ? "补上之后整条回复太长了，请写短一点" : null;
-  if (waiting) return <Badge tone="warning">你的补充等人审</Badge>;
+  if (waiting) return <Badge tone="warning" className="w-fit">你的补充等人审</Badge>;
   if (!open)
     return (
       <Button type="button" variant="outline" size="sm" className="w-fit pointer-coarse:h-11" onClick={() => setOpen(true)}>

@@ -1,6 +1,6 @@
 "use client";
 
-// 语种覆盖（API-KB-055、API-KB-056，REQ-KB-020）：左边选语言，右边是这种语言缺的问答，近 30 天用得多的在前；勾选后让 AI 补一版，看过才生效
+// 语种覆盖（API-KB-059、API-KB-060，REQ-KB-020）：左边选语言，右边是这种语言缺的问答，近 30 天用得多的在前；勾选后让 AI 补一版，看过才生效
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, RotateCcwIcon, SparklesIcon } from "lucide-react";
 import { useState } from "react";
@@ -50,7 +50,7 @@ export function CoverageBlock({ data, asked, item, onMore, allLangs, loading }: 
     onSuccess: (r) => {
       setPicked([]);
       if (r.queued === 0) toast("这几条已经在写，或刚补过了，没有重复生成");
-      else toast.success(`AI 开始写 ${r.queued} 条${LANG_LABEL[lang]}版`, { description: "写好后出现在「等人看」里，通过才生效。", ...(r.op ? { action: { label: "撤销", onClick: () => undo.mutate(r.op!.id) } } : {}) });
+      else toast.success(`AI 开始写 ${r.queued} 条${LANG_LABEL[lang]}版`, { description: "写好后出现在「待组长看」里，通过才生效。", ...(r.op ? { action: { label: "撤销", onClick: () => undo.mutate(r.op!.id) } } : {}) });
       return qc.invalidateQueries({ queryKey: checkKey });
     },
     onError: (e) => toast.error(errorText(e)),
@@ -95,7 +95,7 @@ export function CoverageBlock({ data, asked, item, onMore, allLangs, loading }: 
                     <span className="block h-1.5 overflow-hidden rounded-full bg-(--semantic-color-border-subtle)" aria-hidden>
                       <span className="block h-full rounded-full bg-(--semantic-color-text-link)" style={{ width: `${l.total ? (l.live / l.total) * 100 : 100}%` }} />
                     </span>
-                    {l.review > 0 && <span className={NOTE}>另有 {l.review} 版等人看，还没生效</span>}
+                    {l.review > 0 && <span className={NOTE}>另有 {l.review} 版待组长看，还没生效</span>}
                   </LocLink>
                 </li>
               ))}
@@ -116,7 +116,7 @@ export function CoverageBlock({ data, asked, item, onMore, allLangs, loading }: 
             {data.missing === 0 ? (
               <EmptyState
                 icon={CheckIcon}
-                title={row.review ? `没有缺的了，还有 ${row.review} 版等人看` : `${LANG_LABEL[lang]}版都补齐了`}
+                title={row.review ? `没有缺的了，还有 ${row.review} 版待组长看` : `${LANG_LABEL[lang]}版都补齐了`}
                 description={row.review ? "看过并通过后才算生效。" : `${row.total} 条已发布问答都有${LANG_LABEL[lang]}版。新发布的问答缺${LANG_LABEL[lang]}版时会出现在这里。`}
               />
             ) : (
@@ -137,7 +137,7 @@ export function CoverageBlock({ data, asked, item, onMore, allLangs, loading }: 
                   </Button>
                 )}
                 {chosen.length > 0 && (
-                  <div role="region" aria-label="批量补外语版" className="sticky bottom-2 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-md border border-border bg-popover p-2 pl-4 shadow-float">
+                  <div role="region" aria-label="批量补外语版" className="sticky bottom-2 max-md:bottom-18 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-md border border-border bg-popover p-2 pl-4 shadow-float">
                     <span className="flex-1 text-sm whitespace-nowrap tabular-nums" role="status">
                       已选 {chosen.length} 条
                     </span>
@@ -200,7 +200,7 @@ function ReviewQueue({ rows, onOpen }: { rows: KbWaiting[]; onOpen: (r: KbWaitin
   return (
     <Panel className="max-md:p-4">
       <h2 className="type-section-title">
-        等人看 <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+        待组长看 <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
       </h2>
       <p className={NOTE}>通过后才生效。没通过前，AI 和客服都用不到这一版。</p>
       <ul className="scroll-y mt-2 max-h-80">

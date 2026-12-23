@@ -10,7 +10,7 @@ import type { KnowledgeMarket } from "@/contracts/knowledge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ApiError, api, errorText } from "@/lib/api";
-import type { Bit } from "@/lib/kb-diff";
+import { countries, type Bit } from "@/lib/kb-diff";
 import { cn } from "@/lib/utils";
 import { useUrlParams } from "../knowledge-ui";
 
@@ -43,7 +43,7 @@ export function useUndo() {
   });
 }
 
-/** 直接改（API-KB-058）。成功提示里带「撤销」；内容刚被别人动过时刷新，让人看过再来 */
+/** 直接改（API-KB-062）。成功提示里带「撤销」；内容刚被别人动过时刷新，让人看过再来 */
 export function useKbAction() {
   const qc = useQueryClient();
   const undo = useUndo();
@@ -137,8 +137,7 @@ export const TIP = "rounded-md bg-muted px-3 py-2 text-sm";
 export const num = (n: number) => n.toLocaleString("en-US");
 export const short = (t: string) => (t.length > 22 ? `${t.slice(0, 22)}…` : t);
 
-const COUNTRY: Record<string, string> = { MY: "马来西亚", TH: "泰国", VN: "越南", PH: "菲律宾", SG: "新加坡", ID: "印尼" };
-export const countries = (list: string[]) => list.map((m) => COUNTRY[m] ?? m).join("、");
+export { countries };
 
 /** 宽屏左右并排，窄屏上下排，叫法跟着变 */
 export function SideName({ side }: { side: Side }) {

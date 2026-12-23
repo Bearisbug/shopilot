@@ -1,6 +1,6 @@
 "use client";
 
-// 经验卡使用（API-KB-057，REQ-KB-021）：近 30 天调用次数与成功率，0 次和成功率低的排前面；每张能改调用条件、改步骤、下架
+// 经验卡使用（API-KB-061，REQ-KB-021）：近 30 天调用次数与成功率，0 次和成功率低的排前面；每张能改调用条件、改步骤、下架
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveIcon, CheckIcon, ListOrderedIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";

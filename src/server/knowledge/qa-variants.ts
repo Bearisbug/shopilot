@@ -187,7 +187,7 @@ export async function reviewQaVariant(ctx: MemberContext, id: string, lang: stri
     variants = row.answerVariants.filter((x) => x.lang !== lang);
   }
   const who = v.from === "ai" ? "AI " : v.from === "merge" ? "合并带来的" : `客服 ${v.byName ?? ""} `;
-  const title = `${body.action === "approve" ? "通过" : body.action === "withdraw" ? "不用" : ""}${who}${v.from === "merge" ? "" : "补的"}${LANG_LABEL[lang] ?? lang}版：「${row.questions[0]}」`;
+  const title = `${body.action === "approve" ? "通过" : body.action === "withdraw" ? "不用" : ""}${v.from === "merge" ? "" : " "}${who}${v.from === "merge" ? "" : "补的"}${LANG_LABEL[lang] ?? lang}版：「${row.questions[0]}」`;
   // 通过、不用进检查页的操作记录，能撤销
   const u = await db().transaction(async (tx) => {
     const saved = await saveVariants(row, variants, tx);

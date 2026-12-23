@@ -25,6 +25,7 @@
     "shopee:bundles": "tsx --env-file=.env scripts/shopee-bundles.ts",
     "issues:backfill": "tsx --env-file=.env scripts/issues-backfill.ts",
     "issues:reextract": "tsx --env-file=.env scripts/issues-reextract.ts",
+    "kb:dup-eval": "tsx --env-file=.env scripts/kb-dup-eval.ts",
     "issues:estimate": "tsx --env-file=.env scripts/issues-reextract-estimate.ts",
     "drafts:compare-backfill": "tsx --env-file=.env scripts/draft-compare-backfill.ts",
     "products:catalog": "tsx --env-file=.env scripts/product-catalog.ts",

@@ -1,7 +1,7 @@
 "use client";
 
 // 问答编辑弹窗（API-KB-014、016、018）：新建、编辑已发布或已下架的问答、审核待审核的候选共用一张表单。
-// 新建前先查重（API-KB-064）；别的国家也在用、本人改不了的，保存换成「提交修改」（API-KB-060）
+// 新建前先查重（API-KB-068）；别的国家也在用、本人改不了的，保存换成「提交修改」（API-KB-064）
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeftIcon, CircleAlertIcon, PlusIcon, XIcon } from "lucide-react";
@@ -66,7 +66,7 @@ export function QaDialog({ open, qaId, onClose, onReject }: { open: boolean; qaI
         <DialogHeader>
           <DialogTitle>{!qaId ? "新建问答" : review ? "审核候选问答" : "编辑问答"}</DialogTitle>
           <DialogDescription className="text-pretty">
-            {!qaId ? "保存即发布，AI 出稿时按问法检索，按回复作答。" : review ? "核对 AI 从资料里整理出的内容，可以先改再通过；通过后立即发布。" : "保存后立即生效，AI 按新内容出稿。"}
+            {!qaId ? "保存即发布，AI 出稿时按问法检索，按回复作答。" : review ? "核对 AI 从资料里整理出的内容，可以先改再通过；通过后立即发布。" : canDirect(scope.data, qa?.markets ?? []) ? "保存后立即生效，AI 按新内容出稿。" : "提交后等有权限的人通过才生效，通过前 AI 照现在的内容出稿。"}
           </DialogDescription>
         </DialogHeader>
         {qaId && item.isError ? (

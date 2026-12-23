@@ -23,7 +23,7 @@ const STALE_MS = 15 * 60_000;
 
 const has = (list: QaVariant[], lang: string) => list.some((v) => v.lang === lang && v.status !== "returned");
 
-/** API-KB-056：已经在排队、已经有这种语言的跳过，连点两次不会生成两份；失败的重新排 */
+/** API-KB-060：已经在排队、已经有这种语言的跳过，连点两次不会生成两份；失败的重新排 */
 export async function requestDrafts(ctx: MemberContext, body: KbDraftBody): Promise<KbDraftResult> {
   assertChecker(ctx);
   if (!(await checkLangs(ctx)).includes(body.lang)) throw validation("只能补你负责国家的语言。", { lang: "不能补这种语言" });
