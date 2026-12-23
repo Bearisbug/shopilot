@@ -50,7 +50,7 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
           </main>
         </Activity>
       </div>
-      <Dock account="Jc" nav={{ tab, groups }} onNavChange={onNavChange} />
+      <Dock nav={{ tab, groups }} onNavChange={onNavChange} />
     </div>
   );
 }

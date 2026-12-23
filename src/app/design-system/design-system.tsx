@@ -8,13 +8,14 @@ import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/compon
 import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
-import { Menu, MENU_ITEM, MENU_PANEL, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_STEPS, TICKET_TYPES, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
+import { AccountMenu } from "../ui-test/account-menu";
+import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_STEPS, TICKET_TYPES, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
 import { GlassGuide } from "./glass-playground";
 import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { MotionDemo } from "./motion-demo";
@@ -502,13 +503,40 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             </Menu>
           </Sample>
         </Row>
+        <Row title="入口菜单" use="从导航入口弹出，点头像可试。一级宽 186，选项左右留白 12；账号放最下面一行，高 46，上面隔一条 1px 分隔线" spec={["size", "radius"]} pick="[data-entry]">
+          <Sample label="点头像打开，再指到最下面一行">
+            <AccountMenu account={ACCOUNT} />
+          </Sample>
+          <Sample label="管理入口">
+            <div data-entry aria-hidden="true" className={cn(MENU_PANEL, ENTRY_MENU)}>
+              {ACCOUNT_MENU.map((label) => (
+                <div key={label} className={MENU_ITEM}>
+                  {label}
+                </div>
+              ))}
+            </div>
+          </Sample>
+        </Row>
+        <Row title="二级菜单" use="带箭头的选项展开，展开期间那一项保持深灰底。宽 150，在一级右侧隔 1，第一项和触发它的那一项上沿对齐，靠近屏幕边缘时自动挪进来。退出、删除放最后，隔一条线，用红字，图标 18 靠右" spec={["size", "radius"]} pick="[data-entry]">
+          <Sample>
+            <div data-entry aria-hidden="true" className={cn(MENU_PANEL, ENTRY_SUBMENU)}>
+              <div className={MENU_ITEM}>修改密码</div>
+              <div className={MENU_ITEM}>账户安全</div>
+              <div className={MENU_SEPARATOR} />
+              <div className={cn(MENU_ITEM, MENU_DANGER)}>
+                退出
+                <Ms name="logout" className="ml-auto" />
+              </div>
+            </div>
+          </Sample>
+        </Row>
       </Section>
 
       <Section id="nav" title="底部导航" intro="几个入口同时只展开一个：点开一个，原来那个同步收起，按弹簧走：冲过头一点再弹回来。图标都是 22，字都是 14 粗。">
         <Row title="整条" use="高 48，可点。每个入口有自己的颜色，收起后记住选中的分组。放不下时横向滑动" spec={["height", "gap"]}>
           <Sample className="w-full">
             <NavBar aria-label="示例导航" className="w-full rounded-lg">
-              <PersonAvatar name="Jc" round />
+              <AccountMenu account={ACCOUNT} />
               <NavTabs tabs={NAV_TABS} value={nav} onValueChange={setNav} />
             </NavBar>
           </Sample>

@@ -62,6 +62,8 @@
   --ui-dashboard: #007a55; /* 看板，emerald-700 */
   --ui-dashboard-line: #339577;
   --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
+  --ui-on-dock-muted: #9f9fa9; /* zinc-400：黑底上的次要文字 */
+  --ui-menu-danger: #fb2c36; /* red-500：黑底菜单里的退出、删除 */
 
   /* 弥散投影 3 档：近的一层收边，远的一层散开 */
   --ui-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08);
