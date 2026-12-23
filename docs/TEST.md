@@ -22,6 +22,7 @@
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
 | 2026-12-22 | DESIGN v2.07 产品库。新增 `TC-KB-124` 至 `TC-KB-126`：规格与类型的导入、卖家 SKU 的认法、套装确认与删除限制；新增 `TC-OPS-122`：套装算到主产品、旧链接照常打开；`TC-KB-043`、`TC-KB-045`、`TC-KB-123`、`TC-OPS-118` 按新界面改预期。整理脚本的重复执行与还原由 catalog-seed.test.ts 覆盖，拆分的边界由 resolve.test.ts 覆盖。 | 实现会话 |
+| 2026-12-23 | DESIGN v2.08 权限按人配。新增 `TC-TEAM-019` 至 `TC-TEAM-023`：单独调一项权限、手上的活处理完、主负责人与接手人、新接的店自动归入、只读档位的界面；新增 `TC-PERM-013`：分出去的店铺连接、接待设置与用量不带密钥和全商户设置。原位改 `TC-TEAM-001`、`TC-TEAM-009`、`TC-TEAM-013`、`TC-TEAM-017`、`TC-OPS-049` 按新的成员编辑页与权限表，`TC-TODAY-002`、`TC-TODAY-005` 考核目标改由管理员设，请求体里的 `shopIds` 换成 `scope`。`TC-TEAM-018` 废弃：分配店铺弹层换成成员编辑页。每个接口在每一档能不能调由单元测试 access-levels.test.ts 覆盖，迁移前后对照由 access-baseline.test.ts、team/access.test.ts 覆盖。 | 实现会话 |
 | 2026-12-22 | DESIGN v2.06 官网重做。原位改 `TC-SITE-007`（冒烟：各章画面、站点代号、档位、注册与登录入口）、`TC-SITE-003`、`TC-SITE-010`、`TC-SITE-012` 的步骤与预期；新增 `TC-SITE-013` 至 `TC-SITE-015`，核对画面随滚动推进与暂停、档位与站点代号的几种操作、退回普通段落排版。`TC-SITE-008`、`TC-SITE-009`、`TC-SITE-011` 废弃：三层标志主图和工作台示例已从首页拿掉。 | 实现会话 |
 | 2026-12-22 | DESIGN v2.05。新增 `TC-OPS-121`：痛点分布、出现条件、退换原因与原话对账，旧版提取的段照常读；`TC-OPS-086` 加费用上限与小批，`TC-OPS-115` 第 5 步的场景改成演示数据默认选中的直播带货、第 6 步写明按调模型次数算。原话逐字核对与每日上限的边界由单元测试 facets.test.ts、pages-calc.test.ts、says.test.ts 覆盖。 | 实现会话 |
 | 2026-12-22 | DESIGN v2.04 买家之声五页。新增 `TC-OPS-114` 至 `TC-OPS-120`：三页的结论与依据、场景说法的起草、确认与复制、结论转成跟进、整页分享、产品多选、购买环节与又来问对账、五页在手机宽度与暗色；`TC-OPS-103`、`104`、`105`、`106`、`108`、`111`、`112`、`113` 按五页改写，其余写 `view=explore` 的用例地址照旧可用，只改预期里停在哪一页。算法边界由单元测试 pages-calc.test.ts、pages.test.ts、rates.test.ts、items.test.ts 覆盖。 | 实现会话 |
@@ -1151,8 +1152,8 @@ where c.id = '<会话>';
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
-| 1 | A：`/team` 点「邀请成员」 | 弹层有邮箱输入、角色（默认员工）、负责店铺勾选与「发送邀请」 |
-| 2 | 填 nur.new@demo.test，角色员工，勾 Demo Shopee MY，点「发送邀请」 | 弹层显示该邮箱的邀请链接（带复制按钮）与 7 天后的到期时间；成员列表新增 nur.new@demo.test，状态待接受 |
+| 1 | A：`/team` 点「邀请成员」 | 弹层有邮箱输入、角色（默认员工）、负责范围（国家 × 平台的格子）、收起的模块权限与「发送邀请」 |
+| 2 | 填 nur.new@demo.test，角色员工，勾马来西亚的 Shopee，点「发送邀请」 | 弹层显示该邮箱的邀请链接（带复制按钮）与 7 天后的到期时间；成员列表新增 nur.new@demo.test，状态待接受 |
 | 3 | 打开 `/dev/outbox` | 有一封发往 nur.new@demo.test、模板 `invitation` 的邮件，正文链接与第 2 步相同 |
 | 4 | 在未登录的浏览器 B 打开该链接 | 邀请页显示商户 Demo Store、邀请人林晓、角色员工、负责店铺 Demo Shopee MY，并要求填姓名与密码 |
 | 5 | B：填姓名「Nur New」、密码 `Nur-New-Pass-01`，点「创建账号并加入」 | 跳到 `/wb` |
@@ -1217,7 +1218,7 @@ where c.id = '<会话>';
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
-| 1 | `api owner@demo.test -X POST $B/api/v1/invitations -d '{"emails":["used.link@demo.test"],"role":"agent","shopIds":["<S>"]}'` | 201，记下 `items[0].id` 为 I、链接里的令牌 T |
+| 1 | `api owner@demo.test -X POST $B/api/v1/invitations -d '{"emails":["used.link@demo.test"],"role":"agent","scope":{"cells":[],"plus":["<S>"],"minus":[]}}'` | 201，记下 `items[0].id` 为 I、链接里的令牌 T |
 | 2 | 不带 cookie `POST $B/api/v1/invitations/accept`，体 `{"token":"<T>","name":"Used Link","password":"Used-Link-01"}` | 200 |
 | 3 | 浏览器打开该邀请链接 | 页面提示邀请已使用；by-token 接口 410，`code` 为 `used` |
 | 4 | 同一体再请求一次 accept | 410，`type` 为 `/errors/expired`，`code` 为 `used` |
@@ -1258,8 +1259,8 @@ where c.id = '<会话>';
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
-| 1 | A：Mei Lin 行的角色下拉选「组长」 | 行内角色显示组长 |
-| 2 | A：Mei Lin「更多操作」→「分配店铺」，勾 Demo Shopee MY、Demo TikTok MY，取消 Demo TikTok TH，点「保存」 | 行内负责店铺显示 Demo Shopee MY、Demo TikTok MY |
+| 1 | A：点 Mei Lin 那一行进编辑页，角色选「组长」 | 确认后角色显示组长，模块档位换成组长的默认 |
+| 2 | A：勾马来西亚的 Shopee 与 TikTok，取消泰国的 TikTok，点「保存」 | 右侧「改动」写清加了、少了哪些店和多出、收走的操作；保存后回到列表，负责范围显示「马来西亚 · 两个平台」 |
 | 3 | B：刷新页面 | 底栏出现「看板」；会话列表里没有 Demo TikTok TH 的会话 |
 | 4 | B：打开 `/dashboard` | 显示看板卡片与图表，没有无权提示；平台指标与按店数据只出现 Demo Shopee MY、Demo TikTok MY |
 
@@ -1311,7 +1312,7 @@ where c.id = '<会话>';
 | # | 操作 | 预期 |
 | --- | --- | --- |
 | 1 | 打开 `/team` | 每行显示姓名、邮箱、角色、负责店铺（管理员显示全部店铺）、状态、本周处理会话段数；林晓行有账号所有者标记 |
-| 2 | 点「权限表」 | 弹层的模块、操作和三种角色的授权逐行匹配[权限表](roles.md#权限表)，包括今日看板、知识库与产品清单。取值为 ✓、—、负责店铺内或仅所有者。没有「核验 AI 回复」和助手组 |
+| 2 | 点「权限表」 | 弹层列出十个模块，管理员、组长、员工三列写各自的默认档位，与[权限表](roles.md#权限表)一致，下面写明只给管理员和只给所有者的操作 |
 
 后置：无。
 
@@ -1359,11 +1360,11 @@ where c.id = '<会话>';
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
-| 1 | 打开团队的权限表，依次在 390、320、768 和 1440 像素宽度查看第一项与各角色 | 19 项操作都在，三种角色的授权和完整操作说明关联清楚。无需横向滚动即可比较，第一项说明不超过三行，员工列没有被遮挡。 |
+| 1 | 打开团队的权限表，依次在 390、320、768 和 1440 像素宽度查看第一项与各角色 | 十个模块都在，三种角色的档位名称完整可读。无需横向滚动即可比较，员工列没有被遮挡。 |
 
 后置：关闭隔离窗口。
 
-#### `TC-TEAM-018` 取消分配店铺后清除预选成员 — 对应 `REQ-TEAM-003`、`REQ-OPS-003` · 级别: 回归 · 执行者: AI · 源自缺陷 2026-12-16 关闭后地址残留成员，后退多停一次，页头入口继续预选旧成员
+#### `TC-TEAM-018` 取消分配店铺后清除预选成员（已废弃，由成员编辑页取代） — 对应 `REQ-TEAM-003`、`REQ-OPS-003` · 级别: 回归 · 执行者: AI · 源自缺陷 2026-12-16 关闭后地址残留成员，后退多停一次，页头入口继续预选旧成员
 
 前置：隔离商户所有者，团队有可分配店铺的员工。拦截全部写请求。
 
@@ -1374,9 +1375,73 @@ where c.id = '<会话>';
 
 后置：关闭隔离窗口。
 
+#### `TC-TEAM-019` 单独调一项权限 — 对应 `REQ-TEAM-003`、`REQ-PERM-001` · 级别: 冒烟 · 执行者: 皆可
+
+前置：基线；浏览器 A 以 owner@demo.test 登录，浏览器 B 以 agent@demo.test（Nur，员工）登录；向 Demo Shopee MY 建一张负责人是 Arif 的工单，记 T1；`login agent@demo.test`，`api agent@demo.test $B/api/v1/me` 取本人 membershipId N。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | B：打开 `/tickets` | 没有 T1 |
+| 2 | A：`/team` 点 Nur 那一行，把「工单」调成「管全部工单」 | 这一项标「不同」，右侧「改动」写明多出「看负责店铺全部工单」「改派、作废、改时限」 |
+| 3 | A：点「保存」，回到列表 | Nur 的权限写「和员工默认有 1 处不同」；「最近操作」多一条，写明工单由哪档改到哪档 |
+| 4 | B：刷新 `/tickets` | 看得到 T1；没有 Demo TikTok TH 等别家店的工单 |
+| 5 | `api agent@demo.test -X PATCH $B/api/v1/members/<N> -d '{"role":"admin"}'` | 403，`type` 为 `/errors/forbidden` |
+
+后置：把 Nur 的工单调回「只看自己的」。
+
+#### `TC-TEAM-020` 缩小负责范围后手上的活处理完 — 对应 `REQ-TEAM-003` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；浏览器 A 以 owner@demo.test 登录，浏览器 B 以 agent2@demo.test（Mei）登录并认领一段 Demo TikTok TH 的会话，记 C1；向 Demo TikTok TH 新买家发一条，记 C2。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | A：在 Mei 的编辑页取消泰国的 TikTok，点「保存」 | 保存成功，「改动」里写明手上没结束的会话和工单仍能处理完 |
+| 2 | B：刷新 `/wb`，打开 C1 并发一句 | 发送成功 |
+| 3 | B：看「待认领」 | 没有 C2 |
+| 4 | B：结束 C1，再打开它的地址 | 显示找不到会话 |
+
+后置：恢复 Mei 的负责范围。
+
+#### `TC-TEAM-021` 主负责人接工单与换人 — 对应 `REQ-TEAM-007`、`REQ-TEAM-004` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；浏览器以 owner@demo.test 登录。种子里 Arif Rahman 是马来西亚 Shopee 的主负责人。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `/team` 看「主负责人」 | 有店的国家 × 平台各一格，没设的标「未设」并写明暂由所有者接；没有店的不可选 |
+| 2 | 点马来西亚 Shopee 那一格 | 只列负责这一格全部店且能管全部工单的人和管理员 |
+| 3 | 在 Arif 的编辑页把「工单」调成「只看自己的」 | 保存前要选这一格由谁接，可以不选 |
+| 4 | 不选，点「保存」 | 这一格变「未设」；之后没有认领人的工单负责人是林晓 |
+
+后置：Arif 的工单调回「管全部工单」，再指定为主负责人。
+
+#### `TC-TEAM-022` 新接的店自动归入负责范围 — 对应 `REQ-TEAM-003` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；Nur 的编辑页勾马来西亚的 Shopee 并保存；模拟平台有一家没接入的马来西亚 Shopee 店和一家没接入的、这个商户还没有店的国家的店。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | 按 `TC-SHOP-001` 接入那家马来西亚 Shopee 店 | Nur 的负责范围不变，店数加 1；没有新通知 |
+| 2 | 接入另一家店 | 管理员收到一条通知，写明这个国家和平台第一次接店、还没分配负责人；链接到 `/team` |
+
+后置：断开这两家店。
+
+#### `TC-TEAM-023` 只读档位的界面不给动作 — 对应 `REQ-PERM-001`、`REQ-TEAM-003` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；owner 把 Nur 调成：订单与开票「只能查」、接待设置「只能看」、数据「不能看」。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | Nur 登录看底栏 | 有接待设置，没有看板、质检、买家之声 |
+| 2 | 打开 `/orders` 里一张待发货订单 | 看得到订单和物流；没有开票，取消订单不可用并写明原因 |
+| 3 | 打开 `/reception` | 只列负责店铺的接待模式，不能改，没有保存；没有工作时间、提示词和工单类型 |
+| 4 | 打开 `/quality` | 写明没有权限，可以返回工作台 |
+
+后置：把 Nur 的档位调回默认。
+
 ### 新手指南
 
-新手指南用例的共同前置「新员工 G」：先执行「curl 会话」并 `login owner@demo.test`；从 `api owner@demo.test $B/api/v1/me` 取 Demo Shopee MY 的店铺 ID S；`api owner@demo.test -X POST $B/api/v1/invitations -d '{"emails":["guide.new@demo.test"],"role":"agent","shopIds":["<S>"]}'` 返回 201，记链接里的令牌 T；不带 cookie `POST $B/api/v1/invitations/accept`，体 `{"token":"<T>","name":"Guide New","password":"Guide-New-2026"}` 返回 200；`login guide.new@demo.test Guide-New-2026`。没有负责店铺的变体把 `shopIds` 换成 `[]`、邮箱换成 `guide.noshop@demo.test`。
+新手指南用例的共同前置「新员工 G」：先执行「curl 会话」并 `login owner@demo.test`；从 `api owner@demo.test $B/api/v1/me` 取 Demo Shopee MY 的店铺 ID S；`api owner@demo.test -X POST $B/api/v1/invitations -d '{"emails":["guide.new@demo.test"],"role":"agent","scope":{"cells":[],"plus":["<S>"],"minus":[]}}'` 返回 201，记链接里的令牌 T；不带 cookie `POST $B/api/v1/invitations/accept`，体 `{"token":"<T>","name":"Guide New","password":"Guide-New-2026"}` 返回 200；`login guide.new@demo.test Guide-New-2026`。没有负责店铺的变体把 `scope.plus` 换成 `[]`、邮箱换成 `guide.noshop@demo.test`。
 
 #### `TC-GUIDE-001` 新加入的员工看到清单，认领后自动打勾 — 对应 `REQ-GUIDE-001` · 级别: 冒烟 · 执行者: 皆可
 
@@ -1419,7 +1484,7 @@ where c.id = '<会话>';
 | 2 | `api guide.noshop@demo.test -X PATCH $B/api/v1/me/guide -d '{"skip":"claim"}'` | `HTTP 409`，`type` 为 `/errors/not-allowed`，`detail` 为「这一项要等组长给你分配店铺后才能做。」 |
 | 3 | `api guide.noshop@demo.test -X PATCH $B/api/v1/me/guide -d '{"skip":"quality"}'` | `HTTP 200`；`quality` 为 `skipped`，`completedAt` 仍为 null |
 | 4 | 浏览器以 guide.noshop@demo.test 登录打开 `/wb` | 清单顶部写「你还没有负责的店铺。和会话有关的几项，等组长分配店铺后再做。」；前五项显示「等组长给你分配店铺」，没有「带我去」和「跳过」 |
-| 5 | `api owner@demo.test -X PATCH $B/api/v1/members/<M> -d '{"shopIds":["<S>"]}'`，再请求第 1 步 | 前五项变为 `todo`，`quality` 仍是 `skipped` |
+| 5 | `api owner@demo.test -X PATCH $B/api/v1/members/<M> -d '{"scope":{"cells":[],"plus":["<S>"],"minus":[]}}'`，再请求第 1 步 | 前五项变为 `todo`，`quality` 仍是 `skipped` |
 
 后置：无。
 
@@ -1488,7 +1553,7 @@ where c.id = '<会话>';
 | --- | --- | --- |
 | 1 | 打开 `/wb` | 右下角自动展开新手指南，0/6，依次为接入店铺、邀请成员、导入产品、准备知识、接待模式、飞书通知 |
 | 2 | 点「设好店铺接待模式」的「带我去」 | 到接待设置，居中说明「还没有接入店铺。先做「接入第一家店铺」，再回来设。」 |
-| 3 | 其余五项依次点「带我去」 | 分别圈出「接入平台应用」、「分配店铺」与「邀请成员」、「产品」页签、「资料」页签与「新建问答」、飞书的接法 |
+| 3 | 其余五项依次点「带我去」 | 分别圈出「接入平台应用」、成员那一行与「邀请成员」、「产品」页签、「资料」页签与「新建问答」、飞书的接法 |
 | 4 | 在知识库新建一条问答并发布 | 15 秒内「准备知识」打勾 |
 | 5 | 按 `TC-SHOP-001` 接入一家店铺，AI 初始方式选「辅助」 | 「接入第一家店铺」和「设好店铺接待模式」都打勾 |
 | 6 | 邀请一位员工，勾上这家店 | 「邀请成员并分配店铺」打勾，不用等对方接受 |
@@ -1732,7 +1797,7 @@ where c.id = '<会话>';
 | 1 | `api agent@demo.test -X PUT $B/api/v1/reception/modes -d '{"shops":[]}'` | 403，`type` 为 `/errors/forbidden` |
 | 2 | `api agent@demo.test $B/api/v1/members` | 403，`type` 为 `/errors/forbidden` |
 | 3 | `api agent@demo.test $B/api/v1/dashboard` | 403，`type` 为 `/errors/forbidden` |
-| 4 | 浏览器打开 `/reception` | 原位显示「这个页面只对管理员开放」与返回工作台的入口；点入口回到 `/wb` |
+| 4 | 浏览器打开 `/reception` | 原位显示「你没有看这个页面的权限」与返回工作台的入口；点入口回到 `/wb` |
 | 5 | 以 owner@demo.test 打开 `/settings/audit`，近 7 天，操作人 Nur Aisyah | 有 3 条权限被拒记录（`permission_denied`） |
 
 后置：无。
@@ -1874,6 +1939,21 @@ where c.id = '<会话>';
 | 7 | `Y=$(newbuyer tiktok "$(q "select external_shop_id from shop where name = 'Demo TikTok TH'")" "PermTH")`；`say $Y "你好"`；以 Mei Lin 对这个会话的买家那条消息提交学习（同第 4 步），记任务 ID 为 T2；`api lead@demo.test $B/api/v1/knowledge/learning/<T2>`；`api lead@demo.test "$B/api/v1/knowledge/learning?limit=100"`；`api owner@demo.test "$B/api/v1/knowledge/learning?limit=100"` | 提交 `HTTP 201`；组长取 T2 是 `HTTP 404`；组长的列表里没有 T2、有 T1（Arif 负责 Demo Shopee MY，不负责 Demo TikTok TH）；林晓的列表里有 T2 |
 
 后置：`cardclear`。
+
+#### `TC-PERM-013` 分出去的店铺连接、接待设置与用量不带密钥和全商户设置 — 对应 `REQ-PERM-001`、`REQ-TEAM-003` · 级别: 回归 · 执行者: 皆可
+
+前置：基线；owner 把 Nur（负责 Demo Shopee MY）调成：接待设置「能改接待模式」、店铺与连接「看状态并续期」、用量与套餐「能看用量」；`login agent@demo.test`；从 `api owner@demo.test $B/api/v1/shops` 取 Demo Shopee MY 的 ID SMY、Demo TikTok TH 的 ID STH。
+
+| # | 操作 | 预期 |
+| --- | --- | --- |
+| 1 | `api agent@demo.test $B/api/v1/shops` | 200，只有 Demo Shopee MY，`apps` 为空，没有 App Key 和推送地址 |
+| 2 | `api agent@demo.test -X POST $B/api/v1/platform-apps/shopee/auth-url -d '{}'`；体换成 `{"shopId":"<STH>"}`；再换成 `{"shopId":"<SMY>"}` | 依次 403、404、200 |
+| 3 | `api agent@demo.test $B/api/v1/reception` | 200，只有 `shops`，没有工作时间、转人工和提示词 |
+| 4 | `PUT /api/v1/reception/modes` 改 STH 的模式，再改 SMY 的 | 依次 404、200 |
+| 5 | `api agent@demo.test $B/api/v1/billing` | 200，账单为空，付款方式、开票资料为 `null`，没有提醒接收人 |
+| 6 | `PUT /api/v1/reception/hours`、`POST /api/v1/shops/<SMY>/disconnect`、`PUT /api/v1/billing/alerts` | 都是 403 |
+
+后置：把 Nur 的档位调回默认。
 
 ### 店铺接入与授权
 
@@ -5459,7 +5539,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
-| 1 | 从团队成员行打开分配店铺，复制链接。关掉弹层，访问删除 dialog 后仍带 member 和团队筛选的旧链接，点页头分配店铺。 | 没有预选成员。取消后地址没有成员和弹层参数，原筛选保留。含 dialog 与有效成员的原链接仍可正确预选。 |
+| 1 | 访问带 `member` 和团队筛选、没有 `dialog` 的旧团队链接。 | 正常显示成员列表，原筛选保留，没有弹层。 |
 | 2 | 在 390 像素宽度访问保留 platform、order、afterSale、invoice 的旧会话链接，点返回列表。分别在会话已加载、加载中、模拟会话不可见时检查。 | 返回链接和实际列表地址均只保留原平台筛选。无旧订单、售后或发票，也不保留会话面板。 |
 
 后置：关闭隔离窗口。
@@ -8176,8 +8256,8 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 | 4 | `api owner@demo.test -X POST $B/api/v1/quick-replies -d '{"title":"全商户问候","stage":"any","text":"您好，有什么可以帮您？","scope":"team"}'`；去掉 `scope` 再请求一次，记 ID 为 R1 | 第一次 `HTTP 403`，提示「管理员请加给全商户或只自己用；全组的由组长按负责店铺加。」；第二次 `HTTP 201`，`scope` `merchant` |
 | 5 | `api agent@demo.test $B/api/v1/quick-replies` | 有 R1、R2、R3；全部 `merchant` 项排在 `team` 项前，`team` 项排在 `personal` 项前；R3 的 `mine`、`canEdit` 都是 true |
 | 6 | `api agent2@demo.test $B/api/v1/quick-replies`；`api owner@demo.test $B/api/v1/quick-replies` | Mei Lin 有 R1、R2，没有 R3；林晓有 R1、R2，没有 R3 |
-| 7 | `api owner@demo.test -X PATCH $B/api/v1/members/<N> -d '{"shopIds":["<STH>"]}'`；`api agent@demo.test $B/api/v1/quick-replies`；`api agent@demo.test -X POST $B/api/v1/quick-replies/<R2>/use` | 改店铺 `HTTP 200`；Nur Aisyah 的列表没有 R2（只负责 TH 店，与组长的负责店铺没有交集）；记使用 `HTTP 404` |
-| 8 | `api owner@demo.test -X PATCH $B/api/v1/members/<N> -d '{"shopIds":["<SMY>"]}'` | `HTTP 200`；Nur Aisyah 的列表重新有 R2 |
+| 7 | `api owner@demo.test -X PATCH $B/api/v1/members/<N> -d '{"scope":{"cells":[],"plus":["<STH>"],"minus":[]}}'`；`api agent@demo.test $B/api/v1/quick-replies`；`api agent@demo.test -X POST $B/api/v1/quick-replies/<R2>/use` | 改店铺 `HTTP 200`；Nur Aisyah 的列表没有 R2（只负责 TH 店，与组长的负责店铺没有交集）；记使用 `HTTP 404` |
+| 8 | `api owner@demo.test -X PATCH $B/api/v1/members/<N> -d '{"scope":{"cells":[],"plus":["<SMY>"],"minus":[]}}'` | `HTTP 200`；Nur Aisyah 的列表重新有 R2 |
 | 9 | `api agent@demo.test -X PATCH $B/api/v1/quick-replies/<R2> -d '{"title":"改"}'`；`api agent@demo.test -X DELETE $B/api/v1/quick-replies/<R2>` | 第一次 `HTTP 403`，提示「只能改自己加的快捷回复。」；第二次 `HTTP 403`，提示「只能删自己加的快捷回复。」 |
 | 10 | `api agent2@demo.test -X PATCH $B/api/v1/quick-replies/<R3> -d '{"title":"改"}'` | `HTTP 404` `/errors/not-found`（Mei Lin 用不了 Nur 自己的这条） |
 | 11 | `api owner@demo.test -X PATCH $B/api/v1/quick-replies/<R3> -d '{"title":"Nur 的问候（管理员改）"}'`；`api owner@demo.test -X DELETE $B/api/v1/quick-replies/<R3>` | `HTTP 200`，标题已改；`HTTP 204` |
@@ -8622,14 +8702,14 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 #### `TC-TODAY-002` 组长今日看板与考核目标线预填、保存及员工端对照 — 对应 `REQ-DASH-006` · 级别: 回归 · 执行者: 皆可
 
-前置：基线；执行 `pnpm job shop.metrics`（拉店铺表现指标，Shopee 回复率建议值从这里来）；执行 `pnpm scenario today-board`（场景以组长身份把 Shopee 人工首响上限设为 300 秒）；浏览器以 lead@demo.test（Arif Rahman，负责 Demo Shopee MY、Demo TikTok MY）登录。
+前置：基线；执行 `pnpm job shop.metrics`（拉店铺表现指标，Shopee 回复率建议值从这里来）；执行 `pnpm scenario today-board`（场景以所有者身份把 Shopee 人工首响上限设为 300 秒）；浏览器以 lead@demo.test（Arif Rahman，负责 Demo Shopee MY、Demo TikTok MY）登录。
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
 | 1 | 打开 `/today`，查看店铺卡、待办与「AI 做了什么」 | 店铺卡只显示 Demo Shopee MY、Demo TikTok MY，不显示 Demo Shopee SG、Demo TikTok TH；待办显示「待认领与超时未回」「知识审核积压」「即将超时与已超时工单」；「AI 做了什么」列出最近 AI 动作，条数不超过 20 条，每条带可点击链接 |
-| 2 | 点页头「考核目标线」按钮打开弹窗 | 弹窗列出 Shopee 与 TikTok Shop 各两项（人工首响上限、12 小时回复率下限）；Shopee 人工首响上限显示已设的 300 秒，页脚写最近修改人 Arif Rahman；Shopee 12 小时回复率下限预填 70% 并标「建议值」（模拟平台给的 Shopee 表现目标 70）；TikTok Shop 两项留空显示「未设目标」 |
-| 3 | Shopee 人工首响上限保持 300，将 Shopee 12 小时回复率下限改为 95（%），点保存 | 弹窗保存完成，关闭后重新打开仍显示 Shopee 首响 `300` 秒、回复率 `95%`，「建议值」标记消失，并显示最近修改人为 Arif Rahman 与修改时间 |
-| 4 | 终端按 §3「curl 会话」：`login lead@demo.test`，`api lead@demo.test "$B/api/v1/assessment-targets"` | `HTTP 200`，Shopee 的 `first_reply_avg_sec` 为 `300`、`replied_12h_rate` 为 `0.95`，两项的 `suggestedValue` 均为 `null`，`updatedByName` 为 `Arif Rahman` |
+| 2 | 看页头，再换 owner@demo.test（林晓）登录打开 `/today`，点页头「考核目标线」按钮 | 组长的页头没有「考核目标线」；所有者的弹窗列出 Shopee 与 TikTok Shop 各两项（人工首响上限、12 小时回复率下限）；Shopee 人工首响上限显示已设的 300 秒，页脚写最近修改人 林晓；Shopee 12 小时回复率下限预填 70% 并标「建议值」（模拟平台给的 Shopee 表现目标 70）；TikTok Shop 两项留空显示「未设目标」 |
+| 3 | Shopee 人工首响上限保持 300，将 Shopee 12 小时回复率下限改为 95（%），点保存 | 弹窗保存完成，关闭后重新打开仍显示 Shopee 首响 `300` 秒、回复率 `95%`，「建议值」标记消失，并显示最近修改人为 林晓 与修改时间 |
+| 4 | 终端按 §3「curl 会话」：`login owner@demo.test`，`api owner@demo.test "$B/api/v1/assessment-targets"` | `HTTP 200`，Shopee 的 `first_reply_avg_sec` 为 `300`、`replied_12h_rate` 为 `0.95`，两项的 `suggestedValue` 均为 `null`，`updatedByName` 为 `林晓` |
 | 5 | 切换浏览器以 agent@demo.test 登录并打开 `/today`，查看「我的考核进度」 | Shopee 两项显示已设目标线（300 秒、95%），按本月本人数据给出「达标」「未达标」或「数据不足」（带样本数），不再显示「未设目标」 |
 
 后置：无。
@@ -8657,16 +8737,16 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 后置：无。
 
-#### `TC-TODAY-005` 考核目标线字段校验（422）与员工权限拒绝（403） — 对应 `REQ-DASH-006` · 级别: 回归 · 执行者: 皆可
+#### `TC-TODAY-005` 考核目标线字段校验（422）与没有权限的拒绝（403） — 对应 `REQ-DASH-006` · 级别: 回归 · 执行者: 皆可
 
-前置：基线；按 §3「curl 会话」：`login lead@demo.test`、`login owner@demo.test`、`login agent@demo.test`；浏览器以 lead@demo.test 登录并打开 `/today`。
+前置：基线；按 §3「curl 会话」：`login lead@demo.test`、`login admin2@demo.test`、`login owner@demo.test`、`login agent@demo.test`；浏览器以 owner@demo.test 登录并打开 `/today`。
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
 | 1 | 在弹窗里将 Shopee 人工首响上限填 `-3`、12 小时回复率下限填 `150`，点保存 | 前端校验拦下、不发出保存请求，弹窗保持打开，首响与回复率对应字段下方分别显示校验错误提示 |
-| 2 | `api lead@demo.test -X PUT "$B/api/v1/assessment-targets" -d '{"targets":[{"platform":"shopee","metric":"first_reply_avg_sec","targetValue":-3},{"platform":"shopee","metric":"replied_12h_rate","targetValue":1.5}]}'` | `HTTP 422`，`type` 为 `/errors/validation`，返回对应字段错误 |
-| 3 | `api agent@demo.test -X PUT "$B/api/v1/assessment-targets" -d '{"targets":[{"platform":"shopee","metric":"first_reply_avg_sec","targetValue":300}]}'` | `HTTP 403`，`type` 为 `/errors/forbidden` |
-| 4 | 依次用 `lead@demo.test` 保存 Shopee 首响 `300`，再用 `owner@demo.test` 保存 Shopee 首响 `240`，随后 `api owner@demo.test "$B/api/v1/assessment-targets"` 与 `api owner@demo.test "$B/api/v1/audit-logs?range=7d"` | 目标线读取返回 Shopee 首响 `240`、修改人 `林晓`；审计日志含两条考核目标线更新记录 |
+| 2 | `api owner@demo.test -X PUT "$B/api/v1/assessment-targets" -d '{"targets":[{"platform":"shopee","metric":"first_reply_avg_sec","targetValue":-3},{"platform":"shopee","metric":"replied_12h_rate","targetValue":1.5}]}'` | `HTTP 422`，`type` 为 `/errors/validation`，返回对应字段错误 |
+| 3 | `api agent@demo.test -X PUT "$B/api/v1/assessment-targets" -d '{"targets":[{"platform":"shopee","metric":"first_reply_avg_sec","targetValue":300}]}'`，再以 `lead@demo.test` 发同样的请求 | 两次都是 `HTTP 403`，`type` 为 `/errors/forbidden` |
+| 4 | 依次用 `admin2@demo.test` 保存 Shopee 首响 `300`，再用 `owner@demo.test` 保存 Shopee 首响 `240`，随后 `api owner@demo.test "$B/api/v1/assessment-targets"` 与 `api owner@demo.test "$B/api/v1/audit-logs?range=7d"` | 目标线读取返回 Shopee 首响 `240`、修改人 `林晓`；审计日志含两条考核目标线更新记录 |
 
 后置：无。
 

@@ -12,7 +12,7 @@
 | 项目画像 | 生产产品，面向跨境卖家的多商户客服 SaaS |
 | Owner | 产品负责人：用户；实现：「Shopilot 实现」会话 |
 | 评审人 | 用户 |
-| 最后更新 | 2026-12-22 |
+| 最后更新 | 2026-12-23 |
 | 关联 | [开发环境](TEST.md#3-环境与前置) · [测试](TEST.md) · [角色](roles.md) · [视觉](../brand/DESIGN.md) · [契约](../src/contracts/) · [部署](DEPLOY.md) |
 | 链路层 | 部分 |
 
@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 | v2.08 | FLOW-TEAM、FLOW-TODAY、REQ-TEAM-001、REQ-TEAM-002、REQ-TEAM-003、REQ-TEAM-004、REQ-TEAM-005、REQ-TEAM-006、REQ-TEAM-007、REQ-PERM-001、REQ-TKT-005、REQ-DASH-006、ENT-Membership、ENT-MembershipScope、ENT-MarketHead、API-TEAM-001、API-TEAM-002、API-TEAM-007、API-TEAM-012、API-TEAM-014、API-SHOP-004、API-SHOP-005、API-SHOP-008、API-RCP-001、API-RCP-002、API-BILL-001、API-DASH-009、PAGE-TEAM、PAGE-TEAM-MEMBER | 权限按人逐项配，负责范围按国家和平台勾选，每格指定一位主负责人接工单，考核目标只给管理员 | 功能 |
 | 2026-12-22 | v2.07 | FLOW-PRODUCT-DICT、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductBundle、INV-KB-005、API-KB-020、API-KB-021、API-KB-022、API-KB-023、API-KB-054、API-KB-055、API-KB-056、API-KB-057、API-VOC-001、PAGE-KNOWLEDGE、PAGE-VOC | 产品库按系列、产品、规格、编码、链接排，一个卖家 SKU 装几样东西时认成套装并分主产品和配件，买家之声把套装算到主产品 | 功能 |
 | 2026-12-22 | v2.06 | REQ-SITE-001、PAGE-SITE | 官网首页重做成十二章长页，一片玻璃气泡随滚动串起各章的实时画面，取代三层标志主图和可操作的工作台示例 | 界面 |
 | 2026-12-22 | v2.05 | REQ-OPS-002、ENT-VocItem、API-VOC-001、API-VOC-030、API-VOC-040、API-VOC-041、API-VOC-043、PAGE-VOC、PAGE-VOC-SHARE | 买家之声补痛点、买家说法、出现条件与退换原因，打开 AI 起草说法，历史重提取有费用上限 | 功能 |
@@ -67,7 +68,7 @@
 | 链路 | 名称 | 领域 | 状态 | 涉及需求 |
 | --- | --- | --- | --- | --- |
 | FLOW-SIGNUP | 注册商户 | 账号 | 已实现 | REQ-AUTH-001 |
-| FLOW-TEAM | 管理团队 | 账号 | 已实现 | REQ-TEAM-001、REQ-TEAM-003、REQ-TEAM-004、REQ-TEAM-005、REQ-TEAM-006 |
+| FLOW-TEAM | 管理团队 | 账号 | 已实现 | REQ-TEAM-001、REQ-TEAM-003、REQ-TEAM-004、REQ-TEAM-005、REQ-TEAM-006、REQ-TEAM-007 |
 | FLOW-SHOP-CONNECT | 接入店铺 | 接入 | 已实现 | REQ-SHOP-001、REQ-SHOP-002、REQ-SHOP-003、REQ-SHOP-004、REQ-SHOP-005、REQ-SHOP-011、REQ-SHOP-013 |
 | FLOW-SHOP-MAINTAIN | 维护店铺 | 接入 | 已实现 | REQ-SHOP-006、REQ-SHOP-007、REQ-SHOP-008、REQ-SHOP-009、REQ-SHOP-010、REQ-SHOP-012 |
 | FLOW-RECEPTION | 配置接待 | 接待 | 已实现 | REQ-RCP-001、REQ-RCP-002、REQ-RCP-003、REQ-RCP-004 |
@@ -2164,7 +2165,7 @@
 2. S2 依次展示页头、待办与固定句式简报、店铺卡、指标与 AI 动态 〔界面：Web 今日看板｜src/app/(app)/today/today-client.tsx、src/app/(app)/today/today-panels.tsx、src/app/(app)/today/today-metrics.tsx〕
 3. S3 员工点开待办，原地展开等待队列并可去工作台 〔界面：Web 今日看板｜src/app/(app)/today/today-panels.tsx〕
 4. S4 成员增删本角色可见指标，选择存浏览器本地 〔界面：Web 今日看板｜src/app/(app)/today/today-metrics.tsx〕
-5. S5 组长或管理员打开考核目标线，读取当前配置（API-DASH-009） 〔界面：Web 今日看板｜src/app/(app)/today/targets-dialog.tsx〕
+5. S5 管理员打开考核目标线，读取当前配置（API-DASH-009） 〔界面：Web 今日看板｜src/app/(app)/today/targets-dialog.tsx〕
 6. S6 按平台保存首响上限与回复率下限并写审计（API-DASH-009） 〔界面：Web 今日看板｜src/app/(app)/today/targets-dialog.tsx〕
 
 #### 分支
@@ -2212,9 +2213,9 @@
 
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
-| 失败 | 员工调用保存接口 | 403 `/errors/forbidden` | `/errors/forbidden`；API-DASH-009 | TC-TODAY-005 |
+| 失败 | 员工或组长调用保存接口 | 403 `/errors/forbidden` | `/errors/forbidden`；API-DASH-009 | TC-TODAY-005 |
 | 失败 | 首响非 1..86400 整数或回复率越界 | 422 `/errors/validation` | `/errors/validation`；API-DASH-009 | TC-TODAY-005 |
-| 边界 | 组长与管理员先后保存 | 最后保存生效，留空清除，每次写审计与事件 | API-DASH-009；EVT:assessment_target_updated | TC-TODAY-005 |
+| 边界 | 两位管理员先后保存 | 最后保存生效，留空清除，每次写审计与事件 | API-DASH-009；EVT:assessment_target_updated | TC-TODAY-005 |
 
 #### 待决策
 
@@ -2589,6 +2590,9 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | 悬浮助手 | 每个登录后页面右下角的提问窗：读当前页面的文字、用只读工具按提问人的权限查数据，只回答和起草，不执行任何操作；提问可以附图片和文件 | `assistant_chat`、`assistant_message`、`assistant_attachment` | `ENT-AssistantChat`、`ENT-AssistantMessage`、`ENT-AssistantAttachment` |
 | 账号所有者 | 注册商户的那位管理员；是管理员身上的属性，不是第四种角色 | `merchant.owner_user_id` | `ENT-Merchant` |
 | 负责店铺 | 组长、员工可见与可操作的店铺集合；管理员隐含全部店铺 | `membership_shop` | `ENT-MembershipShop` |
+| 负责范围 | 按「国家 × 平台」勾选的格子，加单独加的店、去掉单独去掉的店，算出负责店铺。例：勾泰国 Shopee，再单独加一家越南 TikTok | `membership_scope` | `ENT-MembershipScope` |
+| 模块档位 | 一个模块里能做到哪一步，共十个模块、每个 2 到 3 档，高一档包含低一档。角色给默认档位，成员可单独调。例：员工的工单默认「只看自己的」，可单独调成「管全部工单」 | `membership.level_overrides` | `ENT-Membership` |
+| 主负责人 | 每个国家 × 平台一位，接没指定负责人、需升级和原负责人被停用的工单 | `market_head` | `ENT-MarketHead` |
 | 邀请 | 以某角色和负责店铺邀请某邮箱加入商户的记录 | `invitation` | `ENT-Invitation` |
 | 平台应用 | 商户自建的 Shopee Seller In-house 应用或 TikTok 自研应用（Custom app）及其凭证 | `platform_app` | `ENT-PlatformApp` |
 | 店铺 | 经平台应用授权接入的一家 Shopee / TikTok 店 | `shop` | `ENT-Shop` |
@@ -2686,13 +2690,14 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-AUTH-004 | 多商户：一个账号可属多个商户，账号弹层切换当前商户，切换后按该商户的店铺与权限重新加载 | G5 | P0 |
 | REQ-AUTH-005 | 两步验证：个人开启或关闭，商户可要求成员开启 | G5 | P1 |
 | REQ-AUTH-006 | 登录会话管理：在账号安全页查看本人设备、退出某设备、退出其他设备；商户策略设会话时长（8 小时 / 12 小时 / 24 小时 / 7 天）与 IP 白名单 | G5 | P1 |
-| REQ-TEAM-001 | 邀请成员：多个邮箱、角色、负责店铺 → 每人一条 7 天有效链接（可复制，同时写发件箱）；重发（旧链接作废）、撤销 | G5 | P0 |
-| REQ-TEAM-002 | 接受邀请：新邮箱设姓名与密码后加入；已有账号登录后加入；过期、撤销、已用的链接给出原因 | G5 | P0 |
-| REQ-TEAM-003 | 改角色、分配负责店铺，立即生效；所有者不能改角色、不能停用 | G5 | P0 |
-| REQ-TEAM-004 | 停用成员：立即吊销其会话；其处理中的会话退回待认领；其名下未结工单退回该店组长待指派；重新启用恢复原负责店铺 | G5 | P0 |
-| REQ-TEAM-005 | 成员列表：角色、负责店铺、状态、本周人工处理量；权限表展示 roles.md 同一张表 | G5 | P0 |
-| REQ-TEAM-006 | 登录记录：按结果与时间筛选、导出 CSV；管理员给成员发重置密码链接 | G5 | P1 |
-| REQ-PERM-001 | 服务端按 roles.md 权限表与负责店铺强制鉴权；前端用同一张表隐藏导航、按钮，进入无权页面显示「这个页面只对 X 开放」 | G5 | P0 |
+| REQ-TEAM-001 | 按邮箱、角色、负责范围和模块档位邀请成员，可重发和撤销 | G5 | P0 |
+| REQ-TEAM-002 | 用邀请链接加入商户，失效的链接给出原因 | G5 | P0 |
+| REQ-TEAM-003 | 改成员的角色、负责范围和模块档位，立即生效并写审计 | G5 | P0 |
+| REQ-TEAM-004 | 停用与重新启用成员，停用时交回会话和工单 | G5 | P0 |
+| REQ-TEAM-005 | 看成员列表和权限表 | G5 | P0 |
+| REQ-TEAM-006 | 查登录记录并导出，给成员发重置密码链接 | G5 | P1 |
+| REQ-TEAM-007 | 给每个国家和平台指定一位主负责人，接没人负责的工单 | G5 | P0 |
+| REQ-PERM-001 | 服务端按成员的权限点和负责店铺强制鉴权，前端用同一份隐藏入口 | G5 | P0 |
 | REQ-PERM-002 | 商户隔离：任何读写都不跨商户；跨商户访问一律按 404 处理 | G5 | P0 |
 | REQ-SHOP-001 | 接入向导：选择平台 → 准备清单（5 项，勾选进度存草稿）→ 应用凭证 → 授权店铺 → 检查并完成；每步可「保存草稿」 | G1 | P0 |
 | REQ-SHOP-002 | Shopee 凭证：录入 Live Partner ID / Partner Key（Push Key、Key 到期日选填）→ 依次用各区域主机签名调 `get_shops_by_partner` 识别区域，只有沙箱通过时提示换 Live 且不能继续授权；读回调配置，空或已是 Shopilot 时直接写回调并订阅 code 10、3、4、29、30、1、2、12、28，指向别处时须商户勾选确认 | G1 | P0 |
@@ -2741,7 +2746,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-TKT-002 | 手动建单：7 类（退货退款、取消申请、开票、物流异常、缺货 / 到货跟进、跨班交接、内部确认）；按 return_sn、cancel_id 或「订单号 + 类型」去重；默认负责人与商户时限按类型配置 | G4 | P0 |
 | REQ-TKT-003 | 工单列表、看板、详情：筛选、我的 / 全部、时间线、备注、手动类改状态、改派、作废、改单张时限、导出 CSV | G4 | P0 |
 | REQ-TKT-004 | 到期与超时：到期前按阈值提醒负责人一次；超时标记并通知；已解决 N 天后自动关闭（无对外 API，见 11.4 `auto_close` 与文末 `ticket.scan`） | G4 | P0 |
-| REQ-TKT-005 | 跨班交接：工作时间结束时扫描「我处理中、最后一条是买家消息、已超接待时限」的会话自动建单给店铺组长（无对外 API，见 11.4 `create`、内部任务 `handover.scan`） | G4 | P1 |
+| REQ-TKT-005 | 跨班交接：下班时把超时没回的处理中会话建单给主负责人 | G4 | P1 |
 | REQ-TKT-006 | 工单详情一键转发到飞书群，卡片带订单、异常、商品与卖家后台链接 | G4 | P1 |
 | REQ-RCP-001 | 店铺模式：每店工作时间内 / 外各选不接待、影子、辅助、自动（枚举 off、shadow、assist、auto）；Shopee 店 auto 置灰并说明待评审；TikTok 店设为 off 时同步关闭坐席接单 | G2 | P0 |
 | REQ-RCP-002 | 工作时间与转人工：时区（商户级）、周排班、节假日、转人工关键词（≤ 30 个）、置信度阈值、待认领提醒 | G2 | P0 |
@@ -2771,7 +2776,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-DASH-003 | 草稿对比：AI 草稿与人工回复按语义分类，看板给一致率 | G6 | P1 |
 | REQ-DASH-004 | 今日看板：按角色展示今日与本月的待办、简报、店铺、指标与 AI 动态 | G6 | P0 |
 | REQ-DASH-005 | 数据页分页签与扩展：8 个主题页签、店铺筛选与新增对比和分布图表 | G6 | P1 |
-| REQ-DASH-006 | 考核目标线：组长与管理员按平台设首响上限与回复率下限，供员工对照 | G6 | P1 |
+| REQ-DASH-006 | 考核目标线：管理员按平台设首响上限与回复率下限，供员工对照 | G6 | P1 |
 | REQ-BILL-001 | 用量：本期出稿（按日、按店、按模式堆叠）、额度与剩余、AI 独立解决段、账单列表 | G6 | P0 |
 | REQ-BILL-002 | 套餐：全部套餐、月付 / 年付、改套餐（仅所有者；店铺数超新套餐上限时不可降级）、联系销售（记线索） | G6 | P1 |
 | REQ-BILL-003 | 加购出稿包：模拟支付成功后当期额度立即增加，生成账单 | G6 | P1 |
@@ -2982,7 +2987,21 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-OPS-003：入口读出的名称包含屏幕上的文字。待办数量、店铺和操作提示也能听到。锁图标说明禁用原因，只能滚动阅读的列表可以用键盘阅读到底。亮暗两种模式下，卡片说明、状态、数量和页签小字与底色的对比度至少为 4.5 比 1。通知的每个页签都对应它控制的面板。分享和经验卡抽屉中的说明同样清晰，能按经验卡上所写的步骤打开详情。
 - REQ-OPS-003：从当前页面打开协助、帮助、通知或账号等对话框，后退可关闭，前进可重新打开。先手动关闭，再后退一次，回到进入当前页前的位置。反复开关不增加停留次数。直接访问对话框地址时，关闭后留在当前页面，保留其他筛选。从用量与套餐、问答、经验卡、发票和会话打开的同页窗口也遵循这条规则。通过帮助或账号里的链接进入新页面后，后退直接回原页。
 - REQ-TKT-002、REQ-OPS-003：从买家订单进入建工单时选中该单。关闭后清掉这次的预选，保留原有筛选或上层详情。切换会话或返回列表都不带入前一位买家的订单、售后或发票。加载中和会话已不可见时，也只保留列表原有筛选。重新从会话顶部建单只可关联当前买家可选的订单。没有订单时留空。
-- REQ-TEAM-003、REQ-OPS-003：从成员行进入分配店铺时预选该成员。关闭后保留列表原有筛选。从页头进入时先选择成员，忽略旧地址里上一次的预选。直接打开有效的分配链接时，等成员列表加载后再显示预选。关闭后再后退一次可回到来时的页面。
+- REQ-PERM-001：没有权限的页面写明原因并给返回工作台的入口，能分给成员的写「你没有看这个页面的权限」，不能分的写「这个页面只对管理员开放」
+- REQ-TKT-005：工作时间结束时扫描「我处理中、最后一条是买家消息、已超接待时限」的会话，无对外 API，见 11.4 `create`、内部任务 `handover.scan`
+- REQ-TEAM-001：一次多个邮箱，每人一条 7 天有效链接，可复制，同时写发件箱。重发后旧链接作废
+- REQ-TEAM-002：新邮箱设姓名与密码后加入，已有账号登录后加入。过期、撤销、已用的链接各写明原因
+- REQ-TEAM-004：停用立即吊销登录会话，处理中的会话退回待认领，名下未结工单转给主负责人。重新启用后负责店铺不变
+- REQ-TEAM-005：列表写角色、负责范围、状态和人工处理量。权限表与 roles.md 是同一张
+- REQ-TEAM-006：登录记录按结果与时间筛选，导出 CSV
+- REQ-TEAM-003：不能改自己的角色和权限，所有者不能改角色、不能停用
+- REQ-TEAM-003：勾一格等于负责这个国家在这个平台的全部店，之后新接的店自动归入；还没有店的格子不能勾；勾了的格子可以单独去掉某家店，没勾的可以单独加某家店
+- REQ-TEAM-003：某个国家 × 平台第一次接店时通知管理员去分配，每格只提醒一次
+- REQ-TEAM-003：范围缩小后，本人处理中的会话和名下未结工单仍能打开、处理完；处理完就看不到了，新的不再进来
+- REQ-TEAM-003：换角色时个人调整清掉，按新角色的默认；同时交了档位的按交的算
+- REQ-TEAM-003：分配权限、邀请和停用成员、接入或断开店铺、应用密钥、全商户提示词与工作时间、工单类型与时限、考核目标、用量预警和加购、商户设置只给管理员，不能分出去；所有者专属的不变
+- REQ-TEAM-007：能当主负责人的是负责这一格全部在用店铺、能管全部工单的启用成员，或管理员；会话仍是先认领先处理，不自动派
+- REQ-TEAM-007：改范围或档位后不再符合的，保存前要选由谁接，没选就空着、暂由所有者接；停用的直接空出来
 - REQ-SHOP-011、REQ-OPS-003：取消预约远程协助时不新添字段错误。按下取消后按钮保持原位，一次即可关闭并回到原入口。正常离开联系字段仍提示格式问题。
 - REQ-KB-007：导入粘贴的 CSV 或 TSV，每行物料编码、官方产品名称，可选别名、规格、系列、类型，按编码新增或更新
 - REQ-KB-007：认一个卖家 SKU 依次看本店人工关联、存下的套装、整串等于物料编码、拆开后每一段都是物料编码，都不是就进「要处理」
@@ -3118,7 +3137,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-DASH-005：按店对比表、首响 7 桶分布、星期×小时热力图、AI 占比、Agent 工作量、授权健康与知识积压待实现
 - REQ-DASH-005：本轮不做质检、VOC 两级、托管档位、token 成本、价值报告基线、在线负载、新人激活与私域
 - REQ-DASH-006：按 Shopee 与 TikTok Shop 各设人工首响上限与 12 小时回复率下限，全商户一套
-- REQ-DASH-006：组长与管理员都能改，最后保存生效并写审计，首次仅预填 Shopee 12 小时回复率建议值
+- REQ-DASH-006：只有管理员能改，最后保存生效并写审计，首次仅预填 Shopee 12 小时回复率建议值
 - REQ-ASSIST-001：管理员、组长、员工都能用；商户待删除时不显示入口
 - REQ-ASSIST-001：每次提问前端带上当前页面的快照：地址、页面名、选中的页签、主区与打开着的对话框或抽屉里看得到的文字、地址里的筛选与对象编号；最多 10,000 字，按「选中的文字 → 打开着的对话框或抽屉 → 正在操作的区块 → 屏幕上看得到的 → 要滚动才看得到的」先后截
 - REQ-ASSIST-001：快照不收助手自己的窗口、密码与隐藏输入框、名字或标签像密钥的输入框、标了 `data-assistant-skip` 的区块；窗口里显示「已读取：页面名」，展开是这次发出去的原文
@@ -3224,8 +3243,10 @@ flowchart LR
 | `ENT-User` | 账号 | Better Auth `user` + `account`（密码哈希）+ `two_factor` |
 | `ENT-Session` | 登录会话 | Better Auth `session`，加 `active_merchant_id` |
 | `ENT-Merchant` | 商户 | 含所有者、时区、安全与数据策略、删除状态、Agent 自动生效暂停 |
-| `ENT-Membership` | 成员 | 账号 × 商户 × 角色 × 状态 |
-| `ENT-MembershipShop` | 负责店铺 | 成员 × 店铺 |
+| `ENT-Membership` | 成员 | 账号 × 商户 × 角色 × 状态，加和角色默认不同的模块档位 |
+| `ENT-MembershipShop` | 负责店铺 | 成员 × 店铺，数据范围只看它 |
+| `ENT-MembershipScope` | 负责范围勾选的格子 | 成员 × 国家 × 平台；新店归入和编辑页显示用，单独加减的店由它和负责店铺对照得出 |
+| `ENT-MarketHead` | 主负责人 | 商户 × 国家 × 平台唯一，指向一位成员 |
 | `ENT-Invitation` | 邀请 | 链接令牌只存哈希 |
 | `ENT-MemberGuide` | 新手指南进度 | 每个成员身份至多一行：各角色的展开状态与完成时间、跳过的项、走完引导的项；没有行时按展开处理 |
 | `ENT-AssistantChat` | 助手对话 | 成员 × 一段对话，标题取第一个问题的前 30 字，随成员身份删除 |
@@ -4246,18 +4267,19 @@ erDiagram
 
 | ID | 方法 路径 | 实现 | 请求 | 响应 | 特有错误 | 幂等 / 缓存 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `API-TEAM-001` | `GET /api/v1/members` | REQ-TEAM-005 | `?role=&status=active\|disabled\|invited&period=week\|last_week\|30d` | `{ members[{ membershipId, userId, name, email, role, isOwner, status, shopIds, twoFactorEnabled, lastSeenAt, online, handled{ segments, transferred, firstReplyMedianSec } }], invitations[{ id, email, role, shopIds, status, expiresAt, invitedByName, createdAt }], stats{ onlineCount, activeCount, disabledCount, firstReplyMedianSec, longestWaitingSec, periodStart }, seats{ used, limit }, recent[] }`；列表「状态」列显示在线或最近活跃时间，已停用的显示「已停用」；`online` = 有未过期的登录会话且 `lastSeenAt` 在 5 分钟内 | — | no-store |
-| `API-TEAM-002` | `POST /api/v1/invitations` | REQ-TEAM-001 | `{ emails[1..20], role, shopIds[] }` | 201 `{ items[{ id, email, link, expiresAt }] }`；写发件箱 | 409 `/errors/duplicate`（已是成员 `code: already_member`；已有待接受邀请 `code: already_invited`，逐个邮箱列出）；409 `/errors/not-allowed`（席位超套餐上限） | 幂等键 |
+| `API-TEAM-001` | `GET /api/v1/members` | REQ-TEAM-005 | `?role=&status=active\|disabled\|invited&period=week\|last_week\|30d` | `{ members[{ membershipId, userId, name, email, role, isOwner, status, cells[], shopIds[], levels, legacyLead, twoFactorEnabled, lastSeenAt, online, handled{ segments, transferred, firstReplyMedianSec } }], invitations[{ id, email, role, cells[], shopIds[], levels, status, expiresAt, invitedByName, createdAt }], stats{ onlineCount, activeCount, disabledCount, firstReplyMedianSec, longestWaitingSec, periodStart }, seats{ used, limit }, shops[], heads[{ cell, membershipId, ok }], recent[] }`；`cells` 形如 `MY:shopee`；`levels` 是实际档位；`ok = false` 表示这位主负责人已不符合条件，工单暂由所有者接；列表「状态」列显示在线或最近活跃时间，已停用的显示「已停用」；`online` = 有未过期的登录会话且 `lastSeenAt` 在 5 分钟内 | — | no-store |
+| `API-TEAM-002` | `POST /api/v1/invitations` | REQ-TEAM-001 | `{ emails[1..20], role, scope{ cells[], plus[], minus[] }, levels? }`，不收别的字段 | 201 `{ items[{ id, email, link, expiresAt }] }`；写发件箱 | 409 `/errors/duplicate`（已是成员 `code: already_member`；已有待接受邀请 `code: already_invited`，逐个邮箱列出）；409 `/errors/not-allowed`（席位超套餐上限）；422 `/errors/validation`（格子没有在用的店 `code: empty_cell`） | 幂等键 |
 | `API-TEAM-003` | `POST /api/v1/invitations/{id}/resend` | REQ-TEAM-001 | — | 200 `{ link, expiresAt }`；旧令牌作废 | 409 `/errors/conflict`（已接受） | 幂等键 |
 | `API-TEAM-004` | `POST /api/v1/invitations/{id}/revoke` | REQ-TEAM-001 | — | 200 | — | 幂等（已撤销再撤销返回 200） |
 | `API-TEAM-005` | `GET /api/v1/invitations/by-token/{token}` | REQ-TEAM-002 | 公开端点 | `{ merchantName, inviterName, email, role, shopNames, accountExists }` | 410 `/errors/expired`（附 `code: expired\|revoked\|used\|invalid`） | no-store |
 | `API-TEAM-006` | `POST /api/v1/invitations/accept` | REQ-TEAM-002 | `{ token, name?, password? }`（账号不存在时必填）；账号已存在时须已登录且邮箱一致 | 200 `{ membership }`，设会话并把当前商户切到该商户 | 410 `/errors/expired`；403 `/errors/forbidden`（登录邮箱与邀请不一致） | 令牌一次性 |
-| `API-TEAM-007` | `PATCH /api/v1/members/{id}` | REQ-TEAM-003 | `{ role?, shopIds? }`；只传 `role` 时不改负责店铺（改成管理员再改回员工，原负责店铺仍在） | 200 成员 | 409 `/errors/not-allowed`（所有者不能改角色） | 幂等 |
+| `API-TEAM-007` | `PATCH /api/v1/members/{id}` | REQ-TEAM-003 | `{ role?, scope{ cells[], plus[], minus[] }?, levels?, heirs? }`，不收别的字段；`levels` 要十个模块一次给全；`heirs` 是「格子 → 成员」，写不再符合条件的主负责人由谁接；只传 `role` 时不改负责范围（改成管理员再改回员工，原来的仍在） | 200 | 409 `/errors/not-allowed`（所有者 `code: owner_locked`、本人 `code: self`）；422 `/errors/validation`（`empty_cell`；接手人不符合 `head_not_eligible`，整次不保存） | 幂等 |
 | `API-TEAM-008` | `POST /api/v1/members/{id}/disable` | REQ-TEAM-004 | — | 200 `{ releasedConversations, returnedTickets }` | 409 `/errors/not-allowed`（所有者、本人） | 幂等 |
 | `API-TEAM-009` | `POST /api/v1/members/{id}/enable` | REQ-TEAM-004 | — | 200 | 409 `/errors/not-allowed`（席位已满） | 幂等 |
 | `API-TEAM-010` | `POST /api/v1/members/{id}/reset-password` | REQ-TEAM-006 | — | 202；写发件箱 | — | 60 秒内同成员只发一封 |
 | `API-TEAM-011` | `GET /api/v1/login-events` | REQ-TEAM-006 | `?result=success\|failure&from=&to=&format=csv` | `{ items[{ email, name?, result, reason, ip, userAgent, createdAt }] }` | — | no-store |
-| `API-TEAM-012` | `GET /api/v1/members/options` | REQ-CONV-004、REQ-TKT-002 | `?shopId=` | `{ items[{ membershipId, name, role }] }`：负责该店的启用组长、员工 + 全部启用管理员 | — | no-store |
+| `API-TEAM-012` | `GET /api/v1/members/options` | REQ-CONV-004、REQ-TKT-002 | `?shopId=&perm=dashboard.view` | `{ items[{ membershipId, name, role }] }`：负责该店的启用组长、员工 + 全部启用管理员；传 `perm` 时只列能看买家之声的人（事项指派用） | — | no-store |
+| `API-TEAM-014` | `PUT /api/v1/market-heads` | REQ-TEAM-007 | `{ cell, membershipId }`，`membershipId` 为 `null` 时清空 | 200；写 `EVT:market_head_changed` | 422 `/errors/validation`（不符合条件 `code: head_not_eligible`） | 幂等 |
 
 - `API-TEAM-001` 成员与 `stats` 的 `firstReplyMedianSec` 起止与样本同 §3「人工首响平均时长」，取中位数。
 - `stats.firstReplyMedianSec` 的样本与看板总体首响相同，含平台后台回复
@@ -4270,8 +4292,8 @@ erDiagram
 | `API-SHOP-001` | `GET /api/v1/connect/drafts/{platform}` | REQ-SHOP-001 | `platform` = `shopee\|tiktok` | `{ step, checklist{1..5: boolean}, initialMode, app?{ status, region, callbackState } }` | — | no-store |
 | `API-SHOP-002` | `PUT /api/v1/connect/drafts/{platform}` | REQ-SHOP-001 | `{ step?, checklist?, initialMode? }` | 200 草稿 | — | 幂等 |
 | `API-SHOP-003` | `PUT /api/v1/platform-apps/{platform}` | REQ-SHOP-002、REQ-SHOP-003 | Shopee `{ partnerId, partnerKey, pushKey?, keyExpiresAt?, overwriteCallback? }`；TikTok `{ appKey, appSecret }` | 200 `{ status, region, sandboxOnly, callbackState: set\|already_ours\|other_needs_confirm, callbackCurrent? }`；密钥字段只写不读 | 422 `/errors/platform-credentials`（附各区域尝试结果）；409 `/errors/callback-occupied`（回调指向别处且未确认） | 幂等（同参重复保存结果相同） |
-| `API-SHOP-004` | `POST /api/v1/platform-apps/{platform}/auth-url` | REQ-SHOP-004、REQ-SHOP-009 | `{ shopRegion?(TikTok 必填), shopId?(续期) }` | 200 `{ url, expiresAt(5 分钟) }` | 409 `/errors/not-allowed`（应用未校验） | 每次新 `state` |
-| `API-SHOP-005` | `GET /api/v1/oauth/{platform}/callback` | REQ-SHOP-004、REQ-SHOP-009 | 平台重定向：Shopee `?code&shop_id\|main_account_id&state`；TikTok `?code&state` | 成功 302 到 `/shops/connect/{platform}/probe`；失败 302 回 `/shops/connect/{platform}/auth?result=error&reason=` | 以 302 + `reason` 表达：`state_invalid`（含过期）、`secret_or_redirect_mismatch`、`sub_account`、`denied`、`shop_limit`、`platform_error` | `state` 一次性；同 code 重放返回首次结果 |
+| `API-SHOP-004` | `POST /api/v1/platform-apps/{platform}/auth-url` | REQ-SHOP-004、REQ-SHOP-009 | `{ shopRegion?(TikTok 必填), shopId?(续期) }` | 200 `{ url, expiresAt(5 分钟) }` | 409 `/errors/not-allowed`（应用未校验；没有接入权限的人续已断开的店 `code: shop_disconnected`）；403 `/errors/forbidden`（没有接入权限又没带 `shopId`） | 每次新 `state` |
+| `API-SHOP-005` | `GET /api/v1/oauth/{platform}/callback` | REQ-SHOP-004、REQ-SHOP-009 | 平台重定向：Shopee `?code&shop_id\|main_account_id&state`；TikTok `?code&state` | 成功 302 到 `/shops/connect/{platform}/probe`；失败 302 回 `/shops/connect/{platform}/auth?result=error&reason=`，续期失败回 `/shops?shop=<店铺 ID>&renewError=`；新接的店按负责范围归入成员 | 以 302 + `reason` 表达：`state_invalid`（含过期）、`secret_or_redirect_mismatch`、`sub_account`、`denied`、`shop_limit`、`platform_error` | `state` 一次性；同 code 重放返回首次结果 |
 | `API-SHOP-006` | `GET /api/v1/connect/{platform}/probe` | REQ-SHOP-005 | — | `{ shops[{ shopId, name, market, chat{ ok, reason? }, orders{ ok, reason? }, pii{ masked }, backfill{ state, conversations, orders } }] }` | — | no-store；首次调用触发检查，其后读缓存结果 60 秒 |
 | `API-SHOP-007` | `POST /api/v1/connect/{platform}/complete` | REQ-SHOP-005 | `{ initialMode: shadow\|off }` | 200 `{ shops }`；本次接入店铺写入接待模式、开始接收推送、排回补任务 | 409 `/errors/not-allowed`（没有已授权店铺） | 幂等 |
 | `API-SHOP-008` | `GET /api/v1/shops` | REQ-SHOP-006 | `?platform=&status=attention\|ok&period=7d\|30d\|this_month\|last_month` | `{ items[{ id, platform, name, market, status, authExpiresAt, modes, lastInboundAt, zeroInbound7d, metrics{ platformLabel, responseRate, target?, ... }, issues[{ key, text }] }], apps[{ id, platform, appKey, status, pushSubscribed, ... }], summary }`；`pushSubscribed` 只对 Shopee 应用有意义，回调状态为 `set` 或 `already_ours` 时为 true，TikTok 应用恒为 true；推送未订阅的店 `issues` 含 `push_unsubscribed` | — | no-store |
@@ -4358,7 +4380,7 @@ erDiagram
 
 | ID | 方法 路径 | 实现 | 请求 | 响应 | 特有错误 | 幂等 / 缓存 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `API-RCP-001` | `GET /api/v1/reception` | REQ-RCP-001、REQ-RCP-002、REQ-RCP-003 | — | `{ shops[{ shopId, name, platform, market, modeInHours, modeOffHours, readNonText, autoAllowed, autoBlockedReason? }], hours{ timezone, schedule, holidays }, handoff{ keywords, confidenceThreshold, unclaimedRemindMinutes, responseSlaMinutes }, prompts{ brandVoice, stages{ presale, insale, aftersale }{ text, isDefault, versions[] }, unknownStageText, guardrails } }` | — | no-store |
+| `API-RCP-001` | `GET /api/v1/reception` | REQ-RCP-001、REQ-RCP-002、REQ-RCP-003 | — | `{ shops[{ shopId, name, platform, market, modeInHours, modeOffHours, readNonText, autoAllowed, autoBlockedReason? }], hours{ timezone, schedule, holidays }, handoff{ keywords, confidenceThreshold, unclaimedRemindMinutes, responseSlaMinutes }, prompts{ brandVoice, stages{ presale, insale, aftersale }{ text, isDefault, versions[] }, unknownStageText, guardrails } }`；没有 `reception.manage` 的只返回 `shops`，且只含负责店铺 | — | no-store |
 | `API-RCP-002` | `PUT /api/v1/reception/modes` | REQ-RCP-001、REQ-AI-004 | `{ shops[{ shopId, modeInHours, modeOffHours, readNonText? }] }`（`readNonText` 不带时保持原值） | 200 | 409 `/errors/not-allowed`（Shopee 店选 auto） | 幂等 |
 | `API-RCP-003` | `PUT /api/v1/reception/hours` | REQ-RCP-002 | `{ timezone, schedule{ mon..sun: { on, start, end } }, holidays[date], keywords[≤30], confidenceThreshold(0.5..0.95), unclaimedRemindMinutes: 5\|10\|15\|null, responseSlaMinutes }` | 200 | — | 幂等 |
 | `API-RCP-004` | `PUT /api/v1/reception/prompts` | REQ-RCP-003 | `{ brandVoice?, stages?{ presale?, insale?, aftersale? } }`（每段 ≤ 6,000 字） | 200 | — | 幂等 |
@@ -5129,6 +5151,11 @@ Agent 运行视图（`API-KB-039`）：
 | 成员状态 | `status` | `membership.status` | enum | 是 | `active` / `disabled` | — | — |
 | 个人偏好 | `preferences` | `membership.preferences` | jsonb | 是 | `{ desktopNotify: bool, sound: bool }` | — | — |
 | 负责店铺 | `shopIds` | `membership_shop(membership_id, shop_id)` | uuid[] | 否 | 管理员不存（隐含全部）；组长、员工 ≥ 0 家 | — | — |
+| 负责范围的格子 | `cells` | `membership_scope(membership_id, market, platform)` | text[] | 否 | `<国家>:<平台>`，如 `MY:shopee` | — | — |
+| 个人档位 | `levels`（读写都是十个模块的实际档位） | `membership.level_overrides` | jsonb | 否 | `{ role, levels }`，只存和角色默认不同的模块；`role` 与现在的角色不同时整份不生效；为空表示全按默认 | — | — |
+| 按档位分权限前就是组长 | `legacyLead` | `membership.legacy_lead` | boolean | 是 | 默认 false，迁移 0044 给当时的组长写 true，换角色后清掉；只影响界面标不标「不同」 | — | — |
+| 主负责人 | `heads[].membershipId` | `market_head(merchant_id, market, platform)` | uuid | 否 | 同商户同国家同平台唯一；成员删除时一起删 | — | — |
+| 邀请的范围与档位 | `cells`、`levels` | `invitation.cells`、`invitation.level_overrides` | jsonb | — | 同上两项，接受时写到成员上 | — | — |
 | 新手指南展开状态 | `view` | `member_guide.view`（员工）、`lead_view`（组长）、`admin_view`（管理员） | enum | 是 | `open` / `collapsed` / `closed`，默认 `open`；迁移 0035 给当时的成员身份写 `view = closed`，迁移 0040 给当时的组长、管理员写各自那一列 `closed` | — | — |
 | 新手指南跳过的项 | `skip`（写入时一次一项） | `member_guide.skipped` | text[] | 是 | 项 ID，不重复；默认空；项 ID 在角色之间不重复，三种角色共用这一列 | — | — |
 | 新手指南走完引导的项 | `toured`（写入时一次一项） | `member_guide.toured` | text[] | 是 | 只记 `orders`、`quality`、`lead_scope`、`lead_review`、`lead_quality`、`lead_dashboard`，不重复；默认空 | — | — |
@@ -5297,10 +5324,10 @@ Agent 运行视图（`API-KB-039`）：
 | --- | --- | --- | --- | --- |
 | 退货退款 `return_refund` | 开 | 以平台为准 | 会话认领人 | 平台截止前 6 小时 |
 | 取消申请 `cancel_request` | 开 | 24 小时（Shopee 无截止字段时），且不晚于最晚发货 | 会话认领人 | 截止前 6 小时 |
-| 物流异常 `logistics` | 开 | 24 小时（平台无截止字段时） | 店铺组长 | 截止前 6 小时 |
+| 物流异常 `logistics` | 开 | 24 小时（平台无截止字段时） | 主负责人 | 截止前 6 小时 |
 | 开票 `invoice` | 开（发信退回） | 2 个工作日 | 建单人 | 剩 20% |
 | 缺货 / 到货跟进 `stock` | 关 | 3 天 | 建单人 | 剩 20% |
-| 跨班交接 `handover` | 开 | 下个工作时段开始后 60 分钟 | 店铺组长 | 剩 20% |
+| 跨班交接 `handover` | 开 | 下个工作时段开始后 60 分钟 | 主负责人 | 剩 20% |
 | 内部确认 `internal` | 关 | 1 个工作日 | 建单人 | 剩 20% |
 
 | 字段 | API 名 | DB 名 | 类型 | 必填 | 枚举/约束 | 单位/精度 | PII |
@@ -5323,7 +5350,7 @@ Agent 运行视图（`API-KB-039`）：
 | 来源问答 | `source.qaId` | `quick_reply.source_qa_id` | uuid | 否 | `qa` 时必有；问答删除时这条快捷回复随之删除 | — | — |
 | 来源经验卡 | `source.cardId`、`source.step` | `quick_reply.source_card_id`、`source_step` | uuid、int | 否 | `card` 时必有，步号从 1 起；卡删除时这条快捷回复随之删除 | — | — |
 | 快捷回复使用 | `weekUses` | `quick_reply_use.used_at` | timestamptz | 是 | 工作台每插入一次记一行，带成员；本周次数按商户时区本周一起算 | — | — |
-| 工单默认负责人 | `defaultAssignee` | `ticket_type_config.default_assignee` | enum | 是 | `claimer`（会话认领人，没有会话时落店铺组长）/ `shop_lead` / `creator` | — | — |
+| 工单默认负责人 | `defaultAssignee` | `ticket_type_config.default_assignee` | enum | 是 | `claimer`（会话认领人，没有会话时落主负责人）/ `shop_lead`（主负责人）/ `creator` | — | — |
 | 商户时限 | `merchantDue` | `ticket_type_config.merchant_due` | jsonb | 否 | `{ hours }` 或 `{ businessDays }` 或 `{ afterShiftStartMinutes }`；平台类仅作平台无截止字段时的兜底 | 小时 / 工作日 / 分钟 | — |
 | 提醒阈值 | `remind` | `ticket_type_config.remind` | jsonb | 是 | 平台来源 `{ hoursBefore: 3\|6\|12 }`；商户来源 `{ remainingPercent: 10\|20\|30 }` | — | — |
 | 自动关闭天数 | `autoCloseDays` | `merchant.ticket_auto_close_days` | int | 否 | 3 / 7 / 14 / null，默认 7 | 天 | — |
@@ -5344,7 +5371,7 @@ Agent 运行视图（`API-KB-039`）：
 | 账单类别 | `kind` | `billing_statement.kind` | enum | 是 | `subscription` / `topup` / `overage` | — | — |
 | 账单状态 | `status` | `billing_statement.status` | enum | 是 | `paid` / `failed`（模拟支付，创建即终态） | — | — |
 | 账单开票资料 | `invoiceInfo` | `billing_statement.invoice_info` | jsonb | 否 | 生成账单时商户开票资料的快照；之后改资料不影响已生成账单 | — | 高 |
-| 通知事件 | `event` | `notification_rule.event` | enum | 是 | `unclaimed_timeout` / `handoff` / `auth_expiring` / `shop_disconnected` / `platform_metric_low` / `ticket_due_soon` / `ticket_overdue` / `ticket_assigned` / `usage_threshold` / `agent_autoapply_paused`（迁移 0018 起）/ `quality_rule_hit` / `quality_result` / `quality_ai_issue`（质检，本轮起）/ `voc_spike` / `voc_monthly`（每月 1 日月报已出）/ `knowledge_review`（学习任务交给确认人、客服确认发布的卡下架时通知该客服） | — | — |
+| 通知事件 | `event` | `notification_rule.event` | enum | 是 | `unclaimed_timeout` / `handoff` / `auth_expiring` / `shop_disconnected` / `platform_metric_low` / `ticket_due_soon` / `ticket_overdue` / `ticket_assigned` / `usage_threshold` / `agent_autoapply_paused`（迁移 0018 起）/ `quality_rule_hit` / `quality_result` / `quality_ai_issue`（质检，本轮起）/ `voc_spike` / `voc_monthly`（每月 1 日月报已出）/ `shop_scope_unassigned`（某个国家 × 平台第一次接店，通知管理员）/ `knowledge_review`（学习任务交给确认人、客服确认发布的卡下架时通知该客服） | — | — |
 | 通知类型 | `type` | `notification.type` | enum | 是 | `conversation` / `ticket` / `shop` / `usage` / `team` / `voc` | — | — |
 | 通知去重键 | — | `notification.dedupe_key` | text | 是 | `<event>:<对象 ID>:<阈值>`；同成员同键 10 分钟内只建一条 | — | — |
 | 审计操作人来源 | `actorSource` | `audit_log.actor_source` | enum | 是 | `page` / `system` / `webhook` | — | — |
@@ -5564,13 +5591,15 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 
 | ID | 角色 | 说明 |
 | --- | --- | --- |
-| `ROLE-Admin` | 管理员 | 全部店铺；其中一位带「所有者」属性（记作 Admin·Owner），只有所有者能改套餐、改付款方式、转让所有权、删除商户 |
-| `ROLE-Lead` | 组长 | 负责店铺内的全部会话、工单、订单；可改派、作废、核对看板 |
-| `ROLE-Agent` | 员工 | 负责店铺的待认领会话、自己处理中的会话、指派给自己的工单 |
+| `ROLE-Admin` | 管理员 | 全部店铺、全部权限，不能单独调；其中一位带「所有者」属性（记作 Admin·Owner），只有所有者能改套餐、改付款方式、转让所有权、删除商户 |
+| `ROLE-Lead` | 组长 | 默认能看、改派和作废负责店铺内的全部会话与工单，看负责店铺的看板、质检、买家之声，管知识库的本国内容 |
+| `ROLE-Agent` | 员工 | 默认处理负责店铺的待认领会话、自己处理中的会话、指派给自己的工单，看自己的质检结果 |
 
-[角色表](roles.md#权限表)对应 [PERMISSION_TABLE](../src/lib/permissions.ts)。团队页的「权限表」弹层和前端显隐共用此表。服务端先检查成员状态和角色权限，再核对对象范围。被拒请求写 `EVT:permission_denied`。
+角色只是默认模板。十个模块各有 2 到 3 档，管理员可以给组长、员工逐项调，实际权限 = 角色默认 + 个人调整，每次请求从数据库算。模块、档位、默认值和对应的权限点见[角色表](roles.md#权限表)，唯一出处是 [permissions.ts](../src/lib/permissions.ts)，团队页的权限表、成员编辑页、前端显隐和服务端鉴权都读它。店铺范围不随档位变：`ctx.shopIds` 是唯一出处。服务端先检查成员状态和权限点，再核对对象范围。被拒请求写 `EVT:permission_denied`。
 
-权限矩阵（✓ 允许；「范围」= 只对负责店铺内的对象；「本人」= 只对本人的对象；— 拒绝，返回 403）：
+按权限找人：本文说「该店组长」「组长与管理员」收通知、审核或复核时，指负责该店并且有对应权限的启用成员（待认领提醒看「看全部并改派」，工单看「管全部工单」，质检与买家之声看「看负责店铺」，知识库看「管本国内容」），没有时退到管理员（含所有者）。没人负责的工单按 REQ-TEAM-007 给主负责人。
+
+下表的 Lead、Agent 两列是角色默认；单独调过档位的人按实际权限点算。权限矩阵（✓ 允许；「范围」= 只对负责店铺内的对象；「本人」= 只对本人的对象；— 拒绝，返回 403）：
 
 | API | Admin | Lead | Agent | 说明 |
 | --- | --- | --- | --- | --- |
@@ -5578,9 +5607,10 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-AUTH-008` | 本人 | 本人 | 本人 | Better Auth 插件，以登录账号为主体 |
 | `API-GUIDE-001`、`API-GUIDE-002` | 本人 | 本人 | 本人 | 按当前角色返回清单，只能动当前角色的项 |
 | `API-ASSIST-001`、`API-ASSIST-002`、`API-ASSIST-003`、`API-ASSIST-004`、`API-ASSIST-005`、`API-ASSIST-006`、`API-ASSIST-007`、`API-ASSIST-008`、`API-ASSIST-009` | 本人 | 本人 | 本人 | 对话与附件只本人可见；工具按成员权限给、按负责店铺查，见 §8「悬浮助手」 |
-| `API-TEAM-001`、`API-TEAM-002`、`API-TEAM-003`、`API-TEAM-004`、`API-TEAM-007`、`API-TEAM-008`、`API-TEAM-009`、`API-TEAM-010`、`API-TEAM-011` | ✓ | — | — | 团队与权限只对管理员开放 |
+| `API-TEAM-001`、`API-TEAM-002`、`API-TEAM-003`、`API-TEAM-004`、`API-TEAM-007`、`API-TEAM-008`、`API-TEAM-009`、`API-TEAM-010`、`API-TEAM-011`、`API-TEAM-014` | ✓ | — | — | 团队与权限只对管理员开放，不能分出去 |
 | `API-TEAM-012` | ✓ | 范围 | 范围 | 转交、建工单选人用 |
-| `API-SHOP-001`、`API-SHOP-002`、`API-SHOP-003`、`API-SHOP-004`、`API-SHOP-006`、`API-SHOP-007`、`API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010`、`API-SHOP-011`、`API-SHOP-012`、`API-SHOP-013`、`API-SHOP-014` | ✓ | — | — | 店铺与连接只对管理员开放 |
+| `API-SHOP-001`、`API-SHOP-002`、`API-SHOP-003`、`API-SHOP-006`、`API-SHOP-007`、`API-SHOP-011`、`API-SHOP-012`、`API-SHOP-014` | ✓ | — | — | `shops.manage`：接入、断开、应用密钥不能分出去 |
+| `API-SHOP-004`、`API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010` | ✓ | — | — | `shops.view` 可分给成员：只限负责店铺，不返回应用凭证与推送地址；`API-SHOP-004` 必须带负责店铺的 `shopId`（只能续期），已断开的店返回 409 `shop_disconnected` |
 | `API-CONV-001`、`API-CONV-002`、`API-CONV-003`、`API-CONV-020`、`API-CONV-021` | ✓ | 范围 | 范围 + 本人 | 行级见下表（`API-CONV-020` 权限与可见范围同 `API-CONV-002`，需 `wb.handle`） |
 | `API-CONV-004` | ✓ | 范围 | 范围 | 只能认领待认领或 AI 接待中的会话 |
 | `API-CONV-005` | ✓ | 范围 | 本人 | 员工只能转交自己处理中的会话；组长、管理员可改派范围内任何会话 |
@@ -5592,21 +5622,21 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-CONV-013` | ✓ | 范围 | 范围 | — |
 | `API-CONV-017` | ✓ | 范围 | 范围 | 「商品」页签列店铺商品，发送仍按 `API-CONV-007` 判处理人 |
 | `API-CONV-018`、`API-CONV-019` | ✓ | 范围 | 范围 + 本人 | `wb.handle`；能看到这个会话就能提交学习、看它的学习任务 |
-| `API-ORD-001`、`API-ORD-002`、`API-ORD-003`、`API-ORD-004`、`API-ORD-005`、`API-ORD-006`、`API-ORD-007`、`API-ORD-008` | ✓ | 范围 | 范围 | 订单与开票三种角色都有，按负责店铺收窄 |
-| `API-INV-001`、`API-INV-002`、`API-INV-003`、`API-INV-004`、`API-INV-005` | ✓ | 范围 | 范围 | 同上 |
+| `API-ORD-001`、`API-ORD-002`、`API-ORD-003`、`API-ORD-004`、`API-ORD-005`、`API-ORD-006`、`API-ORD-007`、`API-ORD-008` | ✓ | 范围 | 范围 | 看要 `orders.view`，取消、同步、处理售后要 `orders.use`；按负责店铺收窄 |
+| `API-INV-001`、`API-INV-002`、`API-INV-003`、`API-INV-004`、`API-INV-005` | ✓ | 范围 | 范围 | 看要 `orders.view`，识别、开票、重发要 `orders.use` |
 | `API-TKT-001`、`API-TKT-002`、`API-TKT-006` | ✓ | 范围 | 本人 | 员工只看指派给自己的工单 |
 | `API-TKT-009`、`API-TKT-010` | ✓ | 范围 | 本人 | 能看这张工单就能转发到飞书 |
 | `API-TKT-003` | ✓ | 范围 | 范围 | 员工建单的负责人固定为本人，不能指定他人 |
 | `API-TKT-004` | ✓ | 范围 | 本人 | 只对手动类；员工只能改指派给自己的 |
 | `API-TKT-005`、`API-TKT-007`、`API-TKT-008` | ✓ | 范围 | — | 改派、作废、改单张时限 |
-| `API-RCP-001`、`API-RCP-002`、`API-RCP-003`、`API-RCP-004`、`API-RCP-005`、`API-RCP-006`、`API-RCP-007` | ✓ | — | — | 接待设置只对管理员开放 |
-| `API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-KB-050` | ✓ | 本人 | 本人 | 员工只加自己的，组长加自己的或全组，管理员加全商户或自己的；改删只限自己加的，管理员能改删全部（RULE-KB-012） |
+| `API-RCP-001`、`API-RCP-002`、`API-RCP-003`、`API-RCP-004`、`API-RCP-005`、`API-RCP-006`、`API-RCP-007` | ✓ | — | — | 默认只给管理员。`API-RCP-001` 可按 `reception.view` 分出去，只返回负责店铺的接待模式，不带工作时间、转人工和提示词；改模式的 `API-RCP-002` 可按 `reception.modes` 分出去，只能改负责店铺；其余为 `reception.manage`，不能分 |
+| `API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-KB-050` | ✓ | 本人 | 本人 | 没有「看全部并改派」的只加自己的，有的加自己的或全组，管理员加全商户或自己的；改删只限自己加的，管理员能改删全部（RULE-KB-012） |
 | `API-KB-001`、`API-KB-002`、`API-KB-003`、`API-KB-004`、`API-KB-005`、`API-KB-006`、`API-KB-007`、`API-KB-008`、`API-KB-009`、`API-KB-010`、`API-KB-011`、`API-KB-012` | ✓ | ✓ | — | `knowledge.manage`；资料全商户共享，组长可管理全部资料；测试问答的店铺下拉只列本人可见的店铺 |
 | `API-KB-013`、`API-KB-014`、`API-KB-015`、`API-KB-016`、`API-KB-017`、`API-KB-018`、`API-KB-019`、`API-KB-026`、`API-KB-027`、`API-KB-028`、`API-KB-024`、`API-KB-053` | ✓ | ✓ | — | `knowledge.manage`；问答与产品清单全商户共享，组长可录入、审核与发布问答，审核客服补的语言版本 |
-| `API-KB-020`、`API-KB-054`、`API-KB-055`、`API-KB-056` | ✓ | 范围 | 范围 | 产品库全部成员只读；组长、员工的商品明细、链接数和订单数只算负责店铺 |
+| `API-KB-020`、`API-KB-054`、`API-KB-055`、`API-KB-056` | ✓ | 范围 | 范围 | `products.view`；`API-KB-020` 有 `dashboard.view` 或 `knowledge.manage` 也可读（筛选和选产品用）；组长、员工的商品明细、链接数和订单数只算负责店铺 |
 | `API-KB-051` | ✓ | ✓ | 范围 | AI 比对语言版本；员工只能比对本人负责店铺站点的语言 |
 | `API-KB-052` | — | — | 范围 | 员工补本人负责店铺站点的语言版本（RULE-KB-011）；管理员、组长用 `API-KB-016` 直接改 |
-| `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047`、`API-KB-057` | ✓ | — | — | `products.manage`，只给管理员 |
+| `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047`、`API-KB-057` | ✓ | — | — | `products.manage`，默认只给管理员 |
 | `API-VOC-001`、`API-VOC-020`、`API-VOC-023`、`API-VOC-024`、`API-VOC-025` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺；月报列表全商户共用，内容按查看人范围算 |
 | `API-VOC-036`、`API-VOC-038`、`API-VOC-039` | ✓ | ✓ | — | 同 `API-VOC-001`；提问每人每天 50 次、每商户 300 次 |
 | `API-VOC-040`、`API-VOC-041`、`API-VOC-042` | ✓ | 范围 | — | `dashboard.view`，组长只算负责店铺 |
@@ -5621,9 +5651,9 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-VOC-030`、`API-VOC-032` | ✓ | 范围 | — | 认领、重新打开组长都能做；转交、解决、不处理、改团队要负责人或管理员 |
 | `API-VOC-034` | ✓ | 只读 | — | 改团队对接人只给管理员 |
 | `API-VOC-035` | ✓ | ✓ | — | 组长、管理员都能加标注；删除限加的人与管理员 |
-| `API-QA-001`、`API-QA-003`、`API-QA-004`、`API-QA-006`、`API-QA-008`、`API-QA-010`、`API-QA-011`、`API-QA-013`、`API-QA-014`、`API-QA-016` | ✓ | 范围 | — | 质检复核只给管理员与组长，在服务里校验；自己被抽中的样本、自己的命中不能自己判 |
-| `API-QA-002`、`API-QA-009` | ✓ | 范围 | 本人 | 员工只看本人已复核的样本与本人的命中 |
-| `API-QA-005`、`API-QA-007`、`API-QA-012`、`API-QA-015` | 本人 | 本人 | 本人 | 本人的结果、已读与异议；底栏计数员工为 0 |
+| `API-QA-001`、`API-QA-003`、`API-QA-004`、`API-QA-006`、`API-QA-008`、`API-QA-010`、`API-QA-011`、`API-QA-013`、`API-QA-014`、`API-QA-016` | ✓ | 范围 | — | `dashboard.view`，限负责店铺；自己被抽中的样本、自己的命中不能自己判 |
+| `API-QA-002`、`API-QA-009` | ✓ | 范围 | 本人 | `data.own`；没有 `dashboard.view` 的只看本人已复核的样本与本人的命中 |
+| `API-QA-005`、`API-QA-007`、`API-QA-012`、`API-QA-015` | 本人 | 本人 | 本人 | `data.own`（`API-QA-015` 只要求登录）；本人的结果、已读与异议；没有 `dashboard.view` 的人底栏计数为 0 |
 | `API-KB-029`、`API-KB-030`、`API-KB-031`、`API-KB-032`、`API-KB-033`、`API-KB-034`、`API-KB-035`、`API-KB-036`、`API-KB-037`、`API-KB-042`、`API-KB-049` | ✓ | ✓ | — | `knowledge.manage`；经验卡全商户共享，组长可写卡、审核、发布与抽查 |
 | `API-KB-038`、`API-KB-039`、`API-KB-040`、`API-KB-041`、`API-KB-043`、`API-KB-048` | ✓ | 范围 | 本人 | 学习任务带买家对话，组长只看负责店铺的任务（同工作台范围）；员工只对交给自己确认的任务（RULE-KB-010），`API-KB-048` 只给确认人本人 |
 | `API-KB-044` | ✓ | — | — | `reception.manage`：恢复自动生效只给管理员 |
@@ -5632,9 +5662,9 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-DASH-002`、`API-DASH-003` | ✓ | 范围 | — | 数据页问题提取，组长只看负责店铺的段 |
 | `API-DASH-007` | ✓ | 范围 | — | 草稿对比样例，组长只看负责店铺的会话 |
 | `API-DASH-008` | ✓ | 范围 | 本人 | `today.view`；看今日看板（员工只看本人认领段、草稿与工单） |
-| `API-DASH-009` | ✓ | ✓ | — | `assessment.manage`；查看与设置考核目标线，全商户一套 |
+| `API-DASH-009` | ✓ | — | — | `assessment.manage`；查看与设置考核目标线，全商户一套 |
 | `API-DASH-004`、`API-DASH-005`、`API-DASH-006` | ✓ | — | — | 改问题类别与接待设置同权限，只对管理员开放 |
-| `API-BILL-001`、`API-BILL-002`、`API-BILL-004`、`API-BILL-005`、`API-BILL-006`、`API-BILL-008`、`API-BILL-009` | ✓ | — | — | 用量与套餐 |
+| `API-BILL-001`、`API-BILL-002`、`API-BILL-004`、`API-BILL-005`、`API-BILL-006`、`API-BILL-008`、`API-BILL-009` | ✓ | — | — | 用量与套餐。`API-BILL-001` 可按 `billing.view` 分出去，不带账单、付款方式、开票资料和提醒接收人；其余不能分 |
 | `API-BILL-003`、`API-BILL-007` | Admin·Owner | — | — | 其他管理员返回 403 `/errors/owner-only` |
 | `API-SET-001`、`API-SET-002`、`API-SET-003`、`API-SET-004`、`API-SET-005`、`API-SET-006`、`API-SET-007`、`API-SET-008`、`API-SET-009`、`API-SET-010`、`API-SET-011`、`API-SET-012` | ✓ | — | — | 商户设置 |
 | `API-SET-013`、`API-SET-015`、`API-SET-016` | Admin·Owner | — | — | — |
@@ -5654,7 +5684,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 
 | 对象 | Admin | Lead | Agent |
 | --- | --- | --- | --- |
-| 会话 | 全部店铺 | 负责店铺内全部 | 负责店铺内 `bot` / `awaiting_human` 的会话 + 负责店铺内平台后台有人回复过、`claimed_by` 为空的处理中会话（可接手）+ `claimed_by = 本人` 的会话 + 本人处理过的已结束会话 |
+| 会话 | 全部店铺 | 负责店铺内全部，加 `claimed_by = 本人` 且未结束的（范围缩小后仍能处理完） | 负责店铺内 `bot` / `awaiting_human` 的会话 + 负责店铺内平台后台有人回复过、`claimed_by` 为空的处理中会话（可接手）+ `claimed_by = 本人` 的会话 + 本人处理过的已结束会话 |
 | 影子回复（`shadowDrafts`） | 可见 | 负责店铺内可见 | 不返回 |
 | 草稿依据（`citations`） | 随草稿与影子回复返回 | 同左 | 随草稿返回 |
 | 知识库资料与测试问答 | 全部 | 全部（测试问答的店铺只列负责店铺） | — |
@@ -5666,7 +5696,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | 会话的学习任务（`API-CONV-019`） | 可见会话的全部任务 | 同左 | 同左 |
 | 会话列表视图 | queue、ai、mine、team、done | queue、ai、mine、team、done（范围内） | queue、ai、mine、team（只有平台后台处理、没有处理人的会话）、done |
 | 订单、售后单、发票 | 全部店铺 | 负责店铺 | 负责店铺 |
-| 工单 | 全部店铺 | 负责店铺 | `assignee = 本人` |
+| 工单 | 全部店铺 | 负责店铺，加 `assignee = 本人` 且未结的 | `assignee = 本人`；不在负责店铺的只剩未结的 |
 | 看板数据 | 全部店铺 | 负责店铺 | — |
 | 通知 | 本人收件 | 本人收件 | 本人收件 |
 | 搜索结果 | 全部店铺 | 负责店铺 | 同会话、订单、工单各自的规则 |
@@ -5866,7 +5896,7 @@ stateDiagram-v2
 
 | 源 → 目标 | 事件 | 守卫（纯布尔） | 动作（副作用） | 谁触发 | 接口/事件 |
 | --- | --- | --- | --- | --- | --- |
-| [*] → open | create | 该类型 `auto_create = true`（自动建单时）且 未结工单中不存在同 `dedupe_key` | 编号、算 `due_at` 与 `due_source`、定负责人（类型默认负责人；无人时落店铺组长；仍无时落管理员）；写时间线、审计 `EVT:ticket_created`；通知负责人 | 成员 / 内部任务 `inbound.process` / 定时任务 `handover.scan` / 发件箱退信 | `API-TKT-003` / `API-HOOK-001`（推送; code=29 或 3 或 30）/ `API-HOOK-002`（webhook; type=12 或 11）/ 内部任务 `handover.scan` |
+| [*] → open | create | 该类型 `auto_create = true`（自动建单时）且 未结工单中不存在同 `dedupe_key` | 编号、算 `due_at` 与 `due_source`、定负责人（类型默认负责人；无人时落主负责人；没设或已不符合条件时落所有者）；写时间线、审计 `EVT:ticket_created`；通知负责人 | 成员 / 内部任务 `inbound.process` / 定时任务 `handover.scan` / 发件箱退信 | `API-TKT-003` / `API-HOOK-001`（推送; code=29 或 3 或 30）/ `API-HOOK-002`（webhook; type=12 或 11）/ 内部任务 `handover.scan` |
 | [*] → open | card_ticket | 自动模式出稿时按经验卡分支要建工单 且 未结工单中不存在同 `dedupe_key` | 类型「内部确认」、`origin = rule`，不看该类型的自动建单开关；`dedupe_key = card:<段>:<卡>`；描述为卡标题与要跟进的事；其余同 create | Worker（出稿任务） | 内部任务 `draft.generate`（无对外 API） |
 | open → in_progress | start | 手动类：操作人可改该工单；平台类：映射结果为 `in_progress` | 写时间线 | 成员 / 平台 | `API-TKT-004` / `API-HOOK-002`（webhook; type=12, BUYER_SHIPPED_ITEM） |
 | open → waiting | wait | 手动类：`waitingOn` 非空；平台类：映射结果为 `waiting` | 写 `waiting_on`、时间线；平台类按新截止字段更新 `due_at` | 成员 / 平台 | `API-TKT-004` / `API-HOOK-002`（webhook; type=12, AWAITING_BUYER_SHIP）/ `API-HOOK-001`（推送; code=29, PROCESSING） |
@@ -5881,7 +5911,7 @@ stateDiagram-v2
 | in_progress → void | void | 同上 | 同上 | 组长、管理员 | `API-TKT-007` |
 | waiting → void | void | 同上 | 同上 | 组长、管理员 | `API-TKT-007` |
 
-超时不是状态：`overdue` 派生（§9）。定时任务 `ticket.scan` 每 5 分钟扫描：到达提醒阈值且未提醒过 → 通知负责人（`EVT:ticket_due_soon`）；`now > due_at` 且未发过超时通知 → 通知负责人与店铺组长（`EVT:ticket_overdue`）。工单改派（`API-TKT-005`）、加备注（`API-TKT-006`）、改单张时限（`API-TKT-008`）不改状态，只写时间线与审计。停用成员时其名下未结工单负责人改为店铺组长（同店多个组长时取最早加入的一位；无组长时为所有者），写时间线。
+超时不是状态：`overdue` 派生（§9）。定时任务 `ticket.scan` 每 5 分钟扫描：到达提醒阈值且未提醒过 → 通知负责人（`EVT:ticket_due_soon`）；`now > due_at` 且未发过超时通知 → 通知负责人与店铺组长（`EVT:ticket_overdue`）。工单改派（`API-TKT-005`）、加备注（`API-TKT-006`）、改单张时限（`API-TKT-008`）不改状态，只写时间线与审计。停用成员时其名下未结工单负责人改为主负责人（没设时为所有者），写时间线。
 
 平台售后映射（平台驱动类工单；平台原始状态记入 `platform_status`，人话阶段记入 `phase`）：
 
@@ -6368,7 +6398,7 @@ stateDiagram-v2
 | [*] → new | detect | 周一判定出突增或持续偏高 且 这个键没有未关闭的事项 | 写发现时口径、快照与之前处理过的那件；确认突增通知管理员和有交集的组长 | Worker | 内部任务 `voc.weekly` |
 | [*] → new | follow | 键指的东西存在 且 没有未关闭的 | 按最近一个完整周定格数字；审计 `voc_item_create` | 管理员、组长 | `API-VOC-030` |
 | new → doing | claim | 操作人是组长或管理员 | 负责人改为操作人 | 管理员、组长 | `API-VOC-032` |
-| new → doing | assign | 操作人是负责人或管理员 且 转给的人是启用的组长或管理员 | 改负责人，通知被转给的人 | 负责人、管理员 | `API-VOC-032` |
+| new → doing | assign | 操作人是负责人或管理员 且 转给的人是能看买家之声的启用成员 | 改负责人，通知被转给的人 | 负责人、管理员 | `API-VOC-032` |
 | doing → doing | assign | 同 new → doing assign | 同上 | 负责人、管理员 | `API-VOC-032` |
 | new → resolved | resolve | 操作人是负责人或管理员 且 写了做了什么 | 记解决时间，可顺手加标注 | 负责人、管理员 | `API-VOC-032` |
 | doing → resolved | resolve | 同 new → resolved resolve | 同上 | 负责人、管理员 | `API-VOC-032` |
@@ -7273,19 +7303,20 @@ sequenceDiagram
 | `PAGE-VOC` | `/voc`，页 `?view=market \| product \| after \| follow`（缺省本周），块 `&at=`，详情 `&d=` 或 `&item=`，原话 `&ev=1`，单段 `&seg=` | 管理员、组长 | `API-VOC-001` 至 `API-VOC-010`、`API-VOC-020`、`API-VOC-023` 至 `API-VOC-045`、`API-CONV-018` | 区块顺序见表下「买家之声页」；组长没分配店铺时显示专门空状态 |
 | `PAGE-VOC-SHARE` | `/voc-share/<token>` | 公开，持有效链接 | — | 链接不存在、分享已停止时只说明原因 |
 | `PAGE-QUALITY` | `/quality`（`?tab=review \| hits \| overview \| mine \| rules`、`&view=`、`&weeks=`、`&sample=`） | 管理员、组长；员工只有「我的质检」 | `API-QA-001`、`API-QA-002`、`API-QA-003`、`API-QA-004`、`API-QA-005`、`API-QA-006`、`API-QA-007`、`API-QA-008`、`API-QA-009`、`API-QA-010`、`API-QA-011`、`API-QA-012`、`API-QA-013`、`API-QA-014`、`API-QA-015`、`API-QA-016` | 页签带待复核数与未关闭命中数；还没抽到、都复核完、本周没有命中各有空态；命中卡片可展开原文；概览样本不足时「AI 对人工」写区间重叠、分不出高低；员工的命中卡给「觉得判错了？告诉组长」 |
-| `PAGE-RECEPTION` | `/reception` | 管理员 | `API-RCP-001`、`API-RCP-002` | Shopee 店 auto 置灰附原因；每家店一行，行尾是「AI 读图片和卡片」开关（默认关），表下写明开关的作用，改了和模式一起保存 |
+| `PAGE-RECEPTION` | `/reception` | 管理员；分到接待设置档位的成员只看负责店铺的接待模式，没有「能改接待模式」时只读 | `API-RCP-001`、`API-RCP-002` | Shopee 店 auto 置灰附原因；每家店一行，行尾是「AI 读图片和卡片」开关（默认关），表下写明开关的作用，改了和模式一起保存 |
 | `PAGE-RECEPTION-HOURS` | `/reception/hours` | 管理员 | `API-RCP-001`、`API-RCP-003` | 关键词满 30 个 |
 | `PAGE-RECEPTION-PROMPTS` | `/reception/prompts` | 管理员 | `API-RCP-001`、`API-RCP-004`、`API-RCP-005` | 护栏只读；快捷回复一节只写「快捷回复在知识库里维护」，链接到 `/knowledge?tab=quick` |
 | `PAGE-RECEPTION-TICKETS` | `/reception/tickets` | 管理员 | `API-RCP-006`、`API-RCP-007` | 平台类时限只读 |
 | `PAGE-KNOWLEDGE` | `/knowledge`（旧 `/reception/knowledge` 带全部参数跳转过来；管理员、组长页签 `?tab=products \| qa \| cards \| quick \| review`，缺省「待审核」；员工页签 `?tab=confirm \| products \| qa \| cards \| quick`，缺省「待我确认」；页头按钮打开的视图 `?tab=docs \| test`，旧 `?tab=learning` 打开「待审核」；待审核分组 `?lane=mine \| sample \| agents \| versions \| done`，缺省 `mine`，候选问答 `?review=rejected`；`?task=<id>` 打开学习任务；`?tab=cards&card=<id>` 打开卡详情、`?dialog=card` 新建卡、`?dialog=card&card=<id>` 编辑卡；问答筛选 `?qaStatus=&qaStage=&qaMarket=&qaProduct=&qaQ=`，`?dialog=qa&qa=<id>` 或 `?tab=qa&qa=<id>` 打开问答，`?dialog=qa-reject&qa=<id>` 驳回；产品搜索 `?pq=`；`?doc=<id>` 资料抽屉、`?docTab=parsed` 抽屉停在「解析内容」标签、`?dialog=upload \| categories`，筛选 `?category=&market=&state=&q=`） | 全部成员（资料、测试问答与写操作只给管理员、组长） | `API-KB-001`、`API-KB-002`、`API-KB-003`、`API-KB-004`、`API-KB-005`、`API-KB-006`、`API-KB-007`、`API-KB-008`、`API-KB-009`、`API-KB-010`、`API-KB-011`、`API-KB-012`、`API-KB-013`、`API-KB-014`、`API-KB-015`、`API-KB-016`、`API-KB-017`、`API-KB-018`、`API-KB-019`、`API-KB-020`、`API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-024`、`API-KB-025`、`API-KB-046`、`API-KB-047`、`API-KB-026`、`API-KB-027`、`API-KB-028`、`API-KB-029`、`API-KB-030`、`API-KB-031`、`API-KB-032`、`API-KB-033`、`API-KB-034`、`API-KB-035`、`API-KB-036`、`API-KB-037`、`API-KB-038`、`API-KB-039`、`API-KB-040`、`API-KB-041`、`API-KB-042`、`API-KB-043`、`API-KB-044`、`API-KB-045`、`API-KB-048`、`API-KB-049`、`API-KB-050`、`API-KB-051`、`API-KB-052`、`API-KB-053`、`API-KB-054`、`API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-CONV-011`、`API-RCP-001`、`API-NAV-001` | 空态；排队与解析中；整理中与整理失败；待审核为空；问答版本冲突；失败附原因与「重新解析」；资料满 500 份；测试问答的资料不足、检索降级、AI 不可用；经验卡版本冲突与 Agent 改过未看；Agent 自动改卡已暂停；学习任务复测不通过与分析失败；任务已交给别人；语言版本比对不一致；布局见表下 |
-| `PAGE-SHOPS` | `/shops`（含详情抽屉、`?dialog=rotate-key \| reauth \| disconnect`） | 管理员 | `API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010`、`API-SHOP-011`、`API-SHOP-004`、`API-SHOP-012`、`API-SHOP-013` | 无店铺时引导去接入；授权失效；Shopee 推送未订阅（应用卡与详情抽屉给「重新校验」）；窄屏回复率图表横轴只写站点 |
+| `PAGE-SHOPS` | `/shops`（含详情抽屉、`?dialog=rotate-key \| reauth \| disconnect`） | 管理员；分到「看状态并续期」的成员只看负责店铺，没有接入、更换密钥和断开 | `API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010`、`API-SHOP-011`、`API-SHOP-004`、`API-SHOP-012`、`API-SHOP-013` | 无店铺时引导去接入；授权失效；Shopee 推送未订阅（应用卡与详情抽屉给「重新校验」）；窄屏回复率图表横轴只写站点 |
 | `PAGE-CONNECT` | `/shops/connect`（含 `?dialog=assist`） | 管理员 | `API-SHOP-001`、`API-SHOP-002`、`API-SHOP-014` | — |
 | `PAGE-CONNECT-GUIDE` | `/shops/connect/<platform>/guide` | 管理员 | `API-SHOP-001`、`API-SHOP-002` | — |
 | `PAGE-CONNECT-CREDS` | `/shops/connect/<platform>` | 管理员 | `API-SHOP-003`、`API-SHOP-002` | 校验失败逐区域原因；沙箱提示；回调占用确认 |
 | `PAGE-CONNECT-AUTH` | `/shops/connect/<platform>/auth` | 管理员 | `API-SHOP-004`、`API-SHOP-002` | 授权失败原因（`reason`） |
 | `PAGE-CONNECT-PROBE` | `/shops/connect/<platform>/probe` | 管理员 | `API-SHOP-006`、`API-SHOP-007` | 某店聊天不可用附原因与处理方法；回补进度 |
-| `PAGE-TEAM` | `/team`（含 `?dialog=invite \| assign \| permissions \| logins`） | 管理员 | `API-TEAM-001`、`API-TEAM-002`、`API-TEAM-003`、`API-TEAM-004`、`API-TEAM-007`、`API-TEAM-008`、`API-TEAM-009`、`API-TEAM-010`、`API-TEAM-011` | 所有者行操作置灰附原因 |
-| `PAGE-BILLING` | `/billing`（含 `?dialog=topup \| overage \| alerts \| payment \| invoice-info`） | 管理员（付款方式仅所有者可改） | `API-BILL-001`、`API-BILL-004`、`API-BILL-005`、`API-BILL-006`、`API-BILL-007`、`API-BILL-008` | 模拟支付失败 |
+| `PAGE-TEAM` | `/team`（含 `?dialog=invite \| permissions \| logins`） | 管理员 | `API-TEAM-001`、`API-TEAM-002`、`API-TEAM-003`、`API-TEAM-004`、`API-TEAM-008`、`API-TEAM-009`、`API-TEAM-010`、`API-TEAM-011`、`API-TEAM-014` | 所有者行操作置灰附原因；没设主负责人的格子标「未设」，暂由所有者接 |
+| `PAGE-TEAM-MEMBER` | `/team/<成员 ID>` | 管理员 | `API-TEAM-001`、`API-TEAM-007` | 所有者和本人只能看，附原因；成员不存在；没保存就离开时询问；不再符合主负责人条件时先选由谁接 |
+| `PAGE-BILLING` | `/billing`（含 `?dialog=topup \| overage \| alerts \| payment \| invoice-info`） | 管理员（付款方式仅所有者可改）；分到「能看用量」的成员只看用量 | `API-BILL-001`、`API-BILL-004`、`API-BILL-005`、`API-BILL-006`、`API-BILL-007`、`API-BILL-008` | 模拟支付失败 |
 | `PAGE-BILLING-PLANS` | `/billing/plans` | 管理员（改套餐仅所有者） | `API-BILL-002`、`API-BILL-003`、`API-BILL-009` | 降级受店铺数限制时置灰附原因 |
 | `PAGE-SETTINGS` | `/settings` | 管理员（转让、删除仅所有者） | `API-SET-001`、`API-SET-002`、`API-SET-013`、`API-SET-015`、`API-SET-016` | 待删除横幅 + 撤销 |
 | `PAGE-SETTINGS-NOTIFY` | `/settings/notify` | 管理员 | `API-SET-003`、`API-SET-004`、`API-SET-017`、`API-SET-018`、`API-SET-019`、`API-SET-020`、`API-SET-021`、`API-SET-022`、`API-SET-023`、`API-SET-024` | 个人偏好在 `PAGE-ACCOUNT-SECURITY`；飞书一节的页态见下方「飞书群推送」 |
@@ -7623,7 +7654,7 @@ sequenceDiagram
 - 组长与管理员在今日看板查看按店今日指标、团队六项、AI 占比、转人工前三、Agent 工作量与最近 20 条动作
 - 管理员的 AI 做了什么另加本月价值摘要（AI 接待段数与占比、节省人工时长），不做上线前基线对比
 - 成员可从本角色可见指标里增删「我的指标」显示项，选择存浏览器 localStorage、不进服务器
-- 组长与管理员在今日看板打开考核目标线设置，按平台维护人工首响上限与 12 小时回复率下限
+- 管理员在今日看板打开考核目标线设置，按平台维护人工首响上限与 12 小时回复率下限
 - 看板 Shopee、TikTok 两张平台口径表下面是整行宽的「Shopee · 店铺表现」：每店一行七列，每格写当期值和「目标 < 10%」，低于目标的标警示色，标题行写几项低于目标；TikTok 表加转化、客服成交两列
 - 数据页原看板当前只完成改名；8 个页签排第二批待实现（概览、会话与回复、平台口径、AI 接待、问题、知识、人员、工单）
 - 数据页当前页签写进 `?tab=`，时间范围、单店筛选 `&shopId=` 与 CSV 导出对全部页签生效
@@ -7733,7 +7764,7 @@ sequenceDiagram
 | 项（ID） | 「带我去」圈出的位置 | 怎样算完成 |
 | --- | --- | --- |
 | 接入第一家店铺（`admin_shop`） | 店铺与连接的「接入平台应用」 | 有一家没断开的店铺 |
-| 邀请成员并分配店铺（`admin_team`） | 团队与权限的「分配店铺」与「邀请成员」 | 有启用的组长或员工分到了店铺，或有一条没过期、带店铺的组长或员工邀请 |
+| 邀请成员并分配店铺（`admin_team`） | 团队与权限的成员行与「邀请成员」 | 有启用的组长或员工分到了店铺，或有一条没过期、带店铺的组长或员工邀请 |
 | 导入产品清单（`admin_products`） | 知识库的「产品」页签 | 产品清单里有产品 |
 | 准备知识（`admin_knowledge`） | 知识库的「资料」页签与「新建问答」 | 有一条已发布的问答，或一份解析完成的资料 |
 | 设好店铺接待模式（`admin_mode`） | 接待设置第一家店工作时间内的模式与「保存」；还没有店铺时说明先接入 | 有店铺在工作时间内或外不是「不接待」，或审计里有 `reception_mode_changed` |
@@ -8003,7 +8034,7 @@ flowchart LR
 | 两人同时改同一工单状态 | `API-TKT-004` × 2 | 先到成功；后到 409 | `version` 条件更新 |
 | 发票号并发 | `API-INV-002` × n | 号码连续不重复 | `invoice_sequence` 行 `SELECT … FOR UPDATE`，与发票插入同事务 |
 | 额度临界时并发出稿 | `draft.generate` × n | 不超过额度（策略为 stop 时） | `UPDATE usage_period SET drafts_used = drafts_used + 1 WHERE id=? AND (policy='continue' OR drafts_used < quota + topup_quota) RETURNING`，0 行即额度用尽 |
-| 停用成员时他正在操作 | `API-TEAM-008` 与该成员任意请求 | 停用事务提交后该成员下一请求 401；其会话退回待认领、工单退回组长，在同一事务内完成 | 停用事务内：吊销会话行、更新会话与工单；鉴权每次请求查成员状态，不缓存 |
+| 停用成员时他正在操作 | `API-TEAM-008` 与该成员任意请求 | 停用事务提交后该成员下一请求 401；其会话退回待认领、工单转给主负责人，在同一事务内完成 | 停用事务内：吊销会话行、更新会话与工单；鉴权每次请求查成员状态，不缓存 |
 | 改角色或负责店铺 | `API-TEAM-007` 与该成员请求 | 下一请求即按新权限 | 权限每次请求从数据库计算，不缓存 |
 | 邀请被接受两次 | `API-TEAM-006` × 2 | 一次成功；另一次 410 `used` | `UPDATE invitation … WHERE status='pending'` |
 | 手动同步与定时同步同店 | `API-ORD-003` 与 `order.sync` | 只跑一个 | pg-boss `singletonKey = shop_id` |
@@ -8435,8 +8466,27 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 
 场景: 改角色立即生效 (REQ-TEAM-003)
   Given 成员 Arif 是员工
-  When 管理员把他改为组长、负责 MY 站 2 家店
+  When 管理员把他改为组长、负责范围勾 MY 站两个平台（2 家店）
   Then Arif 的下一次请求就能看到「看板」，「他人处理中」里出现这 2 家店里同事处理中的会话，看板只含这 2 家店
+
+场景: 单独调一项权限 (REQ-TEAM-003)
+  Given 成员 Nur 是员工，工单默认「只看自己的」
+  When 管理员在她的编辑页把工单调成「管全部工单」并保存
+  Then 她的下一次请求就能看到负责店铺全部工单，别家店的仍看不到，操作记录写明由哪档改到哪档
+  When 她自己调 PATCH /api/v1/members/<本人>
+  Then 返回 403 /errors/forbidden
+
+场景: 新接的店自动归入负责范围 (REQ-TEAM-003)
+  Given Nur 的负责范围勾了 MY Shopee，Mei 只单独加了其中一家店
+  When 管理员再接入一家 MY Shopee 店
+  Then Nur 自动负责这家店，Mei 不变
+
+场景: 主负责人接工单 (REQ-TEAM-007)
+  Given MY Shopee 的主负责人是 Arif
+  When 平台推来一张没有会话认领人的物流异常
+  Then 工单负责人是 Arif
+  When 管理员把 Arif 的工单调成「只看自己的」，没选由谁接
+  Then MY Shopee 的主负责人空出来，之后的工单给所有者
 
 场景: 所有者不能被降级或停用 (REQ-TEAM-003, REQ-TEAM-004)
   When 另一位管理员把所有者改为员工或停用
@@ -8446,14 +8496,14 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Given 员工 Nur 有 2 个处理中的会话和 1 张未结工单
   When 管理员停用 Nur
   Then Nur 的下一次请求返回 401
-  And 2 个会话回到待认领，工单负责人改为该店组长并写时间线
+  And 2 个会话回到待认领，工单负责人改为主负责人（没设时为所有者）并写时间线
   When 管理员重新启用 Nur
   Then Nur 能登录，负责店铺与之前相同
 
 场景: 成员列表与权限表 (REQ-TEAM-005)
   When 管理员打开 /team
   Then 看到每个成员的角色、负责店铺、状态、本周处理会话段数
-  And 「权限表」弹层的内容与 roles.md 权限表逐行一致
+  And 「权限表」弹层的模块、档位和三种角色的默认与 roles.md 一致
 
 场景: 登录记录与重置成员密码 (REQ-TEAM-006)
   When 管理员筛选失败的登录记录并导出 CSV
@@ -9288,7 +9338,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 
 场景: TikTok 退货全流程工单 (REQ-TKT-001)
   Given 模拟器让买家申请退货
-  Then 自动建「退货退款」工单，状态待处理，时限来源平台，负责人为会话认领人（无会话时为店铺组长）
+  Then 自动建「退货退款」工单，状态待处理，时限来源平台，负责人为会话认领人（无会话时为主负责人）
   When 员工同意退货
   Then 工单变为「等待中 · 等买家」
   When 模拟器让买家寄回
@@ -9327,7 +9377,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 场景: 跨班交接自动建单 (REQ-TKT-005)
   Given 工作时间 18:00 结束，员工处理中的会话最后一条是 20 分钟前的买家消息
   When 18:00 后 handover.scan 运行
-  Then 自动建「跨班交接」工单给店铺组长，时限为下个工作时段开始后 1 小时；再次扫描不重复建
+  Then 自动建「跨班交接」工单给主负责人，时限为下个工作时段开始后 1 小时；再次扫描不重复建
 
 场景: 转发工单到飞书群 (REQ-TKT-006)
   Given 商户用飞书应用接法，默认群「客服群」，工单关联了订单
@@ -9450,10 +9500,10 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   And 质检与价值报告页签不出现，组长传非本人负责的 shopId 返回 403
 
 场景: 设置与对照考核目标线 (REQ-DASH-006)
-  Given 组长在 /today 把 Shopee 人工首响上限设为 300 秒、12 小时回复率下限设为 95%
+  Given 管理员在 /today 把 Shopee 人工首响上限设为 300 秒、12 小时回复率下限设为 95%
   When 保存成功并写入审计
   Then 员工在今日看板「我的考核进度」按该目标线看到达标或未达标与样本数
-  When 员工直接调 PUT /api/v1/assessment-targets
+  When 员工或组长直接调 PUT /api/v1/assessment-targets
   Then 返回 403 /errors/forbidden
 
 场景: 用量页 (REQ-BILL-001)
@@ -9893,6 +9943,10 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 | `EVT:connect_started` | 商户第一次保存接入草稿 | platform | 接入完成率 |
 | `EVT:shop_connected` | 店铺授权成功（11.6 authorize） | platform, market, shop_id | 接入完成率 |
 | `EVT:member_invited` | 发出邀请 | role, shop_count | 团队运营（诊断） |
+| `EVT:member_role_changed` | 改角色（`API-TEAM-007`） | from, to | 团队运营（诊断） |
+| `EVT:member_levels_changed` | 改模块档位（`API-TEAM-007`） | changes[{ module, from, to }] | 团队运营（诊断） |
+| `EVT:member_shops_changed` | 改负责范围（`API-TEAM-007`） | shop_count, cells, added, removed | 团队运营（诊断） |
+| `EVT:market_head_changed` | 指定、清空或换主负责人（`API-TEAM-014`、`API-TEAM-007`、`API-TEAM-008`） | cell, from, to | 团队运营（诊断） |
 | `EVT:invitation_accepted` | 接受邀请 | role, hours_to_accept | 团队运营（诊断） |
 | `EVT:conversation_opened` | 会话开段（11.1 open / open_to_queue / reopen / reopen_to_queue） | shop_id, platform, stage, mode | 人工首响平均时长 |
 | `EVT:conversation_claimed` | 认领（11.1 claim） | wait_sec | 人工首响平均时长（诊断） |
@@ -10030,6 +10084,8 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 迁移 0035（`drizzle/0035_member_guide.sql`）新建 `member_guide` 表，并给上线时已有的每个成员身份插一行 `view = closed`，让老员工不被自动弹出新手指南。旧版代码不读这张表，可回退：删表即可。
 
 迁移 0040（`drizzle/0040_guide_roles.sql`）给 `member_guide` 加 `lead_view`、`lead_completed_at`、`admin_view`、`admin_completed_at` 四列，并把当时的组长、管理员在各自清单上记为已关闭（没有行的补一行）。只加列，旧版代码照常读写员工的列，回滚只切镜像。
+
+迁移 0044（`drizzle/0044_perfect_mad_thinker.sql`）新建 `membership_scope`、`market_head` 两张表，给 `membership` 加 `level_overrides`、`legacy_lead`，给 `invitation` 加 `cells`、`level_overrides`，都有默认值或可空。同一文件里补数据：当时的组长记成知识库「能改共用内容」；负责某个国家 × 平台全部在用店铺的勾上这一格，只负责其中几家的不勾；一格里每家店最早加入的启用组长都是同一位时预填为主负责人，否则留空。`membership_shop` 一行不改，看得到的店不变。旧版代码只认角色和 `membership_shop`，照常读写；回滚只切镜像，回滚期间个人档位不生效，按角色默认算。
 
 迁移 0043（`drizzle/0043_damp_lily_hollister.sql`）新建 `product_bundle`，给 `product` 加 `parent_id`、`attrs`、`kind`、`accessory_in_bundle`、`code_hidden`、`sort` 六列，都有默认值或可空。旧版代码照常读写，回滚只切镜像。跑过整理脚本后再回滚镜像，先用脚本的 `--restore` 还原，否则旧版会把各规格当成同名的几款产品。
 
