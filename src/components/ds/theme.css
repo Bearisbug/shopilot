@@ -1,5 +1,6 @@
 /* 设计系统（/design-system）与设计师测试站（/ui-test）共用的取值层：数值取自设计稿 Main (2).png（2026-12-21，1512×982），
-   设计稿用的是 Tailwind 默认色板，注释里标了色名。只在 .ds 内生效，不影响工作区；页面固定浅色。
+   设计稿用的是 Tailwind 默认色板，注释里标了色名。只在 .ds 内生效，不影响工作区。
+   暗色在下面单独一段，<html data-theme="dark"> 时生效，由 lib/ds-theme.ts 写（默认跟随系统）。
    菜单这类浮层挂在 body 上、出了 .ds，面板自己带 .ds-layer 取同一套值。
    shadcn 组件读的变量（--primary、--border 等）在这里改值，组件照常用 bg-primary、border 这些类。 */
 /* 全局弹簧：speed 14、damping 0.75，由 lib/ds-config.ts 的 springCurve 算出；在 /design-system#config 调时改写在 html 上 */
@@ -16,6 +17,9 @@
   --ds-font-fallback: var(--font-thai), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --aui-font: var(--font-rubik), var(--ds-font-fallback);
   font-family: var(--aui-font);
+
+  /* globals.css 在系统暗色下另有一套画布和主色，这里都接回本页的取值 */
+  --app-canvas: var(--background);
 
   --background: #e5e7eb; /* gray-200：页面底 */
   --foreground: #0a0a0a;
@@ -51,12 +55,16 @@
   /* 模块色板：每个模块一组，主色加 1px 描边；图表颜色由主色算出（lib/chart-ramp.ts）。新模块在这里加一组，再到下面加一条 data-module */
   --ui-wb: #155dfc; /* 工作台，blue-600 */
   --ui-wb-line: #2b7fff;
+  --ui-wb-text: var(--ui-wb); /* 主色写成文字、细线时用，暗色下提亮 */
   --ui-tickets: #bb4d00; /* 工单，amber-700 */
   --ui-tickets-line: #c97133;
+  --ui-tickets-text: var(--ui-tickets);
   --ui-dashboard: #007a55; /* 看板，emerald-700 */
   --ui-dashboard-line: #339577;
+  --ui-dashboard-text: var(--ui-dashboard);
   --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
   --ui-on-dock-muted: #9f9fa9; /* zinc-400：黑底上的次要文字 */
+  --ui-scrim: rgb(255 255 255 / 0.25); /* 模态窗口背后盖的一层 */
   --ui-menu-danger: #fb2c36; /* red-500：黑底菜单里的退出、删除 */
 
   /* 弥散投影 3 档：近的一层收边，远的一层散开 */
@@ -77,29 +85,80 @@
   --ui-pop-scale: 0.85; /* 菜单、提示从 85% 弹出来，看得出弹簧 */
 }
 
+/* 暗色：色相和浅色同一套。底色用中性深灰，从低到高是 底栏黑 → 页面 → 卡片，越往上越亮；
+   主色实底不变（白字对比够），写成文字和细线时换成 *-text 那档亮的。改浅色值时对着这里一起改 */
+[data-theme="dark"] :is(.ds, .ds-layer) {
+  color-scheme: dark;
+
+  --background: #141517;
+  --foreground: #f1f2f4;
+  --card: #1e1f22;
+  --card-foreground: #f1f2f4;
+  --popover: #1e1f22;
+  --popover-foreground: #f1f2f4;
+  --secondary: #2d2f33;
+  --secondary-foreground: #e6e7ea;
+  --muted: #26282c;
+  --muted-foreground: #a2a5ab;
+  --semantic-color-text-supporting: #a2a5ab;
+  --accent: #2d2f33;
+  --accent-foreground: #f1f2f4;
+  --destructive: #cf2a2f;
+  --border: #34363b;
+  --input: #34363b;
+  --aui-border-strong: #34363b;
+
+  --ui-notice: #352b10;
+  --ui-notice-border: #57481d;
+  --ui-success: #3ecf73;
+  --ui-dock-raised: #212225;
+  --ui-overdue: #e0141b;
+  --ui-overdue-line: #ff4a50;
+  --ui-tag-solid: #5a6170;
+  --ui-track: #3b3e44;
+
+  --ui-wb-line: #4b8dff;
+  --ui-wb-text: #76a7ff;
+  --ui-tickets-line: #dc7f3d;
+  --ui-tickets-text: #f29a5c;
+  --ui-dashboard-line: #2fa583;
+  --ui-dashboard-text: #45c79f;
+  --ui-menu-line: #3b3c40;
+  --ui-scrim: rgb(0 0 0 / 0.3);
+
+  /* 深底上淡投影看不见，加重 */
+  --ui-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.3), 0 6px 16px rgb(0 0 0 / 0.3);
+  --ui-shadow-md: 0 4px 12px rgb(0 0 0 / 0.35), 0 16px 48px rgb(0 0 0 / 0.5);
+  --ui-shadow-lg: 0 8px 24px rgb(0 0 0 / 0.4), 0 32px 96px rgb(0 0 0 / 0.65);
+}
+
 /* 组件只认 --primary。外层写 data-module 就换成那个模块的颜色，不写是工作台 */
 .ds,
 .ds-layer,
 :is(.ds, .ds-layer) [data-module="wb"] {
   --primary: var(--ui-wb);
   --ui-primary-line: var(--ui-wb-line);
+  --ui-primary-text: var(--ui-wb-text);
 }
 :is(.ds, .ds-layer)[data-module="tickets"],
 :is(.ds, .ds-layer) [data-module="tickets"] {
   --primary: var(--ui-tickets);
   --ui-primary-line: var(--ui-tickets-line);
+  --ui-primary-text: var(--ui-tickets-text);
 }
 :is(.ds, .ds-layer)[data-module="dashboard"],
 :is(.ds, .ds-layer) [data-module="dashboard"] {
   --primary: var(--ui-dashboard);
   --ui-primary-line: var(--ui-dashboard-line);
+  --ui-primary-text: var(--ui-dashboard-text);
 }
 .ds,
 .ds-layer,
 :is(.ds, .ds-layer) [data-module] {
-  --ring: var(--primary);
-  --focus-ring-color: var(--primary);
-  --semantic-color-text-link: var(--primary);
+  --ring: var(--ui-primary-text);
+  --focus-ring-color: var(--ui-primary-text);
+  --semantic-color-text-link: var(--ui-primary-text);
+  --app-primary: var(--primary);
 }
 
 .ds {

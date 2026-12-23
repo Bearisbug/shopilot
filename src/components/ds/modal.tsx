@@ -92,7 +92,7 @@ function ModalPanel({ module, className, overlay, children, ...props }: { module
   return (
     <>
       <DialogPrimitive.Overlay ref={overlayRef} data-slot="dialog-overlay" onMouseDown={keepFocus} className="ds-layer fixed inset-0 isolate z-50 backdrop-blur-[40px]">
-        <div ref={tint} className="size-full bg-linear-to-b from-white/25 from-[calc(100%-15rem)] to-(--background) to-[calc(100%-3rem)]" />
+        <div ref={tint} className="size-full bg-linear-to-b from-(--ui-scrim) from-[calc(100%-15rem)] to-(--background) to-[calc(100%-3rem)]" />
       </DialogPrimitive.Overlay>
       <DialogPrimitive.Content
         data-slot="dialog-content"
@@ -106,7 +106,7 @@ function ModalPanel({ module, className, overlay, children, ...props }: { module
         {...props}
         {...overlay.props}
       >
-        <div ref={panel} className="ui-crdc h-full overflow-hidden rounded-[2rem] bg-card shadow-(--ui-shadow-lg) ring-1 ring-black/10">
+        <div ref={panel} className="ui-crdc h-full overflow-hidden rounded-[2rem] bg-card shadow-(--ui-shadow-lg) ring-1 ring-black/10 in-data-[theme=dark]:ring-white/12">
           <div ref={body} className="scroll-y h-full overscroll-contain">
             <OverlayBody>{children}</OverlayBody>
           </div>

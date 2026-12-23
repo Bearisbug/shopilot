@@ -172,19 +172,20 @@
     --viz-grid: rgba(255, 255, 255, 0.08);
   }
   /* 主按钮：白字对平时、悬停、按下三种底色是 5.28、4.54、6.59 比 1，都过 4.5。悬停提亮、按下压暗，都换底色；状态层那一层白在蓝底上会发灰，关掉。
-     禁用时退成中性灰底，不留一块淡蓝，免得和选中的灰蓝底混。焦点环用浅蓝，和按钮本身隔 2px 画布色。 */
-  [data-slot="button"][data-variant="default"] {
+     禁用时退成中性灰底，不留一块淡蓝，免得和选中的灰蓝底混。焦点环用浅蓝，和按钮本身隔 2px 画布色。
+     设计系统（.ds）的按钮自己定颜色，不套这一组。 */
+  [data-slot="button"][data-variant="default"]:not(:where(.ds, .ds-layer) *) {
     background: var(--app-action);
     color: #fff;
     --focus-ring-color: #92bfff;
     transition-property: background-color, transform;
   }
-  [data-slot="button"][data-variant="default"]::after { content: none; }
+  [data-slot="button"][data-variant="default"]:not(:where(.ds, .ds-layer) *)::after { content: none; }
   @media (hover: hover) {
-    [data-slot="button"][data-variant="default"]:hover { background: var(--app-action-hover); }
+    [data-slot="button"][data-variant="default"]:not(:where(.ds, .ds-layer) *):hover { background: var(--app-action-hover); }
   }
-  [data-slot="button"][data-variant="default"]:active { background: var(--app-action-pressed); }
-  [data-slot="button"][data-variant="default"]:is(:disabled, [aria-disabled="true"]) {
+  [data-slot="button"][data-variant="default"]:not(:where(.ds, .ds-layer) *):active { background: var(--app-action-pressed); }
+  [data-slot="button"][data-variant="default"]:not(:where(.ds, .ds-layer) *):is(:disabled, [aria-disabled="true"]) {
     background: color-mix(in srgb, var(--foreground) 12%, transparent);
     color: color-mix(in srgb, var(--foreground) 62%, transparent);
     box-shadow: none;

@@ -45,7 +45,7 @@ function MessageItem({ m }: { m: Message }) {
     case "video":
       return (
         <div className={cn("flex flex-col gap-2", m.from === "buyer" ? "items-start" : "items-end")}>
-          <button type="button" aria-label={`播放视频，时长 ${m.duration}`} className="state-layer focus-ring relative aspect-9/16 w-25 overflow-hidden rounded-xl bg-foreground text-white">
+          <button type="button" aria-label={`播放视频，时长 ${m.duration}`} className="state-layer focus-ring relative aspect-9/16 w-25 overflow-hidden rounded-xl bg-(--ui-dock) text-white">
             <img src={m.poster} alt="" className="size-full object-cover" />
             <span className="t-micro absolute right-1.5 bottom-1.5 rounded-sm bg-black/50 px-1 tabular-nums">{m.duration}</span>
           </button>

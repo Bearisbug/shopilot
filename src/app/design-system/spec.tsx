@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useDark } from "@/lib/ds-theme";
 
 /* 规格文字都在浏览器里从实际渲染的元素上量出来，组件改了这里跟着变，不会和代码对不上 */
 
@@ -52,9 +53,10 @@ export function useSpec<T extends HTMLElement = HTMLDivElement>(keys: SpecKey[],
 export function TokenValue({ token }: { token: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [value, setValue] = useState("");
+  const dark = useDark();
   useEffect(() => {
     if (ref.current) setValue(getComputedStyle(ref.current).getPropertyValue(token).trim());
-  }, [token]);
+  }, [token, dark]);
   return (
     <span ref={ref} className="tabular-nums">
       {value || "…"}

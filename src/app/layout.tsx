@@ -25,7 +25,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const path = (await headers()).get("x-shopilot-path") ?? "";
   const lang = /^\/en(\/|\?|$)/.test(path) ? "en" : "zh-CN";
   return (
-    <html lang={lang} className={`${inter.variable} ${thai.variable} ${rubik.variable}`}>
+    // data-theme 由 /ui-test 和 /design-system 的首屏脚本写（lib/ds-theme.ts），水合时不比对
+    <html suppressHydrationWarning lang={lang} className={`${inter.variable} ${thai.variable} ${rubik.variable}`}>
       <body className="font-sans">
         <AppProviders>{children}</AppProviders>
       </body>

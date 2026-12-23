@@ -13,3 +13,11 @@ test.each(["#bb4d00", "#155dfc", "#007a55"])("%s：从深到浅，每一级都�
     for (let i = 1; i < n; i++) expect(luma(ramp[i]) - luma(ramp[i - 1])).toBeGreaterThan(12);
   }
 });
+
+test.each(["#bb4d00", "#155dfc", "#007a55"])("%s：暗色从亮到暗，最暗的一级也不会沉进深底", (base) => {
+  for (const n of [2, 3, 5, 6]) {
+    const ramp = chartRamp(base, n, true);
+    for (let i = 1; i < n; i++) expect(luma(ramp[i - 1]) - luma(ramp[i])).toBeGreaterThan(12);
+    expect(luma(ramp[n - 1])).toBeGreaterThan(luma("#1e1f22") + 20);
+  }
+});

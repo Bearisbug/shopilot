@@ -4,11 +4,12 @@ import type { ChartData, ChartOptions } from "chart.js";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { BrandChart } from "@/components/charts/chart";
 import { chartRamp } from "@/lib/chart-ramp";
+import { isDark, subscribeTheme, useDark } from "@/lib/ds-theme";
 import { cn } from "@/lib/utils";
 
 /* 设计系统的图表：都用 Chart.js 画（components/charts/chart.tsx 负责注册和自适应），这里只管配色和样式。
    canvas 读不到 CSS 变量，所以从 .ds 上取值再传进去；取值改 theme.css，图跟着变 */
-type Look = { text: string; muted: string; line: string; dock: string; dockLine: string; font: string };
+type Look = { dark: boolean; text: string; muted: string; line: string; dock: string; dockLine: string; font: string };
 let look: Look | null = null;
 
 function read(): Look | null {
@@ -16,26 +17,31 @@ function read(): Look | null {
   if (!el) return null;
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(name).trim();
-  return { text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), dock: v("--ui-dock"), dockLine: v("--ui-menu-line"), font: cs.fontFamily };
+  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), dock: v("--ui-dock"), dockLine: v("--ui-menu-line"), font: cs.fontFamily };
 }
-const snapshot = () => (look ??= read());
-/** 字体下载完再画一遍：canvas 里的字不会自己换 */
+const snapshot = () => (look && look.dark === isDark() ? look : (look = read()));
+/** 明暗切换、字体下载完都再画一遍：canvas 里的颜色和字不会自己换 */
 function subscribe(notify: () => void) {
   let on = true;
+  const off = subscribeTheme(notify);
   document.fonts.ready.then(() => {
     if (!on) return;
     look = read();
     notify();
   });
-  return () => void (on = false);
+  return () => {
+    on = false;
+    off();
+  };
 }
 const useLook = () => useSyncExternalStore(subscribe, snapshot, () => null);
 
-/** 图表颜色：按所在模块的主色算出 count 个深浅，从深到浅。ref 挂在图表外框上，用来取那里的 --primary */
+/** 图表颜色：按所在模块的主色算出 count 个深浅，浅色页从深到浅，暗色页从亮到暗。ref 挂在图表外框上，用来取那里的 --primary */
 function useRamp(count: number) {
+  const dark = useDark();
   const [primary, setPrimary] = useState("");
   const [ref] = useState(() => (el: HTMLElement | null) => void (el && setPrimary(getComputedStyle(el).getPropertyValue("--primary").trim())));
-  const colors = useMemo(() => (primary ? chartRamp(primary, count) : []), [primary, count]);
+  const colors = useMemo(() => (primary ? chartRamp(primary, count, dark) : []), [primary, count, dark]);
   return [colors, ref] as const;
 }
 

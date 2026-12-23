@@ -21,6 +21,7 @@ import { GlassGuide } from "./glass-playground";
 import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { EnterDemo, ListDemo, MotionDemo } from "./motion-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
+import { Appearance } from "./appearance";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
 
 /** 交互态：默认、悬停、按下、键盘焦点用 state-layer 的静态类画出来，禁用直接传 disabled */
@@ -64,6 +65,7 @@ const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; 
     colors: [
       ["--ui-wb", "主色 · 蓝", "主按钮、字链、焦点环、底栏「工作台」"],
       ["--ui-wb-line", "主色描边", "主色块外面的 1px 描边"],
+      ["--ui-wb-text", "主色文字", "字链、描边按钮、焦点环；浅色同主色，暗色提亮"],
     ],
   },
   {
@@ -72,6 +74,7 @@ const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; 
     colors: [
       ["--ui-tickets", "主色 · 褐", "新增、导出、处理中、焦点环、底栏「工单」"],
       ["--ui-tickets-line", "主色描边", "主色块外面的 1px 描边"],
+      ["--ui-tickets-text", "主色文字", "字链、描边按钮、焦点环；浅色同主色，暗色提亮"],
     ],
   },
 ];
@@ -206,7 +209,10 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         <ConfigPanel />
       </Section>
 
-      <Section id="color" title="颜色" intro="分两层：通用色全站一样，模块色每个模块一组。组件里只写变量名，不写色值；看板以后也按这个办法加自己的一组。">
+      <Section id="color" title="颜色" intro="分两层：通用色全站一样，模块色每个模块一组。组件里只写变量名，不写色值；看板以后也按这个办法加自己的一组。每个变量有浅色、暗色两个值，切换外观看另一套。">
+        <div className="mb-6">
+          <Appearance name="appearance-color" />
+        </div>
         <Tabs defaultValue="common" className="gap-6">
           <TabsList variant="line" aria-label="色板" className="gap-6 px-0">
             <LineTabsTrigger value="common">通用</LineTabsTrigger>
@@ -229,7 +235,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
               <h3 className="mt-8 mb-4 text-base font-medium">用在组件上</h3>
               <ModuleSample id={m.id} />
               <h3 className="mt-8 mb-2 text-base font-medium">图表梯度</h3>
-              <p className="mb-5 max-w-prose text-muted-foreground">由主色算出来，不写死：色相不变，明度以主色为中心等距铺开，浅的几级顺带变柔和，有几类就算几级，从深到浅对应从多到少。改了主色，图表跟着变。</p>
+              <p className="mb-5 max-w-prose text-muted-foreground">由主色算出来，不写死：色相不变，明度以主色为中心等距铺开，浅的几级顺带变柔和，有几类就算几级，从深到浅对应从多到少；暗色下反过来，从亮到暗，多的始终最醒目。改了主色，图表跟着变。</p>
               <div className="grid max-w-2xl gap-5">
                 {[2, 3, 5, 6].map((n) => (
                   <RampStrip key={n} count={n} />

@@ -1,7 +1,7 @@
 /** 图表配色：从模块主色算出一组同色系、深浅分得开的颜色。色相不变，只改明度，浅的一半顺带变柔和；在 OKLCH 里算，明度差就是眼睛看到的深浅差 */
 
-const DARKEST = 0.3;
-const LIGHTEST = 0.8; // 再浅就和页面的灰底分不开
+/* 明度范围：浅色页再浅、暗色页再深，就和页面底色分不开 */
+const RANGE = { light: [0.3, 0.8], dark: [0.42, 0.8] } as const;
 const MAX_STEP = 0.25;
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -26,18 +26,20 @@ function oklchToLinear(L: number, C: number, h: number) {
   return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
 }
 
-/** 从深到浅 count 个颜色：明度以主色为中心等距铺开，相邻最多差 0.25，两头不超出 0.3–0.8；那个明度下屏幕显示不出的鲜艳度往下收 */
-export function chartRamp(base: string, count: number): string[] {
+/** 从深到浅 count 个颜色：明度以主色为中心等距铺开，相邻最多差 0.25，两头不超出 RANGE；暗色页顺序反过来从亮到暗，排第一的始终和底色反差最大；那个明度下屏幕显示不出的鲜艳度往下收 */
+export function chartRamp(base: string, count: number, dark = false): string[] {
   if (count <= 1) return [base];
   const { L, C, h } = hexToOklch(base);
-  const span = Math.min(LIGHTEST - DARKEST, MAX_STEP * (count - 1));
-  const start = Math.min(Math.max(L - span / 2, DARKEST), LIGHTEST - span);
-  return Array.from({ length: count }, (_, i) => {
+  const [darkest, lightest] = RANGE[dark ? "dark" : "light"];
+  const span = Math.min(lightest - darkest, MAX_STEP * (count - 1));
+  const start = Math.min(Math.max(L - span / 2, darkest), lightest - span);
+  const ramp = Array.from({ length: count }, (_, i) => {
     const l = start + (span * i) / (count - 1);
     // 比主色浅的逐级变柔和，最浅处减半：褐色变浅是驼色，不会变成粉橙
-    let c = l > L ? C * (1 - (0.5 * (l - L)) / (LIGHTEST - L)) : C;
+    let c = l > L ? C * (1 - (0.5 * (l - L)) / (lightest - L)) : C;
     let rgb = oklchToLinear(l, c, h);
     while (c > 0 && rgb.some((v) => v < -0.0005 || v > 1.0005)) rgb = oklchToLinear(l, (c = Math.max(c - 0.002, 0)), h);
     return `#${rgb.map((v) => Math.round(toGamma(Math.min(Math.max(v, 0), 1)) * 255).toString(16).padStart(2, "0")).join("")}`;
   });
+  return dark ? ramp.reverse() : ramp;
 }

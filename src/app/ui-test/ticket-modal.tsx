@@ -29,7 +29,7 @@ function TicketDetail({ ticket: t }: { ticket: Ticket }) {
   return (
     <>
       <ModalHeader title={`${t.id} · ${t.type}`} description={`${t.buyer} · ${PLATFORM_LABEL[t.platform]} TH · obsbot-TH · 订单 ${t.order}`}>
-        <button type="button" className="focus-ring mt-5.5 rounded-md text-right font-medium text-primary max-sm:mt-0 max-sm:mb-4 max-sm:text-left">
+        <button type="button" className="focus-ring mt-5.5 rounded-md text-right font-medium text-(--ui-primary-text) max-sm:mt-0 max-sm:mb-4 max-sm:text-left">
           <span className="flex items-center gap-1.5 text-xl/8 max-sm:text-base sm:justify-end">
             <img src={feishu.src} alt="" width={feishu.width} height={feishu.height} className="size-6" />
             发送到飞书

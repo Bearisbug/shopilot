@@ -8,6 +8,7 @@ import { type AvatarSource, readAvatarUrl } from "@/lib/default-avatar";
 import { DS_DEFAULTS, getDsConfig, springCurve, subscribeDsConfig, tuneDs } from "@/lib/ds-config";
 import { getGlass, GLASS_DEFAULTS, subscribeGlass, tuneGlass } from "@/lib/glass/defaults";
 import { NAV_TABS } from "../ui-test/mock";
+import { Appearance } from "./appearance";
 import { GlassPlayground } from "./glass-playground";
 import { MotionDemo } from "./motion-demo";
 import { type SliderSpec, TuneActions, TuneSlider } from "./tune";
@@ -32,6 +33,13 @@ export function ConfigPanel() {
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
+        <div>
+          <h3 className="text-sm font-medium">外观</h3>
+          <p className="t-body mt-1 text-muted-foreground">默认跟着电脑的明暗走。这里可以固定成一种，测试站一起变，只影响这台浏览器。</p>
+        </div>
+        <Appearance name="appearance-config" />
+      </div>
       <div className="grid gap-8 border-t pt-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
           <h3 className="text-sm font-medium">动效弹簧</h3>
@@ -107,7 +115,7 @@ function AvatarConfig({ url }: { url: string }) {
         </div>
         <p id="avatar-note" role="status" className="t-body text-muted-foreground">
           {error ? (
-            <span className="text-destructive">{error}</span>
+            <span className="text-(--semantic-color-feedback-error,var(--destructive))">{error}</span>
           ) : (
             source && (
               <>

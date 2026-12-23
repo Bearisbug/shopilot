@@ -51,7 +51,7 @@ const ACTION_TONE = {
   primary: "",
   destructive: "bg-destructive text-white",
   /* 描边：主色描边和字，透明底，用在白底上不抢主按钮 */
-  outline: "border-primary bg-transparent text-primary shadow-none",
+  outline: "border-(--ui-primary-text) bg-transparent text-(--ui-primary-text) shadow-none",
 } as const;
 
 /** 文字按钮：主色或危险色实底，尺寸默认跟随所在的按钮组；round 是全圆角带 1px 主色描边，和筛选胶囊排在一行时用 */

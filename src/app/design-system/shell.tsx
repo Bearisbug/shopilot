@@ -3,7 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- 标志是本地 SVG 资产，原样显示 */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ThemeScript } from "@/components/ds/theme-script";
 import { followDsConfig } from "@/lib/ds-config";
+import { useFollowTheme } from "@/lib/ds-theme";
 import { cn } from "@/lib/utils";
 
 /** 目录：分类和里面的章节，顺序就是页面从上到下的顺序 */
@@ -23,6 +25,7 @@ export function DocShell({ page, children }: { page: "components" | "packages"; 
   const nav = useRef<HTMLElement>(null);
   const [active, setActive] = useState<string>(page === "packages" ? "packages" : "config");
   useEffect(followDsConfig, []);
+  useFollowTheme();
 
   useEffect(() => {
     const el = main.current;
@@ -47,10 +50,12 @@ export function DocShell({ page, children }: { page: "components" | "packages"; 
 
   return (
     <div className="ds flex h-dvh flex-col lg:flex-row">
+      <ThemeScript />
       <aside data-enter="fade" className="flex shrink-0 flex-col border-b lg:w-60 lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-3 lg:px-6 lg:pt-6 lg:pb-4">
           <Link href="/design-system" className="focus-ring flex items-center gap-2 rounded-sm text-sm font-semibold">
-            <img src="/brand/wordmark.svg" alt="Shopilot" width={272} height={64} className="h-4 w-auto" />
+            <img src="/brand/wordmark.svg" alt="Shopilot" width={272} height={64} className="h-4 w-auto in-data-[theme=dark]:hidden" />
+            <img src="/brand/wordmark-reverse.svg" alt="Shopilot" width={272} height={64} className="hidden h-4 w-auto in-data-[theme=dark]:block" />
             设计系统
           </Link>
           <Link href="/ui-test" className="t-body focus-ring rounded-sm text-(--semantic-color-text-link) lg:hidden">

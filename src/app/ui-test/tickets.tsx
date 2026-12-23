@@ -57,7 +57,7 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
           {TICKET_METRICS.map((m) => (
             <Metric key={m.left} unit="张" {...m} className="-mb-px border-r border-b" />
           ))}
-          <div className="col-span-2 flex min-h-41 flex-col items-center justify-center gap-2.5 pt-6 text-primary xl:col-span-1">
+          <div className="col-span-2 flex min-h-41 flex-col items-center justify-center gap-2.5 pt-6 text-(--ui-primary-text) xl:col-span-1">
             <IconButton variant="solid" icon="add" label="新增工单" />
             <span aria-hidden="true" className="t-body font-medium">
               新增工单

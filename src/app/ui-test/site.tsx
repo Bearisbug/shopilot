@@ -4,8 +4,10 @@ import { Activity, useEffect, useRef, useState, useSyncExternalStore } from "rea
 import type { BrandMark } from "@/components/ds/icons";
 import { Ms } from "@/components/ds/icons";
 import { initialNav, type NavState } from "@/components/ds/nav-bar";
+import { ThemeScript } from "@/components/ds/theme-script";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { followDsConfig } from "@/lib/ds-config";
+import { useFollowTheme } from "@/lib/ds-theme";
 import { followGlassTuning } from "@/lib/glass/defaults";
 import { Dock } from "./dock";
 import { NAV_TABS, type Platform } from "./mock";
@@ -30,6 +32,7 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
   // 设计系统页调了什么，这里跟着变
   useEffect(followDsConfig, []);
   useEffect(followGlassTuning, []);
+  useFollowTheme();
 
   const onNavChange = (next: NavState) => {
     setGroups(next.groups);
@@ -39,6 +42,7 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
 
   return (
     <div ref={root} data-module={tab} className="ds grid h-dvh grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
+      <ThemeScript />
       {/* Activity 藏起来的页面保留状态：切走再回来，输入、滚动和分栏宽度都在 */}
       <div className="grid min-h-0 grid-rows-1">
         <Activity mode={show("wb")}>
