@@ -25,6 +25,7 @@ import { enqueue } from "@/server/jobs/boss";
 import { builtinCategoryId } from "./categories";
 import { checkKnowledgeFile } from "./format";
 import { publishedQaCounts } from "./qa";
+import { assertWrite } from "./scope";
 import { deniedByRule } from "./shared";
 
 const d = schema.knowledgeDocument;
@@ -126,6 +127,7 @@ export async function uploadDocument(ctx: MemberContext, req: Request): Promise<
   if (!file || typeof file === "string") throw validation("没有收到文件。", { file: "请选择文件" });
   const categoryRaw = form.get("categoryId");
   const fields = uploadFields.parse({ categoryId: typeof categoryRaw === "string" && categoryRaw ? categoryRaw : undefined, markets: formMarkets(form) });
+  await assertWrite(ctx, fields.markets);
   const name = file.name.trim() || "未命名";
   if (charCount(name) > KNOWLEDGE_NAME_MAX) throw validation(`文件名最多 ${KNOWLEDGE_NAME_MAX} 个字，请改短后再上传。`, { file: `文件名最多 ${KNOWLEDGE_NAME_MAX} 个字` });
   const format = checkKnowledgeFile(name, file.size, new Uint8Array(await file.slice(0, 8192).arrayBuffer()));
@@ -210,6 +212,7 @@ export async function updateDocument(ctx: MemberContext, id: string, patch: Docu
   const merchantId = ctx.merchant.id;
   const row = await db().transaction(async (tx) => {
     const cur = await loadDocument(merchantId, id, tx);
+    await assertWrite(ctx, cur.markets, patch.markets ?? cur.markets);
     if (patch.categoryId && patch.categoryId !== cur.categoryId) {
       const [cat] = await tx
         .select({ id: schema.knowledgeCategory.id })
@@ -235,6 +238,7 @@ export async function updateDocument(ctx: MemberContext, id: string, patch: Docu
 export async function reparseDocument(ctx: MemberContext, id: string): Promise<KnowledgeDocument> {
   const merchantId = ctx.merchant.id;
   const cur = await loadDocument(merchantId, id);
+  await assertWrite(ctx, cur.markets);
   const row = await db().transaction(async (tx) => {
     const [updated] = await tx
       .update(d)
@@ -254,8 +258,9 @@ export async function reparseDocument(ctx: MemberContext, id: string): Promise<K
 export async function deleteDocument(ctx: MemberContext, id: string): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound();
   const merchantId = ctx.merchant.id;
-  const [exists] = await db().select({ id: d.id }).from(d).where(and(eq(d.id, id), eq(d.merchantId, merchantId))).limit(1);
+  const [exists] = await db().select({ id: d.id, markets: d.markets }).from(d).where(and(eq(d.id, id), eq(d.merchantId, merchantId))).limit(1);
   if (!exists) return;
+  await assertWrite(ctx, exists.markets);
   const marked = await db().transaction(async (tx) => {
     const [updated] = await tx
       .update(d)

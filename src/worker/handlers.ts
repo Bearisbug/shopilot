@@ -17,6 +17,8 @@ import { sweepIssues } from "@/server/issues/extract";
 import { reextractJob } from "@/server/issues/reextract";
 import { sweepDraftReviews } from "@/server/analysis/compare";
 import { embedMissingCards } from "@/server/knowledge/cards";
+import { dupScanJob } from "@/server/knowledge/duplicates";
+import { draftVariantJob, failStaleVariantJobs } from "@/server/knowledge/variant-drafts";
 import { deliverEmail } from "@/server/core/mailer";
 import { deliverFeishuCard } from "@/server/feishu/deliver";
 import { backfillOrderImages } from "@/server/orders/images";
@@ -90,7 +92,10 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "knowledge.ingest": (data) => ingestDocument(data),
   "knowledge.purge": purgeJob,
   "knowledge.qa_extract": extractQa,
+  "knowledge.dup_scan": dupScanJob,
+  "knowledge.variant_draft": draftVariantJob,
   "knowledge.qa_embed": async () => {
+    await failStaleVariantJobs();
     const stale = await failStaleExtracts();
     const staleLearning = await failStaleLearning();
     await cleanAgentDirs();

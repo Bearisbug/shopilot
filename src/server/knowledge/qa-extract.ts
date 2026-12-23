@@ -11,6 +11,7 @@ import { conflict, notFound } from "@/server/http/problem";
 import { enqueue } from "@/server/jobs/boss";
 import { documentView } from "./documents";
 import { EMBED_MODEL, embedTexts, qaEmbedText } from "./embed";
+import { assertWrite } from "./scope";
 
 const d = schema.knowledgeDocument;
 const q = schema.knowledgeQa;
@@ -43,6 +44,7 @@ export async function startQaExtract(ctx: MemberContext, id: string) {
     .where(and(eq(d.id, id), eq(d.merchantId, ctx.merchant.id), sql`${d.status} <> 'deleting'`))
     .limit(1);
   if (!doc) throw notFound();
+  await assertWrite(ctx, doc.markets);
   if (doc.status !== "ready") throw conflict(doc.status === "failed" ? "这份资料解析失败，请先重新解析。" : "这份资料还在解析，解析完成后再整理。", { status: doc.status }, "not_ready");
   const stale = new Date(Date.now() - STALE_RUNNING_MS);
   const [updated] = await db()

@@ -10,12 +10,15 @@ import { LANG_NAME } from "@/server/ai/translate";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { notify } from "@/server/core/notify";
-import { db, schema } from "@/server/db/client";
+import { db, schema, type Executor } from "@/server/db/client";
 import { env } from "@/server/env";
 import { conflict, notFound, Problem, validation } from "@/server/http/problem";
 import { EMBED_MODEL, embedTexts, qaEmbedText } from "./embed";
+import { answerHash, LANG_LABEL, recordOp } from "./changes";
 import { serviceScope } from "./library";
 import { qaViewOf } from "./qa";
+import { kbLevel } from "./access";
+import { denyWrite } from "./scope";
 
 const q = schema.knowledgeQa;
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -89,7 +92,7 @@ async function checkLang(ctx: MemberContext, lang: string) {
 }
 
 /** 写回整组语言版本（带版本号乐观锁）；生效的问法变了就重新向量化 */
-async function saveVariants(row: QaRow, variants: QaVariant[]) {
+export async function saveVariants(row: QaRow, variants: QaVariant[], ex: Executor = db()) {
   const set: Partial<typeof q.$inferInsert> = { answerVariants: variants, updatedAt: new Date(), version: row.version + 1 };
   const text = qaEmbedText(row.questions, variants);
   if (text !== qaEmbedText(row.questions, row.answerVariants)) {
@@ -100,7 +103,7 @@ async function saveVariants(row: QaRow, variants: QaVariant[]) {
       Object.assign(set, { embedding: null, embeddingModel: null });
     }
   }
-  const [u] = await db()
+  const [u] = await ex
     .update(q)
     .set(set)
     .where(and(eq(q.id, row.id), eq(q.version, row.version)))
@@ -122,6 +125,7 @@ export async function submitQaVariant(ctx: MemberContext, id: string, lang: stri
   await checkLang(ctx, lang);
   const existing = row.answerVariants.find((v) => v.lang === lang);
   // 组长、管理员写的版本（没有 by）和别的客服已生效的版本不能覆盖
+  if (existing?.from && !liveVariant(existing)) throw conflict("这个语言已经有一版在等组长看。", undefined, "not_yours");
   if (existing && !existing.by) throw conflict("这个语言的版本是组长写的，要改请找组长。", undefined, "not_yours");
   if (existing && existing.by !== ctx.membership.id && liveVariant(existing)) throw conflict("这个语言已经有同事补的版本在用了。", undefined, "not_yours");
   const cmp = await compareVariant(row.answer, lang, body.text);
@@ -160,7 +164,11 @@ export async function reviewQaVariant(ctx: MemberContext, id: string, lang: stri
   const [row] = await db().select().from(q).where(and(eq(q.id, id), eq(q.merchantId, ctx.merchant.id))).limit(1);
   if (!row) throw notFound("问答不存在或已删除。");
   const v = row.answerVariants.find((x) => x.lang === lang);
-  if (!v?.by) throw notFound("没有客服补的这个语言版本。");
+  if (!v?.by && !v?.from) throw notFound("没有要处理的这个语言版本。");
+  // 外语版只影响说这种语言的国家：管本国内容的人能处理自己国家的语言，不管问答是不是共用的
+  const level = kbLevel(ctx);
+  if (level === "suggest" || (level === "local" && !(await contributableLangs(ctx)).includes(lang as QuickReplyLang))) throw denyWrite(level);
+  if (body.version !== undefined && body.version !== row.version) throw conflict("这条问答刚被别人改过，请刷新后再看。", { version: row.version }, "version_conflict");
   const status = v.status ?? "live";
   const bad = (verb: string) => conflict(`这个版本现在不能${verb}，请刷新后再看。`, { status }, "invalid_state");
   let variants: QaVariant[];
@@ -169,17 +177,27 @@ export async function reviewQaVariant(ctx: MemberContext, id: string, lang: stri
     variants = row.answerVariants.map((x) => (x.lang === lang ? { ...x, seen: true } : x));
   } else if (body.action === "approve") {
     if (status !== "review") throw bad("通过");
-    variants = row.answerVariants.map((x) => (x.lang === lang ? { ...x, status: "live" as const, seen: true } : x));
+    // 改过文字的，AI 之前比对出的差异与回译对不上新文字，一起清掉
+    const edited = body.text !== undefined && body.text !== v.text ? { text: body.text, diffs: [], back: null } : {};
+    variants = row.answerVariants.map((x) => (x.lang === lang ? { ...x, ...edited, status: "live" as const, seen: true, of: answerHash(row.answer) } : x));
   } else if (body.action === "return") {
-    if (status !== "review") throw bad("退回");
+    if (status !== "review" || !v.by) throw bad("退回");
     variants = row.answerVariants.map((x) => (x.lang === lang ? { ...x, status: "returned" as const, returnReason: body.reason ?? null } : x));
   } else {
     variants = row.answerVariants.filter((x) => x.lang !== lang);
   }
-  const u = await saveVariants(row, variants);
+  const who = v.from === "ai" ? "AI " : v.from === "merge" ? "合并带来的" : `客服 ${v.byName ?? ""} `;
+  const title = `${body.action === "approve" ? "通过" : body.action === "withdraw" ? "不用" : ""}${who}${v.from === "merge" ? "" : "补的"}${LANG_LABEL[lang] ?? lang}版：「${row.questions[0]}」`;
+  // 通过、不用进检查页的操作记录，能撤销
+  const u = await db().transaction(async (tx) => {
+    const saved = await saveVariants(row, variants, tx);
+    if (body.action === "approve" || body.action === "withdraw")
+      await recordOp(tx, ctx, { kind: `variant_${body.action}`, title, undo: { items: [{ kind: "qa", id: row.id, version: saved.version, status: saved.status, ref: true, before: { status: row.status, qa: { questions: row.questions, answer: row.answer, answerVariants: row.answerVariants, productIds: row.productIds, stage: row.stage, markets: row.markets, tags: row.tags } } }] } });
+    return saved;
+  });
   const verb = { seen: "看过", approve: "通过", return: "退回", withdraw: "撤回" }[body.action];
-  await audit(ctx.actor, { module: "reception", action: `knowledge_qa_variant_${body.action}`, summary: `${verb}客服 ${v.byName ?? ""} 补的${LANG_NAME[lang] ?? lang}版本：「${row.questions[0]}」`, targetType: "knowledge_qa", targetId: row.id, data: { lang, by: v.by, reason: body.reason ?? null } });
-  if ((body.action === "return" || body.action === "withdraw") && v.by !== ctx.membership.id)
+  await audit(ctx.actor, { module: "reception", action: `knowledge_qa_variant_${body.action}`, summary: `${verb}${who}${v.from === "merge" ? "" : "补的"}${LANG_NAME[lang] ?? lang}版本：「${row.questions[0]}」`, targetType: "knowledge_qa", targetId: row.id, data: { lang, by: v.by ?? null, from: v.from ?? null, reason: body.reason ?? null } });
+  if ((body.action === "return" || body.action === "withdraw") && v.by && v.by !== ctx.membership.id)
     await notify({
       merchantId: ctx.merchant.id,
       membershipIds: [v.by],

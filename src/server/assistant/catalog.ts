@@ -25,6 +25,9 @@ import { GET as knowledgeAgentStatus } from "@/app/api/v1/knowledge/agent-status
 import { GET as knowledgeCard } from "@/app/api/v1/knowledge/cards/[id]/route";
 import { GET as knowledgeCards } from "@/app/api/v1/knowledge/cards/route";
 import { GET as knowledgeCategories } from "@/app/api/v1/knowledge/categories/route";
+import { GET as knowledgeCheckCards } from "@/app/api/v1/knowledge/check/cards/route";
+import { GET as knowledgeCheckCoverage } from "@/app/api/v1/knowledge/check/coverage/route";
+import { GET as knowledgeCheckDuplicates } from "@/app/api/v1/knowledge/check/duplicates/route";
 import { GET as knowledgeChunks } from "@/app/api/v1/knowledge/documents/[id]/chunks/route";
 import { GET as knowledgeDocument } from "@/app/api/v1/knowledge/documents/[id]/route";
 import { GET as knowledgeDocuments } from "@/app/api/v1/knowledge/documents/route";
@@ -363,6 +366,9 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
       item({ key: "knowledge_qa_item", title: "知识库 · 一条问答", answers: "一条问答的问法、回复、各语言版本、状态", route: knowledgeQaItem, api: "knowledge/qa/[id]", path: ["id"], link: (a) => `/knowledge?tab=qa&qa=${a.id}`, labels: { status: QA_STATUS_LABEL } }),
       item({ key: "knowledge_cards", title: "知识库 · 经验卡", answers: "经验卡列表与状态", route: knowledgeCards, api: "knowledge/cards", fixed: LIST, page: "/knowledge", link: "/knowledge?tab=cards", labels: { status: CARD_STATUS_LABEL } }),
       item({ key: "knowledge_card", title: "知识库 · 一张经验卡", answers: "一张经验卡的适用情形、处理步骤、体检结果", route: knowledgeCard, api: "knowledge/cards/[id]", path: ["id"], link: "/knowledge?tab=cards", labels: { status: CARD_STATUS_LABEL } }),
+      item({ key: "knowledge_check_coverage", title: "知识库检查 · 语种覆盖", answers: "每种语言有多少条问答写好了外语版、缺多少条、缺的里哪些近 30 天被 AI 用得最多、哪些外语版写好了还没人看", route: knowledgeCheckCoverage, api: "knowledge/check/coverage", fixed: LIST, who: "有「管本国内容」以上知识库权限的人", hint: "lang 不给时看第一种语言；langs 是每种语言的总数，items 是这种语言缺的问答（hits 是近 30 天被带进 AI 出稿的次数），waiting 是写好了等人看的", page: "/knowledge", link: (a) => `/knowledge?tab=check&block=lang${a.lang ? `&lang=${a.lang}` : ""}`, rowLink: (id) => `/knowledge?tab=check&block=lang&item=${id}` }),
+      item({ key: "knowledge_check_cards", title: "知识库检查 · 经验卡使用", answers: "每张已发布的经验卡近 30 天用了几次、成功率多少、哪些一次都没用过", route: knowledgeCheckCards, api: "knowledge/check/cards", who: "有「管本国内容」以上知识库权限的人", hint: "calls 近 30 天调用次数；successRate 有结果的调用满 30 次才有；zero 一次没用过的张数，其中 zeroFresh 张发布还不到 30 天", page: "/knowledge", link: "/knowledge?tab=check&block=cards", rowLink: (id) => `/knowledge?tab=check&block=cards&item=${id}` }),
+      item({ key: "knowledge_check_duplicates", title: "知识库检查 · 重复内容", answers: "哪些问答、哪些经验卡看着像重复，AI 建议合并、先核对还是不是重复，上次什么时候比对的", route: knowledgeCheckDuplicates, api: "knowledge/check/duplicates", who: "有「管本国内容」以上知识库权限的人", hint: "kind：qa 问答、card 经验卡，不给是两类都看；advice.do：merge 合并、check 先核对、distinct 不是重复；advice.keep 是建议留 a 还是 b", page: "/knowledge", link: (a) => `/knowledge?tab=check&block=dup${a.kind ? `&kind=${a.kind}` : ""}`, rowLink: (id) => `/knowledge?tab=check&block=dup&item=${id}` }),
       item({ key: "knowledge_categories", title: "知识库 · 资料分类", answers: "资料有哪些分类", route: knowledgeCategories, api: "knowledge/categories", link: "/knowledge" }),
       item({ key: "knowledge_learning", title: "知识库 · 学习任务", answers: "从会话里学到的待确认内容和处理结果", route: knowledgeLearning, api: "knowledge/learning", fixed: LIST, hint: "mine=1 只看提问人自己提交的", link: "/knowledge", labels: { status: LEARNING_STATUS_LABEL } }),
       item({ key: "knowledge_learning_item", title: "知识库 · 一条学习任务", answers: "一条学习任务的来源会话、提议的改动、结果", route: knowledgeLearningItem, api: "knowledge/learning/[id]", path: ["id"], link: "/knowledge", labels: { status: LEARNING_STATUS_LABEL } }),
@@ -458,6 +464,9 @@ export const NOT_IN_CATALOG: Record<string, string> = {
   "connect/drafts/[platform]": "接入向导里还没提交的应用凭证草稿",
   "feishu/chats": "实时向飞书取群列表",
   "tickets/[id]/feishu": "转发工单时才用的飞书目标列表",
+  "knowledge/check/scope": "界面用来决定给「直接改」还是「提交修改」，不是业务数据",
+  "knowledge/check/changes": "等审的修改带整条内容，在待审核页看；条数在待办里",
+  "knowledge/check/ops": "检查页的撤销清单，操作记录用 audit_logs 查",
   "voc/brief": "读的时候会生成本周简报的记录",
   "me/guide": "新手指南的界面进度，不是业务数据",
   "invitations/by-token/[token]": "没登录也能看的邀请预览",

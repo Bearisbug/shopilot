@@ -30,6 +30,7 @@ import {
   type LearningRetest,
   type LearningSimilar,
 } from "@/contracts/cards";
+import type { KnowledgeMarket } from "@/contracts/knowledge";
 import { AgentError, failStaleAgentRuns, runAgent, type AgentErrorKind } from "@/server/agent/runtime";
 import { BAD_CARD, cardForModel, learnTools, reviewTools, searchPublished, zModelCard, type CardKeys } from "@/server/agent/tools/knowledge";
 import { AiError } from "@/server/ai/client";
@@ -42,9 +43,11 @@ import { identifyProductsWithBasis } from "@/server/products/dictionary";
 import { productRoots, rootOf } from "@/server/products/family";
 import { agentApplyAllowed, recordAgentUpdate } from "./agent-apply";
 import { loadReviewCases, sentCases } from "./card-review";
+import { CARD_MAX_DISTANCE } from "./card-retrieve";
 import { cardContentOf, sameCardContent, needsEmbed, tryEmbedCard, writeCardVersion, type CardRow } from "./card-store";
 import { basisText, buyerTextsOf, productCardIdsOf, productStatusOf, SNAPSHOT_MAX } from "./learning";
 import { LEARNING_CLUSTER_MAX_DISTANCE, LEARNING_PICK_PER_MERCHANT } from "@/contracts/kb-policy";
+import { pendingCardsLike } from "./duplicates";
 import { embedTexts } from "./embed";
 import { assignNewCard, notifyAssignee } from "./learning-confirm";
 import { snapshotOf } from "./snapshot";
@@ -62,15 +65,20 @@ const clipText = (s: unknown, max: number) => (typeof s === "string" ? [...s.tri
 
 type SimilarCard = { key: string; row: CardRow; distance: number; productMatch: boolean; stageMatch: boolean; calls30: number };
 
+/** 还在待审核的新卡：别的会话刚学到、还没发布的 */
+type PendingCard = { taskId: string; title: string; conditions: string[]; distance: number; productMatch: boolean; stageMatch: boolean };
+
 /** 用最后一条买家文字（没有就用备注）检索已发布卡与问答；向量化失败时都为空，不影响分析 */
-async function neighbors(task: TaskRow, market: string | null): Promise<{ cards: SimilarCard[]; qa: Array<{ questions: string[]; answer: string }> }> {
+async function neighbors(task: TaskRow, market: string | null): Promise<{ cards: SimilarCard[]; pending: PendingCard[]; qa: Array<{ questions: string[]; answer: string }> }> {
   const text = simInputOf(task).question || task.note || "";
-  if (!text.trim()) return { cards: [], qa: [] };
+  if (!text.trim()) return { cards: [], pending: [], qa: [] };
   let found: Awaited<ReturnType<typeof searchPublished>>;
+  let waiting: Awaited<ReturnType<typeof pendingCardsLike>>;
   try {
-    found = await searchPublished(task.merchantId, text, { market });
+    const [vec] = await embedTexts([text]);
+    [found, waiting] = await Promise.all([searchPublished(task.merchantId, text, { market }), pendingCardsLike(task.merchantId, vec, { excludeTaskId: task.id })]);
   } catch {
-    return { cards: [], qa: [] };
+    return { cards: [], pending: [], qa: [] };
   }
   const ids = found.cards.map((c) => c.row.id);
   const calls = ids.length
@@ -92,6 +100,17 @@ async function neighbors(task: TaskRow, market: string | null): Promise<{ cards:
       stageMatch: c.row.stage === "any" || task.stage === "unknown" || c.row.stage === task.stage,
       calls30: callsOf.get(c.row.id) ?? 0,
     })),
+    pending: waiting
+      .filter((p) => 1 - p.similarity < CARD_MAX_DISTANCE && (!market || p.markets.includes("ALL") || p.markets.includes(market as KnowledgeMarket)))
+      .slice(0, 3)
+      .map((p) => ({
+        taskId: p.taskId,
+        title: p.title,
+        conditions: p.conditions,
+        distance: 1 - p.similarity,
+        productMatch: p.productIds.length === 0 || task.productIds.length === 0 || p.productIds.some((id) => mine.has(rootOf(roots, id))),
+        stageMatch: p.stage === "any" || task.stage === "unknown" || p.stage === task.stage,
+      })),
     qa: found.qa.map((q) => ({ questions: q.questions, answer: q.answer })),
   };
 }
@@ -267,6 +286,7 @@ async function analyze(task: TaskRow, finish: Finish) {
     products: taskProducts.map((p) => ({ code: p.code, name: p.name })),
     conversation: task.messages.map((m, i) => ({ n: i + 1, from: m.from, type: m.type, text: m.text, at: m.at, selected: m.selected })),
     similar_cards: near.cards.map((c) => ({ id: c.key, ...cardForModel(cardContentOf(c.row)), product_match: c.productMatch, stage_match: c.stageMatch, calls_30d: c.calls30 })),
+    ...(near.pending.length ? { pending_cards: near.pending.map((p) => ({ title: p.title, conditions: p.conditions, product_match: p.productMatch, stage_match: p.stageMatch })) } : {}),
     related_qa: near.qa.map((q) => ({ questions: q.questions, answer: q.answer })),
   };
   const keys: CardKeys = new Map(near.cards.map((c) => [c.key, c.row]));
@@ -282,6 +302,7 @@ async function analyze(task: TaskRow, finish: Finish) {
     submit: learnSubmit(task, keys, codeToId),
   });
   const similar: LearningSimilar[] = near.cards.map((c) => ({ cardId: c.row.id, title: c.row.title, distance: Number(c.distance.toFixed(4)), productMatch: c.productMatch, stageMatch: c.stageMatch }));
+  similar.push(...near.pending.map((p) => ({ cardId: null, taskId: p.taskId, title: p.title, distance: Number(p.distance.toFixed(4)), productMatch: p.productMatch, stageMatch: p.stageMatch })));
   const common = { diagnosis: out.diagnosis, reason: out.reason || null, suggestion: out.suggestion || null, similar, testQuestion: out.testQuestion || task.testQuestion };
   const t = { ...task, testQuestion: common.testQuestion };
 

@@ -67,7 +67,7 @@ export function composePrompt(body: string, vars: { merchantName: string; shopNa
 export const LEARN_AGENT_PROMPT = `你是电商客服知识库的整理助手：从一段买家与客服的真实会话里总结经验，决定要不要新建或修改经验卡。
 经验卡写的是：遇到什么情况（conditions，condition_mode 为 all 全部满足或 any 满足任一）、按什么顺序处理（steps，每步可带分支 branches：when 成立时 action=goto 跳到第 goto 步、end 结束这张卡、handoff 转人工、ticket 建工单）、沟通方式的提示（tips）。
 工作方法：
-1. 先调 get_conversation：会话消息（selected=true 是客服勾选要学习的，note 是客服备注）、识别出的产品与阶段、最相似的经验卡（similar_cards，带编号与近 30 天被调用次数）和相关问答（related_qa）。
+1. 先调 get_conversation：会话消息（selected=true 是客服勾选要学习的，note 是客服备注）、识别出的产品与阶段、最相似的经验卡（similar_cards，带编号与近 30 天被调用次数）、别的会话刚学到还没发布的新卡（pending_cards，没有就不带）和相关问答（related_qa）。
 2. 判断这段会话说明了什么（diagnosis，选一个）：covered 已有经验卡或问答已经覆盖；not_triggered 已有合适的卡，但调用条件让这类情况用不上；missing_knowledge 缺的是事实（参数、政策、时效），应该补问答而不是卡；process 缺一套处理流程，或已有的卡少了步骤、分支；tone 流程对，沟通方式要调整；conflict 两张卡或卡与问答的说法相反；insufficient 会话里的证据不足以总结出什么。拿不准是不是已经覆盖时，用 search_knowledge 换个说法查本商户已发布的卡与问答。要查证客服说的产品参数、功能、兼容对不对时，用 web_search 联网搜（优先品牌官网，query 里加 site:官网域名），把查到的说法与链接写进 suggestion；退换、保修、物流、价格以本商户的问答和卡为准，不以网页为准。
 3. 定 action：none 不改；new_card 新建一张卡；edit_card 改一张已有的卡，target_card 写它的编号（只能用 get_conversation 或 search_knowledge 里出现过的编号）。not_triggered 与 tone 优先改已有卡；process 有对得上的卡就改，没有就新建；covered、missing_knowledge、insufficient 用 none；conflict 用 none，并在 reason 里写清哪两条冲突。
 4. 新建或改卡时先写好完整的一张卡（改卡也写改后的整张，不只写改动），用 simulate 试答这段会话里的买家问题，看新回答有没有用到这张卡、是否接近客服的做法；不满意就调整再试，最多试 3 次。

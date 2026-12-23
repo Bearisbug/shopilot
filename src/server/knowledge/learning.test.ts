@@ -281,6 +281,21 @@ describe.skipIf(!process.env.DATABASE_URL)("会话学习（需要数据库）", 
     expect(row.test!.before.card).toBeNull();
   });
 
+  it("找相似卡时算上别的会话刚学到、还在待审核的新卡（REQ-KB-023），发布后不再从任务里列", async () => {
+    const learn = async () => {
+      const c = await conversation([["buyer", "投影仪遥控按键没反应"], ["agent", "先换电池"]]);
+      const t = await svc.submitLearning(ctx, c.conv.id, { messageIds: c.ids, note: "新卡" });
+      await job.analyzeLearning({ taskId: t.task.id });
+      return taskOf(t.task.id);
+    };
+    const first = await learn();
+    expect(first).toMatchObject({ status: "pending_review", targetCardId: null });
+    const second = await learn();
+    expect(second.similar?.filter((x) => x.taskId)).toMatchObject([{ cardId: null, taskId: first.id, title: first.proposal!.title }]);
+    await db().update(schema.learningTask).set({ status: "closed" }).where(inArray(schema.learningTask.id, [first.id, second.id]));
+    expect((await learn()).similar?.filter((x) => x.taskId)).toEqual([]);
+  });
+
   it("Agent 改已有卡：复测通过即写 Agent 版本、标还没人看过、任务已发布；再改同一张卡时以前的用例变差 → 复测没通过、卡不动", async () => {
     const target = await writeCard(card({ title: "云台转不动：帮买家排查" }));
     const a = await conversation([["buyer", "云台转不动了，会变差吗"]]);

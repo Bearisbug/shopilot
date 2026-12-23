@@ -34,6 +34,7 @@ import { sampledCard } from "@/contracts/kb-policy";
 import { receptionContext } from "@/server/conversations/hours";
 import { labelsOf, productLabels } from "@/server/products/family";
 import { tasksTouchedBy, waitingDays } from "./learning-confirm";
+import { assertWrite } from "./scope";
 import { snapshotOf } from "./snapshot";
 
 const T = schema.learningTask;
@@ -432,6 +433,9 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
   checkState(row, body.version, ["pending_review"], "发布");
   await checkCardRefs(ctx.merchant.id, body.card);
   const target = await checkTarget(ctx.merchant.id, body.targetCardId);
+  // 交给本人确认的卡不看档位（RULE-KB-010）；其余和直接改卡一样按适用国家校验
+  const assigned = row.assigneeId === ctx.membership.id && (!target || !isReviewer(ctx));
+  if (!assigned) await assertWrite(ctx, body.card.markets, target?.markets ?? body.card.markets);
   // 指纹含要改的卡当时的版本：复测之后卡被别人或 Agent 改过，要重新复测，不能把那次改动整卡盖掉
   if (!row.retest?.passed || row.retest.proposalHash !== proposalHash(body.card, target ? { id: target.id, version: target.version } : null)) {
     // 旧复测没有单独记录目标版本，只有这些记录才按时间推断。

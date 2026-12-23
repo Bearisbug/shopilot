@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { CardContent, SimResult } from "@/contracts/cards";
 import { simulateDraft } from "@/server/ai/simulate";
 import { db, schema } from "@/server/db/client";
-import { PROPOSAL_CARD_ID } from "@/server/knowledge/card-retrieve";
+import { notForkedFor, PROPOSAL_CARD_ID } from "@/server/knowledge/card-retrieve";
 import { draftCase, type ReviewCase } from "@/server/knowledge/card-review";
 import type { CardRow } from "@/server/knowledge/card-store";
 import { cardContentOf } from "@/server/knowledge/card-store";
@@ -56,7 +56,7 @@ export async function searchPublished(merchantId: string, text: string, opts: { 
     db()
       .select({ row: C, distance: cd })
       .from(C)
-      .where(and(eq(C.merchantId, merchantId), eq(C.status, "published"), isNotNull(C.embedding), ...(opts.excludeCardId ? [ne(C.id, opts.excludeCardId)] : []), ...marketCond(C.markets)))
+      .where(and(eq(C.merchantId, merchantId), eq(C.status, "published"), isNotNull(C.embedding), ...(opts.excludeCardId ? [ne(C.id, opts.excludeCardId)] : []), ...marketCond(C.markets), ...(opts.market ? [notForkedFor(opts.market)] : [])))
       .orderBy(cd)
       .limit(SEARCH_MAX),
     db()
