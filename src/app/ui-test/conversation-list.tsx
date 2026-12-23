@@ -48,7 +48,7 @@ export function ConversationList({ rows, activeId, onSelect, brands }: { rows: C
                   </span>
                 </span>
                 <span className="flex w-full items-start gap-3">
-                  <span className="t-body line-clamp-2 flex-1">{row.preview}</span>
+                  <span lang={row.lang} className="t-body line-clamp-2 flex-1">{row.preview}</span>
                   <time className="text-xs text-muted-foreground tabular-nums">{row.time}</time>
                 </span>
                 {row.status.kind === "overdue" ? (

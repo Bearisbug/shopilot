@@ -14,6 +14,8 @@ export type ConversationRow = {
   platform: Platform;
   shop: string;
   preview: string;
+  /** 预览这句的语言 */
+  lang: string;
   time: string;
   pinned: boolean;
   /** overdue：超过接待时限（黄条）；handled：别处已回复过 */
@@ -79,10 +81,10 @@ const product = (bg: string, fg: string, w = 120, h = 120) =>
 const VN_PREVIEW = "Hiện tượng giật hình thường do cấu hình thiết bị chưa đầy đủ hoặc sự cố mạng, bạn thử kiểm tra lại giúp mình nhé.";
 
 export const CONVERSATIONS: ConversationRow[] = [
-  { id: "c1", buyer: "Vandat", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: true, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
-  { id: "c2", buyer: "JACKCRING", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
-  { id: "c3", buyer: "Vandat", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
-  { id: "c4", buyer: "Vandat", platform: "shopee", shop: "OBSBOT-MY", preview: VN_PREVIEW, time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
+  { id: "c1", buyer: "Vandat", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, lang: "vi", time: "09:41", pinned: true, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
+  { id: "c2", buyer: "JACKCRING", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, lang: "vi", time: "09:41", pinned: false, status: { kind: "overdue", text: "Y1An · 等 9 小时 34 分 · 超过接待时限" } },
+  { id: "c3", buyer: "Vandat", platform: "tiktok", shop: "VNOBSBOT-VN", preview: VN_PREVIEW, lang: "vi", time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
+  { id: "c4", buyer: "Vandat", platform: "shopee", shop: "OBSBOT-MY", preview: VN_PREVIEW, lang: "vi", time: "09:41", pinned: false, status: { kind: "handled", source: "平台后台", text: "回复过，可以接手" } },
 ];
 
 export const ACTIVE_ID = "c2";
@@ -216,7 +218,6 @@ export const TICKETS: Ticket[] = [
   { id: "T-1168", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808097", reason: "72 小时没有新的物流轨迹", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "11:26" }, mine: true },
   { id: "T-1161", type: "取消申请", platform: "shopee", buyer: "somchai.k", order: "261108QK773XM2", reason: "买家要求取消，已出库", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 2 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "08:50" }, mine: false },
 ];
-export const ACTIVE_TICKET_ID = "T-1168";
 
 export const TICKET_SUMMARY = "未结 43 · 6 小时内到期 7 · 已超时 3 · 平台截止 12 张 / 商户时限 0 张";
 

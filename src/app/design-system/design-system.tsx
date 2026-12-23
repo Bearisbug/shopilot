@@ -74,6 +74,13 @@ const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; 
   },
 ];
 
+const FONTS: { name: string; use: React.ReactNode; lang?: string; sample: string }[] = [
+  { name: "西文与数字 · Rubik", use: "全局默认，写在 .ds 上，组件不用管", sample: "Shopilot 0123456789 T-1185 In_Transit" },
+  { name: "中文 · 苹方", use: "Windows 上是微软雅黑", sample: "未结 43 张，6 小时内到期 7 张" },
+  { name: "泰文 · IBM Plex Sans Thai Looped", use: "自动", lang: "th", sample: "เว็บแคม OBSBOT Meet-SE" },
+  { name: "越南文 · Inter", use: <>Rubik 没有越南文的声调字母。整段越南文标 <code>lang=&quot;vi&quot;</code> 就换过来</>, lang: "vi", sample: "Hiện tượng giật hình thường do sự cố mạng" },
+];
+
 const TYPE = [
   ["t-metric", "指标数字", "工单页概览的大数字", "43"],
   ["t-title", "页面标题", "页面标题、页内大分区标题", "平台事件流水"],
@@ -218,7 +225,17 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         </Tabs>
       </Section>
 
-      <Section id="type" title="排版" intro="9 档字号。字重常用 3 种：常规 400、中粗 500、粗 600；细体 300 只给指标数字和页头搜索。11、13、22、36、78 五档来自设计稿，用 t-micro、t-body、t-heading、t-title、t-metric 五个类。">
+      <Section id="type" title="排版" intro="西文默认 Rubik，某处要用别的字体就在那里单独写。9 档字号。字重常用 3 种：常规 400、中粗 500、粗 600；细体 300 只给指标数字和页头搜索。11、13、22、36、80 五档来自设计稿，用 t-micro、t-body、t-heading、t-title、t-metric 五个类。">
+        {FONTS.map((f) => (
+          <Row key={f.name} title={f.name} use={f.use} spec={[]}>
+            <Sample>
+              <p lang={f.lang} className="text-xl">
+                {f.sample}
+              </p>
+            </Sample>
+          </Row>
+        ))}
+        <h3 className="border-t pt-6 pb-4 text-base font-medium">字号</h3>
         {TYPE.map(([cls, name, use, sample]) => (
           <Row
             key={cls}

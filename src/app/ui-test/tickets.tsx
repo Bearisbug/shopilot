@@ -7,7 +7,7 @@ import { PersonAvatar, Tag } from "@/components/ds/display";
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { ACTIVE_TICKET_ID, PLATFORM_EVENTS, PLATFORM_LABEL, type Platform, type Ticket, TICKET_METRICS, TICKET_STEPS, TICKET_SUMMARY, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE } from "./mock";
+import { PLATFORM_EVENTS, PLATFORM_LABEL, type Platform, type Ticket, TICKET_METRICS, TICKET_STEPS, TICKET_SUMMARY, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE } from "./mock";
 
 const same = (labels: readonly string[]) => labels.map((label) => ({ value: label, label }));
 const FILTERS = [
@@ -16,19 +16,19 @@ const FILTERS = [
   { key: "platform", label: "平台", options: Object.entries(PLATFORM_LABEL).map(([value, label]) => ({ value, label })), of: (t: Ticket) => t.platform },
 ] as const;
 
+/** 首尾两列按内容定宽，进度、时限跟上面指标格的竖线对齐，剩下的给「对象」 */
 const COLUMNS = [
-  ["工单", "w-[11.8%]"],
-  ["对象", "w-[28.2%]"],
+  ["工单", "w-44.5"],
+  ["对象", ""],
   ["进度", "w-[20%]"],
   ["时限", "w-[16.4%]"],
-  ["负责人", "w-[10.4%]"],
-  ["最后更新时间", "w-[13.2%]"],
+  ["负责人", "w-[9.85%]"],
+  ["最后更新时间", "w-52"],
 ] as const;
 /** 第一列左边、最后一列右边各留 32，和页头对齐 */
 const EDGE = "px-0 first:pl-8 last:pr-8 last:text-right";
 
 export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, BrandMark>; mineOnly: boolean }) {
-  const [activeId, setActiveId] = useState(ACTIVE_TICKET_ID);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Record<string, string>>({});
   const q = query.toLowerCase();
@@ -80,44 +80,42 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((t) => {
-              const active = t.id === activeId;
-              return (
-                <TableRow key={t.id} data-state={active ? "selected" : undefined} onClick={() => setActiveId(t.id)} className="h-17 cursor-pointer border-border text-xs font-medium">
-                  <TableCell className={EDGE}>
-                    <button type="button" aria-pressed={active} className="t-body focus-ring rounded-sm">
-                      {t.id}
-                    </button>
-                    <p className="mt-0.5">{t.type}</p>
-                  </TableCell>
-                  <TableCell className={cn(EDGE, "pr-6")}>
-                    <p className="t-body truncate">{t.buyer}</p>
-                    <p className="mt-0.5 truncate">
-                      订单 {t.order} • {t.reason}
-                    </p>
-                  </TableCell>
-                  <TableCell className={EDGE}>
-                    <StatusSteps steps={TICKET_STEPS} current={t.step} />
-                    <p className="t-micro mt-0.5">{t.progress}</p>
-                  </TableCell>
-                  <TableCell className={EDGE}>
-                    <DeadlineBar used={t.used} tone={t.used >= 1 ? "overdue" : t.step === 0 ? "waiting" : "active"} note={t.deadline} />
-                  </TableCell>
-                  <TableCell className={EDGE}>
-                    <span className="flex items-center gap-1.5">
-                      <PersonAvatar name={t.owner.name} size="sm" />
-                      <span className="min-w-0">
-                        <span className="t-body block truncate">{t.owner.name}</span>
-                        <span className="block truncate">{t.owner.shop}</span>
-                      </span>
+            {/* 指到或键盘走到的那一行变白 */}
+            {rows.map((t) => (
+              <TableRow key={t.id} className="h-17 cursor-pointer border-border text-xs font-medium hover:bg-card has-focus-visible:bg-card">
+                <TableCell className={EDGE}>
+                  <button type="button" className="t-body focus-ring rounded-sm">
+                    {t.id}
+                  </button>
+                  <p className="mt-0.5">{t.type}</p>
+                </TableCell>
+                <TableCell className={cn(EDGE, "pr-6")}>
+                  <p className="t-body truncate">{t.buyer}</p>
+                  <p className="mt-0.5 truncate">
+                    订单 {t.order} • {t.reason}
+                  </p>
+                </TableCell>
+                <TableCell className={EDGE}>
+                  <StatusSteps steps={TICKET_STEPS} current={t.step} />
+                  <p className="t-micro mt-0.5">{t.progress}</p>
+                </TableCell>
+                <TableCell className={EDGE}>
+                  <DeadlineBar used={t.used} tone={t.used >= 1 ? "overdue" : t.step === 0 ? "waiting" : "active"} note={t.deadline} />
+                </TableCell>
+                <TableCell className={EDGE}>
+                  <span className="flex items-center gap-1.5">
+                    <PersonAvatar name={t.owner.name} size="sm" />
+                    <span className="min-w-0">
+                      <span className="t-body block truncate">{t.owner.name}</span>
+                      <span className="block truncate">{t.owner.shop}</span>
                     </span>
-                  </TableCell>
-                  <TableCell className={EDGE}>
-                    <TimeFlap {...t.updated} />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
+                  </span>
+                </TableCell>
+                <TableCell className={EDGE}>
+                  <TimeFlap {...t.updated} />
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
         {rows.length === 0 && <p className="t-body px-8 py-10 text-center text-muted-foreground">没有符合条件的工单，换个筛选或搜索词。</p>}

@@ -12,6 +12,11 @@
 .ds-layer {
   color-scheme: light;
 
+  /* 西文默认 Rubik，浏览器逐字往后找：泰文 IBM Plex，中文苹方。某处要用别的字体，在那里单独写 font-family */
+  --ds-font-fallback: var(--font-thai), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --aui-font: var(--font-rubik), var(--ds-font-fallback);
+  font-family: var(--aui-font);
+
   --background: #e5e7eb; /* gray-200：页面底 */
   --foreground: #0a0a0a;
   --card: #ffffff;
@@ -102,6 +107,11 @@
   color: var(--foreground);
 }
 
+/* Rubik 没有越南文的声调字母，混用会一个词里两种字形；整段越南文标 lang="vi"，改用 Inter */
+:is(.ds, .ds-layer) :lang(vi) {
+  font-family: var(--font-inter), var(--ds-font-fallback);
+}
+
 /* 设计稿的字号档里 Tailwind 没有的两档：正文 13/18，时间与系统提示 11/16 */
 .ds .t-body {
   font-size: 0.8125rem;
@@ -117,17 +127,16 @@
   line-height: 1.75rem;
   font-weight: 600;
 }
-/* 页面与大分区标题 36/40；指标大数字 78，细体 */
+/* 页面与大分区标题 36/40；指标大数字 80，细体 */
 .ds .t-title {
   font-size: 2.25rem;
   line-height: 2.5rem;
   font-weight: 500;
 }
 .ds .t-metric {
-  font-size: 4.875rem;
+  font-size: 5rem;
   line-height: 1;
   font-weight: 300;
-  letter-spacing: -0.02em;
 }
 
 /* 线上测试站跑在开发模式：不让 Next 的开发角标盖住设计稿 */
