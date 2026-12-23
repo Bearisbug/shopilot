@@ -33,18 +33,19 @@ export function Metric({ value, unit, left, right, alert, className }: { value: 
   );
 }
 
-/** 进度节点：走过的黑底，正在处理的用模块主色，没到的只有描边；走过的连线是实线，没到的是点线 */
-export function StatusSteps({ steps, current }: { steps: readonly string[]; current: number }) {
+/** 进度节点：走过的黑底，正在处理的用模块主色，没到的只有描边；走过的连线是实线，没到的是点线。表格里用 s（高 19），详情里用 l（高 32） */
+export function StatusSteps({ steps, current, size = "s", className }: { steps: readonly string[]; current: number; size?: "s" | "l"; className?: string }) {
   return (
-    <ol className="flex items-center text-xs font-semibold whitespace-nowrap">
+    <ol className={cn("flex items-center whitespace-nowrap", size === "l" ? "text-base font-medium" : "text-xs font-semibold", className)}>
       {steps.map((s, i) => {
         const active = i === current && i > 0 && i < steps.length - 1;
         return (
           <li key={s} aria-current={i === current ? "step" : undefined} className="flex items-center">
-            {i > 0 && <span aria-hidden="true" className={cn("w-4.5 border-t border-foreground", i > current && "border-dotted")} />}
+            {i > 0 && <span aria-hidden="true" className={cn(size === "l" ? "w-10 max-sm:w-4" : "w-4.5", "border-t border-foreground", i > current && "border-dotted")} />}
             <span
               className={cn(
-                "flex h-4.75 items-center rounded-md border px-1.5",
+                "flex items-center border",
+                size === "l" ? "h-8 rounded-lg px-4.25" : "h-4.75 rounded-md px-1.5",
                 active ? "border-(--ui-primary-line) bg-primary text-primary-foreground" : "border-foreground",
                 !active && i <= current && "bg-foreground text-background",
               )}
@@ -60,14 +61,21 @@ export function StatusSteps({ steps, current }: { steps: readonly string[]; curr
 
 const BAR_TONE = { waiting: "bg-foreground", active: "bg-primary", overdue: "bg-(--ui-overdue)" } as const;
 
-/** 时限条：宽 134、高 6，填充是已用掉的比例。没人处理黑色，处理中用模块主色，超时整条红 */
+/** 进度条：高 6，填充是已用掉的比例。没人处理黑色，处理中用模块主色，超时整条红 */
+export function ProgressBar({ used, tone, className }: { used: number; tone: keyof typeof BAR_TONE; className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn("h-1.5 overflow-hidden rounded-full bg-(--ui-track)", className)}>
+      <div className={cn("h-full rounded-full", BAR_TONE[tone])} style={{ width: `${tone === "overdue" ? 100 : used * 100}%` }} />
+    </div>
+  );
+}
+
+/** 时限条：宽 134 的进度条，下面一行说明 */
 export function DeadlineBar({ used, tone, note }: { used: number; tone: keyof typeof BAR_TONE; note: readonly [string, string] }) {
   const overdue = tone === "overdue";
   return (
     <div className="w-33.5">
-      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-(--ui-track)">
-        <div className={cn("h-full rounded-full", BAR_TONE[tone])} style={{ width: `${overdue ? 100 : used * 100}%` }} />
-      </div>
+      <ProgressBar used={used} tone={tone} />
       <p className={cn("mt-3 font-medium whitespace-nowrap", overdue ? "text-xs" : "t-micro")}>{note.join(" · ")}</p>
     </div>
   );

@@ -50,6 +50,8 @@ export function ButtonGroup({ size = "m", tight = false, className, ...props }: 
 const ACTION_TONE = {
   primary: "",
   destructive: "bg-destructive text-white",
+  /* 描边：主色描边和字，透明底，用在白底上不抢主按钮 */
+  outline: "border-primary bg-transparent text-primary shadow-none",
 } as const;
 
 /** 文字按钮：主色或危险色实底，尺寸默认跟随所在的按钮组；round 是全圆角带 1px 主色描边，和筛选胶囊排在一行时用 */
@@ -111,11 +113,18 @@ export function LineTabsTrigger({ className, ...props }: React.ComponentProps<ty
   return <TabsTrigger className={cn("flex-none px-0 select-none transition-colors after:hidden hover:text-foreground", className)} {...props} />;
 }
 
+/** 用鼠标选完，焦点会回到下拉按钮上；这时不画焦点环、不留底色（globals.css 的 data-pointer-focus），键盘操作照常画 */
+const quietReturn = {
+  onFocus: (e: React.FocusEvent<HTMLElement>) => e.currentTarget.toggleAttribute("data-pointer-focus", !lastInputWasKeyboard()),
+  onBlur: (e: React.FocusEvent<HTMLElement>) => e.currentTarget.removeAttribute("data-pointer-focus"),
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => e.currentTarget.removeAttribute("data-pointer-focus"),
+};
+
 /** 筛选胶囊：S 档，全圆角。没选是黑色描边，显示筛选项的名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上。菜单第一项回到全部 */
 export function FilterSelect({ label, options, value, onValueChange }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger aria-label={label} className={cn(TEXT_SIZE.s, "group/filter h-7! rounded-full border-foreground bg-transparent px-3 pr-2 font-medium shadow-none data-[state=open]:bg-foreground data-[state=open]:text-background [&>svg:last-child]:hidden", value !== "all" && "bg-foreground text-background")}>
+      <SelectTrigger {...quietReturn} aria-label={label} className={cn(TEXT_SIZE.s, "group/filter h-7! rounded-full border-foreground bg-transparent px-3 pr-2 font-medium shadow-none data-[state=open]:bg-foreground data-[state=open]:text-background [&>svg:last-child]:hidden", value !== "all" && "bg-foreground text-background")}>
         {value === "all" ? <span>{label}</span> : <SelectValue />}
         <Ms name="keyboard_arrow_down" className="text-current transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) group-data-[state=open]/filter:rotate-180 motion-reduce:transition-none" />
       </SelectTrigger>
@@ -128,6 +137,42 @@ export function FilterSelect({ label, options, value, onValueChange }: { label: 
         ))}
       </SelectMenu>
     </Select>
+  );
+}
+
+/** 大格子下拉：整格可点，占满所在的格子。上面 12 的灰字写是什么，中间 32 的大字是当前值；accent 在值下面加一条主色短线，hint 是下面一行灰字 */
+export function SelectTile({ label, options, value, onValueChange, hint, accent }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void; hint?: string; accent?: boolean }) {
+  return (
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger {...quietReturn} aria-label={label} className="group/tile h-full! min-h-23.75 w-full items-start rounded-none border-0 bg-transparent py-2.5 pr-5 pl-6 shadow-none [--focus-ring-offset:-3px] md:pl-7.5 [&>svg:last-child]:hidden">
+        <span className="min-w-0 text-left">
+          <span className="block text-xs text-(--ui-on-dock-muted)">{label}</span>
+          <span className="relative mt-1 block w-fit max-w-full text-[2rem]/10 font-medium">
+            <SelectValue />
+            {accent && <span aria-hidden="true" className="absolute inset-x-0 top-full mt-2.75 h-1 rounded-full bg-primary" />}
+          </span>
+          {hint && <span className="block text-xs text-(--ui-on-dock-muted)">{hint}</span>}
+        </span>
+        <Ms name="keyboard_arrow_down" className="mt-0.5 size-4.5 transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) group-data-[state=open]/tile:rotate-180 motion-reduce:transition-none" />
+      </SelectTrigger>
+      <SelectMenu>
+        {options.map((o) => (
+          <SelectMenuItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectMenuItem>
+        ))}
+      </SelectMenu>
+    </Select>
+  );
+}
+
+/** 大格子按钮：整格可点，图标 46 居中，12 的灰字贴底；danger 是红图标 */
+export function ActionTile({ icon, danger, className, children, ...props }: { icon: MsName; danger?: boolean } & React.ComponentProps<"button">) {
+  return (
+    <button type="button" className={cn("state-layer focus-ring relative grid min-h-24 place-items-center [--focus-ring-offset:-3px] disabled:pointer-events-none disabled:[&>svg]:opacity-30", danger && "text-(--ui-menu-danger)", className)} {...props}>
+      <Ms name={icon} className="size-11.5" />
+      <span className="absolute inset-x-1 bottom-1 text-center text-xs text-(--ui-on-dock-muted)">{children}</span>
+    </button>
   );
 }
 

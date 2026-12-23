@@ -9,6 +9,7 @@ import { List, ListBelow, ListEmpty, ListMotion, ListRow, ListScroll, ListTableB
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { TicketModal } from "./ticket-modal";
 import { PLATFORM_EVENTS, PLATFORM_LABEL, type Platform, type Ticket, TICKET_METRICS, TICKET_STEPS, TICKET_SUMMARY, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE } from "./mock";
 
 const same = (labels: readonly string[]) => labels.map((label) => ({ value: label, label }));
@@ -33,6 +34,7 @@ const EDGE = "px-0 first:pl-8 last:pr-8 last:text-right";
 export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, BrandMark>; mineOnly: boolean }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const [opened, setOpened] = useState<Ticket | null>(null);
   const q = query.toLowerCase();
   const rows = TICKETS.filter(
     (t) =>
@@ -83,11 +85,11 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
               </TableRow>
             </TableHeader>
             <ListTableBody>
-              {/* 指到或键盘走到的那一行变白 */}
+              {/* 指到或键盘走到的那一行变白，点一下打开详情；键盘按编号按钮，点击会冒到行上 */}
               {rows.map((t, i) => (
-                <ListTableRow key={t.id} index={i} className="h-17 cursor-pointer border-border text-xs font-medium hover:bg-card has-focus-visible:bg-card">
+                <ListTableRow key={t.id} index={i} onClick={() => setOpened(t)} className="h-17 cursor-pointer border-border text-xs font-medium hover:bg-card has-focus-visible:bg-card">
                   <TableCell className={EDGE}>
-                    <button type="button" className="t-body focus-ring rounded-sm">
+                    <button type="button" aria-haspopup="dialog" className="t-body focus-ring rounded-sm">
                       {t.id}
                     </button>
                     <p className="mt-0.5">{t.type}</p>
@@ -157,6 +159,7 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
           </section>
         </ListBelow>
       </ListScroll>
+      <TicketModal ticket={opened} onClose={() => setOpened(null)} />
     </ListMotion>
   );
 }

@@ -14,9 +14,11 @@ const TAG_TONE = {
   overdue: "rounded-sm border-(--ui-overdue-line) bg-(--ui-overdue) font-medium text-white",
 } as const;
 
-/** 标签：字 12/16，默认高 24，跟在一行文字后面用 s（高 18）。neutral 浅灰标来源，solid 深灰标事件状态，overdue 红底深红描边标超时 */
-export function Tag({ tone = "neutral", size = "m", className, ...props }: { tone?: keyof typeof TAG_TONE; size?: "s" | "m" } & React.ComponentProps<typeof Badge>) {
-  return <Badge variant="secondary" className={cn("rounded-md text-xs", size === "s" ? "h-4.5 px-1.5" : "h-6 px-2", TAG_TONE[tone], className)} {...props} />;
+const TAG_SIZE = { s: "h-4.5 px-1.5", m: "h-6 px-2", l: "h-7 rounded-lg px-4 text-base font-medium" } as const;
+
+/** 标签：字 12/16，默认高 24，跟在一行文字后面用 s（高 18），单独占一列用 l（高 28、字 16）。neutral 浅灰标来源，solid 深灰标事件状态，overdue 红底深红描边标超时 */
+export function Tag({ tone = "neutral", size = "m", className, ...props }: { tone?: keyof typeof TAG_TONE; size?: keyof typeof TAG_SIZE } & React.ComponentProps<typeof Badge>) {
+  return <Badge variant="secondary" className={cn("rounded-md text-xs", TAG_TONE[tone], TAG_SIZE[size], className)} {...props} />;
 }
 
 /** 黑色小胶囊：高 18，全圆角，字 12/16，用在一行文字开头做来源标记 */

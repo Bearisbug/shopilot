@@ -80,23 +80,23 @@
 /* 组件只认 --primary。外层写 data-module 就换成那个模块的颜色，不写是工作台 */
 .ds,
 .ds-layer,
-.ds [data-module="wb"] {
+:is(.ds, .ds-layer) [data-module="wb"] {
   --primary: var(--ui-wb);
   --ui-primary-line: var(--ui-wb-line);
 }
-.ds[data-module="tickets"],
-.ds [data-module="tickets"] {
+:is(.ds, .ds-layer)[data-module="tickets"],
+:is(.ds, .ds-layer) [data-module="tickets"] {
   --primary: var(--ui-tickets);
   --ui-primary-line: var(--ui-tickets-line);
 }
-.ds[data-module="dashboard"],
-.ds [data-module="dashboard"] {
+:is(.ds, .ds-layer)[data-module="dashboard"],
+:is(.ds, .ds-layer) [data-module="dashboard"] {
   --primary: var(--ui-dashboard);
   --ui-primary-line: var(--ui-dashboard-line);
 }
 .ds,
 .ds-layer,
-.ds [data-module] {
+:is(.ds, .ds-layer) [data-module] {
   --ring: var(--primary);
   --focus-ring-color: var(--primary);
   --semantic-color-text-link: var(--primary);
@@ -113,27 +113,27 @@
 }
 
 /* 设计稿的字号档里 Tailwind 没有的两档：正文 13/18，时间与系统提示 11/16 */
-.ds .t-body {
+:is(.ds, .ds-layer) .t-body {
   font-size: 0.8125rem;
   line-height: 1.125rem;
 }
-.ds .t-micro {
+:is(.ds, .ds-layer) .t-micro {
   font-size: 0.6875rem;
   line-height: 1rem;
 }
 /* 右栏分区标题（本段阶段、工单、订单）统一 22/28 */
-.ds .t-heading {
+:is(.ds, .ds-layer) .t-heading {
   font-size: 1.375rem;
   line-height: 1.75rem;
   font-weight: 600;
 }
 /* 页面与大分区标题 36/40；指标大数字 80，细体 */
-.ds .t-title {
+:is(.ds, .ds-layer) .t-title {
   font-size: 2.25rem;
   line-height: 2.5rem;
   font-weight: 500;
 }
-.ds .t-metric {
+:is(.ds, .ds-layer) .t-metric {
   font-size: 5rem;
   line-height: 1;
   font-weight: 300;

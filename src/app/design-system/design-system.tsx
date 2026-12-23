@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, ButtonGroup, FilledTextarea, FilterSelect, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, RampStrip, SeriesChart } from "@/components/ds/chart";
 import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
@@ -15,7 +15,8 @@ import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "../ui-test/account-menu";
-import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_STEPS, TICKET_TYPES, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
+import { TicketModal } from "../ui-test/ticket-modal";
+import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
 import { GlassGuide } from "./glass-playground";
 import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { EnterDemo, ListDemo, MotionDemo } from "./motion-demo";
@@ -186,6 +187,8 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [pinned, setPinned] = useState(true);
   const [type, setType] = useState("all");
+  const [ticket, setTicket] = useState(false);
+  const [state, setState] = useState("等待中");
   const product = CONVERSATION.messages.find((m) => m.kind === "product");
 
   return (
@@ -705,6 +708,44 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             <EmptyState icon={<Ms name="inventory_2" className="size-6" />} title="还没有推荐商品" text="买家问到商品时，这里列出店铺里相关的商品，点一下就能发卡片。" />
           </Sample>
         </Row>
+      </Section>
+
+      <Section id="modal" title="模态窗口" intro="打开一条数据的详情。白底，圆角 32，最大 1024×700，居中；内容再长也只开这么大，在里面滚。">
+        <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处" spec={[]}>
+          <Sample>
+            <ActionButton onClick={() => setTicket(true)}>打开工单详情</ActionButton>
+            <TicketModal ticket={ticket ? TICKETS[1] : null} onClose={() => setTicket(false)} />
+          </Sample>
+        </Row>
+        <div data-module="tickets">
+          <Row title="大格子" use="窗口里的操作区，整格可点。下拉格写清是什么、当前值；按钮格图标 46 居中，说明贴底" spec={["height"]} pick="[data-sample] [role=combobox]">
+            <Sample className="w-full max-w-lg">
+              <div className="grid h-48 grid-cols-[2fr_1fr_1fr] border bg-card">
+                <div className="grid min-w-0 grid-rows-2 divide-y border-r">
+                  <div>
+                    <SelectTile label="状态" accent options={TICKET_STATES} value={state} onValueChange={setState} />
+                  </div>
+                  <div>
+                    <SelectTile label="负责人" hint="管理员" options={TICKET_OWNERS.slice(0, 1)} value="Jc" onValueChange={() => {}} />
+                  </div>
+                </div>
+                <ActionTile icon="edit_document" className="border-r">
+                  标为已解决
+                </ActionTile>
+                <ActionTile icon="delete" danger>
+                  作废
+                </ActionTile>
+              </div>
+            </Sample>
+          </Row>
+          <Row title="描边按钮" use="白底窗口里的次要操作，主色描边和字" spec={["height", "radius", "padX", "font"]}>
+            <Sample>
+              <ActionButton tone="outline" size="l">
+                改时限
+              </ActionButton>
+            </Sample>
+          </Row>
+        </div>
       </Section>
 
       <Section id="data" title="数据展示" intro="工单页新增的一组，看板也能用。带主色的地方跟着模块换，下面按工单的褐色示意。">

@@ -225,6 +225,30 @@ export const TICKETS: Ticket[] = [
   { id: "T-1161", type: "取消申请", platform: "shopee", buyer: "somchai.k", order: "261108QK773XM2", reason: "买家要求取消，已出库", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 2 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "08:50", full: "2025/11/18 周二 08:50:37" }, mine: false },
 ];
 
+/** 工单详情里能选的状态；step 是对应的进度节点 */
+export const TICKET_STATES = [
+  { value: "待处理", label: "待处理", step: 0 },
+  { value: "处理中", label: "处理中", step: 1 },
+  { value: "等待中", label: "等待中", step: 1 },
+  { value: "已解决", label: "已解决", step: 2 },
+];
+export const TICKET_OWNERS = [
+  { value: "Jc", label: "Jc", role: "管理员" },
+  { value: "JACKCRING", label: "JACKCRING", role: "组长" },
+  { value: "lsh", label: "lsh", role: "员工" },
+];
+/** 工单详情里各条工单共用的示例内容 */
+export const TICKET_DETAIL = {
+  due: "2026-11-18 00:59",
+  item: "OBSBOT Meet 2 4K 60FPS Webcam AI Tracking Auto Focus Camera For Live Broadcast Online Meeting WFH ×1 · PHP 5771.00 · 退货中",
+  returnId: "2610110BK5UWMG8",
+  returnNote: "退货处理中 · 原因「FUNCTIONAL_DMG · ANO TO BAKIT GANITO TONG PRODUCT NIYO!!! BALIK NIYO PERA KO!!」",
+  timeline: (t: Ticket) => [
+    { text: `平台事件建单 ${t.id} · 退货处理中`, detail: "10/15 02:53 · 指派 测试店主 · 等待中 · 等买家寄回", source: "系统" },
+    { text: `lsh 改为 处理中 · ${t.type}`, detail: `11/18 10:45 · 待处理 → 处理中 · ${t.type}`, source: "页面" },
+  ],
+};
+
 export const TICKET_SUMMARY = "未结 43 · 6 小时内到期 7 · 已超时 3 · 平台截止 12 张 / 商户时限 0 张";
 
 export const TICKET_METRICS: { value: number; left: string; right: string; alert?: string }[] = [
