@@ -213,6 +213,20 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     expect((await cards.listCards(admin, { sample: "1", limit: 20 })).sample.unseen).toBe(before.sample.unseen - 1);
   });
 
+  it("管本国内容的组长：确认自己提交的新卡一样进抽查；不能借复测改别人手里的共用卡", async () => {
+    const own = await pendingTaskBy(lead, "云台不回中");
+    expect(own.assignee?.id).toBe(lead.membership.id);
+    const retested = (await learning.retestLearning(lead, own.id, { version: own.version, card: own.proposal! })).task;
+    const done = (await learning.publishLearning(lead, own.id, { version: retested.version, card: retested.proposal! })).task;
+    const [card] = await db().select().from(schema.experienceCard).where(eq(schema.experienceCard.id, done.publishedCard!.id));
+    expect(card).toMatchObject({ confirmedBy: lead.membership.id, sampled: sampledCard(card.id) });
+
+    const theirs = await pendingTaskBy(agent2, "遥控器连不上");
+    expect((await problemOf(learning.retestLearning(lead, theirs.id, { version: theirs.version, card: theirs.proposal!, targetCardId: card.id }))).code).toBe("kb_shared_content");
+    expect((await learning.getLearning(admin, theirs.id)).task).toMatchObject({ version: theirs.version, targetCard: null });
+    await learning.closeLearning(admin, theirs.id, { version: theirs.version, result: "rejected", reason: "测试" });
+  });
+
   it("交给组长：确认人选原因转走，原因写进 leadReason；已经在组长手里的再转 409", async () => {
     const t = await pendingTaskBy(agent, "云台连不上手机");
     const r = (await learning.escalateLearning(agent, t.id, { version: t.version, reason: "不了解这个流程" })).task;
@@ -274,6 +288,10 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     expect(await titles(agent2)).toEqual(["全商户", "组长全组"]);
     expect(await titles(other)).toEqual(["全商户"]);
     expect((await problemOf(quick.updateQuickReply(agent2, team.id, { title: "改一下" }))).status).toBeGreaterThanOrEqual(403);
+    // 「看全部并改派」被收回后，以前加给全组的不能再改
+    const limited: MemberContext = { ...lead, can: (p) => p !== "wb.team" && lead.can(p) };
+    expect((await problemOf(quick.updateQuickReply(limited, team.id, { title: "改一下" }))).status).toBe(403);
+    expect((await problemOf(quick.deleteQuickReply(limited, team.id))).status).toBe(403);
 
     await quick.recordQuickReplyUse(agent, all.id);
     await quick.recordQuickReplyUse(agent2, all.id);

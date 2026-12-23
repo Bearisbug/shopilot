@@ -33,7 +33,8 @@ function visibleWhere(ctx: MemberContext): SQL {
   const team = ctx.shopIds?.length ? sql`(${qr.scope} = 'team' and ${qr.shopIds} && ${sql`array[${sql.join(ctx.shopIds.map((id) => sql`${id}::uuid`), sql`, `)}]`})` : sql`false`;
   return sql`(${qr.scope} = 'merchant' or ${team} or ${mine})`;
 }
-const canEdit = (ctx: MemberContext, r: Row) => isAdmin(ctx) || r.ownerId === ctx.membership.id;
+/** 自己加的才能改；给全组、全商户用的，还要现在仍有对应权限 */
+const canEdit = (ctx: MemberContext, r: Row) => isAdmin(ctx) || (r.ownerId === ctx.membership.id && (r.scope === "personal" || (r.scope === "team" && ctx.can("wb.team"))));
 
 /** 本周一 00:00（商户时区）起 */
 async function weekStart(merchantId: string): Promise<Date> {

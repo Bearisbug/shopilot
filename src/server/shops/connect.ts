@@ -28,7 +28,7 @@ import { PlatformError, platformErrorText, type TokenGrant } from "@/server/plat
 import { initialCapabilities, probeShop } from "./capabilities";
 import { setTikTokAcceptChat } from "./agent-settings";
 import { refreshShopMetrics } from "./jobs";
-import { joinShopToScopes } from "@/server/team/scope";
+import { joinShopToScopes, warnHeadAfterReconnect } from "@/server/team/scope";
 import { normalizeMarket, PLATFORM_NAME, type Platform } from "./shared";
 
 const AUTH_LINK_TTL_MS = 5 * 60_000;
@@ -516,6 +516,7 @@ async function authorize(platform: Platform, state: StateRow, q: URLSearchParams
           .where(eq(schema.shop.id, cur.id));
         if (d.market !== cur.market) await joinShopToScopes(tx, state.merchantId, { id: cur.id, name: d.name, market: d.market, platform });
         if (kind === "reconnect") {
+          await warnHeadAfterReconnect(tx, state.merchantId, { id: cur.id, name: d.name, market: d.market, platform });
           await tx
             .insert(schema.shopReception)
             .values({ shopId: cur.id, merchantId: state.merchantId, modeInHours: "off", modeOffHours: "off", updatedAt: now })

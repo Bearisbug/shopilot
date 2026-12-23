@@ -5,7 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { zCardContent, type CardContent } from "@/contracts/cards";
 import { kbReviewBody, type KbChange } from "@/contracts/kb-check";
-import type { QaBody } from "@/contracts/knowledge";
+import type { QaBody, QaVariant } from "@/contracts/knowledge";
 import { can, permissionsFor, type Role } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
 import type { KbLevel } from "./access";
@@ -49,6 +49,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库检查（需要数据库）
   const dup = await import("./duplicates");
   const drafts = await import("./variant-drafts");
   const chk = await import("./check");
+  const { knowledgeBadge } = await import("./badge");
   const { retrieveCards } = await import("./card-retrieve");
   const { searchPublished } = await import("@/server/agent/tools/knowledge");
   type Merchant = typeof schema.merchant.$inferSelect;
@@ -225,6 +226,20 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库检查（需要数据库）
       expect((await cardRow(card)).steps.map((s) => s.qaIds)).toEqual([[b, a], [b]]);
       expect((await db().select().from(schema.quickReply).where(eq(schema.quickReply.id, quick.id)))[0].sourceQaId).toBe(b);
       expect((await problem(ch.undoOp(shared, op.id))).code).toBe("already_undone");
+    });
+
+    it("管本国内容的人通过本国语言的一版；不再负责这个国家后不能撤销，待办数只算自己能审的语言", async () => {
+      const id = await addQa({ questions: ["怎么退货"], answer: "联系我们" });
+      const waiting: QaVariant = { lang: "th", text: "ติดต่อเรา", by: staff.membership.id, byName: "x", at: new Date().toISOString(), status: "review", seen: false, diffs: [], back: null, note: null, returnReason: null };
+      await db().update(Q).set({ answerVariants: [waiting] }).where(eq(Q.id, id));
+      expect([await knowledgeBadge(th), await knowledgeBadge(my)]).toEqual([1, 0]);
+      await variants.reviewQaVariant(th, id, "th", { action: "approve" });
+      const [op] = await db().select().from(schema.knowledgeOp).where(eq(schema.knowledgeOp.memberId, th.membership.id));
+      const moved = { ...th, shopIds: my.shopIds };
+      expect((await problem(ch.undoOp(moved, op.id))).status).toBe(403);
+      expect((await qaRow(id)).answerVariants[0].status).toBe("live");
+      await ch.undoOp(th, op.id);
+      expect((await qaRow(id)).answerVariants[0].status).toBe("review");
     });
 
     it("合并经验卡：条件并成「满足任一」，步骤用保留的；撤销还原", async () => {

@@ -20,7 +20,7 @@ import { notifyWithdrawn, withExistingRefs } from "./cards";
 import { qaEmbedText } from "./embed";
 import { serviceScope } from "./library";
 import { checkProducts, keepVariantMeta, tryEmbed, type QaRow } from "./qa";
-import { assertWrite, canWrite, denyWrite, inView, writeScope } from "./scope";
+import { assertWrite, canWrite, checkLangs, denyWrite, inView, writeScope } from "./scope";
 
 const Q = schema.knowledgeQa;
 const C = schema.experienceCard;
@@ -631,6 +631,8 @@ export async function undoOp(ctx: MemberContext, id: string): Promise<KbOpResult
   if (!op || (scope.level !== "shared" && op.memberId !== ctx.membership.id)) throw notFound("这条记录不存在。");
   if (scope.level === "suggest") throw denyWrite("suggest");
   const items = op.undo.items ?? [];
+  // 通过、不用某种外语版的撤销：只看还管不管这种语言
+  const langs = scope.level === "local" && op.kind.startsWith("variant_") ? await checkLangs(ctx) : null;
   // 问答恢复原来的问法要重算向量；卡的内容里后来删掉的产品、问答不带回来
   const vecs = new Map<string, Awaited<ReturnType<typeof tryEmbed>>>();
   const cards = new Map<string, CardContent>();
@@ -655,6 +657,11 @@ export async function undoOp(ctx: MemberContext, id: string): Promise<KbOpResult
       const r = locked.get(it.id);
       if (!r) throw conflict("涉及的内容后来被删除了，不能撤销。", { id: it.id }, "undo_blocked");
       if (r.row.version !== it.version || r.row.status !== it.status) throw conflict(`「${cut(nameOf(r))}」在这之后又有改动，直接撤销会盖掉它。需要的话到「已下架」里恢复另一条，或手动改回来。`, { id: it.id }, "undo_blocked");
+      if (langs && r.kind === "qa" && it.before.qa) {
+        const [was, now] = [it.before.qa.answerVariants, r.row.answerVariants];
+        const at = (list: QaVariant[], lang: string) => JSON.stringify(list.find((v) => v.lang === lang) ?? null);
+        if ([...was, ...now].some((v) => at(was, v.lang) !== at(now, v.lang) && !(langs as string[]).includes(v.lang))) throw denyWrite(scope.level);
+      }
       if (!it.ref && !canWrite(scope, [r.row.markets, (it.before.qa ?? it.before.card)?.markets ?? r.row.markets])) throw denyWrite(scope.level);
     }
     for (const it of items) {

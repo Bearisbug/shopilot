@@ -7,7 +7,7 @@ import { call, loadRoute, migrateMembers, seedPerm, USER_HEADER, type Person, ty
 import { sha256 } from "@/server/core/crypto";
 import { db, pool, schema } from "@/server/db/client";
 import { createTicket } from "@/server/tickets/engine";
-import { joinShopToScopes } from "./scope";
+import { joinShopToScopes, warnHeadAfterReconnect } from "./scope";
 
 vi.mock("@/server/auth/auth", async () => (await import("@/server/auth/perm-test-seed")).fakeAuth);
 vi.mock("@/server/jobs/boss", async (o) => ({ ...(await o<object>()), enqueue: vi.fn(async () => null) }));
@@ -163,6 +163,17 @@ describe.skipIf(!process.env.DATABASE_URL)("负责范围与主负责人（需要
     const sg = { id: await s.addShop("tiktok", "SG", "sg"), name: "sg", market: "SG", platform: "tiktok" as const };
     for (let i = 0; i < 2; i++) await db().transaction((tx) => joinShopToScopes(tx, s.merchantId, sg));
     expect((await told()).map((n) => n.membershipId)).toEqual([s.owner.membershipId]);
+  });
+
+  it("断开的店重新接回：主负责人不管这家店时提醒管理员，管着就不提醒", async () => {
+    const lead = await s.addMember("组长", "lead", ["my1", "my2"]);
+    await setHead("MY:shopee", lead.membershipId);
+    const told = async () => (await db().select().from(schema.notification).where(and(eq(schema.notification.merchantId, s.merchantId), eq(schema.notification.event, "shop_scope_unassigned")))).map((n) => [n.membershipId, n.title]);
+    await db().transaction((tx) => warnHeadAfterReconnect(tx, s.merchantId, { id: s.shops.my2, name: "my2", market: "MY", platform: "shopee" }));
+    expect(await told()).toEqual([]);
+    const back = await s.addShop("shopee", "MY", "接回的店");
+    await db().transaction((tx) => warnHeadAfterReconnect(tx, s.merchantId, { id: back, name: "接回的店", market: "MY", platform: "shopee" }));
+    expect(await told()).toEqual([[s.owner.membershipId, "马来西亚 Shopee 的主负责人要重新指定"]]);
   });
 
   it("主负责人：要负责整格并且能管全部工单，或是管理员；没设或不再符合时工单给所有者", async () => {

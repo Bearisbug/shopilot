@@ -34,6 +34,7 @@ import { sampledCard } from "@/contracts/kb-policy";
 import { receptionContext } from "@/server/conversations/hours";
 import { labelsOf, productLabels } from "@/server/products/family";
 import { tasksTouchedBy, waitingDays } from "./learning-confirm";
+import { kbLevel } from "./access";
 import { assertWrite } from "./scope";
 import { snapshotOf } from "./snapshot";
 
@@ -400,6 +401,8 @@ export async function retestLearning(ctx: MemberContext, id: string, body: Learn
   await checkCardRefs(ctx.merchant.id, body.card);
   takeRetestQuota(ctx.merchant.id);
   const target = await checkTarget(ctx.merchant.id, body.targetCardId);
+  // 复测会把内容写回任务，确认人随后可能直接发布：除了交给本人确认的新卡，都要改得了这些国家
+  if (isReviewer(ctx) && (row.assigneeId !== ctx.membership.id || target)) await assertWrite(ctx, body.card.markets, target?.markets ?? body.card.markets);
   let retest;
   try {
     // 按卡体检的任务复测时同样带上证据里原样发送的用例
@@ -427,9 +430,9 @@ async function cardChangedSince(cardId: string, at: string): Promise<boolean> {
 /** API-KB-041：最近一次复测通过、内容与复测时一致才发布；新卡建卡，指定了卡就写新版本 */
 export async function publishLearning(ctx: MemberContext, id: string, body: LearningProposalBody): Promise<LearningTaskResult> {
   const row = await loadTask(ctx, id, true);
-  // 客服确认发布（RULE-KB-010）：确认人本人、没有知识库管理权限；组长按比例抽查
-  const confirmer = !isReviewer(ctx) && row.assigneeId === ctx.membership.id;
-  if (confirmer && body.targetCardId && body.targetCardId !== row.targetCardId) throw validation("只能确认 AI 拟的这张卡，不能改成别的卡。", { targetCardId: "不能改" });
+  // 确认人本人发布（RULE-KB-010）：不能改共用内容的人发布的，按比例抽查
+  const confirmer = row.assigneeId === ctx.membership.id && kbLevel(ctx) !== "shared";
+  if (!isReviewer(ctx) && body.targetCardId && body.targetCardId !== row.targetCardId) throw validation("只能确认 AI 拟的这张卡，不能改成别的卡。", { targetCardId: "不能改" });
   checkState(row, body.version, ["pending_review"], "发布");
   await checkCardRefs(ctx.merchant.id, body.card);
   const target = await checkTarget(ctx.merchant.id, body.targetCardId);
@@ -450,7 +453,7 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
   const now = new Date();
   const updated = await db().transaction(async (tx) => {
     let card = target
-      ? await writeCardVersion(tx, { row: target, content, author, vec, learningTaskId: row.id, note: confirmer ? `客服 ${ctx.user.name} 确认发布` : "学习任务审核后发布" })
+      ? await writeCardVersion(tx, { row: target, content, author, vec, learningTaskId: row.id, note: confirmer ? `${ctx.user.name} 确认发布` : "学习任务审核后发布" })
       : await insertCard(tx, { merchantId: ctx.merchant.id, content, author, vec: vec ?? { embedding: null, embeddingModel: null }, learningTaskId: row.id });
     if (confirmer) {
       [card] = await tx
@@ -464,7 +467,7 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
       { status: "published", result: target ? "card_updated" : "new_card", proposal: body.card, targetCardId: target?.id ?? null, publishedCardId: card.id, publishedVersion: card.version, reviewedBy: ctx.membership.id, reviewedAt: now },
       tx,
     );
-    await audit(ctx.actor, { module: "reception", action: "learning_published", summary: `${confirmer ? "客服确认发布，" : ""}${target ? "改了" : "新建了"}经验卡「${card.title}」（第 ${card.version} 版）`, targetType: "learning_task", targetId: row.id, data: { cardId: card.id, version: card.version, by: ctx.membership.id, confirmed: confirmer, sampled: card.sampled } }, tx);
+    await audit(ctx.actor, { module: "reception", action: "learning_published", summary: `${confirmer ? "确认人发布，" : ""}${target ? "改了" : "新建了"}经验卡「${card.title}」（第 ${card.version} 版）`, targetType: "learning_task", targetId: row.id, data: { cardId: card.id, version: card.version, by: ctx.membership.id, confirmed: confirmer, sampled: card.sampled } }, tx);
     return t;
   });
   return view(updated);

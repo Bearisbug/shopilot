@@ -210,10 +210,10 @@ export async function reviewQaVariant(ctx: MemberContext, id: string, lang: stri
   return { qa: await qaViewOf(u) };
 }
 
-/** 客服补的、等组长处理的语言版本数（nav 待办与「语言版本」分组） */
-export async function variantReviewCount(merchantId: string): Promise<number> {
+/** 客服补的、等组长处理的语言版本数（nav 待办与「语言版本」分组）；langs：只数本人能审的语言 */
+export async function variantReviewCount(merchantId: string, langs?: string[]): Promise<number> {
   const [r] = await db()
-    .select({ n: sql<number>`coalesce(sum((select count(*) from jsonb_array_elements(${q.answerVariants}) v where v->>'status' = 'review')), 0)::int` })
+    .select({ n: sql<number>`coalesce(sum((select count(*) from jsonb_array_elements(${q.answerVariants}) v where v->>'status' = 'review'${langs ? sql` and ${JSON.stringify(langs)}::jsonb ? (v->>'lang')` : sql``})), 0)::int` })
     .from(q)
     .where(and(eq(q.merchantId, merchantId), eq(q.status, "published")));
   return r?.n ?? 0;

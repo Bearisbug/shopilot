@@ -3,6 +3,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { cellName, cellOf, type ScopeShop } from "@/lib/scope";
 import { admins, notify } from "../core/notify";
 import { schema, type Tx } from "../db/client";
+import { eligibleHeads } from "./heads";
 
 export async function joinShopToScopes(tx: Tx, merchantId: string, shop: Pick<ScopeShop, "id" | "name" | "market" | "platform">) {
   const s = schema.membershipScope;
@@ -34,6 +35,31 @@ export async function joinShopToScopes(tx: Tx, merchantId: string, shop: Pick<Sc
       body: `「${shop.name}」现在只有管理员看得到。到「团队与权限」把这一格勾给成员，再指定主负责人。`,
       link: "/team",
       dedupeKey: `shop_scope_unassigned:${shop.id}`,
+    },
+    tx,
+  );
+}
+
+/** 断开的店重新接回后，这一格的主负责人可能不管这家店，工单会改给所有者：告诉管理员。不自动把店分给他，断开前也许是特意去掉的 */
+export async function warnHeadAfterReconnect(tx: Tx, merchantId: string, shop: Pick<ScopeShop, "id" | "name" | "market" | "platform">) {
+  const h = schema.marketHead;
+  const cell = cellOf(shop);
+  const [head] = await tx
+    .select({ id: h.membershipId, name: schema.user.name })
+    .from(h)
+    .innerJoin(schema.membership, eq(schema.membership.id, h.membershipId))
+    .innerJoin(schema.user, eq(schema.user.id, schema.membership.userId))
+    .where(and(eq(h.merchantId, merchantId), eq(h.market, shop.market), eq(h.platform, shop.platform)));
+  if (!head || (await eligibleHeads(tx, merchantId, cell, [head.id])).has(head.id)) return;
+  await notify(
+    {
+      merchantId,
+      membershipIds: await admins(merchantId, tx),
+      event: "shop_scope_unassigned",
+      title: `${cellName(cell)} 的主负责人要重新指定`,
+      body: `「${shop.name}」重新接入了，${head.name} 没有负责这家店，这一格的工单暂时转给所有者。到「团队与权限」把店分给 TA，或换一位主负责人。`,
+      link: "/team",
+      dedupeKey: `market_head_lost:${shop.id}:${Date.now()}`,
     },
     tx,
   );
