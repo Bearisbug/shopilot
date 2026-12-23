@@ -155,13 +155,13 @@
 .ds [data-enter] > :nth-child(3) { --ds-enter-i: 2; }
 .ds [data-enter] > :nth-child(4) { --ds-enter-i: 3; }
 .ds [data-enter] > :nth-child(5) { --ds-enter-i: 4; }
-/* 列表单独入场：逐行从下方弹上来，用全局弹簧（components/ds/list.tsx） */
+/* 列表单独入场：逐行淡入、上浮 8，不回弹（components/ds/list.tsx） */
 @keyframes ds-enter-row {
-  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  from { opacity: 0; transform: translateY(8px); }
 }
 .ds [data-enter="list"] > * {
   --ds-enter-i: 7;
-  animation: ds-enter-row var(--ds-spring-time) var(--ds-spring) calc(80ms + var(--ds-enter-i) * 35ms) backwards;
+  animation: ds-enter-row 400ms cubic-bezier(0.22, 1, 0.36, 1) calc(80ms + var(--ds-enter-i) * 25ms) backwards;
 }
 .ds [data-enter="list"] > :nth-child(6) { --ds-enter-i: 5; }
 .ds [data-enter="list"] > :nth-child(7) { --ds-enter-i: 6; }

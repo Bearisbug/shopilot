@@ -8,21 +8,22 @@ import { getSpring } from "@/lib/ds-config";
 import { MOTION } from "@/lib/motion";
 
 /* 列表动效，用 Motion 的 AnimatePresence 和 layout：
-   第一次出现，各行从下方逐个弹上来（theme.css 的 data-enter="list"，用 CSS 写，脚本没加载完也能播）；
-   之后增减、换序，走的行先淡出，留下的滑到新位置，新来的逐个弹出来。弹簧用全局配置 */
+   第一次出现，各行逐个淡入、上浮一点（theme.css 的 data-enter="list"，用 CSS 写，脚本没加载完也能播）；
+   之后增减、换序，走的行先淡出，留下的滑到新位置，新来的逐个淡入。快慢跟全局弹簧的速度，但不回弹：一屏几十行一起弹会很浮夸 */
 
-/** 先让走的行淡出、留下的行让位，80 毫秒后新行开始出；前 8 行依次晚 35 毫秒，再往后和第 8 行一起出 */
-const delay = (i: number) => 0.08 + Math.min(i, 7) * 0.035;
+/** 先让走的行淡出、留下的行让位，80 毫秒后新行开始出；前 8 行依次晚 25 毫秒，再往后和第 8 行一起出 */
+const delay = (i: number) => 0.08 + Math.min(i, 7) * 0.025;
 
+/** 临界阻尼：滑到位就停，不冲过头 */
 function spring() {
-  const { omega, zeta } = getSpring();
-  return { type: "spring", stiffness: omega ** 2, damping: 2 * zeta * omega } as const;
+  const { omega } = getSpring();
+  return { type: "spring", stiffness: omega ** 2, damping: 2 * omega } as const;
 }
 
 const row = (i: number) => ({
   layout: "position" as const,
-  initial: { opacity: 0, y: 20, scale: 0.98 },
-  animate: { opacity: 1, y: 0, scale: 1, transition: { ...spring(), delay: delay(i) } },
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0, transition: { ...spring(), delay: delay(i) } },
   exit: { opacity: 0, transition: MOTION.exit },
   transition: { layout: spring() },
 });

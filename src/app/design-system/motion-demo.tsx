@@ -48,7 +48,7 @@ const DEMO_ROWS = [
 ];
 const DEMO_FILTERS = ["全部", "TikTok", "Shopee"];
 
-/** 列表逐行弹出，换筛选时柔和过渡，用的就是 components/ds/list.tsx */
+/** 列表逐行淡入，换筛选时柔和过渡，用的就是 components/ds/list.tsx */
 export function ListDemo() {
   const [filter, setFilter] = useState(DEMO_FILTERS[0]);
   const [run, setRun] = useState(0);
