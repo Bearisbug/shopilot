@@ -25,6 +25,7 @@ import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardI
 import type { IssueFacets } from "../../contracts/issues";
 import type { VocAskIntent, VocBriefFacts, VocBriefText } from "../../contracts/voc-ai";
 import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
+import type { DupAdvice, DupScanStats, KbChange, KbChangeBase, KbUndo } from "../../contracts/kb-check";
 import type { BundleItem, ProductAttr, ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
 import type { QuickReplyVariant } from "../../contracts/reception";
 import type { VocTrendPoint } from "../../contracts/voc";
@@ -1367,6 +1368,8 @@ export const experienceCard = pgTable(
     agentUnseen: boolean("agent_unseen").notNull().default(false),
     /** 客服确认发布（RULE-KB-010）：确认的客服、是否被组长抽查抽中、组长看过的时刻 */
     confirmedBy: uuid("confirmed_by").references(() => membership.id, { onDelete: "set null" }),
+    /** 从哪张共用卡另存来的（RULE-KB-014）：这份已发布时，它适用的国家不再用原卡 */
+    forkedFrom: uuid("forked_from").references((): AnyPgColumn => experienceCard.id, { onDelete: "set null" }),
     sampled: boolean("sampled").notNull().default(false),
     sampleSeenBy: uuid("sample_seen_by").references(() => membership.id, { onDelete: "set null" }),
     sampleSeenAt: ts("sample_seen_at"),
@@ -1470,6 +1473,110 @@ export const learningTask = pgTable(
     // 同一张卡一天只体检一次（按 UTC 日期）
     uniqueIndex("learning_task_card_review_day_uq").on(t.targetCardId, sql`((${t.createdAt} at time zone 'UTC')::date)`).where(sql`${t.kind} = 'card_review'`),
   ],
+);
+
+/** 看着像重复的一对（REQ-KB-021）：a_id < b_id；内容指纹没变就沿用上次的 AI 建议与「不是重复」标记，不再调模型。两条内容之一下架后这一行留着，恢复时接着用 */
+export const knowledgePair = pgTable(
+  "knowledge_pair",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    kind: text("kind", { enum: ["qa", "card"] }).notNull(),
+    aId: uuid("a_id").notNull(),
+    bId: uuid("b_id").notNull(),
+    /** 余弦相似度 0–1 */
+    similarity: numeric("similarity", { precision: 5, scale: 4, mode: "number" }).notNull(),
+    /** 给出建议（或标「不是重复」）时两条内容的指纹 */
+    aHash: text("a_hash").notNull(),
+    bHash: text("b_hash").notNull(),
+    status: text("status", { enum: ["open", "distinct"] }).notNull().default("open"),
+    advice: jsonb("advice").$type<DupAdvice | null>(),
+    adviceError: text("advice_error"),
+    /** 正在问模型的起始时刻：重试与重叠的任务不重复花钱 */
+    claimedAt: ts("claimed_at"),
+    advisedAt: ts("advised_at"),
+    markedBy: uuid("marked_by").references(() => membership.id, { onDelete: "set null" }),
+    markedAt: ts("marked_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("knowledge_pair_uq").on(t.merchantId, t.kind, t.aId, t.bId), index("knowledge_pair_status_idx").on(t.merchantId, t.status)],
+);
+
+/** 重复比对的每次运行：每周一次或手动 */
+export const knowledgeScan = pgTable(
+  "knowledge_scan",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    trigger: text("trigger", { enum: ["weekly", "manual"] }).notNull(),
+    requestedBy: uuid("requested_by").references(() => membership.id, { onDelete: "set null" }),
+    status: text("status", { enum: ["running", "done", "failed"] }).notNull().default("running"),
+    stats: jsonb("stats").$type<DupScanStats | null>(),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("knowledge_scan_merchant_idx").on(t.merchantId, t.createdAt), uniqueIndex("knowledge_scan_running_uq").on(t.merchantId).where(sql`${t.status} = 'running'`)],
+);
+
+/** 提交来的修改（REQ-KB-022）：不能直接改的人提交，通过前内容不变；base 是提交时那几条内容的版本与样子 */
+export const knowledgeChange = pgTable(
+  "knowledge_change",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    submittedBy: uuid("submitted_by").references(() => membership.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    note: text("note"),
+    change: jsonb("change").$type<KbChange>().notNull(),
+    base: jsonb("base").$type<KbChangeBase[]>().notNull(),
+    status: text("status", { enum: ["open", "passed", "returned", "withdrawn"] }).notNull().default("open"),
+    reason: text("reason"),
+    reviewedBy: uuid("reviewed_by").references(() => membership.id, { onDelete: "set null" }),
+    reviewedAt: ts("reviewed_at"),
+    version: integer("version").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("knowledge_change_merchant_idx").on(t.merchantId, t.status), index("knowledge_change_submitter_idx").on(t.submittedBy, t.createdAt)],
+);
+
+/** 检查页的操作记录：undo 存改动前的样子与改完后的版本，撤销时版本对得上才还原 */
+export const knowledgeOp = pgTable(
+  "knowledge_op",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    memberId: uuid("member_id").references(() => membership.id, { onDelete: "set null" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    undo: jsonb("undo").$type<KbUndo>().notNull(),
+    changeId: uuid("change_id").references(() => knowledgeChange.id, { onDelete: "set null" }),
+    undoneAt: ts("undone_at"),
+    undoneBy: uuid("undone_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("knowledge_op_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+/** AI 补外语版的排队与失败（REQ-KB-020）：compare 是给合并带过来的版本补回译与差异；写成后删行 */
+export const knowledgeVariantJob = pgTable(
+  "knowledge_variant_job",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    qaId: uuid("qa_id").notNull().references(() => knowledgeQa.id, { onDelete: "cascade" }),
+    lang: text("lang").notNull(),
+    kind: text("kind", { enum: ["draft", "compare"] }).notNull(),
+    status: text("status", { enum: ["queued", "running", "failed"] }).notNull().default("queued"),
+    error: text("error"),
+    opId: uuid("op_id").references(() => knowledgeOp.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("knowledge_variant_job_uq").on(t.qaId, t.lang), index("knowledge_variant_job_merchant_idx").on(t.merchantId, t.status)],
 );
 
 /** Agent 运行（ENT-AgentRun，ADR-019）：一次运行的用途、状态、轮数、工具步骤与 token；随学习任务、商户删除。步骤只有结果摘要，不含买家原话 */
