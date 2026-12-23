@@ -10,7 +10,7 @@ export const DS_DEFAULTS = {
   /** 弹簧阻尼：越小回弹越多，1 以下 */
   damping: 0.75,
   /** 默认头像的画风，DiceBear 地址 */
-  avatar: "https://api.dicebear.com/11.x/shape-face/svg",
+  avatar: "https://api.dicebear.com/11.x/glass/svg",
 };
 export type DsConfig = typeof DS_DEFAULTS;
 

@@ -22,7 +22,7 @@ export const NOTES: Record<string, readonly [PackageGroup, string]> = {
   "lucide-react": ["图标与头像", "正式工作台里的线性图标"],
   "simple-icons": ["图标与头像", "TikTok、Shopee 等平台的品牌标"],
   "@dicebear/core": ["图标与头像", "按名字生成默认头像，在本地画，不联网"],
-  "@dicebear/styles": ["图标与头像", "默认头像的画风，用的是 Shape Face"],
+  "@dicebear/styles": ["图标与头像", "默认头像的画风，用的是 Glass"],
 
   motion: ["动效", "过渡动画引擎：弹窗、抽屉、菜单、提示的开合，选中标记的滑动"],
   "motion-ai": ["动效", "Motion 官方给 AI 编程工具用的安装器，网页本身不用它"],

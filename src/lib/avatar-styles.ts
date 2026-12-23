@@ -1,4 +1,4 @@
-/* DiceBear 的全部画风，用到哪个才下载哪个；默认的 Shape Face 在 default-avatar.ts 里直接带上 */
+/* DiceBear 的全部画风，用到哪个才下载哪个；默认的 Glass 在 default-avatar.ts 里直接带上 */
 import type { StyleDefinition } from "@dicebear/core/lite";
 
 type Load = () => Promise<{ default: unknown }>;

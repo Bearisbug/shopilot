@@ -1,16 +1,16 @@
 // 用 lite 入口：和主入口生成的图一样，只是不带样式文件校验，体积少一半
 import { Avatar, OptionsDescriptor, Style, type StyleDefinition } from "@dicebear/core/lite";
-import shapeFace from "@dicebear/styles/shape-face.json";
+import glass from "@dicebear/styles/glass.json";
 
 type Look = { style: Style; options: Record<string, unknown> };
-const DEFAULT: Look = { style: new Style(shapeFace), options: {} };
+const DEFAULT: Look = { style: new Style(glass), options: {} };
 let look = DEFAULT;
 const cache = new Map<string, string>();
 const listeners = new Set<() => void>();
 
 const draw = ({ style, options }: Look, seed: string) => `data:image/svg+xml,${encodeURIComponent(new Avatar(style, { ...options, seed }).toString().replace(/<!--[^]*?-->|<metadata[^]*?<\/metadata>/g, ""))}`;
 
-/** 没有自定义头像时的兜底图（DiceBear，默认画风 Shape Face，CC0）：同一个名字每次都得到同一张脸。在本地生成，名字不发给第三方 */
+/** 没有自定义头像时的兜底图（DiceBear，默认画风 Glass，CC0）：同一个名字每次都得到同一张图。在本地生成，名字不发给第三方 */
 export function defaultAvatar(name: string): string {
   const seed = name.trim();
   let uri = cache.get(seed);
@@ -23,7 +23,7 @@ export function subscribeAvatar(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-/** 换掉所有默认头像的画风；传 null 用回 Shape Face */
+/** 换掉所有默认头像的画风；传 null 用回默认画风 */
 export function setAvatarSource(source: AvatarSource | null) {
   const next = source ?? DEFAULT;
   if (next === look) return;

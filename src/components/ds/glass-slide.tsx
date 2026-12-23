@@ -44,8 +44,8 @@ export function GlassSlide({ value, options }: { value: string; options?: Partia
 
     const o = { ...getGlass(), ...own.current };
     const slide = getSpring();
-    // 画布比容器四周各大一圈，放得下变大的玻璃
-    const pad = Math.ceil(goal.h * o.growHeight);
+    // 画布比容器四周各大一圈，放得下变大、冲过头的玻璃和它的投影
+    const pad = Math.ceil(goal.h);
     const scale = Math.min(window.devicePixelRatio || 1, 3);
     const region = { left: area.left - pad, top: area.top - pad, width: area.width + 2 * pad, height: area.height + 2 * pad };
     canvas.width = Math.round(region.width * scale);

@@ -6,7 +6,7 @@ import { GlassLayer } from "@/components/ds/glass-layer";
 import { initialNav, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { followGlassTuning, getGlass, GLASS_DEFAULTS, type GlassOptions, subscribeGlass, tuneGlass } from "@/lib/glass/defaults";
 import { NAV_TABS, UPLOADS } from "../ui-test/mock";
-import { type SliderSpec, TuneActions, TuneSlider } from "./config-panel";
+import { type SliderSpec, TuneSlider } from "./tune";
 
 type Control = SliderSpec & { key: keyof GlassOptions };
 const OPTICS: Control[] = [
@@ -34,6 +34,7 @@ export function GlassPlayground() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-8 lg:self-start">
+        <h3 className="text-sm font-medium">液态玻璃</h3>
         <div
           onPointerMove={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
@@ -58,7 +59,7 @@ export function GlassPlayground() {
       <div className="flex flex-col gap-6">
         {(
           [
-            ["玻璃", OPTICS],
+            ["玻璃本身", OPTICS],
             ["切换动作", SLIDE],
           ] as const
         ).map(([title, controls]) => (
@@ -69,8 +70,6 @@ export function GlassPlayground() {
             ))}
           </fieldset>
         ))}
-        <TuneActions value={glass} changed={glass !== GLASS_DEFAULTS} onReset={() => tuneGlass(null)} />
-        <p className="t-micro text-muted-foreground">滑动的快慢和回弹在「全局配置」里调。调整只存在这台浏览器里。定稿后复制参数写进 GLASS_DEFAULTS，才对所有人生效。</p>
       </div>
     </div>
   );
@@ -79,7 +78,7 @@ export function GlassPlayground() {
 /** 使用方法：直接显示 lib/glass/README.md，人和 agent 看的是同一份 */
 export function GlassGuide({ text }: { text: string }) {
   return (
-    <div className="mt-10 grid gap-8 border-t pt-6">
+    <div className="grid gap-8 border-t pt-6">
       <p className="t-body text-muted-foreground">
         使用方法，和代码里的 <code>src/lib/glass/README.md</code> 是同一份。
       </p>

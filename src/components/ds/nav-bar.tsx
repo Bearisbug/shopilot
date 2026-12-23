@@ -70,8 +70,8 @@ function useSpringOpen(open: boolean) {
 
     el.style.width = "auto";
     const full = el.getBoundingClientRect().width;
-    // 宽度没到位时裁掉多余的，右边按胶囊内缘的圆头裁（内高 34）
-    el.style.clipPath = "inset(-3px 0 round 0 17px 17px 0)";
+    // 宽度没到位时裁掉多余的，右边按胶囊内缘的圆头裁（内高 34）；左边放宽 16，第一个选项的圆头和变大的玻璃会伸出去
+    el.style.clipPath = "inset(-3px 0 -3px -16px round 0 17px 17px 0)";
     let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {

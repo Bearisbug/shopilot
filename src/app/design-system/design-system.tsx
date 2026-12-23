@@ -14,7 +14,7 @@ import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_STEPS, TICKET_TYPES, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
-import { GlassGuide, GlassPlayground } from "./glass-playground";
+import { GlassGuide } from "./glass-playground";
 import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { MotionDemo } from "./motion-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
@@ -185,7 +185,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         用同一份代码。规格文字都是在浏览器里从组件上实时量出来的，单位 px；组件改了这里跟着变。
       </p>
 
-      <Section id="config" title="全局配置" intro="改一处，所有组件一起变。">
+      <Section id="config" title="全局配置" intro="动效弹簧、默认头像、液态玻璃。改一处，所有组件一起变，包括已经打开的测试站页面。">
         <ConfigPanel />
       </Section>
 
@@ -706,8 +706,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         </Row>
       </Section>
 
-      <Section id="glass" title="液态玻璃" intro="一块会折射下层画面的玻璃，现在用在底部导航的切换上。下面的滑杆改的是全局默认值：没有单独配置的地方都跟着变，包括已经打开的测试站页面。">
-        <GlassPlayground />
+      <Section id="glass" title="液态玻璃用法" intro="一块会折射下层画面的玻璃，现在用在底部导航的切换上。参数是全局的，在「全局配置」里调；这里写怎么把它用到新的地方。">
         <GlassGuide text={glassGuide} />
       </Section>
     </DocShell>

@@ -1,59 +1,20 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ActionButton, ButtonGroup } from "@/components/ds/controls";
+import { ActionButton } from "@/components/ds/controls";
 import { PersonAvatar } from "@/components/ds/display";
 import { initialNav, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { type AvatarSource, readAvatarUrl } from "@/lib/default-avatar";
 import { DS_DEFAULTS, getDsConfig, springCurve, subscribeDsConfig, tuneDs } from "@/lib/ds-config";
+import { getGlass, GLASS_DEFAULTS, subscribeGlass, tuneGlass } from "@/lib/glass/defaults";
 import { NAV_TABS } from "../ui-test/mock";
+import { GlassPlayground } from "./glass-playground";
 import { MotionDemo } from "./motion-demo";
+import { type SliderSpec, TuneActions, TuneSlider } from "./tune";
 
 export const SAMPLE_NAMES = ["Vandat", "JACKCRING", "Hafiz Rahman", "Siti Aminah", "Nguyễn Thảo", "สมชาย", "陈小明", "Felix"];
 
 export const useDsConfig = () => useSyncExternalStore(subscribeDsConfig, getDsConfig, () => DS_DEFAULTS);
-
-export type SliderSpec = { key: string; label: string; hint: string; min: number; max: number; step: number };
-
-/** 一条参数滑杆：名字、当前值、一句说明 */
-export function TuneSlider({ spec, value, onChange }: { spec: SliderSpec; value: number; onChange: (value: number) => void }) {
-  return (
-    <label className="grid grid-cols-[1fr_auto] gap-x-3 text-sm">
-      <span>
-        {spec.label} <code className="t-micro text-muted-foreground">{spec.key}</code>
-      </span>
-      <span className="tabular-nums">{value}</span>
-      <input
-        type="range"
-        min={spec.min}
-        max={spec.max}
-        step={spec.step}
-        value={value}
-        onChange={(e) => onChange(e.target.valueAsNumber)}
-        className="focus-ring col-span-2 mt-1.5 h-4 w-full cursor-pointer accent-primary"
-      />
-      <span className="t-micro col-span-2 text-muted-foreground">{spec.hint}</span>
-    </label>
-  );
-}
-
-/** 复制参数、恢复默认 */
-export function TuneActions({ value, changed, onReset }: { value: object; changed: boolean; onReset: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
-  return (
-    <ButtonGroup size="s">
-      <ActionButton onClick={copy}>{copied ? "已复制" : "复制参数"}</ActionButton>
-      <ActionButton onClick={onReset} disabled={!changed} className="bg-secondary text-foreground">
-        恢复默认
-      </ActionButton>
-    </ButtonGroup>
-  );
-}
 
 const SPRING: SliderSpec[] = [
   { key: "speed", label: "速度", hint: "越大越快", min: 5, max: 30, step: 0.5 },
@@ -62,6 +23,12 @@ const SPRING: SliderSpec[] = [
 
 export function ConfigPanel() {
   const config = useDsConfig();
+  const glass = useSyncExternalStore(subscribeGlass, getGlass, () => GLASS_DEFAULTS);
+  const changed = Object.entries(DS_DEFAULTS).some(([k, v]) => config[k as keyof typeof config] !== v) || Object.entries(GLASS_DEFAULTS).some(([k, v]) => glass[k as keyof typeof glass] !== v);
+  const reset = () => {
+    tuneDs(null);
+    tuneGlass(null);
+  };
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   return (
     <div className="flex flex-col gap-6">
@@ -82,9 +49,12 @@ export function ConfigPanel() {
         </div>
       </div>
       <AvatarConfig key={config.avatar} url={config.avatar} />
+      <div className="border-t pt-6">
+        <GlassPlayground />
+      </div>
       <div className="flex flex-col gap-3 border-t pt-6">
-        <TuneActions value={config} changed={Object.entries(DS_DEFAULTS).some(([k, v]) => config[k as keyof typeof config] !== v)} onReset={() => tuneDs(null)} />
-        <p className="t-micro text-muted-foreground">调整只存在这台浏览器里，测试站一起变。定稿后复制参数写进 DS_DEFAULTS，才对所有人生效。</p>
+        <TuneActions value={{ ...config, glass }} changed={changed} onReset={reset} />
+        <p className="t-micro text-muted-foreground">调整只存在这台浏览器里，测试站一起变。「复制参数」一次带上弹簧、头像和玻璃，发过来写成默认值，才对所有人生效。</p>
       </div>
     </div>
   );
