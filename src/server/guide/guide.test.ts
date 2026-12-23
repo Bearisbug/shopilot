@@ -390,7 +390,7 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
     const before = await updateGuide(agent, { view: "closed" });
     expect(before.completedAt).not.toBeNull();
 
-    const lead: MemberContext = { ...agent, membership: { ...agent.membership, role: "lead" } };
+    const lead: MemberContext = { ...agent, membership: { ...agent.membership, role: "lead" }, can: (p) => can("lead", false, p) };
     const s = await getGuide(lead);
     expect(s).toMatchObject({ role: "lead", view: "open", completedAt: null });
     expect(s.tasks.map((t) => t.id)).toEqual([...GUIDE_TASKS.lead]);

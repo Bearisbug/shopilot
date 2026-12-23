@@ -1,5 +1,5 @@
-// 质检的角色与范围（FLOW-QUALITY、REQ-OPS-001）：lib/permissions 没有质检行，角色在服务里校验。
-// 复核类操作只给管理员与组长；范围是当前商户，组长、员工再收窄到当前负责的店铺，没有负责店铺时什么都看不到。
+// 质检的权限与范围（FLOW-QUALITY、REQ-OPS-001）：复核类操作要「看负责店铺」这一档数据权限，只看本人那一档只看得到自己的结果。
+// 范围是当前商户，组长、员工再收窄到当前负责的店铺，没有负责店铺时什么都看不到。
 import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -7,10 +7,10 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { MemberContext } from "@/server/auth/context";
 import { Problem } from "@/server/http/problem";
 
-export const isReviewer = (ctx: MemberContext) => ctx.membership.role === "admin" || ctx.membership.role === "lead";
+export const isReviewer = (ctx: MemberContext) => ctx.can("dashboard.view");
 
 export function requireReviewer(ctx: MemberContext) {
-  if (!isReviewer(ctx)) throw new Problem("forbidden", { detail: "质检复核只对管理员和组长开放。" });
+  if (!isReviewer(ctx)) throw new Problem("forbidden", { detail: "你没有质检复核的权限，需要时请联系管理员。" });
 }
 
 /** 当前商户；组长、员工再收窄到当前负责的店铺 */

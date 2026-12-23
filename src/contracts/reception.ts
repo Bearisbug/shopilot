@@ -108,7 +108,7 @@ export const TICKET_TYPE_LABEL: Record<TicketTypeKey, string> = {
 };
 export const ASSIGNEES = ["claimer", "shop_lead", "creator"] as const;
 export type Assignee = (typeof ASSIGNEES)[number];
-export const ASSIGNEE_LABEL: Record<Assignee, string> = { claimer: "会话认领人", shop_lead: "店铺组长", creator: "建单人" };
+export const ASSIGNEE_LABEL: Record<Assignee, string> = { claimer: "会话认领人", shop_lead: "主负责人", creator: "建单人" };
 
 export type MerchantDue = { hours?: number; businessDays?: number; days?: number; afterShiftStartMinutes?: number };
 export type Remind = { hoursBefore?: number; remainingPercent?: number };

@@ -26,11 +26,11 @@ async function memberName(id: string | null): Promise<string> {
 }
 
 /**
- * 认领、发送、忽略草稿前取会话。员工看不到同事处理中的会话（§10），
+ * 认领、发送、忽略草稿前取会话。不能看同事会话的成员看不到同事处理中的会话（§10），
  * 但负责店铺内的会话被同事认领时要返回 409 并附处理人，而不是 404（API-CONV-004、§19 并发认领）。
  */
 async function loadForHandling(ctx: MemberContext, id: string): Promise<ConversationRow> {
-  if (ctx.membership.role === "agent" && /^[0-9a-f-]{36}$/i.test(id)) {
+  if (!ctx.can("wb.team") && /^[0-9a-f-]{36}$/i.test(id)) {
     const [row] = await db().select().from(c).where(and(eq(c.id, id), shopScopedConversations(ctx))).limit(1);
     // 平台后台有人回复过（处理中、没有 Shopilot 处理人）的会话可以接手，不算冲突
     if (row && row.handlingState === "human" && row.claimedBy && row.claimedBy !== ctx.membership.id) {
@@ -102,7 +102,7 @@ export async function unclaim(ctx: MemberContext, id: string, version: number): 
   return updated;
 }
 
-/** 11.1 assign：员工只能转交自己的；组长、管理员可改派范围内任何处理中的会话 */
+/** 11.1 assign：只处理自己会话的成员只能转交自己的；能改派的成员可改派范围内任何处理中的会话 */
 export async function assign(ctx: MemberContext, id: string, body: { toMembershipId: string; withTickets: boolean; version: number }): Promise<ConversationRow> {
   const conv = await loadVisible(ctx, id);
   if (conv.handlingState !== "human") throw notAllowed("只能转交处理中的会话；待认领的会话请先认领。");

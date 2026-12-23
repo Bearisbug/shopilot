@@ -26,8 +26,9 @@ import {
   vocItemPatch,
 } from "@/contracts/voc-v2";
 import type { z } from "zod";
-import type { Role } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
+import { peopleWith } from "@/server/auth/people";
 import { audit, type Actor } from "@/server/core/audit";
 import { admins, notify } from "@/server/core/notify";
 import { db, schema, type Executor } from "@/server/db/client";
@@ -44,7 +45,9 @@ const OPEN: VocItemStatus[] = ["new", "doing"];
 const STATE_RANK = { confirm: 0, observe: 1, high: 2, chance: 3 } as const;
 
 type ItemRow = typeof I.$inferSelect;
-export type Viewer = { id: string; role: Role };
+/** 看事项的人：能看买家之声的成员；manage = 能改全部事项（管理员） */
+export type Viewer = { id: string; manage: boolean };
+export const viewerOf = (ctx: MemberContext): Viewer => ({ id: ctx.membership.id, manage: ctx.can("voc.manage") });
 
 const href = (id: string) => `/voc?view=follow&item=${id}`;
 export const visibleTo = (scope: VocScope, shopIds: string[]) => scope.shopIds === null || shopIds.some((s) => scope.shopIds!.includes(s));
@@ -70,7 +73,6 @@ async function memberNames(ids: Array<string | null>): Promise<Map<string, strin
 
 function toItem(r: ItemRow, names: Map<string, string>, viewer: Viewer | null): VocItem {
   const snap = r.snapshot ?? { impact: null, trend: [], quote: null };
-  const canAct = viewer !== null && viewer.role !== "agent";
   return {
     id: r.id,
     key: r.key,
@@ -100,7 +102,7 @@ function toItem(r: ItemRow, names: Map<string, string>, viewer: Viewer | null): 
     dismiss: r.dismiss,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
-    can: { claim: canAct && r.status === "new", edit: canAct && (viewer!.role === "admin" || r.assigneeId === viewer!.id) },
+    can: { claim: viewer !== null && r.status === "new", edit: viewer !== null && (viewer.manage || r.assigneeId === viewer.id) },
     href: href(r.id),
   };
 }
@@ -139,7 +141,7 @@ export async function listVocItems(ctx: MemberContext, q: VocItemQuery): Promise
   const counts = Object.fromEntries(VOC_ITEM_STATUS.map((s) => [s, rows.filter((r) => r.status === s).length])) as Record<VocItemStatus, number>;
   const picked = q.status?.length ? rows.filter((r) => q.status!.includes(r.status)) : rows;
   const names = await memberNames(picked.map((r) => r.assigneeId));
-  const viewer = { id: ctx.membership.id, role: ctx.membership.role };
+  const viewer = viewerOf(ctx);
   return { items: picked.map((r) => toItem(r, names, viewer)).sort(sortItems), counts };
 }
 
@@ -160,7 +162,7 @@ async function eventsOf(itemId: string): Promise<VocItemEvent[]> {
 export async function getVocItem(ctx: MemberContext, id: string): Promise<VocItemDetail> {
   const scope = vocScope(ctx);
   const r = await visibleRow(scope, id);
-  return detail(r, { id: ctx.membership.id, role: ctx.membership.role });
+  return detail(r, viewerOf(ctx));
 }
 
 async function detail(r: ItemRow, viewer: Viewer | null): Promise<VocItemDetail> {
@@ -331,14 +333,10 @@ export async function syncItems(merchantId: string, monday: string, candidates: 
   return notifyList;
 }
 
-/** 收件人：管理员，加负责店铺和事项有交集的组长 */
+/** 收件人：管理员，加负责店铺和事项有交集、能看买家之声的人 */
 async function recipientsOf(merchantId: string, shopIds: string[]): Promise<string[]> {
-  const leads = await db()
-    .selectDistinct({ id: schema.membership.id })
-    .from(schema.membership)
-    .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, schema.membership.id))
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.role, "lead"), eq(schema.membership.status, "active"), shopIds.length ? inArray(schema.membershipShop.shopId, shopIds) : sql`false`));
-  return [...new Set([...(await admins(merchantId)), ...leads.map((l) => l.id)])];
+  const people = (await peopleWith(merchantId, "dashboard.view")).filter((p) => p.shopIds.some((id) => shopIds.includes(id)));
+  return [...(await admins(merchantId)), ...people.map((p) => p.id)];
 }
 
 /** 确认突增的通知：标题带交给谁、对接人和「待认领」，链接到事项 */
@@ -526,15 +524,15 @@ export async function topItems(scope: VocScope, monday: string, team: VocTeam | 
 
 type Patch = z.infer<typeof vocItemPatch>;
 
-/** 能指派的人：本商户启用的组长或管理员 */
+/** 能指派的人：本商户启用的、能看买家之声的成员 */
 async function assignable(merchantId: string, id: string): Promise<string | null> {
   const [m] = await db()
-    .select({ id: schema.membership.id, name: schema.user.name })
+    .select({ role: schema.membership.role, overrides: schema.membership.levelOverrides, name: schema.user.name })
     .from(schema.membership)
     .innerJoin(schema.user, eq(schema.user.id, schema.membership.userId))
-    .where(and(eq(schema.membership.id, id), eq(schema.membership.merchantId, merchantId), eq(schema.membership.status, "active"), inArray(schema.membership.role, ["admin", "lead"])))
+    .where(and(eq(schema.membership.id, id), eq(schema.membership.merchantId, merchantId), eq(schema.membership.status, "active")))
     .limit(1);
-  return m?.name ?? null;
+  return m && can(m.role, false, "dashboard.view", m.overrides) ? m.name : null;
 }
 
 const ALLOWED: Record<Patch["action"], VocItemStatus[]> = {
@@ -546,12 +544,12 @@ const ALLOWED: Record<Patch["action"], VocItemStatus[]> = {
   reopen: ["resolved", "reviewed", "dismissed"],
 };
 
-/** API-VOC-032：状态机见文件头；认领、重新打开组长和管理员都能做，其余要负责人或管理员 */
+/** API-VOC-032：状态机见文件头；认领、重新打开能看买家之声的人都能做，其余要负责人或管理员 */
 export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, now = new Date()): Promise<VocItemDetail> {
   const scope = vocScope(ctx);
   const r = await visibleRow(scope, id);
   const me = ctx.membership.id;
-  const isAdmin = ctx.membership.role === "admin";
+  const isAdmin = ctx.can("voc.manage");
   if (body.action !== "claim" && body.action !== "reopen" && !isAdmin && r.assigneeId !== me) throw forbidden("只有负责人或管理员能改这件事。", "voc_item_forbidden");
   if (!ALLOWED[body.action].includes(r.status)) throw conflict(`这件事现在是「${r.status}」，不能这样操作，请刷新后再看。`, undefined, "voc_item_state");
   const actor: Actor = ctx.actor;
@@ -566,7 +564,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
     case "assign": {
       if (!body.assigneeId) throw validation("请选要转给谁。", { assigneeId: "必填" });
       const name = await assignable(scope.merchantId, body.assigneeId);
-      if (!name) throw validation("只能转给本商户启用的组长或管理员。", { assigneeId: "不能转给这个人" });
+      if (!name) throw validation("只能转给本商户启用、能看买家之声的成员。", { assigneeId: "不能转给这个人" });
       Object.assign(set, { assigneeId: body.assigneeId, status: "doing" });
       event = { type: "assigned", text: `${ctx.user.name} 转给 ${name}` };
       if (body.assigneeId !== me) notifyTo = { id: body.assigneeId, text: `${ctx.user.name} 把「${r.title}」转给你` };
@@ -615,7 +613,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
     return u;
   });
   if (notifyTo) await notify({ merchantId: scope.merchantId, membershipIds: [notifyTo.id], event: "voc_item", title: notifyTo.text, link: href(r.id), dedupeKey: `voc_item:assign:${r.id}:${now.getTime()}` });
-  return detail(updated, { id: me, role: ctx.membership.role });
+  return detail(updated, viewerOf(ctx));
 }
 
 /** API-VOC-033 */
@@ -637,7 +635,7 @@ export async function addVocItemNote(ctx: MemberContext, id: string, body: z.inf
  */
 export async function createVocItem(ctx: MemberContext, body: z.infer<typeof vocItemCreate>, now = new Date()): Promise<{ item: VocItemDetail; created: boolean }> {
   const scope = vocScope(ctx);
-  const viewer = { id: ctx.membership.id, role: ctx.membership.role };
+  const viewer = viewerOf(ctx);
   const [open] = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), await sameKey(scope.merchantId, body.key), inArray(I.status, OPEN))).limit(1);
   if (open) {
     if (!visibleTo(scope, open.shopIds)) throw notFound("这件事不存在，或不在你负责的店铺范围里。");
@@ -741,7 +739,7 @@ export async function listTeamContacts(ctx: MemberContext): Promise<{ items: Voc
 
 export async function saveTeamContacts(ctx: MemberContext, body: { items: VocTeamContact[] }): Promise<{ items: VocTeamContact[] }> {
   vocScope(ctx);
-  if (ctx.membership.role !== "admin") throw forbidden("只有管理员能改团队对接人。", "voc_contact_forbidden");
+  if (!ctx.can("voc.manage")) throw forbidden("只有管理员能改团队对接人。", "voc_contact_forbidden");
   const T = schema.vocTeamContact;
   await db().transaction(async (tx) => {
     for (const it of body.items) {

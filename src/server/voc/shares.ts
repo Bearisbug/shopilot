@@ -21,6 +21,7 @@ import {
   type VocShareView,
   productsOf,
 } from "@/contracts/voc";
+import { can } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
@@ -176,7 +177,7 @@ async function shareRows(ctx: MemberContext) {
     .from(SH)
     .leftJoin(schema.membership, eq(schema.membership.id, SH.createdBy))
     .leftJoin(schema.user, eq(schema.user.id, schema.membership.userId))
-    .where(and(eq(SH.merchantId, ctx.merchant.id), ctx.membership.role === "admin" ? undefined : eq(SH.createdBy, ctx.membership.id)))
+    .where(and(eq(SH.merchantId, ctx.merchant.id), ctx.can("voc.manage") ? undefined : eq(SH.createdBy, ctx.membership.id)))
     .orderBy(desc(SH.createdAt), desc(SH.id));
 }
 
@@ -204,7 +205,7 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
     if (!topic) throw notFound("专题不存在或已删除。");
   } else {
     const [report] = await db().select({ shopIds: R.shopIds, createdBy: R.createdBy, spikeKey: R.spikeKey }).from(R).where(and(eq(R.id, body.reportId), eq(R.merchantId, scope.merchantId))).limit(1);
-    if (!report || !(ctx.membership.role === "admin" || report.createdBy === ctx.membership.id || withinShops(report.shopIds, scope.shopIds))) throw notFound("突增专题不存在或已删除。");
+    if (!report || !(ctx.can("voc.manage") || report.createdBy === ctx.membership.id || withinShops(report.shopIds, scope.shopIds))) throw notFound("突增专题不存在或已删除。");
     spikeKey = report.spikeKey;
   }
   const row = await db().transaction(async (tx) => {
@@ -243,7 +244,7 @@ export async function revokeVocShare(ctx: MemberContext, id: string): Promise<Vo
     .where(and(eq(SH.id, id), eq(SH.merchantId, ctx.merchant.id)))
     .limit(1);
   if (!row) throw notFound();
-  if (ctx.membership.role !== "admin" && row.share.createdBy !== ctx.membership.id) throw forbidden("只有管理员和建这个分享的人能停止分享。", "voc_share_not_owner");
+  if (!ctx.can("voc.manage") && row.share.createdBy !== ctx.membership.id) throw forbidden("只有管理员和建这个分享的人能停止分享。", "voc_share_not_owner");
   if (row.share.revokedAt) throw conflict("这个分享已经停止。", undefined, "voc_share_revoked");
   const updated = await db().transaction(async (tx) => {
     const [u] = await tx.update(SH).set({ revokedAt: new Date() }).where(eq(SH.id, id)).returning();
@@ -253,15 +254,15 @@ export async function revokeVocShare(ctx: MemberContext, id: string): Promise<Vo
   return toShare(updated, row.by);
 }
 
-/** 分享人现在的店铺范围：null = 全部店铺；分享人不在了、停用或不再是管理员、组长时返回 undefined */
+/** 分享人现在的店铺范围：null = 全部店铺；分享人不在了、停用或不再能看买家之声时返回 undefined */
 async function sharerShops(merchantId: string, membershipId: string | null): Promise<string[] | null | undefined> {
   if (!membershipId) return undefined;
   const [m] = await db()
-    .select({ role: schema.membership.role, status: schema.membership.status })
+    .select({ role: schema.membership.role, status: schema.membership.status, overrides: schema.membership.levelOverrides })
     .from(schema.membership)
     .where(and(eq(schema.membership.id, membershipId), eq(schema.membership.merchantId, merchantId)))
     .limit(1);
-  if (!m || m.status !== "active" || (m.role !== "admin" && m.role !== "lead")) return undefined;
+  if (!m || m.status !== "active" || !can(m.role, false, "dashboard.view", m.overrides)) return undefined;
   if (m.role === "admin") return null;
   const shops = await db().select({ shopId: schema.membershipShop.shopId }).from(schema.membershipShop).where(eq(schema.membershipShop.membershipId, membershipId));
   return shops.map((s) => s.shopId);

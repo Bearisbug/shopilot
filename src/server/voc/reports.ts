@@ -49,7 +49,7 @@ export function defaultAdvice(s: VocSpike, categoryName: string): string[] {
 }
 
 function canSee(ctx: MemberContext, row: Row): boolean {
-  return ctx.membership.role === "admin" || row.createdBy === ctx.membership.id || withinShops(row.shopIds, ctx.shopIds);
+  return ctx.can("voc.manage") || row.createdBy === ctx.membership.id || withinShops(row.shopIds, ctx.shopIds);
 }
 
 async function names(ids: Array<string | null>): Promise<Map<string, string>> {
@@ -78,7 +78,7 @@ function toReport(ctx: MemberContext, row: Row, by: string | null): VocSpikeRepo
     createdBy: by,
     createdAt: row.createdAt.toISOString(),
     finalizedAt: row.finalizedAt?.toISOString() ?? null,
-    canEdit: row.status === "draft" && (ctx.membership.role === "admin" || row.createdBy === ctx.membership.id),
+    canEdit: row.status === "draft" && (ctx.can("voc.manage") || row.createdBy === ctx.membership.id),
   };
 }
 
@@ -206,7 +206,7 @@ export async function createVocReport(ctx: MemberContext, body: VocReportBody, n
 export async function patchVocReport(ctx: MemberContext, id: string, body: VocReportPatch): Promise<VocSpikeReport> {
   vocScope(ctx);
   const row = await loadRow(ctx, id);
-  if (ctx.membership.role !== "admin" && row.createdBy !== ctx.membership.id) throw forbidden("只有管理员和生成这份专题分析的人能改。", "voc_report_not_owner");
+  if (!ctx.can("voc.manage") && row.createdBy !== ctx.membership.id) throw forbidden("只有管理员和生成这份专题分析的人能改。", "voc_report_not_owner");
   if (row.status === "final") throw conflict("这份专题分析已经定稿，不能再改。", undefined, "voc_report_final");
   const updated = await db().transaction(async (tx) => {
     const [u] = await tx

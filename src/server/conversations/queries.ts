@@ -308,7 +308,7 @@ export async function getConversation(ctx: MemberContext, id: string, before?: s
     .where(and(eq(schema.draft.conversationId, conv.id), eq(schema.draft.status, "generated")))
     .orderBy(desc(schema.draft.createdAt))
     .limit(1);
-  const seeShadow = ctx.membership.role !== "agent";
+  const seeShadow = ctx.can("wb.team");
   const shadow = seeShadow ? await db().select().from(schema.draft).where(and(eq(schema.draft.conversationId, conv.id), eq(schema.draft.status, "shadow"))).orderBy(asc(schema.draft.createdAt)) : null;
   const live = await liveDocuments(ctx.merchant.id, [...(draft ? [draft] : []), ...(shadow ?? [])]);
 
@@ -387,7 +387,7 @@ export async function getConversation(ctx: MemberContext, id: string, before?: s
       canTransfer: conv.handlingState === "human" && (conv.claimedBy === me || manager),
       canClose: open && (conv.claimedBy === me || manager),
       canChangeStage: open && !!seg && (conv.claimedBy === me || manager),
-      canIgnoreDraft: !!draft && (ctx.membership.role !== "agent" || conv.handlingState !== "human" || conv.claimedBy === me),
+      canIgnoreDraft: !!draft && (manager || conv.handlingState !== "human" || conv.claimedBy === me),
     },
   };
 }

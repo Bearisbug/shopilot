@@ -1,5 +1,6 @@
 // 权限改造前后用同一份基线对照：四种身份请求每个接口是「可」还是「拒」（403），以及各自看得到哪些店的会话、工单、订单。
-// access-baseline.txt 是改造前（员工、组长按角色判断时）录下的；改造后的差别只允许是考核目标收回给管理员。
+// 第一版是按角色判断权限时录下的。改成按人配置后重录，差别只有三处：考核目标收回给管理员、多了主负责人接口、
+// 缩小范围后自己手上没处理完的会话仍看得到。以后有别的差别，先确认是有意改的再更新。
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -7,7 +8,7 @@ import { remindUnclaimed } from "@/server/conversations/jobs";
 import { db, pool, schema } from "@/server/db/client";
 import { createTicket } from "@/server/tickets/engine";
 import { ticketScan } from "@/server/tickets/jobs";
-import { call, loadRoute, routeFiles, seedPerm, type Person, type PermSeed } from "./perm-test-seed";
+import { call, loadRoute, migrateMembers, routeFiles, seedPerm, type Person, type PermSeed } from "./perm-test-seed";
 
 vi.mock("@/server/auth/auth", async () => (await import("./perm-test-seed")).fakeAuth);
 vi.mock("@/server/jobs/boss", async (o) => ({ ...(await o<object>()), enqueue: vi.fn(async () => null) }));
@@ -27,6 +28,7 @@ describe.skipIf(!process.env.DATABASE_URL)("权限基线", () => {
     const lead = await s.addMember("组长", "lead", ["my1", "th"]);
     const agent = await s.addMember("员工", "agent", ["my1", "th"]);
     people = { 所有者: s.owner, 管理员: await s.addMember("管理员", "admin"), 组长: lead, 员工: agent };
+    await migrateMembers(s.merchantId);
     for (const shop of ["my1", "my2", "th", "vn"] as const) {
       await s.addConversation(shop, "bot");
       await s.addConversation(shop, "awaiting_human");
@@ -84,6 +86,7 @@ describe.skipIf(!process.env.DATABASE_URL)("权限基线", () => {
       const first = await r.addMember("先来的组长", "lead", ["my1", "my2", "th"]);
       const second = await r.addMember("后来的组长", "lead", ["my1", "my2"]);
       const agent = await r.addMember("员工", "agent", ["my1", "my2", "th"]);
+      await migrateMembers(r.merchantId);
       const nameOf = new Map([[r.owner, "所有者"], [admin, "管理员"], [first, "先来的组长"], [second, "后来的组长"], [agent, "员工"]].map(([p, n]) => [(p as Person).membershipId, n as string]));
       const old = new Date(Date.now() - 5 * 3600_000);
       const lines: string[] = [];

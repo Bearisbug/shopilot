@@ -33,6 +33,7 @@ import { audit } from "../core/audit";
 import { db, schema } from "../db/client";
 import { notAllowed, notFound, validation } from "../http/problem";
 import { DEFAULT_HANDOFF_KEYWORDS, DEFAULT_SCHEDULE, DEFAULT_TICKET_TYPES } from "../merchants/defaults";
+import { visibleShops } from "../orders/scope";
 import { setTikTokAcceptChat } from "../shops/agent-settings";
 
 /** 只读接入的店发不到平台：auto 会让 AI 直接发送，不开放；assist 的草稿可以试发（发送显示失败） */
@@ -75,13 +76,13 @@ async function deniedByRule(ctx: MemberContext, apiId: string, reason: string, d
 
 // ---------- API-RCP-001 ----------
 
-async function receptionShops(merchantId: string) {
+async function receptionShops(ctx: MemberContext) {
   return db()
     .select({ id: schema.shop.id, name: schema.shop.name, platform: schema.shop.platform, market: schema.shop.market, modeInHours: sr.modeInHours, modeOffHours: sr.modeOffHours, readNonText: sr.readNonText, readOnly: schema.platformApp.readOnly })
     .from(schema.shop)
     .leftJoin(sr, eq(sr.shopId, schema.shop.id))
     .innerJoin(schema.platformApp, eq(schema.platformApp.id, schema.shop.platformAppId))
-    .where(and(eq(schema.shop.merchantId, merchantId), ne(schema.shop.status, "disconnected")))
+    .where(and(visibleShops(ctx), ne(schema.shop.status, "disconnected")))
     .orderBy(schema.shop.platform, schema.shop.name);
 }
 
@@ -90,15 +91,16 @@ function stageState(row: { text: string; versions: Array<{ savedAt: string; text
   return { text: custom ? row.text : DEFAULT_PROMPTS[stage], isDefault: !custom, versions: row?.versions ?? [] };
 }
 
-export async function getReception(ctx: MemberContext): Promise<ReceptionSettings> {
+/** 工作时间、转人工、提示词是全商户的，只给能管理接待设置的人；其他人只拿到负责店铺的接待模式 */
+export async function getReception(ctx: MemberContext): Promise<ReceptionSettings | Pick<ReceptionSettings, "shops">> {
   const merchantId = ctx.merchant.id;
   const [shops, [settings], templates] = await Promise.all([
-    receptionShops(merchantId),
+    receptionShops(ctx),
     db().select().from(rs).where(eq(rs.merchantId, merchantId)),
     db().select().from(pt).where(eq(pt.merchantId, merchantId)),
   ]);
   const byStage = new Map(templates.map((t) => [t.stage, t]));
-  return {
+  const modes = {
     shops: shops.map((s) => ({
       shopId: s.id,
       name: s.name,
@@ -111,6 +113,10 @@ export async function getReception(ctx: MemberContext): Promise<ReceptionSetting
       ...(s.platform === "shopee" ? { autoBlockedReason: SHOPEE_AUTO_BLOCKED } : {}),
       ...(s.readOnly ? { readOnly: true, autoBlockedReason: READ_ONLY_MODE_REASON } : {}),
     })),
+  };
+  if (!ctx.can("reception.manage")) return modes;
+  return {
+    ...modes,
     hours: { timezone: ctx.merchant.timezone, schedule: settings?.schedule ?? DEFAULT_SCHEDULE, holidays: settings?.holidays ?? [] },
     handoff: {
       keywords: settings?.handoffKeywords ?? DEFAULT_HANDOFF_KEYWORDS,
@@ -139,9 +145,9 @@ export async function saveModes(ctx: MemberContext, body: ModesBody): Promise<Mo
     .from(schema.shop)
     .leftJoin(sr, eq(sr.shopId, schema.shop.id))
     .innerJoin(schema.platformApp, eq(schema.platformApp.id, schema.shop.platformAppId))
-    .where(and(eq(schema.shop.merchantId, ctx.merchant.id), inArray(schema.shop.id, ids), ne(schema.shop.status, "disconnected")));
+    .where(and(visibleShops(ctx), inArray(schema.shop.id, ids), ne(schema.shop.status, "disconnected")));
   const byId = new Map(current.map((s) => [s.id, s]));
-  if (byId.size !== ids.length) throw notFound("有店铺不存在或已断开，刷新页面后重试。");
+  if (byId.size !== ids.length) throw notFound("有店铺不存在、已断开或不在你的负责范围内，刷新页面后重试。");
   for (const s of body.shops) {
     const shop = byId.get(s.shopId)!;
     if (shop.readOnly && [s.modeInHours, s.modeOffHours].some((m) => m === "auto")) {

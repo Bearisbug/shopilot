@@ -1,4 +1,4 @@
-// 考核目标线（DESIGN API-DASH-009、§9.8 ENT-AssessmentTarget、REQ-DASH-006）：两平台四项、全商户一套，组长与管理员都能改，最后保存生效；
+// 考核目标线（DESIGN API-DASH-009、§9.8 ENT-AssessmentTarget、REQ-DASH-006）：两平台四项、全商户一套，只有管理员能改，最后保存生效；
 // 每项变化写审计，审计即埋点 EVT:assessment_target_updated（ADR-012，属性 platform、metric、before、after）。
 import { and, eq, ne } from "drizzle-orm";
 import { ASSESSMENT_METRIC_LABEL, ASSESSMENT_METRICS, ASSESSMENT_PLATFORMS, type AssessmentMetric, type AssessmentTarget, type AssessmentTargetsBody, type AssessmentTargetsResponse } from "@/contracts/today";

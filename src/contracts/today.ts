@@ -200,9 +200,9 @@ export type TodayResponse = {
   /** 只给员工 */
   pendingQueue: TodayQueueItem[] | null;
   assessmentProgress: AssessmentProgress[] | null;
-  /** 只给组长与管理员（页面上打开考核目标线设置） */
+  /** 考核目标线，看整体数据的人对照用；只有管理员能改 */
   assessmentTargets: AssessmentTarget[] | null;
-  /** 买家之声这周的变化（只给组长与管理员；没算出来时为 null，页面不显示这一块） */
+  /** 买家之声这周的变化（只给能看买家之声的人；没算出来时为 null，页面不显示这一块） */
   voc?: TodayVoc | null;
 };
 

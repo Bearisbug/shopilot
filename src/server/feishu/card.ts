@@ -1,20 +1,11 @@
 // 飞书卡片构造（卡片 JSON 2.0）：待认领卡橙色、待认领超时卡红色、测试卡蓝色。只放有值的字段，标签全中文；
 // 买家、客服写的内容一律转义，不让其中的 * ~ < > 等字符被当成 markdown。
+import { MARKET_NAME } from "@/lib/scope";
 import type { FeishuCard } from "./client";
 
 export type CardKind = "unclaimed" | "overdue";
 
 export const PLATFORM_LABEL: Record<string, string> = { shopee: "Shopee", tiktok: "TikTok Shop" };
-export const MARKET_LABEL: Record<string, string> = {
-  MY: "马来西亚",
-  TH: "泰国",
-  VN: "越南",
-  PH: "菲律宾",
-  SG: "新加坡",
-  ID: "印度尼西亚",
-  TW: "中国台湾",
-  BR: "巴西",
-};
 
 /** 转人工原因的中文；不是转人工（店铺未开 AI、影子模式直接进待认领）不显示 */
 const HANDOFF_TEXT: Record<string, string> = {
@@ -84,7 +75,7 @@ export function truncate(s: string, max: number): string {
 
 export function platformText(platform: string, market: string): string {
   const p = PLATFORM_LABEL[platform] ?? "";
-  const m = MARKET_LABEL[market] ?? "";
+  const m = market === "OTHER" ? "" : (MARKET_NAME[market] ?? "");
   return [p, m].filter(Boolean).join(" · ");
 }
 

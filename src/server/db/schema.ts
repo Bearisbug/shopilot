@@ -20,6 +20,8 @@ import {
   vector,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
+import type { LevelOverrides } from "../../lib/permissions";
+import type { Cell } from "../../lib/scope";
 import type { AgentRunStep } from "../../contracts/agent";
 import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
 import type { IssueFacets } from "../../contracts/issues";
@@ -144,6 +146,10 @@ export const membership = pgTable(
     userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     role: text("role", { enum: ["admin", "lead", "agent"] }).notNull(),
     status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
+    /** 和角色默认不同的模块档位；空 = 全按角色默认 */
+    levelOverrides: jsonb("level_overrides").$type<LevelOverrides | null>(),
+    /** 按档位分权限之前就是组长：知识库默认是「能改共用内容」，界面不标成调整过 */
+    legacyLead: boolean("legacy_lead").notNull().default(false),
     preferences: jsonb("preferences").$type<{ desktopNotify: boolean; sound: boolean }>().notNull().default({ desktopNotify: false, sound: true }),
     disabledAt: ts("disabled_at"),
     lastSeenAt: ts("last_seen_at"),
@@ -185,6 +191,30 @@ export const memberGuide = pgTable("member_guide", {
   updatedAt: updatedAt(),
 });
 
+/** 负责范围勾选的格子（国家 × 平台）：新接的店符合格子就自动加进 membership_shop。实际负责哪些店只看 membership_shop */
+export const membershipScope = pgTable(
+  "membership_scope",
+  {
+    membershipId: uuid("membership_id").notNull().references(() => membership.id, { onDelete: "cascade" }),
+    market: text("market").notNull(),
+    platform: text("platform", { enum: ["shopee", "tiktok"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.membershipId, t.market, t.platform] })],
+);
+
+/** 每个国家 × 平台的主负责人：没指定负责人、需升级、原负责人被停用的工单给他；没有行时给所有者 */
+export const marketHead = pgTable(
+  "market_head",
+  {
+    merchantId: merchantRef(),
+    market: text("market").notNull(),
+    platform: text("platform", { enum: ["shopee", "tiktok"] }).notNull(),
+    membershipId: uuid("membership_id").notNull().references(() => membership.id, { onDelete: "cascade" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.market, t.platform] })],
+);
+
 export const invitation = pgTable(
   "invitation",
   {
@@ -193,6 +223,9 @@ export const invitation = pgTable(
     email: text("email").notNull(),
     role: text("role", { enum: ["admin", "lead", "agent"] }).notNull(),
     shopIds: jsonb("shop_ids").$type<string[]>().notNull().default([]),
+    /** 勾选的格子，写成「MY:shopee」 */
+    cells: jsonb("cells").$type<Cell[]>().notNull().default([]),
+    levelOverrides: jsonb("level_overrides").$type<LevelOverrides | null>(),
     tokenHash: text("token_hash").notNull().unique(),
     status: text("status", { enum: ["pending", "accepted", "revoked", "expired"] }).notNull().default("pending"),
     expiresAt: ts("expires_at").notNull(),

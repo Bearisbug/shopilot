@@ -3,7 +3,7 @@
 import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { GUIDE_SHOP_TASKS, GUIDE_TASKS, type GuideBody, type GuideState, type GuideTaskId, type GuideTaskStatus, type GuideView } from "@/contracts/guide";
-import type { Role } from "@/lib/permissions";
+import type { Permission, Role } from "@/lib/permissions";
 import type { MemberContext } from "../auth/context";
 import { db, schema } from "../db/client";
 import { Problem } from "../http/problem";
@@ -136,6 +136,10 @@ async function save(ctx: MemberContext, patch: Patch) {
     .onConflictDoUpdate({ target: G.membershipId, set: { ...patch, updatedAt: now } });
 }
 
+/** 这几项要有对应权限才做得了；管理员把这项权限收走后，清单里不再列 */
+const TASK_PERM: Partial<Record<GuideTaskId, Permission>> = { quality: "data.own", lead_assign: "wb.team", lead_review: "knowledge.manage", lead_quality: "dashboard.view", lead_dashboard: "dashboard.view" };
+const tasksOf = (ctx: MemberContext): GuideTaskId[] => GUIDE_TASKS[ctx.membership.role].filter((id: GuideTaskId) => !TASK_PERM[id] || ctx.can(TASK_PERM[id]));
+
 /** 显示状态与完成时间存在各角色自己的列里 */
 const VIEW_COL = { agent: "view", lead: "leadView", admin: "adminView" } as const satisfies Record<Role, keyof Row>;
 const COMPLETED_COL = { agent: "completedAt", lead: "leadCompletedAt", admin: "adminCompletedAt" } as const satisfies Record<Role, keyof Row>;
@@ -147,7 +151,7 @@ async function state(ctx: MemberContext, row: Row | undefined): Promise<GuideSta
   const skipped = new Set(row?.skipped ?? []);
   const noShops = ctx.shopIds !== null && ctx.shopIds.length === 0;
   const done = role === "agent" ? await agentDone(ctx, toured) : role === "lead" ? await leadDone(ctx, toured) : await adminDone(ctx);
-  const tasks = GUIDE_TASKS[role].map((id: GuideTaskId) => {
+  const tasks = tasksOf(ctx).map((id) => {
     const status: GuideTaskStatus = done[id] ? "done" : noShops && GUIDE_SHOP_TASKS.includes(id) ? "blocked" : skipped.has(id) ? "skipped" : "todo";
     return { id, status };
   });
@@ -170,7 +174,7 @@ export async function updateGuide(ctx: MemberContext, body: GuideBody): Promise<
   const row = await load(ctx);
   const id = "skip" in body ? body.skip : "toured" in body ? body.toured : null;
   // 页面还开着时被改了角色，旧清单上的操作会带来别的角色的项
-  if (id && !(GUIDE_TASKS[role] as readonly GuideTaskId[]).includes(id)) throw new Problem("not-allowed", { detail: "这一项不在你当前角色的新手指南里，请刷新页面。" });
+  if (id && !tasksOf(ctx).includes(id)) throw new Problem("not-allowed", { detail: "这一项不在你当前角色的新手指南里，请刷新页面。" });
   if ("view" in body) await save(ctx, viewPatch(role, body.view));
   else if ("skip" in body) {
     const cur = await state(ctx, row);

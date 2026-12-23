@@ -1,0 +1,276 @@
+全部最低档时能写的
+POST assistant/attachments
+DELETE assistant/attachments/[id]
+POST assistant/chat
+DELETE assistant/chats
+DELETE assistant/chats/[id]
+POST assistant/messages/[id]/feedback
+POST assistant/messages/[id]/stop
+POST conversations/[id]/assign
+POST conversations/[id]/claim
+POST conversations/[id]/close
+POST conversations/[id]/drafts/[draftId]/ignore
+POST conversations/[id]/learning
+POST conversations/[id]/messages
+POST conversations/[id]/messages/[messageId]/retry
+PATCH conversations/[id]/segment
+POST conversations/[id]/translations
+POST conversations/[id]/unclaim
+POST files
+POST knowledge/learning/[id]/close
+POST knowledge/learning/[id]/escalate
+POST knowledge/learning/[id]/publish
+POST knowledge/learning/[id]/retest
+PUT knowledge/qa/[id]/variants/[lang]
+POST knowledge/qa/[id]/variants/compare
+PATCH me/guide
+PUT me/preferences
+POST me/sessions/revoke
+POST merchant/deletion/cancel
+POST notifications/read
+POST quick-replies
+PATCH quick-replies/[id]
+DELETE quick-replies/[id]
+POST quick-replies/[id]/use
+POST tickets
+POST tickets/[id]/feishu
+POST tickets/[id]/notes
+POST tickets/[id]/status
+POST translate
+
+工作台：只处理自己的会话 → 看全部并改派
+
+订单与开票：只能查 → 能处理
+POST after-sales/[id]/cancellation-decision
+GET after-sales/[id]/reject-reasons
+POST after-sales/[id]/return-decision
+POST invoices
+POST invoices/[id]/resend-email
+POST invoices/extract
+GET invoices/preview
+POST orders/[id]/cancel
+POST orders/sync
+
+工单：只看自己的 → 管全部工单
+POST tickets/[id]/assign
+PATCH tickets/[id]/due
+POST tickets/[id]/void
+
+今日看板：只看本人 → 看负责店铺
+
+数据：不能看 → 只看本人
+GET quality/hits/[id]
+POST quality/hits/[id]/dispute
+GET quality/judgements
+GET quality/mine
+GET quality/samples/[id]
+POST quality/samples/[id]/read
+PUT quality/samples/[id]/review
+
+数据：只看本人 → 看负责店铺
+GET dashboard
+GET dashboard/draft-reviews
+GET dashboard/issues
+GET issue-categories
+GET products
+GET quality/ai-issues
+POST quality/ai-issues/[id]/resolve
+GET quality/hits
+POST quality/hits/[id]/coach
+POST quality/hits/[id]/report
+GET quality/overview
+GET quality/samples
+POST quality/samples/[id]/fact-check
+GET voc
+GET voc/annotations
+POST voc/annotations
+DELETE voc/annotations/[id]
+POST voc/ask
+GET voc/ask/[id]
+POST voc/ask/[id]/feedback
+POST voc/ask/[id]/rerun
+GET voc/ask/history
+GET voc/brief
+POST voc/brief/regenerate
+GET voc/clusters
+GET voc/facets
+GET voc/impact
+GET voc/issues
+GET voc/issues/detail
+GET voc/items
+POST voc/items
+GET voc/items/[id]
+PATCH voc/items/[id]
+POST voc/items/[id]/notes
+GET voc/monthly
+GET voc/monthly/[month]
+GET voc/pages/[page]
+GET voc/pages/diagnosis
+GET voc/pages/week
+GET voc/reports
+POST voc/reports
+GET voc/reports/[id]
+PATCH voc/reports/[id]
+PUT voc/says/[scene]
+POST voc/says/[scene]/confirm
+POST voc/says/[scene]/draft
+GET voc/segments
+GET voc/segments/[id]
+PUT voc/segments/[id]/correction
+DELETE voc/segments/[id]/correction
+GET voc/shares
+POST voc/shares
+POST voc/shares/[id]/revoke
+GET voc/subcategories
+GET voc/team-contacts
+PUT voc/team-contacts
+PUT voc/teams
+GET voc/topics
+POST voc/topics
+GET voc/topics/[id]
+POST voc/topics/[id]/stop
+
+接待设置：不能看 → 只能看
+GET reception
+
+接待设置：只能看 → 能改接待模式
+PUT reception/modes
+
+知识库：只能提建议 → 管本国内容
+GET knowledge/agent-status
+GET knowledge/cards
+POST knowledge/cards
+GET knowledge/cards/[id]
+PATCH knowledge/cards/[id]
+DELETE knowledge/cards/[id]
+POST knowledge/cards/[id]/archive
+POST knowledge/cards/[id]/restore
+POST knowledge/cards/[id]/rollback
+POST knowledge/cards/[id]/sample-seen
+POST knowledge/cards/[id]/seen
+GET knowledge/categories
+POST knowledge/categories
+PATCH knowledge/categories/[id]
+DELETE knowledge/categories/[id]
+GET knowledge/documents
+POST knowledge/documents
+GET knowledge/documents/[id]
+PATCH knowledge/documents/[id]
+DELETE knowledge/documents/[id]
+GET knowledge/documents/[id]/chunks
+POST knowledge/documents/[id]/qa-extract
+POST knowledge/documents/[id]/reparse
+POST knowledge/learning/[id]/reanalyze
+GET knowledge/qa
+POST knowledge/qa
+GET knowledge/qa/[id]
+PATCH knowledge/qa/[id]
+DELETE knowledge/qa/[id]
+POST knowledge/qa/[id]/approve
+POST knowledge/qa/[id]/archive
+POST knowledge/qa/[id]/reject
+POST knowledge/qa/[id]/restore
+POST knowledge/qa/[id]/variants/[lang]/review
+POST knowledge/test
+GET products
+GET products/unmapped
+
+知识库：管本国内容 → 能改共用内容
+
+产品清单：不能看 → 只能看
+GET products
+GET products/[id]
+GET products/bundles
+GET products/library
+
+产品清单：只能看 → 能改
+PATCH products/[id]
+DELETE products/[id]
+PUT products/bundles
+POST products/import
+POST products/listings/sync
+GET products/sku-bindings
+PUT products/sku-bindings
+
+店铺与连接：不能看 → 看状态并续期
+GET shops
+GET shops/[id]
+POST shops/diagnose
+
+用量与套餐：不能看 → 能看用量
+GET billing
+
+全部最高档仍不能调的（只归管理员、所有者）
+GET assessment-targets
+PUT assessment-targets
+POST assist-requests
+GET audit-logs
+PUT billing/alerts
+PUT billing/invoice-info
+PUT billing/overage
+PUT billing/payment
+POST billing/plan
+GET billing/plans
+POST billing/sales-leads
+POST billing/topups
+POST connect/[platform]/complete
+GET connect/[platform]/probe
+GET connect/drafts/[platform]
+PUT connect/drafts/[platform]
+GET data-policy
+PUT data-policy
+POST data/erasures
+GET data/exports
+POST data/exports
+POST feature-catalog
+PATCH feature-catalog/[id]
+DELETE feature-catalog/[id]
+GET feishu
+PUT feishu
+PATCH feishu
+DELETE feishu
+GET feishu/chats
+POST feishu/targets
+DELETE feishu/targets/[id]
+POST feishu/targets/[id]/test
+POST invitations
+POST invitations/[id]/resend
+POST invitations/[id]/revoke
+GET invoice-profile
+PUT invoice-profile
+POST invoice-profile/logo
+DELETE invoice-profile/logo
+PUT invoice-profile/shops/[shopId]
+DELETE invoice-profile/shops/[shopId]
+POST issue-categories
+PATCH issue-categories/[id]
+DELETE issue-categories/[id]
+POST issue-categories/[id]/subcategories
+PATCH issue-subcategories/[id]
+DELETE issue-subcategories/[id]
+POST knowledge/agent-autoapply/resume
+GET login-events
+PUT market-heads
+GET members
+PATCH members/[id]
+POST members/[id]/disable
+POST members/[id]/enable
+POST members/[id]/reset-password
+GET merchant
+PUT merchant
+POST merchant/deletion
+POST merchant/ownership-transfers
+GET notification-rules
+PUT notification-rules
+PUT platform-apps/[platform]
+POST platform-apps/[platform]/auth-url
+POST platform-apps/[platform]/rotate
+PUT reception/hours
+PUT reception/prompts
+POST reception/prompts/[stage]/reset
+GET reception/ticket-types
+PUT reception/ticket-types
+GET security-policy
+PUT security-policy
+POST shops/[id]/cancel-auth-url
+POST shops/[id]/disconnect

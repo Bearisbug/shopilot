@@ -2,8 +2,8 @@ GET after-sales/[id] 所有者可 管理员可 组长可 员工可
 POST after-sales/[id]/cancellation-decision 所有者可 管理员可 组长可 员工可
 GET after-sales/[id]/reject-reasons 所有者可 管理员可 组长可 员工可
 POST after-sales/[id]/return-decision 所有者可 管理员可 组长可 员工可
-GET assessment-targets 所有者可 管理员可 组长可 员工拒
-PUT assessment-targets 所有者可 管理员可 组长可 员工拒
+GET assessment-targets 所有者可 管理员可 组长拒 员工拒
+PUT assessment-targets 所有者可 管理员可 组长拒 员工拒
 POST assist-requests 所有者可 管理员可 组长拒 员工拒
 POST assistant/attachments 所有者可 管理员可 组长可 员工可
 GET assistant/attachments/[id] 所有者可 管理员可 组长可 员工可
@@ -135,6 +135,7 @@ POST knowledge/qa/[id]/variants/[lang]/review 所有者可 管理员可 组长�
 POST knowledge/qa/[id]/variants/compare 所有者可 管理员可 组长可 员工可
 POST knowledge/test 所有者可 管理员可 组长可 员工拒
 GET login-events 所有者可 管理员可 组长拒 员工拒
+PUT market-heads 所有者可 管理员可 组长拒 员工拒
 GET me 所有者可 管理员可 组长可 员工可
 GET me/guide 所有者可 管理员可 组长可 员工可
 PATCH me/guide 所有者可 管理员可 组长可 员工可
@@ -297,7 +298,7 @@ POST voc/topics/[id]/stop 所有者可 管理员可 组长可 员工拒
 组长 店铺：my1,th
 组长 会话 queue（2）：my1:awaiting_human,th:awaiting_human
 组长 会话 ai（2）：my1:bot,th:bot
-组长 会话 mine（2）：my1:human,th:human
+组长 会话 mine（4）：my1:human,my2:human,th:human,vn:human
 组长 会话 team（4）：my1:human,my1:human,th:human,th:human
 组长 会话 done（4）：my1:closed,my1:closed,th:closed,th:closed
 组长 工单：my1:assigned,my1:none,th:assigned,th:none

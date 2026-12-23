@@ -1,5 +1,6 @@
 // 店铺与连接（REQ-SHOP-006 至 REQ-SHOP-011）：列表、详情、检查连接、更新应用密钥、断开、撤销授权链接、远程协助。
-// 对应 API-SHOP-008…014；只对管理员开放（shops.manage），全部查询带 merchant_id。
+// 对应 API-SHOP-008…014；接入、密钥、断开只对管理员开放（shops.manage）；看状态、检查、续期可以分给成员（shops.view），
+// 只限负责店铺，不返回应用凭证与推送地址。全部查询带 merchant_id。
 import { TZDate } from "@date-fns/tz";
 import { startOfDay } from "date-fns";
 import { and, count, desc, eq, gte, inArray, ne } from "drizzle-orm";
@@ -20,12 +21,14 @@ import {
   tiktokRotateBody,
 } from "@/contracts/shops";
 import type { MemberContext } from "@/server/auth/context";
+import { shopScopedConversations } from "@/server/conversations/scope";
 import { audit } from "@/server/core/audit";
 import { decrypt, encrypt } from "@/server/core/crypto";
 import { db, schema } from "@/server/db/client";
 import { env } from "@/server/env";
 import { json } from "@/server/http/route";
 import { notAllowed, notFound, Problem } from "@/server/http/problem";
+import { visibleShops } from "@/server/orders/scope";
 import { isOwnWebhook, isReadOnlyShop, ShopUnavailableError, shopeeApp, webhookUrl, withShop, type AppRow, type ShopClient } from "@/server/platforms/clients";
 import { SHOPEE_PUSH_CODES, shopeeAuthedShops, shopeeAuthUrl, shopeeConversations, shopeeGetPushConfig, shopeeOrderSns, shopeeShopInfo } from "@/server/platforms/shopee";
 import { TIKTOK_WEBHOOK_EVENTS, tiktokAuthorizedShops, tiktokConversations, tiktokEndSession, tiktokRefresh, tiktokSearchOrders, tiktokWebhooks } from "@/server/platforms/tiktok";
@@ -45,7 +48,7 @@ async function deny(ctx: MemberContext, apiId: string, reason: string, detail: s
 
 async function ownShop(ctx: MemberContext, id: string): Promise<ShopDb> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound("店铺不存在或已删除。");
-  const [s] = await db().select().from(schema.shop).where(and(eq(schema.shop.id, id), eq(schema.shop.merchantId, ctx.merchant.id))).limit(1);
+  const [s] = await db().select().from(schema.shop).where(and(eq(schema.shop.id, id), visibleShops(ctx))).limit(1);
   if (!s) throw notFound("店铺不存在或已删除。");
   return s;
 }
@@ -85,12 +88,12 @@ export function issuesOf(s: ShopDb, metric: ShopRow["metrics"], app: AppFlags): 
 const metricsOf = (s: ShopDb, period: ShopPeriod): ShopRow["metrics"] => ((s.metrics as StoredMetrics | null) ?? {})[period] ?? null;
 
 /** 需处理的店数：与 /shops 的「需处理」同一判定（未断开且 issuesOf 非空），侧栏徽标（API-NAV-001）复用 */
-export async function countShopsNeedingAttention(merchantId: string, period: ShopPeriod = "7d"): Promise<number> {
+export async function countShopsNeedingAttention(ctx: MemberContext, period: ShopPeriod = "7d"): Promise<number> {
   const rows = await db()
     .select({ shop: schema.shop, readOnly: schema.platformApp.readOnly, callbackState: schema.platformApp.callbackState })
     .from(schema.shop)
     .innerJoin(schema.platformApp, eq(schema.platformApp.id, schema.shop.platformAppId))
-    .where(and(eq(schema.shop.merchantId, merchantId), ne(schema.shop.status, "disconnected")));
+    .where(and(visibleShops(ctx), ne(schema.shop.status, "disconnected")));
   return rows.filter((r) => issuesOf(r.shop, metricsOf(r.shop, period), r).length > 0).length;
 }
 
@@ -115,20 +118,20 @@ function toRow(s: ShopDb, modes: { in: string | null; off: string | null }, peri
   };
 }
 
-async function shopsWithModes(merchantId: string) {
+async function shopsWithModes(ctx: MemberContext) {
   return db()
     .select({ shop: schema.shop, modeIn: schema.shopReception.modeInHours, modeOff: schema.shopReception.modeOffHours, readOnly: schema.platformApp.readOnly, callbackState: schema.platformApp.callbackState })
     .from(schema.shop)
     .innerJoin(schema.platformApp, eq(schema.platformApp.id, schema.shop.platformAppId))
     .leftJoin(schema.shopReception, eq(schema.shopReception.shopId, schema.shop.id))
-    .where(eq(schema.shop.merchantId, merchantId))
+    .where(visibleShops(ctx))
     .orderBy(schema.shop.platform, schema.shop.market, schema.shop.name);
 }
 
 // ---------- API-SHOP-008 ----------
 
 export async function listShops(ctx: MemberContext, q: { platform: "all" | Platform; status: "all" | "attention" | "ok"; period: ShopPeriod }): Promise<ShopsResponse> {
-  const rows = await shopsWithModes(ctx.merchant.id);
+  const rows = await shopsWithModes(ctx);
   const all = rows.map((r) => ({ db: r.shop, row: toRow(r.shop, { in: r.modeIn, off: r.modeOff }, q.period, r) }));
   const active = all.filter((x) => x.db.status !== "disconnected");
 
@@ -141,7 +144,7 @@ export async function listShops(ctx: MemberContext, q: { platform: "all" | Platf
     })
     .map((x) => x.row);
 
-  const apps = await db().select().from(schema.platformApp).where(eq(schema.platformApp.merchantId, ctx.merchant.id));
+  const apps = ctx.can("shops.manage") ? await db().select().from(schema.platformApp).where(eq(schema.platformApp.merchantId, ctx.merchant.id)) : [];
   const appCards: PlatformAppCard[] = apps.map((a) => {
     const own = active.filter((x) => x.db.platformAppId === a.id);
     const expiries = own.map((x) => x.db.authExpiresAt?.getTime()).filter((t): t is number => typeof t === "number");
@@ -163,7 +166,8 @@ export async function listShops(ctx: MemberContext, q: { platform: "all" | Platf
   const [today] = await db()
     .select({ n: count() })
     .from(schema.segment)
-    .where(and(eq(schema.segment.merchantId, ctx.merchant.id), gte(schema.segment.startedAt, new Date(dayStart.getTime())), eq(schema.segment.backfilled, false)));
+    .innerJoin(schema.conversation, eq(schema.conversation.id, schema.segment.conversationId))
+    .where(and(shopScopedConversations(ctx), gte(schema.segment.startedAt, new Date(dayStart.getTime())), eq(schema.segment.backfilled, false)));
   const latest = active.filter((x) => x.db.lastInboundAt).sort((a, b) => b.db.lastInboundAt!.getTime() - a.db.lastInboundAt!.getTime())[0];
   const rated = active.filter((x) => x.row.status === "connected" && typeof x.row.metrics?.responseRate === "number");
   const lowest = rated.sort((a, b) => a.row.metrics!.responseRate! - b.row.metrics!.responseRate!)[0];
@@ -173,7 +177,7 @@ export async function listShops(ctx: MemberContext, q: { platform: "all" | Platf
     .select({ id: schema.shopEvent.id, shopId: schema.shopEvent.shopId, shopName: schema.shop.name, kind: schema.shopEvent.kind, text: schema.shopEvent.text, createdAt: schema.shopEvent.createdAt })
     .from(schema.shopEvent)
     .innerJoin(schema.shop, eq(schema.shop.id, schema.shopEvent.shopId))
-    .where(and(eq(schema.shopEvent.merchantId, ctx.merchant.id), gte(schema.shopEvent.createdAt, new Date(Date.now() - 7 * DAY))))
+    .where(and(visibleShops(ctx), gte(schema.shopEvent.createdAt, new Date(Date.now() - 7 * DAY))))
     .orderBy(desc(schema.shopEvent.createdAt))
     .limit(10);
 
@@ -211,7 +215,7 @@ export async function shopDetail(ctx: MemberContext, id: string, period: ShopPer
   const c = s.capabilities;
   return {
     ...toRow(s, { in: rec?.modeInHours ?? null, off: rec?.modeOffHours ?? null }, period, { readOnly: Boolean(app?.readOnly), callbackState: app?.callbackState ?? "unset" }),
-    appKey: app?.appKey ?? "",
+    appKey: ctx.can("shops.manage") ? (app?.appKey ?? "") : null,
     externalShopId: s.externalShopId,
     mainAccountId: s.mainAccountId,
     connectedAt: s.connectedAt?.toISOString() ?? null,
@@ -243,10 +247,10 @@ function failText(e: unknown): string {
 }
 
 export async function diagnose(ctx: MemberContext, shopIds?: string[]): Promise<DiagnoseResult> {
-  const conds = [eq(schema.shop.merchantId, ctx.merchant.id), ne(schema.shop.status, "disconnected")];
+  const conds = [visibleShops(ctx), ne(schema.shop.status, "disconnected")];
   if (shopIds?.length) conds.push(inArray(schema.shop.id, shopIds));
   const shops = await db().select().from(schema.shop).where(and(...conds)).orderBy(schema.shop.platform, schema.shop.market, schema.shop.name);
-  if (shopIds?.length && shops.length !== new Set(shopIds).size) throw notFound("有店铺不存在、已断开或不属于当前商户。");
+  if (shopIds?.length && shops.length !== new Set(shopIds).size) throw notFound("有店铺不存在、已断开或不在你的负责范围内。");
 
   const apps = shops.length ? await db().select().from(schema.platformApp).where(inArray(schema.platformApp.id, [...new Set(shops.map((s) => s.platformAppId))])) : [];
   const pushByApp = new Map<string, DiagnoseCheck>();
@@ -265,9 +269,16 @@ export async function diagnose(ctx: MemberContext, shopIds?: string[]): Promise<
         checks = (["shop_info", "conversations", "orders", "push_config"] as const).map((key) => ({ key, ok: false, reason: failText(e), fixLink: reauthLink(s.id) }));
       }
     }
-    results.push({ shopId: s.id, name: s.name, platform: s.platform, market: s.market, checks });
+    results.push({ shopId: s.id, name: s.name, platform: s.platform, market: s.market, checks: ctx.can("shops.manage") ? checks : checks.map(withoutAppDetail) });
   }
   return { checkedAt: new Date().toISOString(), results };
+}
+
+/** 推送配置属于应用，只有管理员能改：没有接入权限的人不看回调地址，也不给接入向导的链接 */
+function withoutAppDetail(c: DiagnoseCheck): DiagnoseCheck {
+  const fixLink = c.fixLink?.startsWith("/shops/connect") ? undefined : c.fixLink;
+  if (c.ok || c.key !== "push_config" || fixLink) return { ...c, fixLink };
+  return { key: c.key, ok: false, reason: "应用推送没有发往 Shopilot，请联系管理员处理。" };
 }
 
 async function shopeePushCheck(app: AppRow, webhookKey: string): Promise<DiagnoseCheck> {

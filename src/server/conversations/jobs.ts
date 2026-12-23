@@ -42,7 +42,7 @@ export async function expireDrafts(): Promise<void> {
 }
 
 /**
- * REQ-CONV-010：待认领超过商户设定分钟数且本段未提醒过 → 通知负责该店的组长一次（无组长时为管理员），并推飞书超时卡。
+ * REQ-CONV-010：待认领超过商户设定分钟数且本段未提醒过 → 通知负责该店、能改派会话的人一次（没有时为管理员），并推飞书超时卡。
  * 等待起点取最早一条未回复的买家消息。
  */
 export async function remindUnclaimed(): Promise<void> {
@@ -63,7 +63,7 @@ export async function remindUnclaimed(): Promise<void> {
     if (!claimed) continue;
     await notify({
       merchantId: conv.merchantId,
-      membershipIds: await shopLeads(conv.merchantId, conv.shopId),
+      membershipIds: await shopLeads(conv.merchantId, conv.shopId, "wb.team"),
       event: "unclaimed_timeout",
       title: `${conv.buyerName} 待认领已超过 ${minutes} 分钟`,
       body: "买家还在等回复，请安排同事认领。",

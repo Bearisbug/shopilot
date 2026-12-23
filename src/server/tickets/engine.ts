@@ -1,5 +1,5 @@
 // 工单建单与状态推进（DESIGN §11.4）：编号、去重、默认负责人、商户时限、时间线、通知、审计。手动接口与平台事件共用。
-import { and, asc, eq, notInArray } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import { audit, systemActor, type Actor } from "@/server/core/audit";
 import { notify } from "@/server/core/notify";
 import { nextSequence } from "@/server/core/sequence";
@@ -7,6 +7,7 @@ import { addBusinessDays, nextShiftStart, receptionContext } from "@/server/conv
 import { schema, type Executor } from "@/server/db/client";
 import type { MerchantDue, TicketType } from "@/server/db/schema";
 import { DEFAULT_TICKET_TYPES } from "@/server/merchants/defaults";
+import { shopHeadOrOwner } from "@/server/team/heads";
 
 export type TicketRow = typeof schema.ticket.$inferSelect;
 export type TicketStatus = TicketRow["status"];
@@ -38,32 +39,6 @@ export async function merchantDueAt(tx: Executor, merchantId: string, due: Merch
   if (due.businessDays) return addBusinessDays(rc, from, due.businessDays);
   if (due.afterShiftStartMinutes !== undefined) return new Date(nextShiftStart(rc, from).getTime() + due.afterShiftStartMinutes * 60_000);
   return null;
-}
-
-/** 店铺组长（同店多个取最早加入）→ 所有者 → 任一管理员 */
-export async function shopLeadOrOwner(tx: Executor, merchantId: string, shopId: string): Promise<string | null> {
-  const [lead] = await tx
-    .select({ id: schema.membership.id })
-    .from(schema.membership)
-    .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, schema.membership.id))
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.role, "lead"), eq(schema.membership.status, "active"), eq(schema.membershipShop.shopId, shopId)))
-    .orderBy(asc(schema.membership.createdAt))
-    .limit(1);
-  if (lead) return lead.id;
-  const [owner] = await tx
-    .select({ id: schema.membership.id })
-    .from(schema.membership)
-    .innerJoin(schema.merchant, eq(schema.merchant.id, schema.membership.merchantId))
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.userId, schema.merchant.ownerUserId), eq(schema.membership.status, "active")))
-    .limit(1);
-  if (owner) return owner.id;
-  const [admin] = await tx
-    .select({ id: schema.membership.id })
-    .from(schema.membership)
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.role, "admin"), eq(schema.membership.status, "active")))
-    .orderBy(asc(schema.membership.createdAt))
-    .limit(1);
-  return admin?.id ?? null;
 }
 
 export type CreateTicketInput = {
@@ -112,7 +87,7 @@ export async function createTicket(tx: Executor, input: CreateTicketInput, actor
   if (!assignee) {
     if (cfg.defaultAssignee === "claimer") assignee = input.claimerId ?? null;
     if (cfg.defaultAssignee === "creator") assignee = input.createdBy ?? null;
-    assignee ??= await shopLeadOrOwner(tx, input.merchantId, input.shopId);
+    assignee ??= await shopHeadOrOwner(tx, input.merchantId, input.shopId);
   }
 
   let dueAt = input.dueAt ?? input.platformDueAt ?? null;

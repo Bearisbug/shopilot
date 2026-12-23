@@ -234,7 +234,8 @@ export type ShopCapabilitiesView = {
 };
 
 export type ShopDetail = ShopRow & {
-  appKey: string;
+  /** 应用的 key，只给能接入店铺的人 */
+  appKey: string | null;
   externalShopId: string;
   mainAccountId: string | null;
   connectedAt: string | null;

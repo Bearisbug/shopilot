@@ -41,7 +41,7 @@ import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import type { OrderItem } from "@/server/db/schema";
-import { MARKET_LABEL } from "@/server/feishu/card";
+import { MARKET_NAME } from "@/lib/scope";
 import { forbidden, notFound, validation } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
 import { SHIPPED_GROUPS } from "@/server/orders/status";
@@ -72,14 +72,14 @@ export type VocScope = { merchantId: string; tz: string; shopIds: string[] | nul
 /** productIds：选中的任一产品就算，含 VOC_NO_PRODUCT 时连没认出产品的段一起算；空的等于不筛 */
 export type VocFilter = { productIds?: string[]; categoryId?: string; market?: string };
 
-/** 管理员全商户、组长负责店铺；员工 403 */
+/** 管理员全商户，能看数据的成员看负责店铺；其他人 403 */
 export function vocScope(ctx: MemberContext): VocScope {
-  if (ctx.membership.role !== "admin" && ctx.membership.role !== "lead") throw forbidden("买家之声只对管理员和组长开放。", "voc_forbidden");
+  if (!ctx.can("dashboard.view")) throw forbidden("你没有看买家之声的权限，需要时请联系管理员。", "voc_forbidden");
   return { merchantId: ctx.merchant.id, tz: ctx.merchant.timezone, shopIds: ctx.shopIds };
 }
 
 export const scopeLabel = (scope: VocScope) => (scope.shopIds === null ? "全部店铺" : `负责的 ${scope.shopIds.length} 家店铺`);
-export const marketLabel = (code: string) => MARKET_LABEL[code] ?? code;
+export const marketLabel = (code: string) => (code === "OTHER" ? code : (MARKET_NAME[code] ?? code));
 
 const shopCond = (col: PgColumn, scope: VocScope): SQL | undefined => (scope.shopIds === null ? undefined : inArray(col, scope.shopIds.length ? scope.shopIds : [NONE]));
 const chunks = <T>(xs: T[]): T[][] => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK));

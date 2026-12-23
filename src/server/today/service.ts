@@ -23,15 +23,15 @@ import {
 } from "@/contracts/today";
 import { duration } from "@/lib/format";
 import { HANDOFF_LABEL } from "@/server/ai/draft";
+import type { Role } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
 import { isInHours, receptionContext } from "@/server/conversations/hours";
 import { pinnedSql, viewCounts, waitingSince } from "@/server/conversations/queries";
-import { shopScopedConversations, visibleConversations } from "@/server/conversations/scope";
+import { personalConversations, shopScopedConversations } from "@/server/conversations/scope";
 import { AI, AI_RECEIVED, draftStats, firstReplyStats, handoffReasons, rangeBounds, ratio, replied12hStats, segmentWhere, ticketStats } from "@/server/dashboard/service";
 import { db, schema } from "@/server/db/client";
-import { visibleShops } from "@/server/orders/scope";
+import { scopedTickets, visibleShops } from "@/server/orders/scope";
 import { issuesOf } from "@/server/shops/service";
-import { visibleTickets } from "@/server/tickets/scope";
 import { vocDigest, type VocDigest } from "@/server/voc/digest";
 import { vocScope } from "@/server/voc/service";
 import { assessmentTargets } from "./targets";
@@ -55,14 +55,17 @@ const KB = "/reception/knowledge";
 
 /* ---------- 统计范围 ---------- */
 
+/** 只看本人这一档：各项统计只算这个人的；能看负责店铺时为空 */
+const ownOnly = (ctx: MemberContext) => (ctx.can("today.team") ? null : ctx.membership.id);
+
 /**
- * 会话段的统计范围。组长、管理员同看板（visibleConversations）。员工只算负责店铺内本人首个认领的段：
- * 按店铺收窄、不套工作台的行级条件，会话转交出去后仍算本人认领的段，与看板「按人」一致。
+ * 会话段的统计范围，按店铺收窄（同看板）。只看本人时只算本人首个认领的段：
+ * 不套工作台的行级条件，会话转交出去后仍算本人认领的段，与看板「按人」一致。
  */
 type SegScope = { ctx: MemberContext; extra?: SQL };
 function segScope(ctx: MemberContext): SegScope {
-  if (ctx.membership.role !== "agent") return { ctx };
-  return { ctx: { ...ctx, membership: { ...ctx.membership, role: "lead" } }, extra: eq(G.firstClaimedBy, ctx.membership.id) };
+  const own = ownOnly(ctx);
+  return own ? { ctx, extra: eq(G.firstClaimedBy, own) } : { ctx };
 }
 
 /** 按店铺：段数与 AI 接待段的去向（AI 独立解决、转人工都只算 AI 接待段，同看板比率的分子） */
@@ -114,7 +117,7 @@ const METRIC_DEF: Record<TodayMetricKey, { label: string; unit: TodayMetricUnit 
   handoff_rate: { label: "转人工率", unit: "ratio" },
 };
 
-/** 员工只看本人（不出 AI 接待占比这类全店指标）；组长与管理员看团队。第二项 = 首次打开时显示 */
+/** 只看本人时不出 AI 接待占比这类全店指标；能看负责店铺时看团队。第二项 = 首次打开时显示 */
 const AGENT_METRICS: Array<[TodayMetricKey, boolean]> = [
   ["segments", true],
   ["first_reply_avg_sec", true],
@@ -168,8 +171,8 @@ async function draftCounts(ctx: MemberContext, b: Span, own: string | null): Pro
 
 type TicketStats = Awaited<ReturnType<typeof ticketStats>>;
 
-async function periodValues(ctx: MemberContext, b: Bounds, seg: SegStats | Promise<SegStats>, tk: TicketStats | Promise<TicketStats> = ticketStats(ctx, b)): Promise<PeriodValues> {
-  const own = ctx.membership.role === "agent" ? ctx.membership.id : null;
+async function periodValues(ctx: MemberContext, b: Bounds, seg: SegStats | Promise<SegStats>, tk: TicketStats | Promise<TicketStats> = ticketStats(ctx, b, ownOnly(ctx))): Promise<PeriodValues> {
+  const own = ownOnly(ctx);
   const [st, tickets, transfers, drafts] = await Promise.all([seg, tk, transferCount(ctx, b, own), draftCounts(ctx, b, own)]);
   const t = st.total;
   const firstReply = own ? { value: st.replies.byPersonMean.get(own) ?? null, sample: st.replies.byPersonSamples.get(own) ?? 0 } : { value: st.replies.mean, sample: st.replies.samples };
@@ -199,13 +202,13 @@ const metricsOf = (list: Array<[TodayMetricKey, boolean]>, cur: PeriodValues, pr
 
 type Waiting = { id: string; shopId: string; shopName: string; platform: "shopee" | "tiktok"; buyerName: string; state: string; claimedBy: string | null; since: Date; deadline: number };
 
-/** 可见范围内正在等回复的买家会话（工作台置顶口径：待认领或处理中、买家最后发言晚于本方），带最早未回买家消息 */
+/** 看板范围内正在等回复的买家会话（工作台置顶口径：待认领或处理中、买家最后发言晚于本方），带最早未回买家消息 */
 async function waitingConversations(ctx: MemberContext): Promise<Waiting[]> {
   const rows = await db()
     .select({ id: C.id, shopId: C.shopId, shopName: schema.shop.name, platform: C.platform, buyerName: C.buyerName, state: C.handlingState, claimedBy: C.claimedBy, lastBuyerAt: C.lastBuyerAt })
     .from(C)
     .innerJoin(schema.shop, eq(schema.shop.id, C.shopId))
-    .where(and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), pinnedSql));
+    .where(and(ownOnly(ctx) ? personalConversations(ctx) : shopScopedConversations(ctx), eq(C.buyerKind, "buyer"), pinnedSql));
   const since = await waitingSince(rows.map((r) => r.id));
   return rows.map(({ lastBuyerAt, ...r }) => {
     const at = since.get(r.id) ?? lastBuyerAt!;
@@ -294,7 +297,7 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
       .from(D)
       .innerJoin(C, eq(C.id, D.conversationId))
       .innerJoin(S, eq(S.id, C.shopId))
-      .where(and(eq(D.merchantId, ctx.merchant.id), visibleConversations(ctx), eq(C.buyerKind, "buyer"), gte(D.createdAt, since), or(eq(D.mode, "assist"), and(eq(D.mode, "auto"), eq(D.status, "sent")))))
+      .where(and(eq(D.merchantId, ctx.merchant.id), shopScopedConversations(ctx), eq(C.buyerKind, "buyer"), gte(D.createdAt, since), or(eq(D.mode, "assist"), and(eq(D.mode, "auto"), eq(D.status, "sent")))))
       .orderBy(desc(D.createdAt))
       .limit(limit),
     db()
@@ -302,7 +305,7 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
       .from(A)
       .innerJoin(C, sql`${C.id}::text = ${A.targetId}`)
       .innerJoin(S, eq(S.id, C.shopId))
-      .where(and(eq(A.merchantId, ctx.merchant.id), eq(A.action, "handoff"), eq(A.targetType, "conversation"), gte(A.createdAt, since), visibleConversations(ctx)))
+      .where(and(eq(A.merchantId, ctx.merchant.id), eq(A.action, "handoff"), eq(A.targetType, "conversation"), gte(A.createdAt, since), shopScopedConversations(ctx)))
       .orderBy(desc(A.createdAt))
       .limit(limit),
     // AI 自动回复后按经验卡分支建的「内部确认」工单（dedupe_key 以 card: 开头）
@@ -310,7 +313,7 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
       .select({ at: T.createdAt, id: T.id, number: T.number, shopName: S.name })
       .from(T)
       .innerJoin(S, eq(S.id, T.shopId))
-      .where(and(visibleTickets(ctx), like(T.dedupeKey, "card:%"), gte(T.createdAt, since)))
+      .where(and(scopedTickets(ctx), like(T.dedupeKey, "card:%"), gte(T.createdAt, since)))
       .orderBy(desc(T.createdAt))
       .limit(limit),
     db()
@@ -392,7 +395,8 @@ function vocBriefLine(d: VocDigest): TodayBriefLine | null {
 /* ---------- 入口 ---------- */
 
 export async function today(ctx: MemberContext): Promise<TodayResponse> {
-  const role = ctx.membership.role;
+  // 看哪一版：只看本人；看负责店铺；全部店铺（管理员）
+  const role: Role = ownOnly(ctx) ? "agent" : ctx.shopIds === null ? "admin" : "lead";
   const me = ctx.membership.id;
   const tz = ctx.merchant.timezone;
   const nowDate = new Date();
@@ -402,7 +406,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
   const scope = segScope(ctx);
   const isAgent = role === "agent";
 
-  const [shops, waiting, todaySeg, tickets] = await Promise.all([scopedShops(ctx), waitingConversations(ctx), segStats(scope, day), ticketStats(ctx, day)]);
+  const [shops, waiting, todaySeg, tickets] = await Promise.all([scopedShops(ctx), waitingConversations(ctx), segStats(scope, day), ticketStats(ctx, day, ownOnly(ctx))]);
   const due6h = tickets.snap?.due6h ?? 0;
   const overdueTickets = tickets.snap?.overdue ?? 0;
 
@@ -443,7 +447,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
         .select({ n: sql<number>`count(distinct ${D.conversationId})::int`, oldest: sql`min(${D.createdAt})`.mapWith(D.createdAt) })
         .from(D)
         .innerJoin(C, eq(C.id, D.conversationId))
-        .where(and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), ne(C.handlingState, "closed"), eq(D.mode, "assist"), eq(D.status, "generated")))
+        .where(and(personalConversations(ctx), eq(C.buyerKind, "buyer"), ne(C.handlingState, "closed"), eq(D.mode, "assist"), eq(D.status, "generated")))
         .then((r) => r[0]),
       assessmentTargets(ctx.merchant.id),
       Promise.all(platforms.map(async (p) => ({ p, ...(await segStats({ ...scope, extra: and(scope.extra, eq(C.platform, p)) }, month)) }))),
@@ -503,7 +507,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     const missed = withTarget.filter((x) => x.status === "missed").length;
     const unsure = withTarget.filter((x) => x.status === "insufficient").length;
     const assessParts: Part[] = !withTarget.length
-      ? [t("；组长还没设考核目标线。")]
+      ? [t("；管理员还没设考核目标线。")]
       : [t("；对照考核目标线达标 "), b(met), t(" 项"), ...(missed ? [t("、未达标 "), b(missed, "error"), t(" 项")] : []), ...(unsure ? [t(`，${unsure} 项样本不足`)] : []), t("。")];
     const briefing: TodayBriefLine[] = !shops.length
       ? noShopBriefing(role)
@@ -541,7 +545,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     handoffReasons(ctx, day),
     agentRunCount(ctx, day.start),
     recentAiActions(ctx, day.start),
-    reviewBacklog(ctx),
+    ctx.can("knowledge.manage") ? reviewBacklog(ctx) : null,
     viewCounts(ctx),
     receptionContext(ctx.merchant.id),
     assessmentTargets(ctx.merchant.id),
@@ -554,15 +558,17 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
           .then((r) => r[0])
       : null,
     // 买家之声这周的变化算不出来时看板照常出，只是不带这一块
-    vocDigest(vocScope(ctx), nowDate).catch((err) => {
-      console.warn(JSON.stringify({ t: new Date().toISOString(), level: "warn", msg: "today voc digest failed", merchantId: ctx.merchant.id, err: err instanceof Error ? err.message : String(err) }));
-      return null;
-    }),
+    ctx.can("dashboard.view")
+      ? vocDigest(vocScope(ctx), nowDate).catch((err) => {
+          console.warn(JSON.stringify({ t: new Date().toISOString(), level: "warn", msg: "today voc digest failed", merchantId: ctx.merchant.id, err: err instanceof Error ? err.message : String(err) }));
+          return null;
+        })
+      : null,
   ]);
   const soon = waiting.filter((w) => w.deadline > now && w.deadline - now <= SOON_MS).length;
   const late = waiting.filter((w) => w.deadline <= now).length;
-  const kbTotal = backlog.qa + backlog.tasks;
-  const kbLine: TodayBriefLine = kbTotal ? [t("知识审核积压 "), b(kbTotal), t(" 条，最久一条等了 "), b(waitedText(backlog.oldest, now)), t("。")] : [t("知识审核没有积压。")];
+  const kbTotal = backlog ? backlog.qa + backlog.tasks : 0;
+  const kbLine: TodayBriefLine | null = !backlog ? null : kbTotal ? [t("知识审核积压 "), b(kbTotal), t(" 条，最久一条等了 "), b(waitedText(backlog.oldest, now)), t("。")] : [t("知识审核没有积压。")];
   const aiSummary: TodayAiSummary = {
     ...aiBase,
     handoffTop: reasons.slice(0, 3),
@@ -584,7 +590,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     const overdueHuman = inHours ? waiting.filter((w) => w.state === "human" && now - w.since.getTime() > rc.responseSlaMinutes * MIN).length : 0;
     const todos: TodayTodo[] = [
       { key: "unclaimed_overdue", label: "待认领与超时未回", count: counts.queue + overdueHuman, detail: `待认领 ${counts.queue} · 处理中超过 ${rc.responseSlaMinutes} 分钟未回 ${overdueHuman}`, href: "/wb?view=queue" },
-      backlogTodo("review_backlog", backlog, now),
+      ...(backlog ? [backlogTodo("review_backlog", backlog, now)] : []),
       { key: "tickets_due", label: "即将超时与已超时工单", count: due6h + overdueTickets, detail: due6h + overdueTickets ? `6 小时内到期 ${due6h} · 已超时 ${overdueTickets}` : "6 小时内没有到期的工单", href: "/tickets" },
     ];
     const briefing: TodayBriefLine[] = !shops.length
@@ -601,7 +607,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
                 t("。"),
               ]
             : [t("当前没有等待回复的会话。")],
-          kbLine,
+          ...(kbLine ? [kbLine] : []),
           ...(vocLine ? [vocLine] : []),
         ];
     return { ...base, todos, briefing };
@@ -625,7 +631,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       detail: unmapped?.n ? `涉及 ${unmapped.shops} 家店，卖家 SKU 没对应到产品清单` : "平台商品都已对应到产品清单",
       href: `${KB}?tab=products&ptab=bundles`,
     },
-    backlogTodo("knowledge_backlog", backlog, now),
+    ...(backlog ? [backlogTodo("knowledge_backlog", backlog, now)] : []),
   ];
   const names = unhealthy.slice(0, 3).map((s) => s.shop.name).join("、") + (unhealthy.length > 3 ? " 等" : "");
   const saved = aiSummary.monthValue!;

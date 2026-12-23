@@ -44,30 +44,31 @@ describe("复核提交校验（qualityReviewBody）", () => {
 });
 
 describe("质检接口的路由文件", () => {
-  it("16 个接口都只要求登录成员（auth: \"member\"），不带 perm，角色在服务里校验", async () => {
+  it("看自己的结果要 data.own，看负责店铺的要 dashboard.view；首页提醒数按人算，只要求登录", async () => {
     const api = path.resolve(import.meta.dirname, "../../app/api/v1/quality");
-    const expected: Record<string, string[]> = {
-      "samples/route.ts": ["GET"],
-      "samples/[id]/route.ts": ["GET"],
-      "samples/[id]/review/route.ts": ["PUT"],
-      "samples/[id]/fact-check/route.ts": ["POST"],
-      "overview/route.ts": ["GET"],
-      "mine/route.ts": ["GET"],
-      "samples/[id]/read/route.ts": ["POST"],
-      "hits/route.ts": ["GET"],
-      "hits/[id]/route.ts": ["GET"],
-      "hits/[id]/coach/route.ts": ["POST"],
-      "hits/[id]/report/route.ts": ["POST"],
-      "hits/[id]/dispute/route.ts": ["POST"],
-      "ai-issues/route.ts": ["GET"],
-      "ai-issues/[id]/resolve/route.ts": ["POST"],
-      "summary/route.ts": ["GET"],
+    const expected: Record<string, [method: string, perm: string | null]> = {
+      "samples/route.ts": ["GET", "dashboard.view"],
+      "samples/[id]/route.ts": ["GET", "data.own"],
+      "samples/[id]/review/route.ts": ["PUT", "data.own"],
+      "samples/[id]/fact-check/route.ts": ["POST", "dashboard.view"],
+      "overview/route.ts": ["GET", "dashboard.view"],
+      "mine/route.ts": ["GET", "data.own"],
+      "judgements/route.ts": ["GET", "data.own"],
+      "samples/[id]/read/route.ts": ["POST", "data.own"],
+      "hits/route.ts": ["GET", "dashboard.view"],
+      "hits/[id]/route.ts": ["GET", "data.own"],
+      "hits/[id]/coach/route.ts": ["POST", "dashboard.view"],
+      "hits/[id]/report/route.ts": ["POST", "dashboard.view"],
+      "hits/[id]/dispute/route.ts": ["POST", "data.own"],
+      "ai-issues/route.ts": ["GET", "dashboard.view"],
+      "ai-issues/[id]/resolve/route.ts": ["POST", "dashboard.view"],
+      "summary/route.ts": ["GET", null],
     };
-    for (const [file, methods] of Object.entries(expected)) {
+    for (const [file, [method, perm]] of Object.entries(expected)) {
       const src = await readFile(path.join(api, file), "utf8");
-      expect(src.match(/export const (GET|POST|PUT|PATCH|DELETE) = route\(/g), file).toEqual(methods.map((m) => `export const ${m} = route(`));
-      expect(src.match(/auth: "member"/g), file).toHaveLength(methods.length);
-      expect(src, file).not.toMatch(/perm:/);
+      expect(src.match(/export const (GET|POST|PUT|PATCH|DELETE) = route\(/g), file).toEqual([`export const ${method} = route(`]);
+      expect(src.match(/auth: "member"/g), file).toHaveLength(1);
+      expect(src.match(/perm: "([^"]+)"/)?.[1] ?? null, file).toBe(perm);
     }
   });
 });
@@ -257,7 +258,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
       () => reviewSample(agent1, ids.a3, body({ fact: "correct" })),
       () => runFactCheck(agent1, ids.a1),
     ]) {
-      expect(await problemOf(run())).toMatchObject({ type: "forbidden", detail: "质检复核只对管理员和组长开放。" });
+      expect(await problemOf(run())).toMatchObject({ type: "forbidden", detail: "你没有质检复核的权限，需要时请联系管理员。" });
     }
   });
 
@@ -317,7 +318,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(d1.rules).toHaveLength(1);
     expect(d1.transcript[1].source).toBe("human");
 
-    expect(await getSample(lead, ids.l1)).toMatchObject({ canReview: false, cannotReviewReason: "自己被抽到的会话由其他组长或管理员复核" });
+    expect(await getSample(lead, ids.l1)).toMatchObject({ canReview: false, cannotReviewReason: "自己被抽到的会话由其他能复核的人或管理员复核" });
     expect(await getSample(admin, ids.l1)).toMatchObject({ canReview: true, cannotReviewReason: null });
   });
 
@@ -333,7 +334,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(ai).toMatchObject({ type: "validation", detail: "这段没有 AI 发出的回复，不能归给 AI。" });
 
     const self = await problemOf(reviewSample(lead, ids.l1, body({ fact: "correct" })));
-    expect(self).toMatchObject({ type: "forbidden", detail: "自己被抽到的会话由其他组长或管理员复核。" });
+    expect(self).toMatchObject({ type: "forbidden", detail: "自己被抽到的会话由其他能复核的人或管理员复核。" });
 
     expect(await problemOf(runFactCheck(lead, ids.a2))).toMatchObject({ type: "not-allowed", detail: "这条已经初判过。" });
     // 没有依据的刚判过（10 分钟内），再手动触发也不调模型
@@ -385,7 +386,7 @@ describe.skipIf(!process.env.DATABASE_URL)("质检复核（需要数据库）", 
     expect(other.items).toEqual([]);
     expect(other.correctRate).toBeNull();
 
-    expect(await getSample(agent1, ids.a1)).toMatchObject({ canReview: false, cannotReviewReason: "员工只能查看结果" });
+    expect(await getSample(agent1, ids.a1)).toMatchObject({ canReview: false, cannotReviewReason: "你只能查看结果" });
     expect((await problemOf(getSample(agent1, ids.a2))).type).toBe("not-found");
     expect((await problemOf(getSample(agent1, ids.a3))).type).toBe("not-found");
   });

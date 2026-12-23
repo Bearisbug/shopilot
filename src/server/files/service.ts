@@ -29,7 +29,7 @@ export async function downloadFile(ctx: MemberContext, id: string): Promise<Resp
   }
   if (file.kind === "knowledge_source") {
     // 知识库原文件只给有 knowledge.manage 的管理员与组长（§10）；资料删除中即视为不存在
-    if (!ctx.can("knowledge.manage")) throw new Problem("forbidden", { detail: "知识库资料只对管理员与组长开放。", code: "knowledge.manage" });
+    if (!ctx.can("knowledge.manage")) throw new Problem("forbidden", { detail: "知识库资料只对能管理知识库的成员开放。", code: "knowledge.manage" });
     const [doc] = await db()
       .select({ name: schema.knowledgeDocument.name })
       .from(schema.knowledgeDocument)

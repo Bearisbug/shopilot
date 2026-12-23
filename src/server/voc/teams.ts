@@ -41,7 +41,7 @@ export function teamOf(categories: Array<{ id: string; name: string; builtin: bo
 
 /** 管理员改归属团队；改回默认值也存一行（之后改类别名不再跟着变） */
 export async function setCategoryTeam(ctx: MemberContext, body: VocTeamBody): Promise<VocCategoryRef> {
-  if (ctx.membership.role !== "admin") throw forbidden("只有管理员能改问题类别交给哪个团队。", "voc_team_forbidden");
+  if (!ctx.can("voc.manage")) throw forbidden("只有管理员能改问题类别交给哪个团队。", "voc_team_forbidden");
   const merchantId = ctx.merchant.id;
   const category = (await categoriesOf(merchantId)).find((c) => c.id === body.categoryId);
   if (!category) throw notFound("问题类别不存在，请刷新后重选。");

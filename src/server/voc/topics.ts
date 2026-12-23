@@ -54,7 +54,7 @@ export function targetText(t: VocTopicTarget): string {
 
 const filterOf = (row: TopicRow): VocFilter => (row.productId ? { productIds: [row.productId] } : row.categoryId ? { categoryId: row.categoryId } : { market: row.market! });
 
-const canStopTopic = (ctx: MemberContext, row: TopicRow) => !row.stoppedAt && (ctx.membership.role === "admin" || row.createdBy === ctx.membership.id);
+const canStopTopic = (ctx: MemberContext, row: TopicRow) => !row.stoppedAt && (ctx.can("voc.manage") || row.createdBy === ctx.membership.id);
 
 function toTopic(ctx: MemberContext, row: TopicRow, n: Names, by: string | null): VocTopic {
   return {

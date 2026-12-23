@@ -164,11 +164,11 @@ describe("权限", () => {
       expect(handlers.length, f).toBeGreaterThan(0);
       expect((src.match(new RegExp(`perm: "${perm.replace(".", "\\.")}"`, "g")) ?? []).length, f).toBe(handlers.length);
     }
-    // 产品清单与产品详情全部成员可读（REQ-KB-018），改、删仍只给 products.manage
+    // 产品清单给能看产品清单、买家之声或管知识库的人，产品详情给 products.view（REQ-KB-018），改、删只给 products.manage
     const list = await readFile(path.join(root, "products/route.ts"), "utf8");
-    expect(list).toMatch(/export const GET = route\(\{ auth: "member", query/);
+    expect(list).toMatch(/ctx\.can\("products\.view"\)/);
     const one = await readFile(path.join(root, "products/[id]/route.ts"), "utf8");
-    expect(one).toMatch(/export const GET = route\(\{ auth: "member", handler/);
+    expect(one).toMatch(/export const GET = route\(\{ auth: "member", perm: "products\.view", handler/);
     expect(one.match(/perm: "products\.manage"/g)).toHaveLength(2);
   });
 });

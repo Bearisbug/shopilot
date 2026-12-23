@@ -3,7 +3,7 @@ import type { NavSummary } from "@/contracts/nav";
 import { permissionsFor, type Role } from "@/lib/permissions";
 import { activeGroupKey, moduleOf, navModules, wbGroupHref, type NavModule, type NavModuleId } from "./nav-modules";
 
-const modulesFor = (role: Role, isOwner: boolean, summary?: NavSummary) => navModules({ permissions: permissionsFor(role, isOwner), role, summary });
+const modulesFor = (role: Role, isOwner: boolean, summary?: NavSummary) => navModules({ permissions: permissionsFor(role, isOwner), summary });
 const ids = (mods: NavModule[]) => mods.map((m) => m.id);
 const pick = (mods: NavModule[], id: NavModuleId): NavModule => {
   const m = mods.find((x) => x.id === id);

@@ -1,9 +1,9 @@
 // 权限的连库测试共用的数据：一个商户，马来西亚 Shopee 两家、泰国 TikTok 一家、越南 Shopee 一家；每家店各种状态的会话、工单、订单与售后。
 // 成员只写角色和负责店铺（迁移前的样子），个人权限与负责范围由各测试自己加。请求走真实的路由处理函数，只把登录会话换成请求头里的用户。
 import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { encrypt } from "@/server/core/crypto";
 import { db, schema } from "@/server/db/client";
 import type { RouteHandler } from "@/server/http/route";
@@ -11,7 +11,7 @@ import { provisionMerchant } from "@/server/merchants/provision";
 import type { Role } from "@/lib/permissions";
 
 export const USER_HEADER = "x-test-user";
-/** vi.mock("@/server/auth/auth") 用：请求头写的用户就是登录的人 */
+/** vi.mock("@/server/auth/auth") 用：请求头写的用户就是登录的人。会话编号每次都新，不受每个会话的限流影响 */
 export const fakeAuth = {
   auth: () => ({
     api: {
@@ -20,7 +20,7 @@ export const fakeAuth = {
         if (!id) return null;
         const [u] = await db().select().from(schema.user).where(eq(schema.user.id, id));
         const [m] = await db().select().from(schema.membership).where(eq(schema.membership.userId, id));
-        return u && m ? { user: { ...u, twoFactorEnabled: false }, session: { id: `s-${id}`, createdAt: new Date(), activeMerchantId: m.merchantId } } : null;
+        return u && m ? { user: { ...u, twoFactorEnabled: false }, session: { id: `s-${randomUUID()}`, createdAt: new Date(), activeMerchantId: m.merchantId } } : null;
       },
     },
   }),
@@ -39,6 +39,7 @@ export const routeFiles = () =>
 export const loadRoute = async (route: string) => (await import(path.join(API, route, "route.ts"))) as Record<string, RouteHandler>;
 
 /** 以某个人的身份请求一个接口，返回状态码与正文 */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 各接口返回形状不同，断言按需取字段
 export async function call(who: Person, method: string, route: string, opts: { params?: Record<string, string>; query?: string; body?: unknown } = {}): Promise<{ status: number; body: any }> {
   const mod = await loadRoute(route);
   const url = `http://127.0.0.1/api/v1/${route.replace(/\[(\w+)\]/g, (_, k: string) => opts.params?.[k] ?? k)}${opts.query ? `?${opts.query}` : ""}`;
@@ -48,6 +49,18 @@ export async function call(who: Person, method: string, route: string, opts: { p
   );
   const text = await res.text();
   return { status: res.status, body: res.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
+}
+
+/** 对一个商户执行上线迁移里补数据的那几句（直接读迁移文件）。用同名临时视图把范围收在这个商户，不碰库里别的数据 */
+export async function migrateMembers(merchantId: string) {
+  const file = readFileSync(path.resolve(import.meta.dirname, "../../../drizzle/0044_perfect_mad_thinker.sql"), "utf8");
+  const statements = file.split("--> statement-breakpoint").filter((q) => /^(UPDATE|INSERT)/m.test(q));
+  const scoped = ["membership", "shop", "invitation"];
+  await db().transaction(async (tx) => {
+    for (const t of scoped) await tx.execute(sql.raw(`CREATE TEMP VIEW "${t}" AS SELECT * FROM public."${t}" WHERE merchant_id = '${merchantId}'`));
+    for (const q of statements) await tx.execute(sql.raw(q));
+    for (const t of scoped) await tx.execute(sql.raw(`DROP VIEW pg_temp."${t}"`));
+  });
 }
 
 export async function seedPerm(label: string) {

@@ -26,10 +26,10 @@ export const GET = route({
       .from(schema.notification)
       .where(and(eq(schema.notification.membershipId, ctx.membership.id), isNull(schema.notification.readAt)));
     let shopsAttention = 0;
-    if (ctx.can("shops.manage")) shopsAttention = await countShopsNeedingAttention(ctx.merchant.id);
+    if (ctx.can("shops.view")) shopsAttention = await countShopsNeedingAttention(ctx);
     const { todo: qualityTodo } = await qualitySummary(ctx);
     // 买家之声角标：待认领的确认突增事项数（一次计数查询）
-    const vocSpikes = ctx.membership.role !== "agent" && ctx.can("dashboard.view") ? await unclaimedConfirmed(vocScope(ctx)) : undefined;
+    const vocSpikes = ctx.can("dashboard.view") ? await unclaimedConfirmed(vocScope(ctx)) : undefined;
     return {
       counts,
       ticketsBadge: tb.n,

@@ -533,6 +533,7 @@ async function todayBoard() {
   const m = await demo();
   const agent = await member(m.id, "agent@demo.test");
   const lead = await member(m.id, "lead@demo.test");
+  const owner = await member(m.id, "owner@demo.test");
   const shopeeMy = await shopByName(m.id, "Demo Shopee MY");
   const tiktokMy = await shopByName(m.id, "Demo TikTok MY");
   const shopeeSg = await shopByName(m.id, "Demo Shopee SG");
@@ -674,8 +675,8 @@ async function todayBoard() {
     .insert(schema.productListing)
     .values([1, 2].map((n) => ({ merchantId: m.id, shopId: shopeeSg.id, externalProductId: `scenario-${sku}-${n}`, sku: `SCN-${sku}-${n}`, productId: null })));
 
-  // 考核目标线：没设过时，组长把 Shopee 人工首响上限设为 300 秒；其余三项留空，看预填建议与「未设目标」
-  await db().insert(schema.assessmentTarget).values({ merchantId: m.id, platform: "shopee", metric: "first_reply_avg_sec", targetValue: 300, updatedBy: lead.id }).onConflictDoNothing();
+  // 考核目标线：没设过时，所有者把 Shopee 人工首响上限设为 300 秒；其余三项留空，看预填建议与「未设目标」
+  await db().insert(schema.assessmentTarget).values({ merchantId: m.id, platform: "shopee", metric: "first_reply_avg_sec", targetValue: 300, updatedBy: owner.id }).onConflictDoNothing();
 
   out({ logins: ["owner@demo.test（管理员）", "lead@demo.test（组长）", "agent@demo.test（员工）"], agentQueue: queue, pendingDraftConversation: drafted.conversationId, cardTicket: `T-${cardNo}`, agentTicketDue4h: `T-${dueNo}`, learningTask: task.id });
 }

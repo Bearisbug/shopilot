@@ -105,7 +105,7 @@ import { VOC_TEAM_LABEL } from "@/contracts/voc";
 import { VOC_ITEM_STATUS_LABEL } from "@/contracts/voc-v2";
 import { replyTime } from "@/app/(app)/dashboard/dashboard-lib";
 import { duration, inTz } from "@/lib/format";
-import { PERMISSION_TABLE, ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
+import { ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
 import { Problem } from "@/server/http/problem";
 import { invokeRoute, type RouteHandler } from "@/server/http/route";
@@ -476,13 +476,16 @@ const permsOf = (i: DataItem): Permission[] => {
 /** 提问人过不过得了这项接口写明的权限（服务里按角色、按店铺再判的那部分，执行时照常生效） */
 export const canRead = (ctx: MemberContext, i: DataItem) => permsOf(i).every((p) => ctx.can(p));
 
-/** 给人看的「谁能看」：按接口写明的权限从权限表推出来 */
+/** 组长只看得到负责店铺的那几项 */
+const SHOP_SCOPED = new Set<Permission>(["wb.team", "tickets.manage", "dashboard.view", "today.view"]);
+
+/** 给人看的「谁能看」：按接口写明的权限推出默认能看的角色 */
 export function whoCanRead(i: DataItem): string {
   if (i.who) return i.who;
   const perms = permsOf(i);
   if (!perms.length) return "全部成员";
   const roles = (["admin", "lead", "agent"] as const).filter((r) => perms.every((p) => rolesWith(p).includes(r)));
-  const scoped = perms.some((p) => PERMISSION_TABLE.find((r) => r.perm === p)?.lead === "scope");
+  const scoped = perms.some((p) => SHOP_SCOPED.has(p));
   return roles.map((r) => (r === "lead" && scoped ? "组长（限负责店铺）" : ROLE_LABEL[r])).join("、");
 }
 
@@ -628,7 +631,7 @@ export async function readData(ctx: MemberContext, key: string, args: Args): Pro
   } catch (e) {
     if (e instanceof ZodError) return { ok: false, text: `参数不对：${e.issues.map((x) => `${x.path.join(".")} ${x.message}`).join("；")}`, note: "参数不对" };
     if (e instanceof Problem) {
-      if (e.status === 403) return { ok: false, text: `提问人的角色看不到「${i.title}」（${whoCanRead(i)}能看）。照实告诉他这项他的账号看不到，不要猜里面的数。`, note: "没有权限" };
+      if (e.status === 403) return { ok: false, text: `提问人看不到「${i.title}」（默认${whoCanRead(i)}能看，管理员可以在团队与权限里单独调整）。照实告诉他这项他的账号看不到，不要猜里面的数。`, note: "没有权限" };
       if (e.status === 404) return { ok: false, text: "没找到，或者提问人看不到这条。", note: "没找到" };
       return { ok: false, text: `读不了：${e.detail ?? e.title}`, note: "读不了" };
     }

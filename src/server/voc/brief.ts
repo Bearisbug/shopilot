@@ -17,7 +17,7 @@ import { briefNames, weekFacts, weeksWithData, type WeekFilter } from "./brief-f
 import { briefMessages, briefPayload } from "./brief-prompt";
 import { briefByRule } from "./brief-rule";
 import { completeWeeks, toShareView } from "./calc";
-import { followOf, liveItems } from "./items";
+import { followOf, liveItems, viewerOf } from "./items";
 import { plusDays } from "./date-period";
 import { clip } from "./quotes";
 import { vocScope, type VocScope } from "./service";
@@ -124,7 +124,7 @@ async function unmask(merchantId: string, facts: VocBriefFacts): Promise<VocBrie
 
 /** 登录后的页面：存下的事项换成现在的状态与查看人的权限，跟进进度现查（数字仍是生成那一刻的） */
 async function live(ctx: MemberContext, scope: VocScope, facts: VocBriefFacts): Promise<VocBriefFacts> {
-  const [items, follow] = await Promise.all([liveItems(scope, facts.top.map((t) => t.item), { id: ctx.membership.id, role: ctx.membership.role }), followOf(scope, facts.team)]);
+  const [items, follow] = await Promise.all([liveItems(scope, facts.top.map((t) => t.item), viewerOf(ctx)), followOf(scope, facts.team)]);
   return { ...facts, top: facts.top.map((t) => ({ ...t, item: items.get(t.item.id) ?? t.item })), follow };
 }
 
@@ -156,14 +156,14 @@ export async function getBrief(ctx: MemberContext, q: VocBriefQuery, now = new D
     text: row.text,
     generating: !!row.pendingAt && now.getTime() - row.pendingAt.getTime() < PENDING_MS,
     regenerateLeft: left,
-    canRegenerate: ctx.membership.role === "admin" && left > 0,
+    canRegenerate: ctx.can("voc.manage") && left > 0,
   };
 }
 
 /** 管理员重新生成：按现在的数字重算事实包，先换成规则版，再入队生成 AI 版；每个范围每周最多 VOC_BRIEF.regeneratePerWeek 次 */
 export async function regenerateBrief(ctx: MemberContext, body: { week: string; team?: VocTeam }, now = new Date()): Promise<{ generating: true; regenerateLeft: number }> {
   const scope = vocScope(ctx);
-  if (ctx.membership.role !== "admin") throw forbidden("只有管理员能重新生成周简报。", "voc_brief_admin");
+  if (!ctx.can("voc.manage")) throw forbidden("只有管理员能重新生成周简报。", "voc_brief_admin");
   const week = briefWeek(scope.tz, body.week, now);
   const team = body.team ?? null;
   const row = await ensureRow(scope, week, team, now);

@@ -29,9 +29,9 @@ describe("考核目标线提交校验（API-DASH-009）", () => {
 });
 
 describe("今日看板与考核目标线的权限", () => {
-  it("今日看板三种角色都能看；考核目标线只给组长与管理员，GET、PUT 都要求 assessment.manage", async () => {
+  it("今日看板三种角色都能看；考核目标线只给管理员，GET、PUT 都要求 assessment.manage", async () => {
     for (const role of ["admin", "lead", "agent"] as const) expect(can(role, false, "today.view")).toBe(true);
-    expect([can("admin", false, "assessment.manage"), can("lead", false, "assessment.manage"), can("agent", false, "assessment.manage")]).toEqual([true, true, false]);
+    expect([can("admin", false, "assessment.manage"), can("lead", false, "assessment.manage"), can("agent", false, "assessment.manage")]).toEqual([true, false, false]);
     const api = path.resolve(import.meta.dirname, "../../app/api/v1");
     const targets = await readFile(path.join(api, "assessment-targets/route.ts"), "utf8");
     expect(targets.match(/export const (GET|POST|PUT|PATCH|DELETE) = route\(/g)).toEqual(["export const GET = route(", "export const PUT = route("]);

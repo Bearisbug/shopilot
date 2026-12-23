@@ -16,12 +16,12 @@ const use = schema.quickReplyUse;
 type Row = typeof qr.$inferSelect;
 const UUID = /^[0-9a-f-]{36}$/i;
 
-const isAdmin = (ctx: MemberContext) => ctx.membership.role === "admin";
+const isAdmin = (ctx: MemberContext) => ctx.can("reception.manage");
 /** 不传范围时按角色取默认：员工自己用、组长全组、管理员全商户 */
-const defaultScope = (ctx: MemberContext): QuickReplyScope => (isAdmin(ctx) ? "merchant" : ctx.membership.role === "lead" ? "team" : "personal");
+const defaultScope = (ctx: MemberContext): QuickReplyScope => (isAdmin(ctx) ? "merchant" : ctx.can("wb.team") ? "team" : "personal");
 function checkScope(ctx: MemberContext, scope: QuickReplyScope) {
   if (scope === "merchant" && !isAdmin(ctx)) throw forbidden("只有管理员能加给全商户用的快捷回复。");
-  if (scope === "team" && ctx.membership.role === "agent") throw forbidden("员工只能加自己用的快捷回复。");
+  if (scope === "team" && !ctx.can("wb.team")) throw forbidden("你只能加自己用的快捷回复。");
   // 「组」按加的人的负责店铺划分，管理员没有负责店铺，加了谁都用不上
   if (scope === "team" && isAdmin(ctx)) throw forbidden("管理员请加给全商户或只自己用；全组的由组长按负责店铺加。");
 }

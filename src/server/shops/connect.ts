@@ -13,7 +13,7 @@ import {
   type RegionAttempt,
   type SaveAppResult,
 } from "@/contracts/shops";
-import type { MemberContext } from "@/server/auth/context";
+import { inScope, type MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { encrypt, decrypt, randomToken, sha256 } from "@/server/core/crypto";
 import { db, schema } from "@/server/db/client";
@@ -28,6 +28,7 @@ import { PlatformError, platformErrorText, type TokenGrant } from "@/server/plat
 import { initialCapabilities, probeShop } from "./capabilities";
 import { setTikTokAcceptChat } from "./agent-settings";
 import { refreshShopMetrics } from "./jobs";
+import { joinShopToScopes } from "@/server/team/scope";
 import { normalizeMarket, PLATFORM_NAME, type Platform } from "./shared";
 
 const AUTH_LINK_TTL_MS = 5 * 60_000;
@@ -278,6 +279,12 @@ function platformProblem(e: unknown, prefix: string): Problem {
 // ---------- API-SHOP-004 ----------
 
 export async function createAuthUrl(ctx: MemberContext, platform: Platform, body: { shopRegion?: string; shopId?: string }): Promise<AuthUrlResult> {
+  // 不能接店的人只能给负责的店续期：必须指明是哪家店，站点按这家店的来
+  if (!ctx.can("shops.manage")) {
+    if (!body.shopId) throw new Problem("forbidden", { detail: "只有管理员能接入店铺；你可以给负责的店续期。", code: "shops.manage" });
+    if (!inScope(ctx, body.shopId)) throw notFound("店铺不存在或不在你的负责范围内。");
+    body = { shopId: body.shopId };
+  }
   const app = await appRow(ctx.merchant.id, platform);
   if (app?.readOnly) await deny(ctx, "API-SHOP-004", "read_only", "只读接入的应用凭证由导入脚本维护，不能在这里修改或重新授权。");
   if (!app) await deny(ctx, "API-SHOP-004", "app_unverified", `还没有保存 ${PLATFORM_NAME[platform]} 应用凭证，先在「应用凭证」一步填好。`);
@@ -300,6 +307,7 @@ export async function createAuthUrl(ctx: MemberContext, platform: Platform, body
       .where(and(eq(schema.shop.id, body.shopId), eq(schema.shop.merchantId, ctx.merchant.id), eq(schema.shop.platform, platform)))
       .limit(1);
     if (!shop) throw notFound("店铺不存在或不属于当前商户。");
+    if (shop.status === "disconnected" && !ctx.can("shops.manage")) throw notAllowed("这家店已断开，重新接入要由管理员来做。", "shop_disconnected");
   }
   const region = platform === "tiktok" ? body.shopRegion ?? shop?.market : undefined;
   if (platform === "tiktok" && !region) throw validation("请选择要授权的站点。", { shopRegion: "请选择站点" });
@@ -327,7 +335,7 @@ function errorPath(platform: Platform, reason: OAuthReason) {
 }
 
 function resultPath(platform: Platform, state: Pick<StateRow, "shopId">, r: CallbackResult): string {
-  if (!r.ok) return errorPath(platform, (r.reason as OAuthReason) ?? "platform_error");
+  if (!r.ok) return state.shopId ? `/shops?shop=${state.shopId}&renewError=${r.reason ?? "platform_error"}` : errorPath(platform, (r.reason as OAuthReason) ?? "platform_error");
   if (state.shopId) return `/shops?shop=${state.shopId}&renewed=1`;
   return `/shops/connect/${platform}/probe${r.renewed ? `?renewed=${r.renewed}` : ""}`;
 }
@@ -506,6 +514,7 @@ async function authorize(platform: Platform, state: StateRow, q: URLSearchParams
             updatedAt: now,
           })
           .where(eq(schema.shop.id, cur.id));
+        if (d.market !== cur.market) await joinShopToScopes(tx, state.merchantId, { id: cur.id, name: d.name, market: d.market, platform });
         if (kind === "reconnect") {
           await tx
             .insert(schema.shopReception)
@@ -551,6 +560,7 @@ async function authorize(platform: Platform, state: StateRow, q: URLSearchParams
           .returning({ id: schema.shop.id });
         await tx.insert(schema.shopReception).values({ shopId: created.id, merchantId: state.merchantId, modeInHours: "off", modeOffHours: "off", updatedAt: now }).onConflictDoNothing();
         await tx.insert(schema.shopEvent).values({ merchantId: state.merchantId, shopId: created.id, kind: "authorized", text: "授权接入" });
+        await joinShopToScopes(tx, state.merchantId, { id: created.id, name: d.name, market: d.market, platform });
         await audit(
           actor,
           { module: "shops", action: "shop_connected", summary: `接入「${d.name}」（${PLATFORM_NAME[platform]} · ${d.market}）`, targetType: "shop", targetId: created.id, data: { platform, market: d.market, shop_id: created.id } },

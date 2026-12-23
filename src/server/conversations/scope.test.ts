@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { MemberContext } from "@/server/auth/context";
 import { db, pool, schema, type Tx } from "@/server/db/client";
 import { viewCondition, visibleConversations, type ConvView } from "./scope";
+import { can, type Permission } from "@/lib/permissions";
 
 class Rollback extends Error {}
 
@@ -46,7 +47,7 @@ describe.skipIf(!process.env.DATABASE_URL)("会话分组（API-CONV-001、API-NA
       const queued = await conv("awaiting_human", null);
       const ids = [backend, theirs, mine, queued];
 
-      const ctxAs = (role: "agent" | "lead") => ({ merchant: { id: shop.merchantId }, membership: { id: me.id, role, status: "active" }, shopIds: [shop.id] }) as unknown as MemberContext;
+      const ctxAs = (role: "agent" | "lead") => ({ merchant: { id: shop.merchantId }, membership: { id: me.id, role, status: "active" }, shopIds: [shop.id], can: (p: Permission) => can(role, false, p) }) as unknown as MemberContext;
       const inView = async (ctx: MemberContext, view: ConvView) =>
         (await tx.select({ id: c.id }).from(c).where(and(visibleConversations(ctx), viewCondition(ctx, view), inArray(c.id, ids)))).map((r) => r.id).sort();
 

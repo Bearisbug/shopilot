@@ -13,7 +13,7 @@ function shopCond(ctx: MemberContext): SQL | undefined {
   return inArray(c.shopId, ctx.shopIds.length ? ctx.shopIds : [NONE]);
 }
 
-/** 本商户、负责店铺内的会话（不带员工的行级条件） */
+/** 本商户、负责店铺内的会话（不看是谁在处理；看板、今日看板等统计用） */
 export function shopScopedConversations(ctx: MemberContext): SQL {
   const base = [eq(c.merchantId, ctx.merchant.id)];
   const shops = shopCond(ctx);
@@ -21,21 +21,29 @@ export function shopScopedConversations(ctx: MemberContext): SQL {
   return and(...base)!;
 }
 
-/** 成员可见的全部会话 */
-export function visibleConversations(ctx: MemberContext): SQL {
-  const base = [shopScopedConversations(ctx)];
-  if (ctx.membership.role === "agent") {
-    base.push(
+/** 本人已认领、还没结束的会话。负责范围缩小后，这些会话仍能打开、处理完 */
+const ownOpen = (ctx: MemberContext) => and(eq(c.merchantId, ctx.merchant.id), eq(c.handlingState, "human"), eq(c.claimedBy, ctx.membership.id))!;
+
+/** 只处理自己会话的人看得到的：还没人接的、本人在处理的、本人首个认领且已结束的，不含同事处理中的 */
+export function personalConversations(ctx: MemberContext): SQL {
+  return or(
+    and(
+      shopScopedConversations(ctx),
       or(
         inArray(c.handlingState, ["bot", "awaiting_human"]),
-        // 平台后台有人回复过、没有 Shopilot 处理人的：负责店铺的员工可以打开并接手
-        and(eq(c.handlingState, "human"), isNull(c.claimedBy))!,
+        // 平台后台有人回复过、没有 Shopilot 处理人的：负责店铺的成员可以打开并接手
+        and(eq(c.handlingState, "human"), isNull(c.claimedBy)),
         eq(c.claimedBy, ctx.membership.id),
-        and(eq(c.handlingState, "closed"), sql`exists (select 1 from segment s where s.conversation_id = ${c.id} and s.first_claimed_by = ${ctx.membership.id})`)!,
-      )!,
-    );
-  }
-  return and(...base)!;
+        and(eq(c.handlingState, "closed"), sql`exists (select 1 from segment s where s.conversation_id = ${c.id} and s.first_claimed_by = ${ctx.membership.id})`),
+      ),
+    ),
+    ownOpen(ctx),
+  )!;
+}
+
+/** 成员可见的全部会话 */
+export function visibleConversations(ctx: MemberContext): SQL {
+  return ctx.can("wb.team") ? or(shopScopedConversations(ctx), ownOpen(ctx))! : personalConversations(ctx);
 }
 
 export function viewCondition(ctx: MemberContext, view: ConvView): SQL {

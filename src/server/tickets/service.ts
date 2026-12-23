@@ -32,6 +32,8 @@ import { visibleConversations } from "@/server/conversations/scope";
 import { db, schema, type Executor } from "@/server/db/client";
 import { forwardAvailability } from "@/server/feishu/forward";
 import { Problem, conflict, notAllowed, notFound } from "@/server/http/problem";
+import { loadAfterSale } from "@/server/orders/after-sales";
+import { loadOrder } from "@/server/orders/service";
 import { createTicket, moveTicket, platformDriven, ticketTypeConfig, type TicketRow, type TicketStatus } from "./engine";
 import { mapAfterSale } from "./platform";
 import { visibleTickets } from "./scope";
@@ -101,7 +103,7 @@ export async function itemById(id: string): Promise<TicketItem> {
 
 /** 列表范围：可见范围 + 「我的」 */
 function scopeOf(ctx: MemberContext, q: Pick<TicketListQuery, "scope">): "mine" | "all" {
-  if (ctx.membership.role === "agent") return "mine";
+  if (!ctx.can("tickets.manage")) return "mine";
   return q.scope ?? "all";
 }
 
@@ -503,11 +505,16 @@ const KIND_OF: Partial<Record<TicketType, "return" | "cancel">> = { return_refun
 export async function createManualTicket(ctx: MemberContext, body: CreateTicketBody): Promise<TicketItem> {
   const merchantId = ctx.merchant.id;
   const [shop] = await db().select().from(schema.shop).where(and(eq(schema.shop.id, body.shopId), eq(schema.shop.merchantId, merchantId)));
-  if (!shop || !inScope(ctx, shop.id)) throw notFound("找不到这家店，或它不在你的负责范围内。");
+  // 负责范围缩小后，本人没做完的会话还能建单：会话在下面核对，订单按本人能打开的算
+  if (!shop || !(inScope(ctx, shop.id) || body.conversationId)) throw notFound("找不到这家店，或它不在你的负责范围内。");
+  if (!inScope(ctx, shop.id)) {
+    if (body.orderId) await loadOrder(ctx, body.orderId);
+    if (body.afterSaleId) await loadAfterSale(ctx, body.afterSaleId);
+  }
 
   let assigneeId: string | undefined;
-  if (ctx.membership.role === "agent") {
-    if (body.assigneeId && body.assigneeId !== ctx.membership.id) throw new Problem("forbidden", { detail: "员工建的工单只能由自己负责，不能指定他人。", code: "assignee_not_allowed" });
+  if (!ctx.can("tickets.manage")) {
+    if (body.assigneeId && body.assigneeId !== ctx.membership.id) throw new Problem("forbidden", { detail: "你建的工单只能由自己负责，不能指定他人。", code: "assignee_not_allowed" });
     assigneeId = ctx.membership.id;
   } else if (body.assigneeId) {
     assigneeId = (await assertAssignable(db(), merchantId, shop.id, body.assigneeId)).id;

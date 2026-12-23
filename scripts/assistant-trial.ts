@@ -79,8 +79,8 @@ async function memberCtx(who: Who): Promise<MemberContext> {
     shopIds,
     twoFactorRequired: false,
     actor: { kind: "member", merchantId: row.merchant.id, membershipId: row.membership.id, userId: row.user.id, name: row.user.name, requestId: `trial_${who}` },
-    can: (p) => can(role, isOwner, p),
-    permissions: permissionsFor(role, isOwner),
+    can: (p) => can(role, isOwner, p, row.membership.levelOverrides),
+    permissions: permissionsFor(role, isOwner, row.membership.levelOverrides),
   };
 }
 

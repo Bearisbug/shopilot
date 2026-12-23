@@ -30,6 +30,7 @@ export const NOTIFICATION_EVENTS = [
   { event: "auth_expiring", label: "店铺授权即将到期", inApp: true, email: true },
   { event: "shop_disconnected", label: "店铺被取消授权或断开", inApp: true, email: true },
   { event: "platform_metric_low", label: "平台客服指标不达标", inApp: true, email: false },
+  { event: "shop_scope_unassigned", label: "某个国家和平台第一次接店，还没分配负责人", inApp: true, email: false },
   { event: "ticket_due_soon", label: "工单即将到期", inApp: true, email: false },
   { event: "ticket_overdue", label: "工单已超时", inApp: true, email: true },
   { event: "ticket_assigned", label: "工单指派或改派给我", inApp: true, email: false },

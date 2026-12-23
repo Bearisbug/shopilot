@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemberContext } from "@/server/auth/context";
+import { can, type Permission } from "@/lib/permissions";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
@@ -63,7 +64,7 @@ describe.skipIf(!process.env.DATABASE_URL)("AI 读图片和卡片（需要数据
     const { merchant, membership } = await db().transaction((tx) => provisionMerchant(tx, { name: "非文字消息测试", timezone: "Asia/Kuala_Lumpur", ownerUserId: userId }));
     merchantIds.push(merchant.id);
     merchantId = merchant.id;
-    ctx = { merchant, membership, actor: { kind: "member", merchantId, membershipId: membership.id, userId, name: "非文字测试管理员", requestId: "req_test" } } as unknown as MemberContext;
+    ctx = { merchant, membership, shopIds: null, can: (p: Permission) => can("admin", true, p), actor: { kind: "member", merchantId, membershipId: membership.id, userId, name: "非文字测试管理员", requestId: "req_test" } } as unknown as MemberContext;
     const [app] = await db()
       .insert(schema.platformApp)
       .values({ merchantId, platform: "shopee", appKey: `app-${randomUUID()}`, secretEnc: encrypt("secret"), apiHost: "http://shopee.test", region: "sg", status: "verified" })

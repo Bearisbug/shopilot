@@ -3,4 +3,4 @@ import type { MemberContext } from "@/server/auth/context";
 
 export type KbLevel = "suggest" | "local" | "shared";
 
-export const kbLevel = (ctx: MemberContext): KbLevel => (ctx.can("knowledge.manage") ? "shared" : "suggest");
+export const kbLevel = (ctx: MemberContext): KbLevel => (ctx.can("knowledge.shared") ? "shared" : ctx.can("knowledge.manage") ? "local" : "suggest");
