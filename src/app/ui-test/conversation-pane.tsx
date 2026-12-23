@@ -22,7 +22,7 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
         <p lang={m.lang} className="t-body text-muted-foreground">
           {m.text}
         </p>
-        <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-foreground/20" />
+        <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-(--ui-solid)/20" />
         <p className="flex gap-2 text-sm">
           <Ms name={buyer ? "emoji_language" : "language"} className="mt-0.5 size-4" />
           <span>

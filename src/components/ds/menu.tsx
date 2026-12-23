@@ -11,7 +11,7 @@ import { Ms, type MsName } from "./icons";
 /* 下拉菜单标准样式：黑底，外框圆角 14 = 选项圆角 10 + 留白 4；边线分两层，外黑内灰。操作菜单（Menu）和下拉选择（SelectMenu）共用。
    面板挂在 body 上，出了 .ds，所以自带 ds-layer 取值；开合动画来自 ui/ 里的浮层 */
 export const MENU_PANEL =
-  "ds-layer ui-crdc min-w-30.5 rounded-[14px] border border-(--ui-dock) bg-(--ui-dock) p-[3px] text-white shadow-float inset-ring inset-ring-(--ui-menu-line)";
+  "ds-layer ui-crdc min-w-30.5 rounded-[14px] border border-(--ui-dock) bg-(--ui-dock) p-[3px] text-(--ui-on-dock) shadow-float inset-ring inset-ring-(--ui-menu-line)";
 export const MENU_ITEM =
   "flex cursor-default items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium whitespace-nowrap outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-40 data-highlighted:bg-(--ui-dock-raised) data-[state=open]:bg-(--ui-dock-raised) [&_svg]:size-4.5";
 /** 入口菜单：从导航入口（如左下角头像）弹出的菜单，一级宽 186、二级宽 150，选项左右留白 12。加在 MenuContent、MenuSubContent 上 */

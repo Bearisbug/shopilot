@@ -41,13 +41,13 @@ export function StatusSteps({ steps, current, size = "s", className }: { steps: 
         const active = i === current && i > 0 && i < steps.length - 1;
         return (
           <li key={s} aria-current={i === current ? "step" : undefined} className="flex items-center">
-            {i > 0 && <span aria-hidden="true" className={cn(size === "l" ? "w-10 max-sm:w-4" : "w-4.5", "border-t border-foreground", i > current && "border-dotted")} />}
+            {i > 0 && <span aria-hidden="true" className={cn(size === "l" ? "w-10 max-sm:w-4" : "w-4.5", "border-t border-(--ui-solid)", i > current && "border-dotted")} />}
             <span
               className={cn(
                 "flex items-center border",
                 size === "l" ? "h-8 rounded-lg px-4.25" : "h-4.75 rounded-md px-1.5",
-                active ? "border-(--ui-primary-line) bg-primary text-primary-foreground" : "border-foreground",
-                !active && i <= current && "bg-foreground text-background",
+                active ? "border-(--ui-primary-line) bg-primary text-primary-foreground" : "border-(--ui-solid)",
+                !active && i <= current && "bg-(--ui-solid) text-background",
               )}
             >
               {s}
@@ -59,7 +59,7 @@ export function StatusSteps({ steps, current, size = "s", className }: { steps: 
   );
 }
 
-const BAR_TONE = { waiting: "bg-foreground", active: "bg-primary", overdue: "bg-(--ui-overdue)" } as const;
+const BAR_TONE = { waiting: "bg-(--ui-solid)", active: "bg-primary", overdue: "bg-(--ui-overdue)" } as const;
 
 /** 进度条：高 6，填充是已用掉的比例。没人处理黑色，处理中用模块主色，超时整条红 */
 export function ProgressBar({ used, tone, className }: { used: number; tone: keyof typeof BAR_TONE; className?: string }) {
@@ -84,14 +84,14 @@ export function DeadlineBar({ used, tone, note }: { used: number; tone: keyof ty
 /** 时间牌：时、分各一块 25 见方的黑底白字；不是今天的，前面加一颗描边日期胶囊。指到出提示，写完整时间 full */
 export function TimeFlap({ date, time, full, className }: { date?: string; time: string; full: string; className?: string }) {
   const [hour, minute] = time.split(":");
-  const flap = "grid size-6.25 place-items-center rounded-md bg-foreground text-background";
+  const flap = "grid size-6.25 place-items-center rounded-md bg-(--ui-solid) text-background";
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <time className={cn("inline-flex cursor-default items-center text-base leading-none font-semibold tabular-nums", className)}>
           <span className="sr-only">{full}</span>
           <span aria-hidden="true" className="flex items-center gap-0.5">
-            {date && <span className="mr-0.5 flex h-6.25 items-center rounded-full border border-foreground px-1.75">{date}</span>}
+            {date && <span className="mr-0.5 flex h-6.25 items-center rounded-full border border-(--ui-solid) px-1.75">{date}</span>}
             <span className={flap}>{hour}</span>
             <span className={flap}>{minute}</span>
           </span>

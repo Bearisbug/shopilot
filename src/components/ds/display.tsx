@@ -23,7 +23,7 @@ export function Tag({ tone = "neutral", size = "m", className, ...props }: { ton
 
 /** 黑色小胶囊：高 18，全圆角，字 12/16，用在一行文字开头做来源标记 */
 export function Pill({ className, ...props }: React.ComponentProps<typeof Badge>) {
-  return <Badge className={cn("h-4.5 rounded-full bg-foreground px-1.5 font-normal text-background", className)} {...props} />;
+  return <Badge className={cn("h-4.5 rounded-full bg-(--ui-solid) px-1.5 font-normal text-background", className)} {...props} />;
 }
 
 const AVATAR_SIZE = {
@@ -83,8 +83,8 @@ export function StepTrack({ steps, current }: { steps: readonly string[]; curren
       <div aria-hidden="true" className="flex items-center">
         {steps.map((s, i) => (
           <span key={s} className={cn("flex items-center", i > 0 && "flex-1")}>
-            {i > 0 && <span className={cn("flex-1 border-t-2 border-foreground", i > current && "border-dotted")} />}
-            <span className={cn("size-(--dot) shrink-0 rounded-full border-2 border-foreground", i <= current ? "bg-foreground" : "bg-background")} />
+            {i > 0 && <span className={cn("flex-1 border-t-2 border-(--ui-solid)", i > current && "border-dotted")} />}
+            <span className={cn("size-(--dot) shrink-0 rounded-full border-2 border-(--ui-solid)", i <= current ? "bg-(--ui-solid)" : "bg-background")} />
           </span>
         ))}
       </div>

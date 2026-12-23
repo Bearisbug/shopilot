@@ -71,7 +71,7 @@ export function DocShell({ page, children }: { page: "components" | "packages"; 
                   const on = id === active;
                   const cls = cn(
                     "focus-ring block px-2 py-1 text-sm whitespace-nowrap max-lg:rounded-md lg:-ml-px lg:border-l lg:py-1.5 lg:pl-4",
-                    on ? "font-medium text-foreground max-lg:bg-card lg:border-foreground" : "text-muted-foreground hover:text-foreground lg:border-transparent lg:hover:border-muted-foreground",
+                    on ? "font-medium text-foreground max-lg:bg-card lg:border-(--ui-solid)" : "text-muted-foreground hover:text-foreground lg:border-transparent lg:hover:border-muted-foreground",
                   );
                   return (
                     <li key={id}>

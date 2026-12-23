@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /* 设计系统的图表：都用 Chart.js 画（components/charts/chart.tsx 负责注册和自适应），这里只管配色和样式。
    canvas 读不到 CSS 变量，所以从 .ds 上取值再传进去；取值改 theme.css，图跟着变 */
-type Look = { dark: boolean; text: string; muted: string; line: string; dock: string; dockLine: string; font: string };
+type Look = { dark: boolean; text: string; muted: string; line: string; dock: string; onDock: string; dockLine: string; font: string };
 let look: Look | null = null;
 
 function read(): Look | null {
@@ -17,7 +17,7 @@ function read(): Look | null {
   if (!el) return null;
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(name).trim();
-  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), dock: v("--ui-dock"), dockLine: v("--ui-menu-line"), font: cs.fontFamily };
+  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), dock: v("--ui-dock"), onDock: v("--ui-on-dock"), dockLine: v("--ui-menu-line"), font: cs.fontFamily };
 }
 const snapshot = () => (look && look.dark === isDark() ? look : (look = read()));
 /** 明暗切换、字体下载完都再画一遍：canvas 里的颜色和字不会自己换 */
@@ -39,10 +39,10 @@ const useLook = () => useSyncExternalStore(subscribe, snapshot, () => null);
 /** 图表颜色：按所在模块的主色算出 count 个深浅，浅色页从深到浅，暗色页从亮到暗。ref 挂在图表外框上，用来取那里的 --primary */
 function useRamp(count: number) {
   const dark = useDark();
-  const [primary, setPrimary] = useState("");
-  const [ref] = useState(() => (el: HTMLElement | null) => void (el && setPrimary(getComputedStyle(el).getPropertyValue("--primary").trim())));
-  const colors = useMemo(() => (primary ? chartRamp(primary, count, dark) : []), [primary, count, dark]);
-  return [colors, ref] as const;
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  // 主色有明暗两个值，切换后重新取
+  const colors = useMemo(() => (el ? chartRamp(getComputedStyle(el).getPropertyValue("--primary").trim(), count, dark) : []), [el, count, dark]);
+  return [colors, setEl] as const;
 }
 
 /** 提示框和下拉菜单同一套：黑底、灰内线、圆角 10、白字 */
@@ -52,8 +52,8 @@ const tooltip = (c: Look) => ({
   borderWidth: 1,
   cornerRadius: 10,
   padding: { x: 10, y: 8 },
-  titleColor: "#fff",
-  bodyColor: "#fff",
+  titleColor: c.onDock,
+  bodyColor: c.onDock,
   titleFont: { family: c.font, size: 12, weight: 500 as const },
   bodyFont: { family: c.font, size: 12, weight: 400 as const },
   boxWidth: 8,

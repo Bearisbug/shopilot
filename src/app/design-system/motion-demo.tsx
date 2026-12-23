@@ -97,7 +97,7 @@ export function MotionDemo({ kind, labels }: { kind: keyof typeof POSES; labels:
         {labels[on ? 0 : 1]}
       </ActionButton>
       <div className="w-50">
-        <div ref={box} aria-hidden="true" style={POSES[kind][1]} className="size-10 origin-top-left rounded-lg bg-foreground" />
+        <div ref={box} aria-hidden="true" style={POSES[kind][1]} className="size-10 origin-top-left rounded-lg bg-(--ui-solid)" />
       </div>
     </div>
   );

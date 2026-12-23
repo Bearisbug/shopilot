@@ -44,7 +44,9 @@
   --ui-notice: #fef3c6; /* amber-100：等待提醒、打码说明 */
   --ui-notice-border: #e5dbb2;
   --ui-success: #00a63e; /* green-600：金额 */
+  --ui-solid: var(--foreground); /* 黑色实底和黑描边：小胶囊、时间牌、进度节点、选中的筛选；暗色下比正文暗一档，成片出现不刺眼 */
   --ui-dock: #000000;
+  --ui-on-dock: #ffffff; /* 黑底上的字 */
   --ui-dock-raised: #1a1a1a;
   --ui-shop: #155dfc; /* 店铺标，不随模块变 */
   --ui-overdue: #e7000b; /* red-600：已超时 */
@@ -85,45 +87,54 @@
   --ui-pop-scale: 0.85; /* 菜单、提示从 85% 弹出来，看得出弹簧 */
 }
 
-/* 暗色：色相和浅色同一套。底色用中性深灰，从低到高是 底栏黑 → 页面 → 卡片，越往上越亮；
-   主色实底不变（白字对比够），写成文字和细线时换成 *-text 那档亮的。改浅色值时对着这里一起改 */
+/* 暗色：色相和浅色同一套。整体压低对比：底不用纯黑、字不用纯白，主色和红色都降一点鲜艳度。
+   底色从低到高是 底栏 → 页面 → 卡片，越往上越亮；主色写成文字和细线时换成 *-text 那档亮的。改浅色值时对着这里一起改 */
 [data-theme="dark"] :is(.ds, .ds-layer) {
   color-scheme: dark;
 
-  --background: #141517;
-  --foreground: #f1f2f4;
-  --card: #1e1f22;
-  --card-foreground: #f1f2f4;
-  --popover: #1e1f22;
-  --popover-foreground: #f1f2f4;
-  --secondary: #2d2f33;
-  --secondary-foreground: #e6e7ea;
-  --muted: #26282c;
-  --muted-foreground: #a2a5ab;
-  --semantic-color-text-supporting: #a2a5ab;
-  --accent: #2d2f33;
-  --accent-foreground: #f1f2f4;
-  --destructive: #cf2a2f;
-  --border: #34363b;
-  --input: #34363b;
-  --aui-border-strong: #34363b;
+  --background: #1c1d20;
+  --foreground: #d6d8dc;
+  --card: #26272b;
+  --card-foreground: #d6d8dc;
+  --popover: #26272b;
+  --popover-foreground: #d6d8dc;
+  --secondary: #34363b;
+  --secondary-foreground: #cdd0d5;
+  --muted: #2a2c30;
+  --muted-foreground: #9a9da4;
+  --semantic-color-text-supporting: #9a9da4;
+  --accent: #34363b;
+  --accent-foreground: #d6d8dc;
+  --destructive: #b8393e;
+  --border: #35373c;
+  --input: #35373c;
+  --aui-border-strong: #35373c;
 
-  --ui-notice: #352b10;
-  --ui-notice-border: #57481d;
-  --ui-success: #3ecf73;
-  --ui-dock-raised: #212225;
-  --ui-overdue: #e0141b;
-  --ui-overdue-line: #ff4a50;
-  --ui-tag-solid: #5a6170;
-  --ui-track: #3b3e44;
+  --ui-notice: #332d1c;
+  --ui-notice-border: #4b4229;
+  --ui-success: #5dbf82;
+  --ui-solid: #b8bbc2;
+  --ui-dock: #111214;
+  --ui-on-dock: #d6d8dc;
+  --ui-menu-danger: #ee5f64;
+  --ui-shop: #2c62d9;
+  --ui-dock-raised: #242629;
+  --ui-overdue: #c2363b;
+  --ui-overdue-line: #d95c60;
+  --ui-tag-solid: #535965;
+  --ui-track: #3d4046;
 
-  --ui-wb-line: #4b8dff;
-  --ui-wb-text: #76a7ff;
-  --ui-tickets-line: #dc7f3d;
-  --ui-tickets-text: #f29a5c;
-  --ui-dashboard-line: #2fa583;
-  --ui-dashboard-text: #45c79f;
-  --ui-menu-line: #3b3c40;
+  --primary-foreground: #eef1f6;
+  --ui-wb: #2c62d9;
+  --ui-wb-line: #4a7ee4;
+  --ui-wb-text: #82a8f0;
+  --ui-tickets: #ad521a;
+  --ui-tickets-line: #c8783f;
+  --ui-tickets-text: #dc9a6c;
+  --ui-dashboard: #1a7759;
+  --ui-dashboard-line: #3b987b;
+  --ui-dashboard-text: #5fbc9c;
+  --ui-menu-line: #35373c;
   --ui-scrim: rgb(0 0 0 / 0.3);
 
   /* 深底上淡投影看不见，加重 */

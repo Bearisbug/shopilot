@@ -38,7 +38,8 @@ type StateProps = { className?: string; disabled?: boolean };
 const COLORS = [
   ["--background", "页面底", "整页底色、空心圆点的填充"],
   ["--card", "卡片", "白卡片、气泡、当前会话行"],
-  ["--foreground", "正文", "正文、描边圆按钮的描边、黑色小胶囊"],
+  ["--foreground", "正文", "正文"],
+  ["--ui-solid", "实底与描边", "小胶囊、时间牌、进度节点、描边圆按钮；浅色同正文，暗色压暗一档"],
   ["--muted-foreground", "次要文字", "平台与店铺、时间、未选页签"],
   ["--destructive", "危险", "取消订单这类不可逆操作"],
   ["--ui-success", "金额", "订单合计"],
@@ -53,6 +54,7 @@ const COLORS = [
   ["--ui-tag-solid", "深灰标签底", "平台事件的状态标签"],
   ["--ui-shop", "店铺标", "店铺标的蓝底，不随模块变"],
   ["--ui-dock", "黑底", "底部导航、下拉菜单"],
+  ["--ui-on-dock", "黑底上的字", "底栏、菜单、图表提示框"],
   ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口，菜单里指到的选项"],
   ["--ui-menu-line", "菜单内线", "下拉菜单黑边里面的 1px 灰线"],
 ] as const;
@@ -142,7 +144,7 @@ function Row({ title, use, spec, pick, dark, children }: { title: string; use: R
         <p className="mt-1 text-xs text-muted-foreground">{use}</p>
         {spec.length > 0 && <p className="t-micro mt-2 text-muted-foreground tabular-nums">{text || "…"}</p>}
       </div>
-      <div className={cn("flex min-w-0 flex-wrap items-end gap-x-6 gap-y-4", dark && "rounded-lg bg-(--ui-dock) p-4 text-white")}>{children}</div>
+      <div className={cn("flex min-w-0 flex-wrap items-end gap-x-6 gap-y-4", dark && "rounded-lg bg-(--ui-dock) p-4 text-(--ui-on-dock)")}>{children}</div>
     </div>
   );
 }
@@ -662,7 +664,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
           <Sample className="w-full max-w-md">
             <Bubble>
               <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
-              <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-foreground/20" />
+              <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-(--ui-solid)/20" />
               <p className="flex gap-2 text-sm">
                 <Ms name="emoji_language" className="mt-0.5 size-4" />
                 <span>
@@ -886,7 +888,7 @@ function RadiusTile({ cls, use }: { cls: string; use: string }) {
   return (
     <li ref={ref} className="flex flex-col gap-2">
       <div data-sample className="contents">
-        <span aria-hidden="true" className={cn("size-16 border-2 border-foreground bg-card", cls)} />
+        <span aria-hidden="true" className={cn("size-16 border-2 border-(--ui-solid) bg-card", cls)} />
       </div>
       <code className="text-sm">{cls}</code>
       <span className="t-micro text-muted-foreground tabular-nums">{text || "…"}</span>
