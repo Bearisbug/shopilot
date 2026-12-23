@@ -130,6 +130,7 @@ describe("知识库页签", () => {
     expect(kbTab("review", false)).toBe("review");
     expect(kbTab("products", true)).toBe("products");
     expect(kbTab("quick", false)).toBe("quick");
+    expect(kbTab("check", false, true)).toBe("check");
     expect(kbTab(null, false)).toBe("review");
     expect(kbTab("bogus", false)).toBe("review");
     expect(kbTab("learning", false)).toBe("review");

@@ -1,26 +1,34 @@
 "use client";
 
 // 知识库只读视图的问答页签与详情（REQ-OPS-003）：点一行或地址带 ?qa=<id> 打开详情，按语言查看问法与回复。
+// 主回复不全时可以「给回复补一句」，提交给有权限的人审（REQ-KB-022）。
 // 员工能给问答补自己负责站点语言的版本（REQ-KB-017）：列表按「缺<语言>」筛（?missing=<语言>），详情里写一版交 AI 比对后提交
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { CopyIcon, MessagesSquareIcon, PencilIcon, PlusIcon, SearchIcon, StoreIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { LibraryQa, LibraryQaPage } from "@/contracts/knowledge-library";
+import { appendAnswer, answerFits, KB_APPEND_MAX } from "@/contracts/kb-check";
 import { liveVariant } from "@/contracts/knowledge";
 import { TRANSLATE_TARGETS } from "@/contracts/conversations";
-import { ownLangs, type QuickReplyLang } from "@/contracts/reception";
+import { charCount, ownLangs, type QuickReplyLang } from "@/contracts/reception";
 import { EmptyState, ErrorState, LoadingRows, Panel, SkeletonFade } from "@/components/shell/page";
 import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMe } from "@/hooks/use-me";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { LANG_LABEL } from "../wb/wb-shared";
 import { LANG_DIALOG_ANCHOR } from "../reception/lang-versions";
+import { useChanges } from "../reception/knowledge/check/changes";
+import { ChangedLines } from "../reception/knowledge/check/lines";
+import { short } from "../reception/knowledge/check/shared";
+import { SubmitDialog, type Ask } from "../reception/knowledge/check/submit-dialog";
 import { marketsText, useUrlParams } from "../reception/knowledge/knowledge-ui";
 import { stageText, VariantTags } from "../reception/knowledge/qa-ui";
 import { canContribute, missingLangs, visibleVariants } from "../reception/knowledge/qa-variant-state";
@@ -253,6 +261,7 @@ function QaDetail({ qa }: { qa: LibraryQa }) {
           </div>
         </div>
         <p lang={variant?.lang} className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
+        {!variant && <AppendForm qa={qa} />}
       </section>
       {qa.tags.length > 0 && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">标签：{qa.tags.join("，")}</p>}
       <MyVersions qa={qa} meId={meId} />
@@ -297,7 +306,7 @@ function MyVersions({ qa, meId }: { qa: LibraryQa; meId: string }) {
                     {v.status === "review" ? "你补的，等组长审" : v.status === "returned" ? "你补的，组长退回了" : "你补的，已生效"}
                   </Badge>
                 ) : (
-                  <span className="text-xs text-muted-foreground">{v.by ? `同事 ${v.byName ?? ""} 补的${liveVariant(v) ? "" : "，等组长审"}` : "组长写的"}</span>
+                  <span className="text-xs text-muted-foreground">{v.by ? `同事 ${v.byName ?? ""} 补的${liveVariant(v) ? "" : "，等组长审"}` : v.from && !liveVariant(v) ? "AI 补了一版，等组长看" : "组长写的"}</span>
                 )}
               </span>
               {can && (
@@ -312,5 +321,48 @@ function MyVersions({ qa, meId }: { qa: LibraryQa; meId: string }) {
         })}
       </ul>
     </section>
+  );
+}
+
+/** 主回复缺一句时提一条补充：交给有权限的人审，通过才生效；自己有一条在等审时不再收 */
+function AppendForm({ qa }: { qa: LibraryQa }) {
+  const mine = useChanges("mine");
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const waiting = mine.data?.items.some((c) => c.status === "open" && c.t === "append" && qa.id in c.versions);
+  const add = text.trim();
+  const error = charCount(add) > KB_APPEND_MAX ? `最多 ${KB_APPEND_MAX} 个字` : add && !answerFits(appendAnswer(qa.answer, add)) ? "补上之后整条回复太长了，请写短一点" : null;
+  if (waiting) return <Badge tone="warning">你的补充等人审</Badge>;
+  if (!open)
+    return (
+      <Button type="button" variant="outline" size="sm" className="w-fit pointer-coarse:h-11" onClick={() => setOpen(true)}>
+        <PlusIcon />
+        给回复补一句
+      </Button>
+    );
+  return (
+    <div className="grid gap-2 rounded-md bg-muted p-3">
+      <Field data-invalid={!!error || undefined}>
+        <FieldLabel htmlFor="lib-qa-append">加在回复末尾的话</FieldLabel>
+        <Textarea id="lib-qa-append" rows={3} className="bg-card" value={text} onChange={(e) => setText(e.target.value)} aria-invalid={!!error || undefined} />
+        {error && <FieldError>{error}</FieldError>}
+      </Field>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => setOpen(false)}>
+          取消
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          className="pointer-coarse:h-11"
+          disabled={!add || !!error}
+          onClick={() => setAsk({ change: { t: "append", id: qa.id, text: add }, versions: { [qa.id]: qa.version }, title: `给问答「${short(qa.questions[0])}」补一句`, markets: qa.markets, detail: <ChangedLines label="加在末尾" before="" after={add} /> })}
+        >
+          下一步：提交
+        </Button>
+      </div>
+      <SubmitDialog ask={ask} onClose={() => setAsk(null)} onSubmitted={() => (setOpen(false), setText(""))} />
+    </div>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-// 「待审核」页签（PAGE-KNOWLEDGE，组长与管理员）：分五组写在地址里（?lane=mine|sample|agents|versions|done，缺省 mine），每组带数量。
-// 要你处理 = 在组长手里的学习任务 + 资料整理出的候选问答；抽查 = 客服确认发布、被抽中的卡；客服确认中 = 在客服手里的学习任务；
-// 语言版本 = 客服补的、AI 判和主回复不一致的版本；已结束 = 已发布、已结束的学习任务
+// 「待审核」页签（PAGE-KNOWLEDGE，组长与管理员）：分六组写在地址里（?lane=mine|mods|sample|agents|versions|done，缺省 mine），每组带数量。
+// 要你处理 = 在组长手里的学习任务 + 资料整理出的候选问答；提交来的修改 = 没有权限直接改的同事交来的（?item=<id> 直达）；抽查 = 客服确认发布、被抽中的卡；客服确认中 = 在客服手里的学习任务；
+// 语言版本 = 客服补的 AI 判和主回复不一致、AI 补的、合并带来的，等人看过才生效的版本；已结束 = 已发布、已结束的学习任务
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { EyeIcon, ScanSearchIcon } from "lucide-react";
 import type { Me } from "@/contracts/auth";
@@ -18,6 +18,8 @@ import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { cardsKey } from "./cards-ui";
+import { ModsLane } from "./check/changes";
+import { useKbScope } from "./check/shared";
 import { useUrlParams } from "./knowledge-ui";
 import { LearningTab } from "./learning/learning-tab";
 import { useLearningLanes } from "./learning/learning-ui";
@@ -25,9 +27,9 @@ import { qaKey } from "./qa-ui";
 import { VariantReviewList } from "./qa-variant-review";
 import { ReviewTab } from "./review-tab";
 
-export const REVIEW_LANES = ["mine", "sample", "agents", "versions", "done"] as const;
+export const REVIEW_LANES = ["mine", "mods", "sample", "agents", "versions", "done"] as const;
 export type ReviewLane = (typeof REVIEW_LANES)[number];
-const LANE_LABEL: Record<ReviewLane, string> = { mine: "要你处理", sample: "抽查", agents: "客服确认中", versions: "语言版本", done: "已结束" };
+const LANE_LABEL: Record<ReviewLane, string> = { mine: "要你处理", mods: "提交来的修改", sample: "抽查", agents: "客服确认中", versions: "语言版本", done: "已结束" };
 
 /** 候选问答待审核数与语言版本待审数：同一个请求（API-KB-014 的 counts、variantCounts 不受筛选影响） */
 export function useQaReviewCounts() {
@@ -41,22 +43,25 @@ function useSampleCounts() {
   return q.data?.sample;
 }
 
-/** 「待审核」页签上的数字 = 要你处理（学习任务 + 候选问答）+ 语言版本 */
+/** 「待审核」页签上的数字 = 要你处理（学习任务 + 候选问答）+ 语言版本 + 提交来的修改 */
 export function useReviewBadge() {
   const lanes = useLearningLanes();
   const qa = useQaReviewCounts();
-  return lanes && qa ? lanes.mine + qa.candidates + qa.variants : undefined;
+  const waiting = useKbScope().data?.waiting ?? 0;
+  return lanes && qa ? lanes.mine + qa.candidates + qa.variants + waiting : undefined;
 }
 
 export function ReviewLanes({ me, onEdit, onReject, onGoDocs }: { me: Me; onEdit: (id: string) => void; onReject: (id: string) => void; onGoDocs: () => void }) {
   const { params, update } = useUrlParams();
   const raw = params.get("lane");
-  const lane: ReviewLane = (REVIEW_LANES as readonly string[]).includes(raw ?? "") ? (raw as ReviewLane) : "mine";
+  const lane: ReviewLane = (REVIEW_LANES as readonly string[]).includes(raw ?? "") ? (raw as ReviewLane) : params.has("mine") ? "mods" : "mine";
   const lanes = useLearningLanes();
   const qa = useQaReviewCounts();
   const sample = useSampleCounts();
+  const scope = useKbScope();
   const counts: Partial<Record<ReviewLane, number>> = {
     mine: lanes && qa ? lanes.mine + qa.candidates : undefined,
+    mods: scope.data?.waiting,
     sample: sample?.unseen,
     agents: lanes?.agents,
     versions: qa?.variants,
@@ -74,7 +79,7 @@ export function ReviewLanes({ me, onEdit, onReject, onGoDocs }: { me: Me; onEdit
         value={lane}
         aria-label="待审核分组"
         // 换组时清掉只属于某一组的筛选
-        onValueChange={(v) => v && update({ lane: v === "mine" ? null : v, lsource: null, lresult: null, review: null })}
+        onValueChange={(v) => v && update({ lane: v === "mine" ? null : v, lsource: null, lresult: null, review: null, item: null, mine: null })}
       >
         {REVIEW_LANES.map((l) => (
           <ToggleGroupItem key={l} value={l} className="px-3 whitespace-nowrap tabular-nums">
@@ -89,6 +94,7 @@ export function ReviewLanes({ me, onEdit, onReject, onGoDocs }: { me: Me; onEdit
           <ReviewTab onEdit={onEdit} onReject={onReject} onGoDocs={onGoDocs} />
         </>
       )}
+      {lane === "mods" && <ModsLane />}
       {lane === "sample" && <SampleLane me={me} />}
       {lane === "agents" && <LearningTab me={me} lane="agents" />}
       {lane === "versions" && <VariantReviewList />}

@@ -88,6 +88,7 @@ export async function libraryQa(ctx: MemberContext, query: LibraryQuery): Promis
   return {
     items: page.map(({ row }) => ({
       id: row.id,
+      version: row.version,
       questions: row.questions,
       answer: row.answer,
       answerVariants: row.answerVariants,

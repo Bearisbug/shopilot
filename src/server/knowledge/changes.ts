@@ -6,7 +6,7 @@ import { CARD_CONDITION_MAX, CONDITION_MODE_LABEL, normalizeCardContent, zCardCo
 import { answerFits, appendAnswer, KB_CHECK_DAYS, type CardForkBody, type KbChange, type KbChangeBase, type KbChangeLine, type KbChangeList, type KbChangeView, type KbOp, type KbOpList, type KbOpResult, type KbReviewBody, type KbSubmitBody, type KbUndo, type KbUndoItem, type KbVersions, type DupKind } from "@/contracts/kb-check";
 import { liveVariant, QA_ANSWER_MAX, qaBody, QA_STAGE_LABEL, type KnowledgeMarket, type QaBody, type QaVariant } from "@/contracts/knowledge";
 import { charCount } from "@/contracts/reception";
-import { uniqText } from "@/lib/kb-diff";
+import { mergeConditions, uniqText } from "@/lib/kb-diff";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { notify } from "@/server/core/notify";
@@ -124,14 +124,11 @@ export function mergeQaFields(keep: QaFields, other: QaFields): { fields: QaFiel
   };
 }
 
-/** 「全部满足」的几条并成一句，才能和另一张卡的条件放进「满足任一」里 */
-const asAny = (c: CardContent) => (c.conditionMode === "all" && c.conditions.length > 1 ? [c.conditions.map((x) => x.replace(/[；;。]+$/, "")).join("；并且")] : c.conditions);
-
 /** 合并两张卡：标题、步骤、提示用 keep 的；调用条件、产品、站点、标签取并集 */
 export function mergeCardContent(keep: CardContent, other: CardContent): CardContent {
   return {
     ...keep,
-    conditions: uniqText([...asAny(keep), ...asAny(other)]),
+    conditions: mergeConditions(keep, other),
     conditionMode: "any",
     productIds: unionProducts(keep.productIds, other.productIds),
     markets: unionMarkets(keep.markets, other.markets),

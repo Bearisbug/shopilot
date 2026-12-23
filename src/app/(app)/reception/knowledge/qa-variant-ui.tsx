@@ -197,7 +197,7 @@ export function VariantReviewBlock({ qa, lang }: { qa: KnowledgeQa; lang: string
   const qc = useQueryClient();
   const me = useMe();
   const tz = me.data?.active.timezone ?? "Asia/Shanghai";
-  const v = qa.answerVariants.find((x) => x.lang === lang && x.by);
+  const v = qa.answerVariants.find((x) => x.lang === lang && (x.by || x.from));
   const [returning, setReturning] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const act = useMutation({
@@ -218,10 +218,11 @@ export function VariantReviewBlock({ qa, lang }: { qa: KnowledgeQa; lang: string
   const status = v.status ?? "live";
   const badge = status === "live" && !v.seen ? { text: "还没看过", tone: "warning" as const } : STATUS_BADGE[status];
   const busy = act.isPending;
+  const origin = v.from === "ai" ? "AI 补的" : v.from === "merge" ? "合并时从另一条带过来的" : `客服 ${v.byName ?? "（已离开）"} 补的`;
   return (
-    <section aria-label={`客服补的${LANG_LABEL[lang]}版本`} className="grid gap-3 rounded-md border border-border p-3">
+    <section aria-label={`${origin}${LANG_LABEL[lang]}版本`} className="grid gap-3 rounded-md border border-border p-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <span className="font-medium">客服 {v.byName ?? "（已离开）"} 补的</span>
+        <span className="font-medium">{origin}</span>
         {v.at && <span className="text-xs text-muted-foreground tabular-nums">{inTz(v.at, tz)}</span>}
         <Badge tone={badge.tone} dot>
           {badge.text}
@@ -237,9 +238,15 @@ export function VariantReviewBlock({ qa, lang }: { qa: KnowledgeQa; lang: string
               {busy && act.variables?.action === "approve" ? <Spinner /> : <CheckIcon />}
               通过
             </Button>
-            <Button type="button" size="sm" variant="outline" aria-disabled={busy || undefined} onClick={() => !busy && setReturning(true)}>
-              退回
-            </Button>
+            {v.by && !v.from ? (
+              <Button type="button" size="sm" variant="outline" aria-disabled={busy || undefined} onClick={() => !busy && setReturning(true)}>
+                退回
+              </Button>
+            ) : (
+              <Button type="button" size="sm" variant="outline" aria-disabled={busy || undefined} onClick={() => !busy && act.mutate({ action: "withdraw" })}>
+                不用这一版
+              </Button>
+            )}
           </>
         )}
         {status === "live" && !v.seen && (
@@ -260,8 +267,8 @@ export function VariantReviewBlock({ qa, lang }: { qa: KnowledgeQa; lang: string
       <ConfirmDialog
         open={withdrawing}
         onOpenChange={setWithdrawing}
-        title={`撤回客服补的${LANG_LABEL[lang]}版本？`}
-        desc="这一版会被删掉，AI 回买家时改用主回复翻译；补它的客服会收到通知，可以重新补。"
+        title={`撤回${origin}${LANG_LABEL[lang]}版本？`}
+        desc={`这一版会被删掉，AI 回买家时改用主回复翻译${v.by ? "；补它的客服会收到通知，可以重新补" : ""}。`}
         confirmText="撤回"
         destructive
         pending={busy}
@@ -272,7 +279,7 @@ export function VariantReviewBlock({ qa, lang }: { qa: KnowledgeQa; lang: string
 }
 
 /** 退回要选一个原因，「其他」要写明；补充说明拼在原因后面 */
-function ReturnReasonDialog({ open, pending, onOpenChange, onSubmit }: { open: boolean; pending: boolean; onOpenChange: (o: boolean) => void; onSubmit: (reason: string) => void }) {
+export function ReturnReasonDialog({ open, pending, onOpenChange, onSubmit }: { open: boolean; pending: boolean; onOpenChange: (o: boolean) => void; onSubmit: (reason: string) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -334,11 +341,11 @@ function ReasonForm({ pending, onCancel, onSubmit }: { pending: boolean; onCance
 
 /** 问答弹窗默认页顶部：有客服补的版本等你处理时点名是哪几种语言，点一下切过去 */
 export function PendingVariantsNotice({ variants, onOpen }: { variants: QaVariant[]; onOpen: (lang: string) => void }) {
-  const pending = variants.filter((v) => v.by && (v.status === "review" || ((v.status ?? "live") === "live" && !v.seen)));
+  const pending = variants.filter((v) => (v.by || v.from) && (v.status === "review" || ((v.status ?? "live") === "live" && !v.seen)));
   if (pending.length === 0) return null;
   return (
     <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-(--semantic-color-feedback-warning-soft) px-3 py-2 text-sm">
-      <span>客服补的语言版本等你处理：</span>
+      <span>有语言版本等你处理：</span>
       {pending.map((v) => (
         <button key={v.lang} type="button" className="focus-ring rounded-sm font-semibold underline underline-offset-4" onClick={() => onOpen(v.lang)}>
           {LANG_LABEL[v.lang]}（{v.status === "review" ? "待审" : "未看"}）

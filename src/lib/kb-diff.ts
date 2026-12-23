@@ -118,3 +118,9 @@ export function uniqText(list: string[]): string[] {
     return !seen.has(k) && !!seen.add(k);
   });
 }
+
+type Conditions = { conditions: string[]; conditionMode: "all" | "any" };
+/** 「全部满足」的几条并成一句，才能和另一张卡的条件放进「满足任一」里 */
+const asAny = (c: Conditions) => (c.conditionMode === "all" && c.conditions.length > 1 ? [c.conditions.map((x) => x.replace(/[；;。]+$/, "")).join("；并且")] : c.conditions);
+/** 两张卡合并后的调用条件（RULE-KB-015），合并后按「满足任一」算；服务端执行与页面预览同一份 */
+export const mergeConditions = (keep: Conditions, other: Conditions) => uniqText([...asAny(keep), ...asAny(other)]);

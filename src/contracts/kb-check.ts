@@ -115,7 +115,7 @@ export type KbOpResult = { op: KbOp };
 
 export const kbCoverageQuery = z.object({
   lang: z.enum(TRANSLATE_TARGETS).optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(20),
+  limit: z.coerce.number().int().min(1).max(1000).default(20),
   /** 直达某条：保证它在返回里 */
   item: zUuid.optional(),
 });

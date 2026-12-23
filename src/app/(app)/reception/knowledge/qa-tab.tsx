@@ -18,6 +18,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, api, errorText } from "@/lib/api";
 import { inTz } from "@/lib/format";
+import { ArchiveDialogs } from "./check/archive";
+import { canDirect, useKbScope } from "./check/shared";
 import { MARKET_LABEL, marketsText, useUrlParams } from "./knowledge-ui";
 import { ProductFilter, productsText, qaKey, STAGE_OPTIONS, stageText, useProducts, VariantTags } from "./qa-ui";
 
@@ -40,13 +42,13 @@ export function useQaDialog() {
   };
 }
 
-/** 下架、恢复：成功后刷新列表；版本或状态变了 409，刷新后再试 */
+/** 恢复发布：成功后刷新列表；版本或状态变了 409，刷新后再试 */
 export function useQaStatusChange() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ qa, to }: { qa: KnowledgeQa; to: "archive" | "restore" }) => api.post<KnowledgeQaResult>(`/api/v1/knowledge/qa/${qa.id}/${to}`, { version: qa.version }),
-    onSuccess: (_r, { to }) => {
-      toast.success(to === "archive" ? "已下架，AI 出稿不再引用" : "已恢复发布");
+    mutationFn: (qa: KnowledgeQa) => api.post<KnowledgeQaResult>(`/api/v1/knowledge/qa/${qa.id}/restore`, { version: qa.version }),
+    onSuccess: () => {
+      toast.success("已恢复发布");
       qc.invalidateQueries({ queryKey: qaKey });
     },
     onError: (e) => {
@@ -230,6 +232,8 @@ export function QaTab({ me, onNew, onOpen }: { me: Me; onNew: () => void; onOpen
 function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: (id: string) => void }) {
   const qc = useQueryClient();
   const change = useQaStatusChange();
+  const scope = useKbScope().data;
+  const [archiving, setArchiving] = useState<KnowledgeQa | null>(null);
   const [deleting, setDeleting] = useState<KnowledgeQa | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => api.delete(`/api/v1/knowledge/qa/${id}`),
@@ -258,7 +262,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
         </TableHeader>
         <TableBody>
           {items.map((qa) => {
-            const busy = change.isPending && change.variables?.qa.id === qa.id;
+            const busy = change.isPending && change.variables?.id === qa.id;
             const more = qa.questions.length - 1;
             return (
               <TableRow key={qa.id} className="state-layer cursor-pointer align-top" onClick={() => onOpen(qa.id)}>
@@ -295,9 +299,9 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
                         actions={[
                           { label: "编辑", icon: PencilIcon, run: () => onOpen(qa.id) },
                           qa.status === "published"
-                            ? { label: "下架", icon: ArchiveIcon, run: () => change.mutate({ qa, to: "archive" }) }
-                            : { label: "恢复发布", icon: ArchiveRestoreIcon, run: () => change.mutate({ qa, to: "restore" }) },
-                          { label: "删除", icon: Trash2Icon, destructive: true, run: () => setDeleting(qa) },
+                            ? { label: canDirect(scope, qa.markets) ? "下架" : "提交下架", icon: ArchiveIcon, run: () => setArchiving(qa) }
+                            : { label: "恢复发布", icon: ArchiveRestoreIcon, disabled: !canDirect(scope, qa.markets), run: () => change.mutate(qa) },
+                          { label: "删除", icon: Trash2Icon, destructive: true, disabled: !canDirect(scope, qa.markets), run: () => setDeleting(qa) },
                         ]}
                       />
                     )}
@@ -308,6 +312,7 @@ function QaTable({ me, items, onOpen }: { me: Me; items: KnowledgeQa[]; onOpen: 
           })}
         </TableBody>
       </Table>
+      <ArchiveDialogs target={archiving && { kind: "qa", id: archiving.id, version: archiving.version, name: archiving.questions[0], markets: archiving.markets }} onClose={() => setArchiving(null)} />
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(o) => !o && setDeleting(null)}
