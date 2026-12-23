@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 | v2.10 | REQ-GUIDE-001、API-GUIDE-002、PAGE-GUIDE | 新手指南：组长加「处理知识库检查里的一条」，管理员加「指定主负责人」，各项按本人实际权限显示 | 功能 |
 | 2026-12-23 | v2.09 | FLOW-KB-CHECK、FLOW-KB-CHANGE、FLOW-KB-QA、REQ-KB-008、REQ-KB-011、REQ-KB-016、REQ-KB-020、REQ-KB-021、REQ-KB-022、REQ-KB-023、REQ-ASSIST-001、RULE-KB-013、RULE-KB-014、RULE-KB-015、ENT-KnowledgePair、ENT-KnowledgeScan、ENT-KnowledgeChange、ENT-KnowledgeOp、ENT-KnowledgeVariantJob、INV-KB-011、INV-KB-012、API-KB-058、API-KB-059、API-KB-060、API-KB-061、API-KB-062、API-KB-063、API-KB-064、API-KB-065、API-KB-066、API-KB-067、API-KB-068、API-KB-069、PAGE-KNOWLEDGE | 知识库加「检查」页签看语种覆盖、经验卡使用与重复内容，改不了共用内容的人提交修改，写接口按档位校验 | 功能 |
 | 2026-12-23 | v2.08 | FLOW-TEAM、FLOW-TODAY、REQ-TEAM-001、REQ-TEAM-002、REQ-TEAM-003、REQ-TEAM-004、REQ-TEAM-005、REQ-TEAM-006、REQ-TEAM-007、REQ-PERM-001、REQ-TKT-005、REQ-DASH-006、ENT-Membership、ENT-MembershipScope、ENT-MarketHead、API-TEAM-001、API-TEAM-002、API-TEAM-007、API-TEAM-012、API-TEAM-014、API-SHOP-004、API-SHOP-005、API-SHOP-008、API-RCP-001、API-RCP-002、API-BILL-001、API-DASH-009、PAGE-TEAM、PAGE-TEAM-MEMBER | 权限按人逐项配，负责范围按国家和平台勾选，每格指定一位主负责人接工单，考核目标只给管理员 | 功能 |
 | 2026-12-22 | v2.07 | FLOW-PRODUCT-DICT、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductBundle、INV-KB-005、API-KB-020、API-KB-021、API-KB-022、API-KB-023、API-KB-054、API-KB-055、API-KB-056、API-KB-057、API-VOC-001、PAGE-KNOWLEDGE、PAGE-VOC | 产品库按系列、产品、规格、编码、链接排，一个卖家 SKU 装几样东西时认成套装并分主产品和配件，买家之声把套装算到主产品 | 功能 |
@@ -4379,7 +4380,7 @@ erDiagram
 | `API-AUTH-010` | `POST /api/v1/me/sessions/revoke` | REQ-AUTH-006 | `{ sessionId }` 或 `{ others: true }` | 200 `{ revoked }` | — | 幂等 |
 | `API-AUTH-011` | `PUT /api/v1/me/preferences` | REQ-SET-002 | `{ desktopNotify, sound }` | 200 | — | 幂等 |
 | `API-GUIDE-001` | `GET /api/v1/me/guide` | REQ-GUIDE-001 | — | `{ role: admin\|lead\|agent, view: open\|collapsed\|closed, tasks[{ id, status: todo\|done\|skipped\|blocked }], completedAt }`，`tasks` 只含当前角色的项，判定见 §13「新手指南」 | — | no-store |
-| `API-GUIDE-002` | `PATCH /api/v1/me/guide` | REQ-GUIDE-001 | 三选一：`{ view }`、`{ skip: 项 }`、`{ toured: orders\|quality\|lead_scope\|lead_review\|lead_quality\|lead_dashboard }` | 200 同 `API-GUIDE-001`，只能跳过待做的项，`view` 只改当前角色那一份 | 409 `/errors/not-allowed`（跳过等分配店铺的项；项不属于当前角色） | 幂等 |
+| `API-GUIDE-002` | `PATCH /api/v1/me/guide` | REQ-GUIDE-001 | 三选一：`{ view }`、`{ skip: 项 }`、`{ toured: orders\|quality\|lead_scope\|lead_review\|lead_check\|lead_quality\|lead_dashboard }` | 200 同 `API-GUIDE-001`，只能跳过待做的项，`view` 只改当前角色那一份 | 409 `/errors/not-allowed`（跳过等分配店铺的项；项不属于当前角色） | 幂等 |
 | `API-ASSIST-001` | `POST /api/v1/assistant/chat` | REQ-ASSIST-001 | `{ chatId?, question(0..500 字，没有附件时至少 1 字), page{ path, name, tab?, text(≤12,000 字), params }, attachments(附件编号，≤5) }` | 200 `application/x-ndjson` 事件流：`start`、`tool`、`text`、`done{ status, suggestions, quota, text? }` 或 `error`，见 §8「悬浮助手」 | 429 `/errors/rate-limited`（`code: assistant_member_limit`、`assistant_merchant_limit`）；404 对话不是本人的；422 `assistant_attach_missing`；413 `assistant_attach_total` | 不幂等，每次存一问一答 |
 | `API-ASSIST-002` | `GET /api/v1/assistant/chats` | REQ-ASSIST-001 | — | 200 `{ items[{ id, title, updatedAt }], quota }`，本人最近 30 段 | — | no-store |
 | `API-ASSIST-003` | `GET /api/v1/assistant/chats/{id}` | REQ-ASSIST-001 | — | 200 `{ id, title, messages[{ id, role, text, page{ name, path, chars }, attachments[{ id, name, kind, format, size, url, width, height, chars, cut }], tools, suggestions, status, feedback }] }` | 404 不是本人的 | no-store |
@@ -7891,7 +7892,7 @@ sequenceDiagram
 - 公开分享页 `PAGE-VOC-SHARE` 按类型展示周简报、整页、汇总、跟踪专题、突增专题或月报，原话已遮蔽；手机宽度下整页分享的表每行改成竖排
 - 周简报的分享页依次是一句结论、要点、三件事和依据，引用编号写成纯文字
 
-新手指南（`PAGE-GUIDE`，`API-GUIDE-001`、`API-GUIDE-002`，表 `member_guide`）：每种角色一份清单，接口按当前角色返回，界面相同。
+新手指南（`PAGE-GUIDE`，`API-GUIDE-001`、`API-GUIDE-002`，表 `member_guide`）：每种角色一份清单，接口按当前角色返回，界面相同。要某项权限才做得了的项，本人没有这项权限时不列。
 
 员工六项，都按本人的记录：
 
@@ -7904,22 +7905,24 @@ sequenceDiagram
 | 提交一段对话给 AI 学习 | 会话页头「提交学习」；窄屏在「更多操作」里 | 本人提交过会话学习，审过学习任务，或确认过一张经验卡 | 等组长分配店铺 |
 | 看一眼「我的质检」 | 质检页「我的质检」与「我知道了」 | 本人有一条已读的质检结果；没有待读结果时，引导走到最后一步也算 | 照常可做 |
 
-组长五项，都按本人的记录：
+组长六项，都按本人的记录：
 
 | 项（ID） | 「带我去」圈出的位置 | 怎样算完成 | 没有负责店铺时 |
 | --- | --- | --- | --- |
 | 确认你负责的店铺和组员（`lead_scope`） | 看板的平台口径表（列出负责的店铺）与「按人统计」 | 这一项的引导走到最后一步 | 等管理员分配店铺 |
 | 把一条会话分给组员（`lead_assign`） | 「待认领」第一条会话 →「认领」→ 转交按钮；窄屏在「更多操作」里 | 审计里有本人的 `conversation_transferred` 或 `conversation_reassigned` | 等管理员分配店铺 |
 | 审核一条问答或经验卡（`lead_review`） | 知识库「待审核」的分组条与第一条要处理的内容 | 本人通过或驳回过一条资料整理出的候选问答，审过一条学习任务，或看过一张抽查的卡；自己手写的问答不算。没有待审的候选问答和组长手里的学习任务时，引导走到最后一步也算 | 照常可做 |
+| 处理知识库检查里的一条（`lead_check`） | 知识库「检查」的三类入口与语种覆盖里排在前面的缺口 | 处理记录里有本人的操作，或本人提交过一次修改；没有待处理的重复内容时，引导走到最后一步也算 | 等管理员分配店铺 |
 | 复核一段质检（`lead_quality`） | 质检「待复核」的列表头、第一条不是本人被抽到的会话、复核表单 | 本人保存过一次复核；近 4 周负责店铺里没有要本人复核的样本时，引导走到最后一步也算 | 等管理员分配店铺 |
 | 看一眼看板（`lead_dashboard`） | 看板的四个会话指标与问题类别表 | 这一项的引导走到最后一步 | 等管理员分配店铺 |
 
-管理员六项，都按商户现状，不看是谁做的，已经设好的直接算完成：
+管理员七项，都按商户现状，不看是谁做的，已经设好的直接算完成：
 
 | 项（ID） | 「带我去」圈出的位置 | 怎样算完成 |
 | --- | --- | --- |
 | 接入第一家店铺（`admin_shop`） | 店铺与连接的「接入平台应用」 | 有一家没断开的店铺 |
-| 邀请成员并分配店铺（`admin_team`） | 团队与权限的成员行与「邀请成员」 | 有启用的组长或员工分到了店铺，或有一条没过期、带店铺的组长或员工邀请 |
+| 邀请成员，定范围和权限（`admin_team`） | 团队与权限的成员行与「邀请成员」 | 有启用的组长或员工分到了店铺，或有一条没过期、带店铺的组长或员工邀请 |
+| 指定主负责人（`admin_heads`） | 团队与权限的「主负责人」表；还没有店铺时说明先接入 | 每个有店铺的国家和平台都指定了主负责人 |
 | 导入产品清单（`admin_products`） | 知识库的「产品」页签 | 产品清单里有产品 |
 | 准备知识（`admin_knowledge`） | 知识库的「资料」页签与「新建问答」 | 有一条已发布的问答，或一份解析完成的资料 |
 | 设好店铺接待模式（`admin_mode`） | 接待设置第一家店工作时间内的模式与「保存」；还没有店铺时说明先接入 | 有店铺在工作时间内或外不是「不接待」，或审计里有 `reception_mode_changed` |
@@ -10084,12 +10087,12 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 场景: 商户已经设好的项不用管理员重做 (REQ-GUIDE-001)
   Given 商户已接入店铺并给员工分了店铺，产品清单为空
   When 新加入的管理员打开新手指南
-  Then 「接入第一家店铺」「邀请成员并分配店铺」已打勾，「导入产品清单」是待做
+  Then 「接入第一家店铺」「邀请成员，定范围和权限」已打勾，「导入产品清单」是待做
 
 场景: 员工改成组长后换清单 (REQ-GUIDE-001)
   Given 员工跳过了「提交一段对话给 AI 学习」并关闭了新手指南
   When 管理员把这位员工改成组长
-  Then 右下角展开组长的五项清单，都是待做
+  Then 右下角展开组长的六项清单，都是待做
   When 管理员再改回员工
   Then 清单仍是关闭的，打开后「提交一段对话给 AI 学习」仍是已跳过
 

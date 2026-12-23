@@ -235,7 +235,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     expect(kept.assigneeId).toBe(agent2.membership.id);
   });
 
-  it("客服补语言版本：只能补自己站点的语言；一致即生效、不一致要说明交组长；组长通过、退回；组长写的版本客服不能改", async () => {
+  it("客服补语言版本：只能补自己站点的语言；一致即生效、不一致要说明交组长；组长只审自己国家的语言；组长写的版本客服不能改", async () => {
     const created = await qa.createQa(admin, { questions: ["多久能退款"], answer: "7 天内退款", answerVariants: [{ lang: "th", text: "คืนเงินภายใน 7 วัน" }], productIds: [], stage: "aftersale", markets: ["ALL"], tags: [] });
     const id = created.qa.id;
     const lone = await qa.createQa(admin, { questions: ["运费谁出"], answer: "7 天内退货运费我们出", answerVariants: [], productIds: [], stage: "aftersale", markets: ["ALL"], tags: [] });
@@ -249,9 +249,11 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     const review = (await variants.submitQaVariant(other, lone.qa.id, "th", { text: "คืนเงินภายใน 14 วัน", note: "泰国站是 14 天" })).qa;
     expect(review.answerVariants.find((v) => v.lang === "th")).toMatchObject({ status: "review", note: "泰国站是 14 天" });
     expect(await variants.variantReviewCount(admin.merchant.id)).toBe(1);
-    const returned = (await variants.reviewQaVariant(lead, lone.qa.id, "th", { action: "return", reason: "数字和主回复不一致" })).qa;
+    // 组长只负责马来西亚站，泰语版归能改共用内容的人审
+    expect((await problemOf(variants.reviewQaVariant(lead, lone.qa.id, "th", { action: "approve" }))).status).toBe(403);
+    const returned = (await variants.reviewQaVariant(admin, lone.qa.id, "th", { action: "return", reason: "数字和主回复不一致" })).qa;
     expect(returned.answerVariants.find((v) => v.lang === "th")).toMatchObject({ status: "returned", returnReason: "数字和主回复不一致" });
-    expect((await problemOf(variants.reviewQaVariant(lead, lone.qa.id, "th", { action: "approve" }))).status).toBe(409);
+    expect((await problemOf(variants.reviewQaVariant(admin, lone.qa.id, "th", { action: "approve" }))).status).toBe(409);
     const seen = (await variants.reviewQaVariant(lead, id, "ms", { action: "seen" })).qa;
     expect(seen.answerVariants.find((v) => v.lang === "ms")).toMatchObject({ seen: true });
     expect(await variants.variantReviewCount(admin.merchant.id)).toBe(0);

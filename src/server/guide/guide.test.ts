@@ -36,10 +36,12 @@ describe("三种角色的清单", () => {
     lead_scope: "dashboard.view",
     lead_assign: "wb.transfer",
     lead_review: "knowledge.manage",
+    lead_check: "knowledge.manage",
     lead_quality: "wb.team",
     lead_dashboard: "dashboard.view",
     admin_shop: "shops.manage",
     admin_team: "team.manage",
+    admin_heads: "team.manage",
     admin_products: "products.manage",
     admin_knowledge: "knowledge.manage",
     admin_mode: "reception.manage",
@@ -270,12 +272,12 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
     expect(sql).toMatch(/INSERT INTO "member_guide" \("membership_id", "merchant_id", "view"\) SELECT "id", "merchant_id", 'closed' FROM "membership"/);
   });
 
-  it("组长默认展开五项；转交按本人的审计打勾，别人的不算；自己手写的问答不算审核", async () => {
+  it("组长默认展开六项；转交按本人的审计打勾，别人的不算；自己手写的问答不算审核", async () => {
     const lead = await addMember("lead", "新组长", [shopId]);
     const me = lead.membership.id;
     const s = await getGuide(lead);
     expect(s).toMatchObject({ role: "lead", view: "open", completedAt: null });
-    expect(statusOf(s)).toEqual({ lead_scope: "todo", lead_assign: "todo", lead_review: "todo", lead_quality: "todo", lead_dashboard: "todo" });
+    expect(statusOf(s)).toEqual({ lead_scope: "todo", lead_assign: "todo", lead_review: "todo", lead_check: "todo", lead_quality: "todo", lead_dashboard: "todo" });
 
     const base = { merchantId: merchant.id, actorSource: "page", module: "workbench", summary: "x" } as const;
     await db().insert(schema.auditLog).values({ ...base, actorMembershipId: admin.membership.id, action: "conversation_reassigned" });
@@ -284,8 +286,12 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
 
     await db().insert(schema.auditLog).values({ ...base, actorMembershipId: me, action: "conversation_reassigned" });
     await db().insert(schema.knowledgeQa).values({ merchantId: merchant.id, questions: ["候选"], answer: "a", stage: "any", status: "rejected", source: "import", reviewedBy: me });
+    // 别人处理的不算本人的
+    await db().insert(schema.knowledgeOp).values({ merchantId: merchant.id, memberId: admin.membership.id, kind: "archive", title: "x", undo: [] as never });
+    expect(statusOf(await getGuide(lead)).lead_check).toBe("todo");
+    await db().insert(schema.knowledgeChange).values({ merchantId: merchant.id, submittedBy: me, title: "x", change: {} as never, base: {} as never });
     await sample(admin.membership.id, { reviewedAt: new Date(), reviewFact: "correct", reviewedBy: me });
-    expect(statusOf(await getGuide(lead))).toEqual({ lead_scope: "todo", lead_assign: "done", lead_review: "done", lead_quality: "done", lead_dashboard: "todo" });
+    expect(statusOf(await getGuide(lead))).toEqual({ lead_scope: "todo", lead_assign: "done", lead_review: "done", lead_check: "done", lead_quality: "done", lead_dashboard: "todo" });
     await updateGuide(lead, { toured: "lead_scope" });
     const all = await updateGuide(lead, { toured: "lead_dashboard" });
     expect(all.tasks.every((t) => t.status === "done")).toBe(true);
@@ -305,9 +311,20 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
     await db().delete(schema.qualitySample).where(eq(schema.qualitySample.id, mine));
   });
 
-  it("没有负责店铺的组长：和店铺有关的四项等管理员分配，审核照常可做", async () => {
+  it("组长：有没处理的重复内容时走完检查的引导不算，处理完才算；没有知识库权限的组长不列审核和检查", async () => {
+    const lead = await addMember("lead", "看检查的组长", [shopId]);
+    const [pair] = await db().insert(schema.knowledgePair).values({ merchantId: merchant.id, kind: "qa", aId: randomUUID(), bId: randomUUID(), similarity: 0.9, aHash: "a", bHash: "b" }).returning();
+    expect(statusOf(await updateGuide(lead, { toured: "lead_check" })).lead_check).toBe("todo");
+    await db().update(schema.knowledgePair).set({ status: "distinct" }).where(eq(schema.knowledgePair.id, pair.id));
+    expect(statusOf(await getGuide(lead)).lead_check).toBe("done");
+    const limited: MemberContext = { ...lead, can: (p) => p !== "knowledge.manage" && can("lead", false, p) };
+    expect((await getGuide(limited)).tasks.map((t) => t.id)).toEqual(["lead_scope", "lead_assign", "lead_quality", "lead_dashboard"]);
+    expect((await problemOf(updateGuide(limited, { toured: "lead_check" }))).type).toBe("not-allowed");
+  });
+
+  it("没有负责店铺的组长：和店铺有关的五项等管理员分配，审核照常可做", async () => {
     const lead = await addMember("lead", "没店的组长", []);
-    expect(statusOf(await getGuide(lead))).toEqual({ lead_scope: "blocked", lead_assign: "blocked", lead_review: "todo", lead_quality: "blocked", lead_dashboard: "blocked" });
+    expect(statusOf(await getGuide(lead))).toEqual({ lead_scope: "blocked", lead_assign: "blocked", lead_review: "todo", lead_check: "blocked", lead_quality: "blocked", lead_dashboard: "blocked" });
     expect(await problemOf(updateGuide(lead, { skip: "lead_assign" }))).toEqual({ type: "not-allowed", detail: "这一项要等管理员给你分配店铺后才能做。" });
   });
 
@@ -326,10 +343,10 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
       await db().delete(schema.merchant).where(eq(schema.merchant.id, fresh.merchant.id));
     });
 
-    it("新建商户的管理员默认展开六项，都是待做，没有等分配店铺的项", async () => {
+    it("新建商户的管理员默认展开七项，都是待做，没有等分配店铺的项", async () => {
       const s = await getGuide(fresh);
       expect(s).toMatchObject({ role: "admin", view: "open", completedAt: null });
-      expect(s.tasks.map((t) => t.id)).toEqual(["admin_shop", "admin_team", "admin_products", "admin_knowledge", "admin_mode", "admin_feishu"]);
+      expect(s.tasks.map((t) => t.id)).toEqual(["admin_shop", "admin_team", "admin_heads", "admin_products", "admin_knowledge", "admin_mode", "admin_feishu"]);
       expect(s.tasks.every((t) => t.status === "todo")).toBe(true);
     });
 
@@ -359,7 +376,9 @@ describe.skipIf(!process.env.DATABASE_URL)("新手指南（需要数据库）", 
       const merchantId = fresh.merchant.id;
       const caps = { chat: true, orders: true, piiMasked: false, productScope: false, cards: [], coupons: false, endSession: false, maxTextLength: 500 };
       const [s] = await db().insert(schema.shop).values({ merchantId, platformAppId, platform: "shopee", externalShopId: `s-${randomUUID()}`, name: "新店", market: "MY", accessTokenEnc: encrypt("t"), capabilities: caps }).returning();
-      expect(statusOf(await getGuide(fresh))).toMatchObject({ admin_shop: "done", admin_mode: "todo" });
+      expect(statusOf(await getGuide(fresh))).toMatchObject({ admin_shop: "done", admin_heads: "todo", admin_mode: "todo" });
+      await db().insert(schema.marketHead).values({ merchantId, market: "MY", platform: "shopee", membershipId: fresh.membership.id });
+      expect(statusOf(await getGuide(fresh)).admin_heads).toBe("done");
       await db().insert(schema.shopReception).values({ shopId: s.id, merchantId, modeInHours: "assist" });
       await db().insert(schema.invitation).values({ merchantId, email: "y@test.invalid", role: "lead", tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 1e6), shopIds: [s.id] });
       await db().insert(schema.product).values({ merchantId, code: "G-1", name: "产品" });

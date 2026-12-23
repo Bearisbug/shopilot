@@ -19,7 +19,7 @@ export function HeadsPanel({ team }: { team: MembersResponse }) {
   const markets = marketsOf(team.shops);
   if (markets.length === 0) return null;
   return (
-    <Panel aria-labelledby="team-heads-title" className="max-lg:order-first">
+    <Panel data-tour="team-heads" aria-labelledby="team-heads-title" className="max-lg:order-first">
       <h2 id="team-heads-title" className="type-section-title">
         主负责人
       </h2>

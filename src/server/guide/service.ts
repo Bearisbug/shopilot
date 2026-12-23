@@ -52,7 +52,7 @@ async function agentDone(ctx: MemberContext, toured: Set<string>): Promise<Done>
   };
 }
 
-/** 组长：都按本人的记录。分会话按转交或改派的审计，审核按审核人，质检按复核人 */
+/** 组长：都按本人的记录。分会话按转交或改派的审计，审核按审核人，检查按处理记录与提交，质检按复核人 */
 async function leadDone(ctx: MemberContext, toured: Set<string>): Promise<Done> {
   const me = ctx.membership.id;
   const m = ctx.merchant.id;
@@ -60,8 +60,11 @@ async function leadDone(ctx: MemberContext, toured: Set<string>): Promise<Done> 
   const L = schema.learningTask;
   const Q = schema.knowledgeQa;
   const C = schema.experienceCard;
+  const O = schema.knowledgeOp;
+  const K = schema.knowledgeChange;
+  const P = schema.knowledgePair;
   const inShops = (col: typeof S.shopId | typeof L.shopId) => (ctx.shopIds === null ? undefined : inArray(col, ctx.shopIds));
-  const [assigned, qaReviewed, taskReviewed, cardSeen, qaPending, taskPending, sampleReviewed, samplePending] = await Promise.all([
+  const [assigned, qaReviewed, taskReviewed, cardSeen, qaPending, taskPending, operated, submitted, pairOpen, sampleReviewed, samplePending] = await Promise.all([
     has(
       schema.auditLog,
       and(eq(schema.auditLog.merchantId, m), inArray(schema.auditLog.action, ["conversation_transferred", "conversation_reassigned"]), eq(schema.auditLog.actorMembershipId, me)),
@@ -72,6 +75,9 @@ async function leadDone(ctx: MemberContext, toured: Set<string>): Promise<Done> 
     has(C, and(eq(C.merchantId, m), eq(C.sampleSeenBy, me))),
     has(Q, and(eq(Q.merchantId, m), eq(Q.status, "pending"))),
     has(L, and(eq(L.merchantId, m), inShops(L.shopId), eq(L.status, "pending_review"), isNull(L.assigneeId))),
+    has(O, and(eq(O.merchantId, m), eq(O.memberId, me))),
+    has(K, and(eq(K.merchantId, m), eq(K.submittedBy, me))),
+    has(P, and(eq(P.merchantId, m), eq(P.status, "open"))),
     has(S, and(eq(S.merchantId, m), eq(S.reviewedBy, me))),
     // 自己被抽到的由别人复核，不算在等我的里面
     has(S, and(eq(S.merchantId, m), inShops(S.shopId), isNull(S.reviewedAt), gte(S.createdAt, new Date(Date.now() - REVIEW_WINDOW_MS)), or(isNull(S.memberId), ne(S.memberId, me)))),
@@ -80,6 +86,7 @@ async function leadDone(ctx: MemberContext, toured: Set<string>): Promise<Done> 
     lead_scope: toured.has("lead_scope"),
     lead_assign: assigned,
     lead_review: qaReviewed || taskReviewed || cardSeen || (toured.has("lead_review") && !qaPending && !taskPending),
+    lead_check: operated || submitted || (toured.has("lead_check") && !pairOpen),
     lead_quality: sampleReviewed || (toured.has("lead_quality") && !samplePending),
     lead_dashboard: toured.has("lead_dashboard"),
   };
@@ -93,8 +100,13 @@ async function adminDone(ctx: MemberContext): Promise<Done> {
   const Q = schema.knowledgeQa;
   const D = schema.knowledgeDocument;
   const R = schema.shopReception;
-  const [shop, assigned, invited, products, qa, docs, modeOn, modeSet, feishu] = await Promise.all([
-    has(schema.shop, and(eq(schema.shop.merchantId, m), ne(schema.shop.status, "disconnected"))),
+  const S = schema.shop;
+  const live = and(eq(S.merchantId, m), ne(S.status, "disconnected"));
+  const H = schema.marketHead;
+  const [shop, headless, assigned, invited, products, qa, docs, modeOn, modeSet, feishu] = await Promise.all([
+    has(S, live),
+    // 在用的店里，有哪家所在的国家和平台还没有主负责人
+    has(S, and(live, sql`not exists (select 1 from ${H} where ${H.merchantId} = ${S.merchantId} and ${H.market} = ${S.market} and ${H.platform} = ${S.platform})`)),
     has(M, and(eq(M.merchantId, m), eq(M.status, "active"), ne(M.role, "admin"), sql`exists (select 1 from ${schema.membershipShop} where ${schema.membershipShop.membershipId} = ${M.id})`)),
     has(I, and(eq(I.merchantId, m), eq(I.status, "pending"), gte(I.expiresAt, new Date()), ne(I.role, "admin"), sql`jsonb_array_length(${I.shopIds}) > 0`)),
     has(schema.product, eq(schema.product.merchantId, m)),
@@ -114,6 +126,7 @@ async function adminDone(ctx: MemberContext): Promise<Done> {
   return {
     admin_shop: shop,
     admin_team: assigned || invited,
+    admin_heads: shop && !headless,
     admin_products: products,
     admin_knowledge: qa || docs,
     admin_mode: modeOn || modeSet,
@@ -137,7 +150,15 @@ async function save(ctx: MemberContext, patch: Patch) {
 }
 
 /** 这几项要有对应权限才做得了；管理员把这项权限收走后，清单里不再列 */
-const TASK_PERM: Partial<Record<GuideTaskId, Permission>> = { quality: "data.own", lead_assign: "wb.team", lead_review: "knowledge.manage", lead_quality: "dashboard.view", lead_dashboard: "dashboard.view" };
+const TASK_PERM: Partial<Record<GuideTaskId, Permission>> = {
+  quality: "data.own",
+  lead_scope: "dashboard.view",
+  lead_assign: "wb.team",
+  lead_review: "knowledge.manage",
+  lead_check: "knowledge.manage",
+  lead_quality: "dashboard.view",
+  lead_dashboard: "dashboard.view",
+};
 const tasksOf = (ctx: MemberContext): GuideTaskId[] => GUIDE_TASKS[ctx.membership.role].filter((id: GuideTaskId) => !TASK_PERM[id] || ctx.can(TASK_PERM[id]));
 
 /** 显示状态与完成时间存在各角色自己的列里 */

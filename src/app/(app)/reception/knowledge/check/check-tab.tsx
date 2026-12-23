@@ -112,7 +112,7 @@ function Checks({ me, scope }: { me: Me; scope: KbScope }) {
         <ScopeLine scope={scope} />
         <OpsPopover me={me} scope={scope} />
       </div>
-      <nav aria-label="检查项" className="grid gap-2 md:grid-cols-3 md:gap-3">
+      <nav aria-label="检查项" data-tour="kb-check-blocks" className="grid gap-2 md:grid-cols-3 md:gap-3">
         {tiles.map((t) => {
           const on = block === t.block;
           return (

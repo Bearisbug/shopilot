@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { Role } from "@/lib/permissions";
 
 const AGENT_TASKS = ["claim", "draft", "quick_reply", "orders", "learn", "quality"] as const;
-const LEAD_TASKS = ["lead_scope", "lead_assign", "lead_review", "lead_quality", "lead_dashboard"] as const;
-const ADMIN_TASKS = ["admin_shop", "admin_team", "admin_products", "admin_knowledge", "admin_mode", "admin_feishu"] as const;
+const LEAD_TASKS = ["lead_scope", "lead_assign", "lead_review", "lead_check", "lead_quality", "lead_dashboard"] as const;
+const ADMIN_TASKS = ["admin_shop", "admin_team", "admin_heads", "admin_products", "admin_knowledge", "admin_mode", "admin_feishu"] as const;
 
 const ALL_TASKS = [...AGENT_TASKS, ...LEAD_TASKS, ...ADMIN_TASKS] as const;
 export type GuideTaskId = (typeof ALL_TASKS)[number];
@@ -13,10 +13,10 @@ export type GuideTaskId = (typeof ALL_TASKS)[number];
 export const GUIDE_TASKS = { agent: AGENT_TASKS, lead: LEAD_TASKS, admin: ADMIN_TASKS } as const satisfies Record<Role, readonly GuideTaskId[]>;
 
 /** 要有负责店铺才能做的项：没有店铺时显示「等……给你分配店铺」，不可点。管理员可见全部店铺，没有这类项 */
-export const GUIDE_SHOP_TASKS: readonly GuideTaskId[] = ["claim", "draft", "quick_reply", "orders", "learn", "lead_scope", "lead_assign", "lead_quality", "lead_dashboard"];
+export const GUIDE_SHOP_TASKS: readonly GuideTaskId[] = ["claim", "draft", "quick_reply", "orders", "learn", "lead_scope", "lead_assign", "lead_check", "lead_quality", "lead_dashboard"];
 
-/** 走完「带我去」即可记下的项：只靠看的项；以及没有待处理的东西时也只靠看的项（我的质检、审核、复核） */
-export const GUIDE_TOUR_TASKS = ["orders", "quality", "lead_scope", "lead_review", "lead_quality", "lead_dashboard"] as const;
+/** 走完「带我去」即可记下的项：只靠看的项；以及没有待处理的东西时也只靠看的项（我的质检、审核、检查、复核） */
+export const GUIDE_TOUR_TASKS = ["orders", "quality", "lead_scope", "lead_review", "lead_check", "lead_quality", "lead_dashboard"] as const;
 
 export type GuideView = "open" | "collapsed" | "closed";
 /** blocked：没有负责店铺，暂时做不了，不算未完成 */

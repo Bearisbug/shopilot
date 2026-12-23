@@ -17,6 +17,13 @@ PATCH conversations/[id]/segment
 POST conversations/[id]/translations
 POST conversations/[id]/unclaim
 POST files
+POST knowledge/check/actions
+POST knowledge/check/cards/[id]/fork
+POST knowledge/check/changes
+PATCH knowledge/check/changes/[id]
+POST knowledge/check/drafts
+POST knowledge/check/ops/[id]/undo
+POST knowledge/check/similar
 POST knowledge/learning/[id]/close
 POST knowledge/learning/[id]/escalate
 POST knowledge/learning/[id]/publish
@@ -151,7 +158,10 @@ POST knowledge/cards/[id]/seen
 GET knowledge/categories
 POST knowledge/categories
 PATCH knowledge/categories/[id]
-DELETE knowledge/categories/[id]
+GET knowledge/check/cards
+GET knowledge/check/coverage
+GET knowledge/check/duplicates
+POST knowledge/check/duplicates/scan
 GET knowledge/documents
 POST knowledge/documents
 GET knowledge/documents/[id]
@@ -176,6 +186,7 @@ GET products
 GET products/unmapped
 
 知识库：管本国内容 → 能改共用内容
+DELETE knowledge/categories/[id]
 
 产品清单：不能看 → 只能看
 GET products

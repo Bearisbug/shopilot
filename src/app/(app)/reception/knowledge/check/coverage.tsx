@@ -121,7 +121,7 @@ export function CoverageBlock({ data, asked, item, onMore, allLangs, loading }: 
               />
             ) : (
               <>
-                <label className="mt-3 flex min-h-9 w-fit items-center gap-3 text-sm tabular-nums pointer-coarse:min-h-11">
+                <label data-tour="kb-check-gaps" className="mt-3 flex min-h-9 w-fit items-center gap-3 text-sm tabular-nums pointer-coarse:min-h-11">
                   <Checkbox disabled={batch.length === 0} checked={batch.length > 0 && batch.every((g) => chosen.includes(g.id))} onCheckedChange={(v) => setPicked(v === true ? batch.map((g) => g.id) : [])} />
                   选中排在前面的 {batch.length} 条
                 </label>

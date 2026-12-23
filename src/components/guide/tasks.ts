@@ -189,6 +189,19 @@ const LEAD_TASK_LIST: GuideTask[] = [
     }),
   },
   {
+    id: "lead_check",
+    title: "处理知识库检查里的一条",
+    body: "缺外语版的问答、没人用的经验卡、重复的内容都列在「检查」里。",
+    doneWhen: "补外语版、改、合并或下架一条，或提交一次修改后自动打勾；现在没有重复内容要处理的，看完引导就打勾。",
+    tour: () => ({
+      href: "/knowledge?tab=check",
+      steps: [
+        { id: "blocks", target: tour("kb-check-blocks"), title: "要检查的分三类", body: "语种覆盖、经验卡使用、重复内容，点一类看明细。" },
+        { id: "gaps", target: tour("kb-check-gaps"), title: "先补用得最多的几条", body: "勾上排在前面的，让 AI 各补一版。写好后要有人看过才生效。", side: "top", advance: "click", nextLabel: "先不做", wait: 1500 },
+      ],
+    }),
+  },
+  {
     id: "lead_quality",
     title: "复核一段质检",
     body: "每周一抽上周的会话给你看，答得不对的写清楚该怎么改。",
@@ -231,14 +244,33 @@ const ADMIN_TASK_LIST: GuideTask[] = [
   },
   {
     id: "admin_team",
-    title: "邀请成员并分配店铺",
-    body: "组长和员工只看得到分给自己的店铺。",
+    title: "邀请成员，定范围和权限",
+    body: "组长和员工只看得到自己负责的店铺，每个模块能做什么也能按人调。",
     doneWhen: "有组长或员工分到店铺，或发出一条带店铺的邀请后自动打勾。",
     tour: (at) => ({
       href: goTo(at, "/team"),
       steps: [
         { id: "assign", target: tour("team-member"), title: "点一个人，分给 TA 店铺", body: "按国家和平台勾选，也能单独调 TA 每个模块能做什么。" },
         { id: "invite", target: tour("team-invite"), title: "点「邀请成员」", body: "填邮箱、选角色，顺手把管哪些店勾上，对方进来就能干活。", advance: "click", nextLabel: "先不做" },
+      ],
+    }),
+  },
+  {
+    id: "admin_heads",
+    title: "指定主负责人",
+    body: "没指定负责人、要升级的工单，自动转给这个国家和平台的主负责人。",
+    doneWhen: "有店铺的国家和平台都指定了主负责人后自动打勾。",
+    tour: (at) => ({
+      href: goTo(at, "/team"),
+      steps: [
+        {
+          id: "heads",
+          target: tour("team-heads"),
+          title: "点一格选人",
+          body: "每个国家和平台一位。能选管理员，和管这一格全部店、又能管全部工单的人。",
+          side: "left",
+          missing: "还没有接入店铺。先做「接入第一家店铺」，再回来指定。",
+        },
       ],
     }),
   },
@@ -313,13 +345,13 @@ export const GUIDE_COPY: Record<Role, { blocked: string; blockedNote: string; fi
   lead: {
     blocked: "等管理员给你分配店铺",
     blockedNote: "你还没有负责的店铺。和店铺有关的几项，等管理员分配店铺后再做。",
-    finished: "分会话、审核、复核质检、看看板都会了。",
-    help: "分会话、审核知识、复核质检、看看板，一项项带你走一遍",
+    finished: "分会话、审核、检查知识库、复核质检、看看板都会了。",
+    help: "分会话、审核和检查知识库、复核质检、看看板，一项项带你走一遍",
   },
   admin: {
     blocked: "",
     blockedNote: "",
     finished: "店铺、成员、知识、接待模式和通知都过了一遍，可以开始接待了。",
-    help: "接店铺、邀请成员、准备知识、设接待模式、接飞书，一项项带你走一遍",
+    help: "接店铺、邀请成员、指定主负责人、准备知识、设接待模式、接飞书，一项项带你走一遍",
   },
 };
