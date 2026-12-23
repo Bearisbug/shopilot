@@ -1,13 +1,73 @@
 "use client";
 
+import { animate } from "motion/mini";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
+import { Dialog, DialogPortal } from "@/components/ui/dialog";
 import { keepFocus, OverlayBody, useOverlayContent } from "@/components/ui/overlay-lifecycle";
-import { OverlayMotion } from "@/components/ui/overlay-motion";
+import { dsTiming } from "@/lib/ds-config";
+import { EASE, MOTION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ModuleName } from "./nav-bar";
 
 export const Modal = Dialog;
+
+// 最近一次按下的位置，窗口从这里长出来；键盘打开的从中心长
+let pressed: { x: number; y: number } | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", (e) => void (pressed = { x: e.clientX, y: e.clientY }), true);
+  document.addEventListener("keydown", () => void (pressed = null), true);
+}
+
+/**
+ * 开合分四层，各走各的节奏：
+ * 背景从清晰慢慢变糊（调模糊半径，不是整层淡入，不会出现清晰和模糊叠在一起的重影）；窗口从点的那一行长出来，用全局弹簧；
+ * 里面的分区依次浮上来；关闭按钮最后淡入。关的时候整体缩回同一个方向，背景同时变清晰。减少动态效果时只淡入淡出
+ */
+function useModalMotion(open: boolean, onExited: () => void) {
+  const overlay = useRef<HTMLDivElement>(null);
+  const tint = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const exited = useEffectEvent(onExited);
+
+  useLayoutEffect(() => {
+    const [o, t, p, b, c] = [overlay, tint, panel, body, close].map((r) => r.current);
+    if (!o || !t || !p || !b || !c) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fade = { duration: 0.2, ease: EASE.enter };
+    const leave = { duration: 0.22, ease: EASE.move };
+    const running: ReturnType<typeof animate>[] = [];
+    const play = (...args: Parameters<typeof animate>) => {
+      const a = animate(...args);
+      running.push(a);
+      return a;
+    };
+
+    if (open) {
+      const settle = (el: HTMLElement, a: ReturnType<typeof animate>) => void a.finished.then(() => ["opacity", "transform", "backdrop-filter"].forEach((k) => el.style.removeProperty(k)));
+      play(t, { opacity: [0, 1] }, { duration: 0.45, ease: EASE.enter });
+      play(c, { opacity: [0, 1] }, { ...fade, delay: still ? 0 : 0.2 });
+      if (still) play(p, { opacity: [0, 1] }, fade);
+      else {
+        if (pressed) p.style.transformOrigin = `${pressed.x - (window.innerWidth - p.offsetWidth) / 2}px ${pressed.y - (window.innerHeight - p.offsetHeight) / 2}px`;
+        settle(o, play(o, { backdropFilter: ["blur(0px)", "blur(40px)"] }, { duration: 0.45, ease: EASE.enter }));
+        play(p, { opacity: [0, 1] }, fade);
+        settle(p, play(p, { transform: ["scale(0.9)", "scale(1)"] }, dsTiming(p, MOTION.enter)));
+        [...b.children].forEach((el, i) => settle(el as HTMLElement, play(el, { opacity: [0, 1], transform: ["translateY(12px)", "translateY(0px)"] }, { duration: 0.45, ease: EASE.enter, delay: i * 0.04 })));
+      }
+    } else {
+      play(t, { opacity: 0 }, leave);
+      play(c, { opacity: 0 }, { ...leave, duration: 0.1 });
+      if (!still) play(o, { backdropFilter: ["blur(40px)", "blur(0px)"] }, leave);
+      play(p, still ? { opacity: 0 } : { opacity: 0, transform: "scale(0.95)" }, { ...leave, duration: 0.18 });
+      Promise.all(running.map((a) => a.finished)).then(() => exited());
+    }
+    return () => running.forEach((a) => a.stop());
+  }, [open]);
+  return { overlay, tint, panel, body, close };
+}
 
 /**
  * 模态窗口：白底，圆角 32，最大 1024×700，居中；内容再长也只开这么大，在里面滚。屏幕小就四周各留一点，上下留出关闭按钮的位置。
@@ -19,38 +79,51 @@ export function ModalContent({ module, className, children, ...props }: { module
   if (!overlay.mounted) return null;
   return (
     <DialogPortal key={overlay.round} forceMount>
-      <DialogOverlay className="ds-layer bg-transparent bg-linear-to-b from-white/25 from-[calc(100%-15rem)] to-(--background) to-[calc(100%-3rem)] backdrop-blur-[40px]" />
-      <OverlayMotion kind="dialog" open={overlay.open} onExited={overlay.exited}>
-        <DialogPrimitive.Content
-          data-slot="dialog-content"
-          data-module={module}
-          // 打开时焦点落在窗口本身，不替用户先选中某个按钮
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            (e.currentTarget as HTMLElement).focus();
-          }}
-          className={cn("ds-layer fixed top-1/2 left-1/2 z-50 h-[min(43.75rem,100dvh-8rem)] w-[min(64rem,100vw-2rem)] -translate-1/2 text-sm text-foreground outline-hidden", className)}
-          {...props}
-          {...overlay.props}
-        >
-          <div className="ui-crdc h-full overflow-hidden rounded-[2rem] bg-card shadow-(--ui-shadow-lg) ring-1 ring-black/10">
-            <div className="scroll-y h-full overscroll-contain">
-              <OverlayBody>{children}</OverlayBody>
-            </div>
-          </div>
-          {/* 位置按屏幕算：窗口居中，往外退到屏幕边，再缩进来 */}
-          <DialogPrimitive.Close
-            aria-label="关闭"
-            onMouseDown={keepFocus}
-            className="focus-ring state-layer absolute top-[calc((100%-100dvh)/2+var(--inset))] right-[calc((100%-100vw)/2+var(--inset))] grid size-11 place-items-center rounded-full [--inset:0.625rem] [@media(min-width:75rem)_and_(min-height:52rem)]:[--inset:3.25rem]"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true" className="size-6">
-              <path d="M0 0 24 24M24 0 0 24" />
-            </svg>
-          </DialogPrimitive.Close>
-        </DialogPrimitive.Content>
-      </OverlayMotion>
+      <ModalPanel module={module} className={className} overlay={overlay} {...props}>
+        {children}
+      </ModalPanel>
     </DialogPortal>
+  );
+}
+
+/** 随每次打开挂载 */
+function ModalPanel({ module, className, overlay, children, ...props }: { module: ModuleName; overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+  const { overlay: overlayRef, tint, panel, body, close } = useModalMotion(overlay.open, overlay.exited);
+  return (
+    <>
+      <DialogPrimitive.Overlay ref={overlayRef} data-slot="dialog-overlay" onMouseDown={keepFocus} className="ds-layer fixed inset-0 isolate z-50 backdrop-blur-[40px]">
+        <div ref={tint} className="size-full bg-linear-to-b from-white/25 from-[calc(100%-15rem)] to-(--background) to-[calc(100%-3rem)]" />
+      </DialogPrimitive.Overlay>
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        data-module={module}
+        // 打开时焦点落在窗口本身，不替用户先选中某个按钮
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+        className={cn("ds-layer fixed top-1/2 left-1/2 z-50 h-[min(43.75rem,100dvh-8rem)] w-[min(64rem,100vw-2rem)] -translate-1/2 text-sm text-foreground outline-hidden", className)}
+        {...props}
+        {...overlay.props}
+      >
+        <div ref={panel} className="ui-crdc h-full overflow-hidden rounded-[2rem] bg-card shadow-(--ui-shadow-lg) ring-1 ring-black/10">
+          <div ref={body} className="scroll-y h-full overscroll-contain">
+            <OverlayBody>{children}</OverlayBody>
+          </div>
+        </div>
+        {/* 位置按屏幕算：窗口居中，往外退到屏幕边，再缩进来 */}
+        <DialogPrimitive.Close
+          ref={close}
+          aria-label="关闭"
+          onMouseDown={keepFocus}
+          className="focus-ring state-layer absolute top-[calc((100%-100dvh)/2+var(--inset))] right-[calc((100%-100vw)/2+var(--inset))] grid size-11 place-items-center rounded-full [--inset:0.625rem] [@media(min-width:75rem)_and_(min-height:52rem)]:[--inset:3.25rem]"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true" className="size-6">
+            <path d="M0 0 24 24M24 0 0 24" />
+          </svg>
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </>
   );
 }
 

@@ -711,7 +711,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
       </Section>
 
       <Section id="modal" title="模态窗口" intro="打开一条数据的详情。白底，圆角 32，最大 1024×700，居中；内容再长也只开这么大，在里面滚。">
-        <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处" spec={[]}>
+        <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处。打开时窗口从点的位置长出来，背景慢慢变糊，里面的分区依次浮上来；关的时候缩回去" spec={[]}>
           <Sample>
             <ActionButton onClick={() => setTicket(true)}>打开工单详情</ActionButton>
             <TicketModal ticket={ticket ? TICKETS[1] : null} onClose={() => setTicket(false)} />
