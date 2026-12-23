@@ -359,7 +359,7 @@ function Spikes({ ctx }: { ctx: VocCtx }) {
   const list = q.data as VocIssueList | undefined;
   const rows = (list?.rows ?? []).flatMap((r) => (r.state ? [{ key: r.key, name: r.name, state: r.state, note: `${valueText(r.measure)}${r.measure.ratio === null ? "" : `，平时的 ${ratioText(r.measure.ratio)}`}，${num(r.measure.count)} 段` }] : (r.inner ?? []).map((x) => ({ key: x.key, name: x.name, state: x.state, note: `在「${r.name}」里面` }))));
   return (
-    <Block id="p-spike" title="产品问题预警" description={`交给产品团队的类别里达到平时 ${VOC_SPIKE.multiple} 倍的，判法和售后页一样。「确认突增」每周一推给组长和管理员。`}>
+    <Block id="p-spike" title="产品问题预警" description={`交给产品团队的类别里达到平时 ${VOC_SPIKE.multiple} 倍的，判法和售后页一样。「确认突增」每周一推给能看买家之声的成员。`}>
       {pending ?? (rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">这段时间没有要交给产品团队的突增。</p>
       ) : (

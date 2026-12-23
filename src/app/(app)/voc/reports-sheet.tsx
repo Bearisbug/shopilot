@@ -228,7 +228,7 @@ function PushRules({ isAdmin }: { isAdmin: boolean }) {
       <PanelHead title="推送规则" description="每周一商户当地 9 点判定上一周，按下面的规则推送。规则固定，只有飞书那一项能开关。" />
       <ul className="flex list-disc flex-col gap-1.5 ps-5 text-sm text-pretty marker:text-muted-foreground">
         <li>只推确认突增（连续 {VOC_SPIKE.confirm} 周达到），每商户每周只推一次。</li>
-        <li>负责范围里有这条突增的组长和管理员收到站内通知，通知里写明交给哪个团队和对接人。产品、市场、运营团队没有账号，由组长发专题分析或分享链接给对接人。</li>
+        <li>负责范围里有这条突增、能看买家之声的成员收到站内通知，通知里写明交给哪个团队和对接人。产品、市场、运营团队没有账号，由收到通知的人发专题分析或分享链接给对接人。</li>
         <li>观察中（只有一周达到）不推送，也不交质检加抽；下周再达到就转为确认。</li>
         <li>确认突增的会话交质检加抽，每商户每周最多 {QUALITY_VOC_FOCUS_PER_WEEK} 段。加抽只用来找问题，不算合格率，所以那一周质检抽样会比平时多。</li>
         <li>
@@ -245,7 +245,7 @@ function PushRules({ isAdmin }: { isAdmin: boolean }) {
             "，由管理员在通知设置里改。"
           )}
         </li>
-        <li>员工看不到买家之声，也不收这些推送。</li>
+        <li>没有买家之声权限的成员看不到这里，也不收这些推送。</li>
       </ul>
     </section>
   );

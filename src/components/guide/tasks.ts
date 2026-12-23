@@ -237,8 +237,8 @@ const ADMIN_TASK_LIST: GuideTask[] = [
     tour: (at) => ({
       href: goTo(at, "/team"),
       steps: [
-        { id: "assign", target: tour("team-assign"), title: "已加入的人在这里分店铺", body: "一次可以给几个人分几家店。" },
-        { id: "invite", target: tour("team-invite"), title: "点「邀请成员」", body: "填邮箱、选角色，顺手把店铺勾上，对方进来就能干活。", advance: "click", nextLabel: "先不做" },
+        { id: "assign", target: tour("team-member"), title: "点一个人，分给 TA 店铺", body: "按国家和平台勾选，也能单独调 TA 每个模块能做什么。" },
+        { id: "invite", target: tour("team-invite"), title: "点「邀请成员」", body: "填邮箱、选角色，顺手把管哪些店勾上，对方进来就能干活。", advance: "click", nextLabel: "先不做" },
       ],
     }),
   },

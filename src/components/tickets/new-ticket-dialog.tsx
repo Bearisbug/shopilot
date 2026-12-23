@@ -96,7 +96,7 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
   const [key, setKey] = useState(newKey);
   const shops = me.data?.active.shops ?? [];
   const tz = me.data?.active.timezone ?? "Asia/Kuala_Lumpur";
-  const isAgent = me.data?.active.role === "agent";
+  const ownOnly = !me.data?.active.permissions.includes("tickets.manage");
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -123,7 +123,7 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
   const options = useQuery({
     queryKey: ["member-options", shopId],
     queryFn: () => api.get<{ items: MemberOption[] }>(`/api/v1/members/options?shopId=${shopId}`),
-    enabled: !!shopId && !isAgent,
+    enabled: !!shopId && !ownOnly,
   });
 
   const create = useMutation({
@@ -138,7 +138,7 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
           orderId: orders.find((o) => o.id === v.orderId)?.id,
           afterSaleId: afterSales.find((a) => a.id === v.afterSaleId)?.id,
           conversationId: conversationId && v.linkConversation ? conversationId : undefined,
-          assigneeId: !isAgent && v.assigneeId !== DEFAULT_ASSIGNEE ? v.assigneeId : undefined,
+          assigneeId: !ownOnly && v.assigneeId !== DEFAULT_ASSIGNEE ? v.assigneeId : undefined,
           dueAt: dueAt ?? undefined,
           note: v.note || undefined,
         },
@@ -343,11 +343,11 @@ function NewTicketForm({ shopId: fixedShop, conversationId, buyerName, orders = 
           )}
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {isAgent ? (
+            {ownOnly ? (
               <Field>
                 <FieldLabel>负责人</FieldLabel>
                 <p className="flex min-h-9 items-center rounded-md border border-input bg-muted px-3 py-1.5 text-sm [overflow-wrap:anywhere]">{me.data?.user.name}（本人）</p>
-                <FieldDescription>员工建的工单只能由自己负责</FieldDescription>
+                <FieldDescription>你建的工单只能由自己负责</FieldDescription>
               </Field>
             ) : (
               <Controller

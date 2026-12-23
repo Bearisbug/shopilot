@@ -129,7 +129,9 @@ const badge = (n: number | undefined, label: string) =>
 /** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：七个页签，缺省「待审核」；资料、测试问答排在页签条末尾 */
 export function KnowledgePage({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
-  const tab = kbTab(params.get("tab"), params.has("doc"), params.has("card"));
+  const canProducts = me.active.permissions.includes("products.view");
+  const asked = kbTab(params.get("tab"), params.has("doc"), params.has("card"));
+  const tab = asked === "products" && !canProducts ? "review" : asked;
   const reviewCount = useReviewBadge();
   const unseen = useUnseenCount();
   const qaDialog = useQaDialog();
@@ -146,7 +148,7 @@ export function KnowledgePage({ me }: { me: Me }) {
     if (state?.data === undefined && state?.status !== "error") void qc.prefetchInfiniteQuery({ ...options, retry: false });
   };
   const TABS: Array<{ value: KbTab; label: React.ReactNode; tour?: string }> = [
-    { value: "products", label: "产品", tour: "kb-products" },
+    ...(canProducts ? [{ value: "products" as const, label: "产品", tour: "kb-products" }] : []),
     { value: "qa", label: "问答" },
     { value: "cards", label: <>经验卡{badge(unseen, `${unseen} 张 Agent 改过、还没人看过`)}</> },
     { value: "quick", label: "快捷回复" },
@@ -158,9 +160,11 @@ export function KnowledgePage({ me }: { me: Me }) {
     <KnowledgeFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
       <Tabs value={tab} onValueChange={(v) => go(v as KbTab)} className="gap-4">
         <KbTabList tabs={TABS} value={tab} label="知识库" onIntent={(v) => v === "docs" && warmDocs()} />
-        <TabsContent value="products">
-          <ProductsTab />
-        </TabsContent>
+        {canProducts && (
+          <TabsContent value="products">
+            <ProductsTab />
+          </TabsContent>
+        )}
         <TabsContent value="qa">
           <QaTab me={me} onNew={qaDialog.openNew} onOpen={qaDialog.openFor} />
         </TabsContent>

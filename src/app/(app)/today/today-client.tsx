@@ -41,7 +41,7 @@ export function TodayClient({ me }: { me: Me }) {
   const tz = me.active.timezone;
   const canSetTargets = me.active.permissions.includes("assessment.manage");
   const title = `${greeting(Number(inTz(new Date(), tz, "H")))}，${me.user.name}`;
-  const facts = d ? <Facts items={[format(parseISO(d.date), "M 月 d 日 EEEE", { locale: zhCN }), ROLE_LABEL[d.role], d.scopeLabel, `${inTz(d.generatedAt, tz, "HH:mm")} 更新`]} /> : " ";
+  const facts = d ? <Facts items={[format(parseISO(d.date), "M 月 d 日 EEEE", { locale: zhCN }), ROLE_LABEL[me.active.role], d.scopeLabel, `${inTz(d.generatedAt, tz, "HH:mm")} 更新`]} /> : " ";
 
   return (
     <PageScroll>

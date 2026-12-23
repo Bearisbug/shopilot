@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (session) {
     if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login")) redirect(next);
     const ctx = await loadMemberContext(new Request("http://localhost/login", { headers: h }), "login").catch(() => null);
-    redirect(ctx ? homePath(ctx.membership.role) : "/wb");
+    redirect(ctx ? homePath(ctx.permissions) : "/wb");
   }
   // 地址参数在这里读好再交给表单。表单外面不能包 Suspense：从别的认证页切过来时，卡片会先露出只有标志的空壳，等表单到了再撑开
   return <LoginForm next={next} email={one("email") ?? ""} notice={one("reset") === "done" ? "reset" : one("reason") === "expired" ? "expired" : null} />;

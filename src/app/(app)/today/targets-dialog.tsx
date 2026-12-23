@@ -1,7 +1,7 @@
 "use client";
 
 // 考核目标线（REQ-DASH-006、API-DASH-009、FLOW-TODAY S5–S6）：按平台填人工首响上限与 12 小时回复率下限，空为不设目标。
-// 全商户一套，组长与管理员都能改，最后保存的生效。校验规则只用契约的 assessmentTargetsBody，表单里回复率按百分数填、提交前换成 0 到 1。
+// 全商户一套，只有管理员能改，最后保存的生效。校验规则只用契约的 assessmentTargetsBody，表单里回复率按百分数填、提交前换成 0 到 1。
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -111,7 +111,7 @@ function TargetsForm({ targets, close, tz }: { targets: AssessmentTarget[]; clos
     },
     onError: (e) => {
       if (e instanceof ApiError && e.status === 403) {
-        toast.error("只有组长和管理员能设置考核目标线。你的角色可能刚被调整，刷新页面后再看。");
+        toast.error("只有管理员能设置考核目标线。你的角色可能刚被调整，刷新页面后再看。");
         return;
       }
       const fields = e instanceof ApiError ? (e.problem.extra?.fields as Record<string, string> | undefined) : undefined;

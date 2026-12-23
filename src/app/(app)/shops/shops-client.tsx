@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
-import type { ShopsResponse } from "@/contracts/shops";
+import type { OAuthReason, ShopsResponse } from "@/contracts/shops";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { Facts } from "@/components/common/facts";
 import { MoreMenu } from "@/components/common/more-menu";
@@ -26,6 +26,16 @@ import { cn } from "@/lib/utils";
 import { ShopDrawer } from "./shop-drawer";
 import { DisconnectDialog, ReauthDialog, RotateKeyDialog } from "./shops-dialogs";
 import { DiagnoseList, metricText, MODE_LABEL, PERIODS, rateSub, rateText, ShopRating, StatusText, useDiagnose, useOpenDialog, useQueryParam } from "./shop-ui";
+
+/** 续期没成功的原因，按平台授权回跳带回来的代码 */
+const RENEW_ERROR: Record<OAuthReason, string> = {
+  state_invalid: "授权链接已过期：5 分钟内有效，而且只能用一次。重新点「续期授权」。",
+  secret_or_redirect_mismatch: "应用密钥错误或 Redirect URL 不一致，请管理员检查平台应用。",
+  sub_account: "用的是店铺子账号或单店授权。换开店时的主账号登录 Shopee，再续期一次。",
+  denied: "在平台授权页点了拒绝。需要时重新点「续期授权」并确认。",
+  shop_limit: "店铺数超过套餐上限，请管理员处理。",
+  platform_error: "平台返回错误，或授权的不是这家店。稍后用这家店的账号再试一次。",
+};
 
 const PLATFORM_LABEL = { shopee: "Shopee", tiktok: "TikTok Shop" } as const;
 const PLATFORM_SHORT = { shopee: "Shopee", tiktok: "TikTok" } as const;
@@ -57,6 +67,17 @@ export function ShopsClient({ me }: { me: Me }) {
     router.replace(`/shops?${next.toString()}`, { scroll: false });
   }, [renewed, params, router]);
 
+  // 续期没成功（API-SHOP-005 302 带 renewError=原因）：同样提示一次
+  const renewError = params.get("renewError");
+  useEffect(() => {
+    if (!renewError) return;
+    toast.error("授权没有续期成功", { id: "shop-renew-error", description: RENEW_ERROR[renewError as OAuthReason] ?? RENEW_ERROR.platform_error, duration: 10_000 });
+    const next = new URLSearchParams(params.toString());
+    next.delete("renewError");
+    router.replace(`/shops?${next.toString()}`, { scroll: false });
+  }, [renewError, params, router]);
+
+  const manage = me.active.permissions.includes("shops.manage");
   const d = data.data;
   const periodLabel = PERIODS.find((p) => p.value === period)?.label ?? "近 7 天";
   const items = (d?.items ?? []).filter(
@@ -64,6 +85,7 @@ export function ShopsClient({ me }: { me: Me }) {
       (platform === "all" || s.platform === platform) &&
       (status === "all" || (status === "attention" ? s.status !== "disconnected" && s.issues.length > 0 : s.status === "connected" && s.issues.length === 0)),
   );
+  const liveCount = d?.items.filter((s) => s.status !== "disconnected").length ?? 0;
   const disconnectedCount = d?.items.filter((s) => s.status === "disconnected").length ?? 0;
   // 图表与上方最低回复率同一口径：筛选后、未断开、有回复率的店
   const rated = items.filter((s) => s.status !== "disconnected" && typeof s.metrics?.responseRate === "number");
@@ -90,14 +112,16 @@ export function ShopsClient({ me }: { me: Me }) {
 
   return (
     <PageScroll>
-      <PageActions>
-        <Button asChild data-tour="shops-connect">
-          <Link href="/shops/connect">
-            <PlusIcon />
-            接入平台应用
-          </Link>
-        </Button>
-      </PageActions>
+      {manage && (
+        <PageActions>
+          <Button asChild data-tour="shops-connect">
+            <Link href="/shops/connect">
+              <PlusIcon />
+              接入平台应用
+            </Link>
+          </Button>
+        </PageActions>
+      )}
       <PageHeader
         title="店铺与连接"
         facts={
@@ -105,7 +129,7 @@ export function ShopsClient({ me }: { me: Me }) {
             <Facts
               items={[
                 me.active.merchantName,
-                `${d.apps.length} 个平台应用`,
+                manage && `${d.apps.length} 个平台应用`,
                 `${d.summary.total} 家店（Shopee ${d.summary.byPlatform.shopee}，TikTok Shop ${d.summary.byPlatform.tiktok}）`,
                 disconnectedCount ? `另有 ${disconnectedCount} 家已断开` : null,
                 d.summary.metricsAt ? `指标更新于 ${inTz(d.summary.metricsAt, me.active.timezone)}` : null,
@@ -124,12 +148,14 @@ export function ShopsClient({ me }: { me: Me }) {
         <EmptyState
             size="page"
             icon={StoreIcon}
-            title="还没有接入店铺"
-            description="先在 Shopee 或 TikTok Shop 建一个应用，再把店铺授权给 Shopilot；接入后买家消息进工作台。"
+            title={manage ? "还没有接入店铺" : "你还没有负责的店铺"}
+            description={manage ? "先在 Shopee 或 TikTok Shop 建一个应用，再把店铺授权给 Shopilot；接入后买家消息进工作台。" : "请管理员在「团队与权限」给你分配店铺。"}
             action={
-              <Button asChild variant="outline">
-                <Link href="/shops/connect">去接入平台应用</Link>
-              </Button>
+              manage && (
+                <Button asChild variant="outline">
+                  <Link href="/shops/connect">去接入平台应用</Link>
+                </Button>
+              )
             }
           />
       ) : (
@@ -173,9 +199,10 @@ export function ShopsClient({ me }: { me: Me }) {
                   </span>{" "}
                   <span className="font-medium">家</span>
                   <span className="mt-0.5 block type-note">
-                    {d.apps
-                      .filter((a) => a.authExpiresAt)
-                      .map((a) => `${PLATFORM_LABEL[a.platform]} 最早到期 ${inTz(a.authExpiresAt, me.active.timezone, "yyyy-MM-dd")}`)
+                    {(["shopee", "tiktok"] as const)
+                      .map((p) => ({ p, at: d.items.filter((s) => s.platform === p && s.status !== "disconnected" && s.authExpiresAt).map((s) => s.authExpiresAt!).sort()[0] }))
+                      .filter((x) => x.at)
+                      .map((x) => `${PLATFORM_LABEL[x.p]} 最早到期 ${inTz(x.at, me.active.timezone, "yyyy-MM-dd")}`)
                       .join("；") || "—"}
                   </span>
                 </Prop>
@@ -394,9 +421,9 @@ export function ShopsClient({ me }: { me: Me }) {
 
           <div className="flex min-w-0 flex-col gap-4">
             <Panel>
-              <PanelHeader title="平台应用" hint="你在平台建的应用，密钥由 Shopilot 加密保存">
+              <PanelHeader title={manage ? "平台应用" : "连接"} hint={manage ? "你在平台建的应用，密钥由 Shopilot 加密保存" : undefined} description={manage ? undefined : "检查你负责的店能不能正常收发；授权快到期时在这里续期"}>
                 {/* 添加店铺走页头的「接入平台应用」；这里一个常用操作，续期与换密钥收进更多 */}
-                <Button variant="outline" size="sm" onClick={diagnose.isPending ? undefined : runDiagnose} disabled={d.apps.length === 0} aria-disabled={diagnose.isPending || undefined}>
+                <Button variant="outline" size="sm" onClick={diagnose.isPending ? undefined : runDiagnose} disabled={liveCount === 0} aria-disabled={diagnose.isPending || undefined}>
                   {diagnose.isPending ? <Spinner /> : <StethoscopeIcon aria-hidden />}
                   检查连接
                 </Button>
@@ -404,12 +431,12 @@ export function ShopsClient({ me }: { me: Me }) {
                   variant="outline"
                   label="平台应用更多操作"
                   actions={[
-                    { label: "续期授权", icon: RefreshCwIcon, run: () => openDialog("reauth"), disabled: d.apps.length === 0 },
-                    { label: "更新应用密钥", icon: KeyRoundIcon, run: () => openDialog("rotate-key"), disabled: d.apps.length === 0 },
+                    { label: "续期授权", icon: RefreshCwIcon, run: () => openDialog("reauth"), disabled: liveCount === 0 },
+                    ...(manage ? [{ label: "更新应用密钥", icon: KeyRoundIcon, run: () => openDialog("rotate-key"), disabled: d.apps.length === 0 }] : []),
                   ]}
                 />
               </PanelHeader>
-              {d.apps.length === 0 ? (
+              {!manage ? null : d.apps.length === 0 ? (
                 <p className="mb-3 text-sm text-muted-foreground">还没有平台应用。</p>
               ) : (
                 <ul className="flex flex-col">
@@ -452,7 +479,7 @@ export function ShopsClient({ me }: { me: Me }) {
               )}
             </Panel>
 
-            {(needShopee.length > 0 || needTiktok.length > 0 || needChat.length > 0) && (
+            {manage && (needShopee.length > 0 || needTiktok.length > 0 || needChat.length > 0) && (
               <Panel>
                 <PanelHeader title="需要你在平台后台处理" description="只能由你本人在平台控制台操作" />
                 <ul className="flex flex-col">
@@ -496,9 +523,9 @@ export function ShopsClient({ me }: { me: Me }) {
         </div>
       )}
       <ShopDrawer me={me} shopId={shopParam || null} period={period} onClose={() => setShop(null)} />
-      <RotateKeyDialog apps={d?.apps ?? []} />
+      {manage && <RotateKeyDialog apps={d?.apps ?? []} />}
       <ReauthDialog me={me} shops={d?.items ?? []} />
-      <DisconnectDialog shops={d?.items ?? []} />
+      {manage && <DisconnectDialog shops={d?.items ?? []} />}
     </PageScroll>
   );
 }

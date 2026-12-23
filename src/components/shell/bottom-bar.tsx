@@ -209,8 +209,8 @@ function GroupLinks({ mod, compact = false, mobile = false, short = false }: { m
 
 type NavProps = { me?: Me; permissions?: string[]; summary?: NavSummary };
 
-function useModules({ me, permissions, summary }: NavProps) {
-  return permissions ? navModules({ permissions, role: me?.active.role ?? "agent", summary }) : [];
+function useModules({ permissions, summary }: NavProps) {
+  return permissions ? navModules({ permissions, summary }) : [];
 }
 
 /** 手机把二级入口放在内容上方。正在与买家对话时，返回列表后再切换分组。 */
@@ -227,7 +227,7 @@ export function MobileGroups(props: NavProps) {
 
 /**
  * 指到、聚焦或按下订单、工单入口时，先取不带筛选的列表首屏，和列表页同一份 key，进页面直接显示；页面代码仍由 Link 预取。
- * 只取本角色有权限的那一个，只发一次、失败不重试；缓存里已有这份列表（包括翻过多页的）或预取失败过的不再取，留给列表页按自己的规则刷新
+ * 只取本人有权限的那一个，只发一次、失败不重试；缓存里已有这份列表（包括翻过多页的）或预取失败过的不再取，留给列表页按自己的规则刷新
  */
 function useWarmList({ me, permissions }: NavProps) {
   const qc = useQueryClient();
@@ -237,12 +237,12 @@ function useWarmList({ me, permissions }: NavProps) {
       const state = qc.getQueryState(queryKey);
       return state?.data === undefined && state?.status !== "error";
     };
-    if (id === "orders" && permissions.includes("orders.use")) {
+    if (id === "orders" && permissions.includes("orders.view")) {
       const options = ordersListQuery("", true);
       if (unread(options.queryKey)) void qc.prefetchInfiniteQuery({ ...options, retry: false });
     }
     if (id === "tickets" && permissions.includes("tickets.own")) {
-      const options = ticketsListQuery(ticketsDefaultQs(me.active.role === "agent"), true);
+      const options = ticketsListQuery(ticketsDefaultQs(!permissions.includes("tickets.manage")), true);
       if (unread(options.queryKey)) void qc.prefetchInfiniteQuery({ ...options, retry: false });
     }
   };

@@ -5,6 +5,7 @@ import { CheckIcon, LockIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { Me } from "@/contracts/auth";
 import { NON_TEXT_QUIET_MS, RECEPTION_MODES, RECEPTION_MODE_LABEL, type ModesResult, type ReceptionMode, type ReceptionSettings, type ReceptionShop } from "@/contracts/reception";
 import { PlatformBadge } from "@/components/common/platform-badge";
 import { PageActions } from "@/components/shell/app-shell";
@@ -50,8 +51,8 @@ function namesText(names: string[]) {
   return names.length <= 3 ? names.join("、") : `${names.slice(0, 2).join("、")} 等 ${names.length} 家`;
 }
 
-export function ModesClient() {
-  const data = useQuery({ queryKey: ["reception"], queryFn: () => api.get<ReceptionSettings>("/api/v1/reception") });
+export function ModesClient({ me }: { me: Me }) {
+  const data = useQuery({ queryKey: ["reception"], queryFn: () => api.get<Pick<ReceptionSettings, "shops">>("/api/v1/reception") });
   if (data.isError)
     return (
       <ReceptionFrame>
@@ -64,12 +65,12 @@ export function ModesClient() {
         <LoadingRows />
       </ReceptionFrame>
     );
-  return <ModesEditor shops={data.data.shops} />;
+  return <ModesEditor shops={data.data.shops} canEdit={me.active.permissions.includes("reception.modes")} admin={me.active.permissions.includes("reception.manage")} />;
 }
 
 type Draft = Record<string, { in: ReceptionMode; off: ReceptionMode; read: boolean }>;
 
-function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
+function ModesEditor({ shops, canEdit, admin }: { shops: ReceptionShop[]; canEdit: boolean; admin: boolean }) {
   const qc = useQueryClient();
   // 只记改动过的店；保存成功后清空，显示回落到服务端数据
   const [draft, setDraft] = useState<Draft>({});
@@ -107,12 +108,14 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
   const offCount = stages.get("off")?.length ?? 0;
   const facts =
     shops.length === 0
-      ? "还没有接入店铺"
+      ? admin
+        ? "还没有接入店铺"
+        : "还没有负责的店铺"
       : [`${shops.length} 家店`, ...LADDER.filter((l) => stages.get(l.key)?.length).map((l) => `${l.label} ${stages.get(l.key)!.length}`), ...(offCount ? [`未接待 ${offCount}`] : [])].join(" · ");
 
   return (
     <ReceptionFrame facts={facts} dirty={dirtyShops.length > 0}>
-      {shops.length > 0 && (
+      {canEdit && shops.length > 0 && (
         <PageActions>
           <Button data-tour="modes-save" onClick={() => save.mutate()} disabled={dirtyShops.length === 0 || save.isPending}>
             {save.isPending ? <Spinner /> : <CheckIcon />}
@@ -123,7 +126,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
 
       {shops.length > 0 && (
         <Panel>
-          <PanelHeader title="放量阶梯" description={`${shops.length} 家店当前所处的阶段`} hint="按「影子 → 辅助 → 部分时段自动 → 全店自动」逐步放开，升档由管理员在下方手动保存" />
+          <PanelHeader title="放量阶梯" description={`${shops.length} 家店当前所处的阶段`} hint="按「影子 → 辅助 → 部分时段自动 → 全店自动」逐步放开，升档在下方手动保存" />
           {/* 四档：手机两两并排、靠留白分开，md 起四列，档与档之间一条细线。每档数字一列、文字一列，店名再长也在文字列里换行 */}
           <ol className="grid grid-cols-1 gap-x-group gap-y-group min-[360px]:grid-cols-2 md:grid-cols-4 md:gap-0 md:divide-x md:divide-border">
             {LADDER.map((l) => {
@@ -148,7 +151,7 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
       )}
 
       <Panel>
-        <PanelHeader title="店铺模式" description="每家店的工作时间内、外各选一种模式；工作时间在「工作时间与转人工」里设" />
+        <PanelHeader title="店铺模式" description={canEdit ? `每家店的工作时间内、外各选一种模式；${admin ? "工作时间在「工作时间与转人工」里设" : "工作时间由管理员设"}` : "你负责的店现在用的模式，只能看；要改请联系管理员"} />
         {/* 四种模式的说明：模式名一列、说明一列，两列各自左对齐；lg 起两两并排 */}
         <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 pb-5 lg:grid-cols-2">
           {RECEPTION_MODES.map((m) => (
@@ -163,12 +166,14 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
         {shops.length === 0 ? (
           <EmptyState
             icon={StoreIcon}
-            title="还没有接入店铺"
-            description="接入 Shopee 或 TikTok 店铺后，在这里给每家店分别设工作时间内、外的接待模式。新接入的店按接入时选的 AI 初始方式开始。"
+            title={admin ? "还没有接入店铺" : "你还没有负责的店铺"}
+            description={admin ? "接入 Shopee 或 TikTok 店铺后，在这里给每家店分别设工作时间内、外的接待模式。新接入的店按接入时选的 AI 初始方式开始。" : "请管理员在「团队与权限」给你分配店铺。"}
             action={
-              <Button asChild data-tour="modes-empty">
-                <Link href="/shops/connect">去接入店铺</Link>
-              </Button>
+              admin && (
+                <Button asChild data-tour="modes-empty">
+                  <Link href="/shops/connect">去接入店铺</Link>
+                </Button>
+              )
             }
           />
         ) : (
@@ -197,15 +202,15 @@ function ModesEditor({ shops }: { shops: ReceptionShop[] }) {
                       </div>
                       <div role="cell" data-tour={i === 0 ? "modes-shop" : undefined} className="flex min-w-0 flex-col gap-1.5">
                         <span className="text-xs font-medium lg:hidden">工作时间内</span>
-                        <ModeSegments shop={s} value={m.in} label="工作时间内" onChange={(v) => setMode(s, "in", v)} />
+                        <ModeSegments shop={s} disabled={!canEdit} value={m.in} label="工作时间内" onChange={(v) => setMode(s, "in", v)} />
                       </div>
                       <div role="cell" className="flex min-w-0 flex-col gap-1.5">
                         <span className="text-xs font-medium lg:hidden">工作时间外</span>
-                        <ModeSegments shop={s} value={m.off} label="工作时间外" onChange={(v) => setMode(s, "off", v)} />
+                        <ModeSegments shop={s} disabled={!canEdit} value={m.off} label="工作时间外" onChange={(v) => setMode(s, "off", v)} />
                       </div>
                       <div role="cell" className="flex min-w-0 items-center justify-between gap-3 sm:col-span-2 lg:col-span-1 lg:justify-start">
                         <span className="text-xs font-medium lg:hidden">{READ_NON_TEXT}</span>
-                        <Switch checked={m.read} onCheckedChange={(v) => setDraft((d) => ({ ...d, [s.shopId]: { ...m, read: v } }))} aria-label={`${s.name} ${READ_NON_TEXT}`} />
+                        <Switch checked={m.read} disabled={!canEdit} onCheckedChange={(v) => setDraft((d) => ({ ...d, [s.shopId]: { ...m, read: v } }))} aria-label={`${s.name} ${READ_NON_TEXT}`} />
                       </div>
                     </li>
                   );
@@ -234,7 +239,7 @@ const modeBlocked = (shop: ReceptionShop, m: ReceptionMode) => m === "auto" && !
  */
 const SEGMENT = "min-w-0 px-1 font-normal data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:shadow-field pointer-coarse:min-h-11";
 
-function ModeSegments({ shop, value, label, onChange }: { shop: ReceptionShop; value: ReceptionMode; label: string; onChange: (v: string) => void }) {
+function ModeSegments({ shop, value, label, disabled, onChange }: { shop: ReceptionShop; disabled: boolean; value: ReceptionMode; label: string; onChange: (v: string) => void }) {
   return (
     <ToggleGroup
       type="single"
@@ -243,6 +248,7 @@ function ModeSegments({ shop, value, label, onChange }: { shop: ReceptionShop; v
       className="grid w-full grid-cols-4 border border-(--semantic-color-dashboard-cyan-strong) bg-(--semantic-color-dashboard-cyan-soft) p-0.5"
       value={value}
       onValueChange={onChange}
+      disabled={disabled}
       aria-label={`${shop.name} ${label}的接待模式`}
     >
       {RECEPTION_MODES.map((m) =>

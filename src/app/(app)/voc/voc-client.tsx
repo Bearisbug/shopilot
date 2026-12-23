@@ -40,7 +40,7 @@ export function VocClient({ me }: { me: Me }) {
   const tz = me.active.timezone;
   const params = useVocParams(tz);
   const { view, period } = params;
-  const noShops = me.active.role === "lead" && me.active.shopIds?.length === 0;
+  const noShops = me.active.shopIds?.length === 0;
   const rangeError = isPage(view) ? params.rangeError : null;
   const overview = useOverview(period, { insights: view === "market", enabled: !noShops && !rangeError });
   const d = rangeError ? undefined : overview.data;
@@ -72,7 +72,7 @@ export function VocClient({ me }: { me: Me }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [legacySpike, itemList]);
 
-  const ctx: VocCtx | null = d && names ? { me, tz, params, d, names, isAdmin: me.active.role === "admin", openShare } : null;
+  const ctx: VocCtx | null = d && names ? { me, tz, params, d, names, isAdmin: me.active.permissions.includes("voc.manage"), openShare } : null;
   const weeks = brief.data?.weeks ?? recentMondays(tz, 12).slice(1);
   const unclaimed = items.data?.counts.new ?? 0;
   const range = isPage(view) ? (period.from && period.to ? { from: period.from, to: period.to } : null) : weekRange(params.week);
@@ -111,7 +111,7 @@ export function VocClient({ me }: { me: Me }) {
   return (
     <MetricsPanelContext value={() => params.openPanel("metrics")}>
       <PageScroll>
-        <PageHeader title="买家之声" facts={noShops ? "组长只看负责店铺的买家之声" : facts} className="max-sm:*:last:w-full">
+        <PageHeader title="买家之声" facts={noShops ? "只看负责店铺的买家之声" : facts} className="max-sm:*:last:w-full">
           {ctx && <AskBox ctx={ctx} />}
         </PageHeader>
         {noShops ? (

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
-import { HeadsetIcon, LogInIcon, MoreHorizontalIcon, ShieldIcon, StoreIcon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { HeadsetIcon, LogInIcon, ShieldIcon, TableIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -11,21 +11,22 @@ import type { MemberRow, MembersResponse } from "@/contracts/team";
 import { PersonAvatar } from "@/components/common/person-avatar";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Facts } from "@/components/common/facts";
-import { TagList } from "@/components/common/overflow-list";
 import { Prop, PropGrid } from "@/components/common/prop-grid";
 import { PageActions } from "@/components/shell/app-shell";
 import { EmptyState, ErrorState, HintIcon, LoadingRows, PageHeader, PageScroll, Panel } from "@/components/shell/page";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText } from "@/lib/api";
 import { pushDialog } from "@/lib/dialog-history";
 import { duration, inTz, relative } from "@/lib/format";
-import { ROLE_LABEL, type Role } from "@/lib/permissions";
+import { adjustedModules, ROLE_LABEL, type Role } from "@/lib/permissions";
+import { isLive, rangeText } from "@/lib/scope";
 import { cn } from "@/lib/utils";
-import { AssignDialog, InviteDialog, LoginsDialog, PermissionsDialog } from "./team-dialogs";
+import { HeadsPanel } from "./heads-panel";
+import { NOTE } from "./team-access";
+import { InviteDialog, LoginsDialog, PermissionsDialog } from "./team-dialogs";
 import { MoreMenu, type MoreAction } from "@/components/common/more-menu";
 
 const PERIODS = [
@@ -93,18 +94,15 @@ export function useOpenDialog() {
   return (dialog: string, extra: Record<string, string> = {}) => {
     const next = new URLSearchParams(params.toString());
     next.set("dialog", dialog);
-    // 地址里留着的 member 是上一次的预选：分配店铺只按这次入口给的成员预选
-    if (dialog === "assign") next.delete("member");
     for (const [k, v] of Object.entries(extra)) next.set(k, v);
     pushDialog(`${pathname}?${next.toString()}`);
   };
 }
 
-function shopsText(m: MemberRow, me: Me) {
-  if (m.role === "admin") return "全部店铺";
-  if (m.shopIds.length === 0) return "未分配";
-  const names = me.active.shops.filter((s) => m.shopIds.includes(s.id)).map((s) => s.name);
-  return names.length <= 2 ? names.join("、") : `${names.length} 家`;
+function permText(m: Pick<MemberRow, "role" | "levels" | "legacyLead">) {
+  if (m.role === "admin") return { main: "全部权限", sub: "" };
+  const list = adjustedModules(m.role, m.levels, m.legacyLead);
+  return list.length ? { main: `调整过 ${list.length} 项`, sub: list.map((x) => x.name).join("、") } : { main: `按${ROLE_LABEL[m.role]}默认`, sub: "" };
 }
 
 function statusText(m: MemberRow) {
@@ -148,7 +146,7 @@ type ConfirmTarget = { kind: "disable" | "reset" | "revoke"; id: string; name: s
 const CONFIRM_COPY: Record<ConfirmTarget["kind"], { title: (name: string) => string; desc: string; action: string; destructive: boolean }> = {
   disable: {
     title: (name) => `停用 ${name}？`,
-    desc: "立即退出 TA 在本商户的全部设备；TA 处理中的会话退回待认领，名下未结工单退回该店组长，没有组长时给账号所有者；不再占用席位。之后可以重新启用。",
+    desc: "立即退出 TA 在本商户的全部设备；TA 处理中的会话退回待认领，名下未结工单转给该店的主负责人，没设时给账号所有者；不再占用席位。之后可以重新启用。",
     action: "停用",
     destructive: true,
   },
@@ -157,19 +155,20 @@ const CONFIRM_COPY: Record<ConfirmTarget["kind"], { title: (name: string) => str
 };
 
 const ROLE_CARDS = [
-  { role: "admin", icon: ShieldIcon, desc: "全部店铺与配置 · 含账号所有者" },
-  { role: "lead", icon: UsersIcon, desc: "负责店铺的会话、工单、看板" },
-  { role: "agent", icon: HeadsetIcon, desc: "负责店铺的会话与指派的工单" },
+  { role: "admin", icon: ShieldIcon, desc: "全部店铺，全部权限" },
+  { role: "lead", icon: UsersIcon, desc: "按组长默认，可逐项调" },
+  { role: "agent", icon: HeadsetIcon, desc: "按员工默认，可逐项调" },
 ] as const;
 
-// 窄屏（< sm）每位成员排两行：姓名与更多操作一行，角色一行，不横向滚动
-const ROW = "h-14 max-sm:grid max-sm:h-auto max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-2 max-sm:py-3";
+// 窄屏（< sm）每位成员排成几行：姓名与更多操作一行，角色、范围、权限各一行，不横向滚动
+const ROW = "h-14 max-sm:grid max-sm:h-auto max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:py-3";
 const CELL_MAIN = "pl-0 whitespace-normal max-sm:block max-sm:p-0";
-const CELL_ROLE = "max-sm:col-span-2 max-sm:row-start-2 max-sm:block max-sm:p-0 max-sm:pl-11";
-const CELL_ACTION = "sticky right-0 bg-card pr-0 text-right max-sm:col-start-2 max-sm:row-start-1 max-sm:block max-sm:p-0";
+const CELL_LINE = "whitespace-normal max-sm:col-span-2 max-sm:block max-sm:p-0 max-sm:pl-11";
+const CELL_ACTION = "pr-0 text-right max-sm:col-start-2 max-sm:row-start-1 max-sm:block max-sm:p-0";
 const AVATAR = "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold";
 
 export function TeamClient({ me }: { me: Me }) {
+  const router = useRouter();
   const [period, setPeriod] = useQueryParam("period", "week");
   const [role, setRole] = useQueryParam("role", "all");
   const [status, setStatus] = useQueryParam("status", "all");
@@ -189,27 +188,6 @@ export function TeamClient({ me }: { me: Me }) {
     qc.invalidateQueries({ queryKey: ["members"] });
     qc.invalidateQueries({ queryKey: ["me"] });
   };
-  // 乐观写入新角色，只禁用正在保存的那一行；失败回滚
-  const changeRole = useMutation({
-    mutationKey: ["member-role"],
-    mutationFn: (v: { id: string; name: string; role: Role }) => api.patch(`/api/v1/members/${v.id}`, { role: v.role }),
-    onMutate: async (v) => {
-      const key = ["members", period];
-      await qc.cancelQueries({ queryKey: key });
-      const prev = qc.getQueryData<MembersResponse>(key);
-      if (prev) qc.setQueryData<MembersResponse>(key, { ...prev, members: prev.members.map((m) => (m.membershipId === v.id ? { ...m, role: v.role } : m)) });
-      return { key, prev };
-    },
-    onSuccess: (_r, v) => {
-      toast.success(`已把 ${v.name} 改为${ROLE_LABEL[v.role]}，立即生效`);
-      invalidate();
-    },
-    onError: (e, _v, c) => {
-      if (c?.prev) qc.setQueryData(c.key, c.prev);
-      toast.error(errorText(e));
-    },
-  });
-  const savingRoles = useMutationState({ filters: { mutationKey: ["member-role"], status: "pending" }, select: (m) => (m.state.variables as { id: string }).id });
   const act = useMutation({
     mutationFn: async (v: { kind: "disable" | "enable" | "reset" | "resend" | "revoke"; id: string }) => {
       if (v.kind === "disable") return api.post<{ releasedConversations: number; returnedTickets: number }>(`/api/v1/members/${v.id}/disable`);
@@ -220,8 +198,8 @@ export function TeamClient({ me }: { me: Me }) {
     },
     onSuccess: (res, v) => {
       const r = res as { releasedConversations?: number; returnedTickets?: number; link?: string };
-      if (v.kind === "disable") toast.success(`已停用：${r.releasedConversations ?? 0} 个会话退回待认领，${r.returnedTickets ?? 0} 张工单退回该店组长，没有组长时给账号所有者`);
-      if (v.kind === "enable") toast.success("已重新启用，负责店铺保持不变");
+      if (v.kind === "disable") toast.success(`已停用：${r.releasedConversations ?? 0} 个会话退回待认领，${r.returnedTickets ?? 0} 张工单转给主负责人，没设时给账号所有者`);
+      if (v.kind === "enable") toast.success("已重新启用，管哪些店、权限保持不变");
       if (v.kind === "reset") toast.success("重置密码链接已发到对方邮箱，30 分钟内有效");
       if (v.kind === "resend") {
         void navigator.clipboard?.writeText(r.link ?? "").catch(() => undefined);
@@ -235,7 +213,7 @@ export function TeamClient({ me }: { me: Me }) {
   });
 
   const d = data.data;
-  const people = (d?.members ?? []).filter((m) => m.status === "active" && m.role !== "admin" ? true : m.handled.segments > 0).slice(0, 10);
+  const people = (d?.members ?? []).filter((m) => m.status === "active" && m.role !== "admin" ? true : m.handled.segments > 0);
   const roleCounts = { admin: 0, lead: 0, agent: 0 };
   d?.members.forEach((m) => m.status === "active" && (roleCounts[m.role] += 1));
   const pendingInvites = d?.invitations.filter((i) => i.status === "pending").length ?? 0;
@@ -245,14 +223,14 @@ export function TeamClient({ me }: { me: Me }) {
   const periodLabel = PERIODS.find((p) => p.value === period)?.label;
 
   const memberActions = (m: MemberRow) => {
-    const list: MoreAction[] = [];
-    if (m.role !== "admin" && m.status === "active") list.push({ label: "分配店铺", run: () => openDialog("assign", { member: m.membershipId }) });
+    const list: MoreAction[] = [{ label: "改店铺和权限", run: () => router.push(`/team/${m.membershipId}`) }];
     list.push({ label: "重置密码", run: () => askConfirm({ kind: "reset", id: m.membershipId, name: m.name }) });
     if (m.status !== "active") list.push({ label: "重新启用", run: () => act.mutate({ kind: "enable", id: m.membershipId }) });
     else if (m.membershipId !== me.active.membershipId) list.push({ label: "停用", destructive: true, run: () => askConfirm({ kind: "disable", id: m.membershipId, name: m.name }) });
     return list;
   };
 
+  const firstMember = shownMembers.find((m) => m.role !== "admin");
   const filtered = role !== "all" || status !== "all";
   const clearFilters = () => {
     setRole("all");
@@ -268,20 +246,11 @@ export function TeamClient({ me }: { me: Me }) {
         </Button>
       </PageActions>
       <PageHeader title="团队与权限" facts={d ? <Facts items={[`${d.stats.activeCount} 名成员`, `${pendingInvites} 个邀请待接受`, `席位 ${d.seats.used} / ${d.seats.limit}`]} /> : " "}>
-        {/* 页头一个主按钮（邀请成员）加一个常用操作，登录记录与权限表收进更多 */}
-        <Button variant="outline" size="sm" data-tour="team-assign" className="rounded-full" onClick={() => openDialog("assign")}>
-          <StoreIcon />
-          分配店铺
+        <Button variant="outline" size="sm" className="rounded-full pointer-coarse:h-11" onClick={() => openDialog("permissions")}>
+          <TableIcon />
+          权限表
         </Button>
-        <MoreMenu
-          variant="outline"
-          className="rounded-full"
-          label="团队更多操作"
-          actions={[
-            { label: "登录记录", icon: LogInIcon, run: () => openDialog("logins") },
-            { label: "权限表", icon: ShieldIcon, run: () => openDialog("permissions") },
-          ]}
-        />
+        <MoreMenu variant="outline" className="rounded-full" label="团队更多操作" actions={[{ label: "登录记录", icon: LogInIcon, run: () => openDialog("logins") }]} />
       </PageHeader>
       {data.isError ? (
         <Panel>
@@ -292,63 +261,20 @@ export function TeamClient({ me }: { me: Me }) {
           <LoadingRows />
         </Panel>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="flex min-w-0 flex-col gap-4">
-            <Panel aria-label="处理量与响应">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">{total}</p>
-                  <p className="text-sm text-muted-foreground">{periodLabel}人工处理会话段 · {inTz(d.stats.periodStart, me.active.timezone, "MM-dd")} 起</p>
-                </div>
-                <FilterSelect label="统计周期" value={period} fallback="week" onChange={setPeriod} options={PERIODS} />
-              </div>
-              {/* 三项统计并成一个属性块：标签在上、数在下，列之间只靠留白 */}
-              <PropGrid cols={3} className="mt-group border-t border-line pt-group">
-                <Prop label="在线" numeric>
-                  <span className="text-xl font-semibold">
-                    {d.stats.onlineCount} / {d.stats.activeCount}
-                  </span>{" "}
-                  <span className="font-medium">人</span>
-                  <span className="mt-0.5 block type-note">
-                    <Facts items={[`已启用 ${d.stats.activeCount} 人`, d.stats.disabledCount ? `${d.stats.disabledCount} 人停用` : null]} />
-                  </span>
-                </Prop>
-                <Prop
-                  label={
-                    <span className="inline-flex items-center gap-1">
-                      人工首响中位
-                      <HintIcon label="人工首响中位的口径">买家等人工到首次人工回复，含平台后台回复，只累计工作时段</HintIcon>
-                    </span>
-                  }
-                  numeric
-                >
-                  <span className="text-xl font-semibold">{duration(d.stats.firstReplyMedianSec)}</span>
-                </Prop>
-                <Prop label="最长待认领" numeric hint="当前排队最久的会话">
-                  <span className="text-xl font-semibold">{d.stats.longestWaitingSec === null ? "—" : duration(d.stats.longestWaitingSec)}</span>
-                </Prop>
-              </PropGrid>
-              {people.length === 0 ? (
-                <div className="mt-group border-t border-line pt-group">
-                  <EmptyState icon={HeadsetIcon} title="这个周期还没有人工处理的会话" description="成员认领并回复会话后，这里按人显示处理量。" />
-                </div>
-              ) : (
-                <HandledBars people={people} />
-              )}
-            </Panel>
-
             <Panel aria-labelledby="team-members-title" className="pb-2">
               <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-4">
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-2">
-                    <h2 id="team-members-title" className="type-section-title flex items-center gap-1.5 self-center">
+                    <h2 id="team-members-title" className="type-section-title">
                       成员
-                      <HintIcon label="成员说明">负责店铺决定组长和员工能看到哪些会话与工单</HintIcon>
                     </h2>
                     <span className="text-sm text-muted-foreground tabular-nums">
                       {shownMembers.length} 人{shownInvites.length ? ` · ${shownInvites.length} 个邀请` : ""}
                     </span>
                   </div>
+                  <p className={NOTE}>点一个人，改 TA 管哪些店、每个模块能做什么。</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <FilterSelect
@@ -400,83 +326,53 @@ export function TeamClient({ me }: { me: Me }) {
                   <TableHeader className="max-sm:hidden">
                     <TableRow>
                       <TableHead className="pl-0">成员</TableHead>
-                      <TableHead className="w-32">角色</TableHead>
-                      <TableHead className="hidden md:table-cell">负责店铺</TableHead>
-                      <TableHead numeric className="hidden pr-6 lg:table-cell">{periodLabel}处理</TableHead>
-                      <TableHead className="hidden sm:table-cell">状态</TableHead>
-                      <TableHead className="sticky right-0 w-10 bg-card pr-0">
+                      <TableHead className="w-20">角色</TableHead>
+                      <TableHead>管哪些店</TableHead>
+                      <TableHead>权限</TableHead>
+                      <TableHead className="w-24">状态</TableHead>
+                      <TableHead className="w-10 pr-0">
                         <span className="sr-only">操作</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="max-sm:block">
-                    {shownMembers.map((m) => (
-                      <TableRow key={m.membershipId} className={ROW}>
-                        <TableCell className={CELL_MAIN}>
-                          <div className="flex items-start gap-3 sm:items-center">
-                            <PersonAvatar name={m.name} className={cn(m.status === "disabled" && "opacity-50 grayscale")} />
-                            <div className="min-w-0 sm:max-w-64">
-                              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">
-                                <span className="min-w-0 [overflow-wrap:anywhere]">{m.name}</span>
-                                {m.isOwner && <Badge className="bg-(--semantic-color-dashboard-blue-soft) text-(--console-text-blue)">账号所有者</Badge>}
-                              </p>
-                              <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{m.email}</p>
-                              <p className="text-xs text-muted-foreground tabular-nums lg:hidden">
-                                {periodLabel}处理 {m.handled.segments || "—"}
-                                <span className="md:hidden"> · {shopsText(m, me)}</span>
-                              </p>
-                              <p className="text-xs text-muted-foreground sm:hidden">{statusText(m)}</p>
+                    {shownMembers.map((m) => {
+                      const p = permText(m);
+                      return (
+                        <TableRow key={m.membershipId} className={cn(ROW, "state-layer cursor-pointer")} onClick={() => router.push(`/team/${m.membershipId}`)}>
+                          <TableCell className={CELL_MAIN}>
+                            <div className="flex items-start gap-3 sm:items-center">
+                              <PersonAvatar name={m.name} className={cn(m.status === "disabled" && "opacity-50 grayscale")} />
+                              <div className="min-w-0 sm:min-w-44 sm:max-w-64">
+                                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">
+                                  <Link href={`/team/${m.membershipId}`} data-tour={m === firstMember ? "team-member" : undefined} className="focus-ring min-w-0 rounded-sm [overflow-wrap:anywhere]" onClick={(e) => e.stopPropagation()}>
+                                    {m.name}
+                                  </Link>
+                                  {m.isOwner && <Badge tone="info">账号所有者</Badge>}
+                                </p>
+                                <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{m.email}</p>
+                              </div>
                             </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className={CELL_ROLE}>
-                          {m.isOwner || m.status === "disabled" ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span tabIndex={0} className="focus-ring rounded-sm">
-                                  {ROLE_LABEL[m.role]}
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent>{m.isOwner ? "账号所有者不能改角色、不能停用；要先在商户设置里转让所有权" : "已停用的成员先重新启用再改角色"}</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <Select value={m.role} onValueChange={(v) => changeRole.mutate({ id: m.membershipId, name: m.name, role: v as Role })} disabled={savingRoles.includes(m.membershipId)}>
-                              <SelectTrigger size="sm" aria-label={`${m.name} 的角色`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="admin">管理员</SelectItem>
-                                <SelectItem value="lead">组长</SelectItem>
-                                <SelectItem value="agent">员工</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          )}
-                        </TableCell>
-                        {/* 负责店铺只排前几家，其余收成 +N，悬停看全名单 */}
-                        <TableCell className="hidden max-w-44 whitespace-normal md:table-cell xl:max-w-64">
-                          {m.role === "admin" || m.shopIds.length === 0 ? shopsText(m, me) : <TagList items={me.active.shops.filter((s) => m.shopIds.includes(s.id)).map((s) => s.name)} max={3} />}
-                        </TableCell>
-                        <TableCell numeric className="hidden pr-6 lg:table-cell">{m.handled.segments || "—"}</TableCell>
-                        <TableCell className="hidden whitespace-nowrap sm:table-cell">{statusText(m)}</TableCell>
-                        <TableCell className={CELL_ACTION}>
-                          {m.isOwner ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon-sm" aria-disabled="true" className="text-muted-foreground" aria-label={`${m.name} 更多操作（不可用：账号所有者不能改角色、不能停用）`}>
-                                  <MoreHorizontalIcon />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>账号所有者不能改角色、不能停用；要先在商户设置里转让所有权</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <MoreMenu label={`${m.name} 更多操作`} actions={memberActions(m)} />
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          </TableCell>
+                          <TableCell className={CELL_LINE}>{ROLE_LABEL[m.role]}</TableCell>
+                          <TableCell className={CELL_LINE}>
+                            {rangeText(m.role, m, d.shops)}
+                            <span className="text-xs text-muted-foreground tabular-nums sm:block"> {m.role === "admin" ? d.shops.filter(isLive).length : d.shops.filter((s) => isLive(s) && m.shopIds.includes(s.id)).length} 家店</span>
+                          </TableCell>
+                          <TableCell className={CELL_LINE}>
+                            <span className={cn(p.sub && "font-medium text-(--semantic-color-text-link)")}>{p.main}</span>
+                            {p.sub && <span className="text-xs text-muted-foreground sm:block"> {p.sub}</span>}
+                          </TableCell>
+                          <TableCell className={cn(CELL_LINE, "sm:whitespace-nowrap")}>{statusText(m)}</TableCell>
+                          <TableCell className={CELL_ACTION} onClick={(e) => e.stopPropagation()}>
+                            {!m.isOwner && <MoreMenu label={`${m.name} 更多操作`} actions={memberActions(m)} />}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                     {shownInvites.map((inv) => {
                       const invStatus = inv.status === "expired" || new Date(inv.expiresAt) < new Date() ? "邀请已过期" : `待接受 · ${inTz(inv.expiresAt, me.active.timezone, "MM-dd")} 到期`;
-                      const invShops = inv.role === "admin" ? "全部店铺" : inv.shopIds.length ? `${inv.shopIds.length} 家` : "未分配";
+                      const invPerm = permText({ ...inv, legacyLead: false });
                       return (
                         <TableRow key={inv.id} className={ROW}>
                           <TableCell className={CELL_MAIN}>
@@ -484,20 +380,21 @@ export function TeamClient({ me }: { me: Me }) {
                               <span aria-hidden className={cn(AVATAR, "bg-well font-normal text-muted-foreground")}>
                                 {inv.email.slice(0, 1)}
                               </span>
-                              <div className="min-w-0 sm:max-w-64">
+                              <div className="min-w-0 sm:min-w-44 sm:max-w-64">
                                 <p className="font-medium [overflow-wrap:anywhere]">{inv.email}</p>
                                 <p className="text-xs text-muted-foreground">
                                   {inv.invitedByName ? `${inv.invitedByName} 邀请` : "邀请"} · {relative(inv.createdAt)}
-                                  <span className="md:hidden"> · {invShops}</span>
                                 </p>
-                                <p className="text-xs text-muted-foreground sm:hidden">{invStatus}</p>
                               </div>
                             </div>
                           </TableCell>
-                          <TableCell className={CELL_ROLE}>{ROLE_LABEL[inv.role]}</TableCell>
-                          <TableCell className="hidden md:table-cell">{invShops}</TableCell>
-                          <TableCell className="hidden lg:table-cell" />
-                          <TableCell className="hidden sm:table-cell">{invStatus}</TableCell>
+                          <TableCell className={CELL_LINE}>{ROLE_LABEL[inv.role]}</TableCell>
+                          <TableCell className={CELL_LINE}>{rangeText(inv.role, inv, d.shops)}</TableCell>
+                          <TableCell className={CELL_LINE}>
+                            {invPerm.main}
+                            {invPerm.sub && <span className="text-xs text-muted-foreground sm:block"> {invPerm.sub}</span>}
+                          </TableCell>
+                          <TableCell className={CELL_LINE}>{invStatus}</TableCell>
                           <TableCell className={CELL_ACTION}>
                             <MoreMenu
                               label={`${inv.email} 邀请操作`}
@@ -514,61 +411,106 @@ export function TeamClient({ me }: { me: Me }) {
                 </Table>
               )}
             </Panel>
+
+            <Panel aria-label="处理量与响应">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[1.875rem] leading-tight font-semibold tabular-nums">{total}</p>
+                  <p className="text-sm text-muted-foreground">{periodLabel}人工处理会话段 · {inTz(d.stats.periodStart, me.active.timezone, "MM-dd")} 起</p>
+                </div>
+                <FilterSelect label="统计周期" value={period} fallback="week" onChange={setPeriod} options={PERIODS} />
+              </div>
+              {/* 三项统计并成一个属性块：标签在上、数在下，列之间只靠留白 */}
+              <PropGrid cols={3} className="mt-group border-t border-line pt-group">
+                <Prop label="在线" numeric>
+                  <span className="text-xl font-semibold">
+                    {d.stats.onlineCount} / {d.stats.activeCount}
+                  </span>{" "}
+                  <span className="font-medium">人</span>
+                  <span className="mt-0.5 block type-note">
+                    <Facts items={[`已启用 ${d.stats.activeCount} 人`, d.stats.disabledCount ? `${d.stats.disabledCount} 人停用` : null]} />
+                  </span>
+                </Prop>
+                <Prop
+                  label={
+                    <span className="inline-flex items-center gap-1">
+                      人工首响中位
+                      <HintIcon label="人工首响中位的口径">买家等人工到首次人工回复，含平台后台回复，只累计工作时段</HintIcon>
+                    </span>
+                  }
+                  numeric
+                >
+                  <span className="text-xl font-semibold">{duration(d.stats.firstReplyMedianSec)}</span>
+                </Prop>
+                <Prop label="最长待认领" numeric hint="当前排队最久的会话">
+                  <span className="text-xl font-semibold">{d.stats.longestWaitingSec === null ? "—" : duration(d.stats.longestWaitingSec)}</span>
+                </Prop>
+              </PropGrid>
+              {people.length === 0 ? (
+                <div className="mt-group border-t border-line pt-group">
+                  <EmptyState icon={HeadsetIcon} title="这个周期还没有人工处理的会话" description="成员认领并回复会话后，这里按人显示处理量。" />
+                </div>
+              ) : (
+                <HandledBars people={people} />
+              )}
+            </Panel>
           </div>
 
-          <Panel as="div" className="flex min-w-0 flex-col min-[1440px]:sticky min-[1440px]:top-0">
-            <section aria-labelledby="team-roles-title">
-              <h2 id="team-roles-title" className="type-section-title">
-                角色
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">{`${d.stats.activeCount} 人 + ${pendingInvites} 个邀请 · 改角色立即生效并留痕`}</p>
-              <ul className="mt-3 flex flex-col border-t border-border">
-                {ROLE_CARDS.map((r) => (
-                  <li key={r.role} className="flex items-center gap-3 border-b border-border py-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)">
-                      <r.icon className="size-4" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">{ROLE_LABEL[r.role]}</span>
-                      <span className="block text-xs text-muted-foreground">{r.desc}</span>
-                    </span>
-                    <span className="shrink-0 text-sm font-medium tabular-nums">{roleCounts[r.role]} 人</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section aria-labelledby="team-recent-title" className="mt-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 id="team-recent-title" className="type-section-title">
-                    最近操作
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">团队与权限相关的审计记录</p>
-                </div>
-                <Button asChild variant="link" size="sm">
-                  <Link href="/settings/audit?module=team">全部</Link>
-                </Button>
-              </div>
-              {d.recent.length === 0 ? (
-                <p className="mt-3 border-t border-border pt-3 text-sm text-muted-foreground">还没有团队操作。</p>
-              ) : (
+          <div className="contents lg:grid lg:gap-4">
+            <HeadsPanel team={d} />
+            <Panel as="div" className="flex min-w-0 flex-col">
+              <section aria-labelledby="team-roles-title">
+                <h2 id="team-roles-title" className="type-section-title">
+                  角色
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">{`${d.stats.activeCount} 人 + ${pendingInvites} 个邀请 · 角色只给默认权限，每个人可以再单独调`}</p>
                 <ul className="mt-3 flex flex-col border-t border-border">
-                  {d.recent.map((r) => (
-                    <li key={r.id} className="border-b border-border py-2.5 text-sm last:border-0">
-                      <p>{r.summary}</p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {r.actorName ?? "系统"} · {inTz(r.createdAt, me.active.timezone)}
-                      </p>
+                  {ROLE_CARDS.map((r) => (
+                    <li key={r.role} className="flex items-center gap-3 border-b border-border py-3">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--semantic-color-dashboard-blue-soft) text-(--semantic-color-dashboard-blue-text)">
+                        <r.icon className="size-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">{ROLE_LABEL[r.role]}</span>
+                        <span className="block text-xs text-muted-foreground">{r.desc}</span>
+                      </span>
+                      <span className="shrink-0 text-sm font-medium tabular-nums">{roleCounts[r.role]} 人</span>
                     </li>
                   ))}
                 </ul>
-              )}
-            </section>
-          </Panel>
+              </section>
+              <section aria-labelledby="team-recent-title" className="mt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 id="team-recent-title" className="type-section-title">
+                      最近操作
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">团队与权限相关的审计记录</p>
+                  </div>
+                  <Button asChild variant="link" size="sm">
+                    <Link href="/settings/audit?module=team">全部</Link>
+                  </Button>
+                </div>
+                {d.recent.length === 0 ? (
+                  <p className="mt-3 border-t border-border pt-3 text-sm text-muted-foreground">还没有团队操作。</p>
+                ) : (
+                  <ul className="mt-3 flex flex-col border-t border-border">
+                    {d.recent.map((r) => (
+                      <li key={r.id} className="border-b border-border py-2.5 text-sm last:border-0">
+                        <p>{r.summary}</p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {r.actorName ?? "系统"} · {inTz(r.createdAt, me.active.timezone)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </Panel>
+          </div>
         </div>
       )}
-      <InviteDialog me={me} />
-      <AssignDialog me={me} members={d?.members} />
+      <InviteDialog me={me} shops={d?.shops} />
       <PermissionsDialog />
       <LoginsDialog me={me} />
       {confirm.target && (

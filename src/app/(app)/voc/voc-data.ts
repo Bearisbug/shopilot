@@ -133,11 +133,11 @@ export function useItemAction() {
   });
 }
 
-/** 能接手事项的人：本商户的组长和管理员（API-TEAM-012 的成员选项里去掉员工） */
+/** 能接手事项的人：能看买家之声的成员（API-TEAM-012） */
 export function useAssignees(enabled = true) {
   return useQuery({
     queryKey: ["voc", "assignees"],
-    queryFn: async () => (await vocApi.get<{ items: MemberOption[] }>("/api/v1/members/options")).items.filter((m) => m.role !== "agent"),
+    queryFn: async () => (await vocApi.get<{ items: MemberOption[] }>("/api/v1/members/options?perm=dashboard.view")).items,
     enabled,
     staleTime: 60_000,
   });

@@ -1,7 +1,6 @@
 // 底栏的模块与分组（FLOW-NAV、REQ-OPS-003）：只放能按权限算出的入口，不含界面。
 import type { NavSummary } from "@/contracts/nav";
 import { TODAY_BOARD_OPEN } from "@/lib/home";
-import type { Role } from "@/lib/permissions";
 
 export type NavModuleId = "today" | "wb" | "tickets" | "orders" | "dashboard" | "knowledge" | "quality" | "voc" | "reception" | "admin";
 
@@ -17,7 +16,7 @@ export type NavModule = {
   groups: NavGroup[];
 };
 
-export type NavContext = { permissions: readonly string[]; role: Role; summary?: NavSummary };
+export type NavContext = { permissions: readonly string[]; summary?: NavSummary };
 
 export const WB_VIEWS = [
   { key: "queue", label: "待认领" },
@@ -33,16 +32,16 @@ export function conversationListKey(view: string, platform: string, shop: string
 }
 
 const ADMIN_PAGES = [
-  { key: "shops", label: "店铺与连接", href: "/shops", perm: "shops.manage" },
+  { key: "shops", label: "店铺与连接", href: "/shops", perm: "shops.view" },
   { key: "team", label: "团队与权限", href: "/team", perm: "team.manage" },
-  { key: "billing", label: "用量与套餐", href: "/billing", perm: "billing.manage" },
+  { key: "billing", label: "用量与套餐", href: "/billing", perm: "billing.view" },
   { key: "settings", label: "商户设置", href: "/settings", perm: "settings.manage" },
 ] as const;
 
 const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 /** 成员能看到的模块，按底栏从左到右的顺序 */
-export function navModules({ permissions, role, summary }: NavContext): NavModule[] {
+export function navModules({ permissions, summary }: NavContext): NavModule[] {
   const can = (p: string) => permissions.includes(p);
   const out: NavModule[] = [];
   if (TODAY_BOARD_OPEN && can("today.view")) out.push({ id: "today", label: "今日看板", href: "/today", groups: [] });
@@ -63,7 +62,7 @@ export function navModules({ permissions, role, summary }: NavContext): NavModul
       { key: "board", label: "看板", href: "/tickets/board" },
     ],
   });
-  if (can("orders.use"))
+  if (can("orders.view"))
     out.push({
       id: "orders",
       label: "订单与开票",
@@ -75,18 +74,22 @@ export function navModules({ permissions, role, summary }: NavContext): NavModul
     });
   if (can("dashboard.view")) out.push({ id: "dashboard", label: "看板", href: "/dashboard", groups: [] });
   out.push({ id: "knowledge", label: "知识库", href: "/knowledge", badge: summary?.knowledgeBadge, groups: [] });
-  out.push({ id: "quality", label: "质检", href: "/quality", badge: role === "agent" ? undefined : summary?.qualityTodo, groups: [] });
-  if (role !== "agent") out.push({ id: "voc", label: "买家之声", href: "/voc", groups: [], badge: summary?.vocSpikes });
-  if (can("reception.manage"))
+  if (can("data.own")) out.push({ id: "quality", label: "质检", href: "/quality", badge: can("dashboard.view") ? summary?.qualityTodo : undefined, groups: [] });
+  if (can("dashboard.view")) out.push({ id: "voc", label: "买家之声", href: "/voc", groups: [], badge: summary?.vocSpikes });
+  if (can("reception.view"))
     out.push({
       id: "reception",
       label: "接待设置",
       href: "/reception",
       groups: [
         { key: "modes", label: "店铺模式", href: "/reception" },
-        { key: "hours", label: "工作时间与转人工", href: "/reception/hours" },
-        { key: "prompts", label: "语气与提示词", href: "/reception/prompts" },
-        { key: "tickets", label: "工单类型与时限", href: "/reception/tickets" },
+        ...(can("reception.manage")
+          ? [
+              { key: "hours", label: "工作时间与转人工", href: "/reception/hours" },
+              { key: "prompts", label: "语气与提示词", href: "/reception/prompts" },
+              { key: "tickets", label: "工单类型与时限", href: "/reception/tickets" },
+            ]
+          : []),
       ],
     });
   const admin = ADMIN_PAGES.filter((p) => can(p.perm));
@@ -95,7 +98,7 @@ export function navModules({ permissions, role, summary }: NavContext): NavModul
       id: "admin",
       label: "管理",
       href: admin[0].href,
-      badge: can("shops.manage") ? summary?.shopsAttention : undefined,
+      badge: can("shops.view") ? summary?.shopsAttention : undefined,
       groups: admin.map(({ key, label, href }) => ({ key, label, href, count: key === "shops" ? summary?.shopsAttention : undefined })),
     });
   return out;

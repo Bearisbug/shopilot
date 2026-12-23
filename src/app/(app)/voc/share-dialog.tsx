@@ -287,7 +287,7 @@ function ShareBody({ target, close }: { target: ShareTarget; close: () => void }
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-pretty text-muted-foreground marker:text-(--semantic-color-dashboard-pink-solid)">
           <li>拿到链接的人免登录就能打开；你可以随时停止分享，停止后链接打不开。</li>
           <li>{MASKED_TEXT}，不带会话链接；网页上不含买家、店铺、订单号、内部链接，也不含这里填的名称和专题标题。</li>
-          <li>你被移出商户、停用或不再是组长、管理员时，链接按停止处理；负责的店铺变少后，整页、月报和周简报的链接打不开，专题只算你还负责的店铺。</li>
+          <li>你被移出商户、停用或不再能看买家之声时，链接按停止处理；负责的店铺变少后，整页、月报和周简报的链接打不开，专题只算你还负责的店铺。</li>
         </ul>
       </form>
       <DialogFooter>

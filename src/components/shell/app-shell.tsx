@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 换页过渡（motion.css 的 vt-*）：渲染到新地址时按新旧地址定一次方向，这次过渡一开始（onUpdate）就清回 none，
   // 页面里其他由 transition 触发的更新（筛选、刷新、骨架接替）不会让整个主区再播一遍
   const active = me.data?.active;
-  const groupHrefs = useMemo(() => (active ? navModules({ permissions: active.permissions, role: active.role }).flatMap((m) => m.groups.map((g) => g.href)) : []), [active]);
+  const groupHrefs = useMemo(() => (active ? navModules({ permissions: active.permissions }).flatMap((m) => m.groups.map((g) => g.href)) : []), [active]);
   const [route, setRoute] = useState<{ path: string; motion: RouteMotion; moduleSwitch: boolean }>({ path: pathname, motion: "none", moduleSwitch: false });
   if (route.path !== pathname) {
     setRoute({ path: pathname, motion: routeMotion(route.path, pathname, groupHrefs), moduleSwitch: moduleOf(route.path) !== moduleId });

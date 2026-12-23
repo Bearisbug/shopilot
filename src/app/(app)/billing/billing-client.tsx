@@ -99,17 +99,21 @@ export function BillingClient({ me }: { me: Me }) {
   const [now] = useState(() => Date.now());
   const d = data.data;
   const tz = me.active.timezone;
+  const manage = me.active.permissions.includes("billing.manage");
+  const canReception = me.active.permissions.includes("reception.view");
 
   return (
     <PageScroll>
-      <PageActions>
-        <Button asChild>
-          <Link href="/billing/plans">
-            <ArrowUpRightIcon />
-            更换套餐
-          </Link>
-        </Button>
-      </PageActions>
+      {manage && (
+        <PageActions>
+          <Button asChild>
+            <Link href="/billing/plans">
+              <ArrowUpRightIcon />
+              更换套餐
+            </Link>
+          </Button>
+        </PageActions>
+      )}
       <PageHeader
         title="用量与套餐"
         facts={d ? <Facts items={[d.subscription.planName, CYCLE_LABEL[d.subscription.cycle], `计费周期 ${inTz(d.period.start, tz, "MM-dd")} 至 ${inTz(d.period.end, tz, "MM-dd")}`]} /> : " "}
@@ -124,26 +128,26 @@ export function BillingClient({ me }: { me: Me }) {
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <ReadonlyNotice d={d} me={me} />
           <div className="flex min-w-0 flex-col gap-4">
-            <UsageOverview d={d} tz={tz} now={now} daily={daily} setDaily={setDaily} />
+            <UsageOverview d={d} canReception={canReception} tz={tz} now={now} daily={daily} setDaily={setDaily} />
             {/* 这三行面板共用三等分的列：行内的竖线都落在 1/3 和 2/3 处，上下对成两条 */}
             <Panel as="div" className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-3 lg:divide-x lg:divide-y-0 lg:[&>:first-child]:col-span-2">
-              <QuotaPanel d={d} />
-              <ShadowPanel d={d} />
+              <QuotaPanel d={d} manage={manage} />
+              <ShadowPanel d={d} canReception={canReception} />
             </Panel>
             <Panel as="div" className="grid grid-cols-1 divide-y divide-border p-0 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               <ByShopPanel d={d} tz={tz} value={shopsMonth || d.byShopRange.month} onChange={(v) => setShopsMonth(v === d.shopsMonths[0]?.month ? "" : v)} />
               <ResolvedPanel d={d} tz={tz} />
-              <SourcesPanel d={d} />
+              <SourcesPanel d={d} manage={manage} />
             </Panel>
           </div>
           {/* 中等宽度下套餐与账单并排，不各占一整行；窄屏和宽屏右栏都是上下排 */}
           <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
-            <PlanPanel d={d} tz={tz} />
-            <StatementsPanel d={d} tz={tz} value={statements} onChange={setStatements} />
+            <PlanPanel d={d} tz={tz} manage={manage} />
+            {manage && <StatementsPanel d={d} tz={tz} value={statements} onChange={setStatements} />}
           </div>
         </div>
       )}
-      {d && (
+      {d && manage && (
         <>
           <TopupDialog d={d} me={me} />
           <OverageDialog d={d} />
@@ -171,7 +175,7 @@ function ReadonlyNotice({ d, me }: { d: BillingResponse; me: Me }) {
   );
 }
 
-function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz: string; now: number; daily: string; setDaily: (v: string) => void }) {
+function UsageOverview({ d, canReception, tz, now, daily, setDaily }: { d: BillingResponse; canReception: boolean; tz: string; now: number; daily: string; setDaily: (v: string) => void }) {
   const colors = useBrandColors();
   const f = forecast(d, now);
   const overageAmount = Number(d.overage.amount);
@@ -216,9 +220,11 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
               title="本期还没有 AI 出稿"
               description="店铺的接待模式设为影子、辅助或自动后，AI 每起草一份回复计 1 次出稿，这里按天、按模式显示。"
               action={
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/reception">去接待设置</Link>
-                </Button>
+                canReception && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/reception">去接待设置</Link>
+                  </Button>
+                )
               }
             />
           ) : (
@@ -279,7 +285,7 @@ function UsageOverview({ d, tz, now, daily, setDaily }: { d: BillingResponse; tz
   );
 }
 
-function QuotaPanel({ d }: { d: BillingResponse }) {
+function QuotaPanel({ d, manage }: { d: BillingResponse; manage: boolean }) {
   const openDialog = useOpenDialog();
   const total = d.usage.quota + d.usage.topup;
   const pct = total > 0 ? Math.min(100, (d.usage.used / total) * 100) : 0;
@@ -290,9 +296,11 @@ function QuotaPanel({ d }: { d: BillingResponse }) {
   return (
     <section className="min-w-0 p-5">
       <PanelHeader title="本期出稿额度" description={policy}>
-        <Button variant="ghost" size="icon-sm" aria-label="修改超量策略" onClick={() => openDialog("overage")}>
-          <PencilIcon />
-        </Button>
+        {manage && (
+          <Button variant="ghost" size="icon-sm" aria-label="修改超量策略" onClick={() => openDialog("overage")}>
+            <PencilIcon />
+          </Button>
+        )}
       </PanelHeader>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 tabular-nums">
         <span className="text-2xl font-semibold tracking-tight">已用 {num(d.usage.used)} 次</span>
@@ -322,7 +330,7 @@ function QuotaPanel({ d }: { d: BillingResponse }) {
   );
 }
 
-function ShadowPanel({ d }: { d: BillingResponse }) {
+function ShadowPanel({ d, canReception }: { d: BillingResponse; canReception: boolean }) {
   const shadow = d.usage.byMode.shadow;
   const share = d.usage.used > 0 ? Math.round((shadow / d.usage.used) * 100) : 0;
   return (
@@ -333,10 +341,12 @@ function ShadowPanel({ d }: { d: BillingResponse }) {
           ? `本期影子生成 ${num(shadow)} 次，占出稿的 ${share}%。影子草稿不发送、不给员工看；店铺跑稳后可以转为辅助草稿，或在接待设置里关闭。`
           : "影子模式下 AI 起草的回复不发送、不给员工看，但同样计 1 次出稿。新接入的店默认是影子模式。"}
       </p>
-      <Link href="/reception" className="focus-ring mt-3 inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-(--semantic-color-text-link)">
-        去接待设置
-        <ChevronRightIcon className="size-4" />
-      </Link>
+      {canReception && (
+        <Link href="/reception" className="focus-ring mt-3 inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-(--semantic-color-text-link)">
+          去接待设置
+          <ChevronRightIcon className="size-4" />
+        </Link>
+      )}
     </section>
   );
 }
@@ -424,16 +434,18 @@ function erasedOf(d: BillingResponse) {
   return Math.max(0, d.usage.used - (d.usage.byMode.auto + d.usage.byMode.assist + d.usage.byMode.shadow));
 }
 
-function SourcesPanel({ d }: { d: BillingResponse }) {
+function SourcesPanel({ d, manage }: { d: BillingResponse; manage: boolean }) {
   const openDialog = useOpenDialog();
   const erased = erasedOf(d);
   return (
     <section className="min-w-0 p-5">
       <PanelHeader title="出稿来源" description="本期，按接待模式">
-        <Button variant="outline" size="sm" onClick={() => openDialog("alerts")}>
-          <BellIcon />
-          提醒
-        </Button>
+        {manage && (
+          <Button variant="outline" size="sm" onClick={() => openDialog("alerts")}>
+            <BellIcon />
+            提醒
+          </Button>
+        )}
       </PanelHeader>
       <ul className="flex flex-col gap-4">
         {MODES.map((m) => {
@@ -465,7 +477,7 @@ function SourcesPanel({ d }: { d: BillingResponse }) {
   );
 }
 
-function PlanPanel({ d, tz }: { d: BillingResponse; tz: string }) {
+function PlanPanel({ d, tz, manage }: { d: BillingResponse; tz: string; manage: boolean }) {
   const openDialog = useOpenDialog();
   const s = d.subscription;
   const end = inTz(s.periodEnd, tz, "MM-dd");
@@ -479,9 +491,11 @@ function PlanPanel({ d, tz }: { d: BillingResponse; tz: string }) {
   return (
     <Panel>
       <PanelHeader title="当前套餐" description={s.autoRenew ? `${end} 自动续费` : "本期结束后不再扣款"}>
-        <Button variant="outline" size="sm" onClick={() => openDialog("payment")}>
-          续费设置
-        </Button>
+        {manage && (
+          <Button variant="outline" size="sm" onClick={() => openDialog("payment")}>
+            续费设置
+          </Button>
+        )}
       </PanelHeader>
       <div className="rounded-(--semantic-radius-lg) bg-(--semantic-color-dashboard-blue-soft) p-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -508,51 +522,57 @@ function PlanPanel({ d, tz }: { d: BillingResponse; tz: string }) {
           <span className="text-foreground/70">至 {end}</span>
         </div>
       </div>
-      <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm">
-        <span className="text-muted-foreground">付款方式</span>
-        <span className="tabular-nums">{d.paymentMethod ? `${d.paymentMethod.brand} •••• ${d.paymentMethod.last4}` : "还没有付款方式"}</span>
-      </p>
+      {manage && (
+        <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm">
+          <span className="text-muted-foreground">付款方式</span>
+          <span className="tabular-nums">{d.paymentMethod ? `${d.paymentMethod.brand} •••• ${d.paymentMethod.last4}` : "还没有付款方式"}</span>
+        </p>
+      )}
       {pending && (
         <p className="mt-1 text-sm text-balance">
           下个周期（{end} 起）改为 {pending}
         </p>
       )}
-      <ul className="mt-4 grid grid-cols-5 border-y border-border" aria-label="套餐操作">
-        {actions.map((a) => (
-          <li key={a.key}>
-            <button type="button" onClick={() => openDialog(a.key)} className="state-layer focus-ring flex w-full flex-col items-center gap-1.5 rounded-md py-3 text-xs">
-              <a.icon className="size-5 text-foreground/70" aria-hidden />
-              {a.label}
-            </button>
-          </li>
-        ))}
-        <li>
-          <Link href="/billing/plans" className="state-layer focus-ring flex w-full flex-col items-center gap-1.5 rounded-md py-3 text-xs">
-            <LayersIcon className="size-5 text-foreground/70" aria-hidden />
-            套餐
-          </Link>
-        </li>
-      </ul>
-      <div className="mt-4 flex items-center justify-between">
-        <h3 className="text-sm font-medium">用量提醒发给</h3>
-        <span className="text-xs text-muted-foreground tabular-nums">{d.alerts.thresholds.map((t) => `${t}%`).join("、")}</span>
-      </div>
-      <ul className="mt-3 flex flex-wrap gap-4">
-        {d.alerts.recipients.map((r) => (
-          <li key={r.membershipId} className="flex w-12 flex-col items-center gap-1.5">
-            <PersonAvatar name={r.name} className="size-11" />
-            <span className="w-full truncate text-center text-xs">{r.name}</span>
-          </li>
-        ))}
-        <li>
-          <button type="button" onClick={() => openDialog("alerts")} className="state-layer focus-ring flex w-12 flex-col items-center gap-1.5 rounded-md text-xs">
-            <span className="flex size-11 items-center justify-center rounded-full bg-well text-muted-foreground">
-              <PlusIcon className="size-4" />
-            </span>
-            {d.alerts.recipients.length ? "调整" : "添加"}
-          </button>
-        </li>
-      </ul>
+      {manage && (
+        <>
+          <ul className="mt-4 grid grid-cols-5 border-y border-border" aria-label="套餐操作">
+            {actions.map((a) => (
+              <li key={a.key}>
+                <button type="button" onClick={() => openDialog(a.key)} className="state-layer focus-ring flex w-full flex-col items-center gap-1.5 rounded-md py-3 text-xs">
+                  <a.icon className="size-5 text-foreground/70" aria-hidden />
+                  {a.label}
+                </button>
+              </li>
+            ))}
+            <li>
+              <Link href="/billing/plans" className="state-layer focus-ring flex w-full flex-col items-center gap-1.5 rounded-md py-3 text-xs">
+                <LayersIcon className="size-5 text-foreground/70" aria-hidden />
+                套餐
+              </Link>
+            </li>
+          </ul>
+          <div className="mt-4 flex items-center justify-between">
+            <h3 className="text-sm font-medium">用量提醒发给</h3>
+            <span className="text-xs text-muted-foreground tabular-nums">{d.alerts.thresholds.map((t) => `${t}%`).join("、")}</span>
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-4">
+            {d.alerts.recipients.map((r) => (
+              <li key={r.membershipId} className="flex w-12 flex-col items-center gap-1.5">
+                <PersonAvatar name={r.name} className="size-11" />
+                <span className="w-full truncate text-center text-xs">{r.name}</span>
+              </li>
+            ))}
+            <li>
+              <button type="button" onClick={() => openDialog("alerts")} className="state-layer focus-ring flex w-12 flex-col items-center gap-1.5 rounded-md text-xs">
+                <span className="flex size-11 items-center justify-center rounded-full bg-well text-muted-foreground">
+                  <PlusIcon className="size-4" />
+                </span>
+                {d.alerts.recipients.length ? "调整" : "添加"}
+              </button>
+            </li>
+          </ul>
+        </>
+      )}
     </Panel>
   );
 }

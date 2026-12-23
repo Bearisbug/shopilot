@@ -256,7 +256,7 @@ function HoursForm({ settings }: { settings: ReceptionSettings }) {
               render={({ field }) => (
                 <Field className="max-w-sm">
                   <FieldLabel htmlFor="rcp-remind">
-                    待认领提醒<HintIcon label="待认领提醒说明">会话待认领超过这个时长，站内通知负责该店的组长一次</HintIcon>
+                    待认领提醒<HintIcon label="待认领提醒说明">会话待认领超过这个时长，站内通知负责该店、能改派会话的人一次</HintIcon>
                   </FieldLabel>
                   <Select value={field.value === null ? "none" : String(field.value)} onValueChange={(v) => field.onChange(v === "none" ? null : Number(v))}>
                     <SelectTrigger id="rcp-remind" className="w-full max-w-56">

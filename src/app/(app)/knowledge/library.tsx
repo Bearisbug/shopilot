@@ -23,11 +23,12 @@ const LABEL: Record<Tab, string> = { confirm: "待我确认", products: "产品"
 export function KnowledgeLibrary({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
   const raw = params.get("tab");
-  const known = (TABS as readonly string[]).includes(raw ?? "");
+  const tabIds = TABS.filter((t) => t !== "products" || me.active.permissions.includes("products.view"));
+  const known = (tabIds as readonly string[]).includes(raw ?? "");
   const tab: Tab = known ? (raw as Tab) : !raw && params.has("card") ? "cards" : "confirm";
   const lanes = useLearningLanes();
   const waiting = lanes?.agents;
-  const tabs = TABS.map((t) => ({
+  const tabs = tabIds.map((t) => ({
     value: t,
     label:
       t === "confirm" && waiting ? (
@@ -44,15 +45,17 @@ export function KnowledgeLibrary({ me }: { me: Me }) {
   return (
     <KnowledgeFrame facts="列出适用你负责店铺站点的已发布内容，由组长和管理员维护；交给你确认的学习任务在「待我确认」">
       {/* 旧链接 ?tab=learning 指的就是这里，不提示 */}
-      {raw !== null && !known && raw !== "learning" && <Notice tone="info">你要打开的页签只对组长和管理员开放，已为你打开「待我确认」。</Notice>}
+      {raw !== null && !known && raw !== "learning" && <Notice tone="info">你没有看这个页签的权限，已为你打开「待我确认」。</Notice>}
       <Tabs value={tab} onValueChange={(v) => update({ tab: v === "confirm" ? null : v }, "push")} className="gap-4">
         <KbTabList tabs={tabs} value={tab} label="知识库" />
         <TabsContent value="confirm">
           <ConfirmTab me={me} />
         </TabsContent>
-        <TabsContent value="products">
-          <ProductsTab />
-        </TabsContent>
+        {tabIds.includes("products") && (
+          <TabsContent value="products">
+            <ProductsTab />
+          </TabsContent>
+        )}
         <TabsContent value="qa">
           <LibraryQaTab />
         </TabsContent>

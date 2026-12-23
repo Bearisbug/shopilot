@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMe } from "@/hooks/use-me";
 import { ApiError, errorText } from "@/lib/api";
-import { ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
+import { grantable, ROLE_LABEL, type Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 /**
@@ -420,10 +420,6 @@ function scrollport(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-function rolesText(perm: Permission) {
-  return rolesWith(perm).map((r) => ROLE_LABEL[r]).join("、");
-}
-
 /** 整页受限：服务端照样鉴权，这里给无权成员一句说明（REQ-PERM-001） */
 export function RequirePerm({ perm, children }: { perm: Permission; children: (me: Me) => React.ReactNode }) {
   const me = useMe();
@@ -434,8 +430,8 @@ export function RequirePerm({ perm, children }: { perm: Permission; children: (m
       <EmptyState
         size="page"
         icon={LockIcon}
-        title={`这个页面只对${rolesText(perm)}开放`}
-        description={`你在「${me.data.active.merchantName}」的角色是${ROLE_LABEL[me.data.active.role]}。需要时请联系管理员调整角色。`}
+        title={grantable(perm) ? "你没有看这个页面的权限" : "这个页面只对管理员开放"}
+        description={`你在「${me.data.active.merchantName}」的角色是${ROLE_LABEL[me.data.active.role]}。需要时请联系管理员。`}
         action={
           <Button asChild variant="outline">
             <Link href="/wb">返回工作台</Link>

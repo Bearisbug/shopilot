@@ -194,7 +194,7 @@ function AssessmentProgressTable({ items }: { items: AssessmentProgress[] }) {
   return (
     <div className="mt-5 border-t border-border pt-4">
       <h3 className="text-sm leading-6 font-semibold">我的考核进度</h3>
-      <p className="text-xs leading-5 text-balance text-muted-foreground">本月本人数据，对照组长设的考核目标线</p>
+      <p className="text-xs leading-5 text-balance text-muted-foreground">本月本人数据，对照管理员设的考核目标线</p>
       <div className="@container -mx-2 mt-2">
         <Table className={STACK_BELOW_LG} style={stackLabels(PROGRESS_COLS)}>
           <TableCaption className="sr-only">我的考核进度：按平台对照考核目标线</TableCaption>

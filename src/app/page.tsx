@@ -15,7 +15,7 @@ export default async function Home() {
   const session = await auth().api.getSession({ headers: h });
   if (session) {
     const ctx = await loadMemberContext(new Request("http://localhost/", { headers: h }), "home").catch(() => null);
-    redirect(ctx ? homePath(ctx.membership.role) : "/wb");
+    redirect(ctx ? homePath(ctx.permissions) : "/wb");
   }
   return <SiteLanding locale="zh" />;
 }

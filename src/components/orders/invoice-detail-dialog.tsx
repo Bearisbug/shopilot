@@ -61,6 +61,7 @@ function useInvoiceOrderId(invoiceId: string | null, enabled: boolean) {
 function DetailBody({ invoiceId, givenOrderId, close }: { invoiceId: string | null; givenOrderId: string | null; close: () => void }) {
   const me = useMe();
   const tz = me.data?.active.timezone ?? "Asia/Kuala_Lumpur";
+  const canHandle = Boolean(me.data?.active.permissions.includes("orders.use"));
   const locate = useInvoiceOrderId(invoiceId, !givenOrderId);
   const orderId = givenOrderId ?? locate.data ?? null;
   const q = useOrderDetail(orderId);
@@ -198,7 +199,7 @@ function DetailBody({ invoiceId, givenOrderId, close }: { invoiceId: string | nu
               aria-describedby="inv-resend-email-desc"
               className="min-w-0 flex-1"
             />
-            <Button type="submit" variant="outline" className="shrink-0" disabled={!canResend || resend.isPending}>
+            <Button type="submit" variant="outline" className="shrink-0" disabled={!canResend || !canHandle || resend.isPending}>
               {resend.isPending ? <LoaderCircleIcon className="motion-safe:animate-spin" /> : <SendIcon />}
               重发
             </Button>

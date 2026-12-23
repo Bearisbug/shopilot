@@ -2,15 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CopyIcon, DownloadIcon, SendIcon } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { CopyIcon, DownloadIcon, LogInIcon, SendIcon } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import type { Me } from "@/contracts/auth";
-import type { InviteResult, LoginEventRow, MemberRow } from "@/contracts/team";
-import { ShopPicker } from "@/components/common/shop-picker";
+import type { InviteBody, InviteResult, LoginEventRow } from "@/contracts/team";
 import { MiddleTruncate } from "@/components/common/truncate";
 import { useDialogParam } from "@/components/shell/global-dialogs";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shell/page";
@@ -23,10 +21,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { inTz } from "@/lib/format";
-import { PERMISSION_TABLE, ROLE_LABEL, type Grant } from "@/lib/permissions";
-import { LogInIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { adjustedModules, defaultLevels, MODULES, type Levels } from "@/lib/permissions";
+import { shopIdsOf, type ScopeShop } from "@/lib/scope";
+import { FixedList, LevelsEditor, NOTE, ScopeEditor, type ScopeDraft } from "./team-access";
 
-const ROLE_HELP = "管理员：全部店铺、接入与配置、成员与用量；组长：负责店铺内的会话、工单、看板，能改派；员工：负责店铺的待认领会话、自己的会话和指派给自己的工单。";
+const ROLE_HELP = "角色给出每个模块的默认权限，下面可以再单独调。管理员固定全部店铺、全部权限。";
 
 const EMAIL_SEP = /[\s,，;；]+/;
 
@@ -51,37 +51,39 @@ const inviteSchema = z.object({
       if (bad.length) ctx.addIssue({ code: "custom", message: bad.join("\n") });
     }),
   role: z.enum(["admin", "lead", "agent"]),
-  shopIds: z.array(z.string()),
 });
 type InviteValues = z.infer<typeof inviteSchema>;
 
-export function InviteDialog({ me }: { me: Me }) {
+export function InviteDialog({ me, shops }: { me: Me; shops: ScopeShop[] | undefined }) {
   const { open, close } = useDialogParam("invite");
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-xl">
+    <Dialog open={open && !!shops} onOpenChange={(o) => !o && close()}>
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>邀请成员</DialogTitle>
           <DialogDescription>每人一条 7 天有效的邀请链接，可复制给对方，同时发到对方邮箱。</DialogDescription>
         </DialogHeader>
-        <InviteForm me={me} close={close} />
+        <InviteForm me={me} shops={shops ?? []} close={close} />
       </DialogContent>
     </Dialog>
   );
 }
 
 // 对话框关闭时内容卸载，重新打开即全新表单
-function InviteForm({ me, close }: { me: Me; close: () => void }) {
+function InviteForm({ me, shops, close }: { me: Me; shops: ScopeShop[]; close: () => void }) {
   const qc = useQueryClient();
   const [result, setResult] = useState<InviteResult | null>(null);
   const [key, setKey] = useState(newKey);
   // 首次提交后才校验，之后随输入实时更新
-  const form = useForm<InviteValues>({ resolver: zodResolver(inviteSchema), mode: "onSubmit", reValidateMode: "onChange", defaultValues: { emails: "", role: "agent", shopIds: [] } });
+  const form = useForm<InviteValues>({ resolver: zodResolver(inviteSchema), mode: "onSubmit", reValidateMode: "onChange", defaultValues: { emails: "", role: "agent" } });
   const role = useWatch({ control: form.control, name: "role" });
+  const [scope, setScope] = useState<ScopeDraft>({ cells: [], plus: [], minus: [] });
+  const [levels, setLevels] = useState<Levels>(() => defaultLevels("agent"));
+  const adjusted = adjustedModules(role, levels).length;
 
   const send = useMutation({
     mutationFn: (v: InviteValues) =>
-      api.post<InviteResult>("/api/v1/invitations", { emails: v.emails.split(EMAIL_SEP).filter(Boolean), role: v.role, shopIds: v.role === "admin" ? [] : v.shopIds }, key),
+      api.post<InviteResult>("/api/v1/invitations", { emails: v.emails.split(EMAIL_SEP).filter(Boolean), role: v.role, ...(v.role === "admin" ? {} : { scope, levels }) } satisfies Partial<InviteBody>, key),
     onSuccess: (r) => {
       setResult(r);
       qc.invalidateQueries({ queryKey: ["members"] });
@@ -128,8 +130,8 @@ function InviteForm({ me, close }: { me: Me; close: () => void }) {
             </DialogFooter>
           </div>
         ) : (
-          <form id="invite-form" noValidate onSubmit={form.handleSubmit((v) => send.mutate(v))} className="flex flex-col gap-4">
-            <FieldGroup>
+          <form id="invite-form" noValidate onSubmit={form.handleSubmit((v) => send.mutate(v))} className="flex min-h-0 flex-col gap-4">
+            <FieldGroup className="scroll-y -mx-1 max-h-[62dvh] px-1">
               <Controller
                 name="emails"
                 control={form.control}
@@ -148,7 +150,11 @@ function InviteForm({ me, close }: { me: Me; close: () => void }) {
                 render={({ field }) => (
                   <Field>
                     <FieldLabel htmlFor="invite-role">角色</FieldLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
+                    <Select value={field.value} onValueChange={(v) => {
+                        field.onChange(v);
+                        setLevels(defaultLevels(v as InviteValues["role"]));
+                      }}
+                    >
                       <SelectTrigger id="invite-role" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -163,17 +169,19 @@ function InviteForm({ me, close }: { me: Me; close: () => void }) {
                 )}
               />
               {role !== "admin" && (
-                <Controller
-                  name="shopIds"
-                  control={form.control}
-                  render={({ field }) => (
-                    <Field>
-                      <FieldLabel>负责店铺</FieldLabel>
-                      <ShopPicker shops={me.active.shops} value={field.value} onChange={field.onChange} idPrefix="invite-shop" />
-                      <FieldDescription>组长和员工只看到负责店铺的会话与工单；管理员看全部店铺，不用选。</FieldDescription>
-                    </Field>
-                  )}
-                />
+                <>
+                  <section aria-labelledby="invite-scope">
+                    <h3 id="invite-scope" className="text-sm font-medium">
+                      管哪些店 <span className="font-normal text-muted-foreground tabular-nums">已选 {shopIdsOf(scope, shops).length} 家</span>
+                    </h3>
+                    <p className={cn(NOTE, "mb-2")}>勾一格，就包含那个国家、那个平台的店，以后在那里新接的店自动归进来。不勾也能先邀请，之后再分配。</p>
+                    <ScopeEditor value={scope} onChange={setScope} shops={shops} />
+                  </section>
+                  <details className="@container">
+                    <summary className="focus-ring inline-block cursor-pointer rounded-sm py-1 text-sm text-(--semantic-color-text-link) pointer-coarse:py-2.5">单独调每个模块能做什么{adjusted > 0 && `（已调 ${adjusted} 项）`}</summary>
+                    <LevelsEditor role={role} legacyLead={false} levels={levels} onChange={setLevels} />
+                  </details>
+                </>
               )}
             </FieldGroup>
             <DialogFooter>
@@ -191,94 +199,6 @@ function InviteForm({ me, close }: { me: Me; close: () => void }) {
   );
 }
 
-export function AssignDialog({ me, members }: { me: Me; members: MemberRow[] | undefined }) {
-  const { open, close } = useDialogParam("assign", ["member"]);
-  // 表单在挂载时按 member 参数预选成员：成员列表到了再打开，从某一行进来和直接访问链接一致
-  return (
-    <Dialog open={open && !!members} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>分配店铺</DialogTitle>
-          <DialogDescription>组长和员工按负责店铺看会话、工单与看板；管理员隐含全部店铺。</DialogDescription>
-        </DialogHeader>
-        <AssignForm me={me} members={members ?? []} close={close} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AssignForm({ me, members, close }: { me: Me; members: MemberRow[]; close: () => void }) {
-  const params = useSearchParams();
-  const qc = useQueryClient();
-  const candidates = members.filter((m) => m.role !== "admin" && m.status === "active");
-  // 只有从某一行「分配店铺」进来（带 member 参数）才预选成员
-  const initial = candidates.find((c) => c.membershipId === params.get("member"));
-  const [memberId, setMemberId] = useState<string>(initial?.membershipId ?? "");
-  const [shopIds, setShopIds] = useState<string[]>(initial?.shopIds ?? []);
-  const save = useMutation({
-    mutationFn: () => api.patch(`/api/v1/members/${memberId}`, { shopIds }),
-    onSuccess: () => {
-      toast.success("负责店铺已更新，待认领队列、工单与看板的可见范围随之变化");
-      qc.invalidateQueries({ queryKey: ["members"] });
-      close();
-    },
-    onError: (e) => toast.error(errorText(e)),
-  });
-  return (
-    <>
-        {candidates.length === 0 ? (
-          <p className="text-sm text-muted-foreground">还没有组长或员工。先邀请成员。</p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <Field>
-              <FieldLabel htmlFor="assign-member">成员</FieldLabel>
-              <Select
-                value={memberId}
-                onValueChange={(v) => {
-                  setMemberId(v);
-                  setShopIds(candidates.find((c) => c.membershipId === v)?.shopIds ?? []);
-                }}
-              >
-                <SelectTrigger id="assign-member" className="w-full">
-                  <SelectValue placeholder="选择组长或员工" />
-                </SelectTrigger>
-                <SelectContent>
-                  {candidates.map((c) => (
-                    <SelectItem key={c.membershipId} value={c.membershipId}>
-                      {c.name} · {ROLE_LABEL[c.role]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel>负责店铺</FieldLabel>
-              <ShopPicker shops={me.active.shops} value={shopIds} onChange={setShopIds} idPrefix="assign-shop" />
-            </Field>
-            <DialogFooter>
-              <Button variant="outline" onClick={close}>
-                取消
-              </Button>
-              <Button disabled={!memberId || save.isPending} onClick={() => save.mutate()}>
-                {save.isPending && <Spinner />}保存
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-    </>
-  );
-}
-
-const GRANT_TEXT: Record<Grant, string> = { yes: "✓", scope: "负责店铺内", owner: "仅所有者", no: "—" };
-
-// 权限表窄于 768px 时五列并排不下，每条权限排成两排：上排是模块名和占满整行的操作说明，下排是三个等宽的角色格（角色名在上、授权在下），各条的角色格上下对齐。
-// 仍是同一张表：表头只做视觉隐藏，读屏照常读列头；格内的角色名由 data-label 生成，只给眼睛看，不进单元格文字。
-// 浏览器支持替代文本写法时把它标成空，读屏不会在列头之外再读一遍；不支持时照常显示
-const PERM_ROW = "max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:py-3";
-const PERM_MODULE = "max-md:col-span-3 max-md:p-0 max-md:text-xs max-md:font-medium max-md:text-foreground/70";
-const PERM_ACTION = "whitespace-normal max-md:col-span-3 max-md:px-0 max-md:pt-0.5 max-md:pb-2";
-const PERM_GRANT = "max-md:p-0 max-md:whitespace-normal max-md:before:block max-md:before:text-xs max-md:before:text-foreground/65 max-md:before:content-[attr(data-label)] max-md:supports-[content:'a'/'b']:before:content-[attr(data-label)_/_'']";
-
 export function PermissionsDialog() {
   const { open, close } = useDialogParam("permissions");
   return (
@@ -286,32 +206,36 @@ export function PermissionsDialog() {
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>权限表</DialogTitle>
-          <DialogDescription>服务端按这张表校验每个请求；「负责店铺内」指只对自己负责的店生效。</DialogDescription>
+          <DialogDescription>两种角色在每个模块的默认档位，每个人可以再单独调。管理员固定全部店铺、全部权限。组长和员工只对自己管的店生效。</DialogDescription>
         </DialogHeader>
         <div className="scroll-y max-h-[65dvh]">
-          {/* 行和单元格在窄屏改了 display，部分浏览器会因此丢掉表格语义，各层的 role 把原生语义写明 */}
-          <Table role="table" className="max-md:block">
-            <TableHeader role="rowgroup" className="max-md:sr-only">
-              <TableRow role="row">
-                <TableHead role="columnheader">模块</TableHead>
-                <TableHead role="columnheader">操作</TableHead>
-                <TableHead role="columnheader">管理员</TableHead>
-                <TableHead role="columnheader">组长</TableHead>
-                <TableHead role="columnheader">员工</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-0">模块</TableHead>
+                <TableHead>组长默认</TableHead>
+                <TableHead>员工默认</TableHead>
+                <TableHead className="pr-0 max-md:hidden">可以调成</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody role="rowgroup" className="max-md:block">
-              {PERMISSION_TABLE.map((r) => (
-                <TableRow key={r.perm} role="row" className={PERM_ROW}>
-                  <TableCell role="cell" className={PERM_MODULE}>{r.module}</TableCell>
-                  <TableCell role="cell" className={PERM_ACTION}>{r.action}</TableCell>
-                  <TableCell role="cell" data-label={ROLE_LABEL.admin} className={PERM_GRANT}>{GRANT_TEXT[r.admin]}</TableCell>
-                  <TableCell role="cell" data-label={ROLE_LABEL.lead} className={PERM_GRANT}>{GRANT_TEXT[r.lead]}</TableCell>
-                  <TableCell role="cell" data-label={ROLE_LABEL.agent} className={PERM_GRANT}>{GRANT_TEXT[r.agent]}</TableCell>
+            <TableBody>
+              {MODULES.map((m) => (
+                <TableRow key={m.id}>
+                  <TableCell className="pl-0 font-medium whitespace-normal">
+                    {m.name}
+                    {m.note && <span className="block text-xs font-normal text-muted-foreground">{m.note}</span>}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {m.levels[m.lead - 1].name}
+                    {m.id === "kb" && <span className="block text-xs text-muted-foreground">按模块分权限之前就是组长的：{m.levels[2].name}</span>}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{m.levels[m.agent - 1].name}</TableCell>
+                  <TableCell className="pr-0 whitespace-normal text-muted-foreground max-md:hidden">{m.levels.map((l) => l.name).join(" / ")}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          <FixedList className="mt-4" />
         </div>
       </DialogContent>
     </Dialog>

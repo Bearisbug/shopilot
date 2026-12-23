@@ -96,6 +96,8 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
       </>
     );
   const m = s.metrics;
+  const manage = me.active.permissions.includes("shops.manage");
+  const canReception = me.active.permissions.includes("reception.view");
   const c = s.capabilities;
   // 已断开的店：回复率、接待模式、授权到期都不再有意义
   const gone = s.status === "disconnected";
@@ -116,7 +118,7 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
                 <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-feedback-warning)" aria-hidden />
                 <span className="min-w-0 text-pretty">
                   {i.text}
-                  {i.key === "push_unsubscribed" && (
+                  {manage && i.key === "push_unsubscribed" && (
                     <Link href={`/shops/connect/${s.platform}`} className="focus-ring mt-0.5 block w-fit rounded-sm font-medium text-(--semantic-color-text-link)">
                       重新校验 Shopee 应用
                     </Link>
@@ -140,7 +142,7 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
             </Prop>
             <Prop label="最近入站" wide>{s.lastInboundAt ? `${relative(s.lastInboundAt)} · ${inTz(s.lastInboundAt, tz)}` : "从未"}</Prop>
             <Prop label="历史回补">{backfillText(s.backfill)}</Prop>
-            <Prop label="应用">{`${s.platform === "shopee" ? "Partner ID" : "App Key"} ${s.appKey}`}</Prop>
+            {s.appKey && <Prop label="应用">{`${s.platform === "shopee" ? "Partner ID" : "App Key"} ${s.appKey}`}</Prop>}
             {s.readOnly && <Prop label="接入方式" wide>只读接入：凭证借用自其他系统，消息每 30 秒拉取一次，不能从 Shopilot 发送或操作平台</Prop>}
             {s.connectedAt && <Prop label="接入于">{inTz(s.connectedAt, tz, "yyyy-MM-dd HH:mm")}</Prop>}
             {s.disconnectedAt && s.status === "disconnected" && <Prop label="断开于">{inTz(s.disconnectedAt, tz, "yyyy-MM-dd HH:mm")}</Prop>}
@@ -233,25 +235,29 @@ function DrawerBody({ me, shopId, period }: { me: Me; shopId: string; period: st
       {/* 主操作靠右；接待设置与断开收进左侧「更多」，断开照旧先弹确认 */}
       <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t border-border">
         {s.status === "disconnected" ? (
-          <Button asChild variant="outline">
-            <Link href={`/shops/connect/${s.platform}/auth`}>
-              <RefreshCwIcon />
-              重新接入
-            </Link>
-          </Button>
+          manage && (
+            <Button asChild variant="outline">
+              <Link href={`/shops/connect/${s.platform}/auth`}>
+                <RefreshCwIcon />
+                重新接入
+              </Link>
+            </Button>
+          )
         ) : (
           <>
-            <MoreMenu
-              variant="outline"
-              size="icon"
-              align="start"
-              className="me-auto"
-              label={`${s.name} 更多操作`}
-              actions={[
-                { label: "接待设置", icon: SlidersHorizontalIcon, run: () => router.push("/reception") },
-                { label: "断开", icon: UnplugIcon, destructive: true, run: () => openDialog("disconnect", { shop: s.id }) },
-              ]}
-            />
+            {(manage || canReception) && (
+              <MoreMenu
+                variant="outline"
+                size="icon"
+                align="start"
+                className="me-auto"
+                label={`${s.name} 更多操作`}
+                actions={[
+                  ...(canReception ? [{ label: "接待设置", icon: SlidersHorizontalIcon, run: () => router.push("/reception") }] : []),
+                  ...(manage ? [{ label: "断开", icon: UnplugIcon, destructive: true, run: () => openDialog("disconnect", { shop: s.id }) }] : []),
+                ]}
+              />
+            )}
             <Button asChild variant="outline">
               <Link href="/wb">
                 <MessageSquareIcon />

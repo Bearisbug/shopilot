@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { VOC_TEAMS, VOC_TEAM_LABEL, type VocTeam } from "@/contracts/voc";
 import { VOC_CONTACT_MAX, VOC_DISMISS_LABEL, VOC_DISMISS_REASONS, VOC_ITEM_NOTE_MAX, VOC_REVIEW, vocItemNote, vocItemPatch, type VocItem } from "@/contracts/voc-v2";
 import { ApiError, errorText } from "@/lib/api";
+import { ROLE_LABEL } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import type { VocCtx } from "./voc-ctx";
 import { useAssignees, useItemAction, useItemNote } from "./voc-data";
@@ -248,13 +249,13 @@ function AssignForm({ item, close }: FormProps) {
           disabled={!people.data || none}
         >
           <SelectTrigger id="voc-item-assignee" className="w-full" aria-invalid={Boolean(f.errors.assigneeId) || undefined} aria-describedby="voc-item-assignee-msg">
-            <SelectValue placeholder={people.isError ? "成员没读到" : !people.data ? "正在读取成员…" : "选一位组长或管理员"} />
+            <SelectValue placeholder={people.isError ? "成员没读到" : !people.data ? "正在读取成员…" : "选一位能看买家之声的人"} />
           </SelectTrigger>
           <SelectContent>
             {options.map((m) => (
               <SelectItem key={m.membershipId} value={m.membershipId}>
                 {m.name}
-                <span className="text-muted-foreground">{m.role === "admin" ? "管理员" : "组长"}</span>
+                <span className="text-muted-foreground">{ROLE_LABEL[m.role]}</span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -269,7 +270,7 @@ function AssignForm({ item, close }: FormProps) {
             </button>
           </FieldError>
         ) : (
-          <FieldDescription id="voc-item-assignee-msg">{none ? "本商户没有别的组长或管理员可以转。" : "只能转给本商户的组长或管理员。"}</FieldDescription>
+          <FieldDescription id="voc-item-assignee-msg">{none ? "本商户没有别人能看买家之声。" : "只列能看买家之声的人。"}</FieldDescription>
         )}
       </Field>
     </FormShell>
@@ -341,7 +342,7 @@ function NoteForm({ item, close }: FormProps) {
     );
   };
   return (
-    <FormShell title="写备注" description={`记在「${item.title}」的处理记录里，本商户的组长和管理员都看得到。`} submit="记下" pending={note.isPending} onSubmit={submit} close={close}>
+    <FormShell title="写备注" description={`记在「${item.title}」的处理记录里，本商户能看买家之声的成员都看得到。`} submit="记下" pending={note.isPending} onSubmit={submit} close={close}>
       <Field data-invalid={Boolean(error) || undefined}>
         <FieldLabel htmlFor="voc-item-note">备注</FieldLabel>
         <Textarea
