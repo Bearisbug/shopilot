@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { ActionButton, FilterSelect, IconButton, SearchField } from "@/components/ds/controls";
-import { DeadlineBar, Donut, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { Donut } from "@/components/ds/chart";
+import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { PersonAvatar, Tag } from "@/components/ds/display";
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -124,7 +125,7 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
       <div className="grid border-t *:min-w-0 lg:grid-cols-2">
         <section aria-label="按类型" className="px-8 pb-8 max-lg:border-b lg:border-r">
           <TitleBlock title="按类型">未结 43 张；退货退款、取消申请、物流异常由平台事件建单</TitleBlock>
-          <Donut items={TICKETS_BY_TYPE} className="mt-3.5 sm:pr-4" />
+          <Donut items={TICKETS_BY_TYPE} unit=" 张" label="未结工单按类型的占比" className="mt-3.5 sm:pr-4" />
         </section>
         <section aria-label="平台事件流水">
           <TitleBlock title="平台事件流水" className="px-8 pb-0">

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, FilterSelect, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { DeadlineBar, Donut, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { Donut, SeriesChart } from "@/components/ds/chart";
+import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -72,6 +73,12 @@ const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; 
       ["--ui-tickets-line", "主色描边", "主色块外面的 1px 描边"],
     ],
   },
+];
+
+const WEEK = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const WEEK_TICKETS = [
+  { label: "新增", values: [12, 18, 9, 15, 21, 7, 5] },
+  { label: "已解决", values: [8, 14, 12, 11, 19, 9, 6] },
 ];
 
 const FONTS: { name: string; use: React.ReactNode; lang?: string; sample: string }[] = [
@@ -703,12 +710,25 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             <Sample label="今年"><TimeFlap date="11/18" time="09:41" /></Sample>
             <Sample label="往年"><TimeFlap date="2025/11/18" time="15:02" /></Sample>
           </Row>
-          <Row title="环形图" use="看占比，最多 5 类，从多到少取图表色。数字都写在图例里" spec={[]}>
-            <Sample className="w-full max-w-lg">
-              <Donut items={TICKETS_BY_TYPE} className="w-full" />
-            </Sample>
-          </Row>
         </div>
+      </Section>
+
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，配色和样式在这里统一：颜色按顺序取「图表分类色」，提示框和下拉菜单同一套黑底。换颜色只改 theme.css。">
+        <Row title="环形图" use="看占比，最多 5 类，从多到少排。数字写在图例里，指到扇区出提示" spec={[]}>
+          <Sample className="w-full max-w-lg">
+            <Donut items={TICKETS_BY_TYPE} unit=" 张" label="示例：未结工单按类型的占比" className="w-full" />
+          </Sample>
+        </Row>
+        <Row title="柱状图" use="比多少。柱子最粗 24，圆角 5；两组以上才出图例" spec={[]}>
+          <Sample className="w-full max-w-2xl">
+            <SeriesChart type="bar" labels={WEEK} series={WEEK_TICKETS} unit=" 张" label="示例：一周新增与解决的工单" />
+          </Sample>
+        </Row>
+        <Row title="折线图" use="看走势。线粗 2，平时不画点，指到那天才出点和提示" spec={[]}>
+          <Sample className="w-full max-w-2xl">
+            <SeriesChart type="line" labels={WEEK} series={WEEK_TICKETS} unit=" 张" label="示例：一周新增与解决的工单走势" />
+          </Sample>
+        </Row>
       </Section>
 
       <Section id="motion" title="动效" intro="进场、展开、滑动默认都是弹簧，快慢和回弹在「全局配置」里统一调。退场不弹，用固定的短时长。系统开了「减少动态效果」时，只留淡入淡出。">

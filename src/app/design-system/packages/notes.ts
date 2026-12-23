@@ -28,7 +28,7 @@ export const NOTES: Record<string, readonly [PackageGroup, string]> = {
   "motion-ai": ["动效", "Motion 官方给 AI 编程工具用的安装器，网页本身不用它"],
   "tw-animate-css": ["动效", "一组现成的 CSS 进出场动画类"],
 
-  "chart.js": ["图表与图形", "看板和买家之声里的折线图、柱状图"],
+  "chart.js": ["图表与图形", "全站图表：环形图、柱状图、折线图"],
   "react-chartjs-2": ["图表与图形", "在 React 里使用 Chart.js"],
   elkjs: ["图表与图形", "给经验卡流程图自动排布节点和连线"],
   qrcode: ["图表与图形", "生成两步验证绑定用的二维码"],

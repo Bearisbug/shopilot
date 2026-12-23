@@ -85,37 +85,3 @@ export function TimeFlap({ date, time, className }: { date?: string; time: strin
     </time>
   );
 }
-
-/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色依次取 --ui-chart-1 到 5；图例写全了数字，图本身对读屏隐藏 */
-export function Donut({ items, className }: { items: readonly { label: string; count: number }[]; className?: string }) {
-  const total = items.reduce((n, d) => n + d.count, 0);
-  const share = items.map((d) => (d.count / total) * 100);
-  return (
-    <div className={cn("flex flex-wrap items-center justify-between gap-8", className)}>
-      <ul className="flex flex-col gap-2.5">
-        {items.map((d, i) => (
-          <li key={d.label} className="flex items-center gap-1.5 text-[0.8125rem]/4 font-medium tabular-nums">
-            <span aria-hidden="true" className="size-4" style={{ background: `var(--ui-chart-${i + 1})` }} />
-            {d.label} {Math.round(share[i])}%（{d.count}）
-          </li>
-        ))}
-      </ul>
-      <svg viewBox="0 0 240 240" aria-hidden="true" className="size-60 shrink-0">
-        {items.map((d, i) => (
-          <circle
-            key={d.label}
-            cx="120"
-            cy="120"
-            r="84"
-            fill="none"
-            strokeWidth="72"
-            pathLength="100"
-            stroke={`var(--ui-chart-${i + 1})`}
-            strokeDasharray={`${share[i]} ${100 - share[i]}`}
-            strokeDashoffset={-share.slice(0, i).reduce((a, b) => a + b, 0)}
-          />
-        ))}
-      </svg>
-    </div>
-  );
-}
