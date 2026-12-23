@@ -3,12 +3,14 @@
 import { createContext, use } from "react";
 import { Button } from "@/components/ui/button";
 import { lastInputWasKeyboard } from "@/components/ui/input-modality";
-import { SelectTrigger } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Ms, type MsName } from "./icons";
+import { SelectMenu, SelectMenuItem } from "./menu";
 
 type ButtonProps = Omit<React.ComponentProps<typeof Button>, "variant" | "size">;
 
@@ -25,6 +27,8 @@ const ICON_SIZE = {
   ghost: { s: "size-7 rounded-md [&_svg]:size-4", m: "size-9 rounded-lg [&_svg]:size-4.5", l: "size-11 rounded-lg [&_svg]:size-5" },
   /* 描边圆：圆圈自带分量，图标比同档小 2 */
   outline: { s: "size-7 [&_svg]:size-3.5", m: "size-9 [&_svg]:size-4", l: "size-11 [&_svg]:size-4.5" },
+  /* 主色实底圆：单独立着的「新增」，加号约占圆的一半 */
+  solid: { s: "size-7 [&_svg]:size-6", m: "size-9 [&_svg]:size-7.5", l: "size-11 [&_svg]:size-9" },
 } as const;
 const LINK_SIZE: Record<ControlSize, string> = {
   s: "py-[3px] text-[0.8125rem]/4.5",
@@ -48,18 +52,18 @@ const ACTION_TONE = {
   destructive: "bg-destructive text-white",
 } as const;
 
-/** 文字按钮：主色或危险色实底，尺寸默认跟随所在的按钮组 */
-export function ActionButton({ tone = "primary", size, icon, className, children, ...props }: { tone?: keyof typeof ACTION_TONE; size?: ControlSize; icon?: MsName } & ButtonProps) {
+/** 文字按钮：主色或危险色实底，尺寸默认跟随所在的按钮组；round 是全圆角带 1px 主色描边，和筛选胶囊排在一行时用 */
+export function ActionButton({ tone = "primary", round, size, icon, className, children, ...props }: { tone?: keyof typeof ACTION_TONE; round?: boolean; size?: ControlSize; icon?: MsName } & ButtonProps) {
   const group = use(GroupSize);
   return (
-    <Button className={cn(TEXT_SIZE[size ?? group], ACTION_TONE[tone], className)} {...props}>
+    <Button className={cn(TEXT_SIZE[size ?? group], ACTION_TONE[tone], round && "rounded-full border-(--ui-primary-line) px-3", className)} {...props}>
       {icon && <Ms name={icon} />}
       {children}
     </Button>
   );
 }
 
-/** 纯图标按钮，悬停出同名提示：ghost 是无底方块，outline 是描边圆；尺寸默认跟随所在的按钮组 */
+/** 纯图标按钮，悬停出同名提示：ghost 是无底方块，outline 是描边圆，solid 是主色实底圆；尺寸默认跟随所在的按钮组 */
 export function IconButton({
   icon,
   label,
@@ -73,7 +77,7 @@ export function IconButton({
     <Tooltip>
       {/* 提示只在悬停和键盘聚焦时出：用鼠标关掉菜单后焦点会回到按钮上，这时不该再弹 */}
       <TooltipTrigger asChild onFocus={(e) => !lastInputWasKeyboard() && e.preventDefault()}>
-        <Button variant="ghost" size="icon" aria-label={label} className={cn(ICON_SIZE[variant][size ?? group], variant === "outline" && "rounded-full border-foreground", className)} {...props}>
+        <Button variant="ghost" size="icon" aria-label={label} className={cn(ICON_SIZE[variant][size ?? group], variant === "outline" && "rounded-full border-foreground", variant === "solid" && "rounded-full bg-primary text-primary-foreground", className)} {...props}>
           <Ms name={icon} />
         </Button>
       </TooltipTrigger>
@@ -99,6 +103,55 @@ export function SideTabsTrigger({ className, ...props }: React.ComponentProps<ty
       className={cn("h-auto! flex-none justify-center! border-0 px-0 py-1.5 text-xs font-normal [writing-mode:vertical-rl] transition-colors before:hidden after:hidden hover:text-foreground data-[state=active]:font-medium", className)}
       {...props}
     />
+  );
+}
+
+/** 横排页签：选中黑字加下划线，悬停只把字变成正文色 */
+export function LineTabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsTrigger>) {
+  return <TabsTrigger className={cn("flex-none px-0 transition-colors after:hidden hover:text-foreground", className)} {...props} />;
+}
+
+/** 筛选胶囊：S 档，黑色描边、全圆角。没选时显示筛选项的名字，选了显示选中的值，菜单第一项回到全部 */
+export function FilterSelect({ label, options, value, onValueChange }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) {
+  return (
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger aria-label={label} className={cn(TEXT_SIZE.s, "h-7! rounded-full border-foreground bg-transparent px-3 pr-2 font-medium shadow-none [&>svg:last-child]:hidden")}>
+        {value === "all" ? <span>{label}</span> : <SelectValue />}
+        <Ms name="keyboard_arrow_down" />
+      </SelectTrigger>
+      <SelectMenu>
+        <SelectMenuItem value="all">全部{label}</SelectMenuItem>
+        {options.map((o) => (
+          <SelectMenuItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectMenuItem>
+        ))}
+      </SelectMenu>
+    </Select>
+  );
+}
+
+/** 页头搜索：字 18 细体，无框，左边一条黑竖线和标题隔开；回车才搜，清空立即还原 */
+export function SearchField({ label, placeholder, onSearch, className }: { label: string; placeholder: string; onSearch: (q: string) => void; className?: string }) {
+  return (
+    <form
+      role="search"
+      className={cn("flex items-center gap-9", className)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSearch(String(new FormData(e.currentTarget).get("q")).trim());
+      }}
+    >
+      <span aria-hidden="true" className="h-4 border-l border-foreground" />
+      <Input
+        name="q"
+        enterKeyHint="search"
+        aria-label={label}
+        placeholder={placeholder}
+        onChange={(e) => e.target.value === "" && onSearch("")}
+        className="border-0 bg-transparent px-0 text-lg font-light shadow-none md:text-lg"
+      />
+    </form>
   );
 }
 

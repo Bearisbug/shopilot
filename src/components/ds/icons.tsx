@@ -27,6 +27,9 @@ const MS = {
   "insert_chart-fill": "M284-277h60v-275h-60v275Zm166 0h60v-406h-60v406Zm166 0h60v-148h-60v148ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Z",
   insert_chart: "M284-277h60v-275h-60v275Zm166 0h60v-406h-60v406Zm166 0h60v-148h-60v148ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Z",
   inventory_2: "M180-80q-24.75 0-42.37-17.63Q120-115.25 120-140v-483q-17-6-28.5-21.39T80-680v-140q0-24.75 17.63-42.38Q115.25-880 140-880h680q24.75 0 42.38 17.62Q880-844.75 880-820v140q0 20.22-11.5 35.61T840-623v483q0 24.75-17.62 42.37Q804.75-80 780-80H180Zm-40-600h680v-140H140v140Zm220 260h240v-60H360v60Z",
+  download: "M480-313 287-506l43-43 120 120v-371h60v371l120-120 43 43-193 193ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z",
+  add: "M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z",
+  keyboard_arrow_down: "M480-344 240-584l43-43 197 197 197-197 43 43-240 240Z",
   history: "M477-120q-149 0-253-105.5T120-481h60q0 125 86 213t211 88q127 0 215-89t88-216q0-124-89-209.5T477-780q-68 0-127.5 31T246-667h105v60H142v-208h60v106q52-61 123.5-96T477-840q75 0 141 28t115.5 76.5Q783-687 811.5-622T840-482q0 75-28.5 141t-78 115Q684-177 618-148.5T477-120Zm128-197L451-469v-214h60v189l137 134-43 43Z",
 } as const;
 
@@ -44,21 +47,27 @@ export function Ms({ name, className }: { name: MsName; className?: string }) {
 /** Simple Icons 的品牌标数据，由服务端从 simple-icons 包取出后传下来，客户端不打包整套图标。 */
 export type BrandMark = { title: string; hex: string; path: string };
 
-/** 平台标：品牌色圆底 + 白色标志，尺寸用 size-* 覆盖。 */
-export function BrandIcon({ mark, className }: { mark: BrandMark; className?: string }) {
+/** 平台标：品牌色圆底 + 白色标志，尺寸用 size-* 覆盖。TikTok 的标志在 24 以上用 duotone 加青、红两层错位。 */
+export function BrandIcon({ mark, duotone, className }: { mark: BrandMark; duotone?: boolean; className?: string }) {
   return (
     <span role="img" aria-label={mark.title} className={cn("inline-grid size-4 shrink-0 place-items-center rounded-full text-white", className)} style={{ backgroundColor: `#${mark.hex}` }}>
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" className="size-[62%]">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" className="size-[62%] overflow-visible">
+        {duotone && mark.title === "TikTok" && (
+          <>
+            <path d={mark.path} fill="#25F4EE" transform="translate(-1 -1)" />
+            <path d={mark.path} fill="#FE2C55" transform="translate(1 1)" />
+          </>
+        )}
         <path d={mark.path} />
       </svg>
     </span>
   );
 }
 
-/** 店铺标：16 圆、主色底，图案 12（约占 75%）；列表里叠在平台标前面 */
+/** 店铺标：16 圆、蓝底，图案 12（约占 75%）；列表里叠在平台标前面 */
 export function ShopBadge({ className }: { className?: string }) {
   return (
-    <span className={cn("grid size-4 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground", className)}>
+    <span className={cn("grid size-4 shrink-0 place-items-center rounded-full bg-(--ui-shop) text-white", className)}>
       <Ms name="storefront" className="size-3" />
     </span>
   );

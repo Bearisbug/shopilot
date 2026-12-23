@@ -177,7 +177,73 @@ export const BUYER: BuyerProfile = {
 
 /** 底栏入口 */
 export const NAV_TABS: NavTab[] = [
-  { value: "wb", label: "工作台", icon: "call_to_action", activeIcon: "call_to_action", tone: "blue", groups: ["待认领", "我处理中", "他人处理"] },
-  { value: "tickets", label: "工单", icon: "assignment_turned_in", activeIcon: "assignment_turned_in-fill", tone: "orange", groups: ["和我相关", "全部"] },
-  { value: "dashboard", label: "看板", icon: "insert_chart", activeIcon: "insert_chart-fill", tone: "green", groups: [] },
+  { value: "wb", label: "工作台", icon: "call_to_action", activeIcon: "call_to_action", groups: ["待认领", "我处理中", "他人处理"] },
+  { value: "tickets", label: "工单", icon: "assignment_turned_in", activeIcon: "assignment_turned_in-fill", groups: ["和我相关", "全部"] },
+  { value: "dashboard", label: "看板", icon: "insert_chart", activeIcon: "insert_chart-fill", groups: [] },
 ];
+
+/* 工单页：照设计稿 工单 (2026-12-23) 填 */
+
+export const TICKET_STEPS = ["待处理", "处理中", "已解决"] as const;
+export const TICKET_TYPES = ["物流异常", "退货退款", "取消申请", "质量问题", "开票"] as const;
+
+export type Ticket = {
+  id: string;
+  type: (typeof TICKET_TYPES)[number];
+  platform: Platform;
+  buyer: string;
+  order: string;
+  reason: string;
+  /** TICKET_STEPS 的下标 */
+  step: number;
+  progress: string;
+  /** 时限已用掉的比例；1 是已超时 */
+  used: number;
+  deadline: [string, string];
+  owner: { name: string; shop: string };
+  /** 今天更新的不写日期，今年的写月日，往年的写全 */
+  updated: { date?: string; time: string };
+  /** 和当前账号相关 */
+  mine: boolean;
+};
+
+const OWNER = { name: "JACKCRING", shop: "THobsbot-TH" };
+
+export const TICKETS: Ticket[] = [
+  { id: "T-1185", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808158", reason: "72 小时没有新的物流轨迹", step: 0, progress: "待处理 • 物流异常 • In_Transit", used: 0.26, deadline: ["剩 9 小时 32 分", "运输中"], owner: OWNER, updated: { time: "21:37" }, mine: true },
+  { id: "T-1183", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808142", reason: "72 小时没有新的物流轨迹", step: 1, progress: "处理中 • 物流异常 • In_Transit", used: 0.51, deadline: ["剩 5 小时 12 分", "运输中"], owner: OWNER, updated: { date: "11/18", time: "09:41" }, mine: true },
+  { id: "T-1174", type: "退货退款", platform: "shopee", buyer: "vandat_91", order: "261110UF905BK8", reason: "买家申请退货，等仓库签收", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "15:02" }, mine: false },
+  { id: "T-1168", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808097", reason: "72 小时没有新的物流轨迹", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "11:26" }, mine: true },
+  { id: "T-1161", type: "取消申请", platform: "shopee", buyer: "somchai.k", order: "261108QK773XM2", reason: "买家要求取消，已出库", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 2 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "08:50" }, mine: false },
+];
+export const ACTIVE_TICKET_ID = "T-1168";
+
+export const TICKET_SUMMARY = "未结 43 · 6 小时内到期 7 · 已超时 3 · 平台截止 12 张 / 商户时限 0 张";
+
+export const TICKET_METRICS: { value: number; left: string; right: string; alert?: string }[] = [
+  { value: 43, left: "平台截止 12 · 商户时限 0", right: "未结" },
+  { value: 7, left: "6 小时内到期", right: "T-1183" },
+  { value: 3, left: "已超时", right: "T-1161", alert: "T-1161 · 已超时 2 天" },
+  { value: 26, left: "本周已解决", right: "解决时长中位 20 时 30 分" },
+];
+
+/** 未结工单按类型，从多到少，合计 43 */
+export const TICKETS_BY_TYPE = [
+  { label: "物流异常", count: 30 },
+  { label: "退货退款", count: 5 },
+  { label: "取消申请", count: 4 },
+  { label: "质量问题", count: 3 },
+  { label: "开票", count: 1 },
+];
+
+export type PlatformEvent = { id: string; platform: Platform; event: string; ticket: string; status: string; shop: string; due: string; time: string };
+
+export const PLATFORM_EVENTS: PlatformEvent[] = (
+  [
+    ["tiktok", "T-1230", "15:49"],
+    ["shopee", "T-1229", "15:49"],
+    ["tiktok", "T-1226", "15:32"],
+    ["tiktok", "T-1221", "14:57"],
+    ["shopee", "T-1218", "14:20"],
+  ] as const
+).map(([platform, ticket, time]) => ({ id: ticket, platform, event: "CANCELLATION_REQUEST_SUCCESS", ticket, status: "已取消", shop: "Obsbot-TH", due: "12-01 15:02", time }));

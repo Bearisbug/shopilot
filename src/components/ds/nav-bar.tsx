@@ -14,25 +14,21 @@ export function NavBar({ className, ...props }: React.ComponentProps<"nav">) {
   return <nav data-glass-layer data-hscroll="intended" className={cn("scroll-nav flex h-12 shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden bg-(--ui-dock) px-1 pr-5 text-white", className)} {...props} />;
 }
 
-const TONE = {
-  blue: "border-(--ui-primary-line) bg-primary",
-  orange: "border-white/20 bg-(--ui-nav-orange)",
-  green: "border-white/20 bg-(--ui-nav-green)",
-} as const;
+/** 有自己色板的模块，取值在 theme.css */
+export type ModuleName = "wb" | "tickets" | "dashboard";
 
 export type NavTab = {
-  value: string;
+  value: ModuleName;
   label: string;
   icon: MsName;
   /** 展开时换成实心图标 */
   activeIcon: MsName;
-  tone: keyof typeof TONE;
   /** 展开后里面的分组；没有分组的入口只变色 */
   groups: readonly string[];
 };
 
 /** 当前入口，和每个入口各自选中的分组 */
-export type NavState = { tab: string; groups: Record<string, string> };
+export type NavState = { tab: ModuleName; groups: Record<string, string> };
 
 /** 默认停在第一个入口，每个入口选中第一个分组 */
 export const initialNav = (tabs: readonly NavTab[]): NavState => ({ tab: tabs[0].value, groups: Object.fromEntries(tabs.map((t) => [t.value, t.groups[0]])) });
@@ -99,13 +95,14 @@ function useSpringOpen(open: boolean) {
  * 选中的分组是白色 20% 底、白字，高 28，离胶囊边 4，切换时化成液态玻璃滑过去（GlassSlide）；未选的字是白色 20%，指到时 80%，不出底色
  */
 function NavEntry({ tab, open, group, onOpen, onGroupChange }: { tab: NavTab; open: boolean; group: string; onOpen: () => void; onGroupChange: (g: string) => void }) {
-  const { label, icon, activeIcon, tone, groups } = tab;
+  const { label, icon, activeIcon, groups } = tab;
   const groupsRef = useSpringOpen(open);
   return (
     <div
+      data-module={tab.value}
       className={cn(
-        "flex h-9 shrink-0 items-center rounded-full border text-sm font-semibold whitespace-nowrap text-white transition-[background-color,border-color] duration-(--motion-duration-move) ease-(--motion-ease-move) motion-reduce:transition-none [--focus-ring-color:white] [--focus-ring-offset:-2px]",
-        open ? TONE[tone] : "border-white/10 bg-(--ui-dock-raised)",
+        "flex h-9 shrink-0 items-center rounded-full border text-sm font-semibold whitespace-nowrap text-white transition-[background-color,border-color] duration-(--motion-duration-move) ease-(--motion-ease-move) motion-reduce:transition-none [&_*]:[--focus-ring-color:white] [--focus-ring-offset:-2px]",
+        open ? "border-(--ui-primary-line) bg-primary" : "border-white/10 bg-(--ui-dock-raised)",
       )}
     >
       <button type="button" aria-current={open ? "page" : undefined} onClick={onOpen} className={cn("focus-ring flex h-full items-center gap-1.5 rounded-full px-3", open && "cursor-default")}>

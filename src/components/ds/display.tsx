@@ -8,9 +8,15 @@ export function Notice({ as: Tag = "p", className, ...props }: { as?: "p" | "spa
   return <Tag className={cn("flex min-h-6 items-center gap-4 rounded-md border border-(--ui-notice-border) bg-(--ui-notice) px-2 py-[3px] text-xs", className)} {...props} />;
 }
 
-/** 灰标签：高 24，字 12/16 */
-export function Tag({ className, ...props }: React.ComponentProps<typeof Badge>) {
-  return <Badge variant="secondary" className={cn("h-6 rounded-md px-2 text-xs font-normal", className)} {...props} />;
+const TAG_TONE = {
+  neutral: "font-normal",
+  solid: "bg-(--ui-tag-solid) font-medium text-white",
+  overdue: "bg-(--ui-overdue) font-medium text-white",
+} as const;
+
+/** 标签：字 12/16，默认高 24，跟在一行文字后面用 s（高 18）。neutral 浅灰标来源，solid 深灰标事件状态，overdue 红底标超时 */
+export function Tag({ tone = "neutral", size = "m", className, ...props }: { tone?: keyof typeof TAG_TONE; size?: "s" | "m" } & React.ComponentProps<typeof Badge>) {
+  return <Badge variant="secondary" className={cn("rounded-md text-xs", size === "s" ? "h-4.5 px-1.5" : "h-6 px-2", TAG_TONE[tone], className)} {...props} />;
 }
 
 /** 黑色小胶囊：高 18，全圆角，字 12/16，用在一行文字开头做来源标记 */

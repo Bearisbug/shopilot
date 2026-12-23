@@ -3,9 +3,9 @@ import { siShopee, siTiktok } from "simple-icons";
 import type { BrandMark } from "@/components/ds/icons";
 import "@/components/ds/theme.css";
 import type { Platform } from "./mock";
-import { UiTestWorkbench } from "./workbench";
+import { UiTestSite } from "./site";
 
-// 设计师测试站：照设计稿还原的工作台会话页，免登录、全是假数据，不进搜索引擎
+// 设计师测试站：照设计稿还原的工作台和工单页，免登录、全是假数据，不进搜索引擎
 export const metadata: Metadata = {
   title: "UI 测试站",
   robots: { index: false, follow: false },
@@ -16,5 +16,5 @@ const mark = ({ title, hex, path }: BrandMark): BrandMark => ({ title, hex, path
 const BRANDS: Record<Platform, BrandMark> = { tiktok: mark(siTiktok), shopee: mark(siShopee) };
 
 export default function UiTestPage() {
-  return <UiTestWorkbench brands={BRANDS} />;
+  return <UiTestSite brands={BRANDS} />;
 }

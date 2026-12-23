@@ -18,7 +18,6 @@
   --card-foreground: #0a0a0a;
   --popover: #ffffff;
   --popover-foreground: #0a0a0a;
-  --primary: #155dfc; /* blue-600 */
   --primary-foreground: #ffffff;
   --secondary: #f5f5f5; /* neutral-100：灰标签 */
   --secondary-foreground: #171717;
@@ -26,24 +25,37 @@
   /* 设计稿次要字是 #737476，在 gray-200 底上只有 3.8∶1；加深到 4.5∶1 以上 */
   --muted-foreground: #5f6166;
   --semantic-color-text-supporting: #5f6166;
-  --semantic-color-text-link: #155dfc;
   --accent: #ffffff;
   --accent-foreground: #0a0a0a;
   --destructive: #c10007; /* red-700 */
   --border: #d9dbdf;
   --input: #d9dbdf;
-  --ring: #155dfc;
   --aui-border-strong: #d9dbdf;
-  --focus-ring-color: #155dfc;
 
   --ui-notice: #fef3c6; /* amber-100：等待提醒、打码说明 */
   --ui-notice-border: #e5dbb2;
   --ui-success: #00a63e; /* green-600：金额 */
   --ui-dock: #000000;
   --ui-dock-raised: #1a1a1a;
-  --ui-primary-line: #2b7fff; /* blue-500：底栏当前入口的 1px 描边 */
-  --ui-nav-orange: #bb4d00; /* amber-700：底栏「工单」展开 */
-  --ui-nav-green: #007a55; /* emerald-700：底栏「看板」展开 */
+  --ui-shop: #155dfc; /* 店铺标，不随模块变 */
+  --ui-overdue: #e7000b; /* red-600：已超时 */
+  --ui-tag-solid: #6a7282; /* gray-500：事件状态标签 */
+  --ui-track: #d1d5dc; /* gray-300：时限条的底槽 */
+
+  /* 图表分类色，按占比从大到小取 */
+  --ui-chart-1: #000000;
+  --ui-chart-2: #754a82;
+  --ui-chart-3: #f71e61;
+  --ui-chart-4: #323fe1;
+  --ui-chart-5: #61e132;
+
+  /* 模块色板：每个模块一组，主色加 1px 描边。新模块在这里加一组，再到下面加一条 data-module */
+  --ui-wb: #155dfc; /* 工作台，blue-600 */
+  --ui-wb-line: #2b7fff;
+  --ui-tickets: #bb4d00; /* 工单，amber-700 */
+  --ui-tickets-line: #c97133;
+  --ui-dashboard: #007a55; /* 看板，emerald-700 */
+  --ui-dashboard-line: #339577;
   --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
 
   /* 弥散投影 3 档：近的一层收边，远的一层散开 */
@@ -59,6 +71,32 @@
   --motion-duration-move: var(--ds-spring-time);
   --ui-pop-scale: 0.85; /* 菜单、提示从 85% 弹出来，看得出弹簧 */
 }
+
+/* 组件只认 --primary。外层写 data-module 就换成那个模块的颜色，不写是工作台 */
+.ds,
+.ds-layer,
+.ds [data-module="wb"] {
+  --primary: var(--ui-wb);
+  --ui-primary-line: var(--ui-wb-line);
+}
+.ds[data-module="tickets"],
+.ds [data-module="tickets"] {
+  --primary: var(--ui-tickets);
+  --ui-primary-line: var(--ui-tickets-line);
+}
+.ds[data-module="dashboard"],
+.ds [data-module="dashboard"] {
+  --primary: var(--ui-dashboard);
+  --ui-primary-line: var(--ui-dashboard-line);
+}
+.ds,
+.ds-layer,
+.ds [data-module] {
+  --ring: var(--primary);
+  --focus-ring-color: var(--primary);
+  --semantic-color-text-link: var(--primary);
+}
+
 .ds {
   background: var(--background);
   color: var(--foreground);
@@ -78,6 +116,18 @@
   font-size: 1.375rem;
   line-height: 1.75rem;
   font-weight: 600;
+}
+/* 页面与大分区标题 36/40；指标大数字 78，细体 */
+.ds .t-title {
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+  font-weight: 500;
+}
+.ds .t-metric {
+  font-size: 4.875rem;
+  line-height: 1;
+  font-weight: 300;
+  letter-spacing: -0.02em;
 }
 
 /* 线上测试站跑在开发模式：不让 Next 的开发角标盖住设计稿 */

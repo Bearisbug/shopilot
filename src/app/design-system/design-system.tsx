@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, FilledTextarea, FilterSelect, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
+import { DeadlineBar, Donut, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { Menu, MENU_ITEM, MENU_PANEL, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
-import { initialNav, NavBar, NavTabs } from "@/components/ds/nav-bar";
+import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, UPLOADS } from "../ui-test/mock";
+import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_STEPS, TICKET_TYPES, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
 import { GlassGuide, GlassPlayground } from "./glass-playground";
 import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { MotionDemo } from "./motion-demo";
@@ -29,12 +30,12 @@ const STATES = [
 ] as const;
 type StateProps = { className?: string; disabled?: boolean };
 
+/** 通用色：每个模块都一样 */
 const COLORS = [
   ["--background", "页面底", "整页底色、空心圆点的填充"],
   ["--card", "卡片", "白卡片、气泡、当前会话行"],
   ["--foreground", "正文", "正文、描边圆按钮的描边、黑色小胶囊"],
   ["--muted-foreground", "次要文字", "平台与店铺、时间、未选页签"],
-  ["--primary", "主色", "主按钮、店铺标、底栏当前入口、字链"],
   ["--destructive", "危险", "取消订单这类不可逆操作"],
   ["--ui-success", "金额", "订单合计"],
   ["--ui-notice", "提示底", "等待提醒、打码说明"],
@@ -42,15 +43,40 @@ const COLORS = [
   ["--muted", "输入底", "回复输入框"],
   ["--secondary", "灰标签底", "来源标签"],
   ["--border", "描边", "分隔线、气泡描边"],
-  ["--ui-primary-line", "主色描边", "底栏「工作台」展开时的 1px 描边"],
-  ["--ui-nav-orange", "橙", "底栏「工单」展开"],
-  ["--ui-nav-green", "绿", "底栏「看板」展开"],
+  ["--ui-overdue", "超时", "已超时标签、时限条走满"],
+  ["--ui-track", "底槽", "时限条没填满的部分"],
+  ["--ui-tag-solid", "深灰标签底", "平台事件的状态标签"],
+  ["--ui-shop", "店铺标", "店铺标的蓝底，不随模块变"],
   ["--ui-dock", "黑底", "底部导航、下拉菜单"],
   ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口，菜单里指到的选项"],
   ["--ui-menu-line", "菜单内线", "下拉菜单黑边里面的 1px 灰线"],
 ] as const;
 
+const CHART_COLORS = [1, 2, 3, 4, 5].map((n) => [`--ui-chart-${n}`, `图表 ${n}`, n === 1 ? "占比最大的一类" : `第 ${n} 大`] as const);
+
+/** 模块色：组件只写 --primary，外层的 data-module 决定它是哪个模块的颜色 */
+const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; colors: (readonly [string, string, string])[] }[] = [
+  {
+    id: "wb",
+    name: "工作台",
+    colors: [
+      ["--ui-wb", "主色 · 蓝", "主按钮、字链、焦点环、底栏「工作台」"],
+      ["--ui-wb-line", "主色描边", "主色块外面的 1px 描边"],
+    ],
+  },
+  {
+    id: "tickets",
+    name: "工单",
+    colors: [
+      ["--ui-tickets", "主色 · 褐", "新增、导出、处理中、焦点环、底栏「工单」"],
+      ["--ui-tickets-line", "主色描边", "主色块外面的 1px 描边"],
+    ],
+  },
+];
+
 const TYPE = [
+  ["t-metric", "指标数字", "工单页概览的大数字", "43"],
+  ["t-title", "页面标题", "页面标题、页内大分区标题", "平台事件流水"],
   ["t-heading", "分区标题", "本段阶段、工单、订单", "本段阶段"],
   ["text-xl font-medium", "大号数字", "订单号", "586945929590703687"],
   ["text-base", "大正文", "L 档按钮和字链、订单镜像行", "镜像 · 11/13 14:15 同步"],
@@ -145,6 +171,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
   const [images, setImages] = useState(UPLOADS);
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [pinned, setPinned] = useState(true);
+  const [type, setType] = useState("all");
   const product = CONVERSATION.messages.find((m) => m.kind === "product");
 
   return (
@@ -162,24 +189,36 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         <ConfigPanel />
       </Section>
 
-      <Section id="color" title="颜色" intro="取值只在 .ds 这一层改，组件里只写变量名。">
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-5">
-          {COLORS.map(([token, name, use]) => (
-            <li key={token} className="flex gap-3">
-              <span aria-hidden="true" className="size-10 shrink-0 rounded-lg border" style={{ background: `var(${token})` }} />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium">
-                  {name} <span className="t-body font-normal text-muted-foreground"><TokenValue token={token} /></span>
-                </span>
-                <code className="t-micro block text-muted-foreground">{token}</code>
-                <span className="t-micro block">{use}</span>
-              </span>
-            </li>
+      <Section id="color" title="颜色" intro="分两层：通用色全站一样，模块色每个模块一组。组件里只写变量名，不写色值；看板以后也按这个办法加自己的一组。">
+        <Tabs defaultValue="common" className="gap-6">
+          <TabsList variant="line" aria-label="色板" className="gap-6 px-0">
+            <LineTabsTrigger value="common">通用</LineTabsTrigger>
+            {MODULE_COLORS.map((m) => (
+              <LineTabsTrigger key={m.id} value={m.id}>
+                {m.name}
+              </LineTabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="common">
+            <p className="mb-5 max-w-prose text-muted-foreground">每个模块都用、不随模块变：底色、文字、线、状态和图表。</p>
+            <Swatches items={COLORS} />
+            <h3 className="mt-8 mb-4 text-base font-medium">图表分类色</h3>
+            <Swatches items={CHART_COLORS} />
+          </TabsContent>
+          {MODULE_COLORS.map((m) => (
+            <TabsContent key={m.id} value={m.id} data-module={m.id}>
+              <p className="mb-5 max-w-prose text-muted-foreground">
+                只在{m.name}里用。外层写 <code>data-module=&quot;{m.id}&quot;</code>，里面的组件就都换成这组颜色。
+              </p>
+              <Swatches items={m.colors} />
+              <h3 className="mt-8 mb-4 text-base font-medium">用在组件上</h3>
+              <ModuleSample id={m.id} />
+            </TabsContent>
           ))}
-        </ul>
+        </Tabs>
       </Section>
 
-      <Section id="type" title="排版" intro="7 档字号，字重 3 种：常规 400、中粗 500、粗 600。11、13、22 三档来自设计稿，Tailwind 没有，用 t-micro、t-body、t-heading 三个类。">
+      <Section id="type" title="排版" intro="9 档字号。字重常用 3 种：常规 400、中粗 500、粗 600；细体 300 只给指标数字和页头搜索。11、13、22、36、78 五档来自设计稿，用 t-micro、t-body、t-heading、t-title、t-metric 五个类。">
         {TYPE.map(([cls, name, use, sample]) => (
           <Row
             key={cls}
@@ -260,6 +299,26 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             </Sample>
           </Row>
         ))}
+        <Row title="胶囊" use="和筛选胶囊排在一行时用全圆角，带 1px 主色描边。颜色跟模块走" spec={["height", "radius", "padX", "border", "icon"]}>
+          <Sample label="工作台">
+            <ActionButton round size="s" icon="download">导出</ActionButton>
+          </Sample>
+          <Sample label="工单">
+            <span data-module="tickets" className="contents">
+              <ActionButton round size="s" icon="download">导出</ActionButton>
+            </span>
+          </Sample>
+        </Row>
+        <Row title="实底圆" use="单独立着的「新增」，下面配同色文字" spec={["size", "radius", "icon"]}>
+          <Sample label="工作台">
+            <IconButton variant="solid" icon="add" label="新增" />
+          </Sample>
+          <Sample label="工单">
+            <span data-module="tickets" className="contents">
+              <IconButton variant="solid" icon="add" label="新增工单" />
+            </span>
+          </Sample>
+        </Row>
         <h3 className="border-t pt-6 pb-4 text-base font-medium">类型与状态</h3>
         <StateRow title="主按钮" use="当前区域最主要的一步，如「认领」" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton icon="room_service" {...p}>认领</ActionButton>} />
         <StateRow title="危险按钮" use="不可逆或会通知买家的操作" spec={["height", "radius", "padX", "font", "icon"]} render={(p) => <ActionButton tone="destructive" icon="close" {...p}>取消订单</ActionButton>} />
@@ -331,6 +390,16 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
           </Sample>
           <Sample label="禁用" className="w-full max-w-md">
             <FilledTextarea aria-label="示例输入（禁用）" placeholder="会话已结束" disabled className="min-h-24" />
+          </Sample>
+        </Row>
+        <Row title="筛选胶囊" use="列表上方的筛选，可点。没选时显示筛选项名字，选了显示选中的值" spec={["height", "radius", "font", "border", "icon"]}>
+          <Sample>
+            <FilterSelect label="类型" options={TICKET_TYPES.map((t) => ({ value: t, label: t }))} value={type} onValueChange={setType} />
+          </Sample>
+        </Row>
+        <Row title="页头搜索" use="页面右上角，回车才搜，清空立即还原" spec={["height"]}>
+          <Sample className="w-full max-w-112">
+            <SearchField label="示例搜索" placeholder="搜索买家、订单号、工单号、会话，回车查看结果" onSearch={() => {}} className="w-full" />
           </Sample>
         </Row>
         <Row title="无边框下拉" use="工具条里的发送前翻译，可选" spec={["height", "radius", "padX", "font", "icon"]}>
@@ -442,6 +511,16 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         <Row title="灰标签" use="消息来源，如「平台后台」" spec={["height", "radius", "padX", "font"]}>
           <Sample>
             <Tag>平台后台</Tag>
+          </Sample>
+        </Row>
+        <Row title="深灰标签" use="平台事件的状态，跟在一行文字后面" spec={["height", "radius", "padX", "font"]}>
+          <Sample>
+            <Tag tone="solid" size="s">已取消</Tag>
+          </Sample>
+        </Row>
+        <Row title="超时标签" use="指标格右上角，点名最急的那一张" spec={["height", "radius", "padX", "font"]}>
+          <Sample>
+            <Tag tone="overdue">T-1161 · 已超时 2 天</Tag>
           </Sample>
         </Row>
         <Row title="黑色小胶囊" use="一行文字开头的来源标记" spec={["height", "radius", "padX", "font"]}>
@@ -572,6 +651,49 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         </Row>
       </Section>
 
+      <Section id="data" title="数据展示" intro="工单页新增的一组，看板也能用。带主色的地方跟着模块换，下面按工单的褐色示意。">
+        <div data-module="tickets">
+          <Row title="标题块" use="页面标题和页内大分区标题，下面一行说明" spec={["height"]}>
+            <Sample>
+              <TitleBlock as="h3" title="平台事件流水">推送与 webhook 到达后自动建单、推进阶段</TitleBlock>
+            </Sample>
+          </Row>
+          <Row title="指标格" use="一行 5 格，格子之间只用 1px 线隔开。有超时的在右上角点名" spec={["height", "padX"]}>
+            <Sample className="w-full max-w-76">
+              <Metric value={3} unit="张" left="已超时" right="T-1161" alert="T-1161 · 已超时 2 天" className="w-full border" />
+            </Sample>
+          </Row>
+          <Row title="进度节点" use="走过的黑底，正在处理用主色，没到的只有描边；连线走过是实线，没到是点线" spec={["height", "radius", "font"]} pick="[data-sample] li > span:last-child">
+            {TICKET_STEPS.map((s, i) => (
+              <Sample key={s} label={s}>
+                <StatusSteps steps={TICKET_STEPS} current={i} />
+              </Sample>
+            ))}
+          </Row>
+          <Row title="时限条" use="填充是已用掉的比例。待处理黑色，处理中主色，超时整条红" spec={["size"]}>
+            <Sample label="待处理">
+              <DeadlineBar used={0.26} tone="waiting" note={["剩 9 小时 32 分", "运输中"]} />
+            </Sample>
+            <Sample label="处理中">
+              <DeadlineBar used={0.51} tone="active" note={["剩 5 小时 12 分", "运输中"]} />
+            </Sample>
+            <Sample label="超时">
+              <DeadlineBar used={1} tone="overdue" note={["已超时 3 天", "平台截止"]} />
+            </Sample>
+          </Row>
+          <Row title="时间牌" use="今天的只写时间，今年的加月日，往年的写全" spec={["height", "gap", "font"]}>
+            <Sample label="今天"><TimeFlap time="21:37" /></Sample>
+            <Sample label="今年"><TimeFlap date="11/18" time="09:41" /></Sample>
+            <Sample label="往年"><TimeFlap date="2025/11/18" time="15:02" /></Sample>
+          </Row>
+          <Row title="环形图" use="看占比，最多 5 类，从多到少取图表色。数字都写在图例里" spec={[]}>
+            <Sample className="w-full max-w-lg">
+              <Donut items={TICKETS_BY_TYPE} className="w-full" />
+            </Sample>
+          </Row>
+        </div>
+      </Section>
+
       <Section id="motion" title="动效" intro="进场、展开、滑动默认都是弹簧，快慢和回弹在「全局配置」里统一调。退场不弹，用固定的短时长。系统开了「减少动态效果」时，只留淡入淡出。">
         <Row title="弹出与收起" use="菜单、下拉选择、提示。弹出走弹簧，收起 100 毫秒" spec={[]}>
           <MotionDemo kind="pop" labels={["收起", "弹出"]} />
@@ -589,6 +711,50 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         <GlassGuide text={glassGuide} />
       </Section>
     </DocShell>
+  );
+}
+
+function Swatches({ items }: { items: readonly (readonly [string, string, string])[] }) {
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-5">
+      {items.map(([token, name, use]) => (
+        <li key={token} className="flex gap-3">
+          <span aria-hidden="true" className="size-10 shrink-0 rounded-lg border" style={{ background: `var(${token})` }} />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">
+              {name} <span className="t-body font-normal text-muted-foreground"><TokenValue token={token} /></span>
+            </span>
+            <code className="t-micro block text-muted-foreground">{token}</code>
+            <span className="t-micro block">{use}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 同一批组件放进某个模块里的样子 */
+function ModuleSample({ id }: { id: ModuleName }) {
+  const [nav, setNav] = useState(() => ({ ...initialNav(NAV_TABS), tab: id }));
+  return (
+    <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
+      {id === "wb" ? (
+        <>
+          <ActionButton icon="room_service">认领</ActionButton>
+          <TextLink className="mx-0">全部工单</TextLink>
+        </>
+      ) : (
+        <>
+          <IconButton variant="solid" icon="add" label="新增工单" />
+          <ActionButton round size="s" icon="download">导出</ActionButton>
+          <StatusSteps steps={TICKET_STEPS} current={1} />
+          <DeadlineBar used={0.51} tone="active" note={["剩 5 小时 12 分", "运输中"]} />
+        </>
+      )}
+      <NavBar aria-label="示例底栏" className="rounded-lg pr-1">
+        <NavTabs tabs={NAV_TABS.filter((t) => t.value === id)} value={nav} onValueChange={setNav} />
+      </NavBar>
+    </div>
   );
 }
 
