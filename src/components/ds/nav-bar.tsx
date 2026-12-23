@@ -11,7 +11,7 @@ import { Ms, type MsName } from "./icons";
 
 /** 底部导航栏：黑底、高 48，左起账号头像、一组入口（NavTabs），品牌字标靠最右；放不下时横向滑动 */
 export function NavBar({ className, ...props }: React.ComponentProps<"nav">) {
-  return <nav data-glass-layer data-hscroll="intended" className={cn("scroll-nav select-none flex h-12 shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden bg-(--ui-dock) px-1 pr-5 text-white", className)} {...props} />;
+  return <nav data-enter="fade" data-glass-layer data-hscroll="intended" className={cn("scroll-nav select-none flex h-12 shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden bg-(--ui-dock) px-1 pr-5 text-white", className)} {...props} />;
 }
 
 /** 有自己色板的模块，取值在 theme.css */

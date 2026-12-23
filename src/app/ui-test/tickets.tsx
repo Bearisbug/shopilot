@@ -41,7 +41,7 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
   );
 
   return (
-    <main className="scroll-y min-h-0">
+    <main data-enter="page" className="scroll-y min-h-0">
       <header className="flex flex-wrap items-center justify-between gap-x-8 border-b px-8">
         <TitleBlock as="h1" title="工单">
           {TICKET_SUMMARY}

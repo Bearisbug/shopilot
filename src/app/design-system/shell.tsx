@@ -47,7 +47,7 @@ export function DocShell({ page, children }: { page: "components" | "packages"; 
 
   return (
     <div className="ds flex h-dvh flex-col lg:flex-row">
-      <aside className="flex shrink-0 flex-col border-b lg:w-60 lg:border-r lg:border-b-0">
+      <aside data-enter="fade" className="flex shrink-0 flex-col border-b lg:w-60 lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-3 lg:px-6 lg:pt-6 lg:pb-4">
           <Link href="/design-system" className="focus-ring flex items-center gap-2 rounded-sm text-sm font-semibold">
             <img src="/brand/wordmark.svg" alt="Shopilot" width={272} height={64} className="h-4 w-auto" />
@@ -88,7 +88,7 @@ export function DocShell({ page, children }: { page: "components" | "packages"; 
         </nav>
       </aside>
       <main ref={main} className="scroll-y scroll-page min-h-0 min-w-0 flex-1">
-        <div className="mx-auto max-w-5xl px-4 pt-8 pb-24 sm:px-6 lg:px-8 lg:pt-10">{children}</div>
+        <div data-enter="page" className="mx-auto max-w-5xl px-4 pt-8 pb-24 sm:px-6 lg:px-8 lg:pt-10">{children}</div>
       </main>
     </div>
   );

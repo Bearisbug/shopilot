@@ -36,6 +36,7 @@ export function UiTestWorkbench({ brands }: { brands: Record<Platform, BrandMark
 
   return (
     <main
+      data-enter="page"
       style={
         {
           "--list": `minmax(${MIN.list}px, ${widths ? `${widths.list}px` : "2fr"})`,

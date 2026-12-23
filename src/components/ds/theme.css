@@ -70,6 +70,10 @@
   --motion-ease-move: var(--ds-spring);
   --motion-duration-enter: var(--ds-spring-time);
   --motion-duration-move: var(--ds-spring-time);
+  /* 页面入场：故意不用弹簧，慢慢浮上来就停住 */
+  --ds-enter-time: 600ms;
+  --ds-enter-rise: 6px;
+  --ds-enter-step: 40ms;
   --ui-pop-scale: 0.85; /* 菜单、提示从 85% 弹出来，看得出弹簧 */
 }
 
@@ -133,6 +137,36 @@
   font-size: 5rem;
   line-height: 1;
   font-weight: 300;
+}
+
+/* 页面入场：外框写 data-enter，里面的每一块依次淡入并上浮一点，只在打开页面时播一次；写 data-enter="fade" 只淡入（贴边的导航）。
+   换过一次模块后外框带 data-entered，之后切换只快速淡入，不再排队。播放时照常能点，播完不留 transform */
+@keyframes ds-enter {
+  from { opacity: 0; transform: translateY(var(--ds-enter-rise)); }
+}
+@keyframes ds-enter-fade {
+  from { opacity: 0; }
+}
+.ds [data-enter] > * {
+  animation: ds-enter var(--ds-enter-time) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--ds-enter-i, 5) * var(--ds-enter-step)) backwards;
+}
+.ds [data-enter] > :nth-child(1) { --ds-enter-i: 0; }
+.ds [data-enter] > :nth-child(2) { --ds-enter-i: 1; }
+.ds [data-enter] > :nth-child(3) { --ds-enter-i: 2; }
+.ds [data-enter] > :nth-child(4) { --ds-enter-i: 3; }
+.ds [data-enter] > :nth-child(5) { --ds-enter-i: 4; }
+.ds [data-enter="fade"] > * {
+  animation-name: ds-enter-fade;
+  animation-delay: 0s;
+}
+.ds[data-entered] [data-enter="page"] > * {
+  animation: ds-enter-fade 200ms ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds [data-enter] > * {
+    animation-name: ds-enter-fade;
+    animation-delay: 0s;
+  }
 }
 
 /* 线上测试站跑在开发模式：不让 Next 的开发角标盖住设计稿 */

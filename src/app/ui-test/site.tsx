@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, useEffect, useState, useSyncExternalStore } from "react";
+import { Activity, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BrandMark } from "@/components/ds/icons";
 import { Ms } from "@/components/ds/icons";
 import { initialNav, type NavState } from "@/components/ds/nav-bar";
@@ -24,6 +24,9 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
   const hash = useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => "");
   const tab = NAV_TABS.find((t) => t.value === hash)?.value ?? START.tab;
   const [groups, setGroups] = useState<NavState["groups"]>({ ...START.groups, tickets: "全部" });
+  const root = useRef<HTMLDivElement>(null);
+  // 换过一次模块，入场就播完了：之后切换只快速淡入（theme.css 的 data-entered）
+  useEffect(() => onHash(() => void (root.current && (root.current.dataset.entered = ""))), []);
   // 设计系统页调了什么，这里跟着变
   useEffect(followDsConfig, []);
   useEffect(followGlassTuning, []);
@@ -35,7 +38,7 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
   const show = (value: NavState["tab"]) => (value === tab ? "visible" : "hidden");
 
   return (
-    <div data-module={tab} className="ds grid h-dvh grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
+    <div ref={root} data-module={tab} className="ds grid h-dvh grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
       {/* Activity 藏起来的页面保留状态：切走再回来，输入、滚动和分栏宽度都在 */}
       <div className="grid min-h-0 grid-rows-1">
         <Activity mode={show("wb")}>
@@ -45,7 +48,7 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
           <TicketsPage brands={brands} mineOnly={groups.tickets === "和我相关"} />
         </Activity>
         <Activity mode={show("dashboard")}>
-          <main className="grid place-items-center">
+          <main data-enter="page" className="grid place-items-center">
             <EmptyState icon={<Ms name="insert_chart" className="size-6" />} title="看板还没有设计稿" text="设计稿到了就在这里还原。" />
           </main>
         </Activity>

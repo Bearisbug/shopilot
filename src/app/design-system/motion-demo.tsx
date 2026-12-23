@@ -21,6 +21,23 @@ const POSES = {
 /** 退场用固定的短时长；没有的（滑动）两头都走弹簧 */
 const EXIT = { pop: MOTION.popExit, enter: MOTION.exit, move: null } as const;
 
+/** 重播一次页面入场，用的就是 theme.css 里的 data-enter */
+export function EnterDemo() {
+  const [run, setRun] = useState(0);
+  return (
+    <div className="flex items-center gap-6">
+      <ActionButton size="s" onClick={() => setRun(run + 1)}>
+        重播
+      </ActionButton>
+      <div key={run} data-enter="" aria-hidden="true" className="flex gap-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-16 w-24 rounded-lg bg-card" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** 点一下在两个状态之间切换一次，用的就是组件里的弹簧和退场时长 */
 export function MotionDemo({ kind, labels }: { kind: keyof typeof POSES; labels: readonly [string, string] }) {
   const [on, setOn] = useState(true);
