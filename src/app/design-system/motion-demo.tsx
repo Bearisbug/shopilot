@@ -3,6 +3,7 @@
 import { animate } from "motion/mini";
 import { useRef, useState } from "react";
 import { ActionButton } from "@/components/ds/controls";
+import { List, ListMotion, ListRow } from "@/components/ds/list";
 import { dsTiming } from "@/lib/ds-config";
 import { MOTION } from "@/lib/motion";
 
@@ -33,6 +34,47 @@ export function EnterDemo() {
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="h-16 w-24 rounded-lg bg-card" />
         ))}
+      </div>
+    </div>
+  );
+}
+
+const DEMO_ROWS = [
+  { id: "T-1185", platform: "TikTok" },
+  { id: "T-1183", platform: "TikTok" },
+  { id: "T-1174", platform: "Shopee" },
+  { id: "T-1168", platform: "TikTok" },
+  { id: "T-1161", platform: "Shopee" },
+];
+const DEMO_FILTERS = ["全部", "TikTok", "Shopee"];
+
+/** 列表逐行弹出，换筛选时柔和过渡，用的就是 components/ds/list.tsx */
+export function ListDemo() {
+  const [filter, setFilter] = useState(DEMO_FILTERS[0]);
+  const [run, setRun] = useState(0);
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="flex gap-2">
+        {DEMO_FILTERS.map((f) => (
+          <ActionButton key={f} size="s" aria-pressed={f === filter} className={f === filter ? undefined : "opacity-50"} onClick={() => setFilter(f)}>
+            {f}
+          </ActionButton>
+        ))}
+        <ActionButton size="s" onClick={() => setRun(run + 1)}>
+          重播
+        </ActionButton>
+      </div>
+      <div className="h-50 w-60">
+        <ListMotion key={run}>
+          <List>
+            {DEMO_ROWS.filter((r) => filter === "全部" || r.platform === filter).map((r, i) => (
+              <ListRow key={r.id} index={i} className="flex h-10 items-center justify-between border-b text-sm">
+                <span className="font-medium">{r.id}</span>
+                <span className="text-muted-foreground">{r.platform}</span>
+              </ListRow>
+            ))}
+          </List>
+        </ListMotion>
       </div>
     </div>
   );

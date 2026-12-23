@@ -24,7 +24,7 @@ export const NOTES: Record<string, readonly [PackageGroup, string]> = {
   "@dicebear/core": ["图标与头像", "按名字生成默认头像，在本地画，不联网"],
   "@dicebear/styles": ["图标与头像", "默认头像的画风，用的是 Glass"],
 
-  motion: ["动效", "过渡动画引擎：弹窗、抽屉、菜单、提示的开合，选中标记的滑动"],
+  motion: ["动效", "过渡动画引擎：弹窗、抽屉、菜单、提示的开合，选中标记的滑动，列表的逐行入场和筛选过渡"],
   "motion-ai": ["动效", "Motion 官方给 AI 编程工具用的安装器，网页本身不用它"],
   "tw-animate-css": ["动效", "一组现成的 CSS 进出场动画类"],
 

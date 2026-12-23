@@ -4,6 +4,7 @@ import { useState } from "react";
 import { IconButton } from "@/components/ds/controls";
 import { Notice, PersonAvatar, Tag } from "@/components/ds/display";
 import { BrandIcon, ShopBadge, type BrandMark } from "@/components/ds/icons";
+import { List, ListMotion, ListRow } from "@/components/ds/list";
 import { cn } from "@/lib/utils";
 import { PLATFORM_LABEL, type ConversationRow, type Platform } from "./mock";
 
@@ -28,52 +29,54 @@ export function ConversationList({ rows, activeId, onSelect, brands }: { rows: C
 
   return (
     <section aria-label="会话列表" className="scroll-y min-h-0 border-r max-md:hidden">
-      <ul>
-        {rows.map((row) => {
-          const active = row.id === activeId;
-          const isPinned = pinned.has(row.id);
-          return (
-            <li key={row.id} className={cn("relative border-b", active && "bg-card")}>
-              <button type="button" aria-current={active ? "true" : undefined} onClick={() => onSelect(row.id)} className="state-layer focus-ring flex w-full flex-col gap-2 px-4 pt-3 pb-3.5 text-left">
-                <span className="flex w-full items-center gap-2.5 pr-8">
-                  <PersonAvatar name={row.buyer} src={row.avatar} size="sm" />
-                  <span className="min-w-0 flex-1">
-                    <span className="t-body block truncate font-medium">{row.buyer}</span>
-                    <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                      <ShopMarks platform={row.platform} brands={brands} />
-                      <span className="truncate">
-                        {PLATFORM_LABEL[row.platform]} · {row.shop}
+      <ListMotion>
+        <List>
+          {rows.map((row, i) => {
+            const active = row.id === activeId;
+            const isPinned = pinned.has(row.id);
+            return (
+              <ListRow key={row.id} index={i} className={cn("relative border-b", active && "bg-card")}>
+                <button type="button" aria-current={active ? "true" : undefined} onClick={() => onSelect(row.id)} className="state-layer focus-ring flex w-full flex-col gap-2 px-4 pt-3 pb-3.5 text-left">
+                  <span className="flex w-full items-center gap-2.5 pr-8">
+                    <PersonAvatar name={row.buyer} src={row.avatar} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="t-body block truncate font-medium">{row.buyer}</span>
+                      <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                        <ShopMarks platform={row.platform} brands={brands} />
+                        <span className="truncate">
+                          {PLATFORM_LABEL[row.platform]} · {row.shop}
+                        </span>
                       </span>
                     </span>
                   </span>
-                </span>
-                <span className="flex w-full items-start gap-3">
-                  <span lang={row.lang} className="t-body line-clamp-2 flex-1">{row.preview}</span>
-                  <time className="text-xs text-muted-foreground tabular-nums">{row.time}</time>
-                </span>
-                {row.status.kind === "overdue" ? (
-                  <Notice as="span" className="w-full">
-                    <span className="truncate">{row.status.text}</span>
-                  </Notice>
-                ) : (
-                  <span className="flex items-center gap-2 text-xs">
-                    <Tag>{row.status.source}</Tag>
-                    {row.status.text}
+                  <span className="flex w-full items-start gap-3">
+                    <span lang={row.lang} className="t-body line-clamp-2 flex-1">{row.preview}</span>
+                    <time className="text-xs text-muted-foreground tabular-nums">{row.time}</time>
                   </span>
-                )}
-              </button>
-              <IconButton
-                size="s"
-                icon={isPinned ? "keep" : "keep_off"}
-                label={isPinned ? `取消置顶 ${row.buyer}` : `置顶 ${row.buyer}`}
-                aria-pressed={isPinned}
-                onClick={() => toggle(row.id)}
-                className={cn("absolute top-3 right-3", !isPinned && "text-muted-foreground")}
-              />
-            </li>
-          );
-        })}
-      </ul>
+                  {row.status.kind === "overdue" ? (
+                    <Notice as="span" className="w-full">
+                      <span className="truncate">{row.status.text}</span>
+                    </Notice>
+                  ) : (
+                    <span className="flex items-center gap-2 text-xs">
+                      <Tag>{row.status.source}</Tag>
+                      {row.status.text}
+                    </span>
+                  )}
+                </button>
+                <IconButton
+                  size="s"
+                  icon={isPinned ? "keep" : "keep_off"}
+                  label={isPinned ? `取消置顶 ${row.buyer}` : `置顶 ${row.buyer}`}
+                  aria-pressed={isPinned}
+                  onClick={() => toggle(row.id)}
+                  className={cn("absolute top-3 right-3", !isPinned && "text-muted-foreground")}
+                />
+              </ListRow>
+            );
+          })}
+        </List>
+      </ListMotion>
     </section>
   );
 }

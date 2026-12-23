@@ -18,7 +18,7 @@ import { AccountMenu } from "../ui-test/account-menu";
 import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_STEPS, TICKET_TYPES, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
 import { GlassGuide } from "./glass-playground";
 import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
-import { EnterDemo, MotionDemo } from "./motion-demo";
+import { EnterDemo, ListDemo, MotionDemo } from "./motion-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
 
@@ -768,6 +768,9 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
       <Section id="motion" title="动效" intro="除了页面入场，进场、展开、滑动默认都是弹簧，快慢和回弹在「全局配置」里统一调。退场不弹，用固定的短时长。系统开了「减少动态效果」时，只留淡入淡出。">
         <Row title="页面入场" use="打开页面时，各块依次淡入并上浮 6，每块 600 毫秒，前后差 40 毫秒，不弹；播放时照常能点。之后切换模块只淡入 200 毫秒，滚动时不播" spec={[]}>
           <EnterDemo />
+        </Row>
+        <Row title="列表" use="第一次出现逐行弹上来，前后差 35 毫秒，最多排 8 行。换筛选时，走的行先淡出，留下的滑到新位置，新来的再逐行弹出；列表下面的内容跟着滑，不跳" spec={[]}>
+          <ListDemo />
         </Row>
         <Row title="弹出与收起" use="菜单、下拉选择、提示。弹出走弹簧，收起 100 毫秒" spec={[]}>
           <MotionDemo kind="pop" labels={["收起", "弹出"]} />
