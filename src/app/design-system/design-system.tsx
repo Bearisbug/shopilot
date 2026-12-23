@@ -14,7 +14,8 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, UPLOADS } from "../ui-test/mock";
 import { GlassGuide, GlassPlayground } from "./glass-playground";
-import { MotionDemo, motionSpec } from "./motion-demo";
+import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
+import { MotionDemo } from "./motion-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
 
@@ -68,6 +69,12 @@ const RADII = [
   ["rounded-full", "描边圆按钮、底栏胶囊、小胶囊、平台标"],
 ] as const;
 
+const SHADOWS = [
+  ["--ui-shadow-sm", "小", "贴着页面的图片，如商品图"],
+  ["--ui-shadow-md", "中", "菜单、下拉选择、展开的图片宫格"],
+  ["--ui-shadow-lg", "大", "弹窗、抽屉"],
+] as const;
+
 const SIZES: { size: ControlSize; use: string }[] = [
   { size: "s", use: "列表行、表格行里的操作" },
   { size: "m", use: "默认。栏头、工具条" },
@@ -94,10 +101,6 @@ function Row({ title, use, spec, pick, dark, children }: { title: string; use: R
       <div className={cn("flex min-w-0 flex-wrap items-end gap-x-6 gap-y-4", dark && "rounded-lg bg-(--ui-dock) p-4 text-white")}>{children}</div>
     </div>
   );
-}
-
-function MotionSpec({ text }: { text: string }) {
-  return <span className="t-micro mt-2 block tabular-nums">{text}</span>;
 }
 
 /** 一个样例加下面的说明；Row 量的是第一个样例 */
@@ -155,6 +158,10 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         用同一份代码。规格文字都是在浏览器里从组件上实时量出来的，单位 px；组件改了这里跟着变。
       </p>
 
+      <Section id="config" title="全局配置" intro="改一处，所有组件一起变。">
+        <ConfigPanel />
+      </Section>
+
       <Section id="color" title="颜色" intro="取值只在 .ds 这一层改，组件里只写变量名。">
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-5">
           {COLORS.map(([token, name, use]) => (
@@ -195,6 +202,22 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-6">
           {RADII.map(([cls, use]) => (
             <RadiusTile key={cls} cls={cls} use={use} />
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="shadow" title="投影" intro="3 档弥散投影，越往上浮得越高、散得越开。都是两层：近的一层收边，远的一层散开。不浮起来的东西不加投影，靠底色和描边分开。">
+        <ul className="isolate grid gap-x-12 gap-y-6 sm:grid-cols-3">
+          {SHADOWS.map(([token, name, use], i) => (
+            <li key={token} style={{ zIndex: SHADOWS.length - i }} className="relative flex flex-col gap-1">
+              <span aria-hidden="true" style={{ boxShadow: `var(${token})` }} className="mb-8 h-28 rounded-3xl bg-card" />
+              <span className="text-sm font-medium">{name}</span>
+              <code className="t-micro text-muted-foreground">{token}</code>
+              <span className="t-micro text-muted-foreground">
+                <TokenValue token={token} />
+              </span>
+              <span className="t-micro">{use}</span>
+            </li>
           ))}
         </ul>
       </Section>
@@ -329,7 +352,7 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             </Select>
           </Sample>
         </Row>
-        <Row title="竖排页签" use="右栏切换内容，可点；规格是选中的页签" spec={["size", "font"]} pick="[data-sample] [role=tab][data-state=active]">
+        <Row title="竖排页签" use="右栏切换内容，可点。选中黑字中粗，指到时字变黑，不出底色；规格是选中的页签" spec={["size", "font"]} pick="[data-sample] [role=tab][data-state=active]">
           <Sample>
             <Tabs defaultValue="buyer" orientation="vertical" className="h-56 gap-0 rounded-lg border bg-card">
               <SideTabsList aria-label="示例页签">
@@ -443,10 +466,10 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
             <PersonAvatar name={BUYER.name} size="xl" />
           </Sample>
         </Row>
-        <Row title="默认与自定义" use="没有自定义头像，或图片加载失败时，用默认头像" spec={["size", "radius"]} pick="[data-sample] [data-slot=avatar]">
+        <Row title="默认与自定义" use="没有自定义头像，或图片加载失败时，用默认头像；画风在「全局配置」里换" spec={["size", "radius"]} pick="[data-sample] [data-slot=avatar]">
           <Sample label="默认，按名字生成">
             <div className="flex flex-wrap gap-2">
-              {["Vandat", "JACKCRING", "Hafiz Rahman", "Siti Aminah", "Nguyễn Thảo", "สมชาย", "陈小明", "Felix"].map((n) => (
+              {SAMPLE_NAMES.map((n) => (
                 <PersonAvatar key={n} name={n} />
               ))}
             </div>
@@ -549,14 +572,14 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
         </Row>
       </Section>
 
-      <Section id="motion" title="动效" intro="界面的过渡用 Motion 这个库来做。只动位置、大小和透明度；进场慢一点，退场快一点。系统开了「减少动态效果」时，只留淡入淡出。">
-        <Row title="弹出与收起" use={<>菜单、下拉选择、提示<MotionSpec text={motionSpec("pop", "popExit")} /></>} spec={[]}>
+      <Section id="motion" title="动效" intro="进场、展开、滑动默认都是弹簧，快慢和回弹在「全局配置」里统一调。退场不弹，用固定的短时长。系统开了「减少动态效果」时，只留淡入淡出。">
+        <Row title="弹出与收起" use="菜单、下拉选择、提示。弹出走弹簧，收起 100 毫秒" spec={[]}>
           <MotionDemo kind="pop" labels={["收起", "弹出"]} />
         </Row>
-        <Row title="进场与退场" use={<>弹窗、抽屉、换页<MotionSpec text={motionSpec("enter", "exit")} /></>} spec={[]}>
+        <Row title="进场与退场" use="弹窗、抽屉、换页。进场走弹簧，退场 120 毫秒" spec={[]}>
           <MotionDemo kind="enter" labels={["退场", "进场"]} />
         </Row>
-        <Row title="滑动" use={<>页签和分段控件的选中标记<MotionSpec text={motionSpec("move")} /></>} spec={[]}>
+        <Row title="滑动" use="选中标记、底部导航、液态玻璃，来回都走弹簧" spec={[]}>
           <MotionDemo kind="move" labels={["滑回", "滑动"]} />
         </Row>
       </Section>

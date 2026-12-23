@@ -2,6 +2,7 @@
 
 import { animate } from "motion/mini"
 import * as React from "react"
+import { dsTiming } from "@/lib/ds-config"
 import { MOTION } from "@/lib/motion"
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -122,7 +123,7 @@ export function useMarkerSlide<T extends HTMLElement>(selector: string | null, p
         const animation = animate(
           ghost,
           { transform: [`translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.w / to.w}, ${from.h / to.h})`, "translate(0px, 0px) scale(1, 1)"] },
-          MOTION.move,
+          dsTiming(container, MOTION.move),
         )
         running = { ghost, el, animation }
         // 中途换选时上一段也会走到这里，只收自己那一块

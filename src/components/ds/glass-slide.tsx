@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef } from "react";
 import { getGlass, type GlassOptions } from "@/lib/glass/defaults";
 import { canDrawGlass, drawGlass } from "@/lib/glass/glass-shader";
 import { paintLayer } from "@/lib/glass/paint-layer";
-import { type Spring, stepSpring } from "@/lib/glass/spring";
+import { getSpring } from "@/lib/ds-config";
+import { type Spring, stepSpring } from "@/lib/spring";
 
 /** 化成玻璃、变回底块的快慢 */
 const SWELL = { omega: 16, zeta: 0.6 };
@@ -42,7 +43,7 @@ export function GlassSlide({ value, options }: { value: string; options?: Partia
     if (!s || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !canDrawGlass()) return rest();
 
     const o = { ...getGlass(), ...own.current };
-    const slide = { omega: o.speed, zeta: o.damping };
+    const slide = getSpring();
     // 画布比容器四周各大一圈，放得下变大的玻璃
     const pad = Math.ceil(goal.h * o.growHeight);
     const scale = Math.min(window.devicePixelRatio || 1, 3);

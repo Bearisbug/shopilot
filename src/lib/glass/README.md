@@ -41,7 +41,7 @@ drawGlass(ctx, image, { x: 120, y: 60, width: 160, height: 80, radius: 40, clear
 
 ## 参数
 
-不传就用全局默认，定义在 `src/lib/glass/defaults.ts` 的 `GLASS_DEFAULTS`。只想改一处，传 `options`，没写的项仍用默认。
+不传就用全局默认，定义在 `src/lib/glass/defaults.ts` 的 `GLASS_DEFAULTS`。滑动的快慢和回弹用全局弹簧，在 `src/lib/ds-config.ts`。只想改一处，传 `options`，没写的项仍用默认。
 
 ```tsx
 <GlassSlide value={value} options={{ refract: 0.6, growHeight: 0.2 }} />

@@ -3,11 +3,13 @@
 /* eslint-disable @next/next/no-img-element -- 标志是本地 SVG 资产，原样显示 */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { followDsConfig } from "@/lib/ds-config";
 import { cn } from "@/lib/utils";
 
 /** 目录：分类和里面的章节，顺序就是页面从上到下的顺序 */
 export const DOC_GROUPS = [
-  { title: "基础", items: [["color", "颜色"], ["type", "排版"], ["radius", "圆角"], ["icon", "图标"]] },
+  { title: "配置", items: [["config", "全局配置"]] },
+  { title: "基础", items: [["color", "颜色"], ["type", "排版"], ["radius", "圆角"], ["shadow", "投影"], ["icon", "图标"]] },
   { title: "操作", items: [["button", "按钮"], ["group", "按钮组合"], ["input", "输入与选择"], ["menu", "下拉菜单"]] },
   { title: "导航", items: [["nav", "底部导航"]] },
   { title: "展示", items: [["tag", "标签与提示"], ["avatar", "头像与标识"], ["surface", "容器"]] },
@@ -19,7 +21,8 @@ export const DOC_GROUPS = [
 export function DocShell({ page, children }: { page: "components" | "packages"; children: React.ReactNode }) {
   const main = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
-  const [active, setActive] = useState<string>(page === "packages" ? "packages" : "color");
+  const [active, setActive] = useState<string>(page === "packages" ? "packages" : "config");
+  useEffect(followDsConfig, []);
 
   useEffect(() => {
     const el = main.current;

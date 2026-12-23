@@ -77,7 +77,7 @@ export function IconButton({
           <Ms name={icon} />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent className="ds-layer">{label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -92,11 +92,11 @@ export function SideTabsList({ className, ...props }: React.ComponentProps<typeo
   return <TabsList variant="line" className={cn("h-full! w-14 shrink-0 justify-end gap-4 rounded-none p-0 pb-4", className)} {...props} />;
 }
 
-/** 竖排页签：字 12/16，选中中粗黑字、未选灰字；不带描边，悬停底色贴满 56 宽 */
+/** 竖排页签：字 12/16，选中中粗黑字、未选灰字；不带描边和底色，悬停只把字变成正文色 */
 export function SideTabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsTrigger>) {
   return (
     <TabsTrigger
-      className={cn("h-auto! flex-none justify-center! border-0 px-0 py-1.5 text-xs font-normal [writing-mode:vertical-rl] before:hidden data-[state=active]:font-medium", className)}
+      className={cn("h-auto! flex-none justify-center! border-0 px-0 py-1.5 text-xs font-normal [writing-mode:vertical-rl] transition-colors before:hidden after:hidden hover:text-foreground data-[state=active]:font-medium", className)}
       {...props}
     />
   );

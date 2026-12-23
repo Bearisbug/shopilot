@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ActionButton, ButtonGroup } from "@/components/ds/controls";
 import { ProductImage } from "@/components/ds/display";
 import { GlassLayer } from "@/components/ds/glass-layer";
 import { initialNav, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { followGlassTuning, getGlass, GLASS_DEFAULTS, type GlassOptions, subscribeGlass, tuneGlass } from "@/lib/glass/defaults";
 import { NAV_TABS, UPLOADS } from "../ui-test/mock";
+import { type SliderSpec, TuneActions, TuneSlider } from "./config-panel";
 
-type Control = { key: keyof GlassOptions; label: string; hint: string; min: number; max: number; step: number };
+type Control = SliderSpec & { key: keyof GlassOptions };
 const OPTICS: Control[] = [
   { key: "bevel", label: "厚度", hint: "弧面有多宽", min: 0.2, max: 1.4, step: 0.01 },
   { key: "refract", label: "折射", hint: "边缘把画面往里拉多远", min: 0, max: 1.2, step: 0.01 },
@@ -21,8 +21,6 @@ const OPTICS: Control[] = [
 const SLIDE: Control[] = [
   { key: "growWidth", label: "途中变宽", hint: "滑动时宽度多出的比例", min: 0, max: 0.5, step: 0.01 },
   { key: "growHeight", label: "途中变高", hint: "滑动时高度多出的比例", min: 0, max: 0.35, step: 0.01 },
-  { key: "speed", label: "速度", hint: "越大滑得越快", min: 5, max: 30, step: 0.5 },
-  { key: "damping", label: "阻尼", hint: "越小到位时回弹越多", min: 0.3, max: 0.95, step: 0.01 },
 ];
 
 /** 滑杆加实时预览：上面的玻璃跟着指针走，下面的导航点一下看切换 */
@@ -30,15 +28,8 @@ export function GlassPlayground() {
   const glass = useSyncExternalStore(subscribeGlass, getGlass, () => GLASS_DEFAULTS);
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [at, setAt] = useState({ x: 170, y: 120 });
-  const [copied, setCopied] = useState(false);
   const lens = useMemo(() => ({ ...at, width: 200, height: 96, radius: 48 }), [at]);
   useEffect(followGlassTuning, []);
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(glass, null, 2));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -74,32 +65,12 @@ export function GlassPlayground() {
           <fieldset key={title} className="flex flex-col gap-3">
             <legend className="mb-3 text-sm font-medium">{title}</legend>
             {controls.map((c) => (
-              <label key={c.key} className="grid grid-cols-[1fr_auto] gap-x-3 text-sm">
-                <span>
-                  {c.label} <code className="t-micro text-muted-foreground">{c.key}</code>
-                </span>
-                <span className="tabular-nums">{glass[c.key]}</span>
-                <input
-                  type="range"
-                  min={c.min}
-                  max={c.max}
-                  step={c.step}
-                  value={glass[c.key]}
-                  onChange={(e) => tuneGlass({ [c.key]: e.target.valueAsNumber })}
-                  className="focus-ring col-span-2 mt-1.5 h-4 w-full cursor-pointer accent-primary"
-                />
-                <span className="t-micro col-span-2 text-muted-foreground">{c.hint}</span>
-              </label>
+              <TuneSlider key={c.key} spec={c} value={glass[c.key]} onChange={(v) => tuneGlass({ [c.key]: v })} />
             ))}
           </fieldset>
         ))}
-        <ButtonGroup size="s">
-          <ActionButton onClick={copy}>{copied ? "已复制" : "复制参数"}</ActionButton>
-          <ActionButton onClick={() => tuneGlass(null)} disabled={glass === GLASS_DEFAULTS} className="bg-secondary text-foreground">
-            恢复默认
-          </ActionButton>
-        </ButtonGroup>
-        <p className="t-micro text-muted-foreground">调整只存在这台浏览器里。定稿后复制参数写进 GLASS_DEFAULTS，才对所有人生效。</p>
+        <TuneActions value={glass} changed={glass !== GLASS_DEFAULTS} onReset={() => tuneGlass(null)} />
+        <p className="t-micro text-muted-foreground">滑动的快慢和回弹在「全局配置」里调。调整只存在这台浏览器里。定稿后复制参数写进 GLASS_DEFAULTS，才对所有人生效。</p>
       </div>
     </div>
   );

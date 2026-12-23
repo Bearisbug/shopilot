@@ -42,7 +42,7 @@ export function Bubble({ className, ...props }: React.ComponentProps<"div">) {
 /** 商品图：圆角 10，图片边缘压一圈 1px 半透明黑线，浅色图也有清楚的边；下面带一层柔和阴影。尺寸用 size-* 给 */
 export function ProductImage({ src, className }: { src: string; className?: string }) {
   return (
-    <span className={cn("relative shrink-0 overflow-hidden rounded-lg shadow-md after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-black/15", className)}>
+    <span className={cn("relative shrink-0 overflow-hidden rounded-lg shadow-(--ui-shadow-sm) after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-black/15", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- 平台商品图，按原地址显示 */}
       <img src={src} alt="" className="size-full object-cover" />
     </span>

@@ -3,14 +3,8 @@
 import { animate } from "motion/mini";
 import { useRef, useState } from "react";
 import { ActionButton } from "@/components/ds/controls";
+import { dsTiming } from "@/lib/ds-config";
 import { MOTION } from "@/lib/motion";
-
-const CURVE = { pop: "快起慢停", popExit: "慢起快走", enter: "快起慢停", exit: "慢起快走", swap: "两头慢", move: "两头慢" } as const;
-
-/** 时长和缓动，直接读 lib/motion.ts */
-export function motionSpec(...keys: (keyof typeof MOTION)[]) {
-  return keys.map((k) => `${MOTION[k].duration * 1000} 毫秒 ${CURVE[k]}`).join(" · ");
-}
 
 const POSES = {
   /** 弹出、收起 */
@@ -24,9 +18,10 @@ const POSES = {
   ],
   move: [{ transform: "translateX(0px)" }, { transform: "translateX(160px)" }],
 } as const;
-const TIMING = { pop: ["popExit", "pop"], enter: ["exit", "enter"], move: ["move", "move"] } as const;
+/** 退场用固定的短时长；没有的（滑动）两头都走弹簧 */
+const EXIT = { pop: MOTION.popExit, enter: MOTION.exit, move: null } as const;
 
-/** 点一下在两个状态之间切换一次，用的就是产品里的时长和缓动 */
+/** 点一下在两个状态之间切换一次，用的就是组件里的弹簧和退场时长 */
 export function MotionDemo({ kind, labels }: { kind: keyof typeof POSES; labels: readonly [string, string] }) {
   const [on, setOn] = useState(true);
   const box = useRef<HTMLDivElement>(null);
@@ -35,7 +30,7 @@ export function MotionDemo({ kind, labels }: { kind: keyof typeof POSES; labels:
     setOn(!on);
     if (!box.current) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    animate(box.current, POSES[kind][next], still ? { duration: 0 } : MOTION[TIMING[kind][next]]);
+    animate(box.current, POSES[kind][next], still ? { duration: 0 } : (!next && EXIT[kind]) || dsTiming(box.current, MOTION.move));
   };
   return (
     <div className="flex items-center gap-6">

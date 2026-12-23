@@ -20,10 +20,6 @@ export const GLASS_DEFAULTS = {
   growWidth: 0.12,
   /** 切换途中高度增加的比例 */
   growHeight: 0.35,
-  /** 滑动快慢 */
-  speed: 14,
-  /** 阻尼：越小回弹越多，1 以下 */
-  damping: 0.75,
 };
 export type GlassOptions = typeof GLASS_DEFAULTS;
 

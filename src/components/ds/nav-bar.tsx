@@ -2,7 +2,8 @@
 
 import { ToggleGroup } from "radix-ui";
 import { Fragment, useLayoutEffect, useRef } from "react";
-import { type Spring, stepSpring } from "@/lib/glass/spring";
+import { getSpring } from "@/lib/ds-config";
+import { type Spring, stepSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 import { VDivider } from "./display";
 import { GlassSlide } from "./glass-slide";
@@ -52,10 +53,7 @@ export function NavTabs({ tabs, value, onValueChange }: { tabs: readonly NavTab[
   ));
 }
 
-/** 展开、收起的弹簧：约 0.2 秒到位，冲过头 4% 再弹回来 */
-const SPRING = { omega: 18, zeta: 0.72 };
-
-/** 分组区的宽度按弹簧走：展开冲过头再回来，收起也会多缩一点再弹回。中途反向时接着当前的位置和速度走 */
+/** 分组区的宽度按全局弹簧走：展开冲过头再回来，收起也会多缩一点再弹回。中途反向时接着当前的位置和速度走 */
 function useSpringOpen(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const spring = useRef<Spring>(null);
@@ -81,7 +79,7 @@ function useSpringOpen(open: boolean) {
     let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const still = stepSpring(s, goal, SPRING, Math.min(Math.max(now - last, 0) / 1000, 0.05));
+      const still = stepSpring(s, goal, getSpring(), Math.min(Math.max(now - last, 0) / 1000, 0.05));
       last = now;
       if (still) return rest();
       // 宽度不能为负，收过头的部分用负边距让胶囊再窄一点

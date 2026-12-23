@@ -2,6 +2,12 @@
    设计稿用的是 Tailwind 默认色板，注释里标了色名。只在 .ds 内生效，不影响工作区；页面固定浅色。
    菜单这类浮层挂在 body 上、出了 .ds，面板自己带 .ds-layer 取同一套值。
    shadcn 组件读的变量（--primary、--border 等）在这里改值，组件照常用 bg-primary、border 这些类。 */
+/* 全局弹簧：speed 14、damping 0.75，由 lib/ds-config.ts 的 springCurve 算出；在 /design-system#config 调时改写在 html 上 */
+:root {
+  --ds-spring: linear(0, 0.024, 0.084, 0.167, 0.264, 0.365, 0.464, 0.559, 0.646, 0.723, 0.79, 0.847, 0.894, 0.932, 0.962, 0.985, 1.002, 1.014, 1.021, 1.026, 1.028, 1.028, 1.027, 1.025, 1.023, 1.02, 1.017, 1.014, 1.012, 1.009, 1.007, 1.005, 1);
+  --ds-spring-time: 526ms;
+}
+
 .ds,
 .ds-layer {
   color-scheme: light;
@@ -39,6 +45,19 @@
   --ui-nav-orange: #bb4d00; /* amber-700：底栏「工单」展开 */
   --ui-nav-green: #007a55; /* emerald-700：底栏「看板」展开 */
   --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
+
+  /* 弥散投影 3 档：近的一层收边，远的一层散开 */
+  --ui-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08);
+  --ui-shadow-md: 0 4px 12px rgb(0 0 0 / 0.08), 0 16px 48px rgb(0 0 0 / 0.18);
+  --ui-shadow-lg: 0 8px 24px rgb(0 0 0 / 0.1), 0 32px 96px rgb(0 0 0 / 0.26);
+  --aui-shadow-popover: var(--ui-shadow-md); /* 浮层的 shadow-float 类取中档 */
+
+  /* 进场、展开、滑动都用全局弹簧；退场沿用 app/motion.css 的短时长 */
+  --motion-ease-enter: var(--ds-spring);
+  --motion-ease-move: var(--ds-spring);
+  --motion-duration-enter: var(--ds-spring-time);
+  --motion-duration-move: var(--ds-spring-time);
+  --ui-pop-scale: 0.85; /* 菜单、提示从 85% 弹出来，看得出弹簧 */
 }
 .ds {
   background: var(--background);

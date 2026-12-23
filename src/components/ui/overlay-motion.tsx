@@ -3,6 +3,7 @@
 import { animate } from "motion/mini"
 import { Slot } from "radix-ui"
 import * as React from "react"
+import { dsTiming } from "@/lib/ds-config"
 import { MOTION } from "@/lib/motion"
 
 /** 看不见时的位置：进场从 from 来，退场往 to 去 */
@@ -17,7 +18,7 @@ const KINDS = {
   "sheet-top": { from: "translateY(-2.5rem)", to: "translateY(-2.5rem)", enter: MOTION.enter, exit: MOTION.exit },
   "sheet-bottom": { from: "translateY(2.5rem)", to: "translateY(2.5rem)", enter: MOTION.enter, exit: MOTION.exit },
   /** 菜单、气泡、提示、下拉选择：从贴着触发器的那条边长出来，收回同一处；--ui-pop-* 按弹出方向由 overlay.css 给 */
-  pop: { from: "translate(var(--ui-pop-x, 0px), var(--ui-pop-y, 0px)) scale(0.96)", to: "scale(0.96)", enter: MOTION.pop, exit: MOTION.popExit },
+  pop: { from: "translate(var(--ui-pop-x, 0px), var(--ui-pop-y, 0px)) scale(var(--ui-pop-scale, 0.96))", to: "scale(0.96)", enter: MOTION.pop, exit: MOTION.popExit },
 } as const
 
 /**
@@ -53,7 +54,7 @@ function OverlayMotion({
     const { from, to, enter, exit } = KINDS[kind]
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const animation = open
-      ? animate(el, still ? { opacity: [0, 1] } : { opacity: [0, 1], transform: [from, "none"] }, enter)
+      ? animate(el, still ? { opacity: [0, 1] } : { opacity: [0, 1], transform: [from, "none"] }, dsTiming(el, enter))
       : animate(el, still ? { opacity: 0 } : { opacity: 0, transform: to }, exit)
     animation.finished.then(() => {
       if (open) {
