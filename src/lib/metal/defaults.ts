@@ -1,4 +1,5 @@
-/* 金属轮廓的默认参数。长度类的参数都是比例，按形状的大小折算（见 metal-shader.ts 的 unit），所以同一组参数大小图形都能用 */
+/* 金属轮廓的默认参数。长度类的参数都是比例，按形状的大小折算（见 metal-shader.ts 的 unit），所以同一组参数大小图形都能用。
+   角度都是度数，0 是正上方，顺时针 */
 export const METAL_DEFAULTS = {
   /** 只留轮廓时线有多粗；0 是整块都做成金属 */
   outline: 0,
@@ -16,9 +17,25 @@ export const METAL_DEFAULTS = {
   soft: 0.1,
   /** 黑色部分里反上来的光 */
   bounce: 0.14,
-  /** 侧壁厚度 */
-  depth: 0.04,
-  /** 光从哪边来，度数，0 是正上方，顺时针 */
+  /** 光从哪边来，投影落在对面 */
   angle: 0,
+  /** 投影拖出多长 */
+  shadowLength: 0.14,
+  /** 投影边缘散开多宽，离形状越远越散 */
+  shadowBlur: 0.12,
+  /** 投影最深处的不透明度 */
+  shadowOpacity: 0.32,
+  /** 投影从近到远淡掉多少，0 是一样深，1 是末端完全淡掉 */
+  shadowFade: 0.8,
+  /** 表面像液体一样起伏的幅度，0 是不动 */
+  flow: 0.4,
+  /** 扫光的强度，0 是没有 */
+  sweep: 0.7,
+  /** 扫光带的宽度，相对形状在流动方向上的长度 */
+  sweepWidth: 0.14,
+  /** 每几秒扫一次，起伏的快慢也跟着它 */
+  period: 4,
+  /** 起伏和扫光往哪边走 */
+  direction: 110,
 };
 export type MetalOptions = typeof METAL_DEFAULTS;

@@ -21,19 +21,19 @@ import { Metal } from "@/components/ds/metal";
 
 ## 只用着色器
 
-不依赖 React。先从画布的透明度读出形状，再画到同样大的画布上；形状不变时可以反复画，只换参数。
+不依赖 React。先从画布的透明度读出形状，再画到同样大的画布上；形状不变时可以反复画，只换参数和时间。最后一个参数是秒数，每帧往前走就动起来，不传是静止的一帧。形状不用了调 `releaseShape` 释放显存。
 
 ```ts
-import { drawMetal, readShape } from "@/lib/metal/metal-shader";
+import { drawMetal, readShape, releaseShape } from "@/lib/metal/metal-shader";
 
 const shape = readShape(maskContext);
-if (shape) drawMetal(targetContext, shape, { angle: 30 });
+if (shape) drawMetal(targetContext, shape, { angle: 30 }, performance.now() / 1000);
 ```
 
 ## 参数
 
-不传就用 `src/lib/metal/defaults.ts` 的 `METAL_DEFAULTS`。长度类的参数是比例，按形状短边折算，细笔画按笔画粗细收，所以大小图形用同一组参数。`angle` 是度数，侧壁总是朝背光的一侧。
+不传就用 `src/lib/metal/defaults.ts` 的 `METAL_DEFAULTS`。长度类的参数是比例，按形状短边折算，细笔画按笔画粗细收，所以大小图形用同一组参数。`angle` 是光的方向，投影落在对面；`direction` 是流动和扫光的方向，都是度数，0 朝上、顺时针。`flow` 和 `sweep` 都设成 0 就完全静止，不占性能。
 
 ## 限制
 
-形状只看透明度，白底的图片会变成一整块方形，要用透明底的 PNG 或 SVG。原来的颜色不保留，叠在底色上的文字也会并进同一个形状。跨域图片要允许 CORS。结果是静态的，不跟指针动。不支持 WebGL2 时显示原来的内容。
+形状只看透明度，白底的图片会变成一整块方形，要用透明底的 PNG 或 SVG。原来的颜色不保留，叠在底色上的文字也会并进同一个形状。跨域图片要允许 CORS。看不见时停止绘制，系统开了「减少动态效果」时是静止的。不支持 WebGL2 时显示原来的内容。
