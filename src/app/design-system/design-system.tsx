@@ -838,7 +838,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <Guide text={guides.glass} path="src/lib/glass/README.md" />
       </Section>
 
-      <Section id="metal" title="金属轮廓" intro="把任意 SVG、图片、div 或文字按轮廓做成镀铬徽章：外圈亮边，一道暗槽，里面的弧面上白下黑，表面沿一个方向像水银一样流动，隔几秒扫过一道光，投影的长短、弥散和梯度都能调。基础能力，页面上还没有用到。">
+      <Section id="metal" title="金属轮廓" intro="把任意 SVG、图片、div 或文字按轮廓做成抛光的液态金属：边缘鼓起一圈光滑的斜面，一亮一灰的光带绕着它流动，底下带一段可调的投影。基础能力，页面上还没有用到。">
         <div className="grid gap-6">
           <MetalPlayground />
           <Guide text={guides.metal} path="src/lib/metal/README.md" />

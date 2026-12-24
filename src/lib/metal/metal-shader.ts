@@ -1,7 +1,6 @@
-/* 金属轮廓着色器：给一张图，把不透明的部分当成形状，做成一枚镀铬徽章。不依赖 React，形状可以来自 SVG、图片、div 画出来的 canvas。
-   做法：先算出每个像素离轮廓多远（距离场），从外到里分三层：一圈亮边、一道暗槽、鼓起来的弧面。
-   弧面不打光，按法线反射一个上白下黑的环境，分界很硬，镀铬的样子就是这么来的。
-   传进时间，环境就沿一个方向像液体一样流动，并且每隔一个周期扫过一道光。最后往背光方向拖出一段渐淡的投影。 */
+/* 金属轮廓着色器：给一张图，把不透明的部分当成形状，做成抛光的液态金属。不依赖 React，形状可以来自 SVG、图片、div 画出来的 canvas。
+   做法：先算出每个像素离轮廓多远（距离场），边缘往里起一圈圆滑的斜面，像一根弯好的钢管。
+   明暗只由表面朝向决定：一亮一灰的光带绕着弧面流过去，背光的面整体再暗一档；表面不加噪点和纹理，所以是光滑的。最后往背光方向拖出一段渐淡的投影。 */
 
 import { createStage, fit, present } from "../gl";
 import { METAL_DEFAULTS, type MetalOptions } from "./defaults";
@@ -109,7 +108,7 @@ function blur(from: Float32Array, width: number, height: number, sigma: number) 
 function fieldOf({ width, height, distance, unit }: MetalShape, outline: number, smooth: number) {
   const line = outline * unit;
   const d = line > 0 ? distance.map((v) => line / 2 - Math.abs(v - line / 2)) : distance;
-  const s = blur(d, width, height, smooth * (line > 0 ? Math.min(unit, line * 3.5) : unit));
+  const s = blur(d, width, height, Math.max(smooth * (line > 0 ? Math.min(unit, line * 3.5) : unit), 1.6));
   const out = new Float32Array(width * height * 4);
   for (let y = 0, i = 0; y < height; y++)
     for (let x = 0; x < width; x++, i++) {
@@ -125,80 +124,44 @@ precision highp float;
 uniform sampler2D uField;
 uniform vec2 uSize, uLight, uCenter, uAlong;
 uniform vec4 uShadow; // 长度、弥散、不透明度、渐淡
-uniform float uRim, uGroove, uBevel, uHorizon, uSoft, uBounce, uScale, uSpan, uFlow, uSweep, uSweepWidth, uTime;
+uniform vec3 uTone;   // 光带、光带之外、背光面再暗多少
+uniform float uBevel, uEdge, uSoft, uSpan, uWrap, uSpread, uTime;
 out vec4 color;
 
 vec3 field(vec2 p) { return texture(uField, p / uSize).xyz; }
 float cover(float d) { return clamp(d + 0.5, 0.0, 1.0); }
-// 从 0 到 1 的过渡，至少 1 像素宽，图形很小时也不出锯齿
-float ramp(float at, float d) { return smoothstep(-0.8, 0.8, d - at); }
-
-vec2 hash(vec2 p) {
-  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-  return fract(sin(p) * 43758.5453) * 2.0 - 1.0;
-}
-// 梯度噪声：平滑、不重复的起伏，大约在 -0.7 到 0.7 之间
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  return mix(mix(dot(hash(i), f), dot(hash(i + vec2(1, 0)), f - vec2(1, 0)), u.x),
-             mix(dot(hash(i + vec2(0, 1)), f - vec2(0, 1)), dot(hash(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
-}
 
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
   vec3 f = field(p);
   float d = f.x;
-  vec2 out2 = -f.yz;
 
-  // 弧面：边缘竖直，往里慢慢放平；up 是朝光的程度，1 正对着光，-1 背光
-  float t = clamp((d - uRim - uGroove) / uBevel, 0.0, 1.0);
-  vec2 tilt = out2 * (1.0 - t);
-  float up = dot(tilt, uLight);
+  // 朝向：斜面上长度接近 1，过了斜面就是平的。细的地方到不了平面，棱线两边始终是干净的两个面
+  float flatness = smoothstep(uBevel * 0.6, uBevel, d);
+  vec2 tilt = -f.yz * (1.0 - flatness);
 
-  // 流动：花纹整体沿 uAlong 往前走，自己再慢慢变形，像水银在表面上淌
-  vec2 q = vec2(dot(p - uCenter, uAlong), dot(p - uCenter, vec2(-uAlong.y, uAlong.x)));
-  vec2 w = q / uScale * 1.6 - vec2(uTime * 1.5, 0.0);
-  float wave = uFlow > 0.0 || uSweep > 0.0 ? noise(w + 0.7 * vec2(noise(w * 1.3 + uTime * 0.35), noise(w * 1.3 + 7.0 - uTime * 0.3))) : 0.0;
-  // 平的地方只微微起伏，否则会冒出零散的灰斑，像没擦干净
-  up += wave * uFlow * mix(0.4, 1.8, smoothstep(0.0, 0.5, length(tilt)));
-  float sky = 1.0 - 0.05 * smoothstep(0.5, 1.0, up);
-  float ground = 0.05 + uBounce * smoothstep(-0.62, -0.95, up);
-  // 朝侧面的地方分界放宽，出现银灰的渐变；正上正下的分界是硬的
-  float aside = max(length(tilt) - abs(dot(tilt, uLight)), 0.0);
-  float soft = uSoft * (1.0 + 2.5 * aside);
-  float tone = mix(ground, sky, smoothstep(-uHorizon - soft, -uHorizon + soft, up));
+  // 光带：朝着流动方向的面后亮，背着的先亮；平的地方改成按位置横着扫过去。慢一拍的第二个波让每次亮的长短不一样
+  float at = uTime * 6.28318 - uWrap * dot(tilt, uAlong) - 6.28318 * uSpread * flatness * dot(p - uCenter, uAlong) / uSpan;
+  float band = smoothstep(-uSoft, uSoft, sin(at) + 0.45 * sin(at * 0.38 + 1.0));
+  float tone = mix(uTone.y, uTone.x, band);
 
-  // 暗槽，再外面一圈亮边：亮边像一根细圆条，中间最亮
-  float slot = 0.1 + 0.28 * max(dot(out2, uLight), 0.0);
-  tone = mix(slot, tone, ramp(uRim + uGroove, d));
-  float across = clamp(d / uRim, 0.0, 1.0) * 2.0 - 1.0;
-  float ring = mix(0.6, 1.0, 1.0 - across * across) * (0.9 + 0.1 * abs(dot(out2, uLight)));
-  tone = mix(ring, tone, ramp(uRim, d));
-
-  // 扫光：一条亮带两侧压暗，白的地方看得见暗边，黑的地方看得见亮芯；带子跟着弧面和起伏弯曲
-  if (uSweep > 0.0) {
-    float at = q.x / uSpan + 0.5 + wave * 0.22 - dot(tilt, uAlong) * 0.12;
-    float reach = uSweepWidth * 3.0 + 0.25;
-    float x = (at - mix(-reach, 1.0 + reach, fract(uTime))) / uSweepWidth;
-    float side = abs(x) - 1.15;
-    tone = mix(tone, 0.42, exp(-side * side * 5.0) * uSweep * 0.75);
-    tone = mix(tone, 1.0, exp(-x * x * 2.5) * uSweep);
-  }
+  // 背光的面再暗一档，边上收一条细暗边
+  tone -= uTone.z * smoothstep(0.0, 0.75, -dot(tilt, uLight));
+  tone *= mix(0.66, 1.0, smoothstep(0.0, uEdge, d));
 
   // 投影：往光的方向找，碰得到形状就在影子里；越远越淡、边缘越散
   float face = cover(d), dark = 0.0;
   if (face < 1.0 && uShadow.z > 0.0) {
     for (int i = 0; i <= 24; i++) {
       float s = float(i) / 24.0;
-      float blur = max(uShadow.y * mix(0.25, 1.0, s), 0.5);
+      float blur = max(uShadow.y * s, 0.5);
       dark = max(dark, smoothstep(-blur, blur * 0.6, field(p + uLight * uShadow.x * s).x) * (1.0 - uShadow.w * s));
     }
   }
-  color = vec4(vec3(tone) * face, face + dark * uShadow.z * (1.0 - face));
+  color = vec4(vec3(clamp(tone, 0.0, 1.0)) * face, face + dark * uShadow.z * (1.0 - face));
 }`;
 
-const stage = createStage(FRAGMENT, ["uSize", "uLight", "uCenter", "uAlong", "uShadow", "uRim", "uGroove", "uBevel", "uHorizon", "uSoft", "uBounce", "uScale", "uSpan", "uFlow", "uSweep", "uSweepWidth", "uTime"] as const);
+const stage = createStage(FRAGMENT, ["uSize", "uLight", "uCenter", "uAlong", "uShadow", "uTone", "uBevel", "uEdge", "uSoft", "uSpan", "uWrap", "uSpread", "uTime"] as const);
 
 const textures = new WeakMap<MetalShape, { key: string; gl: WebGL2RenderingContext; texture: WebGLTexture }>();
 
@@ -225,36 +188,33 @@ export function releaseShape(shape: MetalShape | null) {
 
 const toward = (degrees: number) => [Math.sin((degrees * Math.PI) / 180), -Math.cos((degrees * Math.PI) / 180)] as const;
 
-/** 把形状画成金属，铺满 target；target 要和读形状时的画布一样大。options 只写要改的项；seconds 是动画走到第几秒，不传就是静止的一帧，没有扫光。设备画不了时返回 false */
+/** 把形状画成金属，铺满 target；target 要和读形状时的画布一样大。options 只写要改的项；seconds 是动画走到第几秒，不传就是静止的一帧。设备画不了时返回 false */
 export function drawMetal(target: CanvasRenderingContext2D, shape: MetalShape, options?: Partial<MetalOptions>, seconds?: number) {
   const s = stage();
   if (!s) return false;
   const { gl, at } = s;
   const o = { ...METAL_DEFAULTS, ...options };
   const { width, height, unit, box } = shape;
-  // 只留轮廓时按线的粗细折算，细线上也分得出亮边、暗槽和弧面
+  // 只留轮廓时按线的粗细折算
   const face = o.outline > 0 ? Math.min(unit, (o.outline * unit * 7) / 2) : unit;
   const along = toward(o.direction);
+  const short = Math.min(box.width, box.height);
   fit(target.canvas, s.canvas);
   bindField(gl, shape, o.outline, o.smooth);
   gl.uniform2f(at.uSize, width, height);
   gl.uniform2f(at.uLight, ...toward(o.angle));
   gl.uniform2f(at.uCenter, box.x + box.width / 2, box.y + box.height / 2);
   gl.uniform2f(at.uAlong, ...along);
-  gl.uniform4f(at.uShadow, o.shadowLength * unit, o.shadowBlur * unit, o.shadowOpacity, o.shadowFade);
-  gl.uniform1f(at.uRim, Math.max(o.rim * face, 0.01));
-  gl.uniform1f(at.uGroove, o.groove * face);
+  gl.uniform4f(at.uShadow, o.shadowLength * short, o.shadowBlur * short, o.shadowOpacity, o.shadowFade);
+  gl.uniform3f(at.uTone, o.bright, o.base, o.shade);
   gl.uniform1f(at.uBevel, Math.max(o.bevel * face, 0.01));
-  gl.uniform1f(at.uHorizon, o.horizon);
+  gl.uniform1f(at.uEdge, Math.max(o.edge * face, 0.01));
   gl.uniform1f(at.uSoft, Math.max(o.soft, 0.001));
-  gl.uniform1f(at.uBounce, o.bounce);
-  gl.uniform1f(at.uScale, Math.min(box.width, box.height));
   gl.uniform1f(at.uSpan, Math.abs(along[0]) * box.width + Math.abs(along[1]) * box.height);
-  gl.uniform1f(at.uFlow, o.flow);
-  gl.uniform1f(at.uSweep, seconds === undefined ? 0 : o.sweep);
-  gl.uniform1f(at.uSweepWidth, Math.max(o.sweepWidth, 0.01));
-  // 噪声的坐标太大会丢精度，走一千个周期绕回来一次
-  gl.uniform1f(at.uTime, ((seconds ?? 0) / o.period) % 1000);
+  gl.uniform1f(at.uWrap, o.wrap);
+  gl.uniform1f(at.uSpread, o.spread);
+  // 时间太大会丢精度，50 轮正好回到原样（两个波都走完整数圈），绕回来看不出接缝
+  gl.uniform1f(at.uTime, seconds === undefined || o.period <= 0 ? 0.05 : (seconds / o.period) % 50);
   present(s, target);
   return true;
 }

@@ -32,7 +32,7 @@ if (shape) drawMetal(targetContext, shape, { angle: 30 }, performance.now() / 10
 
 ## 参数
 
-不传就用 `src/lib/metal/defaults.ts` 的 `METAL_DEFAULTS`。长度类的参数是比例，按形状短边折算，细笔画按笔画粗细收，所以大小图形用同一组参数。`angle` 是光的方向，投影落在对面；`direction` 是流动和扫光的方向，都是度数，0 朝上、顺时针。`flow` 和 `sweep` 都设成 0 就完全静止，不占性能。
+不传就用 `src/lib/metal/defaults.ts` 的 `METAL_DEFAULTS`。长度类的参数是比例，按形状短边折算，细笔画按笔画粗细收，所以大小图形用同一组参数。`angle` 是光的方向，投影落在对面；`direction` 是光带流动的方向，都是度数，0 朝上、顺时针。`period` 设成 0 就完全静止，不占性能。
 
 ## 限制
 

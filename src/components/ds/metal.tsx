@@ -14,7 +14,7 @@ const marginOf = (o: Partial<MetalOptions> | undefined) => {
 
 /**
  * 把里面的内容按轮廓做成金属。SVG、图片、带底色的 div、文字都行，不透明的部分就是形状；内容变了自动重画。
- * 表面一直沿一个方向流动，隔几秒扫过一道光；看不见时停下，系统开了「减少动态效果」时是静止的。
+ * 光带一直绕着表面流动；看不见时停下，系统开了「减少动态效果」时是静止的。
  * 原来的内容只是看不见，读屏和点击照旧。画不了时（不支持 WebGL2、图片不许跨域读取）显示原样。用法见 lib/metal/README.md
  */
 export function Metal({ options, className, children }: { options?: Partial<MetalOptions>; className?: string; children: React.ReactNode }) {
@@ -69,7 +69,7 @@ export function Metal({ options, className, children }: { options?: Partial<Meta
       frame = 0;
       if (stale || marginOf(latest.current) !== margin) read();
       const o = { ...METAL_DEFAULTS, ...latest.current };
-      const moving = !still.matches && (o.flow > 0 || o.sweep > 0);
+      const moving = !still.matches && o.period > 0;
       const ok = !!shape.current && drawMetal(target, shape.current, o, moving ? now / 1000 : undefined);
       if (!ok) target.clearRect(0, 0, view.width, view.height);
       el.parentElement!.style.opacity = ok ? "0" : "";

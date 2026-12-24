@@ -13,19 +13,19 @@ const GROUPS: [string, Control[]][] = [
     "形状",
     [
       { key: "outline", label: "轮廓", hint: "只留一圈边，0 是整块", min: 0, max: 0.3, step: 0.005 },
-      { key: "rim", label: "亮边", hint: "最外圈亮线的宽度", min: 0, max: 0.12, step: 0.002 },
-      { key: "groove", label: "暗槽", hint: "亮线里面那道暗线", min: 0, max: 0.08, step: 0.002 },
-      { key: "bevel", label: "弧面", hint: "从边缘往里鼓多宽", min: 0.02, max: 0.6, step: 0.01 },
-      { key: "smooth", label: "圆滑", hint: "越大，转角越融在一起", min: 0, max: 0.12, step: 0.002 },
+      { key: "bevel", label: "斜面", hint: "从边缘往里鼓多宽", min: 0.02, max: 1, step: 0.01 },
+      { key: "smooth", label: "圆滑", hint: "越大，棱线和转角越柔", min: 0, max: 0.2, step: 0.005 },
+      { key: "edge", label: "边线", hint: "最外圈压暗的边有多宽", min: 0, max: 0.12, step: 0.002 },
     ],
   ],
   [
     "明暗",
     [
       { key: "angle", label: "光的方向", hint: "0 是正上方，顺时针，投影落在对面", min: -180, max: 180, step: 1 },
-      { key: "horizon", label: "明暗分界", hint: "越大，黑的部分越少", min: -0.2, max: 0.9, step: 0.01 },
-      { key: "soft", label: "分界柔度", hint: "黑白交界有多软", min: 0, max: 0.6, step: 0.01 },
-      { key: "bounce", label: "反光", hint: "黑色里透出的灰", min: 0, max: 0.6, step: 0.01 },
+      { key: "bright", label: "亮部", hint: "光带扫到的地方有多亮", min: 0.3, max: 1, step: 0.01 },
+      { key: "base", label: "中间调", hint: "光带之外有多亮", min: 0, max: 1, step: 0.01 },
+      { key: "shade", label: "暗面", hint: "背光的面再暗多少", min: 0, max: 0.6, step: 0.01 },
+      { key: "soft", label: "光带柔度", hint: "亮灰交界有多软", min: 0, max: 1.2, step: 0.01 },
     ],
   ],
   [
@@ -40,11 +40,10 @@ const GROUPS: [string, Control[]][] = [
   [
     "流动",
     [
-      { key: "direction", label: "流动方向", hint: "0 往上，90 往右，180 往下", min: -180, max: 180, step: 1 },
-      { key: "period", label: "周期", hint: "每几秒扫一次光，起伏的快慢也跟着它", min: 1, max: 12, step: 0.1 },
-      { key: "flow", label: "液态起伏", hint: "表面像水银一样淌的幅度，0 是不动", min: 0, max: 1.5, step: 0.01 },
-      { key: "sweep", label: "扫光", hint: "光带的强度，0 是没有", min: 0, max: 1, step: 0.01 },
-      { key: "sweepWidth", label: "扫光宽度", hint: "光带有多宽", min: 0.03, max: 0.5, step: 0.01 },
+      { key: "direction", label: "流动方向", hint: "0 往上，90 往右，180 往下，-90 往左", min: -180, max: 180, step: 1 },
+      { key: "period", label: "周期", hint: "光带几秒走一轮，0 是静止", min: 0, max: 12, step: 0.05 },
+      { key: "wrap", label: "环绕", hint: "光带绕着弧面错开多少，越大明暗越交错", min: 0, max: 8, step: 0.1 },
+      { key: "spread", label: "平面光带", hint: "平的大面上同时看得到几条光带", min: 0, max: 3, step: 0.05 },
     ],
   ],
 ];
