@@ -1,6 +1,6 @@
 /**
  * 官网文案（REQ-SITE-001）。中文是来源，英文按同一结构翻译，类型保证两边字段一致。
- * 不写客户名称、生产数字与价格。标题里的 \n 是断行的位置，两版行数可以不同。
+ * 不写客户名称、生产数字与价格。标题里的 \n 是断行的位置，两版行数可以不同。方括号圈出要点亮的几个字。
  */
 
 export type Locale = "zh" | "en";
@@ -40,30 +40,35 @@ const zh = {
     signup: "注册",
     switch: "切换语言",
   },
-  motion: { pause: "暂停动画", play: "播放动画" },
   hero: {
     title: "多家店铺，\n一个收件箱。",
     lead: "Shopee 和 TikTok Shop 六个站点的买家消息，汇到一处。",
     signup: "注册商户",
-    more: "往下看",
   },
-  statement: "买家不管\n你开了几家店、\n说哪种语言、\n现在是几点。\n他们只想\n有人回。",
+  statement: ["买家不管", "你开了几家店、", "说哪种语言、", "现在是几点。", "他们只想", "有人回。"],
   queue: {
     title: "等得最久的，\n排在最前。",
     body: "所有店铺的待认领会话排成一队，谁等得久先接谁。飞书群里也能直接认领。",
+    claim: "认领",
+    claimed: "已接走 {n} 位",
+    first: "等得最久",
+    last: "刚来",
   },
   voices: {
     title: "六种语言，\n读成一种。",
     body: "买家的原话旁边就是中文译文。你写中文，发出去是他们的语言。",
-    jump: "跳到某个站点的例句",
+    said: "买家写的",
+    read: "你读到的",
     places: ["马来西亚", "泰国", "越南", "菲律宾", "新加坡", "印度尼西亚"],
     tongues: ["马来语", "泰语", "越南语", "菲律宾语", "英语", "印尼语"],
     reads: ["什么时候发货呀？", "这个颜色还有货吗？", "店家，这件还有 L 码吗？", "还能换颜色吗？", "还能改收货地址吗？", "你好，包裹到的时候坏了。"],
   },
   modes: {
     title: "让 AI\n帮到哪一步？",
-    body: "买家看到的，永远是最前面那一片。",
+    body: "每家店单独定。从全靠客服，到 AI 直接回，一共四档。",
     legend: "接待档位",
+    nodes: ["AI", "客服", "买家"],
+    links: { compare: "对照", draft: "草稿", reply: "回复" },
     tiers: [
       { name: "不接待", ai: "AI 不参与。", you: "客服全部手动回复。" },
       { name: "影子", ai: "AI 在后台写回复，不发给买家。", you: "管理员和组长拿它和客服的回复对照。" },
@@ -75,27 +80,34 @@ const zh = {
   hours: {
     title: "你下班了，\n灯还亮着。",
     body: "每家店的工作时间内外，各设一档。白天客服接，夜里可以交给\u00a0AI。",
-    day: { when: "工作时间内", mode: "辅助" },
-    night: { when: "工作时间外", mode: "自动" },
-    note: "自动档仅限 TikTok Shop 店铺。",
+    dial: "一天里的时刻",
+    day: { when: "工作时间内", mode: "辅助", who: "AI 写草稿，客服发出。" },
+    night: { when: "工作时间外", mode: "自动", who: "AI 直接回复买家。" },
+    note: "这里以 9:00 到 18:00 为例，每家店自己定。自动档仅限 TikTok Shop 店铺。",
   },
   knowledge: {
     title: "每一句，\n都有出处。",
     body: "AI 出稿前先查你的资料，依据写在草稿下方。",
-    sources: [
-      { title: "多语言问答", body: "按买家的语言维护。" },
-      { title: "经验卡", body: "写明何时查单、转人工或建工单。" },
-      { title: "产品清单", body: "按型号查商品资料。" },
-      { title: "会话学习", body: "从好回复中提取，审核后启用。" },
+    ask: "M 码小了，能换 L 吗？",
+    reply: [
+      { say: "可以换。", title: "多语言问答", body: "按买家的语言维护。" },
+      { say: "L 码宽四厘米。", title: "产品清单", body: "按型号查商品资料。" },
+      { say: "我先查一下订单，", title: "经验卡", body: "写明何时查单、转人工或建工单。" },
+      { say: "有结果马上告诉你。", title: "会话学习", body: "从好回复中提取，审核后启用。" },
     ],
   },
   handoff: {
-    title: "没把握，\n就交给人。",
+    title: "没把握，就交给人。",
     body: "出现下面任何一种情况，AI\u00a0停下，会话回到待认领。",
-    triggers: ["买家要找真人", "碰到你设的关键词", "AI 没把握", "经验卡写明要转"],
+    triggers: [
+      { say: "有[真人]吗？", title: "买家要找真人" },
+      { say: "我要[投诉]。", title: "碰到你设的关键词" },
+      { say: "大概[可以吧……]", title: "AI 没把握" },
+      { say: "破损件，[转人工]。", title: "经验卡写明要转" },
+    ],
   },
   orders: {
-    title: "订单\n跟着对话走。",
+    title: "订单跟着对话走。",
     body: "买家问到哪一步，就翻到哪一层。",
     layers: [
       { title: "订单与物流", body: "商品、金额和包裹进度。" },
@@ -108,7 +120,7 @@ const zh = {
     title: "谁回的，\n查得到。",
     items: [
       { title: "团队角色", body: "区分管理员、组长和员工。" },
-      { title: "店铺权限", body: "成员只处理分到的店铺。" },
+      { title: "店铺权限", body: "只处理分到的店铺。" },
       { title: "两步验证", body: "可要求全员开启，登录记录可查。" },
       { title: "操作记录", body: "查到谁认领、转交或回复了会话。" },
       { title: "服务看板", body: "查看首响时间、回复率和转人工原因。" },
@@ -169,30 +181,35 @@ const en: SiteCopy = {
     signup: "Sign up",
     switch: "Change language",
   },
-  motion: { pause: "Pause animations", play: "Play animations" },
   hero: {
     title: "Every shop.\nOne inbox.",
     lead: "Buyer messages from Shopee and TikTok\u00a0Shop, across six markets, in one place.",
     signup: "Sign up",
-    more: "Take a look",
   },
-  statement: "Buyers don’t care\nhow many shops you run,\nwhat language you speak,\nor what time it is.\nThey just want\nan answer.",
+  statement: ["Buyers don’t care", "how many shops you run,", "what language you speak,", "or what time it is.", "They just want", "an answer."],
   queue: {
     title: "Longest wait,\nfirst in line.",
     body: "Unclaimed chats from every shop line up by how long the buyer has waited. Your team can claim them from a Feishu group too.",
+    claim: "Claim",
+    claimed: "{n} claimed",
+    first: "Longest wait",
+    last: "Just in",
   },
   voices: {
     title: "Six languages,\nread as one.",
     body: "Each message comes with a translation, into Chinese for now. Your reply goes out in the buyer’s language.",
-    jump: "Jump to a market’s example",
+    said: "What they wrote",
+    read: "What it says",
     places: ["Malaysia", "Thailand", "Vietnam", "Philippines", "Singapore", "Indonesia"],
     tongues: ["Malay", "Thai", "Vietnamese", "Filipino", "English", "Indonesian"],
     reads: ["When will you ship it?", "Is this color still in stock?", "Hi, do you have this in L?", "Can I still switch colors?", "Can I still change the address?", "Hi, the parcel arrived damaged."],
   },
   modes: {
     title: "How far\nshould AI go?",
-    body: "Buyers only ever see the pane in front.",
+    body: "Set it per shop. Four steps, from agents only to AI on its own.",
     legend: "AI mode",
+    nodes: ["AI", "Agent", "Buyer"],
+    links: { compare: "compare", draft: "draft", reply: "reply" },
     tiers: [
       { name: "Off", ai: "AI stays out.", you: "Agents reply to everything." },
       { name: "Shadow", ai: "AI writes replies in the background and never sends them.", you: "Admins and leads compare them with what agents sent." },
@@ -204,27 +221,34 @@ const en: SiteCopy = {
   hours: {
     title: "You clock out.\nThe light stays on.",
     body: "Set each shop twice, for working hours and for after. Agents by day, AI by night if you like.",
-    day: { when: "Working hours", mode: "Assist" },
-    night: { when: "After hours", mode: "Auto" },
-    note: "Auto is for TikTok Shop shops only.",
+    dial: "Time of day",
+    day: { when: "Working hours", mode: "Assist", who: "AI drafts, an agent sends." },
+    night: { when: "After hours", mode: "Auto", who: "AI replies to the buyer." },
+    note: "9:00 to 18:00 is just an example; each shop sets its own. Auto is for TikTok Shop shops only.",
   },
   knowledge: {
     title: "Every answer\nhas a source.",
     body: "AI checks your own material before it writes, and lists what it used under the draft.",
-    sources: [
-      { title: "Q&A", body: "Kept in each buyer’s language." },
-      { title: "Playbook cards", body: "When to check, hand off or open a ticket." },
-      { title: "Products", body: "Looked up by model." },
-      { title: "Past chats", body: "Drawn from good replies, reviewed before use." },
+    ask: "The M is too small. Can I swap it for an L?",
+    reply: [
+      { say: "Yes, you can.", title: "Q&A", body: "Kept in each buyer’s language." },
+      { say: "L is 4 cm wider than M.", title: "Products", body: "Looked up by model." },
+      { say: "Let me check your order,", title: "Playbook cards", body: "When to check, hand off or open a ticket." },
+      { say: "and I’ll get right back to you.", title: "Past chats", body: "Drawn from good replies, reviewed before use." },
     ],
   },
   handoff: {
-    title: "Not sure?\nIt hands over.",
+    title: "Not sure? It hands over.",
     body: "When any of these happens, AI stops and the chat goes back to the queue.",
-    triggers: ["The buyer asks for a person", "A keyword you set comes up", "AI isn’t sure", "A playbook card says so"],
+    triggers: [
+      { say: "Is there [a person] here?", title: "The buyer asks for a person" },
+      { say: "I want [a refund].", title: "A keyword you set comes up" },
+      { say: "It should be fine[, I think…]", title: "AI isn’t sure" },
+      { say: "Damaged item: [hand off].", title: "A playbook card says so" },
+    ],
   },
   orders: {
-    title: "The order\ncomes with\nthe chat.",
+    title: "The order comes with the chat.",
     body: "Whatever the buyer asks about is one layer down.",
     layers: [
       { title: "Orders and tracking", body: "Items, totals and where the parcel is." },

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { jsonLdScript, siteJsonLd, siteMetadata } from "./seo";
+import { jsonLdScript, siteJsonLd, siteMetadata, siteViewport } from "./seo";
 
 describe("官网元数据（PAGE-SITE）", () => {
   it("中文页自引用 canonical，三条 alternate 指向两种语言与 x-default", () => {
@@ -20,6 +21,11 @@ describe("官网元数据（PAGE-SITE）", () => {
       const images = siteMetadata(locale).openGraph?.images;
       expect(images).toEqual([expect.objectContaining({ url: `https://shopilot.live/og/shopilot-${locale}.png`, width: 1200, height: 630 })]);
     }
+  });
+
+  it("地址栏颜色和页面底色 --site-bg 是同一个值", () => {
+    const css = readFileSync(new URL("./site.css", import.meta.url), "utf8");
+    expect(css.match(/--site-bg: (#\w{6});/)?.[1]).toBe(siteViewport.themeColor);
   });
 });
 
