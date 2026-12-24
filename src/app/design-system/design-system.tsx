@@ -486,7 +486,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </Row>
       </Section>
 
-      <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32。操作菜单最窄 122，再长按内容撑开；下拉选择按最长的选项定宽，不短于它的按钮，每项右边都留出勾的位置。">
+      <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32。操作菜单最窄 122，再长按内容撑开；下拉选择按最长的选项定宽，不短于它的按钮，每项右边都留出勾的位置。鼠标打开时，菜单像水珠一样从按钮里流出来，拉断后停稳，不再浮动；键盘打开直接出现。">
         <Row title="外框" use="黑边里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
           <Sample label="第二项是鼠标指到时的样子">
             <div aria-hidden="true" className={MENU_PANEL}>
@@ -865,7 +865,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </div>
       </Section>
 
-      <Section id="liquid" title="液态融合" intro="几块圆角矩形像水珠一样粘成一块，换位置、换大小时形状流过去，停下来轻轻浮动。基础能力，页面上还没有用到。">
+      <Section id="liquid" title="液态融合" intro="几块圆角矩形像水珠一样粘成一块，换位置、换大小时形状流过去，停下来轻轻浮动。菜单打开用的就是它。">
         <div className="grid gap-6">
           <LiquidPlayground />
           <Guide text={guides.liquid} path="src/lib/liquid/README.md" />
