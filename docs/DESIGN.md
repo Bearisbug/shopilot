@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-24 | v2.12 | REQ-KB-006 | 出稿规则：问答与资料说法不一致时以问答为准；只讲别的型号的片段不能当依据 | 规则调整 |
 | 2026-12-24 | v2.11 | REQ-AI-004 | 平台机器人的自动回复不算我方回复，买家在它之前发的图片和卡片照样交给模型；图里写明的系统与报错直接用、不再反问，资料没有时给两三步通用排查 | 缺陷修复 |
 | 2026-12-23 | v2.10 | REQ-GUIDE-001、API-GUIDE-002、PAGE-GUIDE | 新手指南：组长加「处理知识库检查里的一条」，管理员加「指定主负责人」，各项按本人实际权限显示 | 功能 |
 | 2026-12-23 | v2.09 | FLOW-KB-CHECK、FLOW-KB-CHANGE、FLOW-KB-QA、REQ-KB-008、REQ-KB-011、REQ-KB-016、REQ-KB-020、REQ-KB-021、REQ-KB-022、REQ-KB-023、REQ-ASSIST-001、RULE-KB-013、RULE-KB-014、RULE-KB-015、ENT-KnowledgePair、ENT-KnowledgeScan、ENT-KnowledgeChange、ENT-KnowledgeOp、ENT-KnowledgeVariantJob、INV-KB-011、INV-KB-012、API-KB-058、API-KB-059、API-KB-060、API-KB-061、API-KB-062、API-KB-063、API-KB-064、API-KB-065、API-KB-066、API-KB-067、API-KB-068、API-KB-069、PAGE-KNOWLEDGE | 知识库加「检查」页签看语种覆盖、经验卡使用与重复内容，改不了共用内容的人提交修改，写接口按档位校验 | 功能 |
@@ -6912,6 +6913,7 @@ sequenceDiagram
 - 降级：两路资料查询都出错时不带资料出稿、不转人工，检索快照记 `degraded = true` 与原因「检索失败（改写路：…；原话路：…）」（RULE-KB-002）
 - 出稿请求的 user 载荷新增 `knowledge: [{ n, title, text }]`
 - 护栏改为：产品参数、兼容性、保修与政策只能依据 `knowledge` 与 `order_facts`，回复里不写片段编号
+- 护栏第 6 条：问答与其他片段说法不一致时以问答为准；买家问具体型号时，只讲别的型号的片段不能当依据，没写明型号或适用全系列的可以用
 - 输出 JSON：`{ reply, confidence, handoff, reason, insufficient, used_sources, card }`，`used_sources` 是用到的片段编号，`card` 见下方「经验卡规则」
 - 资料够不够由模型判断，不按检索分数设门槛：实测无答案题与可答题的分数重叠
 - `insufficient = true` 时不论阈值一律转人工，原因记「置信度低于阈值」（RULE-KB-003）
