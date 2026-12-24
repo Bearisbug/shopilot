@@ -15,7 +15,8 @@ export const DOC_GROUPS = [
   { title: "操作", items: [["button", "按钮"], ["group", "按钮组合"], ["input", "输入与选择"], ["menu", "下拉菜单"]] },
   { title: "导航", items: [["nav", "底部导航"]] },
   { title: "展示", items: [["tag", "标签与提示"], ["avatar", "头像与标识"], ["surface", "容器"], ["modal", "模态窗口"], ["data", "数据展示"], ["chart", "图表"]] },
-  { title: "动态", items: [["motion", "动效"], ["glass", "液态玻璃用法"]] },
+  { title: "动态", items: [["motion", "动效"]] },
+  { title: "材质", items: [["glass", "液态玻璃用法"], ["metal", "金属轮廓"], ["liquid", "液态融合"]] },
   { title: "资源", items: [["packages", "npm 包清单"]] },
 ] as const;
 

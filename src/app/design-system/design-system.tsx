@@ -17,7 +17,9 @@ import { cn } from "@/lib/utils";
 import { AccountMenu } from "../ui-test/account-menu";
 import { TicketModal } from "../ui-test/ticket-modal";
 import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
-import { GlassGuide } from "./glass-playground";
+import { Guide } from "./glass-playground";
+import { LiquidPlayground } from "./liquid-playground";
+import { MetalPlayground } from "./metal-playground";
 import { ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { EnterDemo, ListDemo, MotionDemo } from "./motion-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
@@ -186,7 +188,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
   );
 }
 
-export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, BrandMark>; glassGuide: string }) {
+export function DesignSystem({ brands, guides }: { brands: Record<Platform, BrandMark>; guides: Record<"glass" | "metal" | "liquid", string> }) {
   const [lang, setLang] = useState<string>(SEND_LANGUAGES[0].value);
   const [images, setImages] = useState(UPLOADS);
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
@@ -833,7 +835,21 @@ export function DesignSystem({ brands, glassGuide }: { brands: Record<Platform, 
       </Section>
 
       <Section id="glass" title="液态玻璃用法" intro="一块会折射下层画面的玻璃，现在用在底部导航的切换上。参数是全局的，在「全局配置」里调；这里写怎么把它用到新的地方。">
-        <GlassGuide text={glassGuide} />
+        <Guide text={guides.glass} path="src/lib/glass/README.md" />
+      </Section>
+
+      <Section id="metal" title="金属轮廓" intro="把任意 SVG、图片、div 或文字按轮廓做成镀铬徽章：外圈亮边，一道暗槽，里面的弧面上白下黑，底下拖出一段侧壁。基础能力，页面上还没有用到。">
+        <div className="grid gap-6">
+          <MetalPlayground />
+          <Guide text={guides.metal} path="src/lib/metal/README.md" />
+        </div>
+      </Section>
+
+      <Section id="liquid" title="液态融合" intro="几块圆角矩形像水珠一样粘成一块，换位置、换大小时形状流过去，停下来轻轻浮动。基础能力，页面上还没有用到。">
+        <div className="grid gap-6">
+          <LiquidPlayground />
+          <Guide text={guides.liquid} path="src/lib/liquid/README.md" />
+        </div>
       </Section>
     </DocShell>
   );

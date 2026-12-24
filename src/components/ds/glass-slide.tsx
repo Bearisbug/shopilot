@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { getGlass, type GlassOptions } from "@/lib/glass/defaults";
+import { rgba } from "@/lib/gl";
 import { canDrawGlass, drawGlass } from "@/lib/glass/glass-shader";
 import { paintLayer } from "@/lib/glass/paint-layer";
 import { getSpring } from "@/lib/ds-config";
@@ -96,14 +97,4 @@ export function GlassSlide({ value, options }: { value: string; options?: Partia
   }, [value]);
 
   return <canvas ref={ref} data-glass-canvas aria-hidden="true" className="pointer-events-none absolute z-10 max-w-none" />;
-}
-
-/** 任意 CSS 颜色转成 0–1 的 RGBA */
-function rgba(css: string): [number, number, number, number] {
-  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  if (!ctx) return [1, 1, 1, 0];
-  ctx.fillStyle = css;
-  ctx.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-  return [r / 255, g / 255, b / 255, a / 255];
 }

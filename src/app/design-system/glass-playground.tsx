@@ -75,12 +75,12 @@ export function GlassPlayground() {
   );
 }
 
-/** 使用方法：直接显示 lib/glass/README.md，人和 agent 看的是同一份 */
-export function GlassGuide({ text }: { text: string }) {
+/** 使用方法：直接显示 lib/ 下对应的 README.md，人和 agent 看的是同一份 */
+export function Guide({ text, path }: { text: string; path: string }) {
   return (
     <div className="grid gap-8 border-t pt-6">
       <p className="t-body text-muted-foreground">
-        使用方法，和代码里的 <code>src/lib/glass/README.md</code> 是同一份。
+        使用方法，和代码里的 <code>{path}</code> 是同一份。
       </p>
       {text
         .split(/^## /m)

@@ -2,6 +2,7 @@
    做法：用圆角矩形的距离场算出边缘弧面，边缘按弧面把画面往里折、中间略放大，红绿蓝错开一点，需要磨砂时先把画面做高斯模糊，再叠高光、内阴影和投影。
    光学参数参考 https://github.com/bilalgursen/liquid-glass（MIT）。 */
 
+import { compile, fullScreen, type Program } from "../gl";
 import { getGlass, type GlassOptions } from "./defaults";
 
 export type GlassLens = {
@@ -17,10 +18,6 @@ export type GlassLens = {
   /** 平的时候盖在画面上的颜色，0–1 的 RGBA */
   tint: readonly [number, number, number, number];
 };
-
-const VERTEX = `#version 300 es
-in vec2 a;
-void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 
 const FRAGMENT = `#version 300 es
 precision highp float;
@@ -102,7 +99,6 @@ const MAX_SIGMA = 8;
 
 const UNIFORMS = ["uSize", "uCenter", "uHalf", "uRadius", "uClear", "uPx", "uBevel", "uRefract", "uMagnify", "uDispersion", "uRim", "uShadow", "uTint"] as const;
 const BLUR_UNIFORMS = ["uTo", "uAxis", "uSigma", "uLod"] as const;
-type Program<K extends string> = { program: WebGLProgram; at: Record<K, WebGLUniformLocation | null> };
 type Renderer = {
   canvas: HTMLCanvasElement;
   gl: WebGL2RenderingContext;
@@ -115,27 +111,6 @@ type Renderer = {
 
 // 整页共用一个 WebGL 环境（浏览器限制同时存在的数量），画完拷到各自的 2D 画布上
 let shared: Renderer | null | undefined;
-
-function compile<K extends string>(gl: WebGL2RenderingContext, fragment: string, uniforms: readonly K[]): Program<K> | null {
-  const program = gl.createProgram();
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type);
-    if (!shader) return null;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.bindAttribLocation(program, 0, "a");
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error("玻璃着色器编译失败", gl.getProgramInfoLog(program), ...(gl.getAttachedShaders(program) ?? []).map((x) => gl.getShaderInfoLog(x)));
-    return null;
-  }
-  return { program, at: Object.fromEntries(uniforms.map((n) => [n, gl.getUniformLocation(program, n)])) as Record<K, WebGLUniformLocation | null> };
-}
 
 function createTexture(gl: WebGL2RenderingContext, min: number) {
   const texture = gl.createTexture();
@@ -153,10 +128,7 @@ function create(): Renderer | null {
   const glass = compile(gl, FRAGMENT, UNIFORMS);
   const blur = compile(gl, BLUR, BLUR_UNIFORMS);
   if (!glass || !blur) return null;
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  fullScreen(gl);
   const passes = [0, 1].map(() => {
     const texture = createTexture(gl, gl.LINEAR);
     const buffer = gl.createFramebuffer();

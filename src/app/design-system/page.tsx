@@ -18,6 +18,6 @@ const mark = ({ title, hex, path }: BrandMark): BrandMark => ({ title, hex, path
 const BRANDS: Record<Platform, BrandMark> = { tiktok: mark(siTiktok), shopee: mark(siShopee) };
 
 export default async function DesignSystemPage() {
-  const glassGuide = await readFile(join(process.cwd(), "src/lib/glass/README.md"), "utf8");
-  return <DesignSystem brands={BRANDS} glassGuide={glassGuide} />;
+  const [glass, metal, liquid] = await Promise.all(["glass", "metal", "liquid"].map((name) => readFile(join(process.cwd(), "src/lib", name, "README.md"), "utf8")));
+  return <DesignSystem brands={BRANDS} guides={{ glass, metal, liquid }} />;
 }
