@@ -124,6 +124,8 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          # 服务器构建和备份各有几分钟没有输出，闲着的连接会被中途断开，两头都不知道：每 20 秒保活一次，2 分钟没回应就报错，走失败回滚
+          printf 'Host *\n  ServerAliveInterval 20\n  ServerAliveCountMax 6\n' >> ~/.ssh/config
           for i in $(seq 1 10); do ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null && break; sleep 3; done
       - name: 切换新版本
         run: |

@@ -43,6 +43,7 @@ push 到 `main` 即发布（只改 `docs/` 或 Markdown 文件的推送不触发
 - 平台推送：Shopee 推送打到 `https://shopilot.live/api/webhooks/shopee/<应用ID>`，TikTok 打到 `.../api/webhooks/tiktok/<应用ID>`；收到但验签失败时 web 日志有记录。
 - 磁盘：`df -h /`；镜像与构建缓存由发布脚本清理，备份保留 7 份。本机不构建镜像，本机侧无需清理。
 - 发布构建失败：发布失败且停在「切换新版本」步时，Actions 日志里有服务器构建输出的最后 60 行；构建时 `src/app/layout.tsx` 的 `next/font/google` 会在线下载字体，偶发下载失败时重跑失败的 job（`gh run rerun <run id> --failed`）。
+- 发布连接断开：构建和备份各有几分钟没有输出，ssh 每 20 秒保活一次，2 分钟没回应就报错并执行「失败回滚」。连接一断，服务器上的脚本也会退出，设计师测试站可能还停着；重跑失败的 job 会在结束时拉起它，不重跑就按第 8.1 节拉起。
 
 ## 4. 回滚
 
