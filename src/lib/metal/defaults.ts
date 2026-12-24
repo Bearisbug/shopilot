@@ -6,7 +6,7 @@ export const METAL_DEFAULTS = {
   /** 斜面从边缘往里多宽，再往里是平的 */
   bevel: 0.04,
   /** 斜面、棱线和转角圆滑的程度 */
-  smooth: 0.04,
+  smooth: 0.01,
   /** 最外圈压暗的那条边有多宽 */
   edge: 0.008,
   /** 光从哪边来，投影落在对面 */
@@ -16,11 +16,11 @@ export const METAL_DEFAULTS = {
   /** 光带之外有多亮 */
   base: 0,
   /** 光带之外的暗部有多宽，占一轮的几成；0 是全亮，1 是全暗 */
-  dark: 0.09,
+  dark: 0.18,
   /** 背光的面再暗多少 */
-  shade: 0.14,
+  shade: 0.17,
   /** 光带边缘有多柔 */
-  soft: 0.5,
+  soft: 0.59,
   /** 投影拖出多长，相对形状的短边 */
   shadowLength: 0.33,
   /** 投影边缘散开多宽，离形状越远越散 */
@@ -32,14 +32,14 @@ export const METAL_DEFAULTS = {
   /** 光带往哪边流 */
   direction: -124,
   /** 光带几秒走一轮，0 是静止 */
-  period: 2.75,
+  period: 5.5,
   /** 光带绕着弧面错开多少：越大，同一时刻不同朝向的面明暗差得越多 */
-  wrap: 1.1,
+  wrap: 2.6,
   /** 同时看得到几条主光带；太少时会有整块全亮的一刻 */
-  spread: 1.8,
+  spread: 0.3,
   /** 主光带之间再叠多少细暗线和银灰过渡，0 是只有主光带 */
-  detail: 0.8,
+  detail: 0.26,
   /** 光带顺着轮廓弯多少，0 是笔直的 */
-  bend: 0.5,
+  bend: 0.12,
 };
 export type MetalOptions = typeof METAL_DEFAULTS;
