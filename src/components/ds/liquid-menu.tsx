@@ -19,6 +19,11 @@ const ROOT = 0.7;
 const ROOT_MAX = 32;
 /** 冒出来多久以后根部开始收回按钮，秒 */
 const HOLD = 0.14;
+/** 投影和边线从冒头起渐显，几秒显完；比流动先完成 */
+const SHADE_TIME = 0.32;
+/* 水珠的主体：底色、圆角的曲线、边线、投影都和 menu.tsx 的 MENU_PANEL 一样，停稳换成面板自己时没有接缝。画布的圆角是正圆弧，比它小一点，只用来画粘连 */
+const BODY = "ds-layer ui-crdc bg-(--ui-dock)";
+const SHADE = "absolute inset-0 rounded-[inherit] border border-(--ui-dock) shadow-float inset-ring inset-ring-(--ui-menu-line) [corner-shape:inherit]";
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));
 
@@ -33,7 +38,7 @@ function sourceOf(panel: HTMLElement) {
   const y = clamp(clamp(t.y + t.height / 2, p.top + size / 2, p.bottom - size / 2), f.top + size / 2, f.bottom - size / 2);
   const side = panel.dataset.side;
   const inside = (d: number) => (side === "top" ? { x, y: f.top + d } : side === "left" ? { x: f.left + d, y } : side === "right" ? { x: f.right - d, y } : { x, y: f.bottom - d });
-  return { root: inside(size / 2), drop: inside(DROP / 2), size, rect: f, radius: parseFloat(getComputedStyle(from).borderTopLeftRadius) || 0 };
+  return { root: inside(size / 2), drop: inside(-DROP / 2), size, rect: f, radius: parseFloat(getComputedStyle(from).borderTopLeftRadius) || 0 };
 }
 
 /** 放进菜单面板里：打开时面板像水珠一样从按钮里流出来，根部拉断后收回按钮，停稳后就是普通面板，不浮动。键盘打开、减少动态效果、不支持 WebGL2 时不播 */
@@ -51,6 +56,12 @@ export function LiquidEntry() {
     canvas.className = "ds-layer";
     canvas.ariaHidden = "true";
     canvas.style.cssText = "position:fixed;z-index:50;pointer-events:none;color:var(--ui-dock)";
+    const drop = document.createElement("div");
+    drop.className = BODY;
+    drop.ariaHidden = "true";
+    drop.style.cssText = "position:fixed;left:0;top:0;z-index:50;pointer-events:none";
+    const shade = drop.appendChild(document.createElement("div"));
+    shade.className = SHADE;
     // 底由画布画，面板只管内容的淡入；原来的缩放弹出不要
     panel.dataset.liquid = "";
     for (const [k, v] of [["x", "0px"], ["y", "0px"], ["scale", "1"]]) panel.style.setProperty(`--ui-pop-${k}`, v);
@@ -58,11 +69,13 @@ export function LiquidEntry() {
     let frame = 0;
     let last = 0;
     let time = 0;
+    // cx、cy 是离终点还差多少
     let begun: { source: NonNullable<ReturnType<typeof sourceOf>>; x: number; y: number; scale: number; fill: ReturnType<typeof rgba>; now: Record<"cx" | "cy" | "width" | "height" | "radius" | "root", Spring> } | null = null;
 
     const finish = () => {
       cancelAnimationFrame(frame);
       canvas.remove();
+      drop.remove();
       delete panel.dataset.liquid;
       panel.style.removeProperty("clip-path");
       for (const k of ["x", "y", "scale"]) panel.style.removeProperty(`--ui-pop-${k}`);
@@ -76,15 +89,15 @@ export function LiquidEntry() {
       if (!begun) {
         const source = sourceOf(panel);
         if (!source) return finish();
-        const { rect: f, drop } = source;
+        const { rect: f, drop: from } = source;
         const [x, y] = [Math.min(p.left, f.left) - ROOM, Math.min(p.top, f.top) - ROOM];
         const [width, height] = [Math.max(p.right, f.right) + ROOM - x, Math.max(p.bottom, f.bottom) + ROOM - y];
         const scale = Math.min(window.devicePixelRatio || 1, 3);
         Object.assign(canvas, { width: Math.round(width * scale), height: Math.round(height * scale) });
         Object.assign(canvas.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
-        wrapper.before(canvas);
+        wrapper.before(canvas, drop);
         const at = (v: number): Spring => ({ x: v, v: 0 });
-        begun = { source, x, y, scale, fill: rgba(getComputedStyle(canvas).color), now: { cx: at(drop.x), cy: at(drop.y), width: at(DROP), height: at(DROP), radius: at(ROUND), root: at(1) } };
+        begun = { source, x, y, scale, fill: rgba(getComputedStyle(canvas).color), now: { cx: at(from.x - p.x - p.width / 2), cy: at(from.y - p.y - p.height / 2), width: at(DROP), height: at(DROP), radius: at(ROUND), root: at(1) } };
         last = now;
       }
       const { source, now: s } = begun;
@@ -92,13 +105,18 @@ export function LiquidEntry() {
       last = now;
       time += dt;
       const radius = parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0;
-      const to = { cx: p.x + p.width / 2, cy: p.y + p.height / 2, width: p.width, height: p.height, radius, root: time > HOLD ? 0 : 1 };
-      let settled = time > HOLD;
-      for (const k of Object.keys(to) as (keyof typeof to)[]) if (!stepSpring(s[k], to[k], getSpring(), dt)) settled = false;
+      const to = { cx: 0, cy: 0, width: p.width, height: p.height, radius, root: time > HOLD ? 0 : 1 };
+      const shown = clamp(time / SHADE_TIME, 0, 1);
+      let settled = time > HOLD && shown === 1;
+      for (const k of Object.keys(to) as (keyof typeof to)[]) {
+        stepSpring(s[k], to[k], getSpring(), dt);
+        // 差不到 0.1 像素、也几乎不动了，换成面板自己的看不出来
+        if (Math.abs(s[k].x - to[k]) > 0.1 || Math.abs(s[k].v) > 2) settled = false;
+      }
       if (settled) return finish();
 
       const [width, height] = [Math.max(s.width.x, 0), Math.max(s.height.x, 0)];
-      const body: Box = { x: s.cx.x - width / 2, y: s.cy.x - height / 2, width, height, radius: s.radius.x };
+      const body: Box = { x: p.x + p.width / 2 + s.cx.x - width / 2, y: p.y + p.height / 2 + s.cy.x - height / 2, width, height, radius: s.radius.x };
       const root = Math.max(s.root.x, 0);
       const size = source.size * root;
       const boxes = [body];
@@ -116,8 +134,10 @@ export function LiquidEntry() {
       ctx.restore();
       // 文字只在水珠盖到的地方露出来
       panel.style.clipPath = `inset(${body.y - p.y}px ${p.right - body.x - width}px ${p.bottom - body.y - height}px ${body.x - p.x}px round ${Math.min(body.radius, width / 2, height / 2)}px)`;
+      Object.assign(drop.style, { transform: `translate(${body.x}px, ${body.y}px)`, width: `${width}px`, height: `${height}px`, borderRadius: `${Math.min(body.radius, width / 2, height / 2)}px` });
+      shade.style.opacity = `${shown}`;
       // 没流完就关了：跟着面板一起淡出
-      if (panel.dataset.state === "closed") canvas.style.opacity = getComputedStyle(panel).opacity;
+      if (panel.dataset.state === "closed") canvas.style.opacity = drop.style.opacity = getComputedStyle(panel).opacity;
     };
     frame = requestAnimationFrame(draw);
     return finish;
