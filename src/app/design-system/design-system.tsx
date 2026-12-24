@@ -9,6 +9,7 @@ import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, St
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { Media } from "@/components/ds/media";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
@@ -25,6 +26,9 @@ import { EnterDemo, ListDemo, MotionDemo } from "./motion-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
 import { Appearance } from "./appearance";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
+
+/** 打不开的图，用来演示加载失败 */
+const BROKEN = "data:image/png;base64,AAAA";
 
 /** 交互态：默认、悬停、按下、键盘焦点用 state-layer 的静态类画出来，禁用直接传 disabled */
 const STATES = [
@@ -53,6 +57,7 @@ const COLORS = [
   ["--ui-overdue", "超时", "已超时标签、时限条走满"],
   ["--ui-overdue-line", "超时描边", "已超时标签的 1px 描边"],
   ["--ui-track", "底槽", "时限条没填满的部分"],
+  ["--ui-media", "媒体底", "图片和视频封面没加载出来时的底"],
   ["--ui-tag-solid", "深灰标签底", "平台事件的状态标签"],
   ["--ui-shop", "店铺标", "店铺标的蓝底，不随模块变"],
   ["--ui-dock", "黑底", "底部导航、下拉菜单"],
@@ -690,6 +695,21 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <Row title="商品图" use="商品卡 70、订单里 72。边缘压 1px 黑色 15% 的线，下面一层柔和阴影" spec={["size", "radius"]}>
           <Sample>
             <ProductImage src={BUYER.order.item.image} className="size-18" />
+          </Sample>
+        </Row>
+        <Row title="媒体占位" use="图片、视频封面没加载完或加载失败时：浅灰底，中间的图形用正文色 5%。所有媒体都一样，外框多大就铺多大" spec={["size", "radius"]} pick="[data-sample] [data-shape]">
+          <Sample label="商品图">
+            <ProductImage src={BROKEN} className="size-18" />
+          </Sample>
+          <Sample label="视频封面 9∶16">
+            <div data-shape className="aspect-9/16 w-25 overflow-hidden rounded-xl">
+              <Media src={BROKEN} />
+            </div>
+          </Sample>
+          <Sample label="横图 16∶9">
+            <div data-shape className="aspect-video w-70 overflow-hidden rounded-lg">
+              <Media src={BROKEN} />
+            </div>
           </Sample>
         </Row>
         <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，每张可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">

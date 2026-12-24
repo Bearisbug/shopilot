@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Ms } from "./icons";
+import { Media } from "./media";
 
 const SIZE = 56;
 const STEP = SIZE + 4;
@@ -59,8 +60,7 @@ export function ImageStack({ images, onRemove, className }: { images: readonly s
               !open && i > 2 && "opacity-0",
             )}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- 本地待发送图片，不走图片优化 */}
-            <img src={src} alt={`第 ${i + 1} 张`} className={cn("size-full rounded-lg object-cover", !open && "border border-card")} />
+            <Media src={src} alt={`第 ${i + 1} 张`} className={cn("rounded-lg", !open && "border border-card")} />
             {open && (
               <button
                 type="button"

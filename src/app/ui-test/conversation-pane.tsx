@@ -1,11 +1,11 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- 占位图是内联 SVG，不走图片优化 */
 import { useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
 import { Bubble, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
+import { Media } from "@/components/ds/media";
 import { SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -46,7 +46,7 @@ function MessageItem({ m }: { m: Message }) {
       return (
         <div className={cn("flex flex-col gap-2", m.from === "buyer" ? "items-start" : "items-end")}>
           <button type="button" aria-label={`播放视频，时长 ${m.duration}`} className="state-layer focus-ring relative aspect-9/16 w-25 overflow-hidden rounded-xl bg-(--ui-dock) text-white">
-            <img src={m.poster} alt="" className="size-full object-cover" />
+            <Media src={m.poster} />
             <span className="t-micro absolute right-1.5 bottom-1.5 rounded-sm bg-black/50 px-1 tabular-nums">{m.duration}</span>
           </button>
           <time className="t-micro text-muted-foreground tabular-nums">{m.time}</time>

@@ -53,6 +53,7 @@
   --ui-overdue-line: #c40008; /* 已超时标签的 1px 描边 */
   --ui-tag-solid: #6a7282; /* gray-500：事件状态标签 */
   --ui-track: #d1d5dc; /* gray-300：时限条的底槽 */
+  --ui-media: #f0f1f3; /* 图片和视频封面的底，没加载出来时露出来 */
 
   /* 模块色板：每个模块一组，主色加 1px 描边；图表颜色由主色算出（lib/chart-ramp.ts）。新模块在这里加一组，再到下面加一条 data-module */
   --ui-wb: #155dfc; /* 工作台，blue-600 */
@@ -123,6 +124,7 @@
   --ui-overdue-line: #d95c60;
   --ui-tag-solid: #535965;
   --ui-track: #3d4046;
+  --ui-media: #303237;
 
   --primary-foreground: #eef1f6;
   --ui-wb: #2c62d9;

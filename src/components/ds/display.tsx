@@ -2,6 +2,7 @@ import { PersonAvatar as BasePersonAvatar } from "@/components/common/person-ava
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import { Media } from "./media";
 
 /** 黄色提示条：字 12/16，单行高 24，多行时文字离上下边各 4（3 加 1px 描边）；用 as="span" 放进按钮这类只收行内内容的地方 */
 export function Notice({ as: Tag = "p", className, ...props }: { as?: "p" | "span" } & React.HTMLAttributes<HTMLElement>) {
@@ -51,8 +52,7 @@ export function Bubble({ className, ...props }: React.ComponentProps<"div">) {
 export function ProductImage({ src, className }: { src: string; className?: string }) {
   return (
     <span className={cn("relative shrink-0 overflow-hidden rounded-lg shadow-(--ui-shadow-sm) after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-black/15 in-data-[theme=dark]:after:border-white/15", className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- 平台商品图，按原地址显示 */}
-      <img src={src} alt="" className="size-full object-cover" />
+      <Media src={src} />
     </span>
   );
 }
