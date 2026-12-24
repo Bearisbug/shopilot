@@ -22,11 +22,12 @@ import { identifyProducts } from "@/server/products/dictionary";
 import { productsPayload } from "@/server/products/profile";
 import { CARD_ACTIONS, type CardAction } from "@/contracts/cards";
 import { NON_TEXT_QUIET_MS } from "@/contracts/reception";
+import { MARKET_TIMEZONE } from "@/contracts/shops";
 import { faqItemText } from "@/lib/faq-record";
-import { AiError, chat, modelSeesImages, parseJson, type ChatMessage } from "./client";
-import { replyLang, replyLanguageName } from "./language";
+import { AiError, chat, modelSeesImages, parseJson, STUB_MODEL, type ChatMessage } from "./client";
+import { foreignText, replyLang, replyLanguageName, type ReplyLang } from "./language";
 import { buyerImage, cardText, DRAFT_IMAGES_MAX, IMAGE_ONLY_TEXT, messageBeforeSticker, READABLE_TYPES, shopReadsNonText } from "./non-text";
-import { composePrompt, DEFAULT_PROMPTS, NON_TEXT_RULES, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
+import { composePrompt, DEFAULT_PROMPTS, NON_TEXT_RULES, REWRITE_REPLY_PROMPT, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
 
 const MODEL_REASONS = new Set(["human_request", "policy", "keyword", "low_confidence", "card"]);
 
@@ -70,6 +71,8 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   if (dup) return;
 
   const rc = await receptionContext(conv.merchantId);
+  // 给模型的时间一律换成店铺站点当地时间（模型会照抄时间回复买家）；站点不在表里用商户时区
+  const tz = MARKET_TIMEZONE[shop.market ?? ""] ?? rc.timezone;
   // 触发消息是卡片时的文字说明、是图片时的 data URL
   let triggerCard: string | null = null;
   let triggerImage: string | null = null;
@@ -83,7 +86,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
       triggerImage = modelSeesImages() ? await buyerImage(trigger) : null;
       if (!triggerImage) return handoff(conv, "non_text", mode);
     } else if (trigger.type !== "text") {
-      triggerCard = await cardText(shop, trigger, rc.timezone);
+      triggerCard = await cardText(shop, trigger, tz);
       if (!triggerCard) return handoff(conv, "non_text", mode);
     }
   }
@@ -97,7 +100,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   }
 
   const [seg] = conv.currentSegmentId ? await db().select().from(schema.segment).where(eq(schema.segment.id, conv.currentSegmentId)).limit(1) : [];
-  const [merchant] = await db().select({ name: schema.merchant.name, timezone: schema.merchant.timezone }).from(schema.merchant).where(eq(schema.merchant.id, conv.merchantId)).limit(1);
+  const [merchant] = await db().select({ name: schema.merchant.name }).from(schema.merchant).where(eq(schema.merchant.id, conv.merchantId)).limit(1);
   const stage = (seg?.stage ?? "unknown") as PromptStage | "unknown";
   let body = UNKNOWN_STAGE_PROMPT;
   if (stage !== "unknown") {
@@ -116,8 +119,6 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
     .where(eq(schema.message.conversationId, conv.id))
     .orderBy(desc(schema.message.sentAt))
     .limit(20);
-  // 给模型的时间一律换成商户时区的本地时间（模型会照抄时间回复买家，UTC 会差出时区）
-  const tz = merchant?.timezone ?? "Asia/Kuala_Lumpur";
   const local = (d: Date | string) => inTzText(new Date(d), tz, "yyyy-MM-dd HH:mm");
   const facts = await orderFacts(conv, local);
   // 上一条我方回复之后买家发的消息（新的在前）：其中的商品卡、订单卡补成文字说明，图片一起交给模型看。
@@ -182,11 +183,14 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   let parsed: ModelOutput;
   let model = "";
   let latencyMs = 0;
+  let mixed = false;
   try {
     const res = await chat("draft", messages, { json: true, stubHint: said, ...(images.length ? { images } : {}) });
     model = res.model;
     latencyMs = res.latencyMs;
     parsed = parseModelOutput(parseJson(res.content));
+    // 替身的回复是固定中文，不查
+    if (res.model !== STUB_MODEL) ({ reply: parsed.reply, mixed } = await singleLanguage(parsed.reply, replyCode, facts.flatMap((o) => o.items)));
   } catch (e) {
     await releaseDraft(conv.merchantId);
     const reason: HandoffReason = e instanceof AiError && e.kind === "timeout" ? "timeout" : "model_error";
@@ -229,10 +233,10 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   }
 
   // 卡上的分支要求转人工时，模型给的回复作安抚句
-  const verdict: HandoffReason | null = card?.action === "handoff" ? "card" : handoffVerdict(parsed, rc.confidenceThreshold);
+  const verdict: HandoffReason | null = card?.action === "handoff" ? "card" : (handoffVerdict(parsed, rc.confidenceThreshold) ?? (mixed ? "model_error" : null));
   if (verdict) {
     await releaseDraft(conv.merchantId);
-    return handoff(now, verdict, mode, (parsed.handoff || verdict === "card") && parsed.reply ? parsed.reply : undefined, { ...retrievalEvent(retrieval, parsed.insufficient), ...cardEvt });
+    return handoff(now, verdict, mode, (parsed.handoff || verdict === "card") && parsed.reply && !mixed ? parsed.reply : undefined, { ...retrievalEvent(retrieval, parsed.insufficient), ...cardEvt, ...(mixed ? { mixed_language: true } : {}) });
   }
 
   const [draft] = await db()
@@ -272,6 +276,27 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
     // 按 assist 转人工以免再发一句安抚；审计里的模式仍记 auto
     await handoff(now, "card", "assist", undefined, { ...cardEvt, mode: "auto" });
   }
+}
+
+/** 回复夹了别的语言就让模型重写一次（§12.8「回复语言」）；重写出错或仍然夹杂时 mixed 为 true，由调用方转人工 */
+async function singleLanguage(reply: string, lang: ReplyLang, quoted: string[]): Promise<{ reply: string; mixed: boolean }> {
+  const foreign = foreignText(reply, lang, quoted);
+  if (!foreign.length) return { reply, mixed: false };
+  try {
+    const res = await chat(
+      "translate",
+      [
+        { role: "system", content: REWRITE_REPLY_PROMPT },
+        { role: "user", content: JSON.stringify({ reply_language: replyLanguageName(lang), foreign, reply }) },
+      ],
+      { json: true },
+    );
+    const fixed = String(parseJson(res.content).reply ?? "").trim();
+    if (fixed && !foreignText(fixed, lang, quoted).length) return { reply: fixed, mixed: false };
+  } catch (e) {
+    if (!(e instanceof AiError)) throw e;
+  }
+  return { reply, mixed: true };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

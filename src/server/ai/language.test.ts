@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLanguage, replyLang, replyLanguageName } from "./language";
+import { detectLanguage, foreignText, replyLang, replyLanguageName } from "./language";
 
 describe("回复语言判定（§12.8）", () => {
   it("按书写判泰语、中文、越南语", () => {
@@ -32,5 +32,13 @@ describe("回复语言判定（§12.8）", () => {
     expect(replyLang(["12345"], "PH")).toBe("en");
     expect(replyLang(["12345"], "BR")).toBe("en");
     expect(replyLanguageName(replyLang(["保修多久"], null))).toBe("Simplified Chinese");
+  });
+
+  it("回复里夹的别种文字：中日韩、俄、阿拉伯文算，拉丁字母、数字、表情、希腊字母不算，原文引用的不算", () => {
+    expect(foreignText("กล้องรุ่นนี้適合ใช้กับ Windows ค่ะ 私たち", "th")).toEqual(["適合", "私たち"]);
+    expect(foreignText("Dạ shop gửi 배송 cho mình ạ", "vi")).toEqual(["배송"]);
+    expect(foreignText("您可以用 USB-C 连接 สาย", "zh")).toEqual(["สาย"]);
+    expect(foreignText("สั่งซื้อ OBSBOT Tail 2 วันที่ 2026-12-24 เวลา 10:00 น. 😊 Sony α7 5µm", "th")).toEqual([]);
+    expect(foreignText("คำสั่งซื้อ 标准套装 1 ชิ้น", "th", ["Tail 2 (标准套装) × 1"])).toEqual([]);
   });
 });

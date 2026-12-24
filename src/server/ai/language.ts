@@ -54,3 +54,15 @@ export function replyLang(buyerTexts: string[], market: string | null): ReplyLan
 /** 给模型的回复语言名 */
 export const replyLanguageName = (lang: ReplyLang): string => LANG_NAME[lang];
 
+
+/** 除拉丁字母外，各回复语言自己的文字；希腊字母常在型号里（Sony α7），不算夹杂 */
+const OWN_SCRIPT: Partial<Record<ReplyLang, string>> = { th: "\\p{Script=Thai}", zh: "\\p{Script=Han}" };
+
+/**
+ * 回复里夹杂的别种文字（如泰语回复里的「適合」），一段连着的算一处；quoted 里原样出现过的不算（订单商品名、商品标题）。
+ * 按文字系统判，拉丁字母的语言之间（英语夹在马来语里）看不出来
+ */
+export function foreignText(reply: string, lang: ReplyLang, quoted: string[] = []): string[] {
+  const runs = reply.match(new RegExp(`(?:(?![\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Common}\\p{Script=Inherited}${OWN_SCRIPT[lang] ?? ""}])\\p{L})+`, "gu")) ?? [];
+  return [...new Set(runs)].filter((r) => !quoted.some((q) => q.includes(r)));
+}

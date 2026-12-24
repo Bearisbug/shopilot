@@ -6,6 +6,8 @@ export type PlatformKey = z.infer<typeof zPlatform>;
 
 export const MARKETS = ["MY", "TH", "VN", "PH", "SG", "ID", "TW", "BR", "OTHER"] as const;
 export type Market = (typeof MARKETS)[number];
+/** 站点当地时区：给买家看的时间按它算；表外站点用商户时区 */
+export const MARKET_TIMEZONE: Partial<Record<string, string>> = { MY: "Asia/Kuala_Lumpur", TH: "Asia/Bangkok", VN: "Asia/Ho_Chi_Minh", PH: "Asia/Manila", SG: "Asia/Singapore", ID: "Asia/Jakarta", TW: "Asia/Taipei", BR: "America/Sao_Paulo" };
 /** TikTok 授权页可选的站点（shop_region） */
 export const TIKTOK_REGIONS = ["MY", "TH", "VN", "PH", "SG", "ID"] as const;
 
