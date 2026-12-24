@@ -125,7 +125,7 @@ uniform sampler2D uField;
 uniform vec2 uSize, uLight, uCenter, uAlong;
 uniform vec4 uShadow; // 长度、弥散、不透明度、渐淡
 uniform vec3 uTone;   // 光带、光带之外、背光面再暗多少
-uniform float uBevel, uEdge, uSoft, uSpan, uWrap, uSpread, uTime;
+uniform float uBevel, uEdge, uSoft, uSpan, uWrap, uSpread, uDark, uTime;
 out vec4 color;
 
 vec3 field(vec2 p) { return texture(uField, p / uSize).xyz; }
@@ -140,9 +140,11 @@ void main() {
   float flatness = smoothstep(uBevel * 0.6, uBevel, d);
   vec2 tilt = -f.yz * (1.0 - flatness);
 
-  // 光带：朝着流动方向的面后亮，背着的先亮；平的地方改成按位置横着扫过去。慢一拍的第二个波让每次亮的长短不一样
+  // 光带：朝着流动方向的面后亮，背着的先亮；平的地方改成按位置横着扫过去。慢一拍的第二个波让每次暗的宽窄不一样
   float at = uTime * 6.28318 - uWrap * dot(tilt, uAlong) - 6.28318 * uSpread * flatness * dot(p - uCenter, uAlong) / uSpan;
-  float band = smoothstep(-uSoft, uSoft, sin(at) + 0.45 * sin(at * 0.38 + 1.0));
+  float dark = 3.14159 * clamp(uDark * (1.0 - 0.3 * sin(at * 0.38 + 1.0)), 0.0, 1.0);
+  float soft = max(uSoft * sin(dark), 0.001);
+  float band = smoothstep(-soft, soft, sin(at) + cos(dark));
   float tone = mix(uTone.y, uTone.x, band);
 
   // 背光的面再暗一档，边上收一条细暗边
@@ -150,18 +152,18 @@ void main() {
   tone *= mix(0.66, 1.0, smoothstep(0.0, uEdge, d));
 
   // 投影：往光的方向找，碰得到形状就在影子里；越远越淡、边缘越散
-  float face = cover(d), dark = 0.0;
+  float face = cover(d), fall = 0.0;
   if (face < 1.0 && uShadow.z > 0.0) {
     for (int i = 0; i <= 24; i++) {
       float s = float(i) / 24.0;
       float blur = max(uShadow.y * s, 0.5);
-      dark = max(dark, smoothstep(-blur, blur * 0.6, field(p + uLight * uShadow.x * s).x) * (1.0 - uShadow.w * s));
+      fall = max(fall, smoothstep(-blur, blur * 0.6, field(p + uLight * uShadow.x * s).x) * (1.0 - uShadow.w * s));
     }
   }
-  color = vec4(vec3(clamp(tone, 0.0, 1.0)) * face, face + dark * uShadow.z * (1.0 - face));
+  color = vec4(vec3(clamp(tone, 0.0, 1.0)) * face, face + fall * uShadow.z * (1.0 - face));
 }`;
 
-const stage = createStage(FRAGMENT, ["uSize", "uLight", "uCenter", "uAlong", "uShadow", "uTone", "uBevel", "uEdge", "uSoft", "uSpan", "uWrap", "uSpread", "uTime"] as const);
+const stage = createStage(FRAGMENT, ["uSize", "uLight", "uCenter", "uAlong", "uShadow", "uTone", "uBevel", "uEdge", "uSoft", "uSpan", "uWrap", "uSpread", "uDark", "uTime"] as const);
 
 const textures = new WeakMap<MetalShape, { key: string; gl: WebGL2RenderingContext; texture: WebGLTexture }>();
 
@@ -213,6 +215,7 @@ export function drawMetal(target: CanvasRenderingContext2D, shape: MetalShape, o
   gl.uniform1f(at.uSpan, Math.abs(along[0]) * box.width + Math.abs(along[1]) * box.height);
   gl.uniform1f(at.uWrap, o.wrap);
   gl.uniform1f(at.uSpread, o.spread);
+  gl.uniform1f(at.uDark, o.dark);
   // 时间太大会丢精度，50 轮正好回到原样（两个波都走完整数圈），绕回来看不出接缝
   gl.uniform1f(at.uTime, seconds === undefined || o.period <= 0 ? 0.05 : (seconds / o.period) % 50);
   present(s, target);

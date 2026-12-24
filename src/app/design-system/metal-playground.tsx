@@ -24,6 +24,7 @@ const GROUPS: [string, Control[]][] = [
       { key: "angle", label: "光的方向", hint: "0 是正上方，顺时针，投影落在对面", min: -180, max: 180, step: 1 },
       { key: "bright", label: "亮部", hint: "光带扫到的地方有多亮", min: 0.3, max: 1, step: 0.01 },
       { key: "base", label: "中间调", hint: "光带之外有多亮", min: 0, max: 1, step: 0.01 },
+      { key: "dark", label: "暗部宽度", hint: "黑色占多宽，0 是全亮，1 是全暗", min: 0, max: 1, step: 0.01 },
       { key: "shade", label: "暗面", hint: "背光的面再暗多少", min: 0, max: 0.6, step: 0.01 },
       { key: "soft", label: "光带柔度", hint: "亮灰交界有多软", min: 0, max: 1.2, step: 0.01 },
     ],
