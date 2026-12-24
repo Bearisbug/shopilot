@@ -44,7 +44,9 @@ const GROUPS: [string, Control[]][] = [
       { key: "direction", label: "流动方向", hint: "0 往上，90 往右，180 往下，-90 往左", min: -180, max: 180, step: 1 },
       { key: "period", label: "周期", hint: "光带几秒走一轮，0 是静止", min: 0, max: 12, step: 0.05 },
       { key: "wrap", label: "环绕", hint: "光带绕着弧面错开多少，越大明暗越交错", min: 0, max: 8, step: 0.1 },
-      { key: "spread", label: "平面光带", hint: "平的大面上同时看得到几条光带", min: 0, max: 3, step: 0.05 },
+      { key: "spread", label: "光带数量", hint: "同时看得到几条主光带", min: 0, max: 5, step: 0.05 },
+      { key: "detail", label: "层次", hint: "主光带之间叠多少细暗线和银灰过渡", min: 0, max: 1, step: 0.01 },
+      { key: "bend", label: "弯曲", hint: "光带顺着轮廓弯多少，0 是笔直的", min: 0, max: 1.5, step: 0.01 },
     ],
   ],
 ];
