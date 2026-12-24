@@ -16,6 +16,12 @@ describe("重复内容的差异（REQ-KB-021）", () => {
     expect(pairFacts("qa", side(["Tiny 2 怎么开机"], "长按", ["OBSBOT Tiny 2"]), side(["Tiny2 如何开机"], "长按")).models).toBeNull();
   });
 
+  it("两边让按的键没有一个相同才算不一样", () => {
+    expect(pairFacts("qa", side(["看电量"], "按一次电池按键即可查看电量"), side(["看电量"], "按电源键检测电量")).buttons).toEqual([["电池键"], ["电源键"]]);
+    expect(pairFacts("qa", side(["看电量"], "长按「电源键」3 秒"), side(["看电量"], "按电源键检测电量")).buttons).toBeNull();
+    expect(pairFacts("qa", side(["看电量"], "看指示灯"), side(["看电量"], "按电源键检测电量")).buttons).toBeNull();
+  });
+
   it("中文数字和阿拉伯数字当成同一个；完全不同的回复标 far", () => {
     expect(pairFacts("qa", side(["保修"], "保修两年"), side(["质保"], "保修 2 年")).numbers).toEqual([[], []]);
     expect(pairFacts("qa", side(["发货"], "今天下单明天寄出"), side(["颜色"], "只有黑色与白色")).far).toBe(true);

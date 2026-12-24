@@ -18,14 +18,17 @@ export class AiError extends Error {
 export type AiUsage = { inputTokens: number; cacheHitTokens: number; outputTokens: number };
 export type AiResult = { content: string; model: string; latencyMs: number; usage?: AiUsage | null };
 
-const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, voc_say: 15_000, assistant: 45_000, kb_pair: 30_000, kb_variant: 45_000 };
+const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, voc_say: 15_000, assistant: 45_000, kb_pair: 60_000, kb_variant: 45_000 };
+
+/** 替身返回的模型名 */
+export const STUB_MODEL = "stub";
 
 /** 看得懂图片的模型（DeepSeek 官方文档 2026-12-21 核对：只有 deepseek-flash 收图片）；替身当作看得懂 */
 const VISION_MODELS = new Set(["deepseek-flash"]);
 export const modelSeesImages = () => env().AI_MODE === "stub" || VISION_MODELS.has(env().DEEPSEEK_MODEL);
 
-/** images：随最后一条用户消息一起交给模型看的图片（data URL 或 http 地址）；调用方先用 modelSeesImages 确认模型收图片 */
-export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string; images?: string[] } = {}): Promise<AiResult> {
+/** think：先思考再答（低强度），思考也占 maxTokens；不急着要结果的后台判断才用。images：随最后一条用户消息一起交给模型看的图片（data URL 或 http 地址）；调用方先用 modelSeesImages 确认模型收图片 */
+export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string; images?: string[]; think?: boolean } = {}): Promise<AiResult> {
   const e = env();
   const started = Date.now();
   if (e.AI_MODE === "stub") return stubChat(kind, messages, opts.stubHint, started, opts.images?.length ?? 0);
@@ -38,7 +41,7 @@ export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?:
       : messages,
     stream: false,
     max_tokens: opts.maxTokens ?? 1200,
-    thinking: { type: "disabled" },
+    ...(opts.think ? { thinking: { type: "enabled" }, reasoning_effort: "low" } : { thinking: { type: "disabled" } }),
     ...(opts.json ? { response_format: { type: "json_object" } } : {}),
   };
   const attempt = async () => {
@@ -443,7 +446,7 @@ async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | un
       .values({ id: 1, lastRequest, next: "normal" })
       .onConflictDoUpdate({ target: schema.devAiStub.id, set: { lastRequest, ...(consume ? { next: "normal" } : {}), updatedAt: new Date() } });
   }
-  const done = (content: string) => ({ content, model: "stub", latencyMs: Date.now() - started });
+  const done = (content: string) => ({ content, model: STUB_MODEL, latencyMs: Date.now() - started });
   // 改写一律返回买家原话，不受 next 影响，也不记入 lastRequest（API-MOCK-008）
   if (kind === "rewrite") return done(JSON.stringify({ query: hint ?? "" }));
   if (kind === "translate") return done(`[译文] ${hint ?? ""}`.trim());

@@ -423,7 +423,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库检查（需要数据库）
       await ch.forkCard(my, card, { version: 1, markets: ["MY"] });
       expect((await dup.scanMerchant(shared.merchant.id)).candidates).toBe(0);
       const { parseAdvice, ruleAdvice } = await import("./dup-advice");
-      const facts = { models: [["Tiny 2"], ["Tail 2"]] as [string[], string[]], numbers: [[], []] as [string[], string[]], far: false };
+      const facts = { models: [["Tiny 2"], ["Tail 2"]] as [string[], string[]], numbers: [[], []] as [string[], string[]], buttons: null, far: false };
       expect(parseAdvice('{"do":"merge","keep":"a","why":"一样"}', facts, "a")).toMatchObject({ do: "check" });
       const s = { questions: [], name: "", answer: "", conditions: [], steps: [], products: [], stage: "any", markets: ["ALL"], hits: 0 };
       expect(ruleAdvice(s, s, facts).do).toBe("distinct");

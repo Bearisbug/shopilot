@@ -69,11 +69,14 @@ export function diffText(a: string, b: string): [Bit[], Bit[]] {
   return [bits(x, sameX, y), bits(y, sameY, x)];
 }
 
-/** models：两边写的型号，不一样时才有；numbers：只有一边有的数字；far：回复重合不到四成 */
-export type PairFacts = { models: [string[], string[]] | null; numbers: [string[], string[]]; far: boolean };
+/** models：两边写的型号，不一样时才有；numbers：只有一边有的数字；buttons：两边让按的键，都写了又没有一个相同时才有；far：回复重合不到四成 */
+export type PairFacts = { models: [string[], string[]] | null; numbers: [string[], string[]]; buttons: [string[], string[]] | null; far: boolean };
 type Facing = { kind: "qa" | "card"; questions: string[]; name: string; answer: string; conditions: string[]; products: string[] };
 
 const numbersOnly = (bits: Bit[]) => [...new Set(bits.filter((b) => b.mark === "key" && modelsIn(b.text).length === 0).map((b) => b.text.trim()))];
+
+/** 正文里让买家按的键：「长按电源键」「按一次电池按键」→ 电源键、电池键 */
+const buttonsIn = (s: string) => [...new Set([...s.matchAll(/(?:按下|按住|按|双击)(?:一次|一下|两次|两下)?[「“\s]*([^\s，。、；：「」“”按键钮]{1,6})(?:按键|按钮|键)/g)].map((m) => `${m[1]}键`))];
 
 export function pairFacts(kind: "qa" | "card", a: Omit<Facing, "kind">, b: Omit<Facing, "kind">): PairFacts {
   const head = (x: Omit<Facing, "kind">) => (kind === "qa" ? x.questions.join(" ") : x.name);
@@ -85,11 +88,13 @@ export function pairFacts(kind: "qa" | "card", a: Omit<Facing, "kind">, b: Omit<
   };
   const [ma, mb] = [models(a), models(b)];
   const [da, db] = diffText(kind === "qa" ? a.answer : a.name, kind === "qa" ? b.answer : b.name);
+  const [ba, bb] = [buttonsIn(a.answer), buttonsIn(b.answer)];
   const len = (bits: Bit[], all: boolean) => bits.reduce((n, x) => n + (all || x.mark === "same" ? x.text.length : 0), 0);
   const total = len(da, true) + len(db, true);
   return {
     models: ma.length && mb.length && ma.join() !== mb.join() ? [ma.map(modelLabel), mb.map(modelLabel)] : null,
     numbers: [numbersOnly(da), numbersOnly(db)],
+    buttons: ba.length && bb.length && !ba.some((x) => bb.includes(x)) ? [ba, bb] : null,
     far: kind === "qa" && total > 0 && (len(da, false) + len(db, false)) / total < 0.4,
   };
 }
