@@ -120,8 +120,9 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   const tz = merchant?.timezone ?? "Asia/Kuala_Lumpur";
   const local = (d: Date | string) => inTzText(new Date(d), tz, "yyyy-MM-dd HH:mm");
   const facts = await orderFacts(conv, local);
-  // 上一条我方回复之后买家发的消息（新的在前）：其中的商品卡、订单卡补成文字说明，图片一起交给模型看
-  const lastOut = history.findIndex((m) => m.direction === "out");
+  // 上一条我方回复之后买家发的消息（新的在前）：其中的商品卡、订单卡补成文字说明，图片一起交给模型看。
+  // 平台机器人不算我方回复：TikTok 买家发图或卡片后，机器人会先回一句「已收到图片」
+  const lastOut = history.findIndex((m) => m.direction === "out" && m.senderRole !== "platform_bot");
   const pending = reads ? (lastOut < 0 ? history : history.slice(0, lastOut)).filter((m) => m.senderRole === "buyer" && m.id !== trigger.id) : [];
   const notes = new Map<string, string>(triggerCard ? [[trigger.id, triggerCard]] : []);
   for (const m of pending.filter((x) => x.type === "product_card" || x.type === "order_card").slice(0, 3)) {

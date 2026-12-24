@@ -25,7 +25,7 @@ export async function shopReadsNonText(shopId: string): Promise<boolean> {
 }
 
 /**
- * 买家最后一条是表情时该回哪条：本段里上一条我方回复之后、最近一条不是表情的买家消息。
+ * 买家最后一条是表情时该回哪条：本段里上一条我方回复（平台机器人不算）之后、最近一条不是表情的买家消息。
  * 没有（买家只发了表情，或之前的都回过了）返回 null，等买家下一句
  */
 export async function messageBeforeSticker(conv: Pick<ConversationRow, "id" | "currentSegmentId">): Promise<MessageRow | null> {
@@ -37,6 +37,7 @@ export async function messageBeforeSticker(conv: Pick<ConversationRow, "id" | "c
     .orderBy(desc(schema.message.sentAt), desc(schema.message.createdAt))
     .limit(20);
   for (const m of recent) {
+    if (m.senderRole === "platform_bot") continue;
     if (m.direction === "out") return null;
     if (m.senderRole === "buyer" && m.type !== "sticker") return m;
   }

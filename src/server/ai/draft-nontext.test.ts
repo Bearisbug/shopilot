@@ -130,7 +130,7 @@ describe.skipIf(!process.env.DATABASE_URL)("AI 读图片和卡片（需要数据
   }
 
   /** 一条消息，secondsAgo 秒前到达；from 缺省是买家 */
-  async function message(conv: Conv, secondsAgo: number, m: { type: Msg["type"]; text?: string; payload?: Record<string, unknown>; from?: "buyer" | "ai" }): Promise<Msg> {
+  async function message(conv: Conv, secondsAgo: number, m: { type: Msg["type"]; text?: string; payload?: Record<string, unknown>; from?: "buyer" | "ai" | "platform_bot" }): Promise<Msg> {
     const at = new Date(Date.now() - secondsAgo * 1000);
     const from = m.from ?? "buyer";
     const [row] = await db()
@@ -284,6 +284,25 @@ describe.skipIf(!process.env.DATABASE_URL)("AI 读图片和卡片（需要数据
     expect(await drafts(gone)).toHaveLength(1);
     expect(lastCall().images).toEqual([]);
     expect(await convOf(gone)).toMatchObject({ handlingState: "bot" });
+  });
+
+  it("图片、商品卡之后平台机器人先回了一句，买家再补文字：图片和卡片说明照样交给模型；补表情时按图片出稿", async () => {
+    const conv = await conversation();
+    await productCard(conv, 45);
+    await message(conv, 40, { type: "image", payload: { url: IMAGE_OK } });
+    await message(conv, 39, { type: "text", text: "I received your image. Please describe your question.", from: "platform_bot" });
+    const text = await message(conv, 10, { type: "text", text: "Pasang kamera jadi macam ni, macam mana?" });
+    await generateDraft({ conversationId: conv.id, mode: "assist" });
+    expect((await drafts(conv))[0]).toMatchObject({ status: "generated", triggerMessageId: text.id });
+    expect(lastCall().images).toHaveLength(1);
+    expect(lastPayload().conversation.find((m) => m.type === "product_card")?.text).toContain("OBSBOT Tiny 2 4K Webcam");
+
+    const sticker = await conversation();
+    const image = await message(sticker, after + 30, { type: "image", payload: { url: IMAGE_OK } });
+    await message(sticker, after + 29, { type: "text", text: "I received your image.", from: "platform_bot" });
+    await message(sticker, after, { type: "sticker" });
+    await generateDraft({ conversationId: sticker.id, mode: "assist" });
+    expect((await drafts(sticker))[0]).toMatchObject({ triggerMessageId: image.id });
   });
 
   it("图片自带文字：不等 90 秒，停手 6 秒就带图出稿", async () => {
