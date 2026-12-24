@@ -15,7 +15,10 @@
 
 :where(.state-layer) { position: relative; isolation: isolate; }
 .state-layer::after {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  /* 和元素外框完全重合：绝对定位以描边内侧为准，只写 inset: 0 会少一圈描边（透明描边也算），圆角也对不上，四周露出底色。
+     所以带上同样粗细的透明描边、居中放大；圆角和连续曲率一起继承 */
+  content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%; z-index: -1;
+  box-sizing: content-box; width: 100%; height: 100%; border: inherit; border-color: transparent; border-radius: inherit; corner-shape: inherit;
   background: currentColor; opacity: 0; pointer-events: none;
   transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
 }
