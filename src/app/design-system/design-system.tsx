@@ -65,7 +65,7 @@ const COLORS = [
   ["--ui-dock", "黑底", "底部导航，明暗都是纯黑"],
   ["--ui-on-dock", "黑底上的字", "底栏"],
   ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口"],
-  ["--ui-menu", "菜单底", "下拉菜单、图表提示框；浅色页是黑，暗色页是浅灰"],
+  ["--ui-menu", "菜单底", "下拉菜单、图表提示框；浅色页是黑，暗色页是白"],
   ["--ui-on-menu", "菜单文字", "菜单、图表提示框"],
   ["--ui-menu-raised", "菜单高亮", "指到的选项、分隔线"],
   ["--ui-menu-line", "菜单内线", "下拉菜单外圈里面的 1px 灰线"],
@@ -492,7 +492,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
       </Section>
 
       <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32。操作菜单最窄 122，再长按内容撑开；下拉选择按最长的选项定宽，不短于它的按钮，每项右边都留出勾的位置。鼠标打开时，菜单像水珠一样从按钮里流出来，拉断后停稳，不再浮动；键盘打开直接出现。">
-        <Row title="外框" use="颜色和页面明暗相反：浅色页黑底，暗色页浅底。外圈和底同色，里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
+        <Row title="外框" use="颜色和页面明暗相反：浅色页黑底，暗色页白底。外圈和底同色，里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
           <Sample label="第二项是鼠标指到时的样子">
             <div aria-hidden="true" className={MENU_PANEL}>
               {ORDER_ACTIONS.map((label, i) => (

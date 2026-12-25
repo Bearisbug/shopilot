@@ -67,7 +67,7 @@
   --ui-dashboard: #007a55; /* 看板，emerald-700 */
   --ui-dashboard-line: #339577;
   --ui-dashboard-text: var(--ui-dashboard);
-  /* 菜单和图表提示框：和页面明暗相反，浅色页是黑底白字，暗色页是浅底黑字。边线两层，外圈和底同色，里面一圈 --ui-menu-line */
+  /* 菜单和图表提示框：和页面明暗相反，浅色页是黑底白字，暗色页是白底黑字。边线两层，外圈和底同色，里面一圈 --ui-menu-line */
   --ui-menu: #000000;
   --ui-on-menu: #ffffff;
   --ui-on-menu-muted: #9f9fa9; /* zinc-400：菜单里的次要文字 */
@@ -136,12 +136,11 @@
   --ui-wb-text: #5ea2ff;
   --ui-tickets-text: #ff8f45;
   --ui-dashboard-text: #00c98d;
-  --ui-menu: #e6e8ec;
-  --ui-on-menu: #0a0a0a;
+  --ui-menu: #ffffff;
+  --ui-on-menu: #000000;
   --ui-on-menu-muted: #5f6166;
-  --ui-menu-raised: #d2d5db;
-  --ui-menu-line: #c6c9d0;
-  --ui-menu-danger: #c10007;
+  --ui-menu-raised: #f2f2f2;
+  --ui-menu-line: #f2f2f2;
   --ui-scrim: rgb(0 0 0 / 0.3);
 
   /* 深底上淡投影看不见，加重 */

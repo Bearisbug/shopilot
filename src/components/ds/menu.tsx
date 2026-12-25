@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Ms, type MsName } from "./icons";
 import { LiquidEntry } from "./liquid-menu";
 
-/* 下拉菜单标准样式：和页面明暗相反，浅色页黑底、暗色页浅底，外框圆角 14 = 选项圆角 10 + 留白 4；边线分两层，外圈和底同色，里面一圈灰。操作菜单（Menu）和下拉选择（SelectMenu）共用。
+/* 下拉菜单标准样式：和页面明暗相反，浅色页黑底、暗色页白底，外框圆角 14 = 选项圆角 10 + 留白 4；边线分两层，外圈和底同色，里面一圈灰。操作菜单（Menu）和下拉选择（SelectMenu）共用。
    面板挂在 body 上，出了 .ds，所以自带 ds-layer 取值；打开时从按钮里流出来（liquid-menu.tsx），这期间底由画布画；收起来自 ui/ 里的浮层 */
 export const MENU_PANEL =
   "ds-layer ui-crdc min-w-30.5 rounded-[14px] border border-(--ui-menu) bg-(--ui-menu) p-[3px] text-(--ui-on-menu) shadow-float inset-ring inset-ring-(--ui-menu-line) data-liquid:border-transparent data-liquid:bg-transparent data-liquid:shadow-none data-liquid:inset-ring-0";
