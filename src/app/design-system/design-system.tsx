@@ -736,7 +736,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </div>
           </Sample>
         </Row>
-        <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，背后是一片页面底色的模糊椭圆，每张可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
+        <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，背后是一片页面底色的模糊椭圆，点一张用看图窗口打开，右上角可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
           <Sample className="pt-36 pl-20">
             <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} />
           </Sample>

@@ -5,6 +5,7 @@ import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButt
 import { Bubble, DayLabel, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
+import { ImageViewer } from "@/components/ds/image-viewer";
 import { Media } from "@/components/ds/media";
 import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
@@ -117,7 +118,7 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   );
 }
 
-function MessageBody({ m }: { m: Sided }) {
+function MessageBody({ m, onOpenImage }: { m: Sided; onOpenImage: (id: string) => void }) {
   switch (m.kind) {
     case "product":
       return <ProductCard image={m.image} title={m.title} price={m.price} />;
@@ -127,9 +128,9 @@ function MessageBody({ m }: { m: Sided }) {
       return <TextBubble m={m} />;
     case "image":
       return (
-        <span className="block size-25 overflow-hidden rounded-xl">
+        <button type="button" onClick={() => onOpenImage(m.id)} className="state-layer focus-ring relative size-25 cursor-pointer overflow-hidden rounded-xl">
           <Media src={m.src} alt={m.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} />
-        </span>
+        </button>
       );
     case "video":
       return (
@@ -194,6 +195,9 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
   const blocked = blockedReason(conv);
   const order = conv.profile.order;
   const count = conv.messages.length;
+  const photos = conv.messages.filter((m) => m.kind === "image");
+  const [openImage, setOpenImage] = useState<string | null>(null);
+  const photo = photos.findIndex((m) => m.id === openImage);
   // 和聊天软件一样，打开时和来了新消息都停在最新一条
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -272,7 +276,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                   <MessageGroup key={b.id} from={b.from} avatar={<SenderAvatar group={b} conv={conv} />}>
                     {b.items.map((m, i) => (
                       <Fragment key={m.id}>
-                        <MessageBody m={m} />
+                        <MessageBody m={m} onOpenImage={setOpenImage} />
                         <Meta conv={conv.id} m={m} last={i === b.items.length - 1} />
                       </Fragment>
                     ))}
@@ -285,6 +289,8 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
           ))}
         </div>
       </div>
+
+      <ImageViewer title="会话图片" module="wb" images={photos.map((m) => m.src)} index={photo < 0 ? null : photo} onIndexChange={(i) => setOpenImage(photos[i].id)} onClose={() => setOpenImage(null)} />
 
       {blocked ? (
         <div className="shrink-0 border-t p-4">
@@ -310,8 +316,8 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                 </SelectMenu>
               </Select>
               <VDivider />
-              {/* 图片摞高出工具条，所以放在横向滚动区外面 */}
-              <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="mx-2 -mt-13" />
+              {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7 */}
+              <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="ml-1 -mr-1 -mt-17" />
             </div>
             <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
               <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setDraft(conv.id, { images: uploads })} />
