@@ -108,7 +108,7 @@ function TicketDetail({ ticket: t }: { ticket: Ticket }) {
         <label htmlFor="ticket-note" className="t-body block px-6 font-medium">
           内部备注
         </label>
-        <Textarea id="ticket-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="仅 Shopilot 内部工作人员可见，不会发送至买家。" className="t-body mx-6 mt-2 min-h-41 w-[calc(100%-3rem)] resize-none rounded-lg border-0 bg-transparent px-3 py-2.5 shadow-none [--focus-ring-offset:-2px]" />
+        <Textarea id="ticket-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="仅 Shopilot 内部工作人员可见，不会发送至买家。" className="t-body mx-6 mt-1 min-h-41 w-[calc(100%-3rem)] resize-none rounded-none border-0 bg-transparent px-0 py-1.25 shadow-none outline-none! focus-visible:ring-0" />
         <ActionButton tone="outline" size="l" icon="edit_document" onClick={() => {
             if (!note.trim()) return;
             addNote(t, note.trim());
