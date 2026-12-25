@@ -62,10 +62,13 @@ const COLORS = [
   ["--ui-media", "媒体底", "图片和视频封面没加载出来时的底"],
   ["--ui-tag-solid", "深灰标签底", "平台事件的状态标签"],
   ["--ui-shop", "店铺标", "店铺标的蓝底，不随模块变"],
-  ["--ui-dock", "黑底", "底部导航、下拉菜单"],
-  ["--ui-on-dock", "黑底上的字", "底栏、菜单、图表提示框"],
-  ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口，菜单里指到的选项"],
-  ["--ui-menu-line", "菜单内线", "下拉菜单黑边里面的 1px 灰线"],
+  ["--ui-dock", "黑底", "底部导航，明暗都是纯黑"],
+  ["--ui-on-dock", "黑底上的字", "底栏"],
+  ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口"],
+  ["--ui-menu", "菜单底", "下拉菜单、图表提示框；浅色页是黑，暗色页是浅灰"],
+  ["--ui-on-menu", "菜单文字", "菜单、图表提示框"],
+  ["--ui-menu-raised", "菜单高亮", "指到的选项、分隔线"],
+  ["--ui-menu-line", "菜单内线", "下拉菜单外圈里面的 1px 灰线"],
 ] as const;
 
 /** 模块色：组件只写 --primary，外层的 data-module 决定它是哪个模块的颜色 */
@@ -489,7 +492,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
       </Section>
 
       <Section id="menu" title="下拉菜单" intro="点按钮弹出的操作菜单和下拉选择，都用这一种样式。文字 14 中粗，每项高 32。操作菜单最窄 122，再长按内容撑开；下拉选择按最长的选项定宽，不短于它的按钮，每项右边都留出勾的位置。鼠标打开时，菜单像水珠一样从按钮里流出来，拉断后停稳，不再浮动；键盘打开直接出现。">
-        <Row title="外框" use="黑边里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
+        <Row title="外框" use="颜色和页面明暗相反：浅色页黑底，暗色页浅底。外圈和底同色，里面加一圈 1px 灰线；圆角 14 等于选项圆角 10 加四周留白 4" spec={["size", "radius", "border"]}>
           <Sample label="第二项是鼠标指到时的样子">
             <div aria-hidden="true" className={MENU_PANEL}>
               {ORDER_ACTIONS.map((label, i) => (
@@ -541,7 +544,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </div>
           </Sample>
         </Row>
-        <Row title="二级菜单" use="带箭头的选项展开，展开期间那一项保持深灰底。宽 150，在一级右侧隔 1，第一项和触发它的那一项上沿对齐，靠近屏幕边缘时自动挪进来。退出、删除放最后，隔一条线，用红字，图标 18 靠右" spec={["size", "radius"]} pick="[data-entry]">
+        <Row title="二级菜单" use="带箭头的选项展开，展开期间那一项保持高亮底。宽 150，在一级右侧隔 1，第一项和触发它的那一项上沿对齐，靠近屏幕边缘时自动挪进来。退出、删除放最后，隔一条线，用红字，图标 18 靠右" spec={["size", "radius"]} pick="[data-entry]">
           <Sample>
             <div data-entry aria-hidden="true" className={cn(MENU_PANEL, ENTRY_SUBMENU)}>
               <div className={MENU_ITEM}>修改密码</div>
@@ -818,7 +821,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </div>
       </Section>
 
-      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，配色和样式在这里统一：颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），提示框和下拉菜单同一套黑底。下面用的是工单色。">
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，配色和样式在这里统一：颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），提示框和下拉菜单同一套颜色。下面用的是工单色。">
         <div data-module="tickets">
         <Row title="环形图" use="看占比，最多 6 类，从多到少排。数字写在图例里，指到扇区出提示" spec={[]}>
           <Sample className="w-full max-w-lg">

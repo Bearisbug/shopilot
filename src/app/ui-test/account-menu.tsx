@@ -49,7 +49,7 @@ export function AccountMenu({ account }: { account: { name: string; email: strin
             <PersonAvatar name={account.name} className="size-7.5 rounded-md" />
             <span className="grid min-w-0">
               <span className="truncate leading-3.5">{account.name}</span>
-              <span className="truncate text-xs leading-3.5 font-normal text-(--ui-on-dock-muted)">{account.email}</span>
+              <span className="truncate text-xs leading-3.5 font-normal text-(--ui-on-menu-muted)">{account.email}</span>
             </span>
           </MenuSubTrigger>
           <MenuSubContent className={ENTRY_SUBMENU}>

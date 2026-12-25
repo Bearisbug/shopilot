@@ -47,7 +47,7 @@
   --ui-success: #00a63e; /* green-600：金额 */
   --ui-solid: var(--foreground); /* 黑色实底：小胶囊、时间牌、走过的进度节点、选中的筛选；暗色下是亮底黑字 */
   --ui-solid-line: var(--ui-solid); /* 黑描边和连线：描边圆按钮、筛选胶囊、日期胶囊、没到的节点；暗色下压暗，不抢内容 */
-  --ui-dock: #000000; /* 底栏和菜单，亮色暗色都是纯黑，暗色里不另设 */
+  --ui-dock: #000000; /* 底栏，亮色暗色都是纯黑，暗色里不另设 */
   --ui-on-dock: #ffffff; /* 黑底上的字 */
   --ui-dock-raised: #1a1a1a;
   --ui-shop: #155dfc; /* 店铺标，不随模块变 */
@@ -67,10 +67,16 @@
   --ui-dashboard: #007a55; /* 看板，emerald-700 */
   --ui-dashboard-line: #339577;
   --ui-dashboard-text: var(--ui-dashboard);
-  --ui-menu-line: #333333; /* 下拉菜单黑边里面的 1px 灰线 */
+  /* 菜单和图表提示框：和页面明暗相反，浅色页是黑底白字，暗色页是浅底黑字。边线两层，外圈和底同色，里面一圈 --ui-menu-line */
+  --ui-menu: #000000;
+  --ui-on-menu: #ffffff;
+  --ui-on-menu-muted: #9f9fa9; /* zinc-400：菜单里的次要文字 */
+  --ui-menu-raised: #1a1a1a; /* 指到的选项、分隔线 */
+  --ui-menu-line: #333333;
   --ui-on-dock-muted: #9f9fa9; /* zinc-400：黑底上的次要文字 */
   --ui-scrim: rgb(255 255 255 / 0.25); /* 模态窗口背后盖的一层 */
-  --ui-menu-danger: #fb2c36; /* red-500：黑底菜单里的退出、删除 */
+  --ui-menu-danger: #fb2c36; /* red-500：菜单里的退出、删除 */
+  --ui-danger-icon: #fb2c36; /* 页面上的红图标 */
 
   /* 弥散投影 3 档：近的一层收边，远的一层散开 */
   --ui-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08);
@@ -130,7 +136,12 @@
   --ui-wb-text: #5ea2ff;
   --ui-tickets-text: #ff8f45;
   --ui-dashboard-text: #00c98d;
-  --ui-menu-line: #212226;
+  --ui-menu: #e6e8ec;
+  --ui-on-menu: #0a0a0a;
+  --ui-on-menu-muted: #5f6166;
+  --ui-menu-raised: #d2d5db;
+  --ui-menu-line: #c6c9d0;
+  --ui-menu-danger: #c10007;
   --ui-scrim: rgb(0 0 0 / 0.3);
 
   /* 深底上淡投影看不见，加重 */

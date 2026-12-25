@@ -22,8 +22,8 @@ const HOLD = 0.14;
 /** 投影和边线从冒头起渐显，几秒显完；比流动先完成 */
 const SHADE_TIME = 0.32;
 /* 水珠的主体：底色、圆角的曲线、边线、投影都和 menu.tsx 的 MENU_PANEL 一样，停稳换成面板自己时没有接缝。画布的圆角是正圆弧，比它小一点，只用来画粘连 */
-const BODY = "ds-layer ui-crdc bg-(--ui-dock)";
-const SHADE = "absolute inset-0 rounded-[inherit] border border-(--ui-dock) shadow-float inset-ring inset-ring-(--ui-menu-line) [corner-shape:inherit]";
+const BODY = "ds-layer ui-crdc bg-(--ui-menu)";
+const SHADE = "absolute inset-0 rounded-[inherit] border border-(--ui-menu) shadow-float inset-ring inset-ring-(--ui-menu-line) [corner-shape:inherit]";
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));
 
@@ -55,7 +55,7 @@ export function LiquidEntry() {
     if (!ctx) return;
     canvas.className = "ds-layer";
     canvas.ariaHidden = "true";
-    canvas.style.cssText = "position:fixed;z-index:50;pointer-events:none;color:var(--ui-dock)";
+    canvas.style.cssText = "position:fixed;z-index:50;pointer-events:none;color:var(--ui-menu)";
     const drop = document.createElement("div");
     drop.className = BODY;
     drop.ariaHidden = "true";

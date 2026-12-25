@@ -169,7 +169,7 @@ export function SelectTile({ label, options, value, onValueChange, hint, accent 
 /** 大格子按钮：整格可点，图标 46 居中，12 的灰字贴底；danger 是红图标 */
 export function ActionTile({ icon, danger, className, children, ...props }: { icon: MsName; danger?: boolean } & React.ComponentProps<"button">) {
   return (
-    <button type="button" className={cn("state-layer focus-ring relative grid min-h-24 place-items-center [--focus-ring-offset:-3px] disabled:pointer-events-none disabled:[&>svg]:opacity-30", danger && "text-(--ui-menu-danger)", className)} {...props}>
+    <button type="button" className={cn("state-layer focus-ring relative grid min-h-24 place-items-center [--focus-ring-offset:-3px] disabled:pointer-events-none disabled:[&>svg]:opacity-30", danger && "text-(--ui-danger-icon)", className)} {...props}>
       <Ms name={icon} className="size-11.5" />
       <span className="absolute inset-x-1 bottom-1 text-center text-xs text-(--ui-on-dock-muted)">{children}</span>
     </button>
