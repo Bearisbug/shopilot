@@ -45,7 +45,7 @@
   --ui-notice-border: #e5dbb2;
   --ui-success: #00a63e; /* green-600：金额 */
   --ui-solid: var(--foreground); /* 黑色实底和黑描边：小胶囊、时间牌、进度节点、选中的筛选；暗色下比正文暗一档，成片出现不刺眼 */
-  --ui-dock: #000000;
+  --ui-dock: #000000; /* 底栏和菜单，亮色暗色都是纯黑，暗色里不另设 */
   --ui-on-dock: #ffffff; /* 黑底上的字 */
   --ui-dock-raised: #1a1a1a;
   --ui-shop: #155dfc; /* 店铺标，不随模块变 */
@@ -88,7 +88,7 @@
   --ui-pop-scale: 0.85; /* 菜单、提示从 85% 弹出来，看得出弹簧 */
 }
 
-/* 暗色：色相和浅色同一套。整体压低对比：底不用纯黑、字不用纯白，主色和红色都降一点鲜艳度。
+/* 暗色：色相和浅色同一套。整体压低对比：页面底不用纯黑、字不用纯白，主色和红色都降一点鲜艳度。
    底色从低到高是 底栏 → 页面 → 卡片，越往上越亮；主色写成文字和细线时换成 *-text 那档亮的。改浅色值时对着这里一起改 */
 [data-theme="dark"] :is(.ds, .ds-layer) {
   color-scheme: dark;
@@ -115,7 +115,6 @@
   --ui-notice-border: #4b4229;
   --ui-success: #5dbf82;
   --ui-solid: #b8bbc2;
-  --ui-dock: #111214;
   --ui-on-dock: #d6d8dc;
   --ui-menu-danger: #ee5f64;
   --ui-shop: #2c62d9;
