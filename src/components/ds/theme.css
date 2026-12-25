@@ -72,7 +72,7 @@
   --ui-on-menu: #ffffff;
   --ui-on-menu-muted: #9f9fa9; /* zinc-400：菜单里的次要文字 */
   --ui-menu-raised: #1a1a1a; /* 指到的选项、分隔线 */
-  --ui-menu-line: #333333;
+  --ui-menu-line: #5e5e5e;
   --ui-on-dock-muted: #9f9fa9; /* zinc-400：黑底上的次要文字 */
   --ui-scrim: rgb(255 255 255 / 0.25); /* 模态窗口背后盖的一层 */
   --ui-menu-danger: #fb2c36; /* red-500：菜单里的退出、删除 */
