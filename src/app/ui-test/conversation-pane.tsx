@@ -43,7 +43,7 @@ function Meta({ conv, m }: { conv: string; m: Sent }) {
 function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   const buyer = m.from === "buyer";
   return (
-    <Bubble className={cn("wrap-anywhere", buyer ? "w-full" : "max-w-[70%]")}>
+    <Bubble className="w-full max-w-150 wrap-anywhere">
       <p lang={m.lang} className={cn("t-body", m.zh && "text-muted-foreground")}>
         {m.text}
       </p>
@@ -126,9 +126,9 @@ const LOADING = (
         <Bone className="h-3 w-56" />
       </div>
     </div>
-    <Bone className="mt-6 h-28 rounded-lg" />
-    <Bone className="ml-auto h-24 w-[70%] rounded-lg" />
-    <Bone className="h-20 rounded-lg" />
+    <Bone className="mt-6 h-28 max-w-150 rounded-lg" />
+    <Bone className="ml-auto h-24 w-full max-w-150 rounded-lg" />
+    <Bone className="h-20 max-w-150 rounded-lg" />
   </div>
 );
 

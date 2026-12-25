@@ -672,7 +672,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Card>
           </Sample>
         </Row>
-        <Row title="气泡" use="一条消息；买家消息通栏，客服消息最宽 70%" spec={["radius", "pad", "border"]}>
+        <Row title="气泡" use="一条消息；买家和客服一样宽，占满会话区，最宽 600；买家靠左，客服靠右" spec={["radius", "pad", "border"]}>
           <Sample className="w-full max-w-md">
             <Bubble>
               <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
