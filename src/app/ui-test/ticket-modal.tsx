@@ -93,7 +93,7 @@ function TicketDetail({ ticket: t }: { ticket: Ticket }) {
         <ul className="mt-6 grid gap-4">
           {[...(t.conv ? [] : D.timeline(t)), ...(t.log ?? [])].map((e, i) => (
             <li key={i} className="flex items-center gap-2">
-              <span aria-hidden="true" className={cn("size-7.5 shrink-0 rounded-full border border-(--ui-solid)", e.source === "系统" ? "border-dotted" : "bg-(--ui-solid)")} />
+              <span aria-hidden="true" className={cn("size-7.5 shrink-0 rounded-full border", e.source === "系统" ? "border-dotted border-(--ui-solid-line)" : "border-(--ui-solid) bg-(--ui-solid)")} />
               <span className="min-w-0 flex-1 text-xs/4.25">
                 <span className="block">{e.text}</span>
                 <span className="block text-(--ui-on-dock-muted)">{e.detail}</span>

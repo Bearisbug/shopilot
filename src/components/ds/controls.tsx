@@ -79,7 +79,7 @@ export function IconButton({
     <Tooltip>
       {/* 提示只在悬停和键盘聚焦时出：用鼠标关掉菜单后焦点会回到按钮上，这时不该再弹 */}
       <TooltipTrigger asChild onFocus={(e) => !lastInputWasKeyboard() && e.preventDefault()}>
-        <Button variant="ghost" size="icon" aria-label={label} className={cn(ICON_SIZE[variant][size ?? group], variant === "outline" && "rounded-full border-(--ui-solid)", variant === "solid" && "rounded-full bg-primary text-primary-foreground", className)} {...props}>
+        <Button variant="ghost" size="icon" aria-label={label} className={cn(ICON_SIZE[variant][size ?? group], variant === "outline" && "rounded-full border-(--ui-solid-line)", variant === "solid" && "rounded-full bg-primary text-primary-foreground", className)} {...props}>
           <Ms name={icon} />
         </Button>
       </TooltipTrigger>
@@ -124,7 +124,7 @@ const quietReturn = {
 export function FilterSelect({ label, options, value, onValueChange }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger {...quietReturn} aria-label={label} className={cn(TEXT_SIZE.s, "group/filter h-7! rounded-full border-(--ui-solid) bg-transparent px-3 pr-2 font-medium shadow-none data-[state=open]:bg-(--ui-solid) data-[state=open]:text-background [&>svg:last-child]:hidden", value !== "all" && "bg-(--ui-solid) text-background")}>
+      <SelectTrigger {...quietReturn} aria-label={label} className={cn(TEXT_SIZE.s, "group/filter h-7! rounded-full border-(--ui-solid-line) bg-transparent px-3 pr-2 font-medium shadow-none data-[state=open]:bg-(--ui-solid) data-[state=open]:text-background [&>svg:last-child]:hidden", value !== "all" && "bg-(--ui-solid) text-background")}>
         {value === "all" ? <span>{label}</span> : <SelectValue />}
         <Ms name="keyboard_arrow_down" className="text-current transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) group-data-[state=open]/filter:rotate-180 motion-reduce:transition-none" />
       </SelectTrigger>
@@ -187,7 +187,7 @@ export function SearchField({ label, placeholder, onSearch, className }: { label
         onSearch(String(new FormData(e.currentTarget).get("q")).trim());
       }}
     >
-      <span aria-hidden="true" className="h-4 border-l border-(--ui-solid)" />
+      <span aria-hidden="true" className="h-4 border-l border-(--ui-solid-line)" />
       <Input
         name="q"
         enterKeyHint="search"

@@ -27,7 +27,7 @@ function Meta({ conv, m }: { conv: string; m: Sent }) {
       {m.send === "sending" && <span role="status">· 发送中</span>}
       {m.send === "failed" && (
         <>
-          <span role="alert" className="font-medium text-destructive">
+          <span role="alert" className="font-medium text-(--ui-danger-text)">
             · 发送失败
           </span>
           <TextLink size="s" className="-my-1 ml-1 text-xs" onClick={() => retry(conv, m.id)}>
@@ -51,7 +51,7 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
         <>
           <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-(--ui-solid)/20" />
           <p className="flex gap-2 text-sm">
-            <Ms name={buyer ? "emoji_language" : "language"} className="mt-0.5 size-4" />
+            <Ms name={buyer ? "emoji_language" : "language"} className="mt-0.5 size-4 text-(--ui-solid)" />
             <span>
               <Pill className="mr-1.5 align-[1px]">{buyer ? "译 · Shopilot" : "原文"}</Pill>
               {m.zh}

@@ -41,13 +41,13 @@ export function StatusSteps({ steps, current, size = "s", className }: { steps: 
         const active = i === current && i > 0 && i < steps.length - 1;
         return (
           <li key={s} aria-current={i === current ? "step" : undefined} className="flex items-center">
-            {i > 0 && <span aria-hidden="true" className={cn(size === "l" ? "w-10 max-sm:w-4" : "w-4.5", "border-t border-(--ui-solid)", i > current && "border-dotted")} />}
+            {i > 0 && <span aria-hidden="true" className={cn(size === "l" ? "w-10 max-sm:w-4" : "w-4.5", "border-t border-(--ui-solid-line)", i > current && "border-dotted")} />}
             <span
               className={cn(
                 "flex items-center border",
                 size === "l" ? "h-8 rounded-lg px-4.25" : "h-4.75 rounded-md px-1.5",
-                active ? "border-(--ui-primary-line) bg-primary text-primary-foreground" : "border-(--ui-solid)",
-                !active && i <= current && "bg-(--ui-solid) text-background",
+                active ? "border-(--ui-primary-line) bg-primary text-primary-foreground" : "border-(--ui-solid-line)",
+                !active && i <= current && "border-(--ui-solid) bg-(--ui-solid) text-background",
               )}
             >
               {s}
@@ -91,7 +91,7 @@ export function TimeFlap({ date, time, full, className }: { date?: string; time:
         <time className={cn("inline-flex cursor-default items-center text-base leading-none font-semibold tabular-nums", className)}>
           <span className="sr-only">{full}</span>
           <span aria-hidden="true" className="flex items-center gap-0.5">
-            {date && <span className="mr-0.5 flex h-6.25 items-center rounded-full border border-(--ui-solid) px-1.75">{date}</span>}
+            {date && <span className="mr-0.5 flex h-6.25 items-center rounded-full border border-(--ui-solid-line) px-1.75">{date}</span>}
             <span className={flap}>{hour}</span>
             <span className={flap}>{minute}</span>
           </span>

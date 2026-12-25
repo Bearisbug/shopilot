@@ -83,8 +83,8 @@ export function StepTrack({ steps, current }: { steps: readonly string[]; curren
       <div aria-hidden="true" className="flex items-center">
         {steps.map((s, i) => (
           <span key={s} className={cn("flex items-center", i > 0 && "flex-1")}>
-            {i > 0 && <span className={cn("flex-1 border-t-2 border-(--ui-solid)", i > current && "border-dotted")} />}
-            <span className={cn("size-(--dot) shrink-0 rounded-full border-2 border-(--ui-solid)", i <= current ? "bg-(--ui-solid)" : "bg-background")} />
+            {i > 0 && <span className={cn("flex-1 border-t-2 border-(--ui-solid-line)", i > current && "border-dotted")} />}
+            <span className={cn("size-(--dot) shrink-0 rounded-full border-2", i <= current ? "border-(--ui-solid) bg-(--ui-solid)" : "border-(--ui-solid-line) bg-background")} />
           </span>
         ))}
       </div>

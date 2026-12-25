@@ -45,9 +45,11 @@ const COLORS = [
   ["--background", "页面底", "整页底色、空心圆点的填充"],
   ["--card", "卡片", "白卡片、气泡、当前会话行"],
   ["--foreground", "正文", "正文"],
-  ["--ui-solid", "实底与描边", "小胶囊、时间牌、进度节点、描边圆按钮；浅色同正文，暗色压暗一档"],
+  ["--ui-solid", "实底", "小胶囊、时间牌、走过的进度节点、选中的筛选；浅色同正文，暗色是亮底黑字"],
+  ["--ui-solid-line", "实底描边", "描边圆按钮、筛选胶囊、日期胶囊、没到的节点和连线；浅色同实底，暗色压暗"],
   ["--muted-foreground", "次要文字", "平台与店铺、时间、未选页签"],
   ["--destructive", "危险", "取消订单这类不可逆操作"],
+  ["--ui-danger-text", "危险文字", "发送失败；浅色同危险色，暗色提亮"],
   ["--ui-success", "金额", "订单合计"],
   ["--ui-notice", "提示底", "等待提醒、打码说明"],
   ["--ui-notice-border", "提示描边", "提示条的 1px 描边"],
@@ -673,7 +675,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
               <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-(--ui-solid)/20" />
               <p className="flex gap-2 text-sm">
-                <Ms name="emoji_language" className="mt-0.5 size-4" />
+                <Ms name="emoji_language" className="mt-0.5 size-4 text-(--ui-solid)" />
                 <span>
                   <Pill className="mr-1.5 align-[1px]">译 · Shopilot</Pill>
                   不是相机的问题，而是遥控器的问题。
@@ -924,7 +926,7 @@ function RadiusTile({ cls, use }: { cls: string; use: string }) {
   return (
     <li ref={ref} className="flex flex-col gap-2">
       <div data-sample className="contents">
-        <span aria-hidden="true" className={cn("size-16 border-2 border-(--ui-solid) bg-card", cls)} />
+        <span aria-hidden="true" className={cn("size-16 border-2 border-(--ui-solid-line) bg-card", cls)} />
       </div>
       <code className="text-sm">{cls}</code>
       <span className="t-micro text-muted-foreground tabular-nums">{text || "…"}</span>
