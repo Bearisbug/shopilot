@@ -76,6 +76,46 @@ const buy = (id: string, lang: string, text: string, zh: string | undefined, tim
 const say = (id: string, lang: string, text: string, zh: string | undefined, time: string, by?: string): Message => ({ kind: "text", id, from: "agent", lang, text, zh, time, by });
 const day = (id: string, text: string): Message => ({ kind: "day", id, text });
 
+/** 默认会话前两天的往来，33 条：够长，用来看滚动、合组、日期和头像吸顶 */
+const HISTORY: Message[] = [
+  day("hd1", "12 月 14 日"),
+  buy("h1", "ms", "Hai, kamera Meet 2 ni boleh guna dengan Mac tak?", "你好，这款 Meet 2 能在 Mac 上用吗？", "10:02"),
+  buy("h2", "ms", "Saya guna MacBook Air M2.", "我用的是 MacBook Air M2。", "10:02"),
+  buy("h3", "ms", "Nak guna untuk live TikTok juga.", "还想用来做 TikTok 直播。", "10:03"),
+  say("h4", "ms", "Hai! Boleh, sambung terus dengan USB-C, tak perlu pasang driver.", "你好！可以，USB-C 直接接上，不用装驱动。", "10:06", "AI"),
+  say("h5", "ms", "Untuk live TikTok, pilih kamera OBSBOT Meet 2 dalam TikTok LIVE Studio.", "做 TikTok 直播时，在 TikTok LIVE Studio 里选 OBSBOT Meet 2 就行。", "10:06", "AI"),
+  buy("h6", "ms", "Kalau guna di telefon boleh?", "在手机上能用吗？", "10:11"),
+  say("h7", "ms", "Meet 2 direka untuk komputer. Untuk telefon, Android yang menyokong UVC boleh cuba, tetapi kami tidak jamin semua model.", "Meet 2 是给电脑设计的。支持 UVC 的安卓手机可以试，但不保证所有型号都能用。", "10:12", "AI"),
+  buy("h8", "ms", "Ok faham. Remote sekali ke dalam kotak?", "明白了。盒子里带遥控器吗？", "10:15"),
+  say("h9", "ms", "Remote dijual berasingan. Set pakej ada remote dan tripod.", "遥控器单独卖。套装里有遥控器和三脚架。", "10:16", "AI"),
+  { kind: "card", id: "h10", from: "agent", image: IMG.remote, title: "OBSBOT Tiny Smart Remote Controller 2", note: "MYR 199.00", time: "10:16", by: "AI" },
+  buy("h11", "ms", "Ok saya beli set tu. Terima kasih 🙏", "好，我买那个套装。谢谢 🙏", "10:24"),
+  say("h12", "ms", "Terima kasih! Pesanan akan dipos dalam 1 hari bekerja.", "谢谢！订单会在 1 个工作日内寄出。", "10:25", "AI"),
+  day("hd2", "昨天"),
+  buy("h13", "ms", "Hai, barang dah sampai.", "你好，东西到了。", "19:40"),
+  buy("h14", "ms", "Tapi remote macam ada masalah.", "但是遥控器好像有问题。", "19:40"),
+  { kind: "image", id: "h15", from: "buyer", src: product("#22463A", "#A9DCC6"), time: "19:41" },
+  { kind: "image", id: "h16", from: "buyer", src: product("#4A3728", "#F0D9C4"), time: "19:42" },
+  buy("h17", "ms", "Butang tengah tu longgar sikit.", "中间那个按钮有点松。", "19:43"),
+  say("h18", "ms", "Maaf atas kesulitan ini. Boleh beritahu lampu pada remote berwarna apa bila ditekan?", "抱歉给您添麻烦了。按下去的时候，遥控器上的灯是什么颜色？", "19:52", "lsh"),
+  buy("h19", "ms", "Biru, lepas tu padam.", "蓝色，然后就灭了。", "19:55"),
+  say("h20", "ms", "Baik, maksudnya bateri ada kuasa. Cuba pasangkan semula remote dengan kamera.", "好的，说明电池有电。请把遥控器和相机重新配对试试。", "19:58", "lsh"),
+  say("h21", "ms", "Tekan dan tahan butang kuasa 3 saat sampai lampu berkelip.", "长按电源键 3 秒，直到灯闪烁。", "19:58", "lsh"),
+  say("h22", "ms", "Kemudian buka OBSBOT Center, pilih Remote, tekan Pair.", "然后打开 OBSBOT Center，选「遥控器」，点「配对」。", "19:59", "lsh"),
+  buy("h23", "ms", "Ok saya cuba dulu.", "好，我先试试。", "20:01"),
+  buy("h24", "ms", "Dah pair, kamera boleh zoom.", "配对好了，相机能变焦了。", "20:14"),
+  buy("h25", "ms", "Tapi bila tolak ke kanan, kamera terus pusing tak berhenti.", "但是往右推的时候，相机一直转停不下来。", "20:14"),
+  { kind: "video", id: "h26", from: "buyer", poster: product("#1F2A44", "#9DB4E0", 90, 160), duration: "00:18", time: "20:16" },
+  say("h27", "ms", "Terima kasih atas video. Kami akan semak dengan pasukan teknikal.", "谢谢您的视频，我们跟技术同事确认一下。", "20:22", "lsh"),
+  buy("h28", "ms", "Berapa lama ya? Esok saya ada live.", "要多久？我明天有直播。", "20:25"),
+  say("h29", "ms", "Esok sebelum tengah hari kami akan balas. Buat sementara, boleh kawal melalui OBSBOT Center.", "明天中午前回复您。这期间可以先用 OBSBOT Center 控制。", "20:28", "lsh"),
+  buy("h30", "ms", "Ok, tapi susah sikit nak kawal masa live.", "行，就是直播的时候不太好操作。", "20:31"),
+  say("h31", "ms", "Faham. Kalau memang rosak, kami akan tukar yang baru.", "理解。如果确实是坏的，我们给您换新的。", "20:33", "lsh"),
+  buy("h32", "ms", "Baik, saya tunggu.", "好的，我等着。", "20:34"),
+  buy("h33", "ms", "👍", undefined, "20:34"),
+  day("hd3", "今天"),
+];
+
 export const CONVS: Conv[] = [
   // ── 待认领 ──
   {
@@ -90,7 +130,7 @@ export const CONVS: Conv[] = [
     ],
     profile: buyer("1170319001", "shopee", "近 180 天 3 单 · THB 9,420.00", 2, 4, order({ number: "261221QK773XM2", status: "READY_TO_SHIP", total: "THB 6,290.00", item: item(IMG.tiny, "OBSBOT Tiny 2 Lite เว็บแคม 4K PTZ ติดตามด้วย AI", "สีดำ", "THB 6,290.00") })),
   },
-  { id: "c2", buyer: CONVERSATION.buyer, platform: CONVERSATION.platform, market: CONVERSATION.market, shop: CONVERSATION.shop, lang: "ms", state: "queue", reason: "AI 置信度低", waited: 48, time: "21:30", messages: CONVERSATION.messages, profile: BUYER },
+  { id: "c2", buyer: CONVERSATION.buyer, platform: CONVERSATION.platform, market: CONVERSATION.market, shop: CONVERSATION.shop, lang: "ms", state: "queue", reason: "AI 置信度低", waited: 48, time: "21:30", messages: [...HISTORY, ...CONVERSATION.messages], profile: BUYER },
   {
     id: "c3", buyer: "Nguyễn Thị Lan", platform: "tiktok", market: "VN", shop: "OBSBOT-VN", lang: "vi", state: "queue", reason: "非文本消息", waited: 6, time: "10:09",
     messages: [
@@ -118,6 +158,91 @@ export const CONVS: Conv[] = [
       buy("2", "th", "👍👍👍", undefined, "09:54"),
     ],
     profile: buyer("7021436810468230999888777", "tiktok", "近 180 天 128 单 · THB 1,284,560.00", 1, 1286, order({ number: "576486316948490999", status: "UNPAID", total: "THB 157,250.00", placed: "12–25 09:50 下单", shipBy: "付款后 2 天内发货", latest: "Waiting for payment", latestAt: "12–25 09:50", item: item(IMG.tiny, "[จัดส่งในประเทศ] OBSBOT Tiny 2 Lite เว็บแคม 4K PTZ ติดตามด้วย AI สำหรับไลฟ์สด ประชุมออนไลน์ และการเรียนการสอน รับประกัน 1 ปี", "สีดำ, ชุดพร้อมขาตั้งและรีโมต", "THB 6,290.00", 25) })),
+  },
+  {
+    id: "q1", buyer: "Siti Nurhaliza", platform: "tiktok", market: "MY", shop: "OBSBOT-MY", lang: "ms", state: "queue", reason: "买家要求人工", waited: 18, time: "09:57",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "ms", "Hai, saya nak tukar alamat penghantaran.", "你好，我想改收货地址。", "09:55"),
+      buy("2", "ms", "Boleh bercakap dengan staf?", "能和工作人员说吗？", "09:57"),
+    ],
+    profile: buyer("7021436810468230401", "tiktok", "近 180 天 1 单 · MYR 544.00", 2, 1, order({ number: "576486316948490401", status: "AWAITING_SHIPMENT", total: "MYR 544.00", item: item(IMG.meet, PRODUCTS[0].title, "Black", "MYR 544.00") })),
+  },
+  {
+    id: "q2", buyer: "ploy_studio", platform: "shopee", market: "TH", shop: "OBSBOT-TH", lang: "th", state: "queue", reason: "AI 置信度低", waited: 11, time: "10:04",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "th", "กล้องรุ่นนี้ใช้กับ Zoom ได้ไหมคะ", "这款相机能用在 Zoom 上吗？", "10:03"),
+      say("2", "th", "ใช้ได้ค่ะ เลือกกล้อง OBSBOT ในการตั้งค่าวิดีโอของ Zoom ได้เลยค่ะ", "可以，在 Zoom 的视频设置里选 OBSBOT 就行。", "10:03", "AI"),
+      buy("3", "th", "แล้วใช้สองตัวพร้อมกันได้ไหมคะ", "那能同时用两台吗？", "10:04"),
+    ],
+    profile: buyer("1190420002", "shopee", "近 180 天 1 单 · THB 6,290.00", 2, 1, order({ number: "261224QX02MV7", status: "READY_TO_SHIP", total: "THB 6,290.00", item: item(IMG.tiny, PRODUCTS[1].title, "Black", "THB 6,290.00") })),
+  },
+  {
+    id: "q3", buyer: "Lê Hoàng Nam", platform: "tiktok", market: "VN", shop: "OBSBOT-VN", lang: "vi", state: "queue", reason: "命中转人工关键词", waited: 9, time: "10:06",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "vi", "Hàng bị móp hộp, mình muốn trả lại.", "包装盒压坏了，我想退货。", "10:06"),
+    ],
+    profile: buyer("7021436810468230403", "tiktok", "近 180 天 1 单 · VND 3,490,000", 3, 1, order({ number: "576486316948490403", status: "DELIVERED", total: "VND 3,490,000", placed: "12–18 15:20 下单", shipBy: "12–19 已发货", carrier: "J&T Express", tracking: "JT630018830003", latest: "Parcel delivered", latestAt: "12–23 14:36", item: item(IMG.meet, PRODUCTS[0].title, "Black", "VND 3,490,000") })),
+  },
+  {
+    id: "q4", buyer: "kelvin.tan88", platform: "shopee", market: "SG", shop: "OBSBOT-SG", lang: "en", state: "queue", reason: "非文本消息", waited: 8, time: "10:07",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "en", "The mount doesn't fit my monitor.", "支架装不到我的显示器上。", "10:06"),
+      { kind: "image", id: "2", from: "buyer", src: product("#3B2F5C", "#C9B8F2"), time: "10:07" },
+    ],
+    profile: buyer("1190420004", "shopee", "近 180 天 1 单 · SGD 39.00", 3, 1, order({ number: "261224QX04MV7", status: "COMPLETED", total: "SGD 39.00", placed: "12–18 15:20 下单", shipBy: "12–19 已发货", carrier: "J&T Express", tracking: "JT630018830004", latest: "Parcel delivered", latestAt: "12–23 14:36", item: item(IMG.mount, PRODUCTS[4].title, "Black", "SGD 39.00") })),
+  },
+  {
+    id: "q5", buyer: "Nur Aina", platform: "tiktok", market: "MY", shop: "OBSBOT-MY", lang: "ms", state: "queue", reason: "店铺未开 AI", waited: 7, time: "10:08",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "ms", "Ada warna putih tak?", "有白色的吗？", "10:08"),
+    ],
+    profile: buyer("7021436810468230405", "tiktok", "近 180 天没有订单", 1, 0, null),
+  },
+  {
+    id: "q6", buyer: "Nattapong W.", platform: "tiktok", market: "TH", shop: "OBSBOT-TH", lang: "th", state: "queue", reason: "买家要求人工", waited: 6, time: "10:09",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "th", "พัสดุขึ้นว่าจัดส่งสำเร็จ แต่ยังไม่ได้รับของครับ", "包裹显示已签收，但我还没收到。", "10:09"),
+    ],
+    profile: buyer("7021436810468230406", "tiktok", "近 180 天 1 单 · THB 1,875.95", 3, 1, order({ number: "576486316948490406", status: "DELIVERED", total: "THB 1,875.95", placed: "12–18 15:20 下单", shipBy: "12–19 已发货", carrier: "J&T Express", tracking: "JT630018830006", latest: "Parcel delivered", latestAt: "12–23 14:36", item: item(IMG.remote, PRODUCTS[3].title, "Black", "THB 1,875.95") })),
+  },
+  {
+    id: "q7", buyer: "Phạm Gia Bảo", platform: "shopee", market: "VN", shop: "OBSBOT-VN", lang: "vi", state: "queue", reason: "AI 置信度低", waited: 5, time: "10:10",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "vi", "Tail Air có chạy NDI không dây được không shop?", "Tail Air 能用无线 NDI 吗？", "10:10"),
+    ],
+    profile: buyer("1190420007", "shopee", "近 180 天没有订单", 1, 0, null),
+  },
+  {
+    id: "q8", buyer: "Rachel Goh", platform: "tiktok", market: "SG", shop: "OBSBOT-SG", lang: "en", state: "queue", reason: "命中转人工关键词", waited: 4, time: "10:11",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "en", "I was charged twice for the same order.", "同一个订单扣了我两次款。", "10:10"),
+      buy("2", "en", "Please check urgently, thanks.", "请尽快核实，谢谢。", "10:11"),
+    ],
+    profile: buyer("7021436810468230408", "tiktok", "近 180 天 1 单 · SGD 259.00", 2, 1, order({ number: "576486316948490408", status: "AWAITING_SHIPMENT", total: "SGD 259.00", item: item(IMG.tiny, PRODUCTS[1].title, "Black", "SGD 259.00") })),
+  },
+  {
+    id: "q9", buyer: "amir_production", platform: "shopee", market: "MY", shop: "OBSBOT-MY", lang: "ms", state: "queue", reason: "店铺未开 AI", waited: 3, time: "10:12",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "ms", "Boleh keluarkan invois atas nama syarikat?", "能开公司抬头的发票吗？", "10:12"),
+    ],
+    profile: buyer("1190420009", "shopee", "近 180 天 1 单 · MYR 1,598.00", 2, 1, order({ number: "261224QX09MV7", status: "READY_TO_SHIP", total: "MYR 1,598.00", item: item(IMG.tiny, PRODUCTS[1].title, "Black", "MYR 799.00", 2) })),
+  },
+  {
+    id: "q10", buyer: "Kanya Boonmee", platform: "tiktok", market: "TH", shop: "OBSBOT-TH", lang: "th", state: "queue", reason: "AI 置信度低", waited: 1, time: "10:14",
+    messages: [
+      day("d1", "今天"),
+      buy("1", "th", "สวัสดีค่ะ มีโปรโมชั่นปีใหม่ไหมคะ", "你好，有新年促销吗？", "10:14"),
+    ],
+    profile: buyer("7021436810468230410", "tiktok", "近 180 天没有订单", 1, 0, null),
   },
   // ── 我处理中 ──
   {
