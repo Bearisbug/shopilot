@@ -1,28 +1,44 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { animate, domAnimation, LazyMotion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import * as m from "motion/react-m";
+import { useLayoutEffect, useRef, useState } from "react";
+import { getSpring } from "@/lib/ds-config";
 import { cn } from "@/lib/utils";
 import { Media } from "./media";
 import { Modal, ModalContent, ModalLabel } from "./modal";
 import type { ModuleName } from "./nav-bar";
 
-type ViewerProps = { title: string; images: readonly string[]; /** 正在看第几张，从 0 数 */ index: number; onIndexChange: (index: number) => void; onClose: () => void };
+type Props = { title: string; images: readonly string[]; /** 正在看第几张，从 0 数 */ index: number; onIndexChange: (index: number) => void; onClose: () => void };
+/** 往后一张是 1，往前一张是 -1；决定转盘往哪边转 */
+type Turn = 1 | -1;
 
-/** 看图：图片直接浮在模态窗口的模糊背景上，不带面板，完整显示不裁切。左右箭头或方向键换上下张，到头接着从另一头来；底部一排缩略图。点图片以外的地方、右上角的叉、Esc 都能关。index 是 null 时关着 */
-export function ImageViewer({ index, module, ...props }: Omit<ViewerProps, "index"> & { index: number | null; module: ModuleName }) {
+/** 看图：图片直接浮在模态窗口的模糊背景上，不带面板，完整显示不裁切。左右箭头或方向键换上下张，像旋转木马一样横着转过去，到头接着从另一头来；底部一排缩略图。点图片以外的地方、右上角的叉、Esc 都能关。index 是 null 时关着 */
+export function ImageViewer({ index, module, ...props }: Omit<Props, "index"> & { index: number | null; module: ModuleName }) {
+  const [turn, setTurn] = useState<Turn>(1);
+  const count = props.images.length;
+  const step = (by: Turn) => {
+    if (index === null || count < 2) return;
+    setTurn(by);
+    props.onIndexChange((index + by + count) % count);
+  };
+  const jump = (to: number) => {
+    if (index === null || to === index) return;
+    setTurn(to > index ? 1 : -1);
+    props.onIndexChange(to);
+  };
   return (
     <Modal open={index !== null} onOpenChange={(open) => !open && props.onClose()}>
       <ModalContent
         bare
         module={module}
         onKeyDown={(e) => {
-          const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-          if (!step || index === null) return;
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
           e.preventDefault();
-          props.onIndexChange((index + step + props.images.length) % props.images.length);
+          step(e.key === "ArrowRight" ? 1 : -1);
         }}
       >
-        {index !== null && <Viewer index={index} {...props} />}
+        {index !== null && <Viewer {...props} index={index} turn={turn} step={step} jump={jump} />}
       </ModalContent>
     </Modal>
   );
@@ -37,7 +53,55 @@ function onPicture(e: React.MouseEvent) {
   return Math.abs(e.clientX - box.x - box.width / 2) <= (w * scale) / 2 && Math.abs(e.clientY - box.y - box.height / 2) <= (h * scale) / 2;
 }
 
-function Viewer({ title, images, index, onIndexChange, onClose }: ViewerProps) {
+/** 转盘上相邻两张隔 60 度，半径是屏宽的六成 */
+const ANGLE = 60;
+const RADIUS = "60vw";
+
+/** 转盘：每换一次，新的一张接在前进方向的下一格，整个转盘转一格；点很远的缩略图也只转一格。连着点时从当前位置接着转，停稳后只留正在看的这张 */
+function Carousel({ title, images, index, turn, onClose }: Omit<Props, "onIndexChange"> & { turn: Turn }) {
+  const [slots, setSlots] = useState([{ at: 0, index }]);
+  const current = slots[slots.length - 1];
+  if (current.index !== index) setSlots([...slots.filter((s) => s.at !== current.at + turn), { at: current.at + turn, index }]);
+  const position = useMotionValue(0);
+  const still = useReducedMotion();
+  useLayoutEffect(() => {
+    if (position.get() === current.at) return;
+    // 走的距离大，比全局弹簧慢三成才看得清
+    const omega = getSpring().omega * 0.7;
+    const run = animate(position, current.at, {
+      ...(still ? { duration: 0 } : { type: "spring", stiffness: omega ** 2, damping: 2 * omega, restDelta: 0.001 }),
+      onComplete: () => setSlots((all) => all.slice(-1)),
+    });
+    return () => run.stop();
+  }, [position, current.at, still]);
+
+  return (
+    <LazyMotion features={domAnimation}>
+      <div onClick={(e) => !onPicture(e) && onClose()} className="absolute inset-0 overflow-clip perspective-[100rem]">
+        {slots.map((s) => (
+          <Slot key={s.at} at={s.at} position={position} active={s === current}>
+            <Media contain src={images[s.index]} alt={s === current ? `${title}，第 ${s.index + 1} 张` : ""} />
+          </Slot>
+        ))}
+      </div>
+    </LazyMotion>
+  );
+}
+
+/** 图片区：上下各留 132，屏幕矮就按比例收；宽屏左右让出箭头，窄屏箭头挪到缩略图两边 */
+function Slot({ at, position, active, children }: { at: number; position: MotionValue<number>; active: boolean; children: React.ReactNode }) {
+  const away = useTransform(position, (p) => Math.max(-1.5, Math.min(1.5, at - p)));
+  const transform = useTransform(away, (d) => (d ? `translateZ(calc(-1 * ${RADIUS})) rotateY(${d * ANGLE}deg) translateZ(${RADIUS})` : "none"));
+  const opacity = useTransform(away, [-1, -0.3, 0.3, 1], [0, 1, 1, 0]);
+  return (
+    <m.div aria-hidden={!active} style={{ transform, opacity }} className={cn("absolute inset-0 px-4 py-[clamp(5rem,13.5dvh,8.25rem)] md:px-[calc(11.6vw+2.625rem)]", !active && "pointer-events-none")}>
+      {children}
+    </m.div>
+  );
+}
+
+function Viewer({ index, turn, step, jump, ...props }: Omit<Props, "onIndexChange"> & { turn: Turn; step: (by: Turn) => void; jump: (to: number) => void }) {
+  const { title, images } = props;
   const strip = useRef<HTMLDivElement>(null);
   const count = images.length;
   // 缩略图多时，当前这张滚到中间
@@ -50,19 +114,16 @@ function Viewer({ title, images, index, onIndexChange, onClose }: ViewerProps) {
   return (
     <>
       <ModalLabel title={title} description={`第 ${index + 1} 张，共 ${count} 张`} />
-      {/* 图片区：上下各留 132，屏幕矮就按比例收；宽屏左右让出箭头，窄屏箭头挪到缩略图两边 */}
-      <div onClick={(e) => !onPicture(e) && onClose()} className="absolute inset-0 px-4 py-[clamp(5rem,13.5dvh,8.25rem)] md:px-[calc(11.6vw+2.625rem)]">
-        <Media key={index} contain src={images[index]} alt={`${title}，第 ${index + 1} 张`} className="transition-opacity duration-200 starting:opacity-0 motion-reduce:transition-none" />
-      </div>
+      <Carousel {...props} index={index} turn={turn} />
       {count > 1 && (
         <>
-          <Arrow label="上一张" onClick={() => onIndexChange((index - 1 + count) % count)} className="left-1 md:left-[calc(11.6vw-1.1875rem)]" />
-          <Arrow label="下一张" next onClick={() => onIndexChange((index + 1) % count)} className="right-1 md:right-[calc(11.6vw-1.1875rem)]" />
+          <Arrow label="上一张" onClick={() => step(-1)} className="left-1 md:left-[calc(11.6vw-1.1875rem)]" />
+          <Arrow label="下一张" next onClick={() => step(1)} className="right-1 md:right-[calc(11.6vw-1.1875rem)]" />
           <div className="absolute bottom-2.75 left-1/2 max-w-[calc(100%-8rem)] -translate-x-1/2">
             {/* 四周多留 4 给焦点环，不会被滚动区裁掉 */}
             <div ref={strip} role="group" aria-label="缩略图" data-hscroll="intended" className="scroll-nav relative flex gap-1.5 overflow-x-auto p-1">
               {images.map((src, i) => (
-                <button key={i} type="button" aria-label={`看第 ${i + 1} 张`} aria-current={i === index ? "true" : undefined} onClick={() => onIndexChange(i)} className="focus-ring size-12 shrink-0 cursor-pointer rounded-lg">
+                <button key={i} type="button" aria-label={`看第 ${i + 1} 张`} aria-current={i === index ? "true" : undefined} onClick={() => jump(i)} className="focus-ring size-12 shrink-0 cursor-pointer rounded-lg">
                   <Media src={src} className="rounded-lg" />
                 </button>
               ))}
