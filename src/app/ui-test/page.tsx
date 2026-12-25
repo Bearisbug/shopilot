@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
 import type { Metadata } from "next";
 import { siShopee, siTiktok } from "simple-icons";
 import type { BrandMark } from "@/components/ds/icons";
 import "@/components/ds/theme.css";
+import type { Conv } from "./demo-data";
 import type { Platform } from "./mock";
 import { UiTestSite } from "./site";
 
@@ -15,6 +17,15 @@ export const metadata: Metadata = {
 const mark = ({ title, hex, path }: BrandMark): BrandMark => ({ title, hex, path });
 const BRANDS: Record<Platform, BrandMark> = { tiktok: mark(siTiktok), shopee: mark(siShopee) };
 
-export default function UiTestPage() {
-  return <UiTestSite brands={BRANDS} />;
+/** 线上会话的脱敏副本，只放在测试站服务器上，不进仓库（仓库公开）；没有这个文件就只有演示数据 */
+async function readShadow(): Promise<Conv[]> {
+  try {
+    return JSON.parse(await readFile("data/ui-test-shadow.json", "utf8")) as Conv[];
+  } catch {
+    return [];
+  }
+}
+
+export default async function UiTestPage() {
+  return <UiTestSite brands={BRANDS} shadow={await readShadow()} />;
 }

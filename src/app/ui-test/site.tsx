@@ -11,7 +11,8 @@ import { useFollowTheme } from "@/lib/ds-theme";
 import { followGlassTuning } from "@/lib/glass/defaults";
 import { Dock } from "./dock";
 import { NAV_TABS, type Platform } from "./mock";
-import { openGroup, readScene, useDemo } from "./store";
+import type { Conv } from "./demo-data";
+import { openGroup, readScene, readSource, useDemo } from "./store";
 import { TicketsPage } from "./tickets";
 import { UiTestWorkbench } from "./workbench";
 
@@ -23,7 +24,7 @@ function onHash(cb: () => void) {
 }
 
 /** 测试站外框：上面是当前模块的页面，下面是底栏。当前模块记在地址的 # 后面（/ui-test#tickets），能直接发链接，后退也有效 */
-export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) {
+export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandMark>; shadow: Conv[] }) {
   const hash = useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => "");
   const tab = NAV_TABS.find((t) => t.value === hash)?.value ?? START.tab;
   const [groups, setGroups] = useState<NavState["groups"]>({ ...START.groups, tickets: "全部" });
@@ -35,6 +36,7 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
   useEffect(followDsConfig, []);
   useEffect(followGlassTuning, []);
   useEffect(readScene, []);
+  useEffect(() => readSource(shadow), [shadow]);
   useFollowTheme();
 
   const onNavChange = (next: NavState) => {

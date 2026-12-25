@@ -22,10 +22,13 @@ export type Scene = (typeof SCENES)[number]["value"];
 export const LIMIT = 15;
 export const waitText = (min: number) => (min < 1 ? "不到 1 分钟" : min < 60 ? `${min} 分钟` : `${Math.floor(min / 60)} 小时${min % 60 ? ` ${min % 60} 分` : ""}`);
 
-type Draft = { text: string; images: string[] };
-type State = { convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; drafts: Record<string, Draft>; scene: Scene; arrived: number };
+/** demo 是编的演示数据，shadow 是线上会话的脱敏副本 */
+export type Source = "demo" | "shadow";
 
-const INITIAL: State = { convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, drafts: {}, scene: "normal", arrived: 0 };
+type Draft = { text: string; images: string[] };
+type State = { convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
+
+const INITIAL: State = { convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -235,5 +238,25 @@ export function reset() {
   timers.forEach(clearTimeout);
   timers.clear();
   replying.clear();
-  set({ ...INITIAL, scene: state.scene });
+  set({ ...INITIAL, ...start(state.source), scene: state.scene, hasShadow: state.hasShadow });
+}
+
+let shadowConvs: Conv[] = [];
+const start = (source: Source): Partial<State> => {
+  if (source === "demo") return { source };
+  return { source, convs: shadowConvs, activeId: shadowConvs.find((c) => c.state === "queue")?.id ?? null };
+};
+/** 服务器带来的线上副本；地址里有 ?data=shadow 就直接用它 */
+export function readSource(convs: Conv[]) {
+  shadowConvs = convs;
+  const wanted = convs.length > 0 && new URLSearchParams(window.location.search).get("data") === "shadow";
+  set({ hasShadow: convs.length > 0, ...(wanted && state.source !== "shadow" ? start("shadow") : {}) });
+}
+export function setSource(source: Source) {
+  const url = new URL(window.location.href);
+  if (source === "demo") url.searchParams.delete("data");
+  else url.searchParams.set("data", source);
+  window.history.replaceState(window.history.state, "", url);
+  state = { ...state, source };
+  reset();
 }

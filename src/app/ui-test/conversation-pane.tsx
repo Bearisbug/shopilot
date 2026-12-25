@@ -142,7 +142,7 @@ export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; 
 
 function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) {
   const { text: draft, images } = draftOf(useDemo(), conv.id);
-  const [lang, setLang] = useState(conv.lang);
+  const [lang, setLang] = useState(languages.some((l) => l.value === conv.lang) ? conv.lang : languages[0].value);
   const langLabel = languages.find((l) => l.value === lang)?.label;
   const scroller = useRef<HTMLDivElement>(null);
   const blocked = blockedReason(conv);

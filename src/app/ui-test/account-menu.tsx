@@ -3,11 +3,11 @@
 import { PersonAvatar } from "@/components/ds/display";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MenuContent, MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@/components/ds/menu";
 import { ACCOUNT_MENU } from "./mock";
-import { arrive, reset, SCENES, setScene, useDemo } from "./store";
+import { arrive, reset, SCENES, setScene, setSource, useDemo } from "./store";
 
 /** 左下角头像和它的入口菜单：上面是管理入口，最下面一行是账号，右侧展开二级菜单 */
 export function AccountMenu({ account }: { account: { name: string; email: string } }) {
-  const { scene } = useDemo();
+  const { scene, source, hasShadow } = useDemo();
   return (
     <Menu>
       <MenuTrigger aria-label={`账号菜单：${account.name}`} className="focus-ring shrink-0 rounded-full [--focus-ring-color:white] [--focus-ring-offset:-2px]">
@@ -27,6 +27,17 @@ export function AccountMenu({ account }: { account: { name: string; email: strin
                 {s.label}
               </MenuItem>
             ))}
+            {hasShadow && (
+              <>
+                <MenuSeparator />
+                <MenuItem endIcon={source === "demo" ? "check" : undefined} onSelect={() => setSource("demo")}>
+                  演示数据
+                </MenuItem>
+                <MenuItem endIcon={source === "shadow" ? "check" : undefined} onSelect={() => setSource("shadow")}>
+                  线上脱敏数据
+                </MenuItem>
+              </>
+            )}
             <MenuSeparator />
             <MenuItem onSelect={arrive}>来一条新会话</MenuItem>
             <MenuItem onSelect={reset}>还原数据</MenuItem>
