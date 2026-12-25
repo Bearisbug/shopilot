@@ -1,8 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
-import { Bubble, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
+import { Bubble, DayLabel, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { Media } from "@/components/ds/media";
@@ -16,16 +16,56 @@ import { claim, createTicket, draftOf, giveToAi, LIMIT, resolve, retry, type Sce
 
 const MAX_LENGTH = 2000;
 
-type Sent = Extract<Message, { kind: "text" | "image" | "card" }>;
+type Side = "buyer" | "agent";
+type Sided = Extract<Message, { kind: "text" | "image" | "card" | "video" | "product" }>;
+type Group = { id: string; from: Side; by?: string; items: Sided[] };
+type Section = { id: string; day?: string; blocks: (Group | Extract<Message, { kind: "system" }>)[] };
 
-/** 消息下面一行：谁发的、时间；没发出去的可以重试 */
-function Meta({ conv, m }: { conv: string; m: Sent }) {
+/** 同一个人前后两条相差不超过几分钟，算一组，只在最后显示一次时间 */
+const MERGE_MINUTES = 5;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+/** 买家从商品页进来时带的商品卡没有时间，跟后面那条走 */
+const timeOf = (m: Sided) => (m.kind === "product" ? undefined : m.time);
+const byOf = (m: Sided) => ("by" in m ? m.by : undefined);
+
+/** 先按日期分节，节里再把同一个人连着发的合成一组 */
+function sectionsOf(messages: Message[]) {
+  const sections: Section[] = [{ id: "start", blocks: [] }];
+  for (const m of messages) {
+    if (m.kind === "day") {
+      sections.push({ id: m.id, day: m.text, blocks: [] });
+      continue;
+    }
+    const { blocks } = sections[sections.length - 1];
+    if (m.kind === "system") {
+      blocks.push(m);
+      continue;
+    }
+    const from = m.kind === "product" ? "buyer" : m.from;
+    const last = blocks.at(-1);
+    if (last && "items" in last && last.from === from && last.by === byOf(m)) {
+      const [a, b] = [timeOf(last.items[last.items.length - 1]), timeOf(m)];
+      if (!a || !b || Math.abs(minutes(b) - minutes(a)) <= MERGE_MINUTES) {
+        last.items.push(m);
+        continue;
+      }
+    }
+    blocks.push({ id: m.id, from, by: byOf(m), items: [m] });
+  }
+  return sections.filter((s) => s.blocks.length);
+}
+
+/** 消息下面一行：谁发的、时间；没发出去的可以重试。组里不是最后一条的，只在发送中、发送失败时出现 */
+function Meta({ conv, m, last }: { conv: string; m: Sided; last: boolean }) {
+  const status = "send" in m ? m.send : undefined;
+  const by = byOf(m);
+  if (m.kind === "product" || !(last || status)) return null;
   return (
     <p className="t-micro flex items-center gap-1 text-muted-foreground tabular-nums">
-      {m.by && m.by !== ACCOUNT.name && <span>{m.by} ·</span>}
+      {by && by !== ACCOUNT.name && <span>{by} ·</span>}
       <time>{m.time}</time>
-      {m.send === "sending" && <span role="status">· 发送中</span>}
-      {m.send === "failed" && (
+      {status === "sending" && <span role="status">· 发送中</span>}
+      {status === "failed" && (
         <>
           <span role="alert" className="font-medium text-(--ui-danger-text)">
             · 发送失败
@@ -39,11 +79,25 @@ function Meta({ conv, m }: { conv: string; m: Sent }) {
   );
 }
 
+const ROBOTS = ["AI", "平台机器人"];
+
+/** 买家圆角方形，和会话头部一样；我方圆形，机器人用图标 */
+function SenderAvatar({ group, conv }: { group: Group; conv: Conv }) {
+  if (group.from === "buyer") return <PersonAvatar name={conv.buyer} />;
+  const by = group.by ?? ACCOUNT.name;
+  if (!ROBOTS.includes(by)) return <PersonAvatar round name={by} />;
+  return (
+    <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-(--ui-solid) text-background">
+      <Ms name="smart_toy" className="size-5" />
+    </span>
+  );
+}
+
 /** 气泡里的双语：上面是平台上的外文，虚线下面是中文（买家消息是译文，客服消息是原文） */
 function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   const buyer = m.from === "buyer";
   return (
-    <Bubble className="w-full max-w-150 wrap-anywhere">
+    <Bubble from={m.from} className="w-full max-w-150 wrap-anywhere">
       <p lang={m.lang} className={cn("t-body", m.zh && "text-muted-foreground")}>
         {m.text}
       </p>
@@ -63,47 +117,39 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   );
 }
 
-function MessageItem({ conv, m }: { conv: string; m: Message }) {
+function MessageBody({ m }: { m: Sided }) {
   switch (m.kind) {
     case "product":
       return <ProductCard image={m.image} title={m.title} price={m.price} />;
-    case "text":
-    case "image":
     case "card":
+      return <ProductCard image={m.image} title={m.title} price={m.note} />;
+    case "text":
+      return <TextBubble m={m} />;
+    case "image":
       return (
-        <div className={cn("flex flex-col gap-2", m.from === "buyer" ? "items-start" : "items-end")}>
-          {m.kind === "text" && <TextBubble m={m} />}
-          {m.kind === "image" && (
-            <span className="block size-25 overflow-hidden rounded-xl">
-              <Media src={m.src} alt={m.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} />
-            </span>
-          )}
-          {m.kind === "card" && <ProductCard image={m.image} title={m.title} price={m.note} />}
-          <Meta conv={conv} m={m} />
-        </div>
+        <span className="block size-25 overflow-hidden rounded-xl">
+          <Media src={m.src} alt={m.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} />
+        </span>
       );
-    case "day":
-      return <p className="t-micro text-center text-muted-foreground">{m.text}</p>;
     case "video":
       return (
-        <div className={cn("flex flex-col gap-2", m.from === "buyer" ? "items-start" : "items-end")}>
-          <button type="button" aria-label={`播放视频，时长 ${m.duration}`} className="state-layer focus-ring relative aspect-9/16 w-25 overflow-hidden rounded-xl bg-(--ui-dock) text-white">
-            <Media src={m.poster} />
-            <span className="t-micro absolute right-1.5 bottom-1.5 rounded-sm bg-black/50 px-1 tabular-nums">{m.duration}</span>
-          </button>
-          <time className="t-micro text-muted-foreground tabular-nums">{m.time}</time>
-        </div>
-      );
-    case "system":
-      return (
-        <p className="t-micro my-2 text-center">
-          {m.text} · {m.time}
-          <br />
-          <span className="text-muted-foreground">原文 </span>
-          <span lang="en">{m.original}</span>
-        </p>
+        <button type="button" aria-label={`播放视频，时长 ${m.duration}`} className="state-layer focus-ring relative aspect-9/16 w-25 overflow-hidden rounded-xl bg-(--ui-dock) text-white">
+          <Media src={m.poster} />
+          <span className="t-micro absolute right-1.5 bottom-1.5 rounded-sm bg-black/50 px-1 tabular-nums">{m.duration}</span>
+        </button>
       );
   }
+}
+
+function SystemNote({ m }: { m: Extract<Message, { kind: "system" }> }) {
+  return (
+    <p className="t-micro my-2 text-center">
+      {m.text} · {m.time}
+      <br />
+      <span className="text-muted-foreground">原文 </span>
+      <span lang="en">{m.original}</span>
+    </p>
+  );
 }
 
 const STATE_TEXT = { queue: "待认领", mine: "我处理中", ai: "AI 接待中", done: "已结束" };
@@ -217,14 +263,27 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
       )}
 
       <div ref={scroller} className="scroll-y min-h-0 flex-1">
-        {/* 气泡区跟着栏宽走，两侧留白 16–56px：栏宽 400 以下取 16，720 以上取 56，中间按比例 */}
-        <ol aria-label="消息" className="flex flex-col gap-4 px-[clamp(16px,calc(12.5%_-_34px),56px)] pt-2 pb-6">
-          {conv.messages.map((m) => (
-            <li key={m.id}>
-              <MessageItem conv={conv.id} m={m} />
-            </li>
+        <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-2 pb-6">
+          {sectionsOf(conv.messages).map((s) => (
+            <section key={s.id} aria-label={s.day} className="flex flex-col gap-4">
+              {s.day && <DayLabel>{s.day}</DayLabel>}
+              {s.blocks.map((b) =>
+                "items" in b ? (
+                  <MessageGroup key={b.id} from={b.from} avatar={<SenderAvatar group={b} conv={conv} />}>
+                    {b.items.map((m, i) => (
+                      <Fragment key={m.id}>
+                        <MessageBody m={m} />
+                        <Meta conv={conv.id} m={m} last={i === b.items.length - 1} />
+                      </Fragment>
+                    ))}
+                  </MessageGroup>
+                ) : (
+                  <SystemNote key={b.id} m={b} />
+                ),
+              )}
+            </section>
           ))}
-        </ol>
+        </div>
       </div>
 
       {blocked ? (

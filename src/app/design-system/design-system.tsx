@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, RampStrip, SeriesChart } from "@/components/ds/chart";
 import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
-import { Bubble, Card, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
+import { Bubble, Card, DayLabel, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
@@ -672,9 +672,9 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Card>
           </Sample>
         </Row>
-        <Row title="气泡" use="一条消息；买家和客服一样宽，占满会话区，最宽 600；买家靠左，客服靠右" spec={["radius", "pad", "border"]}>
+        <Row title="气泡" use="一条消息；买家和客服一样宽，占满会话区，最宽 600；买家靠左，底色只留 10%，客服靠右，是卡片底" spec={["radius", "pad", "border"]}>
           <Sample className="w-full max-w-md">
-            <Bubble>
+            <Bubble from="buyer">
               <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
               <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-(--ui-solid)/20" />
               <p className="flex gap-2 text-sm">
@@ -685,6 +685,25 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
                 </span>
               </p>
             </Bubble>
+          </Sample>
+        </Row>
+        <Row title="消息组" use="同一个人 5 分钟内连着发的合成一组，头像和时间只出现一次。头像 36，在气泡外侧隔 16，和第一条顶边齐平；滚动时头像和日期都吸顶，在框里滚一下可试" spec={[]}>
+          <Sample className="w-full max-w-xl">
+            <div tabIndex={0} role="group" aria-label="消息组样例" className="focus-ring scroll-y flex h-70 flex-col gap-4 rounded-lg border p-4">
+              <DayLabel>今天</DayLabel>
+              <MessageGroup from="buyer" avatar={<PersonAvatar name="Farah Hanim" />}>
+                {["你好，今天能寄出吗？", "这个周末要用。", "最好能给我运单号。"].map((text) => (
+                  <Bubble key={text} from="buyer" className="t-body w-full">{text}</Bubble>
+                ))}
+                <time className="t-micro text-muted-foreground">09:58</time>
+              </MessageGroup>
+              <MessageGroup from="agent" avatar={<PersonAvatar round name={ACCOUNT.name} />}>
+                {["今天下午 5 点前寄出。", "寄出后可以在订单页看到运单号。"].map((text) => (
+                  <Bubble key={text} className="t-body w-full">{text}</Bubble>
+                ))}
+                <time className="t-micro text-muted-foreground">10:01</time>
+              </MessageGroup>
+            </div>
           </Sample>
         </Row>
         {product?.kind === "product" && (

@@ -43,9 +43,28 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("rounded-3xl bg-card p-6", className)} {...props} />;
 }
 
-/** 气泡底：白底、1px 描边、圆角 10、内边距 12 */
-export function Bubble({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("rounded-lg border bg-card p-3", className)} {...props} />;
+/** 气泡底：1px 描边、圆角 10、内边距 12。我方是卡片底；对方（from="buyer"）的底色只留 10% */
+export function Bubble({ from = "agent", className, ...props }: { from?: "buyer" | "agent" } & React.ComponentProps<"div">) {
+  return <div className={cn("rounded-lg border p-3", from === "buyer" ? "bg-card/10" : "bg-card", className)} {...props} />;
+}
+
+/** 同一个人连着发的一组消息：头像在气泡外侧，买家在左、我方在右，顶边和第一条齐平，滚动时吸顶，跟着这一组走。
+    头像 36，离气泡和栏边各 16，对面留出同样宽，双方气泡左右对齐；栏窄于 448 时间距收到 8，对面不留 */
+export function MessageGroup({ from, avatar, children, className }: { from: "buyer" | "agent"; avatar: React.ReactNode; children: React.ReactNode; className?: string }) {
+  const buyer = from === "buyer";
+  return (
+    <div className="@container">
+      <div className={cn("flex gap-2 @md:gap-4", buyer ? "@md:pr-13" : "flex-row-reverse @md:pl-13", className)}>
+        <div className="sticky top-2 shrink-0 self-start">{avatar}</div>
+        <div className={cn("flex min-w-0 flex-1 flex-col gap-2", buyer ? "items-start" : "items-end")}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 日期：居中小胶囊，滚动时吸顶 */
+export function DayLabel({ className, ...props }: React.ComponentProps<"p">) {
+  return <p className={cn("t-micro sticky top-2 z-10 mx-auto w-fit rounded-full bg-background px-2 py-0.5 text-muted-foreground", className)} {...props} />;
 }
 
 /** 商品图：圆角 10，图片边缘压一圈 1px 半透明黑线，浅色图也有清楚的边；下面带一层柔和阴影。尺寸用 size-* 给 */
