@@ -19,10 +19,14 @@ if (typeof document !== "undefined") {
   document.addEventListener("keydown", () => void (pressed = null), true);
 }
 
+/** 能操作的元素。先看到内容，再出现它们：打开后等 0.4 秒，内容基本到位了才一起淡入；关的时候它们先走 */
+const CONTROLS = "button, a[href], input, textarea, select";
+const CONTROLS_DELAY = 400;
+
 /**
  * 开合分四层，各走各的节奏：
  * 背景从清晰慢慢变糊（调模糊半径，不是整层淡入，不会出现清晰和模糊叠在一起的重影）；窗口从点的那一行长出来，用全局弹簧；
- * 里面的分区依次浮上来；关闭按钮最后淡入。关的时候整体缩回同一个方向，背景同时变清晰。减少动态效果时只淡入淡出
+ * 里面的分区依次浮上来；按钮、箭头、输入框这些能操作的，连同关闭按钮，最后淡入。关的时候整体缩回同一个方向，背景同时变清晰。减少动态效果时只淡入淡出
  */
 function useModalMotion(open: boolean, onExited: () => void) {
   const overlay = useRef<HTMLDivElement>(null);
@@ -38,6 +42,7 @@ function useModalMotion(open: boolean, onExited: () => void) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fade = { duration: 0.2, ease: EASE.enter };
     const leave = { duration: 0.22, ease: EASE.move };
+    const controls = [...b.querySelectorAll<HTMLElement>(CONTROLS), c];
     const running: ReturnType<typeof animate>[] = [];
     const play = (...args: Parameters<typeof animate>) => {
       const a = animate(...args);
@@ -48,18 +53,19 @@ function useModalMotion(open: boolean, onExited: () => void) {
     if (open) {
       const settle = (el: HTMLElement, a: ReturnType<typeof animate>) => void a.finished.then(() => ["opacity", "transform", "backdrop-filter"].forEach((k) => el.style.removeProperty(k)));
       play(t, { opacity: [0, 1] }, { duration: 0.45, ease: EASE.enter });
-      play(c, { opacity: [0, 1] }, { ...fade, delay: still ? 0 : 0.2 });
+      // 只写起点，终点用元素自己的透明度：停用的按钮本来就是半透明
+      controls.forEach((el) => el.animate([{ opacity: 0 }, {}], { duration: 250, delay: CONTROLS_DELAY, easing: "ease-out", fill: "backwards" }));
       if (still) play(p, { opacity: [0, 1] }, fade);
       else {
         if (pressed) p.style.transformOrigin = `${pressed.x - (window.innerWidth - p.offsetWidth) / 2}px ${pressed.y - (window.innerHeight - p.offsetHeight) / 2}px`;
         settle(o, play(o, { backdropFilter: ["blur(0px)", "blur(40px)"] }, { duration: 0.45, ease: EASE.enter }));
         play(p, { opacity: [0, 1] }, fade);
         settle(p, play(p, { transform: ["scale(0.9)", "scale(1)"] }, dsTiming(p, MOTION.enter)));
-        [...b.children].forEach((el, i) => settle(el as HTMLElement, play(el, { opacity: [0, 1], transform: ["translateY(12px)", "translateY(0px)"] }, { duration: 0.45, ease: EASE.enter, delay: i * 0.04 })));
+        [...b.children].filter((el) => !el.matches(CONTROLS)).forEach((el, i) => settle(el as HTMLElement, play(el, { opacity: [0, 1], transform: ["translateY(12px)", "translateY(0px)"] }, { duration: 0.45, ease: EASE.enter, delay: i * 0.04 })));
       }
     } else {
       play(t, { opacity: 0 }, leave);
-      play(c, { opacity: 0 }, { ...leave, duration: 0.1 });
+      controls.forEach((el) => el.animate([{}, { opacity: 0 }], { duration: 100, easing: "ease-out", fill: "forwards" }));
       if (!still) play(o, { backdropFilter: ["blur(40px)", "blur(0px)"] }, leave);
       play(p, still ? { opacity: 0 } : { opacity: 0, transform: "scale(0.95)" }, { ...leave, duration: 0.18 });
       Promise.all(running.map((a) => a.finished)).then(() => exited());
