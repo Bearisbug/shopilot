@@ -62,6 +62,21 @@ export function MessageGroup({ from, avatar, children, className }: { from: "buy
   );
 }
 
+/** 消息里的图片：一张是 100 见方；连着几张排成宫格，间隔 4，2 张和 4 张排两列，其余排三列，地方不够时一起缩小。点一张打开看大图 */
+export function ImageGrid({ images, alt, onOpen }: { images: readonly { id: string; src: string }[]; alt: string; onOpen: (id: string) => void }) {
+  const count = images.length;
+  const cols = count === 4 ? 2 : Math.min(count, 3);
+  return (
+    <div style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, width: cols * 104 - 4 }} className="grid max-w-full gap-1">
+      {images.map(({ id, src }, i) => (
+        <button key={id} type="button" onClick={() => onOpen(id)} className="state-layer focus-ring relative aspect-square cursor-pointer overflow-hidden rounded-xl">
+          <Media src={src} alt={count > 1 ? `${alt}，第 ${i + 1} 张` : alt} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** 日期：居中小胶囊，滚动时吸顶 */
 export function DayLabel({ className, ...props }: React.ComponentProps<"p">) {
   return <p className={cn("t-micro sticky top-2 z-10 mx-auto w-fit rounded-full bg-background px-2 py-0.5 text-muted-foreground", className)} {...props} />;

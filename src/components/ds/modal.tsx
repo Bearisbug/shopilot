@@ -72,14 +72,15 @@ function useModalMotion(open: boolean, onExited: () => void) {
 /**
  * 模态窗口：白底，圆角 32，最大 1024×700，居中；内容再长也只开这么大，在里面滚。屏幕小就四周各留一点，上下留出关闭按钮的位置。
  * 背后整页模糊并盖一层浅色，靠底部渐变到页面底色，黑色底栏不会透上来。关闭按钮在窗口外、屏幕右上角；点窗口外、按 Esc 也能关。
- * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader（读屏靠它报标题）
+ * bare 是没有面板的铺满整屏，内容直接放在模糊背景上（看图用），这时点空白处要由内容自己关。
+ * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader 或 ModalLabel（读屏靠它报标题）
  */
-export function ModalContent({ module, className, children, ...props }: { module: ModuleName } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+export function ModalContent({ module, bare, className, children, ...props }: { module: ModuleName; bare?: boolean } & React.ComponentProps<typeof DialogPrimitive.Content>) {
   const overlay = useOverlayContent({});
   if (!overlay.mounted) return null;
   return (
     <DialogPortal key={overlay.round} forceMount>
-      <ModalPanel module={module} className={className} overlay={overlay} {...props}>
+      <ModalPanel module={module} bare={bare} className={className} overlay={overlay} {...props}>
         {children}
       </ModalPanel>
     </DialogPortal>
@@ -87,7 +88,7 @@ export function ModalContent({ module, className, children, ...props }: { module
 }
 
 /** 随每次打开挂载 */
-function ModalPanel({ module, className, overlay, children, ...props }: { module: ModuleName; overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+function ModalPanel({ module, bare, className, overlay, children, ...props }: { module: ModuleName; bare?: boolean; overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
   const { overlay: overlayRef, tint, panel, body, close } = useModalMotion(overlay.open, overlay.exited);
   return (
     <>
@@ -102,12 +103,12 @@ function ModalPanel({ module, className, overlay, children, ...props }: { module
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
         }}
-        className={cn("ds-layer fixed top-1/2 left-1/2 z-50 h-[min(43.75rem,100dvh-8rem)] w-[min(64rem,100vw-2rem)] -translate-1/2 text-sm text-foreground outline-hidden", className)}
+        className={cn("ds-layer fixed top-1/2 left-1/2 z-50 -translate-1/2 text-sm text-foreground outline-hidden", bare ? "h-dvh w-screen" : "h-[min(43.75rem,100dvh-8rem)] w-[min(64rem,100vw-2rem)]", className)}
         {...props}
         {...overlay.props}
       >
-        <div ref={panel} className="ui-crdc h-full overflow-hidden rounded-[2rem] bg-card shadow-(--ui-shadow-lg) ring-1 ring-black/10 in-data-[theme=dark]:ring-white/12">
-          <div ref={body} className="scroll-y h-full overscroll-contain">
+        <div ref={panel} className={cn("h-full", !bare && "ui-crdc overflow-hidden rounded-[2rem] bg-card shadow-(--ui-shadow-lg) ring-1 ring-black/10 in-data-[theme=dark]:ring-white/12")}>
+          <div ref={body} className={cn("h-full", bare ? "relative" : "scroll-y overscroll-contain")}>
             <OverlayBody>{children}</OverlayBody>
           </div>
         </div>
@@ -137,6 +138,16 @@ export function ModalHeader({ title, description, children }: { title: string; d
       </div>
       {children}
     </header>
+  );
+}
+
+/** 只给读屏的标题，画面上不出现；bare 窗口用 */
+export function ModalLabel({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="sr-only">
+      <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
+      <DialogPrimitive.Description aria-live="polite">{description}</DialogPrimitive.Description>
+    </div>
   );
 }
 

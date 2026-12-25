@@ -2,7 +2,7 @@
 
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
-import { Bubble, DayLabel, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
+import { Bubble, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer } from "@/components/ds/image-viewer";
@@ -19,6 +19,7 @@ const MAX_LENGTH = 2000;
 
 type Side = "buyer" | "agent";
 type Sided = Extract<Message, { kind: "text" | "image" | "card" | "video" | "product" }>;
+type Photo = Extract<Message, { kind: "image" }>;
 type Group = { id: string; from: Side; by?: string; items: Sided[] };
 type Section = { id: string; day?: string; blocks: (Group | Extract<Message, { kind: "system" }>)[] };
 
@@ -55,6 +56,20 @@ function sectionsOf(messages: Message[]) {
   }
   return sections.filter((s) => s.blocks.length);
 }
+
+/** 组里连着的图片收成一段，画成宫格；别的消息一条一段 */
+function runsOf(items: Sided[]) {
+  const runs: (Photo[] | Exclude<Sided, Photo>)[] = [];
+  for (const m of items) {
+    const last = runs.at(-1);
+    if (m.kind !== "image") runs.push(m);
+    else if (Array.isArray(last)) last.push(m);
+    else runs.push([m]);
+  }
+  return runs;
+}
+/** 一段图片只出一行状态：有失败的先说失败，再是发送中 */
+const statusOf = (photos: Photo[]) => photos.find((m) => m.send === "failed") ?? photos.find((m) => m.send === "sending") ?? photos[photos.length - 1];
 
 /** 消息下面一行：谁发的、时间；没发出去的可以重试。组里不是最后一条的，只在发送中、发送失败时出现 */
 function Meta({ conv, m, last }: { conv: string; m: Sided; last: boolean }) {
@@ -118,7 +133,7 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   );
 }
 
-function MessageBody({ m, onOpenImage }: { m: Sided; onOpenImage: (id: string) => void }) {
+function MessageBody({ m }: { m: Exclude<Sided, Photo> }) {
   switch (m.kind) {
     case "product":
       return <ProductCard image={m.image} title={m.title} price={m.price} />;
@@ -126,12 +141,6 @@ function MessageBody({ m, onOpenImage }: { m: Sided; onOpenImage: (id: string) =
       return <ProductCard image={m.image} title={m.title} price={m.note} />;
     case "text":
       return <TextBubble m={m} />;
-    case "image":
-      return (
-        <button type="button" onClick={() => onOpenImage(m.id)} className="state-layer focus-ring relative size-25 cursor-pointer overflow-hidden rounded-xl">
-          <Media src={m.src} alt={m.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} />
-        </button>
-      );
     case "video":
       return (
         <button type="button" aria-label={`播放视频，时长 ${m.duration}`} className="state-layer focus-ring relative aspect-9/16 w-25 overflow-hidden rounded-xl bg-(--ui-dock) text-white">
@@ -274,12 +283,15 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
               {s.blocks.map((b) =>
                 "items" in b ? (
                   <MessageGroup key={b.id} from={b.from} avatar={<SenderAvatar group={b} conv={conv} />}>
-                    {b.items.map((m, i) => (
-                      <Fragment key={m.id}>
-                        <MessageBody m={m} onOpenImage={setOpenImage} />
-                        <Meta conv={conv.id} m={m} last={i === b.items.length - 1} />
-                      </Fragment>
-                    ))}
+                    {runsOf(b.items).map((run, i, runs) => {
+                      const m = Array.isArray(run) ? statusOf(run) : run;
+                      return (
+                        <Fragment key={Array.isArray(run) ? run[0].id : run.id}>
+                          {Array.isArray(run) ? <ImageGrid images={run} alt={b.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} onOpen={setOpenImage} /> : <MessageBody m={run} />}
+                          <Meta conv={conv.id} m={m} last={i === runs.length - 1} />
+                        </Fragment>
+                      );
+                    })}
                   </MessageGroup>
                 ) : (
                   <SystemNote key={b.id} m={b} />

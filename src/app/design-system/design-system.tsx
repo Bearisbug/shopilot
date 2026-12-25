@@ -5,9 +5,10 @@ import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, RampStrip, SeriesChart } from "@/components/ds/chart";
 import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
-import { Bubble, Card, DayLabel, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
+import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
+import { ImageViewer } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Media } from "@/components/ds/media";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
@@ -201,6 +202,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 export function DesignSystem({ brands, guides }: { brands: Record<Platform, BrandMark>; guides: Record<"glass" | "metal" | "liquid", string> }) {
   const [lang, setLang] = useState<string>(SEND_LANGUAGES[0].value);
   const [images, setImages] = useState(UPLOADS);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [pinned, setPinned] = useState(true);
   const [type, setType] = useState("all");
@@ -734,6 +736,14 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <div data-shape className="aspect-video w-70 overflow-hidden rounded-lg">
               <Media src={BROKEN} />
             </div>
+          </Sample>
+        </Row>
+        <Row title="图片宫格" use="消息里连着发的图片收成一个宫格，每格 100，间隔 4；2 张和 4 张排两列，其余排三列。点一张用看图窗口打开" spec={[]}>
+          <Sample className="flex w-full flex-wrap items-start gap-6">
+            {[4, 5].map((n) => (
+              <ImageGrid key={n} alt="图片" images={UPLOADS.slice(0, n).map((src) => ({ id: src, src }))} onOpen={(src) => setViewing(UPLOADS.indexOf(src))} />
+            ))}
+            <ImageViewer title="图片" module="wb" images={UPLOADS} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
           </Sample>
         </Row>
         <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，背后是一片页面底色的模糊椭圆，点一张用看图窗口打开，右上角可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
