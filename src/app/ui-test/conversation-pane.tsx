@@ -161,7 +161,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
   const sendCard = (title: string, note: string, image: string) => send(conv.id, [{ kind: "card", title, note, image }]);
 
   return (
-    <section aria-label={`与 ${conv.buyer} 的会话`} className="flex min-h-0 min-w-0 flex-col border-r">
+    <section aria-label={`与 ${conv.buyer} 的会话`} className="flex min-h-0 min-w-0 flex-col overflow-clip border-r">
       <header className="flex h-17 shrink-0 items-center gap-3 border-b px-4">
         <PersonAvatar name={conv.buyer} size="md" />
         <div className="min-w-0 flex-1">
