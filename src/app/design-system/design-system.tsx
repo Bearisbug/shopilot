@@ -672,7 +672,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Card>
           </Sample>
         </Row>
-        <Row title="气泡" use="一条消息；买家和客服一样宽，占满会话区，最宽 600；买家靠左，底色只留 10%，客服靠右，是卡片底" spec={["radius", "pad", "border"]}>
+        <Row title="气泡" use="一条消息；宽度跟内容走，最宽 600，超过就换行；买家靠左，底色只留 10%，客服靠右，是卡片底" spec={["radius", "pad", "border"]}>
           <Sample className="w-full max-w-md">
             <Bubble from="buyer">
               <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
@@ -693,13 +693,13 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <DayLabel>今天</DayLabel>
               <MessageGroup from="buyer" avatar={<PersonAvatar name="Farah Hanim" />}>
                 {["你好，今天能寄出吗？", "这个周末要用。", "最好能给我运单号。"].map((text) => (
-                  <Bubble key={text} from="buyer" className="t-body w-full">{text}</Bubble>
+                  <Bubble key={text} from="buyer" className="t-body">{text}</Bubble>
                 ))}
                 <time className="t-micro text-muted-foreground">09:58</time>
               </MessageGroup>
               <MessageGroup from="agent" avatar={<PersonAvatar round name={ACCOUNT.name} />}>
                 {["今天下午 5 点前寄出。", "寄出后可以在订单页看到运单号。"].map((text) => (
-                  <Bubble key={text} className="t-body w-full">{text}</Bubble>
+                  <Bubble key={text} className="t-body">{text}</Bubble>
                 ))}
                 <time className="t-micro text-muted-foreground">10:01</time>
               </MessageGroup>
