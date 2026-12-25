@@ -3,9 +3,11 @@
 import { PersonAvatar } from "@/components/ds/display";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MenuContent, MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@/components/ds/menu";
 import { ACCOUNT_MENU } from "./mock";
+import { arrive, reset, SCENES, setScene, useDemo } from "./store";
 
 /** 左下角头像和它的入口菜单：上面是管理入口，最下面一行是账号，右侧展开二级菜单 */
 export function AccountMenu({ account }: { account: { name: string; email: string } }) {
+  const { scene } = useDemo();
   return (
     <Menu>
       <MenuTrigger aria-label={`账号菜单：${account.name}`} className="focus-ring shrink-0 rounded-full [--focus-ring-color:white] [--focus-ring-offset:-2px]">
@@ -15,6 +17,21 @@ export function AccountMenu({ account }: { account: { name: string; email: strin
         {ACCOUNT_MENU.map((label) => (
           <MenuItem key={label}>{label}</MenuItem>
         ))}
+        <MenuSeparator />
+        {/* 只有测试站有：切各种状态看界面 */}
+        <MenuSub>
+          <MenuSubTrigger>测试状态</MenuSubTrigger>
+          <MenuSubContent className={ENTRY_SUBMENU}>
+            {SCENES.map((s) => (
+              <MenuItem key={s.value} endIcon={s.value === scene ? "check" : undefined} onSelect={() => setScene(s.value)}>
+                {s.label}
+              </MenuItem>
+            ))}
+            <MenuSeparator />
+            <MenuItem onSelect={arrive}>来一条新会话</MenuItem>
+            <MenuItem onSelect={reset}>还原数据</MenuItem>
+          </MenuSubContent>
+        </MenuSub>
         <MenuSeparator />
         <MenuSub>
           <MenuSubTrigger textValue={account.name} className="mt-0.5 h-11.5">

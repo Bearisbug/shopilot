@@ -1,0 +1,239 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { toast } from "sonner";
+import { ALL_TICKETS, BUYER_REPLY, type Conv, CONVS, type ConvState, deadline, INCOMING, QUICK_REPLIES } from "./demo-data";
+import { ACCOUNT, ACTIVE_ID, type Message, SEND_LANGUAGES, type Ticket, TICKET_STATES } from "./mock";
+
+/* 测试站的流程：认领、回复、建工单、改工单都改这一份内存里的数据，刷新页面就还原，不连任何接口 */
+
+/** 底栏「工作台」的分组名对应的会话状态 */
+export const GROUP_STATE: Record<string, ConvState> = { 待认领: "queue", 我处理中: "mine", 他人处理: "team" };
+
+export const SCENES = [
+  { value: "normal", label: "正常" },
+  { value: "loading", label: "加载中" },
+  { value: "empty", label: "没有数据" },
+  { value: "error", label: "加载失败" },
+] as const;
+export type Scene = (typeof SCENES)[number]["value"];
+
+/** 接待时限（分钟） */
+export const LIMIT = 15;
+export const waitText = (min: number) => (min < 1 ? "不到 1 分钟" : min < 60 ? `${min} 分钟` : `${Math.floor(min / 60)} 小时${min % 60 ? ` ${min % 60} 分` : ""}`);
+
+type Draft = { text: string; images: string[] };
+type State = { convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; drafts: Record<string, Draft>; scene: Scene; arrived: number };
+
+const INITIAL: State = { convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, drafts: {}, scene: "normal", arrived: 0 };
+let state = INITIAL;
+const listeners = new Set<() => void>();
+const timers = new Set<ReturnType<typeof setTimeout>>();
+
+function set(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+function after(ms: number, run: () => void) {
+  const t = setTimeout(() => {
+    timers.delete(t);
+    run();
+  }, ms);
+  timers.add(t);
+}
+export const useDemo = () =>
+  useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => state,
+    () => INITIAL,
+  );
+
+let seq = 0;
+const newId = () => `x${++seq}`;
+const pad = (n: number) => `${n}`.padStart(2, "0");
+const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const conv = (id: string) => state.convs.find((c) => c.id === id);
+const patchConv = (id: string, patch: (c: Conv) => Partial<Conv>) => set({ convs: state.convs.map((c) => (c.id === id ? { ...c, ...patch(c) } : c)) });
+
+// ── 会话 ──
+
+/** 同一组里置顶的在前，其余保持原来的先后 */
+export const convsIn = (s: State) => s.convs.filter((c) => c.state === GROUP_STATE[s.group]).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
+
+export function openGroup(group: string) {
+  if (group === state.group) return;
+  set({ group });
+  const rows = convsIn(state);
+  if (!rows.some((c) => c.id === state.activeId)) set({ activeId: rows[0]?.id ?? null });
+}
+export const openConv = (id: string) => set({ activeId: id });
+export const togglePin = (id: string) => patchConv(id, (c) => ({ pinned: !c.pinned }));
+
+export function claim(id: string) {
+  patchConv(id, () => ({ state: "mine", owner: ACCOUNT.name }));
+  set({ group: "我处理中", activeId: id });
+}
+export function unclaim(id: string) {
+  patchConv(id, () => ({ state: "queue", owner: undefined, reason: "人工转交" }));
+  set({ group: "待认领", activeId: id });
+}
+
+/** 会话离开当前分组，提示里可以撤销 */
+function leave(id: string, text: string, patch: (c: Conv) => Partial<Conv>) {
+  const before = conv(id);
+  if (!before) return;
+  patchConv(id, patch);
+  toast.success(text, { action: { label: "撤销", onClick: () => patchConv(id, () => before) } });
+}
+export const resolve = (id: string) =>
+  leave(id, "已标记解决", (c) => ({
+    state: "done",
+    waited: null,
+    messages: [...c.messages, { kind: "system", id: newId(), text: "客服已结束对话", original: "Chat ended by customer service agent.", time: clock() }],
+  }));
+export const giveToAi = (id: string) => leave(id, "已交给 AI 接待", () => ({ state: "ai", owner: undefined }));
+
+/** 快捷回复有现成译文；自己打的中文没接翻译，用占位说明；本来就是外文的原样发 */
+function translated(zh: string, lang: string): { text: string; zh?: string } {
+  if (!/\p{Script=Han}/u.test(zh)) return { text: zh };
+  const label = SEND_LANGUAGES.find((l) => l.value === lang)?.label;
+  return { text: QUICK_REPLIES.find((q) => q.zh === zh)?.to[lang] ?? `（测试站没接翻译，线上这里是${label}译文）`, zh };
+}
+
+const FAIL_WORD = "发送失败";
+type Outgoing = { kind: "text"; zh: string; lang: string } | { kind: "image"; src: string } | { kind: "card"; image: string; title: string; note: string };
+
+/** 发送：待认领的先自动认领；先显示发送中，再发出去，几秒后买家回一句。正文里带「发送失败」四个字就停在失败 */
+export function send(id: string, items: Outgoing[]) {
+  if (conv(id)?.state === "queue") claim(id);
+  const sent = items.map((it): Message => {
+    const base = { id: newId(), from: "agent" as const, by: ACCOUNT.name, time: clock(), send: "sending" as const };
+    return it.kind === "text" ? { ...base, kind: "text", lang: it.lang, ...translated(it.zh, it.lang) } : { ...base, ...it };
+  });
+  patchConv(id, (c) => ({ messages: [...c.messages, ...sent], waited: null, time: clock() }));
+  sent.forEach((m) => deliver(id, m.id, m.kind === "text" && !!m.zh?.includes(FAIL_WORD)));
+}
+export function retry(id: string, message: string) {
+  mark(id, message, "sending");
+  deliver(id, message, false);
+}
+const mark = (id: string, message: string, status?: "sending" | "failed") => patchConv(id, (c) => ({ messages: c.messages.map((m) => (m.id === message ? ({ ...m, send: status } as Message) : m)) }));
+
+const replying = new Set<string>();
+function deliver(id: string, message: string, fail: boolean) {
+  after(900, () => {
+    mark(id, message, fail ? "failed" : undefined);
+    if (fail || replying.has(id)) return;
+    replying.add(id);
+    after(3500, () => {
+      replying.delete(id);
+      const c = conv(id);
+      if (c?.state !== "mine") return;
+      const [text, zh] = BUYER_REPLY[c.lang];
+      patchConv(id, () => ({ messages: [...c.messages, { kind: "text", id: newId(), from: "buyer", lang: c.lang, text, zh, time: clock() }], waited: 0, time: clock() }));
+    });
+  });
+}
+
+const NO_DRAFT: Draft = { text: "", images: [] };
+export const draftOf = (s: State, id: string) => s.drafts[id] ?? NO_DRAFT;
+export const setDraft = (id: string, patch: Partial<Draft>) => set({ drafts: { ...state.drafts, [id]: { ...draftOf(state, id), ...patch } } });
+
+export function invoice(id: string) {
+  patchConv(id, (c) => ({ profile: { ...c.profile, order: c.profile.order && { ...c.profile.order, invoice: "已发送" } } }));
+  toast.success("发票已开出并发给买家");
+}
+/** 还没发货的才能取消 */
+export function cancelOrder(id: string) {
+  const o = conv(id)?.profile.order;
+  if (!o) return;
+  if (!["UNPAID", "READY_TO_SHIP", "AWAITING_SHIPMENT"].includes(o.status)) return void toast.error("没有取消成功", { description: `订单已经是 ${o.status}，不能再取消。` });
+  patchConv(id, (c) => ({ profile: { ...c.profile, order: { ...o, status: "CANCELLED", latest: "Order cancelled by seller", latestAt: `今天 ${clock()}` } } }));
+  toast.success("订单已取消");
+}
+
+// ── 工单 ──
+
+function updatedNow(): Ticket["updated"] {
+  const d = new Date();
+  return { time: clock(d), full: `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${clock(d)}` };
+}
+export const ticketsOf = (s: State, c: Conv) => s.tickets.filter((t) => t.conv === c.id && t.step < 2);
+
+export function createTicket(id: string, type: Ticket["type"]) {
+  const c = conv(id);
+  if (!c) return;
+  const o = c.profile.order;
+  const number = `T-${Math.max(...state.tickets.map((t) => Number(t.id.slice(2)))) + 1}`;
+  const ticket: Ticket = {
+    id: number, type, platform: c.platform, buyer: c.buyer, order: o?.number ?? "未关联", reason: `从会话建单：${c.reason || "人工跟进"}`,
+    step: 0, state: "待处理", progress: `待处理 • ${type}`, ...deadline(47.9, 48, "平台截止"),
+    owner: { name: ACCOUNT.name, shop: c.shop }, updated: updatedNow(), mine: true, conv: id,
+    item: o ? `${o.item.title} ×${o.item.qty} · ${o.item.price} · ${o.status}` : "没有关联商品",
+    log: [{ text: `${ACCOUNT.name} 从会话建单 ${number}`, detail: `今天 ${clock()} · 指派 ${ACCOUNT.name} · 待处理`, source: "页面" }],
+  };
+  set({ tickets: [ticket, ...state.tickets] });
+  toast.success(`已建工单 ${number}`, { action: { label: "查看", onClick: () => showTicket(number) } });
+}
+
+/** 到工单页打开这一张 */
+export function showTicket(id: string) {
+  window.location.hash = "tickets";
+  openTicket(id);
+}
+/** 截止时间，按还剩几小时从现在算 */
+export function dueAt(t: Ticket) {
+  const d = new Date(Date.now() + (t.left ?? 0) * 3600_000);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${clock(d)}`;
+}
+export const openTicket = (id: string | null) => set({ openTicket: id });
+
+function patchTicket(id: string, text: string, detail: string, patch: Partial<Ticket>) {
+  set({ tickets: state.tickets.map((t) => (t.id === id ? { ...t, ...patch, updated: updatedNow(), log: [...(t.log ?? []), { text, detail: `今天 ${clock()} · ${detail}`, source: "页面" }] } : t)) });
+}
+export const ticketState = (t: Ticket) => t.state ?? (t.step === 1 ? "等待中" : TICKET_STATES.find((s) => s.step === t.step)!.value);
+
+export function setTicketState(t: Ticket, next: string) {
+  const { step } = TICKET_STATES.find((s) => s.value === next)!;
+  const at = updatedNow();
+  patchTicket(t.id, `${ACCOUNT.name} 改为 ${next} · ${t.type}`, `${ticketState(t)} → ${next}`, { state: next, step, progress: step === 2 ? `已解决 • ${at.full.replace(" ", " – ")}` : `${next} • ${t.type}` });
+}
+export const setTicketOwner = (t: Ticket, name: string) => patchTicket(t.id, `${ACCOUNT.name} 改派给 ${name}`, `${t.owner.name} → ${name}`, { owner: { ...t.owner, name }, mine: name === ACCOUNT.name });
+export const addNote = (t: Ticket, text: string) => patchTicket(t.id, `${ACCOUNT.name} 贴了备注`, text, {});
+export function voidTicket(id: string) {
+  const before = state.tickets;
+  set({ tickets: before.filter((t) => t.id !== id), openTicket: null });
+  toast.success(`${id} 已作废`, { action: { label: "撤销", onClick: () => set({ tickets: before }) } });
+}
+
+// ── 测试状态 ──
+
+/** 也记在地址里（?state=loading），能直接发链接 */
+export function setScene(scene: Scene) {
+  const url = new URL(window.location.href);
+  if (scene === "normal") url.searchParams.delete("state");
+  else url.searchParams.set("state", scene);
+  window.history.replaceState(window.history.state, "", url);
+  set({ scene });
+}
+export function readScene() {
+  const wanted = new URLSearchParams(window.location.search).get("state");
+  const scene = SCENES.find((s) => s.value === wanted)?.value;
+  if (scene) set({ scene });
+}
+/** 来一条新会话，排到待认领最上面 */
+export function arrive() {
+  const next = INCOMING[state.arrived % INCOMING.length];
+  const time = clock();
+  set({ arrived: state.arrived + 1, convs: [{ ...next, id: newId(), time, messages: next.messages.map((m) => ({ ...m, time }) as Message) }, ...state.convs] });
+  toast(`${next.buyer} 发来新会话`, { description: "在「待认领」里" });
+}
+export function reset() {
+  timers.forEach(clearTimeout);
+  timers.clear();
+  replying.clear();
+  set({ ...INITIAL, scene: state.scene });
+}

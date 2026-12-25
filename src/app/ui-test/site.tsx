@@ -11,6 +11,7 @@ import { useFollowTheme } from "@/lib/ds-theme";
 import { followGlassTuning } from "@/lib/glass/defaults";
 import { Dock } from "./dock";
 import { NAV_TABS, type Platform } from "./mock";
+import { openGroup, readScene, useDemo } from "./store";
 import { TicketsPage } from "./tickets";
 import { UiTestWorkbench } from "./workbench";
 
@@ -26,16 +27,19 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
   const hash = useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => "");
   const tab = NAV_TABS.find((t) => t.value === hash)?.value ?? START.tab;
   const [groups, setGroups] = useState<NavState["groups"]>({ ...START.groups, tickets: "全部" });
+  const { group } = useDemo();
   const root = useRef<HTMLDivElement>(null);
   // 换过一次模块，入场就播完了：之后切换只快速淡入（theme.css 的 data-entered）
   useEffect(() => onHash(() => void (root.current && (root.current.dataset.entered = ""))), []);
   // 设计系统页调了什么，这里跟着变
   useEffect(followDsConfig, []);
   useEffect(followGlassTuning, []);
+  useEffect(readScene, []);
   useFollowTheme();
 
   const onNavChange = (next: NavState) => {
     setGroups(next.groups);
+    openGroup(next.groups.wb);
     if (next.tab !== tab) window.location.hash = next.tab;
   };
   const show = (value: NavState["tab"]) => (value === tab ? "visible" : "hidden");
@@ -57,7 +61,7 @@ export function UiTestSite({ brands }: { brands: Record<Platform, BrandMark> }) 
           </main>
         </Activity>
       </div>
-      <Dock nav={{ tab, groups }} onNavChange={onNavChange} />
+      <Dock nav={{ tab, groups: { ...groups, wb: group } }} onNavChange={onNavChange} />
     </div>
   );
 }

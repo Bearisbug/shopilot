@@ -1,47 +1,89 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
 import { Bubble, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { Media } from "@/components/ds/media";
-import { SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { PLATFORM_LABEL, type Conversation, type Message } from "./mock";
+import { type Conv, COUPONS, QUICK_REPLIES } from "./demo-data";
+import { ACCOUNT, type Message, PLATFORM_LABEL, TICKET_TYPES } from "./mock";
+import { Bone, sceneView } from "./scenes";
+import { claim, createTicket, draftOf, giveToAi, LIMIT, resolve, retry, type Scene, send, setDraft, unclaim, useDemo, waitText } from "./store";
 
 const MAX_LENGTH = 2000;
+
+type Sent = Extract<Message, { kind: "text" | "image" | "card" }>;
+
+/** 消息下面一行：谁发的、时间；没发出去的可以重试 */
+function Meta({ conv, m }: { conv: string; m: Sent }) {
+  return (
+    <p className="t-micro flex items-center gap-1 text-muted-foreground tabular-nums">
+      {m.by && m.by !== ACCOUNT.name && <span>{m.by} ·</span>}
+      <time>{m.time}</time>
+      {m.send === "sending" && <span role="status">· 发送中</span>}
+      {m.send === "failed" && (
+        <>
+          <span role="alert" className="font-medium text-destructive">
+            · 发送失败
+          </span>
+          <TextLink size="s" className="-my-1 ml-1 text-xs" onClick={() => retry(conv, m.id)}>
+            重试
+          </TextLink>
+        </>
+      )}
+    </p>
+  );
+}
 
 /** 气泡里的双语：上面是平台上的外文，虚线下面是中文（买家消息是译文，客服消息是原文） */
 function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   const buyer = m.from === "buyer";
   return (
-    <div className={cn("flex flex-col gap-2", buyer ? "items-start" : "items-end")}>
-      <Bubble className={buyer ? "w-full" : "max-w-[70%]"}>
-        <p lang={m.lang} className="t-body text-muted-foreground">
-          {m.text}
-        </p>
-        <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-(--ui-solid)/20" />
-        <p className="flex gap-2 text-sm">
-          <Ms name={buyer ? "emoji_language" : "language"} className="mt-0.5 size-4" />
-          <span>
-            <Pill className="mr-1.5 align-[1px]">{buyer ? "译 · Shopilot" : "原文"}</Pill>
-            {m.zh}
-          </span>
-        </p>
-      </Bubble>
-      <time className="t-micro text-muted-foreground tabular-nums">{m.time}</time>
-    </div>
+    <Bubble className={cn("wrap-anywhere", buyer ? "w-full" : "max-w-[70%]")}>
+      <p lang={m.lang} className={cn("t-body", m.zh && "text-muted-foreground")}>
+        {m.text}
+      </p>
+      {m.zh && (
+        <>
+          <div aria-hidden="true" className="my-2.5 border-t-2 border-dotted border-(--ui-solid)/20" />
+          <p className="flex gap-2 text-sm">
+            <Ms name={buyer ? "emoji_language" : "language"} className="mt-0.5 size-4" />
+            <span>
+              <Pill className="mr-1.5 align-[1px]">{buyer ? "译 · Shopilot" : "原文"}</Pill>
+              {m.zh}
+            </span>
+          </p>
+        </>
+      )}
+    </Bubble>
   );
 }
 
-function MessageItem({ m }: { m: Message }) {
+function MessageItem({ conv, m }: { conv: string; m: Message }) {
   switch (m.kind) {
     case "product":
       return <ProductCard image={m.image} title={m.title} price={m.price} />;
     case "text":
-      return <TextBubble m={m} />;
+    case "image":
+    case "card":
+      return (
+        <div className={cn("flex flex-col gap-2", m.from === "buyer" ? "items-start" : "items-end")}>
+          {m.kind === "text" && <TextBubble m={m} />}
+          {m.kind === "image" && (
+            <span className="block size-25 overflow-hidden rounded-xl">
+              <Media src={m.src} alt={m.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} />
+            </span>
+          )}
+          {m.kind === "card" && <ProductCard image={m.image} title={m.title} price={m.note} />}
+          <Meta conv={conv} m={m} />
+        </div>
+      );
+    case "day":
+      return <p className="t-micro text-center text-muted-foreground">{m.text}</p>;
     case "video":
       return (
         <div className={cn("flex flex-col gap-2", m.from === "buyer" ? "items-start" : "items-end")}>
@@ -64,22 +106,64 @@ function MessageItem({ m }: { m: Message }) {
   }
 }
 
-export function ConversationPane({ conv, languages, uploads }: { conv: Conversation; languages: { value: string; label: string }[]; uploads: string[] }) {
-  const [draft, setDraft] = useState("");
-  const [images, setImages] = useState<string[]>([]);
-  const [lang, setLang] = useState(languages[0].value);
+const STATE_TEXT = { queue: "待认领", mine: "我处理中", ai: "AI 接待中", done: "已结束" };
+const stateText = (c: Conv) => (c.state === "team" ? (c.owner ? `${c.owner} 处理中` : "平台后台已有人回复") : STATE_TEXT[c.state]);
+
+/** 不能在这里回复的原因；能回复时没有 */
+function blockedReason(c: Conv) {
+  if (c.state === "done") return "会话已结束。买家再发消息时会开新的一段。";
+  if (c.state === "ai") return "AI 正在接待，点上方「接手」后可以自己回复。";
+  if (c.state === "team") return c.owner ? `${c.owner} 正在处理，只有处理人能发送。` : "平台后台有人回复过这个会话，点上方「接手」后在这里继续回复。";
+  return c.blocked;
+}
+
+const LOADING = (
+  <div className="flex flex-col gap-4 p-4">
+    <div className="flex items-center gap-3">
+      <Bone className="size-9 rounded-lg" />
+      <div className="grid gap-1.5">
+        <Bone className="h-3.5 w-32" />
+        <Bone className="h-3 w-56" />
+      </div>
+    </div>
+    <Bone className="mt-6 h-28 rounded-lg" />
+    <Bone className="ml-auto h-24 w-[70%] rounded-lg" />
+    <Bone className="h-20 rounded-lg" />
+  </div>
+);
+
+type PaneProps = { languages: { value: string; label: string }[]; uploads: string[] };
+
+export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; scene: Scene } & PaneProps) {
+  const view = sceneView(conv || scene !== "normal" ? scene : "empty", { icon: "call_to_action", empty: "没有打开的会话", text: "从左边选一个会话开始回复。", loading: LOADING });
+  if (view || !conv) return <section aria-label="会话" className="min-h-0 min-w-0 border-r">{view}</section>;
+  return <Conversation conv={conv} {...rest} />;
+}
+
+function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) {
+  const { text: draft, images } = draftOf(useDemo(), conv.id);
+  const [lang, setLang] = useState(conv.lang);
   const langLabel = languages.find((l) => l.value === lang)?.label;
   const scroller = useRef<HTMLDivElement>(null);
-  // 和聊天软件一样，打开时停在最新一条
+  const blocked = blockedReason(conv);
+  const order = conv.profile.order;
+  const count = conv.messages.length;
+  // 和聊天软件一样，打开时和来了新消息都停在最新一条
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, []);
+  }, [count]);
+
+  const submit = () => {
+    send(conv.id, [...images.map((src) => ({ kind: "image" as const, src })), ...(draft.trim() ? [{ kind: "text" as const, zh: draft.trim(), lang }] : [])]);
+    setDraft(conv.id, { text: "", images: [] });
+  };
+  const sendCard = (title: string, note: string, image: string) => send(conv.id, [{ kind: "card", title, note, image }]);
 
   return (
     <section aria-label={`与 ${conv.buyer} 的会话`} className="flex min-h-0 min-w-0 flex-col border-r">
       <header className="flex h-17 shrink-0 items-center gap-3 border-b px-4">
-        <PersonAvatar name={conv.buyer} src={conv.avatar} size="md" />
+        <PersonAvatar name={conv.buyer} size="md" />
         <div className="min-w-0 flex-1">
           <h1 className="t-body flex items-baseline gap-1.5">
             <span className="max-w-full shrink-0 truncate font-medium">{conv.buyer}</span>
@@ -88,89 +172,157 @@ export function ConversationPane({ conv, languages, uploads }: { conv: Conversat
             </span>
           </h1>
           <p className="mt-0.5 truncate text-xs">
-            {PLATFORM_LABEL[conv.platform]} · {conv.shop} · {conv.state} · {conv.aiNote}
+            {PLATFORM_LABEL[conv.platform]} · {conv.shop} · {[stateText(conv), conv.state === "queue" && conv.reason].filter(Boolean).join(" · ")}
           </p>
         </div>
         <ButtonGroup size="m" className="shrink-0">
-          {(
-            [
-              ["check_circle", "标记已解决"],
-              ["assignment", "建工单"],
-              ["smart_toy", "交给 AI 接待"],
-            ] as const
-          ).map(([icon, label]) => (
-            <IconButton key={icon} variant="outline" icon={icon} label={label} />
-          ))}
-          <VDivider />
-          <ActionButton icon="room_service">认领</ActionButton>
+          {conv.state !== "done" && (
+            <>
+              <IconButton variant="outline" icon="check_circle" label="标记已解决" onClick={() => resolve(conv.id)} />
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton variant="outline" icon="assignment" label="建工单" />
+                </MenuTrigger>
+                <MenuContent>
+                  {TICKET_TYPES.map((type) => (
+                    <MenuItem key={type} onSelect={() => createTicket(conv.id, type)}>
+                      {type}
+                    </MenuItem>
+                  ))}
+                </MenuContent>
+              </Menu>
+              {conv.state !== "ai" && <IconButton variant="outline" icon="smart_toy" label="交给 AI 接待" onClick={() => giveToAi(conv.id)} />}
+              <VDivider />
+              {conv.state === "mine" ? (
+                <ActionButton tone="outline" onClick={() => unclaim(conv.id)}>
+                  取消认领
+                </ActionButton>
+              ) : (
+                <ActionButton icon="room_service" onClick={() => claim(conv.id)}>
+                  {conv.state === "queue" ? "认领" : "接手"}
+                </ActionButton>
+              )}
+            </>
+          )}
         </ButtonGroup>
       </header>
 
-      <div className="shrink-0 px-4 py-2">
-        <Notice role="status">
-          <span>买家已等 {conv.waited}</span>
-          <span>接待时限 {conv.limit}</span>
-        </Notice>
-      </div>
+      {conv.waited !== null && (
+        <div className="shrink-0 px-4 py-2">
+          <Notice role="status">
+            <span>买家已等 {waitText(conv.waited)}</span>
+            <span>接待时限 {LIMIT} 分钟（商户设置）</span>
+          </Notice>
+        </div>
+      )}
 
       <div ref={scroller} className="scroll-y min-h-0 flex-1">
         {/* 气泡区跟着栏宽走，两侧留白 16–56px：栏宽 400 以下取 16，720 以上取 56，中间按比例 */}
         <ol aria-label="消息" className="flex flex-col gap-4 px-[clamp(16px,calc(12.5%_-_34px),56px)] pt-2 pb-6">
           {conv.messages.map((m) => (
             <li key={m.id}>
-              <MessageItem m={m} />
+              <MessageItem conv={conv.id} m={m} />
             </li>
           ))}
         </ol>
       </div>
 
-      <div className="shrink-0 border-t">
-        <ButtonGroup size="m" tight role="toolbar" aria-label="回复工具" className="h-11 px-2">
-          <div className="flex shrink-0 items-center gap-1">
-            <Select value={lang} onValueChange={setLang}>
-              <GhostSelectTrigger aria-label="发送前翻译">
-                <Ms name="emoji_language" />
-                <span>
-                  实时译成<SelectValue />
-                </span>
-              </GhostSelectTrigger>
-              <SelectMenu>
-                {languages.map((l) => (
-                  <SelectMenuItem key={l.value} value={l.value}>
-                    {l.label}
-                  </SelectMenuItem>
-                ))}
-              </SelectMenu>
-            </Select>
-            <VDivider />
-            {/* 图片摞高出工具条，所以放在横向滚动区外面 */}
-            <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} className="mx-2 -mt-13" />
-          </div>
-          <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
-            <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setImages(uploads)} />
-            <VDivider />
-            <IconButton icon="delivery_truck_speed" label="发卡片：订单、物流、退货退款" />
-            <VDivider />
-            <IconButton icon="confirmation_number" label="发优惠券" />
-            <VDivider />
-            <IconButton icon="bolt_boost" label="快捷回复（也可在输入框输入 / 唤起）" />
-          </div>
-          <span className="t-body shrink-0 pl-2 text-muted-foreground tabular-nums" aria-live="polite">
-            {draft.length.toLocaleString("en-US")} / {MAX_LENGTH.toLocaleString("en-US")}
-          </span>
-          <IconButton icon="send" label="发送" disabled={!draft.trim()} />
-        </ButtonGroup>
-        <div className="px-2 pb-2">
-          <FilledTextarea
-            aria-label="回复内容"
-            value={draft}
-            maxLength={MAX_LENGTH}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={`回复 ${conv.buyer}，可写中文，发送前译成${langLabel}`}
-            className="max-h-60 min-h-33"
-          />
+      {blocked ? (
+        <div className="shrink-0 border-t p-4">
+          <Notice>{blocked}</Notice>
         </div>
-      </div>
+      ) : (
+        <div className="shrink-0 border-t">
+          <ButtonGroup size="m" tight role="toolbar" aria-label="回复工具" className="h-11 px-2">
+            <div className="flex shrink-0 items-center gap-1">
+              <Select value={lang} onValueChange={setLang}>
+                <GhostSelectTrigger aria-label="发送前翻译">
+                  <Ms name="emoji_language" />
+                  <span>
+                    实时译成<SelectValue />
+                  </span>
+                </GhostSelectTrigger>
+                <SelectMenu>
+                  {languages.map((l) => (
+                    <SelectMenuItem key={l.value} value={l.value}>
+                      {l.label}
+                    </SelectMenuItem>
+                  ))}
+                </SelectMenu>
+              </Select>
+              <VDivider />
+              {/* 图片摞高出工具条，所以放在横向滚动区外面 */}
+              <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="mx-2 -mt-13" />
+            </div>
+            <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
+              <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setDraft(conv.id, { images: uploads })} />
+              <VDivider />
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton icon="delivery_truck_speed" label="发卡片：订单、物流、退货退款" disabled={!order} />
+                </MenuTrigger>
+                <MenuContent side="top">
+                  {order &&
+                    [
+                      ["订单", `${order.total} · ${order.status}`],
+                      ["物流", `${order.carrier} · ${order.tracking}`],
+                      ["退货退款", `${order.total} · 等待买家寄回`],
+                    ].map(([name, note]) => (
+                      <MenuItem key={name} onSelect={() => sendCard(`${name} ${order.number}`, note, order.item.image)}>
+                        {name}卡
+                      </MenuItem>
+                    ))}
+                </MenuContent>
+              </Menu>
+              <VDivider />
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton icon="confirmation_number" label="发优惠券" />
+                </MenuTrigger>
+                <MenuContent side="top">
+                  {COUPONS.map((name) => (
+                    <MenuItem key={name} onSelect={() => sendCard(`优惠券 ${name}`, "7 天内有效", uploads[7])}>
+                      {name}
+                    </MenuItem>
+                  ))}
+                </MenuContent>
+              </Menu>
+              <VDivider />
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton icon="bolt_boost" label="快捷回复（也可在输入框输入 / 唤起）" />
+                </MenuTrigger>
+                <MenuContent side="top">
+                  {QUICK_REPLIES.map((q) => (
+                    <MenuItem key={q.title} onSelect={() => setDraft(conv.id, { text: q.zh })}>
+                      {q.title}
+                    </MenuItem>
+                  ))}
+                </MenuContent>
+              </Menu>
+            </div>
+            <span className="t-body shrink-0 pl-2 text-muted-foreground tabular-nums" aria-live="polite">
+              {draft.length.toLocaleString("en-US")} / {MAX_LENGTH.toLocaleString("en-US")}
+            </span>
+            <IconButton icon="send" label="发送" disabled={!draft.trim() && !images.length} onClick={submit} />
+          </ButtonGroup>
+          <div className="px-2 pb-2">
+            <FilledTextarea
+              aria-label="回复内容"
+              value={draft}
+              maxLength={MAX_LENGTH}
+              onChange={(e) => setDraft(conv.id, { text: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !(draft.trim() || images.length)) return;
+                e.preventDefault();
+                submit();
+              }}
+              placeholder={`回复 ${conv.buyer}，可写中文，发送前译成${langLabel}`}
+              className="max-h-60 min-h-33"
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

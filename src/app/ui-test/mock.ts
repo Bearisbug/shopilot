@@ -19,12 +19,19 @@ export type ConversationRow = {
   time: string;
   pinned: boolean;
   /** overdue：超过接待时限（黄条）；handled：别处已回复过 */
-  status: { kind: "overdue"; text: string } | { kind: "handled"; source: string; text: string };
+  status: { kind: "overdue"; text: string } | { kind: "handled"; source: string; text: string; /** 要马上处理的，标签用红底 */ alert?: boolean };
 };
+
+/** 客服这边发出的消息：谁发的、发到哪一步 */
+type Delivery = { by?: string; send?: "sending" | "failed" };
 
 export type Message =
   | { kind: "product"; id: string; image: string; title: string; price: string }
-  | { kind: "text"; id: string; from: "buyer" | "agent"; /** 外文这段的语言 */ lang: string; text: string; zh: string; time: string }
+  | ({ kind: "text"; id: string; from: "buyer" | "agent"; /** 外文这段的语言 */ lang: string; text: string; /** 没有就是还没译出来，或本来就是中文 */ zh?: string; time: string } & Delivery)
+  | ({ kind: "image"; id: string; from: "buyer" | "agent"; src: string; time: string } & Delivery)
+  /** 客服发出去的订单、物流、退货退款、优惠券、商品卡片 */
+  | ({ kind: "card"; id: string; from: "buyer" | "agent"; image: string; title: string; note: string; time: string } & Delivery)
+  | { kind: "day"; id: string; text: string }
   | { kind: "video"; id: string; from: "buyer" | "agent"; poster: string; duration: string; time: string }
   | { kind: "system"; id: string; text: string; original: string; time: string };
 
@@ -53,20 +60,22 @@ export type BuyerProfile = {
   stage: { steps: string[]; current: number; override: string; auto: string };
   openTickets: number;
   historyCount: number;
-  order: {
-    synced: string;
-    number: string;
-    invoice: string;
-    item: { image: string; title: string; variant: string; qty: number; price: string };
-    total: string;
-    status: string;
-    placed: string;
-    shipBy: string;
-    carrier: string;
-    tracking: string;
-    latest: string;
-    latestAt: string;
-  };
+  order: Order;
+};
+
+export type Order = {
+  synced: string;
+  number: string;
+  invoice: string;
+  item: { image: string; title: string; variant: string; qty: number; price: string };
+  total: string;
+  status: string;
+  placed: string;
+  shipBy: string;
+  carrier: string;
+  tracking: string;
+  latest: string;
+  latestAt: string;
 };
 
 const svg = (body: string, w = 96, h = 96) =>
@@ -75,7 +84,7 @@ const svg = (body: string, w = 96, h = 96) =>
 // 占位图是「平台返回的图片」，不是界面元素，颜色直接写在图里
 /** 设计系统页用来示意「自定义头像」 */
 export const CUSTOM_AVATAR = svg(`<rect width="96" height="96" fill="#2A3346"/><circle cx="66" cy="30" r="12" fill="#F4C95D"/><path d="M0 96V74l26-28 22 22 14-12 34 34v6z" fill="#7FA99B"/>`);
-const product = (bg: string, fg: string, w = 120, h = 120) =>
+export const product = (bg: string, fg: string, w = 120, h = 120) =>
   svg(`<rect width="${w}" height="${h}" fill="${bg}"/><rect x="${w / 2 - 26}" y="${h / 2 - 22}" width="52" height="40" rx="10" fill="${fg}"/><circle cx="${w / 2}" cy="${h / 2 - 2}" r="11" fill="${bg}"/><circle cx="${w / 2}" cy="${h / 2 - 2}" r="6" fill="${fg}"/>`, w, h);
 
 const VN_PREVIEW = "Hiện tượng giật hình thường do cấu hình thiết bị chưa đầy đủ hoặc sự cố mạng, bạn thử kiểm tra lại giúp mình nhé.";
@@ -143,13 +152,13 @@ export const SEND_LANGUAGES = [
   { value: "vi", label: "越南语" },
 ];
 
-/** 右栏「更多操作」菜单 */
 /** 当前登录的账号 */
 export const ACCOUNT = { name: "Jc", email: "jc@demo.test" };
 
 /** 左下角头像菜单里的管理入口 */
 export const ACCOUNT_MENU = ["开票", "店铺与链接", "订单与开票", "接待设置", "权限管理", "套餐用量", "商户"] as const;
 
+/** 右栏「更多操作」菜单 */
 export const ORDER_ACTIONS = ["开票", "建工单", "发订单卡", "发物流卡"] as const;
 
 export const BUYER: BuyerProfile = {
@@ -213,13 +222,23 @@ export type Ticket = {
   updated: { date?: string; time: string; full: string };
   /** 和当前账号相关 */
   mine: boolean;
+  /** 还剩几小时，负数是已超时 */
+  left?: number;
+  /** 建单的会话 */
+  conv?: string;
+  /** 详情里选的状态；没有就按 step */
+  state?: string;
+  /** 关联的商品，没有就用共用的示例 */
+  item?: string;
+  /** 时间线上比共用示例多出来的记录，新的在后 */
+  log?: { text: string; detail: string; source: string }[];
 };
 
 const OWNER = { name: "JACKCRING", shop: "THobsbot-TH" };
 
 export const TICKETS: Ticket[] = [
-  { id: "T-1185", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808158", reason: "72 小时没有新的物流轨迹", step: 0, progress: "待处理 • 物流异常 • In_Transit", used: 0.26, deadline: ["剩 9 小时 32 分", "运输中"], owner: OWNER, updated: { time: "21:37", full: "2026/11/19 周四 21:37:08" }, mine: true },
-  { id: "T-1183", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808142", reason: "72 小时没有新的物流轨迹", step: 1, progress: "处理中 • 物流异常 • In_Transit", used: 0.51, deadline: ["剩 5 小时 12 分", "运输中"], owner: OWNER, updated: { date: "11/18", time: "09:41", full: "2026/11/18 周三 09:41:26" }, mine: true },
+  { id: "T-1185", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808158", reason: "72 小时没有新的物流轨迹", step: 0, progress: "待处理 • 物流异常 • In_Transit", left: 9.5, used: 0.26, deadline: ["剩 9 小时 32 分", "运输中"], owner: OWNER, updated: { time: "21:37", full: "2026/11/19 周四 21:37:08" }, mine: true },
+  { id: "T-1183", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808142", reason: "72 小时没有新的物流轨迹", step: 1, progress: "处理中 • 物流异常 • In_Transit", left: 5.2, used: 0.51, deadline: ["剩 5 小时 12 分", "运输中"], owner: OWNER, updated: { date: "11/18", time: "09:41", full: "2026/11/18 周三 09:41:26" }, mine: true },
   { id: "T-1174", type: "退货退款", platform: "shopee", buyer: "vandat_91", order: "261110UF905BK8", reason: "买家申请退货，等仓库签收", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "15:02", full: "2025/11/18 周二 15:02:51" }, mine: false },
   { id: "T-1168", type: "物流异常", platform: "tiktok", buyer: "minimxll", order: "587075087411808097", reason: "72 小时没有新的物流轨迹", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 3 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "11:26", full: "2025/11/18 周二 11:26:14" }, mine: true },
   { id: "T-1161", type: "取消申请", platform: "shopee", buyer: "somchai.k", order: "261108QK773XM2", reason: "买家要求取消，已出库", step: 2, progress: "已解决 • 2026/08/24 – 21:37", used: 1, deadline: ["已超时 2 天", "平台截止"], owner: OWNER, updated: { date: "2025/11/18", time: "08:50", full: "2025/11/18 周二 08:50:37" }, mine: false },
@@ -249,15 +268,6 @@ export const TICKET_DETAIL = {
   ],
 };
 
-export const TICKET_SUMMARY = "未结 43 · 6 小时内到期 7 · 已超时 3 · 平台截止 12 张 / 商户时限 0 张";
-
-export const TICKET_METRICS: { value: number; left: string; right: string; alert?: string }[] = [
-  { value: 43, left: "平台截止 12 · 商户时限 0", right: "未结" },
-  { value: 7, left: "6 小时内到期", right: "T-1183" },
-  { value: 3, left: "已超时", right: "T-1161", alert: "T-1161 · 已超时 2 天" },
-  { value: 26, left: "本周已解决", right: "解决时长中位 20 时 30 分" },
-];
-
 /** 未结工单按类型，从多到少，合计 43 */
 export const TICKETS_BY_TYPE = [
   { label: "物流异常", count: 30 },
@@ -271,10 +281,10 @@ export type PlatformEvent = { id: string; platform: Platform; event: string; tic
 
 export const PLATFORM_EVENTS: PlatformEvent[] = (
   [
-    ["tiktok", "T-1230", "15:49"],
-    ["shopee", "T-1229", "15:49"],
-    ["tiktok", "T-1226", "15:32"],
-    ["tiktok", "T-1221", "14:57"],
-    ["shopee", "T-1218", "14:20"],
+    ["tiktok", "T-1159", "15:49"],
+    ["shopee", "T-1157", "15:49"],
+    ["tiktok", "T-1152", "15:32"],
+    ["tiktok", "T-1149", "14:57"],
+    ["shopee", "T-1144", "14:20"],
   ] as const
 ).map(([platform, ticket, time]) => ({ id: ticket, platform, event: "CANCELLATION_REQUEST_SUCCESS", ticket, status: "已取消", shop: "Obsbot-TH", due: "12-01 15:02", time }));
