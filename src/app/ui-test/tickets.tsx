@@ -180,7 +180,7 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
           {!view && rows.length === 0 && <ListEmpty className="t-body px-8 py-10 text-center text-muted-foreground">没有符合条件的工单，换个筛选或搜索词。</ListEmpty>}
         </section>
 
-        <ListBelow className="grid border-t *:min-w-0 lg:grid-cols-2">
+        <ListBelow rows={rows.length} className="grid border-t *:min-w-0 lg:grid-cols-2">
           <section aria-label="按类型" className="px-8 pb-8 max-lg:border-b lg:border-r">
             <TitleBlock title="按类型">未结 {stats.open} 张；退货退款、取消申请、物流异常由平台事件建单</TitleBlock>
             <Donut items={stats.byType} unit=" 张" label="未结工单按类型的占比" className="mt-3.5 sm:pr-4" />
