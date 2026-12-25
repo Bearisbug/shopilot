@@ -19,16 +19,16 @@ if (typeof document !== "undefined") {
   document.addEventListener("keydown", () => void (pressed = null), true);
 }
 
-/** 能操作的元素。先看到内容，再出现它们：打开后等 0.4 秒，内容基本到位了才一起淡入；关的时候它们先走 */
-const CONTROLS = "button, a[href], input, textarea, select";
+/** 先看到内容，再出现浮在内容外面的操作（关闭按钮，看图的箭头和缩略图）：打开后等 0.4 秒，内容到位了才淡入；关的时候它们先走。
+ *  面板里的一切都是内容，包括按钮和输入框，跟面板一起出现，不分先后 */
 const CONTROLS_DELAY = 400;
 
 /**
- * 开合分四层，各走各的节奏：
- * 背景从清晰慢慢变糊（调模糊半径，不是整层淡入，不会出现清晰和模糊叠在一起的重影）；窗口从点的那一行长出来，用全局弹簧；
- * 里面的分区依次浮上来；按钮、箭头、输入框这些能操作的，连同关闭按钮，最后淡入。关的时候整体缩回同一个方向，背景同时变清晰。减少动态效果时只淡入淡出
+ * 开合分三层，各走各的节奏：
+ * 背景从清晰慢慢变糊（调模糊半径，不是整层淡入，不会出现清晰和模糊叠在一起的重影）；窗口连同里面的全部内容从点的那一行长出来，用全局弹簧；
+ * 浮在内容外面的操作最后淡入。关的时候整体缩回同一个方向，背景同时变清晰。减少动态效果时只淡入淡出
  */
-function useModalMotion(open: boolean, onExited: () => void) {
+function useModalMotion(open: boolean, bare: boolean | undefined, onExited: () => void) {
   const overlay = useRef<HTMLDivElement>(null);
   const tint = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -42,7 +42,7 @@ function useModalMotion(open: boolean, onExited: () => void) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fade = { duration: 0.2, ease: EASE.enter };
     const leave = { duration: 0.22, ease: EASE.move };
-    const controls = [...b.querySelectorAll<HTMLElement>(CONTROLS), c];
+    const controls = [...(bare ? b.querySelectorAll("button") : []), c];
     const running: ReturnType<typeof animate>[] = [];
     const play = (...args: Parameters<typeof animate>) => {
       const a = animate(...args);
@@ -53,7 +53,6 @@ function useModalMotion(open: boolean, onExited: () => void) {
     if (open) {
       const settle = (el: HTMLElement, a: ReturnType<typeof animate>) => void a.finished.then(() => ["opacity", "transform", "backdrop-filter"].forEach((k) => el.style.removeProperty(k)));
       play(t, { opacity: [0, 1] }, { duration: 0.45, ease: EASE.enter });
-      // 只写起点，终点用元素自己的透明度：停用的按钮本来就是半透明
       controls.forEach((el) => el.animate([{ opacity: 0 }, {}], { duration: 250, delay: CONTROLS_DELAY, easing: "ease-out", fill: "backwards" }));
       if (still) play(p, { opacity: [0, 1] }, fade);
       else {
@@ -61,7 +60,6 @@ function useModalMotion(open: boolean, onExited: () => void) {
         settle(o, play(o, { backdropFilter: ["blur(0px)", "blur(40px)"] }, { duration: 0.45, ease: EASE.enter }));
         play(p, { opacity: [0, 1] }, fade);
         settle(p, play(p, { transform: ["scale(0.9)", "scale(1)"] }, dsTiming(p, MOTION.enter)));
-        [...b.children].filter((el) => !el.matches(CONTROLS)).forEach((el, i) => settle(el as HTMLElement, play(el, { opacity: [0, 1], transform: ["translateY(12px)", "translateY(0px)"] }, { duration: 0.45, ease: EASE.enter, delay: i * 0.04 })));
       }
     } else {
       play(t, { opacity: 0 }, leave);
@@ -71,7 +69,7 @@ function useModalMotion(open: boolean, onExited: () => void) {
       Promise.all(running.map((a) => a.finished)).then(() => exited());
     }
     return () => running.forEach((a) => a.stop());
-  }, [open]);
+  }, [open, bare]);
   return { overlay, tint, panel, body, close };
 }
 
@@ -95,7 +93,7 @@ export function ModalContent({ module, bare, className, children, ...props }: { 
 
 /** 随每次打开挂载 */
 function ModalPanel({ module, bare, className, overlay, children, ...props }: { module: ModuleName; bare?: boolean; overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
-  const { overlay: overlayRef, tint, panel, body, close } = useModalMotion(overlay.open, overlay.exited);
+  const { overlay: overlayRef, tint, panel, body, close } = useModalMotion(overlay.open, bare, overlay.exited);
   return (
     <>
       <DialogPrimitive.Overlay ref={overlayRef} data-slot="dialog-overlay" onMouseDown={keepFocus} className="ds-layer fixed inset-0 isolate z-50 backdrop-blur-[40px]">
