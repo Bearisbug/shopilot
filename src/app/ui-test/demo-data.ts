@@ -1,3 +1,4 @@
+import { CLIPS } from "./clips";
 import { type BuyerProfile, BUYER, CONVERSATION, type Message, type Order, type Platform, product, type Ticket, TICKETS } from "./mock";
 
 /* /ui-test 的演示数据：会话、买家、订单、工单互相对得上。店铺、买家、单号都是编的，不含线上真实买家 */
@@ -76,7 +77,7 @@ const buy = (id: string, lang: string, text: string, zh: string | undefined, tim
 const say = (id: string, lang: string, text: string, zh: string | undefined, time: string, by?: string): Message => ({ kind: "text", id, from: "agent", lang, text, zh, time, by });
 const day = (id: string, text: string): Message => ({ kind: "day", id, text });
 
-/** 默认会话前两天的往来，33 条：够长，用来看滚动、合组、日期和头像吸顶 */
+/** 默认会话前两天的往来，36 条：够长，用来看滚动、合组、日期和头像吸顶 */
 const HISTORY: Message[] = [
   day("hd1", "12 月 14 日"),
   buy("h1", "ms", "Hai, kamera Meet 2 ni boleh guna dengan Mac tak?", "你好，这款 Meet 2 能在 Mac 上用吗？", "10:02"),
@@ -105,7 +106,10 @@ const HISTORY: Message[] = [
   buy("h23", "ms", "Ok saya cuba dulu.", "好，我先试试。", "20:01"),
   buy("h24", "ms", "Dah pair, kamera boleh zoom.", "配对好了，相机能变焦了。", "20:14"),
   buy("h25", "ms", "Tapi bila tolak ke kanan, kamera terus pusing tak berhenti.", "但是往右推的时候，相机一直转停不下来。", "20:14"),
-  { kind: "video", id: "h26", from: "buyer", poster: product("#1F2A44", "#9DB4E0", 90, 160), duration: "00:18", time: "20:16" },
+  { kind: "video", id: "h26", from: "buyer", poster: product("#1F2A44", "#9DB4E0", 90, 160), src: CLIPS.s18, duration: "00:18", time: "20:16" },
+  { kind: "image", id: "h34", from: "buyer", src: product("#5B2333", "#F2B8C6"), time: "20:16" },
+  { kind: "video", id: "h35", from: "buyer", poster: product("#22463A", "#A9DCC6", 160, 90), src: CLIPS.wide, duration: "00:12", time: "20:17" },
+  { kind: "image", id: "h36", from: "buyer", src: product("#E9D8B4", "#7A5B1E"), time: "20:17" },
   say("h27", "ms", "Terima kasih atas video. Kami akan semak dengan pasukan teknikal.", "谢谢您的视频，我们跟技术同事确认一下。", "20:22", "lsh"),
   buy("h28", "ms", "Berapa lama ya? Esok saya ada live.", "要多久？我明天有直播。", "20:25"),
   say("h29", "ms", "Esok sebelum tengah hari kami akan balas. Buat sementara, boleh kawal melalui OBSBOT Center.", "明天中午前回复您。这期间可以先用 OBSBOT Center 控制。", "20:28", "lsh"),
@@ -137,7 +141,7 @@ export const CONVS: Conv[] = [
       day("d1", "今天"),
       buy("1", "vi", "Shop ơi, camera bị giật hình khi mình livestream.", "店家，我直播的时候摄像头画面卡顿。", "10:07"),
       { kind: "image", id: "2", from: "buyer", src: product("#1F2A44", "#9DB4E0"), time: "10:08" },
-      { kind: "video", id: "3", from: "buyer", poster: product("#3B2F2A", "#8A6A55", 90, 160), duration: "00:14", time: "10:09" },
+      { kind: "video", id: "3", from: "buyer", poster: product("#3B2F2A", "#8A6A55", 90, 160), src: CLIPS.s14, duration: "00:14", time: "10:09" },
     ],
     profile: buyer("7021436810468230301", "tiktok", "近 180 天 1 单 · VND 3,490,000", 3, 1, order({ number: "576486316948490301", status: "DELIVERED", total: "VND 3,490,000", invoice: "已发送", placed: "12–14 20:31 下单", shipBy: "12–15 已发货", carrier: "GHN", tracking: "GHN8842016573", latest: "Giao hàng thành công", latestAt: "12–18 16:20", item: item(IMG.meet, "OBSBOT Meet 2 Webcam 4K AI, lấy nét tự động", "Xám", "VND 3,490,000") })),
   },

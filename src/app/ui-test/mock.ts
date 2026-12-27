@@ -1,3 +1,4 @@
+import { CLIPS } from "./clips";
 import type { NavTab } from "@/components/ds/nav-bar";
 
 // /ui-test 的假数据：照设计稿 Main (2).png 的内容填，换数据只改这里。图片是现画的占位 SVG，不连任何接口。
@@ -32,7 +33,8 @@ export type Message =
   /** 客服发出去的订单、物流、退货退款、优惠券、商品卡片 */
   | ({ kind: "card"; id: string; from: "buyer" | "agent"; image: string; title: string; note: string; time: string } & Delivery)
   | { kind: "day"; id: string; text: string }
-  | { kind: "video"; id: string; from: "buyer" | "agent"; poster: string; duration: string; time: string }
+  /** src 是能播的地址；线上副本里没有原视频，用演示视频顶上 */
+  | ({ kind: "video"; id: string; from: "buyer" | "agent"; poster: string; src?: string; duration: string; time: string } & Delivery)
   | { kind: "system"; id: string; text: string; original: string; time: string };
 
 export type Conversation = {
@@ -118,7 +120,7 @@ export const CONVERSATION: Conversation = {
       zh: "不是相机的问题，而是遥控器的问题，我在笔记本电脑或手机上控制没有问题。遥控器上的按钮向右推时不会回到原位。其他方向没有问题。",
       time: "21:30",
     },
-    { kind: "video", id: "m3", from: "buyer", poster: product("#3B2F2A", "#8A6A55", 90, 160), duration: "00:21", time: "21:30" },
+    { kind: "video", id: "m3", from: "buyer", poster: product("#3B2F2A", "#8A6A55", 90, 160), src: CLIPS.s21, duration: "00:21", time: "21:30" },
     { kind: "system", id: "m4", text: "客服已结束对话", original: "Chat ended by customer service agent.", time: "11:22" },
     {
       kind: "text",

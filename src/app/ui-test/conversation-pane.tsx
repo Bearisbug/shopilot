@@ -2,7 +2,7 @@
 
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
-import { Bubble, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
+import { Bubble, DayLabel, Duration, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer } from "@/components/ds/image-viewer";
@@ -10,6 +10,7 @@ import { Media } from "@/components/ds/media";
 import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { CLIPS } from "./clips";
 import { type Conv, COUPONS, QUICK_REPLIES } from "./demo-data";
 import { ACCOUNT, type Message, PLATFORM_LABEL, TICKET_TYPES } from "./mock";
 import { Bone, sceneView } from "./scenes";
@@ -19,7 +20,8 @@ const MAX_LENGTH = 2000;
 
 type Side = "buyer" | "agent";
 type Sided = Extract<Message, { kind: "text" | "image" | "card" | "video" | "product" }>;
-type Photo = Extract<Message, { kind: "image" }>;
+/** 图片和视频：连着发的收进一个宫格，点开在同一个窗口里翻 */
+type Shot = Extract<Message, { kind: "image" | "video" }>;
 type Group = { id: string; from: Side; by?: string; items: Sided[] };
 type Section = { id: string; day?: string; blocks: (Group | Extract<Message, { kind: "system" }>)[] };
 
@@ -57,19 +59,19 @@ function sectionsOf(messages: Message[]) {
   return sections.filter((s) => s.blocks.length);
 }
 
-/** 组里连着的图片收成一段，画成宫格；别的消息一条一段 */
+/** 组里连着的图片和视频收成一段，画成宫格；别的消息一条一段 */
 function runsOf(items: Sided[]) {
-  const runs: (Photo[] | Exclude<Sided, Photo>)[] = [];
+  const runs: (Shot[] | Exclude<Sided, Shot>)[] = [];
   for (const m of items) {
     const last = runs.at(-1);
-    if (m.kind !== "image") runs.push(m);
+    if (m.kind !== "image" && m.kind !== "video") runs.push(m);
     else if (Array.isArray(last)) last.push(m);
     else runs.push([m]);
   }
   return runs;
 }
-/** 一段图片只出一行状态：有失败的先说失败，再是发送中 */
-const statusOf = (photos: Photo[]) => photos.find((m) => m.send === "failed") ?? photos.find((m) => m.send === "sending") ?? photos[photos.length - 1];
+/** 一段图片、视频只出一行状态：有失败的先说失败，再是发送中 */
+const statusOf = (shots: Shot[]) => shots.find((m) => m.send === "failed") ?? shots.find((m) => m.send === "sending") ?? shots[shots.length - 1];
 
 /** 消息下面一行：谁发的、时间；没发出去的可以重试。组里不是最后一条的，只在发送中、发送失败时出现 */
 function Meta({ conv, m, last }: { conv: string; m: Sided; last: boolean }) {
@@ -133,7 +135,7 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   );
 }
 
-function MessageBody({ m }: { m: Exclude<Sided, Photo> }) {
+function MessageBody({ m }: { m: Exclude<Sided, Shot> }) {
   switch (m.kind) {
     case "product":
       return <ProductCard image={m.image} title={m.title} price={m.price} />;
@@ -141,14 +143,21 @@ function MessageBody({ m }: { m: Exclude<Sided, Photo> }) {
       return <ProductCard image={m.image} title={m.title} price={m.note} />;
     case "text":
       return <TextBubble m={m} />;
-    case "video":
-      return (
-        <button type="button" aria-label={`播放视频，时长 ${m.duration}`} className="state-layer focus-ring relative aspect-9/16 w-25 overflow-hidden rounded-xl bg-(--ui-dock) text-white">
-          <Media src={m.poster} />
-          <span className="t-micro absolute right-1.5 bottom-1.5 rounded-sm bg-black/50 px-1 tabular-nums">{m.duration}</span>
-        </button>
-      );
   }
+}
+
+/** 单独一个视频按竖版封面显示；其余进宫格 */
+function Shots({ shots, onOpen }: { shots: Shot[]; onOpen: (id: string) => void }) {
+  const [first] = shots;
+  if (shots.length === 1 && first.kind === "video") {
+    return (
+      <button type="button" aria-label={`播放视频，时长 ${first.duration}`} onClick={() => onOpen(first.id)} className="state-layer focus-ring relative aspect-9/16 w-25 cursor-pointer overflow-hidden rounded-xl bg-(--ui-dock)">
+        <Media src={first.poster} />
+        <Duration>{first.duration}</Duration>
+      </button>
+    );
+  }
+  return <ImageGrid images={shots.map((m) => (m.kind === "video" ? { id: m.id, src: m.poster, duration: m.duration } : m))} alt={first.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} onOpen={onOpen} />;
 }
 
 function SystemNote({ m }: { m: Extract<Message, { kind: "system" }> }) {
@@ -204,9 +213,9 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
   const blocked = blockedReason(conv);
   const order = conv.profile.order;
   const count = conv.messages.length;
-  const photos = conv.messages.filter((m) => m.kind === "image");
-  const [openImage, setOpenImage] = useState<string | null>(null);
-  const photo = photos.findIndex((m) => m.id === openImage);
+  const shots = conv.messages.filter((m) => m.kind === "image" || m.kind === "video");
+  const [openShot, setOpenShot] = useState<string | null>(null);
+  const shot = shots.findIndex((m) => m.id === openShot);
   // 和聊天软件一样，打开时和来了新消息都停在最新一条
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -287,7 +296,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                       const m = Array.isArray(run) ? statusOf(run) : run;
                       return (
                         <Fragment key={Array.isArray(run) ? run[0].id : run.id}>
-                          {Array.isArray(run) ? <ImageGrid images={run} alt={b.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} onOpen={setOpenImage} /> : <MessageBody m={run} />}
+                          {Array.isArray(run) ? <Shots shots={run} onOpen={setOpenShot} /> : <MessageBody m={run} />}
                           <Meta conv={conv.id} m={m} last={i === runs.length - 1} />
                         </Fragment>
                       );
@@ -302,7 +311,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
         </div>
       </div>
 
-      <ImageViewer title="会话图片" module="wb" images={photos.map((m) => m.src)} index={photo < 0 ? null : photo} onIndexChange={(i) => setOpenImage(photos[i].id)} onClose={() => setOpenImage(null)} />
+      <ImageViewer title="会话里的图片和视频" module="wb" images={shots.map((m) => (m.kind === "video" ? { poster: m.poster, video: m.src ?? CLIPS.s21 } : m.src))} index={shot < 0 ? null : shot} onIndexChange={(i) => setOpenShot(shots[i].id)} onClose={() => setOpenShot(null)} />
 
       {blocked ? (
         <div className="shrink-0 border-t p-4">

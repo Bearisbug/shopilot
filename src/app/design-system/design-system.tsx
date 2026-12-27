@@ -738,7 +738,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </div>
           </Sample>
         </Row>
-        <Row title="图片宫格" use="消息里连着发的图片收成一个宫格，每格 100，间隔 4；2 张和 4 张排两列，其余排三列。点一张用看图窗口打开" spec={[]}>
+        <Row title="图片宫格" use="消息里连着发的图片和视频收成一个宫格，视频右下角标时长，每格 100，间隔 4；2 张和 4 张排两列，其余排三列。点一张用看图窗口打开" spec={[]}>
           <Sample className="flex w-full flex-wrap items-start gap-6">
             {[4, 5].map((n) => (
               <ImageGrid key={n} alt="图片" images={UPLOADS.slice(0, n).map((src) => ({ id: src, src }))} onOpen={(src) => setViewing(UPLOADS.indexOf(src))} />

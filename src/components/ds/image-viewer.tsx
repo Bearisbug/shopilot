@@ -2,18 +2,20 @@
 
 import { animate, domAnimation, LazyMotion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import * as m from "motion/react-m";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getSpring } from "@/lib/ds-config";
 import { cn } from "@/lib/utils";
 import { Media } from "./media";
 import { Modal, ModalContent, ModalLabel } from "./modal";
 import type { ModuleName } from "./nav-bar";
 
-type Props = { title: string; images: readonly string[]; /** 正在看第几张，从 0 数 */ index: number; onIndexChange: (index: number) => void; onClose: () => void };
+/** 图片写地址；视频给封面和能播的地址 */
+export type ViewerItem = string | { poster: string; video: string };
+type Props = { title: string; images: readonly ViewerItem[]; /** 正在看第几张，从 0 数 */ index: number; onIndexChange: (index: number) => void; onClose: () => void };
 /** 往后一张是 1，往前一张是 -1；决定转盘往哪边转 */
 type Turn = 1 | -1;
 
-/** 看图：图片直接浮在模态窗口的模糊背景上，不带面板，完整显示不裁切。左右箭头或方向键换上下张，像旋转木马一样横着转过去，到头接着从另一头来；底部一排缩略图。点图片以外的地方、右上角的叉、Esc 都能关。index 是 null 时关着 */
+/** 看图和视频：画面直接浮在模态窗口的模糊背景上，不带面板，完整显示不裁切。左右箭头或方向键换上下张，像旋转木马一样横着转过去，到头接着从另一头来；底部一排缩略图。点画面以外的地方、右上角的叉、Esc 都能关。视频转到正中就播，转走就停，用浏览器自带的播放条。index 是 null 时关着 */
 export function ImageViewer({ index, module, ...props }: Omit<Props, "index"> & { index: number | null; module: ModuleName }) {
   const [turn, setTurn] = useState<Turn>(1);
   const count = props.images.length;
@@ -33,7 +35,8 @@ export function ImageViewer({ index, module, ...props }: Omit<Props, "index"> & 
         bare
         module={module}
         onKeyDown={(e) => {
-          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          // 点过视频后，左右键归播放条，用来快进快退
+          if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.target instanceof HTMLVideoElement) return;
           e.preventDefault();
           step(e.key === "ArrowRight" ? 1 : -1);
         }}
@@ -44,8 +47,9 @@ export function ImageViewer({ index, module, ...props }: Omit<Props, "index"> & 
   );
 }
 
-/** 点在图片画面上：img 铺满图片区，按比例缩放后两边的留白不算 */
+/** 点在画面上：视频框和画面一样大；img 铺满图片区，按比例缩放后两边的留白不算 */
 function onPicture(e: React.MouseEvent) {
+  if (e.target instanceof HTMLVideoElement) return true;
   if (!(e.target instanceof HTMLImageElement)) return false;
   const { naturalWidth: w, naturalHeight: h } = e.target;
   const box = e.target.getBoundingClientRect();
@@ -64,6 +68,8 @@ function Carousel({ title, images, index, turn, onClose }: Omit<Props, "onIndexC
   if (current.index !== index) setSlots([...slots.filter((s) => s.at !== current.at + turn), { at: current.at + turn, index }]);
   const position = useMotionValue(0);
   const still = useReducedMotion();
+  // 从画面上按下、拖到外面才松手（拖进度条时常有），不算点空白
+  const held = useRef(false);
   useLayoutEffect(() => {
     if (position.get() === current.at) return;
     // 走的距离大，比全局弹簧慢三成才看得清
@@ -77,14 +83,52 @@ function Carousel({ title, images, index, turn, onClose }: Omit<Props, "onIndexC
 
   return (
     <LazyMotion features={domAnimation}>
-      <div onClick={(e) => !onPicture(e) && onClose()} className="absolute inset-0 overflow-clip perspective-[100rem]">
+      <div onPointerDown={(e) => void (held.current = onPicture(e))} onClick={(e) => !held.current && !onPicture(e) && onClose()} className="absolute inset-0 overflow-clip perspective-[100rem]">
         {slots.map((s) => (
           <Slot key={s.at} at={s.at} position={position} active={s === current}>
-            <Media contain src={images[s.index]} alt={s === current ? `${title}，第 ${s.index + 1} 张` : ""} />
+            <Picture item={images[s.index]} active={s === current} alt={s === current ? `${title}，第 ${s.index + 1} 张` : ""} />
           </Slot>
         ))}
       </div>
     </LazyMotion>
+  );
+}
+
+function Picture({ item, active, alt }: { item: ViewerItem; active: boolean; alt: string }) {
+  return typeof item === "string" ? <Media contain src={item} alt={alt} /> : <Video {...item} active={active} alt={alt} />;
+}
+
+/** 视频：读到尺寸前先显示封面，之后视频框按比例撑到图片区最大，播放条正好和画面一样宽 */
+function Video({ poster, video, active, alt }: { poster: string; video: string; active: boolean; alt: string }) {
+  const el = useRef<HTMLVideoElement>(null);
+  const [ratio, setRatio] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    // 浏览器不让自动播时停在开头，用播放条点一下就行
+    if (active) el.current?.play().catch(() => {});
+    else el.current?.pause();
+  }, [active]);
+
+  return (
+    <div className="@container-size relative grid size-full place-items-center">
+      {!ratio && <Media contain src={poster} alt={alt} className="absolute inset-0" />}
+      <video
+        ref={el}
+        src={video}
+        controls
+        playsInline
+        aria-label={alt}
+        onLoadedMetadata={(e) => setRatio(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
+        onError={() => setFailed(true)}
+        style={{ aspectRatio: ratio || undefined, width: ratio ? `min(100cqw, 100cqh * ${ratio})` : 0 }}
+        className="relative focus-visible:outline-none"
+      />
+      {failed && (
+        <p role="alert" className="absolute rounded-full bg-black/60 px-3 py-1 text-white">
+          视频加载不出来
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -122,9 +166,14 @@ function Viewer({ index, turn, step, jump, ...props }: Omit<Props, "onIndexChang
           <div className="absolute bottom-2.75 left-1/2 max-w-[calc(100%-8rem)] -translate-x-1/2">
             {/* 四周多留 4 给焦点环，不会被滚动区裁掉 */}
             <div ref={strip} role="group" aria-label="缩略图" data-hscroll="intended" className="scroll-nav relative flex gap-1.5 overflow-x-auto p-1">
-              {images.map((src, i) => (
-                <button key={i} type="button" aria-label={`看第 ${i + 1} 张`} aria-current={i === index ? "true" : undefined} onClick={() => jump(i)} className="focus-ring size-12 shrink-0 cursor-pointer rounded-lg">
-                  <Media src={src} className="rounded-lg" />
+              {images.map((item, i) => (
+                <button key={i} type="button" aria-label={`看第 ${i + 1} 张`} aria-current={i === index ? "true" : undefined} onClick={() => jump(i)} className="focus-ring relative size-12 shrink-0 cursor-pointer rounded-lg">
+                  <Media src={typeof item === "string" ? item : item.poster} className="rounded-lg" />
+                  {typeof item !== "string" && (
+                    <svg viewBox="0 0 24 24" aria-hidden="true" className="absolute inset-0 m-auto size-5 rounded-full bg-black/50 fill-white">
+                      <path d="M9.5 7.5v9l7-4.5z" />
+                    </svg>
+                  )}
                 </button>
               ))}
             </div>
