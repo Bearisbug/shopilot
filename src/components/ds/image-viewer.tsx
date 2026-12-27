@@ -1,6 +1,6 @@
 "use client";
 
-import { animate, domAnimation, LazyMotion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import { animate, domAnimation, LazyMotion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import * as m from "motion/react-m";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getSpring } from "@/lib/ds-config";
@@ -12,22 +12,16 @@ import type { ModuleName } from "./nav-bar";
 /** 图片写地址；视频给封面和能播的地址 */
 export type ViewerItem = string | { poster: string; video: string };
 type Props = { title: string; images: readonly ViewerItem[]; /** 正在看第几张，从 0 数 */ index: number; onIndexChange: (index: number) => void; onClose: () => void };
-/** 往后一张是 1，往前一张是 -1；决定转盘往哪边转 */
-type Turn = 1 | -1;
 
-/** 看图和视频：画面直接浮在模态窗口的模糊背景上，不带面板，完整显示不裁切。左右箭头或方向键换上下张，像旋转木马一样横着转过去，到头接着从另一头来；底部一排缩略图。点画面以外的地方、右上角的叉、Esc 都能关。视频转到正中就播，转走就停，用浏览器自带的播放条。index 是 null 时关着 */
+/** 看图和视频：画面直接浮在模态窗口的模糊背景上，不带面板，完整显示不裁切。左右箭头或方向键换上下张，像旋转木马一样横着转过去，到头接着从另一头来；底部一排缩略图，框住正在看的那张，点隔得远的会逐张转过去。点画面以外的地方、右上角的叉、Esc 都能关。视频转到正中就播，转走就停，用浏览器自带的播放条。index 是 null 时关着 */
 export function ImageViewer({ index, module, ...props }: Omit<Props, "index"> & { index: number | null; module: ModuleName }) {
-  const [turn, setTurn] = useState<Turn>(1);
+  // 这次往后转几张，往前是负数
+  const [by, setBy] = useState(0);
   const count = props.images.length;
-  const step = (by: Turn) => {
-    if (index === null || count < 2) return;
-    setTurn(by);
-    props.onIndexChange((index + by + count) % count);
-  };
-  const jump = (to: number) => {
-    if (index === null || to === index) return;
-    setTurn(to > index ? 1 : -1);
-    props.onIndexChange(to);
+  const turn = (n: number) => {
+    if (index === null || count < 2 || !n) return;
+    setBy(n);
+    props.onIndexChange((index + n + count) % count);
   };
   return (
     <Modal open={index !== null} onOpenChange={(open) => !open && props.onClose()}>
@@ -38,10 +32,10 @@ export function ImageViewer({ index, module, ...props }: Omit<Props, "index"> & 
           // 点过视频后，左右键归播放条，用来快进快退
           if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.target instanceof HTMLVideoElement) return;
           e.preventDefault();
-          step(e.key === "ArrowRight" ? 1 : -1);
+          turn(e.key === "ArrowRight" ? 1 : -1);
         }}
       >
-        {index !== null && <Viewer {...props} index={index} turn={turn} step={step} jump={jump} />}
+        {index !== null && <Viewer {...props} index={index} by={by} turn={turn} />}
       </ModalContent>
     </Modal>
   );
@@ -61,32 +55,44 @@ function onPicture(e: React.MouseEvent) {
 const ANGLE = 60;
 const RADIUS = "60vw";
 
-/** 转盘：每换一次，新的一张接在前进方向的下一格，整个转盘转一格；点很远的缩略图也只转一格。连着点时从当前位置接着转，停稳后只留正在看的这张 */
-function Carousel({ title, images, index, turn, onClose }: Omit<Props, "onIndexChange"> & { turn: Turn }) {
-  const [slots, setSlots] = useState([{ at: 0, index }]);
-  const current = slots[slots.length - 1];
-  if (current.index !== index) setSlots([...slots.filter((s) => s.at !== current.at + turn), { at: current.at + turn, index }]);
+/** 转盘：所有图片按顺序排在一圈格子上，转几张就依次经过几格。连着点时从当前位置接着转，停稳后只留正在看的这张 */
+function Carousel({ title, images, index, by, onClose }: Omit<Props, "onIndexChange"> & { by: number }) {
+  const count = images.length;
+  const [first] = useState(index);
+  /** 第几格上是第几张 */
+  const imageAt = (at: number) => (((first + at) % count) + count) % count;
+  // at 是要停在的格子，from 到 to 是转动时要画出来的
+  const [track, setTrack] = useState({ at: 0, from: 0, to: 0 });
+  if (imageAt(track.at) !== index) {
+    const at = track.at + (imageAt(track.at + by) === index ? by : index - imageAt(track.at));
+    setTrack({ at, from: Math.min(track.from, at), to: Math.max(track.to, at) });
+  }
   const position = useMotionValue(0);
+  // 正中是哪一格，视频转到正中才播
+  const [center, setCenter] = useState(0);
+  useMotionValueEvent(position, "change", (p) => setCenter(Math.round(p)));
   const still = useReducedMotion();
   // 从画面上按下、拖到外面才松手（拖进度条时常有），不算点空白
   const held = useRef(false);
   useLayoutEffect(() => {
-    if (position.get() === current.at) return;
-    // 走的距离大，比全局弹簧慢三成才看得清
+    const far = Math.abs(track.at - position.get());
+    if (!far) return;
+    // 转一张用弹簧，走的距离大，比全局慢三成才看得清；转好几张用固定时长，每多一张加 0.15 秒，中间每张都看得到，结尾也不拖
     const omega = getSpring().omega * 0.7;
-    const run = animate(position, current.at, {
-      ...(still ? { duration: 0 } : { type: "spring", stiffness: omega ** 2, damping: 2 * omega, restDelta: 0.001 }),
-      onComplete: () => setSlots((all) => all.slice(-1)),
+    const motion = far > 1.5 ? ({ duration: 0.4 + 0.15 * far, ease: [0.35, 0.2, 0.25, 1] } as const) : ({ type: "spring", stiffness: omega ** 2, damping: 2 * omega, restDelta: 0.001 } as const);
+    const run = animate(position, track.at, {
+      ...(still ? { duration: 0 } : motion),
+      onComplete: () => setTrack((t) => ({ at: t.at, from: t.at, to: t.at })),
     });
     return () => run.stop();
-  }, [position, current.at, still]);
+  }, [position, track.at, still]);
 
   return (
     <LazyMotion features={domAnimation}>
       <div onPointerDown={(e) => void (held.current = onPicture(e))} onClick={(e) => !held.current && !onPicture(e) && onClose()} className="absolute inset-0 overflow-clip perspective-[100rem]">
-        {slots.map((s) => (
-          <Slot key={s.at} at={s.at} position={position} active={s === current}>
-            <Picture item={images[s.index]} active={s === current} alt={s === current ? `${title}，第 ${s.index + 1} 张` : ""} />
+        {Array.from({ length: track.to - track.from + 1 }, (_, i) => track.from + i).map((at) => (
+          <Slot key={at} at={at} position={position} active={at === track.at}>
+            <Picture item={images[imageAt(at)]} active={at === track.at} playing={at === track.at && at === center} alt={at === track.at ? `${title}，第 ${index + 1} 张` : ""} />
           </Slot>
         ))}
       </div>
@@ -94,20 +100,24 @@ function Carousel({ title, images, index, turn, onClose }: Omit<Props, "onIndexC
   );
 }
 
-function Picture({ item, active, alt }: { item: ViewerItem; active: boolean; alt: string }) {
-  return typeof item === "string" ? <Media contain src={item} alt={alt} /> : <Video {...item} active={active} alt={alt} />;
+/** 视频只是路过时显示封面，不加载 */
+function Picture({ item, active, playing, alt }: { item: ViewerItem; active: boolean; playing: boolean; alt: string }) {
+  const [reached, setReached] = useState(active);
+  if (active && !reached) setReached(true);
+  if (typeof item === "string") return <Media contain src={item} alt={alt} />;
+  return reached ? <Video {...item} playing={playing} alt={alt} /> : <Media contain src={item.poster} alt={alt} />;
 }
 
 /** 视频：读到尺寸前先显示封面，之后视频框按比例撑到图片区最大，播放条正好和画面一样宽 */
-function Video({ poster, video, active, alt }: { poster: string; video: string; active: boolean; alt: string }) {
+function Video({ poster, video, playing, alt }: { poster: string; video: string; playing: boolean; alt: string }) {
   const el = useRef<HTMLVideoElement>(null);
   const [ratio, setRatio] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     // 浏览器不让自动播时停在开头，用播放条点一下就行
-    if (active) el.current?.play().catch(() => {});
+    if (playing) el.current?.play().catch(() => {});
     else el.current?.pause();
-  }, [active]);
+  }, [playing]);
 
   return (
     <div className="@container-size relative grid size-full place-items-center">
@@ -144,30 +154,33 @@ function Slot({ at, position, active, children }: { at: number; position: Motion
   );
 }
 
-function Viewer({ index, turn, step, jump, ...props }: Omit<Props, "onIndexChange"> & { turn: Turn; step: (by: Turn) => void; jump: (to: number) => void }) {
+function Viewer({ index, by, turn, ...props }: Omit<Props, "onIndexChange"> & { by: number; turn: (n: number) => void }) {
   const { title, images } = props;
   const strip = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  const still = useReducedMotion();
   const count = images.length;
   // 缩略图多时，当前这张滚到中间
   useLayoutEffect(() => {
     const el = strip.current;
     const thumb = el?.children[index] as HTMLElement | undefined;
-    if (el && thumb) el.scrollLeft = thumb.offsetLeft - (el.clientWidth - thumb.offsetWidth) / 2;
-  }, [index]);
+    if (el && thumb) el.scrollTo({ left: thumb.offsetLeft - (el.clientWidth - thumb.offsetWidth) / 2, behavior: opened.current && !still ? "smooth" : "instant" });
+    opened.current = true;
+  }, [index, still]);
 
   return (
     <>
       <ModalLabel title={title} description={`第 ${index + 1} 张，共 ${count} 张`} />
-      <Carousel {...props} index={index} turn={turn} />
+      <Carousel key={count} {...props} index={index} by={by} />
       {count > 1 && (
         <>
-          <Arrow label="上一张" onClick={() => step(-1)} className="left-1 md:left-[calc(11.6vw-1.1875rem)]" />
-          <Arrow label="下一张" next onClick={() => step(1)} className="right-1 md:right-[calc(11.6vw-1.1875rem)]" />
+          <Arrow label="上一张" onClick={() => turn(-1)} className="left-1 md:left-[calc(11.6vw-1.1875rem)]" />
+          <Arrow label="下一张" next onClick={() => turn(1)} className="right-1 md:right-[calc(11.6vw-1.1875rem)]" />
           <div className="absolute bottom-2.75 left-1/2 max-w-[calc(100%-8rem)] -translate-x-1/2">
             {/* 四周多留 4 给焦点环，不会被滚动区裁掉 */}
             <div ref={strip} role="group" aria-label="缩略图" data-hscroll="intended" className="scroll-nav relative flex gap-1.5 overflow-x-auto p-1">
               {images.map((item, i) => (
-                <button key={i} type="button" aria-label={`看第 ${i + 1} 张`} aria-current={i === index ? "true" : undefined} onClick={() => jump(i)} className="focus-ring relative size-12 shrink-0 cursor-pointer rounded-lg">
+                <button key={i} type="button" aria-label={`看第 ${i + 1} 张`} aria-current={i === index ? "true" : undefined} onClick={() => turn(i - index)} className={cn("focus-ring relative size-12 shrink-0 cursor-pointer rounded-lg transition-opacity duration-(--motion-duration-move)", i !== index && "opacity-50 hover:opacity-100")}>
                   <Media src={typeof item === "string" ? item : item.poster} className="rounded-lg" />
                   {typeof item !== "string" && (
                     <svg viewBox="0 0 24 24" aria-hidden="true" className="absolute inset-0 m-auto size-5 rounded-full bg-black/50 fill-white">
@@ -176,6 +189,8 @@ function Viewer({ index, turn, step, jump, ...props }: Omit<Props, "onIndexChang
                   )}
                 </button>
               ))}
+              {/* 框住正在看的那张：离图 2，粗 2，换的时候滑过去 */}
+              <span aria-hidden="true" data-control style={{ transform: `translateX(${index * 3.375}rem)` }} className="pointer-events-none absolute top-0 left-0 size-14 rounded-xl border-2 border-foreground transition-transform duration-300 ease-(--motion-ease-enter) motion-reduce:transition-none" />
             </div>
           </div>
         </>

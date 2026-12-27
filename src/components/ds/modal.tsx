@@ -19,7 +19,7 @@ if (typeof document !== "undefined") {
   document.addEventListener("keydown", () => void (pressed = null), true);
 }
 
-/** 先看到内容，再出现浮在内容外面的操作（关闭按钮，看图的箭头和缩略图）：打开后等 0.4 秒，内容到位了才淡入；关的时候它们先走。
+/** 先看到内容，再出现浮在内容外面的操作（关闭按钮，看图的箭头和缩略图；不是按钮的写 data-control）：打开后等 0.4 秒，内容到位了才淡入；关的时候它们先走。
  *  面板里的一切都是内容，包括按钮和输入框，跟面板一起出现，不分先后 */
 const CONTROLS_DELAY = 400;
 
@@ -42,7 +42,7 @@ function useModalMotion(open: boolean, bare: boolean | undefined, onExited: () =
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fade = { duration: 0.2, ease: EASE.enter };
     const leave = { duration: 0.22, ease: EASE.move };
-    const controls = [...(bare ? b.querySelectorAll("button") : []), c];
+    const controls = [...(bare ? b.querySelectorAll("button, [data-control]") : []), c];
     const running: ReturnType<typeof animate>[] = [];
     const play = (...args: Parameters<typeof animate>) => {
       const a = animate(...args);
