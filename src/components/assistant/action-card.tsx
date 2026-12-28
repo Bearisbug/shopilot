@@ -3,20 +3,23 @@
 // 助手填好的确认卡（DESIGN §8「悬浮助手」）：列出要做什么，点「确认」才执行；执行后写结果和去处，没执行成写原因、可以再点。
 import { CheckIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { ASSISTANT_ACTION_LABEL, type AssistantActionView } from "@/contracts/assistant";
+import { ASSISTANT_ACTION_GO, ASSISTANT_ACTION_LABEL, type AssistantActionView } from "@/contracts/assistant";
 
 const LINK = "focus-ring rounded-sm text-(--semantic-color-text-link) hover:underline";
 
-export function ActionCard({ a, onDecide }: { a: AssistantActionView; onDecide: (decision: "confirm" | "cancel") => Promise<void> }) {
+export function ActionCard({ a, onDecide }: { a: AssistantActionView; onDecide: (decision: "confirm" | "cancel") => Promise<AssistantActionView | void> }) {
+  const router = useRouter();
   const title = useId();
   const [busy, setBusy] = useState<"confirm" | "cancel" | null>(null);
   const decide = async (d: "confirm" | "cancel") => {
     setBusy(d);
     try {
-      await onDecide(d);
+      const r = await onDecide(d);
+      if (r?.status === "done" && r.result && ASSISTANT_ACTION_GO[r.kind]) router.push(r.result.link);
     } finally {
       setBusy(null);
     }
@@ -69,7 +72,7 @@ export function ActionCard({ a, onDecide }: { a: AssistantActionView; onDecide: 
         <div className="mt-3 flex items-center gap-2">
           <Button size="sm" className="pointer-coarse:h-11" disabled={!!busy} onClick={() => decide("confirm")}>
             {busy === "confirm" && <Spinner aria-hidden className="size-3.5" />}
-            确认
+            {ASSISTANT_ACTION_GO[a.kind] ?? "确认"}
           </Button>
           <Button size="sm" variant="ghost" className="pointer-coarse:h-11" disabled={!!busy} onClick={() => decide("cancel")}>
             取消

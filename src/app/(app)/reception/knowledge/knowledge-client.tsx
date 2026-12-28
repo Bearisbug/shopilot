@@ -26,6 +26,7 @@ import { inTz } from "@/lib/format";
 import { kbTab, type KbTab } from "@/lib/qa-form";
 import { cn } from "@/lib/utils";
 import { QuickRepliesPanel } from "../prompts/quick-replies";
+import { BenchTab } from "./bench/bench-tab";
 import { CardDialog } from "./card-dialog";
 import { CardDrawer } from "./card-drawer";
 import { useCardParams, useUnseenCount } from "./cards-ui";
@@ -42,7 +43,6 @@ import { QaTab, useQaDialog } from "./qa-tab";
 import { qaKey } from "./qa-ui";
 import { ReviewLanes, useReviewBadge } from "./review-lanes";
 import { RejectDialog } from "./review-tab";
-import { TestPanel } from "./test-panel";
 import { UploadDialog } from "./upload-dialog";
 
 const POLL_MS = 5_000;
@@ -78,7 +78,7 @@ export function useToggleAi() {
     onSuccess: (r) => {
       patchDocInCache(qc, r.document);
       qc.setQueryData(["knowledge-doc", r.document.id], (old: { document: KnowledgeDocument } | undefined) => (old ? { ...old, document: r.document } : old));
-      toast.success(r.document.aiEnabled ? `《${r.document.name}》已开启，AI 可以引用` : `《${r.document.name}》已停用，之后的出稿与测试问答不再引用`);
+      toast.success(r.document.aiEnabled ? `《${r.document.name}》已开启，AI 可以引用` : `《${r.document.name}》已停用，之后的出稿与测试台不再引用`);
     },
     onError: (e, { doc }) => {
       patchDocInCache(qc, doc);
@@ -128,7 +128,7 @@ const badge = (n: number | undefined, label: string) =>
     </span>
   ) : null;
 
-/** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：八个页签，缺省「待审核」；资料、测试问答排在页签条末尾 */
+/** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：八个页签，缺省「待审核」；资料、测试台排在页签条末尾 */
 export function KnowledgePage({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
   const canProducts = me.active.permissions.includes("products.view");
@@ -138,7 +138,7 @@ export function KnowledgePage({ me }: { me: Me }) {
   const unseen = useUnseenCount();
   const qaDialog = useQaDialog();
   const card = useCardParams();
-  const go = (t: KbTab) => update({ ...LOC_KEYS, mine: null, tab: t === "review" ? null : t }, "push");
+  const go = (t: KbTab) => update({ ...LOC_KEYS, mine: null, run: null, practice: null, tab: t === "review" ? null : t }, "push");
   const qc = useQueryClient();
   // 指到或聚焦「资料」页签时先取默认列表第一屏，点开直接显示；只发一次、失败不重试，缓存里已有列表或预取失败过的不再取，资料视图打开后仍按自己的规则刷新
   const warmDocs = () => {
@@ -157,7 +157,7 @@ export function KnowledgePage({ me }: { me: Me }) {
     { value: "review", label: <>待审核{badge(reviewCount, `${reviewCount} 条要你处理`)}</> },
     { value: "check", label: "检查" },
     { value: "docs", label: "资料", tour: "kb-docs" },
-    { value: "test", label: "测试问答" },
+    { value: "test", label: "测试台" },
   ];
   return (
     <KnowledgeFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
@@ -187,7 +187,7 @@ export function KnowledgePage({ me }: { me: Me }) {
           <DocsTab me={me} onGoReview={() => go("review")} />
         </TabsContent>
         <TabsContent value="test">
-          <TestPanel me={me} onOpenDoc={(id) => update({ tab: "docs", doc: id, docTab: null }, "push")} onOpenQa={qaDialog.openFor} />
+          <BenchTab me={me} onOpenDoc={(id) => update({ tab: "docs", doc: id, docTab: null }, "push")} onOpenQa={qaDialog.openFor} onNewQa={qaDialog.openNew} />
         </TabsContent>
       </Tabs>
       <QaDialog open={qaDialog.open} qaId={qaDialog.qaId} onClose={qaDialog.close} onReject={(qa) => qaDialog.reject(qa.id)} />
@@ -466,7 +466,7 @@ function DocumentsPanel({ header, children, onFiles }: { me: Me; header: React.R
   );
 }
 
-/** 没有任何资料：引导拖入文件；测试问答照样能用 */
+/** 没有任何资料：引导拖入文件；测试台照样能用 */
 function FirstUpload({ onFiles }: { onFiles: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -498,7 +498,7 @@ function FirstUpload({ onFiles }: { onFiles: (files: File[]) => void }) {
                 <dd className="text-pretty">{UPLOAD_LIMITS}</dd>
               </div>
             </dl>
-            <p className="border-t border-line pt-3 text-xs text-muted-foreground">没有资料时也能用测试问答提问，回答会标「资料不足」。</p>
+            <p className="border-t border-line pt-3 text-xs text-muted-foreground">没有资料时也能在测试台提问，回答会标「资料不足」。</p>
           </PopoverContent>
         </Popover>
       </div>
@@ -539,7 +539,7 @@ function ListSkeleton() {
 }
 
 /**
- * 资料表：面板宽时分类、站点、上传时间各占一列；窄时（测试问答在右侧、手机）合进文件名下方的说明行。
+ * 资料表：面板宽时分类、站点、上传时间各占一列；窄时（手机）合进文件名下方的说明行。
  * 失败行直接写原因并给「重新解析」
  */
 function DocumentsTable({ me, items, categoryName, onOpen, onGoReview }: { me: Me; items: KnowledgeDocument[]; categoryName: (id: string) => string; onOpen: (id: string) => void; onGoReview: () => void }) {

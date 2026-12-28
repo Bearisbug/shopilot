@@ -28,7 +28,9 @@ export async function simulateDraft(input: {
   active?: { cardId: string; step: number } | null;
   /** 同一学习任务里的模拟共用一份，同一段对话只检索一次资料 */
   memo?: RetrievalMemo;
-}): Promise<SimResult> {
+  /** 试用提示词：替换这个阶段的正文，只在这次生效 */
+  promptText?: string;
+}): Promise<SimResult & { usedQa: { id: string; question: string } | null }> {
   const started = Date.now();
   const [merchant] = await db().select({ name: schema.merchant.name }).from(schema.merchant).where(eq(schema.merchant.id, input.merchantId)).limit(1);
   const [shop] = input.shopId
@@ -41,7 +43,8 @@ export async function simulateDraft(input: {
   const rc = await receptionContext(input.merchantId);
   const stage = (PROMPT_STAGES as readonly string[]).includes(input.stage ?? "") ? (input.stage as PromptStage) : null;
   let body = UNKNOWN_STAGE_PROMPT;
-  if (stage) {
+  if (input.promptText) body = input.promptText;
+  else if (stage) {
     const [tpl] = await db()
       .select({ text: schema.promptTemplate.text })
       .from(schema.promptTemplate)
@@ -94,6 +97,7 @@ export async function simulateDraft(input: {
   const parsed = parseModelOutput(parseJson(res.content));
   const verdict = handoffVerdict(parsed, rc.confidenceThreshold);
   const card = cardUsed(retrieval?.cards ?? null, parsed.card);
+  const qa = retrieval?.qa?.merged.find((m) => parsed.usedSources.includes(m.n))?.hit;
   return {
     reply: parsed.reply,
     confidence: parsed.confidence,
@@ -102,5 +106,6 @@ export async function simulateDraft(input: {
     insufficient: parsed.insufficient,
     card: card ? { cardId: card.cardId, title: card.title, step: card.step, action: card.action, reason: card.reason, ticketSummary: card.ticketSummary } : null,
     latencyMs: Date.now() - started,
+    usedQa: qa ? { id: qa.qaId, question: qa.questions[0] } : null,
   };
 }

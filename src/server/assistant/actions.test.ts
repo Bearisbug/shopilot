@@ -115,4 +115,18 @@ describe.skipIf(!process.env.DATABASE_URL)("助手确认卡（需要数据库）
     await db().update(schema.conversation).set({ handlingState: "awaiting_human", claimedBy: null }).where(eq(schema.conversation.id, convId));
     expect((await tool(s.agent, "prepare_transfer", { conversation_id: convId, to: nameOf(s.lead) })).text).toContain("还没有人认领");
   });
+
+  it("练习与测 AI：确认后开始并给出结果页地址；员工没有测 AI", async () => {
+    const r = await ask(s.agent, "我想练习「买家要退款，很着急」");
+    expect(r.cards[0]).toMatchObject({ kind: "start_practice", status: "pending" });
+    expect(await db().select().from(schema.practiceSession).where(eq(schema.practiceSession.membershipId, s.agent.membership.id))).toHaveLength(0);
+    const done = await confirmAction(s.agent, r.cards[0].id);
+    const [p] = await db().select().from(schema.practiceSession).where(eq(schema.practiceSession.membershipId, s.agent.membership.id));
+    expect(p).toMatchObject({ prompt: "买家要退款，很着急", scenarioId: null });
+    expect(done.result!.link).toBe(`/knowledge?tab=practice&practice=${p.id}`);
+    expect((await ask(s.agent, "测一下 AI 准不准")).cards).toHaveLength(0);
+    const b = await ask(s.lead, "测一下 AI 准不准");
+    expect(b.cards[0]).toMatchObject({ kind: "run_bench" });
+    expect((await confirmAction(s.lead, b.cards[0].id)).result!.link).toMatch(/^\/knowledge\?tab=test&run=/);
+  });
 });

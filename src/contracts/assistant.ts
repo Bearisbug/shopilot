@@ -1,4 +1,5 @@
 // 悬浮助手的契约（DESIGN §8「悬浮助手」）：提问带上当前页面的快照，回答按行流式返回；历史按成员存。
+import type { BenchRunBody, PracticeStartBody } from "./bench";
 import { z } from "zod";
 import { zUuid } from "./common";
 import type { QaBody } from "./knowledge";
@@ -119,14 +120,18 @@ export type AssistantChatBody = z.infer<typeof assistantChatBody>;
 export const assistantFeedbackBody = z.object({ feedback: z.enum(["up", "down"]).nullable() });
 
 /** 助手能准备的操作：都要提问人在卡上点确认才执行（DESIGN §8「悬浮助手」确认卡） */
-export const ASSISTANT_ACTION_LABEL = { create_ticket: "建工单", transfer_conversation: "转交会话", draft_qa: "存成待审核问答" } as const;
+export const ASSISTANT_ACTION_LABEL = { create_ticket: "建工单", transfer_conversation: "转交会话", draft_qa: "存成待审核问答", start_practice: "练习接待买家", run_bench: "测 AI 准不准" } as const;
+/** 执行完直接打开结果页的操作，按钮上写要做什么 */
+export const ASSISTANT_ACTION_GO: Partial<Record<AssistantActionKind, string>> = { start_practice: "开始练习", run_bench: "开始测试" };
 export type AssistantActionKind = keyof typeof ASSISTANT_ACTION_LABEL;
 /** 确认后照着执行的参数 */
 export type AssistantActionPayload =
   | { kind: "create_ticket"; body: CreateTicketBody }
   /** from 是填卡时的处理人：确认时处理人变了就不执行 */
   | { kind: "transfer_conversation"; conversationId: string; from: string; to: string; withTickets: boolean }
-  | { kind: "draft_qa"; body: QaBody };
+  | { kind: "draft_qa"; body: QaBody }
+  | { kind: "start_practice"; body: PracticeStartBody }
+  | { kind: "run_bench"; body: BenchRunBody };
 /** 卡上的一行：link 是站内地址；long 的内容另起一段、保留换行 */
 export type AssistantActionField = { label: string; value: string; link?: string; long?: boolean };
 export type AssistantActionResult = { text: string; link: string };

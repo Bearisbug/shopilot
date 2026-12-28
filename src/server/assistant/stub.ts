@@ -33,6 +33,8 @@ function pickTool(question: string, path: string, pageItems: string[], has: (n: 
   if (has("prepare_ticket") && /建.{0,4}工单/.test(question) && (conv || order)) return { name: "prepare_ticket", args: { type: "internal", ...(conv ? { conversation_id: conv } : { order_id: order }), note: question } };
   if (has("prepare_transfer") && /转交|改派/.test(question) && conv && token) return { name: "prepare_transfer", args: { conversation_id: conv, to: token } };
   if (has("prepare_qa") && /存.{0,6}问答/.test(question) && token) return { name: "prepare_qa", args: { questions: [token], answer: `关于「${token}」的标准回复（替身写的）`, stage: "any" } };
+  if (has("prepare_practice") && /练习|想练|模拟买家/.test(question)) return { name: "prepare_practice", args: token ? { buyer: token } : { scenario: "broken" } };
+  if (has("prepare_bench") && /测.{0,6}(AI|准)/.test(question)) return { name: "prepare_bench", args: { set: "qa" } };
   if (has("ask_voc") && /买家之声|问题率|抱怨|VOC/i.test(question)) return { name: "ask_voc", args: { question } };
   if (has("find_orders") && /订单/.test(question)) return { name: "find_orders", args: order && !token ? { order_id: order } : token ? { q: token } : {} };
   if (has("read_conversation") && /会话|聊天|买家说/.test(question) && (conv || UUID.test(question))) return { name: "read_conversation", args: { conversation_id: conv ?? question.match(UUID)![0] } };

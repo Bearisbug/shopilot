@@ -7,7 +7,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { SymbolLine } from "@/components/brand/logo";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import type { AssistantAttachmentView } from "@/contracts/assistant";
+import type { AssistantActionView, AssistantAttachmentView } from "@/contracts/assistant";
 import { ActionCard } from "./action-card";
 import { SentAttachments } from "./attachments";
 import type { UiMessage, UiTool } from "./use-assistant";
@@ -18,7 +18,7 @@ const nf = new Intl.NumberFormat("zh-CN");
 const loadAnswer = () => import("./answer");
 const AnswerText = lazy(() => loadAnswer().then((m) => ({ default: m.Answer })));
 
-type Decide = (messageId: string, actionId: string, decision: "confirm" | "cancel") => Promise<void>;
+type Decide = (messageId: string, actionId: string, decision: "confirm" | "cancel") => Promise<AssistantActionView | void>;
 
 /** 新对话里给的问法：按当前页面挑 */
 export function suggestionsFor(path: string): string[] {

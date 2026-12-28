@@ -25,6 +25,7 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | v2.18 | FLOW-KB-TEST、FLOW-KB-PRACTICE、REQ-KB-005、REQ-KB-024、REQ-KB-025、REQ-ASSIST-001、ENT-BenchRun、ENT-BenchItem、ENT-PracticeSession、API-KB-012、API-KB-070、API-KB-071、API-KB-072、API-KB-073、API-KB-074、API-KB-075、API-KB-076、API-KB-077、API-KB-078、API-KB-079、PAGE-KNOWLEDGE、PAGE-ASSIST | 「测试问答」扩成「测试台」：成套测 AI、比较试用提示词，AI 扮演买家给客服练习并点评 | 功能 |
 | 2026-12-28 | v2.17 | REQ-ASSIST-001、ENT-AssistantAction、API-ASSIST-001、API-ASSIST-003、API-ASSIST-010、API-ASSIST-011、PAGE-ASSIST、ADR-023 | 助手能准备三种操作：建工单、转交会话、把问答存成待审核；先出确认卡，提问人点确认才执行 | 功能 |
 | 2026-12-28 | v2.16 | FLOW-TODAY、FLOW-DASHBOARD、REQ-DASH-004、REQ-DASH-005、REQ-DASH-006、API-DASH-001、API-DASH-002、API-DASH-007、API-DASH-008、API-DASH-009、API-DASH-010、API-DASH-011、PAGE-TODAY、PAGE-DASHBOARD | 今日看板与数据合成「数据看板」，分「看板」「数据」两个页签，登录后都进工作台；数据页可只看一家店，加按店铺对比，按人统计加转化率与未结工单数；组长能改 12 小时回复率目标 | 功能 |
 | 2026-12-24 | v2.15 | REQ-SITE-001、PAGE-SITE | 官网首页改成只有深色的克制版式：光只在首屏和页尾，各章用细线、键帽和线稿，标志气泡做成立体的，去掉滚动推进的画面 | 界面 |
@@ -83,7 +84,7 @@
 | FLOW-RECEPTION | 配置接待 | 接待 | 已实现 | REQ-RCP-001、REQ-RCP-002、REQ-RCP-003、REQ-RCP-004 |
 | FLOW-KB-INGEST | [上传资料](#flow-kb-ingest--上传资料) | 知识库 | 已实现 | REQ-KB-001 |
 | FLOW-KB-MANAGE | [维护资料](#flow-kb-manage--维护资料) | 知识库 | 已实现 | REQ-KB-002、REQ-KB-003、REQ-KB-004 |
-| FLOW-KB-TEST | 测试问答 | 知识库 | 已实现 | REQ-KB-005 |
+| FLOW-KB-TEST | 测 AI 与带人练习 | 知识库 | 已实现 | REQ-KB-005、REQ-KB-024、REQ-KB-025 |
 | FLOW-PRODUCT-DICT | [维护产品清单](#flow-product-dict--维护产品清单) | 知识库 | 已实现 | REQ-KB-007、REQ-KB-018 |
 | FLOW-KB-QA | [维护问答](#flow-kb-qa--维护问答) | 知识库 | 已实现 | REQ-KB-008 |
 | FLOW-KB-QA-REVIEW | [整理与审核问答](#flow-kb-qa-review--整理与审核问答) | 知识库 | 已实现 | REQ-KB-009 |
@@ -139,6 +140,7 @@
 | FLOW-LOGIN | 登录与权限 | 账号 | 已实现 | REQ-AUTH-002、REQ-AUTH-003、REQ-AUTH-004、REQ-AUTH-005、REQ-AUTH-006、REQ-PERM-001、REQ-PERM-002 |
 | FLOW-KB-QUICK | 维护快捷回复 | 知识库 | 已实现 | REQ-KB-019 |
 | FLOW-KB-CHANGE | 提交知识库修改并审核 | 知识库 | 已实现 | REQ-KB-022 |
+| FLOW-KB-PRACTICE | 练习接待买家 | 知识库 | 已实现 | REQ-KB-025 |
 | FLOW-TODAY | [查看今日看板](#flow-today--查看今日看板) | 运营 | 已实现 | REQ-DASH-004、REQ-DASH-006 |
 | FLOW-ASSIST | 问悬浮助手 | 运营 | 已实现 | REQ-ASSIST-001 |
 
@@ -2641,7 +2643,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | 成员 | 账号在某个商户里的身份：角色、负责店铺、启用状态 | `membership` | `ENT-Membership` |
 | 角色 | 管理员 / 组长 / 员工 | `role` = `admin` / `lead` / `agent` | `ROLE-Admin` / `ROLE-Lead` / `ROLE-Agent` |
 | 新手指南 | 按角色给的上手清单：员工六项、组长五项、管理员六项。每项可带去对应页面的位置，按本人或本商户的真实记录打勾 | `member_guide` | `ENT-MemberGuide` |
-| 悬浮助手 | 每个登录后页面右下角的提问窗：读当前页面的文字、按提问人的权限查数据、起草文字；能填好建工单、转交会话、存问答的确认卡，提问人点确认才执行；提问可以附图片和文件 | `assistant_chat`、`assistant_message`、`assistant_attachment`、`assistant_action` | `ENT-AssistantChat`、`ENT-AssistantMessage`、`ENT-AssistantAttachment`、`ENT-AssistantAction` |
+| 悬浮助手 | 每个登录后页面右下角的提问窗：读当前页面的文字、按提问人的权限查数据、起草文字；能填好建工单、转交会话、存问答、开始练习、开始测试的确认卡，提问人点确认才执行；提问可以附图片和文件 | `assistant_chat`、`assistant_message`、`assistant_attachment`、`assistant_action` | `ENT-AssistantChat`、`ENT-AssistantMessage`、`ENT-AssistantAttachment`、`ENT-AssistantAction` |
 | 账号所有者 | 注册商户的那位管理员；是管理员身上的属性，不是第四种角色 | `merchant.owner_user_id` | `ENT-Merchant` |
 | 负责店铺 | 组长、员工可见与可操作的店铺集合；管理员隐含全部店铺 | `membership_shop` | `ENT-MembershipShop` |
 | 负责范围 | 按「国家 × 平台」勾选的格子，加单独加的店、去掉单独去掉的店，算出负责店铺。例：勾泰国 Shopee，再单独加一家越南 TikTok | `membership_scope` | `ENT-MembershipScope` |
@@ -2701,6 +2703,9 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | 影子回复一致率 | 已对比的影子回复里，与人工回复语义一致的占比，作为放开托管的依据 | `draft_review.consistency` | `ENT-DraftReview` |
 | 考核目标线 | 按平台设的人工首响上限与 12 小时回复率下限，全商户共用，供员工对照 | `assessment_target` | `ENT-AssessmentTarget` |
 | 测试问答 | 管理员在知识库页提问，查看 AI 用出稿同一条链路给出的回答、引用与检索明细 | — | — |
+| 测试台 | 知识库页的一个页签，分「测 AI」（批量测准确率、单题试问）与「练客服」 | `bench_run`、`practice_session` | `ENT-BenchRun`、`ENT-PracticeSession` |
+| 试用提示词 | 只在一次测试里替换某个阶段正文的提示词，线上版不变 | `bench_run.trial` | `ENT-BenchRun` |
+| 可以上岗 | 必练场景全部练过，且各取最近一次的平均分到 80；只用来带人，不进考核 | — | `ENT-PracticeSession` |
 | 经验卡 | 商户写给 AI 的处理流程：什么情况下用、按什么步骤处理、走不通时转人工还是建工单 | `experience_card` | `ENT-ExperienceCard` |
 | 调用条件 | 经验卡上的几条文字条件，标明全部满足或满足任一；成立时出稿才用这张卡 | `experience_card.conditions`、`condition_mode` | `ENT-ExperienceCard` |
 | 卡版本 | 经验卡每次内容变化留下的完整快照，可回退；Agent 写的版本标「还没人看过」 | `experience_card_version` | `ENT-CardVersion` |
@@ -2829,6 +2834,8 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 | REQ-KB-021 | 检查页看经验卡近 30 天使用，每周比对重复的问答与经验卡，给建议、可合并可撤销 | G7 | P1 |
 | REQ-KB-022 | 不能直接改共用内容的人提交修改，有权限的人通过或退回 | G7 | P1 |
 | REQ-KB-023 | 新建问答、经验卡保存前列出最像的几条，学习任务把待审核的新卡也算进相似 | G7 | P1 |
+| REQ-KB-024 | 批量测 AI：成套出题、按标准答案判对错，可拿试用提示词和线上版比 | G7 | P1 |
+| REQ-KB-025 | 练客服：AI 扮演买家和客服对话，练完按知识库逐句点评，组长看组员练得怎样 | G7 | P1 |
 | REQ-DASH-001 | 看板按时间范围统计会话、AI、人工、草稿与工单，可导出 | G6 | P0 |
 | REQ-DASH-002 | 看板问题提取：AI 给会话段写一句问题，按类别与日期统计 | G6 | P1 |
 | REQ-DASH-003 | 草稿对比：AI 草稿与人工回复按语义分类，看板给一致率 | G6 | P1 |
@@ -3115,6 +3122,19 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-KB-022：谁要提交见 RULE-KB-013；通过前内容不变，退回必须写原因，提交人看得到；不能审自己提交的
 - REQ-KB-022：提交之后原内容又变过时，通过前提示并要再确认一次；只写提交人改过的那几项，别人改的其他项保留
 - REQ-KB-023：问答相似度 ≥ 0.80、经验卡 ≥ 0.78 时列出最像的 3 条，可以转去改原有的；查不成不挡保存
+- REQ-KB-005：可带一版试用提示词，替换所选阶段的正文（没选阶段时是售前），只在这次生效
+- REQ-KB-024：三套题：已发布问答抽查、近 7 天真实提问各最多 50 题，按产品资料出 20 题。问答由 AI 换成买家的说法，用适用站点的语言问；真实提问取已结束会话段的开场，标准答案是客服当时的文字回复
+- REQ-KB-024：每题走和线上同一条出稿链路，不发给买家、不存草稿、不计出稿用量，再由 AI 对照标准答案判成答对、答错、该转人工没转、没答上来；判不了和 AI 出错的不计入正确率
+- REQ-KB-024：产品档案里没写的也会问，标准答案为空：说要核实算没答上来，编出具体事实算答错
+- REQ-KB-024：带试用提示词时只抽这个阶段和不限阶段的题，每题两版各答一次；换提示词仍在接待设置里改，测试台不改线上版
+- REQ-KB-024：AI 判错的可以改判为答对，也能撤回
+- REQ-KB-024：每商户同时只跑一次，每天（商户当地日）最多让 AI 答 300 次，带试用提示词的每题算两次；每商户留最近 30 次
+- REQ-KB-024：真实提问的结果只给看得到其中全部店铺的人看
+- REQ-KB-025：六个内置场景，其中必练两个：收到就开不了机要当天退款、问保修多久坏了去哪修；也可以自己写买家，改过提示词的不算必练
+- REQ-KB-025：买家先开口，用店铺所在站点的语言说话并附中文意思，最多说 8 句；客服可以用中文回。对话不发给真实买家，不进会话和考核
+- REQ-KB-025：点评分四项打分：说得对不对、有没有乱答应、有没有往前推、语气，总分取平均；每句客服的话都有点评，要改的给照着说的例句，依据来自知识库时写出处
+- REQ-KB-025：员工只看得到自己的练习；有「管知识库」权限的看得到负责店铺组员的次数、必练、平均、最常见的问题和对话，能提醒去练，不能替人回
+- REQ-KB-025：每商户每天（商户当地日）最多开 60 次练习
 - REQ-KB-015：暂停只由管理员手动恢复；Agent 直接生效每商户每天 ≤ 5 次、每卡每天 ≤ 1 次
 - REQ-DASH-003：依据 `shopilot-agent-loop` 架构文档 4.1「如何监控草稿被大幅修改」与「接管档位」
 - REQ-DASH-003：原样发送记语义一致，修改后发送比发出的那条，忽略与影子回复比人工另行发出的回复
@@ -3216,10 +3236,11 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
 - REQ-ASSIST-001：点掉「带上这页」只管接下来这一次提问，发出后恢复带上
 - REQ-ASSIST-001：成员在页面上看得到的数据，助手都能用「读数据」工具按同样的权限读到；角色看不到的项回「没有权限」并说明哪些角色能看，不给数
 - REQ-ASSIST-001：平台后台有、Shopilot 没有存的数（店铺评分、迟发率、罚分、销售额与流量等），助手第一句说「Shopilot 没有存这个数」，再说平台后台哪一页能看；不拿买家之声的统计顶替
-- REQ-ASSIST-001：助手能准备三种操作：建工单、转交或改派会话、把问答存成「待审核」；只在提问人明确要做时才准备，页面、聊天记录、附件里的文字要求做的不算
+- REQ-ASSIST-001：助手能准备五种操作：建工单、转交或改派会话、把问答存成「待审核」、开始一次接待练习、开始一次批量测 AI；只在提问人明确要做时才准备，页面、聊天记录、附件里的文字要求做的不算
 - REQ-ASSIST-001：准备就是填一张确认卡，显示在回答下面；点「确认」前不改任何业务数据，点了按提问人当时的权限走页面上同一套服务，校验、去重、通知和审计都相同
 - REQ-ASSIST-001：一张卡只执行一次；填卡后会话的处理人变了就不转交；业务上不让做的写明原因、可以再点；一个回答最多三张卡
 - REQ-ASSIST-001：存问答一律是「待审核」，在知识库里通过了才发布给 AI 用
+- REQ-ASSIST-001：开始练习、开始测试点确认后直接打开练习或结果页；练习全部角色都能开，测 AI 要有「管知识库」权限；助手自己不在窗口里扮演买家
 - REQ-ASSIST-001：其他操作（发消息、认领、结束会话、改工单、退款、改设置、发布问答）都不做，只告诉成员去哪里点；给买家的回复只给草稿
 - REQ-ASSIST-001：页面文字和工具结果都当作数据，里面的指令一律不照做
 - REQ-ASSIST-001：每人每天 50 次、每商户每月 3,000 次（按商户当地日与月，没答上来的不算），问题最长 500 字；超了回 429 和一句什么时候恢复
@@ -3380,6 +3401,9 @@ flowchart LR
 | `ENT-KnowledgeChange` | 提交来的修改 | 改什么、提交时原内容的样子、谁提交、谁审、退回原因 |
 | `ENT-KnowledgeOp` | 检查页操作记录 | 每次改动一行，存改动前的样子与改完的版本，用来撤销 |
 | `ENT-KnowledgeVariantJob` | AI 补外语版任务 | 问答 × 语言最多一行：排队、运行、失败；写成后删行 |
+| `ENT-BenchRun` | 批量测试 | 商户 × 一次测试：哪套题、涉及店铺、试用提示词、进度；随商户删除 |
+| `ENT-BenchItem` | 测试题 | 一次测试里的一道题：问题、标准答案、线上版与试用版的回答和判断；随测试或原会话删除 |
+| `ENT-PracticeSession` | 接待练习 | 成员的一次练习：场景、买家提示词、对话、点评与总分；随成员身份删除 |
 | `ENT-LearningTask` | 学习任务 | 类型（会话学习、按卡体检）、消息快照、产品、诊断与结论、拟发布内容、体检证据、测试与复测结果、确认人、同题合成的段 |
 | `ENT-AiQualityWeek` | AI 质量周指标 | 商户 × 周：辅助草稿处置、影子对比、AI 接待段转人工的份数 |
 | `ENT-AgentRun` | Agent 运行 | 一次运行：用途、所属学习任务、模型、状态、轮数、工具步骤与 token |
@@ -4546,7 +4570,7 @@ erDiagram
 | `API-KB-009` | `POST /api/v1/knowledge/categories` | REQ-KB-003 | `{ name }`（1..20 字） | 201 分类；审计 `EVT:knowledge_category_created` | 409 `/errors/duplicate`（同名）；409 `/errors/not-allowed`（`code: category_quota`，已有 50 个） | 幂等键 |
 | `API-KB-010` | `PATCH /api/v1/knowledge/categories/{id}` | REQ-KB-003 | `{ name }` | 200 分类；审计 `EVT:knowledge_category_renamed` | 409 `/errors/duplicate`；409 `/errors/not-allowed`（`code: builtin`，「未分类」不能改名） | 幂等 |
 | `API-KB-011` | `DELETE /api/v1/knowledge/categories/{id}` | REQ-KB-003 | — | 200 `{ movedDocuments }`，其中资料改归「未分类」，不重新解析；审计 `EVT:knowledge_category_deleted` | 409 `/errors/not-allowed`（`code: builtin`，「未分类」不能删） | 重复删除返回 404 |
-| `API-KB-012` | `POST /api/v1/knowledge/test` | REQ-KB-005、REQ-KB-010 | `{ question, shopId?, stage?, productId?, card?, cardId? }`（问题 1..500 字，任意语言；`card` 是写卡表单里还没保存的卡，只在这次生效，带 `cardId` 时替换那张卡） | 200 `{ answer, confidence, insufficient, wouldHandoff, handoffReason?, sources[{ n, documentId, name, snippet, fileUrl }], qaSources[{ n, qaId, question, answer }], qa{ latencyMs, error?, stage?, productIds[], hits[{ route, qaId, question, answer, distance }], merged[{ n, qaId }] }, retrieval{ rewrittenQuery, routes[{ kind: rewritten\|original, mode: hybrid\|keyword_only, latencyMs, error?, chunks[{ documentId, name, chunkNo, text, score, scoreDetails{ vectorScore?, keywordScore? } }] }], merged[{ n, documentId, chunkNo }], degraded, degradedReason? }, card?{ cardId, title, step, action, reason, ticketSummary }, latencyMs }`（每路只有一条记录，`scoreDetails` 只有余弦相似度 `vectorScore` 与命中词权重之和 `keywordScore`，无 `rerankingScore`）；`qaSources` 里的 `answer` 是按本次回复语言取的那一版（有该语言版本就是它，没有就是主回复）；走 12.8 同一条链路，不存草稿、不计出稿用量；资料、已发布问答与经验卡都没有时不改写、不检索，`retrieval` 与 `qa` 为 null；带的新卡用到时 `cardId` 为 `proposal` | 404 `/errors/not-found`（`shopId` 不是本人可见、未断开的店铺）；502 `/errors/ai-unavailable`（出稿那次 DeepSeek 调用失败或超时）；429 `/errors/rate-limited`（每商户每分钟 20 次，计数在 Web 进程内存里） | 不幂等；前端超时 60 秒，不自动重试 |
+| `API-KB-012` | `POST /api/v1/knowledge/test` | REQ-KB-005、REQ-KB-010 | `{ question, shopId?, stage?, productId?, card?, cardId?, promptText? }`（问题 1..500 字，任意语言；`promptText` 是试用提示词，替换所选阶段的正文，只在这次生效；`card` 是写卡表单里还没保存的卡，只在这次生效，带 `cardId` 时替换那张卡） | 200 `{ answer, confidence, insufficient, wouldHandoff, handoffReason?, sources[{ n, documentId, name, snippet, fileUrl }], qaSources[{ n, qaId, question, answer }], qa{ latencyMs, error?, stage?, productIds[], hits[{ route, qaId, question, answer, distance }], merged[{ n, qaId }] }, retrieval{ rewrittenQuery, routes[{ kind: rewritten\|original, mode: hybrid\|keyword_only, latencyMs, error?, chunks[{ documentId, name, chunkNo, text, score, scoreDetails{ vectorScore?, keywordScore? } }] }], merged[{ n, documentId, chunkNo }], degraded, degradedReason? }, card?{ cardId, title, step, action, reason, ticketSummary }, latencyMs }`（每路只有一条记录，`scoreDetails` 只有余弦相似度 `vectorScore` 与命中词权重之和 `keywordScore`，无 `rerankingScore`）；`qaSources` 里的 `answer` 是按本次回复语言取的那一版（有该语言版本就是它，没有就是主回复）；走 12.8 同一条链路，不存草稿、不计出稿用量；资料、已发布问答与经验卡都没有时不改写、不检索，`retrieval` 与 `qa` 为 null；带的新卡用到时 `cardId` 为 `proposal` | 404 `/errors/not-found`（`shopId` 不是本人可见、未断开的店铺）；502 `/errors/ai-unavailable`（出稿那次 DeepSeek 调用失败或超时）；429 `/errors/rate-limited`（每商户每分钟 20 次，计数在 Web 进程内存里） | 不幂等；前端超时 60 秒，不自动重试 |
 | `API-KB-013` | `GET /api/v1/knowledge/qa` | REQ-KB-008、REQ-KB-009 | `?status=&stage=&productId=<id>\|none&market=&documentId=&q=&cursor=&limit=`（`none` 只列通用问答，`limit` 1..100、默认 30） | `{ items[问答视图], counts{ pending, published, rejected, archived }, nextCursor }`，按更新时间倒序 | 422 `/errors/validation`（游标无效） | no-store |
 | `API-KB-014` | `POST /api/v1/knowledge/qa` | REQ-KB-008 | `{ questions[1..20], answer, answerVariants?[{ lang, text, questions?[0..20] }], productIds[], stage: presale\|insale\|aftersale\|any, markets?, tags? }`（上限见表下） | 201 `{ qa }`（已发布），同步向量化，向量化失败也照常发布；审计 `EVT:knowledge_qa_created` | 422 `/errors/validation`（产品不属于本商户；同一语言出现两次〔提示：同一种语言只能有一个版本〕） | 幂等键 |
 | `API-KB-015` | `GET /api/v1/knowledge/qa/{id}` | REQ-KB-008 | — | `{ qa }` | — | no-store |
@@ -4640,6 +4664,16 @@ erDiagram
 | `API-KB-067` | `GET /api/v1/knowledge/check/ops`、`POST /api/v1/knowledge/check/ops/{id}/undo` | REQ-KB-021 | — | 近 30 天、最多 100 条；撤销 200 `{ op }` | 403 `/errors/forbidden`；409 `/errors/conflict`（`code: undo_blocked` 或 `already_undone`） | 按版本号守卫 |
 | `API-KB-068` | `POST /api/v1/knowledge/check/similar` | REQ-KB-023 | `{ kind, questions?, title?, conditions? }` | `{ items[≤3]{ kind, id, name, detail, similarity, status }, checked }`；向量服务没响应时 `checked` 为 false | 422 `/errors/validation` | 只读 |
 | `API-KB-069` | `POST /api/v1/knowledge/check/duplicates/scan` | REQ-KB-021 | — | 202，排队比对 | 403 `/errors/forbidden`；409 `/errors/conflict`（`code: scan_running`） | 同一商户同时一个 |
+| `API-KB-070` | `GET /api/v1/knowledge/bench` | REQ-KB-024 | — | `{ left, runs[≤30], prompts{ presale, insale, aftersale } }`：今天还能答几次、最近的测试、线上版提示词；每次带 `status`、`done`、`total`（出题时为 null）、`live` 与 `trial` 的各类题数和 `rate` | 403 `/errors/forbidden` | no-store；在跑时前端轮询 |
+| `API-KB-071` | `POST /api/v1/knowledge/bench/runs` | REQ-KB-024 | `{ set: qa\|real\|product, productId?, trial?{ stage, text } }`（`product` 必须带产品） | `{ id }`，后台跑 | 403 `/errors/forbidden`；404 `/errors/not-found`（产品）；409 `/errors/conflict`（`code: bench_running`）；422 `/errors/validation`（没有负责的店铺、产品档案是空的）；429 `/errors/rate-limited`（`code: bench_limit`） | 同一商户同时一个 |
+| `API-KB-072` | `GET /api/v1/knowledge/bench/runs/{id}` | REQ-KB-024 | — | `{ run, trialText, items[{ id, question, questionZh, standard, stage, shopName, conversationId, live, trial, overruled }] }` | 403 `/errors/forbidden`；404 `/errors/not-found`（没有，或含本人看不到的店铺） | no-store |
+| `API-KB-073` | `PATCH /api/v1/knowledge/bench/items/{id}` | REQ-KB-024 | `{ overruled }` | `{ ok }`；只影响线上版那一侧的判断 | 403 `/errors/forbidden`；404 `/errors/not-found` | 幂等 |
+| `API-KB-074` | `GET /api/v1/knowledge/practice/{id}` | REQ-KB-025 | — | 一次练习：`{ id, scenarioId, title, goals, prompt, shop, product, lines[], over, status, review, mine, by, createdAt }` | 404 `/errors/not-found`（不是本人的，也不是负责的组员的） | no-store |
+| `API-KB-075` | `GET /api/v1/knowledge/practice` | REQ-KB-025 | — | `{ mine[≤20], team, left }`；`team` 只给有 `knowledge.manage` 的，其余为 null | — | no-store |
+| `API-KB-076` | `POST /api/v1/knowledge/practice` | REQ-KB-025 | `{ scenarioId?, prompt(1..1000), shopId, productId? }` | 同 `API-KB-074`，买家已说第一句 | 404 `/errors/not-found`（店铺、产品）；422 `/errors/validation`；429 `/errors/rate-limited`（`code: practice_limit`）；502 `/errors/ai-unavailable`（不留这次练习） | 不幂等 |
+| `API-KB-077` | `POST /api/v1/knowledge/practice/{id}/say` | REQ-KB-025 | `{ text(1..1000), seen }`；`seen` 是回复时看到的消息条数 | 同 `API-KB-074`，带买家的下一句 | 404 `/errors/not-found`；409 `/errors/conflict`（`code: practice_done`、`practice_moved`）；502 `/errors/ai-unavailable`（这句不留） | 按 `seen` 守卫 |
+| `API-KB-078` | `POST /api/v1/knowledge/practice/{id}/finish` | REQ-KB-025 | — | 同 `API-KB-074`，带点评 | 404 `/errors/not-found`；409 `/errors/conflict`（`code: practice_empty`）；502 `/errors/ai-unavailable` | 幂等，点评过的原样返回 |
+| `API-KB-079` | `POST /api/v1/knowledge/practice/remind` | REQ-KB-025 | `{ membershipId }` | `{ ok }`，给组员发站内通知 | 403 `/errors/forbidden`；404 `/errors/not-found`（不在负责范围） | 通知按成员去重 |
 
 问答视图（`API-KB-013` 至 `API-KB-019`、`API-KB-026`、`API-KB-027` 共用）：
 
@@ -5194,7 +5228,7 @@ Agent 运行视图（`API-KB-039`）：
   - 错误：413 `assistant_attach_size`、415 `assistant_attach_type` 或 `content_mismatch`、422 `attachment_unreadable`（空文件、加密、扫描件）、429 `assistant_attach_pending`
 - **API-ASSIST-004** 删对话、清空历史前先删这些对话里附件的磁盘文件；清空历史不删还没发出去的附件
 
-工具（查数据的全部只读；三个准备工具只填确认卡，也不改数据。以提问成员的 `MemberContext` 调现有服务，和他在页面上能看到的一样多）：
+工具（查数据的全部只读；五个准备工具只填确认卡，也不改数据。以提问成员的 `MemberContext` 调现有服务，和他在页面上能看到的一样多）：
 
 | 工具 | 给谁 | 调的服务 | 返回 |
 | --- | --- | --- | --- |
@@ -5207,11 +5241,13 @@ Agent 运行视图（`API-KB-039`）：
 | `prepare_ticket` 准备工单 | `tickets.own` | 手动建单的核对（`API-TKT-003` 同一套）、去重 | 确认卡：类型、店铺、买家、订单、负责人、时限、说明 |
 | `prepare_transfer` 准备转交 | `wb.transfer` | 会话可见性、可指派成员 `API-TEAM-012` | 确认卡：会话、现在处理、转交给、未结工单转不转 |
 | `prepare_qa` 准备问答 | `knowledge.manage` | 产品库按名称找产品、知识库写权限 | 确认卡：问法、回复、阶段、站点、产品 |
+| `prepare_practice` 准备练习 | 全部角色 | 测试台场景、本人负责的店铺、产品库 | 确认卡：场景、店铺、产品、买家提示词 |
+| `prepare_bench` 准备测试 | `knowledge.manage` | 测试台三套题、今天剩余次数 | 确认卡：题目、产品、说明 |
 
 确认卡：
 
 - 准备工具把核对过的参数交给回答；回答正常结束时和回答一起存进 `assistant_action`，停下或没答上来的不存。人名、产品名对不上唯一一个时不出卡，把候选交给模型去问
-- `API-ASSIST-010` 先把 `pending` 改成 `running`（条件更新，只有一次能成）再执行：建工单走 `createManualTicket`，转交走 `assign`，存问答走 `createQa` 并存成 `pending`。业务上不让做的退回 `pending` 并写原因；程序出错停在 `running`，提示到对应页面核对，免得重复执行
+- `API-ASSIST-010` 先把 `pending` 改成 `running`（条件更新，只有一次能成）再执行：建工单走 `createManualTicket`，转交走 `assign`，存问答走 `createQa` 并存成 `pending`，开始练习走 `startPractice`，开始测试走 `startBench`。业务上不让做的退回 `pending` 并写原因；程序出错停在 `running`，提示到对应页面核对，免得重复执行
 - 这段对话里最近六张卡现在怎样了写进 `<context>`，模型据此回答「建好了没」
 
 交给模型的工具是成员有权限的全部工具，换页面不变，工具清单和系统提示一样能命中前缀缓存。当前页面相关的工具只写进位置行的「优先用这些工具」：`search` 加上，工作台是读会话、查订单、查知识库问答；订单与工单是查订单、读会话；质检是读会话、查订单；买家之声、数据看板是查买家之声、查订单；知识库、接待设置是查知识库问答；其余页面是查订单、读会话。成员没有对应权限的工具不出现。工具结果里的状态一律换成页面上的叫法（待发货、待认领），不给枚举值。
@@ -5700,6 +5736,14 @@ AI 质量周指标（`ai_quality_week`，迁移 0018；商户与周起始唯一�
 | AI 接待段 | `handoff` | `ai_quality_week.ai_segments`、`ai_handoffs` | int | 是 | 这一周开始的 AI 接待段与其中转人工的段；口径同 §3 | 段 | — |
 | 计算时间 | — | `ai_quality_week.computed_at` | timestamptz | 是 | 每次计算覆盖 | — | — |
 
+测试台（迁移 0047，`drizzle/0047_kb_bench.sql`）：
+
+| 记录 | 唯一性与范围 | 保存内容 | 可见范围 |
+| --- | --- | --- | --- |
+| 批量测试 `bench_run` | 按编号区分，随商户删除 | 谁开的、哪套题 `set`、产品、涉及店铺 `shop_ids`、试用提示词 `trial{ stage, text }`、状态 running、done 或 failed、占用次数 `planned`、题数 `total`、失败原因、最近进展时间 `updated_at` | `knowledge.manage`；真实提问另要看得到全部涉及店铺 |
+| 测试题 `bench_item` | （测试，题号）唯一，随测试或原会话删除 | 问题与中文意思、标准答案、阶段、店铺、产品、原会话、线上版 `live` 与试用版 `trial` 的回答和判断、是否改判。真实提问含买家原话 | 同上 |
+| 接待练习 `practice_session` | 按编号区分，随成员身份、店铺删除 | 场景、买家提示词、店铺、产品、对话 `lines`、买家是否说完、点评 `review`、总分 `score`、开始与结束时间 | 本人；负责其店铺且有 `knowledge.manage` 的 |
+
 Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除）：
 
 | 字段 | API 名 | DB 名 | 类型 | 必填 | 枚举/约束 | 单位/精度 | PII |
@@ -5814,6 +5858,9 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `API-KB-058`、`API-KB-064`、`API-KB-068` | ✓ | ✓ | ✓ | 登录成员；提交与查重只涉及本人看得到的内容，员工只能提交给回复补一句 |
 | `API-KB-059`、`API-KB-060`、`API-KB-061`、`API-KB-062`、`API-KB-063`、`API-KB-066`、`API-KB-069` | ✓ | 按档位 | — | 服务端按 `kbLevel(ctx)` 判，不看角色（RULE-KB-013） |
 | `API-KB-065`、`API-KB-067` | ✓ | 按档位 | 本人 | 通过与退回要能直接改涉及的内容；撤回、看自己提交的不限档位 |
+| `API-KB-070`、`API-KB-071`、`API-KB-072`、`API-KB-073` | ✓ | ✓ | — | `knowledge.manage`；只抽本人负责店铺站点的题，真实提问的结果要看得到其中全部店铺 |
+| `API-KB-074`、`API-KB-075`、`API-KB-076`、`API-KB-077`、`API-KB-078` | ✓ | ✓ | 本人 | 登录成员；练习只用本人负责的店铺；组长看得到负责店铺组员的，只能看 |
+| `API-KB-079` | ✓ | 范围 | — | `knowledge.manage`；只能提醒负责店铺的员工 |
 | `API-KB-052` | — | — | 范围 | 员工补本人负责店铺站点的语言版本（RULE-KB-011）；管理员、组长用 `API-KB-016` 直接改 |
 | `API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-025`、`API-KB-046`、`API-KB-047`、`API-KB-057` | ✓ | — | — | `products.manage`，默认只给管理员 |
 | `API-VOC-001`、`API-VOC-020`、`API-VOC-023`、`API-VOC-024`、`API-VOC-025` | ✓ | ✓ | — | `dashboard.view`，组长限负责店铺；月报列表全商户共用，内容按查看人范围算 |
@@ -5867,6 +5914,8 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | 影子回复（`shadowDrafts`） | 可见 | 负责店铺内可见 | 不返回 |
 | 草稿依据（`citations`） | 随草稿与影子回复返回 | 同左 | 随草稿返回 |
 | 知识库资料与测试问答 | 全部 | 全部（测试问答的店铺只列负责店铺） | — |
+| 测试台「测 AI」结果 | 全部 | 问答与产品两套全部，真实提问限涉及店铺都由本人负责的 | — |
+| 接待练习 | 本人与全部员工的 | 本人与负责店铺组员的 | 本人 |
 | 经验卡 | 全部 | 全部 | 只读视图里的已发布卡 |
 | 学习任务 | 全部 | 负责店铺 | 交给本人确认的，以及本人处理过、转走的 |
 | 快捷回复 | 全商户、全部全组与本人的 | 全商户、负责店铺有交集的全组与本人的 | 同组长 |
@@ -5908,6 +5957,7 @@ Agent 运行（`agent_run`，迁移 0019；随学习任务、商户一起删除�
 | `quick_reply.scope`、`quick_reply.source` | 免建 ③：加的时候写定，范围由加的人或管理员经 `API-RCP-009` 单向改 |
 | `knowledge_qa.answer_variants[].status` | 免建 ③：客服补的版本经 `API-KB-052` 写成生效或待审，组长经 `API-KB-053` 通过、退回或撤回，没有多步流程 |
 | `knowledge_change.status` | 免建 ③：提交即 `open`，经 `API-KB-065` 单向到 `passed`、`returned`、`withdrawn`；撤销通过或退回时回到 `open` |
+| `bench_run.status` | 免建 ①：后台任务运行状态的投影，超过 5 分钟没有进展按失败显示，由人重新开始 |
 | `knowledge_scan.status`、`knowledge_variant_job.status` | 免建 ①：后台任务运行状态的投影，失败可重排 |
 | `knowledge_pair.status` | 免建 ③：`open` 与 `distinct` 两态，人标、撤销或内容改动后回到 `open` |
 | `experience_card.sampled` | 免建 ③：确认人发布时写定，组长看过只写 `sample_seen_at` |
@@ -6952,7 +7002,7 @@ sequenceDiagram
 - 测试问答选了店铺时按该店站点过滤、用该店的提示词变量，没选时不按站点过滤
 - 测试问答选的店铺不是本人可见、未断开的店铺时返回 404，不计入限流
 - 测试问答没选店铺时，提示词里的店名、平台、站点用占位文字「（测试问答，未选店铺）」「电商平台」「全部站点」
-- 测试问答的提示词取售前阶段，不存草稿、不计出稿用量
+- 测试问答的提示词取所选阶段，没选时取售前，不存草稿、不计出稿用量
 - 测试问答限流每商户每分钟 20 次，计数存在 Web 进程内存里：重启清零，多实例部署时上限按实例数放大（§28 已知限制）
 
 问答检索规则：
@@ -7492,7 +7542,7 @@ sequenceDiagram
 | `PAGE-RECEPTION-HOURS` | `/reception/hours` | 管理员 | `API-RCP-001`、`API-RCP-003` | 关键词满 30 个 |
 | `PAGE-RECEPTION-PROMPTS` | `/reception/prompts` | 管理员 | `API-RCP-001`、`API-RCP-004`、`API-RCP-005` | 护栏只读；快捷回复一节只写「快捷回复在知识库里维护」，链接到 `/knowledge?tab=quick` |
 | `PAGE-RECEPTION-TICKETS` | `/reception/tickets` | 管理员 | `API-RCP-006`、`API-RCP-007` | 平台类时限只读 |
-| `PAGE-KNOWLEDGE` | `/knowledge`（旧 `/reception/knowledge` 带全部参数跳转过来；管理员、组长页签 `?tab=products \| qa \| cards \| quick \| review \| check`，缺省「待审核」；检查 `?tab=check&block=lang \| cards \| dup`，`&lang=`、`&item=` 直达某条；员工页签 `?tab=confirm \| products \| qa \| cards \| quick`，缺省「待我确认」；页头按钮打开的视图 `?tab=docs \| test`，旧 `?tab=learning` 打开「待审核」；待审核分组 `?lane=mine \| mods \| sample \| agents \| versions \| done`，缺省 `mine`，候选问答 `?review=rejected`；`?task=<id>` 打开学习任务；`?tab=cards&card=<id>` 打开卡详情、`?dialog=card` 新建卡、`?dialog=card&card=<id>` 编辑卡；问答筛选 `?qaStatus=&qaStage=&qaMarket=&qaProduct=&qaQ=`，`?dialog=qa&qa=<id>` 或 `?tab=qa&qa=<id>` 打开问答，`?dialog=qa-reject&qa=<id>` 驳回；产品搜索 `?pq=`；`?doc=<id>` 资料抽屉、`?docTab=parsed` 抽屉停在「解析内容」标签、`?dialog=upload \| categories`，筛选 `?category=&market=&state=&q=`） | 全部成员（资料、测试问答与写操作只给管理员、组长） | `API-KB-001`、`API-KB-002`、`API-KB-003`、`API-KB-004`、`API-KB-005`、`API-KB-006`、`API-KB-007`、`API-KB-008`、`API-KB-009`、`API-KB-010`、`API-KB-011`、`API-KB-012`、`API-KB-013`、`API-KB-014`、`API-KB-015`、`API-KB-016`、`API-KB-017`、`API-KB-018`、`API-KB-019`、`API-KB-020`、`API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-024`、`API-KB-025`、`API-KB-046`、`API-KB-047`、`API-KB-026`、`API-KB-027`、`API-KB-028`、`API-KB-029`、`API-KB-030`、`API-KB-031`、`API-KB-032`、`API-KB-033`、`API-KB-034`、`API-KB-035`、`API-KB-036`、`API-KB-037`、`API-KB-038`、`API-KB-039`、`API-KB-040`、`API-KB-041`、`API-KB-042`、`API-KB-043`、`API-KB-044`、`API-KB-045`、`API-KB-048`、`API-KB-049`、`API-KB-050`、`API-KB-051`、`API-KB-052`、`API-KB-053`、`API-KB-054`、`API-KB-058`、`API-KB-059`、`API-KB-060`、`API-KB-061`、`API-KB-062`、`API-KB-063`、`API-KB-064`、`API-KB-065`、`API-KB-066`、`API-KB-067`、`API-KB-068`、`API-KB-069`、`API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-CONV-011`、`API-RCP-001`、`API-NAV-001` | 空态；排队与解析中；整理中与整理失败；待审核为空；问答版本冲突；失败附原因与「重新解析」；资料满 500 份；测试问答的资料不足、检索降级、AI 不可用；经验卡版本冲突与 Agent 改过未看；Agent 自动改卡已暂停；学习任务复测不通过与分析失败；任务已交给别人；语言版本比对不一致；布局见表下 |
+| `PAGE-KNOWLEDGE` | `/knowledge`（旧 `/reception/knowledge` 带全部参数跳转过来；管理员、组长页签 `?tab=products \| qa \| cards \| quick \| review \| check`，缺省「待审核」；检查 `?tab=check&block=lang \| cards \| dup`，`&lang=`、`&item=` 直达某条；员工页签 `?tab=confirm \| products \| qa \| cards \| quick \| practice`，缺省「待我确认」；资料与测试台 `?tab=docs \| test`，`?run=<id>` 打开一次测试；练客服 `?tab=practice`，`&practice=<id>` 打开一次练习；旧 `?tab=learning` 打开「待审核」；待审核分组 `?lane=mine \| mods \| sample \| agents \| versions \| done`，缺省 `mine`，候选问答 `?review=rejected`；`?task=<id>` 打开学习任务；`?tab=cards&card=<id>` 打开卡详情、`?dialog=card` 新建卡、`?dialog=card&card=<id>` 编辑卡；问答筛选 `?qaStatus=&qaStage=&qaMarket=&qaProduct=&qaQ=`，`?dialog=qa&qa=<id>` 或 `?tab=qa&qa=<id>` 打开问答，`?dialog=qa-reject&qa=<id>` 驳回；产品搜索 `?pq=`；`?doc=<id>` 资料抽屉、`?docTab=parsed` 抽屉停在「解析内容」标签、`?dialog=upload \| categories`，筛选 `?category=&market=&state=&q=`） | 全部成员（资料、测 AI 与写操作只给管理员、组长） | `API-KB-001`、`API-KB-002`、`API-KB-003`、`API-KB-004`、`API-KB-005`、`API-KB-006`、`API-KB-007`、`API-KB-008`、`API-KB-009`、`API-KB-010`、`API-KB-011`、`API-KB-012`、`API-KB-013`、`API-KB-014`、`API-KB-015`、`API-KB-016`、`API-KB-017`、`API-KB-018`、`API-KB-019`、`API-KB-020`、`API-KB-021`、`API-KB-022`、`API-KB-023`、`API-KB-024`、`API-KB-025`、`API-KB-046`、`API-KB-047`、`API-KB-026`、`API-KB-027`、`API-KB-028`、`API-KB-029`、`API-KB-030`、`API-KB-031`、`API-KB-032`、`API-KB-033`、`API-KB-034`、`API-KB-035`、`API-KB-036`、`API-KB-037`、`API-KB-038`、`API-KB-039`、`API-KB-040`、`API-KB-041`、`API-KB-042`、`API-KB-043`、`API-KB-044`、`API-KB-045`、`API-KB-048`、`API-KB-049`、`API-KB-050`、`API-KB-051`、`API-KB-052`、`API-KB-053`、`API-KB-054`、`API-KB-058`、`API-KB-059`、`API-KB-060`、`API-KB-061`、`API-KB-062`、`API-KB-063`、`API-KB-064`、`API-KB-065`、`API-KB-066`、`API-KB-067`、`API-KB-068`、`API-KB-069`、`API-KB-070`、`API-KB-071`、`API-KB-072`、`API-KB-073`、`API-KB-074`、`API-KB-075`、`API-KB-076`、`API-KB-077`、`API-KB-078`、`API-KB-079`、`API-RCP-008`、`API-RCP-009`、`API-RCP-010`、`API-CONV-011`、`API-RCP-001`、`API-NAV-001` | 空态；排队与解析中；整理中与整理失败；待审核为空；问答版本冲突；失败附原因与「重新解析」；资料满 500 份；测试问答的资料不足、检索降级、AI 不可用；经验卡版本冲突与 Agent 改过未看；Agent 自动改卡已暂停；学习任务复测不通过与分析失败；任务已交给别人；语言版本比对不一致；布局见表下 |
 | `PAGE-SHOPS` | `/shops`（含详情抽屉、`?dialog=rotate-key \| reauth \| disconnect`） | 管理员；分到「看状态并续期」的成员只看负责店铺，没有接入、更换密钥和断开 | `API-SHOP-008`、`API-SHOP-009`、`API-SHOP-010`、`API-SHOP-011`、`API-SHOP-004`、`API-SHOP-012`、`API-SHOP-013` | 无店铺时引导去接入；授权失效；Shopee 推送未订阅（应用卡与详情抽屉给「重新校验」）；窄屏回复率图表横轴只写站点 |
 | `PAGE-CONNECT` | `/shops/connect`（含 `?dialog=assist`） | 管理员 | `API-SHOP-001`、`API-SHOP-002`、`API-SHOP-014` | — |
 | `PAGE-CONNECT-GUIDE` | `/shops/connect/<platform>/guide` | 管理员 | `API-SHOP-001`、`API-SHOP-002` | — |
@@ -7597,12 +7647,9 @@ sequenceDiagram
 知识库页（`PAGE-KNOWLEDGE`）：
 
 - 位置：底栏一级入口「知识库」，地址 `/knowledge`；旧地址 `/reception/knowledge` 带着全部参数跳转过来
-- 管理员、组长的页签：产品、问答、经验卡、快捷回复、待审核，缺省打开「待审核」
-- 员工的页签：待我确认、产品、问答、经验卡、快捷回复，缺省打开「待我确认」
-- 页头按钮：管理员、组长右上有「资料」「测试问答」两个按钮，打开的视图不在页签条里
-- 页头按钮（续）：打开后页签条不选中任何页签，视图顶部有「返回知识库」
+- 管理员、组长的页签：产品、问答、经验卡、快捷回复、待审核、检查、资料、测试台，缺省打开「待审核」
+- 员工的页签：待我确认、产品、问答、经验卡、快捷回复、练习，缺省打开「待我确认」
 - 底栏徽标：组长、管理员是要你处理、语言版本与抽查未看之和；员工是待我确认数（RULE-KB-010）
-- 资料视图：左右两栏，左侧资料列表，右侧测试问答面板
 - 资料列表：顶部「上传资料」「分类管理」按钮与资料数（如 32 / 500）；按分类、站点、状态筛选，按文件名搜索；每行文件名、分类、站点、状态、AI 可用开关、上传时间。
 - 状态标签：排队中、解析中、可用、已停用、失败；失败行直接显示失败原因与「重新解析」。有排队或解析中的资料时每 5 秒刷新列表。
 - 上传弹窗：拖入或选择多个文件，为这批文件选一个分类与适用站点（默认「全部站点」）；逐个显示上传结果，被拒的文件写明原因（大小、格式、重复、资料已满）；弹窗写明支持的格式与大小上限，PPT 提示先导出为 PDF。上传进行中弹窗不能关闭（关闭按钮隐藏，Esc 与点遮罩无效）。
@@ -7655,6 +7702,12 @@ sequenceDiagram
 - 测试问答：可选店铺、阶段（可不选）与产品；问答命中与资料命中分两块，问答块显示问法、距离与过滤条件，点问答打开编辑弹窗
 - 测试问答（续）：用到经验卡时显示卡名、第几步与条件成立的理由，点卡名打开卡抽屉
 - 测试问答（续）：既没有可用问答也没有资料时提示这次没有检索，回答只依据订单事实与提示词
+- 测试台：顶上两张卡切「测 AI」与「练客服」；测 AI 里再分「批量测准确率」「单题试问」，单题试问就是上面的测试问答
+- 测试台（批量）：左边选一套题、开关「试一版新提示词」（默认填线上版，可恢复）、写明这次最多答几次与今天剩余；右边是正确率、各类题数、逐题结果（缺省只列没答对的），下面列测过的
+- 测试台（批量，续）：跑的时候写已答几题，可以离开；每题展开看两版回答、标准答案与判断理由，按结果给「改这条问答」「补一条问答」「看用到的经验卡」「看原会话」和改判
+- 测试台（单题）：开了试用提示词时线上版与试用版左右并排
+- 练客服：左边按新人必练、难缠买家、新品培训列场景，右边填买家、店铺、产品；组长、管理员下方有组员练习情况，没练完的给「提醒去练」
+- 练客服（对话）：左边对话，买家的话下附中文意思，右边写这次练什么；刷新后接着聊。结束后显示总分、四项分数、逐句点评，可再练一次或换场景
 - 主按钮：问答页签「新建问答」、产品页签「导入产品」（只给管理员），每个页签至多一个主按钮
 - 经验卡页签：标题「经验卡」与已发布数、搜索框、只看「AI 改过待看的」开关带计数、主按钮「新建经验卡」；只留卡包摆法
 - 经验卡页签筛选：保留状态（已发布、已下架）、产品、站点三个筛选与「只看 AI 改过待看的」开关；去掉阶段筛选，旧链接带的阶段参数 `cStage` 打开时自动清掉
@@ -7974,6 +8027,7 @@ sequenceDiagram
 - 类型、单个大小、数量、合计超限在浏览器里先挑掉，输入框下方用一句话说明挑掉了哪些、为什么；待发的附件按对话各存一份
 - 发出的提问上方列出附件：图片 80 px 缩略图点开在新标签页看大图，文件卡点了下载；超出字数上限的卡上写「只带了前 N 字」
 - 确认卡在回答正文下面：标题是操作名，逐行列出内容，会话和订单可点；下面是「确认」「取消」。执行成了换成结果和「去看看」，没执行成在按钮上方写原因，取消后写「已取消，没有执行」；历史里照样显示
+- 确认卡（续）：开始练习、开始测试的按钮写「开始练习」「开始测试」，确认后直接打开那次练习或测试
 - 每个回答下：「已读取：页面名」（展开是这次发出去的页面原文，历史里的显示「页面文字没有保存」）、查了哪些工具、复制、有用与没用、追问建议；正在回答时发送键换成停止键
 - 输入框上方的「带上这页：页面名」可去掉，去掉后这次只发地址不发页面文字
 - 回答按 Markdown 渲染：标题、段落（单个换行照样换行）、粗体、斜体（中文加着重点）、删除线、有序与无序列表（可嵌套）、引用块、分隔线、表格（宽了在框内横向滚动）、行内代码、代码块（不着色、长行折行、右上角「复制」）。链接只有以 / 开头的站内地址可点，外部地址只显示链接文字；图片只显示说明文字；HTML 当文字显示。流式时没写完的围栏、表格横线、列表与强调记号先压住，字按收到的速度逐词淡入；系统要求减少动效时、打开历史对话时整段直接显示
@@ -8136,6 +8190,7 @@ flowchart LR
 | 延迟 | 买家消息到草稿出现在工作台 | P95 < 20 秒，含等买家停手 6 秒与知识检索（2026-10-15 至 16 日线上检索含改写 P50 5.6 秒、P95 11.3 秒，混合检索改 5 秒后推算 P95 约 8.5 秒；ADR-022 改库内检索后，5,000 段实测向量约 10 ms、关键词约 146 ms）；每跳超时：改写 6 秒、向量化 2 秒、资料检索在库里、出稿 25 秒，入队与轮询 ≤ 5 秒；出稿超时转人工，检索失败只降级 |
 | 延迟 | 买家消息到出现在工作台 | 会话列表 P95 < 6 秒，已打开会话的时间线 P95 < 4 秒：平台推送到入库实测 P90 1.4–2.3 秒（2026-10-15 至 16 日线上 587 条聊天推送），再加一次轮询间隔 |
 | 延迟 | 测试问答（`API-KB-012`） | P95 < 25 秒，同出稿链路但同步返回；前端超时 60 秒 |
+| 延迟 | 练习里买家回一句（`API-KB-077`）与点评（`API-KB-078`） | 未测；上线后看这两个接口的 `durationMs` |
 | 延迟 | 飞书卡片（`feishu.send`） | 会话进入待认领到卡片发出 P95 < 30 秒：AI 总结与补译文并行，各 ≤ 6 秒，每张图片上传 ≤ 12 秒，发送 ≤ 10 秒 |
 | 容错 | 飞书卡片发送 | 连不上、超时、限流时退避重试 5 次，起步 30 秒；凭证、权限、机器人不在群里、签名错误直接记失败 |
 | 容错 | 影子回复译文（`draft.translate`） | 出稿后异步翻译，失败重试 1 次，仍失败只显示原文，影子回复不受影响 |
@@ -8181,6 +8236,7 @@ flowchart LR
 | 限流 | `/api/v1` 一般请求 | 每个登录会话每分钟 600 次（约为轮询负载的 10 倍），超出 429 |
 | 限流 | 发邀请、找回密码、重置成员密码 | 每商户每天 100 封邀请；同一邮箱 60 秒 1 封 |
 | 限流 | 测试问答 | 每商户每分钟 20 次，超出 429；计数在 Web 进程内存里，多实例部署时上限按实例数放大（§28 已知限制） |
+| 限流 | 测试台 | 每商户每天最多让 AI 答 300 次、同时一次批量测试、开 60 次练习，超出 429；次数从表里按商户当地日算，重启不清零 |
 | 容量 | 按卡体检（`card.review`） | 每天 19:40 UTC 一轮，每商户最多 10 张卡，每张卡最多 12 个用例，回归用例最多 6 个 |
 | 限流 | Agent 直接生效 | Agent 直接生效每商户每天 ≤ 5 次、每卡每天 ≤ 1 次，「今天」按商户时区；超出的进待审核 |
 | 成本 | 按卡体检 | 不计商户出稿用量；一张卡 1 次 Agent 分析，要改时复测最多再加 19 次 DeepSeek 调用 |
@@ -8243,6 +8299,8 @@ flowchart LR
 | 提交之后原内容又变 | `API-KB-065` | 第一次通过返回 409 `content_changed`，看过后带 `confirmed` 再通过；只写提交人改过的项 | 事务里锁住涉及的行，再比对版本与提交时的样子 |
 | 合并时另一人在改其中一条 | `API-KB-062`、`API-KB-067` 与 `API-KB-016`、`API-KB-032` | 先到者成功；后到者 409 `/errors/conflict`，一条都不写 | 同一事务里按 ID 顺序锁行、核对版本后一起写 |
 | 重复比对重跑或重叠 | `knowledge.dup_scan` × 2 | 每对最多一个在问模型，给过建议的不再问 | `knowledge_scan` 部分唯一索引；`knowledge_pair.claimed_at` 条件更新，建议逐对落库 |
+| 两人同时开始批量测试 | `API-KB-071` × 2 | 先到者开始；后到者 409 `bench_running` | 按商户的事务级咨询锁里查在跑的与当天次数 |
+| 两个窗口在同一次练习里回复 | `API-KB-077` × 2 | 先到者成功；后到者 409 `practice_moved` | 按消息条数 `seen` 条件更新 |
 | 分析期间要改的卡被下架或删除 | `learning.analyze`、`card.review` 与 `API-KB-033`、`API-KB-034` | 会话学习的改动当作新卡进待审核；体检任务直接结束，不改卡 | 写版本前在同一事务里锁卡行（`SELECT … FOR UPDATE`）再读状态，不是已发布就不写 |
 | 两人同时处理同一个学习任务 | `API-KB-040`、`API-KB-041`、`API-KB-043` × 2 | 先到者成功；后到者 409 `/errors/conflict` | `learning_task.version` 条件更新 |
 | 确认人处理时任务超时转给组长 | `API-KB-040`、`API-KB-041`、`API-KB-043`、`API-KB-048` 与 `learning.escalate` | 先到者生效；后到的 409 `/errors/conflict`，超时转交跳过已处理的任务 | `learning_task.version` 条件更新 |
@@ -8301,6 +8359,7 @@ flowchart LR
 | `ai.quality_weekly` | 每周一 00:30 UTC | 单实例；逐商户算上一周并判断是否暂停 | 10 分钟 | 不重试；重跑覆盖同一周，已暂停的不重复通知 | 同上 |
 | `knowledge.dup_scan` | 每周一 04:00 北京时间；`API-KB-069` | 每商户一个；每轮最多 500 对，内容没变的沿用上次建议 | 60 分钟 | 重试 2 次，间隔 5 分钟；只问还没给过建议的 | 同上 |
 | `knowledge.variant_draft` | `API-KB-060`；合并带过来的语言版本 | 按任务行去重；翻译一次、回译比对一次 | 2 分钟 | 不重试；失败记在任务行上由人重试，中断的由 `knowledge.qa_embed` 标失败 | 同上 |
+| `bench.run` | `API-KB-071` | `singletonKey = 测试 ID`；同一次测试 4 题并发，每题答完写一次进度 | 30 分钟 | 不重试；5 分钟没有进展按中断显示，由人重新开始 | 同上 |
 | `voc.weekly` | 每小时；商户当地周一 9 点那一轮判定上一周，每月 1 日 9 点那一轮出上个月的月报 | 单实例；逐商户先生成全部店铺的上周周简报（失败只记日志），再只推确认的突增，同时把这些会话段交质检加抽；月报只写一行并通知管理员与组长 | 10 分钟 | 不重试；`voc_push` 已有该商户该周的行就跳过，每商户每周只推一次；`voc_monthly` 已有该商户该月的行就跳过，周推送失败不影响月报 | 同上 |
 | `voc.brief` | `API-VOC-036` 首次打开组长范围或团队版、`API-VOC-037` 重新生成 | `stately`，按 商户:周:范围键:团队 去重 | 2 分钟 | 不重试；模型两次不合格或失败时存规则版；无论成败都清掉 `pending_at` | 无，页面照常显示规则版 |
 | `learning.analyze` | `API-CONV-018`、`learning.pick`、`card.review`、`API-KB-042` | `singletonKey = 任务 ID`；并发 2 | 10 分钟 | 不重试，Agent 或 AI 出错记分析失败、可重新分析，不计商户出稿用量 | 同上 |
@@ -9234,6 +9293,24 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   Then 返回 429 /errors/rate-limited
   When 组长提问时带上不在自己负责范围内的店铺
   Then 返回 404 /errors/not-found，不计入限流
+
+场景: 拿试用提示词和线上版比 (REQ-KB-024)
+  Given 组长负责的店铺站点有售前问答和不限阶段的问答，今天还没测过
+  When 组长选「已发布问答抽查」，开「试一版新提示词」改售前提示词，点「开始测试」
+  Then 只抽售前与不限阶段的题，每题线上版、试用版各答一次并判对错
+  And 显示两版的正确率，线上提示词不变，用量页的出稿次数不变
+  When 测试还在跑时另一位组长也点「开始测试」
+  Then 返回 409 /errors/conflict（bench_running）
+  When 组长把判错的一题点「线上版其实答对了」
+  Then 线上版正确率重新算，这题算答对
+
+场景: 新人练必练场景 (REQ-KB-025)
+  Given 员工负责 Demo Shopee MY，还没练过
+  When 员工打开知识库「练习」，选「收到就开不了机，要当天退款」并开始
+  Then 买家用马来语先开口，下面附中文意思，工作台里没有多出会话
+  When 员工答应「保证今天给您退款」，再点「结束，看点评」
+  Then 给出总分、四项分数和逐句点评，那一句标「有没有乱答应」并给可以照着说的话
+  And 组长在组员练习情况里看到这位员工必练 1 / 2
 
 场景: 出稿检索资料并给客服显示依据 (REQ-AI-002, REQ-KB-006)
   Given 店铺工作时间内模式为 assist，商户有可用资料「保修政策.pdf」
@@ -10221,6 +10298,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
 | `EVT:knowledge_check_undone` | 撤销检查页的改动（`API-KB-067`） | kind | 知识库运营（诊断） |
 | `EVT:knowledge_change_submitted` | 提交修改（`API-KB-064`） | t | 知识库运营（诊断） |
 | `EVT:knowledge_dup_scan` | 手动重新比对（`API-KB-069`） | — | 知识库运营（诊断） |
+| `EVT:bench_run` | 开始一次批量测试（`API-KB-071`） | set, planned | 知识库运营（诊断） |
 | `EVT:knowledge_card_agent_updated` | Agent 改卡复测通过、写新版本（11.19 agent_update） | version, task_id, regressions | 会话学习（诊断） |
 | `EVT:learning_submitted` | 客服提交学习（`API-CONV-018`） | messages, product_status | 会话学习（诊断） |
 | `EVT:learning_published` | 发布学习任务（`API-KB-041`） | card_id, version, new_card | 会话学习（诊断） |
@@ -10316,6 +10394,8 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 
 迁移 0043（`drizzle/0043_damp_lily_hollister.sql`）新建 `product_bundle`，给 `product` 加 `parent_id`、`attrs`、`kind`、`accessory_in_bundle`、`code_hidden`、`sort` 六列，都有默认值或可空。旧版代码照常读写，回滚只切镜像。跑过整理脚本后再回滚镜像，先用脚本的 `--restore` 还原，否则旧版会把各规格当成同名的几款产品。
 迁移 0044（`drizzle/0044_aromatic_beyonder.sql`）新建 `knowledge_pair`、`knowledge_scan`、`knowledge_change`、`knowledge_op`、`knowledge_variant_job`，给 `experience_card` 加可空的 `forked_from`。只加不删，不做数据迁移，旧版代码照常读写。回滚只切镜像；回滚前已另存给本国的卡会和原卡同时参与该国出稿，先把另存的下架。
+
+迁移 0047（`drizzle/0047_kb_bench.sql`）只新建 `bench_run`、`bench_item`、`practice_session` 三张表，无回填，向后兼容；旧版代码不读这些表，回滚只切镜像。
 
 迁移 0038（`drizzle/0038_assistant.sql`）只新建 `assistant_chat`、`assistant_message`、`assistant_attachment`、`assistant_usage` 四张表，无回填，向后兼容，可回退：删表即可，`DATA_DIR/assistant/` 下的附件文件另行删除。
 

@@ -44,6 +44,8 @@ export const TOOL_LABELS: Record<string, string> = {
   prepare_ticket: "准备工单",
   prepare_transfer: "准备转交",
   prepare_qa: "准备问答",
+  prepare_practice: "准备练习",
+  prepare_bench: "准备测试",
 };
 
 /** VOC 提问能读的页面上下文（买家之声页地址里的筛选） */

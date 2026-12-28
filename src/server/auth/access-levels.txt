@@ -30,6 +30,9 @@ POST knowledge/learning/[id]/close
 POST knowledge/learning/[id]/escalate
 POST knowledge/learning/[id]/publish
 POST knowledge/learning/[id]/retest
+POST knowledge/practice
+POST knowledge/practice/[id]/finish
+POST knowledge/practice/[id]/say
 PUT knowledge/qa/[id]/variants/[lang]
 POST knowledge/qa/[id]/variants/compare
 PATCH me/guide
@@ -151,6 +154,10 @@ PUT reception/modes
 
 知识库：只能提建议 → 管本国内容
 GET knowledge/agent-status
+GET knowledge/bench
+PATCH knowledge/bench/items/[id]
+POST knowledge/bench/runs
+GET knowledge/bench/runs/[id]
 GET knowledge/cards
 POST knowledge/cards
 GET knowledge/cards/[id]
@@ -177,6 +184,7 @@ GET knowledge/documents/[id]/chunks
 POST knowledge/documents/[id]/qa-extract
 POST knowledge/documents/[id]/reparse
 POST knowledge/learning/[id]/reanalyze
+POST knowledge/practice/remind
 GET knowledge/qa
 POST knowledge/qa
 GET knowledge/qa/[id]

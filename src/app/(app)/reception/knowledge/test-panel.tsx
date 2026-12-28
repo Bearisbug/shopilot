@@ -20,6 +20,8 @@ import { ApiError, api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AiTag, HANDOFF_LABEL } from "../../wb/wb-shared";
+import { PromptBox, trialText, type Trial } from "./bench/prompt-box";
+import { useBenchHome } from "./bench/test-ai";
 import { productLabel, useProducts } from "./qa-ui";
 
 /** API-KB-012 前端超时 60 秒，不自动重试 */
@@ -39,14 +41,14 @@ function askError(e: unknown): { title: string; detail: string } {
     if (e.type === "ai-unavailable") return { title: "AI 暂时不可用", detail: "问题已保留，稍后再点「提问」重试。" };
     if (e.type === "rate-limited") {
       const wait = Number(e.problem.extra?.retryAfter);
-      return { title: "提问太频繁", detail: `测试问答每分钟最多 20 次${wait > 0 ? `，请 ${wait} 秒后再试` : "，请稍后再试"}。` };
+      return { title: "提问太频繁", detail: `单题试问每分钟最多 20 次${wait > 0 ? `，请 ${wait} 秒后再试` : "，请稍后再试"}。` };
     }
     if (e.type === "platform-timeout") return { title: "60 秒内没有等到回答", detail: "AI 或检索服务这次太慢，问题已保留，可以再试一次。" };
   }
   return { title: "提问没有成功", detail: errorText(e) };
 }
 
-/** 测试问答：用出稿同一条链路回答，不存草稿、不计出稿用量（REQ-KB-005） */
+/** 单题试问：用出稿同一条链路回答，不存草稿、不计出稿用量（REQ-KB-005） */
 export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id: string) => void; onOpenQa: (id: string) => void }) {
   const [question, setQuestion] = useState("");
   const [shopId, setShopId] = useState(NO_SHOP);
@@ -54,8 +56,14 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
   const [productId, setProductId] = useState<string>(ANY);
   const [error, setError] = useState<string>();
   const products = useProducts();
+  const prompts = useBenchHome().data?.prompts;
+  const [trial, setTrial] = useState<Trial>({ on: false, stage: "presale", text: null });
+  const post = (body: KnowledgeTestBody) => api.post<KnowledgeTestResult>("/api/v1/knowledge/test", body, undefined, TIMEOUT_MS);
   const ask = useMutation({
-    mutationFn: (body: KnowledgeTestBody) => api.post<KnowledgeTestResult>("/api/v1/knowledge/test", body, undefined, TIMEOUT_MS),
+    mutationFn: async ({ promptText, ...body }: KnowledgeTestBody) => {
+      const [live, tried] = await Promise.all([post(body), promptText ? post({ ...body, promptText }) : null]);
+      return { live, tried };
+    },
   });
   const count = charCount(question.trim());
   const check = (q: string) => {
@@ -66,7 +74,10 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
     if (ask.isPending) return;
     const msg = check(question);
     if (msg) return setError(msg);
+    const promptText = trial.on ? trialText(trial, prompts) : "";
+    if (trial.on && !promptText) return setError("先写试用的提示词，或关掉它");
     ask.mutate({
+      promptText: promptText || undefined,
       question: question.trim(),
       shopId: shopId === NO_SHOP ? undefined : shopId,
       stage: stage === ANY ? undefined : (stage as KnowledgeTestBody["stage"]),
@@ -79,8 +90,8 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
     <Panel className="@container flex min-w-0 flex-col gap-4" aria-labelledby="kb-test-title">
       <div>
         <h2 id="kb-test-title" className="flex min-h-8 items-center gap-1.5 type-section-title">
-          测试问答
-          <HintIcon label="测试问答说明">用 AI 出稿同一条链路回答，看它命中了哪些问答、引用了哪些资料；不存草稿、不计出稿用量</HintIcon>
+          单题试问
+          <HintIcon label="单题试问说明">用 AI 出稿同一条链路回答，看它命中了哪些问答、引用了哪些资料；不存草稿、不计出稿用量</HintIcon>
         </h2>
         <p className="text-xs text-muted-foreground">不存草稿、不计出稿用量</p>
       </div>
@@ -133,7 +144,13 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="kb-stage">服务阶段（可不选）</FieldLabel>
-              <Select value={stage} onValueChange={setStage}>
+              <Select
+                value={stage}
+                onValueChange={(v) => {
+                  setStage(v);
+                  setTrial((t) => ({ ...t, stage: v === ANY ? "presale" : (v as Trial["stage"]), text: null }));
+                }}
+              >
                 <SelectTrigger id="kb-stage" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -164,6 +181,7 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
               </Select>
             </Field>
           </div>
+          <PromptBox stageFixed value={trial} onChange={setTrial} prompts={prompts} canEdit={me.active.permissions.includes("reception.manage")} onHint={`改的是${QA_STAGE_LABEL[trial.stage]}提示词，和线上版各答一遍。只在这次测试里生效。`} />
           <Button type="submit" className="self-start" aria-disabled={ask.isPending || undefined}>
             {ask.isPending ? <Spinner /> : <SendIcon />}
             {ask.isPending ? "正在回答" : "提问"}
@@ -179,7 +197,18 @@ export function TestPanel({ me, onOpenDoc, onOpenQa }: { me: Me; onOpenDoc: (id:
               <p>{askError(ask.error).detail}</p>
             </Notice>
           ) : ask.data ? (
-            <Result r={ask.data} onOpenDoc={onOpenDoc} onOpenQa={onOpenQa} />
+            ask.data.tried ? (
+              <div className="grid items-start gap-6 @5xl:grid-cols-2">
+                {(["live", "tried"] as const).map((k) => (
+                  <section key={k} aria-label={k === "live" ? "线上版" : "试用版"} className="flex min-w-0 flex-col gap-4">
+                    <h3 className="border-b border-border pb-2 font-semibold">{k === "live" ? "线上版" : "试用版"}</h3>
+                    <Result r={ask.data[k]!} onOpenDoc={onOpenDoc} onOpenQa={onOpenQa} />
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <Result r={ask.data.live} onOpenDoc={onOpenDoc} onOpenQa={onOpenQa} />
+            )
           ) : (
             <div className="flex flex-col items-center gap-2 py-6 text-center @4xl:py-12">
               <MessageCircleQuestionIcon className="size-8 text-muted-foreground" aria-hidden />

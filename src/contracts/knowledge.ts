@@ -2,7 +2,7 @@ import { z } from "zod";
 import { zUuid } from "./common";
 import type { SimCard } from "./cards";
 import { TRANSLATE_TARGETS } from "./conversations";
-import { charCount } from "./reception";
+import { charCount, PROMPT_MAX_LENGTH } from "./reception";
 
 // 知识库（DESIGN §8.8 API-KB-001 至 API-KB-028、§9.6、§12.7、§12.8）：资料（文件，过渡期照常被检索）与问答（Postgres 向量检索）
 
@@ -88,6 +88,8 @@ export const knowledgeTestBody = z.object({
   shopId: zUuid.optional(),
   stage: z.enum(["presale", "insale", "aftersale"]).optional(),
   productId: zUuid.optional(),
+  /** 试用提示词：替换这个阶段（没选阶段时是售前）的正文，只在这次生效 */
+  promptText: z.string().trim().min(1).max(PROMPT_MAX_LENGTH, `提示词最多 ${PROMPT_MAX_LENGTH} 字`).optional(),
 });
 export type KnowledgeTestBody = z.infer<typeof knowledgeTestBody>;
 

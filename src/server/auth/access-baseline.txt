@@ -94,6 +94,10 @@ PATCH issue-subcategories/[id] 所有者可 管理员可 组长拒 员工拒
 DELETE issue-subcategories/[id] 所有者可 管理员可 组长拒 员工拒
 POST knowledge/agent-autoapply/resume 所有者可 管理员可 组长拒 员工拒
 GET knowledge/agent-status 所有者可 管理员可 组长可 员工拒
+GET knowledge/bench 所有者可 管理员可 组长可 员工拒
+PATCH knowledge/bench/items/[id] 所有者可 管理员可 组长可 员工拒
+POST knowledge/bench/runs 所有者可 管理员可 组长可 员工拒
+GET knowledge/bench/runs/[id] 所有者可 管理员可 组长可 员工拒
 GET knowledge/cards 所有者可 管理员可 组长可 员工拒
 POST knowledge/cards 所有者可 管理员可 组长可 员工拒
 GET knowledge/cards/[id] 所有者可 管理员可 组长可 员工拒
@@ -139,6 +143,12 @@ POST knowledge/learning/[id]/reanalyze 所有者可 管理员可 组长可 员�
 POST knowledge/learning/[id]/retest 所有者可 管理员可 组长可 员工可
 GET knowledge/library/cards 所有者可 管理员可 组长可 员工可
 GET knowledge/library/qa 所有者可 管理员可 组长可 员工可
+GET knowledge/practice 所有者可 管理员可 组长可 员工可
+POST knowledge/practice 所有者可 管理员可 组长可 员工可
+GET knowledge/practice/[id] 所有者可 管理员可 组长可 员工可
+POST knowledge/practice/[id]/finish 所有者可 管理员可 组长可 员工可
+POST knowledge/practice/[id]/say 所有者可 管理员可 组长可 员工可
+POST knowledge/practice/remind 所有者可 管理员可 组长可 员工拒
 GET knowledge/qa 所有者可 管理员可 组长可 员工拒
 POST knowledge/qa 所有者可 管理员可 组长可 员工拒
 GET knowledge/qa/[id] 所有者可 管理员可 组长可 员工拒

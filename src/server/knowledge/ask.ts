@@ -1,5 +1,5 @@
 // 测试问答（API-KB-012、REQ-KB-005）：在 API 进程里同步走出稿同一条链路（§12.8），问题本身既是改写输入也是原话；
-// 提示词取售前阶段；不存草稿、不计出稿用量；每商户每分钟 20 次。带 card 时这张还没保存的卡只在这次测试里生效（写卡表单的「测试」）。
+// 提示词取所选阶段（没选时售前），也可以带一版试用提示词只在这次生效；不存草稿、不计出稿用量；每商户每分钟 20 次。带 card 时这张还没保存的卡只在这次测试里生效（写卡表单的「测试」）。
 import { and, eq } from "drizzle-orm";
 import type { CardTestBody } from "@/contracts/cards";
 import type { KnowledgeTestResult } from "@/contracts/knowledge";
@@ -29,7 +29,7 @@ export function takeTestQuota(merchantId: string, now = Date.now()) {
   }
   if (cur.count >= TEST_RATE_PER_MINUTE) {
     const retryAfter = Math.max(1, Math.ceil((cur.start + 60_000 - now) / 1000));
-    throw new Problem("rate-limited", { detail: `测试问答每分钟最多 ${TEST_RATE_PER_MINUTE} 次，请稍后再试。`, headers: { "retry-after": String(retryAfter) } });
+    throw new Problem("rate-limited", { detail: `单题试问每分钟最多 ${TEST_RATE_PER_MINUTE} 次，请稍后再试。`, headers: { "retry-after": String(retryAfter) } });
   }
   cur.count += 1;
 }
@@ -47,14 +47,15 @@ export async function askKnowledge(ctx: MemberContext, body: CardTestBody): Prom
   takeTestQuota(merchantId);
 
   const rc = await receptionContext(merchantId);
+  const stage = body.stage ?? "presale";
   const [tpl] = await db()
     .select({ text: schema.promptTemplate.text })
     .from(schema.promptTemplate)
-    .where(and(eq(schema.promptTemplate.merchantId, merchantId), eq(schema.promptTemplate.stage, "presale")))
+    .where(and(eq(schema.promptTemplate.merchantId, merchantId), eq(schema.promptTemplate.stage, stage)))
     .limit(1);
   const replyCode = replyLang([body.question], shop?.market ?? null);
   const lang = replyLanguageName(replyCode);
-  const system = composePrompt(tpl?.text.trim() ? tpl.text : DEFAULT_PROMPTS.presale, {
+  const system = composePrompt(body.promptText ?? (tpl?.text.trim() ? tpl.text : DEFAULT_PROMPTS[stage]), {
     merchantName: ctx.merchant.name,
     shopName: shop?.name ?? "（测试问答，未选店铺）",
     platform: shop ? (shop.platform === "shopee" ? "Shopee" : "TikTok Shop") : "电商平台",

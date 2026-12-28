@@ -24,6 +24,8 @@ import { GET as invoicePreview } from "@/app/api/v1/invoices/preview/route";
 import { GET as invoices } from "@/app/api/v1/invoices/route";
 import { GET as issueCategories } from "@/app/api/v1/issue-categories/route";
 import { GET as knowledgeAgentStatus } from "@/app/api/v1/knowledge/agent-status/route";
+import { GET as knowledgeBench } from "@/app/api/v1/knowledge/bench/route";
+import { GET as knowledgeBenchRun } from "@/app/api/v1/knowledge/bench/runs/[id]/route";
 import { GET as knowledgeCard } from "@/app/api/v1/knowledge/cards/[id]/route";
 import { GET as knowledgeCards } from "@/app/api/v1/knowledge/cards/route";
 import { GET as knowledgeCategories } from "@/app/api/v1/knowledge/categories/route";
@@ -37,6 +39,8 @@ import { GET as knowledgeLearningItem } from "@/app/api/v1/knowledge/learning/[i
 import { GET as knowledgeLearning } from "@/app/api/v1/knowledge/learning/route";
 import { GET as libraryCards } from "@/app/api/v1/knowledge/library/cards/route";
 import { GET as libraryQa } from "@/app/api/v1/knowledge/library/qa/route";
+import { GET as knowledgePractice } from "@/app/api/v1/knowledge/practice/route";
+import { GET as knowledgePracticeItem } from "@/app/api/v1/knowledge/practice/[id]/route";
 import { GET as knowledgeQaItem } from "@/app/api/v1/knowledge/qa/[id]/route";
 import { GET as knowledgeQa } from "@/app/api/v1/knowledge/qa/route";
 import { GET as loginEvents } from "@/app/api/v1/login-events/route";
@@ -391,6 +395,10 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
       item({ key: "knowledge_check_coverage", title: "知识库检查 · 语种覆盖", answers: "每种语言有多少条问答写好了外语版、缺多少条、缺的里哪些近 30 天被 AI 用得最多、哪些外语版写好了还没人看", route: knowledgeCheckCoverage, api: "knowledge/check/coverage", fixed: LIST, who: "有「管本国内容」以上知识库权限的人", hint: "lang 不给时看第一种语言；langs 是每种语言的总数，items 是这种语言缺的问答（hits 是近 30 天被带进 AI 出稿的次数），waiting 是写好了等人看的", page: "/knowledge", link: (a) => `/knowledge?tab=check&block=lang${a.lang ? `&lang=${a.lang}` : ""}`, rowLink: (id) => `/knowledge?tab=check&block=lang&item=${id}` }),
       item({ key: "knowledge_check_cards", title: "知识库检查 · 经验卡使用", answers: "每张已发布的经验卡近 30 天用了几次、成功率多少、哪些一次都没用过", route: knowledgeCheckCards, api: "knowledge/check/cards", who: "有「管本国内容」以上知识库权限的人", hint: "calls 近 30 天调用次数；successRate 有结果的调用满 30 次才有；zero 一次没用过的张数，其中 zeroFresh 张发布还不到 30 天", page: "/knowledge", link: "/knowledge?tab=check&block=cards", rowLink: (id) => `/knowledge?tab=check&block=cards&item=${id}` }),
       item({ key: "knowledge_check_duplicates", title: "知识库检查 · 重复内容", answers: "哪些问答、哪些经验卡看着像重复，AI 建议合并、先核对还是不是重复，上次什么时候比对的", route: knowledgeCheckDuplicates, api: "knowledge/check/duplicates", who: "有「管本国内容」以上知识库权限的人", hint: "kind：qa 问答、card 经验卡，不给是两类都看；advice.do：merge 合并、check 先核对、distinct 不是重复；advice.keep 是建议留 a 还是 b", page: "/knowledge", link: (a) => `/knowledge?tab=check&block=dup${a.kind ? `&kind=${a.kind}` : ""}`, rowLink: (id) => `/knowledge?tab=check&block=dup&item=${id}` }),
+      item({ key: "knowledge_bench", title: "知识库测试台 · 测 AI", answers: "最近几次批量测试 AI 答对多少、错在哪类，今天还能测几次", route: knowledgeBench, api: "knowledge/bench", hint: "runs 从新到旧；live 是线上版提示词的结果，trial 是试用版；rate 是答对的百分比，判不了和 AI 出错的不计入", link: "/knowledge?tab=test", rowLink: (id) => `/knowledge?tab=test&run=${id}` }),
+      item({ key: "knowledge_bench_run", title: "知识库测试台 · 一次测试", answers: "一次批量测试的逐题结果：买家问题、AI 回答、标准答案、判断理由", route: knowledgeBenchRun, api: "knowledge/bench/runs/[id]", path: ["id"], link: (a) => `/knowledge?tab=test&run=${a.id}` }),
+      item({ key: "knowledge_practice", title: "知识库测试台 · 练客服", answers: "提问人练过哪些模拟买家场景、得几分；组长和管理员还能看组员练习情况", route: knowledgePractice, api: "knowledge/practice", hint: "mine 是提问人自己的；team 是组员的，ready 是可以上岗（必练场景全部练过、平均 80 分以上），weak 是最常见的问题", link: "/knowledge?tab=practice", rowLink: (id) => `/knowledge?tab=practice&practice=${id}` }),
+      item({ key: "knowledge_practice_item", title: "知识库测试台 · 一次练习", answers: "一次模拟接待的对话和逐句点评", route: knowledgePracticeItem, api: "knowledge/practice/[id]", path: ["id"], link: (a) => `/knowledge?tab=practice&practice=${a.id}` }),
       item({ key: "knowledge_categories", title: "知识库 · 资料分类", answers: "资料有哪些分类", route: knowledgeCategories, api: "knowledge/categories", link: "/knowledge" }),
       item({ key: "knowledge_learning", title: "知识库 · 学习任务", answers: "从会话里学到的待确认内容和处理结果", route: knowledgeLearning, api: "knowledge/learning", fixed: LIST, hint: "mine=1 只看提问人自己提交的", link: "/knowledge", labels: { status: LEARNING_STATUS_LABEL } }),
       item({ key: "knowledge_learning_item", title: "知识库 · 一条学习任务", answers: "一条学习任务的来源会话、提议的改动、结果", route: knowledgeLearningItem, api: "knowledge/learning/[id]", path: ["id"], link: "/knowledge", labels: { status: LEARNING_STATUS_LABEL } }),

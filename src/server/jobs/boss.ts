@@ -82,6 +82,8 @@ export const QUEUES = {
   "voc.weekly": { policy: "stately" as const, expireInSeconds: 600, retryLimit: 0 },
   // 买家之声周简报的 AI 版：一次最多两次 DeepSeek（各 20 秒）；按商户:周:范围:团队去重，失败显示规则版，不重试
   "voc.brief": { policy: "stately" as const, expireInSeconds: 120, retryLimit: 0 },
+  // 测试台批量测试：最多 50 题、各答两版，4 路并发；断了由组长重新开始，不重试
+  "bench.run": { policy: "stately" as const, expireInSeconds: 1800, retryLimit: 0 },
 } as const;
 
 export type QueueName = keyof typeof QUEUES;

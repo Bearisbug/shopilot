@@ -198,7 +198,7 @@ function DrawerContent({ me, detail, rawTab, onClose }: { me: Me; detail: Knowle
           <dd className="flex items-center gap-3">
             <Switch checked={d.aiEnabled} onCheckedChange={(v) => toggle.mutate({ doc: d, aiEnabled: v })} aria-label="AI 可用" aria-describedby="doc-ai-hint" />
             <span id="doc-ai-hint" className="text-xs text-muted-foreground">
-              {d.aiEnabled ? "解析完成后出稿与测试问答会引用" : "已关闭：之后的出稿与测试问答不再引用，已有草稿保留依据"}
+              {d.aiEnabled ? "解析完成后出稿与测试台会引用" : "已关闭：之后的出稿与测试台不再引用，已有草稿保留依据"}
             </span>
           </dd>
         </dl>

@@ -75,9 +75,9 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
 
   it("工具按角色挑：员工能查知识库问答、没有买家之声、不能存问答；组长和管理员都有", () => {
     const names = (ctx: Ctx) => assistantTools(ctx, { params: {} }).map((t) => t.name);
-    expect(names(s.agent)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "read_data", "prepare_ticket", "prepare_transfer"]);
-    expect(names(s.lead)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data", "prepare_ticket", "prepare_transfer", "prepare_qa"]);
-    expect(names(s.admin)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data", "prepare_ticket", "prepare_transfer", "prepare_qa"]);
+    expect(names(s.agent)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "read_data", "prepare_ticket", "prepare_transfer", "prepare_practice"]);
+    expect(names(s.lead)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data", "prepare_ticket", "prepare_transfer", "prepare_qa", "prepare_bench", "prepare_practice"]);
+    expect(names(s.admin)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data", "prepare_ticket", "prepare_transfer", "prepare_qa", "prepare_bench", "prepare_practice"]);
   });
 
   it("当前页面优先用的工具（写进位置行）：通用的搜索加当前页面相关的，顺序固定", () => {
@@ -93,7 +93,7 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     const at = (ctx: Ctx, path: string, name: string) => assistantRequest(ctx, { path, name, text: "", params: {} }, [], "问", new Date("2026-12-21T03:00:00Z"));
     const dash = await at(s.admin, "/dashboard", "看板");
     const team = await at(s.admin, "/team", "团队与权限");
-    expect(dash.specs.map((t) => t.name)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data", "prepare_ticket", "prepare_transfer", "prepare_qa"]);
+    expect(dash.specs.map((t) => t.name)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data", "prepare_ticket", "prepare_transfer", "prepare_qa", "prepare_bench", "prepare_practice"]);
     expect(JSON.stringify(dash.specs)).toBe(JSON.stringify(team.specs));
     const last = dash.messages.at(-1)!.content as string;
     expect(last).toContain("；这页的数据项：dashboard、dashboard_platform、dashboard_trend、dashboard_shops、dashboard_people、dashboard_issues、today");

@@ -330,6 +330,13 @@
       "when": 1798467701587,
       "tag": "0046_assistant_action",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798469831814,
+      "tag": "0047_kb_bench",
+      "breakpoints": true
     }
   ]
 }

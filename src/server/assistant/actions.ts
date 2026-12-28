@@ -1,9 +1,10 @@
-// 悬浮助手的确认卡（DESIGN §8「悬浮助手」、API-ASSIST-010、API-ASSIST-011）：助手把建工单、转交会话、存成待审核问答的内容填好，提问人在卡上点确认才执行。
+// 悬浮助手的确认卡（DESIGN §8「悬浮助手」、API-ASSIST-010、API-ASSIST-011）：助手把建工单、转交会话、存成待审核问答、开始练习或测试的内容填好，提问人在卡上点确认才执行。
 // 准备工具只核对和填卡，不改任何业务数据；确认时按提问人当时的权限走页面上同一套服务，校验、去重、通知和审计都是那套服务自己的。
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { TZDate } from "@date-fns/tz";
 import { ASSISTANT_ACTION_LABEL, ASSISTANT_LIMIT, type AssistantActionField, type AssistantActionPayload, type AssistantActionResult, type AssistantActionView } from "@/contracts/assistant";
+import { BENCH_SET_INFO, BENCH_SETS, PRACTICE_GROUP_LABEL, PRACTICE_SCENARIOS, practiceStartBody, scenarioOf, type BenchSet } from "@/contracts/bench";
 import { KNOWLEDGE_MARKETS, QA_STAGE_LABEL, QA_STAGES, qaBody, type KnowledgeMarket } from "@/contracts/knowledge";
 import { createTicketBody, TICKET_TYPES, TYPE_LABEL } from "@/contracts/tickets";
 import type { MemberOption } from "@/contracts/team";
@@ -11,6 +12,8 @@ import { inTz } from "@/lib/format";
 import type { Permission } from "@/lib/permissions";
 import { defineTool, type AgentTool } from "@/server/agent/tools/registry";
 import type { MemberContext } from "@/server/auth/context";
+import { checkPractice, startPractice } from "@/server/bench/practice";
+import { benchHome, benchShops, startBench } from "@/server/bench/run";
 import { assign } from "@/server/conversations/actions";
 import { loadVisible } from "@/server/conversations/queries";
 import { db, schema } from "@/server/db/client";
@@ -28,7 +31,7 @@ const A = schema.assistantAction;
 export type Proposal = { payload: AssistantActionPayload; card: AssistantActionField[] };
 
 /** 每种操作要的权限，和页面上那个接口要的一样 */
-const PERM: Record<AssistantActionPayload["kind"], Permission> = { create_ticket: "tickets.own", transfer_conversation: "wb.transfer", draft_qa: "knowledge.manage" };
+const PERM: Record<AssistantActionPayload["kind"], Permission | null> = { create_ticket: "tickets.own", transfer_conversation: "wb.transfer", draft_qa: "knowledge.manage", start_practice: null, run_bench: "knowledge.manage" };
 
 /** 准备不了的原因：原样交给模型，让它转告或改参数 */
 export class ProposalRefusal extends Error {}
@@ -147,6 +150,45 @@ async function qaProposal(ctx: MemberContext, a: QaArgs): Promise<Proposal> {
   return { payload: { kind: "draft_qa", body }, card };
 }
 
+/** 按店铺名或国家代码找本人负责的店；没说就用第一家 */
+async function pickShop(ctx: MemberContext, name?: string) {
+  const shops = await benchShops(ctx);
+  if (!shops.length) return refuse("提问人还没有负责的店铺，不能练习。");
+  if (!name) return shops[0];
+  const key = name.trim().toLowerCase();
+  const exact = shops.filter((s) => s.name.toLowerCase() === key);
+  const hit = exact.length ? exact : shops.filter((s) => s.market.toLowerCase() === key || s.name.toLowerCase().includes(key));
+  return hit[0] ?? refuse(`提问人负责的店铺里没有「${name}」。能选的有：${shops.slice(0, 20).map((s) => `${s.name}（${s.market}）`).join("、")}。`);
+}
+
+async function practiceProposal(ctx: MemberContext, a: { scenario?: string; buyer?: string; shop?: string; product?: string }): Promise<Proposal> {
+  const scenario = a.buyer ? null : scenarioOf(a.scenario ?? null);
+  const shop = await pickShop(ctx, a.shop);
+  const [product] = await pickProducts(ctx, a.product ? [a.product] : []);
+  if (scenario?.needProduct && !product) return refuse(`「${scenario.title}」要先选一个产品，请用户说出产品名。`);
+  const body = practiceStartBody.parse({ scenarioId: scenario?.id, prompt: a.buyer ?? scenario?.prompt ?? refuse("要写清买家是谁、遇到什么事，或选一个场景。"), shopId: shop.id, productId: product?.id });
+  await checkPractice(ctx, body);
+  const card: AssistantActionField[] = [
+    { label: "场景", value: scenario?.title ?? "自己写的买家" },
+    { label: "店铺", value: `${shop.name}（${shop.market}）` },
+    ...(product ? [{ label: "产品", value: product.name }] : []),
+    { label: "买家", value: body.prompt, long: true },
+  ];
+  return { payload: { kind: "start_practice", body }, card };
+}
+
+async function benchProposal(ctx: MemberContext, a: { set: BenchSet; product?: string }): Promise<Proposal> {
+  const [product] = a.set === "product" ? await pickProducts(ctx, a.product ? [a.product] : []) : [];
+  if (a.set === "product" && !product) return refuse("按产品资料出题要先选一个产品，请用户说出产品名。");
+  const { left } = await benchHome(ctx);
+  const card: AssistantActionField[] = [
+    { label: "题目", value: BENCH_SET_INFO[a.set].name },
+    ...(product ? [{ label: "产品", value: product.name }] : []),
+    { label: "说明", value: `${BENCH_SET_INFO[a.set].note}。只是测试，不发给买家；今天还能让 AI 答 ${left} 次` },
+  ];
+  return { payload: { kind: "run_bench", body: { set: a.set, productId: product?.id } }, card };
+}
+
 /** 准备工具：成员有对应权限的才给；每个只填卡交给 onProposal */
 export function actionTools(ctx: MemberContext, onProposal: (p: Proposal) => void): AgentTool[] {
   let made = 0;
@@ -165,7 +207,7 @@ export function actionTools(ctx: MemberContext, onProposal: (p: Proposal) => voi
     return { result: { 状态: READY, 卡上的内容: Object.fromEntries(p.card.map((f) => [f.label, f.value])) }, note: "等你确认" };
   };
   const tools: AgentTool[] = [];
-  if (ctx.can(PERM.create_ticket))
+  if (ctx.can("tickets.own"))
     tools.push(
       defineTool({
         name: "prepare_ticket",
@@ -182,7 +224,7 @@ export function actionTools(ctx: MemberContext, onProposal: (p: Proposal) => voi
         run: (a) => prepare("create_ticket", () => ticketProposal(ctx, a)),
       }),
     );
-  if (ctx.can(PERM.transfer_conversation))
+  if (ctx.can("wb.transfer"))
     tools.push(
       defineTool({
         name: "prepare_transfer",
@@ -196,7 +238,7 @@ export function actionTools(ctx: MemberContext, onProposal: (p: Proposal) => voi
         run: (a) => prepare("transfer_conversation", () => transferProposal(ctx, a)),
       }),
     );
-  if (ctx.can(PERM.draft_qa))
+  if (ctx.can("knowledge.manage"))
     tools.push(
       defineTool({
         name: "prepare_qa",
@@ -211,7 +253,34 @@ export function actionTools(ctx: MemberContext, onProposal: (p: Proposal) => voi
         },
         run: (a) => prepare("draft_qa", () => qaProposal(ctx, a)),
       }),
+      defineTool({
+        name: "prepare_bench",
+        description: "填一张「测 AI 准不准」的确认卡，用户点了才开始：抽一套题让 AI 作答、判对错，几分钟出结果。用户要测 AI 准确率、看新产品资料够不够时用",
+        tier: "read",
+        input: {
+          set: z.enum(BENCH_SETS).describe(BENCH_SETS.map((k) => `${k}=${BENCH_SET_INFO[k].name}`).join("，")),
+          product: z.string().min(1).max(100).optional().describe("set 是 product 时必填：产品库里的名称"),
+        },
+        run: (a) => prepare("run_bench", () => benchProposal(ctx, a)),
+      }),
     );
+  tools.push(
+    defineTool({
+      name: "prepare_practice",
+      description: "填一张「练习接待买家」的确认卡，用户点了就打开练习页：AI 扮演买家和用户对话，练完打分、逐句点评。用户说想练、想模拟买家、新人培训时用；不要自己在这里扮演买家",
+      tier: "read",
+      input: {
+        scenario: z
+          .enum(PRACTICE_SCENARIOS.map((x) => x.id) as [string, ...string[]])
+          .optional()
+          .describe(`内置场景，用户说的情况对得上就用：${PRACTICE_SCENARIOS.map((x) => `${x.id}=${x.title}（${PRACTICE_GROUP_LABEL[x.group]}）`).join("，")}`),
+        buyer: z.string().min(1).max(1000).optional().describe("内置场景对不上，或用户另有要求时写：买家遇到什么事、想要什么、脾气怎样，中文两三句。写了就不用 scenario"),
+        shop: z.string().min(1).max(100).optional().describe("店铺名，或国家代码如 TH、MY；买家用这个站点的语言。用户没说就不填"),
+        product: z.string().min(1).max(100).optional().describe("产品库里的名称；新品培训的场景必填"),
+      },
+      run: (a) => prepare("start_practice", () => practiceProposal(ctx, a)),
+    }),
+  );
   return tools;
 }
 
@@ -241,7 +310,8 @@ const STATUS_TEXT: Record<AssistantActionView["status"], string> = { pending: "�
 export const actionNote = (a: AssistantActionView) => `${ASSISTANT_ACTION_LABEL[a.kind]}（${a.fields.slice(0, 3).map((f) => f.value).join("，")}）：${STATUS_TEXT[a.status]}${a.result ? `，${a.result.text}` : ""}`;
 
 async function execute(ctx: MemberContext, p: AssistantActionPayload): Promise<AssistantActionResult> {
-  if (!ctx.can(PERM[p.kind])) throw forbidden("当前角色没有这个操作的权限。", PERM[p.kind]);
+  const perm = PERM[p.kind];
+  if (perm && !ctx.can(perm)) throw forbidden("当前角色没有这个操作的权限。", perm);
   if (p.kind === "create_ticket") {
     const t = await createManualTicket(ctx, p.body);
     return { text: `已建工单 ${t.number}`, link: `/tickets/${t.id}` };
@@ -252,6 +322,8 @@ async function execute(ctx: MemberContext, p: AssistantActionPayload): Promise<A
     await assign(ctx, conv.id, { toMembershipId: p.to, withTickets: p.withTickets, version: conv.version });
     return { text: `已转交给 ${(await nameOfMember(p.to)) ?? "接手人"}`, link: `/wb/${conv.id}` };
   }
+  if (p.kind === "start_practice") return { text: "练习开始了", link: `/knowledge?tab=practice&practice=${(await startPractice(ctx, p.body)).id}` };
+  if (p.kind === "run_bench") return { text: "开始测了，几分钟出结果", link: `/knowledge?tab=test&run=${(await startBench(ctx, p.body)).id}` };
   const { qa } = await createQa(ctx, p.body, { pending: true });
   return { text: "已存成待审核，审核通过后才发布", link: `/knowledge?tab=qa&qa=${qa.id}` };
 }

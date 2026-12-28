@@ -266,6 +266,7 @@ export function useAssistant(enabled: boolean) {
       const next = await api.post<AssistantActionView>(`/api/v1/assistant/actions/${actionId}/${decision}`, {});
       patch(messageId, (m) => ({ ...m, actions: m.actions.map((a) => (a.id === next.id ? next : a)) }));
       if (next.status === "done") void qc.invalidateQueries();
+      return next;
     },
     [patch, qc],
   );

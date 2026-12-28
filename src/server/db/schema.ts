@@ -20,6 +20,7 @@ import {
   vector,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
+import type { BenchAnswer, BenchRunBody, PracticeLine, PracticeReview } from "@/contracts/bench";
 import type { LevelOverrides } from "../../lib/permissions";
 import type { Cell } from "../../lib/scope";
 import type { AgentRunStep } from "../../contracts/agent";
@@ -2541,7 +2542,7 @@ export const assistantMessage = pgTable(
 );
 
 /**
- * 悬浮助手填好、等人确认的一次操作（建工单、转交会话、把问答存成待审核）：payload 是确认后照着执行的参数，card 是卡上写的内容。
+ * 悬浮助手填好、等人确认的一次操作（建工单、转交会话、把问答存成待审核、开始练习、测 AI）：payload 是确认后照着执行的参数，card 是卡上写的内容。
  * 只有提问人能确认或取消；confirm 先把 pending 改成 running 再执行，同一张卡只执行一次，执行不了退回 pending 并记原因
  */
 export const assistantAction = pgTable(
@@ -2556,7 +2557,7 @@ export const assistantAction = pgTable(
       .notNull()
       .references(() => assistantMessage.id, { onDelete: "cascade" }),
     seq: integer("seq").notNull(),
-    kind: text("kind", { enum: ["create_ticket", "transfer_conversation", "draft_qa"] }).notNull(),
+    kind: text("kind", { enum: ["create_ticket", "transfer_conversation", "draft_qa", "start_practice", "run_bench"] }).notNull(),
     payload: jsonb("payload").$type<AssistantActionPayload>().notNull(),
     card: jsonb("card").$type<AssistantActionField[]>().notNull(),
     status: text("status", { enum: ["pending", "running", "done", "cancelled"] }).notNull().default("pending"),
@@ -2614,4 +2615,78 @@ export const assistantUsage = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.merchantId, t.day, t.membershipId] })],
+);
+
+/**
+ * 测试台「测 AI」的一次批量测试：出题、逐题作答和判对错在后台跑，题目与结果在 bench_item。
+ * planned 是占用当天次数的作答数；shop_ids 是题目涉及的店铺，真实提问的结果只给全都看得到这些店的人看
+ */
+export const benchRun = pgTable(
+  "bench_run",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    createdBy: uuid("created_by").references(() => membership.id, { onDelete: "set null" }),
+    set: text("set", { enum: ["qa", "real", "product"] }).notNull(),
+    productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
+    shopIds: uuid("shop_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    trial: jsonb("trial").$type<BenchRunBody["trial"]>(),
+    status: text("status", { enum: ["running", "done", "failed"] }).notNull().default("running"),
+    planned: integer("planned").notNull(),
+    total: integer("total"),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("bench_run_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+export const benchItem = pgTable(
+  "bench_item",
+  {
+    id: id(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => benchRun.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    question: text("question").notNull(),
+    questionZh: text("question_zh"),
+    standard: text("standard"),
+    stage: text("stage", { enum: ["presale", "insale", "aftersale"] }).notNull(),
+    shopId: uuid("shop_id").references(() => shop.id, { onDelete: "set null" }),
+    productIds: uuid("product_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    /** 真实提问的来源；会话按保留期删掉时题目跟着删 */
+    conversationId: uuid("conversation_id").references(() => conversation.id, { onDelete: "cascade" }),
+    live: jsonb("live").$type<BenchAnswer>(),
+    trial: jsonb("trial").$type<BenchAnswer>(),
+    overruled: boolean("overruled").notNull().default(false),
+  },
+  (t) => [uniqueIndex("bench_item_run_seq_uq").on(t.runId, t.seq)],
+);
+
+/** 测试台「练客服」的一次练习：AI 按 prompt 扮演买家；不进会话、不发给真实买家，也不进考核 */
+export const practiceSession = pgTable(
+  "practice_session",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => membership.id, { onDelete: "cascade" }),
+    /** 内置场景的编号；自己写的买家为空 */
+    scenarioId: text("scenario_id"),
+    title: text("title").notNull(),
+    prompt: text("prompt").notNull(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shop.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
+    lines: jsonb("lines").$type<PracticeLine[]>().notNull().default([]),
+    over: boolean("over").notNull().default(false),
+    review: jsonb("review").$type<PracticeReview>(),
+    score: integer("score"),
+    createdAt: createdAt(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("practice_session_member_idx").on(t.membershipId, t.createdAt), index("practice_session_merchant_idx").on(t.merchantId, t.createdAt)],
 );
