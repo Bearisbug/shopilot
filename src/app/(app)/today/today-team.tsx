@@ -96,6 +96,8 @@ const COLUMNS: Record<"now" | "month", Column[]> = {
   ],
 };
 
+export const MONTH_COLUMNS = COLUMNS.month;
+
 /** 本月按没达标的项数从多到少，好先看要帮谁；现在按服务端给的顺序（手上压得多的在前） */
 const missedCount = (p: TodayPerson) => p.month.assessment?.filter((x) => x.status === "missed").length ?? -1;
 

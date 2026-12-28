@@ -8,6 +8,7 @@ import { PlatformBadge } from "@/components/common/platform-badge";
 import { HintIcon } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MIN_SAMPLE, type Ratio } from "@/contracts/dashboard";
 import { KNOWLEDGE_VALID_MIN_RATE, KNOWLEDGE_VALID_MIN_USES, SAVED_MINUTES_PER_SEGMENT, type TodayAiAction, type TodayAiHelp, type TodayAiSummary, type TodayKnowledge, type TodayKnowledgeCredit, type TodayMetricKey, type TodayResponse, type TodayShop, type TodayUsage } from "@/contracts/today";
 import type { VocMoney } from "@/contracts/voc-v2";
@@ -15,6 +16,7 @@ import { inTz, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BLOCK_FRAME, Block, Insufficient, STACK_BELOW_LG, SectionHeading, UnitValue, Vacant, stackLabels } from "../dashboard/board-parts";
 import { num, pct, replyTime } from "../dashboard/dashboard-lib";
+import { platformBlock, shopeeKpiBlock } from "../dashboard/dashboard-panels";
 
 /** 比率；样本不足时写「数据不足」，不写 0% 或 100% */
 export function RatioValue({ r }: { r: Ratio }) {
@@ -160,6 +162,28 @@ export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: 
         )}
       </div>
     </section>
+  );
+}
+
+/** 组长、管理员的「店铺表现」：两个平台放一栏，用按钮切；只有一个平台时不出按钮 */
+export function ShopPerformancePanel({ d, tz }: { d: TodayResponse; tz: string }) {
+  const platforms = (["shopee", "tiktok"] as const).filter((p) => d.platformMetrics.some((m) => m.platform === p));
+  const [picked, setPicked] = useState<"shopee" | "tiktok">("shopee");
+  const platform = platforms.includes(picked) ? picked : platforms[0];
+  if (!platform) return null;
+  return (
+    <Block
+      title="店铺表现"
+      actions={
+        platforms.length > 1 && (
+          <ToggleGroup type="single" variant="segment" size="sm" value={platform} onValueChange={(v) => v && setPicked(v as "shopee" | "tiktok")} aria-label="平台">
+            <ToggleGroupItem value="shopee">Shopee</ToggleGroupItem>
+            <ToggleGroupItem value="tiktok">TikTok Shop</ToggleGroupItem>
+          </ToggleGroup>
+        )
+      }
+      {...(platform === "shopee" ? shopeeKpiBlock(d) : platformBlock(d, "tiktok", tz))}
+    />
   );
 }
 

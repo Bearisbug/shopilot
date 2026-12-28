@@ -23,8 +23,7 @@ import { BLOCK_FRAME, Block, HueIcon } from "../dashboard/board-parts";
 import { num } from "../dashboard/dashboard-lib";
 import { AssessmentTargetsDialog } from "./targets-dialog";
 import { LeadAssessmentPanel, LeadsPanel, MetricsPanel } from "./today-metrics";
-import { ShopeeKpiPanel, PlatformPanel } from "../dashboard/dashboard-panels";
-import { AiHelpPanel, AiPanel, KnowledgeCreditPanel, KnowledgePanel, ShopsSection } from "./today-panels";
+import { AiHelpPanel, AiPanel, KnowledgeCreditPanel, KnowledgePanel, ShopPerformancePanel, ShopsSection } from "./today-panels";
 import { QualityPanel, TeamPanel } from "./today-team";
 import { VocChangePanel } from "./today-voc";
 
@@ -38,25 +37,44 @@ function greeting(hour: number) {
   return "晚上好";
 }
 
-export function TodayClient({ me }: { me: Me }) {
-  const today = useQuery({ queryKey: ["today"], queryFn: () => api.get<TodayResponse>("/api/v1/today"), refetchOnWindowFocus: false });
-  const [targetsOpen, setTargetsOpen] = useState(false);
-  const d = today.data;
-  const tz = me.active.timezone;
-  const canSetTargets = me.active.permissions.includes("assessment.manage");
-  const title = `${greeting(Number(inTz(new Date(), tz, "H")))}，${me.user.name}`;
-  const facts = d ? <Facts items={[format(parseISO(d.date), "M 月 d 日 EEEE", { locale: zhCN }), ROLE_LABEL[d.role], d.scopeLabel, `${inTz(d.generatedAt, tz, "HH:mm")} 更新`]} /> : " ";
+const useToday = () => useQuery({ queryKey: ["today"], queryFn: () => api.get<TodayResponse>("/api/v1/today"), refetchOnWindowFocus: false });
 
+export function TodayFacts({ me }: { me: Me }) {
+  const d = useToday().data;
+  return d ? <Facts items={[format(parseISO(d.date), "M 月 d 日 EEEE", { locale: zhCN }), ROLE_LABEL[d.role], d.scopeLabel, `${inTz(d.generatedAt, me.active.timezone, "HH:mm")} 更新`]} /> : " ";
+}
+
+export function TargetsButton({ me }: { me: Me }) {
+  const [open, setOpen] = useState(false);
+  if (!me.active.permissions.includes("assessment.manage")) return null;
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <TargetIcon />
+        考核目标线
+      </Button>
+      <AssessmentTargetsDialog open={open} onOpenChange={setOpen} role={me.active.role} tz={me.active.timezone} />
+    </>
+  );
+}
+
+export function TodayClient({ me }: { me: Me }) {
   return (
     <PageScroll>
-      <PageHeader title={title} facts={facts}>
-        {canSetTargets && (
-          <Button variant="outline" onClick={() => setTargetsOpen(true)}>
-            <TargetIcon />
-            考核目标线
-          </Button>
-        )}
+      <PageHeader title={`${greeting(Number(inTz(new Date(), me.active.timezone, "H")))}，${me.user.name}`} facts={<TodayFacts me={me} />}>
+        <TargetsButton me={me} />
       </PageHeader>
+      <TodayBoard me={me} />
+    </PageScroll>
+  );
+}
+
+export function TodayBoard({ me }: { me: Me }) {
+  const today = useToday();
+  const d = today.data;
+  const tz = me.active.timezone;
+  return (
+    <>
       {today.isError && !d ? (
         <Panel>
           <ErrorState error={today.error} onRetry={() => today.refetch()} />
@@ -79,8 +97,7 @@ export function TodayClient({ me }: { me: Me }) {
               {d.leads && <LeadsPanel leads={d.leads} />}
               {d.assessmentProgress && <LeadAssessmentPanel items={d.assessmentProgress} />}
               <ShopsSection d={d} canConnect={me.active.permissions.includes("shops.manage")} />
-              <ShopeeKpiPanel d={d} />
-              {d.platformMetrics.some((m) => m.platform === "tiktok") && <PlatformPanel d={d} platform="tiktok" tz={tz} title="TikTok Shop · 店铺表现" />}
+              <ShopPerformancePanel d={d} tz={tz} />
               {d.people && <TeamPanel people={d.people} />}
               {d.role === "lead" && (
                 <div className={MAIN_SIDE}>
@@ -92,13 +109,11 @@ export function TodayClient({ me }: { me: Me }) {
                 {d.quality?.kind === "team" && <QualityPanel q={d.quality} />}
                 {d.voc && <VocChangePanel voc={d.voc} />}
               </div>
-              {d.role === "admin" && <MetricsPanel key={d.role} d={d} />}
             </>
           )}
         </div>
       )}
-      {canSetTargets && <AssessmentTargetsDialog open={targetsOpen} onOpenChange={setTargetsOpen} role={me.active.role} tz={tz} />}
-    </PageScroll>
+    </>
   );
 }
 
