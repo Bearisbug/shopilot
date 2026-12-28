@@ -74,6 +74,7 @@
   --ui-menu-raised: #1a1a1a; /* 指到的选项、分隔线 */
   --ui-menu-line: #5e5e5e;
   --ui-on-dock-muted: #9f9fa9; /* zinc-400：黑底上的次要文字 */
+  --ui-modal-line: #d9dbdf; /* 模态窗口黑色外圈里面的 1px 线 */
   --ui-scrim: rgb(255 255 255 / 0.25); /* 模态窗口背后盖的一层 */
   --ui-menu-danger: #fb2c36; /* red-500：菜单里的退出、删除 */
   --ui-danger-icon: #fb2c36; /* 页面上的红图标 */
@@ -141,6 +142,7 @@
   --ui-on-menu-muted: #5f6166;
   --ui-menu-raised: #f2f2f2;
   --ui-menu-line: #f2f2f2;
+  --ui-modal-line: #4d4e51;
   --ui-scrim: rgb(0 0 0 / 0.3);
 
   /* 深底上淡投影看不见，加重 */
