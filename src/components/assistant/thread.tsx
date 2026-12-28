@@ -1,13 +1,14 @@
 "use client";
 
 // 助手的对话线程（DESIGN §8「悬浮助手」）：提问下面写「已读取：页面名」，点开看这次发了什么；回答先列在查什么（工具），答完收成一行；
-// 回答下面是复制、有用、没用，最新一条回答下面是追问建议。贴底跟随只认用户往上滚来关闭（INT-024）。
+// 回答下面是要确认的操作、复制、有用、没用，最新一条回答下面是追问建议。贴底跟随只认用户往上滚来关闭（INT-024）。
 import { ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, CornerDownRightIcon, FileTextIcon, RotateCcwIcon, SearchIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SymbolLine } from "@/components/brand/logo";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import type { AssistantAttachmentView } from "@/contracts/assistant";
+import { ActionCard } from "./action-card";
 import { SentAttachments } from "./attachments";
 import type { UiMessage, UiTool } from "./use-assistant";
 
@@ -17,9 +18,11 @@ const nf = new Intl.NumberFormat("zh-CN");
 const loadAnswer = () => import("./answer");
 const AnswerText = lazy(() => loadAnswer().then((m) => ({ default: m.Answer })));
 
+type Decide = (messageId: string, actionId: string, decision: "confirm" | "cancel") => Promise<void>;
+
 /** 新对话里给的问法：按当前页面挑 */
 export function suggestionsFor(path: string): string[] {
-  if (/^\/wb\/[0-9a-f-]{36}/i.test(path)) return ["这个买家想要什么", "帮我总结这段会话", "这个买家的订单发货了吗"];
+  if (/^\/wb\/[0-9a-f-]{36}/i.test(path)) return ["这个买家想要什么", "帮我总结这段会话", "给这个会话建个工单"];
   if (path.startsWith("/wb")) return ["哪些会话等得最久", "这页上哪些要先处理"];
   if (path.startsWith("/orders")) return ["这页哪些订单要尽快处理", "最近有退款的订单吗"];
   if (path.startsWith("/voc")) return ["这周最该处理的问题是什么", "退款意图为什么升了"];
@@ -34,7 +37,7 @@ export function Welcome({ path, onAsk }: { path: string; onAsk: (q: string) => v
   return (
     <div className="px-4 pt-6 pb-2">
       <h2 className="text-[0.9375rem] font-semibold">有什么想问的？</h2>
-      <p className="mt-1 text-[0.8125rem] leading-[1.5] text-muted-foreground">我能读到你正在看的页面，也能查会话、订单这些你有权限看的数据。只读，不会替你发消息、改数据。</p>
+      <p className="mt-1 text-[0.8125rem] leading-[1.5] text-muted-foreground">我能读到你正在看的页面，也能查会话、订单这些你有权限看的数据，还能帮你填好工单、转交和知识库问答，你点确认才执行。不会替你给买家发消息。</p>
       <ul className="mt-3 flex flex-col items-start gap-0.5" aria-label="可以这样问">
         {suggestionsFor(path).map((q) => (
           <li key={q}>
@@ -92,7 +95,9 @@ function Tools({ tools, live }: { tools: UiTool[]; live: boolean }) {
     <div>
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="state-layer focus-ring -ms-1 inline-flex max-w-full items-center gap-1 rounded-sm px-1 text-start text-xs text-muted-foreground pointer-coarse:min-h-9">
         <SearchIcon aria-hidden className="size-3.5 shrink-0" />
-        <span className="truncate">查了：{summary}</span>
+        <span className="truncate">
+          {tools.some((t) => t.name.startsWith("prepare_")) ? "步骤" : "查了"}：{summary}
+        </span>
         <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-(--motion-duration-pop)", open && "rotate-90")} />
       </button>
       {open && (
@@ -148,7 +153,7 @@ function Actions({ m, onRate }: { m: UiMessage; onRate: (f: "up" | "down" | null
   );
 }
 
-function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage; newest: boolean; question: UiMessage | null; onAsk: (q: string) => void; onRate: (f: "up" | "down" | null) => void; onRetry: (q: string, files: AssistantAttachmentView[]) => void }) {
+function Answer({ m, newest, question, onAsk, onRate, onRetry, onDecide }: { m: UiMessage; onDecide: Decide; newest: boolean; question: UiMessage | null; onAsk: (q: string) => void; onRate: (f: "up" | "down" | null) => void; onRetry: (q: string, files: AssistantAttachmentView[]) => void }) {
   const live = m.status === "streaming" || m.status === "stopping";
   return (
     <div className="grid min-w-0 flex-1 gap-2 text-sm leading-[1.6]" aria-busy={live || undefined}>
@@ -176,6 +181,9 @@ function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage;
           再问一次
         </button>
       )}
+      {m.actions.map((a) => (
+        <ActionCard key={a.id} a={a} onDecide={(d) => onDecide(m.id, a.id, d)} />
+      ))}
       {(m.status === "done" || m.status === "stopped") && m.text && <Actions m={m} onRate={onRate} />}
       {newest && m.status === "done" && m.suggestions.length > 0 && (
         <ul className="-ms-2 flex flex-col items-start gap-0.5" aria-label="接着问">
@@ -193,7 +201,7 @@ function Answer({ m, newest, question, onAsk, onRate, onRetry }: { m: UiMessage;
   );
 }
 
-export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessage[]; onAsk: (q: string) => void; onRate: (id: string, f: "up" | "down" | null) => void; onRetry: (q: string, files: AssistantAttachmentView[]) => void }) {
+export function Thread({ messages, onAsk, onRate, onRetry, onDecide }: { messages: UiMessage[]; onDecide: Decide; onAsk: (q: string) => void; onRate: (id: string, f: "up" | "down" | null) => void; onRetry: (q: string, files: AssistantAttachmentView[]) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [away, setAway] = useState(false);
@@ -254,6 +262,7 @@ export function Thread({ messages, onAsk, onRate, onRetry }: { messages: UiMessa
                   onAsk={onAsk}
                   onRate={(f) => onRate(m.id, f)}
                   onRetry={onRetry}
+                  onDecide={onDecide}
                 />
               </li>
             ),

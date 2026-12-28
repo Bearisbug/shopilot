@@ -29,6 +29,10 @@ function pickTool(question: string, path: string, pageItems: string[], has: (n: 
   const token = question.match(/[「“"]([^」”"]{2,40})[」”"]/)?.[1] ?? question.match(/[A-Za-z0-9][A-Za-z0-9-]{3,}/)?.[0];
   const conv = path.match(/^\/wb\/([0-9a-f-]{36})/i)?.[1];
   const order = path.match(/[?&]order=([0-9a-f-]{36})/i)?.[1];
+  // 准备操作：「建工单」「转交给「名字」」「存成问答「问法」」
+  if (has("prepare_ticket") && /建.{0,4}工单/.test(question) && (conv || order)) return { name: "prepare_ticket", args: { type: "internal", ...(conv ? { conversation_id: conv } : { order_id: order }), note: question } };
+  if (has("prepare_transfer") && /转交|改派/.test(question) && conv && token) return { name: "prepare_transfer", args: { conversation_id: conv, to: token } };
+  if (has("prepare_qa") && /存.{0,6}问答/.test(question) && token) return { name: "prepare_qa", args: { questions: [token], answer: `关于「${token}」的标准回复（替身写的）`, stage: "any" } };
   if (has("ask_voc") && /买家之声|问题率|抱怨|VOC/i.test(question)) return { name: "ask_voc", args: { question } };
   if (has("find_orders") && /订单/.test(question)) return { name: "find_orders", args: order && !token ? { order_id: order } : token ? { q: token } : {} };
   if (has("read_conversation") && /会话|聊天|买家说/.test(question) && (conv || UUID.test(question))) return { name: "read_conversation", args: { conversation_id: conv ?? question.match(UUID)![0] } };

@@ -23,6 +23,7 @@ import { v7 as uuidv7 } from "uuid";
 import type { LevelOverrides } from "../../lib/permissions";
 import type { Cell } from "../../lib/scope";
 import type { AgentRunStep } from "../../contracts/agent";
+import type { AssistantActionField, AssistantActionPayload, AssistantActionResult } from "../../contracts/assistant";
 import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
 import type { IssueFacets } from "../../contracts/issues";
 import type { VocAskIntent, VocBriefFacts, VocBriefText } from "../../contracts/voc-ai";
@@ -2537,6 +2538,34 @@ export const assistantMessage = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("assistant_message_chat_idx").on(t.chatId, t.createdAt)],
+);
+
+/**
+ * 悬浮助手填好、等人确认的一次操作（建工单、转交会话、把问答存成待审核）：payload 是确认后照着执行的参数，card 是卡上写的内容。
+ * 只有提问人能确认或取消；confirm 先把 pending 改成 running 再执行，同一张卡只执行一次，执行不了退回 pending 并记原因
+ */
+export const assistantAction = pgTable(
+  "assistant_action",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => membership.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => assistantMessage.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    kind: text("kind", { enum: ["create_ticket", "transfer_conversation", "draft_qa"] }).notNull(),
+    payload: jsonb("payload").$type<AssistantActionPayload>().notNull(),
+    card: jsonb("card").$type<AssistantActionField[]>().notNull(),
+    status: text("status", { enum: ["pending", "running", "done", "cancelled"] }).notNull().default("pending"),
+    result: jsonb("result").$type<AssistantActionResult>(),
+    error: text("error"),
+    decidedAt: ts("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("assistant_action_message_idx").on(t.messageId, t.seq)],
 );
 
 /**

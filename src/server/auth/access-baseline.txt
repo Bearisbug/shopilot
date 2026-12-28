@@ -5,6 +5,8 @@ POST after-sales/[id]/return-decision 所有者可 管理员可 组长可 员工
 GET assessment-targets 所有者可 管理员可 组长可 员工拒
 PUT assessment-targets 所有者可 管理员可 组长可 员工拒
 POST assist-requests 所有者可 管理员可 组长拒 员工拒
+POST assistant/actions/[id]/cancel 所有者可 管理员可 组长可 员工可
+POST assistant/actions/[id]/confirm 所有者可 管理员可 组长可 员工可
 POST assistant/attachments 所有者可 管理员可 组长可 员工可
 GET assistant/attachments/[id] 所有者可 管理员可 组长可 员工可
 DELETE assistant/attachments/[id] 所有者可 管理员可 组长可 员工可

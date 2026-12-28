@@ -1,6 +1,8 @@
 // 悬浮助手的契约（DESIGN §8「悬浮助手」）：提问带上当前页面的快照，回答按行流式返回；历史按成员存。
 import { z } from "zod";
 import { zUuid } from "./common";
+import type { QaBody } from "./knowledge";
+import type { CreateTicketBody } from "./tickets";
 
 /** 上限与截断长度集中在这里；改上限只改这一处 */
 export const ASSISTANT_LIMIT = {
@@ -19,6 +21,8 @@ export const ASSISTANT_LIMIT = {
   /** 一个问题里模型最多调几轮工具、一共几次 */
   toolRounds: 3,
   toolCalls: 6,
+  /** 一个回答最多带几张确认卡 */
+  actions: 3,
   /** 每个工具结果给模型看的最多几个字 */
   toolResultChars: 3000,
   /** read_data 的结果给模型看的最多几个字；其中列表最多几条、每段文字最多几个字 */
@@ -114,6 +118,29 @@ export type AssistantChatBody = z.infer<typeof assistantChatBody>;
 
 export const assistantFeedbackBody = z.object({ feedback: z.enum(["up", "down"]).nullable() });
 
+/** 助手能准备的操作：都要提问人在卡上点确认才执行（DESIGN §8「悬浮助手」确认卡） */
+export const ASSISTANT_ACTION_LABEL = { create_ticket: "建工单", transfer_conversation: "转交会话", draft_qa: "存成待审核问答" } as const;
+export type AssistantActionKind = keyof typeof ASSISTANT_ACTION_LABEL;
+/** 确认后照着执行的参数 */
+export type AssistantActionPayload =
+  | { kind: "create_ticket"; body: CreateTicketBody }
+  /** from 是填卡时的处理人：确认时处理人变了就不执行 */
+  | { kind: "transfer_conversation"; conversationId: string; from: string; to: string; withTickets: boolean }
+  | { kind: "draft_qa"; body: QaBody };
+/** 卡上的一行：link 是站内地址；long 的内容另起一段、保留换行 */
+export type AssistantActionField = { label: string; value: string; link?: string; long?: boolean };
+export type AssistantActionResult = { text: string; link: string };
+export type AssistantActionView = {
+  id: string;
+  kind: AssistantActionKind;
+  fields: AssistantActionField[];
+  /** running：点了确认、还没有结果 */
+  status: "pending" | "running" | "done" | "cancelled";
+  result: AssistantActionResult | null;
+  /** 上次点确认没有执行成的原因，改好后可以再点 */
+  error: string | null;
+};
+
 export type AssistantQuota = { member: { used: number; limit: number }; merchant: { used: number; limit: number } };
 
 /** 工具用一句话说给人看：查了什么、查到什么 */
@@ -129,7 +156,7 @@ export type AssistantEvent =
   | { type: "tool"; id: string; name: string; label: string; status: "running" | "done" | "error"; note: string }
   | { type: "text"; delta: string }
   /** text：收尾时改过的全文（回答里有对不上的站内链接被改正或去掉时才有），前端用它替换已显示的文字 */
-  | { type: "done"; status: "done" | "stopped"; suggestions: string[]; quota: AssistantQuota; text?: string }
+  | { type: "done"; status: "done" | "stopped"; suggestions: string[]; quota: AssistantQuota; text?: string; actions?: AssistantActionView[] }
   | { type: "error"; message: string };
 
 export type AssistantMessageView = {
@@ -140,6 +167,7 @@ export type AssistantMessageView = {
   attachments: AssistantAttachmentView[];
   tools: AssistantToolStep[];
   suggestions: string[];
+  actions: AssistantActionView[];
   status: "done" | "stopped" | "failed" | null;
   feedback: "up" | "down" | null;
   createdAt: string;

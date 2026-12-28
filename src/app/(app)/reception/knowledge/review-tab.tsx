@@ -51,7 +51,7 @@ export function ReviewTab({ onEdit, onReject, onGoDocs }: { onEdit: (id: string)
           <h2 id="kb-review-title" className="sr-only">
             待审核
           </h2>
-          <p className="flex min-h-8 items-center text-sm text-muted-foreground">AI 从资料里整理出的候选问答，人工通过后才发布给 AI 出稿用</p>
+          <p className="flex min-h-8 items-center text-sm text-muted-foreground">AI 从资料里整理出的、同事用助手存下的候选问答，人工通过后才发布给 AI 出稿用</p>
         </div>
         <ToggleGroup
           type="single"

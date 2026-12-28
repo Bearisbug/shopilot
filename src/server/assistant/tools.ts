@@ -1,4 +1,4 @@
-// 悬浮助手的只读工具（DESIGN §8「悬浮助手」）：以提问成员的身份调现有服务，和他在页面上能看到的一样多；没有任何写操作。
+// 悬浮助手的工具（DESIGN §8「悬浮助手」）：以提问成员的身份调现有服务，和他在页面上能看到的一样多。查数据的都只读；准备操作的（actions.ts）只填确认卡，要提问人点确认才执行。
 // 结果截短后交给模型，并带上页面链接，回答里可以直接给出处。工具按成员权限挑：没有对应权限的工具不出现在这次请求里。
 import { z } from "zod";
 import { ASSISTANT_LIMIT } from "@/contracts/assistant";
@@ -11,6 +11,7 @@ import { listQa } from "@/server/knowledge/qa";
 import { listOrders, orderDetail } from "@/server/orders/service";
 import { search } from "@/server/search/service";
 import { askVoc } from "@/server/voc/ask";
+import { actionTools, ProposalRefusal, type Proposal } from "./actions";
 import { catalogText, DATA_ITEMS, readData } from "./catalog";
 import { linksIn } from "./links";
 
@@ -40,12 +41,15 @@ export const TOOL_LABELS: Record<string, string> = {
   search_knowledge: "查知识库问答",
   ask_voc: "查买家之声",
   read_data: "读数据",
+  prepare_ticket: "准备工单",
+  prepare_transfer: "准备转交",
+  prepare_qa: "准备问答",
 };
 
 /** VOC 提问能读的页面上下文（买家之声页地址里的筛选） */
 const VOC_CONTEXT_KEYS = ["weeks", "from", "to", "productId", "market", "categoryId", "shopId", "team"] as const;
 
-export function assistantTools(ctx: MemberContext, page: { params: Record<string, string> }): AgentTool[] {
+export function assistantTools(ctx: MemberContext, page: { params: Record<string, string> }, onProposal: (p: Proposal) => void = () => undefined): AgentTool[] {
   const tools: AgentTool[] = [
     defineTool({
       name: "search",
@@ -188,6 +192,7 @@ export function assistantTools(ctx: MemberContext, page: { params: Record<string
       },
     }),
   );
+  tools.push(...actionTools(ctx, onProposal));
   return tools;
 }
 
@@ -237,6 +242,7 @@ export async function runTool(t: AgentTool, rawArgs: string) {
     const out = await t.run(parsed.data);
     return { ok: true as const, text: toolText(out.result, t.name === "read_data" ? ASSISTANT_LIMIT.dataResultChars : undefined), note: out.note, links: linksIn(out.result) };
   } catch (err) {
+    if (err instanceof ProposalRefusal) return { ok: false as const, text: err.message, note: "没准备成", links: [] };
     if (err instanceof ToolRefusal) return { ok: false as const, text: err.message, note: err.note, links: [] };
     const msg = err instanceof Error ? err.message : String(err);
     const notFound = /not.found|没有这个|不存在/i.test(msg) || (err as { status?: number }).status === 404;

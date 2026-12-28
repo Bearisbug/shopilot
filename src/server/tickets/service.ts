@@ -34,7 +34,7 @@ import { forwardAvailability } from "@/server/feishu/forward";
 import { Problem, conflict, notAllowed, notFound } from "@/server/http/problem";
 import { loadAfterSale } from "@/server/orders/after-sales";
 import { loadOrder } from "@/server/orders/service";
-import { createTicket, moveTicket, platformDriven, ticketTypeConfig, type TicketRow, type TicketStatus } from "./engine";
+import { createTicket, moveTicket, platformDriven, ticketTypeConfig, type CreateTicketInput, type TicketRow, type TicketStatus } from "./engine";
 import { mapAfterSale } from "./platform";
 import { visibleTickets } from "./scope";
 
@@ -502,7 +502,15 @@ async function assertAssignable(ex: Executor, merchantId: string, shopId: string
 
 const KIND_OF: Partial<Record<TicketType, "return" | "cancel">> = { return_refund: "return", cancel_request: "cancel" };
 
-export async function createManualTicket(ctx: MemberContext, body: CreateTicketBody): Promise<TicketItem> {
+/** 同一去重键还没结束的工单（建单时会被挡下的那张） */
+export async function openDuplicate(input: Pick<CreateTicketInput, "merchantId" | "dedupeKey">): Promise<TicketRow | null> {
+  const t = schema.ticket;
+  const [row] = await db().select().from(t).where(and(eq(t.merchantId, input.merchantId), eq(t.dedupeKey, input.dedupeKey), inArray(t.status, OPEN_TICKET_STATUSES))).limit(1);
+  return row ?? null;
+}
+
+/** 手动建单前的全部核对：店铺、订单、售后单、会话、负责人与时限；通过后得到建单用的数据，还没有写库 */
+export async function planManualTicket(ctx: MemberContext, body: CreateTicketBody): Promise<{ shop: typeof schema.shop.$inferSelect; order: typeof schema.order.$inferSelect | null; input: CreateTicketInput }> {
   const merchantId = ctx.merchant.id;
   const [shop] = await db().select().from(schema.shop).where(and(eq(schema.shop.id, body.shopId), eq(schema.shop.merchantId, merchantId)));
   // 负责范围缩小后，本人没做完的会话还能建单：会话在下面核对，订单按本人能打开的算
@@ -583,35 +591,38 @@ export async function createManualTicket(ctx: MemberContext, body: CreateTicketB
 
   const dedupeKey = linked ? `${linked.kind}:${linked.externalId}` : order ? `${body.type}:${order.externalOrderId}` : `${body.type}:manual:${uuidv7()}`;
 
-  const result = await db().transaction(async (tx) =>
-    createTicket(
-      tx,
-      {
-        merchantId,
-        type: body.type,
-        origin: "manual",
-        dedupeKey,
-        shopId: shop.id,
-        platform: shop.platform,
-        orderId: order?.id ?? null,
-        afterSaleId: afterSale?.id ?? null,
-        conversationId: conv?.id ?? null,
-        buyerName: conv?.buyerName ?? order?.buyerName ?? null,
-        status: mapped?.status,
-        waitingOn: mapped?.waitingOn ?? null,
-        phase: mapped?.phase ?? null,
-        platformStatus: linked?.platformStatus ?? null,
-        platformDueAt: mapped?.dueAt ?? null,
-        dueAt,
-        dueSource,
-        description: body.note || null,
-        assigneeId: assigneeId ?? null,
-        createdBy: ctx.membership.id,
-        claimerId: conv?.claimedBy ?? null,
-      },
-      ctx.actor,
-    ),
-  );
+  return {
+    shop,
+    order,
+    input: {
+      merchantId,
+      type: body.type,
+      origin: "manual",
+      dedupeKey,
+      shopId: shop.id,
+      platform: shop.platform,
+      orderId: order?.id ?? null,
+      afterSaleId: afterSale?.id ?? null,
+      conversationId: conv?.id ?? null,
+      buyerName: conv?.buyerName ?? order?.buyerName ?? null,
+      status: mapped?.status,
+      waitingOn: mapped?.waitingOn ?? null,
+      phase: mapped?.phase ?? null,
+      platformStatus: linked?.platformStatus ?? null,
+      platformDueAt: mapped?.dueAt ?? null,
+      dueAt,
+      dueSource,
+      description: body.note || null,
+      assigneeId: assigneeId ?? null,
+      createdBy: ctx.membership.id,
+      claimerId: conv?.claimedBy ?? null,
+    },
+  };
+}
+
+export async function createManualTicket(ctx: MemberContext, body: CreateTicketBody): Promise<TicketItem> {
+  const { input } = await planManualTicket(ctx, body);
+  const result = await db().transaction(async (tx) => createTicket(tx, input, ctx.actor));
   if (!result.ticket) throw notAllowed("这类工单没有开启建单。", "type_disabled");
   if (!result.created) {
     const ex = result.ticket;

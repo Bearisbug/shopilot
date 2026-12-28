@@ -1,4 +1,4 @@
-// 悬浮助手（DESIGN §8「悬浮助手」、API-ASSIST-001…005）：以登录成员身份回答「当前页面 + 只读查数据」的问题，回答按行流式返回（NDJSON）。
+// 悬浮助手（DESIGN §8「悬浮助手」、API-ASSIST-001…005）：以登录成员身份回答「当前页面 + 查数据」的问题，也能填好操作的确认卡（actions.ts），回答按行流式返回（NDJSON）。
 // 一个问题最多 3 轮工具、共 6 次调用，最后一轮不给工具，模型只能作答。客户端断开即停止生成，已写出的部分照存、记「已停止」。
 // 限额：每人每天、每商户每月的提问次数（ASSISTANT_LIMIT），没答上来的不算；每次模型调用的 token 记进 assistant_usage。
 import { readFile } from "node:fs/promises";
@@ -22,6 +22,7 @@ import { db, schema } from "@/server/db/client";
 import { notFound, Problem } from "@/server/http/problem";
 import { dataPath } from "@/server/files/storage";
 import { dayIn } from "@/server/voc/date-period";
+import { actionNote, actionsOf, saveActions, type Proposal } from "./actions";
 import { attachmentsOf, attachmentView, claimAttachments, linkAttachments, removeChatFiles, unlinkAttachments } from "./attachments";
 import { fixLinks, pageLinks } from "./links";
 import { locate } from "./locate";
@@ -120,11 +121,17 @@ async function historyOf(chatId: string): Promise<HistoryTurn[]> {
   return turns;
 }
 
+/** 这段对话里最近几张确认卡现在怎样了 */
+async function actionNotes(chatId: string): Promise<string[]> {
+  const rows = await db().select({ id: M.id }).from(M).where(and(eq(M.chatId, chatId), eq(M.role, "assistant"))).orderBy(asc(M.createdAt), asc(M.id));
+  return [...(await actionsOf(rows.map((r) => r.id))).values()].flat().slice(-6).map(actionNote);
+}
+
 /** 发给模型的请求：成员能用的全部工具、系统提示（只随角色变）、历史，最后是这次的 <context>、<page>、<attachments> 和问题 */
-export async function assistantRequest(ctx: MemberContext, page: AssistantPage, history: HistoryTurn[], question: string, now = new Date(), files: PromptAttachment[] = [], vision = true) {
-  const tools = assistantTools(ctx, page);
+export async function assistantRequest(ctx: MemberContext, page: AssistantPage, history: HistoryTurn[], question: string, now = new Date(), files: PromptAttachment[] = [], vision = true, opts: { onProposal?: (p: Proposal) => void; actions?: string[] } = {}) {
+  const tools = assistantTools(ctx, page, opts.onProposal);
   const location = await locate(ctx, page, toolsForPage(tools, page.path).map((t) => TOOL_LABELS[t.name] ?? t.name));
-  const context = contextBlock({ today: dayIn(ctx.merchant.timezone, now), tz: ctx.merchant.timezone, name: ctx.user.name, role: ctx.membership.role, location });
+  const context = contextBlock({ today: dayIn(ctx.merchant.timezone, now), tz: ctx.merchant.timezone, name: ctx.user.name, role: ctx.membership.role, location, actions: opts.actions });
   const messages: StreamMessage[] = buildMessages(systemPrompt(ctx.membership.role), history, context, page, question, files, vision);
   return { tools, specs: toolSpecs(tools), messages, location, pageLinks: pageLinks(page.path, page.params, location.object) };
 }
@@ -150,6 +157,8 @@ export async function askAssistant(
         .values({ merchantId: ctx.merchant.id, membershipId: ctx.membership.id, title: clip(body.question.replace(/\s+/g, " ") || `附件：${files.map((f) => f.name).join("、")}`, 30) })
         .returning())[0];
   const history = body.chatId ? await historyOf(chat.id) : [];
+  const actions = body.chatId ? await actionNotes(chat.id) : [];
+  const proposals: Proposal[] = [];
   const page = { ...body.page, text: clip(body.page.text, ASSISTANT_LIMIT.pageChars) };
   const [question] = await db()
     .insert(M)
@@ -160,7 +169,7 @@ export async function askAssistant(
   const vision = modelSeesImages();
   const blind = !vision && files.some((f) => f.kind === "image");
 
-  const { tools, specs, messages, pageLinks: known } = await assistantRequest(ctx, page, history, body.question, now, await promptFiles(files, vision), vision);
+  const { tools, specs, messages, pageLinks: known } = await assistantRequest(ctx, page, history, body.question, now, await promptFiles(files, vision), vision, { onProposal: (p) => proposals.push(p), actions });
 
   const abort = new AbortController();
   running.set(answerId, { membershipId: ctx.membership.id, abort });
@@ -273,6 +282,8 @@ export async function askAssistant(
           cacheHitTokens: tokens.cacheHitTokens,
           outputTokens: tokens.outputTokens,
         });
+      // 停下或没答上来的回答不带卡：用户没看到完整的说明
+      const cards = status === "done" ? await saveActions(ctx, answerId, proposals) : [];
       await db().update(C).set({ updatedAt: new Date() }).where(eq(C.id, chat.id));
       // 没答上来：附件退回「还没发出去」，「再问一次」时能带着它们重发
       if (status === "failed") await unlinkAttachments(files);
@@ -281,7 +292,7 @@ export async function askAssistant(
         JSON.stringify({ t: new Date().toISOString(), level: "info", msg: "assistant ask", merchantId: ctx.merchant.id, membershipId: ctx.membership.id, ms: Date.now() - started, status, modelCalls, tools: steps.map((s) => s.name), internalTerms: internalTerms(text), ...tokens }),
       );
       if (status === "failed") send({ type: "error", message: FAILED });
-      else send({ type: "done", status, suggestions: status === "done" ? suggestions : [], quota: await quotaOf(ctx, now), ...(text !== shown ? { text } : {}) });
+      else send({ type: "done", status, suggestions: status === "done" ? suggestions : [], quota: await quotaOf(ctx, now), ...(text !== shown ? { text } : {}), ...(cards.length ? { actions: cards } : {}) });
       if (!closed) {
         closed = true;
         try {
@@ -321,7 +332,7 @@ export async function listChats(ctx: MemberContext): Promise<AssistantChatList> 
   return { items: rows.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updatedAt.toISOString() })), quota };
 }
 
-const view = (r: typeof M.$inferSelect): Omit<AssistantMessageView, "attachments"> => ({
+const view = (r: typeof M.$inferSelect): Omit<AssistantMessageView, "attachments" | "actions"> => ({
   id: r.id,
   role: r.role,
   text: r.text,
@@ -338,7 +349,8 @@ export async function getChat(ctx: MemberContext, id: string): Promise<Assistant
   const chat = await ownChat(ctx, id);
   const rows = await db().select().from(M).where(eq(M.chatId, chat.id)).orderBy(asc(M.createdAt), asc(M.id));
   const files = await attachmentsOf(rows.filter((r) => r.role === "user").map((r) => r.id));
-  return { id: chat.id, title: chat.title, messages: rows.map((r) => ({ ...view(r), attachments: (files.get(r.id) ?? []).map(attachmentView) })) };
+  const actions = await actionsOf(rows.filter((r) => r.role === "assistant").map((r) => r.id));
+  return { id: chat.id, title: chat.title, messages: rows.map((r) => ({ ...view(r), actions: actions.get(r.id) ?? [], attachments: (files.get(r.id) ?? []).map(attachmentView) })) };
 }
 
 /** DELETE /assistant/chats/{id} */

@@ -161,7 +161,8 @@ export async function getQa(ctx: MemberContext, id: string) {
   return view(await loadQa(ctx.merchant.id, id));
 }
 
-export async function createQa(ctx: MemberContext, body: QaBody) {
+/** pending：存成待审核，有人在知识库里点通过才发布 */
+export async function createQa(ctx: MemberContext, body: QaBody, opts: { pending?: boolean } = {}) {
   await assertWrite(ctx, body.markets);
   await checkProducts(ctx.merchant.id, body.productIds);
   const now = new Date();
@@ -177,16 +178,14 @@ export async function createQa(ctx: MemberContext, body: QaBody) {
       stage: body.stage,
       markets: body.markets,
       tags: body.tags,
-      status: "published",
+      status: opts.pending ? "pending" : "published",
       source: "manual",
       createdBy: ctx.membership.id,
-      reviewedBy: ctx.membership.id,
-      reviewedAt: now,
-      publishedAt: now,
+      ...(opts.pending ? {} : { reviewedBy: ctx.membership.id, reviewedAt: now, publishedAt: now }),
       ...vec,
     })
     .returning();
-  await audit(ctx.actor, { module: "reception", action: "knowledge_qa_created", summary: `新增问答「${body.questions[0]}」`, targetType: "knowledge_qa", targetId: row.id, data: { stage: body.stage, products: body.productIds.length, markets: body.markets } });
+  await audit(ctx.actor, { module: "reception", action: "knowledge_qa_created", summary: `${opts.pending ? "新增待审核问答" : "新增问答"}「${body.questions[0]}」`, targetType: "knowledge_qa", targetId: row.id, data: { stage: body.stage, products: body.productIds.length, markets: body.markets } });
   return view(row);
 }
 

@@ -159,7 +159,7 @@ function ComposerInner(p: Props & { innerRef: React.ForwardedRef<HTMLTextAreaEle
             : `这个月全商户的提问次数用完了，下个月 1 号恢复。`
           : left !== null && left <= 10
             ? `今天还能问 ${left} 次`
-            : "只读：不会替你发消息、改数据"}
+            : "要改数据的操作，都等你点确认才执行"}
       </p>
     </div>
   );

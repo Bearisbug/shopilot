@@ -1,4 +1,6 @@
 全部最低档时能写的
+POST assistant/actions/[id]/cancel
+POST assistant/actions/[id]/confirm
 POST assistant/attachments
 DELETE assistant/attachments/[id]
 POST assistant/chat

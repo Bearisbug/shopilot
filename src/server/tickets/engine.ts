@@ -70,6 +70,23 @@ export type CreateTicketInput = {
   ignoreAutoCreate?: boolean;
 };
 
+/** 没指定负责人、时限时按接待设置里这类工单的规则补上 */
+export async function ticketDefaults(tx: Executor, input: CreateTicketInput, cfg: Awaited<ReturnType<typeof ticketTypeConfig>>) {
+  let assignee = input.assigneeId ?? null;
+  if (!assignee) {
+    if (cfg.defaultAssignee === "claimer") assignee = input.claimerId ?? null;
+    if (cfg.defaultAssignee === "creator") assignee = input.createdBy ?? null;
+    assignee ??= await shopHeadOrOwner(tx, input.merchantId, input.shopId);
+  }
+  let dueAt = input.dueAt ?? input.platformDueAt ?? null;
+  let dueSource = input.dueSource ?? (input.platformDueAt ? "platform" : null);
+  if (!dueAt && input.status !== "waiting") {
+    dueAt = await merchantDueAt(tx, input.merchantId, cfg.merchantDue ?? null);
+    dueSource = dueAt ? "merchant" : null;
+  }
+  return { assignee, dueAt, dueSource };
+}
+
 /**
  * 建单：自动建单（origin ≠ manual）受类型 auto_create 约束；未结工单中同 dedupe_key 已存在时返回已有工单（created = false）。
  */
@@ -82,20 +99,7 @@ export async function createTicket(tx: Executor, input: CreateTicketInput, actor
   if (existing) return { ticket: existing, created: false };
   const cfg = await ticketTypeConfig(tx, input.merchantId, input.type);
   if (input.origin !== "manual" && !cfg.autoCreate && !input.ignoreAutoCreate) return { ticket: null, created: false };
-
-  let assignee = input.assigneeId ?? null;
-  if (!assignee) {
-    if (cfg.defaultAssignee === "claimer") assignee = input.claimerId ?? null;
-    if (cfg.defaultAssignee === "creator") assignee = input.createdBy ?? null;
-    assignee ??= await shopHeadOrOwner(tx, input.merchantId, input.shopId);
-  }
-
-  let dueAt = input.dueAt ?? input.platformDueAt ?? null;
-  let dueSource = input.dueSource ?? (input.platformDueAt ? "platform" : null);
-  if (!dueAt && input.status !== "waiting") {
-    dueAt = await merchantDueAt(tx, input.merchantId, cfg.merchantDue ?? null);
-    dueSource = dueAt ? "merchant" : null;
-  }
+  const { assignee, dueAt, dueSource } = await ticketDefaults(tx, input, cfg);
 
   const n = await nextSequence(tx, input.merchantId, "ticket", 1001);
   const [ticket] = await tx

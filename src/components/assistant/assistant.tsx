@@ -311,7 +311,7 @@ export function Assistant() {
               {a.loadingChat ? (
                 <div className="flex flex-1 items-center justify-center text-[0.8125rem] text-muted-foreground">正在打开…</div>
               ) : a.messages.length ? (
-                <Thread messages={a.messages} onAsk={(q) => send(q)} onRetry={send} onRate={(id, f) => a.rate(id, f).catch((e: Error) => toast.error(e.message))} />
+                <Thread messages={a.messages} onAsk={(q) => send(q)} onRetry={send} onDecide={(m, id, d) => a.decide(m, id, d).catch((e: Error) => void toast.error(e.message))} onRate={(id, f) => a.rate(id, f).catch((e: Error) => toast.error(e.message))} />
               ) : (
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   <Welcome path={pathname} onAsk={(q) => send(q)} />

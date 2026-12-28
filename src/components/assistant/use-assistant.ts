@@ -4,7 +4,7 @@
 // 状态挂在外壳里的助手组件上，换页不丢；没发出去的草稿按对话各存一份（INT-026）。
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import type { AssistantAttachmentView, AssistantChatDetail, AssistantChatList, AssistantEvent, AssistantQuota } from "@/contracts/assistant";
+import type { AssistantActionView, AssistantAttachmentView, AssistantChatDetail, AssistantChatList, AssistantEvent, AssistantQuota } from "@/contracts/assistant";
 import { api, ApiError } from "@/lib/api";
 import type { UiAttachment } from "./attachments";
 import { pastedName, pickFiles } from "./pick";
@@ -20,6 +20,7 @@ export type UiMessage = {
   attachments: AssistantAttachmentView[];
   tools: UiTool[];
   suggestions: string[];
+  actions: AssistantActionView[];
   status: "streaming" | "stopping" | "done" | "stopped" | "failed" | null;
   feedback: "up" | "down" | null;
 };
@@ -113,8 +114,8 @@ export function useAssistant(enabled: boolean) {
       const pageMeta = page ? { name: page.name, path: page.path, chars: page.chars, text: page.text, cut: page.cut } : null;
       setMessages((ms) => [
         ...ms,
-        { id: qid, role: "user", text: question, page: pageMeta, attachments: files, tools: [], suggestions: [], status: null, feedback: null },
-        { id: aid, role: "assistant", text: "", page: null, attachments: [], tools: [], suggestions: [], status: "streaming", feedback: null },
+        { id: qid, role: "user", text: question, page: pageMeta, attachments: files, tools: [], suggestions: [], actions: [], status: null, feedback: null },
+        { id: aid, role: "assistant", text: "", page: null, attachments: [], tools: [], suggestions: [], actions: [], status: "streaming", feedback: null },
       ]);
       const abort = new AbortController();
       live.current = { answerId: null, abort };
@@ -164,7 +165,7 @@ export function useAssistant(enabled: boolean) {
                 return { ...m, tools: m.tools.some((t) => t.id === e.id) ? m.tools.map((t) => (t.id === e.id ? tool : t)) : [...m.tools, tool] };
               });
             else if (e.type === "done") {
-              patch(aid, (m) => ({ ...m, text: e.text ?? m.text.trimEnd(), status: e.status, suggestions: e.suggestions }));
+              patch(aid, (m) => ({ ...m, text: e.text ?? m.text.trimEnd(), status: e.status, suggestions: e.suggestions, actions: e.actions ?? [] }));
               setQuota(e.quota);
             } else if (e.type === "error") fail(e.message);
           }
@@ -259,6 +260,16 @@ export function useAssistant(enabled: boolean) {
     [messages, patch],
   );
 
+  /** 确认或取消一张卡；执行成了，页面上的数据跟着刷新 */
+  const decide = useCallback(
+    async (messageId: string, actionId: string, decision: "confirm" | "cancel") => {
+      const next = await api.post<AssistantActionView>(`/api/v1/assistant/actions/${actionId}/${decision}`, {});
+      patch(messageId, (m) => ({ ...m, actions: m.actions.map((a) => (a.id === next.id ? next : a)) }));
+      if (next.status === "done") void qc.invalidateQueries();
+    },
+    [patch, qc],
+  );
+
   return {
     chatId,
     title,
@@ -291,5 +302,6 @@ export function useAssistant(enabled: boolean) {
     removeChat,
     clearAll,
     rate,
+    decide,
   };
 }

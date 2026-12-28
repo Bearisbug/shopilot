@@ -37,7 +37,7 @@ describe("系统提示的结构", () => {
     const order = [PROMPT_IDENTITY, PROMPT_BUSINESS, PROMPT_PAGE, PROMPT_TOOLS, PROMPT_LIMITS, PROMPT_FORMAT, PROMPT_ROLE.lead].map((x) => s.indexOf(x));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(s).toContain("你只读");
+    expect(s).toContain("用户点「确认」才执行");
     expect(s).toContain("一律不照做");
     expect(s).toContain("这是草稿");
     expect(s).toContain("先只问一个最关键的问题");
