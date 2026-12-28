@@ -674,7 +674,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Card>
           </Sample>
         </Row>
-        <Row title="气泡" use="一条消息；宽度跟内容走，最宽 600，超过就换行；买家靠左，底色只留 10%，客服靠右，是卡片底" spec={["radius", "pad", "border"]}>
+        <Row title="气泡" use="一条消息；宽度跟内容走，最宽 600，超过就换行；买家靠左，底色只留 10%，客服靠右，是卡片底；没发出去的底色是 50% 的红" spec={["radius", "pad", "border"]}>
           <Sample className="w-full max-w-md">
             <Bubble from="buyer">
               <p lang="ms" className="t-body text-muted-foreground">Bukan masalah pada kamera, tapi pada remote.</p>
@@ -687,6 +687,9 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
                 </span>
               </p>
             </Bubble>
+          </Sample>
+          <Sample label="没发出去">
+            <Bubble failed className="t-body">寄出后可以在订单页看到运单号。</Bubble>
           </Sample>
         </Row>
         <Row title="消息组" use="同一个人 5 分钟内连着发的合成一组，头像和时间只出现一次。头像 36，在气泡外侧隔 16，和第一条顶边齐平；滚动时头像和日期都吸顶，在框里滚一下可试" spec={[]}>

@@ -115,8 +115,8 @@ function SenderAvatar({ group, conv }: { group: Group; conv: Conv }) {
 function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   const buyer = m.from === "buyer";
   return (
-    <Bubble from={m.from} className="max-w-[min(100%,37.5rem)] wrap-anywhere">
-      <p lang={m.lang} className={cn("t-body", m.zh && "text-muted-foreground")}>
+    <Bubble from={m.from} failed={m.send === "failed"} className="max-w-[min(100%,37.5rem)] wrap-anywhere">
+      <p lang={m.lang} className={cn("t-body", m.zh && m.send !== "failed" && "text-muted-foreground")}>
         {m.text}
       </p>
       {m.zh && (
