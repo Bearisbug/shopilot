@@ -43,6 +43,7 @@ push 到 `main` 即发布（只改 `docs/` 或 Markdown 文件的推送不触发
 - 平台推送：Shopee 推送打到 `https://shopilot.live/api/webhooks/shopee/<应用ID>`，TikTok 打到 `.../api/webhooks/tiktok/<应用ID>`；收到但验签失败时 web 日志有记录。
 - 磁盘：`df -h /`；镜像与构建缓存由发布脚本清理，备份保留 7 份。本机不构建镜像，本机侧无需清理。
 - 发布构建失败：发布失败且停在「切换新版本」步时，Actions 日志里有服务器构建输出的最后 60 行；构建时 `src/app/layout.tsx` 的 `next/font/google` 会在线下载字体，偶发下载失败时重跑失败的 job（`gh run rerun <run id> --failed`）。
+- 发布连接断开：构建和备份各有几分钟没有输出，ssh 每 20 秒保活一次，2 分钟没回应就报错并执行「失败回滚」。连接一断，服务器上的脚本也会退出，设计师测试站可能还停着；重跑失败的 job 会在结束时拉起它，不重跑就按第 8.1 节拉起。
 
 ## 4. 回滚
 
@@ -136,6 +137,16 @@ rm -f .env.seed && docker compose up -d --wait web worker
 
 停用：`docker compose down -v`，`docker rmi shopilot-classic:$TAG`，删除 `/etc/caddy/sites/shopilot-classic.caddy` 后 `systemctl reload caddy`，`ufw delete allow 8443/tcp`，再撤掉安全组的 8443 入站规则。
 
+## 8.1 设计师测试站的开发模式实例
+
+`https://shopilot.live/ui-test`、`/design-system`、`/design-system/packages` 由同机一个 `next dev` 实例提供，推送 `ui-live` 分支后约 5 秒热更新到已打开的页面，不走 CI。它不连数据库、不带任何密钥，Compose 项目 `shopilot-ui-live`，目录 `/srv/shopilot-ui-live/`（事实源 `deploy/ui-live/`），`127.0.0.1:3003`，限 2.5 GB 内存、1 个 CPU。Caddy 只放行这三个页面和 `/ui-live/_next/` 下的静态资源与热更新；实例不健康时，三个页面回落到生产容器里的版本。
+
+- 更新：`git push -f origin HEAD:refs/heads/ui-live`。定稿后再推 `main`，让生产容器里的版本跟上。依赖变化时容器自己重启重装。
+- 日志：`cd /srv/shopilot-ui-live && docker compose logs --tail 100`。
+- 改了 `deploy/ui-live/`：把文件同步到上面的目录，执行 `docker compose up -d --build`。
+- 发布期间会停：`remote.sh switch` 构建前停掉这个实例、结束后拉起来，把内存让给构建，期间三个页面显示生产容器里的版本。没拉起来时执行 `cd /srv/shopilot-ui-live && docker compose start`。
+- 停用：恢复 `deploy/shopilot.caddy` 里只有 `127.0.0.1:3001` 的写法并 `systemctl reload caddy`，再 `docker compose down -v`。
+
 ## 10. 变更记录
 
 | 日期 | 事件 | 记录 |
@@ -164,3 +175,8 @@ rm -f .env.seed && docker compose up -d --wait web worker
 | 2026-12-22 | 磁盘腾空间 | 磁盘 96G 已用 88G（91%），其中备份 46G、构建缓存 22G。经用户批准：`docker builder prune -af` 清掉 22.05GB 构建缓存，数据库与文件备份各从 14 份删到最近 7 份，`backup.sh` 改为保留 7 份；之后已用 48G（50%），备份 24G。临时放行 22 端口，结束后收回 |
 | 2026-12-22 | OBSBOT.th 打开「AI 读图片和卡片」灰度 | 发布 `5cdd37d`（迁移 0039 加 `shop_reception.read_non_text`，默认关）后，经用户批准（D24、D28）用 SQL 只给 OBSBOT 商户的 OBSBOT.th（Shopee，工作时间内外都是辅助模式）设为开，其余 10 家店未动；直接改库没有走接待设置页，审计日志里没有这条操作。关掉：在接待设置页关闭该店开关，或把这一列改回 false。临时放行 22 端口，结束后收回 |
 | 2026-12-22 | 经典版演示实例更新 | 按设计师意见改 `/ui-test`（气泡区留白、右栏边距与页签、按钮图标尺寸、阶段条空心点、链接样式），`classic` 分支与 main 同步，按第 8 节在服务器上重建两次：`ce0aff2`（对应 main `fccfe87`），再到 `08aec04`（对应 main `2199df9`）。迁移无变化，web 与 worker 重建后健康；`https://shopilot.live:8443/api/health` 返回 `08aec04…`、`slot: classic`、`db: ok`。旧镜像随即删除，只留当前一个，之后磁盘已用 69G（72%）。生产健康检查始终返回 `db: ok`。每次临时放行 22 端口，结束后收回，22 端口规则与操作前一致 |
+| 2026-12-22 | 设计师测试站改为开发模式实例 | 第 8.1 节。服务器可用内存 4.5 GB 时启动，实例占 1.36 GB。推 `ui-live` 到已打开页面更新实测约 5 秒，页面不重载。`/ui-live/login`、`/ui-live/_next/mcp` 返回 404，生产健康检查 `db: ok`。回落到生产容器未演练。临时 SSH 放行已撤 |
+| 2026-12-23 | OBSBOT 其余 10 家店打开「AI 读图片和卡片」 | 经用户批准，12:10（北京时间）用 SQL 把 OBSBOT 商户其余 10 家店的 `shop_reception.read_non_text` 设为开，其中 5 家 TikTok 店是自动模式；连同 OBSBOT.th 共 11 家全开，其他商户未动。直接改库没有走接待设置页，审计日志里没有这条操作。关掉：在接待设置页逐店关闭，或把这一列改回 false。临时放行 22 端口，结束后收回 |
+| 2026-12-23 | 知识库检查页与按人权限 | [`4dfb886` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/51278494932)。切换前备份 `20261223-1555`，迁移 0044（负责范围、主负责人、个人档位，并按现有分店回填）、0045（检查页 5 张表与 `experience_card.forked_from`）只加表和列。339 次外部健康探测中 1 次 502（15:57:58，北京时间），15:58:01 起为新版。上线后只读核对：OBSBOT 三位组长都保留「能改共用内容」，10 个格子都有主负责人，web 与 worker 无 error 日志。回滚只换镜像：旧版本不认个人档位，收回过的权限会重新打开；另存给本国的经验卡要先下架，否则会和原卡同时参与出稿 |
+| 2026-12-24 | 出稿与重复内容建议 | [`206646d` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/51517349066)，13:39（北京时间）起为新版，无数据库迁移。平台机器人回复不再挡住买家先发的图片，问答优先于资料，别的型号的资料不当依据，时间按店铺站点当地时间，回复夹别种文字时重写或转人工；重复内容建议改为先思考再答。上线后 web 与 worker 无 error 日志，还没有新版产出的真实回复可看。回滚只换镜像 |
+| 2026-12-24 | 官网首页改版，发布连接加保活 | 第一次 [`e2899e4`](https://github.com/Bearisbug/shopilot/actions/runs/51610593491) 停在「切换新版本」，30 分钟后超时取消，线上仍是 `206646d`，访问正常；设计师测试站从 23:08（北京时间）停到第二次发布结束。现象与 12-22 的 `71df418` 相同：服务器构建和备份没有输出时连接断开，两头都不知道；这次没有登录服务器确认。补上保活后 [`d181cbd` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/51618784581)，切换用时 8 分 56 秒，切换前备份 `20261225-0004`，无数据库迁移。210 次外部健康探测中 1 次 502（12-25 00:07:08），00:07:13 起为新版。上线后按 `TC-SITE-007` 走了一遍，中英两页、注册和登录表单正常，控制台 0 报错，未提交表单；测试站已恢复。回滚只换镜像 |

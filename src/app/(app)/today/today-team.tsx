@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MIN_SAMPLE } from "@/contracts/dashboard";
-import { todayTeamStorageKey, type TodayPerson, type TodayQuality } from "@/contracts/today";
+import { todayTeamStorageKey, type PersonFigures, type TodayPerson, type TodayQuality } from "@/contracts/today";
 import { Block, STACK_BELOW_LG, UnitValue, stackLabels } from "../dashboard/board-parts";
 import { num, replyTime } from "../dashboard/dashboard-lib";
 import { PLATFORM_NAME, PROGRESS_LABEL, useDisplayItems } from "./today-metrics";
 import { Bars, CREDIT_STANDARD, Figure, RatioValue, cny } from "./today-panels";
 
-type Column = { key: string; label: string; defaultVisible: boolean; cell: (p: TodayPerson) => React.ReactNode };
+type Column<T> = { key: string; label: string; defaultVisible: boolean; cell: (p: T) => React.ReactNode };
 
 function Waiting({ p }: { p: TodayPerson }) {
   return (
@@ -32,8 +32,8 @@ function Waiting({ p }: { p: TodayPerson }) {
 }
 
 /** 考核结果：达标几项，没达标的写出是哪一项 */
-function Assessment({ p }: { p: TodayPerson }) {
-  const items = p.month.assessment;
+function Assessment({ p }: { p: PersonFigures }) {
+  const items = p.assessment;
   if (!items) return <span className="text-muted-foreground">—</span>;
   const withTarget = items.filter((x) => x.status !== "no_target");
   if (!withTarget.length) return <span className="text-muted-foreground">未设目标</span>;
@@ -54,8 +54,8 @@ function Assessment({ p }: { p: TodayPerson }) {
   );
 }
 
-function Sales({ p }: { p: TodayPerson }) {
-  const s = p.month.sales;
+function Sales({ p }: { p: PersonFigures }) {
+  const s = p.sales;
   return (
     <>
       <span className="block">{cny(s.gmv.cny)}</span>
@@ -64,8 +64,8 @@ function Sales({ p }: { p: TodayPerson }) {
   );
 }
 
-function Knowledge({ p }: { p: TodayPerson }) {
-  const { qa, card } = p.month.knowledge;
+function Knowledge({ p }: { p: PersonFigures }) {
+  const { qa, card } = p.knowledge;
   return (
     <>
       <span className="block">有效 {num(qa.valid + card.valid)} 条</span>
@@ -76,27 +76,28 @@ function Knowledge({ p }: { p: TodayPerson }) {
   );
 }
 
-const COLUMNS: Record<"now" | "month", Column[]> = {
+/** 一个人在一段时间里的各项，数据页「按人统计」也用 */
+export const FIGURE_COLUMNS: Array<Column<PersonFigures>> = [
+  { key: "assessment", label: "考核结果", defaultVisible: true, cell: (p) => <Assessment p={p} /> },
+  { key: "first_reply", label: "人工首响平均", defaultVisible: true, cell: (p) => <UnitValue text={replyTime(p.firstReplyAvgSec)} /> },
+  { key: "replied_12h", label: "12 小时回复率", defaultVisible: true, cell: (p) => <RatioValue r={p.replied12h} /> },
+  { key: "segments", label: "会话段", defaultVisible: true, cell: (p) => num(p.segments) },
+  { key: "sales", label: "引导 GMV", defaultVisible: true, cell: (p) => <Sales p={p} /> },
+  { key: "knowledge", label: "知识贡献", defaultVisible: true, cell: (p) => <Knowledge p={p} /> },
+  { key: "quality", label: "质检答对", defaultVisible: true, cell: (p) => rate(p.quality) },
+  { key: "tickets", label: "工单按时解决率", defaultVisible: false, cell: (p) => <RatioValue r={p.ticketsOnTimeRate} /> },
+  { key: "transfer", label: "转交率", defaultVisible: false, cell: (p) => <RatioValue r={p.transferRate} /> },
+];
+
+const COLUMNS: Record<"now" | "month", Column<TodayPerson>[]> = {
   now: [
     { key: "waiting", label: "等回复", defaultVisible: true, cell: (p) => <Waiting p={p} /> },
     { key: "segments", label: "今天会话段", defaultVisible: true, cell: (p) => num(p.segments) },
     { key: "first_reply", label: "人工首响平均", defaultVisible: true, cell: (p) => <UnitValue text={replyTime(p.firstReplyAvgSec)} /> },
     { key: "replied_12h", label: "12 小时回复率", defaultVisible: true, cell: (p) => <RatioValue r={p.replied12h} /> },
   ],
-  month: [
-    { key: "assessment", label: "考核结果", defaultVisible: true, cell: (p) => <Assessment p={p} /> },
-    { key: "first_reply", label: "人工首响平均", defaultVisible: true, cell: (p) => <UnitValue text={replyTime(p.month.firstReplyAvgSec)} /> },
-    { key: "replied_12h", label: "12 小时回复率", defaultVisible: true, cell: (p) => <RatioValue r={p.month.replied12h} /> },
-    { key: "segments", label: "会话段", defaultVisible: true, cell: (p) => num(p.month.segments) },
-    { key: "sales", label: "引导 GMV", defaultVisible: true, cell: (p) => <Sales p={p} /> },
-    { key: "knowledge", label: "知识贡献", defaultVisible: true, cell: (p) => <Knowledge p={p} /> },
-    { key: "quality", label: "质检答对", defaultVisible: true, cell: (p) => rate(p.month.quality) },
-    { key: "tickets", label: "工单按时解决率", defaultVisible: false, cell: (p) => <RatioValue r={p.month.ticketsOnTimeRate} /> },
-    { key: "transfer", label: "转交率", defaultVisible: false, cell: (p) => <RatioValue r={p.month.transferRate} /> },
-  ],
+  month: FIGURE_COLUMNS.map((c) => ({ ...c, cell: (p) => c.cell(p.month) })),
 };
-
-export const MONTH_COLUMNS = COLUMNS.month;
 
 /** 本月按没达标的项数从多到少，好先看要帮谁；现在按服务端给的顺序（手上压得多的在前） */
 const missedCount = (p: TodayPerson) => p.month.assessment?.filter((x) => x.status === "missed").length ?? -1;
@@ -110,6 +111,7 @@ export function TeamPanel({ people }: { people: TodayPerson[] }) {
   return (
     <Block
       title="团队"
+      data-tour="board-team"
       description={view === "now" ? "谁手上压着没回的，压得多的排前面" : "本月 1 日到现在，没达标的排前面"}
       hint={
         view === "now"

@@ -22,11 +22,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
- * 按权限显示：组长只有 knowledge.manage，只看到「知识库」。
+ * 按权限显示：不是管理员的人最多看到「店铺模式」和「知识库」。
  * hint 不超过 13 个全角字：224px 的侧栏里 12px 的说明一行最多放 14 个。
  */
 const SUB_NAV: Array<{ href: string; label: string; hint: string; icon: React.ComponentType<{ className?: string }>; perm: Permission }> = [
-  { href: "/reception", label: "店铺模式", hint: "各店工作时间内外的模式", icon: StoreIcon, perm: "reception.manage" },
+  { href: "/reception", label: "店铺模式", hint: "各店工作时间内外的模式", icon: StoreIcon, perm: "reception.view" },
   { href: "/reception/hours", label: "工作时间与转人工", hint: "排班、节假日、转人工、时限", icon: ClockIcon, perm: "reception.manage" },
   { href: "/reception/prompts", label: "语气与提示词", hint: "语气、阶段提示词、快捷回复", icon: MessageSquareQuoteIcon, perm: "reception.manage" },
   { href: "/reception/tickets", label: "工单类型与时限", hint: "建单、时限、负责人、提醒", icon: ClipboardListIcon, perm: "reception.manage" },
@@ -57,7 +57,7 @@ export function UnsavedMark({ show, className }: { show: boolean; className?: st
  * 有未保存修改时拦住离开：刷新、关页走浏览器原生确认；站内链接（侧栏、子导航、顶栏）先弹确认。
  * 浏览器后退不拦：App Router 没有可靠的路由阻断。
  */
-function useLeaveGuard(dirty: boolean) {
+export function useLeaveGuard(dirty: boolean) {
   const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   useEffect(() => {
@@ -87,7 +87,7 @@ function useLeaveGuard(dirty: boolean) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>离开会丢失未保存的修改</AlertDialogTitle>
-            <AlertDialogDescription>这一页有还没保存的修改。要保留，先留下并点右上角「保存」。</AlertDialogDescription>
+            <AlertDialogDescription>这一页有还没保存的修改。要保留，先留下并点「保存」。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>留下</AlertDialogCancel>

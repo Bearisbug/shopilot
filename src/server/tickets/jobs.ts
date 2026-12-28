@@ -6,6 +6,7 @@ import { notify, shopLeads } from "@/server/core/notify";
 import { isInHours, receptionContext } from "@/server/conversations/hours";
 import { db, schema } from "@/server/db/client";
 import { DEFAULT_TICKET_TYPES } from "@/server/merchants/defaults";
+import { shopHead } from "@/server/team/heads";
 import { createTicket, TICKET_TYPE_LABEL } from "./engine";
 import { OPEN_STATUSES } from "./scope";
 
@@ -93,11 +94,12 @@ export async function ticketScan(data: Record<string, unknown> | null = {}): Pro
         await audit(actor, { module: "tickets", action: "ticket_due_soon", summary: `${label} 即将到期`, targetType: "ticket", targetId: ticket.id, data: { type: ticket.type } }, tx);
         reminded += 1;
       } else {
-        const leads = await shopLeads(ticket.merchantId, ticket.shopId, tx);
+        const leads = await shopLeads(ticket.merchantId, ticket.shopId, "tickets.manage", tx);
+        const head = await shopHead(tx, ticket.merchantId, ticket.shopId);
         await notify(
           {
             merchantId: ticket.merchantId,
-            membershipIds: [...(ticket.assigneeId ? [ticket.assigneeId] : []), ...leads],
+            membershipIds: [...(ticket.assigneeId ? [ticket.assigneeId] : []), ...(head ? [head] : []), ...leads],
             event: "ticket_overdue",
             title: `工单 ${label} 已超时`,
             body: ticket.buyerName ?? undefined,

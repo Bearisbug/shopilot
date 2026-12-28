@@ -119,7 +119,7 @@ export type MessageItem = {
  * ids 是平台成员消息 ID（64 位整数，按数字串保存）；pending 拉取中，ok 已拉到 items，failed 拉不到（error 写原因）。
  */
 export type FaqRecord = { ids: string[]; status: "pending" | "ok" | "failed"; items?: FaqRecordItem[]; error?: string; fetchedAt?: string };
-/** 成员消息：role 是买家或商店 AI 助手；product_rcmd 是助手推荐的商品（count 件）；other 是没归类的平台类型（rawType） */
+/** 成员消息：role 是买家或商店 AI 助手；product_rcmd 是助手推荐的商品（count 件）；other 是卡片等其他平台类型（rawType；商品卡带 productId，订单卡带 orderId） */
 export type FaqRecordItem = {
   id: string;
   role: "buyer" | "bot";
@@ -130,6 +130,8 @@ export type FaqRecordItem = {
   count?: number;
   url?: string;
   rawType?: string;
+  productId?: string;
+  orderId?: string;
   sentAt: string;
 };
 

@@ -21,6 +21,7 @@ import {
   type TodayMetric,
   type TodayMetricKey,
   type TodayMetricUnit,
+  type PersonFigures,
   type TodayPerson,
   type TodayQuality,
   type TodayResponse,
@@ -35,19 +36,19 @@ import type { VocMoney } from "@/contracts/voc-v2";
 import { SHOPEE_KPIS, type ShopMetric } from "@/contracts/shops";
 import { duration } from "@/lib/format";
 import { HANDOFF_LABEL } from "@/server/ai/draft";
+import type { Role } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
 import { ensureCurrentPeriod } from "@/server/billing/periods";
 import { isInHours, receptionContext } from "@/server/conversations/hours";
 import { pinnedSql, viewCounts, waitingSince } from "@/server/conversations/queries";
-import { shopScopedConversations, visibleConversations } from "@/server/conversations/scope";
+import { personalConversations, shopScopedConversations } from "@/server/conversations/scope";
 import { AI, AI_RECEIVED, draftStats, firstReplyStats, handoffReasons, lowConfidenceIssues, people as peopleStats, platformMetrics, rangeBounds, ratio, replied12hStats, segmentWhere, ticketStats } from "@/server/dashboard/service";
 import { db, schema } from "@/server/db/client";
 import { knowledgeBadge } from "@/server/knowledge/badge";
-import { visibleShops } from "@/server/orders/scope";
+import { scopedTickets, visibleShops } from "@/server/orders/scope";
 import { memberCorrect, myQuality, qualityOverview, qualitySummary } from "@/server/quality/service";
 import type { StoredMetrics } from "@/server/shops/jobs";
 import { issuesOf } from "@/server/shops/service";
-import { visibleTickets } from "@/server/tickets/scope";
 import { vocDigest, type VocDigest } from "@/server/voc/digest";
 import { vocScope } from "@/server/voc/service";
 import { knowledgeCredit } from "./knowledge-credit";
@@ -73,18 +74,21 @@ const KB = "/reception/knowledge";
 
 /* ---------- 统计范围 ---------- */
 
+/** 只看本人这一档：各项统计只算这个人的；能看负责店铺时为空 */
+const ownOnly = (ctx: MemberContext) => (ctx.can("today.team") ? null : ctx.membership.id);
+
 /**
- * 会话段的统计范围。组长、管理员同看板（visibleConversations）。员工只算负责店铺内本人首个认领的段：
- * 按店铺收窄、不套工作台的行级条件，会话转交出去后仍算本人认领的段，与看板「按人」一致。
+ * 会话段的统计范围，按店铺收窄（同看板）。只看本人时只算本人首个认领的段：
+ * 不套工作台的行级条件，会话转交出去后仍算本人认领的段，与看板「按人」一致。
  */
 type SegScope = { ctx: MemberContext; extra?: SQL };
 function segScope(ctx: MemberContext): SegScope {
-  if (ctx.membership.role !== "agent") return { ctx };
-  return { ctx: { ...ctx, membership: { ...ctx.membership, role: "lead" } }, extra: eq(G.firstClaimedBy, ctx.membership.id) };
+  const own = ownOnly(ctx);
+  return own ? { ctx, extra: eq(G.firstClaimedBy, own) } : { ctx };
 }
 
 /** 按店铺：段数与 AI 接待段的去向（AI 独立解决、转人工都只算 AI 接待段，同看板比率的分子） */
-async function segmentsByShop(s: SegScope, b: Span) {
+export async function segmentsByShop(s: SegScope, b: Span) {
   return db()
     .select({
       shopId: C.shopId,
@@ -110,7 +114,7 @@ const totals = (rows: SegTotals[]): SegTotals =>
     handedOff: 0,
   });
 
-async function segStats(s: SegScope, b: Span) {
+export async function segStats(s: SegScope, b: Span) {
   const [byShop, replies, r12] = await Promise.all([segmentsByShop(s, b), firstReplyStats(s.ctx, b, s.extra), replied12hStats(s.ctx, b, s.extra)]);
   return { byShop, total: totals(byShop), replies, r12 };
 }
@@ -134,7 +138,7 @@ const METRIC_DEF: Record<TodayMetricKey, { label: string; unit: TodayMetricUnit 
   handoff_rate: { label: "转人工率", unit: "ratio" },
 };
 
-/** 员工只看本人（不出 AI 接待占比这类全店指标）；组长与管理员看团队。第二项 = 首次打开时显示 */
+/** 只看本人时不出 AI 接待占比这类全店指标；能看负责店铺时看团队。第二项 = 首次打开时显示 */
 const AGENT_METRICS: Array<[TodayMetricKey, boolean]> = [
   ["gmv", true],
   ["net_gmv", true],
@@ -192,8 +196,8 @@ async function draftCounts(ctx: MemberContext, b: Span, own: string | null): Pro
 
 type TicketStats = Awaited<ReturnType<typeof ticketStats>>;
 
-async function periodValues(ctx: MemberContext, b: Bounds, seg: SegStats | Promise<SegStats>, tk: TicketStats | Promise<TicketStats> = ticketStats(ctx, b)): Promise<PeriodValues> {
-  const own = ctx.membership.role === "agent" ? ctx.membership.id : null;
+async function periodValues(ctx: MemberContext, b: Bounds, seg: SegStats | Promise<SegStats>, tk: TicketStats | Promise<TicketStats> = ticketStats(ctx, b, ownOnly(ctx))): Promise<PeriodValues> {
+  const own = ownOnly(ctx);
   const [st, tickets, transfers, drafts, guided] = await Promise.all([seg, tk, transferCount(ctx, b, own), draftCounts(ctx, b, own), guidedSales(ctx, b)]);
   const sales = own ? guided.of(own) : guided.total;
   const t = st.total;
@@ -227,13 +231,13 @@ const metricsOf = (list: Array<[TodayMetricKey, boolean]>, cur: PeriodValues, pr
 
 type Waiting = { id: string; shopId: string; shopName: string; platform: "shopee" | "tiktok"; buyerName: string; state: string; claimedBy: string | null; since: Date; deadline: number };
 
-/** 可见范围内正在等回复的买家会话（工作台置顶口径：待认领或处理中、买家最后发言晚于本方），带最早未回买家消息 */
+/** 看板范围内正在等回复的买家会话（工作台置顶口径：待认领或处理中、买家最后发言晚于本方），带最早未回买家消息 */
 async function waitingConversations(ctx: MemberContext): Promise<Waiting[]> {
   const rows = await db()
     .select({ id: C.id, shopId: C.shopId, shopName: schema.shop.name, platform: C.platform, buyerName: C.buyerName, state: C.handlingState, claimedBy: C.claimedBy, lastBuyerAt: C.lastBuyerAt })
     .from(C)
     .innerJoin(schema.shop, eq(schema.shop.id, C.shopId))
-    .where(and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), pinnedSql));
+    .where(and(ownOnly(ctx) ? personalConversations(ctx) : shopScopedConversations(ctx), eq(C.buyerKind, "buyer"), pinnedSql));
   const since = await waitingSince(rows.map((r) => r.id));
   return rows.map(({ lastBuyerAt, ...r }) => {
     const at = since.get(r.id) ?? lastBuyerAt!;
@@ -276,7 +280,7 @@ const belowText = (s: TodayShop) => [...(s.platformRate?.below ? ["回复率"] :
 /* ---------- 质检、团队 ---------- */
 
 async function todayQuality(ctx: MemberContext): Promise<TodayQuality> {
-  if (ctx.membership.role === "agent") {
+  if (ownOnly(ctx)) {
     const { weeks, totals: q } = await myQuality(ctx);
     return { kind: "mine", weeks, sampled: q.sampled, reviewed: q.reviewed, correct: q.correct, incorrect: q.incorrect, ruleHits: q.ruleHits, unread: q.unread };
   }
@@ -322,7 +326,7 @@ async function assessment(scope: SegScope, platforms: AssessmentPlatform[], mont
 }
 
 /** 组长考核：本月负责店铺的 AI 独立解决率按平台对照目标线，样本是已结束的 AI 接待段；两位组长共管的店两边都算 */
-function leadProgress(targets: AssessmentTarget[], shops: Array<{ id: string; platform: AssessmentPlatform }>, month: Array<SegTotals & { shopId: string }>): AssessmentProgress[] {
+export function leadProgress(targets: AssessmentTarget[], shops: Array<{ id: string; platform: AssessmentPlatform }>, month: Array<SegTotals & { shopId: string }>): AssessmentProgress[] {
   return ASSESSMENT_PLATFORMS.filter((p) => shops.some((s) => s.platform === p)).map((platform) => {
     const t = totals(month.filter((r) => shops.some((s) => s.id === r.shopId && s.platform === platform)));
     const target = targets.find((x) => x.platform === platform && x.metric === "ai_resolution_rate")?.targetValue ?? null;
@@ -349,10 +353,37 @@ async function leadsOf(ctx: MemberContext, targets: AssessmentTarget[], month: A
     .sort((x, y) => x.name.localeCompare(y.name, "zh-CN"));
 }
 
+/** 每个人在一段时间里的数（看板「团队 › 本月」与数据页「按人统计」同一套算法）；组长的考核另算，这里给 null */
+export async function personFigures(ctx: MemberContext, b: Bounds, platforms: AssessmentPlatform[]) {
+  const [stats, quality, progressOf, sales, credit] = await Promise.all([
+    Promise.all([firstReplyStats(ctx, b), replied12hStats(ctx, b)]).then(([replies, r12]) => peopleStats(ctx, b, replies, r12)),
+    ctx.can("dashboard.view") ? memberCorrect(ctx, b.days[0], b.days[b.days.length - 1]) : [],
+    assessment({ ctx }, platforms, b),
+    guidedSales(ctx, b),
+    knowledgeCredit(ctx, b),
+  ]);
+  const of = (m: { id: string; role: Role; platforms: Set<AssessmentPlatform> }): PersonFigures => {
+    const p = stats.find((x) => x.membershipId === m.id);
+    const q = quality.find((x) => x.memberId === m.id);
+    return {
+      segments: p?.segments ?? 0,
+      firstReplyAvgSec: p?.firstReplyAvgSec ?? null,
+      replied12h: p?.replied12h ?? ratio(0, 0),
+      transferRate: p?.transferRate ?? ratio(0, 0),
+      ticketsOnTimeRate: p?.ticketsOnTimeRate ?? ratio(0, 0),
+      quality: { pass: q?.correct ?? 0, total: (q?.correct ?? 0) + (q?.incorrect ?? 0) },
+      sales: sales.of(m.id),
+      knowledge: credit(m.id),
+      assessment: m.role === "agent" ? progressOf(m.id, (x) => m.platforms.has(x)) : null,
+    };
+  };
+  return { stats, of };
+}
+
 /** 负责店铺与组长有交集的启用成员（含组长本人），按手上等回复的会话从多到少 */
 async function team(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Span, month: Bounds, platforms: AssessmentPlatform[], now: number): Promise<TodayPerson[]> {
   if (!ctx.shopIds?.length) return [];
-  const [rows, segs, monthRows, quality, progressOf, sales, credit] = await Promise.all([
+  const [rows, segs, figures] = await Promise.all([
     db()
       .select({ id: schema.membership.id, name: schema.user.name, role: schema.membership.role, platform: schema.shop.platform })
       .from(schema.membership)
@@ -366,19 +397,13 @@ async function team(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Sp
       .innerJoin(C, eq(C.id, G.conversationId))
       .where(segmentWhere(ctx, b))
       .groupBy(G.firstClaimedBy),
-    Promise.all([firstReplyStats(ctx, month), replied12hStats(ctx, month)]).then(([replies, r12]) => peopleStats(ctx, month, replies, r12)),
-    memberCorrect(ctx, month.days[0], month.days[month.days.length - 1]),
-    assessment({ ctx }, platforms, month),
-    guidedSales(ctx, month),
-    knowledgeCredit(ctx, month),
+    personFigures(ctx, month, platforms),
   ]);
   const members = new Map(rows.map((r) => [r.id, { ...r, platforms: new Set(rows.filter((x) => x.id === r.id).map((x) => x.platform)) }]));
   return [...members.values()]
     .map((m) => {
       const mine = waiting.filter((w) => w.state === "human" && w.claimedBy === m.id);
       const r12 = seg.r12.byPerson.get(m.id) ?? { num: 0, den: 0 };
-      const mo = monthRows.find((x) => x.membershipId === m.id);
-      const q = quality.find((x) => x.memberId === m.id);
       return {
         membershipId: m.id,
         name: m.name,
@@ -389,17 +414,7 @@ async function team(ctx: MemberContext, waiting: Waiting[], seg: SegStats, b: Sp
         segments: segs.find((s) => s.id === m.id)?.n ?? 0,
         firstReplyAvgSec: seg.replies.byPersonMean.get(m.id) ?? null,
         replied12h: ratio(r12.num, r12.den),
-        month: {
-          segments: mo?.segments ?? 0,
-          firstReplyAvgSec: mo?.firstReplyAvgSec ?? null,
-          replied12h: mo?.replied12h ?? ratio(0, 0),
-          transferRate: mo?.transferRate ?? ratio(0, 0),
-          ticketsOnTimeRate: mo?.ticketsOnTimeRate ?? ratio(0, 0),
-          quality: { pass: q?.correct ?? 0, total: (q?.correct ?? 0) + (q?.incorrect ?? 0) },
-          sales: sales.of(m.id),
-          knowledge: credit(m.id),
-          assessment: m.role === "agent" ? progressOf(m.id, (p) => m.platforms.has(p)) : null,
-        },
+        month: figures.of(m),
       };
     })
     .sort((x, y) => y.waiting - x.waiting || y.segments - x.segments || x.name.localeCompare(y.name, "zh-CN"));
@@ -534,7 +549,7 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
       .from(D)
       .innerJoin(C, eq(C.id, D.conversationId))
       .innerJoin(S, eq(S.id, C.shopId))
-      .where(and(eq(D.merchantId, ctx.merchant.id), visibleConversations(ctx), eq(C.buyerKind, "buyer"), gte(D.createdAt, since), or(eq(D.mode, "assist"), and(eq(D.mode, "auto"), eq(D.status, "sent")))))
+      .where(and(eq(D.merchantId, ctx.merchant.id), shopScopedConversations(ctx), eq(C.buyerKind, "buyer"), gte(D.createdAt, since), or(eq(D.mode, "assist"), and(eq(D.mode, "auto"), eq(D.status, "sent")))))
       .orderBy(desc(D.createdAt))
       .limit(limit),
     db()
@@ -542,7 +557,7 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
       .from(A)
       .innerJoin(C, sql`${C.id}::text = ${A.targetId}`)
       .innerJoin(S, eq(S.id, C.shopId))
-      .where(and(eq(A.merchantId, ctx.merchant.id), eq(A.action, "handoff"), eq(A.targetType, "conversation"), gte(A.createdAt, since), visibleConversations(ctx)))
+      .where(and(eq(A.merchantId, ctx.merchant.id), eq(A.action, "handoff"), eq(A.targetType, "conversation"), gte(A.createdAt, since), shopScopedConversations(ctx)))
       .orderBy(desc(A.createdAt))
       .limit(limit),
     // AI 自动回复后按经验卡分支建的「内部确认」工单（dedupe_key 以 card: 开头）
@@ -550,7 +565,7 @@ async function recentAiActions(ctx: MemberContext, since: Date): Promise<TodayAi
       .select({ at: T.createdAt, id: T.id, number: T.number, shopName: S.name })
       .from(T)
       .innerJoin(S, eq(S.id, T.shopId))
-      .where(and(visibleTickets(ctx), like(T.dedupeKey, "card:%"), gte(T.createdAt, since)))
+      .where(and(scopedTickets(ctx), like(T.dedupeKey, "card:%"), gte(T.createdAt, since)))
       .orderBy(desc(T.createdAt))
       .limit(limit),
     db()
@@ -593,7 +608,8 @@ function todayVoc(d: VocDigest): TodayVoc {
 /* ---------- 入口 ---------- */
 
 export async function today(ctx: MemberContext): Promise<TodayResponse> {
-  const role = ctx.membership.role;
+  // 看哪一版：只看本人；看负责店铺；全部店铺（管理员）
+  const role: Role = ownOnly(ctx) ? "agent" : ctx.shopIds === null ? "admin" : "lead";
   const me = ctx.membership.id;
   const tz = ctx.merchant.timezone;
   const nowDate = new Date();
@@ -603,7 +619,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
   const scope = segScope(ctx);
   const isAgent = role === "agent";
 
-  const [shops, waiting, todaySeg, tickets] = await Promise.all([scopedShops(ctx), waitingConversations(ctx), segStats(scope, day), ticketStats(ctx, day)]);
+  const [shops, waiting, todaySeg, tickets] = await Promise.all([scopedShops(ctx), waitingConversations(ctx), segStats(scope, day), ticketStats(ctx, day, ownOnly(ctx))]);
   const due6h = tickets.snap?.due6h ?? 0;
   const overdueTickets = tickets.snap?.overdue ?? 0;
 
@@ -645,11 +661,11 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
         .select({ n: sql<number>`count(distinct ${D.conversationId})::int`, oldest: sql`min(${D.createdAt})`.mapWith(D.createdAt) })
         .from(D)
         .innerJoin(C, eq(C.id, D.conversationId))
-        .where(and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), ne(C.handlingState, "closed"), eq(D.mode, "assist"), eq(D.status, "generated")))
+        .where(and(personalConversations(ctx), eq(C.buyerKind, "buyer"), ne(C.handlingState, "closed"), eq(D.mode, "assist"), eq(D.status, "generated")))
         .then((r) => r[0]),
       assessment(scope, platforms, month),
       knowledgeBadge(ctx),
-      optional("quality", ctx, todayQuality(ctx)),
+      ctx.can("data.own") ? optional("quality", ctx, todayQuality(ctx)) : null,
       knowledgeCredit(ctx, month),
     ]);
     const first = mine[0];
@@ -702,7 +718,7 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     handoffReasons(ctx, day),
     agentRunCount(ctx, day.start),
     role === "lead" ? recentAiActions(ctx, day.start) : [],
-    reviewBacklog(ctx),
+    ctx.can("knowledge.manage") ? reviewBacklog(ctx) : null,
     viewCounts(ctx),
     receptionContext(ctx.merchant.id),
     assessmentTargets(ctx.merchant.id),
@@ -715,9 +731,9 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
           .where(and(eq(schema.productListing.merchantId, ctx.merchant.id), isNull(schema.productListing.productId)))
           .then((r) => r[0])
       : null,
-    optional("voc digest", ctx, vocDigest(vocScope(ctx), nowDate)),
-    optional("quality", ctx, todayQuality(ctx)),
-    qualitySummary(ctx),
+    ctx.can("dashboard.view") ? optional("voc digest", ctx, vocDigest(vocScope(ctx), nowDate)) : null,
+    ctx.can("dashboard.view") ? optional("quality", ctx, todayQuality(ctx)) : null,
+    ctx.can("dashboard.view") ? qualitySummary(ctx) : null,
     role === "lead" ? team(ctx, waiting, todaySeg, day, month, platforms, now) : null,
     platformMetrics(ctx, "7d"),
   ]);
@@ -740,20 +756,20 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
     const overdueHuman = inHours ? waiting.filter((w) => w.state === "human" && now - w.since.getTime() > rc.responseSlaMinutes * MIN).length : 0;
     const todos: TodayTodo[] = [
       { key: "unclaimed_overdue", label: "待认领与超时未回", count: counts.queue + overdueHuman, detail: `待认领 ${counts.queue} · 处理中超过 ${rc.responseSlaMinutes} 分钟未回 ${overdueHuman}`, href: "/wb?view=queue" },
-      backlogTodo("review_backlog", backlog, now),
+      ...(backlog ? [backlogTodo("review_backlog", backlog, now)] : []),
       { key: "tickets_due", label: "即将超时与已超时工单", count: due6h + overdueTickets, detail: due6h + overdueTickets ? `6 小时内到期 ${due6h} · 已超时 ${overdueTickets}` : "6 小时内没有到期的工单", href: "/tickets" },
-      {
-        key: "quality_review",
+      ...(qualityTodo ? [{
+        key: "quality_review" as const,
         label: "质检待复核",
         count: qualityTodo.todo,
         detail: [qualityTodo.todo ? "近 4 周抽到还没复核的会话" : "抽到的会话都复核完了", ...(qualityTodo.openHits ? [`另有平台规则命中 ${qualityTodo.openHits} 次未处理`] : [])].join(" · "),
         href: "/quality",
-      },
-      { key: "voc_unclaimed", label: "买家之声待认领", count: voc?.items?.unclaimed ?? 0, detail: voc?.items?.open ? `未关闭的事项共 ${voc.items.open} 件` : "没有未关闭的事项", href: "/voc?view=follow" },
+      }] : []),
+      ...(ctx.can("dashboard.view") ? [{ key: "voc_unclaimed" as const, label: "买家之声待认领", count: voc?.items?.unclaimed ?? 0, detail: voc?.items?.open ? `未关闭的事项共 ${voc.items.open} 件` : "没有未关闭的事项", href: "/voc?view=follow" }] : []),
     ];
     const progress = leadProgress(targets, shops.map((s) => ({ id: s.shop.id, platform: s.shop.platform })), monthByShop);
     const withMine = people?.map((p) => (p.membershipId === me ? { ...p, month: { ...p.month, assessment: progress } } : p)) ?? null;
-    return { ...base, todos, people: withMine, assessmentProgress: progress, knowledge: await optional("knowledge", ctx, knowledgeState(ctx, week, backlog.qa + backlog.tasks)) };
+    return { ...base, todos, people: withMine, assessmentProgress: progress, knowledge: backlog && (await optional("knowledge", ctx, knowledgeState(ctx, week, backlog.qa + backlog.tasks))) };
   }
 
   const expiring = shops.filter((s) => s.status === "expiring");
@@ -773,16 +789,16 @@ export async function today(ctx: MemberContext): Promise<TodayResponse> {
       label: "平台指标没达标的店",
       count: below.length,
       detail: below.length ? below.slice(0, 2).map((s) => `${s.name} ${belowText(s)}`).join("；") + (below.length > 2 ? "；等" : "") : "取到的指标都达到平台目标",
-      href: "/dashboard",
+      href: "/dashboard#shop-performance",
     },
     {
       key: "unmapped_products",
       label: "未对应产品的平台商品",
       count: unmapped?.n ?? 0,
       detail: unmapped?.n ? `涉及 ${unmapped.shops} 家店，卖家 SKU 没对应到产品清单` : "平台商品都已对应到产品清单",
-      href: `${KB}?tab=products`,
+      href: `${KB}?tab=products&ptab=bundles`,
     },
-    backlogTodo("knowledge_backlog", backlog, now),
+    ...(backlog ? [backlogTodo("knowledge_backlog", backlog, now)] : []),
   ];
   return { ...base, todos, usage: await aiUsage(ctx, week), leads: await leadsOf(ctx, targets, monthByShop) };
 }

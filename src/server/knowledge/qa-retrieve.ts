@@ -5,6 +5,7 @@
 import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { liveVariant, type QaStage, type QaVariant } from "@/contracts/knowledge";
 import { db, schema } from "@/server/db/client";
+import { familySql } from "@/server/products/family";
 import { EMBED_TIMEOUT_MS, embedTexts, qaPhrasings } from "./embed";
 import { interleave, type Ranker } from "./rerank";
 
@@ -45,12 +46,10 @@ export async function hasPublishedQa(merchantId: string, market: string | null):
  * - 阶段：当前阶段已知时取「该阶段 + 全部阶段」，未知（unknown）时不过滤；
  * - 产品：识别出产品时取「通用 + 与识别出的产品有交集」；没识别出产品时不按产品过滤（产品专属的问答也可能就是买家在问的），只按相似度排。
  */
-function filterWhere(merchantId: string, market: string | null, stage: QaOutcome["stage"], productIds: string[]): SQL[] {
+async function filterWhere(merchantId: string, market: string | null, stage: QaOutcome["stage"], productIds: string[]): Promise<SQL[]> {
   const where = usableQaWhere(merchantId, market);
   if (stage) where.push(sql`${q.stage} in (${stage}, 'any')`);
-  // 产品 ID 来自库里的行或已校验的请求参数，这里再按 uuid 格式过一遍才拼进数组字面量
-  const ids = productIds.filter((id) => UUID.test(id));
-  if (ids.length) where.push(sql`(cardinality(${q.productIds}) = 0 or ${q.productIds} && ${sql.raw(`'{${ids.join(",")}}'`)}::uuid[])`);
+  if (productIds.some((id) => UUID.test(id))) where.push(sql`(cardinality(${q.productIds}) = 0 or ${q.productIds} && ${await familySql(merchantId, productIds)})`);
   return where;
 }
 
@@ -119,7 +118,7 @@ export async function retrieveQa(input: {
           routes.map((r) => r.text),
           EMBED_TIMEOUT_MS,
         );
-    const where = filterWhere(input.merchantId, input.market, stage, input.productIds);
+    const where = await filterWhere(input.merchantId, input.market, stage, input.productIds);
     const lists = await Promise.all(routes.map((r, i) => nearest(where, vectors[i], r.route, r.text, input.rank ? QA_WIDE_KEEP : QA_ROUTE_KEEP)));
     const byRoute = (route: QaHitRow["route"]) => lists[routes.findIndex((r) => r.route === route)] ?? [];
     const ranked = input.rank ? await input.rank("qa", interleave(byRoute("rewritten"), byRoute("original"), (h) => h.qaId, QA_WIDE_KEEP), qaText, QA_MERGED_KEEP) : null;

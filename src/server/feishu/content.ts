@@ -8,6 +8,7 @@ import { chat } from "@/server/ai/client";
 import { isChinese, translateText } from "@/server/ai/translate";
 import { faqRecordOf, waitForBundles } from "@/server/conversations/bundle";
 import { db, schema } from "@/server/db/client";
+import { faqItemText } from "@/lib/faq-record";
 import type { CardLine } from "./card";
 import type { ImageSource } from "./client";
 
@@ -34,14 +35,12 @@ export function expandFaq(rows: MessageRow[]): MessageRow[] {
   return rows.flatMap((m) => {
     const faq = faqRecordOf(m);
     if (faq?.status !== "ok" || !faq.items?.length) return [m];
-    return faq.items
-      .filter((x) => x.kind === "text" || x.kind === "image" || x.kind === "product_rcmd")
-      .map(
+    return faq.items.map(
         (x): MessageRow => ({
           ...m,
           senderRole: x.role === "buyer" ? "buyer" : "platform_bot",
           type: x.kind === "image" ? "image" : "text",
-          text: x.kind === "product_rcmd" ? `[推荐了 ${x.count ?? 0} 个商品]` : x.text,
+          text: x.kind === "text" || x.kind === "image" ? x.text : faqItemText(x),
           translation: x.translation,
           originalText: null,
           payload: { ...(x.url ? { url: x.url } : {}), ...(x.role === "bot" ? { faqBot: true } : {}) },

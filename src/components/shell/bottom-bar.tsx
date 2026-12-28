@@ -10,7 +10,6 @@ import {
   CheckIcon,
   CircleHelpIcon,
   ClipboardCheckIcon,
-  LayoutDashboardIcon,
   LayoutGridIcon,
   MessagesSquareIcon,
   NotebookTabsIcon,
@@ -41,7 +40,6 @@ import { SearchForm, useDialogHref, useSearchShortcut } from "./topbar";
 type Icon = React.ComponentType<{ className?: string }>;
 
 const ICON: Record<NavModuleId, Icon> = {
-  today: LayoutDashboardIcon,
   wb: MessagesSquareIcon,
   tickets: NotebookTabsIcon,
   orders: PackageIcon,
@@ -60,7 +58,7 @@ const TOOL = "state-layer focus-ring relative flex size-9 shrink-0 items-center 
 const TAB = "state-layer focus-ring nav-tab relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs text-muted-foreground aria-[current]:bg-(--nav-soft) aria-[current]:font-semibold aria-[current]:text-foreground";
 
 /** 非当前模块按这个顺序保留名称：放不下时从后往前先收成图标 */
-const LABEL_KEEP: NavModuleId[] = ["wb", "tickets", "dashboard", "orders", "knowledge", "quality", "voc", "reception", "admin", "today"];
+const LABEL_KEEP: NavModuleId[] = ["wb", "tickets", "dashboard", "orders", "knowledge", "quality", "voc", "reception", "admin"];
 
 /**
  * 先按 LABEL_KEEP 从后往前收成图标，再把非常用模块收进「更多」，再把「更多」收成图标、工作台分组换短名称，
@@ -209,8 +207,8 @@ function GroupLinks({ mod, compact = false, mobile = false, short = false }: { m
 
 type NavProps = { me?: Me; permissions?: string[]; summary?: NavSummary };
 
-function useModules({ me, permissions, summary }: NavProps) {
-  return permissions ? navModules({ permissions, role: me?.active.role ?? "agent", summary }) : [];
+function useModules({ permissions, summary }: NavProps) {
+  return permissions ? navModules({ permissions, summary }) : [];
 }
 
 /** 手机把二级入口放在内容上方。正在与买家对话时，返回列表后再切换分组。 */
@@ -227,7 +225,7 @@ export function MobileGroups(props: NavProps) {
 
 /**
  * 指到、聚焦或按下订单、工单入口时，先取不带筛选的列表首屏，和列表页同一份 key，进页面直接显示；页面代码仍由 Link 预取。
- * 只取本角色有权限的那一个，只发一次、失败不重试；缓存里已有这份列表（包括翻过多页的）或预取失败过的不再取，留给列表页按自己的规则刷新
+ * 只取本人有权限的那一个，只发一次、失败不重试；缓存里已有这份列表（包括翻过多页的）或预取失败过的不再取，留给列表页按自己的规则刷新
  */
 function useWarmList({ me, permissions }: NavProps) {
   const qc = useQueryClient();
@@ -237,12 +235,12 @@ function useWarmList({ me, permissions }: NavProps) {
       const state = qc.getQueryState(queryKey);
       return state?.data === undefined && state?.status !== "error";
     };
-    if (id === "orders" && permissions.includes("orders.use")) {
+    if (id === "orders" && permissions.includes("orders.view")) {
       const options = ordersListQuery("", true);
       if (unread(options.queryKey)) void qc.prefetchInfiniteQuery({ ...options, retry: false });
     }
     if (id === "tickets" && permissions.includes("tickets.own")) {
-      const options = ticketsListQuery(ticketsDefaultQs(me.active.role === "agent"), true);
+      const options = ticketsListQuery(ticketsDefaultQs(!permissions.includes("tickets.manage")), true);
       if (unread(options.queryKey)) void qc.prefetchInfiniteQuery({ ...options, retry: false });
     }
   };
@@ -411,7 +409,9 @@ function BarSearch() {
         side="top"
         align="end"
         sideOffset={10}
-        className="bar-search w-[min(26rem,calc(100vw-1rem))] p-1"
+        // 键盘入口：直接出现和消失，紧接着重开时输入框立刻可用
+        animated={false}
+        className="w-[min(26rem,calc(100vw-1rem))] p-1"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           inputRef.current?.focus();

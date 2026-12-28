@@ -202,7 +202,7 @@ describe.skipIf(!process.env.DATABASE_URL)("平台规则全量检查与命中（
 
     expect(await problemOf(coachHit(agent1, agentHit.id))).toMatchObject({ type: "forbidden" });
     expect(await problemOf(coachHit(lead, aiHit.id))).toMatchObject({ type: "not-allowed", detail: "只有客服发出的命中能标一对一辅导。" });
-    expect(await problemOf(coachHit(lead, ownHit.id))).toMatchObject({ type: "forbidden", detail: "自己的命中由其他组长或管理员处理。" });
+    expect(await problemOf(coachHit(lead, ownHit.id))).toMatchObject({ type: "forbidden", detail: "自己的命中由其他能复核的人或管理员处理。" });
     expect(await coachHit(admin, ownHit.id)).toMatchObject({ status: "coached", closedByName: "命中测试管理员" });
 
     expect(await coachHit(lead, agentHit.id)).toMatchObject({ status: "coached", closedByName: "命中测试组长", canCoach: false, canReport: false });

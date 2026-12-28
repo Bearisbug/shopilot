@@ -305,9 +305,9 @@ function Gone({ id, lostTo, wasMine }: { id: string; lostTo?: string; wasMine: b
         title={lostTo ? `${lostTo} 已认领这个会话` : wasMine ? "这个会话已不在你名下" : "找不到或已删除"}
         text={
           lostTo
-            ? "同事处理中的会话只有组长和管理员能查看，回到列表接待其他买家。"
+            ? "同事处理中的会话要有「看全部并改派」权限才能查看，回到列表接待其他买家。"
             : wasMine
-              ? "组长或管理员把它改派给了同事，或调整了你负责的店铺。同事处理中的会话只有组长和管理员能查看。"
+              ? "它被改派给了同事，或管理员调整了你负责的店铺。同事处理中的会话要有「看全部并改派」权限才能查看。"
               : "会话可能已被删除，或不在你负责的店铺与可见范围内。"
         }
         action={
@@ -473,7 +473,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
               </IconAction>
             )}
             {d.permissions.canTransfer && (
-              <IconAction label={transferLabel} onClick={() => set({ dialog: "transfer" }, "push")}>
+              <IconAction label={transferLabel} tour="wb-transfer" onClick={() => set({ dialog: "transfer" }, "push")}>
                 <UserPlusIcon />
               </IconAction>
             )}
@@ -496,7 +496,7 @@ function Header({ d, tz, canSendDraft, learning, onLearn, searching, onSearch, m
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
-                  <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="更多操作" data-tour="wb-learn" className="text-foreground/70 max-md:size-11 md:@md/head:hidden max-md:@min-[36rem]/head:hidden">
+                  <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="更多操作" data-tour={d.permissions.canTransfer ? "wb-learn wb-transfer" : "wb-learn"} className="text-foreground/70 max-md:size-11 md:@md/head:hidden max-md:@min-[36rem]/head:hidden">
                     <EllipsisIcon />
                   </Button>
                 </DropdownMenuTrigger>

@@ -179,7 +179,7 @@ function CandidateRow({ qa, onEdit, onReject }: { qa: KnowledgeQa; onEdit: () =>
   );
   // 疑似重复时操作组在对照栏里：并排后悬在已有问答上方 6px，右缘仍贴条目右缘，和已有问答一起吸顶
   const actions = pending && (
-    <div className={cn("flex min-w-0 items-center gap-1.5 @md:gap-2 @md:justify-self-end", qa.duplicateOf ? "@xl:absolute @xl:end-0 @xl:bottom-full @xl:mb-1.5" : "@xl:col-[2] @xl:row-start-1 @xl:-my-1")}>
+    <div data-tour="kb-review-item" className={cn("flex min-w-0 items-center gap-1.5 @md:gap-2 @md:justify-self-end", qa.duplicateOf ? "@xl:absolute @xl:end-0 @xl:bottom-full @xl:mb-1.5" : "@xl:col-[2] @xl:row-start-1 @xl:-my-1")}>
       {/* 一屏有多条候选：「通过」用描边样式，不用芒果主按钮（brand：每屏至多一个主按钮） */}
       <Button size="sm" variant="outline" className={ACTION} aria-disabled={approve.isPending || undefined} onClick={() => !approve.isPending && approve.mutate()}>
         {approve.isPending ? <Spinner /> : <CheckIcon />}

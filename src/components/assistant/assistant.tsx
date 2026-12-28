@@ -205,6 +205,8 @@ export function Assistant() {
           className={cn(
             "state-layer focus-ring fixed m-0 grid size-11 place-items-center overflow-visible rounded-full border-0 bg-primary p-0 text-primary-foreground shadow-float pointer-coarse:size-12",
             "transition-[opacity,scale,left,top,display,overlay] transition-discrete duration-(--semantic-motion-duration-base) ease-(--semantic-motion-easing-standard) starting:opacity-0 motion-safe:starting:scale-75 motion-reduce:transition-opacity",
+            // grid 会盖掉浏览器给收起的 popover 的 display:none，走引导时按钮要真的不见
+            "not-[:popover-open]:hidden not-[:popover-open]:opacity-0",
             "active:scale-95",
           )}
         >
@@ -266,7 +268,8 @@ export function Assistant() {
               ? "inset-0 h-dvh w-full pt-[env(safe-area-inset-top)]"
               : "inset-auto origin-bottom-right rounded-(--semantic-radius-lg) shadow-float ring-1 ring-border",
             "transition-[opacity,scale,display,overlay] transition-discrete duration-(--semantic-motion-duration-base) ease-(--semantic-motion-easing-standard)",
-            "not-[:popover-open]:opacity-0 motion-safe:not-[:popover-open]:scale-95 starting:open:opacity-0 motion-safe:starting:open:scale-95",
+            // flex 会盖掉浏览器给收起的 popover 的 display:none，不写 hidden 时透明的窗口会挡住下面的点击
+            "not-[:popover-open]:hidden not-[:popover-open]:opacity-0 motion-safe:not-[:popover-open]:scale-95 starting:open:opacity-0 motion-safe:starting:open:scale-95",
           )}
         >
           {open && <FocusScope.Root key={scopeKey} trapped={false} onMountAutoFocus={(e) => e.preventDefault()} onUnmountAutoFocus={(e) => e.preventDefault()} className="hidden" />}

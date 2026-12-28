@@ -43,6 +43,7 @@ export function InvoicesClient({ me }: { me: Me }) {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const bounced = items.filter((i) => i.emailStatus === "bounced");
 
+  const canHandle = me.active.permissions.includes("orders.use");
   const resend = useMutation({
     mutationFn: (i: InvoiceListItem) => api.post<InvoiceSummary>(`/api/v1/invoices/${i.id}/resend-email`, {}, newKey()),
     onSuccess: (r) => (r.emailStatus === "sent" ? toast.success(`${r.number} 已重新发到 ${r.emailTo}`) : toast.error(`${r.number} 重发没有成功`, { description: r.emailError ?? undefined })),
@@ -211,7 +212,7 @@ export function InvoicesClient({ me }: { me: Me }) {
                           </TooltipTrigger>
                           <TooltipContent>下载 PDF</TooltipContent>
                         </Tooltip>
-                        {RESENDABLE.has(i.emailStatus) && (
+                        {canHandle && RESENDABLE.has(i.emailStatus) && (
                           <Button variant="outline" size="sm" className={ROW_ACTION} disabled={resend.isPending && resend.variables?.id === i.id} onClick={() => resend.mutate(i)} aria-label={`重发 ${i.number} 的邮件`}>
                             {resend.isPending && resend.variables?.id === i.id ? <Spinner /> : <SendIcon />}
                             重发

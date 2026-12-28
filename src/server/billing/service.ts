@@ -20,6 +20,7 @@ import { db, schema, type Executor } from "../db/client";
 import { notAllowed, Problem } from "../http/problem";
 import { charge, paymentFailed, parseCard } from "./payment";
 import { ensureCurrentPeriod } from "./periods";
+import { visibleShops } from "../orders/scope";
 import { cyclePrice, periodQuota, plan, planRank, PLANS, TOPUP_PACKS, type PlanCode } from "./plans";
 
 const S = schema.subscription;
@@ -135,7 +136,7 @@ export async function getBilling(ctx: MemberContext, query: { daily: "7d" | "per
     .from(D)
     .innerJoin(C, eq(C.id, D.conversationId))
     .innerJoin(schema.shop, eq(schema.shop.id, C.shopId))
-    .where(and(eq(D.merchantId, merchantId), gte(D.createdAt, new Date(range.start)), lt(D.createdAt, new Date(range.end))))
+    .where(and(eq(D.merchantId, merchantId), visibleShops(ctx), gte(D.createdAt, new Date(range.start)), lt(D.createdAt, new Date(range.end))))
     .groupBy(schema.shop.id)
     .orderBy(desc(count()));
 
@@ -156,7 +157,9 @@ export async function getBilling(ctx: MemberContext, query: { daily: "7d" | "per
   const recipients = sub.alertConfig.recipients.flatMap((id) => recipientRows.filter((r) => r.membershipId === id));
 
   const since = subMonths(now, query.statements === "12m" ? 12 : 3);
-  const statements = await db().select().from(BS).where(and(eq(BS.merchantId, merchantId), gte(BS.createdAt, since))).orderBy(desc(BS.createdAt)).limit(200);
+  // 账单、付款方式、开票资料、提醒接收人只给能管理用量的人
+  const manage = ctx.can("billing.manage");
+  const statements = !manage ? [] : await db().select().from(BS).where(and(eq(BS.merchantId, merchantId), gte(BS.createdAt, since))).orderBy(desc(BS.createdAt)).limit(200);
 
   const used = period.draftsUsed;
   const overDrafts = Math.max(0, used - period.quota - period.topupQuota);
@@ -172,11 +175,11 @@ export async function getBilling(ctx: MemberContext, query: { daily: "7d" | "per
     shopsMonths,
     aiResolvedSegments: { resolved: seg.resolved, total: seg.total },
     overage: { policy: sub.overagePolicy, budget: sub.overageBudget, price: p.overagePrice, drafts: overDrafts, amount: money2(overDrafts * Number(p.overagePrice)) },
-    alerts: { thresholds: sub.alertConfig.thresholds, recipients, email: sub.alertConfig.email, inApp: sub.alertConfig.inApp },
+    alerts: { thresholds: sub.alertConfig.thresholds, recipients: manage ? recipients : [], email: sub.alertConfig.email, inApp: sub.alertConfig.inApp },
     statements: statements.map(statementRow),
-    paymentMethod: sub.paymentMethod,
+    paymentMethod: manage ? sub.paymentMethod : null,
     autoRenew: sub.autoRenew,
-    invoiceInfo: ctx.merchant.invoiceInfo ?? null,
+    invoiceInfo: manage ? (ctx.merchant.invoiceInfo ?? null) : null,
     shops: { used: await shopsUsed(merchantId), limit: p.shopLimit },
     owner: { name: await ownerName(ctx) },
   };

@@ -207,7 +207,8 @@ export const QA_STATUS_LABEL: Record<QaStatus, string> = { pending: "待审核",
 export type QaSource = "manual" | "import";
 export type KnowledgeQaExtractStatus = "idle" | "running" | "done" | "failed";
 
-export const QA_QUESTIONS_MAX = 10;
+/** 两条各 10 种问法合并后仍放得下 */
+export const QA_QUESTIONS_MAX = 20;
 export const QA_QUESTION_MAX = 200;
 export const QA_ANSWER_MAX = 2000;
 export const QA_PRODUCTS_MAX = 50;
@@ -260,6 +261,7 @@ const zQaVariants = z
 /**
  * 客服补的语言版本另带元数据（REQ-KB-017，存在 answer_variants 里，请求里传了也会被忽略）：by 是补的成员；
  * status 没有 = live（已生效，参与检索）；review 等组长审（AI 判和主回复意思不一致）；returned 组长退回；
+ * from：ai = AI 补的，merge = 合并时从另一条带来的，都要人看过才生效；of 是它照着译的那条主回复的指纹，主回复改过就对不上；opId 是生成它的那次操作；
  * seen 组长看过；diffs 是 AI 找出的对不上的地方；back 是 AI 回译成的中文；note 是客服交组长时写的说明
  */
 export const QA_VARIANT_STATUSES = ["live", "review", "returned"] as const;
@@ -274,6 +276,9 @@ export type QaVariantMeta = {
   back?: string | null;
   note?: string | null;
   returnReason?: string | null;
+  from?: "ai" | "merge";
+  of?: string | null;
+  opId?: string | null;
 };
 export type QaVariant = z.infer<typeof zQaVariants>[number] & QaVariantMeta;
 /** 已生效的语言版本（没有 status 的旧数据都算） */
@@ -297,9 +302,16 @@ export const qaVariantSubmitBody = z.object({
   note: z.string().trim().max(QA_VARIANT_NOTE_MAX, `说明最多 ${QA_VARIANT_NOTE_MAX} 个字`).optional(),
 });
 export type QaVariantSubmitBody = z.infer<typeof qaVariantSubmitBody>;
-/** API-KB-053：组长处理客服补的语言版本：看过、通过、退回（要原因）、撤回（删掉这一版） */
+/** API-KB-053：组长处理客服补的、AI 补的、合并带来的语言版本：看过、通过（可改后通过）、退回（要原因，只对客服补的）、撤回（删掉这一版） */
 export const qaVariantReviewBody = z
-  .object({ action: z.enum(["seen", "approve", "return", "withdraw"]), reason: z.string().trim().max(QA_VARIANT_NOTE_MAX).optional() })
+  .object({
+    action: z.enum(["seen", "approve", "return", "withdraw"]),
+    reason: z.string().trim().max(QA_VARIANT_NOTE_MAX).optional(),
+    /** 改后通过：用这段文字生效 */
+    text: zVariantText.optional(),
+    /** 看的时候问答的版本；给了就校验，对不上 409 */
+    version: z.number().int().min(1).optional(),
+  })
   .refine((b) => b.action !== "return" || !!b.reason, { message: "退回要写原因", path: ["reason"] });
 export type QaVariantReviewBody = z.infer<typeof qaVariantReviewBody>;
 

@@ -1,6 +1,6 @@
 "use client";
 
-// 功能清单维护（API-VOC-022）：管理员按产品类目增删 AI 认功能用的清单；分析·功能与需求和「报告与分享」面板的「分类与清单」都从这里打开。
+// 功能清单维护（API-VOC-022）：管理员按产品类目增删 AI 认功能用的清单；产品页「每个功能口碑怎样」和「规则与推送」面板的「分类与清单」都从这里打开。
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";

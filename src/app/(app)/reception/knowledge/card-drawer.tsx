@@ -39,6 +39,8 @@ import { diffCard, type CardDiff } from "./card-diff";
 import { FlowChart, type FlowQa } from "./card-flow";
 import { CardSteps } from "./card-steps";
 import { AiBadge, STAGE_ICON, STAGE_NAME, STAGE_SOFT, STAGE_TONE, StateTag, cardStateOf, qaCount, successOf } from "./card-wallet";
+import { ArchiveDialogs } from "./check/archive";
+import { canDirect, useKbScope } from "./check/shared";
 import { adoptionRate, cardItemKey, cardsKey, editRate, handoffRate, modeText, shadowSameRate, usePublishedQa, useCardParams } from "./cards-ui";
 import { marketsText, useUrlParams } from "./knowledge-ui";
 import { learningItemKey } from "./learning/learning-ui";
@@ -105,11 +107,10 @@ function DetailBody({ me, cardId, onClose, onEdit }: { me: Me; cardId: string; o
 function useCardAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ card, action, body }: { card: ExperienceCard; action: "archive" | "restore" | "seen" | "sample-seen" | "rollback"; body?: Record<string, unknown> }) =>
+    mutationFn: ({ card, action, body }: { card: ExperienceCard; action: "restore" | "seen" | "sample-seen" | "rollback"; body?: Record<string, unknown> }) =>
       api.post<CardResult>(`/api/v1/knowledge/cards/${card.id}/${action}`, { version: card.version, ...body }),
     onSuccess: (r, { action, body }) => {
       const text = {
-        archive: "已下架，AI 出稿不再用这张卡",
         restore: "已恢复发布",
         seen: "已标为看过",
         "sample-seen": "已标为看过，没问题",
@@ -178,6 +179,8 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
   const { update } = useUrlParams();
   const act = useCardAction();
   const qa = useQaLookup(c);
+  const direct = canDirect(useKbScope().data, c.markets);
+  const [archiving, setArchiving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/v1/knowledge/cards/${c.id}`),
@@ -253,8 +256,8 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
             </Button>
           )}
           {/* 下架、恢复与删除不常用，收进「更多」；删除照旧走确认框 */}
-          {busy && (act.variables?.action === "archive" || act.variables?.action === "restore") ? (
-            <span className="inline-flex size-8 items-center justify-center" role="status" aria-label={act.variables?.action === "archive" ? "正在下架" : "正在恢复发布"}>
+          {busy && act.variables?.action === "restore" ? (
+            <span className="inline-flex size-8 items-center justify-center" role="status" aria-label="正在恢复发布">
               <Spinner />
             </span>
           ) : (
@@ -264,9 +267,9 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
               className="bg-(--semantic-color-surface-raised) pointer-coarse:size-11"
               actions={[
                 c.status === "published"
-                  ? { label: "下架", icon: ArchiveIcon, disabled: busy, run: () => act.mutate({ card: c, action: "archive" }) }
-                  : { label: "恢复发布", icon: ArchiveRestoreIcon, disabled: busy, run: () => act.mutate({ card: c, action: "restore" }) },
-                { label: "删除", icon: Trash2Icon, destructive: true, run: () => setConfirmDelete(true) },
+                  ? { label: direct ? "下架" : "提交下架", icon: ArchiveIcon, disabled: busy, run: () => setArchiving(true) }
+                  : { label: "恢复发布", icon: ArchiveRestoreIcon, disabled: busy || !direct, run: () => act.mutate({ card: c, action: "restore" }) },
+                { label: "删除", icon: Trash2Icon, destructive: true, disabled: !direct, run: () => setConfirmDelete(true) },
               ]}
             />
           )}
@@ -307,6 +310,7 @@ function DetailContent({ me, detail, onClose, onEdit }: { me: Me; detail: CardDe
         {/* key：版本变了（编辑、回退、Agent 改卡）时对比重新默认为「上一版 → 当前版」 */}
         <Versions key={c.version} me={me} card={c} versions={detail.versions} />
       </div>
+      <ArchiveDialogs target={archiving ? { kind: "card", id: c.id, version: c.version, name: c.title, markets: c.markets, hint: `近 30 天调用过 ${s.calls} 次。` } : null} onClose={() => setArchiving(false)} />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}

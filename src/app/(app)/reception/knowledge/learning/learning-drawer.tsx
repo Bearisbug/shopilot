@@ -196,18 +196,18 @@ function TaskDetail({ me, t, runs }: { me: Me; t: LearningTask; runs: AgentRunVi
             </Section>
           )}
           {t.kind === "conversation" && (
-            <Section title="相似内容" hint="AI 分析时参考的已发布经验卡">
+            <Section title="相似内容" hint="AI 分析时参考的已发布经验卡，和还在待审核的新卡">
               {t.similar.length === 0 ? (
-                <p className="text-xs text-muted-foreground">没有找到相似的已发布经验卡。</p>
+                <p className="text-xs text-muted-foreground">没有找到相似的经验卡。</p>
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {t.similar.map((s) => (
-                    <li key={s.cardId} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                      <Link href={cardHref(s.cardId)} className="focus-ring min-w-0 rounded-sm text-(--semantic-color-text-link) underline-offset-2 [overflow-wrap:anywhere] hover:underline">
+                    <li key={s.cardId ?? s.taskId} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                      <Link href={s.cardId ? cardHref(s.cardId) : `/knowledge?tab=review&task=${s.taskId}`} className="focus-ring min-w-0 rounded-sm text-(--semantic-color-text-link) underline-offset-2 [overflow-wrap:anywhere] hover:underline">
                         {s.title}
                       </Link>
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        相似度 {Math.round(Math.max(0, 1 - s.distance) * 100)}% · {s.productMatch ? "产品对得上" : "产品不同"} · {s.stageMatch ? "阶段对得上" : "阶段不同"}
+                        {!s.cardId && "还在待审核 · "}相似度 {Math.round(Math.max(0, 1 - s.distance) * 100)}% · {s.productMatch ? "产品对得上" : "产品不同"} · {s.stageMatch ? "阶段对得上" : "阶段不同"}
                       </span>
                     </li>
                   ))}

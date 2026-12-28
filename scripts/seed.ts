@@ -111,11 +111,15 @@ async function main() {
   memberships.lead = await addMember(merchantId.demo, "lead", "lead");
   memberships.agent = await addMember(merchantId.demo, "agent", "agent");
   memberships.agent2 = await addMember(merchantId.demo, "agent2", "agent");
-  // 种子员工按上线前就在的老员工处理：新手指南关着，不自动弹出（REQ-GUIDE-001）
+  // 种子成员按上线前就在的老成员处理：新手指南关着，不自动弹出（REQ-GUIDE-001）
   await db().insert(schema.memberGuide).values([
     { membershipId: otherAgent, merchantId: merchantId.other, view: "closed" as const },
     { membershipId: memberships.agent, merchantId: merchantId.demo, view: "closed" as const },
     { membershipId: memberships.agent2, merchantId: merchantId.demo, view: "closed" as const },
+    { membershipId: memberships.lead, merchantId: merchantId.demo, leadView: "closed" as const },
+    { membershipId: memberships.owner, merchantId: merchantId.demo, adminView: "closed" as const },
+    { membershipId: memberships.admin2, merchantId: merchantId.demo, adminView: "closed" as const },
+    { membershipId: memberships.other, merchantId: merchantId.other, adminView: "closed" as const },
   ]);
 
   // ── 平台应用 ──
@@ -173,10 +177,22 @@ async function main() {
     await db().insert(schema.shopEvent).values({ merchantId: row.merchantId, shopId: row.id, kind: "connected", text: "店铺已接入（种子）" });
     shopIdOf[key] = row.id;
   }
-  const scope = (who: Who, keys: string[]) => db().insert(schema.membershipShop).values(keys.map((k) => ({ membershipId: memberships[who], shopId: shopIdOf[k] })));
-  await scope("lead", ["shopee:220001", "tiktok:7000001"]);
+  const demoShops = await db().select({ id: schema.shop.id, market: schema.shop.market, platform: schema.shop.platform }).from(schema.shop).where(eq(schema.shop.merchantId, merchantId.demo));
+  /** 负责这几家店；一个国家 × 平台的店都在里面时勾上整格。返回勾上的格子 */
+  const scope = async (who: Who, keys: string[]) => {
+    const ids = keys.map((k) => shopIdOf[k]);
+    await db().insert(schema.membershipShop).values(ids.map((shopId) => ({ membershipId: memberships[who], shopId })));
+    const cells = demoShops.filter((s, i) => {
+      const same = demoShops.filter((x) => x.market === s.market && x.platform === s.platform);
+      return demoShops.indexOf(same[0]) === i && same.every((x) => ids.includes(x.id));
+    }).map((s) => ({ market: s.market, platform: s.platform }));
+    if (cells.length) await db().insert(schema.membershipScope).values(cells.map((c) => ({ membershipId: memberships[who], ...c })));
+    return cells;
+  };
+  const leadCells = await scope("lead", ["shopee:220001", "tiktok:7000001"]);
   await scope("agent", ["shopee:220001"]);
   await scope("agent2", ["shopee:220001", "tiktok:7000002"]);
+  if (leadCells.length) await db().insert(schema.marketHead).values(leadCells.map((c) => ({ merchantId: merchantId.demo, membershipId: memberships.lead, ...c })));
   await db().insert(schema.membershipShop).values({ membershipId: otherAgent, shopId: shopIdOf["tiktok:7000003"] });
 
   // ── 订单与售后镜像 ──

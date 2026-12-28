@@ -38,7 +38,7 @@ export async function deleteVocAnnotation(ctx: MemberContext, id: string): Promi
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound();
   const [r] = await db().select().from(A).where(and(eq(A.id, id), eq(A.merchantId, scope.merchantId))).limit(1);
   if (!r) throw notFound();
-  if (ctx.membership.role !== "admin" && r.createdBy !== ctx.membership.id) throw forbidden("只有加这条标注的人或管理员能删。", "voc_annotation_forbidden");
+  if (!ctx.can("voc.manage") && r.createdBy !== ctx.membership.id) throw forbidden("只有加这条标注的人或管理员能删。", "voc_annotation_forbidden");
   await db().transaction(async (tx) => {
     await tx.delete(A).where(eq(A.id, id));
     await audit(ctx.actor, { module: "reception", action: "voc_annotation_delete", summary: `删除买家之声标注：${r.day} ${r.label}`, targetType: "voc_annotation", targetId: id }, tx);

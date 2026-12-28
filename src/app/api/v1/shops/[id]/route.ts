@@ -6,7 +6,7 @@ import { shopDetail } from "@/server/shops/service";
 // API-SHOP-009
 export const GET = route({
   auth: "member",
-  perm: "shops.manage",
+  perm: "shops.view",
   query: z.object({ period: z.enum(SHOP_PERIODS).default("7d") }),
   handler: ({ ctx, params, query }) => shopDetail(ctx, String(params.id), query.period),
 });

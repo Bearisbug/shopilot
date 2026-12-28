@@ -23,7 +23,8 @@ fi
 rsync -az --delete -e "ssh -i $KEY" --exclude-from=deploy/rsync-exclude ./ "$HOST:/srv/shopilot/build/"
 scp -q -i "$KEY" deploy/compose.yaml deploy/backup.sh deploy/remote.sh "$HOST:/srv/shopilot/"
 
-remote() { ssh -i "$KEY" "$HOST" "/srv/shopilot/remote.sh $*"; }
+# 保活的原因见 deploy.yml「准备 SSH 密钥」一步
+remote() { ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=6 -i "$KEY" "$HOST" "/srv/shopilot/remote.sh $*"; }
 if remote switch "$TAG" && remote health "$TAG"; then
   remote confirm "$TAG"
   echo "已发布 $TAG"

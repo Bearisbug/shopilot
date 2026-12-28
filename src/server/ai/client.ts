@@ -6,7 +6,7 @@ import { stubAskIntent } from "@/server/voc/ask-prompt";
 import { ruleFromPayload } from "@/server/voc/brief-rule";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
-export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge" | "voc_brief" | "voc_ask" | "assistant";
+export type AiKind = "draft" | "simulate" | "translate" | "extract" | "rewrite" | "summary" | "issue" | "compare" | "qa_extract" | "judge" | "voc_brief" | "voc_ask" | "voc_say" | "assistant" | "kb_pair" | "kb_variant";
 
 export class AiError extends Error {
   constructor(public kind: "timeout" | "model_error" | "invalid_json", message: string) {
@@ -18,14 +18,17 @@ export class AiError extends Error {
 export type AiUsage = { inputTokens: number; cacheHitTokens: number; outputTokens: number };
 export type AiResult = { content: string; model: string; latencyMs: number; usage?: AiUsage | null };
 
-const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, assistant: 45_000 };
+const TIMEOUT_MS: Record<AiKind, number> = { draft: 25_000, simulate: 25_000, translate: 10_000, extract: 15_000, rewrite: 6_000, summary: 6_000, issue: 15_000, compare: 15_000, qa_extract: 90_000, judge: 15_000, voc_brief: 20_000, voc_ask: 12_000, voc_say: 15_000, assistant: 45_000, kb_pair: 60_000, kb_variant: 45_000 };
+
+/** 替身返回的模型名 */
+export const STUB_MODEL = "stub";
 
 /** 看得懂图片的模型（DeepSeek 官方文档 2026-12-21 核对：只有 deepseek-flash 收图片）；替身当作看得懂 */
 const VISION_MODELS = new Set(["deepseek-flash"]);
 export const modelSeesImages = () => env().AI_MODE === "stub" || VISION_MODELS.has(env().DEEPSEEK_MODEL);
 
-/** images：随最后一条用户消息一起交给模型看的图片（data URL 或 http 地址）；调用方先用 modelSeesImages 确认模型收图片 */
-export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string; images?: string[] } = {}): Promise<AiResult> {
+/** think：先思考再答（低强度），思考也占 maxTokens；不急着要结果的后台判断才用。images：随最后一条用户消息一起交给模型看的图片（data URL 或 http 地址）；调用方先用 modelSeesImages 确认模型收图片 */
+export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?: boolean; maxTokens?: number; stubHint?: string; images?: string[]; think?: boolean } = {}): Promise<AiResult> {
   const e = env();
   const started = Date.now();
   if (e.AI_MODE === "stub") return stubChat(kind, messages, opts.stubHint, started, opts.images?.length ?? 0);
@@ -38,7 +41,7 @@ export async function chat(kind: AiKind, messages: ChatMessage[], opts: { json?:
       : messages,
     stream: false,
     max_tokens: opts.maxTokens ?? 1200,
-    thinking: { type: "disabled" },
+    ...(opts.think ? { thinking: { type: "enabled" }, reasoning_effort: "low" } : { thinking: { type: "disabled" } }),
     ...(opts.json ? { response_format: { type: "json_object" } } : {}),
   };
   const attempt = async () => {
@@ -268,13 +271,39 @@ const STUB_APPEAL_RULES: Array<[RegExp, string]> = [
 ];
 const STUB_NEED = /能不能|可不可以|可以.{0,12}吗|支持.{0,12}吗|can it|does it support|is it possible/i;
 const STUB_CANNOT = /不支持|做不到|不能|没有这个功能|not support|cannot|can't/i;
+/** 替身的痛点、退换原因、出现条件与买家原词：原话取整行或匹配到的几个字 */
+const STUB_PAINS: Array<[RegExp, string]> = [
+  [/识别不到|认不到|连不上|not detected|tak detect/i, "compat"],
+  [/不会装|怎么设置|how to (?:setup|install)/i, "setup"],
+  [/卡顿|卡住|\blag/i, "lag"],
+  [/黑屏|开不了机|black screen/i, "dead"],
+  [/太暗|光线暗|too dark|gelap/i, "dark"],
+  [/跟丢|loses? track/i, "lost"],
+  [/杂音|听不清|noise|bising/i, "sound"],
+  [/没电|battery/i, "battery"],
+  [/竖屏|vertical/i, "frame"],
+];
+const STUB_REASONS: Array<[RegExp, string]> = [
+  [/识别不到|认不到|连不上|用不了|not working|not detected/i, "broken"],
+  [/少了|缺件|到货就坏|damaged/i, "damaged"],
+  [/和描述|not as described/i, "mismatch"],
+  [/太久|too long/i, "late"],
+  [/买错|wrong model/i, "wrong"],
+  [/不想要|changed? my mind/i, "regret"],
+];
+const STUB_CONDITIONS: Array<[RegExp, string]> = [
+  [/windows ?\d*|macbook|mac\b|iphone|android|安卓/i, "system"],
+  [/固件 ?\d[\d.]*|firmware v?\d[\d.]*/i, "firmware"],
+  [/usb hub|扩展坞|转接头|bluetooth|蓝牙|wi-?fi|hdmi/i, "connection"],
+];
+const STUB_WORD = /拿来[^，。！？\s]{2,12}|for my [a-z]+(?: [a-z]+)?|no cameraman|live seorang diri/i;
 const STUB_COMPETITOR = /(?:比|跟|和|vs\.?|than|compared (?:to|with))\s*([A-Z][A-Za-z0-9]*(?:\s+[A-Z0-9][A-Za-z0-9]*)?)/;
 
 /**
  * 替身问题提取：按关键词归到默认类别（类别表里没有就归「其他」），总结取买家第一句；
  * 所选类别列了二级且对话里出现某个二级名时取它；功能取买家原话里出现的清单名（有抱怨词记抱怨、有夸奖词记夸、否则记问）；
  * 买家问「能不能 / 支持…吗」记一条需求（名字取那句话去掉标点后的前 20 字），客服说了做不到才记 cannot；
- * 买家说「比 / 跟 / than + 大写开头的名字」记一个竞品。清单都从系统提示词里按「类别：」「二级：」「功能清单：」各行读
+ * 买家说「比 / 跟 / than + 大写开头的名字」记一个竞品；痛点、退换原因、出现条件、买家原词按关键词认。清单都从系统提示词里按「类别：」「二级：」「功能清单：」各行读
  */
 function stubIssue(system: string, transcript: string): string {
   const lines = transcript.split("\n");
@@ -308,6 +337,13 @@ function stubIssue(system: string, transcript: string): string {
         },
       ]
     : [];
+  const originals = buyerLines.map((l) => l.replace(/（译文：.*$/, "").trim());
+  const lineOf = (re: RegExp) => originals.find((l) => re.test(l));
+  const pains = STUB_PAINS.flatMap(([re, code]) => (lineOf(re) ? [{ code, quote: lineOf(re) }] : []));
+  const conditions = STUB_CONDITIONS.flatMap(([re, kind]) => originals.flatMap((l) => l.match(re)?.[0] ?? []).slice(0, 1).map((quote) => ({ kind, quote })));
+  const word = originals.map((l) => l.match(STUB_WORD)?.[0]).find(Boolean);
+  const wantsBack = /退款|退货|换货|refund|return|exchange/i.test(buyer);
+  const reason = wantsBack ? STUB_REASONS.find(([re]) => lineOf(re)) : undefined;
   return JSON.stringify({
     summary: `买家咨询：${firstBuyer.slice(0, 30) || "（无文字）"}`,
     category,
@@ -316,6 +352,10 @@ function stubIssue(system: string, transcript: string): string {
     features,
     needs,
     competitors,
+    pains,
+    words: word ? [{ text: word, zh: zh(word) }] : [],
+    conditions,
+    return_reason: reason ? { code: reason[1], quote: lineOf(reason[0]) } : null,
   });
 }
 
@@ -376,6 +416,12 @@ function stubVocBrief(rest: Array<{ role: string; content: string }>): string {
   return JSON.stringify(ruleFromPayload(JSON.parse(rest.find((m) => m.role === "user")?.content ?? "{}"), "（替身）"));
 }
 
+/** 场景说法替身：按规则拼，标题带「（替身）」 */
+function stubVocSay(rest: Array<{ role: string; content: string }>): string {
+  const f = JSON.parse(rest.find((m) => m.role === "user")?.content ?? "{}") as { scene: string; asks: string[]; products: Array<{ name: string }> };
+  return JSON.stringify({ title: `（替身）${f.scene}，用 ${f.products[0]?.name ?? "这款产品"}`, image: `${f.scene}的真实使用画面`, video: f.asks[0] ? `开头回答「${f.asks[0]}」，再演示一遍` : "从开箱拍到用起来" });
+}
+
 /** 出稿请求 user 载荷里有没有资料片段 */
 function stubHasKnowledge(rest: Array<{ role: string; content: string }>): boolean {
   try {
@@ -400,7 +446,7 @@ async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | un
       .values({ id: 1, lastRequest, next: "normal" })
       .onConflictDoUpdate({ target: schema.devAiStub.id, set: { lastRequest, ...(consume ? { next: "normal" } : {}), updatedAt: new Date() } });
   }
-  const done = (content: string) => ({ content, model: "stub", latencyMs: Date.now() - started });
+  const done = (content: string) => ({ content, model: STUB_MODEL, latencyMs: Date.now() - started });
   // 改写一律返回买家原话，不受 next 影响，也不记入 lastRequest（API-MOCK-008）
   if (kind === "rewrite") return done(JSON.stringify({ query: hint ?? "" }));
   if (kind === "translate") return done(`[译文] ${hint ?? ""}`.trim());
@@ -410,7 +456,10 @@ async function stubChat(kind: AiKind, messages: ChatMessage[], hint: string | un
   if (kind === "qa_extract") return done(stubQaExtract(rest));
   if (kind === "judge") return done(stubJudge(rest));
   if (kind === "voc_brief") return done(stubVocBrief(rest));
+  if (kind === "voc_say") return done(stubVocSay(rest));
   if (kind === "voc_ask") return done(JSON.stringify(stubAskIntent(rest.find((m) => m.role === "user")?.content ?? "{}")));
+  // 重复内容的建议按规则给，由调用方算好传进来
+  if (kind === "kb_pair") return done(hint ?? "{}");
   if (kind === "extract") return done(JSON.stringify({ buyerName: "PT Contoh Sdn Bhd", address: "12 Jalan Contoh, 50000 Kuala Lumpur", email: "finance@contoh.example", taxId: "C1234567890" }));
   const reply = STUB_REPLIES[next];
   if (!reply) throw new AiError("timeout", "替身：超时");

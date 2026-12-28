@@ -5,6 +5,7 @@
  * .voc-table          各表共用：数字列右对齐、等宽数字，首尾两列贴齐面板标题的左右边；判了突增的格子 data-state 标色加粗
  * .voc-weeks-*        逐周表（段数、问题率）：容器够宽时是普通表格，名称列钉在左边；不到 30rem 时名称单占一行、各周等宽排在下面。
  *                     周数多到放不下时只有 .voc-weeks 这一层横向滚动，还有内容的一侧显示渐隐
+ * .voc-page-table     整页分享的表：文字列左对齐可换行；容器不到 40rem 时每行改成一块
  * .voc-stack-*        列数固定的表（市场）：容器不到 26rem 时每行改成一块，每格自带列名
  */
 
@@ -195,6 +196,44 @@
 }
 @container (max-width: 22rem) {
   .voc-stack tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── 整页分享的表 ─────────────────────────────────────── */
+
+.voc-page-table :is(th, td)[data-text] { text-align: start; white-space: normal; }
+.voc-page-table td[data-text] { min-inline-size: 8rem; overflow-wrap: anywhere; }
+
+@container (max-width: 40rem) {
+  .voc-page-table,
+  .voc-page-table tbody { display: block; }
+  .voc-page-table thead { display: none; }
+  .voc-page-table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+    gap: 0.5rem 0.75rem;
+    padding-block: 0.75rem;
+    box-shadow: inset 0 calc(-1 * var(--semantic-layout-hairline)) 0 var(--border);
+  }
+  .voc-page-table tbody tr:first-child { padding-block-start: 0; }
+  .voc-page-table tbody tr:last-child { padding-block-end: 0; box-shadow: none; }
+  .voc-page-table.voc-table :is(th, td) {
+    display: block;
+    min-inline-size: 0;
+    padding: 0;
+    text-align: start;
+    white-space: normal;
+    box-shadow: none;
+  }
+  .voc-page-table tbody th,
+  .voc-page-table td[data-text] { grid-column: 1 / -1; }
+  .voc-page-table .voc-name { max-inline-size: none; }
+  .voc-page-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.33;
+  }
 }
 
 /* ── 打印与导出 PDF：内容全部展开，不裁切 ───────────────── */

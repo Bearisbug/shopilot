@@ -4,7 +4,7 @@ import { ArrowDownIcon, BotMessageSquareIcon, CopyIcon, ExternalLinkIcon, GlobeI
 import Image from "next/image";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { BuyerOrder, DraftItem, FaqRecord, FaqRecordItem, MessageItem, ProductCardInfo } from "@/contracts/conversations";
+import type { BuyerOrder, DraftItem, FaqRecord, MessageItem, ProductCardInfo } from "@/contracts/conversations";
 import { STATUS_GROUP_LABEL, type StatusGroup } from "@/contracts/orders";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OrderItems, Thumb, useClamped } from "@/components/orders/order-items";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { inTz, money, PLATFORM_LABEL } from "@/lib/format";
+import { faqItemText } from "@/lib/faq-record";
 import { platformNoticeText } from "@/lib/platform-notice";
 import { platformStatusText } from "@/lib/ticket-text";
 import { dayLabel, linkParts, sameRun } from "@/lib/timeline";
@@ -430,7 +431,7 @@ function MessageRow({ m, ctx, onRetry, retrying, groupEnd }: { m: MessageItem; c
   if (faq) {
     return (
       <div className="flex max-w-full min-w-0 flex-col items-start @md/tl:max-w-[85%]">
-        <FaqRecordCard record={faq} tz={ctx.tz} />
+        <FaqRecordCard record={faq} tz={ctx.tz} products={ctx.products} />
         <span className="mt-1 px-1 text-xs text-muted-foreground tabular-nums">{time}</span>
       </div>
     );
@@ -788,17 +789,11 @@ function faqRecord(m: MessageItem): FaqRecord | null {
 const FAQ_PREVIEW = 2;
 const FAQ_ROLE = { buyer: "买家", bot: "AI 助手" } as const;
 
-function faqItemText(x: FaqRecordItem): string {
-  if (x.kind === "product_rcmd") return `推荐了 ${x.count ?? 0} 个商品`;
-  if (x.kind === "image") return "[图片]";
-  return x.text ?? "[其他消息]";
-}
-
 /**
  * 常见问题记录：买家转人工前和 Shopee 商店 AI 助手的对话。收起时显示最后 2 条，展开看全部；
  * 译文标注来源，补译前保留平台译文。拉取中显示骨架；取不到时提示到卖家中心查看。
  */
-function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
+function FaqRecordCard({ record, tz, products }: { record: FaqRecord; tz: string; products: Record<string, ProductCardInfo> }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const items = record.status === "ok" ? (record.items ?? []) : [];
@@ -828,7 +823,7 @@ function FaqRecordCard({ record, tz }: { record: FaqRecord; tz: string }) {
                 <span className="text-xs text-muted-foreground">
                   <span className="font-medium">{FAQ_ROLE[x.role]}</span> · <span className="tabular-nums">{inTz(x.sentAt, tz, "HH:mm")}</span>
                 </span>
-                <span className={cn("text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", x.kind !== "text" && "text-muted-foreground")}>{faqItemText(x)}</span>
+                <span className={cn("text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", x.kind !== "text" && "text-muted-foreground")}>{faqItemText(x, x.productId ? products[x.productId]?.name : null)}</span>
                 {x.translation && (
                   <span className="flow-root text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
                     <SourceTag icon={LanguagesIcon} className="float-end ms-3 h-5">

@@ -20,12 +20,15 @@ import {
   vector,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
+import type { LevelOverrides } from "../../lib/permissions";
+import type { Cell } from "../../lib/scope";
 import type { AgentRunStep } from "../../contracts/agent";
 import type { CardBenefit, CardContent, CardReviewEvidence, CardStep, DraftCardInfo, LearningMessage, LearningRetest, LearningSimilar, LearningTest } from "../../contracts/cards";
 import type { IssueFacets } from "../../contracts/issues";
 import type { VocAskIntent, VocBriefFacts, VocBriefText } from "../../contracts/voc-ai";
 import type { KnowledgeMarket, QaVariant } from "../../contracts/knowledge";
-import type { ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
+import type { DupAdvice, DupScanStats, KbChange, KbChangeBase, KbUndo } from "../../contracts/kb-check";
+import type { BundleItem, ProductAttr, ProductDontSay, ProductParam, ProductPoint } from "../../contracts/products";
 import type { QuickReplyVariant } from "../../contracts/reception";
 import type { VocTrendPoint } from "../../contracts/voc";
 import type { VocImpactLite, VocMeasure, VocQuoteRef } from "../../contracts/voc-v2";
@@ -144,6 +147,10 @@ export const membership = pgTable(
     userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     role: text("role", { enum: ["admin", "lead", "agent"] }).notNull(),
     status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
+    /** 和角色默认不同的模块档位；空 = 全按角色默认 */
+    levelOverrides: jsonb("level_overrides").$type<LevelOverrides | null>(),
+    /** 按档位分权限之前就是组长：知识库默认是「能改共用内容」，界面不标成调整过 */
+    legacyLead: boolean("legacy_lead").notNull().default(false),
     preferences: jsonb("preferences").$type<{ desktopNotify: boolean; sound: boolean }>().notNull().default({ desktopNotify: false, sound: true }),
     disabledAt: ts("disabled_at"),
     lastSeenAt: ts("last_seen_at"),
@@ -163,9 +170,10 @@ export const membershipShop = pgTable(
 );
 
 /**
- * 员工新手指南（REQ-GUIDE-001）：每个成员身份一行。没有这一行表示从没动过，员工默认展开；
- * 上线迁移给当时已有的成员身份都补了 view = closed 的行，老员工不自动弹出，可从帮助里打开。
+ * 新手指南（REQ-GUIDE-001）：每个成员身份一行。没有这一行表示从没动过，默认展开；
+ * 上线迁移给当时已有的成员身份补了当时角色的 closed，不自动弹出，可从帮助里打开。
  * 各项是否完成按真实数据现算，这里只存显示状态、跳过的项、走完引导即算完成的项和全部完成的时间。
+ * 显示状态与完成时间每个角色一份（view、completed_at 是员工清单的），换角色后互不覆盖；跳过与引导按项 ID 记，三种角色共用。
  */
 export const memberGuide = pgTable("member_guide", {
   membershipId: uuid("membership_id")
@@ -176,9 +184,37 @@ export const memberGuide = pgTable("member_guide", {
   skipped: text("skipped").array().notNull().default(sql`'{}'::text[]`),
   toured: text("toured").array().notNull().default(sql`'{}'::text[]`),
   completedAt: ts("completed_at"),
+  leadView: text("lead_view", { enum: ["open", "collapsed", "closed"] }).notNull().default("open"),
+  leadCompletedAt: ts("lead_completed_at"),
+  adminView: text("admin_view", { enum: ["open", "collapsed", "closed"] }).notNull().default("open"),
+  adminCompletedAt: ts("admin_completed_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/** 负责范围勾选的格子（国家 × 平台）：新接的店符合格子就自动加进 membership_shop。实际负责哪些店只看 membership_shop */
+export const membershipScope = pgTable(
+  "membership_scope",
+  {
+    membershipId: uuid("membership_id").notNull().references(() => membership.id, { onDelete: "cascade" }),
+    market: text("market").notNull(),
+    platform: text("platform", { enum: ["shopee", "tiktok"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.membershipId, t.market, t.platform] })],
+);
+
+/** 每个国家 × 平台的主负责人：没指定负责人、需升级、原负责人被停用的工单给他；没有行时给所有者 */
+export const marketHead = pgTable(
+  "market_head",
+  {
+    merchantId: merchantRef(),
+    market: text("market").notNull(),
+    platform: text("platform", { enum: ["shopee", "tiktok"] }).notNull(),
+    membershipId: uuid("membership_id").notNull().references(() => membership.id, { onDelete: "cascade" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.market, t.platform] })],
+);
 
 export const invitation = pgTable(
   "invitation",
@@ -188,6 +224,9 @@ export const invitation = pgTable(
     email: text("email").notNull(),
     role: text("role", { enum: ["admin", "lead", "agent"] }).notNull(),
     shopIds: jsonb("shop_ids").$type<string[]>().notNull().default([]),
+    /** 勾选的格子，写成「MY:shopee」 */
+    cells: jsonb("cells").$type<Cell[]>().notNull().default([]),
+    levelOverrides: jsonb("level_overrides").$type<LevelOverrides | null>(),
     tokenHash: text("token_hash").notNull().unique(),
     status: text("status", { enum: ["pending", "accepted", "revoked", "expired"] }).notNull().default("pending"),
     expiresAt: ts("expires_at").notNull(),
@@ -1206,7 +1245,10 @@ export const knowledgeChunk = pgTable(
 
 // ---------- 产品清单与问答 ----------
 
-/** 产品清单：官方产品名称与物料编码一一对应；平台商品按卖家 SKU = code 对应到产品 */
+/**
+ * 产品清单：一行一个编码。parent_id 为空的行就是一款产品；同一款的其他规格、其他编码各占一行，parent_id 指向那款产品，
+ * attrs 相同的几行是同一个规格的几个编码。旧行的 id 不变，指向规格行的引用读取时归到产品（server/products/family.ts）
+ */
 export const product = pgTable(
   "product",
   {
@@ -1222,13 +1264,44 @@ export const product = pgTable(
     points: jsonb("points").$type<ProductPoint[]>().notNull().default([]),
     params: jsonb("params").$type<ProductParam[]>().notNull().default([]),
     dontSay: jsonb("dont_say").$type<ProductDontSay[]>().notNull().default([]),
+    parentId: uuid("parent_id").references((): AnyPgColumn => product.id, { onDelete: "set null" }),
+    /** 规格：按顺序的「名称、取值」（颜色 太空灰、尺码 XL）；没有规格为空数组 */
+    attrs: jsonb("attrs").$type<ProductAttr[]>().notNull().default([]),
+    kind: text("kind", { enum: ["main", "accessory"] }).notNull().default("main"),
+    /** 单卖是主产品，和别的主产品装在一起时算配件（自动识别套装时用） */
+    accessoryInBundle: boolean("accessory_in_bundle").notNull().default(false),
+    /** 旧编码：只用来认历史订单，产品库里不列 */
+    codeHidden: boolean("code_hidden").notNull().default(false),
+    /** 在产品库里的先后，小的在前；导入时按行号往后排 */
+    sort: integer("sort").notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("product_merchant_code_uq").on(t.merchantId, t.code)],
+  (t) => [uniqueIndex("product_merchant_code_uq").on(t.merchantId, t.code), index("product_parent_idx").on(t.parentId)],
 );
 
-/** 平台商品的卖家 SKU 与产品的对应：拉商品目录时写入；product_id 先取本店人工关联（product_sku_binding），没有再按 sku = code，目录、产品清单或人工关联变更时重算 */
+/**
+ * 套装：一个卖家 SKU 里有几样东西，全商户共用。能从卖家 SKU 拆出来的套装不存，读的时候现算；
+ * 这里只存拆不出来的（短编码）和人确认过的。主产品还是配件在套装里定，items.productId 指到规格那一行
+ */
+export const productBundle = pgTable(
+  "product_bundle",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    /** 卖家 SKU，去首尾空白、转大写 */
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    state: text("state", { enum: ["auto", "pending", "confirmed"] }).notNull(),
+    items: jsonb("items").$type<BundleItem[]>().notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("product_bundle_merchant_sku_uq").on(t.merchantId, t.sku)],
+);
+
+/** 平台商品的卖家 SKU 与产品的对应：拉商品目录时写入；product_id 先取本店人工关联（product_sku_binding），再看套装、编码（见 server/products/resolve.ts），套装取第一个主产品，目录、产品清单或人工关联变更时重算 */
 export const productListing = pgTable(
   "product_listing",
   {
@@ -1328,6 +1401,8 @@ export const experienceCard = pgTable(
     agentUnseen: boolean("agent_unseen").notNull().default(false),
     /** 客服确认发布（RULE-KB-010）：确认的客服、是否被组长抽查抽中、组长看过的时刻 */
     confirmedBy: uuid("confirmed_by").references(() => membership.id, { onDelete: "set null" }),
+    /** 从哪张共用卡另存来的（RULE-KB-014）：这份已发布时，它适用的国家不再用原卡 */
+    forkedFrom: uuid("forked_from").references((): AnyPgColumn => experienceCard.id, { onDelete: "set null" }),
     sampled: boolean("sampled").notNull().default(false),
     sampleSeenBy: uuid("sample_seen_by").references(() => membership.id, { onDelete: "set null" }),
     sampleSeenAt: ts("sample_seen_at"),
@@ -1431,6 +1506,110 @@ export const learningTask = pgTable(
     // 同一张卡一天只体检一次（按 UTC 日期）
     uniqueIndex("learning_task_card_review_day_uq").on(t.targetCardId, sql`((${t.createdAt} at time zone 'UTC')::date)`).where(sql`${t.kind} = 'card_review'`),
   ],
+);
+
+/** 看着像重复的一对（REQ-KB-021）：a_id < b_id；内容指纹没变就沿用上次的 AI 建议与「不是重复」标记，不再调模型。两条内容之一下架后这一行留着，恢复时接着用 */
+export const knowledgePair = pgTable(
+  "knowledge_pair",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    kind: text("kind", { enum: ["qa", "card"] }).notNull(),
+    aId: uuid("a_id").notNull(),
+    bId: uuid("b_id").notNull(),
+    /** 余弦相似度 0–1 */
+    similarity: numeric("similarity", { precision: 5, scale: 4, mode: "number" }).notNull(),
+    /** 给出建议（或标「不是重复」）时两条内容的指纹 */
+    aHash: text("a_hash").notNull(),
+    bHash: text("b_hash").notNull(),
+    status: text("status", { enum: ["open", "distinct"] }).notNull().default("open"),
+    advice: jsonb("advice").$type<DupAdvice | null>(),
+    adviceError: text("advice_error"),
+    /** 正在问模型的起始时刻：重试与重叠的任务不重复花钱 */
+    claimedAt: ts("claimed_at"),
+    advisedAt: ts("advised_at"),
+    markedBy: uuid("marked_by").references(() => membership.id, { onDelete: "set null" }),
+    markedAt: ts("marked_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("knowledge_pair_uq").on(t.merchantId, t.kind, t.aId, t.bId), index("knowledge_pair_status_idx").on(t.merchantId, t.status)],
+);
+
+/** 重复比对的每次运行：每周一次或手动 */
+export const knowledgeScan = pgTable(
+  "knowledge_scan",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    trigger: text("trigger", { enum: ["weekly", "manual"] }).notNull(),
+    requestedBy: uuid("requested_by").references(() => membership.id, { onDelete: "set null" }),
+    status: text("status", { enum: ["running", "done", "failed"] }).notNull().default("running"),
+    stats: jsonb("stats").$type<DupScanStats | null>(),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("knowledge_scan_merchant_idx").on(t.merchantId, t.createdAt), uniqueIndex("knowledge_scan_running_uq").on(t.merchantId).where(sql`${t.status} = 'running'`)],
+);
+
+/** 提交来的修改（REQ-KB-022）：不能直接改的人提交，通过前内容不变；base 是提交时那几条内容的版本与样子 */
+export const knowledgeChange = pgTable(
+  "knowledge_change",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    submittedBy: uuid("submitted_by").references(() => membership.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    note: text("note"),
+    change: jsonb("change").$type<KbChange>().notNull(),
+    base: jsonb("base").$type<KbChangeBase[]>().notNull(),
+    status: text("status", { enum: ["open", "passed", "returned", "withdrawn"] }).notNull().default("open"),
+    reason: text("reason"),
+    reviewedBy: uuid("reviewed_by").references(() => membership.id, { onDelete: "set null" }),
+    reviewedAt: ts("reviewed_at"),
+    version: integer("version").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("knowledge_change_merchant_idx").on(t.merchantId, t.status), index("knowledge_change_submitter_idx").on(t.submittedBy, t.createdAt)],
+);
+
+/** 检查页的操作记录：undo 存改动前的样子与改完后的版本，撤销时版本对得上才还原 */
+export const knowledgeOp = pgTable(
+  "knowledge_op",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    memberId: uuid("member_id").references(() => membership.id, { onDelete: "set null" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    undo: jsonb("undo").$type<KbUndo>().notNull(),
+    changeId: uuid("change_id").references(() => knowledgeChange.id, { onDelete: "set null" }),
+    undoneAt: ts("undone_at"),
+    undoneBy: uuid("undone_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("knowledge_op_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+/** AI 补外语版的排队与失败（REQ-KB-020）：compare 是给合并带过来的版本补回译与差异；写成后删行 */
+export const knowledgeVariantJob = pgTable(
+  "knowledge_variant_job",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    qaId: uuid("qa_id").notNull().references(() => knowledgeQa.id, { onDelete: "cascade" }),
+    lang: text("lang").notNull(),
+    kind: text("kind", { enum: ["draft", "compare"] }).notNull(),
+    status: text("status", { enum: ["queued", "running", "failed"] }).notNull().default("queued"),
+    error: text("error"),
+    opId: uuid("op_id").references(() => knowledgeOp.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("knowledge_variant_job_uq").on(t.qaId, t.lang), index("knowledge_variant_job_merchant_idx").on(t.merchantId, t.status)],
 );
 
 /** Agent 运行（ENT-AgentRun，ADR-019）：一次运行的用途、状态、轮数、工具步骤与 token；随学习任务、商户删除。步骤只有结果摘要，不含买家原话 */
@@ -1975,7 +2154,7 @@ export const vocShare = pgTable(
     id: id(),
     merchantId: merchantRef(),
     token: text("token").notNull().unique(),
-    kind: text("kind", { enum: ["summary", "topic", "spike", "monthly", "brief"] }).notNull(),
+    kind: text("kind", { enum: ["summary", "topic", "spike", "monthly", "brief", "page"] }).notNull(),
     title: text("title").notNull(),
     topicId: uuid("topic_id").references(() => vocTopic.id, { onDelete: "cascade" }),
     reportId: uuid("report_id").references(() => vocSpikeReport.id, { onDelete: "cascade" }),
@@ -2151,7 +2330,7 @@ export const vocAiUsage = pgTable(
   {
     merchantId: merchantRef(),
     day: date("day", { mode: "string" }).notNull(),
-    kind: text("kind", { enum: ["brief", "ask"] }).notNull(),
+    kind: text("kind", { enum: ["brief", "ask", "say"] }).notNull(),
     calls: integer("calls").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" }).notNull().default(0),
     cacheHitTokens: bigint("cache_hit_tokens", { mode: "number" }).notNull().default(0),
@@ -2162,9 +2341,34 @@ export const vocAiUsage = pgTable(
 );
 
 /**
+ * 买家之声市场页每个场景「可以直接用的说法」：一个场景一行。AI 起草或按规则起草，组长、管理员可改；
+ * 记了「市场确认过」才能复制和进分享网页，改动后确认作废
+ */
+export const vocSceneSay = pgTable(
+  "voc_scene_say",
+  {
+    id: id(),
+    merchantId: merchantRef(),
+    scene: text("scene").notNull(),
+    title: text("title").notNull(),
+    image: text("image").notNull(),
+    video: text("video").notNull(),
+    source: text("source", { enum: ["ai", "rule", "edited"] }).notNull(),
+    model: text("model"),
+    confirmedBy: uuid("confirmed_by").references(() => membership.id, { onDelete: "set null" }),
+    confirmedAt: ts("confirmed_at"),
+    updatedBy: uuid("updated_by").references(() => membership.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("voc_scene_say_uq").on(t.merchantId, t.scene)],
+);
+
+/**
  * 历史重提取：按商户、时间段把旧版提取的段用新提示词重提。每批推进游标并记数，停了从游标接着跑；
  * 只挑 issue_extract_version 不是当前版本的段，所以重跑、并发补扫都不会重复处理
  */
+export type ReextractBudget = { maxCost: number; miss: number; hit: number; out: number };
 export const issueReextractRun = pgTable(
   "issue_reextract_run",
   {
@@ -2178,6 +2382,16 @@ export const issueReextractRun = pgTable(
     done: integer("done").notNull().default(0),
     failed: integer("failed").notNull().default(0),
     noBuyer: integer("no_buyer").notNull().default(0),
+    /** 累计用量：接口返回的 token；接口没返回用量的那几次按字数估 */
+    inputTokens: integer("input_tokens").notNull().default(0),
+    cacheHitTokens: integer("cache_hit_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    /** 处理满几段就停（先跑一小批看质量）；为空跑到底 */
+    stopAfter: integer("stop_after"),
+    /** 费用上限与单价（元 / 百万 token）；到上限就停 */
+    budget: jsonb("budget").$type<ReextractBudget>(),
+    /** 连从没提取过的段一起跑 */
+    includeNew: boolean("include_new").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     finishedAt: ts("finished_at"),
@@ -2201,7 +2415,7 @@ export const vocItem = pgTable(
     id: id(),
     merchantId: merchantRef(),
     key: text("key").notNull(),
-    kind: text("kind", { enum: ["spike", "high", "need", "feature", "concern", "manual"] }).notNull(),
+    kind: text("kind", { enum: ["spike", "high", "need", "feature", "concern", "manual", "scene", "rival", "stage", "solve", "pain"] }).notNull(),
     categoryId: uuid("category_id").references(() => issueCategory.id, { onDelete: "set null" }),
     productId: uuid("product_id").references(() => product.id, { onDelete: "set null" }),
     title: text("title").notNull(),

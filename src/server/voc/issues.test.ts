@@ -187,6 +187,7 @@ describe.skipIf(!(await demoReady()))("买家之声问题表与下钻对账（�
     expect(keyFilters("appeal:refund")).toEqual({ appeal: "refund" });
     expect(keyFilters(`shop:${v}`)).toEqual({ shopId: v });
     expect(keyFilters(`feature:${u}:${v}`)).toEqual({ featureId: u, productId: v });
-    for (const bad of ["cat:x", `cell:${u}`, "appeal:zzz", "market:th", `cat:${u}:${v}`, "concern:compat", "all"]) expect(keyFilters(bad), bad).toBeNull();
+    expect(keyFilters("concern:compat")).toEqual({ concern: "compat" });
+    for (const bad of ["cat:x", `cell:${u}`, "appeal:zzz", "market:th", `cat:${u}:${v}`, "concern:nope", "scene:nope", "all"]) expect(keyFilters(bad), bad).toBeNull();
   });
 });

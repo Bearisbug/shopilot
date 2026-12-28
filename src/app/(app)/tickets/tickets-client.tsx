@@ -23,12 +23,12 @@ import { cn } from "@/lib/utils";
 import { TicketsFrame, replaceUrl, ticketsPoll, useQueryParam } from "./tickets-shared";
 
 export function TicketsClient({ me }: { me: Me }) {
-  const isAgent = me.active.role === "agent";
+  const ownOnly = !me.active.permissions.includes("tickets.manage");
   const [type, setType] = useQueryParam("type", "all");
   const [status, setStatus] = useQueryParam("status", "all");
   const [platform, setPlatform] = useQueryParam("platform", "all");
-  const [scope, setScope] = useQueryParam("scope", isAgent ? "mine" : "all");
-  const qs = ticketsQs({ type, status, platform, scope }, isAgent);
+  const [scope, setScope] = useQueryParam("scope", ownOnly ? "mine" : "all");
+  const qs = ticketsQs({ type, status, platform, scope }, ownOnly);
 
   const list = useInfiniteQuery({ ...ticketsListQuery(qs), refetchInterval: ticketsPoll });
   const first = list.data?.pages[0];
@@ -55,7 +55,7 @@ export function TicketsClient({ me }: { me: Me }) {
             clear={filtered && (!first || items.length > 0) ? clear : undefined}
             exportHref={`/api/v1/tickets?${qs}&format=csv`}
             primary={
-              !isAgent && (
+              !ownOnly && (
                 // 分段控件：浅灰底托里两项各自成块，选中项浅蓝底加蓝字。窄屏每项高 40px，上下各补 2px 热区凑满 44px
                 <ToggleGroup
                   type="single"

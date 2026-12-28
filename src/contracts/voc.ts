@@ -3,6 +3,7 @@ import { vocInsightPick, type VocInsights } from "./voc-insights";
 import { charCount } from "./reception";
 import { ISSUE_APPEAL_CODES } from "./issues";
 import type { VocBriefFacts, VocBriefText } from "./voc-ai";
+import type { VocPageShare } from "./voc-pages";
 
 // 买家之声契约（FLOW-VOC、REQ-OPS-002）：前后端共用。
 // 计数单位是会话段：统计范围内开始、AI 已提取问题、买家会话（不含达人、回补段）；纠错标「不是买家的问题」的段剔除。
@@ -113,11 +114,28 @@ export function checkDates(v: { from?: string; to?: string }, ctx: z.RefinementC
   else if (n > VOC_MAX_DAYS) ctx.addIssue({ code: "custom", path: ["to"], message: `自选日期最长 ${VOC_MAX_DAYS} 天` });
 }
 
+export const productRef = z.union([uuid, z.literal(VOC_NO_PRODUCT)]);
+/** 产品筛选一次最多选几个 */
+export const VOC_PRODUCTS_MAX = 100;
+/** 产品筛选：查询串里逗号分隔，请求体里也可以给数组；重复的只留一个，空的等于不筛 */
+export const productIds = z.preprocess(
+  (v) => (typeof v === "string" ? v.split(",") : v),
+  z
+    .array(z.string().trim())
+    .transform((xs) => [...new Set(xs.filter(Boolean))])
+    .pipe(z.array(productRef).max(VOC_PRODUCTS_MAX, `产品一次最多选 ${VOC_PRODUCTS_MAX} 个`)),
+);
+/** 按哪些产品筛：productId 是下钻时限定的那一个（也读旧链接），给了就只看它；否则是页面上选的 productIds；都没有为不筛 */
+export const productsOf = (q: { productId?: string; productIds?: string[] }): string[] | undefined => (q.productId ? [q.productId] : q.productIds?.length ? q.productIds : undefined);
+/** 这个产品（null 是未识别）在不在所选的产品里；没筛都算在 */
+export const inProducts = (ids: string[] | undefined, productId: string | null) => !ids?.length || ids.includes(productId ?? VOC_NO_PRODUCT);
+
 /** 统计时段：给了起止日按日期，否则按最近 weeks 个完整周 */
 export const vocQueryBase = z.object({
   weeks,
   ...dates,
-  productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(),
+  productId: productRef.optional(),
+  productIds: productIds.optional(),
   market: market.optional(),
   categoryId: uuid.optional(),
   shopId: uuid.optional(),
@@ -199,19 +217,20 @@ const recipients = z
 
 /**
  * 分享：summary 是当前筛选下的汇总（分享时定格），topic 是跟踪专题（每周随数据更新），spike 是突增专题（生成时已定稿），
- * monthly 是一个月的月报（分享时按分享人的范围定格）；
+ * monthly 是一个月的月报（分享时按分享人的范围定格），page 是市场、产品、售后的整页（当前筛选，分享时定格）；
  * title 只在本商户的分享列表里显示，不出现在分享网页上
  */
 export const vocShareBody = z
   .discriminatedUnion("kind", [
-    z.object({ kind: z.literal("summary"), title, recipients, weeks, ...dates, productId: z.union([uuid, z.literal(VOC_NO_PRODUCT)]).optional(), market: market.optional() }),
+    z.object({ kind: z.literal("summary"), title, recipients, weeks, ...dates, productId: productRef.optional(), productIds: productIds.optional(), market: market.optional() }),
     z.object({ kind: z.literal("topic"), title, recipients, topicId: uuid }),
     z.object({ kind: z.literal("spike"), title, recipients, reportId: uuid }),
     z.object({ kind: z.literal("monthly"), title, recipients, month: vocMonth }),
     z.object({ kind: z.literal("brief"), title, recipients, week: day, team: z.enum(VOC_TEAMS).optional() }),
+    z.object({ kind: z.literal("page"), title, recipients, page: z.enum(["market", "product", "after"]), weeks, ...dates, productIds: productIds.optional(), market: market.optional(), shopId: uuid.optional(), categoryId: uuid.optional() }),
   ])
   .superRefine((v, ctx) => {
-    if (v.kind === "summary") checkDates(v, ctx);
+    if (v.kind === "summary" || v.kind === "page") checkDates(v, ctx);
   });
 export type VocShareBody = z.infer<typeof vocShareBody>;
 
@@ -220,7 +239,7 @@ export type VocWeek = { start: string; label: string; end?: string };
 /** team：突增交给哪个团队（管理员没改过时按类别名给默认值） */
 export type VocCategoryRef = { id: string; name: string; builtin: boolean; team: VocTeam };
 /** category、series：产品清单里填的类目和系列，没填为 null */
-export type VocProductRef = { id: string; name: string; code: string; category?: string | null; series?: string | null };
+export type VocProductRef = { id: string; name: string; code: string; category?: string | null; series?: string | null; kind?: "main" | "accessory" };
 export type VocMarketRef = { code: string; label: string };
 /** 查看人范围内的店铺：范围筛选「先市场后店铺」用 */
 export type VocShopRef = { id: string; name: string; market: string; platform: "shopee" | "tiktok" };
@@ -537,10 +556,12 @@ export type VocShareView = {
   report?: { snapshot: VocReportSnapshot; advice: string[]; team: string; finalizedAt: string | null };
   /** 发给谁（分享人记下的） */
   to?: string[];
+  /** 市场、产品、售后的整页（kind = page） */
+  page?: VocPageShare;
   /** 周简报（kind = brief） */
   brief?: { facts: VocBriefFacts; text: VocBriefText; team: string | null };
 };
-export type VocShareKind = "summary" | "topic" | "spike" | "monthly" | "brief";
+export type VocShareKind = "summary" | "topic" | "spike" | "monthly" | "brief" | "page";
 export type VocShare = {
   id: string;
   kind: VocShareKind;

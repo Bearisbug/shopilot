@@ -3,7 +3,7 @@
 // 已解决、已复盘、不处理可重新打开回到处理中。同一商户同一个键只有一件未关闭（部分唯一索引兜底）。
 // 自动建：每周一 voc.weekly 判定后，突增（确认与观察）和持续偏高按键找未关闭的事项：
 // 有就追加「又达到了」并刷新数字，没有就新建（同键之前处理过的记 previousId）。确认突增新建或由观察升为确认时发通知。
-// 机会类（需求、功能、顾虑）只能手动加入跟进。
+// 机会类（需求、功能、顾虑、场景、竞品）与购买环节、一次解决只能手动转来；它们解决后拿处理前后各 2 周的同一个数比（VOC_REVIEW_PLAIN）。
 // 组长只看 shop_ids 和自己负责店铺有交集的事项；范围外的一律 404。
 import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { VOC_TEAM_LABEL, VOC_SPIKE, type VocTeam } from "@/contracts/voc";
@@ -11,6 +11,7 @@ import {
   VOC_DISMISS_LABEL,
   VOC_ITEM_STATUS,
   VOC_REVIEW,
+  VOC_REVIEW_PLAIN,
   VOC_STALE_DAYS,
   VOC_TOP_ITEMS,
   type VocItem,
@@ -25,14 +26,16 @@ import {
   vocItemPatch,
 } from "@/contracts/voc-v2";
 import type { z } from "zod";
-import type { Role } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
+import { peopleWith } from "@/server/auth/people";
 import { audit, type Actor } from "@/server/core/audit";
 import { admins, notify } from "@/server/core/notify";
 import { db, schema, type Executor } from "@/server/db/client";
 import { conflict, forbidden, notFound, validation } from "@/server/http/problem";
 import { dayIn, plusDays } from "./date-period";
 import { buildEngine, quoteRefs, weekRange, type Engine } from "./issues";
+import { keyAliases, productRoots } from "@/server/products/family";
 import { vocScope, type Labeled, type VocScope } from "./service";
 
 const I = schema.vocItem;
@@ -42,13 +45,17 @@ const OPEN: VocItemStatus[] = ["new", "doing"];
 const STATE_RANK = { confirm: 0, observe: 1, high: 2, chance: 3 } as const;
 
 type ItemRow = typeof I.$inferSelect;
-export type Viewer = { id: string; role: Role };
+/** 看事项的人：能看买家之声的成员；manage = 能改全部事项（管理员） */
+export type Viewer = { id: string; manage: boolean };
+export const viewerOf = (ctx: MemberContext): Viewer => ({ id: ctx.membership.id, manage: ctx.can("voc.manage") });
 
 const href = (id: string) => `/voc?view=follow&item=${id}`;
 export const visibleTo = (scope: VocScope, shopIds: string[]) => scope.shopIds === null || shopIds.some((s) => scope.shopIds!.includes(s));
 
-/** 页面上说一个数：按问题率「3.2‰，平时 1.1‰」，按段数「16 段，平时每周 5 段」 */
+/** 页面上说一个数：按问题率「3.2‰，平时 1.1‰」，按段数「16 段，平时每周 5 段」，和上一段比的「21 段，上一段 8 段」，按比例「32%（40 段），上一段 41%」 */
 export function figure(m: VocMeasure): string {
+  if (m.basis === "pct") return m.value === null ? "还没有够数的会话" : `${m.value}%（${m.n} 段）${m.base === null ? "" : `，上一段 ${m.base}%`}`;
+  if (m.note === "比上一段") return `${m.count} 段，上一段 ${m.base} 段`;
   if (m.basis === "rate" && m.value !== null) return m.base === null ? `${m.value}‰` : `${m.value}‰，平时 ${m.base}‰`;
   return m.base === null ? `${m.count} 段` : `${m.count} 段，平时每周 ${m.base} 段`;
 }
@@ -66,7 +73,6 @@ async function memberNames(ids: Array<string | null>): Promise<Map<string, strin
 
 function toItem(r: ItemRow, names: Map<string, string>, viewer: Viewer | null): VocItem {
   const snap = r.snapshot ?? { impact: null, trend: [], quote: null };
-  const canAct = viewer !== null && viewer.role !== "agent";
   return {
     id: r.id,
     key: r.key,
@@ -96,7 +102,7 @@ function toItem(r: ItemRow, names: Map<string, string>, viewer: Viewer | null): 
     dismiss: r.dismiss,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
-    can: { claim: canAct && r.status === "new", edit: canAct && (viewer!.role === "admin" || r.assigneeId === viewer!.id) },
+    can: { claim: viewer !== null && r.status === "new", edit: viewer !== null && (viewer.manage || r.assigneeId === viewer.id) },
     href: href(r.id),
   };
 }
@@ -107,9 +113,12 @@ const sortItems = (a: VocItem, b: VocItem) =>
   (b.impact?.amount.cny ?? -1) - (a.impact?.amount.cny ?? -1) ||
   b.updatedAt.localeCompare(a.updatedAt);
 
+/** 键对得上的事项（含产品合并前按规格行建的） */
+const sameKey = async (merchantId: string, key: string, ex: Executor = db()) => inArray(I.key, keyAliases(await productRoots(merchantId, ex), key));
+
 /** 这个键最近的一件：未关闭的优先，其次最近更新的；范围外为 null */
 export async function itemForKey(scope: VocScope, key: string, viewer: Viewer | null = null): Promise<VocItem | null> {
-  const rows = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), eq(I.key, key))).orderBy(desc(I.updatedAt));
+  const rows = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), await sameKey(scope.merchantId, key))).orderBy(desc(I.updatedAt));
   const r = rows.filter((x) => visibleTo(scope, x.shopIds)).sort((a, b) => Number(OPEN.includes(b.status)) - Number(OPEN.includes(a.status)))[0];
   if (!r) return null;
   return toItem(r, await memberNames([r.assigneeId]), viewer);
@@ -132,7 +141,7 @@ export async function listVocItems(ctx: MemberContext, q: VocItemQuery): Promise
   const counts = Object.fromEntries(VOC_ITEM_STATUS.map((s) => [s, rows.filter((r) => r.status === s).length])) as Record<VocItemStatus, number>;
   const picked = q.status?.length ? rows.filter((r) => q.status!.includes(r.status)) : rows;
   const names = await memberNames(picked.map((r) => r.assigneeId));
-  const viewer = { id: ctx.membership.id, role: ctx.membership.role };
+  const viewer = viewerOf(ctx);
   return { items: picked.map((r) => toItem(r, names, viewer)).sort(sortItems), counts };
 }
 
@@ -153,7 +162,7 @@ async function eventsOf(itemId: string): Promise<VocItemEvent[]> {
 export async function getVocItem(ctx: MemberContext, id: string): Promise<VocItemDetail> {
   const scope = vocScope(ctx);
   const r = await visibleRow(scope, id);
-  return detail(r, { id: ctx.membership.id, role: ctx.membership.role });
+  return detail(r, viewerOf(ctx));
 }
 
 async function detail(r: ItemRow, viewer: Viewer | null): Promise<VocItemDetail> {
@@ -276,7 +285,7 @@ async function previousOf(tx: Executor, merchantId: string, key: string): Promis
   const [p] = await tx
     .select({ id: I.id })
     .from(I)
-    .where(and(eq(I.merchantId, merchantId), eq(I.key, key), inArray(I.status, ["resolved", "reviewed"])))
+    .where(and(eq(I.merchantId, merchantId), await sameKey(merchantId, key, tx), inArray(I.status, ["resolved", "reviewed"])))
     .orderBy(desc(I.updatedAt))
     .limit(1);
   return p?.id ?? null;
@@ -288,9 +297,10 @@ async function previousOf(tx: Executor, merchantId: string, key: string): Promis
  */
 export async function syncItems(merchantId: string, monday: string, candidates: Candidate[], now = new Date()): Promise<ItemRow[]> {
   const notifyList: ItemRow[] = [];
+  const roots = await productRoots(merchantId);
   for (const c of candidates) {
     await db().transaction(async (tx) => {
-      const [open] = await tx.select().from(I).where(and(eq(I.merchantId, merchantId), eq(I.key, c.key), inArray(I.status, OPEN))).limit(1);
+      const [open] = await tx.select().from(I).where(and(eq(I.merchantId, merchantId), inArray(I.key, keyAliases(roots, c.key)), inArray(I.status, OPEN))).limit(1);
       const text = `${monday} 那周：${figure(c.measure)}`;
       if (!open) {
         const r = await insertItem(tx, merchantId, c, monday, null, await previousOf(tx, merchantId, c.key));
@@ -323,14 +333,10 @@ export async function syncItems(merchantId: string, monday: string, candidates: 
   return notifyList;
 }
 
-/** 收件人：管理员，加负责店铺和事项有交集的组长 */
+/** 收件人：管理员，加负责店铺和事项有交集、能看买家之声的人 */
 async function recipientsOf(merchantId: string, shopIds: string[]): Promise<string[]> {
-  const leads = await db()
-    .selectDistinct({ id: schema.membership.id })
-    .from(schema.membership)
-    .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, schema.membership.id))
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.role, "lead"), eq(schema.membership.status, "active"), shopIds.length ? inArray(schema.membershipShop.shopId, shopIds) : sql`false`));
-  return [...new Set([...(await admins(merchantId)), ...leads.map((l) => l.id)])];
+  const people = (await peopleWith(merchantId, "dashboard.view")).filter((p) => p.shopIds.some((id) => shopIds.includes(id)));
+  return [...(await admins(merchantId)), ...people.map((p) => p.id)];
 }
 
 /** 确认突增的通知：标题带交给谁、对接人和「待认领」，链接到事项 */
@@ -372,7 +378,12 @@ export async function reviewDue(merchant: { id: string; timezone: string }, now 
     if (!r.resolvedAt) continue;
     const start = firstMondayAfter(dayIn(merchant.timezone, r.resolvedAt));
     const end = plusDays(start, 7 * VOC_REVIEW.weeks - 1);
-    if (end >= today) continue;
+    // 下单率、一次解决要多等 7 天才知道结果
+    if ((LATE.has(r.kind) ? plusDays(end, 7) : end) >= today) continue;
+    if (PLAIN.has(r.kind)) {
+      n += await reviewPlain(scope, r, start, end, now);
+      continue;
+    }
     const e = await buildEngine(scope, (await import("./date-period")).datesRange(merchant.timezone, start, end, now), {}, now);
     const def = e.defOf(r.key);
     const row = def ? e.rowOf(def, null, new Map(), false) : null;
@@ -407,6 +418,44 @@ export async function reviewDue(merchant: { id: string; timezone: string }, now 
     await notify({ merchantId: merchant.id, membershipIds: to, event: "voc_item", title: `${r.title}${result === "effective" ? "处理后回到了平时水平" : "处理后又升了"}`, body: text, link: href(r.id), dedupeKey: `voc_item:review:${r.id}` });
   }
   return n;
+}
+
+/** 不按突增线回看的事项：需求、功能、顾虑、痛点、场景、竞品、购买环节、一次解决 */
+const PLAIN = new Set<ItemRow["kind"]>(["need", "feature", "concern", "scene", "rival", "stage", "solve", "pain"]);
+const LATE = new Set<ItemRow["kind"]>(["scene", "solve"]);
+
+/** 处理前后各 2 周的同一个数：比例看高没高，段数看少没少；处理前样本不够的不判 */
+export function plainResult(kind: "pct" | "count", before: { value: number | null; n: number }, after: { value: number | null; n: number }): "effective" | "unclear" {
+  if (before.value === null || after.value === null || before.n < VOC_REVIEW_PLAIN.min) return "unclear";
+  if (kind === "pct") return after.n >= VOC_REVIEW_PLAIN.min && after.value - before.value >= VOC_REVIEW_PLAIN.upPp ? "effective" : "unclear";
+  return after.value <= before.value * (1 - VOC_REVIEW_PLAIN.lessBy) ? "effective" : "unclear";
+}
+
+/** 处理前 = 解决那周之前的 2 个整周，处理后 = 解决那周之后的 2 个整周 */
+async function reviewPlain(scope: VocScope, r: ItemRow, start: string, end: string, now: Date): Promise<number> {
+  const { datesRange } = await import("./date-period");
+  const measure = async (from: string, to: string) => {
+    const e = await buildEngine(scope, datesRange(scope.tz, from, to, now), {}, now);
+    await e.loadFor([r.key]);
+    const def = e.defOf(r.key);
+    const m = def && e.rowOf(def, null, new Map(), false).measure;
+    if (!m) return { basis: "count" as const, value: null, n: 0 };
+    return m.basis === "pct" ? { basis: "pct" as const, value: m.value, n: m.n ?? 0 } : { basis: "count" as const, value: Math.round((m.count / VOC_REVIEW.weeks) * 10) / 10, n: m.count };
+  };
+  const days = 7 * VOC_REVIEW.weeks;
+  const [before, after] = await Promise.all([measure(plusDays(start, -7 - days), plusDays(start, -8)), measure(start, end)]);
+  const result = plainResult(after.basis === "pct" || before.basis === "pct" ? "pct" : "count", before, after);
+  const unit = before.basis === "pct" ? "%" : " 段/周";
+  const text = before.value === null || after.value === null ? "处理前后的会话不够，比不出来" : `处理前 2 周 ${before.value}${unit}，处理后 2 周 ${after.value}${unit}，${result === "effective" ? "有改善" : before.n < VOC_REVIEW_PLAIN.min ? "样本少，不下结论" : "没有明显变化"}`;
+  const done = await db().transaction(async (tx) => {
+    const [u] = await tx.update(I).set({ status: "reviewed", review: { result, before: before.value, after: after.value, base: null, at: now.toISOString() }, updatedAt: now }).where(and(eq(I.id, r.id), eq(I.status, "resolved"))).returning();
+    if (!u) return false;
+    await addEvent(tx, u, "reviewed", null, text, { result }, now);
+    return true;
+  });
+  if (!done) return 0;
+  if (result === "effective" && r.assigneeId) await notify({ merchantId: r.merchantId, membershipIds: [r.assigneeId], event: "voc_item", title: `${r.title}处理后有改善`, body: text, link: href(r.id), dedupeKey: `voc_item:review:${r.id}` });
+  return 1;
 }
 
 /** 确认突增建的事项 VOC_STALE_DAYS 个自然日没人认领：提醒管理员一次 */
@@ -450,7 +499,7 @@ export async function topItems(scope: VocScope, monday: string, team: VocTeam | 
   const spikeE = await buildEngine(scope, weekRange(scope.tz, monday, now), {}, now);
   const needChance = rows.some((r) => r.state === "chance");
   const chanceE = needChance ? await buildEngine(scope, (await import("./date-period")).datesRange(scope.tz, plusDays(monday, -21), plusDays(monday, 6), now), {}, now) : null;
-  if (chanceE) await Promise.all([chanceE.loadFacets(), chanceE.loadSignals(), chanceE.loadFacetNames()]);
+  if (chanceE) await chanceE.loadFor(rows.map((r) => r.key));
   const names = await memberNames(rows.map((r) => r.assigneeId));
   const list: Array<{ r: ItemRow; c: Candidate }> = [];
   for (const r of rows) {
@@ -475,15 +524,15 @@ export async function topItems(scope: VocScope, monday: string, team: VocTeam | 
 
 type Patch = z.infer<typeof vocItemPatch>;
 
-/** 能指派的人：本商户启用的组长或管理员 */
+/** 能指派的人：本商户启用的、能看买家之声的成员 */
 async function assignable(merchantId: string, id: string): Promise<string | null> {
   const [m] = await db()
-    .select({ id: schema.membership.id, name: schema.user.name })
+    .select({ role: schema.membership.role, overrides: schema.membership.levelOverrides, name: schema.user.name })
     .from(schema.membership)
     .innerJoin(schema.user, eq(schema.user.id, schema.membership.userId))
-    .where(and(eq(schema.membership.id, id), eq(schema.membership.merchantId, merchantId), eq(schema.membership.status, "active"), inArray(schema.membership.role, ["admin", "lead"])))
+    .where(and(eq(schema.membership.id, id), eq(schema.membership.merchantId, merchantId), eq(schema.membership.status, "active")))
     .limit(1);
-  return m?.name ?? null;
+  return m && can(m.role, false, "dashboard.view", m.overrides) ? m.name : null;
 }
 
 const ALLOWED: Record<Patch["action"], VocItemStatus[]> = {
@@ -495,15 +544,12 @@ const ALLOWED: Record<Patch["action"], VocItemStatus[]> = {
   reopen: ["resolved", "reviewed", "dismissed"],
 };
 
-/** 不自动回看的事项：解决后直接是已复盘 */
-const NO_REVIEW = new Set(["need", "feature", "concern"]);
-
-/** API-VOC-032：状态机见文件头；认领、重新打开组长和管理员都能做，其余要负责人或管理员 */
+/** API-VOC-032：状态机见文件头；认领、重新打开能看买家之声的人都能做，其余要负责人或管理员 */
 export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, now = new Date()): Promise<VocItemDetail> {
   const scope = vocScope(ctx);
   const r = await visibleRow(scope, id);
   const me = ctx.membership.id;
-  const isAdmin = ctx.membership.role === "admin";
+  const isAdmin = ctx.can("voc.manage");
   if (body.action !== "claim" && body.action !== "reopen" && !isAdmin && r.assigneeId !== me) throw forbidden("只有负责人或管理员能改这件事。", "voc_item_forbidden");
   if (!ALLOWED[body.action].includes(r.status)) throw conflict(`这件事现在是「${r.status}」，不能这样操作，请刷新后再看。`, undefined, "voc_item_state");
   const actor: Actor = ctx.actor;
@@ -518,7 +564,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
     case "assign": {
       if (!body.assigneeId) throw validation("请选要转给谁。", { assigneeId: "必填" });
       const name = await assignable(scope.merchantId, body.assigneeId);
-      if (!name) throw validation("只能转给本商户启用的组长或管理员。", { assigneeId: "不能转给这个人" });
+      if (!name) throw validation("只能转给本商户启用、能看买家之声的成员。", { assigneeId: "不能转给这个人" });
       Object.assign(set, { assigneeId: body.assigneeId, status: "doing" });
       event = { type: "assigned", text: `${ctx.user.name} 转给 ${name}` };
       if (body.assigneeId !== me) notifyTo = { id: body.assigneeId, text: `${ctx.user.name} 把「${r.title}」转给你` };
@@ -535,7 +581,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
     }
     case "resolve":
       if (!body.resolution) throw validation("请写做了什么。", { resolution: "必填" });
-      Object.assign(set, { status: NO_REVIEW.has(r.kind) ? "reviewed" : "resolved", resolution: body.resolution, resolvedAt: now, assigneeId: r.assigneeId ?? me });
+      Object.assign(set, { status: "resolved", resolution: body.resolution, resolvedAt: now, assigneeId: r.assigneeId ?? me });
       event = { type: "resolved", text: `标已解决：${body.resolution}` };
       break;
     case "dismiss":
@@ -545,7 +591,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
       event = { type: "dismissed", text: `不处理：${VOC_DISMISS_LABEL[body.reason]}${body.note ? `，${body.note}` : ""}` };
       break;
     case "reopen": {
-      const [other] = await db().select({ id: I.id }).from(I).where(and(eq(I.merchantId, scope.merchantId), eq(I.key, r.key), inArray(I.status, OPEN))).limit(1);
+      const [other] = await db().select({ id: I.id }).from(I).where(and(eq(I.merchantId, scope.merchantId), await sameKey(scope.merchantId, r.key), inArray(I.status, OPEN))).limit(1);
       if (other) throw conflict("同一个问题已经有一件未关闭的事项，请在那一件里跟进。", { itemId: other.id }, "voc_item_state");
       Object.assign(set, { status: "doing", assigneeId: r.assigneeId ?? me });
       event = { type: "reopened", text: `${ctx.user.name} 重新打开` };
@@ -567,7 +613,7 @@ export async function patchVocItem(ctx: MemberContext, id: string, body: Patch, 
     return u;
   });
   if (notifyTo) await notify({ merchantId: scope.merchantId, membershipIds: [notifyTo.id], event: "voc_item", title: notifyTo.text, link: href(r.id), dedupeKey: `voc_item:assign:${r.id}:${now.getTime()}` });
-  return detail(updated, { id: me, role: ctx.membership.role });
+  return detail(updated, viewerOf(ctx));
 }
 
 /** API-VOC-033 */
@@ -585,24 +631,26 @@ export async function addVocItemNote(ctx: MemberContext, id: string, body: z.inf
 
 /**
  * API-VOC-030：手动加入跟进。键指的东西要存在；同键已有未关闭的直接返回那一件（created = false）。
- * 数字按最近一个完整周、全部店铺口径定格（机会类按近 4 周）
+ * 数字按最近一个完整周、全部店铺口径定格（机会类、购买环节、一次解决按近 4 周）
  */
 export async function createVocItem(ctx: MemberContext, body: z.infer<typeof vocItemCreate>, now = new Date()): Promise<{ item: VocItemDetail; created: boolean }> {
   const scope = vocScope(ctx);
-  const viewer = { id: ctx.membership.id, role: ctx.membership.role };
-  const [open] = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), eq(I.key, body.key), inArray(I.status, OPEN))).limit(1);
+  const viewer = viewerOf(ctx);
+  const [open] = await db().select().from(I).where(and(eq(I.merchantId, scope.merchantId), await sameKey(scope.merchantId, body.key), inArray(I.status, OPEN))).limit(1);
   if (open) {
     if (!visibleTo(scope, open.shopIds)) throw notFound("这件事不存在，或不在你负责的店铺范围里。");
     return { item: await detail(open, viewer), created: false };
   }
   const { completeWeeks } = await import("./calc");
   const monday = completeWeeks(scope.tz, 1, now)[0].start;
-  const chance = /^(need|feature|concern):/.test(body.key);
+  const [prefix] = body.key.split(":");
+  const chance = ["need", "feature", "concern", "scene", "rival", "pain"].includes(prefix);
+  const recent = chance || prefix === "stage" || prefix === "once";
   const all: VocScope = { ...scope, shopIds: null };
-  const range = chance ? (await import("./date-period")).datesRange(scope.tz, plusDays(monday, -21), plusDays(monday, 6), now) : weekRange(scope.tz, monday, now);
+  const range = recent ? (await import("./date-period")).datesRange(scope.tz, plusDays(monday, -21), plusDays(monday, 6), now) : weekRange(scope.tz, monday, now);
   const e = await buildEngine(all, range, {}, now);
-  if (chance) await Promise.all([e.loadFacets(), e.loadSignals(), e.loadFacetNames()]);
-  const kind: Candidate["kind"] = body.key.startsWith("need:") ? "need" : body.key.startsWith("feature:") ? "feature" : body.key.startsWith("concern:") ? "concern" : "manual";
+  await e.loadFor([body.key]);
+  const kind: Candidate["kind"] = prefix === "once" ? "solve" : recent ? (prefix as Candidate["kind"]) : "manual";
   const c = await candidateOf(e, body.key, kind, "chance");
   if (!c) throw notFound("要跟进的这一项不存在，请刷新后重选。");
   // 范围里没有这类会话时，记成查看人负责的店铺，保证他自己看得到
@@ -620,7 +668,7 @@ export async function createVocItem(ctx: MemberContext, body: z.infer<typeof voc
 
 /** 事项记录里记一条「出专题」「分享」（突增专题、分享那边调） */
 export async function noteItemEvent(merchantId: string, key: string, type: "report" | "shared", by: string | null, text: string, reportId?: string): Promise<void> {
-  const [open] = await db().select().from(I).where(and(eq(I.merchantId, merchantId), eq(I.key, key), inArray(I.status, OPEN))).limit(1);
+  const [open] = await db().select().from(I).where(and(eq(I.merchantId, merchantId), await sameKey(merchantId, key), inArray(I.status, OPEN))).limit(1);
   if (!open) return;
   await db().transaction(async (tx) => {
     if (reportId) await tx.update(I).set({ reportId, updatedAt: new Date() }).where(eq(I.id, open.id));
@@ -691,7 +739,7 @@ export async function listTeamContacts(ctx: MemberContext): Promise<{ items: Voc
 
 export async function saveTeamContacts(ctx: MemberContext, body: { items: VocTeamContact[] }): Promise<{ items: VocTeamContact[] }> {
   vocScope(ctx);
-  if (ctx.membership.role !== "admin") throw forbidden("只有管理员能改团队对接人。", "voc_contact_forbidden");
+  if (!ctx.can("voc.manage")) throw forbidden("只有管理员能改团队对接人。", "voc_contact_forbidden");
   const T = schema.vocTeamContact;
   await db().transaction(async (tx) => {
     for (const it of body.items) {

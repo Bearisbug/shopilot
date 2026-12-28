@@ -6,7 +6,6 @@ import { lastInputWasKeyboard } from "@/components/ui/input-modality";
 import { SelectTrigger } from "@/components/ui/select";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Ms, type MsName } from "./icons";
@@ -86,35 +85,6 @@ export function IconButton({
 /** 字链：链接色中粗，不加下划线，悬停出浅底。它跟着文字排，不占按钮高度，三档只换字号；左右各让出 8 给底色，文字位置不动 */
 export function TextLink({ size = "m", className, ...props }: { size?: ControlSize } & ButtonProps) {
   return <Button variant="link" className={cn("-mx-2 px-2! font-medium hover:no-underline", LINK_SIZE[size], className)} {...props} />;
-}
-
-/** 底栏入口：m 档的深色胶囊 */
-export function NavPill({ icon, className, children, ...props }: { icon: MsName } & ButtonProps) {
-  return (
-    <Button className={cn(TEXT_SIZE.m, "rounded-full bg-(--ui-dock-raised) font-semibold text-white shadow-none", className)} {...props}>
-      <Ms name={icon} />
-      {children}
-    </Button>
-  );
-}
-
-/** 底栏当前入口：m 档的主色胶囊，里面嵌一组 s 档的分组切换（未选 70% 白）；右边距 4，和上下留白相等 */
-export function NavSegments({ icon, label, items, value, onValueChange }: { icon: MsName; label: string; items: readonly string[]; value: string; onValueChange: (v: string) => void }) {
-  return (
-    <div className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-primary pr-1 pl-3.5 text-white">
-      <span aria-current="page" className="flex items-center gap-1.5 text-sm font-semibold [&_svg]:size-4.5">
-        <Ms name={icon} />
-        {label}
-      </span>
-      <ToggleGroup type="single" value={value} onValueChange={(v) => v && onValueChange(v)} spacing={0} aria-label={`${label}分组`}>
-        {items.map((g) => (
-          <ToggleGroupItem key={g} value={g} className={cn(TEXT_SIZE.s, "rounded-full! px-2.5! font-medium text-white/70 data-[state=on]:bg-transparent data-[state=on]:text-white")}>
-            {g}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </div>
-  );
 }
 
 /** 竖排页签条：宽 56、贴底排，页签间距 16；放在 orientation="vertical" 的 Tabs 里 */

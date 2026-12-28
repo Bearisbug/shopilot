@@ -21,7 +21,7 @@ import { shopeePushSubscribed } from "@/server/shops/shared";
 import { syncAfterSaleTicket } from "@/server/tickets/platform";
 import { syncAfterSale, syncOrders, type AfterSaleRow, type OrderRow } from "./mirror";
 import { onPlatform } from "./platform-errors";
-import { canSeeShop, scopedTickets, visibleOrders, visibleShops } from "./scope";
+import { VIEW_ONLY_REASON, canSeeShop, openableOrder, scopedTickets, visibleOrders, visibleShops } from "./scope";
 import { afterSaleOpen, PRE_SHIP } from "./status";
 
 const o = schema.order;
@@ -237,7 +237,7 @@ export async function listOrders(ctx: MemberContext, q: OrdersQuery): Promise<Or
 
 export async function loadOrder(ctx: MemberContext, id: string, ex: Executor = db()): Promise<{ order: OrderRow; shop: ShopRow }> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Problem("not-found");
-  const [row] = await ex.select({ o, s: schema.shop }).from(o).innerJoin(schema.shop, eq(schema.shop.id, o.shopId)).where(and(eq(o.id, id), visibleOrders(ctx))).limit(1);
+  const [row] = await ex.select({ o, s: schema.shop }).from(o).innerJoin(schema.shop, eq(schema.shop.id, o.shopId)).where(and(eq(o.id, id), openableOrder(ctx))).limit(1);
   if (!row) throw new Problem("not-found", { detail: "找不到这张订单，或它不在你负责的店铺里。" });
   return { order: row.o, shop: row.s };
 }
@@ -327,7 +327,7 @@ export async function orderDetail(ctx: MemberContext, id: string): Promise<Order
     tickets: tickets.map(ticketRef),
     invoices: invoices.map(invoiceSummary),
     conversation: conv ? { id: conv.id, handlingState: conv.handlingState, claimedByMe: conv.claimedBy === ctx.membership.id && conv.handlingState === "human" } : null,
-    cancel: cancelGuard(order, shop, openCancel, await isReadOnlyShop(shop)),
+    cancel: ctx.can("orders.use") ? cancelGuard(order, shop, openCancel, await isReadOnlyShop(shop)) : { allowed: false, reason: VIEW_ONLY_REASON },
   };
 }
 

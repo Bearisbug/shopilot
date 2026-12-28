@@ -4,6 +4,7 @@ import { buyerMatches, searchQuery } from "@/contracts/search";
 import type { MemberContext } from "@/server/auth/context";
 import { db, pool, schema, type Tx } from "@/server/db/client";
 import { buyerHits } from "./service";
+import { can, type Permission } from "@/lib/permissions";
 
 class Rollback extends Error {}
 
@@ -11,7 +12,7 @@ async function fixture(check: (tx: Tx, shop: typeof schema.shop.$inferSelect, ct
   try {
     await db().transaction(async (tx) => {
       const [shop] = await tx.select().from(schema.shop).limit(1);
-      const ctx = { merchant: { id: shop.merchantId }, membership: { id: crypto.randomUUID(), role: "lead", status: "active" }, shopIds: [shop.id] } as unknown as MemberContext;
+      const ctx = { merchant: { id: shop.merchantId }, membership: { id: crypto.randomUUID(), role: "lead", status: "active" }, shopIds: [shop.id], can: (p: Permission) => can("lead", false, p) } as unknown as MemberContext;
       await check(tx, shop, ctx);
       throw new Rollback();
     });
@@ -50,7 +51,7 @@ describe.skipIf(!process.env.DATABASE_URL)("买家搜索（API-SEARCH-001）", (
       const query = { q: older.externalOrderId.toUpperCase(), type: "buyer" as const };
       const result = await buyerHits(ctx, query, tx);
       expect(result).toMatchObject({ total: 1, withChat: 1, orderBuyers: [], items: [{ conversationId: chat.id, orderCount: 2, matchedOrder: { id: older.id } }] });
-      const employee = { ...ctx, membership: { ...ctx.membership, role: "agent" as const } };
+      const employee = { ...ctx, can: (p: Permission) => can("agent", false, p), membership: { ...ctx.membership, role: "agent" as const } };
       expect(await buyerHits(employee, query, tx)).toMatchObject({ total: 1, withChat: 0, items: [], orderBuyers: [{ orderId: older.id }] });
       expect(await buyerHits(employee, { ...query, q: chat.externalConversationId }, tx)).toMatchObject({ total: 0 });
       expect((await buyerHits({ ...ctx, shopIds: [] }, { ...query, shopId: shop.id }, tx)).total).toBe(0);

@@ -7,7 +7,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Control, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
-import type { Me } from "@/contracts/auth";
 import { QUICK_REPLY_IDLE_WEEKS, QUICK_REPLY_TEAM_SOFT_LIMIT } from "@/contracts/kb-policy";
 import {
   QUICK_REPLY_SCOPE_LABEL,
@@ -93,11 +92,12 @@ function useReplyDialog() {
   };
 }
 
-/** 本人能加哪些范围（RULE-KB-012）：员工只能自己用；组长自己用或全组；管理员三种都行 */
-type Role = Me["active"]["role"];
-function scopesFor(role: Role): QuickReplyScope[] {
-  // 「组」按组长的负责店铺划分，管理员没有负责店铺，不给选全组
-  return role === "admin" ? ["merchant", "personal"] : role === "lead" ? ["team", "personal"] : ["personal"];
+/** 本人能加哪些范围（RULE-KB-012）：都能加给自己；能看全部会话的人还能加给全组；管理员能加给全商户 */
+type Who = "admin" | "group" | "self";
+const whoOf = (permissions: readonly string[]): Who => (permissions.includes("reception.manage") ? "admin" : permissions.includes("wb.team") ? "group" : "self");
+function scopesFor(who: Who): QuickReplyScope[] {
+  // 「组」按加的人的负责店铺划分，管理员没有负责店铺，不给选全组
+  return who === "admin" ? ["merchant", "personal"] : who === "group" ? ["team", "personal"] : ["personal"];
 }
 const SCOPE_HINT: Record<QuickReplyScope, string> = {
   personal: "只有你自己在工作台里能选到。",
@@ -110,7 +110,7 @@ const SECTIONS: QuickReplyScope[] = ["merchant", "team", "personal"];
 export function QuickRepliesPanel() {
   const qc = useQueryClient();
   const me = useMe();
-  const role = me.data?.active.role ?? "agent";
+  const who = whoOf(me.data?.active.permissions ?? []);
   const list = useQuery({ queryKey: ["quick-replies"], queryFn: () => api.get<QuickReplyList>("/api/v1/quick-replies") });
   const dialog = useReplyDialog();
   const [deleting, setDeleting] = useState<QuickReply | null>(null);
@@ -151,7 +151,7 @@ export function QuickRepliesPanel() {
       ) : (
         <div className="flex flex-col gap-6">
           {SECTIONS.map((scope) => (
-            <ReplySection key={scope} scope={scope} role={role} rows={items.filter((r) => r.scope === scope)} onEdit={(r) => dialog.openFor(r.id)} onDelete={setDeleting} />
+            <ReplySection key={scope} scope={scope} who={who} rows={items.filter((r) => r.scope === scope)} onEdit={(r) => dialog.openFor(r.id)} onDelete={setDeleting} />
           ))}
         </div>
       )}
@@ -160,7 +160,7 @@ export function QuickRepliesPanel() {
         <DialogContent className={DIALOG_FRAME}>
           <DialogHeader className="gap-1 pt-4 pr-12 pb-3 pl-4">
             <DialogTitle>{shown.replyId ? "编辑快捷回复" : "手写一条快捷回复"}</DialogTitle>
-            <DialogDescription>{role === "agent" ? "只有你自己能用。" : ""}客服点选后内容插入输入框，可再修改后发送。</DialogDescription>
+            <DialogDescription>{who === "self" ? "只有你自己能用。" : ""}客服点选后内容插入输入框，可再修改后发送。</DialogDescription>
           </DialogHeader>
           {shown.replyId && !list.data ? (
             <div className="px-4 pb-4">
@@ -169,7 +169,7 @@ export function QuickRepliesPanel() {
           ) : shown.replyId && !editing?.canEdit ? (
             <p className="px-4 pb-4 text-sm">{editing ? "这条快捷回复不是你加的，不能修改。" : "这条快捷回复不存在或已删除。"}</p>
           ) : (
-            <ReplyForm key={shown.session} reply={editing} scopes={scopesFor(role)} close={dialog.close} />
+            <ReplyForm key={shown.session} reply={editing} scopes={scopesFor(who)} close={dialog.close} />
           )}
         </DialogContent>
       </Dialog>
@@ -193,9 +193,9 @@ const SECTION_EMPTY: Record<QuickReplyScope, string> = {
   personal: "在问答或经验卡的话术上加给自己，或者手写一条，只有你自己能用。",
 };
 
-function ReplySection({ scope, role, rows, onEdit, onDelete }: { scope: QuickReplyScope; role: Role; rows: QuickReply[]; onEdit: (r: QuickReply) => void; onDelete: (r: QuickReply) => void }) {
+function ReplySection({ scope, who, rows, onEdit, onDelete }: { scope: QuickReplyScope; who: Who; rows: QuickReply[]; onEdit: (r: QuickReply) => void; onDelete: (r: QuickReply) => void }) {
   const id = `qr-section-${scope}`;
-  const title = scope === "merchant" ? "全商户" : scope === "team" ? "全组" : role === "admin" ? "成员自己用的" : "我自己的";
+  const title = scope === "merchant" ? "全商户" : scope === "team" ? "全组" : who === "admin" ? "成员自己用的" : "我自己的";
   const over = scope === "team" && rows.length > QUICK_REPLY_TEAM_SOFT_LIMIT;
   const editable = rows.some((r) => r.canEdit);
   return (
@@ -204,7 +204,7 @@ function ReplySection({ scope, role, rows, onEdit, onDelete }: { scope: QuickRep
         <h3 id={id} className="text-sm font-semibold">
           {title} <span className="font-normal text-muted-foreground tabular-nums">{rows.length} 条</span>
         </h3>
-        {scope === "team" && role === "lead" && (
+        {scope === "team" && who === "group" && (
           <span className={cn("text-xs", over ? "text-(--console-text-warning)" : "text-muted-foreground")}>
             全组建议不超过 {QUICK_REPLY_TEAM_SOFT_LIMIT} 条{over && "，可以先取消近期没人用的"}
           </span>

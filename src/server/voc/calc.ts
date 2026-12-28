@@ -3,7 +3,7 @@ import { TZDate } from "@date-fns/tz";
 import { addWeeks, format, startOfWeek } from "date-fns";
 import { VOC_MIN_ORDERS, type VocCategoryRow, type VocCorrectionBody, type VocMarketRow, type VocProductRow, type VocShareView, type VocWeek } from "@/contracts/voc";
 import type { OrderItem } from "@/server/db/schema";
-import { normCode } from "@/server/products/dictionary";
+import { buildResolver, normCode, type BundleRow, type CatalogRow } from "@/server/products/resolve";
 
 const weekOf = (d: Date): VocWeek => ({ start: format(d, "yyyy-MM-dd"), label: format(d, "MM-dd") });
 
@@ -56,42 +56,53 @@ function afterLast(w: VocWeek): string {
 
 /**
  * 认产品用的对照，卖家 SKU 与物料编码都按 normCode 比（去首尾空白、不分大小写）：
- * bySku 本店人工关联的卖家 SKU → 产品；byCode 物料编码 → 产品；byListing 本店平台商品 → 产品。
- * byCode、byListing 的值为 null 表示对上不止一个产品，不猜
+ * bySku 本店人工关联的卖家 SKU → 产品；ofSku 套装与物料编码 → 产品（套装给其中的主产品，见 products/resolve.ts）；byListing 本店平台商品 → 产品。
+ * ofSku 认不出为 undefined，对上不止一个产品为空数组；byListing 对上不止一个产品为 null，都不猜。
+ * 给出来的都是产品本身，不是规格行；root 把规格行编号换成产品
  */
-export type SkuIndex = { byCode: Map<string, string | null>; byListing: Map<string, string | null>; bySku?: Map<string, string> };
+export type SkuIndex = { ofSku: (sku: string) => string[] | undefined; byListing: Map<string, string | null>; bySku?: Map<string, string>; root?: (id: string) => string };
 export const listingKey = (shopId: string, externalProductId: string) => `${shopId}:${externalProductId}`;
 const skuKey = (shopId: string, sellerSku: string) => `${shopId}:${normCode(sellerSku)}`;
 
-/** 由产品清单、各店人工关联、店铺商品目录（一个平台商品的每个规格一行）建对照；没对应产品的行不算 */
+/** 由产品清单、套装表、各店人工关联、店铺商品目录（一个平台商品的每个规格一行）建对照；没对应产品的行不算 */
 export function buildSkuIndex(src: {
-  products: Array<{ id: string; code: string }>;
+  products: CatalogRow[];
+  bundles?: BundleRow[];
   bindings: Array<{ shopId: string; sku: string; productId: string | null }>;
   listings: Array<{ shopId: string; ext: string; productId: string | null }>;
 }): SkuIndex {
-  const only = (m: Map<string, string | null>, key: string, productId: string) => m.set(key, m.has(key) && m.get(key) !== productId ? null : productId);
-  const idx = { byCode: new Map<string, string | null>(), byListing: new Map<string, string | null>(), bySku: new Map<string, string>() };
-  for (const p of src.products) only(idx.byCode, normCode(p.code), p.id);
-  for (const l of src.listings) if (l.productId) only(idx.byListing, listingKey(l.shopId, l.ext), l.productId);
-  for (const b of src.bindings) if (b.productId) idx.bySku.set(skuKey(b.shopId, b.sku), b.productId);
-  return idx;
+  const { root, products, ambiguous } = buildResolver(src.products, src.bundles);
+  const byListing = new Map<string, string | null>();
+  for (const l of src.listings) {
+    if (!l.productId) continue;
+    const key = listingKey(l.shopId, l.ext);
+    const id = root(l.productId);
+    byListing.set(key, byListing.has(key) && byListing.get(key) !== id ? null : id);
+  }
+  const bySku = new Map(src.bindings.flatMap((b) => (b.productId ? [[skuKey(b.shopId, b.sku), root(b.productId)] as const] : [])));
+  const ofSku = (sku: string) => {
+    const hit = products(sku);
+    return hit.length || ambiguous(sku) ? hit : undefined;
+  };
+  return { ofSku, byListing, bySku, root };
 }
 
-/** 一件订单商品的产品：先看本店人工关联的卖家 SKU，再看物料编码，最后看本店平台商品；物料编码对上不止一个产品时不猜，也不再看平台商品 */
-function productOfItem(it: OrderItem, shopId: string, idx: SkuIndex): string | null {
+/** 一件订单商品的产品：先看本店人工关联的卖家 SKU，再看套装与物料编码，最后看本店平台商品；物料编码对上不止一个产品时不猜，也不再看平台商品 */
+function productsOfItem(it: OrderItem, shopId: string, idx: SkuIndex): string[] {
   const sku = it.sellerSku?.trim();
-  const hit = sku ? (idx.bySku?.get(skuKey(shopId, sku)) ?? idx.byCode.get(normCode(sku))) : undefined;
-  if (hit !== undefined) return hit;
-  return (it.productId && idx.byListing.get(listingKey(shopId, it.productId))) || null;
+  if (sku) {
+    const manual = idx.bySku?.get(skuKey(shopId, sku));
+    const hit = manual ? [manual] : idx.ofSku(sku);
+    if (hit) return hit;
+  }
+  const listed = it.productId && idx.byListing.get(listingKey(shopId, it.productId));
+  return listed ? [listed] : [];
 }
 
-/** 订单里能对上产品清单的产品，按商品出现的先后 */
+/** 订单里能对上产品清单的产品，按商品出现的先后；套装算其中的主产品，一单里同一个产品只列一次 */
 export function productsOfItems(items: OrderItem[], shopId: string, idx: SkuIndex): string[] {
   const out: string[] = [];
-  for (const it of items) {
-    const hit = productOfItem(it, shopId, idx);
-    if (hit && !out.includes(hit)) out.push(hit);
-  }
+  for (const it of items) for (const hit of productsOfItem(it, shopId, idx)) if (!out.includes(hit)) out.push(hit);
   return out;
 }
 
@@ -122,10 +133,10 @@ export const perThousand = (segments: number, orders: number) => (orders >= VOC_
  * 分享网页的内容：逐项照抄数字与名称，别的字段一概不带（不含会话文字、买家、店铺、订单号、链接，也不带分享人、专题填的标题）。
  * 标题按类型固定生成；名称查不到的类别、产品不出现在分享里
  */
-export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪", spike: "买家之声突增专题", monthly: "买家之声月报", brief: "买家之声周简报" } as const;
+export const SHARE_TITLE = { summary: "买家之声汇总", topic: "买家之声跟踪", spike: "买家之声突增专题", monthly: "买家之声月报", brief: "买家之声周简报", page: "买家之声" } as const;
 
 /** 汇总、专题、突增专题在基础数字之外可带的内容；调用方已换成名称、原话已遮蔽 */
-type ShareExtras = Pick<VocShareView, "spikes" | "topRates" | "quotes" | "rates" | "moves" | "scenes" | "concerns" | "features" | "wants" | "rivals" | "report" | "to" | "brief">;
+type ShareExtras = Pick<VocShareView, "spikes" | "topRates" | "quotes" | "rates" | "moves" | "scenes" | "concerns" | "features" | "wants" | "rivals" | "report" | "to" | "brief" | "page">;
 
 export function toShareView(
   input: {
@@ -188,5 +199,6 @@ export function toShareView(
     }),
     ...(input.to && { to: [...input.to] }),
     ...(input.brief && { brief: input.brief }),
+    ...(input.page && { page: { ...input.page, quotes: input.page.quotes.map(quote) } }),
   };
 }

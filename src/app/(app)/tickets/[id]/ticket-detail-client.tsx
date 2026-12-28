@@ -91,11 +91,12 @@ function useListHref(): string {
   );
 }
 
-const NOT_FOUND_TEXT = {
-  agent: "它可能不存在，或不在你的可见范围内（员工只能看指派给自己的工单）。",
-  lead: "它可能不存在，或这张工单不在你负责的店铺里。",
-  admin: "它可能不存在或已被删除。",
-} as const;
+const notFoundText = (me: Me) =>
+  me.active.shopIds === null
+    ? "它可能不存在或已被删除。"
+    : me.active.permissions.includes("tickets.manage")
+      ? "它可能不存在，或这张工单不在你负责的店铺里。"
+      : "它可能不存在，或不在你的可见范围内（你只能看指派给自己的工单）。";
 
 const isNotFound = (e: unknown) => e instanceof ApiError && e.type === "not-found";
 
@@ -126,7 +127,7 @@ export function TicketDetailClient({ me, id }: { me: Me; id: string }) {
         <EmptyState
           icon={LockIcon}
           title="找不到这张工单"
-          description={NOT_FOUND_TEXT[me.active.role]}
+          description={notFoundText(me)}
           action={
             <Button asChild variant="outline">
               <Link href={listHref}>返回工单列表</Link>
@@ -446,7 +447,7 @@ function DuePanel({ d, tz, now }: { d: TicketDetail; tz: string; now: number }) 
     t.dueSource === "platform"
       ? [as?.dueField ? `取自平台字段 ${as.dueField}` : "取自平台截止字段", remindText(t)].filter(Boolean).join("；")
       : t.dueSource === "merchant"
-        ? ["按接待设置里该类型的商户时限，组长与管理员可改单张", remindText(t)].filter(Boolean).join("；")
+        ? ["按接待设置里该类型的商户时限，能管全部工单的人可改单张", remindText(t)].filter(Boolean).join("；")
         : t.status === "waiting"
           ? "等待中不计时"
           : "这张工单没有时限";

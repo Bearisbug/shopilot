@@ -97,12 +97,12 @@ describe.skipIf(!process.env.DATABASE_URL)("悬浮助手（需要数据库）", 
     expect(dash.specs.map((t) => t.name)).toEqual(["search", "read_conversation", "find_orders", "search_knowledge", "ask_voc", "read_data"]);
     expect(JSON.stringify(dash.specs)).toBe(JSON.stringify(team.specs));
     const last = dash.messages.at(-1)!.content as string;
-    expect(last).toContain("；这页的数据项：dashboard、dashboard_platform、dashboard_trend、dashboard_people、dashboard_issues");
+    expect(last).toContain("；这页的数据项：dashboard、dashboard_platform、dashboard_trend、dashboard_shops、dashboard_people、dashboard_issues、today");
     expect(last).toContain("（这次没有带上页面文字）");
     expect(team.messages.at(-1)!.content as string).toContain("；这页的数据项：members");
-    // 员工在看板页：没有这页的数据项，工具说明里也不列看板
+    // 员工在数据看板页：只有本人的看板，工具说明里不列「数据」页签的各项
     const agent = await at(s.agent, "/dashboard", "看板");
-    expect(agent.messages.at(-1)!.content as string).not.toContain("这页的数据项");
+    expect(agent.messages.at(-1)!.content as string).toContain("；这页的数据项：today");
     expect(agent.specs.find((t) => t.name === "read_data")!.description).not.toContain("- dashboard：");
   });
 

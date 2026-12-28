@@ -1,106 +1,161 @@
 "use client";
 
-// PAGE-DASHBOARD（/dashboard）：会话段去向、草稿处置、平台口径、转人工原因、AI 草稿与人工回复、按人统计、工单（REQ-DASH-001、API-DASH-001）。
+// PAGE-DASHBOARD（/dashboard）数据看板：「看板」只看今天与本月（REQ-DASH-004）；「数据」按时间和店铺回看，一页排完（REQ-DASH-001、REQ-DASH-005）。
+// 页签、时间、店铺都写进地址。平台自己给的指标只放在「看板 › 店铺表现」。
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { DownloadIcon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Me } from "@/contracts/auth";
 import { DASH_PRESETS, DEFAULT_PRESET, rangeSearch, type DashboardResponse, type DashPreset, type DashRangeSpec } from "@/contracts/dashboard";
+import { Facts } from "@/components/common/facts";
+import { KbTabList } from "@/components/knowledge/kb-tab-list";
 import { ErrorState, PageHeader, PageScroll, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DashRangePicker } from "./range-picker";
-import { Facts } from "@/components/common/facts";
-import { SectionHeading } from "./board-parts";
-import { DRAFTS_COLS, DraftsPanel, KpiSummary, KpiSummarySkeleton, PeoplePanel, PlatformPanel, ShopeeKpiPanel, TicketStats, TicketTypesPanel, TrendPanel } from "./dashboard-panels";
+import { TargetsButton, TodayBoard, TodayFacts } from "../today/today-client";
 import { AiQualityPanel } from "./ai-quality-panel";
+import { SectionHeading } from "./board-parts";
+import { DRAFTS_COLS, DraftsPanel, KpiSummary, KpiSummarySkeleton, TicketStats, TicketTypesPanel, TrendPanel } from "./dashboard-panels";
 import { DraftReviewPanel } from "./draft-review-panel";
 import { IssuesPanel } from "./issues-panel";
+import { PeoplePanel } from "./people-panel";
+import { DashRangePicker } from "./range-picker";
+import { ShopsPanel } from "./shops-panel";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const PERIOD_LABEL = { "7d": "近 7 天", "30d": "近 30 天", this_month: "本月", last_month: "上月" } as const;
+const TABS = [
+  { value: "board", label: "看板" },
+  { value: "data", label: "数据" },
+] as const;
+type Tab = (typeof TABS)[number]["value"];
 
 /**
- * 范围写进 URL（INT-020）：预设写 ?range=，自定义写 ?from=&to=；非法值回默认「本月」。
- * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，选完立刻按新范围取数。
+ * 页签、时间、店铺写进 URL（INT-020）：时间预设写 ?range=，自定义写 ?from=&to=，非法值回默认「本月」；只带时间或店铺、没带 tab 的旧链接打开「数据」。
+ * 用原生 history 改地址：useSearchParams 当场跟着变，不向服务端要页面，选完立刻取数。
  */
-function useRange(): [DashRangeSpec, (v: DashRangeSpec) => void] {
+function useView(canData: boolean, shopIds: string[]) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const raw = params.get("range");
   const from = params.get("from");
   const to = params.get("to");
-  const value: DashRangeSpec =
+  const raw = params.get("range");
+  const range: DashRangeSpec =
     from && to && DAY.test(from) && DAY.test(to) && from <= to ? { from, to } : { preset: (DASH_PRESETS as readonly string[]).includes(raw ?? "") ? (raw as DashPreset) : DEFAULT_PRESET };
-  const set = (v: DashRangeSpec) => {
+  const shopParam = params.get("shopId");
+  const shopId = shopParam && shopIds.includes(shopParam) ? shopParam : null;
+  const wantsData = params.get("tab") === "data" || (!params.has("tab") && ["range", "from", "shopId"].some((k) => params.has(k)));
+  const tab: Tab = canData && wantsData ? "data" : "board";
+  const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
-    for (const k of ["range", "from", "to"]) next.delete(k);
-    for (const [k, val] of new URLSearchParams(rangeSearch(v))) next.set(k, val);
-    const qs = next.toString();
-    window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    window.history.replaceState(null, "", `${pathname}?${next.toString()}`);
   };
-  return [value, set];
+  return {
+    tab,
+    range,
+    shopId,
+    setTab: (v: string) => set({ tab: v }),
+    setRange: (v: DashRangeSpec) => set({ tab: "data", range: null, from: null, to: null, ...Object.fromEntries(new URLSearchParams(rangeSearch(v))) }),
+    setShop: (v: string | null) => set({ tab: "data", shopId: v }),
+  };
 }
 
 export function DashboardClient({ me }: { me: Me }) {
-  const [range, setRange] = useRange();
-  const qs = rangeSearch(range);
-  const data = useQuery({ queryKey: ["dashboard", qs], queryFn: () => api.get<DashboardResponse>(`/api/v1/dashboard${qs ? `?${qs}` : ""}`), placeholderData: keepPreviousData });
+  const can = (p: string) => me.active.permissions.includes(p);
+  const canData = can("dashboard.view");
+  const { shops, timezone: tz } = me.active;
+  const { tab, range, shopId, setTab, setRange, setShop } = useView(canData, shops.map((s) => s.id));
+  const onData = tab === "data";
+  const qs = [rangeSearch(range), shopId && `shopId=${shopId}`].filter(Boolean).join("&");
+  const data = useQuery({ queryKey: ["dashboard", qs], queryFn: () => api.get<DashboardResponse>(`/api/v1/dashboard${qs ? `?${qs}` : ""}`), placeholderData: keepPreviousData, enabled: onData });
   const d = data.data;
-  const tz = me.active.timezone;
-  const scope = me.active.shopIds === null ? "全部" : "负责的";
-  const facts = d ? (
+  const mine = me.active.shopIds !== null;
+  const facts = !onData ? (
+    <TodayFacts me={me} />
+  ) : d ? (
     <Facts
-      items={[`${inTz(d.period.start, tz, "MM-dd")} 至 ${inTz(new Date(new Date(d.period.end).getTime() - 1), tz, "MM-dd")}`, `${scope} ${d.shopCount} 家店`, "平台口径与 Shopilot 口径分开显示"]}
+      items={[
+        `${inTz(d.period.start, tz, "MM-dd")} 至 ${inTz(new Date(new Date(d.period.end).getTime() - 1), tz, "MM-dd")}`,
+        shopId ? shops.find((s) => s.id === shopId)!.name : `${mine ? "负责的" : "全部"} ${d.shopCount} 家店`,
+      ]}
     />
   ) : (
     " "
   );
+  const panel = "mt-0 flex flex-col gap-4 focus-visible:outline-none";
 
   return (
     <PageScroll>
-      <PageHeader title="数据" facts={facts}>
-        <Button asChild variant="outline">
-          <a href={`/api/v1/dashboard?${qs ? `${qs}&` : ""}format=csv`} download>
-            <DownloadIcon />
-            导出报表
-          </a>
-        </Button>
-        <DashRangePicker value={range} onChange={setRange} tz={tz} resolved={d?.range} />
+      <PageHeader title="数据看板" facts={facts}>
+        {onData ? (
+          <>
+            <Button asChild variant="outline">
+              <a href={`/api/v1/dashboard?${qs ? `${qs}&` : ""}format=csv`} download>
+                <DownloadIcon />
+                导出报表
+              </a>
+            </Button>
+            {shops.length > 1 && (
+              <Select value={shopId ?? "all"} onValueChange={(v) => setShop(v === "all" ? null : v)}>
+                <SelectTrigger aria-label="店铺" className="max-w-64 min-w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">{mine ? "负责的全部店铺" : "全部店铺"}</SelectItem>
+                  {shops.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <DashRangePicker value={range} onChange={setRange} tz={tz} resolved={d?.range} />
+          </>
+        ) : (
+          <TargetsButton me={me} />
+        )}
       </PageHeader>
-      {data.isError && !d ? (
-        <Panel>
-          <ErrorState error={data.error} onRetry={() => data.refetch()} />
-        </Panel>
-      ) : !d ? (
-        <DashboardSkeleton />
-      ) : (
-        // 只在换了范围、还显示着上一个范围的数时变淡；同一范围的后台刷新不动画面
-        <div className={cn("flex flex-col gap-4", data.isPlaceholderData && "opacity-70")} aria-busy={data.isFetching}>
-          <KpiSummary d={d} />
-          <TrendPanel d={d} canConnect={me.active.permissions.includes("shops.manage")} />
-          <DraftsPanel d={d} />
-          {d.range.preset !== d.platformPeriod && (
-            <p className="px-1 text-xs leading-5 text-pretty text-muted-foreground">平台只提供近 7 天、近 30 天、本月、上月四个窗口，当前范围下平台口径按{PERIOD_LABEL[d.platformPeriod]}显示。</p>
+      <Tabs value={tab} onValueChange={setTab} className="gap-4">
+        {canData && <KbTabList tabs={TABS} value={tab} label="看板与数据" />}
+        <TabsContent value="board" className={panel}>
+          <TodayBoard me={me} />
+        </TabsContent>
+        <TabsContent value="data" className={panel}>
+          {data.isError && !d ? (
+            <Panel>
+              <ErrorState error={data.error} onRetry={() => data.refetch()} />
+            </Panel>
+          ) : !d ? (
+            <DashboardSkeleton />
+          ) : (
+            // 只在换了时间或店铺、还显示着上一份数时变淡；同一条件的后台刷新不动画面
+            <div className={cn("flex flex-col gap-4", data.isPlaceholderData && "opacity-70")} aria-busy={data.isFetching}>
+              <KpiSummary d={d} />
+              {!shopId && shops.length > 1 && <ShopsPanel qs={qs} onPick={setShop} />}
+              <TrendPanel d={d} canConnect={can("shops.manage")} />
+              <IssuesPanel d={d} tz={tz} rangeQs={qs} canManage={can("reception.manage")} />
+              <div className="grid grid-cols-1 items-start gap-4 has-[>:nth-child(2)]:xl:grid-cols-2">
+                <DraftsPanel d={d} />
+                {can("knowledge.manage") && !shopId && <AiQualityPanel tz={tz} />}
+              </div>
+              <DraftReviewPanel d={d} tz={tz} rangeQs={qs} />
+              <PeoplePanel qs={qs} all={!mine} canSeeTeam={can("team.manage")} />
+              <SectionHeading title="工单" hint="时限来源分平台截止与商户时限，超时是标记、不是状态。" />
+              <TicketStats d={d} />
+              <TicketTypesPanel d={d} />
+            </div>
           )}
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-            <PlatformPanel d={d} platform="shopee" tz={tz} />
-            <PlatformPanel d={d} platform="tiktok" tz={tz} />
-          </div>
-          <ShopeeKpiPanel d={d} />
-          <SectionHeading title="处理质量" hint="只统计经 Shopilot 处理的会话段；回补的历史会话与达人会话不计。" />
-          <IssuesPanel d={d} tz={tz} rangeQs={qs} canManage={me.active.permissions.includes("reception.manage")} />
-          <DraftReviewPanel d={d} tz={tz} rangeQs={qs} />
-          {me.active.permissions.includes("knowledge.manage") && <AiQualityPanel tz={tz} />}
-          <PeoplePanel d={d} canSeeTeam={me.active.permissions.includes("team.manage")} />
-          <SectionHeading title="工单" hint="时限来源分平台截止与商户时限，超时是标记、不是状态。" />
-          <TicketStats d={d} />
-          <TicketTypesPanel d={d} />
-        </div>
-      )}
+        </TabsContent>
+      </Tabs>
     </PageScroll>
   );
 }

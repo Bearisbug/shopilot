@@ -32,6 +32,7 @@ describe.skipIf(!process.env.DATABASE_URL)("数据目录（需要数据库）", 
     invoice_preview: { orderId: NO_SUCH },
     quality_judgements: { week: "2026-12-14" },
     voc_issue_detail: { key: `cat:${NO_SUCH}` },
+    voc_diagnosis: { key: `cat:${NO_SUCH}` },
     voc_impact: { key: `cat:${NO_SUCH}` },
     voc_subcategories: { categoryId: NO_SUCH },
     voc_annotations: { from: "2026-11-01", to: "2026-12-21" },
@@ -119,9 +120,9 @@ describe.skipIf(!process.env.DATABASE_URL)("数据目录（需要数据库）", 
     expect(admin).toMatch(/- dashboard_platform：.*参数同 dashboard/);
   });
 
-  it("当前页面对应的数据项：看板页是看板的几块，员工在看板页没有", () => {
-    expect(itemsForPage(s.admin, "/dashboard").map((i) => i.key)).toEqual(["dashboard", "dashboard_platform", "dashboard_trend", "dashboard_people", "dashboard_issues"]);
-    expect(itemsForPage(s.agent, "/dashboard")).toEqual([]);
+  it("当前页面对应的数据项：数据看板页是数据的几块加看板，员工只有看板", () => {
+    expect(itemsForPage(s.admin, "/dashboard").map((i) => i.key)).toEqual(["dashboard", "dashboard_platform", "dashboard_trend", "dashboard_shops", "dashboard_people", "dashboard_issues", "today"]);
+    expect(itemsForPage(s.agent, "/dashboard").map((i) => i.key)).toEqual(["today"]);
     expect(itemsForPage(s.admin, "/orders/invoices").map((i) => i.key)).toEqual(["invoices"]);
   });
 
@@ -131,7 +132,7 @@ describe.skipIf(!process.env.DATABASE_URL)("数据目录（需要数据库）", 
     const ok = await runTool(tool(s.admin), JSON.stringify({ item: "dashboard_platform", params: { range: "7d" } }));
     expect(ok.ok).toBe(true);
     expect(ok.text).toContain("平台口径");
-    expect(ok.links.map((l) => l.href)).toContain("/dashboard?range=7d");
+    expect(ok.links.map((l) => l.href)).toContain("/dashboard");
     const denied = await runTool(tool(s.agent), JSON.stringify({ item: "shops" }));
     expect(denied).toMatchObject({ ok: false, note: "没有权限" });
     expect(denied.text).toContain("看不到");

@@ -13,6 +13,7 @@ describe.skipIf(!process.env.DATABASE_URL)("看板口径：AI 接待段、人工
   const { encrypt } = await import("@/server/core/crypto");
   const { provisionMerchant } = await import("@/server/merchants/provision");
   const { dashboard } = await import("./service");
+  const { dashboardPeople } = await import("./breakdown");
   const { listMembers } = await import("@/server/team/service");
 
   const TZ = "Asia/Kuala_Lumpur";
@@ -120,7 +121,7 @@ describe.skipIf(!process.env.DATABASE_URL)("看板口径：AI 接待段、人工
     // 两张在 5 天前解决的工单：一张有截止时间且按时，一张没有截止时间
     const ticket = (n: number, dueAt: Date | null) => ({ merchantId, number: `T-${n}`, type: "internal" as const, origin: "manual" as const, dedupeKey: `k-${randomUUID()}`, shopId: shop.id, platform: "shopee" as const, status: "resolved" as const, dueAt, dueSource: dueAt ? ("merchant" as const) : null, resolvedAt: at(12, 0), assigneeId: me });
     await db().insert(schema.ticket).values([ticket(1, at(13, 0)), ticket(2, null)]);
-    ctx = { merchant: { ...merchant }, membership: { id: me, role: "admin", status: "active" }, shopIds: null } as unknown as MemberContext;
+    ctx = { merchant: { ...merchant }, membership: { id: me, role: "admin", status: "active" }, shopIds: null, can: () => true } as unknown as MemberContext;
   });
 
   afterAll(async () => {
@@ -142,12 +143,13 @@ describe.skipIf(!process.env.DATABASE_URL)("看板口径：AI 接待段、人工
     // 12 小时回复率：分母 8（1 小时前开段、没人回的不算），15 小时、13 小时才回的 2 段不算
     expect(d.kpis.replied12h).toMatchObject({ num: 6, den: 8 });
     // 按人只算本人回复：首响 600、2400、1200、300、1800 → 平均 1260；12 小时内本人回复 4 / 本人认领 6
-    expect(d.people).toEqual([expect.objectContaining({ membershipId: me, segments: 6, firstReplyAvgSec: 1260, replied12h: expect.objectContaining({ num: 4, den: 6 }) })]);
+    const { people } = await dashboardPeople(ctx, { preset: "7d" });
+    expect(people).toEqual([expect.objectContaining({ membershipId: me, segments: 6, firstReplyAvgSec: 1260, replied12h: expect.objectContaining({ num: 4, den: 6 }) })]);
     expect(d.trend.find((t) => t.date === D5)).toEqual({ date: D5, segments: 8, aiResolved: 1, handedOff: 2, shopilot: 4, platform: 1, pending: 0 });
     expect(d.drafts).toMatchObject({ generated: 0, shadow: 2 });
     expect(d.tickets).toMatchObject({ resolved: 2, noDue: 1, onTimeRate: { num: 1, den: 1, rate: null } });
     expect(d.tickets.byType).toEqual([expect.objectContaining({ type: "internal", onTime: 1, noDue: 1 })]);
-    expect(d.people[0].ticketsOnTimeRate).toMatchObject({ num: 1, den: 1 });
+    expect(people[0].ticketsOnTimeRate).toMatchObject({ num: 1, den: 1 });
   });
 
   it("自定义起止日只统计那几天", async () => {

@@ -73,6 +73,7 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
 
   return (
     <Block
+      data-tour={extracted > 0 ? undefined : "dash-issues"}
       level={3}
       title="问题与转人工原因"
       description={description}
@@ -130,7 +131,7 @@ export function IssuesPanel({ d, tz, rangeQs, canManage }: { d: DashboardRespons
 function CategoryTable({ stats, nameOf, onOpen }: { stats: DashboardResponse["issues"]["views"][IssueView]; nameOf: (id: string) => string; onOpen: (id: string) => void }) {
   const total = stats.byCategory.reduce((s, r) => s + r.count, 0);
   return (
-    <div className="min-w-0 lg:pr-6">
+    <div data-tour="dash-issues" className="min-w-0 lg:pr-6">
       <h4 className="sr-only">按类别</h4>
       <div className="-mx-2">
         <Table>

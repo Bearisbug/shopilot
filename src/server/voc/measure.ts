@@ -84,3 +84,21 @@ export function countMeasure(now: number, prev: number | null, minCount: number)
     note: low ? `不到 ${minCount} 段` : prev === null ? "没有上一段可比" : "比上一段",
   };
 }
+
+/** 按比例的数（场景问完下单、一次解决）：value、base 是 0–100 的百分数，n 是分母；分母不到 min 标样本少 */
+export function pctMeasure(now: { n: number; hit: number }, prev: { n: number; hit: number } | null, min: number): VocMeasure {
+  const p = (x: { n: number; hit: number } | null) => (x && x.n > 0 ? round1((x.hit / x.n) * 100) : null);
+  const value = p(now);
+  const base = prev && prev.n >= min ? p(prev) : null;
+  return {
+    basis: "pct",
+    value,
+    base,
+    ratio: value !== null && base ? round1(value / base) : null,
+    count: now.n,
+    n: now.n,
+    interval: null,
+    reliability: now.n < min ? "low" : base === null ? "none" : "ok",
+    note: now.n < min ? `不到 ${min} 段` : base === null ? "没有上一段可比" : "比上一段",
+  };
+}

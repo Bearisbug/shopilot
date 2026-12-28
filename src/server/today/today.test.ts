@@ -29,7 +29,7 @@ describe("考核目标线提交校验（API-DASH-009）", () => {
 });
 
 describe("今日看板与考核目标线的权限", () => {
-  it("今日看板三种角色都能看；考核目标线只给组长与管理员，GET、PUT 都要求 assessment.manage", async () => {
+  it("今日看板三种角色都能看；考核目标线给组长与管理员，GET、PUT 都要求 assessment.manage", async () => {
     for (const role of ["admin", "lead", "agent"] as const) expect(can(role, false, "today.view")).toBe(true);
     expect([can("admin", false, "assessment.manage"), can("lead", false, "assessment.manage"), can("agent", false, "assessment.manage")]).toEqual([true, true, false]);
     const api = path.resolve(import.meta.dirname, "../../app/api/v1");
@@ -367,6 +367,67 @@ describe.skipIf(!process.env.DATABASE_URL)("今日看板与考核目标线（需
       await db().delete(schema.afterSale).where(eq(schema.afterSale.merchantId, merchantId));
       await db().delete(schema.order).where(eq(schema.order.merchantId, merchantId));
       await db().delete(schema.conversation).where(eq(schema.conversation.id, conv.id));
+    }
+  });
+
+  it("按店铺对比与按人统计：范围跟着调用者和所选店铺走；看不到的店 404；没接过会话但手上有未结工单的人也列出", async () => {
+    const { dashboardPeople, dashboardShops } = await import("@/server/dashboard/breakdown");
+    const { dashboard, narrowToShop } = await import("@/server/dashboard/service");
+    const all = await dashboardShops(admin, { preset: "today" });
+    expect(all.shops.map((s) => [s.name, s.segments, s.aiResolved.num])).toEqual([["Today Shopee MY", 4, 1], ["Today TikTok MY", 3, 3]]);
+    expect((await dashboardShops(lead, { preset: "today" })).shops.map((s) => s.name)).toEqual(["Today Shopee MY"]);
+    const shopB = all.shops[1].shopId;
+    expect((await dashboard(narrowToShop(admin, shopB), { preset: "today" })).kpis.segments).toBe(3);
+    expect(() => narrowToShop(lead, shopB)).toThrow(Problem);
+
+    const due = (h: number) => new Date(Date.now() + h * 60 * MIN);
+    const ticket = (assigneeId: string, status: "in_progress" | "resolved", dueAt: Date | null) => ({ merchantId, number: `T-${randomUUID().slice(0, 8)}`, type: "internal" as const, origin: "manual" as const, dedupeKey: `k-${randomUUID()}`, shopId: shopA, platform: "shopee" as const, status, dueAt, resolvedAt: status === "resolved" ? new Date(Date.now() - 90 * 86_400_000) : null, assigneeId });
+    await db().insert(schema.ticket).values([ticket(lead.membership.id, "in_progress", due(-1)), ticket(lead.membership.id, "in_progress", due(5)), ticket(lead.membership.id, "in_progress", null), ticket(agent.membership.id, "resolved", null)]);
+    try {
+      const { people } = await dashboardPeople(admin, { preset: "today" });
+      const of = (id: string) => people.find((p) => p.membershipId === id);
+      expect(of(agent.membership.id)).toMatchObject({ role: "agent", segments: 2, openTickets: 0, overdueTickets: 0 });
+      expect(of(lead.membership.id)).toMatchObject({ role: "lead", segments: 0, openTickets: 3, overdueTickets: 1 });
+      expect(of(lead.membership.id)!.assessment!.map((p) => p.metric)).toEqual(["ai_resolution_rate"]);
+      expect(people.map((p) => p.segments)).toEqual(people.map((p) => p.segments).sort((x, y) => y - x));
+      // 只看另一家店：这几个人都没在那边接过会话，也没有工单
+      expect((await dashboardPeople(admin, { preset: "today" }, shopB)).people).toEqual([]);
+      await expect(dashboardPeople(lead, { preset: "today" }, shopB)).rejects.toThrow(Problem);
+    } finally {
+      await db().delete(schema.ticket).where(eq(schema.ticket.merchantId, merchantId));
+    }
+  });
+
+  it("转化率：分母是本人人工回复过的买家（同店同一买家只算一个），分子是回复后 7 天内下单付款、且最后回复的是本人的", async () => {
+    const { buyerConversion } = await import("./sales");
+    const HOUR = 60 * MIN;
+    const now = Date.now();
+    const me = agent.membership.id;
+    const mate = lead.membership.id;
+    const convs: string[] = [];
+    /** replies：谁、几小时前回；orders：几小时前下单、是否付款 */
+    const buyer = async (replies: [string, number][], orders: [number, boolean][]) => {
+      const key = `cv-${randomUUID()}`;
+      const [conv] = await db().insert(schema.conversation).values({ merchantId, shopId: shopA, platform: "shopee", externalConversationId: key, buyerExternalId: key, buyerName: "CV", handlingState: "closed" }).returning();
+      convs.push(conv.id);
+      await db().insert(schema.message).values(replies.map(([sentBy, ago]) => ({ merchantId, conversationId: conv.id, externalMessageId: `m-${randomUUID()}`, direction: "out" as const, senderRole: "agent" as const, sentBy, sendStatus: "sent" as const, type: "text" as const, text: "hi", sentAt: new Date(now - ago * HOUR) })));
+      if (orders.length)
+        await db().insert(schema.order).values(orders.map(([ago, paid]) => ({ merchantId, shopId: shopA, platform: "shopee" as const, externalOrderId: `o-${randomUUID()}`, buyerExternalId: key, platformStatus: "X", statusGroup: paid ? ("completed" as const) : ("unpaid" as const), totalAmount: "10", currency: "CNY", platformCreatedAt: new Date(now - ago * HOUR) })));
+    };
+    await buyer([[me, 400], [me, 399]], [[390, true], [380, true]]); // 回两次、下两单，都只算一位
+    await buyer([[me, 400]], [[390, false]]); // 没付款
+    await buyer([[me, 400]], [[200, true]]); // 超过 7 天
+    await buyer([[me, 400], [mate, 395]], [[390, true]]); // 同事最后回复，算同事
+    await buyer([[me, 400]], [[300, true]]); // 范围结束后才下单，仍在 7 天内
+    try {
+      const of = await buyerConversion(lead, { start: new Date(now - 410 * HOUR), end: new Date(now - 350 * HOUR) });
+      expect(of(me)).toMatchObject({ num: 2, den: 5 });
+      expect(of(mate)).toMatchObject({ num: 1, den: 1 });
+      const none = await buyerConversion({ ...lead, shopIds: [] }, { start: new Date(now - 410 * HOUR), end: new Date(now) });
+      expect(none(me)).toMatchObject({ num: 0, den: 0 });
+    } finally {
+      await db().delete(schema.order).where(eq(schema.order.merchantId, merchantId));
+      await db().delete(schema.conversation).where(inArray(schema.conversation.id, convs));
     }
   });
 

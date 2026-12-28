@@ -2,6 +2,23 @@
 # 单实例：一个上游。health_body 校验响应体含本项目标识，端口填错打到别的服务时 Caddy 返回 503 而不是串门。
 shopilot.live {
 	encode zstd gzip
+	# 设计师测试站：优先走开发模式实例（deploy/ui-live），它不健康时回落到生产版
+	@ui path /ui-test /design-system /design-system/packages
+	handle @ui {
+		reverse_proxy 127.0.0.1:3003 127.0.0.1:3001 {
+			lb_policy first
+			lb_try_duration 2s
+			health_uri /ui-test
+			health_interval 5s
+			health_timeout 10s
+			fail_duration 10s
+		}
+	}
+	# 开发实例只放行静态资源和热更新，其余路径不对外
+	@uiAssets path /ui-live/_next/static/* /ui-live/_next/hmr
+	handle @uiAssets {
+		reverse_proxy 127.0.0.1:3003
+	}
 	reverse_proxy 127.0.0.1:3001 {
 		health_uri /api/health
 		health_interval 5s

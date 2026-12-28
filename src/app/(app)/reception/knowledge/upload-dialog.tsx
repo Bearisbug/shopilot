@@ -11,6 +11,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApiError, api, errorText, newKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useKbScope } from "./check/shared";
 import { ACCEPT, categoriesKey, docsKey, fileSize, MarketsPicker, UPLOAD_FORMATS, UPLOAD_LIMITS, useCategories } from "./knowledge-ui";
 
 type ItemState = "waiting" | "uploading" | "done" | "rejected";
@@ -88,7 +89,10 @@ function UploadForm({
   const builtin = categories.data?.items.find((c) => c.builtin)?.id;
   const [items, setItems] = useState<Item[]>(() => toItems(initialFiles));
   const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
-  const [markets, setMarkets] = useState<KnowledgeMarket[]>(["ALL"]);
+  const scope = useKbScope().data;
+  // 只能管本国内容的人，默认只给自己的国家用
+  const own = scope?.level === "local" && scope.markets?.length ? scope.markets : null;
+  const [markets, setMarkets] = useState<KnowledgeMarket[]>(own ?? ["ALL"]);
   const [phase, setPhase] = useState<"pick" | "uploading" | "finished">("pick");
   /** 这一批真正发出去的文件（选文件时已被挡下的不算） */
   const [batch, setBatch] = useState<string[]>([]);

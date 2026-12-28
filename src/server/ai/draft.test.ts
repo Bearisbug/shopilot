@@ -4,18 +4,23 @@
 // 造的商户、账号在 afterAll 删除，AI 替身设定恢复原值；队列投递被替换，不进共用的 pg-boss。
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
+import { inTzText } from "@/server/settings/data";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
 // AI 替身把「最后一次请求」存在共用的一行里，并行的测试文件会互相覆盖；出稿请求在这里按调用截获
 const { draftRequests } = vi.hoisted(() => ({ draftRequests: [] as Array<Array<{ role: string; content: string }>> }));
+// 要模型按指定内容回时往这里放；放了的那次不走替身
+const { scripted } = vi.hoisted(() => ({ scripted: { draft: [] as string[], translate: [] as string[] } }));
 vi.mock("@/server/ai/client", async (importOriginal) => {
   const m = await importOriginal<typeof import("@/server/ai/client")>();
   return {
     ...m,
     chat: vi.fn(async (...args: Parameters<typeof m.chat>) => {
       if (args[0] === "draft") draftRequests.push(args[1] as Array<{ role: string; content: string }>);
+      const reply = scripted[args[0] as "draft" | "translate"]?.shift();
+      if (reply) return { content: JSON.stringify({ reply, confidence: 0.9, handoff: false, reason: "none", insufficient: false }), model: "test-model", latencyMs: 1 };
       return m.chat(...args);
     }),
   };
@@ -193,5 +198,33 @@ describe.skipIf(!process.env.DATABASE_URL)("出稿防抖与回复语言（需要
     await generateDraft({ conversationId: digits.id, mode: "shadow" });
     payload = await lastPayload();
     expect(payload.reply_language).toBe("Thai");
+  });
+
+  it("回复夹了别的语言：重写一次后存草稿；重写后仍夹杂就转人工「模型出错」", async () => {
+    const ok = await conversation("bot");
+    await buyer(ok, 30, { type: "text", text: "ใช้กับ Windows ได้ไหม" });
+    scripted.draft.push("กล้องรุ่นนี้適合ใช้กับ Windows ค่ะ");
+    scripted.translate.push("กล้องรุ่นนี้เหมาะกับ Windows ค่ะ");
+    await generateDraft({ conversationId: ok.id, mode: "assist" });
+    const [d] = await db().select().from(schema.draft).where(eq(schema.draft.conversationId, ok.id));
+    expect(d).toMatchObject({ status: "generated", text: "กล้องรุ่นนี้เหมาะกับ Windows ค่ะ" });
+
+    const bad = await conversation("bot");
+    await buyer(bad, 30, { type: "text", text: "ใช้กับ Windows ได้ไหม" });
+    scripted.draft.push("กล้องรุ่นนี้適合ใช้กับ Windows ค่ะ");
+    scripted.translate.push("กล้องรุ่นนี้適合ค่ะ");
+    await generateDraft({ conversationId: bad.id, mode: "assist" });
+    expect(await db().select().from(schema.draft).where(eq(schema.draft.conversationId, bad.id))).toHaveLength(0);
+    const [c] = await db().select().from(schema.conversation).where(eq(schema.conversation.id, bad.id));
+    expect(c).toMatchObject({ handlingState: "awaiting_human", handoffReason: "model_error" });
+  });
+
+  it("给模型的时间按店铺站点当地时间算，不按商户时区", async () => {
+    await db().update(schema.merchant).set({ timezone: "Asia/Kuala_Lumpur" }).where(eq(schema.merchant.id, merchantId));
+    const conv = await conversation("awaiting_human");
+    await buyer(conv, 30, { type: "text", text: "สรุปทำไม่ได้ใช่ไหม" });
+    const [msg] = await db().select().from(schema.message).where(eq(schema.message.conversationId, conv.id));
+    await generateDraft({ conversationId: conv.id, mode: "shadow" });
+    expect(await lastPayload()).toMatchObject({ timezone: "Asia/Bangkok", conversation: [{ at: inTzText(msg.sentAt, "Asia/Bangkok", "yyyy-MM-dd HH:mm") }] });
   });
 });

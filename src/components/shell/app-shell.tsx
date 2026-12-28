@@ -41,11 +41,10 @@ export function useNavSummary() {
 
 /** 各页的标签页标题（WCAG 2.4.2）：(app) 下的页面是客户端组件，导出不了 metadata，由外壳按路由设置，格式同根布局的 title.template */
 const PAGE_TITLES: [prefix: string, title: string][] = [
-  ["/today", "今日看板"],
   ["/wb", "工作台"],
   ["/tickets", "工单"],
   ["/orders", "订单与开票"],
-  ["/dashboard", "数据"],
+  ["/dashboard", "数据看板"],
   ["/knowledge", "知识库"],
   ["/quality", "质检"],
   ["/voc", "买家之声"],
@@ -94,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 换页过渡（motion.css 的 vt-*）：渲染到新地址时按新旧地址定一次方向，这次过渡一开始（onUpdate）就清回 none，
   // 页面里其他由 transition 触发的更新（筛选、刷新、骨架接替）不会让整个主区再播一遍
   const active = me.data?.active;
-  const groupHrefs = useMemo(() => (active ? navModules({ permissions: active.permissions, role: active.role }).flatMap((m) => m.groups.map((g) => g.href)) : []), [active]);
+  const groupHrefs = useMemo(() => (active ? navModules({ permissions: active.permissions }).flatMap((m) => m.groups.map((g) => g.href)) : []), [active]);
   const [route, setRoute] = useState<{ path: string; motion: RouteMotion; moduleSwitch: boolean }>({ path: pathname, motion: "none", moduleSwitch: false });
   if (route.path !== pathname) {
     setRoute({ path: pathname, motion: routeMotion(route.path, pathname, groupHrefs), moduleSwitch: moduleOf(route.path) !== moduleId });

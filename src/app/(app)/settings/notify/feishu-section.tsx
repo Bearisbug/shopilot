@@ -158,7 +158,7 @@ function ConnectForm({ view, onDone, onCancel }: { view: FeishuView; onDone: () 
         submit();
       }}
     >
-      <RadioGroup value={method} onValueChange={(x) => setMethod(x as FeishuMethod)} aria-label="接法" className="flex flex-col gap-1">
+      <RadioGroup value={method} onValueChange={(x) => setMethod(x as FeishuMethod)} aria-label="接法" data-tour="notify-feishu" className="flex flex-col gap-1">
         {METHODS.map((o) => (
           // 选中的接法铺模块浅色底。底色向两侧各多出 8px，单选圆点仍和下面字段的左缘对齐
           <div key={o.value} className="-mx-2 flex items-start gap-3 rounded-md px-2 py-2.5 has-data-[state=checked]:bg-(--nav-soft)">
@@ -375,7 +375,7 @@ function Targets({ view }: { view: FeishuView }) {
     })),
   ];
   return (
-    <section aria-labelledby="feishu-targets-title" className="flex flex-col gap-2">
+    <section aria-labelledby="feishu-targets-title" data-tour="notify-feishu" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
           <h3 id="feishu-targets-title" className="text-sm font-semibold">

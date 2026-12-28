@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Me } from "@/contracts/auth";
 import type { NotificationList } from "@/contracts/notifications";
+import { GUIDE_COPY } from "@/components/guide/tasks";
 import { useGuideEligible, useOpenGuide } from "@/components/guide/use-guide";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -193,7 +194,7 @@ function HelpDialog({ me }: { me?: Me }) {
           <DialogDescription>接入店铺时用到的平台文档，以及联系 Shopilot 支持。</DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-1">
-          {guide && (
+          {guide && me && (
             <li>
               <button
                 type="button"
@@ -206,7 +207,7 @@ function HelpDialog({ me }: { me?: Me }) {
                 <ListChecksIcon className="mt-0.5 size-4 shrink-0 text-(--semantic-color-text-secondary)" />
                 <span>
                   <span className="block text-sm font-medium">新手指南</span>
-                  <span className="block text-xs text-muted-foreground">认领、发草稿、快捷回复、查订单，一项项带你走一遍</span>
+                  <span className="block text-xs text-muted-foreground">{GUIDE_COPY[me.active.role].help}</span>
                 </span>
               </button>
             </li>

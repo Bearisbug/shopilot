@@ -87,7 +87,7 @@ export function ConversationScreen({ id }: { id: string }) {
       <InvoiceDetailDialog open={ready && dialog === "invoice-detail"} onOpenChange={closer} invoiceId={params.get("invoice")} orderId={orderId} />
       {/* 开票侧栏的默认值（发到聊天、可选订单）在挂载时按会话算：会话详情、买家订单与本人信息都到了再打开，从按钮打开和直接访问链接一致 */}
       <InvoiceSheet
-        open={ready && dialog === "invoice" && !!q.data && !buyer.isPending && !!me.data}
+        open={ready && dialog === "invoice" && !!me.data?.active.permissions.includes("orders.use") && !!q.data && !buyer.isPending && !!me.data}
         onOpenChange={closer}
         orderId={orderId}
         conversation={

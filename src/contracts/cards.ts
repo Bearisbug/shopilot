@@ -9,7 +9,8 @@ import { charCount } from "./reception";
 // 经验卡写的是遇到什么情况、按什么步骤处理、走不通时转人工还是建工单；人写的保存即发布，Agent 改已有卡复测通过即生效。
 
 export const CARD_TITLE_MAX = 100;
-export const CARD_CONDITIONS_MAX = 10;
+/** 两张卡各 10 条合并后仍放得下 */
+export const CARD_CONDITIONS_MAX = 20;
 export const CARD_CONDITION_MAX = 200;
 export const CARD_STEPS_MAX = 15;
 export const CARD_STEP_MAX = 300;
@@ -117,6 +118,11 @@ const zStep = z.object({
     .optional(),
 });
 
+export const zCardConditions = z
+  .array(text(CARD_CONDITION_MAX, "调用条件不能为空", `每条调用条件最多 ${CARD_CONDITION_MAX} 个字`))
+  .min(1, "至少写一条调用条件")
+  .max(CARD_CONDITIONS_MAX, `最多 ${CARD_CONDITIONS_MAX} 条调用条件`);
+
 export const zCardContent = z
   .object({
     title: text(CARD_TITLE_MAX, "请写标题与目标", `标题最多 ${CARD_TITLE_MAX} 个字`),
@@ -128,10 +134,7 @@ export const zCardContent = z
       .max(CARD_TAGS_MAX, `最多 ${CARD_TAGS_MAX} 个标签`)
       .refine((a) => new Set(a).size === a.length, "标签不能重复")
       .default([]),
-    conditions: z
-      .array(text(CARD_CONDITION_MAX, "调用条件不能为空", `每条调用条件最多 ${CARD_CONDITION_MAX} 个字`))
-      .min(1, "至少写一条调用条件")
-      .max(CARD_CONDITIONS_MAX, `最多 ${CARD_CONDITIONS_MAX} 条调用条件`),
+    conditions: zCardConditions,
     conditionMode: z.enum(CONDITION_MODES),
     steps: z.array(zStep).min(1, "至少写一个步骤").max(CARD_STEPS_MAX, `最多 ${CARD_STEPS_MAX} 个步骤`),
     tips: z
@@ -432,7 +435,8 @@ export type LearningRegression = {
 };
 /** 复测：original 是原问题用拟发布内容的结果，必须用到这张卡；回归用例改后都不比改前差才算通过 */
 export type LearningRetest = { at: string; targetVersion?: number; proposalHash: string; passed: boolean; failReason: string | null; original: SimResult; regressions: LearningRegression[] };
-export type LearningSimilar = { cardId: string; title: string; distance: number; productMatch: boolean; stageMatch: boolean };
+/** taskId 有值：还在待审核的新卡（cardId 为 null），点开是那条学习任务 */
+export type LearningSimilar = { cardId: string | null; taskId?: string; title: string; distance: number; productMatch: boolean; stageMatch: boolean };
 
 export type LearningTask = {
   id: string;

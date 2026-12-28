@@ -6,13 +6,15 @@ import { toast } from "sonner";
 import type { GuideBody, GuideState } from "@/contracts/guide";
 import { useMe } from "@/hooks/use-me";
 import { api, errorText } from "@/lib/api";
+import type { Role } from "@/lib/permissions";
 
-export const guideKey = ["guide"] as const;
+/** 每个角色一份：角色被改后按新角色重取，不先显示旧清单 */
+const guideKey = (role: Role | undefined) => ["guide", role] as const;
 
-/** 新手指南只给员工；待删除的商户不显示 */
+/** 三种角色都有新手指南；待删除的商户不显示 */
 export function useGuideEligible() {
   const me = useMe().data;
-  return me?.active.role === "agent" && me.active.merchantStatus === "active";
+  return me?.active.merchantStatus === "active";
 }
 
 /**
@@ -21,9 +23,10 @@ export function useGuideEligible() {
  */
 export function useGuide() {
   const eligible = useGuideEligible();
+  const role = useMe().data?.active.role;
   const qc = useQueryClient();
   const q = useQuery({
-    queryKey: guideKey,
+    queryKey: guideKey(role),
     queryFn: () => api.get<GuideState>("/api/v1/me/guide"),
     enabled: eligible,
     refetchInterval: (query) => {
@@ -39,7 +42,7 @@ export function useGuide() {
     const unsubscribe = qc.getMutationCache().subscribe((e) => {
       if (e.type !== "updated" || e.mutation.state.status !== "success" || e.mutation.options.mutationKey?.[0] === "guide") return;
       clearTimeout(timer);
-      timer = window.setTimeout(() => qc.invalidateQueries({ queryKey: guideKey }), 400);
+      timer = window.setTimeout(() => qc.invalidateQueries({ queryKey: ["guide"] }), 400);
     });
     return () => {
       clearTimeout(timer);
@@ -52,12 +55,13 @@ export function useGuide() {
 /** API-GUIDE-002：改显示状态先改本地，失败时回滚并提示 */
 export function useUpdateGuide() {
   const qc = useQueryClient();
+  const key = guideKey(useMe().data?.active.role);
   return useMutation({
     mutationKey: ["guide"],
     mutationFn: (body: GuideBody) => api.patch<GuideState>("/api/v1/me/guide", body),
     onMutate: async (body) => {
-      await qc.cancelQueries({ queryKey: guideKey });
-      const prev = qc.getQueryData<GuideState>(guideKey);
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<GuideState>(key);
       if (prev) {
         const next =
           "view" in body
@@ -65,15 +69,15 @@ export function useUpdateGuide() {
             : "skip" in body
               ? { ...prev, tasks: prev.tasks.map((t) => (t.id === body.skip && t.status === "todo" ? { ...t, status: "skipped" as const } : t)) }
               : prev;
-        qc.setQueryData(guideKey, next);
+        qc.setQueryData(key, next);
       }
-      return { prev };
+      return { key, prev };
     },
     onError: (e, _body, c) => {
-      if (c?.prev) qc.setQueryData(guideKey, c.prev);
+      if (c?.prev) qc.setQueryData(c.key, c.prev);
       toast.error("新手指南没有更新", { description: errorText(e) });
     },
-    onSuccess: (data) => qc.setQueryData(guideKey, data),
+    onSuccess: (data) => qc.setQueryData(guideKey(data.role), data),
   });
 }
 

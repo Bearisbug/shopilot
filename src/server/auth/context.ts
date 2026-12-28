@@ -1,4 +1,4 @@
-// 每个 /api/v1 请求的成员上下文：会话 → 当前商户 → 成员身份 → 负责店铺。权限每次从数据库计算，不缓存（DESIGN §16）。
+// 每个 /api/v1 请求的成员上下文：会话 → 当前商户 → 成员身份 → 负责店铺。权限按「角色默认 + 个人调整」每次从数据库计算，不缓存（DESIGN §16）。
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import { Problem } from "../http/problem";
@@ -118,8 +118,8 @@ export async function loadMemberContext(req: Request, requestId: string): Promis
     shopIds,
     twoFactorRequired,
     actor: { kind: "member", merchantId: merchant.id, membershipId: membership.id, userId: s.user.id, name: s.user.name, requestId },
-    can: (perm) => can(role, isOwner, perm),
-    permissions: permissionsFor(role, isOwner),
+    can: (perm) => can(role, isOwner, perm, membership.levelOverrides),
+    permissions: permissionsFor(role, isOwner, membership.levelOverrides),
   };
 }
 

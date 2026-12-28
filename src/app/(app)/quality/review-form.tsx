@@ -201,7 +201,7 @@ export function ReviewForm({
   };
 
   return (
-    <form ref={formRef} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-5" aria-label={prev ? "改判" : "复核"}>
+    <form ref={formRef} data-tour="quality-review-form" noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-5" aria-label={prev ? "改判" : "复核"}>
       <SectionHeader level={3} title={prev ? "改判" : "复核"} />
       {hasHits && (
         <Choice

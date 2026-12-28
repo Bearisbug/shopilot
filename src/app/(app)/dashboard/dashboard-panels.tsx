@@ -1,7 +1,7 @@
 "use client";
 
 // 看板各面板：只接 API-DASH-001 的响应渲染，口径说明写在面板上。
-import { ArrowRightIcon, CircleCheckIcon, ClipboardCheckIcon, HeadsetIcon, MessagesSquareIcon, PencilLineIcon, StoreIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
+import { CircleCheckIcon, ClipboardCheckIcon, HeadsetIcon, MessagesSquareIcon, PencilLineIcon, StoreIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { BrandChart, stripes, useBrandColors } from "@/components/charts/chart";
 import { HintIcon } from "@/components/shell/page";
@@ -51,7 +51,7 @@ export function KpiSummary({ d }: { d: DashboardResponse }) {
   const k = d.kpis;
   const top = d.handoffReasons[0];
   return (
-    <KpiStrip label="会话指标" className={SUMMARY_COLS}>
+    <KpiStrip label="会话指标" tour="dash-kpis" className={SUMMARY_COLS}>
       <Kpi
         label="AI 独立解决"
         value={<RateValue r={k.aiResolved} />}
@@ -424,82 +424,11 @@ export function HandoffReasonsChart({ rows }: { rows: DashboardResponse["handoff
   );
 }
 
-// ---------- 按人统计 ----------
-
-function RateCell({ r }: { r: Ratio }) {
+/** 表格里的比率 */
+export function RateCell({ r }: { r: Ratio }) {
   if (r.den === 0) return <span className="text-muted-foreground">—</span>;
   const p = pct(r);
   return p === null ? <span className="text-xs text-muted-foreground">数据不足</span> : <>{p}%</>;
-}
-
-const PEOPLE_COLS = ["会话段", "首响平均", "12 小时回复", "转交率", "工单按时"] as const;
-
-export function PeoplePanel({ d, canSeeTeam }: { d: DashboardResponse; canSeeTeam: boolean }) {
-  return (
-    <Block
-      level={3}
-      title="按人统计"
-      description="按会话段首个认领人统计"
-      hint={`首响与 12 小时回复率只算本人在 Shopilot 的回复，平台接口不暴露子账号。首响只累计工作时段，工作时间外开始、上班前已回复的段不计入；比率的分母不足 ${MIN_SAMPLE} 时显示「数据不足」。`}
-      actions={
-        canSeeTeam && (
-          <Button asChild variant="outline" size="sm">
-            <Link href="/team">
-              <ArrowRightIcon />
-              团队与权限
-            </Link>
-          </Button>
-        )
-      }
-    >
-      {d.people.length === 0 ? (
-        <Vacant icon={UsersIcon} title="这个范围内还没有人工处理" description="成员认领会话、转交会话或解决工单后出现在这里。" />
-      ) : (
-        <div className="@container -mx-2">
-            <Table className={STACK_BELOW_LG} style={stackLabels(PEOPLE_COLS)}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>客服</TableHead>
-                  {PEOPLE_COLS.map((c) => (
-                    <TableHead key={c} numeric>
-                      {c}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {d.people.map((p) => (
-                  <TableRow key={p.membershipId} className="h-12">
-                    <TableCell className="whitespace-normal">
-                      <span className="flex items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-(--semantic-color-dashboard-purple-soft) text-xs font-semibold text-(--semantic-color-dashboard-purple-text)"
-                        >
-                          {Array.from(p.name)[0]}
-                        </span>
-                        <span className="min-w-0 max-w-56 [overflow-wrap:anywhere]">{p.name}</span>
-                      </span>
-                    </TableCell>
-                    <TableCell numeric>{num(p.segments)}</TableCell>
-                    <TableCell numeric>{replyTime(p.firstReplyAvgSec)}</TableCell>
-                    <TableCell numeric>
-                      <RateCell r={p.replied12h} />
-                    </TableCell>
-                    <TableCell numeric>
-                      <RateCell r={p.transferRate} />
-                    </TableCell>
-                    <TableCell numeric>
-                      <RateCell r={p.ticketsOnTimeRate} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-        </div>
-      )}
-    </Block>
-  );
 }
 
 // ---------- 工单 ----------

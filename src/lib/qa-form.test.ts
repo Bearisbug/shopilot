@@ -82,12 +82,12 @@ describe("问答表单", () => {
       });
     expect(parse([]).success).toBe(true);
     expect(qaFormSchema.safeParse({ ...qaToForm(), questions: [], answer: "一年" }).error?.issues[0].path).toEqual(["questions"]);
-    const ten = Array.from({ length: 10 }, (_, i) => String(i).repeat(200));
-    expect(parse(ten).success).toBe(true);
+    const full = Array.from({ length: 20 }, (_, i) => String.fromCharCode(97 + i).repeat(200));
+    expect(parse(full).success).toBe(true);
     for (const qs of [["One", " "], ["One", "a".repeat(201)]]) {
       expect(parse(qs).error?.issues[0].path).toEqual(["answerVariants", 1, "questions", 1, "value"]);
     }
-    for (const qs of [["One", " One "], [...ten, "extra"]]) {
+    for (const qs of [["One", " One "], [...full, "extra"]]) {
       expect(parse(qs).error?.issues[0].path).toEqual(["answerVariants", 1, "questions"]);
     }
   });
@@ -130,6 +130,7 @@ describe("知识库页签", () => {
     expect(kbTab("review", false)).toBe("review");
     expect(kbTab("products", true)).toBe("products");
     expect(kbTab("quick", false)).toBe("quick");
+    expect(kbTab("check", false, true)).toBe("check");
     expect(kbTab(null, false)).toBe("review");
     expect(kbTab("bogus", false)).toBe("review");
     expect(kbTab("learning", false)).toBe("review");

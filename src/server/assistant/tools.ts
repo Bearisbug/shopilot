@@ -86,7 +86,7 @@ export function assistantTools(ctx: MemberContext, page: { params: Record<string
         },
       }),
     );
-  if (ctx.can("orders.use"))
+  if (ctx.can("orders.view"))
     tools.push(
       defineTool({
         name: "find_orders",

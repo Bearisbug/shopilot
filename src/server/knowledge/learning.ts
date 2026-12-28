@@ -32,7 +32,10 @@ import { sentCases } from "./card-review";
 import { proposalHash, retestProposal, type TaskRow } from "./retest";
 import { sampledCard } from "@/contracts/kb-policy";
 import { receptionContext } from "@/server/conversations/hours";
+import { labelsOf, productLabels } from "@/server/products/family";
 import { tasksTouchedBy, waitingDays } from "./learning-confirm";
+import { kbLevel } from "./access";
+import { assertWrite } from "./scope";
 import { snapshotOf } from "./snapshot";
 
 const T = schema.learningTask;
@@ -113,14 +116,13 @@ export async function taskViews(rows: TaskRow[], ex: Executor = db()): Promise<L
       .from(schema.conversation)
       .innerJoin(schema.shop, eq(schema.shop.id, schema.conversation.shopId))
       .where(inArray(schema.conversation.id, convIds)),
-    productIds.length ? ex.select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(inArray(schema.product.id, productIds)) : [],
+    productLabels(productIds, ex),
     cardIds.length
       ? ex.select({ id: schema.experienceCard.id, title: schema.experienceCard.title, version: schema.experienceCard.version, status: schema.experienceCard.status }).from(schema.experienceCard).where(inArray(schema.experienceCard.id, cardIds))
       : [],
     memberNames(memberIds, ex),
   ]);
   const convOf = new Map(convs.map((c) => [c.id, c]));
-  const productOf = new Map(products.map((p) => [p.id, p]));
   const cardOf = new Map(cards.map((c) => [c.id, c]));
   return rows.map((r) => {
     const conv = convOf.get(r.conversationId);
@@ -135,7 +137,7 @@ export async function taskViews(rows: TaskRow[], ex: Executor = db()): Promise<L
       note: r.note,
       conversation: conv ? { id: conv.id, buyerName: conv.buyerName, shopName: conv.shopName, platform: conv.platform } : null,
       messages: r.messages,
-      products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
+      products: labelsOf(r.productIds, products),
       productBasis: r.productBasis,
       productStatus: r.productStatus,
       stage: r.stage,
@@ -399,6 +401,8 @@ export async function retestLearning(ctx: MemberContext, id: string, body: Learn
   await checkCardRefs(ctx.merchant.id, body.card);
   takeRetestQuota(ctx.merchant.id);
   const target = await checkTarget(ctx.merchant.id, body.targetCardId);
+  // 复测会把内容写回任务，确认人随后可能直接发布：除了交给本人确认的新卡，都要改得了这些国家
+  if (isReviewer(ctx) && (row.assigneeId !== ctx.membership.id || target)) await assertWrite(ctx, body.card.markets, target?.markets ?? body.card.markets);
   let retest;
   try {
     // 按卡体检的任务复测时同样带上证据里原样发送的用例
@@ -426,12 +430,15 @@ async function cardChangedSince(cardId: string, at: string): Promise<boolean> {
 /** API-KB-041：最近一次复测通过、内容与复测时一致才发布；新卡建卡，指定了卡就写新版本 */
 export async function publishLearning(ctx: MemberContext, id: string, body: LearningProposalBody): Promise<LearningTaskResult> {
   const row = await loadTask(ctx, id, true);
-  // 客服确认发布（RULE-KB-010）：确认人本人、没有知识库管理权限；组长按比例抽查
-  const confirmer = !isReviewer(ctx) && row.assigneeId === ctx.membership.id;
-  if (confirmer && body.targetCardId && body.targetCardId !== row.targetCardId) throw validation("只能确认 AI 拟的这张卡，不能改成别的卡。", { targetCardId: "不能改" });
+  // 确认人本人发布（RULE-KB-010）：不能改共用内容的人发布的，按比例抽查
+  const confirmer = row.assigneeId === ctx.membership.id && kbLevel(ctx) !== "shared";
+  if (!isReviewer(ctx) && body.targetCardId && body.targetCardId !== row.targetCardId) throw validation("只能确认 AI 拟的这张卡，不能改成别的卡。", { targetCardId: "不能改" });
   checkState(row, body.version, ["pending_review"], "发布");
   await checkCardRefs(ctx.merchant.id, body.card);
   const target = await checkTarget(ctx.merchant.id, body.targetCardId);
+  // 交给本人确认的卡不看档位（RULE-KB-010）；其余和直接改卡一样按适用国家校验
+  const assigned = row.assigneeId === ctx.membership.id && (!target || !isReviewer(ctx));
+  if (!assigned) await assertWrite(ctx, body.card.markets, target?.markets ?? body.card.markets);
   // 指纹含要改的卡当时的版本：复测之后卡被别人或 Agent 改过，要重新复测，不能把那次改动整卡盖掉
   if (!row.retest?.passed || row.retest.proposalHash !== proposalHash(body.card, target ? { id: target.id, version: target.version } : null)) {
     // 旧复测没有单独记录目标版本，只有这些记录才按时间推断。
@@ -446,7 +453,7 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
   const now = new Date();
   const updated = await db().transaction(async (tx) => {
     let card = target
-      ? await writeCardVersion(tx, { row: target, content, author, vec, learningTaskId: row.id, note: confirmer ? `客服 ${ctx.user.name} 确认发布` : "学习任务审核后发布" })
+      ? await writeCardVersion(tx, { row: target, content, author, vec, learningTaskId: row.id, note: confirmer ? `${ctx.user.name} 确认发布` : "学习任务审核后发布" })
       : await insertCard(tx, { merchantId: ctx.merchant.id, content, author, vec: vec ?? { embedding: null, embeddingModel: null }, learningTaskId: row.id });
     if (confirmer) {
       [card] = await tx
@@ -460,7 +467,7 @@ export async function publishLearning(ctx: MemberContext, id: string, body: Lear
       { status: "published", result: target ? "card_updated" : "new_card", proposal: body.card, targetCardId: target?.id ?? null, publishedCardId: card.id, publishedVersion: card.version, reviewedBy: ctx.membership.id, reviewedAt: now },
       tx,
     );
-    await audit(ctx.actor, { module: "reception", action: "learning_published", summary: `${confirmer ? "客服确认发布，" : ""}${target ? "改了" : "新建了"}经验卡「${card.title}」（第 ${card.version} 版）`, targetType: "learning_task", targetId: row.id, data: { cardId: card.id, version: card.version, by: ctx.membership.id, confirmed: confirmer, sampled: card.sampled } }, tx);
+    await audit(ctx.actor, { module: "reception", action: "learning_published", summary: `${confirmer ? "确认人发布，" : ""}${target ? "改了" : "新建了"}经验卡「${card.title}」（第 ${card.version} 版）`, targetType: "learning_task", targetId: row.id, data: { cardId: card.id, version: card.version, by: ctx.membership.id, confirmed: confirmer, sampled: card.sampled } }, tx);
     return t;
   });
   return view(updated);

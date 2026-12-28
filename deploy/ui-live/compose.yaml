@@ -1,0 +1,22 @@
+# 设计师测试站的开发模式实例：只服务 /ui-test 与 /design-system，不连数据库，不带任何密钥
+name: shopilot-ui-live
+services:
+  web:
+    build: .
+    image: shopilot-ui-live
+    init: true
+    restart: unless-stopped
+    environment:
+      UI_LIVE: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=1536
+    ports: ["127.0.0.1:3003:3000"]
+    volumes: ["app:/app"]
+    # 限住内存和 CPU，编译时不挤占同机的生产服务
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 1
+    cpu_shares: 256
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "2" } }
+volumes:
+  app:

@@ -3,7 +3,7 @@ import { permissionsFor } from "@/lib/permissions";
 import { navModules } from "./nav-modules";
 import { routeMotion } from "./route-motion";
 
-const mods = navModules({ permissions: permissionsFor("admin", true), role: "admin" });
+const mods = navModules({ permissions: permissionsFor("admin", true) });
 const groups = mods.flatMap((m) => m.groups.map((g) => g.href));
 
 describe("routeMotion：换页过渡的方向", () => {

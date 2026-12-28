@@ -11,6 +11,7 @@ import { conflict, notFound } from "@/server/http/problem";
 import { enqueue } from "@/server/jobs/boss";
 import { documentView } from "./documents";
 import { EMBED_MODEL, embedTexts, qaEmbedText } from "./embed";
+import { assertWrite } from "./scope";
 
 const d = schema.knowledgeDocument;
 const q = schema.knowledgeQa;
@@ -43,6 +44,7 @@ export async function startQaExtract(ctx: MemberContext, id: string) {
     .where(and(eq(d.id, id), eq(d.merchantId, ctx.merchant.id), sql`${d.status} <> 'deleting'`))
     .limit(1);
   if (!doc) throw notFound();
+  await assertWrite(ctx, doc.markets);
   if (doc.status !== "ready") throw conflict(doc.status === "failed" ? "这份资料解析失败，请先重新解析。" : "这份资料还在解析，解析完成后再整理。", { status: doc.status }, "not_ready");
   const stale = new Date(Date.now() - STALE_RUNNING_MS);
   const [updated] = await db()
@@ -99,9 +101,9 @@ export async function extractQa(data: Record<string, unknown>): Promise<void> {
   if (!doc || doc.status !== "ready" || doc.qaExtractStatus !== "running") return;
   try {
     const chunks = await db().select({ text: schema.knowledgeChunk.text }).from(schema.knowledgeChunk).where(eq(schema.knowledgeChunk.documentId, doc.id)).orderBy(asc(schema.knowledgeChunk.no));
-    const products = await db().select({ id: schema.product.id, code: schema.product.code, name: schema.product.name, aliases: schema.product.aliases }).from(schema.product).where(eq(schema.product.merchantId, doc.merchantId));
-    const codeToId = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.id]));
-    const productList = products.map((p) => ({ code: p.code, name: p.name, aliases: p.aliases }));
+    const products = await db().select({ id: schema.product.id, code: schema.product.code, name: schema.product.name, aliases: schema.product.aliases, parentId: schema.product.parentId }).from(schema.product).where(eq(schema.product.merchantId, doc.merchantId));
+    const codeToId = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.parentId ?? p.id]));
+    const productList = products.filter((p) => !p.parentId).map((p) => ({ code: p.code, name: p.name, aliases: p.aliases }));
 
     const candidates: Candidate[] = [];
     for (const text of batchChunks(chunks.map((c) => c.text))) {

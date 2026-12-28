@@ -1,6 +1,6 @@
 "use client";
 
-// 管理员改产品档案（REQ-KB-018，API-KB-022）：卖点、参数、不能说的话三栏各自增删，保存时整组替换，下一次出稿起生效
+// 管理员改产品资料（REQ-KB-018，API-KB-022）：卖点、参数、不能说的话三栏各自增删，保存时整组替换，下一次出稿起生效
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -46,7 +46,7 @@ export function ProfileEditor({ product, onDone }: { product: Product; onDone: (
   const save = useMutation({
     mutationFn: (body: z.output<typeof profileSchema>) => api.patch<ProductResult>(`/api/v1/products/${product.id}`, body),
     onSuccess: () => {
-      toast.success("档案已保存，下一次出稿起生效");
+      toast.success("资料已保存，下一次出稿起生效");
       qc.invalidateQueries({ queryKey: productsKey });
       onDone();
     },
@@ -83,7 +83,7 @@ export function ProfileEditor({ product, onDone }: { product: Product; onDone: (
         >
           {v.points.map((r, i) => (
             <Row key={i} label={`卖点 ${i + 1}`} onRemove={() => set("points", v.points.filter((_, j) => j !== i))} errors={[err(`points.${i}.text`), err(`points.${i}.src`)]}>
-              <Input value={r.text} onChange={(e) => edit("points", i, { text: e.target.value })} placeholder="例如 4K 画质，暗光也清楚" aria-label={`卖点 ${i + 1}`} aria-invalid={Boolean(err(`points.${i}.text`)) || undefined} className="sm:flex-[2]" />
+              <Input value={r.text} onChange={(e) => edit("points", i, { text: e.target.value })} placeholder="例如 充一次电用 10 小时" aria-label={`卖点 ${i + 1}`} aria-invalid={Boolean(err(`points.${i}.text`)) || undefined} className="sm:flex-[2]" />
               <Input value={r.src} onChange={(e) => edit("points", i, { src: e.target.value })} placeholder="出处（选填）" aria-label={`卖点 ${i + 1} 的出处`} aria-invalid={Boolean(err(`points.${i}.src`)) || undefined} className="sm:flex-1" />
             </Row>
           ))}
@@ -99,8 +99,8 @@ export function ProfileEditor({ product, onDone }: { product: Product; onDone: (
         <ListSection title="不能说的话" hint="AI 不会说左边的话，改用右边的说法。" count={v.dontSay.length} max={PRODUCT_DONT_SAY_MAX} error={err("dontSay")} onAdd={() => set("dontSay", [...v.dontSay, { bad: "", fix: "" }])}>
           {v.dontSay.map((r, i) => (
             <Row key={i} label={`不能说的话 ${i + 1}`} onRemove={() => set("dontSay", v.dontSay.filter((_, j) => j !== i))} errors={[err(`dontSay.${i}.bad`), err(`dontSay.${i}.fix`)]}>
-              <Input value={r.bad} onChange={(e) => edit("dontSay", i, { bad: e.target.value })} placeholder="不能说，例如 防水" aria-label={`不能说的话 ${i + 1}`} aria-invalid={Boolean(err(`dontSay.${i}.bad`)) || undefined} className="sm:flex-1" />
-              <Input value={r.fix} onChange={(e) => edit("dontSay", i, { fix: e.target.value })} placeholder="应该怎么说，例如 防泼溅，不能泡水" aria-label={`不能说的话 ${i + 1} 应该怎么说`} aria-invalid={Boolean(err(`dontSay.${i}.fix`)) || undefined} className="sm:flex-1" />
+              <Input value={r.bad} onChange={(e) => edit("dontSay", i, { bad: e.target.value })} placeholder="不能说，例如 永不褪色" aria-label={`不能说的话 ${i + 1}`} aria-invalid={Boolean(err(`dontSay.${i}.bad`)) || undefined} className="sm:flex-1" />
+              <Input value={r.fix} onChange={(e) => edit("dontSay", i, { fix: e.target.value })} placeholder="应该怎么说，例如 正常洗涤不易褪色" aria-label={`不能说的话 ${i + 1} 应该怎么说`} aria-invalid={Boolean(err(`dontSay.${i}.fix`)) || undefined} className="sm:flex-1" />
             </Row>
           ))}
         </ListSection>

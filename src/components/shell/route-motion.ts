@@ -5,7 +5,7 @@ import { moduleOf, type NavModuleId } from "./nav-modules";
 export type RouteMotion = "none" | "forward" | "back" | "fade";
 
 /** 底栏从左到右的顺序（与 navModules 一致），换模块时往右是 forward、往左是 back */
-const ORDER: readonly NavModuleId[] = ["today", "wb", "tickets", "orders", "dashboard", "knowledge", "quality", "voc", "reception", "admin"];
+const ORDER: readonly NavModuleId[] = ["wb", "tickets", "orders", "dashboard", "knowledge", "quality", "voc", "reception", "admin"];
 
 /** 商户设置、接待设置的各分组页地址有深有浅，但彼此并列 */
 const PEER_AREAS = ["/settings", "/reception"];

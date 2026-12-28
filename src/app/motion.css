@@ -1,6 +1,6 @@
 /*
  * 界面切换动效：时长、缓动、位移的 token，以及换页、骨架接替、页签、选中标记的过渡。
- * 浮层（对话框、抽屉、菜单、气泡、提示）的开合在 components/ui/overlay.css，用的也是这里的 token。
+ * 浮层（对话框、抽屉、菜单、气泡、提示）的开合和选中标记的滑动由 Motion 播放（components/ui/overlay-motion.tsx、marker-slide.ts），时长和缓动在 lib/motion.ts，与这里同值。
  * 只动 transform 和 opacity。减少动态效果时换页、页签、选中标记直接切换，浮层只保留淡入淡出（MOTION-004）。
  */
 :root {

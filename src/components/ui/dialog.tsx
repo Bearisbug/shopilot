@@ -12,6 +12,7 @@ import {
   useOverlayContent,
   useOverlayRoot,
 } from "@/components/ui/overlay-lifecycle"
+import { OverlayMotion } from "@/components/ui/overlay-motion"
 import "./overlay.css"
 import { XIcon } from "lucide-react"
 
@@ -57,19 +58,22 @@ function DialogOverlay({
   onMouseDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  const { open } = React.useContext(OverlayContext)
   return (
-    <DialogPrimitive.Overlay
-      data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 isolate z-50 bg-(--semantic-color-surface-inverse)/40",
-        className
-      )}
-      {...props}
-      onMouseDown={(event) => {
-        onMouseDown?.(event)
-        keepFocus(event)
-      }}
-    />
+    <OverlayMotion kind="fade" open={open}>
+      <DialogPrimitive.Overlay
+        data-slot="dialog-overlay"
+        className={cn(
+          "fixed inset-0 isolate z-50 bg-(--semantic-color-surface-inverse)/40",
+          className
+        )}
+        {...props}
+        onMouseDown={(event) => {
+          onMouseDown?.(event)
+          keepFocus(event)
+        }}
+      />
+    </OverlayMotion>
   )
 }
 
@@ -85,35 +89,38 @@ function DialogContent({
   showCloseButton?: boolean
 }) {
   const overlay = useOverlayContent({ className, onCloseAutoFocus, onEscapeKeyDown, onInteractOutside })
+  if (!overlay.mounted) return null
   return (
-    <DialogPortal key={overlay.round}>
+    <DialogPortal key={overlay.round} forceMount>
       <DialogOverlay />
-      <DialogPrimitive.Content
-        data-slot="dialog-content"
-        data-close-button={showCloseButton ? "" : undefined}
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-full max-w-[calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right)))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-field p-4 text-sm text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] sm:max-w-sm",
-          overlay.className
-        )}
-        {...props}
-        {...overlay.props}
-      >
-        <OverlayBody>{children}</OverlayBody>
-        {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
-              variant="ghost"
-              className="absolute top-2 right-2"
-              size="icon-sm"
-              onMouseDown={keepFocus}
-            >
-              <XIcon
-              />
-              <span className="sr-only">关闭</span>
-            </Button>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Content>
+      <OverlayMotion kind="dialog" open={overlay.open} onExited={overlay.exited}>
+        <DialogPrimitive.Content
+          data-slot="dialog-content"
+          data-close-button={showCloseButton ? "" : undefined}
+          className={cn(
+            "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-full max-w-[calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right)))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-field p-4 text-sm text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] sm:max-w-sm",
+            overlay.className
+          )}
+          {...props}
+          {...overlay.props}
+        >
+          <OverlayBody>{children}</OverlayBody>
+          {showCloseButton && (
+            <DialogPrimitive.Close data-slot="dialog-close" asChild>
+              <Button
+                variant="ghost"
+                className="absolute top-2 right-2"
+                size="icon-sm"
+                onMouseDown={keepFocus}
+              >
+                <XIcon
+                />
+                <span className="sr-only">关闭</span>
+              </Button>
+            </DialogPrimitive.Close>
+          )}
+        </DialogPrimitive.Content>
+      </OverlayMotion>
     </DialogPortal>
   )
 }

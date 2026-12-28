@@ -1,6 +1,6 @@
 "use client";
 
-// 分析·产品（voc2 方案 §5.2，API-VOC-026 dim=product）：按类目分组的产品表，点一行打开产品详情抽屉。
+// 产品页「各产品的问题」（API-VOC-026 dim=product）：按类目分组的产品表，点一行打开产品详情抽屉。
 // 表底固定一行「未识别产品 N 段（占 x%）」，展开是四种原因；管理员多一个「关联店铺 SKU」入口（FLOW-PRODUCT-DICT S7）。
 import { ChevronRightIcon, PackageSearchIcon, QuoteIcon } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +16,7 @@ import { AfterSalesText, AmountText, COL, LensEmpty, LensSummary, ROW_LINK, Rate
 import { MetricLabel } from "./metric-label";
 import type { VocCtx } from "./voc-ctx";
 import { useFacets, useIssues } from "./voc-data";
-import { DASH, pctText } from "./voc-fmt";
+import { DASH, TOUCH, pctText } from "./voc-fmt";
 import { NO_PRODUCT_LABEL } from "./voc-lib";
 import { NameButton, TablePanel, TopTags } from "./voc-parts";
 
@@ -169,7 +169,7 @@ function Unmatched({ count, share, reasons, isAdmin, onEvidence }: { count: numb
   const [open, setOpen] = useState(false);
   return (
     <div className="mx-3 mt-2 border-t border-line pt-2 pb-1">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className="focus-ring -ml-1 inline-flex min-h-8 items-center gap-1 rounded-sm pr-2 text-sm tabular-nums">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className={cn(TOUCH, "focus-ring -ml-1 inline-flex min-h-8 items-center gap-1 rounded-sm pr-2 text-sm tabular-nums")}>
         <ChevronRightIcon aria-hidden className={cn("size-4 text-muted-foreground transition-transform duration-(--motion-duration-pop) motion-reduce:transition-none", open && "rotate-90")} />
         {NO_PRODUCT_LABEL} {num(count)} 段（占 {pctText(share)}）
       </button>

@@ -102,7 +102,7 @@ async function notifyHits(merchantId: string, rows: Array<typeof H.$inferInsert>
     }
     const leadHits = [...agentHits, ...noneHits];
     if (leadHits.length) {
-      const leads = (await shopLeads(merchantId, shopId)).filter((id) => !agentHits.some((h) => h.memberId === id));
+      const leads = (await shopLeads(merchantId, shopId, "dashboard.view")).filter((id) => !agentHits.some((h) => h.memberId === id));
       await notify({ merchantId, membershipIds: leads, event: "quality_rule_hit", title: `质检：${where}命中平台规则「${names(leadHits)}」`, body: leadHits[0].excerpt, link: "/quality?tab=hits", dedupeKey });
     }
     if (aiHits.length) {
@@ -240,7 +240,7 @@ async function closeHit(ctx: MemberContext, id: string, to: "coached" | "dismiss
   requireReviewer(ctx);
   const row = await loadHit(ctx, id);
   const h = row.h;
-  if (h.memberId === ctx.membership.id) throw new Problem("forbidden", { detail: "自己的命中由其他组长或管理员处理。" });
+  if (h.memberId === ctx.membership.id) throw new Problem("forbidden", { detail: "自己的命中由其他能复核的人或管理员处理。" });
   if (to === "coached" && h.side !== "agent") throw new Problem("not-allowed", { detail: "只有客服发出的命中能标一对一辅导。" });
   await db().transaction(async (tx) => {
     const done = await tx
@@ -282,7 +282,7 @@ export async function disputeHit(ctx: MemberContext, id: string): Promise<Qualit
       .where(and(eq(H.id, row.h.id), sql`${H.disputedAt} is null`))
       .returning({ id: H.id });
     if (done.length) {
-      const leads = (await shopLeads(ctx.merchant.id, row.h.shopId)).filter((m) => m !== ctx.membership.id);
+      const leads = (await shopLeads(ctx.merchant.id, row.h.shopId, "dashboard.view")).filter((m) => m !== ctx.membership.id);
       await notify({
         merchantId: ctx.merchant.id,
         membershipIds: leads,

@@ -30,6 +30,13 @@ export function displayPayload(m: Pick<MessageRow, "senderRole" | "payload" | "c
   return { ...p, bundle: { ...faq, status: "failed", error: "拉取超时" } satisfies FaqRecord };
 }
 
+/** 拉到内容后多久再看买家有没有另外发消息：同时发出的那句几秒内就到，等它按原来的路径处理 */
+const BUYER_TURN_DELAY_S = 30;
+
+export function enqueueBuyerTurn(messageId: string) {
+  return enqueue("shopee.bundle", { messageId, buyerTurn: true }, { singletonKey: `${messageId}:turn`, startAfter: BUYER_TURN_DELAY_S });
+}
+
 export function enqueueBundle(messageId: string) {
   return enqueue("shopee.bundle", { messageId }, { singletonKey: messageId });
 }

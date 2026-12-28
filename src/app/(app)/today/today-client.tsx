@@ -1,6 +1,6 @@
 "use client";
 
-// PAGE-TODAY（/today）：页头 → 待办一排 → 各角色的块（REQ-DASH-004、API-DASH-008）。员工看本人的指标与考核、AI 帮了什么、店铺；
+// 数据看板的「看板」页签（PAGE-DASHBOARD、REQ-DASH-004、API-DASH-008）：待办一排 → 各角色的块。员工看本人的指标与考核、AI 帮了什么、店铺；
 // 组长按店铺接待、店铺表现、团队、AI 与知识库、质检与买家之声排；管理员先看 AI 成效再看店铺。
 // 只看今天与本月：打开页面时取一次，不轮询，切回标签页也不重取（FLOW-TODAY S1）。
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Me } from "@/contracts/auth";
 import type { TodayResponse, TodayTodo, TodayTodoKey } from "@/contracts/today";
-import { ErrorState, PageHeader, PageScroll, Panel } from "@/components/shell/page";
+import { ErrorState, Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -31,12 +31,6 @@ const MAIN_SIDE = "grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr
 // 质检或买家之声没有数时只剩一块，占满整行
 const HALVES = "grid grid-cols-1 items-start gap-4 has-[>:nth-child(2)]:xl:grid-cols-2";
 
-function greeting(hour: number) {
-  if (hour >= 5 && hour < 12) return "早上好";
-  if (hour >= 12 && hour < 18) return "下午好";
-  return "晚上好";
-}
-
 const useToday = () => useQuery({ queryKey: ["today"], queryFn: () => api.get<TodayResponse>("/api/v1/today"), refetchOnWindowFocus: false });
 
 export function TodayFacts({ me }: { me: Me }) {
@@ -55,17 +49,6 @@ export function TargetsButton({ me }: { me: Me }) {
       </Button>
       <AssessmentTargetsDialog open={open} onOpenChange={setOpen} role={me.active.role} tz={me.active.timezone} />
     </>
-  );
-}
-
-export function TodayClient({ me }: { me: Me }) {
-  return (
-    <PageScroll>
-      <PageHeader title={`${greeting(Number(inTz(new Date(), me.active.timezone, "H")))}，${me.user.name}`} facts={<TodayFacts me={me} />}>
-        <TargetsButton me={me} />
-      </PageHeader>
-      <TodayBoard me={me} />
-    </PageScroll>
   );
 }
 

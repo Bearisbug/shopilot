@@ -34,6 +34,7 @@ export const NOTIFICATION_EVENT_IDS = [
   "auth_expiring",
   "shop_disconnected",
   "platform_metric_low",
+  "shop_scope_unassigned",
   "ticket_due_soon",
   "ticket_overdue",
   "ticket_assigned",

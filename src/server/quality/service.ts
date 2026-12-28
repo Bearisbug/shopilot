@@ -225,7 +225,7 @@ export async function getSample(ctx: MemberContext, id: string): Promise<Quality
     followUp: s.followUp ?? null,
     version: s.version,
     canReview,
-    cannotReviewReason: canReview ? null : !reviewer ? "员工只能查看结果" : "自己被抽到的会话由其他组长或管理员复核",
+    cannotReviewReason: canReview ? null : !reviewer ? "你只能查看结果" : "自己被抽到的会话由其他能复核的人或管理员复核",
   };
 }
 
@@ -235,7 +235,7 @@ export async function reviewSample(ctx: MemberContext, id: string, body: Quality
   requireReviewer(ctx);
   const row = await loadScoped(ctx, id);
   const s = row.s;
-  if (s.memberId === ctx.membership.id) throw new Problem("forbidden", { detail: "自己被抽到的会话由其他组长或管理员复核。" });
+  if (s.memberId === ctx.membership.id) throw new Problem("forbidden", { detail: "自己被抽到的会话由其他能复核的人或管理员复核。" });
   if (s.ruleHits.length > 0 && body.rule === null) {
     throw new Problem("validation", { detail: "有平台规则命中，要选确认违规还是规则误判。", extra: { fields: { rule: "要选一项" } } });
   }

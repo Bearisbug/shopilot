@@ -95,7 +95,7 @@ export const CONVERSATION: Conversation = {
   waited: "48 分钟",
   limit: "15 分钟（商户设置）",
   messages: [
-    { kind: "product", id: "m1", image: product("#C8DCEC", "#3D6585"), title: "OBSBOT Tiny 2 Lite 4K AI Webcam", price: "MYR 544.00 – MYR 1,599.00" },
+    { kind: "product", id: "m1", image: product("#C8DCEC", "#3D6585"), title: "OBSBOT Meet 2 4K AI Webcam Auto Focus 60fps HDR PC Camera Dual Mic for Live Stream & Gaming", price: "MYR 544.00 – MYR 1,599.00" },
     {
       kind: "text",
       id: "m2",

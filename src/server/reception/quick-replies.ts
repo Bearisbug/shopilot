@@ -16,12 +16,12 @@ const use = schema.quickReplyUse;
 type Row = typeof qr.$inferSelect;
 const UUID = /^[0-9a-f-]{36}$/i;
 
-const isAdmin = (ctx: MemberContext) => ctx.membership.role === "admin";
+const isAdmin = (ctx: MemberContext) => ctx.can("reception.manage");
 /** 不传范围时按角色取默认：员工自己用、组长全组、管理员全商户 */
-const defaultScope = (ctx: MemberContext): QuickReplyScope => (isAdmin(ctx) ? "merchant" : ctx.membership.role === "lead" ? "team" : "personal");
+const defaultScope = (ctx: MemberContext): QuickReplyScope => (isAdmin(ctx) ? "merchant" : ctx.can("wb.team") ? "team" : "personal");
 function checkScope(ctx: MemberContext, scope: QuickReplyScope) {
   if (scope === "merchant" && !isAdmin(ctx)) throw forbidden("只有管理员能加给全商户用的快捷回复。");
-  if (scope === "team" && ctx.membership.role === "agent") throw forbidden("员工只能加自己用的快捷回复。");
+  if (scope === "team" && !ctx.can("wb.team")) throw forbidden("你只能加自己用的快捷回复。");
   // 「组」按加的人的负责店铺划分，管理员没有负责店铺，加了谁都用不上
   if (scope === "team" && isAdmin(ctx)) throw forbidden("管理员请加给全商户或只自己用；全组的由组长按负责店铺加。");
 }
@@ -33,7 +33,8 @@ function visibleWhere(ctx: MemberContext): SQL {
   const team = ctx.shopIds?.length ? sql`(${qr.scope} = 'team' and ${qr.shopIds} && ${sql`array[${sql.join(ctx.shopIds.map((id) => sql`${id}::uuid`), sql`, `)}]`})` : sql`false`;
   return sql`(${qr.scope} = 'merchant' or ${team} or ${mine})`;
 }
-const canEdit = (ctx: MemberContext, r: Row) => isAdmin(ctx) || r.ownerId === ctx.membership.id;
+/** 自己加的才能改；给全组、全商户用的，还要现在仍有对应权限 */
+const canEdit = (ctx: MemberContext, r: Row) => isAdmin(ctx) || (r.ownerId === ctx.membership.id && (r.scope === "personal" || (r.scope === "team" && ctx.can("wb.team"))));
 
 /** 本周一 00:00（商户时区）起 */
 async function weekStart(merchantId: string): Promise<Date> {

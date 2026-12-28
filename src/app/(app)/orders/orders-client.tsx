@@ -147,6 +147,7 @@ export function OrdersClient({ me }: { me: Me }) {
   const lastSync = head?.syncState.map((s) => s.lastSyncAt).filter(Boolean).sort().at(-1) ?? null;
   const pushBad = head?.syncState.filter((s) => !s.pushOk) ?? [];
 
+  const canHandle = me.active.permissions.includes("orders.use");
   const allShops = [...me.active.shops, ...me.active.disconnectedShops];
   // 空结果时说明当前筛的是什么，客服知道该放宽哪一项
   const scope = filterScope({ platform, status, shopName: shop === "all" ? null : (allShops.find((x) => x.id === shop)?.name ?? null), q: qParam });
@@ -154,10 +155,12 @@ export function OrdersClient({ me }: { me: Me }) {
   return (
     <PageScroll>
       <PageActions>
-        <Button size="sm" className="max-md:min-h-11" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
-          <FilePlusIcon />
-          新建发票
-        </Button>
+        {canHandle && (
+          <Button size="sm" className="max-md:min-h-11" onClick={() => update({ dialog: "invoice", order: null }, "push")}>
+            <FilePlusIcon />
+            新建发票
+          </Button>
+        )}
       </PageActions>
       <PageHeader
         title="订单与开票"
@@ -382,17 +385,19 @@ export function OrdersClient({ me }: { me: Me }) {
               ) : (
                 <ul className="flex flex-col divide-y divide-border border-t border-border">
                   {pending.map((p) => (
-                    <PendingRow key={p.ticketId} p={p} onOpen={() => p.afterSaleId && update({ dialog: p.afterSaleKind === "cancel" ? "cancel-request" : "return-review", afterSale: p.afterSaleId }, "push")} />
+                    <PendingRow key={p.ticketId} p={p} canHandle={canHandle} onOpen={() => p.afterSaleId && update({ dialog: p.afterSaleKind === "cancel" ? "cancel-request" : "return-review", afterSale: p.afterSaleId }, "push")} />
                   ))}
                 </ul>
               )}
             </section>
             <section aria-label="订单同步" className="min-w-0 border-t border-border py-4 md:py-5 xl:border-t-0 xl:border-l xl:pl-6">
               <PanelHeader title="订单同步" description="订单靠平台推送实时更新，每小时再补拉一次兜底" hint="同一家店 60 秒内只能手动同步一次；订单状态与售后工单最长可能晚到 1 小时。">
-                <Button variant="outline" size="sm" className="max-md:min-h-11" disabled={sync.isPending || cooldown > 0} onClick={() => sync.mutate()}>
-                  {sync.isPending ? <Spinner /> : <RefreshCwIcon />}
-                  {cooldown > 0 ? <span className="tabular-nums">{cooldown} 秒后可再同步</span> : "立即同步"}
-                </Button>
+                {canHandle && (
+                  <Button variant="outline" size="sm" className="max-md:min-h-11" disabled={sync.isPending || cooldown > 0} onClick={() => sync.mutate()}>
+                    {sync.isPending ? <Spinner /> : <RefreshCwIcon />}
+                    {cooldown > 0 ? <span className="tabular-nums">{cooldown} 秒后可再同步</span> : "立即同步"}
+                  </Button>
+                )}
               </PanelHeader>
               {head.syncState.length === 0 ? (
                 <SectionEmpty title="没有已连接的店铺" />
@@ -446,7 +451,8 @@ function SectionEmpty({ title, description }: { title: string; description?: str
   );
 }
 
-function PendingRow({ p, onOpen }: { p: AfterSalePending; onOpen: () => void }) {
+function PendingRow({ p, canHandle, onOpen }: { p: AfterSalePending; canHandle: boolean; onOpen: () => void }) {
+  const action = p.actionable && canHandle ? "处理" : "查看";
   const pendingCancel = p.type === "cancel_request" && p.actionable;
   const Icon = pendingCancel ? AlertTriangleIcon : p.type === "cancel_request" ? XCircleIcon : Undo2Icon;
   return (
@@ -477,8 +483,8 @@ function PendingRow({ p, onOpen }: { p: AfterSalePending; onOpen: () => void }) 
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <DueText dueAt={p.dueAt} className="text-xs" />
         {p.afterSaleId ? (
-          <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={onOpen} aria-label={`${p.actionable ? "处理" : "查看"} ${p.number} ${TICKET_TYPE_LABEL[p.type]}`}>
-            {p.actionable ? "处理" : "查看"}
+          <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={onOpen} aria-label={`${action} ${p.number} ${TICKET_TYPE_LABEL[p.type]}`}>
+            {action}
           </Button>
         ) : (
           <Button asChild variant="outline" size="sm" className="max-md:min-h-11">

@@ -6,6 +6,7 @@ import { InvoiceDetailDialog } from "@/components/orders/invoice-detail-dialog";
 import { InvoiceSheet } from "@/components/orders/invoice-sheet";
 import { useOrderDetail } from "@/components/orders/order-ui";
 import { ReturnReviewSheet } from "@/components/orders/return-review-sheet";
+import { useCan } from "@/hooks/use-me";
 import { useUrlParams } from "./orders-frame";
 
 /**
@@ -15,6 +16,7 @@ import { useUrlParams } from "./orders-frame";
  */
 export function OrdersDialogs({ keepOrder = true }: { keepOrder?: boolean }) {
   const { params, update } = useUrlParams();
+  const can = useCan();
   const dialog = params.get("dialog");
   const orderId = params.get("order");
   const afterSaleId = params.get("afterSale");
@@ -32,7 +34,7 @@ export function OrdersDialogs({ keepOrder = true }: { keepOrder?: boolean }) {
       <CancelOrderDialog open={ready && dialog === "cancel"} onOpenChange={closer()} orderId={orderId} conversationId={conversationId} />
       <CancelRequestDialog open={ready && dialog === "cancel-request"} onOpenChange={closer({ afterSale: null })} afterSaleId={afterSaleId} />
       <ReturnReviewSheet open={ready && dialog === "return-review"} onOpenChange={closer({ afterSale: null })} afterSaleId={afterSaleId} />
-      <InvoiceSheet open={ready && dialog === "invoice"} onOpenChange={closer()} orderId={orderId} />
+      <InvoiceSheet open={ready && dialog === "invoice" && can("orders.use")} onOpenChange={closer()} orderId={orderId} />
       <InvoiceDetailDialog open={ready && dialog === "invoice-detail"} onOpenChange={closer({ invoice: null })} invoiceId={invoiceId} orderId={orderId} />
     </>
   );

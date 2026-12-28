@@ -53,8 +53,8 @@ export function changeText(now: number, base: number | null): string | null {
   const d = Math.round((now / base - 1) * 100);
   return d > 0 ? `多 ${d}%` : d < 0 ? `少 ${-d}%` : "持平";
 }
-const measureNow = (m: VocMeasure) => (m.value === null ? segText(m.count) : m.basis === "rate" ? permille(m.value) : segText(m.value));
-const measureBase = (m: VocMeasure) => (m.base === null ? null : m.basis === "rate" ? permille(m.base) : segText(m.base));
+const measureNow = (m: VocMeasure) => (m.value === null ? segText(m.count) : m.basis === "rate" ? permille(m.value) : m.basis === "pct" ? `${m.value}%` : segText(m.value));
+const measureBase = (m: VocMeasure) => (m.base === null ? null : m.basis === "rate" ? permille(m.base) : m.basis === "pct" ? `${m.base}%` : segText(m.base));
 
 export const STATE_LABEL: Record<NonNullable<VocItem["state"]>, string> = { confirm: "确认突增", observe: "观察中", high: "持续偏高", chance: "机会" };
 const short = (s: string) => `${s.slice(5, 7)}-${s.slice(8, 10)}`;

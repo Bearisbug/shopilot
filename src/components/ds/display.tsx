@@ -39,6 +39,29 @@ export function Bubble({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("rounded-lg border bg-card p-3", className)} {...props} />;
 }
 
+/** 商品图：圆角 10，图片边缘压一圈 1px 半透明黑线，浅色图也有清楚的边；下面带一层柔和阴影。尺寸用 size-* 给 */
+export function ProductImage({ src, className }: { src: string; className?: string }) {
+  return (
+    <span className={cn("relative shrink-0 overflow-hidden rounded-lg shadow-md after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-black/15", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- 平台商品图，按原地址显示 */}
+      <img src={src} alt="" className="size-full object-cover" />
+    </span>
+  );
+}
+
+/** 商品卡：高 78，外圆角 14 = 图片圆角 10 + 四周留白 4（含 1px 描边）。标题最多 3 行、贴着图片上沿，价格贴着下沿 */
+export function ProductCard({ image, title, price, className }: { image: string; title: string; price: string; className?: string }) {
+  return (
+    <div className={cn("ui-crdc flex w-fit max-w-[min(100%,18.5rem)] gap-2.5 rounded-[14px] border bg-card p-[3px] pr-2", className)}>
+      <ProductImage src={image} className="size-17.5" />
+      <div className="flex min-w-0 flex-col justify-between">
+        <p className="t-micro line-clamp-3">{title}</p>
+        <p className="text-xs font-medium tabular-nums">{price}</p>
+      </div>
+    </div>
+  );
+}
+
 /** 竖线分隔：高 14，在工具条和按钮组里隔开两组；深色底上用 tone="inverse" */
 export function VDivider({ tone = "default", className }: { tone?: "default" | "inverse"; className?: string }) {
   return <Separator orientation="vertical" className={cn("data-[orientation=vertical]:h-3.5 data-[orientation=vertical]:self-center", tone === "inverse" && "bg-white/30", className)} />;

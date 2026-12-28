@@ -11,8 +11,8 @@ const READING_LINE = "100000px 0px -50% 0px";
 /**
  * 直达锚点的当前位置（REQ-SITE-001、PAGE-SITE）：只做增强，不渲染任何内容。
  * 当前节是文档顺序里最后一个顶边到达阅读线的顶层 section[id]；
- * 三处锚点列表（.site-anchors）里 href 指向它的链接标 aria-current="location"，样式见 site.css。
- * 列表里没有这一节的链接时，这个列表不标任何一项：页首、工作台示例、常见问题都是这样。
+ * 顶栏锚点（.site-anchors）里 href 指向它的链接标 aria-current="location"，样式见 site.css。
+ * 没有指向这一节的链接时不标任何一项：页首、语言、下班、常见问题都是这样。
  * 两节之间的空隙仍算前一节，标记不会在空隙里闪灭。只在当前节变化时写属性。
  */
 export function AnchorSpy() {

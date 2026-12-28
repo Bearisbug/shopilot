@@ -36,7 +36,7 @@ export function WeekQuality({ quality: q, ctx }: { quality: VocBriefFacts["quali
       note: `这些会话没认出问的是哪个产品，只算进合计，不算进任何产品的问题率${reasons ? `。原因：${reasons}` : ""}。`,
       warn: warn.unmatched,
       action: (
-        <Button size="sm" variant="outline" onClick={() => ctx.params.goExplore({ lens: "product", range: weekRange(ctx.params.week) })}>
+        <Button size="sm" variant="outline" onClick={() => ctx.params.goTo({ at: "p-list", range: weekRange(ctx.params.week) })}>
           看原因
         </Button>
       ),

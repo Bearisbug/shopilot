@@ -3,7 +3,7 @@
 import { RequirePerm } from "@/components/shell/page";
 import { DashboardClient } from "./dashboard-client";
 
-// PAGE-DASHBOARD（/dashboard）：管理员看全部店铺，组长看负责店铺，员工原位显示无权说明
+// PAGE-DASHBOARD（/dashboard）：「看板」所有成员都有，内容按能看本人还是负责店铺切换；「数据」要 dashboard.view
 export default function DashboardPage() {
-  return <RequirePerm perm="dashboard.view">{(me) => <DashboardClient me={me} />}</RequirePerm>;
+  return <RequirePerm perm="today.view">{(me) => <DashboardClient me={me} />}</RequirePerm>;
 }

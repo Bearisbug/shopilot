@@ -5,6 +5,7 @@
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { CardContent } from "@/contracts/cards";
 import { db, schema } from "@/server/db/client";
+import { familySql } from "@/server/products/family";
 import { cardContentOf } from "./card-store";
 import type { RouteVector } from "./qa-retrieve";
 import { interleave, type Ranker } from "./rerank";
@@ -34,9 +35,12 @@ export type CardOutcome = {
   activeStep: number | null;
 };
 
+/** 这个国家有自己另存的那份在用时，不再用原卡（RULE-KB-014）；另存的那份下架、删除或改成别的国家用，原卡自动恢复 */
+export const notForkedFor = (market: string) => sql`not exists (select 1 from experience_card f where f.forked_from = ${c.id} and f.status = 'published' and f.embedding is not null and f.markets @> ${JSON.stringify([market])}::jsonb)`;
+
 function usableCardWhere(merchantId: string, market: string | null): SQL[] {
   const where: SQL[] = [eq(c.merchantId, merchantId), eq(c.status, "published"), isNotNull(c.embedding)];
-  if (market) where.push(sql`(${c.markets} @> '["ALL"]'::jsonb or ${c.markets} @> ${JSON.stringify([market])}::jsonb)`);
+  if (market) where.push(sql`(${c.markets} @> '["ALL"]'::jsonb or ${c.markets} @> ${JSON.stringify([market])}::jsonb)`, notForkedFor(market));
   return where;
 }
 
@@ -46,11 +50,10 @@ export async function hasPublishedCards(merchantId: string, market: string | nul
 }
 
 /** 阶段已知时取「该阶段 + 全部阶段」；识别出产品时取「通用 + 有交集」，没识别出不按产品过滤（同问答） */
-function filterWhere(merchantId: string, market: string | null, stage: string | null, productIds: string[]): SQL[] {
+async function filterWhere(merchantId: string, market: string | null, stage: string | null, productIds: string[]): Promise<SQL[]> {
   const where = usableCardWhere(merchantId, market);
   if (stage === "presale" || stage === "insale" || stage === "aftersale") where.push(sql`${c.stage} in (${stage}, 'any')`);
-  const ids = productIds.filter((id) => UUID.test(id));
-  if (ids.length) where.push(sql`(cardinality(${c.productIds}) = 0 or ${c.productIds} && ${sql.raw(`'{${ids.join(",")}}'`)}::uuid[])`);
+  if (productIds.some((id) => UUID.test(id))) where.push(sql`(cardinality(${c.productIds}) = 0 or ${c.productIds} && ${await familySql(merchantId, productIds)})`);
   return where;
 }
 
@@ -86,7 +89,7 @@ export async function retrieveCards(input: {
   let lists: Array<Awaited<ReturnType<typeof nearest>>> = [];
   if (!error && input.vectors.length) {
     try {
-      const where = filterWhere(input.merchantId, input.market, input.stage, input.productIds);
+      const where = await filterWhere(input.merchantId, input.market, input.stage, input.productIds);
       lists = await Promise.all(input.vectors.map((v) => nearest(where, v, input.rank ? CARD_WIDE_KEEP : CARD_ROUTE_KEEP)));
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);

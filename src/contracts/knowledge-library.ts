@@ -25,6 +25,7 @@ export type LibraryProduct = { id: string; name: string };
 
 export type LibraryQa = {
   id: string;
+  version: number;
   questions: string[];
   answer: string;
   answerVariants: QaVariant[];

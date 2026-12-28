@@ -16,8 +16,8 @@ export type AssessmentPlatform = (typeof ASSESSMENT_PLATFORMS)[number];
 export const ASSESSMENT_METRICS = ["first_reply_avg_sec", "replied_12h_rate", "ai_resolution_rate"] as const;
 export type AssessmentMetric = (typeof ASSESSMENT_METRICS)[number];
 export const AGENT_ASSESSMENT_METRICS = ["first_reply_avg_sec", "replied_12h_rate"] as const satisfies readonly AssessmentMetric[];
-/** 目标线谁能改：管理员全部能改，组长只能改 12 小时回复率 */
-export const canEditTarget = (role: Role, metric: AssessmentMetric) => role === "admin" || (role === "lead" && metric === "replied_12h_rate");
+/** 有 assessment.manage 的人里，管理员全部能改，其他人只能改 12 小时回复率 */
+export const canEditTarget = (role: Role, metric: AssessmentMetric) => role === "admin" || metric === "replied_12h_rate";
 
 export const ASSESSMENT_METRIC_LABEL: Record<AssessmentMetric, string> = {
   first_reply_avg_sec: "人工首响上限",
@@ -109,6 +109,21 @@ export type TodayShop = {
 };
 
 /** 组长「团队」一行：现在（手上等回复的会话与今天的接待）和本月；没有负载的成员也列出 */
+/** 一个人在一段时间里的数：看板「团队 › 本月」与数据页「按人统计」共用 */
+export type PersonFigures = {
+  segments: number;
+  firstReplyAvgSec: number | null;
+  replied12h: Ratio;
+  transferRate: Ratio;
+  ticketsOnTimeRate: Ratio;
+  /** 这段时间随机抽样里复核过、有依据能判的段；不计入考核 */
+  quality: TodayRate;
+  sales: TodaySales;
+  knowledge: TodayKnowledgeCredit;
+  /** 对照考核目标线，只列本人负责店铺所在的平台；组长看的人里，别的组长为 null */
+  assessment: AssessmentProgress[] | null;
+};
+
 export type TodayPerson = {
   membershipId: string;
   name: string;
@@ -120,20 +135,21 @@ export type TodayPerson = {
   segments: number;
   firstReplyAvgSec: number | null;
   replied12h: Ratio;
-  month: {
-    segments: number;
-    firstReplyAvgSec: number | null;
-    replied12h: Ratio;
-    transferRate: Ratio;
-    ticketsOnTimeRate: Ratio;
-    /** 本月随机抽样里复核过、有依据能判的段；不计入考核 */
-    quality: TodayRate;
-    sales: TodaySales;
-    knowledge: TodayKnowledgeCredit;
-    /** 对照考核目标线，只列本人负责店铺所在的平台；组长只算看板本人的，别的组长为 null */
-    assessment: AssessmentProgress[] | null;
-  };
+  month: PersonFigures;
 };
+
+/** 数据页「按人统计」一行（API-DASH-011） */
+export type DashboardPeopleRow = PersonFigures & {
+  membershipId: string;
+  name: string;
+  role: Role;
+  /** 这段时间本人人工回复过的买家里，回复后 7 天内下单付款的人数；归因同引导 GMV */
+  conversion: Ratio;
+  /** 现在指派给本人、没解决的工单，与所选时间无关 */
+  openTickets: number;
+  overdueTickets: number;
+};
+export type DashboardPeople = { people: DashboardPeopleRow[] };
 
 /** 客服引导的销售额：买家下单前 7 天内最后一位人工回复他的成员算这一单；不计入考核 */
 export type TodaySales = { orders: number; gmv: VocMoney; net: VocMoney };
@@ -314,7 +330,7 @@ export type TodayResponse = {
   leads: TodayLead[] | null;
   /** 只给组长与管理员（页面上打开考核目标线设置） */
   assessmentTargets: AssessmentTarget[] | null;
-  /** 买家之声这周的变化（只给组长与管理员；没算出来时为 null，页面不显示这一块） */
+  /** 买家之声这周的变化（只给能看买家之声的人；没算出来时为 null，页面不显示这一块） */
   voc?: TodayVoc | null;
 };
 
@@ -337,5 +353,7 @@ export type TodayVoc = {
 /** 「我的指标」显示项存浏览器本地的键（按角色分开） */
 export const todayMetricsStorageKey = (role: Role) => `shopilot.today.metrics.${role}`;
 
+/** 数据页「按人统计」显示哪些列，存浏览器本地的键 */
+export const dashboardPeopleStorageKey = "shopilot.dashboard.people";
 /** 组长「团队」显示项存浏览器本地的键：现在、本月各存一份 */
 export const todayTeamStorageKey = (view: "now" | "month") => `shopilot.today.team.${view}`;

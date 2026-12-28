@@ -15,7 +15,7 @@ import { tiktokApproveCancellation, tiktokApproveReturn, tiktokRejectCancellatio
 import { syncAfterSaleTicket } from "@/server/tickets/platform";
 import { syncAfterSale, syncOrders, type AfterSaleRow, type OrderRow } from "./mirror";
 import { onPlatform } from "./platform-errors";
-import { visibleAfterSales } from "./scope";
+import { VIEW_ONLY_REASON, openableAfterSale } from "./scope";
 import { afterSaleSummary, buyerConversationFor, iso, shopRef, ticketRef } from "./service";
 import { afterSaleOpen } from "./status";
 
@@ -30,13 +30,13 @@ const DECISION_LABEL: Record<ReturnDecision | "accept" | "reject", string> = {
   dispute: "发起争议",
 };
 
-async function loadAfterSale(ctx: MemberContext, id: string, ex: Executor = db()): Promise<{ a: AfterSaleRow; shop: ShopRow }> {
+export async function loadAfterSale(ctx: MemberContext, id: string, ex: Executor = db()): Promise<{ a: AfterSaleRow; shop: ShopRow }> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Problem("not-found");
   const [row] = await ex
     .select({ a: schema.afterSale, s: schema.shop })
     .from(schema.afterSale)
     .innerJoin(schema.shop, eq(schema.shop.id, schema.afterSale.shopId))
-    .where(and(eq(schema.afterSale.id, id), visibleAfterSales(ctx)))
+    .where(and(eq(schema.afterSale.id, id), openableAfterSale(ctx)))
     .limit(1);
   if (!row) throw new Problem("not-found", { detail: "找不到这张售后单，或它不在你负责的店铺里。" });
   return { a: row.a, shop: row.s };
@@ -80,10 +80,10 @@ const returnTypeOf = (a: AfterSaleRow) => {
   return typeof raw.return_type === "string" ? raw.return_type : null;
 };
 
-/** 当前状态下可做的处理；不可做的附原因（前端置灰显示）。只读接入的店全部置灰 */
-export function actionsFor(a: Pick<AfterSaleRow, "platform" | "kind" | "platformStatus" | "raw">, readOnly = false): AfterSaleAction[] {
+/** 当前状态下可做的处理；不可做的附原因（前端置灰显示）。blocked：店铺只读接入或本人只能查订单时全部置灰的原因 */
+export function actionsFor(a: Pick<AfterSaleRow, "platform" | "kind" | "platformStatus" | "raw">, blocked: string | null = null): AfterSaleAction[] {
   const list = actionsByState(a);
-  return readOnly ? list.map((x) => ({ ...x, allowed: false, reason: READ_ONLY_ACTION_REASON })) : list;
+  return blocked ? list.map((x) => ({ ...x, allowed: false, reason: blocked })) : list;
 }
 
 function actionsByState(a: Pick<AfterSaleRow, "platform" | "kind" | "platformStatus" | "raw">): AfterSaleAction[] {
@@ -141,7 +141,7 @@ export async function afterSaleDetail(ctx: MemberContext, id: string): Promise<A
       ? { ...ticketRef(ticket), dueAt: iso(ticket.dueAt), dueSource: ticket.dueSource, overdue: !!ticket.dueAt && ticket.dueAt.getTime() < now && ["open", "in_progress", "waiting"].includes(ticket.status) }
       : null,
     conversationId: conv?.id ?? null,
-    actions: actionsFor(a, await isReadOnlyShop(shop)),
+    actions: actionsFor(a, !ctx.can("orders.use") ? VIEW_ONLY_REASON : (await isReadOnlyShop(shop)) ? READ_ONLY_ACTION_REASON : null),
   };
 }
 

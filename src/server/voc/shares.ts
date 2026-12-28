@@ -1,8 +1,8 @@
-// 买家之声分享网页（FLOW-VOC、REQ-OPS-002）：组长、管理员把汇总、跟踪专题、突增专题、月报或周简报生成免登录链接，对方只看脱敏汇总，可随时停止。
+// 买家之声分享网页（FLOW-VOC、REQ-OPS-002）：组长、管理员把汇总、市场 / 产品 / 售后整页、跟踪专题、突增专题、月报或周简报生成免登录链接，对方只看脱敏汇总，可随时停止。
 // 网页内容经 toShareView 白名单：数字与类别、产品、市场名，加几句遮蔽了姓名、订单号、电话、邮箱、地址的买家原话；
 // 标题按类型固定生成，不带分享人或专题填的标题、会话链接、买家、店铺。突增专题每次打开读专题现在的建议与定稿状态。
 // 每次打开都按分享人现在的权限核对：分享人被移除、停用或不再是管理员、组长时链接当作已停止；
-// 专题分享按「分享时的店铺 ∩ 分享人现在的店铺」重算，汇总、月报与周简报快照超出分享人现在的范围时同样当作已停止。
+// 专题分享按「分享时的店铺 ∩ 分享人现在的店铺」重算，汇总、整页、月报与周简报快照超出分享人现在的范围时同样当作已停止。
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import {
@@ -19,7 +19,9 @@ import {
   type VocShareList,
   type VocShareTo,
   type VocShareView,
+  productsOf,
 } from "@/contracts/voc";
+import { can } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
@@ -33,8 +35,9 @@ import { plusDays, rangeLabel, resolveRange } from "./date-period";
 import { rowKeyOfSpike } from "./issues";
 import { noteItemEvent } from "./items";
 import { monthlyView, requireMonthly } from "./monthly";
+import { pageShareView } from "./page-share";
 import { maskedQuotes } from "./quotes";
-import { counted, loadSegments, loadSpan, marketLabel, ordersByProduct, periodRows, productRefs, shippedDaily, skuIndex, vocScope, type VocScope } from "./service";
+import { counted, loadSegments, loadSpan, marketLabel, ordersByProduct, periodRows, productRefs, scopeFor, shippedDaily, skuIndex, vocScope, type VocScope } from "./service";
 import { categoryTeams, teamOf } from "./teams";
 import { targetOf, targetText, topicStats } from "./topics";
 
@@ -55,13 +58,14 @@ const cellName = (nm: { products: Map<string, string>; categories: Map<string, s
 /** 汇总分享的内容：和统计页同一套时段与口径（完整周或自选起止日），带突增、问题率前几位、买家想要的与竞品前 3、2 句遮蔽原话，分享时定格 */
 export async function summaryView(
   scope: VocScope,
-  q: { weeks: number; from?: string; to?: string; productId?: string; market?: string },
+  q: { weeks: number; from?: string; to?: string; productId?: string; productIds?: string[]; market?: string },
   now = new Date(),
   recipients: VocShareTo[] = [],
 ): Promise<VocShareView> {
   const range = resolveRange(scope.tz, q, now);
   const span = loadSpan(range, scope.tz);
-  const f = { productId: q.productId, market: q.market };
+  const picked = productsOf(q);
+  const f = { productIds: picked, market: q.market };
   const [{ segs }, idx, categories, products, teams] = await Promise.all([
     loadSegments(scope, span, undefined, now),
     skuIndex(scope.merchantId),
@@ -74,7 +78,7 @@ export async function summaryView(
   const nm = { products: new Map(products.map((p) => [p.id, p.name])), categories: new Map(categories.map((c) => [c.id, c.name])) };
   const current = segs.filter((s) => counted(s, f) && s.day >= range.from && s.day <= range.to);
   const filters = [
-    q.productId && `产品：${q.productId === VOC_NO_PRODUCT ? "未识别产品" : (nm.products.get(q.productId) ?? "产品")}`,
+    picked && `产品：${picked.map((p) => (p === VOC_NO_PRODUCT ? "未识别产品" : (nm.products.get(p) ?? "产品"))).join("、")}`,
     q.market && `市场：${marketLabel(q.market)}`,
   ].filter(Boolean);
   return toShareView({
@@ -173,7 +177,7 @@ async function shareRows(ctx: MemberContext) {
     .from(SH)
     .leftJoin(schema.membership, eq(schema.membership.id, SH.createdBy))
     .leftJoin(schema.user, eq(schema.user.id, schema.membership.userId))
-    .where(and(eq(SH.merchantId, ctx.merchant.id), ctx.membership.role === "admin" ? undefined : eq(SH.createdBy, ctx.membership.id)))
+    .where(and(eq(SH.merchantId, ctx.merchant.id), ctx.can("voc.manage") ? undefined : eq(SH.createdBy, ctx.membership.id)))
     .orderBy(desc(SH.createdAt), desc(SH.id));
 }
 
@@ -188,18 +192,20 @@ export async function createVocShare(ctx: MemberContext, body: VocShareBody): Pr
   let snapshot: VocShareView | null = null;
   let spikeKey: string | null = null;
   if (body.kind === "summary") {
-    snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productId: body.productId, market: body.market }, new Date(), body.recipients);
+    snapshot = await summaryView(scope, { weeks: body.weeks, from: body.from, to: body.to, productIds: productsOf(body), market: body.market }, new Date(), body.recipients);
   } else if (body.kind === "brief") {
     snapshot = await briefShareView(scope, body.week, body.team ?? null, new Date(), body.recipients);
   } else if (body.kind === "monthly") {
     await requireMonthly(scope.merchantId, body.month);
     snapshot = await monthlyView(scope, body.month, new Date(), body.recipients);
+  } else if (body.kind === "page") {
+    snapshot = await pageShareView(scopeFor(ctx, body.shopId), body);
   } else if (body.kind === "topic") {
     const [topic] = await db().select({ id: T.id }).from(T).where(and(eq(T.id, body.topicId), eq(T.merchantId, scope.merchantId))).limit(1);
     if (!topic) throw notFound("专题不存在或已删除。");
   } else {
     const [report] = await db().select({ shopIds: R.shopIds, createdBy: R.createdBy, spikeKey: R.spikeKey }).from(R).where(and(eq(R.id, body.reportId), eq(R.merchantId, scope.merchantId))).limit(1);
-    if (!report || !(ctx.membership.role === "admin" || report.createdBy === ctx.membership.id || withinShops(report.shopIds, scope.shopIds))) throw notFound("突增专题不存在或已删除。");
+    if (!report || !(ctx.can("voc.manage") || report.createdBy === ctx.membership.id || withinShops(report.shopIds, scope.shopIds))) throw notFound("突增专题不存在或已删除。");
     spikeKey = report.spikeKey;
   }
   const row = await db().transaction(async (tx) => {
@@ -238,7 +244,7 @@ export async function revokeVocShare(ctx: MemberContext, id: string): Promise<Vo
     .where(and(eq(SH.id, id), eq(SH.merchantId, ctx.merchant.id)))
     .limit(1);
   if (!row) throw notFound();
-  if (ctx.membership.role !== "admin" && row.share.createdBy !== ctx.membership.id) throw forbidden("只有管理员和建这个分享的人能停止分享。", "voc_share_not_owner");
+  if (!ctx.can("voc.manage") && row.share.createdBy !== ctx.membership.id) throw forbidden("只有管理员和建这个分享的人能停止分享。", "voc_share_not_owner");
   if (row.share.revokedAt) throw conflict("这个分享已经停止。", undefined, "voc_share_revoked");
   const updated = await db().transaction(async (tx) => {
     const [u] = await tx.update(SH).set({ revokedAt: new Date() }).where(eq(SH.id, id)).returning();
@@ -248,15 +254,15 @@ export async function revokeVocShare(ctx: MemberContext, id: string): Promise<Vo
   return toShare(updated, row.by);
 }
 
-/** 分享人现在的店铺范围：null = 全部店铺；分享人不在了、停用或不再是管理员、组长时返回 undefined */
+/** 分享人现在的店铺范围：null = 全部店铺；分享人不在了、停用或不再能看买家之声时返回 undefined */
 async function sharerShops(merchantId: string, membershipId: string | null): Promise<string[] | null | undefined> {
   if (!membershipId) return undefined;
   const [m] = await db()
-    .select({ role: schema.membership.role, status: schema.membership.status })
+    .select({ role: schema.membership.role, status: schema.membership.status, overrides: schema.membership.levelOverrides })
     .from(schema.membership)
     .where(and(eq(schema.membership.id, membershipId), eq(schema.membership.merchantId, merchantId)))
     .limit(1);
-  if (!m || m.status !== "active" || (m.role !== "admin" && m.role !== "lead")) return undefined;
+  if (!m || m.status !== "active" || !can(m.role, false, "dashboard.view", m.overrides)) return undefined;
   if (m.role === "admin") return null;
   const shops = await db().select({ shopId: schema.membershipShop.shopId }).from(schema.membershipShop).where(eq(schema.membershipShop.membershipId, membershipId));
   return shops.map((s) => s.shopId);
@@ -293,7 +299,7 @@ export async function publicVocShare(token: string): Promise<PublicShare> {
   if (current === undefined) return { state: "revoked" };
 
   let view: VocShareView;
-  if (share.kind === "summary" || share.kind === "monthly" || share.kind === "brief") {
+  if (share.kind === "summary" || share.kind === "monthly" || share.kind === "brief" || share.kind === "page") {
     if (!share.snapshot || !withinShops(share.shopIds, current)) return { state: "revoked" };
     view = share.snapshot as VocShareView;
   } else if (share.kind === "topic") {

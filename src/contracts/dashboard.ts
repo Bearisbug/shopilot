@@ -31,6 +31,7 @@ export const dashboardQuery = z
     range: z.enum(DASH_PRESETS).optional(),
     from: ymd.optional(),
     to: ymd.optional(),
+    shopId: z.string().uuid().optional(),
     format: z.enum(["json", "csv"]).default("json"),
   })
   .superRefine((q, c) => {
@@ -38,7 +39,7 @@ export const dashboardQuery = z
     if (q.from && q.range) c.addIssue({ code: "custom", path: ["range"], message: "预设范围与自定义起止日期只能给一种" });
     if (q.from && q.to && q.from > q.to) c.addIssue({ code: "custom", path: ["from"], message: "开始日期不能晚于结束日期" });
   })
-  .transform(({ range, from, to, format }) => ({ spec: (from && to ? { from, to } : { preset: range ?? DEFAULT_PRESET }) as DashRangeSpec, format }));
+  .transform(({ range, from, to, shopId, format }) => ({ spec: (from && to ? { from, to } : { preset: range ?? DEFAULT_PRESET }) as DashRangeSpec, shopId, format }));
 export type DashboardQuery = z.infer<typeof dashboardQuery>;
 
 /** 问题提取的两个视图：全部有买家发言的会话段；转人工的 AI 接待段（与转人工原因同口径） */
@@ -51,6 +52,7 @@ export const dashboardIssuesQuery = z
     range: z.enum(DASH_PRESETS).optional(),
     from: ymd.optional(),
     to: ymd.optional(),
+    shopId: z.string().uuid().optional(),
     view: z.enum(ISSUE_VIEWS).default("all"),
     categoryId: z.string().uuid(),
   })
@@ -58,7 +60,7 @@ export const dashboardIssuesQuery = z
     if (!q.from !== !q.to) c.addIssue({ code: "custom", path: [q.from ? "to" : "from"], message: "自定义范围要同时给出起止日期" });
     if (q.from && q.range) c.addIssue({ code: "custom", path: ["range"], message: "预设范围与自定义起止日期只能给一种" });
   })
-  .transform(({ range, from, to, view, categoryId }) => ({ spec: (from && to ? { from, to } : { preset: range ?? DEFAULT_PRESET }) as DashRangeSpec, view, categoryId }));
+  .transform(({ range, from, to, shopId, view, categoryId }) => ({ spec: (from && to ? { from, to } : { preset: range ?? DEFAULT_PRESET }) as DashRangeSpec, shopId, view, categoryId }));
 
 /** 列表最多返回的条数（按会话段开始时间倒序） */
 export const ISSUE_LIST_LIMIT = 100;
@@ -112,6 +114,7 @@ export const dashboardDraftReviewsQuery = z
     range: z.enum(DASH_PRESETS).optional(),
     from: ymd.optional(),
     to: ymd.optional(),
+    shopId: z.string().uuid().optional(),
     kind: z.enum(DRAFT_REVIEW_KINDS).default("shadow"),
     class: z.enum(DRAFT_EDIT_CLASSES).optional(),
   })
@@ -119,7 +122,7 @@ export const dashboardDraftReviewsQuery = z
     if (!q.from !== !q.to) c.addIssue({ code: "custom", path: [q.from ? "to" : "from"], message: "自定义范围要同时给出起止日期" });
     if (q.from && q.range) c.addIssue({ code: "custom", path: ["range"], message: "预设范围与自定义起止日期只能给一种" });
   })
-  .transform(({ range, from, to, kind, class: editClass }) => ({ spec: (from && to ? { from, to } : { preset: range ?? DEFAULT_PRESET }) as DashRangeSpec, kind, editClass: editClass ?? null }));
+  .transform(({ range, from, to, shopId, kind, class: editClass }) => ({ spec: (from && to ? { from, to } : { preset: range ?? DEFAULT_PRESET }) as DashRangeSpec, shopId, kind, editClass: editClass ?? null }));
 
 /** 样例最多返回的条数（按草稿生成时间倒序） */
 export const DRAFT_REVIEW_LIST_LIMIT = 50;
@@ -259,7 +262,6 @@ export type DashboardResponse = {
   };
   /** AI 草稿与人工回复对比，按草稿生成日期统计 */
   draftReview: DraftReviewStats;
-  people: DashboardPerson[];
   tickets: {
     open: number;
     due6h: number;
@@ -278,3 +280,17 @@ export type DashboardResponse = {
   /** 平台指标实际取用的窗口：本月、上月、近 7 天原样；其余范围不超过 7 天取近 7 天，超过取近 30 天 */
   platformPeriod: ShopPeriod;
 };
+
+/** 按店铺对比（API-DASH-010）：算法同 kpis，按店拆开 */
+export type DashboardShopRow = {
+  shopId: string;
+  name: string;
+  platform: PlatformKey;
+  segments: number;
+  firstReplyAvgSec: number | null;
+  replied12h: Ratio;
+  aiResolved: Ratio;
+  handoffRate: Ratio;
+  ticketsOnTimeRate: Ratio;
+};
+export type DashboardShops = { shops: DashboardShopRow[] };

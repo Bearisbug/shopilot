@@ -1,6 +1,6 @@
 "use client";
 
-// 分析·售前与场景的「哪类产品在什么场景用」（PAGE-VOC，FLOW-VOC、REQ-OPS-002）：按产品类目并排，每个场景一条本期占比条，竖线是上一段。
+// 市场页的「哪类产品在什么场景用」（PAGE-VOC，FLOW-VOC、REQ-OPS-002）：按产品类目并排，每个场景一条本期占比条，竖线是上一段。
 // 点场景打开「X 用在 Y」场景抽屉（scene-sheet.tsx）。
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";

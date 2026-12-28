@@ -6,10 +6,12 @@ import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
 import { Problem, conflict, notFound, validation } from "@/server/http/problem";
+import { familySql, labelsOf, productLabels } from "@/server/products/family";
 import { EMBED_MODEL, embedTexts, qaEmbedText } from "./embed";
+import { assertWrite } from "./scope";
 
 const q = schema.knowledgeQa;
-type QaRow = typeof q.$inferSelect;
+export type QaRow = typeof q.$inferSelect;
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -20,12 +22,11 @@ export async function qaViews(rows: QaRow[], tx: Executor = db()): Promise<Knowl
   const dupIds = [...new Set(rows.map((r) => r.duplicateOf).filter((v): v is string => !!v))];
   const memberIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.reviewedBy]).filter((v): v is string => !!v))];
   const [products, docs, dups, names] = await Promise.all([
-    productIds.length ? tx.select({ id: schema.product.id, code: schema.product.code, name: schema.product.name }).from(schema.product).where(inArray(schema.product.id, productIds)) : [],
+    productLabels(productIds, tx),
     docIds.length ? tx.select({ id: schema.knowledgeDocument.id, name: schema.knowledgeDocument.name }).from(schema.knowledgeDocument).where(and(inArray(schema.knowledgeDocument.id, docIds), sql`${schema.knowledgeDocument.status} <> 'deleting'`)) : [],
     dupIds.length ? tx.select({ id: q.id, questions: q.questions, status: q.status }).from(q).where(inArray(q.id, dupIds)) : [],
     memberIds.length ? tx.select({ id: schema.membership.id, name: schema.user.name }).from(schema.membership).innerJoin(schema.user, eq(schema.user.id, schema.membership.userId)).where(inArray(schema.membership.id, memberIds)) : [],
   ]);
-  const productOf = new Map(products.map((p) => [p.id, p]));
   const docOf = new Map(docs.map((d) => [d.id, d]));
   const dupOf = new Map(dups.map((d) => [d.id, d]));
   const nameOf = new Map(names.map((n) => [n.id, n.name]));
@@ -36,7 +37,7 @@ export async function qaViews(rows: QaRow[], tx: Executor = db()): Promise<Knowl
       questions: r.questions,
       answer: r.answer,
       answerVariants: r.answerVariants,
-      products: r.productIds.map((id) => productOf.get(id)).filter((p): p is NonNullable<typeof p> => !!p),
+      products: labelsOf(r.productIds, products),
       stage: r.stage,
       markets: r.markets,
       tags: r.tags,
@@ -70,7 +71,7 @@ async function view(row: QaRow, tx: Executor = db()) {
   return { qa: (await qaViews([row], tx))[0] };
 }
 
-async function loadQa(merchantId: string, id: string, tx: Executor = db()): Promise<QaRow> {
+export async function loadQa(merchantId: string, id: string, tx: Executor = db()): Promise<QaRow> {
   if (!UUID.test(id)) throw notFound();
   const [row] = await tx.select().from(q).where(and(eq(q.id, id), eq(q.merchantId, merchantId))).limit(1);
   if (!row) throw notFound("问答不存在或已删除。");
@@ -78,7 +79,7 @@ async function loadQa(merchantId: string, id: string, tx: Executor = db()): Prom
 }
 
 /** 关联的产品都要属于本商户 */
-async function checkProducts(merchantId: string, ids: string[] | undefined) {
+export async function checkProducts(merchantId: string, ids: string[] | undefined) {
   if (!ids?.length) return;
   const rows = await db()
     .select({ id: schema.product.id })
@@ -92,7 +93,7 @@ function checkVersion(row: QaRow, version: number) {
 }
 
 /** 向量化问法；失败返回 null（保存照常，后台补） */
-async function tryEmbed(text: string): Promise<{ embedding: number[] | null; embeddingModel: string | null }> {
+export async function tryEmbed(text: string): Promise<{ embedding: number[] | null; embeddingModel: string | null }> {
   try {
     const [v] = await embedTexts([text]);
     return { embedding: v, embeddingModel: EMBED_MODEL };
@@ -126,7 +127,7 @@ export async function listQa(ctx: MemberContext, query: QaListQuery): Promise<Kn
   if (query.status) where.push(eq(q.status, query.status));
   if (query.stage) where.push(eq(q.stage, query.stage));
   if (query.productId === "none") where.push(sql`cardinality(${q.productIds}) = 0`);
-  else if (query.productId) where.push(sql`${query.productId}::uuid = any(${q.productIds})`);
+  else if (query.productId) where.push(sql`${q.productIds} && ${await familySql(ctx.merchant.id, [query.productId])}`);
   if (query.market === "ALL") where.push(sql`${q.markets} @> '["ALL"]'::jsonb`);
   else if (query.market) where.push(sql`(${q.markets} @> '["ALL"]'::jsonb or ${q.markets} @> ${JSON.stringify([query.market])}::jsonb)`);
   if (query.documentId) where.push(eq(q.sourceDocumentId, query.documentId));
@@ -161,6 +162,7 @@ export async function getQa(ctx: MemberContext, id: string) {
 }
 
 export async function createQa(ctx: MemberContext, body: QaBody) {
+  await assertWrite(ctx, body.markets);
   await checkProducts(ctx.merchant.id, body.productIds);
   const now = new Date();
   const vec = await tryEmbed(qaEmbedText(body.questions, body.answerVariants));
@@ -220,6 +222,7 @@ async function applyFields(row: QaRow, f: QaFields) {
 export async function updateQa(ctx: MemberContext, id: string, body: QaPatch) {
   const row = await loadQa(ctx.merchant.id, id);
   const { version, ...fields } = body;
+  await assertWrite(ctx, row.markets, fields.markets ?? row.markets);
   checkVersion(row, version);
   await checkProducts(ctx.merchant.id, fields.productIds);
   const set = await applyFields(row, fields);
@@ -236,6 +239,7 @@ export async function updateQa(ctx: MemberContext, id: string, body: QaPatch) {
 /** 状态迁移的公共写法：只在 from 状态且版本一致时生效 */
 async function transition(ctx: MemberContext, id: string, version: number, from: QaRow["status"][], to: QaRow["status"], extra: (row: QaRow) => Promise<Partial<typeof q.$inferInsert>>, action: string, verb: string) {
   const row = await loadQa(ctx.merchant.id, id);
+  await assertWrite(ctx, row.markets);
   checkVersion(row, version);
   if (!from.includes(row.status)) throw conflict(`这条问答现在是「${STATUS_TEXT[row.status]}」，不能${verb}。`, { status: row.status }, "invalid_state");
   const set = await extra(row);
@@ -255,6 +259,7 @@ const STATUS_TEXT: Record<QaRow["status"], string> = { pending: "待审核", pub
 export async function approveQa(ctx: MemberContext, id: string, body: QaApproveBody) {
   const { version, ...fields } = body;
   await checkProducts(ctx.merchant.id, fields.productIds);
+  if (fields.markets) await assertWrite(ctx, fields.markets);
   const now = new Date();
   return transition(ctx, id, version, ["pending"], "published", async (row) => ({ ...(await applyFields(row, fields)), duplicateOf: null, reviewedBy: ctx.membership.id, reviewedAt: now, publishedAt: now }), "knowledge_qa_approved", "通过");
 }
@@ -277,6 +282,7 @@ export async function restoreQa(ctx: MemberContext, id: string, version: number)
 /** API-KB-017：任何状态都可删；被它标成疑似重复的候选清掉标记 */
 export async function deleteQa(ctx: MemberContext, id: string) {
   const row = await loadQa(ctx.merchant.id, id);
+  await assertWrite(ctx, row.markets);
   await db().transaction(async (tx) => {
     await tx.update(q).set({ duplicateOf: null }).where(and(eq(q.merchantId, ctx.merchant.id), eq(q.duplicateOf, row.id)));
     await tx.delete(q).where(eq(q.id, row.id));

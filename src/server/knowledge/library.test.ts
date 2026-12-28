@@ -13,7 +13,7 @@ import { can, permissionsFor, type Role } from "@/lib/permissions";
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
 
-const QA_KEYS = ["id", "questions", "answer", "answerVariants", "products", "stage", "markets", "tags"];
+const QA_KEYS = ["id", "questions", "answer", "answerVariants", "products", "stage", "markets", "tags", "version"];
 const CARD_KEYS = ["id", "title", "products", "stage", "markets", "tags", "conditions", "conditionMode", "steps", "qa", "tips"];
 const sorted = (a: string[]) => [...a].sort();
 const keysOf = (x: object) => sorted(Object.keys(x));
@@ -214,6 +214,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库只读视图（需要数据
       stage: "presale",
       markets: ["MY"],
       tags: ["物流"],
+      version: 1,
     });
     expect(keysOf(my.products[0])).toEqual(["id", "name"]);
     expect(page.items.find((x) => x.id === qa.all)?.products).toEqual([]);

@@ -3,7 +3,7 @@
 // 带了市场、店铺、产品、类别筛选时现算规则版，不存、不生成。AI 输出过 brief-check 才用，不过重试一次，再不过或调用失败都用规则版。
 // 事实包里的原话是遮蔽过的（发给模型、进分享网页都用它）；登录后的页面按消息编号换回原文，事项的状态、负责人和跟进进度换成现在的。
 import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { VOC_SHARE_TO_LABEL, VOC_TEAM_LABEL, type VocShareTo, type VocShareView, type VocTeam } from "@/contracts/voc";
+import { VOC_SHARE_TO_LABEL, VOC_TEAM_LABEL, productsOf, type VocShareTo, type VocShareView, type VocTeam } from "@/contracts/voc";
 import { VOC_BRIEF, type VocBrief, type VocBriefFacts, type VocBriefQuery, type VocBriefText } from "@/contracts/voc-ai";
 import type { MemberContext } from "@/server/auth/context";
 import { AiError, chat, parseJson, type ChatMessage } from "@/server/ai/client";
@@ -17,7 +17,7 @@ import { briefNames, weekFacts, weeksWithData, type WeekFilter } from "./brief-f
 import { briefMessages, briefPayload } from "./brief-prompt";
 import { briefByRule } from "./brief-rule";
 import { completeWeeks, toShareView } from "./calc";
-import { followOf, liveItems } from "./items";
+import { followOf, liveItems, viewerOf } from "./items";
 import { plusDays } from "./date-period";
 import { clip } from "./quotes";
 import { vocScope, type VocScope } from "./service";
@@ -124,7 +124,7 @@ async function unmask(merchantId: string, facts: VocBriefFacts): Promise<VocBrie
 
 /** 登录后的页面：存下的事项换成现在的状态与查看人的权限，跟进进度现查（数字仍是生成那一刻的） */
 async function live(ctx: MemberContext, scope: VocScope, facts: VocBriefFacts): Promise<VocBriefFacts> {
-  const [items, follow] = await Promise.all([liveItems(scope, facts.top.map((t) => t.item), { id: ctx.membership.id, role: ctx.membership.role }), followOf(scope, facts.team)]);
+  const [items, follow] = await Promise.all([liveItems(scope, facts.top.map((t) => t.item), viewerOf(ctx)), followOf(scope, facts.team)]);
   return { ...facts, top: facts.top.map((t) => ({ ...t, item: items.get(t.item.id) ?? t.item })), follow };
 }
 
@@ -140,9 +140,9 @@ export async function getBrief(ctx: MemberContext, q: VocBriefQuery, now = new D
   const team = q.team ?? null;
   const weeks = await weeksWithData(scope, completeWeeks(scope.tz, WEEKS_BACK, now));
   const end = plusDays(week, 6);
-  const filtered = q.market !== undefined || q.shopId !== undefined || q.productId !== undefined || q.categoryId !== undefined;
+  const filtered = q.market !== undefined || q.shopId !== undefined || productsOf(q) !== undefined || q.categoryId !== undefined;
   if (filtered) {
-    const f: WeekFilter = { market: q.market, productId: q.productId, categoryId: q.categoryId };
+    const f: WeekFilter = { market: q.market, productIds: productsOf(q), categoryId: q.categoryId };
     const facts = await weekFacts(shopScope(scope, q.shopId), week, team, now, f);
     const text: VocBriefText = { ...briefByRule(facts), source: "rule", model: null, generatedAt: now.toISOString() };
     return { week: { start: week, end }, weeks, facts: await live(ctx, scope, await unmask(scope.merchantId, facts)), text, generating: false, regenerateLeft: 0, canRegenerate: false };
@@ -156,14 +156,14 @@ export async function getBrief(ctx: MemberContext, q: VocBriefQuery, now = new D
     text: row.text,
     generating: !!row.pendingAt && now.getTime() - row.pendingAt.getTime() < PENDING_MS,
     regenerateLeft: left,
-    canRegenerate: ctx.membership.role === "admin" && left > 0,
+    canRegenerate: ctx.can("voc.manage") && left > 0,
   };
 }
 
 /** 管理员重新生成：按现在的数字重算事实包，先换成规则版，再入队生成 AI 版；每个范围每周最多 VOC_BRIEF.regeneratePerWeek 次 */
 export async function regenerateBrief(ctx: MemberContext, body: { week: string; team?: VocTeam }, now = new Date()): Promise<{ generating: true; regenerateLeft: number }> {
   const scope = vocScope(ctx);
-  if (ctx.membership.role !== "admin") throw forbidden("只有管理员能重新生成周简报。", "voc_brief_admin");
+  if (!ctx.can("voc.manage")) throw forbidden("只有管理员能重新生成周简报。", "voc_brief_admin");
   const week = briefWeek(scope.tz, body.week, now);
   const team = body.team ?? null;
   const row = await ensureRow(scope, week, team, now);

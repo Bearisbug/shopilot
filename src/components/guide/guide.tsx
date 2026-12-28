@@ -1,6 +1,6 @@
 "use client";
 
-// 员工新手指南（REQ-GUIDE-001）：右下角的清单卡，可收成进度药丸；每项「带我去」跑聚光引导，可跳过；
+// 新手指南（REQ-GUIDE-001）：员工、组长、管理员各有自己的清单，同一套界面。右下角的清单卡，可收成进度药丸；每项「带我去」跑聚光引导，可跳过；
 // 全部完成后换成祝贺卡，点「好的」关闭，之后不再出现，可从帮助、账号菜单重新打开。
 // 位置避开底栏和工作台输入框：卡片横向和输入框重叠时整体抬到输入框上方。
 // 结构改自 Mimicset 的 onboarding-checklist 模板，配色、按钮用 Shopilot 现有组件。
@@ -11,14 +11,13 @@ import { toast } from "sonner";
 import { GUIDE_TOUR_TASKS, type GuideState, type GuideTaskId, type GuideTaskStatus } from "@/contracts/guide";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { GUIDE_TASK_LIST, type GuideTask } from "./tasks";
+import { GUIDE_COPY, GUIDE_TASK_LIST, tour, type GuideTask } from "./tasks";
 import { TourLayer } from "./tour";
 import { onTourEnd, startTour, useTour } from "./tour-store";
 import { findTarget } from "./tour-target";
 import { useGuide, useUpdateGuide } from "./use-guide";
 
 const TITLE = "新手指南";
-const BLOCKED_TEXT = "等组长给你分配店铺";
 const tourId = (task: GuideTaskId) => `guide:${task}`;
 const settled = (s: GuideTaskStatus) => s === "done" || s === "skipped";
 
@@ -102,7 +101,7 @@ export function GuideChecklist() {
   if (!data || data.view === "closed") return <TourLayer />;
 
   const showMe = (task: GuideTask) => {
-    const plan = task.tour({ pathname, view: params.get("view"), has: (name) => !!findTarget(`[data-tour="${name}"]`) });
+    const plan = task.tour({ pathname, view: params.get("view"), has: (name) => !!findTarget(tour(name)) });
     if (plan.href) router.push(plan.href);
     startTour({ id: tourId(task.id), steps: plan.steps });
   };
@@ -199,15 +198,19 @@ function Card({
 }) {
   const titleId = useId();
   const doneButton = useRef<HTMLButtonElement>(null);
-  const statusOf = (id: GuideTaskId) => data.tasks.find((t) => t.id === id)?.status ?? "todo";
+  const copy = GUIDE_COPY[data.role];
+  const rows = data.tasks.flatMap(({ id, status }) => {
+    const task = GUIDE_TASK_LIST.find((t) => t.id === id);
+    return task ? [{ task, status }] : [];
+  });
   const available = data.tasks.filter((t) => t.status !== "blocked");
   const done = available.filter((t) => settled(t.status)).length;
   const complete = data.completedAt !== null;
 
   // 展开的那项：点过的那项，否则第一项没做的；null 表示全部收起
   const [picked, setPicked] = useState<GuideTaskId | null | undefined>(undefined);
-  const firstTodo = GUIDE_TASK_LIST.find((t) => statusOf(t.id) === "todo")?.id ?? null;
-  const openId = picked === null ? null : picked && statusOf(picked) === "todo" ? picked : firstTodo;
+  const todos = data.tasks.filter((t) => t.status === "todo").map((t) => t.id);
+  const openId = picked === null ? null : picked && todos.includes(picked) ? picked : (todos[0] ?? null);
 
   // 刚做完最后一项时先让勾画完，再换成祝贺卡；打开时已经完成的直接显示
   // 只有当场完成时把焦点交给「好的」；打开页面时已完成的不抢焦点
@@ -241,7 +244,7 @@ function Card({
         <h2 id={titleId} className="mt-3 text-[0.9375rem] leading-snug font-semibold">
           上手了
         </h2>
-        <p className="text-[0.8125rem] leading-[1.5] text-pretty text-muted-foreground">认领、发草稿、快捷回复、查订单都会了。有不懂的随时从「帮助」里再打开新手指南。</p>
+        <p className="text-[0.8125rem] leading-[1.5] text-pretty text-muted-foreground">{copy.finished}有不懂的随时从「帮助」里再打开新手指南。</p>
         <div className="mt-3 flex items-center gap-1 justify-self-end">
           <Button size="sm" variant="ghost" onClick={() => setListAgain(true)} className="text-muted-foreground">
             看清单
@@ -297,14 +300,15 @@ function Card({
             "[&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary",
           )}
         />
-        {blocked && <p className="-mt-1 text-xs text-muted-foreground">你还没有负责的店铺。和会话有关的几项，等组长分配店铺后再做。</p>}
+        {blocked && <p className="-mt-1 text-xs text-muted-foreground">{copy.blockedNote}</p>}
       </header>
       <ol className="scroll-y min-h-0 overscroll-contain p-2 pt-2.5">
-        {GUIDE_TASK_LIST.map((task) => (
+        {rows.map(({ task, status }) => (
           <TaskRow
             key={task.id}
             task={task}
-            status={statusOf(task.id)}
+            status={status}
+            blockedText={copy.blocked}
             open={openId === task.id}
             onToggle={() => setPicked(openId === task.id ? null : task.id)}
             onShowMe={() => onShowMe(task)}
@@ -316,10 +320,10 @@ function Card({
   );
 }
 
-function TaskRow({ task, status, open, onToggle, onShowMe, onSkip }: { task: GuideTask; status: GuideTaskStatus; open: boolean; onToggle: () => void; onShowMe: () => void; onSkip: () => void }) {
+function TaskRow({ task, status, blockedText, open, onToggle, onShowMe, onSkip }: { task: GuideTask; status: GuideTaskStatus; blockedText: string; open: boolean; onToggle: () => void; onShowMe: () => void; onSkip: () => void }) {
   const bodyId = useId();
   const todo = status === "todo";
-  const label = status === "done" ? "已完成" : status === "skipped" ? "已跳过" : BLOCKED_TEXT;
+  const label = status === "done" ? "已完成" : status === "skipped" ? "已跳过" : blockedText;
   return (
     <li data-guide-task={task.id} data-guide-state={status} className="relative">
       {/* 放在按钮外面：完成后还是同一个元素，勾才画得出来 */}
@@ -341,7 +345,7 @@ function TaskRow({ task, status, open, onToggle, onShowMe, onSkip }: { task: Gui
             {task.title}
             {status !== "blocked" && <span className="sr-only">，{label}</span>}
           </span>
-          {status === "blocked" && <span className="-mt-2 basis-full pb-2 text-xs no-underline">{BLOCKED_TEXT}</span>}
+          {status === "blocked" && <span className="-mt-2 basis-full pb-2 text-xs no-underline">{blockedText}</span>}
         </p>
       )}
       {/* 按高度收起；收起时不进 Tab 顺序和朗读顺序 */}

@@ -12,6 +12,7 @@ import {
   useOverlayContent,
   useOverlayRoot,
 } from "@/components/ui/overlay-lifecycle"
+import { OverlayMotion } from "@/components/ui/overlay-motion"
 import "./overlay.css"
 
 function AlertDialog({
@@ -54,19 +55,22 @@ function AlertDialogOverlay({
   onMouseDown,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
+  const { open } = React.useContext(OverlayContext)
   return (
-    <AlertDialogPrimitive.Overlay
-      data-slot="alert-dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-(--semantic-color-surface-inverse)/40",
-        className
-      )}
-      {...props}
-      onMouseDown={(event) => {
-        onMouseDown?.(event)
-        keepFocus(event)
-      }}
-    />
+    <OverlayMotion kind="fade" open={open}>
+      <AlertDialogPrimitive.Overlay
+        data-slot="alert-dialog-overlay"
+        className={cn(
+          "fixed inset-0 z-50 bg-(--semantic-color-surface-inverse)/40",
+          className
+        )}
+        {...props}
+        onMouseDown={(event) => {
+          onMouseDown?.(event)
+          keepFocus(event)
+        }}
+      />
+    </OverlayMotion>
   )
 }
 
@@ -81,21 +85,24 @@ function AlertDialogContent({
   size?: "default" | "sm"
 }) {
   const overlay = useOverlayContent({ className, onCloseAutoFocus, onEscapeKeyDown })
+  if (!overlay.mounted) return null
   return (
-    <AlertDialogPortal key={overlay.round}>
+    <AlertDialogPortal key={overlay.round} forceMount>
       <AlertDialogOverlay />
-      <AlertDialogPrimitive.Content
-        data-slot="alert-dialog-content"
-        data-size={size}
-        className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[min(20rem,calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-float p-4 text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] data-[size=default]:sm:max-w-sm",
-          overlay.className
-        )}
-        {...props}
-        {...overlay.props}
-      >
-        <OverlayBody>{children}</OverlayBody>
-      </AlertDialogPrimitive.Content>
+      <OverlayMotion kind="dialog" open={overlay.open} onExited={overlay.exited}>
+        <AlertDialogPrimitive.Content
+          data-slot="alert-dialog-content"
+          data-size={size}
+          className={cn(
+            "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[min(20rem,calc(100%-2*max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--semantic-radius-lg) border border-border bg-popover shadow-float p-4 text-popover-foreground [scrollbar-color:var(--semantic-color-border-control)_transparent] [scrollbar-width:thin] data-[size=default]:sm:max-w-sm",
+            overlay.className
+          )}
+          {...props}
+          {...overlay.props}
+        >
+          <OverlayBody>{children}</OverlayBody>
+        </AlertDialogPrimitive.Content>
+      </OverlayMotion>
     </AlertDialogPortal>
   )
 }

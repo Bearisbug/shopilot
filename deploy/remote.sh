@@ -15,6 +15,13 @@ cmd=${1:?用法见文件头}
 case "$cmd" in
   switch)
     TAG=${2:?缺 TAG}
+    # 构建期间停掉同机的设计师测试站：它常驻 1.2–2.5 GB，和构建一起会把内存挤进交换区，
+    # 2026-12-22 因此接口最慢 25 秒、数据库重启一次。停着时 Caddy 把 /ui-test 等页面转给生产容器；不管成败，退出时都拉起来
+    live=/srv/shopilot-ui-live/compose.yaml
+    if [ -f "$live" ]; then
+      trap 'docker compose -f "$live" start </dev/null || echo "测试站没有拉起来，见 docs/DEPLOY.md 第 8.1 节"' EXIT
+      docker compose -f "$live" stop </dev/null || true
+    fi
     # 构建输出先写进临时文件：成功只打印最后 3 行，失败打印最后 60 行，让 Actions 日志里看得到报错原因
     log=$(mktemp)
     if ! docker build -t "shopilot:$TAG" build </dev/null >"$log" 2>&1; then

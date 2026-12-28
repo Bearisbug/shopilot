@@ -1,5 +1,7 @@
 // 站内通知与邮件提醒（REQ-NOTIF-001、REQ-SET-002）：按商户通知规则投递，同一成员同一去重键 10 分钟内只建一条。
 import { and, eq, gt, inArray } from "drizzle-orm";
+import type { Permission } from "@/lib/permissions";
+import { shopPeople } from "../auth/people";
 import { db, schema, type Executor } from "../db/client";
 import { env } from "../env";
 import type { NotificationEvent } from "../merchants/defaults";
@@ -11,6 +13,7 @@ const TYPE_OF: Record<NotificationEvent, "conversation" | "ticket" | "shop" | "u
   auth_expiring: "shop",
   shop_disconnected: "shop",
   platform_metric_low: "shop",
+  shop_scope_unassigned: "shop",
   ticket_due_soon: "ticket",
   ticket_overdue: "ticket",
   ticket_assigned: "ticket",
@@ -82,15 +85,10 @@ export async function notify(
   }
 }
 
-/** 负责某店的启用组长（无组长时退到管理员） */
-export async function shopLeads(merchantId: string, shopId: string, tx: Executor = db()): Promise<string[]> {
-  const leads = await tx
-    .select({ id: schema.membership.id })
-    .from(schema.membership)
-    .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, schema.membership.id))
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.role, "lead"), eq(schema.membership.status, "active"), eq(schema.membershipShop.shopId, shopId)));
-  if (leads.length) return leads.map((l) => l.id);
-  return admins(merchantId, tx);
+/** 负责某店且有对应权限的人；没有时退到管理员（含所有者） */
+export async function shopLeads(merchantId: string, shopId: string, perm: Permission, tx: Executor = db()): Promise<string[]> {
+  const people = await shopPeople(merchantId, shopId, perm, tx);
+  return people.length ? people : admins(merchantId, tx);
 }
 
 export async function admins(merchantId: string, tx: Executor = db()): Promise<string[]> {

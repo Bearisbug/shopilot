@@ -74,10 +74,10 @@ export function toQaBody(v: QaFormValues): QaBody {
 }
 
 /**
- * 管理视图的页签（PAGE-KNOWLEDGE）：产品、问答、经验卡、快捷回复、待审核，资料与测试问答由页头按钮打开。
+ * 管理视图的页签（PAGE-KNOWLEDGE）：产品、问答、经验卡、快捷回复、待审核、检查，资料与测试问答由页头按钮打开。
  * 地址里不认识的值回到「待审核」；旧链接 ?tab=learning 也打开「待审核」；没带页签但带着资料或经验卡参数时停在「资料」「经验卡」
  */
-export const KB_TABS = ["products", "qa", "cards", "quick", "review", "docs", "test"] as const;
+export const KB_TABS = ["products", "qa", "cards", "quick", "review", "check", "docs", "test"] as const;
 export type KbTab = (typeof KB_TABS)[number];
 export function kbTab(tab: string | null, hasDoc: boolean, hasCard = false): KbTab {
   if ((KB_TABS as readonly string[]).includes(tab ?? "")) return tab as KbTab;

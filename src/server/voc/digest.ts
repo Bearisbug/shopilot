@@ -1,6 +1,7 @@
 // 买家之声这周的变化（FLOW-VOC、REQ-OPS-002）：最后一个完整周的突增、问题结构变了的类别、「其他」占比，和事项的件数与前几件。
 // 今日看板用；按商户 + 店铺范围 + 当天缓存 DIGEST_TTL_MS。
 import { VOC_SPIKE, VOC_TEAM_LABEL, ofName, type VocSpike } from "@/contracts/voc";
+import { lensQs } from "@/contracts/voc-pages";
 import type { TodayVoc } from "@/contracts/today";
 import { dayIn, plusDays } from "./date-period";
 import { structureRows } from "./rates";
@@ -10,11 +11,11 @@ import { currentSpikes, type VocScope } from "./service";
 
 const DIGEST_TTL_MS = 15 * 60_000;
 
-/** 突增的直达链接：有未关闭的事项去跟进里那一件，否则打开分析·问题里这一格的详情（那一周） */
+/** 突增的直达链接：有未关闭的事项去跟进里那一件，否则打开售后页里这一格的详情（那一周） */
 export function spikeHref(s: Pick<VocSpike, "key">, week: string, items: Map<string, { id: string }>): string {
   const key = rowKeyOfSpike(s.key);
   const item = items.get(key);
-  return item ? `/voc?view=follow&item=${item.id}` : `/voc?view=explore&lens=issue&from=${week}&to=${plusDays(week, 6)}&d=${encodeURIComponent(key)}`;
+  return item ? `/voc?view=follow&item=${item.id}` : `/voc?${lensQs("issue")}&from=${week}&to=${plusDays(week, 6)}&d=${encodeURIComponent(key)}`;
 }
 
 export type VocDigest = TodayVoc & { confirmed: VocSpike[]; segmentIds: Map<string, string[]> };

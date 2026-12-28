@@ -13,7 +13,9 @@ import { GET as conversationSearch } from "@/app/api/v1/conversations/[id]/messa
 import { GET as conversations } from "@/app/api/v1/conversations/route";
 import { GET as dashboardDraftReviews } from "@/app/api/v1/dashboard/draft-reviews/route";
 import { GET as dashboardIssues } from "@/app/api/v1/dashboard/issues/route";
+import { GET as dashboardPeople } from "@/app/api/v1/dashboard/people/route";
 import { GET as dashboard } from "@/app/api/v1/dashboard/route";
+import { GET as dashboardShops } from "@/app/api/v1/dashboard/shops/route";
 import { GET as dataPolicy } from "@/app/api/v1/data-policy/route";
 import { GET as dataExports } from "@/app/api/v1/data/exports/route";
 import { GET as feishu } from "@/app/api/v1/feishu/route";
@@ -25,6 +27,9 @@ import { GET as knowledgeAgentStatus } from "@/app/api/v1/knowledge/agent-status
 import { GET as knowledgeCard } from "@/app/api/v1/knowledge/cards/[id]/route";
 import { GET as knowledgeCards } from "@/app/api/v1/knowledge/cards/route";
 import { GET as knowledgeCategories } from "@/app/api/v1/knowledge/categories/route";
+import { GET as knowledgeCheckCards } from "@/app/api/v1/knowledge/check/cards/route";
+import { GET as knowledgeCheckCoverage } from "@/app/api/v1/knowledge/check/coverage/route";
+import { GET as knowledgeCheckDuplicates } from "@/app/api/v1/knowledge/check/duplicates/route";
 import { GET as knowledgeChunks } from "@/app/api/v1/knowledge/documents/[id]/chunks/route";
 import { GET as knowledgeDocument } from "@/app/api/v1/knowledge/documents/[id]/route";
 import { GET as knowledgeDocuments } from "@/app/api/v1/knowledge/documents/route";
@@ -44,6 +49,8 @@ import { GET as navSummary } from "@/app/api/v1/nav-summary/route";
 import { GET as notificationRules } from "@/app/api/v1/notification-rules/route";
 import { GET as notifications } from "@/app/api/v1/notifications/route";
 import { GET as product } from "@/app/api/v1/products/[id]/route";
+import { GET as productBundles } from "@/app/api/v1/products/bundles/route";
+import { GET as productLibrary } from "@/app/api/v1/products/library/route";
 import { GET as products } from "@/app/api/v1/products/route";
 import { GET as skuBindings } from "@/app/api/v1/products/sku-bindings/route";
 import { GET as productsUnmapped } from "@/app/api/v1/products/unmapped/route";
@@ -77,6 +84,9 @@ import { GET as vocItem } from "@/app/api/v1/voc/items/[id]/route";
 import { GET as vocItems } from "@/app/api/v1/voc/items/route";
 import { GET as vocMonth } from "@/app/api/v1/voc/monthly/[month]/route";
 import { GET as vocMonthly } from "@/app/api/v1/voc/monthly/route";
+import { GET as vocDiagnosis } from "@/app/api/v1/voc/pages/diagnosis/route";
+import { GET as vocPage } from "@/app/api/v1/voc/pages/[page]/route";
+import { GET as vocWeekPages } from "@/app/api/v1/voc/pages/week/route";
 import { GET as vocReport } from "@/app/api/v1/voc/reports/[id]/route";
 import { GET as vocReports } from "@/app/api/v1/voc/reports/route";
 import { GET as voc } from "@/app/api/v1/voc/route";
@@ -88,7 +98,8 @@ import { GET as vocTeamContacts } from "@/app/api/v1/voc/team-contacts/route";
 import { GET as vocTopic } from "@/app/api/v1/voc/topics/[id]/route";
 import { GET as vocTopics } from "@/app/api/v1/voc/topics/route";
 import { ASSISTANT_LIMIT } from "@/contracts/assistant";
-import { MIN_SAMPLE, type DashboardPlatformMetric, type DashboardResponse, type Ratio } from "@/contracts/dashboard";
+import { MIN_SAMPLE, type DashboardPlatformMetric, type DashboardResponse, type DashboardShops, type Ratio } from "@/contracts/dashboard";
+import type { DashboardPeople } from "@/contracts/today";
 import { CARD_STATUS_LABEL, LEARNING_STATUS_LABEL } from "@/contracts/cards";
 import { QA_STAGE_LABEL, QA_STATUS_LABEL } from "@/contracts/knowledge";
 import { STATUS_GROUP_LABEL } from "@/contracts/orders";
@@ -100,7 +111,7 @@ import { VOC_TEAM_LABEL } from "@/contracts/voc";
 import { VOC_ITEM_STATUS_LABEL } from "@/contracts/voc-v2";
 import { replyTime } from "@/app/(app)/dashboard/dashboard-lib";
 import { duration, inTz } from "@/lib/format";
-import { PERMISSION_TABLE, ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
+import { ROLE_LABEL, rolesWith, type Permission } from "@/lib/permissions";
 import type { MemberContext } from "@/server/auth/context";
 import { Problem } from "@/server/http/problem";
 import { invokeRoute, type RouteHandler } from "@/server/http/route";
@@ -149,8 +160,8 @@ const PLATFORM_PERIOD = { "7d": "近 7 天", "30d": "近 30 天", this_month: "�
 const PLATFORM_NAME: Record<string, string> = { shopee: "Shopee", tiktok: "TikTok Shop" };
 
 const dashRange = (d: DashboardResponse) => ({ 范围: `${d.range.label}（${d.range.from} 至 ${d.range.to}，${d.timezone}）`, 店铺数: d.shopCount });
-const dashLink = (a: Args) => (a.from && a.to ? `/dashboard?from=${a.from}&to=${a.to}` : a.range ? `/dashboard?range=${a.range}` : "/dashboard");
-const DASH_HINT = "range 是预设范围（today 今天、yesterday 昨天、7d、28d、this_week 本周、this_month 本月、last_month 上月、90d），或用 from、to 给起止日（YYYY-MM-DD）；都不给是本月";
+const dashLink = (a: Args) => `/dashboard?${new URLSearchParams({ tab: "data", ...Object.fromEntries((["range", "from", "to", "shopId"] as const).filter((k) => a[k]).map((k) => [k, a[k]])) })}`;
+const DASH_HINT = "range 是预设范围（today 今天、yesterday 昨天、7d、28d、this_week 本周、this_month 本月、last_month 上月、90d），或用 from、to 给起止日（YYYY-MM-DD）；都不给是本月；只看一家店给 shopId（从 dashboard_shops 或 shops 的结果里取）";
 
 const dashOverview = (d: DashboardResponse) => ({
   ...dashRange(d),
@@ -216,16 +227,34 @@ const dashTrend = (d: DashboardResponse) => ({
   每日: d.trend.some((t) => t.segments > 0) ? d.trend.filter((t) => t.segments > 0).map((t) => `${t.date}：共 ${t.segments} 段，AI 独立解决 ${t.aiResolved}，转人工 ${t.handedOff}，Shopilot 回复 ${t.shopilot}，平台后台回复 ${t.platform}，未回复或进行中 ${t.pending}`) : "这段时间没有会话段",
 });
 
-const dashPeople = (d: DashboardResponse) => ({
-  ...dashRange(d),
+const dashShops = (d: DashboardShops) => ({
+  按店铺: d.shops.map((x) => ({
+    店铺: x.name,
+    shopId: x.shopId,
+    平台: PLATFORM_NAME[x.platform] ?? x.platform,
+    会话段: x.segments,
+    人工首响平均: x.firstReplyAvgSec === null ? null : replyTime(x.firstReplyAvgSec),
+    十二小时回复率: rate(x.replied12h),
+    AI独立解决率: rate(x.aiResolved),
+    转人工比例: rate(x.handoffRate),
+    工单按时率: rate(x.ticketsOnTimeRate),
+  })),
+});
+
+const dashPeople = (d: DashboardPeople) => ({
+  说明: "转化率 = 本人人工回复过的买家里，回复后 7 天内下单付款的占比，一单只算下单前最后回复的人；未结工单是现在的数，不随所选时间变",
   按人: d.people.length ? d.people.map((p) => ({
     姓名: p.name,
+    角色: ROLE_LABEL[p.role],
     首个认领的会话段: p.segments,
     首响平均: p.firstReplyAvgSec === null ? null : replyTime(p.firstReplyAvgSec),
     十二小时回复率: rate(p.replied12h),
+    转化率: rate(p.conversion),
+    未结工单: p.openTickets,
+    其中逾期: p.overdueTickets,
     转出比例: rate(p.transferRate),
     工单按时率: rate(p.ticketsOnTimeRate),
-  })) : "这段时间没有成员认领过会话段，没有按人的数据",
+  })) : "这段时间没有成员接过会话，手上也没有未结工单，没有按人的数据",
 });
 
 const dashIssues = (d: DashboardResponse) => {
@@ -296,18 +325,19 @@ const TICKET_LABELS: Labels = { status: TICKET_STATUS_LABEL, type: TICKET_TYPE_L
 
 export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
   {
-    group: "数据与今日看板",
+    group: "数据看板",
     items: [
       item({ key: "dashboard", title: "数据 · 总览", answers: "一段时间内的会话段数、AI 独立解决率、人工首响、12 小时回复率、转人工比例与原因、草稿采纳率与改写率、工单按时率", route: dashboard, api: "dashboard", hint: DASH_HINT, page: "/dashboard", link: dashLink, shape: dashOverview }),
-      item({ key: "dashboard_platform", title: "数据 · 平台口径", answers: "每家店在平台后台的指标：Shopee 聊天回复率与目标、未回复聊天数、账户健康总评，以及店铺表现（店铺评分、迟发率、取消率、退货退款率、未履约率、买家满意度、严重违规商品，各带平台目标与是否达标）；TikTok 客服回复率、响应时长、满意度、会话数、转化率、客服带来的成交额（问「平台口径」「回复率」「店铺评分」「迟发率」「哪家店不达标」用它）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPlatform }),
+      item({ key: "dashboard_platform", title: "数据 · 平台口径", answers: "每家店在平台后台的指标：Shopee 聊天回复率与目标、未回复聊天数、账户健康总评，以及店铺表现（店铺评分、迟发率、取消率、退货退款率、未履约率、买家满意度、严重违规商品，各带平台目标与是否达标）；TikTok 客服回复率、响应时长、满意度、会话数、转化率、客服带来的成交额（问「平台口径」「回复率」「店铺评分」「迟发率」「哪家店不达标」用它）", route: dashboard, api: "dashboard", page: "/dashboard", link: "/dashboard", shape: dashPlatform }),
       item({ key: "dashboard_trend", title: "数据 · 每日会话段去向", answers: "每天的会话段数和去向（趋势图的数据）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashTrend }),
-      item({ key: "dashboard_people", title: "数据 · 按人统计", answers: "每位成员的会话段数、首响、12 小时回复率、转出比例、工单按时率", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashPeople }),
+      item({ key: "dashboard_shops", title: "数据 · 按店铺对比", answers: "每家店的会话段数、首响、12 小时回复率、AI 独立解决率、转人工比例、工单按时率（比哪家店好、哪家店差用它）", route: dashboardShops, api: "dashboard/shops", hint: "range、from、to 同 dashboard", page: "/dashboard", link: dashLink, shape: dashShops }),
+      item({ key: "dashboard_people", title: "数据 · 按人统计", answers: "每位成员的会话段数、首响、12 小时回复率、转化率、未结工单数、转出比例、工单按时率", route: dashboardPeople, api: "dashboard/people", hint: "range、from、to、shopId 同 dashboard", page: "/dashboard", link: dashLink, shape: dashPeople }),
       item({ key: "dashboard_issues", title: "数据 · 问题类别", answers: "买家问题按类别的段数（全部会话段、转人工的会话段两种口径）", route: dashboard, api: "dashboard", page: "/dashboard", link: dashLink, shape: dashIssues }),
       item({ key: "dashboard_issue_segments", title: "数据 · 某类问题下的会话", answers: "某个问题类别下具体是哪些会话段", route: dashboardIssues, api: "dashboard/issues", hint: "range、from、to 同 dashboard；categoryId 从 dashboard_issues 的结果里取；view 是 all（全部）或 handoff（转人工的）", link: dashLink }),
       item({ key: "dashboard_draft_reviews", title: "数据 · AI 草稿与人工回复对比", answers: "AI 草稿和客服实际回复差在哪的样例（影子回复或辅助草稿，按修改分类）", route: dashboardDraftReviews, api: "dashboard/draft-reviews", hint: "range、from、to 同 dashboard；kind 是 shadow（影子回复）或 assist（辅助草稿）", link: dashLink }),
-      item({ key: "issue_categories", title: "问题类别", answers: "商户定义了哪些问题类别", route: issueCategories, api: "issue-categories", link: "/dashboard" }),
-      item({ key: "today", title: "今日看板", answers: "今天的待办、各店情况、本人或团队的指标（含引导 GMV）、考核进度、知识贡献、买家之声本周变化", route: today, api: "today", page: "/today", link: "/today" }),
-      item({ key: "assessment_targets", title: "考核目标线", answers: "各项考核指标的目标线是多少", route: assessmentTargets, api: "assessment-targets", link: "/today" }),
+      item({ key: "issue_categories", title: "问题类别", answers: "商户定义了哪些问题类别", route: issueCategories, api: "issue-categories", link: "/dashboard?tab=data" }),
+      item({ key: "today", title: "看板", answers: "今天的待办、各店情况、本人或团队的指标（含引导 GMV）、考核进度、知识贡献、买家之声本周变化", route: today, api: "today", page: "/dashboard", link: "/dashboard" }),
+      item({ key: "assessment_targets", title: "考核目标线", answers: "各项考核指标的目标线是多少", route: assessmentTargets, api: "assessment-targets", link: "/dashboard" }),
       item({ key: "nav_summary", title: "各模块待办数", answers: "待认领与我的会话数、快到期的工单数、质检待办数、知识库待办数、要处理的店铺数、未读通知数", route: navSummary, api: "nav-summary" }),
     ],
   },
@@ -358,12 +388,17 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
       item({ key: "knowledge_qa_item", title: "知识库 · 一条问答", answers: "一条问答的问法、回复、各语言版本、状态", route: knowledgeQaItem, api: "knowledge/qa/[id]", path: ["id"], link: (a) => `/knowledge?tab=qa&qa=${a.id}`, labels: { status: QA_STATUS_LABEL } }),
       item({ key: "knowledge_cards", title: "知识库 · 经验卡", answers: "经验卡列表与状态", route: knowledgeCards, api: "knowledge/cards", fixed: LIST, page: "/knowledge", link: "/knowledge?tab=cards", labels: { status: CARD_STATUS_LABEL } }),
       item({ key: "knowledge_card", title: "知识库 · 一张经验卡", answers: "一张经验卡的适用情形、处理步骤、体检结果", route: knowledgeCard, api: "knowledge/cards/[id]", path: ["id"], link: "/knowledge?tab=cards", labels: { status: CARD_STATUS_LABEL } }),
+      item({ key: "knowledge_check_coverage", title: "知识库检查 · 语种覆盖", answers: "每种语言有多少条问答写好了外语版、缺多少条、缺的里哪些近 30 天被 AI 用得最多、哪些外语版写好了还没人看", route: knowledgeCheckCoverage, api: "knowledge/check/coverage", fixed: LIST, who: "有「管本国内容」以上知识库权限的人", hint: "lang 不给时看第一种语言；langs 是每种语言的总数，items 是这种语言缺的问答（hits 是近 30 天被带进 AI 出稿的次数），waiting 是写好了等人看的", page: "/knowledge", link: (a) => `/knowledge?tab=check&block=lang${a.lang ? `&lang=${a.lang}` : ""}`, rowLink: (id) => `/knowledge?tab=check&block=lang&item=${id}` }),
+      item({ key: "knowledge_check_cards", title: "知识库检查 · 经验卡使用", answers: "每张已发布的经验卡近 30 天用了几次、成功率多少、哪些一次都没用过", route: knowledgeCheckCards, api: "knowledge/check/cards", who: "有「管本国内容」以上知识库权限的人", hint: "calls 近 30 天调用次数；successRate 有结果的调用满 30 次才有；zero 一次没用过的张数，其中 zeroFresh 张发布还不到 30 天", page: "/knowledge", link: "/knowledge?tab=check&block=cards", rowLink: (id) => `/knowledge?tab=check&block=cards&item=${id}` }),
+      item({ key: "knowledge_check_duplicates", title: "知识库检查 · 重复内容", answers: "哪些问答、哪些经验卡看着像重复，AI 建议合并、先核对还是不是重复，上次什么时候比对的", route: knowledgeCheckDuplicates, api: "knowledge/check/duplicates", who: "有「管本国内容」以上知识库权限的人", hint: "kind：qa 问答、card 经验卡，不给是两类都看；advice.do：merge 合并、check 先核对、distinct 不是重复；advice.keep 是建议留 a 还是 b", page: "/knowledge", link: (a) => `/knowledge?tab=check&block=dup${a.kind ? `&kind=${a.kind}` : ""}`, rowLink: (id) => `/knowledge?tab=check&block=dup&item=${id}` }),
       item({ key: "knowledge_categories", title: "知识库 · 资料分类", answers: "资料有哪些分类", route: knowledgeCategories, api: "knowledge/categories", link: "/knowledge" }),
       item({ key: "knowledge_learning", title: "知识库 · 学习任务", answers: "从会话里学到的待确认内容和处理结果", route: knowledgeLearning, api: "knowledge/learning", fixed: LIST, hint: "mine=1 只看提问人自己提交的", link: "/knowledge", labels: { status: LEARNING_STATUS_LABEL } }),
       item({ key: "knowledge_learning_item", title: "知识库 · 一条学习任务", answers: "一条学习任务的来源会话、提议的改动、结果", route: knowledgeLearningItem, api: "knowledge/learning/[id]", path: ["id"], link: "/knowledge", labels: { status: LEARNING_STATUS_LABEL } }),
       item({ key: "knowledge_agent_status", title: "知识库 · AI 自动维护状态", answers: "AI 自动改知识库有没有被暂停、今天改了几处、近几周的采纳率与一致率", route: knowledgeAgentStatus, api: "knowledge/agent-status", link: "/knowledge" }),
       item({ key: "products", title: "产品清单", answers: "产品清单里有哪些产品（物料编码、官方名称）", route: products, api: "products", hint: "q 是产品名或编码", link: "/knowledge" }),
       item({ key: "product", title: "一个产品", answers: "一个产品的详情和绑定的平台商品", route: product, api: "products/[id]", path: ["id"], link: "/knowledge" }),
+      item({ key: "product_library", title: "产品库", answers: "各产品有哪些规格和编码、各平台几个商品链接、近 90 天多少单", route: productLibrary, api: "products/library", hint: "kind：main 主产品、accessory 配件；q 是系列、产品名、规格或编码", link: "/knowledge?tab=products" }),
+      item({ key: "product_bundles", title: "套装", answers: "哪些卖家 SKU 是套装、里面有什么、哪些还要确认", route: productBundles, api: "products/bundles", hint: "filter：todo 要处理的、all 全部；q 是卖家 SKU、套装名或产品名", link: "/knowledge?tab=products&ptab=bundles" }),
       item({ key: "sku_bindings", title: "平台商品与产品的对应", answers: "哪些平台商品还没对应到产品清单", route: skuBindings, api: "products/sku-bindings", fixed: LIST, hint: "state：unmapped 没对应的、mapped 已对应的、all 全部", link: "/knowledge" }),
       item({ key: "products_unmapped", title: "没对应到产品的平台商品", answers: "会话里出现过、还没对应到产品清单的平台商品", route: productsUnmapped, api: "products/unmapped", link: "/knowledge" }),
     ],
@@ -401,6 +436,9 @@ export const CATALOG: Array<{ group: string; items: DataItem[] }> = [
     group: "买家之声（要一句话问统计用 ask_voc；下面是页面上各块的原始数据）",
     items: [
       item({ key: "voc", title: "买家之声 · 总览", answers: "问题率、各类问题的段数与变化、突增", route: voc, api: "voc", hint: "weeks 是看最近几周", page: "/voc", link: "/voc", shape: omit("insights") }),
+      item({ key: "voc_page", title: "买家之声 · 市场、产品、售后页", answers: "使用场景、售前顾虑、各国差别、竞品；先改哪几件、功能口碑；买家在哪一步来问、哪些可以不用来问、一次解决、退换", route: vocPage, api: "voc/pages/[page]", path: ["page"], hint: "page 写 market、product 或 after", link: "/voc" }),
+      item({ key: "voc_diagnosis", title: "买家之声 · 问题是怎么来的", answers: "一个问题多在发货后第几天出现、哪一批货特别多", route: vocDiagnosis, api: "voc/pages/diagnosis", hint: "key 从 voc_page（product）的 work 里取", link: "/voc" }),
+      item({ key: "voc_week_pages", title: "买家之声 · 本周三条结论", answers: "这周市场、产品、售后各自最要紧的一条", route: vocWeekPages, api: "voc/pages/week", link: "/voc" }),
       item({ key: "voc_issues", title: "买家之声 · 问题列表", answers: "按产品与问题聚合的问题清单、段数、是否突增", route: vocIssues, api: "voc/issues", link: "/voc" }),
       item({ key: "voc_issue_detail", title: "买家之声 · 一个问题", answers: "一个问题的趋势、原话、涉及的店铺和产品", route: vocIssueDetail, api: "voc/issues/detail", hint: "参数从 voc_issues 的结果里取", link: "/voc" }),
       item({ key: "voc_impact", title: "买家之声 · 问题的影响", answers: "一个问题带来的退款意图、转人工等影响", route: vocImpact, api: "voc/impact", hint: "参数同 voc_issue_detail", link: "/voc" }),
@@ -448,6 +486,9 @@ export const NOT_IN_CATALOG: Record<string, string> = {
   "connect/drafts/[platform]": "接入向导里还没提交的应用凭证草稿",
   "feishu/chats": "实时向飞书取群列表",
   "tickets/[id]/feishu": "转发工单时才用的飞书目标列表",
+  "knowledge/check/scope": "界面用来决定给「直接改」还是「提交修改」，不是业务数据",
+  "knowledge/check/changes": "等审的修改带整条内容，在待审核页看；条数在待办里",
+  "knowledge/check/ops": "检查页的撤销清单，操作记录用 audit_logs 查",
   "voc/brief": "读的时候会生成本周简报的记录",
   "me/guide": "新手指南的界面进度，不是业务数据",
   "invitations/by-token/[token]": "没登录也能看的邀请预览",
@@ -466,13 +507,16 @@ const permsOf = (i: DataItem): Permission[] => {
 /** 提问人过不过得了这项接口写明的权限（服务里按角色、按店铺再判的那部分，执行时照常生效） */
 export const canRead = (ctx: MemberContext, i: DataItem) => permsOf(i).every((p) => ctx.can(p));
 
-/** 给人看的「谁能看」：按接口写明的权限从权限表推出来 */
+/** 组长只看得到负责店铺的那几项 */
+const SHOP_SCOPED = new Set<Permission>(["wb.team", "tickets.manage", "dashboard.view", "today.view"]);
+
+/** 给人看的「谁能看」：按接口写明的权限推出默认能看的角色 */
 export function whoCanRead(i: DataItem): string {
   if (i.who) return i.who;
   const perms = permsOf(i);
   if (!perms.length) return "全部成员";
   const roles = (["admin", "lead", "agent"] as const).filter((r) => perms.every((p) => rolesWith(p).includes(r)));
-  const scoped = perms.some((p) => PERMISSION_TABLE.find((r) => r.perm === p)?.lead === "scope");
+  const scoped = perms.some((p) => SHOP_SCOPED.has(p));
   return roles.map((r) => (r === "lead" && scoped ? "组长（限负责店铺）" : ROLE_LABEL[r])).join("、");
 }
 
@@ -618,7 +662,7 @@ export async function readData(ctx: MemberContext, key: string, args: Args): Pro
   } catch (e) {
     if (e instanceof ZodError) return { ok: false, text: `参数不对：${e.issues.map((x) => `${x.path.join(".")} ${x.message}`).join("；")}`, note: "参数不对" };
     if (e instanceof Problem) {
-      if (e.status === 403) return { ok: false, text: `提问人的角色看不到「${i.title}」（${whoCanRead(i)}能看）。照实告诉他这项他的账号看不到，不要猜里面的数。`, note: "没有权限" };
+      if (e.status === 403) return { ok: false, text: `提问人看不到「${i.title}」（默认${whoCanRead(i)}能看，管理员可以在团队与权限里单独调整）。照实告诉他这项他的账号看不到，不要猜里面的数。`, note: "没有权限" };
       if (e.status === 404) return { ok: false, text: "没找到，或者提问人看不到这条。", note: "没找到" };
       return { ok: false, text: `读不了：${e.detail ?? e.title}`, note: "读不了" };
     }

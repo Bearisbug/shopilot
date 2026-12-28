@@ -213,6 +213,20 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     expect((await cards.listCards(admin, { sample: "1", limit: 20 })).sample.unseen).toBe(before.sample.unseen - 1);
   });
 
+  it("管本国内容的组长：确认自己提交的新卡一样进抽查；不能借复测改别人手里的共用卡", async () => {
+    const own = await pendingTaskBy(lead, "云台不回中");
+    expect(own.assignee?.id).toBe(lead.membership.id);
+    const retested = (await learning.retestLearning(lead, own.id, { version: own.version, card: own.proposal! })).task;
+    const done = (await learning.publishLearning(lead, own.id, { version: retested.version, card: retested.proposal! })).task;
+    const [card] = await db().select().from(schema.experienceCard).where(eq(schema.experienceCard.id, done.publishedCard!.id));
+    expect(card).toMatchObject({ confirmedBy: lead.membership.id, sampled: sampledCard(card.id) });
+
+    const theirs = await pendingTaskBy(agent2, "遥控器连不上");
+    expect((await problemOf(learning.retestLearning(lead, theirs.id, { version: theirs.version, card: theirs.proposal!, targetCardId: card.id }))).code).toBe("kb_shared_content");
+    expect((await learning.getLearning(admin, theirs.id)).task).toMatchObject({ version: theirs.version, targetCard: null });
+    await learning.closeLearning(admin, theirs.id, { version: theirs.version, result: "rejected", reason: "测试" });
+  });
+
   it("交给组长：确认人选原因转走，原因写进 leadReason；已经在组长手里的再转 409", async () => {
     const t = await pendingTaskBy(agent, "云台连不上手机");
     const r = (await learning.escalateLearning(agent, t.id, { version: t.version, reason: "不了解这个流程" })).task;
@@ -235,7 +249,7 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     expect(kept.assigneeId).toBe(agent2.membership.id);
   });
 
-  it("客服补语言版本：只能补自己站点的语言；一致即生效、不一致要说明交组长；组长通过、退回；组长写的版本客服不能改", async () => {
+  it("客服补语言版本：只能补自己站点的语言；一致即生效、不一致要说明交组长；组长只审自己国家的语言；组长写的版本客服不能改", async () => {
     const created = await qa.createQa(admin, { questions: ["多久能退款"], answer: "7 天内退款", answerVariants: [{ lang: "th", text: "คืนเงินภายใน 7 วัน" }], productIds: [], stage: "aftersale", markets: ["ALL"], tags: [] });
     const id = created.qa.id;
     const lone = await qa.createQa(admin, { questions: ["运费谁出"], answer: "7 天内退货运费我们出", answerVariants: [], productIds: [], stage: "aftersale", markets: ["ALL"], tags: [] });
@@ -249,9 +263,11 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     const review = (await variants.submitQaVariant(other, lone.qa.id, "th", { text: "คืนเงินภายใน 14 วัน", note: "泰国站是 14 天" })).qa;
     expect(review.answerVariants.find((v) => v.lang === "th")).toMatchObject({ status: "review", note: "泰国站是 14 天" });
     expect(await variants.variantReviewCount(admin.merchant.id)).toBe(1);
-    const returned = (await variants.reviewQaVariant(lead, lone.qa.id, "th", { action: "return", reason: "数字和主回复不一致" })).qa;
+    // 组长只负责马来西亚站，泰语版归能改共用内容的人审
+    expect((await problemOf(variants.reviewQaVariant(lead, lone.qa.id, "th", { action: "approve" }))).status).toBe(403);
+    const returned = (await variants.reviewQaVariant(admin, lone.qa.id, "th", { action: "return", reason: "数字和主回复不一致" })).qa;
     expect(returned.answerVariants.find((v) => v.lang === "th")).toMatchObject({ status: "returned", returnReason: "数字和主回复不一致" });
-    expect((await problemOf(variants.reviewQaVariant(lead, lone.qa.id, "th", { action: "approve" }))).status).toBe(409);
+    expect((await problemOf(variants.reviewQaVariant(admin, lone.qa.id, "th", { action: "approve" }))).status).toBe(409);
     const seen = (await variants.reviewQaVariant(lead, id, "ms", { action: "seen" })).qa;
     expect(seen.answerVariants.find((v) => v.lang === "ms")).toMatchObject({ seen: true });
     expect(await variants.variantReviewCount(admin.merchant.id)).toBe(0);
@@ -272,6 +288,10 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库评审补齐（需要数据
     expect(await titles(agent2)).toEqual(["全商户", "组长全组"]);
     expect(await titles(other)).toEqual(["全商户"]);
     expect((await problemOf(quick.updateQuickReply(agent2, team.id, { title: "改一下" }))).status).toBeGreaterThanOrEqual(403);
+    // 「看全部并改派」被收回后，以前加给全组的不能再改
+    const limited: MemberContext = { ...lead, can: (p) => p !== "wb.team" && lead.can(p) };
+    expect((await problemOf(quick.updateQuickReply(limited, team.id, { title: "改一下" }))).status).toBe(403);
+    expect((await problemOf(quick.deleteQuickReply(limited, team.id))).status).toBe(403);
 
     await quick.recordQuickReplyUse(agent, all.id);
     await quick.recordQuickReplyUse(agent2, all.id);

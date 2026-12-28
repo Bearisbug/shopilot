@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useCan } from "@/hooks/use-me";
 import { ApiError } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
 import { platformStatusText } from "@/lib/ticket-text";
@@ -67,6 +68,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "orderId"> & { orderId: string }) {
   const q = useOrderDetail(orderId);
+  const canHandle = useCan()("orders.use");
   // 404（含地址里的订单 ID 不合法）是确定结果，只给关闭；其他错误才给重试
   const notFound = q.error instanceof ApiError && (q.error.type === "not-found" || q.error.type === "validation");
   if (q.isPending || q.isError)
@@ -177,7 +179,7 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
                     </span>
                   </span>
                   <Button variant="outline" size="sm" className="shrink-0 max-sm:min-h-11" onClick={() => open(a.kind === "cancel" ? "cancel-request" : "return-review", { afterSale: a.id })}>
-                    {a.actionable ? "处理" : "查看"}
+                    {a.actionable && canHandle ? "处理" : "查看"}
                   </Button>
                 </li>
               ))}
@@ -280,10 +282,12 @@ function DrawerBody({ orderId, tz, open, close, workbench }: Omit<SheetProps, "o
         ) : (
           <DisabledButton icon={MessageSquareIcon} label="打开会话" reason="这位买家在本店没有你能看到的会话" />
         )}
-        <Button size="sm" className="order-last" onClick={() => open("invoice")}>
-          <FileTextIcon />
-          开票
-        </Button>
+        {canHandle && (
+          <Button size="sm" className="order-last" onClick={() => open("invoice")}>
+            <FileTextIcon />
+            开票
+          </Button>
+        )}
         {workbench ? (
           <Button variant="outline" size="sm" onClick={() => open("ticket")}>
             <ClipboardPlusIcon />

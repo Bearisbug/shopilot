@@ -26,13 +26,14 @@ const OBJECT_LINK = /^\/(wb\/|tickets\/|orders\?order=|knowledge\?)/;
 
 /** 站内页面的名字（与底栏、标签页标题一致）和路径；后面的路径是同一页面的其他入口，链接指到它们下面也算对 */
 const PAGE_NAMES: [name: string, path: string, ...also: string[]][] = [
-  ["今日看板", "/today"],
   ["工作台", "/wb"],
   ["工单", "/tickets"],
   ["工单看板", "/tickets/board"],
   ["订单与开票", "/orders"],
   ["订单", "/orders"],
   ["发票记录", "/orders/invoices"],
+  ["数据看板", "/dashboard"],
+  ["看板", "/dashboard"],
   ["数据", "/dashboard"],
   ["知识库", "/knowledge", "/reception/knowledge"],
   ["质检", "/quality"],

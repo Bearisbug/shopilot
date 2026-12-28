@@ -16,7 +16,7 @@ const DASH = "—";
 const rate = (v: number) => `${v.toFixed(1)}‰`;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** 按口径写一个值：问题率写 ‰，按段数判的写「N 段」 */
-const byBasis = (v: number | null, basis: VocMeasure["basis"]) => (v === null ? DASH : basis === "rate" ? rate(v) : `${num(Math.round(v * 10) / 10)} 段`);
+const byBasis = (v: number | null, basis: VocMeasure["basis"]) => (v === null ? DASH : basis === "rate" ? rate(v) : basis === "pct" ? `${v}%` : `${num(Math.round(v * 10) / 10)} 段`);
 /** 折成人民币的估算；参考汇率表里没有的币种单列原币 */
 function money(m: VocMoney): string {
   const rest = m.unconverted.map((c) => `${c} ${num(Math.round(m.byCurrency[c] ?? 0))}`);

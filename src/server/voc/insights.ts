@@ -26,6 +26,8 @@ const DAY = 86_400_000;
 const CHUNK = 1000;
 /** 一条消息最多读多少字：用途和顾虑都在前面几句里，长消息截断，控制一次汇总读进来的量 */
 const TEXT_MAX = 1000;
+/** 记住多少条消息的判定（进程内，满了清空） */
+const REMEMBER_MAX = 100_000;
 
 // ---------- 词表 ----------
 // 中文、泰文按子串认；拉丁字母（英语、马来语、印尼语、越南语、葡萄牙语）前后不能紧挨字母或数字。词条是正则片段，全部小写
@@ -33,8 +35,14 @@ const TEXT_MAX = 1000;
 /** 泰文（U+0E00–0E7F）、日文假名、中日韩汉字：这些文字不用空格分词，词条按子串认 */
 const NO_BOUNDARY = /[฀-๿぀-ヿ㐀-鿿豈-﫿]/u;
 const term = (t: string) => (NO_BOUNDARY.test(t) ? `(?:${t})` : `(?<![\\p{L}\\p{N}])(?:${t})(?![\\p{L}\\p{N}])`);
-/** 不带 g：只用 test，不留 lastIndex 状态；要逐个找位置时用 all() 另建带 g 的 */
-const words = (ts: string[]) => new RegExp(ts.map(term).join("|"), "u");
+/**
+ * 不带 g：只用 test，不留 lastIndex 状态；要逐个找位置时用 all() 另建带 g 的。
+ * 拉丁词条合成一组共用前后边界：逐条各带边界时每个字符位置都要重判上百次，几万条消息会多花一秒
+ */
+const words = (ts: string[]) => {
+  const latin = ts.filter((t) => !NO_BOUNDARY.test(t));
+  return new RegExp([...ts.filter((t) => NO_BOUNDARY.test(t)), ...(latin.length ? [term(latin.join("|"))] : [])].join("|"), "u");
+};
 const all = (re: RegExp) => new RegExp(re.source, "gu");
 
 type SceneDef = {
@@ -239,8 +247,10 @@ function negated(t: string, at: number): boolean {
   return NEG_CJK.test(before(t, at, 6)) || NEG_LATIN.test(before(t, at, 24));
 }
 
-/** 第一个通过 ok 的匹配位置。这些全局正则只经 matchAll 使用、从不调 test 或 exec，lastIndex 一直是 0，每次都从头找 */
+/** 第一个通过 ok 的匹配位置。这些全局正则只经 search、matchAll 使用、从不调 test 或 exec，lastIndex 一直是 0，每次都从头找 */
 function firstHit(re: RegExp, t: string, ok: (start: number, end: number) => boolean): [number, number] | null {
+  // matchAll 每次都复制一份正则，绝大多数消息一个词都不中，先用 search 挡掉
+  if (t.search(re) < 0) return null;
   for (const m of t.matchAll(re)) if (ok(m.index, m.index + m[0].length)) return [m.index, m.index + m[0].length];
   return null;
 }
@@ -366,10 +376,28 @@ function primary<T extends string>(perMessage: T[][], order: readonly T[]): { co
   return best && { code: best.code, at: best.at };
 }
 
+/** 一条消息的判定只看正文：记住最近判过的，市场页同时发的两个接口、下一次打开都不用再判一遍 */
+function remembered<T>(judge: (text: string) => T): (text: string | null) => T {
+  const seen = new Map<string, T>();
+  return (raw) => {
+    const text = raw ?? "";
+    let v = seen.get(text);
+    if (v === undefined) {
+      v = judge(text);
+      // 满了整个清掉：逐条淘汰最早的，在大 Map 上比重判还慢
+      if (seen.size >= REMEMBER_MAX) seen.clear();
+      seen.set(text, v);
+    }
+    return v;
+  };
+}
+const sceneCodes = remembered((t) => [...scenesIn(t)]);
+const concernCodes = remembered(concernsIn);
+
 /** 原文才是分类依据。译文有时会自行补充商品用途。 */
 export function classifySegment(texts: BuyerText[], presale: boolean): SegmentSignal {
-  const s = primary(texts.map((m) => [...scenesIn(m.text)]), VOC_SCENE_CODES);
-  const c = presale ? primary(texts.map((m) => concernsIn(m.text)), VOC_CONCERN_CODES) : null;
+  const s = primary(texts.map((m) => sceneCodes(m.text)), VOC_SCENE_CODES);
+  const c = presale ? primary(texts.map((m) => concernCodes(m.text)), VOC_CONCERN_CODES) : null;
   return { scene: s?.code ?? null, quote: s ? texts[s.at] : null, concern: c?.code ?? null, ...(c && { concernQuote: texts[c.at] }) };
 }
 

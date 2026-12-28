@@ -21,8 +21,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { VOC_MESSAGE_LIMIT, type VocMessage, type VocOverview, type VocQuery, type VocSegmentDetail, type VocSegmentItem } from "@/contracts/voc";
 import { LEARNING_MESSAGES_MAX } from "@/contracts/cards";
-import { ISSUE_APPEALS, type IssueCategoryList } from "@/contracts/issues";
+import { ISSUE_APPEALS, ISSUE_PAINS, ISSUE_RETURN_REASONS, type IssueCategoryList } from "@/contracts/issues";
 import { VOC_CONCERNS, VOC_SCENES, type VocConcernCode, type VocSceneCode } from "@/contracts/voc-insights";
+import { VOC_STAGE_NAME, type VocStageCode } from "@/contracts/voc-pages";
 import { api, errorText } from "@/lib/api";
 import { PLATFORM_LABEL, inTz } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ import { LearningBar, useLearnedMessages } from "../wb/learning-bar";
 import { CorrectionDialog } from "./correction-dialog";
 import { useFacets, useIssues, useSegment, useSegments } from "./voc-data";
 import { VocEmpty } from "./voc-parts";
-import { STAGE_LABEL, periodLabel, segmentsQs, type Evidence, type VocNames, type VocParams } from "./voc-lib";
+import { STAGE_LABEL, periodLabel, productsText, segmentsQs, type Evidence, type VocNames, type VocParams } from "./voc-lib";
 
 const ROLE_LABEL: Record<VocMessage["role"], string> = { buyer: "买家", agent: "客服", ai: "AI", platform_human: "平台后台客服" };
 const TYPE_LABEL: Record<string, string> = {
@@ -80,7 +81,11 @@ function useScopeTitle(q: VocQuery, e: Evidence, d: VocOverview, names: VocNames
   const week = e.week !== undefined ? d.weeks[e.week] : undefined;
   const sub = e.subcategoryId === "none" ? "未细分" : e.subcategoryId && (issues.data?.rows.flatMap((r) => r.children ?? []).find((r) => r.key === `sub:${e.subcategoryId}`)?.name ?? "二级类别");
   const feature = e.featureId && (facets.data?.features.flatMap((g) => g.rows).find((r) => r.featureId === e.featureId)?.name ?? "功能");
+  const [kind, code] = e.key?.split(":") ?? [];
   const parts = [
+    kind === "stage" && VOC_STAGE_NAME[code as VocStageCode],
+    kind === "pain" && ISSUE_PAINS.find((p) => p.code === code)?.name,
+    kind === "reason" && `要退换：${ISSUE_RETURN_REASONS.find((r) => r.code === code)?.name}`,
     e.productCategory === undefined ? undefined : e.productCategory || "未填类目的产品",
     e.scene && VOC_SCENES[e.scene as VocSceneCode],
     e.concern && VOC_CONCERNS[e.concern as VocConcernCode]?.name,
@@ -89,6 +94,7 @@ function useScopeTitle(q: VocQuery, e: Evidence, d: VocOverview, names: VocNames
     e.competitorId && (facets.data?.competitors.find((c) => c.competitorId === e.competitorId)?.name ?? "竞品"),
     e.categoryId && names.category(e.categoryId),
     sub,
+    kind === "repeat" && "7 天内又来问",
     e.appeal && `诉求：${ISSUE_APPEALS.find((a) => a.code === e.appeal)?.name}`,
     e.productId && names.product(e.productId),
     e.market && names.market(e.market),
@@ -135,7 +141,7 @@ function SegmentList({ q, e, d, names, tz, onOpen, onSort }: { q: VocQuery; e: E
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const first = list.data?.pages[0];
   const total = first?.total ?? 0;
-  const scope = [periodLabel(d.weeks), !e.productId && q.productId && names.product(q.productId), !e.market && q.market && names.market(q.market)].filter(Boolean) as string[];
+  const scope = [periodLabel(d.weeks), !e.productId && productsText(q.productIds, names), !e.market && q.market && names.market(q.market)].filter(Boolean) as string[];
 
   return (
     <>

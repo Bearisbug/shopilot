@@ -1,8 +1,7 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- 占位图是内联 SVG，不走图片优化 */
 import { ActionButton, ButtonGroup, IconButton, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
-import { Card, Notice, PersonAvatar, StepTrack, VDivider } from "@/components/ds/display";
+import { Card, Notice, PersonAvatar, ProductImage, StepTrack, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ds/menu";
 import { EmptyState } from "@/components/ui/empty-state-clean";
@@ -81,7 +80,7 @@ function BuyerAndOrder({ buyer }: { buyer: BuyerProfile }) {
             <span className="text-base">{order.invoice}</span>
           </div>
           <div className="mt-3 flex gap-3">
-            <img src={order.item.image} alt="" className="size-18 shrink-0 rounded-xl object-cover" />
+            <ProductImage src={order.item.image} className="size-18" />
             <div className="min-w-0 flex-1">
               <p lang="th" className="line-clamp-4 text-xs">
                 {order.item.title}

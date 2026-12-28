@@ -118,7 +118,7 @@ function ShopRow({ s, showKpis }: { s: TodayShop; showKpis: boolean }) {
 
 export function ShopsSection({ d, canConnect }: { d: TodayResponse; canConnect: boolean }) {
   return (
-    <section aria-labelledby="today-shops" className="flex flex-col gap-3">
+    <section aria-labelledby="today-shops" data-tour="board-shops" className="flex flex-col gap-3">
       <SectionHeading
         id="today-shops"
         title={d.role === "agent" ? "店铺" : "店铺接待"}
@@ -173,6 +173,7 @@ export function ShopPerformancePanel({ d, tz }: { d: TodayResponse; tz: string }
   if (!platform) return null;
   return (
     <Block
+      id="shop-performance"
       title="店铺表现"
       actions={
         platforms.length > 1 && (

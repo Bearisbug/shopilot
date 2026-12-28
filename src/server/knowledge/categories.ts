@@ -5,6 +5,7 @@ import type { MemberContext } from "@/server/auth/context";
 import { audit } from "@/server/core/audit";
 import { db, schema, type Executor } from "@/server/db/client";
 import { Problem, notFound } from "@/server/http/problem";
+import { assertShared } from "./scope";
 import { deniedByRule } from "./shared";
 
 const c = schema.knowledgeCategory;
@@ -51,6 +52,7 @@ export async function listCategories(ctx: MemberContext): Promise<KnowledgeCateg
 
 /** API-KB-009：同名 409 duplicate；已有 50 个 409 not-allowed */
 export async function createCategory(ctx: MemberContext, name: string): Promise<KnowledgeCategory> {
+  await assertShared(ctx);
   const merchantId = ctx.merchant.id;
   return db().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`knowledge-category:${merchantId}`}))`);
@@ -67,6 +69,7 @@ export async function createCategory(ctx: MemberContext, name: string): Promise<
 
 /** API-KB-010：「未分类」不能改名 */
 export async function renameCategory(ctx: MemberContext, id: string, name: string): Promise<KnowledgeCategory> {
+  await assertShared(ctx);
   const merchantId = ctx.merchant.id;
   return db().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`knowledge-category:${merchantId}`}))`);
@@ -83,6 +86,7 @@ export async function renameCategory(ctx: MemberContext, id: string, name: strin
 
 /** API-KB-011：其中资料改归「未分类」（含删除中的，避免外键挡住删除），不重新解析；重复删除 404 */
 export async function deleteCategory(ctx: MemberContext, id: string): Promise<KnowledgeCategoryDeleteResult> {
+  await assertShared(ctx);
   const merchantId = ctx.merchant.id;
   return db().transaction(async (tx) => {
     const cur = await loadCategory(merchantId, id, tx);

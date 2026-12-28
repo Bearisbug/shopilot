@@ -8,6 +8,7 @@ import type { FaqRecord } from "@/contracts/conversations";
 import { normalizeBundleMember, normalizeShopeeMessage } from "@/server/platforms/shopee";
 import { PlatformError } from "@/server/platforms/types";
 import { sellerSideSince } from "@/server/inbound/refetch";
+import { faqItemText } from "@/lib/faq-record";
 import { displayPayload } from "./bundle";
 
 vi.mock("@/server/jobs/boss", () => ({ enqueue: vi.fn(async () => null) }));
@@ -56,6 +57,11 @@ describe("bundle_message 归一化", () => {
     expect(normalizeBundleMember(member("9", "first_msg_item_rcmd", { title: { text: "Picked for you" }, item_card_v2s: [{}, {}, {}] }, true, 1), SHOP)).toMatchObject({ kind: "product_rcmd", count: 3, text: "Picked for you" });
     expect(normalizeBundleMember(member("9", "image", { url: "https://img/x" }, false, 1), SHOP)).toMatchObject({ role: "buyer", kind: "image", url: "https://img/x" });
     expect(normalizeBundleMember(member("9", "sticker", {}, false, 1), SHOP)).toMatchObject({ kind: "other", rawType: "sticker", text: null });
+    const item = normalizeBundleMember(member("9", "item", { item_id: 42231404830, shop_id: 1 }, false, 1), SHOP);
+    expect(item).toMatchObject({ kind: "other", productId: "42231404830" });
+    expect(faqItemText(item, "OBSBOT Tiny 2")).toBe("[商品卡片] OBSBOT Tiny 2");
+    expect(faqItemText(normalizeBundleMember(member("9", "order", { order_sn: "261222J1735T9G" }, false, 1), SHOP))).toBe("[订单卡片] 261222J1735T9G");
+    expect(faqItemText(normalizeBundleMember(member("9", "new_faq", {}, true, 1), SHOP))).toBe("[Shopee 卡片消息]");
     // 时间按秒转 ISO
     expect(normalizeBundleMember(MEMBERS[2], SHOP).sentAt).toBe(new Date(1792490920 * 1000).toISOString());
   });
@@ -100,7 +106,8 @@ describe.skipIf(!process.env.DATABASE_URL)("shopee.bundle 拉取与展开", asyn
   const { encrypt } = await import("@/server/core/crypto");
   const { provisionMerchant } = await import("@/server/merchants/provision");
   const { fillBundle, waitForBundles } = await import("./bundle");
-  const { ingestMessage } = await import("./ingest");
+  const { applyBuyerTurn, ingestMessage } = await import("./ingest");
+  const { listConversations } = await import("./queries");
   const { expandFaq, meaningful } = await import("@/server/feishu/content");
 
   const userIds: string[] = [];
@@ -238,6 +245,71 @@ describe.skipIf(!process.env.DATABASE_URL)("shopee.bundle 拉取与展开", asyn
     ]);
     const pending = { ...rows.find((r) => r.id === res.messageId)!, payload: { platformType: "bundle_message", bundle: { ids: MEMBER_IDS, status: "pending" } } };
     expect(expandFaq([pending]).filter(meaningful)).toHaveLength(0);
+  });
+
+  describe("买家只跟商店 AI 助手说话就被转人工（没有单独的买家消息）", () => {
+    const now = (1792490963 + 60) * 1000;
+    const buyerAt = new Date(1792490963 * 1000);
+    /** 上一段几天前结束的会话，新到一条拉好内容的常见问题记录 */
+    async function returning(patch: Partial<typeof schema.conversation.$inferInsert> = {}) {
+      const c = await conversation();
+      const old = new Date(buyerAt.getTime() - 3 * 86_400_000);
+      await db().update(schema.message).set({ sentAt: old }).where(eq(schema.message.conversationId, c.convId));
+      const [conv] = await db()
+        .update(schema.conversation)
+        .set({ handlingState: "closed", lastMessageAt: old, lastBuyerAt: old, lastAgentAt: new Date(old.getTime() + 1000), ...patch })
+        .where(eq(schema.conversation.id, c.convId))
+        .returning();
+      if (conv.handlingState === "closed") await db().update(schema.segment).set({ endedAt: new Date(old.getTime() + 2000) }).where(eq(schema.segment.id, conv.currentSegmentId!));
+      const res = await db().transaction((tx) => ingestMessage(tx, ctx.shop, bundleMessage(c.ext, MEMBER_IDS), null));
+      await fillBundle({ messageId: res.messageId });
+      return { ...c, messageId: res.messageId!, segmentId: conv.currentSegmentId! };
+    }
+    const conv = async (id: string) => (await db().select().from(schema.conversation).where(eq(schema.conversation.id, id)))[0];
+
+    // 源自缺陷 2026-12-22：买家在已结束的会话里跟商店 AI 助手说「要发差评」后被转人工，会话留在已结束，没有客服看到
+    it("已结束的会话重新打开进待认领，记录归到新的一段", async () => {
+      const c = await returning();
+      expect(await applyBuyerTurn(c.messageId, now)).toBe(true);
+      const after = await conv(c.convId);
+      expect(after).toMatchObject({ handlingState: "awaiting_human", handoffReason: "human_request", claimedBy: null, lastBuyerAt: buyerAt });
+      expect(after.currentSegmentId).not.toBe(c.segmentId);
+      expect((await load(c.messageId)).segmentId).toBe(after.currentSegmentId);
+      // 再跑一次不重复开段
+      await applyBuyerTurn(c.messageId, now);
+      expect((await conv(c.convId)).currentSegmentId).toBe(after.currentSegmentId);
+    });
+
+    it("列表预览显示记录里买家最后一句，等待时长从记录算起", async () => {
+      const c = await returning();
+      await applyBuyerTurn(c.messageId, now);
+      const [owner] = await db().select().from(schema.membership).where(eq(schema.membership.merchantId, ctx.merchantId)).limit(1);
+      const member = { merchant: { id: ctx.merchantId }, membership: owner, shopIds: null, can: () => true } as unknown as Parameters<typeof listConversations>[0];
+      const row = (await listConversations(member, { view: "queue", shopId: ctx.shopId } as Parameters<typeof listConversations>[1])).items.find((x) => x.id === c.convId);
+      expect(row).toMatchObject({ preview: "แม่เหล็กมีขายแยกไหม", pinned: true });
+      expect(row!.waitingSinceSec).not.toBeNull();
+    });
+
+    it("人工处理中只重新置顶，不换处理人；AI 接待中转人工", async () => {
+      const human = await returning({ handlingState: "human" });
+      expect(await applyBuyerTurn(human.messageId, now)).toBe(true);
+      expect(await conv(human.convId)).toMatchObject({ handlingState: "human", lastBuyerAt: buyerAt, currentSegmentId: human.segmentId });
+      const bot = await returning({ handlingState: "bot" });
+      await applyBuyerTurn(bot.messageId, now);
+      expect(await conv(bot.convId)).toMatchObject({ handlingState: "awaiting_human", currentSegmentId: bot.segmentId });
+    });
+
+    it("买家另外发了消息、已有人回复、历史补拉的旧记录都不动会话", async () => {
+      const said = await returning();
+      await db().insert(schema.message).values({ merchantId: ctx.merchantId, conversationId: said.convId, direction: "in", senderRole: "buyer", type: "text", text: "hi", sentAt: new Date(buyerAt.getTime() + 1000) });
+      expect(await applyBuyerTurn(said.messageId, now)).toBe(false);
+      const replied = await returning();
+      await db().insert(schema.message).values({ merchantId: ctx.merchantId, conversationId: replied.convId, direction: "out", senderRole: "platform_human", type: "text", text: "hi", sentAt: new Date(buyerAt.getTime() + 1000) });
+      expect(await applyBuyerTurn(replied.messageId, now)).toBe(false);
+      const stale = await returning();
+      expect(await applyBuyerTurn(stale.messageId, now + 2 * 3600_000)).toBe(false);
+      expect((await conv(stale.convId)).handlingState).toBe("closed");
+    });
   });
 
   it("没有拉取中的记录时不等待", async () => {

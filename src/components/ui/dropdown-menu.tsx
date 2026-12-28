@@ -6,12 +6,27 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 
 import { useOpenedByPointer } from "@/components/ui/input-modality"
+import { OverlayContext, useOverlayRoot } from "@/components/ui/overlay-lifecycle"
+import { OverlayMotion } from "@/components/ui/overlay-motion"
 import "./overlay.css"
 
 function DropdownMenu({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  const overlay = useOverlayRoot({ open, defaultOpen, onOpenChange })
+  return (
+    <OverlayContext value={overlay.state}>
+      <DropdownMenuPrimitive.Root
+        data-slot="dropdown-menu"
+        {...props}
+        open={overlay.state.open}
+        onOpenChange={overlay.onOpenChange}
+      />
+    </OverlayContext>
+  )
 }
 
 function DropdownMenuPortal({
@@ -38,29 +53,32 @@ function DropdownMenuContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  if (!React.useContext(OverlayContext).mounted) return null
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal forceMount>
       <DropdownMenuPanel sideOffset={sideOffset} align={align} {...props} />
     </DropdownMenuPrimitive.Portal>
   )
 }
 
-/** 在 Portal 里面，随每次打开挂载：挂载时判断这次是不是指针打开的，是才淡入 */
+/** 在 Portal 里面，随每次打开挂载：挂载时判断这次是不是指针打开的，是才播开合动画 */
 function DropdownMenuPanel({
   className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   const pointer = useOpenedByPointer()
+  const { open, exited } = React.useContext(OverlayContext)
   return (
-    <DropdownMenuPrimitive.Content
-      data-slot="dropdown-menu-content"
-      data-pointer={pointer || undefined}
-      className={cn(
-        "z-50 max-h-(--radix-dropdown-menu-content-available-height) w-(--radix-dropdown-menu-trigger-width) min-w-32 overflow-x-hidden overflow-y-auto rounded-lg bg-popover shadow-float p-1 text-popover-foreground border border-border",
-        className
-      )}
-      {...props}
-    />
+    <OverlayMotion kind="pop" open={open} animated={pointer} onExited={exited}>
+      <DropdownMenuPrimitive.Content
+        data-slot="dropdown-menu-content"
+        className={cn(
+          "z-50 max-h-(--radix-dropdown-menu-content-available-height) w-(--radix-dropdown-menu-trigger-width) min-w-32 overflow-x-hidden overflow-y-auto rounded-lg bg-popover shadow-float p-1 text-popover-foreground border border-border",
+          className
+        )}
+        {...props}
+      />
+    </OverlayMotion>
   )
 }
 

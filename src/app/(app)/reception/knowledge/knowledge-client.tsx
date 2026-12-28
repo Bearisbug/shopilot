@@ -30,6 +30,8 @@ import { CardDialog } from "./card-dialog";
 import { CardDrawer } from "./card-drawer";
 import { useCardParams, useUnseenCount } from "./cards-ui";
 import { CardsTab } from "./cards-tab";
+import { CheckTab } from "./check/check-tab";
+import { LOC_KEYS } from "./check/shared";
 import { CategoriesDialog } from "./categories-dialog";
 import { DocumentDrawer } from "./document-drawer";
 import { ACCEPT, DOC_STATE_LABEL, DOC_STATE_QUERY, DOC_STATES, DocStatus, docsKey, inProgress, MARKET_LABEL, marketsText, UPLOAD_FORMATS, UPLOAD_LIMITS, useCategories, useUrlParams, type DocState } from "./knowledge-ui";
@@ -126,15 +128,17 @@ const badge = (n: number | undefined, label: string) =>
     </span>
   ) : null;
 
-/** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：七个页签，缺省「待审核」；资料、测试问答排在页签条末尾 */
+/** 管理视图（PAGE-KNOWLEDGE，组长与管理员）：八个页签，缺省「待审核」；资料、测试问答排在页签条末尾 */
 export function KnowledgePage({ me }: { me: Me }) {
   const { params, update } = useUrlParams();
-  const tab = kbTab(params.get("tab"), params.has("doc"), params.has("card"));
+  const canProducts = me.active.permissions.includes("products.view");
+  const asked = kbTab(params.get("tab"), params.has("doc"), params.has("card"));
+  const tab = asked === "products" && !canProducts ? "review" : asked;
   const reviewCount = useReviewBadge();
   const unseen = useUnseenCount();
   const qaDialog = useQaDialog();
   const card = useCardParams();
-  const go = (t: KbTab) => update({ tab: t === "review" ? null : t }, "push");
+  const go = (t: KbTab) => update({ ...LOC_KEYS, mine: null, tab: t === "review" ? null : t }, "push");
   const qc = useQueryClient();
   // 指到或聚焦「资料」页签时先取默认列表第一屏，点开直接显示；只发一次、失败不重试，缓存里已有列表或预取失败过的不再取，资料视图打开后仍按自己的规则刷新
   const warmDocs = () => {
@@ -145,22 +149,25 @@ export function KnowledgePage({ me }: { me: Me }) {
     const state = qc.getQueryState(options.queryKey);
     if (state?.data === undefined && state?.status !== "error") void qc.prefetchInfiniteQuery({ ...options, retry: false });
   };
-  const TABS: Array<{ value: KbTab; label: React.ReactNode }> = [
-    { value: "products", label: "产品" },
+  const TABS: Array<{ value: KbTab; label: React.ReactNode; tour?: string }> = [
+    ...(canProducts ? [{ value: "products" as const, label: "产品", tour: "kb-products" }] : []),
     { value: "qa", label: "问答" },
     { value: "cards", label: <>经验卡{badge(unseen, `${unseen} 张 Agent 改过、还没人看过`)}</> },
     { value: "quick", label: "快捷回复" },
     { value: "review", label: <>待审核{badge(reviewCount, `${reviewCount} 条要你处理`)}</> },
-    { value: "docs", label: "资料" },
+    { value: "check", label: "检查" },
+    { value: "docs", label: "资料", tour: "kb-docs" },
     { value: "test", label: "测试问答" },
   ];
   return (
     <KnowledgeFrame facts="AI 出稿前先查已发布的问答与经验卡，再查可用资料；客服在草稿下方看到依据。知识库全商户共享">
       <Tabs value={tab} onValueChange={(v) => go(v as KbTab)} className="gap-4">
         <KbTabList tabs={TABS} value={tab} label="知识库" onIntent={(v) => v === "docs" && warmDocs()} />
-        <TabsContent value="products">
-          <ProductsTab />
-        </TabsContent>
+        {canProducts && (
+          <TabsContent value="products">
+            <ProductsTab />
+          </TabsContent>
+        )}
         <TabsContent value="qa">
           <QaTab me={me} onNew={qaDialog.openNew} onOpen={qaDialog.openFor} />
         </TabsContent>
@@ -173,6 +180,9 @@ export function KnowledgePage({ me }: { me: Me }) {
         <TabsContent value="review">
           <ReviewLanes me={me} onEdit={qaDialog.openFor} onReject={qaDialog.reject} onGoDocs={() => go("docs")} />
         </TabsContent>
+        <TabsContent value="check">
+          <CheckTab me={me} />
+        </TabsContent>
         <TabsContent value="docs">
           <DocsTab me={me} onGoReview={() => go("review")} />
         </TabsContent>
@@ -183,7 +193,7 @@ export function KnowledgePage({ me }: { me: Me }) {
       <QaDialog open={qaDialog.open} qaId={qaDialog.qaId} onClose={qaDialog.close} onReject={(qa) => qaDialog.reject(qa.id)} />
       <RejectDialog open={params.get("dialog") === "qa-reject"} qaId={qaDialog.qaId} onClose={qaDialog.close} />
       <DocumentDrawer me={me} />
-      <CardDialog me={me} open={card.dialogOpen} cardId={card.cardId} onClose={card.closeDialog} />
+      <CardDialog me={me} open={card.dialogOpen} cardId={card.cardId} onClose={tab === "check" ? () => update({ dialog: null, card: null }) : card.closeDialog} />
       <CardDrawer me={me} />
       <LearningDrawer me={me} />
     </KnowledgeFrame>

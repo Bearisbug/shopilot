@@ -1,8 +1,8 @@
 // 团队与成员（REQ-TEAM-001 至 REQ-TEAM-006）。
 import { addDays, startOfWeek, subDays, subWeeks } from "date-fns";
 import { TZDate } from "@date-fns/tz";
-import { and, count, desc, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
-import type { InvitationPreview, InviteBody, InviteResult, LoginEventRow, MemberOption, MembersResponse } from "@/contracts/team";
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import type { InvitationPreview, InviteBody, InviteResult, LoginEventRow, MarketHead, MarketHeadBody, MemberOption, MembersResponse, ScopeBody, UpdateMemberBody } from "@/contracts/team";
 import { auth } from "../auth/auth";
 import type { MemberContext } from "../auth/context";
 import { audit } from "../core/audit";
@@ -16,7 +16,9 @@ import { plan } from "../billing/plans";
 import { firstReplyStats } from "../dashboard/service";
 import { systemEvent } from "../conversations/ingest";
 import { queueFeishuCard } from "../feishu/deliver";
-import { ROLE_LABEL } from "@/lib/permissions";
+import { can, levelsOf, MODULES, overridesOf, ROLE_LABEL, type Levels, type Permission } from "@/lib/permissions";
+import { canHead, cellName, cellOf, isLive, parseCell, rangeText, shopIdsOf, type Cell } from "@/lib/scope";
+import { eligibleHeads, merchantShops, shopHeadOrOwner } from "./heads";
 
 const m = schema.membership;
 const INVITE_DAYS = 7;
@@ -61,6 +63,13 @@ export async function listMembers(ctx: MemberContext, query: { role: string; sta
     .from(schema.membershipShop)
     .innerJoin(m, eq(m.id, schema.membershipShop.membershipId))
     .where(eq(m.merchantId, ctx.merchant.id));
+  const scopeRows = await db()
+    .select({ membershipId: schema.membershipScope.membershipId, market: schema.membershipScope.market, platform: schema.membershipScope.platform })
+    .from(schema.membershipScope)
+    .innerJoin(m, eq(m.id, schema.membershipScope.membershipId))
+    .where(eq(m.merchantId, ctx.merchant.id));
+  const shops = await merchantShops(db(), ctx.merchant.id);
+  const headRows = await db().select().from(schema.marketHead).where(eq(schema.marketHead.merchantId, ctx.merchant.id));
   const stats = await db()
     .select({ membershipId: schema.segment.firstClaimedBy, segments: count() })
     .from(schema.segment)
@@ -111,12 +120,19 @@ export async function listMembers(ctx: MemberContext, query: { role: string; sta
       role: membership.role,
       isOwner: ctx.merchant.ownerUserId === user.id,
       status: membership.status,
+      cells: scopeRows.filter((s) => s.membershipId === membership.id).map(cellOf),
       shopIds: shopRows.filter((s) => s.membershipId === membership.id).map((s) => s.shopId),
+      levels: levelsOf(membership.role, membership.levelOverrides),
+      legacyLead: membership.legacyLead,
       twoFactorEnabled: Boolean(user.twoFactorEnabled),
       lastSeenAt: membership.lastSeenAt?.toISOString() ?? null,
       online,
       handled: { segments: st?.segments ?? 0, transferred: transfers.find((t) => t.actor === membership.id)?.n ?? 0, firstReplyMedianSec: own === null || own === undefined ? null : Math.round(own) },
     };
+  });
+  const heads: MarketHead[] = headRows.map((h) => {
+    const p = members.find((x) => x.membershipId === h.membershipId);
+    return { cell: cellOf(h), membershipId: h.membershipId, ok: p?.status === "active" && canHead({ role: p.role, shopIds: p.shopIds, tickets: p.levels.tickets }, cellOf(h), shops) };
   });
   const activeCount = members.filter((x) => x.status === "active").length;
   const onlineCount = members.filter((x) => x.online).length;
@@ -130,8 +146,10 @@ export async function listMembers(ctx: MemberContext, query: { role: string; sta
     invitations: query.status === "all" || query.status === "invited"
       ? invites
           .filter(({ inv }) => query.role === "all" || inv.role === query.role)
-          .map(({ inv, inviter }) => ({ id: inv.id, email: inv.email, role: inv.role, shopIds: inv.shopIds, status: inv.status as "pending" | "expired", expiresAt: inv.expiresAt.toISOString(), invitedByName: inviter, createdAt: inv.createdAt.toISOString() }))
+          .map(({ inv, inviter }) => ({ id: inv.id, email: inv.email, role: inv.role, cells: inv.cells, shopIds: inv.shopIds, levels: levelsOf(inv.role, inv.levelOverrides), status: inv.status as "pending" | "expired", expiresAt: inv.expiresAt.toISOString(), invitedByName: inviter, createdAt: inv.createdAt.toISOString() }))
       : [],
+    shops,
+    heads,
     stats: {
       onlineCount,
       activeCount,
@@ -145,14 +163,23 @@ export async function listMembers(ctx: MemberContext, query: { role: string; sta
   };
 }
 
-async function validShopIds(merchantId: string, ids: string[]): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const rows = await db()
-    .select({ id: schema.shop.id })
-    .from(schema.shop)
-    .where(and(eq(schema.shop.merchantId, merchantId), inArray(schema.shop.id, ids)));
-  if (rows.length !== new Set(ids).size) throw new Problem("validation", { detail: "所选店铺不属于这个商户或已删除。" });
-  return rows.map((r) => r.id);
+type Range = { cells: Cell[]; shopIds: string[]; shops: Awaited<ReturnType<typeof merchantShops>> };
+
+/** 把「格子 + 单独加减」算成负责哪些店。没有在用的店的格子不能新勾；held：原来就勾着的格子 */
+async function resolveRange(merchantId: string, scope: ScopeBody, held: Cell[] = []): Promise<Range> {
+  const shops = await merchantShops(db(), merchantId);
+  const cells = [...new Set(scope.cells)];
+  if ([...scope.plus, ...scope.minus].some((id) => !shops.some((s) => s.id === id))) throw new Problem("validation", { detail: "所选店铺不属于这个商户或已删除。" });
+  const empty = cells.find((c) => !held.includes(c) && !shops.some((s) => isLive(s) && cellOf(s) === c));
+  if (empty) throw new Problem("validation", { detail: `${cellName(empty)} 还没有接入店铺，不能分配。`, code: "empty_cell" });
+  return { cells, shopIds: shopIdsOf({ ...scope, cells }, shops), shops };
+}
+
+async function saveRange(tx: Tx, membershipId: string, range: Range) {
+  await tx.delete(schema.membershipScope).where(eq(schema.membershipScope.membershipId, membershipId));
+  await tx.delete(schema.membershipShop).where(eq(schema.membershipShop.membershipId, membershipId));
+  if (range.cells.length) await tx.insert(schema.membershipScope).values(range.cells.map((c) => ({ membershipId, ...parseCell(c) })));
+  if (range.shopIds.length) await tx.insert(schema.membershipShop).values(range.shopIds.map((shopId) => ({ membershipId, shopId })));
 }
 
 function inviteLink(token: string) {
@@ -177,7 +204,8 @@ async function emailInvitation(tx: Tx, ctx: MemberContext, email: string, role: 
 
 export async function invite(ctx: MemberContext, body: InviteBody): Promise<InviteResult> {
   const emails = [...new Set(body.emails.map((e) => e.toLowerCase()))];
-  const shopIds = body.role === "admin" ? [] : await validShopIds(ctx.merchant.id, body.shopIds);
+  const range = await resolveRange(ctx.merchant.id, body.role === "admin" ? { cells: [], plus: [], minus: [] } : body.scope);
+  const overrides = body.levels ? overridesOf(body.role, body.levels) : null;
   return db().transaction(async (tx) => {
     const existing = await tx
       .select({ email: schema.user.email })
@@ -208,11 +236,11 @@ export async function invite(ctx: MemberContext, body: InviteBody): Promise<Invi
       const expiresAt = addDays(new Date(), INVITE_DAYS);
       const [row] = await tx
         .insert(schema.invitation)
-        .values({ merchantId: ctx.merchant.id, email, role: body.role, shopIds, tokenHash: sha256(token), expiresAt, invitedBy: ctx.membership.id })
+        .values({ merchantId: ctx.merchant.id, email, role: body.role, shopIds: range.shopIds, cells: range.cells, levelOverrides: overrides, tokenHash: sha256(token), expiresAt, invitedBy: ctx.membership.id })
         .returning();
       const link = inviteLink(token);
       await emailInvitation(tx, ctx, email, body.role, link, row.id);
-      await audit(ctx.actor, { module: "team", action: "member_invited", summary: `邀请 ${email} 为${ROLE_LABEL[body.role]}`, targetType: "invitation", targetId: row.id, data: { role: body.role, shop_count: shopIds.length } }, tx);
+      await audit(ctx.actor, { module: "team", action: "member_invited", summary: `邀请 ${email} 为${ROLE_LABEL[body.role]}`, targetType: "invitation", targetId: row.id, data: { role: body.role, shop_count: range.shopIds.length, cells: range.cells, levels: overrides?.levels ?? {} } }, tx);
       items.push({ id: row.id, email, link, expiresAt: expiresAt.toISOString() });
     }
     return { items };
@@ -291,7 +319,8 @@ export async function acceptInvitation(req: Request, input: { token: string; nam
     if (updated.length === 0) throw new Problem("expired", { detail: "这个邀请已经用过了。", code: "used" });
     const [existing] = await tx.select().from(m).where(and(eq(m.merchantId, inv.merchantId), eq(m.userId, userId)));
     if (existing) throw new Problem("duplicate", { detail: "你已经是这个商户的成员。" });
-    const [row] = await tx.insert(m).values({ merchantId: inv.merchantId, userId, role: inv.role }).returning();
+    const [row] = await tx.insert(m).values({ merchantId: inv.merchantId, userId, role: inv.role, levelOverrides: inv.levelOverrides }).returning();
+    if (inv.role !== "admin" && inv.cells.length) await tx.insert(schema.membershipScope).values(inv.cells.map((c) => ({ membershipId: row.id, ...parseCell(c) })));
     if (inv.role !== "admin" && inv.shopIds.length) {
       const live = await tx.select({ id: schema.shop.id }).from(schema.shop).where(and(eq(schema.shop.merchantId, inv.merchantId), inArray(schema.shop.id, inv.shopIds)));
       if (live.length) await tx.insert(schema.membershipShop).values(live.map((s) => ({ membershipId: row.id, shopId: s.id })));
@@ -308,30 +337,85 @@ export async function acceptInvitation(req: Request, input: { token: string; nam
   return { membership: { id: membership.id, merchantId: membership.merchantId, role: membership.role }, cookies };
 }
 
-export async function updateMember(ctx: MemberContext, membershipId: string, body: { role?: "admin" | "lead" | "agent"; shopIds?: string[] }) {
+const levelText = (id: string, n: number) => MODULES.find((x) => x.id === id)!.levels[n - 1].name;
+function levelChanges(before: Levels, after: Levels) {
+  return MODULES.filter((x) => before[x.id] !== after[x.id]).map((x) => ({ module: x.id, from: before[x.id], to: after[x.id], text: `${x.name}由「${levelText(x.id, before[x.id])}」改为「${levelText(x.id, after[x.id])}」` }));
+}
+
+/** 改角色、负责范围、模块档位。没给档位时：角色没变就不动，角色变了按新角色的默认 */
+export async function updateMember(ctx: MemberContext, membershipId: string, body: UpdateMemberBody) {
   const { membership, user } = await memberOf(ctx, membershipId);
-  const isOwner = ctx.merchant.ownerUserId === user.id;
-  if (body.role && body.role !== membership.role) {
-    if (isOwner) throw notAllowed("账号所有者不能改角色；需要时先在商户设置里转让所有权。", "owner_locked");
-  }
+  if (membershipId === ctx.membership.id) throw notAllowed("不能改自己的角色和权限，请让另一位管理员来改。", "self");
+  if (ctx.merchant.ownerUserId === user.id) throw notAllowed("账号所有者不能改角色；需要时先在商户设置里转让所有权。", "owner_locked");
   const role = body.role ?? membership.role;
-  const shopIds = body.shopIds ? await validShopIds(ctx.merchant.id, body.shopIds) : undefined;
+  const held = await db().select().from(schema.membershipScope).where(eq(schema.membershipScope.membershipId, membershipId));
+  const range = role !== "admin" && body.scope ? await resolveRange(ctx.merchant.id, body.scope, held.map(cellOf)) : null;
   await db().transaction(async (tx) => {
-    if (body.role && body.role !== membership.role) {
-      await tx.update(m).set({ role: body.role, updatedAt: new Date() }).where(eq(m.id, membershipId));
-      await audit(ctx.actor, { module: "team", action: "member_role_changed", summary: `${user.name} 由${ROLE_LABEL[membership.role]}改为${ROLE_LABEL[body.role]}`, targetType: "membership", targetId: membershipId, data: { from: membership.role, to: body.role } }, tx);
+    const [now] = await tx.select().from(m).where(eq(m.id, membershipId)).for("update");
+    const roleChanged = role !== now.role;
+    const target = { targetType: "membership", targetId: membershipId };
+    if (roleChanged) {
+      await audit(ctx.actor, { module: "team", action: "member_role_changed", summary: `${user.name} 由${ROLE_LABEL[now.role]}改为${ROLE_LABEL[role]}`, ...target, data: { from: now.role, to: role } }, tx);
     }
-    // 只在显式传入 shopIds 时改负责店铺；改角色不动这张表（管理员不读它，改回组长、员工时原负责店铺仍在）
-    if (shopIds !== undefined) {
-      await tx.delete(schema.membershipShop).where(eq(schema.membershipShop.membershipId, membershipId));
-      if (role !== "admin" && shopIds.length) await tx.insert(schema.membershipShop).values(shopIds.map((shopId) => ({ membershipId, shopId })));
-      await audit(ctx.actor, { module: "team", action: "member_shops_changed", summary: `${user.name} 负责店铺改为 ${shopIds.length} 家`, targetType: "membership", targetId: membershipId, data: { shop_count: shopIds.length } }, tx);
+    const before = levelsOf(now.role, now.levelOverrides);
+    const overrides = body.levels && role !== "admin" ? overridesOf(role, body.levels) : roleChanged ? null : now.levelOverrides;
+    const after = levelsOf(role, overrides);
+    await tx.update(m).set({ role, levelOverrides: overrides, legacyLead: roleChanged ? false : now.legacyLead, updatedAt: new Date() }).where(eq(m.id, membershipId));
+    const changes = levelChanges(before, after);
+    if (body.levels && role !== "admin" && changes.length) {
+      await audit(ctx.actor, { module: "team", action: "member_levels_changed", summary: `${user.name} 的权限：${changes.map((c) => c.text).join("；")}`, ...target, data: { changes: changes.map(({ module, from, to }) => ({ module, from, to })) } }, tx);
     }
+    // 改成管理员时不动负责店铺：管理员不读它，改回组长、员工时原来的范围仍在
+    if (range) {
+      const had = (await tx.select({ id: schema.membershipShop.shopId }).from(schema.membershipShop).where(eq(schema.membershipShop.membershipId, membershipId))).map((r) => r.id);
+      const added = range.shopIds.filter((id) => !had.includes(id));
+      const removed = had.filter((id) => !range.shopIds.includes(id));
+      const cellsChanged = [...range.cells].sort().join() !== held.map(cellOf).sort().join();
+      if (added.length || removed.length || cellsChanged) {
+        await saveRange(tx, membershipId, range);
+        await audit(ctx.actor, { module: "team", action: "member_shops_changed", summary: `${user.name} 负责范围改为 ${rangeText(role, range, range.shops)}（共 ${range.shopIds.length} 家店）`, ...target, data: { shop_count: range.shopIds.length, cells: range.cells, added, removed } }, tx);
+      }
+    }
+    await vacateHeads(tx, ctx, membershipId, body.heirs ?? {});
   });
   return { ok: true };
 }
 
-/** 停用：吊销其在本商户的会话；处理中会话退回待认领；名下未结工单退回店铺组长（11.1 release、11.4） */
+const nameOf = async (tx: Tx, membershipId: string | null) =>
+  membershipId ? ((await tx.select({ name: schema.user.name }).from(m).innerJoin(schema.user, eq(schema.user.id, m.userId)).where(eq(m.id, membershipId)))[0]?.name ?? "已离开的成员") : null;
+
+/** 写一格的主负责人；空 = 不设，暂由所有者接 */
+async function writeHead(tx: Tx, ctx: MemberContext, cell: Cell, membershipId: string | null) {
+  const h = schema.marketHead;
+  const key = and(eq(h.merchantId, ctx.merchant.id), eq(h.market, parseCell(cell).market), eq(h.platform, parseCell(cell).platform));
+  const [cur] = await tx.select().from(h).where(key).for("update");
+  if ((cur?.membershipId ?? null) === membershipId) return;
+  if (membershipId) {
+    if (!(await eligibleHeads(tx, ctx.merchant.id, cell, [membershipId])).has(membershipId)) {
+      throw new Problem("validation", { detail: `主负责人要负责${cellName(cell)}全部店铺，并且能管全部工单，或者是管理员。`, code: "head_not_eligible" });
+    }
+    const now = new Date();
+    await tx.insert(h).values({ merchantId: ctx.merchant.id, ...parseCell(cell), membershipId, updatedAt: now }).onConflictDoUpdate({ target: [h.merchantId, h.market, h.platform], set: { membershipId, updatedAt: now } });
+  } else await tx.delete(h).where(key);
+  const [from, to] = [await nameOf(tx, cur?.membershipId ?? null), await nameOf(tx, membershipId)];
+  await audit(ctx.actor, { module: "team", action: "market_head_changed", summary: `${cellName(cell)} 的主负责人由${from ?? "「未设」"}改为${to ?? "「未设」（暂由所有者接）"}`, targetType: "market_head", targetId: cell, data: { cell, from: cur?.membershipId ?? null, to: membershipId } }, tx);
+}
+
+/** 这个人不再符合条件的格子：交给指定的人接，没指定就空着 */
+async function vacateHeads(tx: Tx, ctx: MemberContext, membershipId: string, heirs: Record<string, string>) {
+  const rows = await tx.select().from(schema.marketHead).where(and(eq(schema.marketHead.merchantId, ctx.merchant.id), eq(schema.marketHead.membershipId, membershipId)));
+  for (const cell of rows.map(cellOf)) {
+    if ((await eligibleHeads(tx, ctx.merchant.id, cell, [membershipId])).size === 0) await writeHead(tx, ctx, cell, heirs[cell] ?? null);
+  }
+}
+
+/** API-TEAM-014：指定每个国家 × 平台的主负责人 */
+export async function setMarketHead(ctx: MemberContext, body: MarketHeadBody) {
+  await db().transaction((tx) => writeHead(tx, ctx, body.cell, body.membershipId));
+  return { ok: true };
+}
+
+/** 停用：吊销其在本商户的会话；处理中会话退回待认领；名下未结工单转给主负责人（11.1 release、11.4） */
 export async function disableMember(ctx: MemberContext, membershipId: string) {
   const { membership, user } = await memberOf(ctx, membershipId);
   if (ctx.merchant.ownerUserId === user.id) throw notAllowed("账号所有者不能停用；需要时先在商户设置里转让所有权。", "owner_locked");
@@ -354,21 +438,14 @@ export async function disableMember(ctx: MemberContext, membershipId: string) {
       .select({ id: schema.ticket.id, shopId: schema.ticket.shopId, number: schema.ticket.number })
       .from(schema.ticket)
       .where(and(eq(schema.ticket.merchantId, ctx.merchant.id), eq(schema.ticket.assigneeId, membershipId), inArray(schema.ticket.status, ["open", "in_progress", "waiting"])));
-    const [owner] = await tx.select({ id: m.id }).from(m).where(and(eq(m.merchantId, ctx.merchant.id), eq(m.userId, ctx.merchant.ownerUserId)));
     for (const t of tickets) {
-      const [lead] = await tx
-        .select({ id: m.id })
-        .from(m)
-        .innerJoin(schema.membershipShop, eq(schema.membershipShop.membershipId, m.id))
-        .where(and(eq(m.merchantId, ctx.merchant.id), eq(m.role, "lead"), eq(m.status, "active"), eq(schema.membershipShop.shopId, t.shopId), ne(m.id, membershipId)))
-        .limit(1);
-      const to = lead?.id ?? owner?.id ?? null;
+      const to = await shopHeadOrOwner(tx, ctx.merchant.id, t.shopId, membershipId);
       await tx.update(schema.ticket).set({ assigneeId: to, version: sql`${schema.ticket.version} + 1`, updatedAt: new Date() }).where(eq(schema.ticket.id, t.id));
       // 系统改派：操作人留空，时间线按 reason 写「X 被停用，系统改派给 Y」
       await tx.insert(schema.ticketEvent).values({ merchantId: ctx.merchant.id, ticketId: t.id, type: "assign", actorId: null, source: "system", data: { reason: "member_disabled", from: membershipId, to } });
-      const where = lead ? "名下未结工单退回该店组长" : "该店没有组长，名下未结工单转给账号所有者";
-      if (to) await notify({ merchantId: ctx.merchant.id, membershipIds: [to], event: "ticket_assigned", title: `工单 ${t.number} 已改派给你`, body: `${user.name} 被停用，${where}。`, link: `/tickets/${t.id}`, dedupeKey: `ticket_assigned:${t.id}:${to}` }, tx);
+      if (to) await notify({ merchantId: ctx.merchant.id, membershipIds: [to], event: "ticket_assigned", title: `工单 ${t.number} 已改派给你`, body: `${user.name} 被停用，名下未结工单转给你。`, link: `/tickets/${t.id}`, dedupeKey: `ticket_assigned:${t.id}:${to}` }, tx);
     }
+    await vacateHeads(tx, ctx, membershipId, {});
     await audit(ctx.actor, { module: "team", action: "member_disabled", summary: `停用 ${user.name}`, targetType: "membership", targetId: membershipId, data: { released: released.length, tickets: tickets.length } }, tx);
     releasedIds = released.map((r) => r.id);
     return { releasedConversations: released.length, returnedTickets: tickets.length };
@@ -402,13 +479,15 @@ export async function resetMemberPassword(ctx: MemberContext, membershipId: stri
   return { ok: true };
 }
 
-export async function memberOptions(ctx: MemberContext, shopId: string | undefined): Promise<MemberOption[]> {
-  const rows = await db()
-    .select({ id: m.id, role: m.role, name: schema.user.name })
+/** 可选的同事：shopId 给了只要负责这家店的，perm 给了只要有这项权限的 */
+export async function memberOptions(ctx: MemberContext, shopId?: string, perm?: Permission): Promise<MemberOption[]> {
+  const all = await db()
+    .select({ id: m.id, role: m.role, overrides: m.levelOverrides, name: schema.user.name })
     .from(m)
     .innerJoin(schema.user, eq(schema.user.id, m.userId))
     .where(and(eq(m.merchantId, ctx.merchant.id), eq(m.status, "active")))
     .orderBy(schema.user.name);
+  const rows = perm ? all.filter((r) => can(r.role, false, perm, r.overrides)) : all;
   if (!shopId) return rows.map((r) => ({ membershipId: r.id, name: r.name, role: r.role }));
   const scoped = await db().select({ id: schema.membershipShop.membershipId }).from(schema.membershipShop).where(eq(schema.membershipShop.shopId, shopId));
   const allowed = new Set(scoped.map((s) => s.id));

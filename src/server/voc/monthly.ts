@@ -4,6 +4,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { VOC_MONTHLY_LIST, VOC_REPORT_FACETS, VOC_SHARE_QUOTES, VOC_SHARE_TO_LABEL, type VocMonthlyList, type VocShareTo, type VocShareView } from "@/contracts/voc";
 import type { MemberContext } from "@/server/auth/context";
+import { peopleWith } from "@/server/auth/people";
 import { admins, notify } from "@/server/core/notify";
 import { db, schema } from "@/server/db/client";
 import { notFound } from "@/server/http/problem";
@@ -80,16 +81,12 @@ export async function vocMonthlyReport(ctx: MemberContext, month: string): Promi
   return monthlyView(scope, month);
 }
 
-/** 给一个商户出上个月的月报并通知管理员与组长；这个月已出过返回 null */
+/** 给一个商户出上个月的月报并通知管理员与能看买家之声的人；这个月已出过返回 null */
 export async function monthlyMerchant(merchant: { id: string; timezone: string }, now = new Date()): Promise<{ month: string; notified: number } | null> {
   const month = lastMonthAt(merchant.timezone, now);
   const [row] = await db().insert(MO).values({ merchantId: merchant.id, month }).onConflictDoNothing().returning({ month: MO.month });
   if (!row) return null;
-  const leads = await db()
-    .select({ id: schema.membership.id })
-    .from(schema.membership)
-    .where(and(eq(schema.membership.merchantId, merchant.id), eq(schema.membership.role, "lead"), eq(schema.membership.status, "active")));
-  const ids = [...new Set([...(await admins(merchant.id)), ...leads.map((l) => l.id)])];
+  const ids = [...(await admins(merchant.id)), ...(await peopleWith(merchant.id, "dashboard.view")).map((p) => p.id)];
   await notify({
     merchantId: merchant.id,
     membershipIds: ids,

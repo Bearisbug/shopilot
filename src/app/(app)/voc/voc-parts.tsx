@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { axes, num } from "../dashboard/dashboard-lib";
 import { Legend } from "../dashboard/dashboard-panels";
 import { weekEnd } from "./voc-lib";
+import { TOUCH } from "./voc-fmt";
 
 /** 买家之声是粉色模块；另外几个色相只用来区分数字条里不同性质的数 */
 export type Hue = "pink" | "orange" | "teal" | "purple";
@@ -133,7 +134,7 @@ export function NameButton({ text, label, onClick }: { text: string; label: stri
   return (
     <Tooltip open={clamped && open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <Button variant="link" className="h-auto max-w-full justify-start px-0 py-0.5 text-left font-medium whitespace-normal text-foreground decoration-1 underline-offset-4" aria-label={label} onClick={onClick}>
+        <Button variant="link" className={cn(TOUCH, "h-auto max-w-full justify-start px-0 py-0.5 text-left font-medium whitespace-normal text-foreground decoration-1 underline-offset-4")} aria-label={label} onClick={onClick}>
           <span ref={ref} className="line-clamp-2 [overflow-wrap:anywhere]">
             {text}
           </span>
@@ -242,12 +243,12 @@ export function PanelSkeleton({ rows = 4, className }: { rows?: number; classNam
   );
 }
 
-/** 页面加载态：三个视图的页签条 + 一块面板 */
+/** 页面加载态：五个页签的页签条 + 一块面板 */
 export function VocSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="买家之声加载中">
       <div className="flex h-10 items-center gap-5 border-b border-border" aria-hidden>
-        {[0, 1, 2].map((i) => (
+        {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className={cn(bar, "h-4 w-10")} />
         ))}
       </div>

@@ -3,7 +3,7 @@ import type { NavSummary } from "@/contracts/nav";
 import { permissionsFor, type Role } from "@/lib/permissions";
 import { activeGroupKey, moduleOf, navModules, wbGroupHref, type NavModule, type NavModuleId } from "./nav-modules";
 
-const modulesFor = (role: Role, isOwner: boolean, summary?: NavSummary) => navModules({ permissions: permissionsFor(role, isOwner), role, summary });
+const modulesFor = (role: Role, isOwner: boolean, summary?: NavSummary) => navModules({ permissions: permissionsFor(role, isOwner), summary });
 const ids = (mods: NavModule[]) => mods.map((m) => m.id);
 const pick = (mods: NavModule[], id: NavModuleId): NavModule => {
   const m = mods.find((x) => x.id === id);
@@ -21,19 +21,19 @@ const SUMMARY: NavSummary = {
 };
 
 describe("navModules：按角色权限给出底栏模块", () => {
-  it("员工有今日看板、工作台、工单、订单与开票、知识库、质检", () => {
-    expect(ids(modulesFor("agent", false))).toEqual(["today", "wb", "tickets", "orders", "knowledge", "quality"]);
+  it("员工有工作台、工单、订单与开票、数据看板、知识库、质检", () => {
+    expect(ids(modulesFor("agent", false))).toEqual(["wb", "tickets", "orders", "dashboard", "knowledge", "quality"]);
   });
-  it("组长多数据页与买家之声，没有接待设置和管理", () => {
+  it("组长多买家之声，没有接待设置和管理", () => {
     const mods = modulesFor("lead", false);
-    expect(ids(mods)).toEqual(["today", "wb", "tickets", "orders", "dashboard", "knowledge", "quality", "voc"]);
+    expect(ids(mods)).toEqual(["wb", "tickets", "orders", "dashboard", "knowledge", "quality", "voc"]);
     const dashboard = pick(mods, "dashboard");
-    expect(dashboard.label).toBe("数据");
+    expect(dashboard.label).toBe("数据看板");
     expect(dashboard.href).toBe("/dashboard");
   });
   it("管理员（所有者）再加接待设置和管理，分组按固定顺序", () => {
     const mods = modulesFor("admin", true);
-    expect(ids(mods)).toEqual(["today", "wb", "tickets", "orders", "dashboard", "knowledge", "quality", "voc", "reception", "admin"]);
+    expect(ids(mods)).toEqual(["wb", "tickets", "orders", "dashboard", "knowledge", "quality", "voc", "reception", "admin"]);
     const admin = pick(mods, "admin");
     expect(admin.label).toBe("管理");
     expect(admin.href).toBe("/shops");
@@ -102,7 +102,6 @@ describe("moduleOf：地址归到哪个模块", () => {
     ["/shops/connect/tiktok", "admin"],
     ["/team", "admin"],
     ["/billing/plans", "admin"],
-    ["/today", "today"],
   ] as const)("%s → %s", (pathname, id) => {
     expect(moduleOf(pathname)).toBe(id);
   });

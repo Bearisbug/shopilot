@@ -6,9 +6,9 @@ import type { Dialog as DialogPrimitive } from "radix-ui"
 import { useReturnFocus } from "@/hooks/use-return-focus"
 
 /**
- * Dialog、Sheet、AlertDialog 共用的开合生命周期。
+ * Dialog、Sheet、AlertDialog 共用的开合生命周期；Popover、DropdownMenu 只用其中的 useOverlayRoot。
  *
- * Radix 在退场动画播完后才卸载内容，这一小段里 open 已经是 false：调用方多半在同一次更新里清掉了
+ * 退场动画（overlay-motion.tsx）播完后才卸载内容，这一小段里 open 已经是 false：调用方多半在同一次更新里清掉了
  * 「当前对象」，标题和内容会先变空或换成另一条。这里统一处理：
  * - 退场期间继续渲染最后一次打开时的内容树（OverlayBody）。它跟内容一起卸载，不另存副本；
  * - 每轮打开给 Portal 换一次 key：退场没结束就重新打开时，上一轮的遮罩和面板整棵卸载，新对象从干净状态挂载并照常自动聚焦；
@@ -23,9 +23,13 @@ type OverlayState = {
   open: boolean
   /** 第几轮打开，给 Portal 当 key */
   round: number
+  /** 内容该不该在页面上：打开着，或者退场还没播完 */
+  mounted: boolean
+  /** 退场播完时调用，内容随之卸载 */
+  exited: () => void
 }
 
-const OverlayContext = React.createContext<OverlayState>({ open: true, round: 0 })
+const OverlayContext = React.createContext<OverlayState>({ open: true, round: 0, mounted: true, exited: () => {} })
 
 type RootProps = {
   open?: boolean
@@ -38,15 +42,18 @@ function useOverlayRoot({ open: openProp, defaultOpen = false, onOpenChange }: R
   const [ownOpen, setOwnOpen] = React.useState(defaultOpen)
   const open = openProp ?? ownOpen
 
-  const [seen, setSeen] = React.useState({ open, round: 0 })
-  let round = seen.round
+  const [seen, setSeen] = React.useState({ open, round: 0, leaving: false })
+  let { round, leaving } = seen
   if (seen.open !== open) {
     if (open) round += 1
-    setSeen({ open, round })
+    leaving = !open
+    setSeen({ open, round, leaving })
   }
+  const exited = React.useCallback(() => setSeen((s) => (s.leaving ? { ...s, leaving: false } : s)), [])
+  const mounted = open || leaving
 
   return {
-    state: React.useMemo(() => ({ open, round }), [open, round]),
+    state: React.useMemo(() => ({ open, round, mounted, exited }), [open, round, mounted, exited]),
     onOpenChange: (next: boolean) => {
       if (openProp === undefined) setOwnOpen(next)
       onOpenChange?.(next)
@@ -87,9 +94,12 @@ function useOverlayContent({
   onEscapeKeyDown?: (event: KeyboardEvent) => void
   onInteractOutside?: InteractOutside
 }) {
-  const { open, round } = React.useContext(OverlayContext)
+  const { open, round, mounted, exited } = React.useContext(OverlayContext)
   return {
+    open,
     round,
+    mounted,
+    exited,
     className: useLastOpen(open, className),
     props: {
       onCloseAutoFocus: useReturnFocus({ open, round, onCloseAutoFocus }),

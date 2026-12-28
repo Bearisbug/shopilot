@@ -200,7 +200,7 @@ function TicketTypesEditor({ config }: { config: TicketTypesResponse }) {
                         ))}
                       </SelectContent>
                     </Select>
-                    {r.defaultAssignee === "claimer" && <p className={CELL_NOTE}>没有会话时为店铺组长</p>}
+                    {r.defaultAssignee === "claimer" && <p className={CELL_NOTE}>没有会话时为主负责人</p>}
                   </div>
                   <div role="cell" className="min-w-0">
                     <CellLabel>提醒</CellLabel>

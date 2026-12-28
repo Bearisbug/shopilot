@@ -259,7 +259,7 @@ export function SearchClient() {
   const d = res.data;
 
   const active = me.data?.active;
-  const scope = !active ? "" : active.shopIds === null ? `全部 ${active.shops.length} 家店` : `负责的 ${active.shops.length} 家店${active.role === "agent" ? "，工单只含指派给你的" : ""}`;
+  const scope = !active ? "" : active.shopIds === null ? `全部 ${active.shops.length} 家店` : `负责的 ${active.shops.length} 家店${!active.permissions.includes("tickets.manage") ? "，工单只含指派给你的" : ""}`;
   const facts = !ok ? (
     " "
   ) : (

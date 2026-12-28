@@ -2,7 +2,6 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { MotionProvider } from "@/components/providers/motion-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
@@ -22,9 +21,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <MotionProvider>
-        <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-      </MotionProvider>
+      <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
       <Toaster position="top-center" />
     </QueryClientProvider>
   );

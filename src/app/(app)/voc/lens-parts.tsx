@@ -1,6 +1,6 @@
 "use client";
 
-// 分析视图五种看法共用的小件（voc2 方案 §5.2）：一行摘要句、一句话加一个动作的空状态、可排序的表头、带平时竖线的横条、
+// 市场、产品、售后页里各块共用的小件：一行摘要句、一句话加一个动作的空状态、可排序的表头、带平时竖线的横条、
 // 按可靠程度写的问题率与倍数、可点的数字、一句原话。
 import { ArrowDownIcon, ArrowUpDownIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
@@ -12,7 +12,7 @@ import type { VocImpactLite, VocIssueRow, VocMeasure } from "@/contracts/voc-v2"
 import { PLATFORM_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { num } from "../dashboard/dashboard-lib";
-import { DASH, ratioText, valueText } from "./voc-fmt";
+import { TOUCH, DASH, ratioText, valueText } from "./voc-fmt";
 import type { VocParams } from "./voc-lib";
 import { PanelSkeleton, VocPanel } from "./voc-parts";
 import { LowTag, Money } from "./voc-tags";
@@ -20,7 +20,7 @@ import { LowTag, Money } from "./voc-tags";
 /** 摘要句里的时段叫法：近几周照写，自选起止日写「这段时间」 */
 export const periodWord = (params: VocParams) => (params.query.from && params.query.to ? "这段时间" : params.query.weeks === 1 ? "最近一个整周" : `近 ${params.query.weeks} 周`);
 
-/** 每种看法顶上的一行摘要句：几项之间用间隔分开，窄了折行 */
+/** 每块顶上的一行摘要句：几项之间用间隔分开，窄了折行 */
 export function LensSummary({ children, className }: { children: React.ReactNode; className?: string }) {
   return <p className={cn("flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-pretty text-(--semantic-color-text-secondary) tabular-nums", className)}>{children}</p>;
 }
@@ -35,7 +35,7 @@ export function LensEmpty({ children, action }: { children: React.ReactNode; act
   );
 }
 
-/** 「这种看法没数据」时的动作：还没看到最长的 12 周就换成近 12 周；已经是 12 周而带着别的筛选时恢复默认 */
+/** 「这段时间没数据」时的动作：还没看到最长的 12 周就换成近 12 周；已经是 12 周而带着别的筛选时恢复默认 */
 export function WidenAction({ params }: { params: VocParams }) {
   const widest = !params.query.from && params.query.weeks === 12;
   if (!widest)
@@ -56,7 +56,7 @@ export function ResetAction({ params }: { params: VocParams }) {
   );
 }
 
-/** 一种看法的取数状态：没读到给重试，还在读给占位；读到了返回 null，由调用处接着画 */
+/** 一块的取数状态：没读到给重试，还在读给占位；读到了返回 null，由调用处接着画 */
 export function lensPending(q: { data: unknown; isError: boolean; error: unknown; refetch: () => unknown }, rows = 5): React.ReactNode | null {
   if (q.data) return null;
   if (q.isError)
@@ -89,6 +89,8 @@ export function SortHead<K extends string>({ sort, by, children, className }: { 
           onClick={() => sort.set(by)}
           className={cn(
             "focus-ring absolute right-full inline-flex size-5 items-center justify-center rounded-sm hover:text-foreground focus-visible:opacity-100",
+            // 触屏的可点范围 44px，只往左撑，不盖住右边列名上的口径按钮
+            "pointer-coarse:before:absolute pointer-coarse:before:top-1/2 pointer-coarse:before:right-0 pointer-coarse:before:size-11 pointer-coarse:before:-translate-y-1/2",
             active ? "text-foreground" : "text-muted-foreground opacity-0 group-hover/sort:opacity-100 pointer-coarse:opacity-100",
           )}
         >
@@ -189,7 +191,7 @@ export function AfterSalesText({ impact }: { impact: VocImpactLite | null }) {
 export function NumButton({ value, label, onClick, className }: { value: number; label: string; onClick: () => void; className?: string }) {
   if (value <= 0) return <span className={cn("text-muted-foreground", className)}>0</span>;
   return (
-    <button type="button" aria-label={label} onClick={onClick} className={cn("focus-ring rounded-sm tabular-nums decoration-1 underline-offset-4 hover:underline", className)}>
+    <button type="button" aria-label={label} onClick={onClick} className={cn(TOUCH, "focus-ring rounded-sm tabular-nums decoration-1 underline-offset-4 hover:underline", className)}>
       {num(value)}
     </button>
   );

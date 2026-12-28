@@ -1,22 +1,15 @@
 // pnpm issues:estimate --from 2026-10-01 --to 2026-12-20 [--merchant <商户 ID>] [--sample 200] [--out-tokens 150]
-//   [--price-miss 1] [--price-hit 0.02] [--price-out <元/百万 token>] [--segments <段数>]
+//   [--price-miss 1] [--price-hit 0.02] [--price-out <元/百万 token>] [--segments <段数>] [--include-new]
 // 历史重提取的 token 与费用估算，不调 AI：在范围里抽样若干段，按当前提示词把要发给 DeepSeek 的系统提示词与对话稿原样拼出来量字数，
 // 按 DeepSeek 文档的折算（中文约 0.6 token / 字，英文等其他字符约 0.3 token / 字符）换成 token，再乘待重提的段数。
 // 输出 token 量不出来（替身不调模型），按 --out-tokens 估。--segments 给定时不数库，直接按这个段数外推（如按生产规模估）。
+// 默认只数提取过、版本比当前旧的段（没有版本号的也算）；--include-new 连从没提取过的一起数。
 // 单价单位：元 / 百万 token。默认值取自设计文档 ADR-020（未命中缓存输入 1 元、命中 0.02 元）；输出单价代码与文档里都没有，不给就只出 token 量。
 import { eq, sql } from "drizzle-orm";
 import { parseArgs } from "node:util";
 import { db, pool, schema } from "@/server/db/client";
 import { buildExtraction } from "@/server/issues/extract";
-import { countPending, pendingWhere } from "@/server/issues/reextract";
-
-const HAN = /[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/u;
-/** DeepSeek 文档给的折算：1 个中文字符约 0.6 token，1 个英文字符约 0.3 token */
-export function tokensOf(text: string): number {
-  let n = 0;
-  for (const ch of text) n += HAN.test(ch) ? 0.6 : 0.3;
-  return n;
-}
+import { countPending, pendingWhere, tokensOf } from "@/server/issues/reextract";
 
 /** 系统提示词里每段都一样、能命中 DeepSeek 前缀缓存的部分：到第一行随段或随时间变的清单（已有需求、已有竞品、问答参考、纠错例子）为止 */
 function stablePrefix(system: string): string {
@@ -36,6 +29,7 @@ async function main() {
       "price-hit": { type: "string" },
       "price-out": { type: "string" },
       segments: { type: "string" },
+      "include-new": { type: "boolean" },
     },
   });
   const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,7 +48,10 @@ async function main() {
   const merchants = values.merchant
     ? [values.merchant]
     : (await db().select({ id: schema.merchant.id }).from(schema.merchant).where(eq(schema.merchant.status, "active"))).map((m) => m.id);
-  const counts = await Promise.all(merchants.map(async (merchantId) => ({ run: { merchantId, fromAt, toAt }, n: await countPending({ merchantId, fromAt, toAt }) })));
+  const counts = await Promise.all(merchants.map(async (merchantId) => {
+    const run = { merchantId, fromAt, toAt, includeNew: values["include-new"] ?? false };
+    return { run, n: await countPending(run) };
+  }));
   const pending = counts.reduce((s, c) => s + c.n, 0);
   const samples: Array<{ system: number; stable: number; user: number }> = [];
   for (const { run, n } of counts) {

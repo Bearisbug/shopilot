@@ -17,7 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { useMarkerSlide } from "@/components/ui/marker-slide";
 import { TabsContent } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useMe } from "@/hooks/use-me";
+import { useCan, useMe } from "@/hooks/use-me";
 import { api, errorText } from "@/lib/api";
 import { inTz, money } from "@/lib/format";
 import { platformStatusText } from "@/lib/ticket-text";
@@ -168,6 +168,7 @@ function BuyerPanelBody({ id, shown, inSheet = false }: { id: string; shown: boo
 function BuyerTab({ d }: { d: ConversationDetail }) {
   const c = d.conversation;
   const buyer = useBuyer(c.id);
+  const canHandle = useCan()("orders.use");
   const me = useMe();
   const tz = me.data?.active.timezone ?? "Asia/Kuala_Lumpur";
   const qc = useQueryClient();
@@ -307,10 +308,12 @@ function BuyerTab({ d }: { d: ConversationDetail }) {
             <h2 id={ids.orders} className={PANEL_TITLE}>
               订单
             </h2>
-            <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={() => set({ dialog: "invoice", order: buyer.data?.orders[0]?.id ?? null }, "push")}>
-              <ReceiptIcon />
-              开 Invoice / Receipt
-            </Button>
+            {canHandle && (
+              <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={() => set({ dialog: "invoice", order: buyer.data?.orders[0]?.id ?? null }, "push")}>
+                <ReceiptIcon />
+                开 Invoice / Receipt
+              </Button>
+            )}
           </div>
           {buyer.data?.syncedAt && (
             <MetaRow className="mt-1 tabular-nums">
@@ -354,6 +357,7 @@ function OrderItem({ o, d, tz }: { o: BuyerOrder; d: ConversationDetail; tz: str
   const latest = tracking ? latestEvent(tracking.events) : null;
   const openSales = o.afterSales.filter((a) => a.open);
   const cancellable = PRE_SHIP.has(o.status);
+  const canHandle = useCan()("orders.use");
   const status = platformStatusText(c.shop.platform, o.status);
   const group = STATUS_GROUP_LABEL[o.statusGroup as StatusGroup];
   const open = (dialog: string, extra: Record<string, string>) => set({ dialog, ...extra }, "push");
@@ -452,28 +456,30 @@ function OrderItem({ o, d, tz }: { o: BuyerOrder; d: ConversationDetail; tz: str
           <ClipboardListIcon />
           建工单
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="icon-xs" variant="ghost" className={cn("ms-auto -me-1.5", TOUCH_ICON)} aria-label={`订单 ${o.externalOrderId} 的更多操作`}>
-              <EllipsisIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuItem onSelect={() => open("invoice", { order: o.id })}>
-              <ReceiptIcon />
-              开票
-            </DropdownMenuItem>
-            {o.statusGroup !== "cancelled" && o.statusGroup !== "completed" && (
-              <DropdownMenuItem variant="destructive" disabled={!cancellable} onSelect={() => open("cancel", { order: o.id })} className="items-start">
-                <XIcon className="mt-0.5" />
-                <span className="flex flex-col">
-                  取消订单（买家要求）
-                  <span className="text-xs text-muted-foreground">{cancellable ? "仅发货前可取消，原因记为买家要求" : "订单已发货，平台不允许卖家取消"}</span>
-                </span>
+        {canHandle && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-xs" variant="ghost" className={cn("ms-auto -me-1.5", TOUCH_ICON)} aria-label={`订单 ${o.externalOrderId} 的更多操作`}>
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem onSelect={() => open("invoice", { order: o.id })}>
+                <ReceiptIcon />
+                开票
               </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              {o.statusGroup !== "cancelled" && o.statusGroup !== "completed" && (
+                <DropdownMenuItem variant="destructive" disabled={!cancellable} onSelect={() => open("cancel", { order: o.id })} className="items-start">
+                  <XIcon className="mt-0.5" />
+                  <span className="flex flex-col">
+                    取消订单（买家要求）
+                    <span className="text-xs text-muted-foreground">{cancellable ? "仅发货前可取消，原因记为买家要求" : "订单已发货，平台不允许卖家取消"}</span>
+                  </span>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </>
   );

@@ -69,9 +69,9 @@ const facts = (p: Partial<VocBriefFacts> = {}): VocBriefFacts => ({
   follow: { unclaimed: 1, doing: 0, awaitingReview: 0, recent: [] },
   quality: { unextracted: 0, unmatchedShare: 0.12, unmatchedReasons: { unlinked: 1, noOrder: 1, insufficient: 1, manual: 0 }, otherShare: 0.08, otherBaseShare: 0.07, legacy: 0, approxShippedShare: 0.03, duplicates: 2, corrected: 1 },
   refs: [
-    { id: "t1", kind: "total", label: "这周的合计", href: "/voc?view=explore&lens=issue" },
+    { id: "t1", kind: "total", label: "这周的合计", href: "/voc?view=after&at=a-change" },
     { id: "i1", kind: "item", label: "Tiny 2 的连接故障", href: "/voc?view=follow&item=11111111-1111-4111-8111-111111111111" },
-    { id: "n1", kind: "need", label: "当 Mac 虚拟摄像头用", href: "/voc?view=explore&lens=feature" },
+    { id: "n1", kind: "need", label: "当 Mac 虚拟摄像头用", href: "/voc?view=product&at=p-feature" },
   ],
   ...p,
 });

@@ -1,6 +1,6 @@
 // 看板（DESIGN §8.9 API-DASH-001、REQ-DASH-001；口径见 §3「指标口径补充」与 §9.3 段字段）。
 // 统计对象：范围内开始的会话段（回补段、达人会话不计）、范围内生成的辅助草稿与影子回复、范围内解决的工单；
-// 组长只算负责店铺（visibleConversations / visibleTickets / visibleShops 收窄），按商户时区切日。
+// 组长只算负责店铺（shopScopedConversations / scopedTickets / visibleShops 收窄，和工作台、工单的档位无关），按商户时区切日。
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, differenceInCalendarDays, format, parseISO, startOfWeek } from "date-fns";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
@@ -10,16 +10,16 @@ import { DRAFT_EDIT_CLASSES, DRAFT_REVIEW_LIST_LIMIT, ISSUE_LIST_LIMIT, MAX_RANG
 import type { ShopMetric, ShopPeriod } from "@/contracts/shops";
 import { TYPE_LABEL } from "@/contracts/tickets";
 import { HANDOFF_LABEL } from "@/server/ai/draft";
-import type { MemberContext } from "@/server/auth/context";
+import { inScope, type MemberContext } from "@/server/auth/context";
 import { isInHours, receptionContext, workSeconds } from "@/server/conversations/hours";
-import { visibleConversations } from "@/server/conversations/scope";
+import { shopScopedConversations } from "@/server/conversations/scope";
 import { db, schema } from "@/server/db/client";
 import { Problem, notFound } from "@/server/http/problem";
 import { categoriesOf } from "@/server/issues/categories";
 import { csv } from "@/server/http/route";
-import { visibleShops } from "@/server/orders/scope";
+import { scopedTickets, visibleShops } from "@/server/orders/scope";
 import type { StoredMetrics } from "@/server/shops/jobs";
-import { OPEN_STATUSES, visibleTickets } from "@/server/tickets/scope";
+import { OPEN_STATUSES } from "@/server/tickets/scope";
 
 const G = schema.segment;
 const C = schema.conversation;
@@ -90,7 +90,7 @@ const PLATFORM = sql`(not ${G.handedOff} and not ${G.aiResolved} and ${G.humanRe
 export const AI_RECEIVED = sql`${G.openMode} in ('assist', 'auto')`;
 
 export function segmentWhere(ctx: MemberContext, b: Span): SQL {
-  return and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), eq(G.backfilled, false), gte(G.startedAt, b.start), lt(G.startedAt, b.end))!;
+  return and(shopScopedConversations(ctx), eq(C.buyerKind, "buyer"), eq(G.backfilled, false), gte(G.startedAt, b.start), lt(G.startedAt, b.end))!;
 }
 
 async function segmentStats(ctx: MemberContext, b: Bounds) {
@@ -335,13 +335,13 @@ export async function draftStats(ctx: MemberContext, b: Span) {
     })
     .from(D)
     .innerJoin(C, eq(C.id, D.conversationId))
-    .where(and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), inArray(D.mode, ["assist", "shadow"]), gte(D.createdAt, b.start), lt(D.createdAt, b.end)))
+    .where(and(shopScopedConversations(ctx), eq(C.buyerKind, "buyer"), inArray(D.mode, ["assist", "shadow"]), gte(D.createdAt, b.start), lt(D.createdAt, b.end)))
     .groupBy(sql`1`);
 }
 
 /** AI 草稿与人工回复对比：按草稿生成日期落在范围内、成员可见的买家会话 */
 function reviewWhere(ctx: MemberContext, b: Span): SQL {
-  return and(visibleConversations(ctx), eq(C.buyerKind, "buyer"), gte(D.createdAt, b.start), lt(D.createdAt, b.end))!;
+  return and(shopScopedConversations(ctx), eq(C.buyerKind, "buyer"), gte(D.createdAt, b.start), lt(D.createdAt, b.end))!;
 }
 
 async function draftReviewStats(ctx: MemberContext, b: Bounds): Promise<DraftReviewStats> {
@@ -417,11 +417,14 @@ const ON_TIME = sql`(${T.dueAt} is not null and ${T.resolvedAt} <= ${T.dueAt})`;
 const NO_DUE = sql`${T.dueAt} is null`;
 const LATE = sql`(${T.dueAt} is not null and ${T.resolvedAt} > ${T.dueAt})`;
 
-function resolvedWhere(ctx: MemberContext, b: Span): SQL {
-  return and(visibleTickets(ctx), RESOLVED, gte(T.resolvedAt, b.start), lt(T.resolvedAt, b.end))!;
+/** 工单的统计范围：own 不为空时只算这个人名下的 */
+const ticketsOf = (ctx: MemberContext, own: string | null): SQL => and(scopedTickets(ctx), own ? eq(T.assigneeId, own) : undefined)!;
+
+function resolvedWhere(ctx: MemberContext, b: Span, own: string | null = null): SQL {
+  return and(ticketsOf(ctx, own), RESOLVED, gte(T.resolvedAt, b.start), lt(T.resolvedAt, b.end))!;
 }
 
-export async function ticketStats(ctx: MemberContext, b: Span) {
+export async function ticketStats(ctx: MemberContext, b: Span, own: string | null = null) {
   const now = new Date();
   const soon = new Date(now.getTime() + 6 * 3600_000);
   const OPEN = inArray(T.status, [...OPEN_STATUSES]);
@@ -432,7 +435,7 @@ export async function ticketStats(ctx: MemberContext, b: Span) {
       overdue: sql<number>`count(*) filter (where ${T.dueAt} < ${now})::int`,
     })
     .from(T)
-    .where(and(visibleTickets(ctx), OPEN));
+    .where(and(ticketsOf(ctx, own), OPEN));
   const [res] = await db()
     .select({
       resolved: sql<number>`count(*)::int`,
@@ -443,7 +446,7 @@ export async function ticketStats(ctx: MemberContext, b: Span) {
       autoHandled: sql<number>`count(*) filter (where ${LATE} and exists (select 1 from ${schema.ticketEvent} e where e.ticket_id = ${T.id} and e.source = 'webhook' and e.data->>'to' = 'resolved'))::int`,
     })
     .from(T)
-    .where(resolvedWhere(ctx, b));
+    .where(resolvedWhere(ctx, b, own));
   const byType = await db()
     .select({
       type: T.type,
@@ -453,15 +456,32 @@ export async function ticketStats(ctx: MemberContext, b: Span) {
       noDue: sql<number>`count(*) filter (where ${NO_DUE})::int`,
     })
     .from(T)
-    .where(resolvedWhere(ctx, b))
+    .where(resolvedWhere(ctx, b, own))
     .groupBy(T.type);
   const day = dayOf(T.resolvedAt, ctx.merchant.timezone);
   const daily = await db()
     .select({ day, resolved: sql<number>`count(*)::int`, onTime: sql<number>`count(*) filter (where ${ON_TIME})::int`, noDue: sql<number>`count(*) filter (where ${NO_DUE})::int` })
     .from(T)
-    .where(resolvedWhere(ctx, b))
+    .where(resolvedWhere(ctx, b, own))
     .groupBy(sql`1`);
   return { snap, res, byType, daily };
+}
+
+/** 按时率按店拆开，口径同 ticketStats */
+export async function ticketsOnTimeByShop(ctx: MemberContext, b: Span): Promise<Map<string, Ratio>> {
+  const rows = await db()
+    .select({ shopId: T.shopId, withDue: sql<number>`count(*) filter (where not ${NO_DUE})::int`, onTime: sql<number>`count(*) filter (where ${ON_TIME})::int` })
+    .from(T)
+    .where(resolvedWhere(ctx, b))
+    .groupBy(T.shopId);
+  return new Map(rows.map((r) => [r.shopId, ratio(r.onTime, r.withDue)]));
+}
+
+/** 只看一家店：把范围收窄到它。不在本人范围内的店按找不到处理 */
+export function narrowToShop(ctx: MemberContext, shopId: string | undefined): MemberContext {
+  if (!shopId) return ctx;
+  if (!inScope(ctx, shopId)) throw notFound("没有这家店，或它不在你负责的范围内。");
+  return { ...ctx, shopIds: [shopId] };
 }
 
 export async function people(ctx: MemberContext, b: Bounds, replies: Awaited<ReturnType<typeof firstReplyStats>>, r12: Awaited<ReturnType<typeof replied12hStats>>): Promise<DashboardPerson[]> {
@@ -475,7 +495,7 @@ export async function people(ctx: MemberContext, b: Bounds, replies: Awaited<Ret
     .select({ id: A.actorMembershipId, n: sql<number>`count(*)::int` })
     .from(A)
     .innerJoin(C, sql`${C.id}::text = ${A.targetId}`)
-    .where(and(eq(A.merchantId, ctx.merchant.id), eq(A.action, "conversation_transferred"), gte(A.createdAt, b.start), lt(A.createdAt, b.end), visibleConversations(ctx)))
+    .where(and(eq(A.merchantId, ctx.merchant.id), eq(A.action, "conversation_transferred"), gte(A.createdAt, b.start), lt(A.createdAt, b.end), shopScopedConversations(ctx)))
     .groupBy(A.actorMembershipId);
   const tickets = await db()
     .select({ id: T.assigneeId, withDue: sql<number>`count(*) filter (where not ${NO_DUE})::int`, onTime: sql<number>`count(*) filter (where ${ON_TIME})::int` })
@@ -555,17 +575,16 @@ type Loaded = Awaited<ReturnType<typeof load>>;
 async function load(ctx: MemberContext, spec: DashRangeSpec) {
   const b = rangeBounds(spec, ctx.merchant.timezone);
   const [replies, r12] = await Promise.all([firstReplyStats(ctx, b), replied12hStats(ctx, b)]);
-  const [seg, reasons, issues, drafts, reviews, tickets, ppl, metrics] = await Promise.all([
+  const [seg, reasons, issues, drafts, reviews, tickets, metrics] = await Promise.all([
     segmentStats(ctx, b),
     handoffReasons(ctx, b),
     issueStats(ctx, b),
     draftStats(ctx, b),
     draftReviewStats(ctx, b),
     ticketStats(ctx, b),
-    people(ctx, b, replies, r12),
     platformMetrics(ctx, platformPeriodOf(b)),
   ]);
-  return { b, seg, replies, r12, reasons, issues, drafts, reviews, tickets, people: ppl, metrics };
+  return { b, seg, replies, r12, reasons, issues, drafts, reviews, tickets, metrics };
 }
 
 function trendOf(l: Loaded): DashboardTrendDay[] {
@@ -611,7 +630,6 @@ export async function dashboard(ctx: MemberContext, spec: DashRangeSpec): Promis
       editRate: ratio(d.editedSent, d.sent + d.editedSent),
     },
     draftReview: l.reviews,
-    people: l.people,
     tickets: {
       open: snap?.open ?? 0,
       due6h: snap?.due6h ?? 0,

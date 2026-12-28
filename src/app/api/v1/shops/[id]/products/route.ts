@@ -1,9 +1,10 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { ShopProducts } from "@/contracts/conversations";
 import { db, schema } from "@/server/db/client";
 import { notAllowed, Problem } from "@/server/http/problem";
 import { route } from "@/server/http/route";
+import { canWorkIn } from "@/server/orders/scope";
 import { ShopUnavailableError } from "@/server/platforms/clients";
 import { PlatformError, platformErrorText } from "@/server/platforms/types";
 import { shopProducts } from "@/server/products/catalog";
@@ -15,9 +16,8 @@ export const GET = route({
   query: z.object({ refresh: z.enum(["1"]).optional() }),
   handler: async ({ ctx, params, query }): Promise<ShopProducts> => {
     const id = String(params.id);
-    const conds = [eq(schema.shop.id, id), eq(schema.shop.merchantId, ctx.merchant.id)];
-    if (ctx.shopIds !== null) conds.push(inArray(schema.shop.id, ctx.shopIds.length ? ctx.shopIds : ["00000000-0000-0000-0000-000000000000"]));
-    const [shop] = /^[0-9a-f-]{36}$/i.test(id) ? await db().select().from(schema.shop).where(and(...conds)).limit(1) : [];
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !(await canWorkIn(ctx, id))) throw new Problem("not-found");
+    const [shop] = await db().select().from(schema.shop).where(and(eq(schema.shop.id, id), eq(schema.shop.merchantId, ctx.merchant.id))).limit(1);
     if (!shop) throw new Problem("not-found");
     try {
       return await shopProducts(shop, query.refresh === "1");

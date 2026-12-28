@@ -1,13 +1,13 @@
 // 入站消息落库与会话状态（DESIGN §11.1 open / open_to_queue / record_only / reopen / platform_human，§11.2 supersede）。
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
 import { enqueueTranslation } from "@/server/ai/translate";
-import { schema, type Executor } from "@/server/db/client";
+import { db, schema, type Executor } from "@/server/db/client";
 import { queueFeishuCard } from "@/server/feishu/deliver";
 import { enqueue } from "@/server/jobs/boss";
 import type { ShopRow } from "@/server/platforms/clients";
 import type { NormalizedMessage } from "@/server/platforms/types";
 import { prefetchProducts } from "@/server/products/info";
-import { enqueueBundle } from "./bundle";
+import { enqueueBundle, faqRecordOf } from "./bundle";
 import { currentMode, receptionContext, type ReceptionMode } from "./hours";
 import { judgeStage } from "./stage";
 
@@ -87,7 +87,7 @@ function planFor(mode: ReceptionMode): OpenPlan {
   return { state: "awaiting_human", handoffReason: "shop_off", draftMode: null };
 }
 
-async function openSegment(ex: Executor, shop: ShopRow, conv: Pick<ConversationRow, "id" | "merchantId" | "buyerExternalId">, m: NormalizedMessage, mode: ReceptionMode) {
+async function openSegment(ex: Executor, shop: ShopRow, conv: Pick<ConversationRow, "id" | "merchantId" | "buyerExternalId">, m: Pick<NormalizedMessage, "payload" | "text" | "sentAt">, mode: ReceptionMode) {
   const stage = await judgeStage(ex, {
     shopId: shop.id,
     platform: shop.platform,
@@ -256,6 +256,76 @@ export async function ingestMessage(
   // 影子模式的段还没有影子回复（开段那条是图片、商品卡等）：买家后到的第一句文字照常出影子回复
   const shadowFirstText = existing.handlingState === "awaiting_human" && existing.handoffReason === "shadow" && mode === "shadow" && m.type === "text" && !!m.text?.trim() && !(await hasShadowDraft(ex, existing.currentSegmentId));
   return { status: "done", conversationId: existing.id, messageId: msg.id, ...afterCommit(existing.id, msg.id, shadowFirstText ? "shadow" : null, m) };
+}
+
+/** 常见问题记录前后这么久内有买家消息，就算买家自己也发了话（线上同时发出的相差 1 秒左右） */
+const TURN_SLACK_MS = 120_000;
+/** 超过这么久才拉到的记录是历史补拉，不再动会话 */
+const TURN_MAX_AGE_MS = 3600_000;
+
+/**
+ * 买家只跟 Shopee 商店 AI 助手说话、由它转人工时，推送里只有常见问题记录，没有单独的买家消息。
+ * 这条记录按买家发言处理：已结束的会话重新打开进待认领，AI 接待中的转人工，人工处理中的重新置顶。
+ * 买家另外发了消息、已经有人回复、或会话在记录之后才结束的，不处理。返回是否动了会话。
+ */
+export async function applyBuyerTurn(messageId: string, now = Date.now()): Promise<boolean> {
+  const M = schema.message;
+  const [found] = await db().select({ conversationId: M.conversationId }).from(M).where(eq(M.id, messageId)).limit(1);
+  if (!found) return false;
+  const [target] = await db()
+    .select({ shop: schema.shop, externalConversationId: schema.conversation.externalConversationId })
+    .from(schema.conversation)
+    .innerJoin(schema.shop, eq(schema.shop.id, schema.conversation.shopId))
+    .where(eq(schema.conversation.id, found.conversationId))
+    .limit(1);
+  const { shop } = target;
+  const unclaimed = await db().transaction(async (ex): Promise<boolean | null> => {
+    await lockConversation(ex, shop.id, target.externalConversationId);
+    const [row] = await ex.select().from(M).where(eq(M.id, messageId)).limit(1);
+    const [conv] = await ex.select().from(schema.conversation).where(eq(schema.conversation.id, found.conversationId)).limit(1);
+    const said = (row && faqRecordOf(row)?.items?.filter((x) => x.role === "buyer")) || [];
+    if (!said.length || conv.buyerKind !== "buyer" || now - row.sentAt.getTime() > TURN_MAX_AGE_MS) return null;
+    const [answered] = await ex
+      .select({ id: M.id })
+      .from(M)
+      .where(
+        and(
+          eq(M.conversationId, conv.id),
+          or(
+            and(eq(M.senderRole, "buyer"), gte(M.sentAt, new Date(row.sentAt.getTime() - TURN_SLACK_MS))),
+            and(inArray(M.senderRole, ["agent", "platform_human"]), gt(M.sentAt, row.sentAt)),
+          ),
+        ),
+      )
+      .limit(1);
+    if (answered) return null;
+
+    const base = { lastBuyerAt: later(conv.lastBuyerAt, row.sentAt), updatedAt: new Date() };
+    if (conv.handlingState === "human" || conv.handlingState === "awaiting_human") {
+      await ex.update(schema.conversation).set(base).where(eq(schema.conversation.id, conv.id));
+      return false;
+    }
+    let segmentId = conv.currentSegmentId;
+    if (conv.handlingState === "closed") {
+      const [last] = segmentId ? await ex.select({ endedAt: schema.segment.endedAt }).from(schema.segment).where(eq(schema.segment.id, segmentId)).limit(1) : [];
+      if (last?.endedAt && last.endedAt > row.sentAt) return null;
+      const rc = await receptionContext(shop.merchantId, ex);
+      const { mode } = await currentMode(shop.id, shop.platform, rc, row.sentAt, ex);
+      const text = said.map((x) => x.text).filter(Boolean).join("\n") || null;
+      const orderId = said.findLast((x) => x.orderId)?.orderId;
+      segmentId = (await openSegment(ex, shop, conv, { payload: orderId ? { orderId } : {}, text, sentAt: row.sentAt }, mode)).id;
+      await ex.update(M).set({ segmentId }).where(eq(M.id, row.id));
+    } else await supersedeDrafts(ex, conv.id);
+    if (segmentId) await ex.update(schema.segment).set({ handedOff: true, handedOffAt: new Date() }).where(eq(schema.segment.id, segmentId));
+    await ex
+      .update(schema.conversation)
+      .set({ ...base, handlingState: "awaiting_human", handoffReason: "human_request", claimedBy: null, claimedAt: null, currentSegmentId: segmentId, version: conv.version + 1 })
+      .where(eq(schema.conversation.id, conv.id));
+    await systemEvent(ex, { ...conv, currentSegmentId: segmentId }, "转人工：买家在 Shopee 商店 AI 助手里要求人工", { handoff: "human_request" });
+    return true;
+  });
+  if (unclaimed) await queueFeishuCard(found.conversationId, "unclaimed");
+  return unclaimed !== null;
 }
 
 /** 本段有没有影子回复 */

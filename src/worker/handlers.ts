@@ -5,7 +5,8 @@ import { backfillShop, reconcileShopee, scanLogistics, syncRecentOrders } from "
 import { pollReadOnlyShops } from "@/server/inbound/poll";
 import { processInbound, sweepInbound } from "@/server/inbound/process";
 import { refetchConversation } from "@/server/inbound/refetch";
-import { fillBundle } from "@/server/conversations/bundle";
+import { enqueueBuyerTurn, fillBundle } from "@/server/conversations/bundle";
+import { applyBuyerTurn } from "@/server/conversations/ingest";
 import { generateDraft } from "@/server/ai/draft";
 import { translateDraft, translateMessage } from "@/server/ai/translate";
 import { shopMetricsJob, tokenRefreshJob } from "@/server/shops/jobs";
@@ -16,6 +17,8 @@ import { sweepIssues } from "@/server/issues/extract";
 import { reextractJob } from "@/server/issues/reextract";
 import { sweepDraftReviews } from "@/server/analysis/compare";
 import { embedMissingCards } from "@/server/knowledge/cards";
+import { dupScanJob } from "@/server/knowledge/duplicates";
+import { draftVariantJob, failStaleVariantJobs } from "@/server/knowledge/variant-drafts";
 import { deliverEmail } from "@/server/core/mailer";
 import { deliverFeishuCard } from "@/server/feishu/deliver";
 import { backfillOrderImages } from "@/server/orders/images";
@@ -57,7 +60,9 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "inbound.poll": () => pollReadOnlyShops(),
   "inbound.refetch": refetchConversation,
   "shopee.bundle": async (data) => {
-    await fillBundle(data);
+    if (data.buyerTurn) return void (await applyBuyerTurn(String(data.messageId ?? "")));
+    const record = await fillBundle(data);
+    if (record?.items?.some((x) => x.role === "buyer")) await enqueueBuyerTurn(String(data.messageId));
   },
   "shop.backfill": backfillShop,
   "order.sync": syncRecentOrders,
@@ -87,7 +92,10 @@ export const handlers: Partial<Record<QueueName, Handler>> = {
   "knowledge.ingest": (data) => ingestDocument(data),
   "knowledge.purge": purgeJob,
   "knowledge.qa_extract": extractQa,
+  "knowledge.dup_scan": dupScanJob,
+  "knowledge.variant_draft": draftVariantJob,
   "knowledge.qa_embed": async () => {
+    await failStaleVariantJobs();
     const stale = await failStaleExtracts();
     const staleLearning = await failStaleLearning();
     await cleanAgentDirs();

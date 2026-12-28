@@ -5,12 +5,27 @@ import { cn } from "@/lib/utils"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 import { useOpenedByPointer } from "@/components/ui/input-modality"
+import { OverlayContext, useOverlayRoot } from "@/components/ui/overlay-lifecycle"
+import { OverlayMotion } from "@/components/ui/overlay-motion"
 import "./overlay.css"
 
 function Popover({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  const overlay = useOverlayRoot({ open, defaultOpen, onOpenChange })
+  return (
+    <OverlayContext value={overlay.state}>
+      <PopoverPrimitive.Root
+        data-slot="popover"
+        {...props}
+        open={overlay.state.open}
+        onOpenChange={overlay.onOpenChange}
+      />
+    </OverlayContext>
+  )
 }
 
 function PopoverTrigger({
@@ -23,30 +38,37 @@ function PopoverContent({
   align = "center",
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof PopoverPrimitive.Content> & {
+  /** 关掉时直接出现、收起的当帧就卸载 */
+  animated?: boolean
+}) {
+  if (!React.useContext(OverlayContext).mounted) return null
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal forceMount>
       <PopoverPanel align={align} sideOffset={sideOffset} {...props} />
     </PopoverPrimitive.Portal>
   )
 }
 
-/** 在 Portal 里面，随每次打开挂载：挂载时判断这次是不是指针打开的，是才淡入 */
+/** 在 Portal 里面，随每次打开挂载：挂载时判断这次是不是指针打开的，是才播开合动画 */
 function PopoverPanel({
   className,
+  animated = true,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof PopoverContent>) {
   const pointer = useOpenedByPointer()
+  const { open, exited } = React.useContext(OverlayContext)
   return (
-    <PopoverPrimitive.Content
-      data-slot="popover-content"
-      data-pointer={pointer || undefined}
-      className={cn(
-        "z-50 flex w-72 flex-col gap-2.5 rounded-lg bg-popover shadow-float p-2.5 text-sm text-popover-foreground border border-border outline-hidden",
-        className
-      )}
-      {...props}
-    />
+    <OverlayMotion kind="pop" open={open} animated={pointer && animated} onExited={exited}>
+      <PopoverPrimitive.Content
+        data-slot="popover-content"
+        className={cn(
+          "z-50 flex w-72 flex-col gap-2.5 rounded-lg bg-popover shadow-float p-2.5 text-sm text-popover-foreground border border-border outline-hidden",
+          className
+        )}
+        {...props}
+      />
+    </OverlayMotion>
   )
 }
 

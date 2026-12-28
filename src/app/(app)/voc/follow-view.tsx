@@ -26,8 +26,8 @@ import { MetricLabel } from "./metric-label";
 import { TopicsPanel } from "./topics-panel";
 import type { VocCtx } from "./voc-ctx";
 import { useCreateItem, useItems } from "./voc-data";
-import { DASH, teamText, valueText } from "./voc-fmt";
-import { FOLLOW_STATUS, cellName, itemDetailKey, weekName, type FollowStatus } from "./voc-lib";
+import { DASH, itemValue, teamText, valueText } from "./voc-fmt";
+import { FOLLOW_STATUS, cellName, itemDetailKey, onlyProduct, productsText, weekName, type FollowStatus } from "./voc-lib";
 import { COL, ROW_LINK } from "./lens-parts";
 import { PanelSkeleton, TablePanel, VocEmpty, VocPanel } from "./voc-parts";
 import { ExtraTag, Money, StateTag, StatusTag, reliabilityInk } from "./voc-tags";
@@ -42,7 +42,7 @@ const ALL = "all";
 export function FollowView({ ctx }: { ctx: VocCtx }) {
   const { params, names, tz, me } = ctx;
   const { followStatus: status, followWho: who } = params;
-  const { team, productId, categoryId } = params.filters;
+  const { team, productIds, categoryId } = params.filters;
   // 「没人认领」接口筛不了，取回来再筛；「我」和某个人交给接口
   const list = useItems({ team, assignee: who && who !== "none" ? who : undefined });
   // 负责人下拉里的人名取自全部事项（和页签上的待认领数是同一份）
@@ -51,7 +51,9 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
   const add = () => setAdding((a) => ({ open: true, key: (a?.key ?? 0) + 1 }));
 
   const fetched = list.data?.items ?? [];
-  const scoped = fetched.filter((i) => (who !== "none" || !i.assignee) && (!categoryId || i.categoryId === categoryId) && (!productId || productId === VOC_NO_PRODUCT || i.productId === productId));
+  // 事项不会挂在「未识别产品」上，只选了它时不按产品筛
+  const known = productIds?.filter((id) => id !== VOC_NO_PRODUCT);
+  const scoped = fetched.filter((i) => (who !== "none" || !i.assignee) && (!categoryId || i.categoryId === categoryId) && (!known?.length || (i.productId !== null && known.includes(i.productId))));
   const hidden = fetched.filter((i) => who !== "none" || !i.assignee).length - scoped.length;
   const rows = scoped.filter((i) => inStatus(i, status));
   const people = new Map<string, string>();
@@ -70,7 +72,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
       <Toolbar label="事项筛选">
         <ToggleGroup type="single" variant="segment" size="sm" aria-label="状态" value={status} onValueChange={(v) => v && params.setFollow({ status: v as FollowStatus })}>
           {FOLLOW_STATUS.map((s) => (
-            <ToggleGroupItem key={s} value={s} className="gap-1.5 px-3 pointer-coarse:min-h-9">
+            <ToggleGroupItem key={s} value={s} className="gap-1.5 px-3 pointer-coarse:min-h-11">
               {FILTER_LABEL[s]}
               {list.data && <span className="text-muted-foreground tabular-nums group-data-[state=on]/toggle:text-current">{num(scoped.filter((i) => inStatus(i, s)).length)}</span>}
             </ToggleGroupItem>
@@ -97,7 +99,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
       </Toolbar>
       {hidden > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
-          上方选了{[categoryId && `「${names.category(categoryId)}」`, productId && productId !== VOC_NO_PRODUCT && `「${names.product(productId)}」`].filter(Boolean).join("、")}，另有 {num(hidden)} 件别的事没列出来。
+          上方选了{[categoryId && `「${names.category(categoryId)}」`, known?.length && `「${productsText(known, names)}」`].filter(Boolean).join("、")}，另有 {num(hidden)} 件别的事没列出来。
           <button type="button" className="focus-ring rounded-sm font-medium text-(--semantic-color-text-link)" onClick={() => params.setFilter({ product: null, category: null })}>
             列出全部
           </button>
@@ -114,7 +116,7 @@ export function FollowView({ ctx }: { ctx: VocCtx }) {
       ) : rows.length === 0 ? (
         <VocPanel>
           {scoped.length === 0 && !filtered ? (
-            <VocEmpty icon={ClipboardListIcon} title="还没有要跟进的事" description="每周一判出的突增会自动列在这里，等人认领；想盯着某类问题，也可以自己加一件。">
+            <VocEmpty icon={ClipboardListIcon} title="还没有要跟进的事" description="每周一判出的突增会自动列在这里，等人认领；想盯着某类问题，也可以自己加一件，或者在市场、产品、售后页的结论上点「转成跟进」。">
               {addButton}
             </VocEmpty>
           ) : (
@@ -205,7 +207,7 @@ function ItemRow({ item, onOpen }: { item: VocItem; onOpen: () => void }) {
       </TableCell>
       <TableCell className={cn("text-muted-foreground tabular-nums", COL[6])}>{weekName(item.firstWeek)}</TableCell>
       <TableCell numeric className={COL[2]}>
-        <span className={cn("font-medium", ink)}>{valueText(item.latest)}</span>
+        <span className={cn("font-medium", ink)}>{itemValue(item, item.latest)}</span>
         <span className="text-muted-foreground"> / {valueText(item.found)}</span>
       </TableCell>
       <TableCell numeric className={cn("whitespace-normal", COL[5])}>
@@ -224,6 +226,7 @@ function ItemRow({ item, onOpen }: { item: VocItem; onOpen: () => void }) {
           <Button
             size="sm"
             variant="outline"
+            className="pointer-coarse:min-h-11"
             aria-disabled={pending || undefined}
             aria-label={`认领「${item.title}」`}
             onClick={(e) => {
@@ -245,7 +248,7 @@ function AddItemDialog({ ctx, open, onOpenChange, items }: { ctx: VocCtx; open: 
   const { d, names, params } = ctx;
   const create = useCreateItem();
   const [categoryId, setCategoryId] = useState(params.filters.categoryId ?? "");
-  const [productId, setProductId] = useState(params.filters.productId && params.filters.productId !== VOC_NO_PRODUCT ? params.filters.productId : ALL);
+  const [productId, setProductId] = useState(onlyProduct(params.filters.productIds) ?? ALL);
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<{ category?: string; note?: string }>({});
   const key = categoryId ? (productId === ALL ? `cat:${categoryId}` : `cell:${categoryId}:${productId}`) : null;
@@ -276,7 +279,7 @@ function AddItemDialog({ ctx, open, onOpenChange, items }: { ctx: VocCtx; open: 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>加一件事</DialogTitle>
-          <DialogDescription>想盯着某类问题、但它还没到突增线时，自己加进来跟进。买家想要的功能、功能抱怨、售前顾虑在「分析」里对应的行上加。</DialogDescription>
+          <DialogDescription>想盯着某类问题、但它还没到突增线时，自己加进来跟进。场景、竞品、改进清单里的事，在市场、产品、售后页对应的行上点「转成跟进」。</DialogDescription>
         </DialogHeader>
         <form id="voc-item-add" noValidate onSubmit={submit} className="flex flex-col gap-4">
           <Field data-invalid={Boolean(errors.category) || undefined}>

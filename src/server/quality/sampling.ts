@@ -26,6 +26,8 @@ import {
   QUALITY_VOC_FOCUS_PER_WEEK,
   type QualityFocusReason,
 } from "@/contracts/quality";
+import { peopleWith } from "@/server/auth/people";
+import { admins } from "@/server/core/notify";
 import { db, schema, type Executor, type Tx } from "@/server/db/client";
 import { checkRules, NO_REPLY_MS, type RuleMessage } from "./rules";
 
@@ -174,16 +176,10 @@ export function overFocusAmount(amount: string | number, currency: string): bool
   return limit !== undefined && Number(amount) >= limit;
 }
 
-/** 复核上限：QUALITY_REVIEWER_CAP × 复核人数（启用的组长；没有组长时按管理员），至少 1 人 */
+/** 复核上限：QUALITY_REVIEWER_CAP × 复核人数（启用的、能看负责店铺数据的成员；没有时按管理员），至少 1 人 */
 export async function reviewerCap(merchantId: string, exec: Executor = db()): Promise<number> {
-  const rows = await exec
-    .select({ role: schema.membership.role, n: count() })
-    .from(schema.membership)
-    .where(and(eq(schema.membership.merchantId, merchantId), eq(schema.membership.status, "active"), inArray(schema.membership.role, ["lead", "admin"])))
-    .groupBy(schema.membership.role);
-  const leads = rows.find((r) => r.role === "lead")?.n ?? 0;
-  const admins = rows.find((r) => r.role === "admin")?.n ?? 0;
-  return QUALITY_REVIEWER_CAP * Math.max(1, leads || admins);
+  const reviewers = (await peopleWith(merchantId, "dashboard.view", exec)).length || (await admins(merchantId, exec)).length;
+  return QUALITY_REVIEWER_CAP * Math.max(1, reviewers);
 }
 
 /* ---------- 候选 ---------- */

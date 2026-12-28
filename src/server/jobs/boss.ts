@@ -18,6 +18,10 @@ export const QUEUES = {
   "knowledge.qa_extract": { policy: "stately" as const, expireInSeconds: 1800, retryLimit: 0 },
   // 补问答向量（已发布、待审核里向量为空的），顺带把卡住的「整理中」标失败
   "knowledge.qa_embed": { policy: "stately" as const, expireInSeconds: 120, retryLimit: 0 },
+  // 重复比对：不带商户 = 每周一次给各商户各排一个；带商户 = 比对那一个。建议逐对落库，重试只问没给过的
+  "knowledge.dup_scan": { policy: "stately" as const, expireInSeconds: 3600, retryLimit: 2, retryDelay: 300 },
+  // AI 补一条外语版（翻译 45 秒 + 回译比对 15 秒）；失败记到任务行上由人重试，任务本身不重试
+  "knowledge.variant_draft": { policy: "stately" as const, expireInSeconds: 120, retryLimit: 0 },
   // 重新拉各店商品目录写卖家 SKU 对应关系（导入产品清单后、或管理员点「重新对应」）
   "product.listing_sync": { policy: "stately" as const, expireInSeconds: 1800, retryLimit: 1, retryDelay: 60 },
   "message.translate": { policy: "standard" as const, expireInSeconds: 20, retryLimit: 1, retryDelay: 1 },
@@ -104,6 +108,8 @@ export const SCHEDULES: Partial<Record<QueueName, string>> = {
   "issue.extract": "*/10 * * * *",
   "draft.compare": "3-59/10 * * * *",
   "knowledge.qa_embed": "*/5 * * * *",
+  // 北京时间每周一 04:00
+  "knowledge.dup_scan": "0 20 * * 0",
   "learning.pick": "20 19 * * *",
   "card.review": "40 19 * * *",
   "learning.escalate": "12 * * * *",

@@ -27,6 +27,7 @@ import { rowKeyOfSpike } from "./issues";
 import { noteItemEvent } from "./items";
 import { maskedQuotes } from "./quotes";
 import { cellNow, weeklyRates } from "./rates";
+import { productRoots, rootKey } from "@/server/products/family";
 import { counted, currentSpikes, vocScope, type Labeled, type VocScope } from "./service";
 import { withinShops } from "./shares";
 
@@ -48,7 +49,7 @@ export function defaultAdvice(s: VocSpike, categoryName: string): string[] {
 }
 
 function canSee(ctx: MemberContext, row: Row): boolean {
-  return ctx.membership.role === "admin" || row.createdBy === ctx.membership.id || withinShops(row.shopIds, ctx.shopIds);
+  return ctx.can("voc.manage") || row.createdBy === ctx.membership.id || withinShops(row.shopIds, ctx.shopIds);
 }
 
 async function names(ids: Array<string | null>): Promise<Map<string, string>> {
@@ -77,7 +78,7 @@ function toReport(ctx: MemberContext, row: Row, by: string | null): VocSpikeRepo
     createdBy: by,
     createdAt: row.createdAt.toISOString(),
     finalizedAt: row.finalizedAt?.toISOString() ?? null,
-    canEdit: row.status === "draft" && (ctx.membership.role === "admin" || row.createdBy === ctx.membership.id),
+    canEdit: row.status === "draft" && (ctx.can("voc.manage") || row.createdBy === ctx.membership.id),
   };
 }
 
@@ -157,7 +158,8 @@ export async function createVocReport(ctx: MemberContext, body: VocReportBody, n
   const scope = vocScope(ctx);
   const cur = await currentSpikes(scope, now);
   const week = cur.weeks.at(-1)?.start;
-  const s = cur.spikes.find((x) => x.key === body.key);
+  const key = rootKey(await productRoots(scope.merchantId), body.key);
+  const s = cur.spikes.find((x) => x.key === key);
   if (!week || !s || s.state !== "confirm") {
     throw new Problem("validation", { detail: "只有最近整周确认的突增能出专题分析，请刷新后再试。", code: "voc_report_not_confirmed" });
   }
@@ -204,7 +206,7 @@ export async function createVocReport(ctx: MemberContext, body: VocReportBody, n
 export async function patchVocReport(ctx: MemberContext, id: string, body: VocReportPatch): Promise<VocSpikeReport> {
   vocScope(ctx);
   const row = await loadRow(ctx, id);
-  if (ctx.membership.role !== "admin" && row.createdBy !== ctx.membership.id) throw forbidden("只有管理员和生成这份专题分析的人能改。", "voc_report_not_owner");
+  if (!ctx.can("voc.manage") && row.createdBy !== ctx.membership.id) throw forbidden("只有管理员和生成这份专题分析的人能改。", "voc_report_not_owner");
   if (row.status === "final") throw conflict("这份专题分析已经定稿，不能再改。", undefined, "voc_report_final");
   const updated = await db().transaction(async (tx) => {
     const [u] = await tx
