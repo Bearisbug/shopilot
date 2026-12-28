@@ -176,9 +176,9 @@ function Viewer({ index, by, turn, ...props }: Omit<Props, "onIndexChange"> & { 
         <>
           <Arrow label="上一张" onClick={() => turn(-1)} className="left-1 md:left-[calc(11.6vw-1.1875rem)]" />
           <Arrow label="下一张" next onClick={() => turn(1)} className="right-1 md:right-[calc(11.6vw-1.1875rem)]" />
-          <div className="absolute bottom-2.75 left-1/2 max-w-[calc(100%-8rem)] -translate-x-1/2">
-            {/* 四周多留 4 给焦点环，不会被滚动区裁掉 */}
-            <div ref={strip} role="group" aria-label="缩略图" data-hscroll="intended" className="scroll-nav relative flex gap-1.5 overflow-x-auto p-1">
+          <div className="absolute bottom-1.75 left-1/2 max-w-[calc(100%-8rem)] -translate-x-1/2">
+            {/* 四周多留 8：选中框和焦点环占 4，再空 4，不会被滚动区裁掉 */}
+            <div ref={strip} role="group" aria-label="缩略图" data-hscroll="intended" className="scroll-nav relative flex gap-1.5 overflow-x-auto p-2">
               {images.map((item, i) => (
                 <button key={i} type="button" aria-label={`看第 ${i + 1} 张`} aria-current={i === index ? "true" : undefined} onClick={() => turn(i - index)} className={cn("focus-ring relative size-12 shrink-0 cursor-pointer rounded-lg transition-opacity duration-(--motion-duration-move)", i !== index && "opacity-50 hover:opacity-100")}>
                   <Media src={typeof item === "string" ? item : item.poster} className="rounded-lg" />
@@ -189,8 +189,8 @@ function Viewer({ index, by, turn, ...props }: Omit<Props, "onIndexChange"> & { 
                   )}
                 </button>
               ))}
-              {/* 框住正在看的那张：离图 2，粗 2，换的时候滑过去 */}
-              <span aria-hidden="true" data-control style={{ transform: `translateX(${index * 3.375}rem)` }} className="pointer-events-none absolute top-0 left-0 size-14 rounded-xl border-2 border-foreground transition-transform duration-300 ease-(--motion-ease-enter) motion-reduce:transition-none" />
+              {/* 框住正在看的那张：离图 2，粗 2，换的时候滑过去；不能用全局弹簧，回弹会冲出滚动区被裁掉 */}
+              <span aria-hidden="true" data-control style={{ transform: `translateX(${index * 3.375}rem)` }} className="pointer-events-none absolute top-1 left-1 size-14 rounded-xl border-2 border-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" />
             </div>
           </div>
         </>
