@@ -4,11 +4,13 @@ import { BubbleController, Chart, RadarController, RadialLinearScale, type Activ
 import { animate } from "motion/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BrandChart } from "@/components/charts/chart";
-import { chartPick, chartRamp } from "@/lib/chart-ramp";
+import { chartPick, chartRamp, inkOn, mix } from "@/lib/chart-ramp";
 import { isDark, subscribeTheme, useDark } from "@/lib/ds-theme";
 import { layoutGraph } from "@/lib/graph-layout";
+import { squarify } from "@/lib/treemap";
 import { cn } from "@/lib/utils";
 import { PETAL } from "./chart-petal";
+import { TILE, type Tile } from "./chart-tile";
 import { IconButton } from "./controls";
 import { BarList, BlockTitle } from "./data";
 import { useChartTip } from "./tip";
@@ -371,13 +373,8 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
   );
 }
 
-type GraphItem = { label: string; /** 属于第几组，从 0 数 */ group: number; /** 圆的半径，24 到 42；窄屏一起缩小 */ size: number };
-
-/** 关系图：圆越大越重要，颜色分组，名字写在圆右边；连线是半透明的弧线，跟起点同色。位置自动排，圆和名字互不遮挡；指到一个圆，它和直接相连的圆保持原样，其他的圆、名字和线变淡 */
-export function GraphChart({ groups, nodes, links, label, height = 400 }: { groups: readonly string[]; nodes: readonly GraphItem[]; links: readonly (readonly [number, number])[]; label: string; height?: number }) {
-  const c = useLook();
-  const [colors, ref] = useRamp(groups.length);
-  const [external, tip] = useChartTip();
+/** 量出外框此刻的宽度，自己排位置的图用 */
+function useWidth() {
   const [box, setBox] = useState<HTMLElement | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -386,6 +383,99 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
     watch.observe(box);
     return () => watch.disconnect();
   }, [box]);
+  return [width, setBox] as const;
+}
+
+/** 太长的字截到放得下，末尾加省略号；一个字都放不下时不写 */
+function fit(pen: CanvasRenderingContext2D, text: string, width: number) {
+  if (pen.measureText(text).width <= width) return text;
+  for (let n = text.length - 1; n > 0; n--) if (pen.measureText(`${text.slice(0, n)}…`).width <= width) return `${text.slice(0, n)}…`;
+  return "";
+}
+
+/** 组名占的高、组与组的间隙、块与块的间隙 */
+const TREE = { head: 26, group: 8, tile: 2 };
+
+/** 矩形树图：看两层构成。先按大类切成几片，片里再按小类切块，面积就是数的大小，都从大到小排；大类的名字在片的左上方，小类的名字在块中间，放不下就省略。
+ *  一个大类一个颜色，片里越小的块越浅；颜色跟所在模块走，要换就传 colors，按 groups 的顺序写 */
+export function TreemapChart({ groups, colors: own, unit = "", label, height = 400 }: { groups: readonly { label: string; items: readonly { label: string; count: number }[] }[]; colors?: readonly string[]; unit?: string; label: string; height?: number }) {
+  const c = useLook();
+  const [ramp, ref] = useRamp(groups.length);
+  const [external, tip] = useChartTip();
+  const [width, setBox] = useWidth();
+  const colors = own ?? ramp;
+
+  const chart = useMemo(() => {
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!c || !width || !pen || !colors.length) return null;
+    const sum = (list: readonly { count: number }[]) => list.reduce((n, d) => n + d.count, 0);
+    const total = sum(groups.flatMap((g) => g.items));
+    const sorted = groups.map((g, i) => ({ ...g, color: colors[i], total: sum(g.items), items: g.items.toSorted((a, b) => b.count - a.count) })).toSorted((a, b) => b.total - a.total);
+    // 外框多算一条间隙，最右、最下的一片才能贴到边
+    const areas = squarify(sorted.map((g) => g.total), { x: 0, y: 0, w: width + TREE.group, h: height + TREE.group });
+    const tiles = sorted.flatMap((g, k) => {
+      const a = areas[k];
+      const inner = { x: a.x, y: a.y + TREE.head, w: a.w - TREE.group + TREE.tile, h: Math.max(0, a.h - TREE.head - TREE.group + TREE.tile) };
+      return squarify(g.items.map((d) => d.count), inner).map((b, i) => {
+        const [w, h] = [Math.max(0, b.w - TREE.tile), Math.max(0, b.h - TREE.tile)];
+        const paint = mix(g.color, c.dark ? "#000000" : "#ffffff", g.items.length > 1 ? (i / (g.items.length - 1)) * 0.24 : 0);
+        return { ...g.items[i], group: g.label, paint, at: { x: b.x + w / 2, y: b.y + h / 2, r: 0, w, h } satisfies Tile };
+      });
+    });
+    const paint = tiles.map((t) => t.paint);
+    const data: ChartData<"tile"> = { datasets: [{ data: tiles.map((t) => t.at), backgroundColor: paint, hoverBackgroundColor: paint }] };
+    const options: ChartOptions<"tile"> = {
+      layout: { autoPadding: false, padding: 0 },
+      scales: { x: { display: false, min: 0, max: width }, y: { display: false, min: 0, max: height, reverse: true } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltip(external), callbacks: { title: (t) => tiles[t[0].dataIndex].group, labelColor: (t) => swatch(paint[t.dataIndex]), label: (t) => `${tiles[t.dataIndex].label} ${tiles[t.dataIndex].count}${unit} · ${Math.round((tiles[t.dataIndex].count / total) * 100)}%` } },
+      },
+    };
+    const font = `500 13px ${c.font}`;
+    pen.font = font;
+    const heads = sorted.map((g, k) => ({ text: fit(pen, g.label, areas[k].w - TREE.group), x: areas[k].x, y: areas[k].y + 9 }));
+    const names = tiles.map((t) => ({ text: t.at.h < 20 ? "" : fit(pen, t.label, t.at.w - 12), ink: inkOn(t.paint) }));
+    const words: Plugin<"tile"> = {
+      id: "words",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const [now] = levels(chart, [tiles.map(() => 1)]);
+        ctx.save();
+        ctx.font = font;
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = c.text;
+        heads.forEach((h) => ctx.fillText(h.text, h.x, h.y));
+        ctx.textAlign = "center";
+        tiles.forEach(({ at }, i) => {
+          ctx.globalAlpha = now[i];
+          ctx.fillStyle = names[i].ink;
+          ctx.fillText(names[i].text, at.x, at.y);
+        });
+        ctx.restore();
+      },
+    };
+    return { data, options, plugins: [dim<"tile">(), words] };
+  }, [c, external, colors, groups, height, unit, width]);
+
+  return (
+    <div ref={ref} className="w-full min-w-0">
+      {tip}
+      <div ref={setBox} style={{ height }}>
+        {chart && <BrandChart type={TILE} {...chart} label={label} height={height} />}
+      </div>
+    </div>
+  );
+}
+
+type GraphItem = { label: string; /** 属于第几组，从 0 数 */ group: number; /** 圆的半径，24 到 42；窄屏一起缩小 */ size: number };
+
+/** 关系图：圆越大越重要，颜色分组，名字写在圆右边；连线是半透明的弧线，跟起点同色。位置自动排，圆和名字互不遮挡；指到一个圆，它和直接相连的圆保持原样，其他的圆、名字和线变淡 */
+export function GraphChart({ groups, nodes, links, label, height = 400 }: { groups: readonly string[]; nodes: readonly GraphItem[]; links: readonly (readonly [number, number])[]; label: string; height?: number }) {
+  const c = useLook();
+  const [colors, ref] = useRamp(groups.length);
+  const [external, tip] = useChartTip();
+  const [width, setBox] = useWidth();
 
   const chart = useMemo(() => {
     if (!c || !width) return null;

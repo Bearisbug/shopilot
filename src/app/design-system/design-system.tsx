@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, ShareCard, TrendChart } from "@/components/ds/chart";
+import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, ShareCard, TreemapChart, TrendChart } from "@/components/ds/chart";
 import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
@@ -78,6 +78,13 @@ const COLORS = [
 ] as const;
 
 const HANDOFF_SHARE = [{ label: "非文本消息", count: 79 }, { label: "置信度低于阈值", count: 51, action: <TextLink size="s">去补知识</TextLink> }, { label: "买家要求人工", count: 10 }];
+const TOPIC_TREE = [
+  { label: "产品", items: [{ label: "连接与配对", count: 96 }, { label: "画质", count: 74 }, { label: "固件升级", count: 60 }] },
+  { label: "售后", items: [{ label: "退货退款", count: 72 }, { label: "维修", count: 47 }, { label: "换货", count: 35 }] },
+  { label: "物流", items: [{ label: "查件", count: 66 }, { label: "延误", count: 58 }, { label: "改地址", count: 42 }] },
+  { label: "营销", items: [{ label: "优惠券", count: 60 }, { label: "赠品", count: 42 }, { label: "直播活动", count: 31 }] },
+];
+const TREE_COLORS = ["#7c7ce8", "#63cab5", "#4cc7e2", "#ff9890"];
 const TREND_WEEKS = ["10-05", "10-12", "10-19", "10-26", "11-02", "11-09", "11-16", "11-23", "11-30", "12-07", "12-14", "12-21"];
 const TREND = [
   { label: "辅助草稿采纳率", values: [null, null, null, 64, 70, 100, 72, 45, 62, 84, 100, 96], latest: "96%", note: "12-21 至 12-27，样本 38" },
@@ -1055,6 +1062,16 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Row title="雷达图" use="比几个对象在各方面的强弱。只画线不填色，线粗 2.5，拐角不画点。3 到 8 个方面，最多 3 组" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <RadialChart type="radar" labels={MONTHS} series={MONTH_SHOPS} max={100} label="示例：三个平台六个月的得分对比" />
+            </Sample>
+          </Row>
+          <Row title="矩形树图" use="看两层构成，如问题大类和小类各占多少。面积就是数的大小，从大到小排；大类最多 6 个，一类一个颜色，同一类里越小的块越浅。大类的名字在左上方，小类的名字在块中间，放不下就省略，指到看全名、数和占比" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <TreemapChart groups={TOPIC_TREE} unit=" 段" label="示例：会话按问题大类和小类的构成" />
+            </Sample>
+          </Row>
+          <Row title="矩形树图 · 换颜色" use="默认用所在模块的图表色；要别的颜色时传 colors，按大类的顺序写，块的深浅和字的黑白自动算" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <TreemapChart groups={TOPIC_TREE} colors={TREE_COLORS} unit=" 段" label="示例：同一张矩形树图换一组颜色" />
             </Sample>
           </Row>
           <Row title="关系图" use="看谁和谁有关。圆越大越重要，颜色分组，名字在圆右边；连线是半透明弧线，跟起点同色。位置自动排，互不遮挡，指到一个圆，它和直接相连的保持原样，其他的变淡" spec={[]}>
