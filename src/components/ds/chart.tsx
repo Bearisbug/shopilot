@@ -206,6 +206,72 @@ export function SeriesChart({ type, labels, series, unit = "", label, legend = t
   );
 }
 
+/** 每条线的标记形状，按顺序取；r 是画出来差不多大的半径，d 是图例里同一个形状 */
+const POINTS = [
+  { style: "circle", r: 5, d: "M5 6a5 5 0 1 0 10 0a5 5 0 1 0-10 0Z" },
+  { style: "rect", r: 5.7, d: "M6 2h8v8H6Z" },
+  { style: "triangle", r: 6, d: "M10 0L15.2 9H4.8Z" },
+  { style: "rectRot", r: 5.7, d: "M10 .3L15.7 6L10 11.7L4.3 6Z" },
+] as const;
+
+type Trend = { label: string; /** 和横轴一一对应，那一期数据不足写 null，线在那里断开 */ values: readonly (number | null)[]; /** 最近一期的数，不写就是数据不足 */ latest?: string; /** 最近一期是哪几天、多少样本 */ note: string };
+
+const LACKING = "数据不足";
+
+/** 指标走势图：上面每条线一格，写标记、名字、最近一期的数；下面是折线，每期一个标记，形状各不相同，不靠颜色也分得清。
+ *  最多 4 条。颜色跟所在模块走，要换就传 colors，按线的顺序写 */
+export function TrendChart({ labels, series, colors: own, unit = "%", max = 100, label, height = 220 }: { labels: readonly string[]; series: readonly Trend[]; colors?: readonly string[]; unit?: string; max?: number; label: string; height?: number }) {
+  const c = useLook();
+  const [ramp, ref] = useRamp(series.length);
+  const [external, tip, follow] = useChartTip();
+  const colors = own ?? ramp;
+  const { data, options, plugins } = useMemo(() => {
+    const data: ChartData<"line", (number | null)[], string | string[]> = {
+      // 哪条线都没有数的那一期，日期下面写明
+      labels: labels.map((l, i) => (series.some((s) => s.values[i] !== null) ? l : [l, LACKING])),
+      datasets: series.map((s, i) => {
+        const { style, r } = POINTS[i % POINTS.length];
+        // clip 关掉，顶到最大值的标记不会被切掉一半
+        return { label: s.label, data: [...s.values], clip: false, borderColor: colors[i], backgroundColor: colors[i], hoverBackgroundColor: colors[i], hoverBorderColor: colors[i], borderWidth: 2, pointBorderWidth: 0, pointHoverBorderWidth: 0, pointStyle: style, pointRadius: r, pointHoverRadius: r + 1.5, pointHitRadius: 16, tension: 0 };
+      }),
+    };
+    if (!c) return { data };
+    const ticks = { color: c.muted, font: { family: c.font, size: 12 } };
+    const options: ChartOptions<"line"> = {
+      layout: { padding: { top: 8 } },
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false }, tooltip: { ...tooltip(external), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
+      scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: { ...ticks, maxRotation: 0, padding: 6 } },
+        y: { min: 0, max, grid: { color: c.line, drawTicks: false }, border: { display: false }, ticks: { ...ticks, count: 5, padding: 8, callback: (v) => `${v}${unit}` } },
+      },
+    };
+    return { data: data as ChartData<"line">, options, plugins: [follow] };
+  }, [c, external, follow, colors, labels, series, unit, max]);
+
+  return (
+    <div ref={ref} className="flex w-full min-w-0 flex-col gap-6">
+      {tip}
+      <ul className="grid sm:auto-cols-fr sm:grid-flow-col">
+        {series.map((s, i) => (
+          <li key={s.label} className="border-border not-first:border-t not-first:pt-4 not-last:pb-4 sm:px-4 sm:py-0! sm:not-first:border-t-0 sm:not-first:border-l sm:first:pl-0 sm:last:pr-0">
+            <p className="t-body flex items-center gap-2 font-medium">
+              <svg aria-hidden="true" viewBox="0 0 20 12" className="h-3 w-5 shrink-0" style={{ color: colors[i] }}>
+                <path d="M0 6H20" stroke="currentColor" strokeWidth="2" />
+                <path d={POINTS[i % POINTS.length].d} fill="currentColor" />
+              </svg>
+              {s.label}
+            </p>
+            <p className="mt-1.5 flex h-10 items-center text-4xl whitespace-nowrap tabular-nums">{s.latest ?? <span className="t-body font-medium text-muted-foreground">{LACKING}</span>}</p>
+            <p className="mt-1 text-xs/4.5 tabular-nums">{s.note}</p>
+          </li>
+        ))}
+      </ul>
+      {c ? <BrandChart type="line" data={data as ChartData<"line">} options={options} plugins={plugins} label={label} height={height} /> : <div style={{ height }} />}
+    </div>
+  );
+}
+
 const MARK = { square: "size-4", round: "size-4 rounded-[5px]", dot: "size-4 rounded-full" } as const;
 
 /** 图例的色块跟图形走：直角的柱和环用方块，花瓣和关系图用圆角方块，雷达的线用圆点 */

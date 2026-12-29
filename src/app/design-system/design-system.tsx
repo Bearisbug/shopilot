@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart } from "@/components/ds/chart";
+import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, TrendChart } from "@/components/ds/chart";
 import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
@@ -76,6 +76,14 @@ const COLORS = [
   ["--ui-modal-line", "窗口内线", "模态窗口贴着面板的一圈 1px 边线"],
   ["--ui-modal-edge", "窗口外线", "模态窗口最外一圈 1px 边线；浅色 5% 黑，暗色纯黑"],
 ] as const;
+
+const TREND_WEEKS = ["10-05", "10-12", "10-19", "10-26", "11-02", "11-09", "11-16", "11-23", "11-30", "12-07", "12-14", "12-21"];
+const TREND = [
+  { label: "辅助草稿采纳率", values: [null, null, null, 64, 70, 100, 72, 45, 62, 84, 100, 96], latest: "96%", note: "12-21 至 12-27，样本 38" },
+  { label: "影子回复一致率", values: [null, null, 12, 15, null, null, null, null, null, null, null, null], note: "12-21 至 12-27，样本 0" },
+  { label: "转人工率", values: [null, null, 90, 84, 80, 83, 76, 80, 85, 74, 65, 55], latest: "55%", note: "12-21 至 12-27，样本 190" },
+];
+const TREND_COLORS = ["#4a7fcb", "#bb6136", "#0f9a8c"];
 
 /** 模块色：组件只写 --primary，外层的 data-module 决定它是哪个模块的颜色 */
 const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets" | "dashboard">; name: string; colors: (readonly [string, string, string])[] }[] = [
@@ -995,7 +1003,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </div>
       </Section>
 
-      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色跟所在模块走（见「颜色」里各模块的图表配色），悬停提示和下拉菜单同一套样式。通用规则：指到一个图形（一根柱子、一块扇区、一片花瓣、一个圆）时，其他的不透明度降到 50%，移开恢复；折线图和雷达图一次读全部系列，不变淡。提示里有几行时，鼠标指着哪个颜色，其他颜色的字也降到 50%。深浅用 0.25 秒渐变；提示框始终是同一个，换一根柱子时从旧位置滑过去，只带一点点回弹，宽高、箭头和数字一起变。下面用的是看板色。">
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色跟所在模块走（见「颜色」里各模块的图表配色），悬停提示和下拉菜单同一套样式。通用规则：指到一个图形（一根柱子、一块扇区、一片花瓣、一个圆）时，其他的不透明度降到 50%，移开恢复；折线图、指标走势图和雷达图一次读全部系列，不变淡。提示里有几行时，鼠标指着哪个颜色，其他颜色的字也降到 50%。深浅用 0.25 秒渐变；提示框始终是同一个，换一根柱子时从旧位置滑过去，只带一点点回弹，宽高、箭头和数字一起变。下面用的是看板色。">
         <div data-module="dashboard">
           <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，横线顶到两边，柱子左右各收进 12；纵轴不写数，指到哪天看哪天的数" spec={[]}>
             <Sample className="w-full max-w-4xl">
@@ -1015,6 +1023,22 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Row title="折线图" use="看走势，或者比几组不能相加的数。线粗 2，平时不画点，指到那天才出点和提示" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <SeriesChart type="line" labels={WEEK} series={WEEK_TICKETS} unit=" 张" label="示例：一周新增与解决的工单走势" />
+            </Sample>
+          </Row>
+          <Row title="指标走势图" use="几个比率一起看近况和走势，最多 4 条。上面每条线一格：标记、名字、最近一期的数和样本；下面直线相连，每期一个标记，依次是圆、方、三角、菱形，不靠颜色也分得清。没有数的那一期线断开，几条线都没有时日期下面写「数据不足」" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <div className="w-full rounded-[2rem] bg-card p-6">
+                <BlockTitle title="AI 质量" info="样本不足 10 的那一周不算，线在那里断开。" note="最近 12 周" className="mb-5" />
+                <TrendChart labels={TREND_WEEKS} series={TREND} label="示例：最近 12 周的采纳率、一致率和转人工率" />
+              </div>
+            </Sample>
+          </Row>
+          <Row title="指标走势图 · 换颜色" use="默认用所在模块的图表色；要别的颜色时传 colors，按线的顺序写，标记、线和提示一起换" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <div className="w-full rounded-[2rem] bg-card p-6">
+                <BlockTitle title="AI 质量" info="样本不足 10 的那一周不算，线在那里断开。" note="最近 12 周" className="mb-5" />
+                <TrendChart labels={TREND_WEEKS} series={TREND} colors={TREND_COLORS} label="示例：同一张走势图换一组颜色" />
+              </div>
             </Sample>
           </Row>
           <Row title="花瓣图" use="比周期里的高低，如 6 个月、7 天。每个数一片圆头花瓣，越长越大；圈线是虚线，最外一圈实线。最多 3 组" spec={[]}>
