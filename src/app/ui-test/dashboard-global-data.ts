@@ -51,7 +51,7 @@ export const TODOS = [
   { value: FAILED, unit: "家", left: "授权或同步异常", right: "7 天内到期 0" },
   { value: 0, unit: "家", left: "平台指标没达标", right: "都达到目标" },
   { value: 0, unit: "个", left: "平台商品未对应产品", right: "都已对应" },
-  { value: 376, unit: "条", left: "知识审核积压", right: "问答 62 · 学习任务 314", alert: "最久等了 45 天" },
+  { value: 376, unit: "条", left: "知识审核积压", right: "问答 62 · 学习 314", alert: "最久等了 45 天" },
 ];
 
 export const SYNC_NOTE = `${FAILED} 家 Shopee 店同步失败：平台推送没有订阅到 Shopilot，订单、物流、售后状态要等每小时同步才更新，重新校验 Shopee 应用后恢复。`;

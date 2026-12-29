@@ -31,16 +31,16 @@ export function ModulePage({ title, note, tools, children }: { title: string; no
   );
 }
 
-/** 指标格：大数字加单位，底下一行左右各一段说明；alert 是右上角的超时标签 */
+/** 指标格：大数字加单位，底下一行左右各一段说明；alert 是右上角的超时标签。手机上两格一行，三位数以上的字缩到 68，单位才放得下 */
 export function Metric({ value, unit, left, right, alert, className }: { value: number; unit: string; left: string; right: string; alert?: string; className?: string }) {
   return (
-    <div className={cn("relative flex min-h-41 flex-col justify-between px-8 pt-3 pb-4", className)}>
+    <div className={cn("relative flex min-h-41 flex-col justify-between px-8 pt-3 pb-4 max-sm:pr-4", className)}>
       <p className="flex items-baseline gap-2">
-        <span className="t-metric tabular-nums">{value}</span>
+        <span className={cn("t-metric tabular-nums", value > 99 && "max-sm:text-[4.25rem]")}>{value}</span>
         <span className="t-body relative -top-1 text-muted-foreground">{unit}</span>
       </p>
       {alert && (
-        <Tag tone="overdue" className="self-start sm:absolute sm:top-5.5 sm:right-8">
+        <Tag tone="overdue" className="self-start max-sm:mb-1.5 sm:absolute sm:top-5.5 sm:right-8">
           {alert}
         </Tag>
       )}
