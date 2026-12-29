@@ -1,7 +1,7 @@
 "use client";
 
 import type { Chart, ChartEvent } from "chart.js";
-import { animate, AnimatePresence, domAnimation, LazyMotion, MotionConfig, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import { animate, AnimatePresence, domAnimation, LazyMotion, MotionConfig, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import * as m from "motion/react-m";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -77,11 +77,12 @@ function Body({ title, rows, live, className, ref }: { title?: string; rows: rea
     </div>
   );
 }
+const SHIFT = "calc(var(--tip-shift, 0) * 1px)";
 const FADE = { duration: 0.2, ease: "easeOut" } as const;
 
-/** 面板：标题一行，下面每行一个色块加文字。side 是面板在目标的哪一边，shift 是箭头离面板中点多远。
- *  measure 有值时是图表里会动的那种：宽高由外面的弹簧给，里面另放一份看不见的终态用来量尺寸 */
-export function TipPanel({ title, rows, side, shift = 0, measure, className, ...props }: { title?: string; rows: readonly Row[]; side: Side; shift?: number | MotionValue<number>; measure?: React.Ref<HTMLDivElement> } & Omit<React.ComponentProps<typeof m.div>, "title" | "children">) {
+/** 面板：标题一行，下面每行一个色块加文字。side 是面板在目标的哪一边。
+ *  measure 有值时是图表里会动的那种：宽高和箭头离中点多远（--tip-shift）由外面的弹簧给，里面另放一份看不见的终态用来量尺寸 */
+export function TipPanel({ title, rows, side, measure, className, ...props }: { title?: string; rows: readonly Row[]; side: Side; measure?: React.Ref<HTMLDivElement> } & Omit<React.ComponentProps<typeof m.div>, "title" | "children">) {
   return (
     <m.div className={cn("ui-crdc relative w-max rounded-[14px] px-[13px] py-[9px] text-sm font-medium whitespace-nowrap tabular-nums", MENU_SURFACE, className)} {...props}>
       {measure && <Body ref={measure} title={title} rows={rows} className="invisible absolute" />}
@@ -98,7 +99,7 @@ export function TipPanel({ title, rows, side, shift = 0, measure, className, ...
           side === "left" && "top-1/2 left-[calc(100%+1px)] -rotate-90",
           side === "right" && "top-1/2 -left-px rotate-90",
         )}
-        style={side === "top" || side === "bottom" ? { marginLeft: shift } : { marginTop: shift }}
+        style={side === "top" || side === "bottom" ? { marginLeft: SHIFT } : { marginTop: SHIFT }}
       >
         <Arrow className="absolute -left-2.5 max-w-none" />
       </m.span>
@@ -208,7 +209,7 @@ function ChartTip({ store }: { store: ReturnType<typeof createStore> }) {
   return createPortal(
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
-        <m.div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-20" style={{ x, y }}>
+        <m.div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-20" style={{ x, y, width, height, "--tip-shift": shift }}>
           <AnimatePresence onExitComplete={() => void (gone.current = true)}>
             {shown && (
               <TipPanel
@@ -217,12 +218,12 @@ function ChartTip({ store }: { store: ReturnType<typeof createStore> }) {
                 title={shown.title}
                 rows={shown.rows}
                 side={side}
-                shift={shift}
                 initial={{ opacity: 0, scale: 0.85 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
                 transition={{ type: "spring", duration: 0.4, bounce: 0.25, opacity: FADE }}
-                style={{ width, height, transformOrigin: ORIGIN[side] }}
+                style={{ transformOrigin: ORIGIN[side] }}
+                className="size-full"
               />
             )}
           </AnimatePresence>
