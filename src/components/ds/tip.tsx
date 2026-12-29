@@ -31,13 +31,16 @@ function Arrow(props: React.ComponentProps<"svg">) {
   );
 }
 
-/** 按钮、文字的悬停提示，放在 ui/tooltip 的 Tooltip 里，代替 TooltipContent */
+/** 按钮、文字的悬停提示，放在 ui/tooltip 的 Tooltip 里，代替 TooltipContent。
+ *  外层只管位置和弹出动画，边线画在里层：箭头按外层定位，外层自己有边线的话，动画播完那一刻箭头会错开 1px */
 export function TipContent({ className, children, ...props }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
   return (
     <TooltipPrimitive.Portal>
       <OverlayMotion kind="pop">
-        <TooltipPrimitive.Content data-slot="tooltip-content" collisionPadding={8} arrowPadding={8} className={cn("ds-layer ui-crdc z-50 w-fit max-w-xs rounded-[10px] px-2.5 py-1.5 text-xs font-medium", MENU_SURFACE, className)} {...props}>
-          {children}
+        <TooltipPrimitive.Content data-slot="tooltip-content" collisionPadding={8} arrowPadding={8} className="ds-layer z-50 w-fit max-w-xs" {...props}>
+          <div className={cn("ui-crdc rounded-[10px] px-2.5 py-1.5 text-xs font-medium", MENU_SURFACE, className)}>
+            {children}
+          </div>
           <TooltipPrimitive.Arrow asChild width={20} height={6}>
             <Arrow />
           </TooltipPrimitive.Arrow>
@@ -63,7 +66,7 @@ export function InfoTip({ name, children }: { name: string; children: string }) 
         }}
         className="relative grid shrink-0 cursor-default place-items-center rounded-full outline-none after:absolute after:-inset-2 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Ms name="info" className="size-4" />
+        <Ms name="info-fill" className="size-4" />
       </TooltipTrigger>
       <TipContent className="text-xs/4.5">{children}</TipContent>
     </Tooltip>
