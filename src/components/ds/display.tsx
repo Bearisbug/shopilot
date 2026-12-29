@@ -43,9 +43,9 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("rounded-3xl bg-card p-6", className)} {...props} />;
 }
 
-/** 气泡底：1px 描边、圆角 10、内边距 12。我方是卡片底；对方（from="buyer"）的底色只留 10%；没发出去（failed）整块变红，底色 50%，里面不要再放灰字，看不清 */
+/** 气泡底：1px 描边、圆角 10、内边距 12。我方是卡片底；对方（from="buyer"）的底色只留 10%；没发出去（failed）整块变红，描边 50%，底色 25%，里面不要再放灰字，看不清 */
 export function Bubble({ from = "agent", failed, className, ...props }: { from?: "buyer" | "agent"; failed?: boolean } & React.ComponentProps<"div">) {
-  return <div className={cn("rounded-lg border p-3 transition-colors", failed ? "border-(--ui-overdue)/50 bg-(--ui-overdue)/50 text-foreground" : from === "buyer" ? "bg-card/10" : "bg-card", className)} {...props} />;
+  return <div className={cn("rounded-lg border p-3 transition-colors", failed ? "border-(--ui-overdue)/50 bg-(--ui-overdue)/25 text-foreground" : from === "buyer" ? "bg-card/10" : "bg-card", className)} {...props} />;
 }
 
 /** 同一个人连着发的一组消息：头像在气泡外侧，买家在左、我方在右，顶边和第一条齐平，滚动时吸顶，跟着这一组走。
