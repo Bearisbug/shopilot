@@ -13,8 +13,8 @@ const monthAi = Math.round((monthAll * 1643) / sum(daily));
 
 export const AI = [
   { label: "AI 接待", value: `${monthAi} 段`, note: `占全部 ${monthAll} 段的 ${share(monthAi, monthAll)}` },
-  { label: "AI 独立解决", value: `${monthSolved} 段`, note: "未经人工即结束的 AI 接待段" },
-  { label: "节省人工时长", value: `${monthSolved * 4} 分钟`, note: "AI 独立解决段 × 每段 4 分钟" },
+  { label: "AI 独立解决", value: `${monthSolved} 段`, info: "未经人工即结束的 AI 接待段。" },
+  { label: "节省人工时长", value: `${monthSolved * 4} 分钟`, info: "AI 独立解决段 × 每段 4 分钟。" },
   { label: "今天 Agent 完成任务", value: "9 个", note: "0 点到现在" },
 ];
 

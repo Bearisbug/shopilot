@@ -954,9 +954,9 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <TableList title="组长考核" note="本月各组长负责店铺的 AI 独立解决率" aside={<ActionButton round size="s">考核目标线</ActionButton>} columns={[{ name: "组长", width: "40%" }, { name: "本月实际" }, { name: "结果", end: true }]} rows={[["Jc", "Shopee", "0%", 153], ["Jc", "TikTok Shop", "6.4%", 172]].map(([name, platform, actual, sample]) => [<CellPair key="name" value={name} note={`${platform}`} />, <CellPair key="actual" value={actual} note={`样本 ${sample}`} />, "未设目标"])} />
             </Sample>
           </Row>
-          <Row title="分区标题" use="20/28 的标题，下面一行说明；右边可以放字链或 S 档按钮" spec={[]}>
+          <Row title="分区标题" use="20/28 的标题，下面一行说明；右边可以放字链或 S 档按钮。数怎么算、表怎么读写进标题后面的「i」，指到或点一下才出，不占版面；数据格的名字、表格卡片和列表的标题都能带" spec={[]}>
             <Sample className="w-full max-w-lg *:w-full">
-              <BlockTitle title="质检" note="11-30 至 12-06 抽的样本" action={<ActionButton round size="s">去质检</ActionButton>} />
+              <BlockTitle title="质检" info="答对率取近 4 周随机抽样，重点抽查的不算；样本不足 10 时写答对数和总数。" note="11-30 至 12-06 抽的样本" action={<ActionButton round size="s">去质检</ActionButton>} />
             </Sample>
           </Row>
           <Row title="横条" use="比几项的大小，最多的占满，用同一条进度条。能马上处理的，名字后面跟一个字链" spec={[]}>

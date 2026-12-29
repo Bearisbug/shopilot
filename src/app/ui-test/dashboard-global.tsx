@@ -15,7 +15,7 @@ const Wrap = ({ children }: { children: string }) => <span className="block py-2
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
 /** 一组数据格，两列，中间和各行之间 1px 线；左边第一列和标题对齐 */
-function Stats({ items }: { items: readonly { label: string; value: string; note: string }[] }) {
+function Stats({ items }: { items: readonly { label: string; value: string; note?: string; info?: string }[] }) {
   return (
     <div className="grid grid-cols-2 border-t">
       {items.map((s) => (
@@ -40,10 +40,10 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
           <BlockTitle title="AI 成效" note="本月 1 日到现在" className="px-8 py-4" />
           <Stats items={AI} />
           <div className="mt-auto pt-4 pr-4 pb-4 pl-8 max-xl:pr-8">
-            <BlockTitle title="AI 用量" note={`已用 ${num(USAGE.used)} / ${num(USAGE.total)} 次，还剩 ${num(USAGE.total - USAGE.used)} 次`} action={<TextLink size="s">用量与套餐</TextLink>} />
+            <BlockTitle title="AI 用量" info="AI 每写一次回复算 1 次，自动发送、辅助草稿、影子回复都算。总数是套餐额度加加购。" note={`已用 ${num(USAGE.used)} / ${num(USAGE.total)} 次，还剩 ${num(USAGE.total - USAGE.used)} 次`} action={<TextLink size="s">用量与套餐</TextLink>} />
             <ProgressBar used={USAGE.used / USAGE.total} tone="active" className="mt-3" />
             <p className="mt-3 text-xs/4.5">
-              近 7 天平均每天 {USAGE.perDay} 次，照这样还能用约 {Math.floor((USAGE.total - USAGE.used) / USAGE.perDay)} 天；本期到 {USAGE.end}，还有 {USAGE.left} 天。AI 每写一次回复算 1 次，自动发送、辅助草稿、影子回复都算；总数是套餐额度加加购。
+              近 7 天平均每天 {USAGE.perDay} 次，照这样还能用约 {Math.floor((USAGE.total - USAGE.used) / USAGE.perDay)} 天；本期到 {USAGE.end}，还有 {USAGE.left} 天。
             </p>
           </div>
         </section>
@@ -65,7 +65,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
         }
         columns={[{ name: "组长", width: "30%" }, { name: "本月实际", width: "25%" }, { name: "目标线", width: "20%" }, { name: "结果", end: true }]}
         rows={LEADS.map((l) => [<CellPair key="name" value={l.name} note={l.platform} />, <CellPair key="actual" value={l.actual} note={`样本 ${l.sample}`} />, "未设目标", "未设目标"])}
-        notes={["负责店铺里已结束的 AI 接待会话中，全程没有人工参与就结束的占比，两个平台分开算，样本满 10 才判定。目标线由管理员设。"]}
+        info="负责店铺里已结束的 AI 接待会话中，全程没有人工参与就结束的占比，两个平台分开算，样本满 10 才判定。目标线由管理员设。"
         className="border-b"
       />
 
@@ -103,7 +103,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
             <CellPair key="12h" value={s.segments < 10 ? muted("数据不足") : "100%"} note={`样本 ${s.segments}`} />,
             <CellPair key="rate" value={s.rate ?? "/"} note={s.goal} />,
           ])}
-          notes={["人工首响平均写斜杠，表示今天还没有人工首响；12 小时回复率的样本满 10 才计算，不满时写「数据不足」。", "平台回复率由平台计算：Shopee 是当期值，TikTok 是近 7 天。"]}
+          info="人工首响平均写斜杠，表示今天还没有人工首响；12 小时回复率的样本满 10 才计算，不满时写「数据不足」。平台回复率由平台计算：Shopee 是当期值，TikTok 是近 7 天。"
         />
       </div>
 
@@ -113,6 +113,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
         <section aria-label="质检" className="max-lg:border-b lg:border-r">
           <BlockTitle
             title="质检"
+            info="答对率取近 4 周随机抽样，重点抽查的不算；样本不足 10 时写答对数和总数。"
             note="11-30 至 12-06 抽的样本"
             action={
               <ActionButton round size="s">
@@ -122,8 +123,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
             className="py-4 pr-4 pl-8 max-lg:pr-8"
           />
           <Stats items={QUALITY} />
-          <BlockTitle title="答错的该谁改" note="这一周还没有确认答错的。" className="px-8 pt-4" />
-          <p className="px-8 pt-3 pb-4 text-xs/4.5">答对率取近 4 周随机抽样，重点抽查的不算；样本不足 10 时写答对数和总数。</p>
+          <BlockTitle title="答错的该谁改" note="这一周还没有确认答错的。" className="px-8 py-4" />
         </section>
         <section aria-label="买家之声这周的变化">
           <BlockTitle
@@ -175,7 +175,7 @@ function ShopPerformance() {
         note="没有低于平台目标的项"
         columns={[{ name: "店铺", width: "24%" }, ...KPI_COLUMNS.map((name, i) => (i === KPI_COLUMNS.length - 1 ? { name, width: "15%", end: true } : { name }))]}
         rows={SHOPEE_KPIS.map(([shop, ...cells]) => [shop, ...cells.map(([value, goal], i) => <CellPair key={i} value={value} note={goal && `目标 ${goal}`} />)])}
-        notes={["取自 Shopee 账户健康的当期值，与平台回复率同一次同步；目标由平台按店给出。严重违规商品是禁售、仿冒侵权、垃圾商品的件数。"]}
+        info="取自 Shopee 账户健康的当期值，与平台回复率同一次同步；目标由平台按店给出。严重违规商品是禁售、仿冒侵权、垃圾商品的件数。"
         className="max-[1440px]:border-b min-[1440px]:border-r"
       />
       <TableList
@@ -184,7 +184,7 @@ function ShopPerformance() {
         note="近 7 天，每小时刷新"
         columns={[{ name: "店铺", width: "24%" }, ...TIKTOK_COLUMNS.map((name, i) => (i === TIKTOK_COLUMNS.length - 1 ? { name, width: "17%", end: true } : { name }))]}
         rows={TIKTOK_KPIS}
-        notes={["回复率是 24 小时内首次响应的会话占比。转化率是平台算的潜在买家里成交的占比；客服成交是买家在客服回复后 7 天内下单的成交额。"]}
+        info="回复率是 24 小时内首次响应的会话占比。转化率是平台算的潜在买家里成交的占比；客服成交是买家在客服回复后 7 天内下单的成交额。"
       />
     </div>
   );

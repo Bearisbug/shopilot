@@ -2,7 +2,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Tag } from "./display";
-import { TipContent } from "./tip";
+import { InfoTip, TipContent } from "./tip";
 
 /** 标题块：36/40 标题加一行 13/18 说明，上 20 下 16；页面用 h1，页内大分区用 h2 */
 export function TitleBlock({ as: Heading = "h2", title, children, className }: { as?: "h1" | "h2" | "h3"; title: string; children: React.ReactNode; className?: string }) {
@@ -52,12 +52,25 @@ export function Metric({ value, unit, left, right, alert, className }: { value: 
   );
 }
 
-/** 分区标题：20/28，下面隔 4 一行说明；action 靠右，放字链或 S 档按钮 */
-export function BlockTitle({ title, note, action, className }: { title: string; note?: string; action?: React.ReactNode; className?: string }) {
+/** 名字，要解释口径时后面隔 6 跟一个「i」 */
+function Named({ name, info, children }: { name: string; info?: string; children: React.ReactNode }) {
+  if (!info) return children;
+  return (
+    <div className="flex items-center gap-1.5">
+      {children}
+      <InfoTip name={name}>{info}</InfoTip>
+    </div>
+  );
+}
+
+/** 分区标题：20/28，下面隔 4 一行说明；info 是口径，收进标题后面的「i」；action 靠右，放字链或 S 档按钮 */
+export function BlockTitle({ title, note, info, action, className }: { title: string; note?: string; info?: string; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex items-start justify-between gap-x-4", className)}>
       <div className="min-w-0">
-        <h2 className="text-xl/7 font-medium">{title}</h2>
+        <Named name={title} info={info}>
+          <h2 className="text-xl/7 font-medium">{title}</h2>
+        </Named>
         {note && <p className="t-body mt-1 font-medium">{note}</p>}
       </div>
       {action}
@@ -86,13 +99,15 @@ export function BarList({ items, unit, className }: { items: readonly { label: s
   );
 }
 
-/** 数据格：名字、36/40 的数、一段说明，从上往下排；看板里一列四格，用 1px 线隔开 */
-export function StatCell({ label, value, note, className }: { label: string; value: string; note: string; className?: string }) {
+/** 数据格：名字、36/40 的数、一段说明，从上往下排；info 是口径，收进名字后面的「i」；看板里一列四格，用 1px 线隔开 */
+export function StatCell({ label, value, note, info, className }: { label: string; value: string; note?: string; info?: string; className?: string }) {
   return (
     <div className={cn("min-h-30 px-4 pt-4 pb-3", className)}>
-      <p className="t-body font-medium">{label}</p>
+      <Named name={label} info={info}>
+        <p className="t-body font-medium">{label}</p>
+      </Named>
       <p className="mt-1.5 text-4xl whitespace-nowrap tabular-nums">{value}</p>
-      <p className="mt-1 text-xs/4.5">{note}</p>
+      {note && <p className="mt-1 text-xs/4.5">{note}</p>}
     </div>
   );
 }
@@ -155,24 +170,25 @@ const SIDE = {
   left: { block: "pr-4 pl-8 max-[1440px]:pr-8", edge: "first:pl-8 last:pr-4 max-[1440px]:last:pr-8" },
   right: { block: "pr-8 pl-4 max-[1440px]:pl-8", edge: "first:pl-4 last:pr-8 max-[1440px]:first:pl-8" },
 };
-export function TableList({ title, note, aside, notes, columns, rows, side, className }: { title: string; note: string; aside?: React.ReactNode; notes?: readonly string[]; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; side?: "left" | "right"; className?: string }) {
+export function TableList({ title, note, info, aside, columns, rows, side, className }: { title: string; note: string; info?: string; aside?: React.ReactNode; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; side?: "left" | "right"; className?: string }) {
   const block = side ? SIDE[side].block : "px-8";
   return (
     <section aria-label={title} className={className}>
-      <BlockTitle title={title} note={note} action={aside} className={cn("border-b py-4", block)} />
+      <BlockTitle title={title} note={note} info={info} action={aside} className={cn("border-b py-4", block)} />
       <DataTable label={title} columns={columns} rows={rows} list edge={side && SIDE[side].edge} />
-      {notes && <Footnotes className={cn("border-t py-3.5", block)}>{notes}</Footnotes>}
     </section>
   );
 }
 
-/** 带标题的表格卡片：白底，圆角 32；右上角 aside 写更新时间，或放页签、S 档按钮；notice 在表头上面，说明要注意什么；notes 在表下面，12 灰字写口径。表里的线比页面上的淡 */
-export function TableCard({ title, note, aside, notice, notes, columns, rows }: { title: string; note: string; aside?: React.ReactNode; notice?: React.ReactNode; notes?: readonly string[]; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[] }) {
+/** 带标题的表格卡片：白底，圆角 32；右上角 aside 写更新时间，或放页签、S 档按钮；notice 在表头上面，说明要注意什么；口径用 info 收进标题后面的「i」，要一直看得见的用 notes 写在表下面，12 灰字。表里的线比页面上的淡 */
+export function TableCard({ title, note, info, aside, notice, notes, columns, rows }: { title: string; note: string; info?: string; aside?: React.ReactNode; notice?: React.ReactNode; notes?: readonly string[]; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[] }) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-[2rem] bg-card pb-3">
       <header className="flex flex-wrap items-start justify-between gap-x-4 border-b border-border/40 px-6 pt-6 pb-3.5">
         <div className="min-w-0">
-          <h2 className="text-xl/7 font-medium">{title}</h2>
+          <Named name={title} info={info}>
+            <h2 className="text-xl/7 font-medium">{title}</h2>
+          </Named>
           <p className="t-body mt-1 text-muted-foreground">{note}</p>
         </div>
         {aside && <div className="t-body font-medium">{aside}</div>}

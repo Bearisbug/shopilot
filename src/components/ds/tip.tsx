@@ -8,7 +8,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createPortal } from "react-dom";
 import { OverlayMotion } from "@/components/ui/overlay-motion";
 import { getSpring } from "@/lib/ds-config";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { Ms } from "./icons";
 import { MENU_SURFACE } from "./menu";
 
 /* 悬停提示：颜色、两层边线、投影、圆角曲线都和下拉菜单同一套（浅色页黑底，暗色页白底），多一个指向目标的箭头。
@@ -42,6 +44,29 @@ export function TipContent({ className, children, ...props }: React.ComponentPro
         </TooltipPrimitive.Content>
       </OverlayMotion>
     </TooltipPrimitive.Portal>
+  );
+}
+
+/** 名字后面的「i」：指到、键盘聚焦或点一下，出这个数怎么算、这张表怎么读的说明。name 是它说明的那一项 */
+export function InfoTip({ name, children }: { name: string; children: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      {/* 提示默认一点就关，手机上没有悬停，所以改成点了打开 */}
+      <TooltipTrigger
+        type="button"
+        aria-label={`${name}的说明`}
+        onPointerDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.preventDefault();
+          setOpen(true);
+        }}
+        className="relative grid shrink-0 cursor-default place-items-center rounded-full outline-none after:absolute after:-inset-2 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Ms name="info" className="size-4" />
+      </TooltipTrigger>
+      <TipContent className="text-xs/4.5">{children}</TipContent>
+    </Tooltip>
   );
 }
 
