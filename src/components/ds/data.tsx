@@ -51,20 +51,21 @@ export function StatCell({ label, value, note, className }: { label: string; val
     <div className={cn("min-h-30 px-4 pt-4 pb-3", className)}>
       <p className="t-body font-medium">{label}</p>
       <p className="mt-1.5 text-4xl whitespace-nowrap tabular-nums">{value}</p>
-      <p className="t-body mt-1">{note}</p>
+      <p className="mt-1 text-xs/4.5">{note}</p>
     </div>
   );
 }
 
 type Column = { name: string; width?: string; /** 靠右对齐，用在最后一列 */ end?: boolean };
 
-/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白 */
-export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6", line = "border-border" }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; line?: string }) {
+/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500 时横着滚 */
+export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6", card }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; card?: boolean }) {
+  const line = card ? "border-border/40" : "border-border";
   const cell = (c: Column) => cn("t-body truncate px-0 font-medium", edge, c.end && "text-right");
   return (
-    <Table scrollLabel={label} aria-label={label} className="table-fixed tabular-nums">
-      <TableHeader>
-        <TableRow className={cn("hover:bg-transparent", line)}>
+    <Table scrollLabel={label} aria-label={label} className={cn("table-fixed tabular-nums", card && "min-w-125")}>
+      <TableHeader className={card ? "[&_tr]:border-border/40" : "[&_tr]:border-border"}>
+        <TableRow className="hover:bg-transparent">
           {columns.map((c) => (
             <TableHead key={c.name} style={{ width: c.width }} className={cn("h-12.5 text-foreground", cell(c))}>
               {c.name}
@@ -98,7 +99,7 @@ export function TableCard({ title, note, aside, columns, rows }: { title: string
         </div>
         {aside && <p className="t-body font-medium">{aside}</p>}
       </header>
-      <DataTable label={title} columns={columns} rows={rows} line="border-border/40" />
+      <DataTable label={title} columns={columns} rows={rows} card />
     </section>
   );
 }

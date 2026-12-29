@@ -104,7 +104,7 @@ export function SeriesChart({ type, labels, series, unit = "", label, legend = t
     const ticks = { color: c.muted, font: { family: c.font, size: 11 } };
     const upright = bar && labels.length > CROWDED;
     const options: ChartOptions<"bar" | "line"> = {
-      layout: { padding: bar ? { left: INSET, right: INSET } : 0 },
+      layout: bar ? { autoPadding: false, padding: { left: INSET, right: INSET } } : {},
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: false },

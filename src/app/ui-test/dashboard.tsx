@@ -69,7 +69,7 @@ export function DashboardPage({ onSearch }: { onSearch: (q: string) => void }) {
                 title="Shopee · 平台口径"
                 note="账户健康当期值，不随周期变化；目标由平台按店给出"
                 aside={UPDATED}
-                columns={[{ name: "店铺", width: "58.7%" }, { name: "回复率", width: "16.8%" }, { name: "目标" }, { name: "状态", end: true }]}
+                columns={[{ name: "店铺", width: "58.7%" }, { name: "回复率", width: "16.8%" }, { name: "目标", width: "11.5%" }, { name: "状态", end: true }]}
                 rows={SHOPEE.map(({ shop, rate, goal }) => [
                   shop,
                   rate === undefined ? "/" : `${rate}%`,
@@ -89,7 +89,7 @@ export function DashboardPage({ onSearch }: { onSearch: (q: string) => void }) {
             </div>
           </div>
 
-          <div className="grid *:min-w-0 lg:grid-cols-2">
+          <div className="grid flex-1 *:min-w-0 lg:grid-cols-2">
             <section aria-label="问题与转人工原因" className="pt-4 lg:border-r">
               <BlockTitle title="问题与转人工原因" note={`近 7 天 ${TOPIC_TOTAL} 段转人工的 AI 接待段 · 按问题类别与转人工原因`} className="px-4.5" />
               <DataTable
