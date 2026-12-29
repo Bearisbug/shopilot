@@ -50,7 +50,8 @@ export function chartPick(palette: readonly string[], count: number): string[] {
   return Array.from({ length: count }, (_, i) => palette[(few?.[i] ?? i) % palette.length]);
 }
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** 构建时 CSS 里的 #000000 会缩成 #000，两种写法都要认 */
+const rgb = (hex: string) => (hex.length === 4 ? [1, 2, 3].map((i) => parseInt(hex[i] + hex[i], 16)) : [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 
 /** 往 to 的方向混一点，amount 从 0 到 1 */
 export function mix(from: string, to: string, amount: number): string {

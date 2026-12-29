@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chartPick, chartRamp } from "./chart-ramp";
+import { chartPick, chartRamp, inkOn, mix } from "./chart-ramp";
 
 const luma = (hex: string) => [1, 3, 5].reduce((n, i, k) => n + parseInt(hex.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][k], 0);
 
@@ -29,4 +29,11 @@ test("指定的一组颜色：4 类起按顺序取，3 类以内挑分得开的"
   expect(chartPick(six, 3)).toEqual(["a", "d", "f"]);
   expect(chartPick(six, 4)).toEqual(["a", "b", "c", "d"]);
   expect(chartPick(six, 7)).toEqual([...six, "a"]);
+});
+
+test("缩写的颜色也能混色、选字色", () => {
+  expect(mix("#000", "#ffffff", 0.24)).toBe("#3d3d3d");
+  expect(mix("#000000", "#ffffff", 0)).toBe("#000000");
+  expect(inkOn("#000")).toBe("#ffffff");
+  expect(inkOn("#7bf1a8")).toBe("#000000");
 });

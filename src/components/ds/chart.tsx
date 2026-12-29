@@ -406,8 +406,9 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height = 4
   const colors = own ?? ramp;
 
   const chart = useMemo(() => {
+    if (!c || !width || !colors.length) return null;
     const pen = document.createElement("canvas").getContext("2d");
-    if (!c || !width || !pen || !colors.length) return null;
+    if (!pen) return null;
     const sum = (list: readonly { count: number }[]) => list.reduce((n, d) => n + d.count, 0);
     const total = sum(groups.flatMap((g) => g.items));
     const sorted = groups.map((g, i) => ({ ...g, color: colors[i], total: sum(g.items), items: g.items.toSorted((a, b) => b.count - a.count) })).toSorted((a, b) => b.total - a.total);
