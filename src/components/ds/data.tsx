@@ -1,6 +1,7 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Tag } from "./display";
+import { TipContent } from "./tip";
 
 /** 标题块：36/40 标题加一行 13/18 说明，上 20 下 16；页面用 h1，页内大分区用 h2 */
 export function TitleBlock({ as: Heading = "h2", title, children, className }: { as?: "h1" | "h2" | "h3"; title: string; children: React.ReactNode; className?: string }) {
@@ -97,7 +98,7 @@ export function TimeFlap({ date, time, full, className }: { date?: string; time:
           </span>
         </time>
       </TooltipTrigger>
-      <TooltipContent className="ds-layer tabular-nums">{full}</TooltipContent>
+      <TipContent className="tabular-nums">{full}</TipContent>
     </Tooltip>
   );
 }

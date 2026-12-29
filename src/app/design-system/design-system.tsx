@@ -12,6 +12,7 @@ import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Media } from "@/components/ds/media";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
+import { TipPanel } from "@/components/ds/tip";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
@@ -67,8 +68,8 @@ const COLORS = [
   ["--ui-dock", "黑底", "底部导航，明暗都是纯黑"],
   ["--ui-on-dock", "黑底上的字", "底栏"],
   ["--ui-dock-raised", "黑底上的高亮", "底栏里收起的入口"],
-  ["--ui-menu", "菜单底", "下拉菜单、图表提示框；浅色页是黑，暗色页是白"],
-  ["--ui-on-menu", "菜单文字", "菜单、图表提示框"],
+  ["--ui-menu", "菜单底", "下拉菜单、悬停提示；浅色页是黑，暗色页是白"],
+  ["--ui-on-menu", "菜单文字", "菜单、悬停提示"],
   ["--ui-menu-raised", "菜单高亮", "指到的选项、分隔线"],
   ["--ui-menu-line", "菜单内线", "下拉菜单外圈里面的 1px 灰线"],
   ["--ui-modal-line", "窗口内线", "模态窗口贴着面板的一圈 1px 边线"],
@@ -610,6 +611,18 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </div>
           </Sample>
         </Row>
+        <Row title="悬停提示" use="和菜单同一张面：明暗相反、两层边线、同样的投影和圆角曲线，多一个箭头指向目标，灰线顺着箭头绕过去。图表读数字 14、圆角 14；图标按钮和时间的说明短，字 12、圆角 10" spec={[]}>
+          <Sample label="图表读数">
+            <span aria-hidden="true" className="flex flex-wrap gap-8">
+              <TipPanel side="right" title="12/02" rows={[{ text: "退货 13 段", color: "#26845f" }, { text: "物流 20 段", color: "#003626" }]} />
+              <TipPanel side="top" rows={[{ text: "调研 · 团队 · 关联 2 个", color: "#003626" }]} />
+            </span>
+          </Sample>
+          <Sample label="按钮和时间，鼠标移上去">
+            <IconButton icon="delivery_truck_speed" label="发卡片" />
+            <TimeFlap time="21:37" full="2026/11/19 周四 21:37:08" />
+          </Sample>
+        </Row>
       </Section>
 
       <Section id="nav" title="底部导航" intro="几个入口同时只展开一个：点开一个，原来那个同步收起，按弹簧走：冲过头一点再弹回来。图标都是 22，字都是 14 粗。">
@@ -909,7 +922,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </div>
       </Section>
 
-      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），提示框和下拉菜单同一套颜色。下面用的是看板色。">
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），悬停提示和下拉菜单同一套样式。下面用的是看板色。">
         <div data-module="dashboard">
           <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，纵轴不写数，指到哪天看哪天的数" spec={[]}>
             <Sample className="w-full max-w-4xl">

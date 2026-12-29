@@ -7,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Ms, type MsName } from "./icons";
 import { SelectMenu, SelectMenuItem } from "./menu";
+import { TipContent } from "./tip";
 
 type ButtonProps = Omit<React.ComponentProps<typeof Button>, "variant" | "size">;
 
@@ -83,7 +84,7 @@ export function IconButton({
           <Ms name={icon} />
         </Button>
       </TooltipTrigger>
-      <TooltipContent className="ds-layer">{label}</TooltipContent>
+      <TipContent>{label}</TipContent>
     </Tooltip>
   );
 }

@@ -8,12 +8,13 @@ import { isDark, subscribeTheme, useDark } from "@/lib/ds-theme";
 import { layoutGraph } from "@/lib/graph-layout";
 import { cn } from "@/lib/utils";
 import { PETAL } from "./chart-petal";
+import { useChartTip } from "./tip";
 
 Chart.register(RadarController, BubbleController, RadialLinearScale);
 
 /* 设计系统的图表：都用 Chart.js 画（components/charts/chart.tsx 负责注册和自适应），这里只管配色和样式。
    canvas 读不到 CSS 变量，所以从 .ds 上取值再传进去；取值改 theme.css，图跟着变 */
-type Look = { dark: boolean; text: string; muted: string; line: string; menu: string; onMenu: string; menuLine: string; font: string; mono: string };
+type Look = { dark: boolean; text: string; muted: string; line: string; font: string; mono: string };
 let look: Look | null = null;
 
 function read(): Look | null {
@@ -21,7 +22,7 @@ function read(): Look | null {
   if (!el) return null;
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(name).trim();
-  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), menu: v("--ui-menu"), onMenu: v("--ui-on-menu"), menuLine: v("--ui-menu-line"), font: cs.fontFamily, mono: v("--aui-font-mono") };
+  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), font: cs.fontFamily, mono: v("--aui-font-mono") };
 }
 const snapshot = () => (look && look.dark === isDark() ? look : (look = read()));
 /** 明暗切换、字体下载完都再画一遍：canvas 里的颜色和字不会自己换 */
@@ -49,24 +50,11 @@ function useRamp(count: number) {
   return [colors, setEl] as const;
 }
 
-/** 提示框和下拉菜单同一套颜色，和页面明暗相反；圆角 10 */
-const tooltip = (c: Look) => ({
-  backgroundColor: c.menu,
-  borderColor: c.menuLine,
-  borderWidth: 1,
-  cornerRadius: 10,
-  padding: { x: 10, y: 8 },
-  titleColor: c.onMenu,
-  bodyColor: c.onMenu,
-  titleFont: { family: c.font, size: 12, weight: 500 as const },
-  bodyFont: { family: c.font, size: 12, weight: 400 as const },
-  boxWidth: 8,
-  boxHeight: 8,
-  boxPadding: 6,
-});
+/** 提示框由 tip.tsx 画，和下拉菜单同一套样式；这里只关掉 Chart.js 自带的 */
+const tooltip = (external: ReturnType<typeof useChartTip>[0]) => ({ enabled: false, external });
 
-/** 提示框里的色块带 1px 白边，黑色系列在黑底上也看得见 */
-const swatch = (color = "") => ({ backgroundColor: color, borderColor: "#fff", borderWidth: 1, borderRadius: 2 });
+/** 提示框里的色块 */
+const swatch = (color = "") => ({ backgroundColor: color, borderColor: color });
 
 type Series = { label: string; values: number[] };
 
@@ -78,6 +66,7 @@ const CROWDED = 14;
 export function SeriesChart({ type, labels, series, unit = "", label, height = type === "bar" ? 320 : 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(series.length);
+  const [external, tip] = useChartTip();
   const { data, options } = useMemo(() => {
     const bar = type === "bar";
     const color = (i: number) => colors[i];
@@ -99,7 +88,7 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = t
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: false },
-        tooltip: { ...tooltip(c), ...(bar && { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } },
+        tooltip: { ...tooltip(external), ...(bar && { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } },
       },
       scales: {
         x: { stacked: bar, grid: { display: false }, border: { color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },
@@ -107,10 +96,11 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = t
       },
     };
     return { data, options };
-  }, [c, colors, labels, series, type, unit]);
+  }, [c, external, colors, labels, series, type, unit]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-3">
+      {tip}
       {series.length > 1 && <Legend items={series.map((s) => s.label)} colors={colors} />}
       {c ? <BrandChart type={type} data={data} options={options} label={label} height={height} /> : <div style={{ height }} />}
     </div>
@@ -174,6 +164,7 @@ const radialAxis = (c: Look, petal: boolean): Plugin<"radar" | "petal"> => ({
 export function RadialChart({ type, labels, series, unit = "", label, max, height = 360 }: { type: "petal" | "radar"; labels: string[]; series: Series[]; unit?: string; label: string; /** 最外一圈的数，不写按数据取整 */ max?: number; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(series.length);
+  const [external, tip] = useChartTip();
   const petal = type === PETAL;
   const { data, options, plugins } = useMemo(() => {
     const data: ChartData<"radar" | "petal"> = {
@@ -185,7 +176,7 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
     const options: ChartOptions<"radar" | "petal"> = {
       layout: { padding: petal ? 10 : 0 },
       interaction: petal ? { mode: "nearest", intersect: true } : { mode: "index", intersect: false, axis: "xy" },
-      plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { title: (t) => labels[t[0].dataIndex], labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
+      plugins: { legend: { display: false }, tooltip: { ...tooltip(external), callbacks: { title: (t) => labels[t[0].dataIndex], labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
       scales: {
         r: {
           beginAtZero: true,
@@ -202,10 +193,11 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
       },
     };
     return { data, options, plugins: [radialAxis(c, petal)] };
-  }, [c, colors, labels, series, petal, unit, max]);
+  }, [c, external, colors, labels, series, petal, unit, max]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-5">
+      {tip}
       {c ? <BrandChart type={type as "radar"} data={data as ChartData<"radar">} options={options as ChartOptions<"radar">} plugins={plugins as Plugin<"radar">[]} label={label} height={height} /> : <div style={{ height }} />}
       <Legend items={series.map((s) => s.label)} colors={colors} mark={petal ? "round" : "dot"} className="justify-center" />
     </div>
@@ -218,6 +210,7 @@ type GraphItem = { label: string; /** 属于第几组，从 0 数 */ group: numb
 export function GraphChart({ groups, nodes, links, label, height = 400 }: { groups: readonly string[]; nodes: readonly GraphItem[]; links: readonly (readonly [number, number])[]; label: string; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(groups.length);
+  const [external, tip] = useChartTip();
   const [box, setBox] = useState<HTMLElement | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -245,7 +238,7 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
       clip: false,
       plugins: {
         legend: { display: false },
-        tooltip: { ...tooltip(c), callbacks: { labelColor: (t) => swatch(paint[t.dataIndex]), label: (t) => `${nodes[t.dataIndex].label} · ${groups[nodes[t.dataIndex].group]} · 关联 ${links.filter((l) => l.includes(t.dataIndex)).length} 个` } },
+        tooltip: { ...tooltip(external), callbacks: { labelColor: (t) => swatch(paint[t.dataIndex]), label: (t) => `${nodes[t.dataIndex].label} · ${groups[nodes[t.dataIndex].group]} · 关联 ${links.filter((l) => l.includes(t.dataIndex)).length} 个` } },
       },
     };
     const edges: Plugin<"bubble"> = {
@@ -284,10 +277,11 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
       },
     };
     return { data, options, plugins: [edges] };
-  }, [c, colors, groups, height, links, nodes, width]);
+  }, [c, external, colors, groups, height, links, nodes, width]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-5">
+      {tip}
       <div ref={setBox} style={{ height }}>
         {chart && <BrandChart type="bubble" {...chart} label={label} height={height} />}
       </div>
@@ -315,18 +309,20 @@ export function RampStrip({ count }: { count: number }) {
 export function Donut({ items, unit = "", label, className }: { items: readonly { label: string; count: number }[]; unit?: string; label: string; className?: string }) {
   const c = useLook();
   const [colors, ref] = useRamp(items.length);
+  const [external, tip] = useChartTip();
   const total = items.reduce((n, d) => n + d.count, 0);
   const { data, options } = useMemo(() => {
     const share = (n: number) => `${Math.round((n / total) * 100)}%`;
     const data: ChartData<"doughnut"> = { labels: items.map((d) => d.label), datasets: [{ data: items.map((d) => d.count), backgroundColor: colors, hoverBackgroundColor: colors, borderWidth: 0 }] };
     const options: ChartOptions<"doughnut"> | undefined = c
-      ? { cutout: "40%", rotation: 90, plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { title: () => "", labelColor: (t) => swatch(colors[t.dataIndex]), label: (t) => `${t.label} ${t.parsed}${unit} · ${share(t.parsed)}` } } } }
+      ? { cutout: "40%", rotation: 90, plugins: { legend: { display: false }, tooltip: { ...tooltip(external), callbacks: { title: () => "", labelColor: (t) => swatch(colors[t.dataIndex]), label: (t) => `${t.label} ${t.parsed}${unit} · ${share(t.parsed)}` } } } }
       : undefined;
     return { data, options };
-  }, [c, colors, items, total, unit]);
+  }, [c, external, colors, items, total, unit]);
 
   return (
     <div ref={ref} className={cn("flex flex-wrap items-center justify-between gap-8", className)}>
+      {tip}
       <ul className="flex flex-col gap-2.5">
         {items.map((d, i) => (
           <LegendItem key={d.label} color={colors[i]}>
