@@ -69,7 +69,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
               考核目标线
             </ActionButton>
           }
-          columns={[{ name: "组长", width: "26%" }, { name: "平台", width: "18%" }, { name: "目标线", width: "15%" }, { name: "本月实际", width: "15%" }, { name: "样本" }, { name: "结果", width: "14%", end: true }]}
+          columns={[{ name: "组长", width: "26%" }, { name: "平台", width: "18%" }, { name: "目标线", width: "15%" }, { name: "本月实际", width: "15%" }, { name: "样本" }, { name: "结果", width: "17%", end: true }]}
           rows={LEADS.map((l) => [l.name, l.platform, muted("未设目标"), l.actual, l.sample, muted("未设目标")])}
           notes={["负责店铺里已结束的 AI 接待会话中，全程没有人工参与就结束的占比，两个平台分开算，样本满 10 才判定。目标线由管理员设。"]}
         />
