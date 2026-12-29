@@ -8,13 +8,23 @@ import { openingPair } from "./run";
 
 const { enqueue } = vi.hoisted(() => ({ enqueue: vi.fn<(...args: unknown[]) => Promise<null>>(async () => null) }));
 vi.mock("@/server/jobs/boss", () => ({ enqueue }));
+vi.mock("@/server/ai/client", async (original) => {
+  const real = await original<typeof import("@/server/ai/client")>();
+  return { ...real, chat: vi.fn(real.chat) };
+});
 
 const buyer = (text: string | null, type = "text", translation: string | null = null) => ({ role: "buyer", type, text, translation });
 const agent = (text: string, type = "text") => ({ role: "agent", type, text, translation: null });
 
 describe("真实提问取开场一问一答", () => {
   it("连着的几句合成一问一答，只到买家下一次开口", () => {
-    expect(openingPair([buyer("Berapa lama", "text", "多久"), buyer("waranti?", "text", "保修？"), agent("Waranti satu tahun."), agent("Simpan resit ya."), buyer("ok")])).toEqual({ question: "Berapa lama\nwaranti?", zh: "多久\n保修？", standard: "Waranti satu tahun.\nSimpan resit ya." });
+    expect(openingPair([buyer("Berapa lama", "text", "多久"), buyer("waranti?", "text", "保修？"), agent("Waranti satu tahun."), agent("Simpan resit ya."), buyer("ok")])).toEqual({ question: "Berapa lama\nwaranti?", zh: "多久\n保修？", standard: "Waranti satu tahun.\nSimpan resit ya.", cards: [] });
+  });
+  it("系统消息和平台机器人的自动回复不影响；买家带的商品卡记下编号", () => {
+    const other = (role: string) => ({ role, type: "other", text: null, translation: null });
+    expect(openingPair([{ ...buyer(null, "product_card"), payload: { productId: "555" } }, other("system"), buyer("Berapa lama waranti?"), { ...other("platform_bot"), type: "text", text: "Terima kasih" }, other("system"), agent("Waranti satu tahun."), other("system")])).toEqual({ question: "Berapa lama waranti?", zh: null, standard: "Waranti satu tahun.", cards: ["555"] });
+    expect(openingPair([buyer("Bila sampai barang?"), buyer(null, "order_card"), agent("Esok sampai ya.")])).toBeNull();
+    expect(openingPair([buyer(null, "product_card"), agent("您好，请问有什么可以帮您")])).toBeNull();
   });
   it("夹了图片、AI 先回、太短、客服先开口都不要", () => {
     expect(openingPair([buyer(null, "image"), agent("请问有什么可以帮您的吗")])).toBeNull();
@@ -106,6 +116,15 @@ describe.skipIf(!process.env.DATABASE_URL)("测试台（需要数据库）", asy
     await db().delete(schema.benchRun).where(eq(schema.benchRun.id, id));
   });
 
+  it("AI 没回应：写明原因，不占当天次数", async () => {
+    const { AiError, chat } = await import("@/server/ai/client");
+    const { left } = await benchHome(s.admin);
+    vi.mocked(chat).mockRejectedValueOnce(new AiError("timeout", "DeepSeek 超时"));
+    const r = await run({ set: "qa" });
+    expect(r.run).toMatchObject({ status: "failed", error: expect.stringContaining("AI 服务暂时没有回应") });
+    expect((await benchHome(s.admin)).left).toBe(left);
+  });
+
   it("按产品资料：档案空的不出题；有档案时没写的题答不上来记 none", async () => {
     await expect(startBench(s.admin, { set: "product", productId: s.P1 })).rejects.toMatchObject({ detail: expect.stringContaining("档案还没填") });
     await db().update(schema.product).set({ params: [{ k: "重量", v: "96 克" }] as never }).where(eq(schema.product.id, s.P1));
@@ -122,6 +141,7 @@ describe.skipIf(!process.env.DATABASE_URL)("测试台（需要数据库）", asy
     const m = { merchantId: s.merchant.id, conversationId: seg.conversationId, segmentId: seg.id, type: "text" as const };
     await db().insert(schema.message).values([
       { ...m, direction: "in", senderRole: "buyer", text: "ประกันกี่ปีคะ ขอรายละเอียด", translation: "保修几年？", sentAt: new Date(now - 7200_000) },
+      { ...m, type: "other", direction: "out", senderRole: "system", text: "会话已分配", sentAt: new Date(now - 7150_000) },
       { ...m, direction: "out", senderRole: "agent", text: "รับประกันหนึ่งปีค่ะ", sentAt: new Date(now - 7100_000) },
     ]);
     const r = await run({ set: "real" });

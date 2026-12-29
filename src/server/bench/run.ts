@@ -14,6 +14,7 @@ import { audit } from "@/server/core/audit";
 import { db, schema } from "@/server/db/client";
 import { conflict, notFound, Problem, validation } from "@/server/http/problem";
 import { enqueue } from "@/server/jobs/boss";
+import { identifyProducts } from "@/server/products/dictionary";
 import { productsPayload } from "@/server/products/profile";
 import { dayIn, daySpan } from "@/server/voc/date-period";
 import { ASK_PROMPT, PRODUCT_PROMPT, VERDICT_PROMPT } from "./prompts";
@@ -193,11 +194,15 @@ async function qaCases(run: Run, shops: Shop[]): Promise<Case[]> {
   });
 }
 
-/** 买家开场的几句和客服紧接着的回复；中间夹了图片、卡片，或客服没有用文字回的不要 */
-export function openingPair(msgs: Array<{ role: string; type: string; text: string | null; translation: string | null }>): { question: string; zh: string | null; standard: string } | null {
+type OpeningMsg = { role: string; type: string; text: string | null; translation: string | null; payload?: unknown };
+/** 买家开场的几句和客服紧接着的回复。系统消息和平台机器人的自动回复不算；买家带的商品卡只记商品编号；夹了图片、订单卡，或客服没有用文字回的不要 */
+export function openingPair(all: OpeningMsg[]): { question: string; zh: string | null; standard: string; cards: string[] } | null {
+  const msgs = all.filter((m) => m.role !== "system" && m.role !== "platform_bot");
   const first = msgs.findIndex((m) => m.role !== "buyer");
   if (first < 1 || first > 4) return null;
-  const asks = msgs.slice(0, first);
+  const opening = msgs.slice(0, first);
+  const cards = opening.filter((m) => m.type === "product_card").map((m) => String((m.payload as { productId?: unknown } | null)?.productId ?? ""));
+  const asks = opening.filter((m) => m.type !== "product_card");
   const rest = msgs.slice(first);
   const next = rest.findIndex((m) => m.role === "buyer");
   const replies = next < 0 ? rest : rest.slice(0, next);
@@ -206,7 +211,7 @@ export function openingPair(msgs: Array<{ role: string; type: string; text: stri
   const standard = replies.map((m) => m.text!.trim()).join("\n");
   if ([...question].length < 8 || [...standard].length < 8) return null;
   const zh = asks.map((m) => m.translation?.trim() || m.text!.trim()).join("\n");
-  return { question, zh: zh === question ? null : zh, standard };
+  return { question, zh: zh === question ? null : zh, standard, cards };
 }
 
 async function realCases(run: Run, shops: Shop[]): Promise<Case[]> {
@@ -220,7 +225,7 @@ async function realCases(run: Run, shops: Shop[]): Promise<Case[]> {
     .limit(BENCH_LIMIT.setSize * 8);
   if (!segs.length) return [];
   const msgs = await db()
-    .select({ segmentId: M.segmentId, role: M.senderRole, type: M.type, text: M.text, translation: M.translation })
+    .select({ segmentId: M.segmentId, role: M.senderRole, type: M.type, text: M.text, translation: M.translation, payload: M.payload })
     .from(M)
     .where(and(inArray(M.segmentId, segs.map((s) => s.id)), or(isNull(M.sendStatus), eq(M.sendStatus, "sent"))))
     .orderBy(asc(M.sentAt), asc(M.id));
@@ -228,7 +233,11 @@ async function realCases(run: Run, shops: Shop[]): Promise<Case[]> {
   const out: Case[] = [];
   for (const s of segs) {
     const p = openingPair(bySeg.get(s.id) ?? []);
-    if (p) out.push({ question: clip(p.question), questionZh: p.zh && clip(p.zh), standard: clip(p.standard), stage: s.stage as BenchStage, shopId: s.shopId, productIds: [], conversationId: s.conversationId });
+    if (!p) continue;
+    const productIds = p.cards.length ? await identifyProducts({ merchantId: run.merchantId, shopId: s.shopId, buyerExternalId: "", productCardIds: p.cards, buyerTexts: [] }) : [];
+    // 商品卡对不上产品库，单看文字不知道在问哪件
+    if (p.cards.length && !productIds.length) continue;
+    out.push({ question: clip(p.question), questionZh: p.zh && clip(p.zh), standard: clip(p.standard), stage: s.stage as BenchStage, shopId: s.shopId, productIds, conversationId: s.conversationId });
     if (out.length >= BENCH_LIMIT.setSize) break;
   }
   return out;
@@ -247,9 +256,10 @@ async function productCases(run: Run, shops: Shop[]): Promise<Case[]> {
   });
 }
 
+const AI_DOWN = "AI 服务暂时没有回应，这次没有测成，不占今天的次数。过几分钟再开始。";
 const EMPTY: Record<Run["set"], string> = {
   qa: "没有可以抽的已发布问答（要适用你负责店铺的站点）。",
-  real: "近 7 天没有合适的会话：要买家先用文字提问、客服用文字回复，而且会话已经结束。",
+  real: "近 7 天没有合适的会话：要买家先用文字提问（可以带商品卡）、客服用文字回复，而且会话已经结束。",
   product: "这个产品的档案还没填卖点和参数，出不了题。",
 };
 
@@ -296,11 +306,14 @@ export async function executeBench(runId: string): Promise<{ total: number; stat
     await Promise.all(Array.from({ length: CONCURRENCY }, lane));
     const [{ failed }] = await db().select({ failed: sql<number>`count(*) filter (where ${I.live}->>'verdict' = 'error')::int` }).from(I).where(eq(I.runId, run.id));
     const dead = failed === items.length;
-    await touch({ status: dead ? "failed" : "done", error: dead ? "AI 暂时不可用，每道题都没有答成。" : null });
+    await touch({ status: dead ? "failed" : "done", error: dead ? AI_DOWN : null, ...(dead ? { planned: 0 } : {}) });
     return { total: items.length, status: dead ? "failed" : "done" };
   } catch (e) {
     console.error(JSON.stringify({ t: new Date().toISOString(), level: "error", msg: "bench run failed", runId, err: e instanceof Error ? e.stack : String(e) }));
-    await touch({ status: "failed", error: e instanceof AiError || e instanceof z.ZodError ? "AI 出题没有成功，请重新开始。" : "测试中途出错了，请重新开始。" });
+    const noAnswer = e instanceof AiError && e.kind !== "invalid_json";
+    // 还没开始答题就停下的不占当天次数
+    const [now] = await db().select({ total: R.total }).from(R).where(eq(R.id, run.id));
+    await touch({ status: "failed", ...(now?.total ? {} : { planned: 0 }), error: noAnswer ? AI_DOWN : e instanceof AiError || e instanceof z.ZodError ? "AI 出题没有成功，请重新开始。" : "测试中途出错了，请重新开始。" });
     return { total: 0, status: "failed" };
   }
 }

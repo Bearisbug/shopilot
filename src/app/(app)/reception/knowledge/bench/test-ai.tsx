@@ -310,6 +310,7 @@ function History({ runs, current, tz, onPick }: { runs: BenchRunView[]; current:
               <span className="text-muted-foreground">{r.by}</span>
               <span className="text-muted-foreground tabular-nums">{inTz(r.createdAt, tz)}</span>
               <span className="w-32 text-end tabular-nums">{r.status === "running" ? "在跑" : r.live.rate === null ? "没跑成" : r.trial ? `${r.live.rate}% → ${r.trial.rate ?? "—"}%` : `${r.live.rate}%`}</span>
+              {r.status === "failed" && r.error && <span className="w-full text-xs text-muted-foreground">{r.error}</span>}
             </button>
           </li>
         ))}
