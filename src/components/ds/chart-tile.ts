@@ -7,7 +7,7 @@ declare module "chart.js" {
   }
 }
 
-export type Tile = { x: number; y: number; r: number; w: number; h: number };
+export type Tile = { x: number; y: number; r: number; w: number; h: number; /** 提示指向的高度，不写指向中心；块里有字链时往上挪，不盖住它 */ tipY?: number };
 
 class TileElement extends Element<Tile, { backgroundColor: string }> {
   static id = "tile";
@@ -17,6 +17,7 @@ class TileElement extends Element<Tile, { backgroundColor: string }> {
   declare y: number;
   declare w: number;
   declare h: number;
+  declare tipY: number | undefined;
 
   draw(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = this.options.backgroundColor;
@@ -32,7 +33,7 @@ class TileElement extends Element<Tile, { backgroundColor: string }> {
   }
 
   tooltipPosition() {
-    return this.getCenterPoint();
+    return { x: this.x, y: this.tipY ?? this.y };
   }
 }
 

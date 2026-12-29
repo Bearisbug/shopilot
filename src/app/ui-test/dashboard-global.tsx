@@ -15,8 +15,6 @@ const num = (n: number) => n.toLocaleString("en-US");
 const Wrap = ({ children }: { children: string }) => <span className="block py-2 pr-4 whitespace-normal">{children}</span>;
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
-const HANDOFF_ITEMS = HANDOFF.map((h) => ({ ...h, action: h.action && <TextLink size="s">{h.action}</TextLink> }));
-
 /** 一组数据格，两列，中间和各行之间 1px 线；左边第一列和标题对齐 */
 function Stats({ items }: { items: readonly { label: string; value: string; note?: string; info?: string }[] }) {
   return (
@@ -51,7 +49,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
           </div>
         </section>
         <section aria-label="AI 为什么转人工" className="grid py-4 pr-8 pl-4 max-xl:pl-8">
-          <ShareCard title="AI 为什么转人工" note="本月转人工最多的五个原因" unit="段" items={HANDOFF_ITEMS} label="本月转人工最多的五个原因的占比" />
+          <ShareCard title="AI 为什么转人工" note="本月转人工最多的五个原因" unit="段" items={HANDOFF} label="本月转人工最多的五个原因的占比" />
         </section>
       </div>
 

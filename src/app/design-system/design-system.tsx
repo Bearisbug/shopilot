@@ -77,7 +77,7 @@ const COLORS = [
   ["--ui-modal-edge", "窗口外线", "模态窗口最外一圈 1px 边线；浅色 5% 黑，暗色纯黑"],
 ] as const;
 
-const HANDOFF_SHARE = [{ label: "非文本消息", count: 79 }, { label: "置信度低于阈值", count: 51, action: <TextLink size="s">去补知识</TextLink> }, { label: "买家要求人工", count: 10 }];
+const HANDOFF_SHARE = [{ label: "非文本消息", count: 79 }, { label: "置信度低于阈值", count: 51, action: "去补知识" }, { label: "买家要求人工", count: 10 }];
 const TOPIC_TREE = [
   { label: "产品", items: [{ label: "连接与配对", count: 96 }, { label: "画质", count: 74 }, { label: "固件升级", count: 60 }] },
   { label: "售后", items: [{ label: "退货退款", count: 72 }, { label: "维修", count: 47 }, { label: "换货", count: 35 }] },
@@ -1028,7 +1028,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <Donut items={TICKETS_BY_TYPE} unit=" 张" label="示例：未结工单按类型的占比" className="w-full" />
             </Sample>
           </Row>
-          <Row title="占比卡片" use="同一组数两种看法：横条比大小，矩形树图看占比。右上角的描边圆按钮来回切，图标是切过去的样子；能马上处理的那一项，横条里带着字链" spec={[]}>
+          <Row title="占比卡片" use="同一组数两种看法：横条比大小，矩形树图看占比。右上角的描边圆按钮来回切，图标是切过去的样子；能马上处理的那一项，两种看法里都带着字链，矩形树图里字链的颜色和块里的字一样。图的外角和卡片同心：32 减内边距 24，是 8" spec={[]}>
             <Sample className="w-full max-w-4xl *:w-full">
               <ShareCard title="AI 为什么转人工" note="本月转人工最多的原因" unit="段" items={HANDOFF_SHARE} label="示例：转人工原因的占比" />
             </Sample>

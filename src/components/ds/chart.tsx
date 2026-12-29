@@ -11,7 +11,7 @@ import { squarify } from "@/lib/treemap";
 import { cn } from "@/lib/utils";
 import { PETAL } from "./chart-petal";
 import { TILE, type Tile } from "./chart-tile";
-import { IconButton } from "./controls";
+import { IconButton, TextLink } from "./controls";
 import { BarList, BlockTitle } from "./data";
 import { useChartTip } from "./tip";
 
@@ -419,9 +419,9 @@ function wrap(pen: CanvasRenderingContext2D, text: string, width: number, max: n
 /** 组名占的高、组与组的间隙、块与块的间隙 */
 const TREE = { head: 26, group: 8, tile: 2 };
 
-/** 矩形树图：看构成，一层或两层。只有一层时不写组名，一块一个颜色，块里名字下面多一行数和占比。两层时先按大类切成几片，片里再按小类切块，面积就是数的大小，都从大到小排；大类的名字在片的左上方，小类的名字在块中间，放不下先换行，再放不下就省略。
+/** 矩形树图：看构成，一层或两层。只有一层时不写组名，一块一个颜色，块里名字下面多一行数和占比；写了 action 的块，再下面放一个字链，颜色和块里的字一样。两层时先按大类切成几片，片里再按小类切块，面积就是数的大小，都从大到小排；大类的名字在片的左上方，小类的名字在块中间，放不下先换行，再放不下就省略。
  *  一个大类一个颜色，片里越小的块越浅；颜色跟所在模块走，要换就传 colors，按 groups 的顺序写，一层时按块的顺序写。height 写 "fill" 就填满外框剩下的高 */
-export function TreemapChart({ groups, colors: own, unit = "", label, height: tall = 400 }: { groups: readonly { /** 只有一层时不写 */ label?: string; items: readonly { label: string; count: number }[] }[]; colors?: readonly string[]; unit?: string; label: string; height?: number | "fill" }) {
+export function TreemapChart({ groups, colors: own, unit = "", label, height: tall = 400 }: { groups: readonly { /** 只有一层时不写 */ label?: string; items: readonly { label: string; count: number; /** 能马上做的下一步，只有一层时用 */ action?: string }[] }[]; colors?: readonly string[]; unit?: string; label: string; height?: number | "fill" }) {
   const c = useLook();
   const flat = groups.length === 1 && !groups[0].label;
   const [ramp, ref] = useRamp(flat ? groups[0].items.length : groups.length);
@@ -445,7 +445,7 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height: ta
       return squarify(g.items.map((d) => d.count), inner).map((b, i) => {
         const [w, h] = [Math.max(0, b.w - TREE.tile), Math.max(0, b.h - TREE.tile)];
         const paint = flat ? colors[i] : mix(g.color, c.dark ? "#000000" : "#ffffff", g.items.length > 1 ? (i / (g.items.length - 1)) * 0.24 : 0);
-        return { ...g.items[i], group: g.label ?? "", paint, at: { x: b.x + w / 2, y: b.y + h / 2, r: 0, w, h } satisfies Tile };
+        return { ...g.items[i], group: g.label ?? "", paint, at: { x: b.x + w / 2, y: b.y + h / 2, r: 0, w, h, tipY: flat && g.items[i].action ? b.y + Math.min(24, h / 2) : undefined } satisfies Tile };
       });
     });
     const amount = (t: { count: number }) => `${t.count}${unit} · ${Math.round((t.count / total) * 100)}%`;
@@ -465,8 +465,10 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height: ta
     // 块里的字行高 18，四边至少留 4
     const names = tiles.map((t) => {
       const [w, rows] = [t.at.w - 8, Math.floor((t.at.h - 8) / 18)];
-      const more = flat && rows > 1 && pen.measureText(amount(t)).width <= w ? [amount(t)] : [];
-      return { ink: inkOn(t.paint), lines: rows > 0 ? [...wrap(pen, t.label, w, rows - more.length), ...more] : [] };
+      const link = flat && t.action && rows > 1 ? wrap(pen, `${t.action} ›`, w, Math.min(2, rows - 1)) : [];
+      const more = flat && rows - link.length > 1 && pen.measureText(amount(t)).width <= w ? [amount(t)] : [];
+      const lines = rows > 0 ? [...wrap(pen, t.label, w, rows - link.length - more.length), ...more] : [];
+      return { ink: inkOn(t.paint), lines, link, top: t.at.y - ((lines.length + link.length) * 18) / 2 };
     });
     const words: Plugin<"tile"> = {
       id: "words",
@@ -482,20 +484,32 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height: ta
         tiles.forEach(({ at }, i) => {
           ctx.globalAlpha = now[i];
           ctx.fillStyle = names[i].ink;
-          names[i].lines.forEach((line, k, all) => ctx.fillText(line, at.x, at.y + (k - (all.length - 1) / 2) * 18));
+          names[i].lines.forEach((line, k) => ctx.fillText(line, at.x, names[i].top + k * 18 + 9));
         });
         ctx.restore();
+        // 字链是真的按钮，盖在画布上，跟着所在的块一起变淡
+        for (const el of chart.canvas.closest("[data-treemap]")?.querySelectorAll<HTMLElement>("[data-tile]") ?? []) el.style.opacity = String(now[Number(el.dataset.tile)]);
       },
     };
-    return { data, options, plugins: [dim<"tile">(), words] };
+    const links = tiles.flatMap(({ at }, i) => (names[i].link.length ? [{ tile: i, text: names[i].link.join("\n"), ink: names[i].ink, x: at.x, y: names[i].top + names[i].lines.length * 18 }] : []));
+    return { links, props: { data, options, plugins: [dim<"tile">(), words] } };
   }, [c, external, colors, flat, groups, height, unit, width]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col">
       {tip}
       {/* 图不撑开外框，外框变矮时才跟得上 */}
-      <div ref={setBox} className={cn("relative *:absolute *:inset-0", tall === "fill" && "min-h-56 flex-1")} style={tall === "fill" ? undefined : { height: tall }}>
-        {chart && <BrandChart type={TILE} {...chart} label={label} height={height} />}
+      <div ref={setBox} data-treemap="" className={cn("relative *:absolute *:inset-0", tall === "fill" && "min-h-56 flex-1")} style={tall === "fill" ? undefined : { height: tall }}>
+        {chart && <BrandChart type={TILE} {...chart.props} label={label} height={height} />}
+        <div className="pointer-events-none">
+          {chart?.links.map((l) => (
+            <div key={l.tile} data-tile={l.tile} className="absolute -translate-x-1/2" style={{ left: l.x, top: l.y, "--semantic-color-text-link": l.ink } as React.CSSProperties}>
+              <TextLink size="s" className="pointer-events-auto mx-0 py-0! text-center whitespace-pre">
+                {l.text}
+              </TextLink>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -588,16 +602,17 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
   );
 }
 
-/** 占比卡片：同一组数两种看法，横条比大小，矩形树图看占比；右上角的描边圆按钮来回切，图标是切过去的样子。最多 6 项，从多到少排。action 只在横条里出 */
-export function ShareCard({ title, note, info, items, unit, label, className }: { title: string; note?: string; info?: string; items: readonly { label: string; count: number; action?: React.ReactNode }[]; unit: string; label: string; className?: string }) {
+/** 占比卡片：同一组数两种看法，横条比大小，矩形树图看占比；右上角的描边圆按钮来回切，图标是切过去的样子。最多 6 项，从多到少排。action 是这一项能做的下一步，两种看法里都是字链。
+ *  图的外角和卡片同心：卡片圆角 32，内边距 24，所以是 8 */
+export function ShareCard({ title, note, info, items, unit, label, className }: { title: string; note?: string; info?: string; items: readonly { label: string; count: number; action?: string }[]; unit: string; label: string; className?: string }) {
   const [tree, setTree] = useState(false);
   const groups = useMemo(() => [{ items }], [items]);
   return (
     <div className={cn("flex flex-col rounded-[2rem] bg-card p-6", className)}>
       <BlockTitle title={title} note={note} info={info} action={<IconButton variant="outline" size="l" icon={tree ? "align_horizontal_left" : "dashboard"} label={tree ? "换成横条" : "换成矩形树图"} onClick={() => setTree(!tree)} />} />
       {/* 换 key 重新挂载，新的图淡入 */}
-      <div key={String(tree)} className="mt-6 flex flex-1 transition-opacity duration-200 *:w-full starting:opacity-0">
-        {tree ? <TreemapChart groups={groups} unit={` ${unit}`} label={label} height="fill" /> : <BarList items={items} unit={unit} />}
+      <div key={String(tree)} className={cn("mt-6 flex flex-1 transition-opacity duration-200 *:w-full starting:opacity-0", tree && "overflow-hidden rounded-[0.5rem]")}>
+        {tree ? <TreemapChart groups={groups} unit={` ${unit}`} label={label} height="fill" /> : <BarList items={items.map((d) => ({ ...d, action: d.action && <TextLink size="s">{d.action}</TextLink> }))} unit={unit} />}
       </div>
     </div>
   );
