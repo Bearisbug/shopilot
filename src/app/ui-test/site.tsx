@@ -2,17 +2,16 @@
 
 import { Activity, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BrandMark } from "@/components/ds/icons";
-import { Ms } from "@/components/ds/icons";
 import { initialNav, type NavState } from "@/components/ds/nav-bar";
 import { ThemeScript } from "@/components/ds/theme-script";
-import { EmptyState } from "@/components/ui/empty-state-clean";
 import { followDsConfig } from "@/lib/ds-config";
 import { useFollowTheme } from "@/lib/ds-theme";
 import { followGlassTuning } from "@/lib/glass/defaults";
+import { DashboardPage } from "./dashboard";
 import { Dock } from "./dock";
 import { NAV_TABS, type Platform } from "./mock";
 import type { Conv } from "./demo-data";
-import { openGroup, readScene, readSource, useDemo } from "./store";
+import { openGroup, readScene, readSource, searchTickets, useDemo } from "./store";
 import { TicketsPage } from "./tickets";
 import { UiTestWorkbench } from "./workbench";
 
@@ -58,9 +57,12 @@ export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandM
           <TicketsPage brands={brands} mineOnly={groups.tickets === "和我相关"} />
         </Activity>
         <Activity mode={show("dashboard")}>
-          <main data-enter="page" className="grid place-items-center">
-            <EmptyState icon={<Ms name="insert_chart" className="size-6" />} title="看板还没有设计稿" text="设计稿到了就在这里还原。" />
-          </main>
+          <DashboardPage
+            onSearch={(q) => {
+              searchTickets(q);
+              window.location.hash = "tickets";
+            }}
+          />
         </Activity>
       </div>
       <Dock nav={{ tab, groups: { ...groups, wb: group } }} onNavChange={onNavChange} />

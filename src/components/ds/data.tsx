@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Tag } from "./display";
@@ -31,6 +32,74 @@ export function Metric({ value, unit, left, right, alert, className }: { value: 
         <span>{right}</span>
       </p>
     </div>
+  );
+}
+
+/** 分区标题：20/28，下面隔 4 一行说明 */
+export function BlockTitle({ title, note, className }: { title: string; note: string; className?: string }) {
+  return (
+    <div className={className}>
+      <h2 className="text-xl/7 font-medium">{title}</h2>
+      <p className="t-body mt-1 font-medium">{note}</p>
+    </div>
+  );
+}
+
+/** 数据格：名字、36/40 的数、一段说明，从上往下排；看板里一列四格，用 1px 线隔开 */
+export function StatCell({ label, value, note, className }: { label: string; value: string; note: string; className?: string }) {
+  return (
+    <div className={cn("min-h-30 px-4 pt-4 pb-3", className)}>
+      <p className="t-body font-medium">{label}</p>
+      <p className="mt-1.5 text-4xl whitespace-nowrap tabular-nums">{value}</p>
+      <p className="t-body mt-1">{note}</p>
+    </div>
+  );
+}
+
+type Column = { name: string; width?: string; /** 靠右对齐，用在最后一列 */ end?: boolean };
+
+/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白 */
+export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6", line = "border-border" }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; line?: string }) {
+  const cell = (c: Column) => cn("t-body truncate px-0 font-medium", edge, c.end && "text-right");
+  return (
+    <Table scrollLabel={label} aria-label={label} className="table-fixed tabular-nums">
+      <TableHeader>
+        <TableRow className={cn("hover:bg-transparent", line)}>
+          {columns.map((c) => (
+            <TableHead key={c.name} style={{ width: c.width }} className={cn("h-12.5 text-foreground", cell(c))}>
+              {c.name}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r, i) => (
+          <TableRow key={i} className={cn("h-10.5 hover:bg-transparent", line)}>
+            {r.map((v, k) => (
+              <TableCell key={k} className={cn("py-0", cell(columns[k]))}>
+                {v}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** 带标题的表格卡片：白底，圆角 32；右上角 aside 写更新时间，表里的线比页面上的淡 */
+export function TableCard({ title, note, aside, columns, rows }: { title: string; note: string; aside?: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[] }) {
+  return (
+    <section aria-label={title} className="overflow-hidden rounded-[2rem] bg-card pb-3">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 border-b border-border/40 px-6 pt-6 pb-3.5">
+        <div className="min-w-0">
+          <h2 className="text-xl/7 font-medium">{title}</h2>
+          <p className="t-body mt-1 text-muted-foreground">{note}</p>
+        </div>
+        {aside && <p className="t-body font-medium">{aside}</p>}
+      </header>
+      <DataTable label={title} columns={columns} rows={rows} line="border-border/40" />
+    </section>
   );
 }
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart } from "@/components/ds/chart";
-import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { DataTable, DeadlineBar, Metric, StatCell, StatusSteps, TableCard, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -98,6 +98,8 @@ const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; 
   },
 ];
 
+const SHOP_COLUMNS = [{ name: "店铺", width: "50%" }, { name: "回复率" }, { name: "目标", end: true }];
+const SHOP_ROWS = [["OBSBOT.th", "96.43%", "≥ 85%"], ["OBSBOT.vn", "88.89%", "≥ 80%"], ["OBSBOT官方.sg", "/", "≥ 70%"]];
 const WEEK = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const WEEK_TICKETS = [
   { label: "新增", values: [12, 18, 9, 15, 21, 7, 5] },
@@ -896,6 +898,21 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <Metric value={3} unit="张" left="已超时" right="T-1161" alert="T-1161 · 已超时 2 天" className="w-full border" />
             </Sample>
           </Row>
+          <Row title="数据格" use="看板里一列四格。名字、36/40 的数、一段说明从上往下排，说明写清分母和样本" spec={["padX"]}>
+            <Sample className="w-full max-w-73">
+              <StatCell label="12 小时回复率" value="98%" note="1,304 / 1,325 段在买家首条消息后 12 小时内回复。" className="w-full border" />
+            </Sample>
+          </Row>
+          <Row title="表格卡片" use="只读的数据，放在圆角 32 的白卡片里。表头高 50，行高 42，线比页面上的淡；没有数写斜杠" spec={["radius"]} pick="[data-sample] section">
+            <Sample className="w-full max-w-lg *:w-full">
+              <TableCard title="Shopee · 平台口径" note="目标由平台按店给出" aside="更新于：12-07 15:07" columns={SHOP_COLUMNS} rows={SHOP_ROWS} />
+            </Sample>
+          </Row>
+          <Row title="数据表" use="同一种表直接放在页面底上，线用页面的描边色" spec={[]}>
+            <Sample className="w-full max-w-lg *:w-full">
+              <DataTable label="示例：数据表" columns={SHOP_COLUMNS} rows={SHOP_ROWS} />
+            </Sample>
+          </Row>
           <Row title="进度节点" use="走过的黑底，正在处理用主色，没到的只有描边；连线走过是实线，没到是点线" spec={["height", "radius", "font"]} pick="[data-sample] li > span:last-child">
             {TICKET_STEPS.map((s, i) => (
               <Sample key={s} label={s}>
@@ -924,7 +941,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
 
       <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），悬停提示和下拉菜单同一套样式。下面用的是看板色。">
         <div data-module="dashboard">
-          <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，纵轴不写数，指到哪天看哪天的数" spec={[]}>
+          <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，横线顶到两边，柱子左右各收进 12；纵轴不写数，指到哪天看哪天的数" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <SeriesChart type="bar" labels={DAYS} series={DAY_TOPICS} unit=" 段" label="示例：一周会话按主题堆叠" />
             </Sample>
@@ -934,7 +951,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <SeriesChart type="bar" labels={LONG_DAYS} series={LONG_TOPICS} unit=" 段" label="示例：37 天会话按处理方式堆叠" />
             </Sample>
           </Row>
-          <Row title="环形图" use="看占比，最多 6 类，从多到少排，从 3 点钟方向顺时针转。内径是外径的四成，数字写在图例里，指到扇区出提示" spec={[]}>
+          <Row title="环形图" use="看占比，最多 6 类，从多到少排，从 3 点钟方向顺时针转。内径是外径的四成，数字写在图例里，指到扇区出提示。图例平时在左边一列，窄卡片里放到上面横排" spec={[]}>
             <Sample className="w-full max-w-lg">
               <Donut items={TICKETS_BY_TYPE} unit=" 张" label="示例：未结工单按类型的占比" className="w-full" />
             </Sample>

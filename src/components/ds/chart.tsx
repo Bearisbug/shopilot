@@ -61,13 +61,32 @@ type Series = { label: string; values: number[] };
 /** 横轴的字超过这么多个就竖排，用等宽字 */
 const CROWDED = 14;
 
-/** 柱状图、折线图：系列颜色由模块主色算出，从深到浅，横轴不画网格，纵轴只留细横线。两组以上才出图例。
+const INSET = 12;
+
+/** 柱状图背后的横线，从画布左边画到右边 */
+const rules = (color: string): Plugin<"bar" | "line"> => ({
+  id: "rules",
+  beforeDatasetsDraw({ ctx, scales, width }) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    scales.y.ticks.forEach((_, i) => {
+      const y = Math.max(0.5, Math.round(scales.y.getPixelForTick(i)) - 0.5);
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  },
+});
+
+/** 柱状图、折线图：系列颜色由模块主色算出，从深到浅，横轴不画网格，纵轴只留细横线；柱状图的横线顶到两边，柱子左右各收进 12。两组以上才出图例。
  *  柱状图是堆叠柱：直角，柱宽占格子的 85%，段与段紧贴，第一组垫底；纵轴不写数，指到再看。不能相加的数用折线图 */
-export function SeriesChart({ type, labels, series, unit = "", label, height = type === "bar" ? 320 : 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; height?: number }) {
+export function SeriesChart({ type, labels, series, unit = "", label, legend = true, height = type === "bar" ? 320 : 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; /** 旁边已经写清各段是什么时关掉，提示框里仍有名字 */ legend?: boolean; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(series.length);
   const [external, tip] = useChartTip();
-  const { data, options } = useMemo(() => {
+  const { data, options, plugins } = useMemo(() => {
     const bar = type === "bar";
     const color = (i: number) => colors[i];
     const data: ChartData<"bar" | "line"> = {
@@ -85,24 +104,25 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = t
     const ticks = { color: c.muted, font: { family: c.font, size: 11 } };
     const upright = bar && labels.length > CROWDED;
     const options: ChartOptions<"bar" | "line"> = {
+      layout: { padding: bar ? { left: INSET, right: INSET } : 0 },
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: false },
         tooltip: { ...tooltip(external), ...(bar && { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } },
       },
       scales: {
-        x: { stacked: bar, grid: { display: false }, border: { color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },
-        y: { stacked: bar, grid: { color: c.line, drawTicks: !bar }, border: { display: false }, ticks: { ...ticks, ...(bar ? { display: false, count: 13 } : { precision: 0, maxTicksLimit: 5 }) }, beginAtZero: true },
+        x: { stacked: bar, grid: { display: false }, border: { display: !bar, color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },
+        y: { stacked: bar, grid: { display: !bar, color: c.line }, border: { display: false }, ticks: { ...ticks, ...(bar ? { display: false, count: 13 } : { precision: 0, maxTicksLimit: 5 }) }, beginAtZero: true },
       },
     };
-    return { data, options };
+    return { data, options, plugins: bar ? [rules(c.line)] : undefined };
   }, [c, external, colors, labels, series, type, unit]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-3">
       {tip}
-      {series.length > 1 && <Legend items={series.map((s) => s.label)} colors={colors} />}
-      {c ? <BrandChart type={type} data={data} options={options} label={label} height={height} /> : <div style={{ height }} />}
+      {legend && series.length > 1 && <Legend items={series.map((s) => s.label)} colors={colors} />}
+      {c ? <BrandChart type={type} data={data} options={options} plugins={plugins} label={label} height={height} /> : <div style={{ height }} />}
     </div>
   );
 }
@@ -305,11 +325,12 @@ export function RampStrip({ count }: { count: number }) {
   );
 }
 
-/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色由模块主色算出，从深到浅；左边图例写全数字，指到扇区出提示 */
-export function Donut({ items, unit = "", label, className }: { items: readonly { label: string; count: number }[]; unit?: string; label: string; className?: string }) {
+/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色由模块主色算出，从深到浅；图例写全数字，指到扇区出提示。图例默认在左边一列；legend="top" 时在图上方横排，窄卡片里用 */
+export function Donut({ items, unit = "", label, legend = "left", className }: { legend?: "left" | "top"; items: readonly { label: string; count: number }[]; unit?: string; label: string; className?: string }) {
   const c = useLook();
   const [colors, ref] = useRamp(items.length);
   const [external, tip] = useChartTip();
+  const top = legend === "top";
   const total = items.reduce((n, d) => n + d.count, 0);
   const { data, options } = useMemo(() => {
     const share = (n: number) => `${Math.round((n / total) * 100)}%`;
@@ -321,16 +342,17 @@ export function Donut({ items, unit = "", label, className }: { items: readonly 
   }, [c, external, colors, items, total, unit]);
 
   return (
-    <div ref={ref} className={cn("flex flex-wrap items-center justify-between gap-8", className)}>
+    <div ref={ref} className={cn("flex", top ? "flex-col gap-5" : "flex-wrap items-center justify-between gap-8", className)}>
       {tip}
-      <ul className="flex flex-col gap-2.5">
+      <ul className={cn("flex", top ? "flex-wrap gap-x-5.5 gap-y-3" : "flex-col gap-2.5")}>
         {items.map((d, i) => (
           <LegendItem key={d.label} color={colors[i]}>
-            {d.label} {Math.round((d.count / total) * 100)}%（{d.count}）
+            {d.label}
+            {!top && ` ${Math.round((d.count / total) * 100)}%`}（{d.count}）
           </LegendItem>
         ))}
       </ul>
-      <div className="size-60 shrink-0">{c && <BrandChart type="doughnut" data={data} options={options} label={label} height={240} />}</div>
+      <div className={cn("size-60 shrink-0", top && "self-center")}>{c && <BrandChart type="doughnut" data={data} options={options} label={label} height={240} />}</div>
     </div>
   );
 }

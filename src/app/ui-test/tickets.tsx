@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { TicketModal } from "./ticket-modal";
 import { PLATFORM_EVENTS, PLATFORM_LABEL, type Platform, type Ticket, TICKET_STEPS, TICKET_TYPES } from "./mock";
 import { Bone, sceneView } from "./scenes";
-import { openTicket, useDemo } from "./store";
+import { openTicket, searchTickets, useDemo } from "./store";
 
 const same = (labels: readonly string[]) => labels.map((label) => ({ value: label, label }));
 const FILTERS = [
@@ -66,10 +66,9 @@ const LOADING = Array.from({ length: 8 }, (_, i) => (
 ));
 
 export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, BrandMark>; mineOnly: boolean }) {
-  const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [shown, setShown] = useState(PAGE);
-  const { tickets, openTicket: openedId, scene } = useDemo();
+  const { tickets, openTicket: openedId, ticketQuery: query, scene } = useDemo();
   const data = scene === "normal" ? tickets : [];
   const stats = summarize(data);
   const view = sceneView(scene, { icon: "assignment", empty: "还没有工单", text: "平台事件会自动建单，也可以从会话里建。", loading: LOADING });
@@ -89,7 +88,7 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
           <TitleBlock as="h1" title="工单">
             {scene === "loading" ? "正在加载" : scene === "error" ? "没有加载出来" : stats.text}
           </TitleBlock>
-          <SearchField label="搜索工单" placeholder="搜索买家、订单号、工单号、会话，回车查看结果" onSearch={setQuery} className="w-full max-w-112 max-md:pb-4" />
+          <SearchField label="搜索工单" placeholder="搜索买家、订单号、工单号、会话，回车查看结果" query={query} onSearch={searchTickets} className="w-full max-w-112 max-md:pb-4" />
         </header>
 
         <section aria-label="概览" className="grid grid-cols-2 border-b md:grid-cols-3 xl:grid-cols-5">

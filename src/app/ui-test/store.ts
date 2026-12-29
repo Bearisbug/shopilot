@@ -26,9 +26,9 @@ export const waitText = (min: number) => (min < 1 ? "不到 1 分钟" : min < 60
 export type Source = "demo" | "shadow";
 
 type Draft = { text: string; images: string[] };
-type State = { convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
+type State = { convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
 
-const INITIAL: State = { convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
+const INITIAL: State = { convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -60,6 +60,8 @@ const pad = (n: number) => `${n}`.padStart(2, "0");
 const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const conv = (id: string) => state.convs.find((c) => c.id === id);
 const patchConv = (id: string, patch: (c: Conv) => Partial<Conv>) => set({ convs: state.convs.map((c) => (c.id === id ? { ...c, ...patch(c) } : c)) });
+
+export const searchTickets = (ticketQuery: string) => set({ ticketQuery });
 
 // ── 会话 ──
 

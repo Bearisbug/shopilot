@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use } from "react";
+import { createContext, use, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { lastInputWasKeyboard } from "@/components/ui/input-modality";
 import { Input } from "@/components/ui/input";
@@ -177,8 +177,12 @@ export function ActionTile({ icon, danger, className, children, ...props }: { ic
   );
 }
 
-/** 页头搜索：字 18 细体，无框，左边一条黑竖线和标题隔开；回车才搜，清空立即还原 */
-export function SearchField({ label, placeholder, onSearch, className }: { label: string; placeholder: string; onSearch: (q: string) => void; className?: string }) {
+/** 页头搜索：字 18 细体，无框，左边一条黑竖线和标题隔开；回车才搜，清空立即还原。query 是别处带过来的搜索词，变了就填进框里 */
+export function SearchField({ label, placeholder, query, onSearch, className }: { label: string; placeholder: string; query?: string; onSearch: (q: string) => void; className?: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (query !== undefined && input.current) input.current.value = query;
+  }, [query]);
   return (
     <form
       role="search"
@@ -190,6 +194,7 @@ export function SearchField({ label, placeholder, onSearch, className }: { label
     >
       <span aria-hidden="true" className="h-4 border-l border-(--ui-solid-line)" />
       <Input
+        ref={input}
         name="q"
         enterKeyHint="search"
         aria-label={label}
