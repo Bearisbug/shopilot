@@ -1,6 +1,7 @@
 "use client";
 
 import { BubbleController, Chart, RadarController, RadialLinearScale, type ActiveElement, type ChartData, type ChartOptions, type ChartType, type Plugin, type ScriptableScaleContext } from "chart.js";
+import { animate } from "motion/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BrandChart } from "@/components/charts/chart";
 import { chartPick, chartRamp } from "@/lib/chart-ramp";
@@ -67,32 +68,71 @@ type Shape = { draw(ctx: CanvasRenderingContext2D): void };
 /** 指到一个时，其他图形的不透明度 */
 const DIM = 0.5;
 
-/** 通用规则：指到一根柱子、一块扇区、一片花瓣、一个圆，其他的降到 DIM。lit 决定哪些算「这一个」；折线和雷达一次读全部系列，不用 */
-const dim = <T extends ChartType>(lit: (at: ActiveElement[], set: number, index: number) => boolean = (at, set, index) => at.some((a) => a.datasetIndex === set && a.index === index)): Plugin<T> => ({
-  id: "dim",
-  beforeDatasetsDraw(chart) {
-    const at = chart.getActiveElements();
-    if (!at.length) return;
-    // 先把变淡的图形底下擦干净，背后的横线不会透出来
-    const { ctx } = chart;
-    ctx.save();
-    ctx.globalCompositeOperation = "destination-out";
-    for (const meta of chart.getSortedVisibleDatasetMetas()) meta.data.forEach((e, i) => !lit(at, meta.index, i) && (e as unknown as Shape).draw(ctx));
-    ctx.restore();
-  },
-  beforeDatasetDraw(chart, { index, meta }) {
-    const at = chart.getActiveElements();
-    if (!at.length) return;
-    const { ctx } = chart;
-    meta.data.forEach((e, i) => {
+/** 每张图此刻的不透明度，按组排；换目标时由 Motion 从现在的值过渡过去，快速划过会留下一串渐隐 */
+type Levels = number[][];
+const fades = new WeakMap<object, { now: Levels; goal: Levels; stop: () => void }>();
+const sameShape = (a: Levels, b: Levels) => a.length === b.length && a.every((row, i) => row.length === b[i].length);
+
+/** 此刻的不透明度；还没指过，或数据换了，就是静止时的值 */
+function levels(chart: object, goal: Levels) {
+  const now = fades.get(chart)?.now;
+  return now && sameShape(now, goal) ? now : goal;
+}
+
+function fadeTo(chart: Pick<Chart, "draw">, rest: Levels, goal: Levels) {
+  const last = fades.get(chart);
+  if (String(last?.goal ?? rest) === String(goal)) return;
+  last?.stop();
+  const from = levels(chart, rest);
+  const state = { now: from, goal, stop: () => {} };
+  fades.set(chart, state);
+  const run = animate(0, 1, {
+    duration: 0.25,
+    ease: "easeOut",
+    onUpdate: (p) => {
+      state.now = goal.map((row, g) => row.map((v, i) => from[g][i] + (v - from[g][i]) * p));
+      chart.draw();
+    },
+  });
+  state.stop = () => run.stop();
+}
+
+/** 通用规则：指到一根柱子、一块扇区、一片花瓣、一个圆，其他的降到 DIM。goal 给出每个图形该有多不透明，不写就是「没指到的都变淡」；折线和雷达一次读全部系列，不用 */
+const dim = <T extends ChartType>(goal: (at: ActiveElement[], sizes: number[]) => Levels = (at, sizes) => sizes.map((n, set) => Array.from({ length: n }, (_, i) => (!at.length || at.some((a) => a.datasetIndex === set && a.index === i) ? 1 : DIM)))): Plugin<T> => {
+  const sizes = (chart: Pick<Chart, "data">) => chart.data.datasets.map((d) => d.data.length);
+  return {
+    id: "dim",
+    afterEvent(chart) {
+      const c = chart as unknown as Chart;
+      fadeTo(c, goal([], sizes(c)), goal(c.getActiveElements(), sizes(c)));
+    },
+    afterDestroy(chart) {
+      fades.get(chart)?.stop();
+      fades.delete(chart);
+    },
+    beforeDatasetsDraw(chart) {
+      const now = levels(chart, goal([], sizes(chart as unknown as Chart)));
+      // 先把变淡的图形底下擦干净，背后的横线不会透出来
+      const { ctx } = chart;
       ctx.save();
-      if (!lit(at, index, i)) ctx.globalAlpha = DIM;
-      (e as unknown as Shape).draw(ctx);
+      ctx.globalCompositeOperation = "destination-out";
+      for (const meta of chart.getSortedVisibleDatasetMetas()) meta.data.forEach((e, i) => now[meta.index][i] < 1 && (e as unknown as Shape).draw(ctx));
       ctx.restore();
-    });
-    return false;
-  },
-});
+    },
+    beforeDatasetDraw(chart, { index, meta }) {
+      const now = levels(chart, goal([], sizes(chart as unknown as Chart)))[index];
+      if (now.every((v) => v === 1)) return;
+      const { ctx } = chart;
+      meta.data.forEach((e, i) => {
+        ctx.save();
+        ctx.globalAlpha = now[i];
+        (e as unknown as Shape).draw(ctx);
+        ctx.restore();
+      });
+      return false;
+    },
+  };
+};
 const DIM_DONUT = [dim<"doughnut">()];
 
 type Series = { label: string; values: number[] };
@@ -301,16 +341,18 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
       },
     };
     const near = (on: number, i: number) => on === i || links.some((l) => l.includes(on) && l.includes(i));
+    /** 第一组是圆和名字，第二组是连线 */
+    const goal = ([a]: ActiveElement[]): Levels => [nodes.map((_, i) => (!a || near(a.index, i) ? 1 : DIM)), links.map((l) => (!a ? 0.55 : l.includes(a.index) ? 0.9 : 0.12))];
     const edges: Plugin<"bubble"> = {
       id: "edges",
       beforeDatasetsDraw(chart) {
         const { ctx } = chart;
-        const on = chart.getActiveElements()[0]?.index;
+        const [, lines] = levels(chart, goal([]));
         ctx.save();
         ctx.lineWidth = 2;
-        links.forEach(([a, b]) => {
+        links.forEach(([a, b], k) => {
           const [p, q] = [at[a], at[b]];
-          ctx.globalAlpha = on === undefined ? 0.55 : on === a || on === b ? 0.9 : 0.12;
+          ctx.globalAlpha = lines[k];
           ctx.strokeStyle = paint[a];
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
@@ -329,19 +371,19 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
       },
       afterDatasetsDraw(chart) {
         const { ctx } = chart;
-        const on = chart.getActiveElements()[0]?.index;
+        const [names] = levels(chart, goal([]));
         ctx.save();
         ctx.fillStyle = c.text;
         ctx.font = font;
         ctx.textBaseline = "middle";
         at.forEach((p, i) => {
-          ctx.globalAlpha = on === undefined || near(on, i) ? 1 : DIM;
+          ctx.globalAlpha = names[i];
           ctx.fillText(nodes[i].label, p.x + sized[i].r + 8, p.y);
         });
         ctx.restore();
       },
     };
-    return { data, options, plugins: [edges, dim<"bubble">(([a], _, i) => near(a.index, i))] };
+    return { data, options, plugins: [edges, dim<"bubble">(goal)] };
   }, [c, external, colors, groups, height, links, nodes, width]);
 
   return (
