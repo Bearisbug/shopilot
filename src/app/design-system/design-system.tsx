@@ -613,7 +613,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </Row>
         <Row title="悬停提示" use="和菜单同一张面：明暗相反、两层边线、同样的投影和圆角曲线，多一个箭头指向目标，灰线顺着箭头绕过去。图表读数字 14、圆角 14；图标按钮和时间的说明短，字 12、圆角 10" spec={[]}>
           <Sample label="图表读数">
-            <span aria-hidden="true" className="flex flex-wrap gap-8">
+            <span aria-hidden="true" className="flex flex-wrap items-start gap-8">
               <TipPanel side="right" title="12/02" rows={[{ text: "退货 13 段", color: "#26845f" }, { text: "物流 20 段", color: "#003626" }]} />
               <TipPanel side="top" rows={[{ text: "调研 · 团队 · 关联 2 个", color: "#003626" }]} />
             </span>

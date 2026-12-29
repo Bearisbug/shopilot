@@ -16,7 +16,8 @@ type Side = "top" | "right" | "bottom" | "left";
 function Arrow(props: React.ComponentProps<"svg">) {
   const line = "M-10 -1.5H-6.5L0 5L6.5 -1.5H10";
   return (
-    <svg width="20" height="6" viewBox="-10 0 20 6" aria-hidden="true" {...props} className={cn("block overflow-visible", props.className)}>
+    // 画幅写在 props 后面：Radix 会传自己的 viewBox 进来
+    <svg aria-hidden="true" {...props} width="20" height="6" viewBox="-10 0 20 6" preserveAspectRatio="xMidYMid" className={cn("block overflow-visible", props.className)}>
       <path d="M-6.5 -2.5V-1.5L0 5L6.5 -1.5V-2.5Z" fill="var(--ui-menu)" />
       <path d={line} fill="none" stroke="var(--ui-menu)" strokeWidth="3" strokeLinejoin="round" />
       <path d={line} fill="none" stroke="var(--ui-menu-line)" strokeLinejoin="round" />
