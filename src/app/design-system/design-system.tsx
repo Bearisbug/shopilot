@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { Donut, RampStrip, SeriesChart } from "@/components/ds/chart";
+import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart } from "@/components/ds/chart";
 import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
@@ -102,6 +102,40 @@ const WEEK_TICKETS = [
   { label: "新增", values: [12, 18, 9, 15, 21, 7, 5] },
   { label: "已解决", values: [8, 14, 12, 11, 19, 9, 6] },
 ];
+const DAYS = ["12/01", "12/02", "12/03", "12/04", "12/05", "12/06", "12/07"];
+const DAY_TOPICS = [
+  { label: "物流", values: [18, 20, 27, 32, 8, 26, 27] },
+  { label: "退货", values: [22, 13, 24, 5, 13, 19, 20] },
+  { label: "用法", values: [10, 19, 20, 14, 25, 28, 20] },
+  { label: "选购", values: [26, 31, 14, 18, 21, 19, 29] },
+  { label: "价格", values: [25, 11, 19, 16, 22, 32, 19] },
+  { label: "其他", values: [19, 23, 29, 33, 28, 13, 8] },
+];
+/** 37 天，数按固定公式排出来，每次打开都一样 */
+const LONG_DAYS = Array.from({ length: 37 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(5, 10).replace("-", "/"));
+const LONG_TOPICS = ["人工", "AI 起草", "AI 代发", "自动结束"].map((label, k) => ({ label, values: LONG_DAYS.map((_, i) => 6 + ((i * (7 + k * 4) + k * 13) % 23)) }));
+const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月"];
+const MONTH_SHOPS = [
+  { label: "Shopee", values: [86, 39, 38, 78, 17, 8] },
+  { label: "TikTok", values: [57, 27, 71, 14, 94, 81] },
+  { label: "Amazon", values: [82, 17, 16, 46, 43, 35] },
+];
+const RELATION_GROUPS = ["团队", "业务", "外部"];
+const RELATIONS = [
+  { label: "产品", group: 0, size: 36 },
+  { label: "工程", group: 0, size: 38 },
+  { label: "客户", group: 2, size: 41 },
+  { label: "销售", group: 1, size: 33 },
+  { label: "设计", group: 0, size: 33 },
+  { label: "市场", group: 1, size: 30 },
+  { label: "运营", group: 1, size: 32 },
+  { label: "客服", group: 0, size: 28 },
+  { label: "社区", group: 2, size: 30 },
+  { label: "伙伴", group: 2, size: 26 },
+  { label: "调研", group: 0, size: 27 },
+  { label: "财务", group: 1, size: 24 },
+];
+const RELATION_LINKS = [[0, 1], [0, 2], [0, 4], [0, 5], [0, 7], [7, 1], [7, 4], [4, 8], [1, 2], [1, 10], [2, 10], [3, 0], [3, 2], [3, 5], [3, 6], [3, 9], [3, 11], [11, 5], [5, 2], [5, 8], [6, 1], [9, 0], [8, 2]] as const;
 
 const FONTS: { name: string; use: React.ReactNode; lang?: string; sample: string }[] = [
   { name: "西文与数字 · Rubik", use: "全局默认，写在 .ds 上，组件不用管", sample: "Shopilot 0123456789 T-1185 In_Transit" },
@@ -875,23 +909,43 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </div>
       </Section>
 
-      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，配色和样式在这里统一：颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），提示框和下拉菜单同一套颜色。下面用的是工单色。">
-        <div data-module="tickets">
-        <Row title="环形图" use="看占比，最多 6 类，从多到少排。数字写在图例里，指到扇区出提示" spec={[]}>
-          <Sample className="w-full max-w-lg">
-            <Donut items={TICKETS_BY_TYPE} unit=" 张" label="示例：未结工单按类型的占比" className="w-full" />
-          </Sample>
-        </Row>
-        <Row title="柱状图" use="比多少。柱子最粗 24，圆角 5；两组以上才出图例" spec={[]}>
-          <Sample className="w-full max-w-2xl">
-            <SeriesChart type="bar" labels={WEEK} series={WEEK_TICKETS} unit=" 张" label="示例：一周新增与解决的工单" />
-          </Sample>
-        </Row>
-        <Row title="折线图" use="看走势。线粗 2，平时不画点，指到那天才出点和提示" spec={[]}>
-          <Sample className="w-full max-w-2xl">
-            <SeriesChart type="line" labels={WEEK} series={WEEK_TICKETS} unit=" 张" label="示例：一周新增与解决的工单走势" />
-          </Sample>
-        </Row>
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），提示框和下拉菜单同一套颜色。下面用的是看板色。">
+        <div data-module="dashboard">
+          <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，纵轴不写数，指到哪天看哪天的数" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <SeriesChart type="bar" labels={DAYS} series={DAY_TOPICS} unit=" 段" label="示例：一周会话按主题堆叠" />
+            </Sample>
+          </Row>
+          <Row title="堆叠柱状图 · 天数多" use="超过 14 根时，日期自动竖排，换成等宽字" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <SeriesChart type="bar" labels={LONG_DAYS} series={LONG_TOPICS} unit=" 段" label="示例：37 天会话按处理方式堆叠" />
+            </Sample>
+          </Row>
+          <Row title="环形图" use="看占比，最多 6 类，从多到少排，从 3 点钟方向顺时针转。内径是外径的四成，数字写在图例里，指到扇区出提示" spec={[]}>
+            <Sample className="w-full max-w-lg">
+              <Donut items={TICKETS_BY_TYPE} unit=" 张" label="示例：未结工单按类型的占比" className="w-full" />
+            </Sample>
+          </Row>
+          <Row title="折线图" use="看走势，或者比几组不能相加的数。线粗 2，平时不画点，指到那天才出点和提示" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <SeriesChart type="line" labels={WEEK} series={WEEK_TICKETS} unit=" 张" label="示例：一周新增与解决的工单走势" />
+            </Sample>
+          </Row>
+          <Row title="花瓣图" use="比周期里的高低，如 6 个月、7 天。每个数一片圆头花瓣，越长越大；圈线是虚线，最外一圈实线。最多 3 组" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <RadialChart type="petal" labels={MONTHS} series={MONTH_SHOPS} max={100} label="示例：三个平台六个月的得分" />
+            </Sample>
+          </Row>
+          <Row title="雷达图" use="比几个对象在各方面的强弱。只画线不填色，线粗 2.5，拐角不画点。3 到 8 个方面，最多 3 组" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <RadialChart type="radar" labels={MONTHS} series={MONTH_SHOPS} max={100} label="示例：三个平台六个月的得分对比" />
+            </Sample>
+          </Row>
+          <Row title="关系图" use="看谁和谁有关。圆越大越重要，颜色分组，名字在圆右边；连线是半透明弧线，跟起点同色。位置自动排，互不遮挡，指到一个圆只留跟它有关的线" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <GraphChart groups={RELATION_GROUPS} nodes={RELATIONS} links={RELATION_LINKS} label="示例：团队、业务和外部之间的关系" />
+            </Sample>
+          </Row>
         </div>
       </Section>
 

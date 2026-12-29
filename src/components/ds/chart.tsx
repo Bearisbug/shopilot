@@ -1,15 +1,19 @@
 "use client";
 
-import type { ChartData, ChartOptions } from "chart.js";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { BubbleController, Chart, RadarController, RadialLinearScale, type ChartData, type ChartOptions, type Plugin, type ScriptableScaleContext } from "chart.js";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BrandChart } from "@/components/charts/chart";
 import { chartRamp } from "@/lib/chart-ramp";
 import { isDark, subscribeTheme, useDark } from "@/lib/ds-theme";
+import { layoutGraph } from "@/lib/graph-layout";
 import { cn } from "@/lib/utils";
+import { PETAL } from "./chart-petal";
+
+Chart.register(RadarController, BubbleController, RadialLinearScale);
 
 /* 设计系统的图表：都用 Chart.js 画（components/charts/chart.tsx 负责注册和自适应），这里只管配色和样式。
    canvas 读不到 CSS 变量，所以从 .ds 上取值再传进去；取值改 theme.css，图跟着变 */
-type Look = { dark: boolean; text: string; muted: string; line: string; menu: string; onMenu: string; menuLine: string; font: string };
+type Look = { dark: boolean; text: string; muted: string; line: string; menu: string; onMenu: string; menuLine: string; font: string; mono: string };
 let look: Look | null = null;
 
 function read(): Look | null {
@@ -17,7 +21,7 @@ function read(): Look | null {
   if (!el) return null;
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(name).trim();
-  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), menu: v("--ui-menu"), onMenu: v("--ui-on-menu"), menuLine: v("--ui-menu-line"), font: cs.fontFamily };
+  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), menu: v("--ui-menu"), onMenu: v("--ui-on-menu"), menuLine: v("--ui-menu-line"), font: cs.fontFamily, mono: v("--aui-font-mono") };
 }
 const snapshot = () => (look && look.dark === isDark() ? look : (look = read()));
 /** 明暗切换、字体下载完都再画一遍：canvas 里的颜色和字不会自己换 */
@@ -66,11 +70,16 @@ const swatch = (color = "") => ({ backgroundColor: color, borderColor: "#fff", b
 
 type Series = { label: string; values: number[] };
 
-/** 柱状图、折线图：系列颜色由模块主色算出，从深到浅，横轴不画网格，纵轴只留细横线。两组以上才出图例 */
-export function SeriesChart({ type, labels, series, unit = "", label, height = 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; height?: number }) {
+/** 横轴的字超过这么多个就竖排，用等宽字 */
+const CROWDED = 14;
+
+/** 柱状图、折线图：系列颜色由模块主色算出，从深到浅，横轴不画网格，纵轴只留细横线。两组以上才出图例。
+ *  柱状图是堆叠柱：直角，柱宽占格子的 85%，段与段紧贴，第一组垫底；纵轴不写数，指到再看。不能相加的数用折线图 */
+export function SeriesChart({ type, labels, series, unit = "", label, height = type === "bar" ? 320 : 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(series.length);
   const { data, options } = useMemo(() => {
+    const bar = type === "bar";
     const color = (i: number) => colors[i];
     const data: ChartData<"bar" | "line"> = {
       labels,
@@ -80,17 +89,21 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = 2
         backgroundColor: color(i),
         hoverBackgroundColor: color(i),
         borderColor: color(i),
-        ...(type === "bar" ? { borderRadius: 5, maxBarThickness: 24 } : { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 16, tension: 0.3 }),
+        ...(bar ? { borderRadius: 0, maxBarThickness: Infinity, categoryPercentage: 1, barPercentage: 0.85 } : { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 16, tension: 0.3 }),
       })),
     };
     if (!c) return { data };
     const ticks = { color: c.muted, font: { family: c.font, size: 11 } };
+    const upright = bar && labels.length > CROWDED;
     const options: ChartOptions<"bar" | "line"> = {
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltip(c), ...(bar && { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } },
+      },
       scales: {
-        x: { grid: { display: false }, border: { color: c.line }, ticks },
-        y: { grid: { color: c.line }, border: { display: false }, ticks: { ...ticks, precision: 0, maxTicksLimit: 5 }, beginAtZero: true },
+        x: { stacked: bar, grid: { display: false }, border: { color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },
+        y: { stacked: bar, grid: { color: c.line, drawTicks: !bar }, border: { display: false }, ticks: { ...ticks, display: !bar, precision: 0, maxTicksLimit: bar ? 13 : 5 }, beginAtZero: true },
       },
     };
     return { data, options };
@@ -98,26 +111,186 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = 2
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-3">
-      {series.length > 1 && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-          {series.map((s, i) => (
-            <LegendItem key={s.label} color={colors[i]}>
-              {s.label}
-            </LegendItem>
-          ))}
-        </ul>
-      )}
+      {series.length > 1 && <Legend items={series.map((s) => s.label)} colors={colors} />}
       {c ? <BrandChart type={type} data={data} options={options} label={label} height={height} /> : <div style={{ height }} />}
     </div>
   );
 }
 
-function LegendItem({ color, children }: { color?: string; children: React.ReactNode }) {
+const MARK = { square: "size-4", round: "size-4 rounded-[5px]", dot: "size-4 rounded-full" } as const;
+
+/** 图例的色块跟图形走：直角的柱和环用方块，花瓣和关系图用圆角方块，雷达的线用圆点 */
+function LegendItem({ color, mark = "square", children }: { color?: string; mark?: keyof typeof MARK; children: React.ReactNode }) {
   return (
     <li className="flex items-center gap-1.5 text-[0.8125rem]/4 font-medium tabular-nums">
-      <span aria-hidden="true" className="size-4 shrink-0" style={{ background: color }} />
+      <span aria-hidden="true" className={cn("shrink-0", MARK[mark])} style={{ background: color }} />
       {children}
     </li>
+  );
+}
+
+function Legend({ items, colors, mark, className }: { items: readonly string[]; colors: string[]; mark?: keyof typeof MARK; className?: string }) {
+  return (
+    <ul className={cn("flex flex-wrap gap-x-4 gap-y-1", className)}>
+      {items.map((s, i) => (
+        <LegendItem key={s} color={colors[i]} mark={mark}>
+          {s}
+        </LegendItem>
+      ))}
+    </ul>
+  );
+}
+
+/** 圆形坐标的刻度数字：竖轴左边右对齐。花瓣图的数字压在圈线上，外圈在每格交界处伸出一小截；雷达图的数字写在线的上方 */
+const radialAxis = (c: Look, petal: boolean): Plugin<"radar" | "petal"> => ({
+  id: "radialAxis",
+  afterDatasetsDraw({ ctx, scales, data }) {
+    const r = scales.r as RadialLinearScale;
+    ctx.save();
+    if (petal) {
+      ctx.strokeStyle = `${c.muted}80`;
+      ctx.beginPath();
+      const count = data.labels?.length ?? 0;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+        const [x, y] = [Math.cos(a), Math.sin(a)];
+        const from = i ? r.drawingArea : 0;
+        ctx.moveTo(r.xCenter + x * from, r.yCenter + y * from);
+        ctx.lineTo(r.xCenter + x * (r.drawingArea + 8), r.yCenter + y * (r.drawingArea + 8));
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = c.muted;
+    ctx.font = `12px ${c.font}`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = petal ? "middle" : "bottom";
+    r.ticks.forEach((t) => ctx.fillText(String(t.label), r.xCenter - (petal ? 14 : 6), r.yCenter - r.getDistanceFromCenterForValue(t.value)));
+    ctx.restore();
+  },
+});
+
+/** 花瓣图和雷达图：分类绕一圈，从 12 点钟方向顺时针排，图例在下面居中。
+ *  petal 每个数一片圆头花瓣，圈线是虚线，最外一圈实线；radar 只画折线不填色，网格是多边形 */
+export function RadialChart({ type, labels, series, unit = "", label, max, height = 360 }: { type: "petal" | "radar"; labels: string[]; series: Series[]; unit?: string; label: string; /** 最外一圈的数，不写按数据取整 */ max?: number; height?: number }) {
+  const c = useLook();
+  const [colors, ref] = useRamp(series.length);
+  const petal = type === PETAL;
+  const { data, options, plugins } = useMemo(() => {
+    const data: ChartData<"radar" | "petal"> = {
+      labels,
+      datasets: series.map((s, i) => ({ label: s.label, data: s.values, backgroundColor: colors[i], hoverBackgroundColor: colors[i], borderColor: colors[i], ...(!petal && { fill: false, borderWidth: 2.5, borderJoinStyle: "round" as const, pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 16 }) })),
+    };
+    if (!c) return { data };
+    const outer = (t: ScriptableScaleContext) => t.index === t.scale.ticks.length - 1;
+    const options: ChartOptions<"radar" | "petal"> = {
+      interaction: petal ? { mode: "nearest", intersect: true } : { mode: "index", intersect: false, axis: "xy" },
+      plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { title: (t) => labels[t[0].dataIndex], labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
+      scales: {
+        r: {
+          beginAtZero: true,
+          max,
+          // 花瓣图一个分类占一格，字写在格子中间
+          startAngle: petal ? 180 / labels.length : 0,
+          angleLines: { display: !petal, color: c.line },
+          grid: petal ? { circular: true, color: (t) => (outer(t) ? `${c.muted}80` : c.line) } : { color: c.line },
+          // 圈线的虚线写在 border 里，Chart.js 的类型漏了这一项
+          ...(petal && { border: { dash: (t: ScriptableScaleContext) => (outer(t) ? [] : [6, 4]) } }),
+          ticks: { display: false, maxTicksLimit: 6 },
+          pointLabels: { color: c.text, font: { family: c.font, size: 13 }, padding: petal ? 14 : 10 },
+        },
+      },
+    };
+    return { data, options, plugins: [radialAxis(c, petal)] };
+  }, [c, colors, labels, series, petal, unit, max]);
+
+  return (
+    <div ref={ref} className="flex w-full min-w-0 flex-col gap-5">
+      {c ? <BrandChart type={type as "radar"} data={data as ChartData<"radar">} options={options as ChartOptions<"radar">} plugins={plugins as Plugin<"radar">[]} label={label} height={height} /> : <div style={{ height }} />}
+      <Legend items={series.map((s) => s.label)} colors={colors} mark={petal ? "round" : "dot"} className="justify-center" />
+    </div>
+  );
+}
+
+type GraphItem = { label: string; /** 属于第几组，从 0 数 */ group: number; /** 圆的半径，24 到 42；窄屏一起缩小 */ size: number };
+
+/** 关系图：圆越大越重要，颜色分组，名字写在圆右边；连线是半透明的弧线，跟起点同色。位置自动排，圆和名字互不遮挡；指到一个圆，只留跟它有关的线 */
+export function GraphChart({ groups, nodes, links, label, height = 400 }: { groups: readonly string[]; nodes: readonly GraphItem[]; links: readonly (readonly [number, number])[]; label: string; height?: number }) {
+  const c = useLook();
+  const [colors, ref] = useRamp(groups.length);
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!box) return;
+    const watch = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [box]);
+
+  const chart = useMemo(() => {
+    if (!c || !width) return null;
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) return null;
+    const font = `13px ${c.font}`;
+    pen.font = font;
+    const scale = Math.min(1, width / 560);
+    const sized = nodes.map((n) => ({ r: n.size * scale, label: pen.measureText(n.label).width + 10 }));
+    const at = layoutGraph(sized, links, width, height);
+    const paint = nodes.map((n) => colors[n.group]);
+    const data: ChartData<"bubble"> = { datasets: [{ data: at.map((p, i) => ({ ...p, r: sized[i].r })), backgroundColor: paint, hoverBackgroundColor: paint, borderWidth: 0, hoverBorderWidth: 0, hoverRadius: 0 }] };
+    const options: ChartOptions<"bubble"> = {
+      // 坐标直接用像素
+      scales: { x: { display: false, min: 0, max: width }, y: { display: false, min: 0, max: height, reverse: true } },
+      clip: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltip(c), callbacks: { labelColor: (t) => swatch(paint[t.dataIndex]), label: (t) => `${nodes[t.dataIndex].label} · ${groups[nodes[t.dataIndex].group]} · 关联 ${links.filter((l) => l.includes(t.dataIndex)).length} 个` } },
+      },
+    };
+    const edges: Plugin<"bubble"> = {
+      id: "edges",
+      beforeDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const on = chart.getActiveElements()[0]?.index;
+        ctx.save();
+        ctx.lineWidth = 2;
+        links.forEach(([a, b]) => {
+          const [p, q] = [at[a], at[b]];
+          ctx.globalAlpha = on === undefined ? 0.55 : on === a || on === b ? 0.9 : 0.12;
+          ctx.strokeStyle = paint[a];
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.quadraticCurveTo((p.x + q.x) / 2 + (q.y - p.y) * 0.2, (p.y + q.y) / 2 - (q.x - p.x) * 0.2, q.x, q.y);
+          ctx.stroke();
+        });
+        // 圆的四周擦掉 2px，线不贴着圆
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "destination-out";
+        at.forEach((p, i) => {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, sized[i].r + 2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      },
+      afterDatasetsDraw({ ctx }) {
+        ctx.save();
+        ctx.fillStyle = c.text;
+        ctx.font = font;
+        ctx.textBaseline = "middle";
+        at.forEach((p, i) => ctx.fillText(nodes[i].label, p.x + sized[i].r + 8, p.y));
+        ctx.restore();
+      },
+    };
+    return { data, options, plugins: [edges] };
+  }, [c, colors, groups, height, links, nodes, width]);
+
+  return (
+    <div ref={ref} className="flex w-full min-w-0 flex-col gap-5">
+      <div ref={setBox} style={{ height }}>
+        {chart && <BrandChart type="bubble" {...chart} label={label} height={height} />}
+      </div>
+      <Legend items={groups} colors={colors} mark="round" className="justify-center" />
+    </div>
   );
 }
 
