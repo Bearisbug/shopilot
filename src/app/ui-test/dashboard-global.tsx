@@ -12,6 +12,8 @@ import type { Platform } from "./mock";
 export const GLOBAL_NOTE = "12 月 7 日 星期一 · 管理员 · 全部 11 家店 · 15:07 更新";
 
 const num = (n: number) => n.toLocaleString("en-US");
+/** 名字长，窄屏放不下时折行 */
+const Wrap = ({ children }: { children: string }) => <span className="block py-2 pr-4 whitespace-normal">{children}</span>;
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
 /** 一组数据格，两列，中间和各行之间 1px 线；左边第一列和标题对齐 */
@@ -67,7 +69,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
               考核目标线
             </ActionButton>
           }
-          columns={[{ name: "组长", width: "26%" }, { name: "平台", width: "20%" }, { name: "目标线", width: "16%" }, { name: "本月实际", width: "16%" }, { name: "样本" }, { name: "结果", end: true }]}
+          columns={[{ name: "组长", width: "28%" }, { name: "平台", width: "18%" }, { name: "目标线", width: "16%" }, { name: "本月实际", width: "16%" }, { name: "样本" }, { name: "结果", end: true }]}
           rows={LEADS.map((l) => [l.name, l.platform, muted("未设目标"), l.actual, l.sample, muted("未设目标")])}
           notes={["负责店铺里已结束的 AI 接待会话中，全程没有人工参与就结束的占比，两个平台分开算，样本满 10 才判定。目标线由管理员设。"]}
         />
@@ -76,7 +78,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
           note="今天 0 点到现在，全部 11 家店"
           aside="更新于：12-07 15:07"
           notice={<Notice>{SYNC_NOTE}</Notice>}
-          columns={[{ name: "店铺", width: "26%" }, { name: "会话段" }, { name: "等待回复" }, { name: "AI 独立解决" }, { name: "转人工" }, { name: "人工首响平均", width: "12%" }, { name: "12 小时回复率", width: "12%" }, { name: "平台回复率", end: true }]}
+          columns={[{ name: "店铺", width: "28%" }, { name: "会话段" }, { name: "等待回复" }, { name: "AI 独立解决" }, { name: "转人工" }, { name: "人工首响平均", width: "12%" }, { name: "12 小时回复率", width: "12%" }, { name: "平台回复率", end: true }]}
           rows={SHOPS.map((s) => [
             <div key="shop" className="flex items-center gap-2 pr-4">
               <BrandIcon mark={brands[s.platform]} duotone className="size-8" />
@@ -128,7 +130,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
         <section aria-label="买家之声这周的变化">
           <BlockTitle
             title="买家之声这周的变化"
-            note="11-30 至 12-06 这周，每周一判定上一周"
+            note="11-30 至 12-06 这周，每周一判定上一周 · 待认领 2 件 · 未关闭 2 件"
             action={
               <ActionButton round size="s">
                 去买家之声
@@ -140,9 +142,9 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
             <DataTable
               label="最该处理的事"
               edge={VOC_EDGE}
-              columns={[{ name: "最该处理的事", width: "54%" }, { name: "交给", width: "14%" }, { name: "待认领 2 · 未关闭 2" }, { name: "去跟进", end: true, width: "12%", head: <TextLink size="s">去跟进</TextLink> }]}
+              columns={[{ name: "最该处理的事", width: "46%" }, { name: "交给", width: "14%" }, { name: "状态" }, { name: "去跟进", end: true, width: "22%", head: <TextLink size="s">去跟进</TextLink> }]}
               rows={VOC_ITEMS.map((v) => [
-                v.title,
+                <Wrap key="title">{v.title}</Wrap>,
                 v.team,
                 <Tag key="state" size="s">
                   {v.state}
@@ -154,7 +156,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
             />
           </div>
           <div className="border-t">
-            <DataTable label="问题结构变化最大的两类" edge={VOC_EDGE} columns={[{ name: "问题结构变化最大的两类", width: "54%" }, { name: "前 4 周平均" }, { name: "这周", end: true }]} rows={VOC_MOVES} />
+            <DataTable label="问题结构变化最大的两类" edge={VOC_EDGE} columns={[{ name: "问题结构变化最大的两类", width: "46%" }, { name: "前 4 周平均" }, { name: "这周", end: true }]} rows={VOC_MOVES.map(([title, before, now]) => [<Wrap key="title">{title}</Wrap>, before, now])} />
           </div>
           <StatCell label="「其他」占比" value="17%" note="前 4 周平均 22%" className="border-t max-lg:pl-8" />
         </section>
@@ -182,7 +184,7 @@ function ShopPerformance() {
               <LineTabsTrigger value="tiktok">TikTok Shop</LineTabsTrigger>
             </TabsList>
           }
-          columns={[{ name: "店铺", width: "26%" }, ...columns.map((name, i) => ({ name, end: i === columns.length - 1 }))]}
+          columns={[{ name: "店铺", width: "28%" }, ...columns.map((name, i) => ({ name, end: i === columns.length - 1 }))]}
           rows={shopee ? SHOPEE_KPIS.map(([shop, ...cells]) => [shop, ...cells.map(([value, goal], i) => <CellPair key={i} value={value} note={goal && `目标 ${goal}`} />)]) : TIKTOK_KPIS}
           notes={
             shopee

@@ -109,12 +109,12 @@ export function CellPair({ value, note }: { value: React.ReactNode; note?: strin
   );
 }
 
-/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500（超过 6 列时是 960）横着滚 */
+/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500（超过 6 列时是 1040）横着滚 */
 export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6", card }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; card?: boolean }) {
   const line = card ? "border-border/40" : "border-border";
   const cell = (c: Column) => cn("t-body truncate px-0 font-medium", edge, c.end && "text-right");
   return (
-    <Table scrollLabel={label} aria-label={label} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-240" : "min-w-125"))}>
+    <Table scrollLabel={label} aria-label={label} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-260" : "min-w-125"))}>
       <TableHeader className={card ? "[&_tr]:border-border/40" : "[&_tr]:border-border"}>
         <TableRow className="hover:bg-transparent">
           {columns.map((c) => (
