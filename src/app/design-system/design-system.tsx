@@ -12,6 +12,7 @@ import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Media } from "@/components/ds/media";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
+import { Slider } from "@/components/ds/slider";
 import { TipPanel } from "@/components/ds/tip";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
@@ -282,6 +283,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
   const [images, setImages] = useState(UPLOADS);
   const [viewing, setViewing] = useState<number | null>(null);
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
+  const [bright, setBright] = useState(54);
   const [pinned, setPinned] = useState(true);
   const [type, setType] = useState("all");
   const [ticket, setTicket] = useState(false);
@@ -575,6 +577,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
                 </TabsContent>
               ))}
             </Tabs>
+          </Sample>
+        </Row>
+        <Row title="滑杆" use="调一个连续的数。槽高 10，走过的一段是主色；滑块平时是 40×20 的白色胶囊，按住时放大到 1.8 倍，化成玻璃，折射下面的槽，松手变回来；玻璃用「全局配置」里的那一套。数字一位一位滚过去。键盘方向键也能调，这时不出玻璃" spec={[]}>
+          <Sample className="w-full max-w-md">
+            <Slider label="亮度" value={bright} min={0} max={100} onValueChange={setBright} />
           </Sample>
         </Row>
       </Section>
