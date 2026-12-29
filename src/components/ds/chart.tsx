@@ -3,7 +3,7 @@
 import { BubbleController, Chart, RadarController, RadialLinearScale, type ChartData, type ChartOptions, type Plugin, type ScriptableScaleContext } from "chart.js";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BrandChart } from "@/components/charts/chart";
-import { chartRamp } from "@/lib/chart-ramp";
+import { chartPick, chartRamp } from "@/lib/chart-ramp";
 import { isDark, subscribeTheme, useDark } from "@/lib/ds-theme";
 import { layoutGraph } from "@/lib/graph-layout";
 import { cn } from "@/lib/utils";
@@ -41,12 +41,17 @@ function subscribe(notify: () => void) {
 }
 const useLook = () => useSyncExternalStore(subscribe, snapshot, () => null);
 
-/** 图表颜色：按所在模块的主色算出 count 个深浅，浅色页从深到浅，暗色页从亮到暗。ref 挂在图表外框上，用来取那里的 --primary */
+/** 图表颜色：所在模块指定了 --ui-chart 就从里面取；没有就按主色算出 count 个深浅，浅色页从深到浅，暗色页从亮到暗。ref 挂在图表外框上，用来取那里的变量 */
 function useRamp(count: number) {
   const dark = useDark();
   const [el, setEl] = useState<HTMLElement | null>(null);
-  // 主色有明暗两个值，切换后重新取
-  const colors = useMemo(() => (el ? chartRamp(getComputedStyle(el).getPropertyValue("--primary").trim(), count, dark) : []), [el, count, dark]);
+  // 变量有明暗两个值，切换后重新取
+  const colors = useMemo(() => {
+    if (!el) return [];
+    const css = getComputedStyle(el);
+    const chart = css.getPropertyValue("--ui-chart").trim();
+    return chart ? chartPick(chart.split(/\s+/), count) : chartRamp(css.getPropertyValue("--primary").trim(), count, dark);
+  }, [el, count, dark]);
   return [colors, setEl] as const;
 }
 
@@ -80,7 +85,7 @@ const rules = (color: string): Plugin<"bar" | "line"> => ({
   },
 });
 
-/** 柱状图、折线图：系列颜色由模块主色算出，从深到浅，横轴不画网格，纵轴只留细横线；柱状图的横线顶到两边，柱子左右各收进 12。两组以上才出图例。
+/** 柱状图、折线图：系列颜色跟所在模块走，横轴不画网格，纵轴只留细横线；柱状图的横线顶到两边，柱子左右各收进 12。两组以上才出图例。
  *  柱状图是堆叠柱：直角，柱宽占格子的 85%，段与段紧贴，第一组垫底；纵轴不写数，指到再看。不能相加的数用折线图 */
 export function SeriesChart({ type, labels, series, unit = "", label, legend = true, height = type === "bar" ? 320 : 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; /** 旁边已经写清各段是什么时关掉，提示框里仍有名字 */ legend?: boolean; height?: number }) {
   const c = useLook();
@@ -310,7 +315,7 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
   );
 }
 
-/** 一条梯度色带，设计系统用来展示算出来的颜色 */
+/** 一条色带，设计系统用来展示几类时用哪几个颜色 */
 export function RampStrip({ count }: { count: number }) {
   const [colors, ref] = useRamp(count);
   return (
@@ -325,7 +330,7 @@ export function RampStrip({ count }: { count: number }) {
   );
 }
 
-/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色由模块主色算出，从深到浅；图例写全数字，指到扇区出提示。图例默认在左边一列；legend="top" 时在图上方横排，窄卡片里用 */
+/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色跟所在模块走；图例写全数字，指到扇区出提示。图例默认在左边一列；legend="top" 时在图上方横排，窄卡片里用 */
 export function Donut({ items, unit = "", label, legend = "left", className }: { legend?: "left" | "top"; items: readonly { label: string; count: number }[]; unit?: string; label: string; className?: string }) {
   const c = useLook();
   const [colors, ref] = useRamp(items.length);

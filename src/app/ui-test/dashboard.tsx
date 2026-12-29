@@ -113,7 +113,7 @@ export function DashboardPage({ onSearch }: { onSearch: (q: string) => void }) {
 function Status({ ok }: { ok: boolean }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <span aria-hidden="true" className={ok ? "size-1.5 rounded-full bg-(--ui-success)" : "size-1.5 rounded-full bg-(--ui-overdue)"} />
+      <span aria-hidden="true" className={ok ? "size-1.5 rounded-full bg-(--ui-ok)" : "size-1.5 rounded-full bg-(--ui-overdue)"} />
       {ok ? "达标" : "未达标"}
     </span>
   );

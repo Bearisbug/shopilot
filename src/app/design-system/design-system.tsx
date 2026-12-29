@@ -54,6 +54,7 @@ const COLORS = [
   ["--destructive", "危险", "取消订单这类不可逆操作"],
   ["--ui-danger-text", "危险文字", "发送失败；浅色同危险色，暗色提亮"],
   ["--ui-success", "金额", "订单合计"],
+  ["--ui-ok", "达标", "达标的状态点"],
   ["--ui-notice", "提示底", "等待提醒、打码说明"],
   ["--ui-notice-border", "提示描边", "提示条的 1px 描边"],
   ["--muted", "输入底", "回复输入框"],
@@ -77,7 +78,7 @@ const COLORS = [
 ] as const;
 
 /** 模块色：组件只写 --primary，外层的 data-module 决定它是哪个模块的颜色 */
-const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; colors: (readonly [string, string, string])[] }[] = [
+const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets" | "dashboard">; name: string; colors: (readonly [string, string, string])[] }[] = [
   {
     id: "wb",
     name: "工作台",
@@ -94,6 +95,21 @@ const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets">; name: string; 
       ["--ui-tickets", "主色 · 褐", "新增、导出、处理中、焦点环、底栏「工单」"],
       ["--ui-tickets-line", "主色描边", "主色块外面的 1px 描边"],
       ["--ui-tickets-text", "主色文字", "字链、描边按钮、焦点环；浅色同主色，暗色提亮"],
+    ],
+  },
+  {
+    id: "dashboard",
+    name: "看板",
+    colors: [
+      ["--ui-dashboard", "主色 · 绿", "主按钮、焦点环、底栏「看板」"],
+      ["--ui-dashboard-line", "主色描边", "主色块外面的 1px 描边"],
+      ["--ui-dashboard-text", "主色文字", "字链、描边按钮、焦点环；浅色同主色，暗色提亮"],
+      ["--ui-dashboard-1", "图表 1 · 黑", "第 1 类，柱子最底下一段；暗色换成近白"],
+      ["--ui-dashboard-2", "图表 2 · 绿", "第 2 类"],
+      ["--ui-dashboard-3", "图表 3 · 墨绿", "第 3 类"],
+      ["--ui-dashboard-4", "图表 4 · 主绿", "第 4 类；浅色同主色"],
+      ["--ui-dashboard-5", "图表 5 · 浅绿", "第 5 类"],
+      ["--ui-dashboard-6", "图表 6 · 亮绿", "第 6 类"],
     ],
   },
 ];
@@ -271,7 +287,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <ConfigPanel />
       </Section>
 
-      <Section id="color" title="颜色" intro="分两层：通用色全站一样，模块色每个模块一组。组件里只写变量名，不写色值；看板以后也按这个办法加自己的一组。每个变量有浅色、暗色两个值，切换外观看另一套。">
+      <Section id="color" title="颜色" intro="分两层：通用色全站一样，模块色每个模块一组。组件里只写变量名，不写色值。每个变量有浅色、暗色两个值，切换外观看另一套。">
         <div className="mb-6">
           <Appearance name="appearance-color" />
         </div>
@@ -296,10 +312,10 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <Swatches items={m.colors} />
               <h3 className="mt-8 mb-4 text-base font-medium">用在组件上</h3>
               <ModuleSample id={m.id} />
-              <h3 className="mt-8 mb-2 text-base font-medium">图表梯度</h3>
-              <p className="mb-5 max-w-prose text-muted-foreground">由主色算出来，不写死：色相不变，明度以主色为中心等距铺开，浅的几级顺带变柔和，有几类就算几级，从深到浅对应从多到少；暗色下反过来，从亮到暗，多的始终最醒目。改了主色，图表跟着变。</p>
+              <h3 className="mt-8 mb-2 text-base font-medium">{m.id === "dashboard" ? "图表配色" : "图表梯度"}</h3>
+              <p className="mb-5 max-w-prose text-muted-foreground">{m.id === "dashboard" ? "黑加五个绿，是指定的一组，不由主色算。4 类起按图表 1 到 6 的顺序取，相邻两个深浅差得开，柱子叠起来、扇区挨着都分得清；3 类以内单独挑。最多 6 类，再多就合成「其余」。" : "由主色算出来，不写死：色相不变，明度以主色为中心等距铺开，浅的几级顺带变柔和，有几类就算几级，从深到浅对应从多到少；暗色下反过来，从亮到暗，多的始终最醒目。改了主色，图表跟着变。"}</p>
               <div className="grid max-w-2xl gap-5">
-                {[2, 3, 5, 6].map((n) => (
+                {(m.id === "dashboard" ? [2, 3, 4, 6] : [2, 3, 5, 6]).map((n) => (
                   <RampStrip key={n} count={n} />
                 ))}
               </div>
@@ -950,7 +966,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </div>
       </Section>
 
-      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色由所在模块的主色算出，从深到浅（见「颜色」里各模块的图表梯度），悬停提示和下拉菜单同一套样式。下面用的是看板色。">
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色跟所在模块走（见「颜色」里各模块的图表配色），悬停提示和下拉菜单同一套样式。下面用的是看板色。">
         <div data-module="dashboard">
           <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，横线顶到两边，柱子左右各收进 12；纵轴不写数，指到哪天看哪天的数" spec={[]}>
             <Sample className="w-full max-w-4xl">
@@ -1057,6 +1073,11 @@ function ModuleSample({ id }: { id: ModuleName }) {
         <>
           <ActionButton icon="room_service">认领</ActionButton>
           <TextLink className="mx-0">全部工单</TextLink>
+        </>
+      ) : id === "dashboard" ? (
+        <>
+          <ActionButton icon="download">导出</ActionButton>
+          <TextLink className="mx-0">查看口径</TextLink>
         </>
       ) : (
         <>

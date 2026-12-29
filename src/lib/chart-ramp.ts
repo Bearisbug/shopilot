@@ -43,3 +43,9 @@ export function chartRamp(base: string, count: number, dark = false): string[] {
   });
   return dark ? ramp.reverse() : ramp;
 }
+
+/** 模块自己指定了图表色时，从那一组里取 count 个；超出就从头循环。1 到 3 类单独挑，免得黑和深绿这种相近的颜色画成两条线 */
+export function chartPick(palette: readonly string[], count: number): string[] {
+  const few = [[], [3], [0, 1], [0, 3, 5]][count];
+  return Array.from({ length: count }, (_, i) => palette[(few?.[i] ?? i) % palette.length]);
+}

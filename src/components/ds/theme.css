@@ -45,6 +45,7 @@
   --ui-notice: #fef3c6; /* amber-100：等待提醒、打码说明 */
   --ui-notice-border: #e5dbb2;
   --ui-success: #00a63e; /* green-600：金额 */
+  --ui-ok: #00c950; /* green-500：达标的状态点 */
   --ui-solid: var(--foreground); /* 黑色实底：小胶囊、时间牌、走过的进度节点、选中的筛选；暗色下是亮底黑字 */
   --ui-solid-line: var(--ui-solid); /* 黑描边和连线：描边圆按钮、筛选胶囊、日期胶囊、没到的节点；暗色下压暗，不抢内容 */
   --ui-dock: #000000; /* 底栏，亮色暗色都是纯黑，暗色里不另设 */
@@ -57,16 +58,23 @@
   --ui-track: #d1d5dc; /* gray-300：时限条的底槽 */
   --ui-media: #f0f1f3; /* 图片和视频封面的底，没加载出来时露出来 */
 
-  /* 模块色板：每个模块一组，主色加 1px 描边；图表颜色由主色算出（lib/chart-ramp.ts）。新模块在这里加一组，再到下面加一条 data-module */
+  /* 模块色板：每个模块一组，主色加 1px 描边；图表颜色默认由主色算出（lib/chart-ramp.ts），看板另有一组指定的。新模块在这里加一组，再到下面加一条 data-module */
   --ui-wb: #155dfc; /* 工作台，blue-600 */
   --ui-wb-line: #2b7fff;
   --ui-wb-text: var(--ui-wb); /* 主色写成文字、细线时用，暗色下提亮 */
   --ui-tickets: #bb4d00; /* 工单，amber-700 */
   --ui-tickets-line: #c97133;
   --ui-tickets-text: var(--ui-tickets);
-  --ui-dashboard: #007a55; /* 看板，emerald-700 */
-  --ui-dashboard-line: #339577;
+  --ui-dashboard: #008236; /* 看板，green-700 */
+  --ui-dashboard-line: #339b5e;
   --ui-dashboard-text: var(--ui-dashboard);
+  /* 看板图表色，黑加绿：按系列顺序用，相邻两个深浅差得开；几类用哪几个见 lib/chart-ramp.ts 的 chartPick */
+  --ui-dashboard-1: #000000;
+  --ui-dashboard-2: #00a63e; /* green-600 */
+  --ui-dashboard-3: #0d542b; /* green-900 */
+  --ui-dashboard-4: #008236; /* green-700 */
+  --ui-dashboard-5: #7bf1a8; /* green-300 */
+  --ui-dashboard-6: #00c950; /* green-500 */
   /* 菜单和图表提示框：和页面明暗相反，浅色页是黑底白字，暗色页是白底黑字。边线两层，外圈和底同色，里面一圈 --ui-menu-line */
   --ui-menu: #000000;
   --ui-on-menu: #ffffff;
@@ -137,7 +145,14 @@
   --primary-foreground: #eef1f6;
   --ui-wb-text: #5ea2ff;
   --ui-tickets-text: #ff8f45;
-  --ui-dashboard-text: #00c98d;
+  --ui-dashboard-text: #00c950;
+  /* 深底上黑换成近白，绿整体提亮 */
+  --ui-dashboard-1: #e6e8ec;
+  --ui-dashboard-2: #05df72; /* green-400 */
+  --ui-dashboard-3: #016630; /* green-800 */
+  --ui-dashboard-4: #00a63e; /* green-600 */
+  --ui-dashboard-5: #7bf1a8; /* green-300 */
+  --ui-dashboard-6: #008236; /* green-700 */
   --ui-menu: #ffffff;
   --ui-on-menu: #000000;
   --ui-on-menu-muted: #5f6166;
@@ -153,25 +168,28 @@
   --ui-shadow-lg: 0 8px 24px rgb(0 0 0 / 0.4), 0 32px 96px rgb(0 0 0 / 0.65);
 }
 
-/* 组件只认 --primary。外层写 data-module 就换成那个模块的颜色，不写是工作台 */
+/* 组件只认 --primary。外层写 data-module 就换成那个模块的颜色，不写是工作台。--ui-chart 是指定的图表色，没有就由主色算 */
 .ds,
 .ds-layer,
 :is(.ds, .ds-layer) [data-module="wb"] {
   --primary: var(--ui-wb);
   --ui-primary-line: var(--ui-wb-line);
   --ui-primary-text: var(--ui-wb-text);
+  --ui-chart: initial;
 }
 :is(.ds, .ds-layer)[data-module="tickets"],
 :is(.ds, .ds-layer) [data-module="tickets"] {
   --primary: var(--ui-tickets);
   --ui-primary-line: var(--ui-tickets-line);
   --ui-primary-text: var(--ui-tickets-text);
+  --ui-chart: initial;
 }
 :is(.ds, .ds-layer)[data-module="dashboard"],
 :is(.ds, .ds-layer) [data-module="dashboard"] {
   --primary: var(--ui-dashboard);
   --ui-primary-line: var(--ui-dashboard-line);
   --ui-primary-text: var(--ui-dashboard-text);
+  --ui-chart: var(--ui-dashboard-1) var(--ui-dashboard-2) var(--ui-dashboard-3) var(--ui-dashboard-4) var(--ui-dashboard-5) var(--ui-dashboard-6);
 }
 .ds,
 .ds-layer,
