@@ -3,6 +3,8 @@ export type Spring = { x: number; v: number };
 
 /** 走 dt 秒；已经停稳返回 true */
 export function stepSpring(s: Spring, target: number, { omega, zeta }: { omega: number; zeta: number }, dt: number) {
+  // 动画帧的时间戳可能早于启动时刻，差值为负会让弹簧倒着走、闪一下
+  dt = Math.max(dt, 0);
   const d = s.x - target;
   const w = omega * Math.sqrt(1 - zeta * zeta);
   const b = (s.v + zeta * omega * d) / w;

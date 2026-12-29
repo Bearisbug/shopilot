@@ -16,8 +16,9 @@ const GROW = 1.8;
 const GLASS: Omit<GlassOptions, "growWidth" | "growHeight"> = { bevel: 0.8, refract: 0.27, magnify: 0.36, dispersion: 0.032, frost: 0.01, rim: 0.15, shadow: 0.06 };
 /** 滑杆自己的弹簧：化成玻璃、变回白色，以及在断点之间跳 */
 const SPRING = { omega: 13.5, zeta: 0.6 };
-/** 无级时滑块追手的快慢：跟得紧，点远处时看得见滑过去 */
+/** 无级时滑块的快慢：点远处时看得见滑过去，拖起来紧贴着手 */
 const CHASE = { omega: 38, zeta: 0.9 };
+const DRAG = { omega: 90, zeta: 0.9 };
 /** 画布比滑杆四周各大一圈，放得下玻璃和它的投影 */
 const PAD = 32;
 
@@ -29,6 +30,7 @@ function createDrive(host: HTMLElement, canvas: HTMLCanvasElement, start: number
   const ctx = canvas.getContext("2d");
   let goal = start;
   let held = false;
+  let dragging = false;
   let frame = 0;
   let last = 0;
   let behind = "";
@@ -57,7 +59,7 @@ function createDrive(host: HTMLElement, canvas: HTMLCanvasElement, start: number
   const tick = (now: number) => {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    const settled = [stepSpring(at, goal, follow, dt), stepSpring(clear, held ? 1 : 0, SPRING, dt)].every(Boolean);
+    const settled = [stepSpring(at, goal, dragging ? DRAG : follow, dt), stepSpring(clear, held ? 1 : 0, SPRING, dt)].every(Boolean);
     place();
     if (held || clear.x !== 0) {
       draw();
@@ -78,12 +80,15 @@ function createDrive(host: HTMLElement, canvas: HTMLCanvasElement, start: number
     frame = requestAnimationFrame(tick);
   };
   return {
-    to(next: number) {
-      if (next === goal) return;
+    /** 去某个位置；drag 是手正拖着，位置直接来自指针，这期间值的变化不改位置 */
+    to(next: number, drag = false) {
+      if (next === goal || (dragging && !drag)) return;
+      dragging = drag;
       goal = next;
       wake();
     },
     hold(on: boolean) {
+      dragging = false;
       if (on === held || (on && !canDrawGlass())) return;
       held = on;
       if (on) {
@@ -117,7 +122,16 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
     return d.stop;
   }, [start, stops]);
   useEffect(() => drive.current?.to(p), [p]);
-  const release = () => drive.current?.hold(false);
+  const release = () => {
+    drive.current?.hold(false);
+    drive.current?.to(p);
+  };
+  // 值按 step 取整，滑块不取整：不然 0 到 100 每档跳 4px，慢慢拖就一顿一顿。松手再停到值的位置
+  const drag = (e: React.PointerEvent<HTMLInputElement>) => {
+    if (stops || !e.buttons) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    drive.current?.to(Math.min(Math.max((e.clientX - box.left - THUMB.width / 2) / (box.width - THUMB.width), 0), 1), true);
+  };
 
   return (
     <div className={cn("w-full", className)}>
@@ -147,6 +161,7 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
           value={value}
           onChange={(e) => onValueChange(e.target.valueAsNumber)}
           onPointerDown={() => drive.current?.hold(true)}
+          onPointerMove={drag}
           onPointerUp={release}
           onPointerCancel={release}
           onLostPointerCapture={release}
