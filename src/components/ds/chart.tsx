@@ -373,17 +373,17 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
   );
 }
 
-/** 量出外框此刻的宽度，自己排位置的图用 */
-function useWidth() {
+/** 量出外框此刻的宽高，自己排位置的图用 */
+function useSize() {
   const [box, setBox] = useState<HTMLElement | null>(null);
-  const [width, setWidth] = useState(0);
+  const [[width, height], setSize] = useState([0, 0]);
   useEffect(() => {
     if (!box) return;
-    const watch = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    const watch = new ResizeObserver(([e]) => setSize([Math.round(e.contentRect.width), Math.round(e.contentRect.height)]));
     watch.observe(box);
     return () => watch.disconnect();
   }, [box]);
-  return [width, setBox] as const;
+  return [width, height, setBox] as const;
 }
 
 /** 太长的字截到放得下，末尾加省略号；一个字都放不下时不写 */
@@ -396,33 +396,36 @@ function fit(pen: CanvasRenderingContext2D, text: string, width: number) {
 /** 组名占的高、组与组的间隙、块与块的间隙 */
 const TREE = { head: 26, group: 8, tile: 2 };
 
-/** 矩形树图：看两层构成。先按大类切成几片，片里再按小类切块，面积就是数的大小，都从大到小排；大类的名字在片的左上方，小类的名字在块中间，放不下就省略。
- *  一个大类一个颜色，片里越小的块越浅；颜色跟所在模块走，要换就传 colors，按 groups 的顺序写 */
-export function TreemapChart({ groups, colors: own, unit = "", label, height = 400 }: { groups: readonly { label: string; items: readonly { label: string; count: number }[] }[]; colors?: readonly string[]; unit?: string; label: string; height?: number }) {
+/** 矩形树图：看构成，一层或两层。只有一层时不写组名，一块一个颜色，块里名字下面多一行数和占比。两层时先按大类切成几片，片里再按小类切块，面积就是数的大小，都从大到小排；大类的名字在片的左上方，小类的名字在块中间，放不下就省略。
+ *  一个大类一个颜色，片里越小的块越浅；颜色跟所在模块走，要换就传 colors，按 groups 的顺序写，一层时按块的顺序写。height 写 "fill" 就填满外框剩下的高 */
+export function TreemapChart({ groups, colors: own, unit = "", label, height: tall = 400 }: { groups: readonly { /** 只有一层时不写 */ label?: string; items: readonly { label: string; count: number }[] }[]; colors?: readonly string[]; unit?: string; label: string; height?: number | "fill" }) {
   const c = useLook();
-  const [ramp, ref] = useRamp(groups.length);
+  const flat = groups.length === 1 && !groups[0].label;
+  const [ramp, ref] = useRamp(flat ? groups[0].items.length : groups.length);
   const [external, tip] = useChartTip();
-  const [width, setBox] = useWidth();
+  const [width, height, setBox] = useSize();
   const colors = own ?? ramp;
 
   const chart = useMemo(() => {
-    if (!c || !width || !colors.length) return null;
+    if (!c || !width || !height || !colors.length) return null;
     const pen = document.createElement("canvas").getContext("2d");
     if (!pen) return null;
     const sum = (list: readonly { count: number }[]) => list.reduce((n, d) => n + d.count, 0);
     const total = sum(groups.flatMap((g) => g.items));
     const sorted = groups.map((g, i) => ({ ...g, color: colors[i], total: sum(g.items), items: g.items.toSorted((a, b) => b.count - a.count) })).toSorted((a, b) => b.total - a.total);
     // 外框多算一条间隙，最右、最下的一片才能贴到边
+    const head = flat ? 0 : TREE.head;
     const areas = squarify(sorted.map((g) => g.total), { x: 0, y: 0, w: width + TREE.group, h: height + TREE.group });
     const tiles = sorted.flatMap((g, k) => {
       const a = areas[k];
-      const inner = { x: a.x, y: a.y + TREE.head, w: a.w - TREE.group + TREE.tile, h: Math.max(0, a.h - TREE.head - TREE.group + TREE.tile) };
+      const inner = { x: a.x, y: a.y + head, w: a.w - TREE.group + TREE.tile, h: Math.max(0, a.h - head - TREE.group + TREE.tile) };
       return squarify(g.items.map((d) => d.count), inner).map((b, i) => {
         const [w, h] = [Math.max(0, b.w - TREE.tile), Math.max(0, b.h - TREE.tile)];
-        const paint = mix(g.color, c.dark ? "#000000" : "#ffffff", g.items.length > 1 ? (i / (g.items.length - 1)) * 0.24 : 0);
-        return { ...g.items[i], group: g.label, paint, at: { x: b.x + w / 2, y: b.y + h / 2, r: 0, w, h } satisfies Tile };
+        const paint = flat ? colors[i] : mix(g.color, c.dark ? "#000000" : "#ffffff", g.items.length > 1 ? (i / (g.items.length - 1)) * 0.24 : 0);
+        return { ...g.items[i], group: g.label ?? "", paint, at: { x: b.x + w / 2, y: b.y + h / 2, r: 0, w, h } satisfies Tile };
       });
     });
+    const amount = (t: { count: number }) => `${t.count}${unit} · ${Math.round((t.count / total) * 100)}%`;
     const paint = tiles.map((t) => t.paint);
     const data: ChartData<"tile"> = { datasets: [{ data: tiles.map((t) => t.at), backgroundColor: paint, hoverBackgroundColor: paint }] };
     const options: ChartOptions<"tile"> = {
@@ -430,13 +433,13 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height = 4
       scales: { x: { display: false, min: 0, max: width }, y: { display: false, min: 0, max: height, reverse: true } },
       plugins: {
         legend: { display: false },
-        tooltip: { ...tooltip(external), callbacks: { title: (t) => tiles[t[0].dataIndex].group, labelColor: (t) => swatch(paint[t.dataIndex]), label: (t) => `${tiles[t.dataIndex].label} ${tiles[t.dataIndex].count}${unit} · ${Math.round((tiles[t.dataIndex].count / total) * 100)}%` } },
+        tooltip: { ...tooltip(external), callbacks: { title: (t) => tiles[t[0].dataIndex].group, labelColor: (t) => swatch(paint[t.dataIndex]), label: (t) => `${tiles[t.dataIndex].label} ${amount(tiles[t.dataIndex])}` } },
       },
     };
     const font = `500 13px ${c.font}`;
     pen.font = font;
-    const heads = sorted.map((g, k) => ({ text: fit(pen, g.label, areas[k].w - TREE.group), x: areas[k].x, y: areas[k].y + 9 }));
-    const names = tiles.map((t) => ({ text: t.at.h < 20 ? "" : fit(pen, t.label, t.at.w - 12), ink: inkOn(t.paint) }));
+    const heads = sorted.map((g, k) => ({ text: fit(pen, g.label ?? "", areas[k].w - TREE.group), x: areas[k].x, y: areas[k].y + 9 }));
+    const names = tiles.map((t) => ({ text: t.at.h < 20 ? "" : fit(pen, t.label, t.at.w - 12), ink: inkOn(t.paint), more: flat && t.at.h >= 44 && pen.measureText(amount(t)).width <= t.at.w - 12 ? amount(t) : "" }));
     const words: Plugin<"tile"> = {
       id: "words",
       afterDatasetsDraw(chart) {
@@ -451,18 +454,21 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height = 4
         tiles.forEach(({ at }, i) => {
           ctx.globalAlpha = now[i];
           ctx.fillStyle = names[i].ink;
-          ctx.fillText(names[i].text, at.x, at.y);
+          const { text, more } = names[i];
+          ctx.fillText(text, at.x, more ? at.y - 9 : at.y);
+          if (more) ctx.fillText(more, at.x, at.y + 9);
         });
         ctx.restore();
       },
     };
     return { data, options, plugins: [dim<"tile">(), words] };
-  }, [c, external, colors, groups, height, unit, width]);
+  }, [c, external, colors, flat, groups, height, unit, width]);
 
   return (
-    <div ref={ref} className="w-full min-w-0">
+    <div ref={ref} className="flex w-full min-w-0 flex-col">
       {tip}
-      <div ref={setBox} style={{ height }}>
+      {/* 图不撑开外框，外框变矮时才跟得上 */}
+      <div ref={setBox} className={cn("relative *:absolute *:inset-0", tall === "fill" && "min-h-56 flex-1")} style={tall === "fill" ? undefined : { height: tall }}>
         {chart && <BrandChart type={TILE} {...chart} label={label} height={height} />}
       </div>
     </div>
@@ -476,7 +482,7 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
   const c = useLook();
   const [colors, ref] = useRamp(groups.length);
   const [external, tip] = useChartTip();
-  const [width, setBox] = useWidth();
+  const [width, , setBox] = useSize();
 
   const chart = useMemo(() => {
     if (!c || !width) return null;
@@ -556,15 +562,16 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
   );
 }
 
-/** 占比卡片：同一组数两种看法，横条比大小，环形图看占比；右上角的描边圆按钮来回切，图标是切过去的样子。最多 6 项，从多到少排 */
+/** 占比卡片：同一组数两种看法，横条比大小，矩形树图看占比；右上角的描边圆按钮来回切，图标是切过去的样子。最多 6 项，从多到少排。action 只在横条里出 */
 export function ShareCard({ title, note, info, items, unit, label, className }: { title: string; note?: string; info?: string; items: readonly { label: string; count: number; action?: React.ReactNode }[]; unit: string; label: string; className?: string }) {
-  const [ring, setRing] = useState(false);
+  const [tree, setTree] = useState(false);
+  const groups = useMemo(() => [{ items }], [items]);
   return (
     <div className={cn("flex flex-col rounded-[2rem] bg-card p-6", className)}>
-      <BlockTitle title={title} note={note} info={info} action={<IconButton variant="outline" size="l" icon={ring ? "align_horizontal_left" : "pie_chart"} label={ring ? "换成横条" : "换成环形图"} onClick={() => setRing(!ring)} />} />
+      <BlockTitle title={title} note={note} info={info} action={<IconButton variant="outline" size="l" icon={tree ? "align_horizontal_left" : "dashboard"} label={tree ? "换成横条" : "换成矩形树图"} onClick={() => setTree(!tree)} />} />
       {/* 换 key 重新挂载，新的图淡入 */}
-      <div key={String(ring)} className="mt-6 flex flex-1 transition-opacity duration-200 *:w-full starting:opacity-0">
-        {ring ? <Donut items={items} unit={` ${unit}`} label={label} /> : <BarList items={items} unit={unit} />}
+      <div key={String(tree)} className="mt-6 flex flex-1 transition-opacity duration-200 *:w-full starting:opacity-0">
+        {tree ? <TreemapChart groups={groups} unit={` ${unit}`} label={label} height="fill" /> : <BarList items={items} unit={unit} />}
       </div>
     </div>
   );
@@ -585,8 +592,8 @@ export function RampStrip({ count }: { count: number }) {
   );
 }
 
-/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色跟所在模块走；图例写全数字，指到扇区出提示。图例默认在左边一列，action 跟在这一项后面；legend="top" 时在图上方横排，窄卡片里用 */
-export function Donut({ items, unit = "", label, legend = "left", className }: { legend?: "left" | "top"; items: readonly { label: string; count: number; action?: React.ReactNode }[]; unit?: string; label: string; className?: string }) {
+/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色跟所在模块走；图例写全数字，指到扇区出提示。图例默认在左边一列；legend="top" 时在图上方横排，窄卡片里用 */
+export function Donut({ items, unit = "", label, legend = "left", className }: { legend?: "left" | "top"; items: readonly { label: string; count: number }[]; unit?: string; label: string; className?: string }) {
   const c = useLook();
   const [colors, ref] = useRamp(items.length);
   const [external, tip] = useChartTip();
@@ -609,7 +616,6 @@ export function Donut({ items, unit = "", label, legend = "left", className }: {
           <LegendItem key={d.label} color={colors[i]}>
             {d.label}
             {!top && ` ${Math.round((d.count / total) * 100)}%`}（{d.count}）
-            {d.action && <span className="-my-1 ml-2.5">{d.action}</span>}
           </LegendItem>
         ))}
       </ul>
