@@ -2,8 +2,12 @@
 
 import { Donut, SeriesChart } from "@/components/ds/chart";
 import { SearchField } from "@/components/ds/controls";
-import { BlockTitle, DataTable, ModulePage, StatCell, TableCard } from "@/components/ds/data";
+import { type BrandMark, Ms } from "@/components/ds/icons";
+import { EmptyState } from "@/components/ui/empty-state-clean";
+import { BlockTitle, DataTable, Footnotes, ModulePage, StatCell, TableCard } from "@/components/ds/data";
 import { DAILY, DAYS, DRAFTS, SEGMENTS, SHOPEE, STATS, TIKTOK, TOPIC_DAILY, TOPIC_DAYS, TOPIC_TOTAL, TOPICS } from "./dashboard-data";
+import { GLOBAL_NOTE, GlobalBoard } from "./dashboard-global";
+import type { Platform } from "./mock";
 import { Bone, sceneView } from "./scenes";
 import { useDemo } from "./store";
 
@@ -18,19 +22,27 @@ const LOADING = (
 
 const UPDATED = "更新于：12-07 15:07";
 
-/** 看板：左右对半分，格子之间只用 1px 线隔开；表格放白卡片里，图直接画在页面底上。整页一起滚 */
-export function DashboardPage({ onSearch }: { onSearch: (q: string) => void }) {
+const NOTES: Record<string, string> = { 全局: GLOBAL_NOTE, 数据: "页签先留着，等设计稿" };
+
+/** 看板：三个页签在底栏里切。左右对半分，格子之间只用 1px 线隔开；表格放白卡片里，图直接画在页面底上。整页一起滚 */
+export function DashboardPage({ brands, view: tab, onSearch }: { brands: Record<Platform, BrandMark>; view: string; onSearch: (q: string) => void }) {
   const { scene } = useDemo();
   const view = sceneView(scene, { icon: "insert_chart", empty: "还没有数据", text: "有会话之后，这里按天统计。", loading: LOADING });
   return (
     <ModulePage
       title="看板"
-      note="11-01 至 12-07 · 全部 12 家店 · 平台口径与 Shopilot 口径分开显示"
+      note={NOTES[tab] ?? "11-01 至 12-07 · 全部 12 家店 · 平台口径与 Shopilot 口径分开显示"}
       tools={<SearchField label="搜索工单" placeholder="搜索买家、订单号、工单号、会话，回车查看结果" onSearch={(q) => q && onSearch(q)} className="w-full max-w-112 max-md:pb-4" />}
     >
-      <main data-enter="page" className="scroll-y flex min-h-0 flex-col">
+      <main key={tab} data-enter="page" className="scroll-y flex min-h-0 flex-col">
         {view ? (
           <div className="flex-1">{view}</div>
+        ) : tab === "全局" ? (
+          <GlobalBoard brands={brands} />
+        ) : tab === "数据" ? (
+          <div className="grid flex-1 place-items-center p-4">
+            <EmptyState bare icon={<Ms name="insert_chart" className="size-6" />} title="数据页还没有做" text="拿到设计稿后放在这里。" />
+          </div>
         ) : (
           <>
             <div className="grid border-b *:min-w-0 xl:grid-cols-2">
@@ -52,11 +64,7 @@ export function DashboardPage({ onSearch }: { onSearch: (q: string) => void }) {
                   <div className="flex flex-col rounded-[2rem] bg-card p-6">
                     <BlockTitle title="辅助草稿处置" note={`${DRAFTS.total} 张辅助草稿，按生成日期统计`} />
                     <Donut items={DRAFTS.items} unit=" 张" legend="top" label="辅助草稿按处置结果的占比" className="mt-3" />
-                    <div className="mt-auto pt-7 text-xs/4.5 text-muted-foreground">
-                      {DRAFTS.notes.map((n) => (
-                        <p key={n}>{n}</p>
-                      ))}
-                    </div>
+                    <Footnotes className="mt-auto pt-7">{DRAFTS.notes}</Footnotes>
                   </div>
                 </section>
               </div>

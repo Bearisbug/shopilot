@@ -198,7 +198,7 @@ export const BUYER: BuyerProfile = {
 export const NAV_TABS: NavTab[] = [
   { value: "wb", label: "工作台", icon: "call_to_action", activeIcon: "call_to_action-fill", groups: ["待认领", "我处理中", "他人处理"] },
   { value: "tickets", label: "工单", icon: "assignment_turned_in", activeIcon: "assignment_turned_in-fill", groups: ["和我相关", "全部"] },
-  { value: "dashboard", label: "看板", icon: "insert_chart", activeIcon: "insert_chart-fill", groups: [] },
+  { value: "dashboard", label: "看板", icon: "insert_chart", activeIcon: "insert_chart-fill", groups: ["全局", "数据", "看板（旧）"] },
 ];
 
 /* 工单页：照设计稿 工单 (2026-12-23) 填 */

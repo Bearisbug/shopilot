@@ -58,6 +58,8 @@ export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandM
         </Activity>
         <Activity mode={show("dashboard")}>
           <DashboardPage
+            brands={brands}
+            view={groups.dashboard}
             onSearch={(q) => {
               searchTickets(q);
               window.location.hash = "tickets";

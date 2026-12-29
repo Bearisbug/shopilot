@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart } from "@/components/ds/chart";
-import { DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -934,6 +934,29 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Row title="表格卡片" use="只读的数据，放在圆角 32 的白卡片里。表头高 50，行高 42，线比页面上的淡；没有数写斜杠" spec={["radius"]} pick="[data-sample] section">
             <Sample className="w-full max-w-lg *:w-full">
               <TableCard title="Shopee · 平台口径" note="目标由平台按店给出" aside="更新于：12-07 15:07" columns={SHOP_COLUMNS} rows={SHOP_ROWS} />
+            </Sample>
+          </Row>
+          <Row title="表格卡片 · 带说明" use="格子里放两行：上面是数，下面 12 灰字写目标或样本，行自动变高。右上角可以放页签或 S 档按钮；要注意的事用黄色提示条放在表头上面，口径放在表下面" spec={[]}>
+            <Sample className="w-full max-w-2xl *:w-full">
+              <TableCard
+                title="店铺表现"
+                note="没有低于平台目标的项"
+                aside={<ActionButton round size="s">考核目标线</ActionButton>}
+                notice={<Notice>6 家店同步失败，重新校验应用后恢复。</Notice>}
+                columns={[{ name: "店铺", width: "40%" }, { name: "店铺评分" }, { name: "迟发率" }, { name: "买家满意度", end: true }]}
+                rows={[["OBSBOT.th", ["4.93", "目标 ≥ 4.6"], ["0%", "目标 < 10%"], ["78.57%", "目标 ≥ 70%"]], ["OBSBOT.vn", ["4.80", "目标 ≥ 4"], ["0%", "目标 < 10%"], ["/"]]].map(([shop, ...cells]) => [shop, ...cells.map(([value, note], i) => <CellPair key={i} value={value} note={note} />)])}
+                notes={["取自平台账户健康的当期值；目标由平台按店给出。"]}
+              />
+            </Sample>
+          </Row>
+          <Row title="分区标题" use="20/28 的标题，下面一行说明；右边可以放字链或 S 档按钮" spec={[]}>
+            <Sample className="w-full max-w-lg *:w-full">
+              <BlockTitle title="质检" note="11-30 至 12-06 抽的样本" action={<ActionButton round size="s">去质检</ActionButton>} />
+            </Sample>
+          </Row>
+          <Row title="横条" use="比几项的大小，最多的占满，用同一条进度条。能马上处理的，名字后面跟一个字链" spec={[]}>
+            <Sample className="w-full max-w-lg *:w-full">
+              <BarList unit="段" items={[{ label: "非文本消息", count: 79 }, { label: "置信度低于阈值", count: 51, action: <TextLink size="s">去补知识</TextLink> }, { label: "买家要求人工", count: 10 }]} />
             </Sample>
           </Row>
           <Row title="数据表" use="同一种表直接放在页面底上，线用页面的描边色" spec={[]}>

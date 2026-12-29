@@ -1,7 +1,7 @@
 /* 看板的演示数据。图、表和指标里的数互相对得上：每天各段加起来就是总数，类别占比由会话段算出 */
 
 /** 把 total 按权重分成整数，加起来正好等于 total */
-function allot(total: number, weights: number[]) {
+export function allot(total: number, weights: number[]) {
   const sum = weights.reduce((a, b) => a + b, 0);
   const exact = weights.map((w) => (total * w) / sum);
   const out = exact.map(Math.floor);
@@ -19,10 +19,10 @@ const sway = (i: number, seed: number, by: number) => 1 + by * Math.sin(i * (1.7
 export const SEGMENTS = 2180;
 const SHAPE = [477, 653, 606, 618, 415, 443, 303, 473, 446, 362, 341, 500, 512, 553, 300, 342, 505, 590, 498, 341, 315, 548, 358, 305, 310, 358, 590, 352, 473, 347, 578, 495, 553, 380, 323, 453, 488];
 export const DAYS = SHAPE.map((_, i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(5, 10).replace("-", "/"));
-const daily = allot(SEGMENTS, SHAPE);
-const handed = allot(1057, SHAPE.map((v, i) => v * sway(i, 1, 0.16)));
+export const daily = allot(SEGMENTS, SHAPE);
+export const handed = allot(1057, SHAPE.map((v, i) => v * sway(i, 1, 0.16)));
 const replied = allot(713, SHAPE.map((v, i) => v * sway(i, 2, 0.16)));
-const solved = allot(57, SHAPE.map((v, i) => v * sway(i, 3, 0.5)));
+export const solved = allot(57, SHAPE.map((v, i) => v * sway(i, 3, 0.5)));
 export const DAILY = [
   { label: "转人工", values: handed },
   { label: "Shopilot 回复", values: replied },

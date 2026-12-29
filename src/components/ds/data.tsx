@@ -52,13 +52,37 @@ export function Metric({ value, unit, left, right, alert, className }: { value: 
   );
 }
 
-/** 分区标题：20/28，下面隔 4 一行说明 */
-export function BlockTitle({ title, note, className }: { title: string; note: string; className?: string }) {
+/** 分区标题：20/28，下面隔 4 一行说明；action 靠右，放字链或 S 档按钮 */
+export function BlockTitle({ title, note, action, className }: { title: string; note?: string; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={className}>
-      <h2 className="text-xl/7 font-medium">{title}</h2>
-      <p className="t-body mt-1 font-medium">{note}</p>
+    <div className={cn("flex items-start justify-between gap-x-4", className)}>
+      <div className="min-w-0">
+        <h2 className="text-xl/7 font-medium">{title}</h2>
+        {note && <p className="t-body mt-1 font-medium">{note}</p>}
+      </div>
+      {action}
     </div>
+  );
+}
+
+/** 比大小的横条：一行名字和数，下面一条进度条，最多的那项占满；action 是这一项能做的下一步，跟在名字后面 */
+export function BarList({ items, unit, className }: { items: readonly { label: string; count: number; action?: React.ReactNode }[]; unit: string; className?: string }) {
+  const max = Math.max(1, ...items.map((x) => x.count));
+  return (
+    <ol className={cn("flex flex-col justify-between gap-4", className)}>
+      {items.map(({ label, count, action }) => (
+        <li key={label}>
+          <p className="t-body flex flex-wrap items-center gap-x-4 font-medium">
+            {label}
+            {action}
+            <span className="ml-auto tabular-nums">
+              {count} {unit}
+            </span>
+          </p>
+          <ProgressBar used={count / max} tone="active" className="mt-2" />
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -73,19 +97,29 @@ export function StatCell({ label, value, note, className }: { label: string; val
   );
 }
 
-type Column = { name: string; width?: string; /** 靠右对齐，用在最后一列 */ end?: boolean };
+type Column = { name: string; width?: string; /** 靠右对齐，用在最后一列 */ end?: boolean; /** 表头不是文字时用，如字链 */ head?: React.ReactNode };
 
-/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500 时横着滚 */
+/** 表格里的两行格：上面是数，下面一行 12 灰字写目标、样本；放进去这一行自动变高 */
+export function CellPair({ value, note }: { value: React.ReactNode; note?: string }) {
+  return (
+    <div className="py-2.5">
+      <div className="truncate">{value}</div>
+      {note && <p className="truncate text-xs font-normal text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
+/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500（超过 6 列时是 960）横着滚 */
 export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6", card }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; card?: boolean }) {
   const line = card ? "border-border/40" : "border-border";
   const cell = (c: Column) => cn("t-body truncate px-0 font-medium", edge, c.end && "text-right");
   return (
-    <Table scrollLabel={label} aria-label={label} className={cn("table-fixed tabular-nums", card && "min-w-125")}>
+    <Table scrollLabel={label} aria-label={label} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-240" : "min-w-125"))}>
       <TableHeader className={card ? "[&_tr]:border-border/40" : "[&_tr]:border-border"}>
         <TableRow className="hover:bg-transparent">
           {columns.map((c) => (
             <TableHead key={c.name} style={{ width: c.width }} className={cn("h-12.5 text-foreground", cell(c))}>
-              {c.name}
+              {c.head ?? c.name}
             </TableHead>
           ))}
         </TableRow>
@@ -105,8 +139,19 @@ export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6",
   );
 }
 
-/** 带标题的表格卡片：白底，圆角 32；右上角 aside 写更新时间，表里的线比页面上的淡 */
-export function TableCard({ title, note, aside, columns, rows }: { title: string; note: string; aside?: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[] }) {
+/** 卡片最下面的口径说明：12/18 灰字，一条一行 */
+export function Footnotes({ children, className }: { children: readonly string[]; className?: string }) {
+  return (
+    <div className={cn("text-xs/4.5 text-muted-foreground", className)}>
+      {children.map((n) => (
+        <p key={n}>{n}</p>
+      ))}
+    </div>
+  );
+}
+
+/** 带标题的表格卡片：白底，圆角 32；右上角 aside 写更新时间，或放页签、S 档按钮；notice 在表头上面，说明要注意什么；notes 在表下面，12 灰字写口径。表里的线比页面上的淡 */
+export function TableCard({ title, note, aside, notice, notes, columns, rows }: { title: string; note: string; aside?: React.ReactNode; notice?: React.ReactNode; notes?: readonly string[]; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[] }) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-[2rem] bg-card pb-3">
       <header className="flex flex-wrap items-start justify-between gap-x-4 border-b border-border/40 px-6 pt-6 pb-3.5">
@@ -114,9 +159,11 @@ export function TableCard({ title, note, aside, columns, rows }: { title: string
           <h2 className="text-xl/7 font-medium">{title}</h2>
           <p className="t-body mt-1 text-muted-foreground">{note}</p>
         </div>
-        {aside && <p className="t-body font-medium">{aside}</p>}
+        {aside && <div className="t-body font-medium">{aside}</div>}
       </header>
+      {notice && <div className="px-6 pt-4">{notice}</div>}
       <DataTable label={title} columns={columns} rows={rows} card />
+      {notes && <Footnotes className="border-t border-border/40 px-6 pt-3.5 pb-3">{notes}</Footnotes>}
     </section>
   );
 }
