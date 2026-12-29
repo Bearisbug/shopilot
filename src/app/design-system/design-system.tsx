@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
-import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, TrendChart } from "@/components/ds/chart";
+import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, ShareCard, TrendChart } from "@/components/ds/chart";
 import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
@@ -77,6 +77,7 @@ const COLORS = [
   ["--ui-modal-edge", "窗口外线", "模态窗口最外一圈 1px 边线；浅色 5% 黑，暗色纯黑"],
 ] as const;
 
+const HANDOFF_SHARE = [{ label: "非文本消息", count: 79 }, { label: "置信度低于阈值", count: 51, action: <TextLink size="s">去补知识</TextLink> }, { label: "买家要求人工", count: 10 }];
 const TREND_WEEKS = ["10-05", "10-12", "10-19", "10-26", "11-02", "11-09", "11-16", "11-23", "11-30", "12-07", "12-14", "12-21"];
 const TREND = [
   { label: "辅助草稿采纳率", values: [null, null, null, 64, 70, 100, 72, 45, 62, 84, 100, 96], latest: "96%", note: "12-21 至 12-27，样本 38" },
@@ -1018,6 +1019,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Row title="环形图" use="看占比，最多 6 类，从多到少排，从 3 点钟方向顺时针转。内径是外径的四成，数字写在图例里，指到扇区出提示。图例平时在左边一列，窄卡片里放到上面横排" spec={[]}>
             <Sample className="w-full max-w-lg">
               <Donut items={TICKETS_BY_TYPE} unit=" 张" label="示例：未结工单按类型的占比" className="w-full" />
+            </Sample>
+          </Row>
+          <Row title="占比卡片" use="同一组数两种看法：横条比大小，环形图看占比。右上角的描边圆按钮来回切，图标是切过去的样子；能马上处理的那一项，两种看法里都带着字链" spec={[]}>
+            <Sample className="w-full max-w-4xl *:w-full">
+              <ShareCard title="AI 为什么转人工" note="本月转人工最多的原因" unit="段" items={HANDOFF_SHARE} label="示例：转人工原因的占比" />
             </Sample>
           </Row>
           <Row title="折线图" use="看走势，或者比几组不能相加的数。线粗 2，平时不画点，指到那天才出点和提示" spec={[]}>

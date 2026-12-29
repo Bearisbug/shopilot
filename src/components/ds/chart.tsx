@@ -9,6 +9,8 @@ import { isDark, subscribeTheme, useDark } from "@/lib/ds-theme";
 import { layoutGraph } from "@/lib/graph-layout";
 import { cn } from "@/lib/utils";
 import { PETAL } from "./chart-petal";
+import { IconButton } from "./controls";
+import { BarList, BlockTitle } from "./data";
 import { useChartTip } from "./tip";
 
 Chart.register(RadarController, BubbleController, RadialLinearScale);
@@ -463,6 +465,20 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
   );
 }
 
+/** 占比卡片：同一组数两种看法，横条比大小，环形图看占比；右上角的描边圆按钮来回切，图标是切过去的样子。最多 6 项，从多到少排 */
+export function ShareCard({ title, note, info, items, unit, label, className }: { title: string; note?: string; info?: string; items: readonly { label: string; count: number; action?: React.ReactNode }[]; unit: string; label: string; className?: string }) {
+  const [ring, setRing] = useState(false);
+  return (
+    <div className={cn("flex flex-col rounded-[2rem] bg-card p-6", className)}>
+      <BlockTitle title={title} note={note} info={info} action={<IconButton variant="outline" size="l" icon={ring ? "align_horizontal_left" : "donut_large"} label={ring ? "换成横条" : "换成环形图"} onClick={() => setRing(!ring)} />} />
+      {/* 换 key 重新挂载，新的图淡入 */}
+      <div key={String(ring)} className="mt-6 flex flex-1 transition-opacity duration-200 *:w-full starting:opacity-0">
+        {ring ? <Donut items={items} unit={` ${unit}`} label={label} /> : <BarList items={items} unit={unit} />}
+      </div>
+    </div>
+  );
+}
+
 /** 一条色带，设计系统用来展示几类时用哪几个颜色 */
 export function RampStrip({ count }: { count: number }) {
   const [colors, ref] = useRamp(count);
@@ -478,8 +494,8 @@ export function RampStrip({ count }: { count: number }) {
   );
 }
 
-/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色跟所在模块走；图例写全数字，指到扇区出提示。图例默认在左边一列；legend="top" 时在图上方横排，窄卡片里用 */
-export function Donut({ items, unit = "", label, legend = "left", className }: { legend?: "left" | "top"; items: readonly { label: string; count: number }[]; unit?: string; label: string; className?: string }) {
+/** 环形图：内径是外径的四成，从 3 点钟方向顺时针排，颜色跟所在模块走；图例写全数字，指到扇区出提示。图例默认在左边一列，action 跟在这一项后面；legend="top" 时在图上方横排，窄卡片里用 */
+export function Donut({ items, unit = "", label, legend = "left", className }: { legend?: "left" | "top"; items: readonly { label: string; count: number; action?: React.ReactNode }[]; unit?: string; label: string; className?: string }) {
   const c = useLook();
   const [colors, ref] = useRamp(items.length);
   const [external, tip] = useChartTip();
@@ -502,6 +518,7 @@ export function Donut({ items, unit = "", label, legend = "left", className }: {
           <LegendItem key={d.label} color={colors[i]}>
             {d.label}
             {!top && ` ${Math.round((d.count / total) * 100)}%`}（{d.count}）
+            {d.action && <span className="ml-2.5">{d.action}</span>}
           </LegendItem>
         ))}
       </ul>

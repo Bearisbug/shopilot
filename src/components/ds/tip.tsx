@@ -50,7 +50,7 @@ export function TipContent({ className, children, ...props }: React.ComponentPro
   );
 }
 
-/** 名字后面的「i」：指到、键盘聚焦或点一下，出这个数怎么算、这张表怎么读的说明。name 是它说明的那一项 */
+/** 名字后面的「i」，不透明度 50%：指到、键盘聚焦或点一下，出这个数怎么算、这张表怎么读的说明。name 是它说明的那一项 */
 export function InfoTip({ name, children }: { name: string; children: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -66,7 +66,7 @@ export function InfoTip({ name, children }: { name: string; children: string }) 
         }}
         className="relative grid shrink-0 cursor-default place-items-center rounded-full outline-none after:absolute after:-inset-2 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Ms name="info-fill" className="size-4" />
+        <Ms name="info-fill" className="size-4 opacity-50" />
       </TooltipTrigger>
       <TipContent className="text-xs/4.5">{children}</TipContent>
     </Tooltip>

@@ -1,7 +1,8 @@
 "use client";
 
 import { ActionButton, TextLink } from "@/components/ds/controls";
-import { BarList, BlockTitle, CellPair, DataTable, Metric, ProgressBar, StatCell, TableCard, TableList } from "@/components/ds/data";
+import { ShareCard } from "@/components/ds/chart";
+import { BlockTitle, CellPair, DataTable, Metric, ProgressBar, StatCell, TableCard, TableList } from "@/components/ds/data";
 import { Notice, Tag } from "@/components/ds/display";
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
 import { AI, HANDOFF, KPI_COLUMNS, LEADS, QUALITY, SHOPEE_KPIS, SHOPS, SYNC_NOTE, TIKTOK_COLUMNS, TIKTOK_KPIS, TODOS, USAGE, VOC_ITEMS, VOC_MOVES } from "./dashboard-global-data";
@@ -13,6 +14,8 @@ const num = (n: number) => n.toLocaleString("en-US");
 /** 名字长，窄屏放不下时折行 */
 const Wrap = ({ children }: { children: string }) => <span className="block py-2 pr-4 whitespace-normal">{children}</span>;
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
+
+const HANDOFF_ITEMS = HANDOFF.map((h) => ({ ...h, action: h.action && <TextLink size="s">{h.action}</TextLink> }));
 
 /** 一组数据格，两列，中间和各行之间 1px 线；左边第一列和标题对齐 */
 function Stats({ items }: { items: readonly { label: string; value: string; note?: string; info?: string }[] }) {
@@ -48,10 +51,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
           </div>
         </section>
         <section aria-label="AI 为什么转人工" className="grid py-4 pr-8 pl-4 max-xl:pl-8">
-          <div className="flex flex-col rounded-[2rem] bg-card p-6">
-            <BlockTitle title="AI 为什么转人工" note="本月转人工最多的五个原因" />
-            <BarList unit="段" items={HANDOFF.map((h) => ({ ...h, action: h.action && <TextLink size="s">{h.action}</TextLink> }))} className="mt-6 flex-1" />
-          </div>
+          <ShareCard title="AI 为什么转人工" note="本月转人工最多的五个原因" unit="段" items={HANDOFF_ITEMS} label="本月转人工最多的五个原因的占比" />
         </section>
       </div>
 
