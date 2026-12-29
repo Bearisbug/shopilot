@@ -393,13 +393,25 @@ function fit(pen: CanvasRenderingContext2D, text: string, width: number) {
   return "";
 }
 
-/** 折成最多 max 行，每行不超过 width；中文随处能断，英文和数字整个词不拆。最后一行还放不下就省略 */
+/** 折成最多 max 行，每行不超过 width；中文随处能断，英文和数字整个词不拆，各行长短匀开，不留孤字。最后一行还放不下就省略 */
 function wrap(pen: CanvasRenderingContext2D, text: string, width: number, max: number) {
-  const lines = [""];
-  for (const word of text.match(/[\w.]+|./gu) ?? []) {
-    const next = lines[lines.length - 1] + word;
-    if (lines.length >= max || pen.measureText(next.trimEnd()).width <= width || next === word) lines[lines.length - 1] = next;
-    else lines.push(word.trimStart());
+  const words = text.match(/[\w.]+|./gu) ?? [];
+  const split = (room: number) => {
+    const lines = [""];
+    for (const word of words) {
+      const next = lines[lines.length - 1] + word;
+      if (lines.length >= max || pen.measureText(next.trimEnd()).width <= room || next === word) lines[lines.length - 1] = next;
+      else lines.push(word.trimStart());
+    }
+    return lines;
+  };
+  const longest = (lines: string[]) => Math.max(...lines.map((l) => pen.measureText(l.trim()).width));
+  let lines = split(width);
+  // 行数不变的前提下，把最长的一行收到最短
+  for (let room = width - 4; room > 0; room -= 4) {
+    const next = split(room);
+    if (next.length > lines.length || longest(next) > longest(lines)) break;
+    lines = next;
   }
   return lines.map((l) => fit(pen, l.trim(), width)).filter(Boolean);
 }
