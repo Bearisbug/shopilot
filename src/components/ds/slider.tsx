@@ -115,7 +115,7 @@ export function Slider({ label, title, note, value, min, max, step = 1, onValueC
 
   return (
     <div className={cn("w-full", className)}>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+      <div className="flex items-center justify-between gap-3 text-sm">
         <span className="font-medium">{title ?? label}</span>
         <RollingNumber value={value} decimals={String(step).split(".")[1]?.length ?? 0} className="text-muted-foreground" />
       </div>
