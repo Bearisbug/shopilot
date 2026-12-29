@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart } from "@/components/ds/chart";
-import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -947,6 +947,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
                 rows={[["OBSBOT.th", ["4.93", "目标 ≥ 4.6"], ["0%", "目标 < 10%"], ["78.57%", "目标 ≥ 70%"]], ["OBSBOT.vn", ["4.80", "目标 ≥ 4"], ["0%", "目标 < 10%"], ["/"]]].map(([shop, ...cells]) => [shop, ...cells.map(([value, note], i) => <CellPair key={i} value={value} note={note} />)])}
                 notes={["取自平台账户健康的当期值；目标由平台按店给出。"]}
               />
+            </Sample>
+          </Row>
+          <Row title="列表" use="不放进卡片，直接排在页面底上，线通栏，和工单列表同一种：表头高 34，行高 68，一格两行字都是黑的。同一页里和表格卡片搭着用" spec={[]}>
+            <Sample className="w-full max-w-2xl *:w-full">
+              <TableList title="组长考核" note="本月各组长负责店铺的 AI 独立解决率" aside={<ActionButton round size="s">考核目标线</ActionButton>} columns={[{ name: "组长", width: "40%" }, { name: "本月实际" }, { name: "结果", end: true }]} rows={[["Jc", "Shopee", "0%", 153], ["Jc", "TikTok Shop", "6.4%", 172]].map(([name, platform, actual, sample]) => [<CellPair key="name" value={name} note={`${platform}`} />, <CellPair key="actual" value={actual} note={`样本 ${sample}`} />, "未设目标"])} />
             </Sample>
           </Row>
           <Row title="分区标题" use="20/28 的标题，下面一行说明；右边可以放字链或 S 档按钮" spec={[]}>

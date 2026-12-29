@@ -99,26 +99,26 @@ export function StatCell({ label, value, note, className }: { label: string; val
 
 type Column = { name: string; width?: string; /** 靠右对齐，用在最后一列 */ end?: boolean; /** 表头不是文字时用，如字链 */ head?: React.ReactNode };
 
-/** 表格里的两行格：上面是数，下面一行 12 灰字写目标、样本；放进去这一行自动变高 */
+/** 表格里的两行格：上面是数，下面一行 12 的字写目标、样本，卡片里是灰字，列表里和上面一样黑；放进去这一行自动变高 */
 export function CellPair({ value, note }: { value: React.ReactNode; note?: string }) {
   return (
     <div className="py-2.5">
       <div className="truncate">{value}</div>
-      {note && <p className="truncate text-xs font-normal text-muted-foreground">{note}</p>}
+      {note && <p className="truncate text-xs font-normal text-muted-foreground in-data-list:mt-0.5 in-data-list:font-medium in-data-list:text-foreground">{note}</p>}
     </div>
   );
 }
 
-/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500（超过 6 列时是 1040）横着滚 */
-export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6", card }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; card?: boolean }) {
+/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500（超过 6 列时是 1040）横着滚；list 是工单列表的样子：表头高 34，行高 68，左右留 32 */
+export function DataTable({ label, columns, rows, list, edge = list ? "first:pl-8 last:pr-8" : "first:pl-6 last:pr-6", card }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; card?: boolean; list?: boolean }) {
   const line = card ? "border-border/40" : "border-border";
   const cell = (c: Column) => cn("t-body truncate px-0 font-medium", edge, c.end && "text-right");
   return (
-    <Table scrollLabel={label} aria-label={label} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-260" : "min-w-125"))}>
+    <Table scrollLabel={label} aria-label={label} data-list={list || undefined} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-260" : "min-w-125"))}>
       <TableHeader className={card ? "[&_tr]:border-border/40" : "[&_tr]:border-border"}>
         <TableRow className="hover:bg-transparent">
           {columns.map((c) => (
-            <TableHead key={c.name} style={{ width: c.width }} className={cn("h-12.5 text-foreground", cell(c))}>
+            <TableHead key={c.name} style={{ width: c.width }} className={cn(list ? "h-8.5" : "h-12.5", "text-foreground", cell(c))}>
               {c.head ?? c.name}
             </TableHead>
           ))}
@@ -126,7 +126,7 @@ export function DataTable({ label, columns, rows, edge = "first:pl-6 last:pr-6",
       </TableHeader>
       <TableBody>
         {rows.map((r, i) => (
-          <TableRow key={i} className={cn("h-10.5 hover:bg-transparent", line)}>
+          <TableRow key={i} className={cn(list ? "h-17" : "h-10.5", "hover:bg-transparent", line)}>
             {r.map((v, k) => (
               <TableCell key={k} className={cn("py-0", cell(columns[k]))}>
                 {v}
@@ -147,6 +147,17 @@ export function Footnotes({ children, className }: { children: readonly string[]
         <p key={n}>{n}</p>
       ))}
     </div>
+  );
+}
+
+/** 带标题的列表：不放进卡片，直接排在页面底上，线从左到右通栏，和工单列表同一种；同一页里和表格卡片搭着用。各项的意思和 TableCard 一样 */
+export function TableList({ title, note, aside, notes, columns, rows, className }: { title: string; note: string; aside?: React.ReactNode; notes?: readonly string[]; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; className?: string }) {
+  return (
+    <section aria-label={title} className={className}>
+      <BlockTitle title={title} note={note} action={aside} className="border-b px-8 py-4" />
+      <DataTable label={title} columns={columns} rows={rows} list />
+      {notes && <Footnotes className="border-t px-8 py-3.5">{notes}</Footnotes>}
+    </section>
   );
 }
 

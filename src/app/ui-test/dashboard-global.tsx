@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ActionButton, LineTabsTrigger, TextLink } from "@/components/ds/controls";
-import { BarList, BlockTitle, CellPair, DataTable, ProgressBar, StatCell, TableCard } from "@/components/ds/data";
+import { BarList, BlockTitle, CellPair, DataTable, ProgressBar, StatCell, TableCard, TableList } from "@/components/ds/data";
 import { Notice, Tag } from "@/components/ds/display";
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
@@ -60,19 +60,21 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
         </section>
       </div>
 
+      <TableList
+        title="组长考核"
+        note="本月各组长负责店铺的 AI 独立解决率"
+        aside={
+          <ActionButton round size="s">
+            考核目标线
+          </ActionButton>
+        }
+        columns={[{ name: "组长", width: "34%" }, { name: "本月实际", width: "24%" }, { name: "目标线", width: "24%" }, { name: "结果", end: true }]}
+        rows={LEADS.map((l) => [<CellPair key="name" value={l.name} note={l.platform} />, <CellPair key="actual" value={l.actual} note={`样本 ${l.sample}`} />, "未设目标", "未设目标"])}
+        notes={["负责店铺里已结束的 AI 接待会话中，全程没有人工参与就结束的占比，两个平台分开算，样本满 10 才判定。目标线由管理员设。"]}
+        className="border-b"
+      />
+
       <div className="flex flex-col gap-4 border-b px-8 py-4">
-        <TableCard
-          title="组长考核"
-          note="本月各组长负责店铺的 AI 独立解决率"
-          aside={
-            <ActionButton round size="s">
-              考核目标线
-            </ActionButton>
-          }
-          columns={[{ name: "组长", width: "26%" }, { name: "平台", width: "18%" }, { name: "目标线", width: "15%" }, { name: "本月实际", width: "15%" }, { name: "样本" }, { name: "结果", width: "17%", end: true }]}
-          rows={LEADS.map((l) => [l.name, l.platform, muted("未设目标"), l.actual, l.sample, muted("未设目标")])}
-          notes={["负责店铺里已结束的 AI 接待会话中，全程没有人工参与就结束的占比，两个平台分开算，样本满 10 才判定。目标线由管理员设。"]}
-        />
         <TableCard
           title="店铺接待"
           note="今天 0 点到现在，全部 11 家店"
