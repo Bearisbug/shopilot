@@ -87,7 +87,8 @@ export function BarList({ items, unit, className }: { items: readonly { label: s
         <li key={label}>
           <p className="t-body flex flex-wrap items-center gap-x-4 font-medium">
             {label}
-            {action}
+            {/* 字链比文字高，收掉多出的，各行才一样高 */}
+            {action && <span className="-my-1">{action}</span>}
             <span className="ml-auto tabular-nums">
               {count} {unit}
             </span>

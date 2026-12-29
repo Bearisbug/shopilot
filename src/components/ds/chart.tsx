@@ -470,7 +470,7 @@ export function ShareCard({ title, note, info, items, unit, label, className }: 
   const [ring, setRing] = useState(false);
   return (
     <div className={cn("flex flex-col rounded-[2rem] bg-card p-6", className)}>
-      <BlockTitle title={title} note={note} info={info} action={<IconButton variant="outline" size="l" icon={ring ? "align_horizontal_left" : "donut_large"} label={ring ? "换成横条" : "换成环形图"} onClick={() => setRing(!ring)} />} />
+      <BlockTitle title={title} note={note} info={info} action={<IconButton variant="outline" size="l" icon={ring ? "align_horizontal_left" : "pie_chart"} label={ring ? "换成横条" : "换成环形图"} onClick={() => setRing(!ring)} />} />
       {/* 换 key 重新挂载，新的图淡入 */}
       <div key={String(ring)} className="mt-6 flex flex-1 transition-opacity duration-200 *:w-full starting:opacity-0">
         {ring ? <Donut items={items} unit={` ${unit}`} label={label} /> : <BarList items={items} unit={unit} />}
@@ -518,7 +518,7 @@ export function Donut({ items, unit = "", label, legend = "left", className }: {
           <LegendItem key={d.label} color={colors[i]}>
             {d.label}
             {!top && ` ${Math.round((d.count / total) * 100)}%`}（{d.count}）
-            {d.action && <span className="ml-2.5">{d.action}</span>}
+            {d.action && <span className="-my-1 ml-2.5">{d.action}</span>}
           </LegendItem>
         ))}
       </ul>
