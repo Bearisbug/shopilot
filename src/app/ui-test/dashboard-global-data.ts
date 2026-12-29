@@ -46,11 +46,12 @@ export const SHOPS: Shop[] = [
 
 const FAILED = SHOPS.filter((s) => s.failed).length;
 
+/** 和工单页头部的指标格同一种 */
 export const TODOS = [
-  { label: "授权与同步", value: `${FAILED}`, note: `授权 7 天内到期 0 · 授权或同步异常 ${FAILED}` },
-  { label: "平台指标没达标的店", value: "0", note: "取到的指标都达到平台目标" },
-  { label: "未对应产品的平台商品", value: "0", note: "平台商品都已对应到产品清单" },
-  { label: "知识审核积压", value: "376", note: "问答待审核 62 · 学习任务待审核 314（待确认产品 290）· 最久等了 45 天" },
+  { value: FAILED, unit: "家", left: "授权或同步异常", right: "7 天内到期 0" },
+  { value: 0, unit: "家", left: "平台指标没达标", right: "都达到目标" },
+  { value: 0, unit: "个", left: "平台商品未对应产品", right: "都已对应" },
+  { value: 376, unit: "条", left: "知识审核积压", right: "问答 62 · 学习任务 314", alert: "最久等了 45 天" },
 ];
 
 export const SYNC_NOTE = `${FAILED} 家 Shopee 店同步失败：平台推送没有订阅到 Shopilot，订单、物流、售后状态要等每小时同步才更新，重新校验 Shopee 应用后恢复。`;

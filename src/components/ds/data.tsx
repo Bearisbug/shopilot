@@ -109,12 +109,12 @@ export function CellPair({ value, note }: { value: React.ReactNode; note?: strin
   );
 }
 
-/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500（超过 6 列时是 1040）横着滚；list 是工单列表的样子：表头高 34，行高 68，左右留 32 */
+/** 只读的数据表：表头高 50，行高 42，行间 1px 线，最后一行下面没有线。edge 是首尾两列的左右留白；card 用在白卡片里：线淡一些，窄于 500（超过 6 列时是 1040）横着滚；list 是工单列表的样子：表头高 34，行高 68，左右留 32，5 列起有最小宽，窄了横着滚 */
 export function DataTable({ label, columns, rows, list, edge = list ? "first:pl-8 last:pr-8" : "first:pl-6 last:pr-6", card }: { label: string; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; edge?: string; card?: boolean; list?: boolean }) {
   const line = card ? "border-border/40" : "border-border";
   const cell = (c: Column) => cn("t-body truncate px-0 font-medium", edge, c.end && "text-right");
   return (
-    <Table scrollLabel={label} aria-label={label} data-list={list || undefined} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-260" : "min-w-125"))}>
+    <Table scrollLabel={label} aria-label={label} data-list={list || undefined} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-260" : "min-w-125"), list && columns.length > 4 && (columns.length > 6 ? "min-w-170" : "min-w-140"))}>
       <TableHeader className={card ? "[&_tr]:border-border/40" : "[&_tr]:border-border"}>
         <TableRow className="hover:bg-transparent">
           {columns.map((c) => (
@@ -150,13 +150,18 @@ export function Footnotes({ children, className }: { children: readonly string[]
   );
 }
 
-/** 带标题的列表：不放进卡片，直接排在页面底上，线从左到右通栏，和工单列表同一种；同一页里和表格卡片搭着用。各项的意思和 TableCard 一样 */
-export function TableList({ title, note, aside, notes, columns, rows, className }: { title: string; note: string; aside?: React.ReactNode; notes?: readonly string[]; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; className?: string }) {
+/** 带标题的列表：不放进卡片，直接排在页面底上，线从左到右通栏，和工单列表同一种；同一页里和表格卡片搭着用。各项的意思和 TableCard 一样。两个列表左右并排时写 side，靠中线那边留 16；窄于 1440 上下排，两边都留 32 */
+const SIDE = {
+  left: { block: "pr-4 pl-8 max-[1440px]:pr-8", edge: "first:pl-8 last:pr-4 max-[1440px]:last:pr-8" },
+  right: { block: "pr-8 pl-4 max-[1440px]:pl-8", edge: "first:pl-4 last:pr-8 max-[1440px]:first:pl-8" },
+};
+export function TableList({ title, note, aside, notes, columns, rows, side, className }: { title: string; note: string; aside?: React.ReactNode; notes?: readonly string[]; columns: readonly Column[]; rows: readonly (readonly React.ReactNode[])[]; side?: "left" | "right"; className?: string }) {
+  const block = side ? SIDE[side].block : "px-8";
   return (
     <section aria-label={title} className={className}>
-      <BlockTitle title={title} note={note} action={aside} className="border-b px-8 py-4" />
-      <DataTable label={title} columns={columns} rows={rows} list />
-      {notes && <Footnotes className="border-t px-8 py-3.5">{notes}</Footnotes>}
+      <BlockTitle title={title} note={note} action={aside} className={cn("border-b py-4", block)} />
+      <DataTable label={title} columns={columns} rows={rows} list edge={side && SIDE[side].edge} />
+      {notes && <Footnotes className={cn("border-t py-3.5", block)}>{notes}</Footnotes>}
     </section>
   );
 }

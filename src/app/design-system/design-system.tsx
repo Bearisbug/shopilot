@@ -949,7 +949,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               />
             </Sample>
           </Row>
-          <Row title="列表" use="不放进卡片，直接排在页面底上，线通栏，和工单列表同一种：表头高 34，行高 68，一格两行字都是黑的。同一页里和表格卡片搭着用" spec={[]}>
+          <Row title="列表" use="不放进卡片，直接排在页面底上，线通栏，和工单列表同一种：表头高 34，行高 68，一格两行字都是黑的。同一页里和表格卡片搭着用。两个平台指标不同时左右并排，不用页签切换，窄于 1440 上下排" spec={[]}>
             <Sample className="w-full max-w-2xl *:w-full">
               <TableList title="组长考核" note="本月各组长负责店铺的 AI 独立解决率" aside={<ActionButton round size="s">考核目标线</ActionButton>} columns={[{ name: "组长", width: "40%" }, { name: "本月实际" }, { name: "结果", end: true }]} rows={[["Jc", "Shopee", "0%", 153], ["Jc", "TikTok Shop", "6.4%", 172]].map(([name, platform, actual, sample]) => [<CellPair key="name" value={name} note={`${platform}`} />, <CellPair key="actual" value={actual} note={`样本 ${sample}`} />, "未设目标"])} />
             </Sample>
