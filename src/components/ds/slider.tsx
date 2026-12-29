@@ -1,25 +1,28 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { getGlass } from "@/lib/glass/defaults";
+import type { GlassOptions } from "@/lib/glass/defaults";
 import { canDrawGlass, drawGlass } from "@/lib/glass/glass-shader";
 import { paintLayer } from "@/lib/glass/paint-layer";
 import { rgba } from "@/lib/gl";
 import { type Spring, stepSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
-import { SWELL } from "./glass-slide";
 import { RollingNumber } from "./rolling-number";
 
 /** 平时的白色滑块；按住时长宽都放大到 GROW 倍，化成玻璃 */
 const THUMB = { width: 40, height: 20 };
 const GROW = 1.8;
-/** 滑块追手的快慢：跟得紧，点远处时看得见滑过去 */
+/** 滑杆自己的玻璃，不跟「全局配置」走 */
+const GLASS: Omit<GlassOptions, "growWidth" | "growHeight"> = { bevel: 0.8, refract: 0.27, magnify: 0.36, dispersion: 0.032, frost: 0.01, rim: 0.15, shadow: 0.06 };
+/** 滑杆自己的弹簧：化成玻璃、变回白色，以及在断点之间跳 */
+const SPRING = { omega: 13.5, zeta: 0.6 };
+/** 无级时滑块追手的快慢：跟得紧，点远处时看得见滑过去 */
 const CHASE = { omega: 38, zeta: 0.9 };
 /** 画布比滑杆四周各大一圈，放得下玻璃和它的投影 */
 const PAD = 32;
 
 /** 滑块的动画：位置写进外框的 --p（0 到 1），按住时把玻璃画到画布上，松手停稳后清空，露出白色滑块 */
-function createDrive(host: HTMLElement, canvas: HTMLCanvasElement, start: number) {
+function createDrive(host: HTMLElement, canvas: HTMLCanvasElement, start: number, follow: typeof CHASE) {
   const at: Spring = { x: start, v: 0 };
   const clear: Spring = { x: 0, v: 0 };
   const page = document.createElement("canvas").getContext("2d");
@@ -30,7 +33,9 @@ function createDrive(host: HTMLElement, canvas: HTMLCanvasElement, start: number
   let last = 0;
   let behind = "";
 
-  const place = () => host.style.setProperty("--p", String(at.x));
+  // 弹簧会冲过头，到两端就停住，不跑出槽
+  const inside = () => Math.min(Math.max(at.x, 0), 1);
+  const place = () => host.style.setProperty("--p", String(inside()));
   const draw = () => {
     if (!ctx || !page) return;
     const box = host.getBoundingClientRect();
@@ -47,12 +52,12 @@ function createDrive(host: HTMLElement, canvas: HTMLCanvasElement, start: number
     const amount = Math.min(Math.max(clear.x, 0), 1);
     const grow = 1 + (GROW - 1) * clear.x;
     const height = THUMB.height * grow;
-    drawGlass(ctx, page.canvas, { x: PAD + THUMB.width / 2 + at.x * (box.width - THUMB.width), y: PAD + box.height / 2, width: THUMB.width * grow, height, radius: height / 2, clear: amount, tint: [1, 1, 1, 1 - 0.88 * amount] }, scale, getGlass());
+    drawGlass(ctx, page.canvas, { x: PAD + THUMB.width / 2 + inside() * (box.width - THUMB.width), y: PAD + box.height / 2, width: THUMB.width * grow, height, radius: height / 2, clear: amount, tint: [1, 1, 1, 1 - 0.88 * amount] }, scale, GLASS);
   };
   const tick = (now: number) => {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    const settled = [stepSpring(at, goal, CHASE, dt), stepSpring(clear, held ? 1 : 0, SWELL, dt)].every(Boolean);
+    const settled = [stepSpring(at, goal, follow, dt), stepSpring(clear, held ? 1 : 0, SPRING, dt)].every(Boolean);
     place();
     if (held || clear.x !== 0) {
       draw();
@@ -96,8 +101,9 @@ const NATIVE =
   "[&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-10 [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-10 [&::-moz-range-thumb]:border-0";
 
 /** 滑杆：上面一行名字和当前值，下面是槽。槽高 10，走过的一段是主色；滑块平时是 40×20 的白色胶囊，按住时放大 1.8 倍化成玻璃，折射下面的槽，松手变回来。
- *  数字一位一位滚过去，小数位数按 step 定。真正接收操作的是盖在上面的原生 range，键盘、读屏照常用。title 不写就显示 label，note 是下面一行灰字 */
-export function Slider({ label, title, note, value, min, max, step = 1, onValueChange, className }: { label: string; title?: React.ReactNode; note?: string; value: number; min: number; max: number; step?: number; onValueChange: (value: number) => void; className?: string }) {
+ *  数字一位一位滚过去，小数位数按 step 定。真正接收操作的是盖在上面的原生 range，键盘、读屏照常用。title 不写就显示 label，note 是下面一行灰字。
+ *  两种形式：默认无级，滑块跟着手走；写 stops 是断点，槽上每一档一个圆点，滑块一档一档弹过去 */
+export function Slider({ label, title, note, value, min, max, step = 1, stops = false, onValueChange, className }: { label: string; title?: React.ReactNode; note?: string; value: number; min: number; max: number; step?: number; stops?: boolean; onValueChange: (value: number) => void; className?: string }) {
   const p = (value - min) / (max - min);
   // 只在第一次渲染时写，之后由动画改
   const [start] = useState(p);
@@ -106,10 +112,10 @@ export function Slider({ label, title, note, value, min, max, step = 1, onValueC
   const drive = useRef<ReturnType<typeof createDrive>>(null);
   useLayoutEffect(() => {
     if (!host.current || !canvas.current) return;
-    const d = createDrive(host.current, canvas.current, start);
+    const d = createDrive(host.current, canvas.current, start, stops ? SPRING : CHASE);
     drive.current = d;
     return d.stop;
-  }, [start]);
+  }, [start, stops]);
   useEffect(() => drive.current?.to(p), [p]);
   const release = () => drive.current?.hold(false);
 
@@ -122,6 +128,15 @@ export function Slider({ label, title, note, value, min, max, step = 1, onValueC
       <div ref={host} className="group/slider relative mt-2 h-5" style={{ "--p": start } as React.CSSProperties}>
         <span className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-(--ui-track)" />
         <span className="absolute top-1/2 left-0 h-2.5 w-[calc(var(--p)*100%)] -translate-y-1/2 rounded-full bg-primary" />
+        {stops &&
+          Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => (i * step) / (max - min)).map((at) => (
+            <span
+              key={at}
+              data-stop=""
+              className={cn("absolute top-1/2 size-1 -translate-1/2 rounded-full", at <= p ? "bg-primary-foreground/70" : "bg-foreground/30")}
+              style={{ left: `calc(1.25rem + ${at} * (100% - 2.5rem))` }}
+            />
+          ))}
         <canvas ref={canvas} data-glass-canvas="" aria-hidden="true" className="pointer-events-none absolute -inset-8 z-10 size-[calc(100%+4rem)] max-w-none" />
         <input
           type="range"

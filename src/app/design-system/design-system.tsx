@@ -284,6 +284,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
   const [viewing, setViewing] = useState<number | null>(null);
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [bright, setBright] = useState(54);
+  const [pace, setPace] = useState(1);
   const [pinned, setPinned] = useState(true);
   const [type, setType] = useState("all");
   const [ticket, setTicket] = useState(false);
@@ -579,9 +580,12 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Tabs>
           </Sample>
         </Row>
-        <Row title="滑杆" use="调一个连续的数。槽高 10，走过的一段是主色；滑块平时是 40×20 的白色胶囊，按住时放大到 1.8 倍，化成玻璃，折射下面的槽，松手变回来；玻璃用「全局配置」里的那一套。数字一位一位滚过去。键盘方向键也能调，这时不出玻璃" spec={[]}>
-          <Sample className="w-full max-w-md">
+        <Row title="滑杆" use="调一个数。无级：滑块跟着手走，停在哪都行。断点：槽上每一档一个圆点，滑块一档一档弹过去，只能停在圆点上。槽高 10，走过的一段是主色；滑块平时是 40×20 的白色胶囊，按住时放大到 1.8 倍，化成玻璃，折射下面的槽，松手变回来；玻璃和弹簧是滑杆自己的一套，不跟「全局配置」变。数字一位一位滚过去。键盘方向键也能调，这时不出玻璃" spec={[]}>
+          <Sample label="无级" className="w-full max-w-md">
             <Slider label="亮度" value={bright} min={0} max={100} onValueChange={setBright} />
+          </Sample>
+          <Sample label="断点" className="w-full max-w-md">
+            <Slider label="播放速度" value={pace} min={0.5} max={2} step={0.25} stops onValueChange={setPace} />
           </Sample>
         </Row>
       </Section>

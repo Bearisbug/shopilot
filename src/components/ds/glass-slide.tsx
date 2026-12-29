@@ -9,7 +9,7 @@ import { getSpring } from "@/lib/ds-config";
 import { type Spring, stepSpring } from "@/lib/spring";
 
 /** 化成玻璃、变回底块的快慢 */
-export const SWELL = { omega: 16, zeta: 0.6 };
+const SWELL = { omega: 16, zeta: 0.6 };
 
 /**
  * 选中块的玻璃切换：放进选项容器（relative），选中的选项里放一个带 data-glass-block 的底块。
