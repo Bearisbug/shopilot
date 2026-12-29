@@ -6,7 +6,8 @@ RUN npm install -g pnpm@11.17.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+# 类型检查由发布前的质量门在同一提交上跑过；在这里再跑会超过 node 默认约 2 GB 的堆上限
+RUN IMAGE_BUILD=1 pnpm build
 
 FROM node:26-slim
 WORKDIR /app

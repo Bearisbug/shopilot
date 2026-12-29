@@ -25,7 +25,7 @@
 
 ## 2. 日常发布
 
-push 到 `main` 即发布（只改 `docs/` 或 Markdown 文件的推送不触发），进度看仓库 Actions 页，手动重跑用 Actions 页的 Run workflow。流程：质量门（PostgreSQL 服务容器上迁移加种子，`pnpm lint`、`vitest`、`pnpm build`、`pnpm typecheck`）→ 建 GitHub deployment → AWS OIDC 临时放行 runner 的 SSH → rsync 源码到 `/srv/shopilot/build/`（排除表 `deploy/rsync-exclude`），同步 `compose.yaml`、`backup.sh`、`remote.sh` → `remote.sh switch <commit>`（服务器构建镜像、`backup.sh` 备份、`db` 的启动参数等配置改了时重建 db（约 10 秒连不上库，没改时跳过）、`docker compose run --rm migrate`、切 TAG 后先重建 web 再重建 worker）→ 健康检查（`remote.sh health` 直连 3001 断言本项目标识与版本，再经 `https://shopilot.live/api/health` 确认对外已是新版本）→ `remote.sh confirm`（写 `.last_good`、清理旧镜像与 7 天前的构建缓存）→ 收回 SSH 放行。
+push 到 `main` 即发布（只改 `docs/` 或 Markdown 文件的推送不触发），进度看仓库 Actions 页，手动重跑用 Actions 页的 Run workflow。流程：质量门（PostgreSQL 服务容器上迁移加种子，`pnpm lint`、`vitest`、`pnpm build`、`pnpm typecheck`）→ 建 GitHub deployment → AWS OIDC 临时放行 runner 的 SSH → rsync 源码到 `/srv/shopilot/build/`（排除表 `deploy/rsync-exclude`），同步 `compose.yaml`、`backup.sh`、`remote.sh` → `remote.sh switch <commit>`（服务器构建镜像（不重复跑类型检查，质量门已在同一提交上跑过）、`backup.sh` 备份、`db` 的启动参数等配置改了时重建 db（约 10 秒连不上库，没改时跳过）、`docker compose run --rm migrate`、切 TAG 后先重建 web 再重建 worker）→ 健康检查（`remote.sh health` 直连 3001 断言本项目标识与版本，再经 `https://shopilot.live/api/health` 确认对外已是新版本）→ `remote.sh confirm`（写 `.last_good`、清理旧镜像与 7 天前的构建缓存）→ 收回 SSH 放行。
 
 切换或健康检查失败时，「失败回滚」步执行 `remote.sh rollback` 切回 `.last_good`，GitHub deployment 标为 failure 并带 `rolled_back`。PR 只跑质量门，不部署。
 
