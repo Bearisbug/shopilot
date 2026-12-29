@@ -173,7 +173,7 @@ function ShopPerformance() {
         side="left"
         title="Shopee 店铺表现"
         note="没有低于平台目标的项"
-        columns={[{ name: "店铺", width: "24%" }, ...KPI_COLUMNS.map((name, i) => (i === KPI_COLUMNS.length - 1 ? { name, width: "14%", end: true } : { name }))]}
+        columns={[{ name: "店铺", width: "24%" }, ...KPI_COLUMNS.map((name, i) => (i === KPI_COLUMNS.length - 1 ? { name, width: "15%", end: true } : { name }))]}
         rows={SHOPEE_KPIS.map(([shop, ...cells]) => [shop, ...cells.map(([value, goal], i) => <CellPair key={i} value={value} note={goal && `目标 ${goal}`} />)])}
         notes={["取自 Shopee 账户健康的当期值，与平台回复率同一次同步；目标由平台按店给出。严重违规商品是禁售、仿冒侵权、垃圾商品的件数。"]}
         className="max-[1440px]:border-b min-[1440px]:border-r"
