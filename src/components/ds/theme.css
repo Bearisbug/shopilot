@@ -83,7 +83,7 @@
   /* 弥散投影 3 档：近的一层收边，远的一层散开 */
   --ui-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08);
   --ui-shadow-md: 0 4px 12px rgb(0 0 0 / 0.08), 0 16px 48px rgb(0 0 0 / 0.18);
-  --ui-shadow-lg: 0 8px 24px rgb(0 0 0 / 0.1), 0 32px 96px rgb(0 0 0 / 0.26);
+  --ui-shadow-lg: 0 8px 24px rgb(0 0 0 / 0.04), 0 32px 96px rgb(0 0 0 / 0.1);
   --aui-shadow-card: 0 0 #0000; /* 按钮、输入框、下拉框不带投影，只有浮层和图片有 */
   --aui-shadow-popover: var(--ui-shadow-md); /* 浮层的 shadow-float 类取中档 */
 
