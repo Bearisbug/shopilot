@@ -1,7 +1,7 @@
 "use client";
 
 import type { Chart, ChartEvent } from "chart.js";
-import { animate, AnimatePresence, domAnimation, LazyMotion, MotionConfig, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, AnimatePresence, domAnimation, LazyMotion, MotionConfig, useMotionValue, useReducedMotion, useTransform, type MotionStyle } from "motion/react";
 import * as m from "motion/react-m";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -209,7 +209,7 @@ function ChartTip({ store }: { store: ReturnType<typeof createStore> }) {
   return createPortal(
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
-        <m.div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-20" style={{ x, y, width, height, "--tip-shift": shift }}>
+        <m.div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-20" style={{ x, y, width, height, "--tip-shift": shift } as MotionStyle}>
           <AnimatePresence onExitComplete={() => void (gone.current = true)}>
             {shown && (
               <TipPanel
