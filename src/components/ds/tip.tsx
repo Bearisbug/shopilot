@@ -164,10 +164,13 @@ export function useChartTip() {
   return [store.external, <ChartTip key="tip" store={store} />, follow] as const;
 }
 
+/** 提示框跟着鼠标跑，路程长，全局的 0.75 会晃；0.85 只冲过头不到 1% */
+const DAMPING = 0.85;
+
 /** 离目标的距离：箭头 6 加空隙 2 */
 const AWAY = 8;
 
-/** 图表的提示框一直是同一个：换一根柱子时从旧位置滑过去，宽高、箭头、数字跟着变；都用全局弹簧。第一次出现从目标那边弹出来 */
+/** 图表的提示框一直是同一个：换一根柱子时从旧位置滑过去，宽高、箭头、数字跟着变；快慢跟全局弹簧，回弹只留一点点。第一次出现从目标那边弹出来 */
 function ChartTip({ store }: { store: ReturnType<typeof createStore> }) {
   const shown = useSyncExternalStore(store.subscribe, store.get, () => null);
   const box = useSyncExternalStore(store.subscribe, store.box, () => null);
@@ -194,8 +197,8 @@ function ChartTip({ store }: { store: ReturnType<typeof createStore> }) {
     const reach = Math.max(0, size / 2 - 20);
     const left = across ? (next === "right" ? shown.x + AWAY : shown.x - AWAY - w) : start - frame.left;
     const top = across ? start - frame.top : next === "top" ? shown.y - AWAY - h : shown.y + AWAY;
-    const { omega, zeta } = getSpring();
-    const spring = { type: "spring", stiffness: omega * omega, damping: 2 * zeta * omega, mass: 1 } as const;
+    const { omega } = getSpring();
+    const spring = { type: "spring", stiffness: omega * omega, damping: 2 * DAMPING * omega, mass: 1 } as const;
     const jump = gone.current || still;
     for (const [value, to] of [[x, Math.round(left)], [y, Math.round(top)], [width, w], [height, h], [shift, Math.max(-reach, Math.min(reach, center - start - size / 2))]] as const) {
       if (jump) value.jump(to);
@@ -218,10 +221,10 @@ function ChartTip({ store }: { store: ReturnType<typeof createStore> }) {
                 title={shown.title}
                 rows={shown.rows}
                 side={side}
-                initial={{ opacity: 0, scale: 0.85 }}
+                initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
-                transition={{ type: "spring", duration: 0.4, bounce: 0.25, opacity: FADE }}
+                transition={{ type: "spring", duration: 0.35, bounce: 0.15, opacity: FADE }}
                 style={{ transformOrigin: ORIGIN[side] }}
                 className="size-full"
               />
