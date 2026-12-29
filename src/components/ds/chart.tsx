@@ -103,7 +103,7 @@ export function SeriesChart({ type, labels, series, unit = "", label, height = t
       },
       scales: {
         x: { stacked: bar, grid: { display: false }, border: { color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },
-        y: { stacked: bar, grid: { color: c.line, drawTicks: !bar }, border: { display: false }, ticks: { ...ticks, display: !bar, precision: 0, maxTicksLimit: bar ? 13 : 5 }, beginAtZero: true },
+        y: { stacked: bar, grid: { color: c.line, drawTicks: !bar }, border: { display: false }, ticks: { ...ticks, ...(bar ? { display: false, count: 13 } : { precision: 0, maxTicksLimit: 5 }) }, beginAtZero: true },
       },
     };
     return { data, options };
@@ -183,6 +183,7 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
     if (!c) return { data };
     const outer = (t: ScriptableScaleContext) => t.index === t.scale.ticks.length - 1;
     const options: ChartOptions<"radar" | "petal"> = {
+      layout: { padding: petal ? 10 : 0 },
       interaction: petal ? { mode: "nearest", intersect: true } : { mode: "index", intersect: false, axis: "xy" },
       plugins: { legend: { display: false }, tooltip: { ...tooltip(c), callbacks: { title: (t) => labels[t[0].dataIndex], labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } } },
       scales: {
@@ -196,7 +197,7 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
           // 圈线的虚线写在 border 里，Chart.js 的类型漏了这一项
           ...(petal && { border: { dash: (t: ScriptableScaleContext) => (outer(t) ? [] : [6, 4]) } }),
           ticks: { display: false, maxTicksLimit: 6 },
-          pointLabels: { color: c.text, font: { family: c.font, size: 13 }, padding: petal ? 14 : 10 },
+          pointLabels: { color: c.text, font: { family: c.font, size: 13 }, padding: petal ? 14 : 16 },
         },
       },
     };
@@ -238,7 +239,8 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
     const paint = nodes.map((n) => colors[n.group]);
     const data: ChartData<"bubble"> = { datasets: [{ data: at.map((p, i) => ({ ...p, r: sized[i].r })), backgroundColor: paint, hoverBackgroundColor: paint, borderWidth: 0, hoverBorderWidth: 0, hoverRadius: 0 }] };
     const options: ChartOptions<"bubble"> = {
-      // 坐标直接用像素
+      // 坐标直接用像素，不留 Chart.js 自动加的边距
+      layout: { autoPadding: false, padding: 0 },
       scales: { x: { display: false, min: 0, max: width }, y: { display: false, min: 0, max: height, reverse: true } },
       clip: false,
       plugins: {
