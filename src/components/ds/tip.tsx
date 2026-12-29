@@ -33,8 +33,7 @@ export function TipContent({ className, children, ...props }: React.ComponentPro
         <TooltipPrimitive.Content data-slot="tooltip-content" collisionPadding={8} arrowPadding={8} className={cn("ds-layer ui-crdc z-50 w-fit max-w-xs rounded-[10px] px-2.5 py-1.5 text-xs font-medium", MENU_SURFACE, className)} {...props}>
           {children}
           <TooltipPrimitive.Arrow asChild width={20} height={6}>
-            {/* Radix 从边线里面开始量，往外让 1px */}
-            <Arrow className="translate-y-px" />
+            <Arrow />
           </TooltipPrimitive.Arrow>
         </TooltipPrimitive.Content>
       </OverlayMotion>
