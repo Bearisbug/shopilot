@@ -2,11 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element -- 飞书标是本地资产，原样显示 */
 import { useState } from "react";
-import { ActionButton, ActionTile, SelectTile } from "@/components/ds/controls";
+import { ActionButton, ActionTile, PlainTextarea, SelectTile } from "@/components/ds/controls";
 import { ProgressBar, StatusSteps } from "@/components/ds/data";
 import { Tag } from "@/components/ds/display";
 import { Modal, ModalContent, ModalHeader, ModalSection } from "@/components/ds/modal";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import feishu from "./feishu.png";
 import { toast } from "sonner";
@@ -108,7 +107,7 @@ function TicketDetail({ ticket: t }: { ticket: Ticket }) {
         <label htmlFor="ticket-note" className="t-body block px-6 font-medium">
           内部备注
         </label>
-        <Textarea id="ticket-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="仅 Shopilot 内部工作人员可见，不会发送至买家。" className="t-body mx-6 mt-1 min-h-41 w-[calc(100%-3rem)] resize-none rounded-none border-0 bg-transparent px-0 py-1.25 shadow-none outline-none! focus-visible:ring-0" />
+        <PlainTextarea id="ticket-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="仅 Shopilot 内部工作人员可见，不会发送至买家。" className="mx-6 mt-1 min-h-41 w-[calc(100%-3rem)]" />
         <ActionButton tone="outline" size="l" icon="edit_document" onClick={() => {
             if (!note.trim()) return;
             addNote(t, note.trim());

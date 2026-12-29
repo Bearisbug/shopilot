@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, RampStrip, SeriesChart } from "@/components/ds/chart";
 import { DeadlineBar, Metric, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
-import { ImageViewer } from "@/components/ds/image-viewer";
+import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Media } from "@/components/ds/media";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
@@ -17,8 +17,9 @@ import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "../ui-test/account-menu";
+import { CLIPS } from "../ui-test/clips";
 import { TicketModal } from "../ui-test/ticket-modal";
-import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, SEND_LANGUAGES, type Platform, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
+import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, product, SEND_LANGUAGES, type Platform, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
 import { Guide } from "./glass-playground";
 import { LiquidPlayground } from "./liquid-playground";
 import { MetalPlayground } from "./metal-playground";
@@ -129,6 +130,12 @@ const RADII = [
   ["rounded-3xl", "白卡片"],
   ["rounded-full", "描边圆按钮、底栏胶囊、小胶囊、平台标"],
 ] as const;
+
+/** 宫格和看图窗口共用的样例：第 2、4 个是视频，一竖一横 */
+const SHOTS: { id: string; src: string; duration?: string; video?: string }[] = UPLOADS.map((src, i) => ({ id: String(i), src }));
+SHOTS[1] = { id: "1", src: product("#1F2A44", "#9DB4E0", 90, 160), duration: "00:18", video: CLIPS.s18 };
+SHOTS[3] = { id: "3", src: product("#22463A", "#A9DCC6", 160, 90), duration: "00:12", video: CLIPS.wide };
+const VIEWING: ViewerItem[] = SHOTS.map(({ src, video }) => (video ? { poster: src, video } : src));
 
 const SHADOWS = [
   ["--ui-shadow-sm", "小", "贴着页面的图片，如商品图"],
@@ -448,6 +455,14 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <FilledTextarea aria-label="示例输入（禁用）" placeholder="会话已结束" disabled className="min-h-24" />
           </Sample>
         </Row>
+        <Row title="正文式输入框" use="窗口里的内部备注。没有底和框，文字左缘和标题对齐，聚焦只出光标" spec={["font"]} pick="[data-sample] textarea">
+          <Sample className="w-full max-w-md">
+            <label className="block w-full">
+              <span className="t-body font-medium">内部备注</span>
+              <PlainTextarea placeholder="仅 Shopilot 内部工作人员可见，不会发送至买家。" className="mt-1 min-h-24" />
+            </label>
+          </Sample>
+        </Row>
         <Row title="筛选胶囊" use="列表上方的筛选，可点。没选是描边，显示筛选项名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上" spec={["height", "radius", "font", "border", "icon"]}>
           <Sample>
             <FilterSelect label="类型" options={TICKET_TYPES.map((t) => ({ value: t, label: t }))} value={type} onValueChange={setType} />
@@ -746,9 +761,8 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <Row title="图片宫格" use="消息里连着发的图片和视频收成一个宫格，视频右下角标时长，每格 100，间隔 4；2 张和 4 张排两列，其余排三列。点一张用看图窗口打开" spec={[]}>
           <Sample className="flex w-full flex-wrap items-start gap-6">
             {[4, 5].map((n) => (
-              <ImageGrid key={n} alt="图片" images={UPLOADS.slice(0, n).map((src) => ({ id: src, src }))} onOpen={(src) => setViewing(UPLOADS.indexOf(src))} />
+              <ImageGrid key={n} alt="图片" images={SHOTS.slice(0, n)} onOpen={(id) => setViewing(SHOTS.findIndex((s) => s.id === id))} />
             ))}
-            <ImageViewer title="图片" module="wb" images={UPLOADS} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
           </Sample>
         </Row>
         <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张；鼠标移上展开成 3 列宫格，背后是一片页面底色的模糊椭圆，点一张用看图窗口打开，右上角可移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
@@ -779,11 +793,17 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </Row>
       </Section>
 
-      <Section id="modal" title="模态窗口" intro="打开一条数据的详情。白底，圆角 32，最大 1024×700，居中；内容再长也只开这么大，在里面滚。">
-        <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处。打开时窗口从点的位置长出来，背景慢慢变糊，里面的分区依次浮上来；关的时候缩回去" spec={[]}>
+      <Section id="modal" title="模态窗口" intro="打开一条数据的详情。白底，圆角 32，最大 1024×700，居中；内容再长也只开这么大，在里面滚。面板外面套两圈 1px 边线：浅色是两层半透明灰，暗色里圈灰、外圈纯黑。">
+        <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处。打开时窗口从点的位置长出来，背景慢慢变糊；面板里的内容（含按钮和输入框）一起出现，关闭按钮等内容到位后再淡入，关的时候它先走" spec={[]}>
           <Sample>
             <ActionButton onClick={() => setTicket(true)}>打开工单详情</ActionButton>
             <TicketModal ticket={ticket ? TICKETS[1] : null} onClose={() => setTicket(false)} />
+          </Sample>
+        </Row>
+        <Row title="看图窗口" use="图片和视频共用，没有面板，画面直接浮在模糊背景上。先出画面，箭头和缩略图后出。左右切换像旋转木马横着转，点隔得远的缩略图会逐张转过去；底部的框标出正在看的那张。视频转到正中就播，用浏览器自带的播放条" spec={[]}>
+          <Sample>
+            <ActionButton onClick={() => setViewing(0)}>打开图片和视频</ActionButton>
+            <ImageViewer title="图片和视频" module="wb" images={VIEWING} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
           </Sample>
         </Row>
         <div data-module="tickets">

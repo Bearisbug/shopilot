@@ -205,6 +205,11 @@ export function FilledTextarea({ className, ...props }: React.ComponentProps<typ
   return <Textarea className={cn("t-body resize-none rounded-lg border-0 bg-muted px-4 py-3 shadow-none", className)} {...props} />;
 }
 
+/** 正文式输入框：没有底和框，聚焦只出光标，文字左缘和标题对齐；外面用 margin 留白 */
+export function PlainTextarea({ className, ...props }: React.ComponentProps<typeof Textarea>) {
+  return <Textarea className={cn("t-body resize-none rounded-none border-0 bg-transparent px-0 py-1.25 shadow-none outline-none! focus-visible:ring-0", className)} {...props} />;
+}
+
 /** 无边框下拉：m 档，和工具条里的图标按钮同高；不显示右侧箭头，前面放一个图标 */
 export function GhostSelectTrigger({ className, ...props }: React.ComponentProps<typeof SelectTrigger>) {
   return <SelectTrigger className={cn(TEXT_SIZE.m, "h-9! border-0 bg-transparent shadow-none [&>svg:last-child]:hidden", className)} {...props} />;
