@@ -1,5 +1,6 @@
 "use client";
 
+import type { Chart, ChartEvent } from "chart.js";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -41,17 +42,17 @@ export function TipContent({ className, children, ...props }: React.ComponentPro
   );
 }
 
-type Row = { text: string; color?: string };
+type Row = { text: string; color?: string; /** 鼠标在别的颜色上，这行的字变淡 */ dim?: boolean };
 
 /** 面板：标题一行，下面每行一个色块加文字。side 是面板在目标的哪一边，shift 是箭头离面板中点多远 */
 export function TipPanel({ title, rows, side, shift = 0, className, ...props }: { title?: string; rows: readonly Row[]; side: Side; shift?: number } & Omit<React.ComponentProps<"div">, "title">) {
   return (
     <div className={cn("ui-crdc relative w-max rounded-[14px] px-[13px] py-[9px] text-sm font-medium whitespace-nowrap tabular-nums", MENU_SURFACE, className)} {...props}>
       {title && <p className="mb-0.5 text-xs/5 text-(--ui-on-menu-muted)">{title}</p>}
-      {rows.map(({ text, color }) => (
+      {rows.map(({ text, color, dim }) => (
         <p key={text} className="flex items-center gap-2">
           {color && <span className="size-2.5 shrink-0 rounded-[3px] ring-1 ring-(--ui-on-menu)" style={{ background: color }} />}
-          {text}
+          <span className={cn("transition-opacity duration-150", dim && "opacity-50")}>{text}</span>
         </p>
       ))}
       <span
@@ -70,23 +71,32 @@ export function TipPanel({ title, rows, side, shift = 0, className, ...props }: 
   );
 }
 
-type Shown = { box: HTMLElement; x: number; y: number; title?: string; rows: Row[] };
+type Shown = { box: HTMLElement; x: number; y: number; title?: string; rows: (Row & { set?: number })[] };
 
 /** Chart.js 传过来的内容里用到的几项 */
 type Reading = {
   chart: { canvas: HTMLCanvasElement | null };
-  tooltip: { opacity: number; caretX: number; caretY: number; title: string[]; body: { lines: string[] }[]; labelColors: { backgroundColor: unknown }[] };
+  tooltip: { opacity: number; caretX: number; caretY: number; title: string[]; body: { lines: string[] }[]; labelColors: { backgroundColor: unknown }[]; dataPoints: { datasetIndex: number }[] };
 };
 
 function createStore() {
   let shown: Shown | null = null;
+  let over: number | undefined;
   const all = new Set<() => void>();
   const set = (next: Shown | null) => {
     if (!next && !shown) return;
-    shown = next;
+    // 鼠标正指着其中一个系列的颜色时，其他行变淡
+    const lit = next && next.rows.length > 1 && next.rows.some((r) => r.set === over);
+    shown = next && { ...next, rows: next.rows.map((r) => ({ ...r, dim: !!lit && r.set !== over })) };
     all.forEach((f) => f());
   };
   return {
+    /** 鼠标指着第几个系列的图形；没指着就是 undefined */
+    point: (index: number | undefined) => {
+      if (index === over) return;
+      over = index;
+      set(shown);
+    },
     get: () => shown,
     subscribe: (f: () => void) => {
       all.add(f);
@@ -96,15 +106,23 @@ function createStore() {
     external: ({ chart, tooltip: t }: Reading) => {
       const box = chart.canvas?.parentElement;
       if (!box || !t.opacity || !t.body?.length) return set(null);
-      set({ box, x: t.caretX, y: t.caretY, title: t.title.join(" ") || undefined, rows: t.body.map((b, i) => ({ text: b.lines.join(" "), color: String(t.labelColors[i]?.backgroundColor ?? "") })) });
+      set({ box, x: t.caretX, y: t.caretY, title: t.title.join(" ") || undefined, rows: t.body.map((b, i) => ({ set: t.dataPoints[i]?.datasetIndex, text: b.lines.join(" "), color: String(t.labelColors[i]?.backgroundColor ?? "") })) });
     },
   };
 }
 
-/** 图表的悬停提示：把 external 交给 Chart.js，tip 放进图表外框里 */
+/** 图表的悬停提示：把 external 交给 Chart.js，tip 放进图表外框里。一次列出几个系列的图再加上 follow 插件：鼠标指着哪个颜色，提示里其他颜色的字变淡 */
 export function useChartTip() {
   const [store] = useState(createStore);
-  return [store.external, <ChartTip key="tip" store={store} />] as const;
+  // 提示框只在换一组数据时才重算，同一根柱子里上下移动要自己跟
+  const [follow] = useState(() => ({
+    id: "follow",
+    afterEvent(chart: Pick<Chart, "getElementsAtEventForMode">, { event }: { event: ChartEvent }) {
+      const out = event.type === "mouseout" || !event.native;
+      store.point(out ? undefined : chart.getElementsAtEventForMode(event.native!, "nearest", { intersect: true }, false)[0]?.datasetIndex);
+    },
+  }));
+  return [store.external, <ChartTip key="tip" store={store} />, follow] as const;
 }
 
 /** 离目标的距离：箭头 6 加空隙 2 */

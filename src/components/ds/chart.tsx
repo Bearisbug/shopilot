@@ -1,6 +1,6 @@
 "use client";
 
-import { BubbleController, Chart, RadarController, RadialLinearScale, type ChartData, type ChartOptions, type Plugin, type ScriptableScaleContext } from "chart.js";
+import { BubbleController, Chart, RadarController, RadialLinearScale, type ActiveElement, type ChartData, type ChartOptions, type ChartType, type Plugin, type ScriptableScaleContext } from "chart.js";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BrandChart } from "@/components/charts/chart";
 import { chartPick, chartRamp } from "@/lib/chart-ramp";
@@ -61,6 +61,40 @@ const tooltip = (external: ReturnType<typeof useChartTip>[0]) => ({ enabled: fal
 /** 提示框里的色块 */
 const swatch = (color = "") => ({ backgroundColor: color, borderColor: color });
 
+/** Chart.js 的 Element 类型漏了 draw */
+type Shape = { draw(ctx: CanvasRenderingContext2D): void };
+
+/** 指到一个时，其他图形的不透明度 */
+const DIM = 0.5;
+
+/** 通用规则：指到一根柱子、一块扇区、一片花瓣、一个圆，其他的降到 DIM。lit 决定哪些算「这一个」；折线和雷达一次读全部系列，不用 */
+const dim = <T extends ChartType>(lit: (at: ActiveElement[], set: number, index: number) => boolean = (at, set, index) => at.some((a) => a.datasetIndex === set && a.index === index)): Plugin<T> => ({
+  id: "dim",
+  beforeDatasetsDraw(chart) {
+    const at = chart.getActiveElements();
+    if (!at.length) return;
+    // 先把变淡的图形底下擦干净，背后的横线不会透出来
+    const { ctx } = chart;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    for (const meta of chart.getSortedVisibleDatasetMetas()) meta.data.forEach((e, i) => !lit(at, meta.index, i) && (e as unknown as Shape).draw(ctx));
+    ctx.restore();
+  },
+  beforeDatasetDraw(chart, { index, meta }) {
+    const at = chart.getActiveElements();
+    if (!at.length) return;
+    const { ctx } = chart;
+    meta.data.forEach((e, i) => {
+      ctx.save();
+      if (!lit(at, index, i)) ctx.globalAlpha = DIM;
+      (e as unknown as Shape).draw(ctx);
+      ctx.restore();
+    });
+    return false;
+  },
+});
+const DIM_DONUT = [dim<"doughnut">()];
+
 type Series = { label: string; values: number[] };
 
 /** 横轴的字超过这么多个就竖排，用等宽字 */
@@ -90,7 +124,7 @@ const rules = (color: string): Plugin<"bar" | "line"> => ({
 export function SeriesChart({ type, labels, series, unit = "", label, legend = true, height = type === "bar" ? 320 : 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; /** 旁边已经写清各段是什么时关掉，提示框里仍有名字 */ legend?: boolean; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(series.length);
-  const [external, tip] = useChartTip();
+  const [external, tip, follow] = useChartTip();
   const { data, options, plugins } = useMemo(() => {
     const bar = type === "bar";
     const color = (i: number) => colors[i];
@@ -120,8 +154,8 @@ export function SeriesChart({ type, labels, series, unit = "", label, legend = t
         y: { stacked: bar, grid: { display: !bar, color: c.line }, border: { display: false }, ticks: { ...ticks, ...(bar ? { display: false, count: 13 } : { precision: 0, maxTicksLimit: 5 }) }, beginAtZero: true },
       },
     };
-    return { data, options, plugins: bar ? [rules(c.line)] : undefined };
-  }, [c, external, colors, labels, series, type, unit]);
+    return { data, options, plugins: bar ? [rules(c.line), dim<"bar" | "line">(), follow] : [follow] };
+  }, [c, external, follow, colors, labels, series, type, unit]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-3">
@@ -189,7 +223,7 @@ const radialAxis = (c: Look, petal: boolean): Plugin<"radar" | "petal"> => ({
 export function RadialChart({ type, labels, series, unit = "", label, max, height = 360 }: { type: "petal" | "radar"; labels: string[]; series: Series[]; unit?: string; label: string; /** 最外一圈的数，不写按数据取整 */ max?: number; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(series.length);
-  const [external, tip] = useChartTip();
+  const [external, tip, follow] = useChartTip();
   const petal = type === PETAL;
   const { data, options, plugins } = useMemo(() => {
     const data: ChartData<"radar" | "petal"> = {
@@ -217,8 +251,8 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
         },
       },
     };
-    return { data, options, plugins: [radialAxis(c, petal)] };
-  }, [c, external, colors, labels, series, petal, unit, max]);
+    return { data, options, plugins: [radialAxis(c, petal), ...(petal ? [dim<"radar" | "petal">()] : [follow])] };
+  }, [c, external, follow, colors, labels, series, petal, unit, max]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-5">
@@ -231,7 +265,7 @@ export function RadialChart({ type, labels, series, unit = "", label, max, heigh
 
 type GraphItem = { label: string; /** 属于第几组，从 0 数 */ group: number; /** 圆的半径，24 到 42；窄屏一起缩小 */ size: number };
 
-/** 关系图：圆越大越重要，颜色分组，名字写在圆右边；连线是半透明的弧线，跟起点同色。位置自动排，圆和名字互不遮挡；指到一个圆，只留跟它有关的线 */
+/** 关系图：圆越大越重要，颜色分组，名字写在圆右边；连线是半透明的弧线，跟起点同色。位置自动排，圆和名字互不遮挡；指到一个圆，它和直接相连的圆保持原样，其他的圆、名字和线变淡 */
 export function GraphChart({ groups, nodes, links, label, height = 400 }: { groups: readonly string[]; nodes: readonly GraphItem[]; links: readonly (readonly [number, number])[]; label: string; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(groups.length);
@@ -266,6 +300,7 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
         tooltip: { ...tooltip(external), callbacks: { labelColor: (t) => swatch(paint[t.dataIndex]), label: (t) => `${nodes[t.dataIndex].label} · ${groups[nodes[t.dataIndex].group]} · 关联 ${links.filter((l) => l.includes(t.dataIndex)).length} 个` } },
       },
     };
+    const near = (on: number, i: number) => on === i || links.some((l) => l.includes(on) && l.includes(i));
     const edges: Plugin<"bubble"> = {
       id: "edges",
       beforeDatasetsDraw(chart) {
@@ -292,16 +327,21 @@ export function GraphChart({ groups, nodes, links, label, height = 400 }: { grou
         });
         ctx.restore();
       },
-      afterDatasetsDraw({ ctx }) {
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const on = chart.getActiveElements()[0]?.index;
         ctx.save();
         ctx.fillStyle = c.text;
         ctx.font = font;
         ctx.textBaseline = "middle";
-        at.forEach((p, i) => ctx.fillText(nodes[i].label, p.x + sized[i].r + 8, p.y));
+        at.forEach((p, i) => {
+          ctx.globalAlpha = on === undefined || near(on, i) ? 1 : DIM;
+          ctx.fillText(nodes[i].label, p.x + sized[i].r + 8, p.y);
+        });
         ctx.restore();
       },
     };
-    return { data, options, plugins: [edges] };
+    return { data, options, plugins: [edges, dim<"bubble">(([a], _, i) => near(a.index, i))] };
   }, [c, external, colors, groups, height, links, nodes, width]);
 
   return (
@@ -357,7 +397,7 @@ export function Donut({ items, unit = "", label, legend = "left", className }: {
           </LegendItem>
         ))}
       </ul>
-      <div className={cn("size-60 shrink-0", top && "self-center")}>{c && <BrandChart type="doughnut" data={data} options={options} label={label} height={240} />}</div>
+      <div className={cn("size-60 shrink-0", top && "self-center")}>{c && <BrandChart type="doughnut" data={data} options={options} label={label} height={240} plugins={DIM_DONUT} />}</div>
     </div>
   );
 }

@@ -632,8 +632,9 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <Row title="悬停提示" use="和菜单同一张面：明暗相反、两层边线、同样的投影和圆角曲线，多一个箭头指向目标，灰线顺着箭头绕过去。图表读数字 14、圆角 14；图标按钮和时间的说明短，字 12、圆角 10" spec={[]}>
           <Sample label="图表读数">
             <span aria-hidden="true" className="flex flex-wrap items-start gap-8">
-              <TipPanel side="right" title="12/02" rows={[{ text: "退货 13 段", color: "#26845f" }, { text: "物流 20 段", color: "#003626" }]} />
-              <TipPanel side="top" rows={[{ text: "调研 · 团队 · 关联 2 个", color: "#003626" }]} />
+              <TipPanel side="right" title="12/02" rows={[{ text: "退货 13 段", color: "#00a63e" }, { text: "物流 20 段", color: "#000000" }]} />
+              <TipPanel side="right" title="12/02" rows={[{ text: "退货 13 段", color: "#00a63e" }, { text: "物流 20 段", color: "#000000", dim: true }]} />
+              <TipPanel side="top" rows={[{ text: "调研 · 团队 · 关联 2 个", color: "#000000" }]} />
             </span>
           </Sample>
           <Sample label="按钮和时间，鼠标移上去">
@@ -966,7 +967,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </div>
       </Section>
 
-      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色跟所在模块走（见「颜色」里各模块的图表配色），悬停提示和下拉菜单同一套样式。下面用的是看板色。">
+      <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色跟所在模块走（见「颜色」里各模块的图表配色），悬停提示和下拉菜单同一套样式。通用规则：指到一个图形（一根柱子、一块扇区、一片花瓣、一个圆）时，其他的不透明度降到 50%，移开恢复；折线图和雷达图一次读全部系列，不变淡。提示里有几行时，鼠标指着哪个颜色，其他颜色的字也降到 50%。下面用的是看板色。">
         <div data-module="dashboard">
           <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，横线顶到两边，柱子左右各收进 12；纵轴不写数，指到哪天看哪天的数" spec={[]}>
             <Sample className="w-full max-w-4xl">
@@ -998,7 +999,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <RadialChart type="radar" labels={MONTHS} series={MONTH_SHOPS} max={100} label="示例：三个平台六个月的得分对比" />
             </Sample>
           </Row>
-          <Row title="关系图" use="看谁和谁有关。圆越大越重要，颜色分组，名字在圆右边；连线是半透明弧线，跟起点同色。位置自动排，互不遮挡，指到一个圆只留跟它有关的线" spec={[]}>
+          <Row title="关系图" use="看谁和谁有关。圆越大越重要，颜色分组，名字在圆右边；连线是半透明弧线，跟起点同色。位置自动排，互不遮挡，指到一个圆，它和直接相连的保持原样，其他的变淡" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <GraphChart groups={RELATION_GROUPS} nodes={RELATIONS} links={RELATION_LINKS} label="示例：团队、业务和外部之间的关系" />
             </Sample>
