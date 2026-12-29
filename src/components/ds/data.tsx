@@ -14,6 +14,23 @@ export function TitleBlock({ as: Heading = "h2", title, children, className }: {
   );
 }
 
+/** 模块页的外框：上面是页头，标题左边留 32，下面一条分割线，不跟着滚；下面的内容自己滚。children 是滚动区（工单用 ListScroll，其他用带 scroll-y 的 main），页面左右边距也是 32 */
+export function ModulePage({ title, note, tools, children }: { title: string; note: string; /** 页头右边，放搜索 */ tools?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">
+      <div data-enter="page" className="border-b">
+        <header className="flex flex-wrap items-center justify-between gap-x-8 px-8">
+          <TitleBlock as="h1" title={title}>
+            {note}
+          </TitleBlock>
+          {tools}
+        </header>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** 指标格：大数字加单位，底下一行左右各一段说明；alert 是右上角的超时标签 */
 export function Metric({ value, unit, left, right, alert, className }: { value: number; unit: string; left: string; right: string; alert?: string; className?: string }) {
   return (

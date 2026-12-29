@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
 import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart } from "@/components/ds/chart";
-import { DataTable, DeadlineBar, Metric, StatCell, StatusSteps, TableCard, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -896,6 +896,17 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Row title="指标格" use="一行 5 格，格子之间只用 1px 线隔开。有超时的在右上角点名" spec={["height", "padX"]}>
             <Sample className="w-full max-w-76">
               <Metric value={3} unit="张" left="已超时" right="T-1161" alert="T-1161 · 已超时 2 天" className="w-full border" />
+            </Sample>
+          </Row>
+          <Row title="页头" use="工单、看板等模块页共用。左右留 32，标题和说明在左，搜索在右，下面一条通栏分割线；固定在顶部，内容在它下面滚，在框里滚一下可试" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <div className="grid h-60 w-full overflow-hidden rounded-lg border">
+                <ModulePage title="看板" note="11-01 至 12-07 · 全部 12 家店" tools={<SearchField label="示例搜索" placeholder="搜索" onSearch={() => {}} className="w-60" />}>
+                  <div tabIndex={0} role="group" aria-label="页头样例的内容" className="focus-ring scroll-y px-8 py-4">
+                    <div className="h-100 rounded-[2rem] bg-card" />
+                  </div>
+                </ModulePage>
+              </div>
             </Sample>
           </Row>
           <Row title="数据格" use="看板里一列四格。名字、36/40 的数、一段说明从上往下排，说明写清分母和样本" spec={["padX"]}>
