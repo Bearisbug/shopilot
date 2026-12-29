@@ -2,7 +2,7 @@
 
 // 详情抽屉里的趋势图（voc2 方案 §5.3 ③、§7.7 标注）：本项、同类目其他型号平均、突增线，一根纵轴；
 // 有标注的那一周画竖虚线和标注名；段数只进悬停提示，不加第二根轴。图下面有同一份数字的表。
-import type { Chart, Plugin } from "chart.js";
+import type { Plugin } from "chart.js";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -36,7 +36,7 @@ export const annotationWeek = (trend: VocTrendPoint[], day: string) => trend.fin
 function annotationPlugin(marks: Array<{ index: number; label: string }>, ink: string, line: string): Plugin<"line"> {
   return {
     id: "vocAnnotations",
-    afterDatasetsDraw(chart: Chart) {
+    afterDatasetsDraw(chart) {
       const { ctx, chartArea, scales } = chart;
       ctx.save();
       ctx.font = "12px sans-serif";
