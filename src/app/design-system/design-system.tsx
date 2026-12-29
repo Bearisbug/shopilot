@@ -70,7 +70,8 @@ const COLORS = [
   ["--ui-on-menu", "菜单文字", "菜单、图表提示框"],
   ["--ui-menu-raised", "菜单高亮", "指到的选项、分隔线"],
   ["--ui-menu-line", "菜单内线", "下拉菜单外圈里面的 1px 灰线"],
-  ["--ui-modal-line", "窗口内线", "模态窗口黑色外圈里面的 1px 线"],
+  ["--ui-modal-line", "窗口内线", "模态窗口贴着面板的一圈 1px 边线"],
+  ["--ui-modal-edge", "窗口外线", "模态窗口最外一圈 1px 边线；浅色 5% 黑，暗色纯黑"],
 ] as const;
 
 /** 模块色：组件只写 --primary，外层的 data-module 决定它是哪个模块的颜色 */

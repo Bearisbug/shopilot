@@ -74,7 +74,7 @@ function useModalMotion(open: boolean, bare: boolean | undefined, onExited: () =
 }
 
 /**
- * 模态窗口：白底，圆角 32，边线两层（外圈 1px 纯黑，里面一圈 1px --ui-modal-line，亮暗都是），最大 1024×700，居中；内容再长也只开这么大，在里面滚。屏幕小就四周各留一点，上下留出关闭按钮的位置。
+ * 模态窗口：白底，圆角 32，面板外面套两圈 1px 边线（里 --ui-modal-line，外 --ui-modal-edge；外圈用 outline，半透明时两圈才不会叠色），最大 1024×700，居中；内容再长也只开这么大，在里面滚。屏幕小就四周各留一点，上下留出关闭按钮的位置。
  * 背后整页模糊并盖一层浅色，靠底部渐变到页面底色，黑色底栏不会透上来。关闭按钮在窗口外、屏幕右上角；点窗口外、按 Esc 也能关。
  * bare 是没有面板的铺满整屏，内容直接放在模糊背景上（看图用），这时点空白处要由内容自己关。
  * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader 或 ModalLabel（读屏靠它报标题）
@@ -111,7 +111,7 @@ function ModalPanel({ module, bare, className, overlay, children, ...props }: { 
         {...props}
         {...overlay.props}
       >
-        <div ref={panel} className={cn("h-full", !bare && "ui-crdc overflow-hidden rounded-[2rem] border border-(--ui-modal-line) bg-card shadow-(--ui-shadow-lg) ring-1 ring-black")}>
+        <div ref={panel} className={cn("h-full", !bare && "ui-crdc overflow-hidden rounded-[2rem] bg-card shadow-(--ui-shadow-lg) ring-1 ring-(--ui-modal-line) outline-1 outline-offset-1 outline-(--ui-modal-edge)")}>
           <div ref={body} className={cn("h-full", bare ? "relative" : "scroll-y overscroll-contain")}>
             <OverlayBody>{children}</OverlayBody>
           </div>
