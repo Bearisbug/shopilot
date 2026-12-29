@@ -191,18 +191,19 @@ function ChartTip({ store }: { store: ReturnType<typeof createStore> }) {
     const [px, py] = [frame.left + shown.x, frame.top + shown.y];
     const next: Side = px + AWAY + w <= window.innerWidth - 8 ? "right" : px - AWAY - w >= 8 ? "left" : py - AWAY - h >= 8 ? "top" : "bottom";
     const across = next === "right" || next === "left";
-    // 沿边方向不出屏幕，箭头跟着错开，但不进圆角
-    const [center, size, limit] = across ? [py, h, window.innerHeight] : [px, w, window.innerWidth];
-    const start = Math.max(8, Math.min(limit - 8 - size, center - size / 2));
+    // 沿边方向不出屏幕，也不钻到页头和底栏下面；箭头跟着错开，但不进圆角
+    const view = shown.box.closest(".scroll-y")?.getBoundingClientRect();
+    const [center, size, from, to] = across ? [py, h, Math.max(0, view?.top ?? 0), Math.min(window.innerHeight, view?.bottom ?? Infinity)] : [px, w, 0, window.innerWidth];
+    const start = Math.max(from + 8, Math.min(to - 8 - size, center - size / 2));
     const reach = Math.max(0, size / 2 - 20);
     const left = across ? (next === "right" ? shown.x + AWAY : shown.x - AWAY - w) : start - frame.left;
     const top = across ? start - frame.top : next === "top" ? shown.y - AWAY - h : shown.y + AWAY;
     const { omega } = getSpring();
     const spring = { type: "spring", stiffness: omega * omega, damping: 2 * DAMPING * omega, mass: 1 } as const;
     const jump = gone.current || still;
-    for (const [value, to] of [[x, Math.round(left)], [y, Math.round(top)], [width, w], [height, h], [shift, Math.max(-reach, Math.min(reach, center - start - size / 2))]] as const) {
-      if (jump) value.jump(to);
-      else animate(value, to, spring);
+    for (const [value, goal] of [[x, Math.round(left)], [y, Math.round(top)], [width, w], [height, h], [shift, Math.max(-reach, Math.min(reach, center - start - size / 2))]] as const) {
+      if (jump) value.jump(goal);
+      else animate(value, goal, spring);
     }
     gone.current = false;
     setSide(next);
