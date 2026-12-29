@@ -32,9 +32,9 @@ function Stats({ items }: { items: readonly { label: string; value: string; note
 export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> }) {
   return (
     <>
-      <section aria-label="待办" className="grid border-b sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="待办" className="grid grid-cols-2 border-b xl:grid-cols-4">
         {TODOS.map((t) => (
-          <Metric key={t.left} {...t} className="border-border max-sm:not-last:border-b sm:max-xl:odd:border-r sm:max-xl:nth-[-n+2]:border-b xl:not-last:border-r" />
+          <Metric key={t.left} {...t} className="border-border max-xl:odd:border-r max-xl:nth-[-n+2]:border-b xl:not-last:border-r" />
         ))}
       </section>
 
