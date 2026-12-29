@@ -4839,7 +4839,7 @@ at() { curl -s "$B/api/dev/ai-stub" | jq -r '.lastRequest.at'; }
 
 | # | 操作 | 预期 |
 | --- | --- | --- |
-| 1 | 看 Demo Shopee MY 的模式选项 | auto 置灰，悬停或点击显示「Shopee 平台规则禁止 chatbot 回复，评审前不开放」 |
+| 1 | 看 Demo Shopee MY 的模式选项 | auto 置灰，悬停或点击显示「Shopee 平台规则不允许机器人自动回复，最高到辅助：AI 写草稿，客服确认后发送」 |
 | 2 | `api owner@demo.test -X PUT $B/api/v1/reception/modes -d '{"shops":[{"shopId":"<S>","modeInHours":"auto","modeOffHours":"assist"}]}'` | 409，`type` 为 `/errors/not-allowed` |
 | 3 | 刷新 `/reception` | Demo Shopee MY 仍为 assist / assist |
 

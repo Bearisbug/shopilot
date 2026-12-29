@@ -2588,7 +2588,7 @@ AI 出稿用到这张卡算一次调用，统计窗口为近 30 天；成功率�
   - OBSBOT 从 Obsbot v2 迁入，迁移安排见 §28 风险与开放问题。
   - 官网的价格、预约演示、客户名称与客户数据。
   - 主动联系买家（TikTok Create Conversation、重新打开已结束会话并发消息）：产品规则，永久不做。
-  - Shopee 店的 auto 模式：Shopee Platform Partner Rules 第 5 条禁止 chatbot replies，评审前不开放。
+  - Shopee 店的 auto 模式：Shopee Platform Partner Rules 第 5 条禁止 chatbot replies，不开放；转人工率和 AI 独立解决率达标后再考虑（见 §28）。
   - Shopee 会话发卡片与优惠券、Shopee 退货协商（offer）：接口没有或未证实（[ui-feasibility.md](ui-feasibility.md)「未画的」）。
 
 视觉规范见 [brand/](../brand/DESIGN.md)。官网、注册登录和工作区共用用户指定的 affectUI 主题，采用 Workbench 的 affectUI 主题模板所列 Clean 默认值。官网只有深色，其余页面跟随系统明暗偏好。保留 Shopilot 标志、原有地址和操作权限。
@@ -9700,7 +9700,7 @@ DeepSeek 在单元与集成测试里用录制的响应替身；端到端主路�
   When 管理员把 TikTok MY 的工作时间外改为 auto 并保存
   Then 保存成功，审计有记录，下一条入站消息起生效
   When 管理员尝试把 Shopee 店设为 auto
-  Then 选项置灰并说明「Shopee 平台规则禁止 chatbot 回复，评审前不开放」；直接调接口返回 409
+  Then 选项置灰并说明「Shopee 平台规则不允许机器人自动回复，最高到辅助：AI 写草稿，客服确认后发送」；直接调接口返回 409
   When 管理员把 TikTok 店设为 off
   Then 模拟平台该店坐席接单变为 false
   When 管理员打开 TikTok MY 的「AI 读图片和卡片」并保存
@@ -10421,7 +10421,7 @@ N/A — 新库，无存量数据；数据库结构由 drizzle-kit 迁移文件�
 | 类型 | 描述 | 负责人 | 何时需拍板 |
 | --- | --- | --- | --- |
 | 已决 | shadow 模式的影子回复：原型里的查看位置「AI 核验」本期不做；用户 10-11 定本期在会话里折叠只读显示给管理员、组长 | 用户 | 已定 |
-| Open Question | Shopee 店的 auto 模式：Shopee Platform Partner Rules 第 5 条禁止 chatbot replies，需评审 | 用户 | 上线前 |
+| 已决 | Shopee 店的 auto 模式：Shopee Platform Partner Rules 第 5 条禁止 chatbot replies，先不开放（Vin 12-29 定）；转人工率和 AI 独立解决率达标后再考虑，届时先重新核对平台规则 | Vin | 两项指标达标后 |
 | Open Question | OBSBOT 11 店从 Obsbot v2 迁入 Shopilot 的方式（回调切换、历史数据迁移、并行期） | 用户 | 接真实平台前 |
 | Open Question | 支付服务商 | 用户 | 启用真实支付前 |
 | 风险 | 2026-10-13 用 OBSBOT 现网 token 只读实测（Shopee 6 店、TikTok 5 店）：店铺信息、平台指标、会话与消息、订单列表与详情、物流轨迹、退货与取消、拒绝原因、聊天券、坐席接单状态都能由 Shopilot 适配器读通并正确归一。写接口（发消息、改推送、登记 webhook、换 token、售后同意或拒绝、取消订单、结束会话、改坐席接单）没有实测：现网 Obsbot v2 在用同一套应用，写操作会影响真实买家或现网回调；TikTok 售后写接口与 Send Message（202606）仍是「推断可调」 | 实现 | 接入第一家试点店时，用测试买家账号逐个实测写接口 |

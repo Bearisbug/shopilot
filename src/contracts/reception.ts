@@ -19,7 +19,7 @@ export const RECEPTION_MODE_LABEL: Record<ReceptionMode, string> = { off: "不�
  * 多数买家随后会补一句文字，补了就按文字出稿
  */
 export const NON_TEXT_QUIET_MS = 90_000;
-export const SHOPEE_AUTO_BLOCKED = "Shopee 平台规则禁止 chatbot 回复，评审前不开放";
+export const SHOPEE_AUTO_BLOCKED = "Shopee 平台规则不允许机器人自动回复，最高到辅助：AI 写草稿，客服确认后发送";
 
 export const modesBody = z.object({
   shops: z

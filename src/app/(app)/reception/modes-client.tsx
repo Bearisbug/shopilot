@@ -145,7 +145,7 @@ function ModesEditor({ shops, canEdit, admin }: { shops: ReceptionShop[]; canEdi
           </ol>
           <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-pretty text-muted-foreground">
             {offCount > 0 && <span className="text-foreground">另有 {offCount} 家未接待（工作时间内外都是不接待）。</span>}
-            Shopee 店最高到辅助：平台规则禁止 chatbot 回复，评审前不开放自动。
+            Shopee 平台规则不允许机器人自动回复，Shopee 店最高到辅助：AI 写草稿，客服确认后发送。
           </p>
         </Panel>
       )}
