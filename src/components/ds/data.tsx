@@ -114,7 +114,7 @@ export function DataTable({ label, columns, rows, list, edge = list ? "first:pl-
   const line = card ? "border-border/40" : "border-border";
   const cell = (c: Column) => cn("t-body truncate px-0 font-medium", edge, c.end && "text-right");
   return (
-    <Table scrollLabel={label} aria-label={label} data-list={list || undefined} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-260" : "min-w-125"), list && columns.length > 4 && (columns.length > 6 ? "min-w-170" : "min-w-140"))}>
+    <Table scrollLabel={label} aria-label={label} data-list={list || undefined} className={cn("table-fixed tabular-nums", card && (columns.length > 6 ? "min-w-260" : "min-w-125"), list && columns.length > 4 && (columns.length > 6 ? "min-w-170 max-[1440px]:min-w-190" : "min-w-140"))}>
       <TableHeader className={card ? "[&_tr]:border-border/40" : "[&_tr]:border-border"}>
         <TableRow className="hover:bg-transparent">
           {columns.map((c) => (
