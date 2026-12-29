@@ -393,10 +393,21 @@ function fit(pen: CanvasRenderingContext2D, text: string, width: number) {
   return "";
 }
 
+/** 折成最多 max 行，每行不超过 width；中文随处能断，英文和数字整个词不拆。最后一行还放不下就省略 */
+function wrap(pen: CanvasRenderingContext2D, text: string, width: number, max: number) {
+  const lines = [""];
+  for (const word of text.match(/[\w.]+|./gu) ?? []) {
+    const next = lines[lines.length - 1] + word;
+    if (lines.length >= max || pen.measureText(next.trimEnd()).width <= width || next === word) lines[lines.length - 1] = next;
+    else lines.push(word.trimStart());
+  }
+  return lines.map((l) => fit(pen, l.trim(), width)).filter(Boolean);
+}
+
 /** 组名占的高、组与组的间隙、块与块的间隙 */
 const TREE = { head: 26, group: 8, tile: 2 };
 
-/** 矩形树图：看构成，一层或两层。只有一层时不写组名，一块一个颜色，块里名字下面多一行数和占比。两层时先按大类切成几片，片里再按小类切块，面积就是数的大小，都从大到小排；大类的名字在片的左上方，小类的名字在块中间，放不下就省略。
+/** 矩形树图：看构成，一层或两层。只有一层时不写组名，一块一个颜色，块里名字下面多一行数和占比。两层时先按大类切成几片，片里再按小类切块，面积就是数的大小，都从大到小排；大类的名字在片的左上方，小类的名字在块中间，放不下先换行，再放不下就省略。
  *  一个大类一个颜色，片里越小的块越浅；颜色跟所在模块走，要换就传 colors，按 groups 的顺序写，一层时按块的顺序写。height 写 "fill" 就填满外框剩下的高 */
 export function TreemapChart({ groups, colors: own, unit = "", label, height: tall = 400 }: { groups: readonly { /** 只有一层时不写 */ label?: string; items: readonly { label: string; count: number }[] }[]; colors?: readonly string[]; unit?: string; label: string; height?: number | "fill" }) {
   const c = useLook();
@@ -439,7 +450,12 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height: ta
     const font = `500 13px ${c.font}`;
     pen.font = font;
     const heads = sorted.map((g, k) => ({ text: fit(pen, g.label ?? "", areas[k].w - TREE.group), x: areas[k].x, y: areas[k].y + 9 }));
-    const names = tiles.map((t) => ({ text: t.at.h < 20 ? "" : fit(pen, t.label, t.at.w - 12), ink: inkOn(t.paint), more: flat && t.at.h >= 44 && pen.measureText(amount(t)).width <= t.at.w - 12 ? amount(t) : "" }));
+    // 块里的字行高 18，四边至少留 4
+    const names = tiles.map((t) => {
+      const [w, rows] = [t.at.w - 8, Math.floor((t.at.h - 8) / 18)];
+      const more = flat && rows > 1 && pen.measureText(amount(t)).width <= w ? [amount(t)] : [];
+      return { ink: inkOn(t.paint), lines: rows > 0 ? [...wrap(pen, t.label, w, rows - more.length), ...more] : [] };
+    });
     const words: Plugin<"tile"> = {
       id: "words",
       afterDatasetsDraw(chart) {
@@ -454,9 +470,7 @@ export function TreemapChart({ groups, colors: own, unit = "", label, height: ta
         tiles.forEach(({ at }, i) => {
           ctx.globalAlpha = now[i];
           ctx.fillStyle = names[i].ink;
-          const { text, more } = names[i];
-          ctx.fillText(text, at.x, more ? at.y - 9 : at.y);
-          if (more) ctx.fillText(more, at.x, at.y + 9);
+          names[i].lines.forEach((line, k, all) => ctx.fillText(line, at.x, at.y + (k - (all.length - 1) / 2) * 18));
         });
         ctx.restore();
       },

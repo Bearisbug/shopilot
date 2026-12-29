@@ -1064,7 +1064,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <RadialChart type="radar" labels={MONTHS} series={MONTH_SHOPS} max={100} label="示例：三个平台六个月的得分对比" />
             </Sample>
           </Row>
-          <Row title="矩形树图" use="看构成，如问题大类和小类各占多少。只有一层时不写大类，一块一个颜色，名字下面写数和占比（见「占比卡片」）。面积就是数的大小，从大到小排；大类最多 6 个，一类一个颜色，同一类里越小的块越浅。大类的名字在左上方，小类的名字在块中间，放不下就省略，指到看全名、数和占比" spec={[]}>
+          <Row title="矩形树图" use="看构成，如问题大类和小类各占多少。只有一层时不写大类，一块一个颜色，名字下面写数和占比（见「占比卡片」）。面积就是数的大小，从大到小排；大类最多 6 个，一类一个颜色，同一类里越小的块越浅。大类的名字在左上方，小类的名字在块中间，放不下先换行再省略，指到看全名、数和占比" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <TreemapChart groups={TOPIC_TREE} unit=" 段" label="示例：会话按问题大类和小类的构成" />
             </Sample>
