@@ -99,6 +99,8 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
   const [hovered, setHovered] = useState<string>();
   /** last 是最右边的月份；prev 是换月之前的，滑过去的途中两边的月份都要画着 */
   const [view, setView] = useState(() => ({ last: monthOf(spanOf(value, today).to), prev: monthOf(spanOf(value, today).to) }));
+  /** 自己点过日子，就不再算哪个预设 */
+  const [custom, setCustom] = useState(false);
   const [cursor, setCursor] = useState(picked.to ?? picked.from);
   const grid = useRef<HTMLDivElement>(null);
   const follow = useRef(false);
@@ -118,6 +120,7 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
   const pickDay = (day: string) => {
     setPreview(undefined);
     setHovered(undefined);
+    setCustom(true);
     setCursor(day);
     if (picked.to) setPicked({ from: day });
     else setPicked(day < picked.from ? { from: day, to: picked.from } : { from: picked.from, to: day });
@@ -154,21 +157,21 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
   const to = Math.min(Math.max(view.last, view.prev) + 1, view.last + 14, end);
   const far = Math.abs(view.last - view.prev) > 12;
 
-  const text = pending && !hovered && !preview ? `${span.from}，再选结束日期` : `${span.from} 至 ${span.to}`;
+  const waiting = pending && !hovered && !preview;
   return (
     <LazyMotion features={domAnimation}>
       <div className="flex flex-col md:flex-row">
-        <ul aria-label="预设范围" className="flex shrink-0 flex-wrap border-b border-(--ui-menu-raised) pb-[3px] md:w-26 md:flex-col md:flex-nowrap md:border-r md:border-b-0 md:pr-[3px] md:pb-0" onPointerLeave={() => setPreview(undefined)}>
+        <ul aria-label="预设范围" className="grid shrink-0 grid-cols-4 border-b border-(--ui-menu-raised) pb-[3px] md:flex md:w-26 md:flex-col md:border-r md:border-b-0 md:pr-[3px] md:pb-0" onPointerLeave={() => setPreview(undefined)}>
           {DASH_PRESETS.map((p) => (
             <li key={p}>
               <button
                 type="button"
-                aria-pressed={"preset" in value && value.preset === p}
+                aria-pressed={!custom && "preset" in value && value.preset === p}
                 onPointerEnter={(e) => e.pointerType === "mouse" && setPreview(presetSpan(p, today))}
                 onFocus={() => lastInputWasKeyboard() && setPreview(presetSpan(p, today))}
                 onBlur={() => setPreview(undefined)}
                 onClick={() => onPick({ preset: p })}
-                className={cn(MENU_ITEM, "focus-ring w-full transition-colors [--focus-ring-offset:-2px] hover:bg-(--ui-menu-raised) aria-pressed:bg-(--ui-menu-raised)")}
+                className={cn(MENU_ITEM, "focus-ring w-full transition-colors max-md:justify-center [--focus-ring-offset:-2px] hover:bg-(--ui-menu-raised) aria-pressed:bg-(--ui-menu-raised)")}
               >
                 {PRESET_LABEL[p]}
               </button>
@@ -204,8 +207,14 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-(--ui-menu-raised) pt-2">
             <p className={cn("flex h-7 items-center text-xs tabular-nums", tooLong ? "text-(--ui-menu-danger)" : "text-(--ui-on-menu-muted)")}>
               <span aria-hidden="true" className="flex items-center whitespace-pre">
-                {tooLong ? `最多 ${MAX_RANGE_DAYS} 天，现在 ` : `${text} · `}
-                <RollingNumber value={days} /> 天
+                {waiting ? (
+                  `${span.from}，再选结束日期`
+                ) : (
+                  <>
+                    {tooLong ? `最多 ${MAX_RANGE_DAYS} 天，现在 ` : `${span.from} 至 ${span.to} · `}
+                    <RollingNumber value={days} /> 天
+                  </>
+                )}
               </span>
               {/* 读屏只报选定的结果，不跟着鼠标预览念 */}
               <span role="status" className="sr-only">
@@ -213,7 +222,7 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
               </span>
             </p>
             <div className="ml-auto flex gap-2">
-              <button type="button" onClick={onCancel} className={cn(FOOT_BUTTON, "border-(--ui-menu-line)")}>
+              <button type="button" onClick={onCancel} className={cn(FOOT_BUTTON, "border-(--ui-on-menu)/30")}>
                 取消
               </button>
               <button type="button" disabled={pending || daysIn(own) > MAX_RANGE_DAYS} onClick={() => onPick(own)} className={cn(FOOT_BUTTON, "bg-(--ui-on-menu) text-(--ui-menu)")}>
