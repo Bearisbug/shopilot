@@ -28,10 +28,9 @@ const CONTROLS_DELAY = 400;
  * 背景从清晰慢慢变糊（调模糊半径，不是整层淡入，不会出现清晰和模糊叠在一起的重影）；窗口连同里面的全部内容从点的那一行长出来，用全局弹簧；
  * 浮在内容外面的操作最后淡入。关的时候整体缩回同一个方向，背景同时变清晰。减少动态效果时只淡入淡出
  */
-function useModalMotion(open: boolean, bare: boolean | undefined, onExited: () => void) {
+function useModalMotion(open: boolean, bare: boolean | undefined, panel: React.RefObject<HTMLDivElement | null>, onExited: () => void) {
   const overlay = useRef<HTMLDivElement>(null);
   const tint = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const exited = useEffectEvent(onExited);
@@ -69,31 +68,70 @@ function useModalMotion(open: boolean, bare: boolean | undefined, onExited: () =
       Promise.all(running.map((a) => a.finished)).then(() => exited());
     }
     return () => running.forEach((a) => a.stop());
-  }, [open, bare]);
-  return { overlay, tint, panel, body, close };
+  }, [open, bare, panel]);
+  return { overlay, tint, body, close };
+}
+
+/** 窗口只用这几种宽高比，从扁到高 */
+export const MODAL_RATIOS = ["3:2", "4:3", "1:1", "3:4", "2:3"] as const;
+export type ModalRatio = (typeof MODAL_RATIOS)[number];
+/** 按内容分几栏定宽度：一栏 560，两栏 1024。屏幕矮时窗口按比例一起缩，缩到比 min 还窄的比例不用，字会挤 */
+const MODAL_WIDTH = { 1: { width: 560, min: 480 }, 2: { width: 1024, min: 840 } };
+
+/** 从扁到高试，用第一个不用滚就放得下的；都放不下用最高的，在里面滚。打开时定一次，屏幕大小变了再定，开着时内容增减不变形 */
+function useRatio(panel: React.RefObject<HTMLDivElement | null>, columns: keyof typeof MODAL_WIDTH, fixed?: ModalRatio, bare?: boolean) {
+  useLayoutEffect(() => {
+    const box = panel.current?.parentElement;
+    if (!box || bare) return;
+    const shape = (r: ModalRatio) => {
+      box.dataset.ratio = r;
+      box.style.setProperty("--modal-ratio", r.replace(":", "/"));
+    };
+    const pick = () => {
+      if (fixed) return shape(fixed);
+      const min = Math.min(MODAL_WIDTH[columns].min, window.innerWidth - 32);
+      let last: ModalRatio = MODAL_RATIOS[0];
+      for (const r of MODAL_RATIOS) {
+        shape(r);
+        if (box.offsetWidth < min) break;
+        last = r;
+        if ([...box.querySelectorAll(".scroll-y")].every((el) => el.scrollHeight <= el.clientHeight)) return;
+      }
+      shape(last);
+    };
+    pick();
+    window.addEventListener("resize", pick);
+    return () => window.removeEventListener("resize", pick);
+  }, [panel, columns, fixed, bare]);
 }
 
 /**
- * 模态窗口：白底，圆角 32，面板外面套两圈 1px 边线（里 --ui-modal-line，外 --ui-modal-edge；外圈用 outline，半透明时两圈才不会叠色），最大 1024×700，居中；内容再长也只开这么大，在里面滚。屏幕小就四周各留一点，上下留出关闭按钮的位置。
+ * 模态窗口：白底，圆角 32，面板外面套两圈 1px 边线（里 --ui-modal-line，外 --ui-modal-edge；外圈用 outline，半透明时两圈才不会叠色），居中。
+ * 外形只用 MODAL_RATIOS 里的比例，按内容多少自动挑，见 useRatio；columns 说内容分几栏，ratio 指定死一种。最高 768，屏幕小就四周各留一点，上下留出关闭按钮的位置。手机上不按比例，占满宽。
  * 背后整页模糊并盖一层浅色，靠底部渐变到页面底色，黑色底栏不会透上来。关闭按钮在窗口外、屏幕右上角；点窗口外、按 Esc 也能关。
  * bare 是没有面板的铺满整屏，内容直接放在模糊背景上（看图用），这时点空白处要由内容自己关。
  * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader 或 ModalLabel（读屏靠它报标题）
  */
-export function ModalContent({ module, bare, className, onEscapeKeyDown, children, ...props }: { module: ModuleName; bare?: boolean } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+export function ModalContent({ module, bare, columns = 1, ratio, className, onEscapeKeyDown, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & React.ComponentProps<typeof DialogPrimitive.Content>) {
   const overlay = useOverlayContent({ onEscapeKeyDown });
   if (!overlay.mounted) return null;
   return (
     <DialogPortal key={overlay.round} forceMount>
-      <ModalPanel module={module} bare={bare} className={className} overlay={overlay} {...props}>
+      <ModalPanel module={module} bare={bare} columns={columns} ratio={ratio} className={className} overlay={overlay} {...props}>
         {children}
       </ModalPanel>
     </DialogPortal>
   );
 }
 
+type Shape = { /** 内容分几栏 */ columns?: keyof typeof MODAL_WIDTH; /** 不写就按内容挑 */ ratio?: ModalRatio };
+
 /** 随每次打开挂载 */
-function ModalPanel({ module, bare, className, overlay, children, ...props }: { module: ModuleName; bare?: boolean; overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
-  const { overlay: overlayRef, tint, panel, body, close } = useModalMotion(overlay.open, bare, overlay.exited);
+function ModalPanel({ module, bare, columns = 1, ratio, className, style, overlay, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & { overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+  const panel = useRef<HTMLDivElement>(null);
+  // 先定外形再播动画，动画要量窗口的大小
+  useRatio(panel, columns, ratio, bare);
+  const { overlay: overlayRef, tint, body, close } = useModalMotion(overlay.open, bare, panel, overlay.exited);
   return (
     <>
       <DialogPrimitive.Overlay ref={overlayRef} data-slot="dialog-overlay" onMouseDown={keepFocus} className="ds-layer fixed inset-0 isolate z-50 backdrop-blur-[40px]">
@@ -107,7 +145,8 @@ function ModalPanel({ module, bare, className, overlay, children, ...props }: { 
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
         }}
-        className={cn("ds-layer fixed top-1/2 left-1/2 z-50 -translate-1/2 text-sm text-foreground outline-hidden", bare ? "h-dvh w-screen" : "h-[min(43.75rem,100dvh-8rem)] w-[min(64rem,100vw-2rem)]", className)}
+        className={cn("ds-layer fixed top-1/2 left-1/2 z-50 -translate-1/2 text-sm text-foreground outline-hidden", bare ? "h-dvh w-screen" : "max-sm:h-[min(43.75rem,100dvh-8rem)] max-sm:w-[calc(100vw-2rem)] sm:aspect-(--modal-ratio) sm:w-[min(var(--modal-width),100vw-2rem,min(48rem,100dvh-8rem)*var(--modal-ratio))]", className)}
+        style={{ "--modal-width": `${MODAL_WIDTH[columns].width / 16}rem`, ...style } as React.CSSProperties}
         {...props}
         {...overlay.props}
       >

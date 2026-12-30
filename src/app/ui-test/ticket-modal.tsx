@@ -18,7 +18,7 @@ export function TicketModal({ ticket: given, onClose }: { ticket: Ticket | null;
   const ticket = given && (tickets.find((t) => t.id === given.id) ?? given);
   return (
     <Modal open={!!ticket} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent module="tickets">{ticket && <TicketDetail ticket={ticket} />}</ModalContent>
+      <ModalContent module="tickets" columns={2}>{ticket && <TicketDetail ticket={ticket} />}</ModalContent>
     </Modal>
   );
 }

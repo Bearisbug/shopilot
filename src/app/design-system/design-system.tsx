@@ -12,6 +12,7 @@ import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuCheckItem, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { Media } from "@/components/ds/media";
+import { Modal, MODAL_RATIOS, ModalContent, ModalHeader, type ModalRatio } from "@/components/ds/modal";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { Slider } from "@/components/ds/slider";
 import { TipPanel } from "@/components/ds/tip";
@@ -930,12 +931,18 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </Row>
       </Section>
 
-      <Section id="modal" title="模态窗口" intro="打开一条数据的详情。白底，圆角 32，最大 1024×700，居中；内容再长也只开这么大，在里面滚。面板外面套两圈 1px 边线：浅色是两层半透明灰，暗色里圈灰、外圈纯黑。">
+      <Section id="modal" title="模态窗口" intro="打开一条数据的详情。白底，圆角 32，居中。外形只用五种固定比例，按内容多少自动挑：内容少用扁的，一栏长列表用竖的，两栏详情用横的。面板外面套两圈 1px 边线：浅色是两层半透明灰，暗色里圈灰、外圈纯黑。">
         <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处。打开时窗口从点的位置长出来，背景慢慢变糊；面板里的内容（含按钮和输入框）一起出现，关闭按钮等内容到位后再淡入，关的时候它先走" spec={[]}>
           <Sample>
             <ActionButton onClick={() => setTicket(true)}>打开工单详情</ActionButton>
             <TicketModal ticket={ticket ? TICKETS[1] : null} onClose={() => setTicket(false)} />
           </Sample>
+        </Row>
+        <Row title="窗口比例" use="3:2、4:3、1:1、3:4、2:3。一栏的窗口宽 560，两栏宽 1024，最高 768；屏幕矮时按比例一起缩。点一个看固定比例的样子" spec={[]}>
+          <RatioDemo />
+        </Row>
+        <Row title="按内容挑比例" use="从扁到高试，用第一个不用滚就放得下的；都放不下用最高的，在里面滚。打开时定好，开着时内容增减不变形。手机上不按比例，占满宽" spec={[]}>
+          <DensityDemo />
         </Row>
         <Row title="看图窗口" use="图片和视频共用，没有面板，画面直接浮在模糊背景上。先出画面，箭头和缩略图后出。左右切换像旋转木马横着转，点隔得远的缩略图会逐张转过去；底部的框标出正在看的那张。视频转到正中就播，用浏览器自带的播放条" spec={[]}>
           <Sample>
@@ -1241,6 +1248,56 @@ function RadiusTile({ cls, use }: { cls: string; use: string }) {
       <span className="t-micro text-muted-foreground tabular-nums">{text || "…"}</span>
       <span className="t-micro">{use}</span>
     </li>
+  );
+}
+
+/** 示意窗口：一栏列表，行数说明内容多少 */
+function ShapeModal({ rows, ratio, onClose }: { rows: number | null; ratio?: ModalRatio; onClose: () => void }) {
+  return (
+    <Modal open={rows !== null} onOpenChange={(open) => !open && onClose()}>
+      <ModalContent module="dashboard" ratio={ratio}>
+        <ModalHeader title={ratio ?? `${rows} 行内容`} description={ratio ? "指定死这一种比例" : "比例由内容多少决定"} />
+        <ul data-list>
+          {Array.from({ length: rows ?? 0 }, (_, i) => (
+            <li key={i} className="t-body flex min-h-17 items-center border-b px-6 font-medium last:border-b-0">
+              <CellPair value={`第 ${i + 1} 行`} note="一行高 68" />
+            </li>
+          ))}
+        </ul>
+      </ModalContent>
+    </Modal>
+  );
+}
+function RatioDemo() {
+  const [ratio, setRatio] = useState<ModalRatio>("1:1");
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-6">
+        {MODAL_RATIOS.map((r) => (
+          <button key={r} type="button" onClick={() => { setRatio(r); setOpen(true); }} className="focus-ring grid gap-2 rounded-lg text-xs text-muted-foreground">
+            <span aria-hidden="true" style={{ aspectRatio: r.replace(":", "/") }} className="w-20 rounded-lg bg-card ring-1 ring-(--ui-modal-line)" />
+            {r}
+          </button>
+        ))}
+      </div>
+      <ShapeModal rows={open ? 4 : null} ratio={ratio} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+function DensityDemo() {
+  const [rows, setRows] = useState<number | null>(null);
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {[3, 4, 6, 9, 14].map((n) => (
+          <ActionButton key={n} tone="quiet" onClick={() => setRows(n)}>
+            {n} 行
+          </ActionButton>
+        ))}
+      </div>
+      <ShapeModal rows={rows} onClose={() => setRows(null)} />
+    </>
   );
 }
 
