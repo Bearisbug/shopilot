@@ -146,6 +146,13 @@ const CROWDED = 14;
 
 const INSET = 12;
 
+/** 横条图的名字和条之间隔 16，上下不留白，第一行顶到图的上沿 */
+const flush = (scale: { width: number; paddingTop: number; paddingBottom: number }) => {
+  scale.width += 16;
+  scale.paddingTop = 0;
+  scale.paddingBottom = 0;
+};
+
 /** 天数少时一根柱子最宽多少，不会占满半个屏幕 */
 const BAR_MAX = 120;
 
@@ -208,7 +215,7 @@ export function SeriesChart({ type, flat = false, labels, series, unit = "", lab
       scales: flat
         ? {
             x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { display: false, count: 13 }, beginAtZero: true },
-            y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: c.text, font: { family: c.font, size: 13, weight: 500 }, padding: 16, crossAlign: "far" } },
+            y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: c.text, font: { family: c.font, size: 13, weight: 500 }, padding: 0, crossAlign: "far" }, afterFit: flush },
           }
         : {
             x: { stacked: bar, grid: { display: false }, border: { display: !bar, color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },

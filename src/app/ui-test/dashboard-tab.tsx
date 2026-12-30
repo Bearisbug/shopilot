@@ -69,10 +69,16 @@ const Blank = ({ icon, title, text }: { icon: MsName; title: string; text: strin
   </div>
 );
 
+/** 演示工单只写了平台，轮流分给这个平台的各家店 */
+function shopOf(t: Ticket, i: number) {
+  const same = SHOPS.flatMap((s, k) => (s.platform === t.platform ? [k] : []));
+  return same[i % same.length];
+}
+
 /** 「数据」：选一段时间、一家店，下面的数全部跟着重算；从上往下是关键指标、各店对比、会话段去向、问题、草稿、AI 质量、按人统计、工单 */
 export function DataBoard({ brands, scope, onScopeChange }: { brands: Record<Platform, BrandMark>; scope: DataScope; onScopeChange: (next: DataScope) => void }) {
-  const { tickets } = useDemo();
   const shop = scope.shop === "all" ? undefined : Number(scope.shop);
+  const tickets = useDemo().tickets.filter((t, i) => shop === undefined || shopOf(t, i) === shop);
   const d = useMemo(() => board(spanOf(scope.range), shop), [scope.range, shop]);
   return (
     <>
@@ -93,7 +99,7 @@ export function DataBoard({ brands, scope, onScopeChange }: { brands: Record<Pla
       </div>
       <Compared d={d} />
       <People d={d} tickets={tickets} />
-      <TicketStats d={d} tickets={shop === undefined || SHOPS[shop].platform === "tiktok" ? tickets : tickets.filter((t) => t.platform === "shopee")} />
+      <TicketStats d={d} tickets={tickets} />
     </>
   );
 }
@@ -136,7 +142,7 @@ function Shops({ d, brands, shop, onPick }: { d: Board; brands: Record<Platform,
             <div className="min-w-0 flex-1">
               <CellPair
                 value={
-                  <TextLink size="s" aria-pressed={shop === String(i)} className="mx-0 px-0!" onClick={() => onPick(String(i))}>
+                  <TextLink size="s" aria-pressed={shop === String(i)} className="mx-0 px-0! py-0" onClick={() => onPick(String(i))}>
                     {s.name}
                   </TextLink>
                 }
@@ -162,7 +168,7 @@ function Outcomes({ d }: { d: Board }) {
     <section aria-label="每日会话段去向" className="border-b py-4 pl-8">
       <BlockTitle title="每日会话段去向" note="按会话段开始的日期" info="每段只归一种去向，依次按 AI 独立解决、转人工、Shopilot 回复、平台后台回复判定。" className="pr-8" />
       <p className="mt-4 text-4xl tabular-nums">{num(d.segments)}</p>
-      <p className="t-body font-medium">会话段 · 日均 {mean >= 10 ? Math.round(mean) : mean.toFixed(1)}</p>
+      <p className="t-body font-medium">会话段 · 日均 {mean >= 10 || !mean ? Math.round(mean) : mean.toFixed(1)}</p>
       {d.segments ? (
         <div className="mt-6">
           <SeriesChart type="bar" labels={d.days.map((x) => x.slice(5).replace("-", "/"))} series={d.outcomes} unit=" 段" label="每日会话段按去向堆叠" />
@@ -258,7 +264,7 @@ function Drafts({ d: { drafts: x } }: { d: Board }) {
     { label: "过期未处理", count: x.expired },
   ];
   return (
-    <section aria-label="辅助草稿处置" className="grid py-4 pr-4 pl-8 max-xl:border-b max-xl:pr-8 xl:border-r">
+    <section aria-label="辅助草稿处置" className="grid py-4 pr-4 pl-8 *:min-w-0 max-xl:border-b max-xl:pr-8 xl:border-r">
       <div className="flex flex-col overflow-hidden rounded-[2rem] bg-card pt-6">
         <div className="flex flex-1 flex-col px-6">
           <BlockTitle title="辅助草稿处置" note={`${num(x.total)} 张辅助草稿，按生成日期统计`} />
@@ -280,7 +286,7 @@ function Drafts({ d: { drafts: x } }: { d: Board }) {
 
 function Quality() {
   return (
-    <section aria-label="AI 质量" className="grid py-4 pr-8 pl-4 max-xl:pl-8">
+    <section aria-label="AI 质量" className="grid py-4 pr-8 pl-4 *:min-w-0 max-xl:pl-8">
       <div className="flex flex-col rounded-[2rem] bg-card p-6">
         <BlockTitle
           title="AI 质量"
@@ -367,7 +373,7 @@ function People({ d, tickets }: { d: Board; tickets: Ticket[] }) {
     { name: "质检答对", cell: (p) => p.right },
   ];
   const shown = columns.filter((c) => !hidden.includes(c.name));
-  const people = d.people.filter((p) => role === "all" || p.role === ROLES[role]);
+  const people = d.people.filter((p) => (role === "all" || p.role === ROLES[role]) && (p.segments || tickets.some((t) => t.step < 2 && t.owner.name === p.name)));
   return (
     <section aria-label="按人统计" className="border-b">
       <Head
@@ -397,20 +403,24 @@ function People({ d, tickets }: { d: Board; tickets: Ticket[] }) {
           </ActionButton>
         </div>
       </Head>
-      <DataTable
-        label="按人统计"
-        list
-        columns={[{ name: "姓名", width: "16%" }, ...shown.map((c, i) => ({ name: c.name, end: i === shown.length - 1 }))]}
-        rows={people.map((p) => [
-          <span key="name" className="flex items-center gap-1.5">
-            <PersonAvatar name={p.name} size="sm" />
-            <span className="min-w-0">
-              <CellPair value={p.name} note={p.role} />
-            </span>
-          </span>,
-          ...shown.map((c) => c.cell(p)),
-        ])}
-      />
+      {people.length ? (
+        <DataTable
+          label="按人统计"
+          list
+          columns={[{ name: "姓名", width: "16%" }, ...shown.map((c, i) => ({ name: c.name, end: i === shown.length - 1 }))]}
+          rows={people.map((p) => [
+            <span key="name" className="flex items-center gap-1.5">
+              <PersonAvatar name={p.name} size="sm" />
+              <span className="min-w-0">
+                <CellPair value={p.name} note={p.role} />
+              </span>
+            </span>,
+            ...shown.map((c) => c.cell(p)),
+          ])}
+        />
+      ) : (
+        <Blank icon="storefront" title="这个范围内没有人接待" text="客服回复买家，或手上有未结工单后列在这里。" />
+      )}
     </section>
   );
 }
@@ -435,8 +445,8 @@ function TicketStats({ d: { tickets: x }, tickets }: { d: Board; tickets: Ticket
           ))}
         </div>
       </section>
-      <section aria-label="按类型的时限达成" className="py-4 pl-4 max-xl:pl-8">
-        <BlockTitle title="按类型的时限达成" note={`已解决 ${x.closed} 张`} info="平台类型按平台截止算，手动类型按商户时限算，没有截止时间的单列。" className="mb-5 pr-8" />
+      <section aria-label="按类型的时限达成" className="py-4 pr-8 pl-4 max-xl:pl-8">
+        <BlockTitle title="按类型的时限达成" note={`已解决 ${x.closed} 张`} info="平台类型按平台截止算，手动类型按商户时限算，没有截止时间的单列。" className="mb-5" />
         {x.closed ? <SeriesChart type="bar" flat labels={TYPES} series={x.types} unit=" 张" label="各类工单按时限达成情况堆叠" /> : <Blank icon="assignment" title="这个范围内没有已解决的工单" text="工单改成已解决后计入这里。" />}
       </section>
     </div>

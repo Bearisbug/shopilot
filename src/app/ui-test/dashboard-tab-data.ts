@@ -249,7 +249,7 @@ export function board(span: DateSpan, shop?: number) {
     tickets: {
       closed: closed.length,
       onTime: onTime(closed),
-      median: hours.length ? `${mid >= 24 ? `${Math.floor(mid / 24)} 天 ${Math.floor(mid % 24)} 时` : `${Math.floor(mid)} 时 ${Math.floor((mid % 1) * 60)} 分`}` : undefined,
+      median: hours.length ? mid >= 24 ? `${Math.floor(mid / 24)}天${Math.floor(mid % 24)}时` : `${Math.floor(mid)}时${Math.floor((mid % 1) * 60)}分` : undefined,
       auto: closed.filter((x) => x.auto).length,
       types: VERDICTS.map((label) => ({ label, values: TICKET_TYPES.map((_, t) => closed.filter((x) => x.type === t && x.verdict === label).length) })),
     },
