@@ -15,7 +15,7 @@ import { followRoute, navigate, readScene, readSource, searchTickets, useDemo } 
 import { TicketsPage } from "./tickets";
 import { UiTestWorkbench } from "./workbench";
 
-/** 测试站外框：上面是当前模块的页面，下面是底栏。在哪个模块、哪个页签、开着哪个窗口都记在地址的 # 后面（见 route.ts），能直接发链接，后退也有效 */
+/** 测试站外框：上面是当前模块的页面，下面是底栏。在哪个模块、哪个页签、开着哪个窗口都记在地址的 # 后面（见 place.ts），能直接发链接，后退也有效 */
 export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandMark>; shadow: Conv[] }) {
   const { tab, group, groups } = useDemo();
   const root = useRef<HTMLDivElement>(null);

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { ALL_TICKETS, BUYER_REPLY, type Conv, CONVS, type ConvState, deadline, INCOMING, QUICK_REPLIES } from "./demo-data";
 import { CATEGORIES, type Category, OTHER } from "./dashboard-tab-data";
-import { CATEGORIES_PANEL, fromHash, type RouteTab, toHash } from "./route";
+import { CATEGORIES_PANEL, fromHash, type RouteTab, toHash } from "./place";
 import { ACCOUNT, ACTIVE_ID, type Message, SEND_LANGUAGES, type Ticket, TICKET_STATES } from "./mock";
 
 /* 测试站的流程：认领、回复、建工单、改工单都改这一份内存里的数据，刷新页面就还原，不连任何接口 */

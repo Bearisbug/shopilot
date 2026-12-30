@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAV_TABS } from "./mock";
-import { fromHash, type Route, SLUGS, toHash } from "./route";
+import { fromHash, type Route, SLUGS, toHash } from "./place";
 
 describe("测试站的地址", () => {
   it("写出去再读回来是同一个地方", () => {
