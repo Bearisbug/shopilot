@@ -178,7 +178,7 @@ function Rename({ category: c, onDone }: { category: Category; onDone: () => voi
             if (error) setError(problemOf(e.target.value, categories, c.id));
           }}
         />
-        <ActionButton tone="quiet" onClick={onDone}>
+        <ActionButton type="button" tone="quiet" onClick={onDone}>
           取消
         </ActionButton>
         <ActionButton type="submit">保存</ActionButton>
