@@ -115,22 +115,22 @@
 
   --background: #1c1d20;
   --foreground: #d6d8dc;
-  --card: #26272b;
+  --card: #2f3136;
   --card-foreground: #d6d8dc;
-  --popover: #26272b;
+  --popover: #2f3136;
   --popover-foreground: #d6d8dc;
-  --secondary: #34363b;
+  --secondary: #3d4046;
   --secondary-foreground: #cdd0d5;
-  --muted: #2a2c30;
+  --muted: #383a40;
   --muted-foreground: #9a9da4;
   --semantic-color-text-supporting: #9a9da4;
-  --accent: #34363b;
+  --accent: #3d4046;
   --accent-foreground: #d6d8dc;
   --destructive: #e7000b; /* red-600，比浅色亮一档 */
   --ui-danger-text: #ff6467;
-  --border: #35373c;
-  --input: #35373c;
-  --aui-border-strong: #35373c;
+  --border: #3f4247;
+  --input: #3f4247;
+  --aui-border-strong: #3f4247;
 
   --ui-notice: #332d1c;
   --ui-notice-border: #4b4229;
@@ -140,8 +140,8 @@
   --ui-on-dock: #d6d8dc;
   --ui-dock-raised: #242629;
   --ui-overdue-line: #fb2c36;
-  --ui-track: #3d4046;
-  --ui-media: #303237;
+  --ui-track: #484b52;
+  --ui-media: #393c42;
 
   --primary-foreground: #eef1f6;
   --ui-wb-text: #5ea2ff;
@@ -160,7 +160,7 @@
   --ui-menu-raised: #f2f2f2;
   --ui-menu-range: #ebebeb;
   --ui-menu-line: #f2f2f2;
-  --ui-modal-line: #393a3e;
+  --ui-modal-line: #434549;
   --ui-modal-edge: #000000;
   --ui-scrim: rgb(0 0 0 / 0.3);
 
