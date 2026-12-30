@@ -4,7 +4,7 @@ import { siShopee, siTiktok } from "simple-icons";
 import type { BrandMark } from "@/components/ds/icons";
 import "@/components/ds/theme.css";
 import type { Conv } from "./demo-data";
-import type { Platform } from "./mock";
+import { BOOT_LINES, type Platform } from "./mock";
 import { UiTestSite } from "./site";
 
 // 设计师测试站：照设计稿还原的工作台和工单页，免登录、全是假数据，不进搜索引擎
@@ -26,6 +26,9 @@ async function readShadow(): Promise<Conv[]> {
   }
 }
 
+/** 每次打开从随机一句开始，后面的顺序也打乱 */
+const shuffled = (lines: readonly string[]) => lines.map((line) => ({ line, at: Math.random() })).sort((a, b) => a.at - b.at).map((x) => x.line);
+
 export default async function UiTestPage() {
-  return <UiTestSite brands={BRANDS} shadow={await readShadow()} />;
+  return <UiTestSite brands={BRANDS} shadow={await readShadow()} lines={shuffled(BOOT_LINES)} />;
 }

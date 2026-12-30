@@ -17,7 +17,7 @@ import { TicketsPage } from "./tickets";
 import { UiTestWorkbench } from "./workbench";
 
 /** 测试站外框：上面是当前模块的页面，下面是底栏。在哪个模块、哪个页签、开着哪个窗口都记在地址的 # 后面（见 place.ts），能直接发链接，后退也有效 */
-export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandMark>; shadow: Conv[] }) {
+export function UiTestSite({ brands, shadow, lines }: { brands: Record<Platform, BrandMark>; shadow: Conv[]; /** 加载页上的话，已经打乱 */ lines: readonly string[] }) {
   const { placed, tab, group, groups } = useDemo();
   const [booted, setBooted] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -60,7 +60,7 @@ export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandM
   return (
     <div ref={root} data-module={tab} data-boot={booted ? undefined : ""} className="ds grid h-dvh grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
       <ThemeScript />
-      <BootScreen done={booted} />
+      <BootScreen done={booted} lines={lines} />
       {placed && (
         <>
           {/* Activity 藏起来的页面保留状态：切走再回来，输入、滚动和分栏宽度都在 */}

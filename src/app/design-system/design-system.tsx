@@ -11,7 +11,7 @@ import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuCheckItem, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
-import { BootMark } from "@/components/ds/boot-screen";
+import { BootLines, BootMark } from "@/components/ds/boot-screen";
 import { Media } from "@/components/ds/media";
 import { Modal, MODAL_RATIOS, ModalContent, ModalHeader, type ModalRatio } from "@/components/ds/modal";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { AccountMenu } from "../ui-test/account-menu";
 import { CLIPS } from "../ui-test/clips";
 import { TicketModal } from "../ui-test/ticket-modal";
-import { ACCOUNT, ACCOUNT_MENU, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, product, SEND_LANGUAGES, type Platform, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
+import { ACCOUNT, ACCOUNT_MENU, BOOT_LINES, BUYER, CONVERSATION, CONVERSATIONS, CUSTOM_AVATAR, NAV_TABS, ORDER_ACTIONS, product, SEND_LANGUAGES, type Platform, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, TICKET_TYPES, TICKETS, TICKETS_BY_TYPE, UPLOADS } from "../ui-test/mock";
 import { Guide } from "./glass-playground";
 import { LiquidPlayground } from "./liquid-playground";
 import { MetalPlayground } from "./metal-playground";
@@ -882,10 +882,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <ProductImage src={BUYER.order.item.image} className="size-18" />
           </Sample>
         </Row>
-        <Row title="加载页" use="网页还没准备好时盖住整屏：页面底色，正中是媒体占位的图形，一明一暗地脉冲，5% 到 20%。页面和字体到了就淡出" spec={[]}>
+        <Row title="加载页" use="网页还没准备好时盖住整屏：页面底色，正中是媒体占位的图形，一明一暗地脉冲，5% 到 20%。图形始终在正中，下面一行小字一次一句轮着出，每句 2.8 秒，每次打开顺序随机。页面和字体到了就淡出" spec={[]}>
           <Sample>
-            <div className="grid h-50 w-80 max-w-full place-items-center overflow-hidden rounded-2xl border bg-background">
+            <div className="relative grid h-60 w-80 max-w-full place-items-center overflow-hidden rounded-2xl border bg-background">
               <BootMark className="size-60" />
+              <BootLines lines={BOOT_LINES} />
             </div>
           </Sample>
         </Row>
