@@ -117,7 +117,7 @@ const stopped = (gap: number) => ({
 
 /** 滑杆：上面一行名字和当前值，下面是槽。槽高 10，走过的一段是主色；滑块平时是 40×20 的白色胶囊，按住时放大 1.8 倍化成玻璃，折射下面的槽，松手变回来。
  *  数字一位一位滚过去，小数位数按 step 定。抓住滑块拖是相对移动，点槽上别处滑过去。键盘和读屏用里面的原生 range。title 不写就显示 label，note 是下面一行灰字。
- *  两种形式：默认无级，滑块跟着手走；写 stops 是断点，槽上每一档一个圆点，滑块一档一档弹过去 */
+ *  两种形式：默认无级，滑块跟着手走；写 stops 是断点，槽上每一档一个圆点，滑块停着的那一档不画，滑块一档一档弹过去 */
 export function Slider({ label, title, note, value, min, max, step = 1, stops = false, onValueChange, className }: { label: string; title?: React.ReactNode; note?: string; value: number; min: number; max: number; step?: number; stops?: boolean; onValueChange: (value: number) => void; className?: string }) {
   const p = (value - min) / (max - min);
   // 只在第一次渲染时写，之后由动画改
@@ -193,7 +193,7 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
             <span
               key={stop}
               data-stop=""
-              className={cn("absolute top-1/2 size-1 -translate-1/2 rounded-full", stop <= p ? "bg-primary-foreground/70" : "bg-foreground/30")}
+              className={cn("absolute top-1/2 size-1 -translate-1/2 rounded-full", Math.abs(stop - p) < 1e-6 ? "opacity-0" : stop < p ? "bg-primary-foreground/70" : "bg-foreground/30")}
               style={{ left: evenly(stop) }}
             />
           ))}
