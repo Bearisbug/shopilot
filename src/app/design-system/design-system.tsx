@@ -11,6 +11,7 @@ import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuCheckItem, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
+import { BootMark } from "@/components/ds/boot-screen";
 import { Media } from "@/components/ds/media";
 import { Modal, MODAL_RATIOS, ModalContent, ModalHeader, type ModalRatio } from "@/components/ds/modal";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
@@ -879,6 +880,13 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <Row title="商品图" use="商品卡 70、订单里 72。边缘压 1px 黑色 15% 的线，下面一层柔和阴影" spec={["size", "radius"]}>
           <Sample>
             <ProductImage src={BUYER.order.item.image} className="size-18" />
+          </Sample>
+        </Row>
+        <Row title="加载页" use="网页还没准备好时盖住整屏：页面底色，正中是媒体占位的图形，一明一暗地脉冲，5% 到 20%。页面和字体到了就淡出" spec={[]}>
+          <Sample>
+            <div className="grid h-50 w-80 max-w-full place-items-center overflow-hidden rounded-2xl border bg-background">
+              <BootMark className="size-60" />
+            </div>
           </Sample>
         </Row>
         <Row title="媒体占位" use="图片、视频封面没加载完或加载失败时：浅灰底，中间的图形用正文色 5%。所有媒体都一样，外框多大就铺多大" spec={["size", "radius"]} pick="[data-sample] [data-shape]">

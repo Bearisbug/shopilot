@@ -272,6 +272,19 @@
 .ds[data-entered] [data-enter="page"] > * {
   animation: ds-enter-fade 200ms ease-out backwards;
 }
+/* 加载页还盖着时先不播，揭开那一刻从头开始 */
+.ds[data-boot] [data-enter] > * { animation-play-state: paused; }
+
+/* 加载页的图形：一明一暗，跟着轻轻放大缩小。最淡时和媒体占位一样是 5% */
+@keyframes ds-pulse {
+  from { opacity: 0.05; transform: scale(0.96); }
+  to { opacity: 0.2; transform: scale(1.04); }
+}
+.ds-pulse { animation: ds-pulse 800ms ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .ds-pulse { animation: none; opacity: 0.1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ds [data-enter] > * {
     animation-name: ds-enter-fade;

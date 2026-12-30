@@ -29,9 +29,9 @@ export const waitText = (min: number) => (min < 1 ? "不到 1 分钟" : min < 60
 export type Source = "demo" | "shadow";
 
 type Draft = { text: string; images: string[] };
-type State = { /** 问题类别，「其他」在最后 */ categories: readonly Category[]; convs: Conv[]; tickets: Ticket[]; /** 当前模块 */ tab: RouteTab; /** 工单、看板各自选中的分组；工作台的是 group */ groups: { tickets: string; dashboard: string }; group: string; activeId: string | null; /** 会话里正在看的图片、视频 */ photo: string | null; /** 「管理问题类别」开着 */ managing: boolean; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
+type State = { /** 已经按地址定好在哪一页；之前只显示加载页 */ placed: boolean; /** 问题类别，「其他」在最后 */ categories: readonly Category[]; convs: Conv[]; tickets: Ticket[]; /** 当前模块 */ tab: RouteTab; /** 工单、看板各自选中的分组；工作台的是 group */ groups: { tickets: string; dashboard: string }; group: string; activeId: string | null; /** 会话里正在看的图片、视频 */ photo: string | null; /** 「管理问题类别」开着 */ managing: boolean; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
 
-const INITIAL: State = { categories: CATEGORIES, convs: CONVS, tickets: ALL_TICKETS, tab: "wb", groups: { tickets: "全部", dashboard: "全局" }, group: "待认领", activeId: ACTIVE_ID, photo: null, managing: false, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
+const INITIAL: State = { placed: false, categories: CATEGORIES, convs: CONVS, tickets: ALL_TICKETS, tab: "wb", groups: { tickets: "全部", dashboard: "全局" }, group: "待认领", activeId: ACTIVE_ID, photo: null, managing: false, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -260,7 +260,7 @@ export function reset() {
   timers.forEach(clearTimeout);
   timers.clear();
   replying.clear();
-  set({ ...INITIAL, ...start(state.source), tab: state.tab, groups: state.groups, scene: state.scene, hasShadow: state.hasShadow });
+  set({ ...INITIAL, ...start(state.source), tab: state.tab, groups: state.groups, placed: state.placed, scene: state.scene, hasShadow: state.hasShadow });
 }
 
 let shadowConvs: Conv[] = [];
@@ -331,6 +331,7 @@ export function followRoute() {
   const read = () => {
     busy = true;
     readHash();
+    if (!state.placed) set({ placed: true });
     busy = false;
     seen = state;
     if (hashOf(state) !== window.location.hash) window.history.replaceState(null, "", hashOf(state));
