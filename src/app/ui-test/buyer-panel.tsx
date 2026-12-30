@@ -261,14 +261,14 @@ export function BuyerPanel({ conv, tickets, scene }: { conv: Conv | null; ticket
           </SideTabsTrigger>
         ))}
       </SideTabsList>
-      {/* 左边让出 8，阶段条第一个点的光圈不被裁掉 */}
-      <TabsContent value="buyer" className="scroll-y -ml-2 min-h-0 py-4 pr-4 pl-2">
+      {/* 左边让出 16，阶段条第一个点的光圈、商品图的投影不被裁掉 */}
+      <TabsContent value="buyer" className="scroll-y -ml-4 min-h-0 p-4">
         <BuyerAndOrder conv={conv} tickets={tickets} />
       </TabsContent>
-      <TabsContent value="products" className="scroll-y min-h-0 py-4 pr-4">
+      <TabsContent value="products" className="scroll-y -ml-4 min-h-0 p-4">
         <Products conv={conv} />
       </TabsContent>
-      <TabsContent value="history" className="scroll-y min-h-0 py-4 pr-4">
+      <TabsContent value="history" className="scroll-y -ml-4 min-h-0 p-4">
         <History conv={conv} />
       </TabsContent>
     </Tabs>

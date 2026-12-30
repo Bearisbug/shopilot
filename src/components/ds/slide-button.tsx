@@ -46,7 +46,7 @@ export function SlideButton({ icon = "send", done, disabled, onComplete, classNa
       const still = stepSpring(at.current, 0, getSpring(), Math.min((now - last) / 1000, 0.05));
       last = now;
       // 回到起点就停，不往左弹出胶囊
-      const home = still || at.current.x <= 0;
+      const home = still || (at.current.x <= 0 && at.current.v <= 0);
       place(home ? 0 : at.current.x);
       if (!home) frame.current = requestAnimationFrame(tick);
     };
@@ -89,7 +89,7 @@ export function SlideButton({ icon = "send", done, disabled, onComplete, classNa
       // 指针点出来的 click 不算，只认键盘和读屏的
       onClick={(e) => e.detail === 0 && phase !== "done" && complete()}
       className={cn(
-        "ds-slide focus-ring relative flex h-11 w-full cursor-grab touch-pan-y items-center gap-1.5 overflow-hidden rounded-full border px-[19px] text-base font-medium transition-colors select-none active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50",
+        "ds-slide focus-ring relative flex h-11 w-full cursor-grab touch-pan-y items-center gap-1.5 overflow-hidden rounded-full border border-foreground/10 px-[19px] text-base font-medium transition-colors select-none active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50",
         "hover:border-(--ui-primary-line) hover:bg-primary hover:text-primary-foreground data-[phase=done]:border-(--ui-primary-line) data-[phase=done]:bg-primary data-[phase=done]:text-primary-foreground data-[phase=held]:border-(--ui-primary-line) data-[phase=held]:bg-primary data-[phase=held]:text-primary-foreground",
         className,
       )}
