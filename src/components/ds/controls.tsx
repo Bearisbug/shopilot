@@ -223,6 +223,11 @@ export function SearchField({ label, placeholder, query, onSearch, className }: 
   );
 }
 
+/** 列表上方的筛选框：字 13 细体，无框无底，边打边筛；左边缩进 8 */
+export function FilterField({ label, className, ...props }: { label: string } & Omit<React.ComponentProps<"input">, "type" | "aria-label">) {
+  return <Input type="search" aria-label={label} className={cn("h-9 rounded-md border-0 bg-transparent px-2 text-[0.8125rem] font-light shadow-none md:text-[0.8125rem] [&::-webkit-search-cancel-button]:hidden", className)} {...props} />;
+}
+
 /** 单行填色输入框：m 档高 36，和旁边的按钮同高；底色、圆角、字号同填色输入框 */
 export function FilledInput({ className, ...props }: React.ComponentProps<typeof Input>) {
   return <Input className={cn("t-body rounded-lg border-0 bg-muted px-4 shadow-none", className)} {...props} />;

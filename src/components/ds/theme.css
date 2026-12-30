@@ -277,6 +277,22 @@
 /* 加载页还盖着时先不播，揭开那一刻从头开始 */
 .ds[data-boot] [data-enter] > * { animation-play-state: paused; }
 
+/* 滑动确认的字：图标滑到哪，后面的字就擦到哪；变主色底时一道光从左扫到右 */
+.ds-slide { --x: 0px; }
+.ds-slide-text { mask-image: linear-gradient(to right, transparent var(--x), #000 calc(var(--x) + min(var(--x), 24px))); }
+.ds-slide:is(:hover, [data-phase="held"]) .ds-slide-text {
+  color: transparent;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.25) 30%, #fff 45%, rgb(255 255 255 / 0.25) 60%) 102% 0 / 250% 100% no-repeat;
+  background-clip: text;
+  animation: ds-slide-shine 1.8s linear infinite;
+}
+@keyframes ds-slide-shine {
+  to { background-position-x: -19%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-slide:is(:hover, [data-phase="held"]) .ds-slide-text { color: inherit; background: none; animation: none; }
+}
+
 /* 当前点的光圈：从圆点里扩出来，停一下，再淡掉；关掉动效时就是一圈静止的光 */
 @keyframes ds-halo {
   0% { transform: scale(0.6); opacity: 1; }

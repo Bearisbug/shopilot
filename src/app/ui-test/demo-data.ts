@@ -29,7 +29,7 @@ export type Conv = {
   profile: Omit<BuyerProfile, "order" | "openTickets" | "name"> & { order: Order | null };
 };
 
-export type Product = { id: string; image: string; title: string; price: string; stock: number };
+export type Product = { id: string; image: string; title: string; price: string; stock: number; sku: string };
 
 const IMG = {
   meet: product("#C8DCEC", "#3D6585"),
@@ -40,11 +40,11 @@ const IMG = {
 };
 
 export const PRODUCTS: Product[] = [
-  { id: "p1", image: IMG.meet, title: "OBSBOT Meet 2 4K AI Webcam, Auto Focus, HDR, Dual Mic", price: "MYR 544.00", stock: 128 },
-  { id: "p2", image: IMG.tiny, title: "OBSBOT Tiny 2 Lite 4K PTZ Webcam with AI Tracking", price: "MYR 799.00", stock: 36 },
-  { id: "p3", image: IMG.tail, title: "OBSBOT Tail Air NDI Streaming Camera", price: "MYR 2,199.00 – MYR 2,599.00", stock: 4 },
-  { id: "p4", image: IMG.remote, title: "OBSBOT Tiny Smart Remote Controller 2", price: "MYR 199.00", stock: 0 },
-  { id: "p5", image: IMG.mount, title: "OBSBOT UVC to HDMI Adapter & Magnetic Mount", price: "MYR 89.00", stock: 212 },
+  { id: "p1", image: IMG.meet, title: "OBSBOT Meet 2 4K AI Webcam, Auto Focus, HDR, Dual Mic", price: "MYR 544.00", stock: 128, sku: "OB.M2.00012" },
+  { id: "p2", image: IMG.tiny, title: "OBSBOT Tiny 2 Lite 4K PTZ Webcam with AI Tracking", price: "MYR 799.00", stock: 36, sku: "OB.T2L.00007" },
+  { id: "p3", image: IMG.tail, title: "OBSBOT Tail Air NDI Streaming Camera", price: "MYR 2,199.00 – MYR 2,599.00", stock: 4, sku: "OB.TA.00003" },
+  { id: "p4", image: IMG.remote, title: "OBSBOT Tiny Smart Remote Controller 2", price: "MYR 199.00", stock: 0, sku: "OB.RC2.00021" },
+  { id: "p5", image: IMG.mount, title: "OBSBOT UVC to HDMI Adapter & Magnetic Mount", price: "MYR 89.00", stock: 212, sku: "OB.MM.00034" },
 ];
 
 const MASK = BUYER.maskNote;

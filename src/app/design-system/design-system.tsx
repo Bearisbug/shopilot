@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, ButtonGroup, ActionTile, FilledInput, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, ActionTile, FilledInput, FilledTextarea, FilterField, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
 import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, ShareCard, TreemapChart, TrendChart } from "@/components/ds/chart";
 import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
@@ -14,6 +14,7 @@ import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { Media } from "@/components/ds/media";
 import { Modal, MODAL_RATIOS, ModalContent, ModalHeader, type ModalRatio } from "@/components/ds/modal";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
+import { SlideButton } from "@/components/ds/slide-button";
 import { Slider } from "@/components/ds/slider";
 import { TipPanel } from "@/components/ds/tip";
 import { EmptyState } from "@/components/ui/empty-state-clean";
@@ -613,6 +614,19 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
                 </TabsContent>
               ))}
             </Tabs>
+          </Sample>
+        </Row>
+        <Row title="滑动确认" use="发出去就收不回的操作，把左边的图标滑到右头才执行，防止误点。平时描边；指到、按住变主色底，字上有一道光从左扫到右，图标滑到哪字擦到哪。没到九成松手就弹回来，只点不滑会往前跳一小下。键盘按回车直接执行" spec={["height", "radius", "padX", "font", "icon"]}>
+          <Sample label="默认" className="w-full max-w-sm">
+            <SlideButton done="已发送" onComplete={() => {}}>滑动以发送商品卡给 JACKCRING</SlideButton>
+          </Sample>
+          <Sample label="不可用" className="w-full max-w-sm">
+            <SlideButton done="已发送" disabled onComplete={() => {}}>缺货，不能发送</SlideButton>
+          </Sample>
+        </Row>
+        <Row title="筛选框" use="列表上方，边打边筛；字 13 细体，无框无底，左边缩进 8" spec={["height", "font", "padX"]}>
+          <Sample className="w-full max-w-sm">
+            <FilterField label="示例筛选" placeholder="搜索商品名称、SKU" />
           </Sample>
         </Row>
         <Row title="滑杆" use="调一个数。无级：滑块跟着手走，停在哪都行。断点：槽上每一档一个圆点，滑块一档一档弹过去，只能停在圆点上。中间一路，进度头总在滑块正中；只有起步和收尾，进度头才在滑块里动。槽高 10，走过的一段是主色；滑块平时是 40×20 的白色胶囊，按住时放大到 1.8 倍，化成玻璃，折射下面的槽，松手变回来；玻璃和弹簧是滑杆自己的一套，不跟「全局配置」变。数字一位一位滚过去。键盘方向键也能调，这时不出玻璃" spec={[]}>
