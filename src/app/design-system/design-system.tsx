@@ -547,14 +547,18 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           </Sample>
         </Row>
         <Row title="单行填色输入框" use="窗口里的新增、改名，和 M 档按钮排在一行" spec={["height", "radius", "font"]} pick="[data-sample] input">
-          <Sample className="flex w-full max-w-md gap-2">
-            <FilledInput aria-label="示例类别名" placeholder="新类别名，如「保修咨询」" />
-            <ActionButton icon="add">新增</ActionButton>
+          <Sample className="w-full max-w-md">
+            <div className="flex gap-2">
+              <FilledInput aria-label="示例类别名" placeholder="新类别名，如「保修咨询」" />
+              <ActionButton icon="add">新增</ActionButton>
+            </div>
           </Sample>
-          <Sample label="改名" className="flex w-full max-w-md gap-2">
-            <FilledInput aria-label="示例改名" defaultValue="物流查询" />
-            <ActionButton tone="quiet">取消</ActionButton>
-            <ActionButton>保存</ActionButton>
+          <Sample label="改名" className="w-full max-w-md">
+            <div className="flex gap-2">
+              <FilledInput aria-label="示例改名" defaultValue="物流查询" />
+              <ActionButton tone="quiet">取消</ActionButton>
+              <ActionButton>保存</ActionButton>
+            </div>
           </Sample>
         </Row>
         <Row title="正文式输入框" use="窗口里的内部备注。没有底和框，文字左缘和标题对齐，聚焦只出光标" spec={["font"]} pick="[data-sample] textarea">

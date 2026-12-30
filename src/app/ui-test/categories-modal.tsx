@@ -8,6 +8,7 @@ import { Ms } from "@/components/ds/icons";
 import { List, ListMotion, ListRow, ListScroll } from "@/components/ds/list";
 import { Modal, ModalContent, ModalHeader } from "@/components/ds/modal";
 import { ISSUE_CATEGORY_LIMIT, ISSUE_OTHER, issueCategoryBody } from "@/contracts/issues";
+import { cn } from "@/lib/utils";
 import { type Category, OTHER, topicCounts } from "./dashboard-tab-data";
 import { addCategory, removeCategory, renameCategory, useDemo } from "./store";
 
@@ -114,7 +115,8 @@ function Row({ category: c, count, mode, onMode }: { category: Category; count: 
   const note = removing ? (count ? `其中 ${num(count)} 个会话段会归入「${ISSUE_OTHER}」，不重新提取` : "这个类别下没有会话段") : `${num(count)} 个会话段${c.id === OTHER ? " · 删除类别后会话段归到这里" : ""}`;
   return (
     <>
-      <div className="t-body min-w-0 flex-1 font-medium tabular-nums">
+      {/* 删掉以后会怎样要看得全，窄屏折行，不截断 */}
+      <div className={cn("t-body min-w-0 flex-1 font-medium tabular-nums", removing && "[&_.truncate]:whitespace-normal")}>
         <CellPair value={removing ? `删除类别「${c.name}」？` : c.name} note={note} />
       </div>
       {c.id === OTHER ? (
