@@ -46,8 +46,9 @@ function subscribe(notify: () => void) {
 }
 const useLook = () => useSyncExternalStore(subscribe, snapshot, () => null);
 
-/** 图表颜色：所在模块指定了 --ui-chart 就从里面取；没有就按主色算出 count 个深浅，浅色页从深到浅，暗色页从亮到暗。ref 挂在图表外框上，用来取那里的变量 */
-function useRamp(count: number) {
+/** 图表颜色：所在模块指定了 --ui-chart 就从里面取；没有就按主色算出 count 个深浅，浅色页从深到浅，暗色页从亮到暗。ref 挂在图表外框上，用来取那里的变量。
+ *  line 是画成细线的图：暗色下纯黑的线看不清，换成 --ui-solid */
+function useRamp(count: number, line = false) {
   const dark = useDark();
   const [el, setEl] = useState<HTMLElement | null>(null);
   // 变量有明暗两个值，切换后重新取
@@ -55,8 +56,11 @@ function useRamp(count: number) {
     if (!el) return [];
     const css = getComputedStyle(el);
     const chart = css.getPropertyValue("--ui-chart").trim();
-    return chart ? chartPick(chart.split(/\s+/), count) : chartRamp(css.getPropertyValue("--primary").trim(), count, dark);
-  }, [el, count, dark]);
+    if (!chart) return chartRamp(css.getPropertyValue("--primary").trim(), count, dark);
+    const palette = chart.split(/\s+/);
+    if (line && dark) palette[0] = css.getPropertyValue("--ui-solid").trim();
+    return chartPick(palette, count);
+  }, [el, count, dark, line]);
   return [colors, setEl] as const;
 }
 
@@ -185,7 +189,7 @@ const rules = (color: string, flat: boolean): Plugin<"bar" | "line"> => ({
  *  flat 把堆叠柱放平，一行一类，名字写在左边，用来比几类各自的构成 */
 export function SeriesChart({ type, flat = false, labels, series, unit = "", label, legend = true, height = type === "line" ? 240 : flat ? labels.length * 48 : 320 }: { type: "bar" | "line"; flat?: boolean; labels: string[]; series: Series[]; unit?: string; label: string; /** 旁边已经写清各段是什么时关掉，提示框里仍有名字 */ legend?: boolean; height?: number }) {
   const c = useLook();
-  const [colors, ref] = useRamp(series.length);
+  const [colors, ref] = useRamp(series.length, type === "line");
   const [external, tip, follow] = useChartTip();
   const { data, options, plugins } = useMemo(() => {
     const bar = type === "bar";
@@ -250,7 +254,7 @@ const LACKING = "数据不足";
  *  最多 4 条。颜色跟所在模块走，要换就传 colors，按线的顺序写 */
 export function TrendChart({ labels, series, colors: own, unit = "%", max = 100, label, height = 220 }: { labels: readonly string[]; series: readonly Trend[]; colors?: readonly string[]; unit?: string; max?: number; label: string; height?: number }) {
   const c = useLook();
-  const [ramp, ref] = useRamp(series.length);
+  const [ramp, ref] = useRamp(series.length, true);
   const [external, tip, follow] = useChartTip();
   const colors = own ?? ramp;
   const { data, options, plugins } = useMemo(() => {
@@ -356,7 +360,7 @@ const radialAxis = (c: Look, petal: boolean): Plugin<"radar" | "petal"> => ({
  *  petal 每个数一片圆头花瓣，圈线是虚线，最外一圈实线；radar 只画折线不填色，网格是多边形 */
 export function RadialChart({ type, labels, series, unit = "", label, max, height = 360 }: { type: "petal" | "radar"; labels: string[]; series: Series[]; unit?: string; label: string; /** 最外一圈的数，不写按数据取整 */ max?: number; height?: number }) {
   const c = useLook();
-  const [colors, ref] = useRamp(series.length);
+  const [colors, ref] = useRamp(series.length, type === "radar");
   const [external, tip, follow] = useChartTip();
   const petal = type === PETAL;
   const { data, options, plugins } = useMemo(() => {

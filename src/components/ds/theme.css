@@ -148,8 +148,7 @@
   --ui-wb-text: #5ea2ff;
   --ui-tickets-text: #ff8f45;
   --ui-dashboard-text: #00c950;
-  /* 深底上黑换成近白，绿整体提亮 */
-  --ui-dashboard-1: #e6e8ec;
+  /* 图表 1 明暗都是纯黑，折线另取亮色（chart.tsx 的 useRamp）；绿整体提亮 */
   --ui-dashboard-2: #05df72; /* green-400 */
   --ui-dashboard-3: #016630; /* green-800 */
   --ui-dashboard-4: #00a63e; /* green-600 */

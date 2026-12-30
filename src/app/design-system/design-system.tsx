@@ -131,7 +131,7 @@ const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets" | "dashboard">; 
       ["--ui-dashboard", "主色 · 绿", "主按钮、焦点环、底栏「看板」"],
       ["--ui-dashboard-line", "主色描边", "主色块外面的 1px 描边"],
       ["--ui-dashboard-text", "主色文字", "字链、描边按钮、焦点环；浅色同主色，暗色提亮"],
-      ["--ui-dashboard-1", "图表 1 · 黑", "第 1 类，柱子最底下一段；暗色换成近白"],
+      ["--ui-dashboard-1", "图表 1 · 黑", "第 1 类，柱子最底下一段；明暗都是纯黑，暗色下的折线换成近白"],
       ["--ui-dashboard-2", "图表 2 · 绿", "第 2 类"],
       ["--ui-dashboard-3", "图表 3 · 墨绿", "第 3 类"],
       ["--ui-dashboard-4", "图表 4 · 主绿", "第 4 类；浅色同主色"],
