@@ -80,7 +80,7 @@
   --ui-on-menu: #ffffff;
   --ui-on-menu-muted: #9f9fa9; /* zinc-400：菜单里的次要文字 */
   --ui-menu-raised: #1a1a1a; /* 指到的选项、分隔线 */
-  --ui-menu-range: #2b2b2b; /* 日历里选中的一段，比指到的亮一档，和底分得开 */
+  --ui-menu-range: #2b2b2b; /* 日历里选中的一段，比指到的亮一档，和底分得开；面板里的次要按钮也用它 */
   --ui-menu-line: #5e5e5e;
   --ui-on-dock-muted: #9f9fa9; /* zinc-400：黑底上的次要文字 */
   --ui-modal-line: rgb(217 219 223 / 0.5); /* 模态窗口边线，贴着面板的一圈 */

@@ -222,7 +222,7 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
               </span>
             </p>
             <div className="ml-auto flex gap-2">
-              <button type="button" onClick={onCancel} className={cn(FOOT_BUTTON, "border-(--ui-on-menu)/30")}>
+              <button type="button" onClick={onCancel} className={cn(FOOT_BUTTON, "bg-(--ui-menu-range)")}>
                 取消
               </button>
               <button type="button" disabled={pending || daysIn(own) > MAX_RANGE_DAYS} onClick={() => onPick(own)} className={cn(FOOT_BUTTON, "bg-(--ui-on-menu) text-(--ui-menu)")}>
@@ -237,7 +237,7 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
 }
 
 /** 面板里的按钮：S 档的高和圆角，颜色跟着菜单反过来 */
-const FOOT_BUTTON = "state-layer focus-ring inline-flex h-7 items-center rounded-md border border-transparent px-2.5 text-[0.8125rem]/4.5 font-medium select-none disabled:pointer-events-none";
+const FOOT_BUTTON = "state-layer focus-ring inline-flex h-7 items-center rounded-md px-2.5 text-[0.8125rem]/4.5 font-medium select-none disabled:pointer-events-none";
 
 function NavButton({ label, back, className, ...props }: { label: string; back?: boolean } & React.ComponentProps<"button">) {
   return (
