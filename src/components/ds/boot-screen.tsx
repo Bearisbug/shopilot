@@ -21,12 +21,20 @@ export function BootScreen({ done, lines }: { done: boolean; lines: readonly str
   );
 }
 
+/** 每句停多久、淡入淡出各多久，单位秒 */
+const LINE = 2.8;
+const FADE = 0.4;
+
 /** 图形下面的小字：从正中往下 60 开始，单独定位，不把图形往上顶；放进有定位的外框里。轮播用 CSS 写，脚本没到时也在换 */
 export function BootLines({ lines }: { lines: readonly string[] }) {
+  const n = lines.length;
+  const at = (s: number) => `${((s / (n * LINE)) * 100).toFixed(2)}%`;
   return (
-    <div aria-hidden="true" style={{ "--n": lines.length } as React.CSSProperties} className="ds-lines t-body absolute inset-x-4 top-[calc(50%+3.75rem)] grid text-center text-muted-foreground *:[grid-area:1/1]">
+    <div aria-hidden="true" className="ds-lines t-body absolute inset-x-4 top-[calc(50%+3.75rem)] grid text-center text-muted-foreground *:[grid-area:1/1]">
+      {/* 一轮的百分比跟着句数算；前一句淡完下一句才出，不叠字。只有一句就一直显示 */}
+      {n > 1 && <style>{`@keyframes ds-line-${n}{0%,${at(LINE)},100%{opacity:0}${at(FADE)},${at(LINE - FADE)}{opacity:1}}`}</style>}
       {lines.map((line, i) => (
-        <p key={line} style={{ "--i": i } as React.CSSProperties}>
+        <p key={i} style={n > 1 ? { animation: `ds-line-${n} ${(n * LINE).toFixed(1)}s linear ${(i * LINE).toFixed(1)}s infinite backwards` } : undefined}>
           {line}
         </p>
       ))}

@@ -195,9 +195,6 @@ export const BUYER: BuyerProfile = {
 };
 
 /** 底栏入口 */
-/** 加载页上轮着出的话，JC 定稿 */
-export const BOOT_LINES = ["六个站点的买家消息，汇到一处。", "六种语言，读成一种。", "你下班了，灯还亮着。", "订单跟着对话走。"] as const;
-
 export const NAV_TABS: NavTab[] = [
   { value: "wb", label: "工作台", icon: "call_to_action", activeIcon: "call_to_action-fill", groups: ["待认领", "我处理中", "他人处理"] },
   { value: "tickets", label: "工单", icon: "assignment_turned_in", activeIcon: "assignment_turned_in-fill", groups: ["和我相关", "全部"] },

@@ -1,5 +1,6 @@
-/* 设计系统的全局配置：动效弹簧、默认头像。
+/* 设计系统的全局配置：动效弹簧、默认头像、加载页文案。
    改这台浏览器里的值在 /design-system#config；定稿后写进 DS_DEFAULTS（改弹簧时 theme.css 的 --ds-spring 一起改，测试会核对），对所有人生效 */
+import { BOOT_COOKIE, BOOT_LINES, parseLines } from "./boot-lines";
 import { readAvatarUrl, setAvatarSource } from "./default-avatar";
 import { MOTION } from "./motion";
 import { stepSpring } from "./spring";
@@ -11,6 +12,8 @@ export const DS_DEFAULTS = {
   damping: 0.75,
   /** 默认头像的画风，DiceBear 地址 */
   avatar: "https://api.dicebear.com/11.x/glass/svg",
+  /** 加载页上轮着出的话 */
+  bootLines: BOOT_LINES,
 };
 export type DsConfig = typeof DS_DEFAULTS;
 
@@ -53,7 +56,11 @@ function apply(saved: Partial<DsConfig>) {
   if (Number.isFinite(saved.speed)) next.speed = Math.min(Math.max(saved.speed!, 5), 30);
   if (Number.isFinite(saved.damping)) next.damping = Math.min(Math.max(saved.damping!, 0.3), 0.95);
   if (typeof saved.avatar === "string") next.avatar = saved.avatar;
+  next.bootLines = parseLines(saved.bootLines);
   current = next;
+
+  const own = JSON.stringify(next.bootLines) !== JSON.stringify(BOOT_LINES);
+  document.cookie = `${BOOT_COOKIE}=${own ? encodeURIComponent(JSON.stringify(next.bootLines)) : ""}; path=/ui-test; max-age=${own ? 31536000 : 0}; samesite=lax`;
 
   const { ms, css } = springCurve(next);
   document.documentElement.style.setProperty("--ds-spring", css);

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ActionButton } from "@/components/ds/controls";
+import { BootLines, BootMark } from "@/components/ds/boot-screen";
+import { ActionButton, FilledTextarea } from "@/components/ds/controls";
 import { PersonAvatar } from "@/components/ds/display";
 import { initialNav, NavBar, NavTabs } from "@/components/ds/nav-bar";
+import { BOOT_LIMIT, cleanLines, linesProblem } from "@/lib/boot-lines";
 import { type AvatarSource, readAvatarUrl } from "@/lib/default-avatar";
 import { DS_DEFAULTS, getDsConfig, springCurve, subscribeDsConfig, tuneDs } from "@/lib/ds-config";
 import { getGlass, GLASS_DEFAULTS, subscribeGlass, tuneGlass } from "@/lib/glass/defaults";
@@ -25,7 +27,7 @@ const SPRING: SliderSpec[] = [
 export function ConfigPanel() {
   const config = useDsConfig();
   const glass = useSyncExternalStore(subscribeGlass, getGlass, () => GLASS_DEFAULTS);
-  const changed = Object.entries(DS_DEFAULTS).some(([k, v]) => config[k as keyof typeof config] !== v) || Object.entries(GLASS_DEFAULTS).some(([k, v]) => glass[k as keyof typeof glass] !== v);
+  const changed = Object.entries(DS_DEFAULTS).some(([k, v]) => JSON.stringify(config[k as keyof typeof config]) !== JSON.stringify(v)) || Object.entries(GLASS_DEFAULTS).some(([k, v]) => glass[k as keyof typeof glass] !== v);
   const reset = () => {
     tuneDs(null);
     tuneGlass(null);
@@ -57,13 +59,55 @@ export function ConfigPanel() {
         </div>
       </div>
       <AvatarConfig key={config.avatar} url={config.avatar} />
+      <BootConfig key={config.bootLines.join("\n")} lines={config.bootLines} />
       <div className="border-t pt-6">
         <GlassPlayground />
       </div>
       <div className="flex flex-col gap-3 border-t pt-6">
         <TuneActions value={{ ...config, glass }} changed={changed} onReset={reset} />
-        <p className="t-micro text-muted-foreground">调整只存在这台浏览器里，测试站一起变。「复制参数」一次带上弹簧、头像和玻璃，发过来写成默认值，才对所有人生效。</p>
+        <p className="t-micro text-muted-foreground">调整只存在这台浏览器里，测试站一起变。「复制参数」一次带上弹簧、头像、加载页文案和玻璃，发过来写成默认值，才对所有人生效。</p>
       </div>
+    </div>
+  );
+}
+
+/** 缩小的加载页，跟着配置变 */
+export function BootPreview() {
+  const { bootLines } = useDsConfig();
+  return (
+    <div className="relative grid h-60 w-80 max-w-full place-items-center overflow-hidden rounded-2xl border bg-background">
+      <BootMark className="size-60" />
+      <BootLines lines={bootLines} />
+    </div>
+  );
+}
+
+function BootConfig({ lines }: { lines: readonly string[] }) {
+  const [draft, setDraft] = useState(lines.join("\n"));
+  const [error, setError] = useState<string>();
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = cleanLines(draft.split("\n"));
+    const problem = linesProblem(next);
+    setError(problem);
+    if (problem) return;
+    setDraft(next.join("\n"));
+    tuneDs({ bootLines: next });
+  };
+  return (
+    <div className="grid gap-8 border-t pt-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <form onSubmit={submit} className="flex min-w-0 flex-col items-start gap-3">
+        <h3 className="text-sm font-medium">加载页文案</h3>
+        <label htmlFor="boot-lines" className="t-body text-muted-foreground">
+          一行一句，每次打开测试站从随机一句开始，轮着出
+        </label>
+        <FilledTextarea id="boot-lines" value={draft} onChange={(e) => setDraft(e.target.value)} aria-invalid={!!error || undefined} aria-describedby="boot-note" spellCheck={false} className="min-h-32" />
+        <ActionButton type="submit">应用</ActionButton>
+        <p id="boot-note" role="status" className={error ? "t-body text-destructive" : "t-body text-muted-foreground"}>
+          {error ?? `最多 ${BOOT_LIMIT.lines} 句，每句最多 ${BOOT_LIMIT.chars} 个字，句末的句号会自动去掉。`}
+        </p>
+      </form>
+      <BootPreview />
     </div>
   );
 }

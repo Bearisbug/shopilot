@@ -281,12 +281,6 @@
   to { opacity: 0.2; }
 }
 .ds-pulse { animation: ds-pulse 800ms ease-in-out infinite alternate; }
-/* 加载页的小字：四句一轮，每句 2.8 秒，淡入淡出各约 0.4 秒；前一句淡完下一句才出，不叠字。换句数时要改这里的百分比 */
-@keyframes ds-line {
-  0%, 25%, 100% { opacity: 0; }
-  4%, 21% { opacity: 1; }
-}
-.ds-lines > * { animation: ds-line calc(var(--n) * 2.8s) linear calc(var(--i) * 2.8s) infinite backwards; }
 @media (prefers-reduced-motion: reduce) {
   .ds-pulse { animation: none; opacity: 0.1; }
 }
