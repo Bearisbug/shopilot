@@ -51,6 +51,8 @@ export function ButtonGroup({ size = "m", tight = false, className, ...props }: 
 const ACTION_TONE = {
   primary: "",
   destructive: "bg-destructive text-white",
+  /* 次要：浅灰底黑字，和主按钮并排的「取消」 */
+  quiet: "bg-muted text-foreground shadow-none",
   /* 描边：主色描边和字，透明底，用在白底上不抢主按钮 */
   outline: "border-(--ui-primary-text) bg-transparent text-(--ui-primary-text) shadow-none",
 } as const;
@@ -219,6 +221,11 @@ export function SearchField({ label, placeholder, query, onSearch, className }: 
       />
     </form>
   );
+}
+
+/** 单行填色输入框：m 档高 36，和旁边的按钮同高；底色、圆角、字号同填色输入框 */
+export function FilledInput({ className, ...props }: React.ComponentProps<typeof Input>) {
+  return <Input className={cn("t-body rounded-lg border-0 bg-muted px-4 shadow-none", className)} {...props} />;
 }
 
 /** 填色输入框：浅灰底、无描边，圆角 10，字 13/18 */

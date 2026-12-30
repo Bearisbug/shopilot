@@ -16,7 +16,15 @@ const MONTH = daily.length - 7;
 export const MIN_SAMPLE = 10;
 
 export const OUTCOMES = ["AI 独立解决", "转人工", "Shopilot 回复", "平台后台回复", "未回复或进行中"] as const;
-export const TOPIC_NAMES = TOPICS.map((t) => t.label);
+/** 问题类别，id 是演示数据里 TOPICS 的下标；新增的往后编号 */
+export type Category = { id: number; name: string };
+/** 内置的「其他」：不能改名、删除，删掉的类别归到这里 */
+export const OTHER = TOPICS.findIndex((t) => t.label === "其他");
+export const CATEGORIES: readonly Category[] = [3, 7, 0, 1, 5, 4, 6, OTHER].map((id) => ({ id, name: TOPICS[id].label }));
+const homeOf = (categories: readonly Category[]) => {
+  const ids = new Set(categories.map((c) => c.id));
+  return (topic: number) => (ids.has(topic) ? topic : OTHER);
+};
 export const PEOPLE = [
   { name: "Jc", role: "组长", known: 46, right: "/", share: 9 },
   { name: "JACKCRING", role: "组长", known: 38, right: "6 / 6", share: 22 },
@@ -191,6 +199,9 @@ const count = <T extends string | number>(list: readonly T[]) => {
 };
 const ranked = <T extends { count: number }>(list: T[]) => list.filter((x) => x.count).sort((a, b) => b.count - a.count);
 
+/** 每个类别的会话段数，全部时间、全部店铺 */
+export const topicCounts = (categories: readonly Category[]) => count(DATA.segments.flatMap((s) => (typeof s.topic === "number" ? [homeOf(categories)(s.topic)] : [])));
+
 /** 一段时间、一家店（不写是全部）的全部数字 */
 export function board(span: DateSpan, shop?: number) {
   const inside = (x: { day: string }) => x.day >= span.from && x.day <= span.to;
@@ -206,10 +217,11 @@ export function board(span: DateSpan, shop?: number) {
     return days.map((d) => n.get(d) ?? 0);
   };
 
-  const issues = (view: "all" | "handoff") => {
+  const issues = (view: "all" | "handoff", categories: readonly Category[]) => {
+    const home = homeOf(categories);
     const rows = list.filter((s) => s.topic !== undefined && (view === "all" || s.outcome === "转人工"));
     const done = rows.filter((s) => s.topic !== null);
-    const topics = ranked(TOPIC_NAMES.map((label, i) => ({ label, index: i, count: done.filter((s) => s.topic === i).length }))).map((t) => ({ ...t, values: perDay(done, (s) => s.topic === t.index) }));
+    const topics = ranked(categories.map((c) => ({ id: c.id, label: c.name, count: done.filter((s) => home(s.topic!) === c.id).length }))).map((t) => ({ ...t, values: perDay(done, (s) => home(s.topic!) === t.id) }));
     return { total: rows.length, done: done.length, topics };
   };
 

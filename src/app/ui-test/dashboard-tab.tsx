@@ -14,6 +14,7 @@ import { Tabs, TabsList } from "@/components/ui/tabs";
 import type { DashRangeSpec } from "@/contracts/dashboard";
 import { type DateSpan, presetSpan } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
+import { CategoriesModal } from "./categories-modal";
 import { SHOPS } from "./dashboard-global-data";
 import { type Board, board, MIN_SAMPLE, QUALITY_TREND, type Rate, TODAY, WEEK_LABELS } from "./dashboard-tab-data";
 import { type Platform, type Ticket, TICKET_TYPES } from "./mock";
@@ -32,7 +33,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 const share = (part: number, all: number) => (all ? `${Math.round((part / all) * 100)}%` : "/");
 /** 类别名后面括号里的例子只在表里写 */
-const short = (label: string) => label.replace(/（.*/, "");
+const short = (label: string) => label.replace(/(?<=.)（.*/, "");
 const lacking = (r: Rate, what = "样本") => `数据不足，${what} ${num(r.all)}，满 ${MIN_SAMPLE} 才计算`;
 
 /** 表里的比率：上面是数，下面是样本；一个样本都没有写斜杠 */
@@ -187,12 +188,14 @@ const CHARTED = 5;
 function Issues({ d }: { d: Board }) {
   const [view, setView] = useState<keyof typeof ISSUE_VIEWS>("all");
   const [open, setOpen] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const { categories } = useDemo();
   const { total, done, topics, series } = useMemo(() => {
-    const x = d.issues(view);
+    const x = d.issues(view, categories);
     const rest = x.topics.slice(CHARTED);
     const top = x.topics.slice(0, CHARTED).map((t) => ({ label: short(t.label), values: t.values }));
     return { ...x, series: rest.length > 1 ? [...top, { label: `其余 ${rest.length} 类`, values: d.days.map((_, i) => rest.reduce((n, t) => n + t.values[i], 0)) }] : x.topics.map((t) => ({ label: short(t.label), values: t.values })) };
-  }, [d, view]);
+  }, [d, view, categories]);
   const labels = d.days.map((x) => x.slice(5).replace("-", "/"));
   return (
     <section aria-label="问题与转人工原因" className="border-b">
@@ -203,9 +206,10 @@ function Issues({ d }: { d: Board }) {
         className="border-b"
       >
         <Switch label="看哪些会话段" items={ISSUE_VIEWS} value={view} onChange={setView} />
-        <ActionButton round size="s">
+        <ActionButton round size="s" onClick={() => setManaging(true)}>
           管理类别
         </ActionButton>
+        <CategoriesModal open={managing} onClose={() => setManaging(false)} />
       </Head>
       {topics.length ? (
         <>

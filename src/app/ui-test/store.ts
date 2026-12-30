@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { ALL_TICKETS, BUYER_REPLY, type Conv, CONVS, type ConvState, deadline, INCOMING, QUICK_REPLIES } from "./demo-data";
+import { CATEGORIES, type Category, OTHER } from "./dashboard-tab-data";
 import { ACCOUNT, ACTIVE_ID, type Message, SEND_LANGUAGES, type Ticket, TICKET_STATES } from "./mock";
 
 /* 测试站的流程：认领、回复、建工单、改工单都改这一份内存里的数据，刷新页面就还原，不连任何接口 */
@@ -26,9 +27,9 @@ export const waitText = (min: number) => (min < 1 ? "不到 1 分钟" : min < 60
 export type Source = "demo" | "shadow";
 
 type Draft = { text: string; images: string[] };
-type State = { convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
+type State = { /** 问题类别，「其他」在最后 */ categories: readonly Category[]; convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
 
-const INITIAL: State = { convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
+const INITIAL: State = { categories: CATEGORIES, convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -213,6 +214,16 @@ export function voidTicket(id: string) {
   set({ tickets: before.filter((t) => t.id !== id), openTicket: null });
   toast.success(`${id} 已作废`, { action: { label: "撤销", onClick: () => set({ tickets: before }) } });
 }
+
+// ── 问题类别 ──
+
+/** 新类别排在「其他」前面 */
+export function addCategory(name: string) {
+  const c = { id: ++seq + CATEGORIES.length, name };
+  set({ categories: [...state.categories.filter((x) => x.id !== OTHER), c, ...state.categories.filter((x) => x.id === OTHER)] });
+}
+export const renameCategory = (id: number, name: string) => set({ categories: state.categories.map((c) => (c.id === id ? { ...c, name } : c)) });
+export const removeCategory = (id: number) => set({ categories: state.categories.filter((c) => c.id !== id) });
 
 // ── 测试状态 ──
 

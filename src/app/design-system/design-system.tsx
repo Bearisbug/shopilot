@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, ActionTile, FilledInput, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
 import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, ShareCard, TreemapChart, TrendChart } from "@/components/ds/chart";
 import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
@@ -544,6 +544,17 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           </Sample>
           <Sample label="禁用" className="w-full max-w-md">
             <FilledTextarea aria-label="示例输入（禁用）" placeholder="会话已结束" disabled className="min-h-24" />
+          </Sample>
+        </Row>
+        <Row title="单行填色输入框" use="窗口里的新增、改名，和 M 档按钮排在一行" spec={["height", "radius", "font"]} pick="[data-sample] input">
+          <Sample className="flex w-full max-w-md gap-2">
+            <FilledInput aria-label="示例类别名" placeholder="新类别名，如「保修咨询」" />
+            <ActionButton icon="add">新增</ActionButton>
+          </Sample>
+          <Sample label="改名" className="flex w-full max-w-md gap-2">
+            <FilledInput aria-label="示例改名" defaultValue="物流查询" />
+            <ActionButton tone="quiet">取消</ActionButton>
+            <ActionButton>保存</ActionButton>
           </Sample>
         </Row>
         <Row title="正文式输入框" use="窗口里的内部备注。没有底和框，文字左缘和标题对齐，聚焦只出光标" spec={["font"]} pick="[data-sample] textarea">
