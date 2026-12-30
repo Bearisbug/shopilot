@@ -115,7 +115,7 @@ export function LineTabsTrigger({ className, ...props }: React.ComponentProps<ty
 }
 
 /** 用鼠标选完，焦点会回到下拉按钮上；这时不画焦点环、不留底色（globals.css 的 data-pointer-focus），键盘操作照常画 */
-const quietReturn = {
+export const quietReturn = {
   onFocus: (e: React.FocusEvent<HTMLElement>) => e.currentTarget.toggleAttribute("data-pointer-focus", !lastInputWasKeyboard()),
   onBlur: (e: React.FocusEvent<HTMLElement>) => e.currentTarget.removeAttribute("data-pointer-focus"),
   onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => e.currentTarget.removeAttribute("data-pointer-focus"),

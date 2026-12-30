@@ -10,6 +10,7 @@ import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons"
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { Media } from "@/components/ds/media";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { Slider } from "@/components/ds/slider";
@@ -73,6 +74,7 @@ const COLORS = [
   ["--ui-menu", "菜单底", "下拉菜单、悬停提示；浅色页是黑，暗色页是白"],
   ["--ui-on-menu", "菜单文字", "菜单、悬停提示"],
   ["--ui-menu-raised", "菜单高亮", "指到的选项、分隔线"],
+  ["--ui-menu-range", "日历选中段", "日期范围里选中的一段"],
   ["--ui-menu-line", "菜单内线", "下拉菜单外圈里面的 1px 灰线"],
   ["--ui-modal-line", "窗口内线", "模态窗口贴着面板的一圈 1px 边线"],
   ["--ui-modal-edge", "窗口外线", "模态窗口最外一圈 1px 边线；浅色 5% 黑，暗色纯黑"],
@@ -276,6 +278,12 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
       <div className="mt-6">{children}</div>
     </section>
   );
+}
+
+/** 日期固定，样例每天看都一样 */
+function RangeDemo() {
+  const [value, setValue] = useState<React.ComponentProps<typeof DateRangePicker>["value"]>({ preset: "this_month" });
+  return <DateRangePicker value={value} onValueChange={setValue} today="2026-12-30" />;
 }
 
 /** 滑杆样例自己记值，拖的时候不带着整页重新渲染 */
@@ -658,6 +666,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
                 <Ms name="logout" className="ml-auto" />
               </div>
             </div>
+          </Sample>
+        </Row>
+        <Row title="日期范围" use="按钮是筛选胶囊，面板和菜单同一张面，明暗相反。左边预设点了立即生效，指到时先在日历上预览；右边先点开始、再点结束，点「应用」才生效，最多 180 天。一天一格 36，两端实底，圆角 10；底色条和两端的块用全局弹簧滑过去，换月左右滑，天数一位一位滚。窄屏只显示一个月，预设排到上面" spec={["height", "radius", "font", "border", "icon"]}>
+          <Sample>
+            <RangeDemo />
           </Sample>
         </Row>
         <Row title="悬停提示" use="和菜单同一张面：明暗相反、两层边线、同样的投影和圆角曲线，多一个箭头指向目标，灰线顺着箭头绕过去。图表读数字 14、圆角 14；图标按钮和时间的说明短，字 12、圆角 10" spec={[]}>
