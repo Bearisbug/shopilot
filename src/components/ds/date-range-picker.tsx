@@ -178,11 +178,13 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
 
         <div className="flex min-w-0 flex-col p-2 md:pl-3">
           <div ref={grid} className="relative mx-auto overflow-hidden" style={{ width: months * PITCH - 24, height: 64 + 6 * LINE - 4 }} onKeyDown={onKeyDown} onPointerLeave={() => setHovered(undefined)}>
-            <m.div className="absolute inset-0" initial={false} animate={{ x: -first * PITCH }} transition={far ? { duration: 0 } : springs.calm}>
+            <m.div className="absolute inset-0" initial={false} animate={{ x: (end - first) * PITCH }} transition={far ? { duration: 0 } : springs.calm}>
               {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((index) => (
                 <Month
                   key={index}
                   index={index}
+                  // 从今天所在的月往左数：用月份序号直接乘会到几百万像素，浏览器算不准点在哪一格
+                  left={(index - end) * PITCH}
                   shown={index >= first && index <= view.last}
                   headingId={`${id}-${index}`}
                   span={span}
@@ -239,6 +241,7 @@ function NavButton({ label, back, className, ...props }: { label: string; back?:
 /** 一个月：底下是范围的底色条，每行一条，长短用弹簧变；上面是两端的实底块，在格子之间滑；数字盖在最上面 */
 function Month({
   index,
+  left,
   shown,
   headingId,
   span,
@@ -250,6 +253,7 @@ function Month({
   onPick,
 }: {
   index: number;
+  left: number;
   shown: boolean;
   headingId: string;
   span: DateSpan;
@@ -272,7 +276,7 @@ function Month({
   const weeks = Array.from({ length: Math.ceil((lead + days.length) / 7) }, (_, w) => Array.from({ length: 7 }, (_, c) => days[w * 7 + c - lead] as string | undefined));
 
   return (
-    <section aria-labelledby={headingId} inert={!shown} className="absolute top-0" style={{ left: index * PITCH, width: MONTH }}>
+    <section aria-labelledby={headingId} inert={!shown} className="absolute top-0" style={{ left, width: MONTH }}>
       <h3 id={headingId} className="flex h-9 items-center justify-center text-sm font-medium tabular-nums">
         {month.year}年{month.month}月
       </h3>
