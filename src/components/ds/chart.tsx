@@ -27,7 +27,7 @@ function read(): Look | null {
   if (!el) return null;
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(name).trim();
-  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v("--ui-track"), font: cs.fontFamily, mono: v("--aui-font-mono") };
+  return { dark: isDark(), text: v("--foreground"), muted: v("--muted-foreground"), line: v(isDark() ? "--border" : "--ui-track"), font: cs.fontFamily, mono: v("--aui-font-mono") };
 }
 const snapshot = () => (look && look.dark === isDark() ? look : (look = read()));
 /** 明暗切换、字体下载完都再画一遍：canvas 里的颜色和字不会自己换 */

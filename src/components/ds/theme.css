@@ -128,9 +128,10 @@
   --accent-foreground: #d6d8dc;
   --destructive: #e7000b; /* red-600，比浅色亮一档 */
   --ui-danger-text: #ff6467;
-  --border: #3f4247;
-  --input: #3f4247;
-  --aui-border-strong: #3f4247;
+  /* 线用半透明白，页面底和卡片上都只比底亮一点 */
+  --border: rgb(255 255 255 / 0.07);
+  --input: rgb(255 255 255 / 0.07);
+  --aui-border-strong: rgb(255 255 255 / 0.07);
 
   --ui-notice: #332d1c;
   --ui-notice-border: #4b4229;
@@ -160,7 +161,7 @@
   --ui-menu-raised: #f2f2f2;
   --ui-menu-range: #ebebeb;
   --ui-menu-line: #f2f2f2;
-  --ui-modal-line: #434549;
+  --ui-modal-line: #393a3e;
   --ui-modal-edge: #000000;
   --ui-scrim: rgb(0 0 0 / 0.3);
 
