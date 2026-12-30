@@ -121,6 +121,21 @@ export const quietReturn = {
   onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => e.currentTarget.removeAttribute("data-pointer-focus"),
 };
 
+/** 描边胶囊：和筛选胶囊同一套尺寸和描边，前面带 16 图标，点开菜单或面板时变黑底白字；放在 MenuTrigger、PopoverTrigger 里用 */
+export function PillButton({ icon, className, children, ...props }: { icon: MsName } & React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      {...quietReturn}
+      className={cn("state-layer focus-ring inline-flex h-7 items-center gap-1 rounded-full border border-(--ui-solid-line) px-3 text-[0.8125rem]/4.5 font-medium whitespace-nowrap tabular-nums transition-colors select-none data-[state=open]:bg-(--ui-solid) data-[state=open]:text-background", className)}
+      {...props}
+    >
+      <Ms name={icon} className="-ml-1 size-4" />
+      {children}
+    </button>
+  );
+}
+
 /** 筛选胶囊：S 档，全圆角。没选是黑色描边，显示筛选项的名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上。菜单第一项回到全部 */
 export function FilterSelect({ label, options, value, onValueChange }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) {
   return (

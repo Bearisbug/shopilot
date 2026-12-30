@@ -9,7 +9,7 @@ import { DASH_PRESETS, type DashRangeSpec, MAX_RANGE_DAYS, PRESET_LABEL } from "
 import { type DateSpan, daysIn, monthGrid, monthOf, presetSpan, rowsOf, shiftDay } from "@/lib/date-range";
 import { getSpring } from "@/lib/ds-config";
 import { cn } from "@/lib/utils";
-import { quietReturn } from "./controls";
+import { PillButton } from "./controls";
 import { Ms } from "./icons";
 import { LiquidEntry } from "./liquid-menu";
 import { MENU_ITEM, MENU_PANEL } from "./menu";
@@ -52,13 +52,10 @@ export function DateRangePicker({ value, onValueChange, today, label = "统计�
   const panel = useRef<HTMLDivElement>(null);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        {...quietReturn}
-        aria-label={`${label}：${labelOf(value)}`}
-        className="state-layer focus-ring inline-flex h-7 items-center gap-1 rounded-full border border-(--ui-solid-line) px-3 text-[0.8125rem]/4.5 font-medium whitespace-nowrap tabular-nums transition-colors select-none data-[state=open]:bg-(--ui-solid) data-[state=open]:text-background"
-      >
-        <Ms name="calendar_month" className="-ml-1 size-4" />
-        {labelOf(value)}
+      <PopoverTrigger asChild>
+        <PillButton icon="calendar_month" aria-label={`${label}：${labelOf(value)}`}>
+          {labelOf(value)}
+        </PillButton>
       </PopoverTrigger>
       <PopoverContent
         ref={panel}

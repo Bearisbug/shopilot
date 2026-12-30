@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Donut, SeriesChart, ShareCard, TrendChart } from "@/components/ds/chart";
-import { ActionButton, FilterSelect, LineTabsTrigger, TextLink } from "@/components/ds/controls";
+import { ActionButton, FilterSelect, LineTabsTrigger, TextLink, PillButton } from "@/components/ds/controls";
 import { BlockTitle, CellPair, DataTable, Footnotes, ProgressBar, StatCell, TableCard } from "@/components/ds/data";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { PersonAvatar } from "@/components/ds/display";
@@ -386,9 +386,9 @@ function People({ d, tickets }: { d: Board; tickets: Ticket[] }) {
         <div className="flex items-center gap-2">
           <Menu>
             <MenuTrigger asChild>
-              <ActionButton round size="s">
+              <PillButton icon="view_column">
                 显示项
-              </ActionButton>
+              </PillButton>
             </MenuTrigger>
             <MenuContent align="end">
               {columns.map((c) => (

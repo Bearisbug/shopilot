@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, ActionTile, FilledTextarea, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
 import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, ShareCard, TreemapChart, TrendChart } from "@/components/ds/chart";
 import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
@@ -1235,9 +1235,9 @@ function CheckMenuDemo() {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <ActionButton round size="s">
+        <PillButton icon="view_column">
           显示项
-        </ActionButton>
+        </PillButton>
       </MenuTrigger>
       <MenuContent>
         {CHECKS.map((c) => (
