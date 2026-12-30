@@ -79,8 +79,8 @@ function useModalMotion(open: boolean, bare: boolean | undefined, onExited: () =
  * bare 是没有面板的铺满整屏，内容直接放在模糊背景上（看图用），这时点空白处要由内容自己关。
  * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader 或 ModalLabel（读屏靠它报标题）
  */
-export function ModalContent({ module, bare, className, children, ...props }: { module: ModuleName; bare?: boolean } & React.ComponentProps<typeof DialogPrimitive.Content>) {
-  const overlay = useOverlayContent({});
+export function ModalContent({ module, bare, className, onEscapeKeyDown, children, ...props }: { module: ModuleName; bare?: boolean } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+  const overlay = useOverlayContent({ onEscapeKeyDown });
   if (!overlay.mounted) return null;
   return (
     <DialogPortal key={overlay.round} forceMount>

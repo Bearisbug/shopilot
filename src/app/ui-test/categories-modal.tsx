@@ -165,7 +165,7 @@ function Rename({ category: c, onDone }: { category: Category; onDone: () => voi
     onDone();
   };
   return (
-    <form noValidate onSubmit={save} className="min-w-0 flex-1 py-4">
+    <form noValidate onSubmit={save} className="min-w-0 flex-1 py-3.75">
       <div className="flex items-center gap-2">
         <FilledInput
           autoFocus
