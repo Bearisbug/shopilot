@@ -62,14 +62,14 @@ export function MessageGroup({ from, avatar, children, className }: { from: "buy
   );
 }
 
-/** 消息里的图片和视频：一张是 100 见方；连着几张排成宫格，视频的 src 给封面，右下角标时长；间隔 4，2 张和 4 张排两列，其余排三列，地方不够时一起缩小。点一张打开看大图 */
+/** 消息里的图片和视频：一张是 100 见方；连着几张排成宫格，视频的 src 给封面，右下角标时长；间隔 4，2 张和 4 张排两列，其余排三列，地方不够时一起缩小。点一张打开看大图；data-anchor 用来从链接找回这一张 */
 export function ImageGrid({ images, alt, onOpen }: { images: readonly { id: string; src: string; /** 视频才有 */ duration?: string }[]; alt: string; onOpen: (id: string) => void }) {
   const count = images.length;
   const cols = count === 4 ? 2 : Math.min(count, 3);
   return (
     <div style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, width: cols * 104 - 4 }} className="grid max-w-full gap-1">
       {images.map(({ id, src, duration }, i) => (
-        <button key={id} type="button" aria-label={duration && `播放视频，时长 ${duration}`} onClick={() => onOpen(id)} className="state-layer focus-ring relative aspect-square cursor-pointer overflow-hidden rounded-xl">
+        <button key={id} type="button" data-anchor={id} aria-label={duration && `播放视频，时长 ${duration}`} onClick={() => onOpen(id)} className="state-layer focus-ring relative aspect-square cursor-pointer overflow-hidden rounded-xl">
           <Media src={src} alt={count > 1 ? `${alt}，第 ${i + 1} 张` : alt} />
           {duration && <Duration>{duration}</Duration>}
         </button>

@@ -151,7 +151,7 @@ function Shots({ shots, onOpen }: { shots: Shot[]; onOpen: (id: string) => void 
   const [first] = shots;
   if (shots.length === 1 && first.kind === "video") {
     return (
-      <button type="button" aria-label={`播放视频，时长 ${first.duration}`} onClick={() => onOpen(first.id)} className="state-layer focus-ring relative aspect-9/16 w-25 cursor-pointer overflow-hidden rounded-xl bg-(--ui-dock)">
+      <button type="button" data-anchor={first.id} aria-label={`播放视频，时长 ${first.duration}`} onClick={() => onOpen(first.id)} className="state-layer focus-ring relative aspect-9/16 w-25 cursor-pointer overflow-hidden rounded-xl bg-(--ui-dock)">
         <Media src={first.poster} />
         <Duration>{first.duration}</Duration>
       </button>

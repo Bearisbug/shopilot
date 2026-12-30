@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { ALL_TICKETS, BUYER_REPLY, type Conv, CONVS, type ConvState, deadline, INCOMING, QUICK_REPLIES } from "./demo-data";
 import { CATEGORIES, type Category, OTHER } from "./dashboard-tab-data";
+import { reveal } from "./anchor";
 import { CATEGORIES_PANEL, fromHash, type RouteTab, toHash } from "./place";
 import { ACCOUNT, ACTIVE_ID, type Message, SEND_LANGUAGES, type Ticket, TICKET_STATES } from "./mock";
 
@@ -292,6 +293,8 @@ const hashOf = (s: State) =>
       : toHash({ tab: "dashboard", group: s.groups.dashboard, item: s.managing ? CATEGORIES_PANEL : undefined });
 /** 哪个模块的哪个分组；换了就在后退里多一步 */
 const placeOf = (s: State) => `${s.tab}/${s.tab === "wb" ? s.group : s.groups[s.tab]}`;
+/** 现在开着的东西是从哪里点开的 */
+const anchorsOf = (s: State) => (s.tab === "wb" ? [s.activeId, s.photo] : s.tab === "tickets" ? [s.openTicket] : [s.managing ? CATEGORIES_PANEL : null]).filter((id) => id !== null);
 const windowOf = (s: State) => (s.tab === "wb" ? !!s.photo : s.tab === "tickets" ? !!s.openTicket : s.managing);
 
 /** 按地址打开那个地方。会话以它现在所在的分组为准；找不到的会话、工单、图片不打开 */
@@ -312,7 +315,9 @@ function readHash() {
   }
   const groups = { ...state.groups, ...(to.group && { [to.tab]: to.group }) };
   const ticket = to.tab === "tickets" ? to.item : undefined;
-  const found = state.tickets.some((t) => t.id === ticket);
+  const found = state.tickets.find((t) => t.id === ticket);
+  // 「和我相关」里没有这一张，关掉窗口就看不到它了
+  if (found && !found.mine) groups.tickets = "全部";
   if (ticket && !found) toast.error(`没有找到工单 ${ticket}`, { description: "测试站刷新后会还原，新建的工单不会留下。" });
   set({ ...closed, tab: to.tab, groups, openTicket: found ? ticket! : null, managing: to.tab === "dashboard" && groups.dashboard === "数据" && to.item === CATEGORIES_PANEL });
 }
@@ -329,6 +334,7 @@ export function followRoute() {
     busy = false;
     seen = state;
     if (hashOf(state) !== window.location.hash) window.history.replaceState(null, "", hashOf(state));
+    anchorsOf(state).forEach((id) => reveal(id));
   };
   const write = () => {
     const was = seen;
@@ -337,6 +343,7 @@ export function followRoute() {
     const hash = hashOf(state);
     if (hash === window.location.hash) return;
     const same = placeOf(was) === placeOf(state);
+    if (same && windowOf(was) && !windowOf(state)) anchorsOf(was).forEach((id) => reveal(id));
     const opened = windowOf(state) && !windowOf(was);
     if (same && windowOf(was) && !windowOf(state) && window.history.state?.uiWindow) {
       busy = true;

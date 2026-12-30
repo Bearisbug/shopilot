@@ -79,6 +79,9 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
       FILTERS.every((f) => (picked[f.key] ?? "all") === "all" || f.of(t) === picked[f.key]) &&
       [t.id, t.buyer, t.order].some((v) => v.toLowerCase().includes(q)),
   );
+  // 从链接打开的那一张排在后面时，先把列表加载到它
+  const at = matched.findIndex((t) => t.id === openedId);
+  if (at >= shown) setShown(Math.ceil((at + 1) / PAGE) * PAGE);
   const rows = matched.slice(0, shown);
 
   return (
@@ -130,7 +133,7 @@ export function TicketsPage({ brands, mineOnly }: { brands: Record<Platform, Bra
               <ListTableBody>
                 {/* 指到或键盘走到的那一行变白，点一下打开详情；键盘按编号按钮，点击会冒到行上 */}
                 {rows.map((t, i) => (
-                  <ListTableRow key={t.id} index={i} onClick={() => openTicket(t.id)} className="h-17 cursor-pointer border-border text-xs font-medium hover:bg-card has-focus-visible:bg-card">
+                  <ListTableRow key={t.id} index={i} data-anchor={t.id} onClick={() => openTicket(t.id)} className="h-17 cursor-pointer border-border text-xs font-medium hover:bg-card has-focus-visible:bg-card">
                     <TableCell className={EDGE}>
                       <button type="button" aria-haspopup="dialog" className="t-body focus-ring rounded-sm">
                         {t.id}

@@ -18,6 +18,7 @@ import { CategoriesModal } from "./categories-modal";
 import { SHOPS } from "./dashboard-global-data";
 import { type Board, board, MIN_SAMPLE, QUALITY_TREND, type Rate, TODAY, WEEK_LABELS } from "./dashboard-tab-data";
 import { type Platform, type Ticket, TICKET_TYPES } from "./mock";
+import { CATEGORIES_PANEL } from "./place";
 import { manageCategories, useDemo } from "./store";
 
 export type DataScope = { range: DashRangeSpec; /** 店铺在 SHOPS 里的下标，all 是全部 */ shop: string };
@@ -205,7 +206,7 @@ function Issues({ d }: { d: Board }) {
         className="border-b"
       >
         <Switch label="看哪些会话段" items={ISSUE_VIEWS} value={view} onChange={setView} />
-        <ActionButton round size="s" onClick={() => manageCategories(true)}>
+        <ActionButton round size="s" data-anchor={CATEGORIES_PANEL} onClick={() => manageCategories(true)}>
           管理类别
         </ActionButton>
         <CategoriesModal open={managing} onClose={() => manageCategories(false)} />

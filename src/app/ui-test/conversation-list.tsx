@@ -45,7 +45,7 @@ export function ConversationList({ rows, activeId, onSelect, brands, group, scen
             const active = row.id === activeId;
             const isPinned = row.pinned;
             return (
-              <ListRow key={row.id} index={i} className={cn("relative border-b", active && "bg-card")}>
+              <ListRow key={row.id} index={i} data-anchor={row.id} className={cn("relative border-b", active && "bg-card")}>
                 <button type="button" aria-current={active ? "true" : undefined} onClick={() => onSelect(row.id)} className="state-layer focus-ring flex w-full flex-col gap-2 px-4 pt-3 pb-3.5 text-left">
                   <span className="flex w-full items-center gap-2.5 pr-8">
                     <PersonAvatar name={row.buyer} src={row.avatar} size="sm" />
