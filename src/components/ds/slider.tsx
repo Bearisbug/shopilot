@@ -35,9 +35,7 @@ function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasEl
   let last = 0;
   let behind = "";
 
-  // 弹簧会冲过头，到两端就停住，不跑出槽
-  const inside = () => Math.min(Math.max(at.x, 0), 1);
-  const place = () => host.style.setProperty("--p", String(inside()));
+  const place = () => host.style.setProperty("--p", String(at.x));
   const draw = () => {
     if (!ctx || !page) return;
     const box = host.getBoundingClientRect();
@@ -53,7 +51,8 @@ function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasEl
     page.fillRect(0, 0, region.width, region.height);
     page.globalCompositeOperation = "source-over";
     const amount = Math.min(Math.max(clear.x, 0), 1);
-    const grow = 1 + (GROW - 1) * clear.x;
+    // 放大可以冲过头，收回不行：比白色滑块小一点，两端就露出槽
+    const grow = 1 + (GROW - 1) * Math.max(clear.x, 0);
     const height = THUMB.height * grow;
     drawGlass(ctx, page.canvas, { x: PAD + white.left - box.left + white.width / 2, y: PAD + box.height / 2, width: THUMB.width * grow, height, radius: height / 2, clear: amount, tint: [1, 1, 1, 1 - 0.88 * amount] }, scale, GLASS);
   };
@@ -61,6 +60,8 @@ function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasEl
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
     const settled = [stepSpring(at, goal, dragging ? DRAG : follow, dt), stepSpring(clear, held ? 1 : 0, SPRING, dt)].every(Boolean);
+    // 撞到两端就停，不弹回来：弹回来会离开边缘，露出后面的槽
+    if (at.x < 0 || at.x > 1) Object.assign(at, { x: at.x < 0 ? 0 : 1, v: 0 });
     place();
     if (held || clear.x !== 0) {
       draw();
@@ -115,9 +116,17 @@ const stopped = (gap: number) => ({
   fill: `calc(${evenly("var(--p)")} - ${HALF} * max(0, 1 - var(--p) / ${gap}) + ${HALF} * max(0, 1 - (1 - var(--p)) / ${gap}))`,
 });
 
+/** 圆点的颜色跟着滑过去的进度变，不看目标值：进度盖过的是浅点，没盖到的是深点，滑块中间的淡掉 */
+const dot = (stop: number, gap: number) => {
+  const passed = `clamp(0%, (var(--p) - ${stop}) * 100000%, 100%)`;
+  const away = `clamp(0%, (max(var(--p) - ${stop}, ${stop} - var(--p)) / ${gap} - 0.1) * 800%, 100%)`;
+  const of = (color: string, amount: string) => `color-mix(in srgb, ${color} ${amount}, transparent)`;
+  return `color-mix(in srgb, color-mix(in srgb, ${of("var(--primary-foreground)", "70%")} ${passed}, ${of("var(--foreground)", "30%")}) ${away}, transparent)`;
+};
+
 /** 滑杆：上面一行名字和当前值，下面是槽。槽高 10，走过的一段是主色；滑块平时是 40×20 的白色胶囊，按住时放大 1.8 倍化成玻璃，折射下面的槽，松手变回来。
  *  数字一位一位滚过去，小数位数按 step 定。抓住滑块拖是相对移动，点槽上别处滑过去。键盘和读屏用里面的原生 range。title 不写就显示 label，note 是下面一行灰字。
- *  两种形式：默认无级，滑块跟着手走；写 stops 是断点，槽上每一档一个圆点，滑块停着的那一档不画，滑块一档一档弹过去 */
+ *  两种形式：默认无级，滑块跟着手走；写 stops 是断点，槽上每一档一个圆点，滑块一档一档弹过去 */
 export function Slider({ label, title, note, value, min, max, step = 1, stops = false, onValueChange, className }: { label: string; title?: React.ReactNode; note?: string; value: number; min: number; max: number; step?: number; stops?: boolean; onValueChange: (value: number) => void; className?: string }) {
   const p = (value - min) / (max - min);
   // 只在第一次渲染时写，之后由动画改
@@ -196,8 +205,8 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
             <span
               key={stop}
               data-stop=""
-              className={cn("absolute top-1/2 size-1 -translate-1/2 rounded-full", Math.abs(stop - p) < 1e-6 ? "opacity-0" : stop < p ? "bg-primary-foreground/70" : "bg-foreground/30")}
-              style={{ left: evenly(stop) }}
+              className="absolute top-1/2 size-1 -translate-1/2 rounded-full"
+              style={{ left: evenly(stop), backgroundColor: dot(stop, step / (max - min)) }}
             />
           ))}
         <canvas ref={canvas} data-glass-canvas="" aria-hidden="true" className="pointer-events-none absolute -inset-8 z-10 size-[calc(100%+4rem)] max-w-none" />
