@@ -137,6 +137,8 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
   const input = useRef<HTMLInputElement>(null);
   /** 按下的地方离进度头多远；没按着是 null */
   const grab = useRef<number>(null);
+  /** 这次拖动报出去的最后一个值：甩得快时，松手会赶在重新渲染之前，那时的 value 还是旧的 */
+  const sent = useRef(value);
   const drive = useRef<ReturnType<typeof createDrive>>(null);
   useLayoutEffect(() => {
     if (!host.current || !thumb.current || !canvas.current) return;
@@ -155,7 +157,9 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
     const raw = Math.min(Math.max((x - inset) / (width - 2 * inset), 0), 1);
     if (!stops) drive.current?.to(raw, true);
     const next = Math.min(max, +(min + Math.round((raw * (max - min)) / step) * step).toFixed(decimals));
-    if (next !== value) onValueChange(next);
+    if (next === sent.current) return;
+    sent.current = next;
+    onValueChange(next);
   };
   const press = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !thumb.current) return;
@@ -165,6 +169,7 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
     e.currentTarget.dataset.pointer = "";
     input.current?.focus({ preventScroll: true });
     drive.current?.hold(true);
+    sent.current = value;
     const box = e.currentTarget.getBoundingClientRect();
     const white = thumb.current.getBoundingClientRect();
     const x = e.clientX - box.left;
@@ -181,7 +186,7 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
   const release = () => {
     grab.current = null;
     drive.current?.hold(false);
-    drive.current?.to(p);
+    drive.current?.to((sent.current - min) / (max - min));
   };
 
   return (
