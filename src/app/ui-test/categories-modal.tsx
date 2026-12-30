@@ -122,7 +122,9 @@ function Row({ category: c, count, mode, onMode }: { category: Category; count: 
       {c.id === OTHER ? (
         <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
           <Ms name="lock" className="size-4" />
-          内置<span className="max-sm:sr-only">，不能改名或删除</span>
+          <span>
+            内置<span className="max-sm:sr-only">，不能改名或删除</span>
+          </span>
         </span>
       ) : removing ? (
         <ButtonGroup size="s">
