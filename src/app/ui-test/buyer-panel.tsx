@@ -10,7 +10,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { type Conv, PRODUCTS } from "./demo-data";
 import { ORDER_ACTIONS, type Order, type Ticket, TICKET_TYPES } from "./mock";
 import { Bone, sceneView } from "./scenes";
-import { cancelOrder, createTicket, invoice, type Scene, send, showTicket } from "./store";
+import { cancelOrder, createTicket, invoice, navigate, type Scene, send, showTicket } from "./store";
 
 const canSend = (c: Conv) => (c.state === "queue" || c.state === "mine") && !c.blocked;
 
@@ -123,7 +123,7 @@ function BuyerAndOrder({ conv, tickets }: { conv: Conv; tickets: Ticket[] }) {
             <h2 id="ui-test-tickets" className="t-heading shrink-0">
               工单
             </h2>
-            <TextLink size="l" onClick={() => (window.location.hash = "tickets")}>
+            <TextLink size="l" onClick={() => navigate("tickets")}>
               全部工单
             </TextLink>
           </div>

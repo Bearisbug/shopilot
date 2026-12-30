@@ -1,49 +1,46 @@
 "use client";
 
-import { Activity, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Activity, useEffect, useRef } from "react";
 import type { BrandMark } from "@/components/ds/icons";
-import { initialNav, type NavState } from "@/components/ds/nav-bar";
+import type { ModuleName } from "@/components/ds/nav-bar";
 import { ThemeScript } from "@/components/ds/theme-script";
 import { followDsConfig } from "@/lib/ds-config";
 import { useFollowTheme } from "@/lib/ds-theme";
 import { followGlassTuning } from "@/lib/glass/defaults";
 import { DashboardPage } from "./dashboard";
 import { Dock } from "./dock";
-import { NAV_TABS, type Platform } from "./mock";
+import type { Platform } from "./mock";
 import type { Conv } from "./demo-data";
-import { openGroup, readScene, readSource, searchTickets, useDemo } from "./store";
+import { followRoute, navigate, readScene, readSource, searchTickets, useDemo } from "./store";
 import { TicketsPage } from "./tickets";
 import { UiTestWorkbench } from "./workbench";
 
-const START = initialNav(NAV_TABS);
-
-function onHash(cb: () => void) {
-  window.addEventListener("hashchange", cb);
-  return () => window.removeEventListener("hashchange", cb);
-}
-
-/** 测试站外框：上面是当前模块的页面，下面是底栏。当前模块记在地址的 # 后面（/ui-test#tickets），能直接发链接，后退也有效 */
+/** 测试站外框：上面是当前模块的页面，下面是底栏。在哪个模块、哪个页签、开着哪个窗口都记在地址的 # 后面（见 route.ts），能直接发链接，后退也有效 */
 export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandMark>; shadow: Conv[] }) {
-  const hash = useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => "");
-  const tab = NAV_TABS.find((t) => t.value === hash)?.value ?? START.tab;
-  const [groups, setGroups] = useState<NavState["groups"]>({ ...START.groups, tickets: "全部" });
-  const { group } = useDemo();
+  const { tab, group, groups } = useDemo();
   const root = useRef<HTMLDivElement>(null);
   // 换过一次模块，入场就播完了：之后切换只快速淡入（theme.css 的 data-entered）
-  useEffect(() => onHash(() => void (root.current && (root.current.dataset.entered = ""))), []);
+  const ready = useRef(false);
+  useEffect(() => {
+    if (ready.current && root.current) root.current.dataset.entered = "";
+  }, [tab]);
   // 设计系统页调了什么，这里跟着变
   useEffect(followDsConfig, []);
   useEffect(followGlassTuning, []);
   useEffect(readScene, []);
-  useEffect(() => readSource(shadow), [shadow]);
+  // 先换好数据，再按地址打开；打开链接时直接到那个模块，不算换过
+  useEffect(() => {
+    readSource(shadow);
+    const stop = followRoute();
+    const frame = requestAnimationFrame(() => (ready.current = true));
+    return () => {
+      stop();
+      cancelAnimationFrame(frame);
+    };
+  }, [shadow]);
   useFollowTheme();
 
-  const onNavChange = (next: NavState) => {
-    setGroups(next.groups);
-    openGroup(next.groups.wb);
-    if (next.tab !== tab) window.location.hash = next.tab;
-  };
-  const show = (value: NavState["tab"]) => (value === tab ? "visible" : "hidden");
+  const show = (value: ModuleName) => (value === tab ? "visible" : "hidden");
 
   return (
     <div ref={root} data-module={tab} className="ds grid h-dvh grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
@@ -62,12 +59,12 @@ export function UiTestSite({ brands, shadow }: { brands: Record<Platform, BrandM
             view={groups.dashboard}
             onSearch={(q) => {
               searchTickets(q);
-              window.location.hash = "tickets";
+              navigate("tickets");
             }}
           />
         </Activity>
       </div>
-      <Dock nav={{ tab, groups: { ...groups, wb: group } }} onNavChange={onNavChange} />
+      <Dock nav={{ tab, groups: { ...groups, wb: group } }} onNavChange={(next) => navigate(next.tab, next.groups)} />
     </div>
   );
 }

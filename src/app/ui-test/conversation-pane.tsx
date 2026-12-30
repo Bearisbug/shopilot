@@ -14,7 +14,7 @@ import { CLIPS } from "./clips";
 import { type Conv, COUPONS, QUICK_REPLIES } from "./demo-data";
 import { ACCOUNT, type Message, PLATFORM_LABEL, TICKET_TYPES } from "./mock";
 import { Bone, sceneView } from "./scenes";
-import { claim, createTicket, draftOf, giveToAi, LIMIT, resolve, retry, type Scene, send, setDraft, unclaim, useDemo, waitText } from "./store";
+import { claim, createTicket, draftOf, giveToAi, LIMIT, openPhoto, resolve, retry, type Scene, send, setDraft, unclaim, useDemo, waitText } from "./store";
 
 const MAX_LENGTH = 2000;
 
@@ -206,7 +206,8 @@ export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; 
 }
 
 function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) {
-  const { text: draft, images } = draftOf(useDemo(), conv.id);
+  const demo = useDemo();
+  const { text: draft, images } = draftOf(demo, conv.id);
   const [lang, setLang] = useState(languages.some((l) => l.value === conv.lang) ? conv.lang : languages[0].value);
   const langLabel = languages.find((l) => l.value === lang)?.label;
   const scroller = useRef<HTMLDivElement>(null);
@@ -214,8 +215,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
   const order = conv.profile.order;
   const count = conv.messages.length;
   const shots = conv.messages.filter((m) => m.kind === "image" || m.kind === "video");
-  const [openShot, setOpenShot] = useState<string | null>(null);
-  const shot = shots.findIndex((m) => m.id === openShot);
+  const shot = shots.findIndex((m) => m.id === demo.photo);
   // 和聊天软件一样，打开时和来了新消息都停在最新一条
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -296,7 +296,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                       const m = Array.isArray(run) ? statusOf(run) : run;
                       return (
                         <Fragment key={Array.isArray(run) ? run[0].id : run.id}>
-                          {Array.isArray(run) ? <Shots shots={run} onOpen={setOpenShot} /> : <MessageBody m={run} />}
+                          {Array.isArray(run) ? <Shots shots={run} onOpen={openPhoto} /> : <MessageBody m={run} />}
                           <Meta conv={conv.id} m={m} last={i === runs.length - 1} />
                         </Fragment>
                       );
@@ -311,7 +311,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
         </div>
       </div>
 
-      <ImageViewer title="会话里的图片和视频" module="wb" images={shots.map((m) => (m.kind === "video" ? { poster: m.poster, video: m.src ?? CLIPS.s21 } : m.src))} index={shot < 0 ? null : shot} onIndexChange={(i) => setOpenShot(shots[i].id)} onClose={() => setOpenShot(null)} />
+      <ImageViewer title="会话里的图片和视频" module="wb" images={shots.map((m) => (m.kind === "video" ? { poster: m.poster, video: m.src ?? CLIPS.s21 } : m.src))} index={shot < 0 ? null : shot} onIndexChange={(i) => openPhoto(shots[i].id)} onClose={() => openPhoto(null)} />
 
       {blocked ? (
         <div className="shrink-0 border-t p-4">

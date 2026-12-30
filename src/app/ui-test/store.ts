@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { ALL_TICKETS, BUYER_REPLY, type Conv, CONVS, type ConvState, deadline, INCOMING, QUICK_REPLIES } from "./demo-data";
 import { CATEGORIES, type Category, OTHER } from "./dashboard-tab-data";
+import { CATEGORIES_PANEL, fromHash, type RouteTab, toHash } from "./route";
 import { ACCOUNT, ACTIVE_ID, type Message, SEND_LANGUAGES, type Ticket, TICKET_STATES } from "./mock";
 
 /* 测试站的流程：认领、回复、建工单、改工单都改这一份内存里的数据，刷新页面就还原，不连任何接口 */
@@ -27,15 +28,16 @@ export const waitText = (min: number) => (min < 1 ? "不到 1 分钟" : min < 60
 export type Source = "demo" | "shadow";
 
 type Draft = { text: string; images: string[] };
-type State = { /** 问题类别，「其他」在最后 */ categories: readonly Category[]; convs: Conv[]; tickets: Ticket[]; group: string; activeId: string | null; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
+type State = { /** 问题类别，「其他」在最后 */ categories: readonly Category[]; convs: Conv[]; tickets: Ticket[]; /** 当前模块 */ tab: RouteTab; /** 工单、看板各自选中的分组；工作台的是 group */ groups: { tickets: string; dashboard: string }; group: string; activeId: string | null; /** 会话里正在看的图片、视频 */ photo: string | null; /** 「管理问题类别」开着 */ managing: boolean; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
 
-const INITIAL: State = { categories: CATEGORIES, convs: CONVS, tickets: ALL_TICKETS, group: "待认领", activeId: ACTIVE_ID, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
+const INITIAL: State = { categories: CATEGORIES, convs: CONVS, tickets: ALL_TICKETS, tab: "wb", groups: { tickets: "全部", dashboard: "全局" }, group: "待认领", activeId: ACTIVE_ID, photo: null, managing: false, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 const timers = new Set<ReturnType<typeof setTimeout>>();
 
 function set(patch: Partial<State>) {
-  state = { ...state, ...patch };
+  // 换了会话，看图窗口就不是这个会话的了
+  state = { ...state, ...(patch.activeId !== undefined && patch.activeId !== state.activeId ? { photo: null } : {}), ...patch };
   listeners.forEach((l) => l());
 }
 function after(ms: number, run: () => void) {
@@ -75,6 +77,13 @@ export function openGroup(group: string) {
   const rows = convsIn(state);
   if (!rows.some((c) => c.id === state.activeId)) set({ activeId: rows[0]?.id ?? null });
 }
+/** 切模块、切分组 */
+export function navigate(tab: RouteTab, groups: Record<string, string> = {}) {
+  if (groups.wb) openGroup(groups.wb);
+  set({ tab, groups: { tickets: groups.tickets ?? state.groups.tickets, dashboard: groups.dashboard ?? state.groups.dashboard } });
+}
+export const openPhoto = (photo: string | null) => set({ photo });
+export const manageCategories = (managing: boolean) => set({ managing });
 export const openConv = (id: string) => set({ activeId: id });
 export const togglePin = (id: string) => patchConv(id, (c) => ({ pinned: !c.pinned }));
 
@@ -187,8 +196,7 @@ export function createTicket(id: string, type: Ticket["type"]) {
 
 /** 到工单页打开这一张 */
 export function showTicket(id: string) {
-  window.location.hash = "tickets";
-  openTicket(id);
+  set({ tab: "tickets", openTicket: id });
 }
 /** 截止时间，按还剩几小时从现在算 */
 export function dueAt(t: Ticket) {
@@ -251,7 +259,7 @@ export function reset() {
   timers.forEach(clearTimeout);
   timers.clear();
   replying.clear();
-  set({ ...INITIAL, ...start(state.source), scene: state.scene, hasShadow: state.hasShadow });
+  set({ ...INITIAL, ...start(state.source), tab: state.tab, groups: state.groups, scene: state.scene, hasShadow: state.hasShadow });
 }
 
 let shadowConvs: Conv[] = [];
@@ -272,4 +280,76 @@ export function setSource(source: Source) {
   window.history.replaceState(window.history.state, "", url);
   state = { ...state, source };
   reset();
+}
+
+// ── 地址 ──
+
+const hashOf = (s: State) =>
+  s.tab === "wb"
+    ? toHash({ tab: "wb", group: s.group, item: s.activeId ?? undefined, photo: s.photo ?? undefined })
+    : s.tab === "tickets"
+      ? toHash({ tab: "tickets", group: s.groups.tickets, item: s.openTicket ?? undefined })
+      : toHash({ tab: "dashboard", group: s.groups.dashboard, item: s.managing ? CATEGORIES_PANEL : undefined });
+/** 哪个模块的哪个分组；换了就在后退里多一步 */
+const placeOf = (s: State) => `${s.tab}/${s.tab === "wb" ? s.group : s.groups[s.tab]}`;
+const windowOf = (s: State) => (s.tab === "wb" ? !!s.photo : s.tab === "tickets" ? !!s.openTicket : s.managing);
+
+/** 按地址打开那个地方。会话以它现在所在的分组为准；找不到的会话、工单、图片不打开 */
+function readHash() {
+  const to = fromHash(window.location.hash);
+  if (!to) return;
+  const closed = { photo: null, managing: false, openTicket: null };
+  if (to.tab === "wb") {
+    const c = conv(to.item ?? "");
+    const group = Object.keys(GROUP_STATE).find((g) => GROUP_STATE[g] === c?.state);
+    if (!c || !group) {
+      set({ ...closed, tab: "wb" });
+      if (to.group) openGroup(to.group);
+      return;
+    }
+    const photo = c.messages.find((m) => m.id === to.photo && (m.kind === "image" || m.kind === "video"))?.id ?? null;
+    return set({ ...closed, tab: "wb", group, activeId: c.id, photo });
+  }
+  const groups = { ...state.groups, ...(to.group && { [to.tab]: to.group }) };
+  const ticket = to.tab === "tickets" ? to.item : undefined;
+  const found = state.tickets.some((t) => t.id === ticket);
+  if (ticket && !found) toast.error(`没有找到工单 ${ticket}`, { description: "测试站刷新后会还原，新建的工单不会留下。" });
+  set({ ...closed, tab: to.tab, groups, openTicket: found ? ticket! : null, managing: to.tab === "dashboard" && groups.dashboard === "数据" && to.item === CATEGORIES_PANEL });
+}
+
+/** 地址和页面互相跟随：打开链接、前进后退时按地址走，在页面里切换时改地址。
+ *  切模块、切分组、开窗口各记一步，后退先关窗口；换会话、换图片只改地址，不记 */
+export function followRoute() {
+  let seen = state;
+  // 正在读地址，或者正在退回开窗口之前那一步，这时不写地址
+  let busy = false;
+  const read = () => {
+    busy = true;
+    readHash();
+    busy = false;
+    seen = state;
+    if (hashOf(state) !== window.location.hash) window.history.replaceState(null, "", hashOf(state));
+  };
+  const write = () => {
+    const was = seen;
+    if (busy) return;
+    seen = state;
+    const hash = hashOf(state);
+    if (hash === window.location.hash) return;
+    const same = placeOf(was) === placeOf(state);
+    const opened = windowOf(state) && !windowOf(was);
+    if (same && windowOf(was) && !windowOf(state) && window.history.state?.uiWindow) {
+      busy = true;
+      return window.history.back();
+    }
+    if (!same || opened) window.history.pushState({ uiWindow: same && opened }, "", hash);
+    else window.history.replaceState({ uiWindow: !!window.history.state?.uiWindow && windowOf(state) }, "", hash);
+  };
+  read();
+  listeners.add(write);
+  window.addEventListener("hashchange", read);
+  return () => {
+    listeners.delete(write);
+    window.removeEventListener("hashchange", read);
+  };
 }

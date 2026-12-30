@@ -18,7 +18,7 @@ import { CategoriesModal } from "./categories-modal";
 import { SHOPS } from "./dashboard-global-data";
 import { type Board, board, MIN_SAMPLE, QUALITY_TREND, type Rate, TODAY, WEEK_LABELS } from "./dashboard-tab-data";
 import { type Platform, type Ticket, TICKET_TYPES } from "./mock";
-import { useDemo } from "./store";
+import { manageCategories, useDemo } from "./store";
 
 export type DataScope = { range: DashRangeSpec; /** 店铺在 SHOPS 里的下标，all 是全部 */ shop: string };
 export const DATA_SCOPE: DataScope = { range: { preset: "this_month" }, shop: "all" };
@@ -188,8 +188,7 @@ const CHARTED = 5;
 function Issues({ d }: { d: Board }) {
   const [view, setView] = useState<keyof typeof ISSUE_VIEWS>("all");
   const [open, setOpen] = useState(false);
-  const [managing, setManaging] = useState(false);
-  const { categories } = useDemo();
+  const { categories, managing } = useDemo();
   const { total, done, topics, series } = useMemo(() => {
     const x = d.issues(view, categories);
     const rest = x.topics.slice(CHARTED);
@@ -206,10 +205,10 @@ function Issues({ d }: { d: Board }) {
         className="border-b"
       >
         <Switch label="看哪些会话段" items={ISSUE_VIEWS} value={view} onChange={setView} />
-        <ActionButton round size="s" onClick={() => setManaging(true)}>
+        <ActionButton round size="s" onClick={() => manageCategories(true)}>
           管理类别
         </ActionButton>
-        <CategoriesModal open={managing} onClose={() => setManaging(false)} />
+        <CategoriesModal open={managing} onClose={() => manageCategories(false)} />
       </Head>
       {topics.length ? (
         <>
