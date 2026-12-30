@@ -152,6 +152,8 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
     if (e.button !== 0 || !thumb.current) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    // 代码给的焦点会被浏览器当成键盘焦点，记下是指针来的，不出焦点圈；按键或移走后清掉
+    e.currentTarget.dataset.pointer = "";
     input.current?.focus({ preventScroll: true });
     drive.current?.hold(true);
     const box = e.currentTarget.getBoundingClientRect();
@@ -166,6 +168,7 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
     const box = e.currentTarget.getBoundingClientRect();
     move(e.clientX - box.left - grab.current, box.width);
   };
+  const byKeyboard = () => delete host.current?.dataset.pointer;
   const release = () => {
     grab.current = null;
     drive.current?.hold(false);
@@ -207,9 +210,11 @@ export function Slider({ label, title, note, value, min, max, step = 1, stops = 
           step={step}
           value={value}
           onChange={(e) => onValueChange(e.target.valueAsNumber)}
+          onKeyDown={byKeyboard}
+          onBlur={byKeyboard}
           className="peer pointer-events-none absolute inset-0 m-0 size-full opacity-0"
         />
-        <span ref={thumb} data-thumb="" className="absolute top-0 h-5 w-10 -translate-x-1/2 rounded-full bg-white shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_1px_4px_rgb(0_0_0/0.12)] outline-offset-2 outline-ring group-data-glass/slider:opacity-0 peer-focus-visible:outline-2" style={{ left: at.thumb }} />
+        <span ref={thumb} data-thumb="" className="absolute top-0 h-5 w-10 -translate-x-1/2 rounded-full bg-white shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_1px_4px_rgb(0_0_0/0.12)] outline-offset-2 outline-ring group-data-glass/slider:opacity-0 peer-focus-visible:outline-2 group-data-pointer/slider:outline-none!" style={{ left: at.thumb }} />
       </div>
       {note && <p className="t-micro mt-2 text-muted-foreground">{note}</p>}
     </div>
