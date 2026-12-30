@@ -146,26 +146,37 @@ const CROWDED = 14;
 
 const INSET = 12;
 
-/** 柱状图背后的横线，从画布左边画到右边 */
-const rules = (color: string): Plugin<"bar" | "line"> => ({
+/** 天数少时一根柱子最宽多少，不会占满半个屏幕 */
+const BAR_MAX = 120;
+
+/** 柱状图背后的细线：竖柱是横线，从画布左边画到右边；横条是竖线，从上画到下 */
+const rules = (color: string, flat: boolean): Plugin<"bar" | "line"> => ({
   id: "rules",
-  beforeDatasetsDraw({ ctx, scales, width }) {
+  beforeDatasetsDraw({ ctx, scales, width, height }) {
     ctx.save();
     ctx.strokeStyle = color;
     ctx.beginPath();
-    scales.y.ticks.forEach((_, i) => {
-      const y = Math.max(0.5, Math.round(scales.y.getPixelForTick(i)) - 0.5);
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    });
+    if (flat)
+      scales.x.ticks.forEach((_, i) => {
+        const x = Math.min(width - 0.5, Math.round(scales.x.getPixelForTick(i)) + 0.5);
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      });
+    else
+      scales.y.ticks.forEach((_, i) => {
+        const y = Math.max(0.5, Math.round(scales.y.getPixelForTick(i)) - 0.5);
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      });
     ctx.stroke();
     ctx.restore();
   },
 });
 
 /** 柱状图、折线图：系列颜色跟所在模块走，横轴不画网格，纵轴只留细横线；柱状图的横线顶到两边，柱子左右各收进 12。两组以上才出图例。
- *  柱状图是堆叠柱：直角，柱宽占格子的 85%，段与段紧贴，第一组垫底；纵轴不写数，指到再看。不能相加的数用折线图 */
-export function SeriesChart({ type, labels, series, unit = "", label, legend = true, height = type === "bar" ? 320 : 240 }: { type: "bar" | "line"; labels: string[]; series: Series[]; unit?: string; label: string; /** 旁边已经写清各段是什么时关掉，提示框里仍有名字 */ legend?: boolean; height?: number }) {
+ *  柱状图是堆叠柱：直角，柱宽占格子的 85%，段与段紧贴，第一组垫底；纵轴不写数，指到再看。不能相加的数用折线图。
+ *  flat 把堆叠柱放平，一行一类，名字写在左边，用来比几类各自的构成 */
+export function SeriesChart({ type, flat = false, labels, series, unit = "", label, legend = true, height = type === "line" ? 240 : flat ? labels.length * 48 : 320 }: { type: "bar" | "line"; flat?: boolean; labels: string[]; series: Series[]; unit?: string; label: string; /** 旁边已经写清各段是什么时关掉，提示框里仍有名字 */ legend?: boolean; height?: number }) {
   const c = useLook();
   const [colors, ref] = useRamp(series.length);
   const [external, tip, follow] = useChartTip();
@@ -180,26 +191,32 @@ export function SeriesChart({ type, labels, series, unit = "", label, legend = t
         backgroundColor: color(i),
         hoverBackgroundColor: color(i),
         borderColor: color(i),
-        ...(bar ? { borderRadius: 0, maxBarThickness: Infinity, categoryPercentage: 1, barPercentage: 0.85 } : { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 16, tension: 0.3 }),
+        ...(bar ? { borderRadius: 0, maxBarThickness: BAR_MAX, categoryPercentage: 1, barPercentage: 0.85 } : { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 16, tension: 0.3 }),
       })),
     };
     if (!c) return { data };
     const ticks = { color: c.muted, font: { family: c.font, size: 11 } };
-    const upright = bar && labels.length > CROWDED;
+    const upright = bar && !flat && labels.length > CROWDED;
     const options: ChartOptions<"bar" | "line"> = {
-      layout: bar ? { autoPadding: false, padding: { left: INSET, right: INSET } } : {},
-      interaction: { mode: "index", intersect: false },
+      indexAxis: flat ? "y" : "x",
+      layout: bar ? { autoPadding: false, padding: flat ? 0 : { left: INSET, right: INSET } } : {},
+      interaction: { mode: "index", intersect: false, axis: flat ? "y" : "x" },
       plugins: {
         legend: { display: false },
-        tooltip: { ...tooltip(external), ...(bar && { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } },
+        tooltip: { ...tooltip(external), ...(bar && !flat && { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }), callbacks: { labelColor: (t) => swatch(colors[t.datasetIndex]), label: (t) => `${t.dataset.label} ${t.formattedValue}${unit}` } },
       },
-      scales: {
-        x: { stacked: bar, grid: { display: false }, border: { display: !bar, color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },
-        y: { stacked: bar, grid: { display: !bar, color: c.line }, border: { display: false }, ticks: { ...ticks, ...(bar ? { display: false, count: 13 } : { precision: 0, maxTicksLimit: 5 }) }, beginAtZero: true },
-      },
+      scales: flat
+        ? {
+            x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { display: false, count: 13 }, beginAtZero: true },
+            y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: c.text, font: { family: c.font, size: 13, weight: 500 }, padding: 16, crossAlign: "far" } },
+          }
+        : {
+            x: { stacked: bar, grid: { display: false }, border: { display: !bar, color: c.line }, ticks: upright ? { ...ticks, font: { family: c.mono, size: 10 }, minRotation: 90, maxRotation: 90, autoSkipPadding: 2 } : { ...ticks, maxRotation: 0, padding: bar ? 8 : 3 } },
+            y: { stacked: bar, grid: { display: !bar, color: c.line }, border: { display: false }, ticks: { ...ticks, ...(bar ? { display: false, count: 13 } : { precision: 0, maxTicksLimit: 5 }) }, beginAtZero: true },
+          },
     };
-    return { data, options, plugins: bar ? [rules(c.line), dim<"bar" | "line">(), follow] : [follow] };
-  }, [c, external, follow, colors, labels, series, type, unit]);
+    return { data, options, plugins: bar ? [rules(c.line, flat), dim<"bar" | "line">(), follow] : [follow] };
+  }, [c, external, follow, colors, labels, series, type, flat, unit]);
 
   return (
     <div ref={ref} className="flex w-full min-w-0 flex-col gap-3">

@@ -50,6 +50,18 @@ export function MenuItem({ icon, endIcon, danger, className, children, ...props 
   );
 }
 
+/** 能多选的选项：选中的右侧打勾，样子和下拉选择的当前项一样；点一下菜单不收，可以接着点 */
+export function MenuCheckItem({ className, children, ...props }: React.ComponentProps<typeof MenuPrimitive.CheckboxItem>) {
+  return (
+    <MenuPrimitive.CheckboxItem onSelect={(e) => e.preventDefault()} className={cn(MENU_ITEM, SELECT_ITEM, className)} {...props}>
+      {children}
+      <MenuPrimitive.ItemIndicator className={SELECT_CHECK}>
+        <Ms name="check" />
+      </MenuPrimitive.ItemIndicator>
+    </MenuPrimitive.CheckboxItem>
+  );
+}
+
 export function MenuSeparator({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Separator>) {
   return <MenuPrimitive.Separator className={cn(MENU_SEPARATOR, className)} {...props} />;
 }

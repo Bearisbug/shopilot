@@ -21,7 +21,7 @@ const SHAPE = [477, 653, 606, 618, 415, 443, 303, 473, 446, 362, 341, 500, 512, 
 export const DAYS = SHAPE.map((_, i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(5, 10).replace("-", "/"));
 export const daily = allot(SEGMENTS, SHAPE);
 export const handed = allot(1057, SHAPE.map((v, i) => v * sway(i, 1, 0.16)));
-const replied = allot(713, SHAPE.map((v, i) => v * sway(i, 2, 0.16)));
+export const replied = allot(713, SHAPE.map((v, i) => v * sway(i, 2, 0.16)));
 export const solved = allot(57, SHAPE.map((v, i) => v * sway(i, 3, 0.5)));
 export const DAILY = [
   { label: "转人工", values: handed },

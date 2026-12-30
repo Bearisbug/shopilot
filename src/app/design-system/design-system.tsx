@@ -9,7 +9,7 @@ import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, 
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
-import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuCheckItem, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { Media } from "@/components/ds/media";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
@@ -88,6 +88,13 @@ const TOPIC_TREE = [
   { label: "营销", items: [{ label: "优惠券", count: 60 }, { label: "赠品", count: 42 }, { label: "直播活动", count: 31 }] },
 ];
 const TREE_COLORS = ["#7c7ce8", "#63cab5", "#4cc7e2", "#ff9890"];
+const DUE_TYPES = ["物流异常", "退货退款", "取消申请", "质量问题", "开票"];
+const DUE_RESULTS = [
+  { label: "按时", values: [43, 34, 17, 12, 6] },
+  { label: "超商户时限", values: [0, 0, 0, 2, 2] },
+  { label: "超平台截止", values: [3, 4, 4, 0, 0] },
+  { label: "无时限", values: [0, 0, 0, 3, 2] },
+];
 const TREND_WEEKS = ["10-05", "10-12", "10-19", "10-26", "11-02", "11-09", "11-16", "11-23", "11-30", "12-07", "12-14", "12-21"];
 const TREND = [
   { label: "辅助草稿采纳率", values: [null, null, null, 64, 70, 100, 72, 45, 62, 84, 100, 96], latest: "96%", note: "12-21 至 12-27，样本 38" },
@@ -641,6 +648,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Menu>
           </Sample>
         </Row>
+        <Row title="多选菜单" use="勾选要显示哪些列、哪些项。勾和下拉选择的当前项一样，点一下菜单不收，可以接着点" spec={[]}>
+          <Sample>
+            <CheckMenuDemo />
+          </Sample>
+        </Row>
         <Row title="入口菜单" use="从导航入口弹出，点头像可试。一级宽 186，选项左右留白 12；账号放最下面一行，高 46，上面隔一条 1px 分隔线" spec={["size", "radius"]} pick="[data-entry]">
           <Sample label="点头像打开，再指到最下面一行">
             <AccountMenu account={ACCOUNT} />
@@ -1041,7 +1053,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
 
       <Section id="chart" title="图表" intro="图表都用 Chart.js 画，样式在这里统一，页面只传数据。颜色跟所在模块走（见「颜色」里各模块的图表配色），悬停提示和下拉菜单同一套样式。通用规则：指到一个图形（一根柱子、一块扇区、一片花瓣、一个圆）时，其他的不透明度降到 50%，移开恢复；折线图、指标走势图和雷达图一次读全部系列，不变淡。提示里有几行时，鼠标指着哪个颜色，其他颜色的字也降到 50%。深浅用 0.25 秒渐变；提示框始终是同一个，换一根柱子时从旧位置滑过去，只带一点点回弹，宽高、箭头和数字一起变。下面用的是看板色。">
         <div data-module="dashboard">
-          <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，段与段紧贴；背后只有细横线，横线顶到两边，柱子左右各收进 12；纵轴不写数，指到哪天看哪天的数" spec={[]}>
+          <Row title="堆叠柱状图" use="比总量，也看构成。直角，柱宽占格子的 85%，最宽 120，段与段紧贴；背后只有细横线，横线顶到两边，柱子左右各收进 12；纵轴不写数，指到哪天看哪天的数" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <SeriesChart type="bar" labels={DAYS} series={DAY_TOPICS} unit=" 段" label="示例：一周会话按主题堆叠" />
             </Sample>
@@ -1049,6 +1061,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Row title="堆叠柱状图 · 天数多" use="超过 14 根时，日期自动竖排，换成等宽字" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <SeriesChart type="bar" labels={LONG_DAYS} series={LONG_TOPICS} unit=" 段" label="示例：37 天会话按处理方式堆叠" />
+            </Sample>
+          </Row>
+          <Row title="堆叠横条图" use="几类各自的构成放在一起比，类名长、日期不重要时用。写 flat，一行一类，名字在左边，行高 48，条高占 85%；背后只有细竖线，指到一行出这一类的全部数" spec={[]}>
+            <Sample className="w-full max-w-4xl">
+              <SeriesChart type="bar" flat labels={DUE_TYPES} series={DUE_RESULTS} unit=" 张" label="示例：各类工单按时限达成情况堆叠" />
             </Sample>
           </Row>
           <Row title="环形图" use="看占比，最多 6 类，从多到少排，从 3 点钟方向顺时针转。内径是外径的四成，数字写在图例里，指到扇区出提示。图例平时在左边一列，窄卡片里放到上面横排" spec={[]}>
@@ -1209,5 +1226,26 @@ function RadiusTile({ cls, use }: { cls: string; use: string }) {
       <span className="t-micro text-muted-foreground tabular-nums">{text || "…"}</span>
       <span className="t-micro">{use}</span>
     </li>
+  );
+}
+
+const CHECKS = ["会话段", "人工首响平均", "12 小时回复率", "转化率"];
+function CheckMenuDemo() {
+  const [off, setOff] = useState<readonly string[]>(["转化率"]);
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <ActionButton round size="s">
+          显示项
+        </ActionButton>
+      </MenuTrigger>
+      <MenuContent>
+        {CHECKS.map((c) => (
+          <MenuCheckItem key={c} checked={!off.includes(c)} onCheckedChange={(on) => setOff(on ? off.filter((x) => x !== c) : [...off, c])}>
+            {c}
+          </MenuCheckItem>
+        ))}
+      </MenuContent>
+    </Menu>
   );
 }
