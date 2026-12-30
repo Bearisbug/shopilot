@@ -913,7 +913,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} />
           </Sample>
         </Row>
-        <Row title="阶段条" use="已过的段实线，未到的段点线，空心点填页面底色；规格是圆点的" spec={["size", "border"]} pick="[data-sample] .rounded-full">
+        <Row title="阶段条" use="已过的段实线，未到的段点线，空心点填页面底色；当前点外面一圈直径 20 的脉冲光圈，暗色白 15%、浅色黑 15%；规格是圆点的" spec={["size", "border"]} pick="[data-sample] .rounded-full.border-2">
           <Sample className="w-full max-w-sm">
             <div className="w-full">
               <StepTrack steps={BUYER.stage.steps} current={BUYER.stage.current} />

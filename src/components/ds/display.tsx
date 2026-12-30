@@ -115,7 +115,7 @@ export function VDivider({ tone = "default", className }: { tone?: "default" | "
   return <Separator orientation="vertical" className={cn("data-[orientation=vertical]:h-3.5 data-[orientation=vertical]:self-center", tone === "inverse" && "bg-white/30", className)} />;
 }
 
-/** 阶段条：圆点之间等分，已过的段实线、未到的段点线，空心点填页面底色；文字对准各自的圆点，两端贴边 */
+/** 阶段条：圆点之间等分，已过的段实线、未到的段点线，空心点填页面底色；当前点外面有一圈直径 20 的脉冲光圈。文字对准各自的圆点，两端贴边 */
 export function StepTrack({ steps, current }: { steps: readonly string[]; current: number }) {
   const last = steps.length - 1;
   return (
@@ -124,7 +124,10 @@ export function StepTrack({ steps, current }: { steps: readonly string[]; curren
         {steps.map((s, i) => (
           <span key={s} className={cn("flex items-center", i > 0 && "flex-1")}>
             {i > 0 && <span className={cn("flex-1 border-t-2 border-(--ui-solid-line)", i > current && "border-dotted")} />}
-            <span className={cn("size-(--dot) shrink-0 rounded-full border-2", i <= current ? "border-(--ui-solid) bg-(--ui-solid)" : "border-(--ui-solid-line) bg-background")} />
+            <span className="relative size-(--dot) shrink-0">
+              {i === current && <span className="ds-halo absolute -inset-1 rounded-full bg-(--ui-halo)" />}
+              <span className={cn("absolute inset-0 rounded-full border-2", i <= current ? "border-(--ui-solid) bg-(--ui-solid)" : "border-(--ui-solid-line) bg-background")} />
+            </span>
           </span>
         ))}
       </div>

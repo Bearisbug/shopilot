@@ -47,6 +47,7 @@
   --ui-success: #00a63e; /* green-600：金额 */
   --ui-ok: #00c950; /* green-500：达标的状态点 */
   --ui-solid: var(--foreground); /* 黑色实底：小胶囊、时间牌、走过的进度节点、选中的筛选；暗色下是亮底黑字 */
+  --ui-halo: rgb(0 0 0 / 0.15); /* 当前点外面的脉冲光圈 */
   --ui-solid-line: var(--ui-solid); /* 黑描边和连线：描边圆按钮、筛选胶囊、日期胶囊、没到的节点；暗色下压暗，不抢内容 */
   --ui-dock: #000000; /* 底栏，亮色暗色都是纯黑，暗色里不另设 */
   --ui-on-dock: #ffffff; /* 黑底上的字 */
@@ -137,6 +138,7 @@
   --ui-notice-border: #80661a;
   --ui-success: #05c950;
   --ui-solid: #e6e8ec;
+  --ui-halo: rgb(255 255 255 / 0.15);
   --ui-solid-line: #6b6e76;
   --ui-on-dock: #d6d8dc;
   --ui-dock-raised: #242629;
@@ -274,6 +276,17 @@
 }
 /* 加载页还盖着时先不播，揭开那一刻从头开始 */
 .ds[data-boot] [data-enter] > * { animation-play-state: paused; }
+
+/* 当前点的光圈：从圆点里扩出来，停一下，再淡掉；关掉动效时就是一圈静止的光 */
+@keyframes ds-halo {
+  0% { transform: scale(0.6); opacity: 1; }
+  50% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.2); opacity: 0; }
+}
+.ds-halo { animation: ds-halo 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ds-halo { animation: none; }
+}
 
 /* 加载页的图形：只变透明度，一明一暗。最淡时和媒体占位一样是 5% */
 @keyframes ds-pulse {
