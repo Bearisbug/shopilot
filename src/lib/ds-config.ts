@@ -28,7 +28,7 @@ export function springCurve({ speed, damping }: Pick<DsConfig, "speed" | "dampin
   return { ms, ease, css };
 }
 
-const KEY = "shopilot-ds";
+const KEY = "shopilot-ds-2";
 const listeners = new Set<() => void>();
 let current: DsConfig = DS_DEFAULTS;
 

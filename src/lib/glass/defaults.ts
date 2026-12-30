@@ -23,7 +23,7 @@ export const GLASS_DEFAULTS = {
 };
 export type GlassOptions = typeof GLASS_DEFAULTS;
 
-const KEY = "shopilot-glass";
+const KEY = "shopilot-glass-2";
 const listeners = new Set<() => void>();
 let current: GlassOptions = GLASS_DEFAULTS;
 
