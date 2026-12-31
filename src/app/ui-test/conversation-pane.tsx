@@ -213,18 +213,21 @@ export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; 
   return <Conversation conv={conv} {...rest} />;
 }
 
+/** 列表顶边离会话栏顶边多远。不能拿窗口当参照：页面入场时整栏在上浮 */
+const topOf = (list: Element) => list.getBoundingClientRect().top - list.closest("section")!.getBoundingClientRect().top;
+
 /** 和聊天软件一样，打开时和来了新消息都停在最新一条。已有的消息从眼前的位置滑到新位置：不管是来了新消息，还是上面的提示条出现、消失，都不突跳 */
 function useFollow(id: string, count: number) {
   const scroller = useRef<HTMLDivElement>(null);
   const shift = useMotionValue(0);
-  /** 上一次画完时消息列表顶边在窗口里的位置，不含正在滑的那一段 */
+  /** 上一次画完时消息列表顶边的位置，不含正在滑的那一段 */
   const last = useRef({ id: "", count: 0, top: 0 });
 
   useLayoutEffect(() => {
     const el = scroller.current!;
     const list = el.firstElementChild as HTMLElement;
     const paint = (y: number) => void (list.style.transform = y ? `translateY(${y}px)` : "");
-    const measure = () => void (last.current.top = list.getBoundingClientRect().top - shift.get());
+    const measure = () => void (last.current.top = topOf(list) - shift.get());
     const off = shift.on("change", paint);
     el.addEventListener("scroll", measure, { passive: true });
     // 字体载入、窗口变高矮时位置也会变，这时不会重新渲染
@@ -247,7 +250,7 @@ function useFollow(id: string, count: number) {
     const opened = was.id !== id;
     list.style.transform = "";
     if (opened || count > was.count) el.scrollTop = el.scrollHeight;
-    const { top } = list.getBoundingClientRect();
+    const top = topOf(list);
     last.current = { id, count, top };
     const from = Math.min(shift.get() + was.top - top, el.clientHeight);
     if (opened || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return shift.jump(0);
