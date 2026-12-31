@@ -159,20 +159,22 @@ export function FilterSelect({ label, options, value, onValueChange, all = true 
   );
 }
 
-/** 大格子下拉：整格可点，占满所在的格子。上面 12 的灰字写是什么，中间 32 的大字是当前值；accent 在值下面加一条主色短线，hint 是下面一行灰字 */
+/** 大格子下拉：整格可点，占满所在的格子。上面 12 的灰字写是什么，中间 32 的大字是当前值，窄于 1024 时 24，还放不下就省略；箭头固定在右上角，不占字的宽度；accent 在值下面加一条主色短线，hint 是下面一行灰字 */
 export function SelectTile({ label, options, value, onValueChange, hint, accent }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void; hint?: string; accent?: boolean }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger {...quietReturn} aria-label={label} className="group/tile h-full! min-h-23.75 w-full items-start rounded-none border-0 bg-transparent py-2.5 pr-5 pl-6 shadow-none [--focus-ring-offset:-3px] md:pl-7.5 [&>svg:last-child]:hidden">
-        <span className="min-w-0 text-left">
+      <SelectTrigger {...quietReturn} aria-label={label} className="group/tile relative h-full! min-h-23.75 w-full items-start rounded-none border-0 bg-transparent py-2.5 pr-5 pl-6 shadow-none [--focus-ring-offset:-3px] md:pl-7.5 [&>svg:last-child]:hidden">
+        <span className="w-full min-w-0 text-left">
           <span className="block text-xs text-(--ui-on-dock-muted)">{label}</span>
-          <span className="relative mt-1 block w-fit max-w-full text-[2rem]/10 font-medium">
-            <SelectValue />
+          <span className="relative mt-1 block w-fit max-w-full text-[2rem]/10 font-medium max-lg:text-2xl/10">
+            <span className="block truncate">
+              <SelectValue />
+            </span>
             {accent && <span aria-hidden="true" className="absolute inset-x-0 top-full mt-2.75 h-1 rounded-full bg-primary" />}
           </span>
           {hint && <span className="block text-xs text-(--ui-on-dock-muted)">{hint}</span>}
         </span>
-        <Ms name="keyboard_arrow_down" className="mt-0.5 size-4.5 transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) group-data-[state=open]/tile:rotate-180 motion-reduce:transition-none" />
+        <Ms name="keyboard_arrow_down" className="absolute top-3 right-5 size-4.5 transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) group-data-[state=open]/tile:rotate-180 motion-reduce:transition-none" />
       </SelectTrigger>
       <SelectMenu>
         {options.map((o) => (

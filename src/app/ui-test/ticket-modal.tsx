@@ -69,7 +69,7 @@ function TicketDetail({ ticket: t }: { ticket: Ticket }) {
         </ModalSection>
         <section className="flex flex-col border-b">
           <h3 className="border-b px-6 pt-5 pb-4.75 text-xl/7 font-medium md:px-7.5">操作</h3>
-          <div className="grid flex-1 grid-cols-[2fr_1fr_1fr]">
+          <div className="grid flex-1 grid-cols-[minmax(0,1fr)_5.5rem_5.5rem]">
             <div className="grid min-w-0 grid-rows-2 divide-y border-r">
               <div>
                 <SelectTile label="状态" accent options={TICKET_STATES} value={state} onValueChange={setState} />
