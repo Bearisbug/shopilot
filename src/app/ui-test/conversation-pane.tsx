@@ -224,13 +224,18 @@ function useFollow(id: string, count: number) {
     const el = scroller.current!;
     const list = el.firstElementChild as HTMLElement;
     const paint = (y: number) => void (list.style.transform = y ? `translateY(${y}px)` : "");
-    const onScroll = () => void (last.current.top = list.getBoundingClientRect().top - shift.get());
+    const measure = () => void (last.current.top = list.getBoundingClientRect().top - shift.get());
     const off = shift.on("change", paint);
-    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("scroll", measure, { passive: true });
+    // 字体载入、窗口变高矮时位置也会变，这时不会重新渲染
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    resized.observe(list);
     return () => {
       off();
       shift.stop();
-      el.removeEventListener("scroll", onScroll);
+      resized.disconnect();
+      el.removeEventListener("scroll", measure);
     };
   }, [shift]);
 
