@@ -69,18 +69,17 @@ function TicketDetail({ ticket: t }: { ticket: Ticket }) {
         </ModalSection>
         <section className="flex flex-col border-b">
           <h3 className="border-b px-6 pt-5 pb-4.75 text-xl/7 font-medium md:px-7.5">操作</h3>
-          <div className="grid flex-1 grid-cols-[minmax(0,1fr)_5.5rem_5.5rem]">
-            <div className="grid min-w-0 grid-rows-2 divide-y border-r">
-              <div>
-                <SelectTile label="状态" accent options={TICKET_STATES} value={state} onValueChange={setState} />
-              </div>
-              <div>
-                <SelectTile label="负责人" options={TICKET_OWNERS} value={owner} onValueChange={(name) => name !== owner && setTicketOwner(t, name)} hint={TICKET_OWNERS.find((o) => o.value === owner)?.role} />
-              </div>
+          {/* 两行两列：左边选状态和负责人，右边各配一个能马上做的操作 */}
+          <div className="grid flex-1 auto-rows-[minmax(7.5rem,1fr)] grid-cols-[minmax(0,1fr)_7rem] *:border-border *:odd:border-r *:nth-[-n+2]:border-b sm:grid-cols-[minmax(0,1fr)_9rem]">
+            <div>
+              <SelectTile label="状态" accent options={TICKET_STATES} value={state} onValueChange={setState} />
             </div>
-            <ActionTile icon="edit_document" disabled={state === "已解决"} onClick={() => setState("已解决")} className="border-r">
+            <ActionTile icon="edit_document" disabled={state === "已解决"} onClick={() => setState("已解决")}>
               标为已解决
             </ActionTile>
+            <div>
+              <SelectTile label="负责人" options={TICKET_OWNERS} value={owner} onValueChange={(name) => name !== owner && setTicketOwner(t, name)} hint={TICKET_OWNERS.find((o) => o.value === owner)?.role} />
+            </div>
             <ActionTile icon="delete" danger onClick={() => voidTicket(t.id)}>
               作废
             </ActionTile>

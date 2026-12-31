@@ -974,20 +974,16 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           </Sample>
         </Row>
         <div data-module="tickets">
-          <Row title="大格子" use="窗口里的操作区，整格可点。下拉格写清是什么、当前值；按钮格图标 46 居中，说明贴底" spec={["height"]} pick="[data-sample] [role=combobox]">
+          <Row title="大格子" use="窗口里的操作区，整格可点。下拉格写清是什么、当前值；按钮格图标 46 居中，说明贴底。一格至少宽 112、高 120，不并排挤成窄条：一行一个下拉格配一个按钮格" spec={["height"]} pick="[data-sample] [role=combobox]">
             <Sample className="w-full max-w-lg">
-              <div className="grid h-48 grid-cols-[2fr_1fr_1fr] border bg-card">
-                <div className="grid min-w-0 grid-rows-2 divide-y border-r">
-                  <div>
-                    <SelectTile label="状态" accent options={TICKET_STATES} value={state} onValueChange={setState} />
-                  </div>
-                  <div>
-                    <SelectTile label="负责人" hint="管理员" options={TICKET_OWNERS.slice(0, 1)} value="Jc" onValueChange={() => {}} />
-                  </div>
+              <div className="grid auto-rows-[7.5rem] grid-cols-[minmax(0,1fr)_9rem] border bg-card *:border-border *:odd:border-r *:nth-[-n+2]:border-b">
+                <div>
+                  <SelectTile label="状态" accent options={TICKET_STATES} value={state} onValueChange={setState} />
                 </div>
-                <ActionTile icon="edit_document" className="border-r">
-                  标为已解决
-                </ActionTile>
+                <ActionTile icon="edit_document">标为已解决</ActionTile>
+                <div>
+                  <SelectTile label="负责人" hint="管理员" options={TICKET_OWNERS.slice(0, 1)} value="Jc" onValueChange={() => {}} />
+                </div>
                 <ActionTile icon="delete" danger>
                   作废
                 </ActionTile>
