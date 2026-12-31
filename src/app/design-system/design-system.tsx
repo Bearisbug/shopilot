@@ -1012,7 +1012,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <Metric value={3} unit="张" left="已超时" right="T-1161" alert="T-1161 · 已超时 2 天" className="w-full border" />
             </Sample>
           </Row>
-          <Row title="页头" use="工单、看板等模块页共用。左右留 32，标题和说明在左，搜索在右，下面一条通栏分割线；固定在顶部，内容在它下面滚。滚动区里可以再放一条吸顶筛选栏，高 44，半透明底加背景模糊，内容从它后面透出来。在框里滚一下可试" spec={[]}>
+          <Row title="页头" use="工单、看板等模块页共用。左右留 32，标题和说明在左，搜索在右，下面一条通栏分割线；固定在顶部，内容在它下面滚。滚动区里可以再放一条吸顶筛选栏，高 44，底用 FROST（70% 页面底色加 20 的背景模糊），内容从它后面透出来；会话的输入区和日期胶囊也是这个底。在框里滚一下可试" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <div className="grid h-60 w-full overflow-hidden rounded-lg border">
                 <ModulePage title="看板" note="11-01 至 12-07 · 全部 12 家店" tools={<SearchField label="示例搜索" placeholder="搜索" onSearch={() => {}} className="w-60" />}>

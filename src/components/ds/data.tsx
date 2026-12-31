@@ -1,7 +1,7 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Tag } from "./display";
+import { FROST, Tag } from "./display";
 import { InfoTip, TipContent } from "./tip";
 
 /** 标题块：36/40 标题加一行 13/18 说明，上 20 下 16；页面用 h1，页内大分区用 h2 */
@@ -31,9 +31,9 @@ export function ModulePage({ title, note, tools, children }: { title: string; no
   );
 }
 
-/** 吸顶筛选栏：高 44，放在 ModulePage 的滚动区里，滚到顶就停住。底是 70% 的页面底色加 20 的背景模糊，下面滚过去的内容隐约透出来 */
+/** 吸顶筛选栏：高 44，放在 ModulePage 的滚动区里，滚到顶就停住。底是 FROST，下面滚过去的内容隐约透出来 */
 export function StickyBar({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("sticky top-0 z-10 flex h-11 shrink-0 items-center gap-3 border-b bg-background/70 px-8 backdrop-blur-[20px]", className)} {...props} />;
+  return <div className={cn(FROST, "sticky top-0 z-10 flex h-11 shrink-0 items-center gap-3 border-b px-8", className)} {...props} />;
 }
 
 /** 指标格：大数字加单位，底下一行左右各一段说明；alert 是右上角的超时标签。手机上两格一行，三位数以上的字缩到 68，单位才放得下 */

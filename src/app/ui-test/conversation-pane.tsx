@@ -4,7 +4,7 @@ import { animate, AnimatePresence, cancelFrame, domAnimation, frame, LazyMotion,
 import * as m from "motion/react-m";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
-import { Bubble, DayLabel, Duration, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
+import { Bubble, DayLabel, Duration, FROST, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer } from "@/components/ds/image-viewer";
@@ -269,8 +269,8 @@ function useFollow(id: string, count: number) {
       if (last.current.end && !shift.get()) el.scrollTop = el.scrollHeight;
       measure();
     });
-    resized.observe(el);
-    resized.observe(list);
+    // 输入区也在里面，打字变高时一样要停在最底下
+    [el, ...el.children].forEach((e) => resized.observe(e));
     return () => {
       off();
       cancelFrame(draw);
@@ -394,9 +394,9 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <WaitNotice waited={conv.waited} />
-        {/* 商品卡从右边飞进来时会伸出右缘，不能出横向滚动条 */}
-        <div ref={scroller} style={{ "--pin": `${conv.waited === null ? 0 : PIN}px` } as React.CSSProperties} className="scroll-y min-h-0 flex-1 overflow-x-hidden">
-          <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-[calc(0.5rem+var(--pin))] pb-6 transition-[padding] duration-(--motion-duration-move) ease-(--motion-ease-move) motion-reduce:transition-none">
+        {/* 商品卡从右边飞进来时会伸出右缘，不能出横向滚动条。上留白按整像素变：滚动高度只取整数，小数会让消息来回晃 1px */}
+        <div ref={scroller} style={{ "--pin": `${conv.waited === null ? 0 : PIN}px` } as React.CSSProperties} className="scroll-y flex min-h-0 flex-1 flex-col overflow-x-hidden">
+          <div role="log" aria-label="消息" className="flex shrink-0 grow flex-col gap-4 px-4 pt-[calc(0.5rem+var(--pin))] pb-6 transition-[padding] duration-(--motion-duration-move) ease-[steps(40)] motion-reduce:transition-none">
             {sectionsOf(conv.messages).map((s) => (
               <section key={s.id} aria-label={s.day} className="flex flex-col gap-4">
                 {s.day && <DayLabel>{s.day}</DayLabel>}
@@ -420,107 +420,108 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
               </section>
             ))}
           </div>
+
+          {/* 浮在消息上面，消息从它后面滚过去 */}
+          {blocked ? (
+            <div className={cn(FROST, "sticky bottom-0 z-20 shrink-0 border-t p-4")}>
+              <Notice>{blocked}</Notice>
+            </div>
+          ) : (
+            <div className={cn(FROST, "sticky bottom-0 z-20 shrink-0 border-t")}>
+              <ButtonGroup size="m" tight role="toolbar" aria-label="回复工具" className="h-11 px-2">
+                <div className="flex shrink-0 items-center gap-1">
+                  <Select value={lang} onValueChange={setLang}>
+                    <GhostSelectTrigger aria-label="发送前翻译">
+                      <Ms name="emoji_language" />
+                      <span>
+                        实时译成<SelectValue />
+                      </span>
+                    </GhostSelectTrigger>
+                    <SelectMenu>
+                      {languages.map((l) => (
+                        <SelectMenuItem key={l.value} value={l.value}>
+                          {l.label}
+                        </SelectMenuItem>
+                      ))}
+                    </SelectMenu>
+                  </Select>
+                  <VDivider />
+                  {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7 */}
+                  <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="ml-1 -mr-1 -mt-17" />
+                </div>
+                <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
+                  <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setDraft(conv.id, { images: uploads })} />
+                  <VDivider />
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <IconButton icon="delivery_truck_speed" label="发卡片：订单、物流、退货退款" disabled={!order} />
+                    </MenuTrigger>
+                    <MenuContent side="top">
+                      {order &&
+                        [
+                          ["订单", `${order.total} · ${order.status}`],
+                          ["物流", `${order.carrier} · ${order.tracking}`],
+                          ["退货退款", `${order.total} · 等待买家寄回`],
+                        ].map(([name, note]) => (
+                          <MenuItem key={name} onSelect={() => sendCard(`${name} ${order.number}`, note, order.item.image)}>
+                            {name}卡
+                          </MenuItem>
+                        ))}
+                    </MenuContent>
+                  </Menu>
+                  <VDivider />
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <IconButton icon="confirmation_number" label="发优惠券" />
+                    </MenuTrigger>
+                    <MenuContent side="top">
+                      {COUPONS.map((name) => (
+                        <MenuItem key={name} onSelect={() => sendCard(`优惠券 ${name}`, "7 天内有效", uploads[7])}>
+                          {name}
+                        </MenuItem>
+                      ))}
+                    </MenuContent>
+                  </Menu>
+                  <VDivider />
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <IconButton icon="bolt_boost" label="快捷回复（也可在输入框输入 / 唤起）" />
+                    </MenuTrigger>
+                    <MenuContent side="top">
+                      {QUICK_REPLIES.map((q) => (
+                        <MenuItem key={q.title} onSelect={() => setDraft(conv.id, { text: q.zh })}>
+                          {q.title}
+                        </MenuItem>
+                      ))}
+                    </MenuContent>
+                  </Menu>
+                </div>
+                <span className="t-body shrink-0 pl-2 text-muted-foreground tabular-nums" aria-live="polite">
+                  {draft.length.toLocaleString("en-US")} / {MAX_LENGTH.toLocaleString("en-US")}
+                </span>
+                <IconButton icon="send" label="发送" disabled={!draft.trim() && !images.length} onClick={submit} />
+              </ButtonGroup>
+              <div className="px-2 pb-2">
+                <FilledTextarea
+                  aria-label="回复内容"
+                  value={draft}
+                  maxLength={MAX_LENGTH}
+                  onChange={(e) => setDraft(conv.id, { text: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !(draft.trim() || images.length)) return;
+                    e.preventDefault();
+                    submit();
+                  }}
+                  placeholder={`回复 ${conv.buyer}，可写中文，发送前译成${langLabel}`}
+                  className="max-h-60 min-h-33 bg-muted/70"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       <ImageViewer title="会话里的图片和视频" module="wb" images={shots.map((m) => (m.kind === "video" ? { poster: m.poster, video: m.src ?? CLIPS.s21 } : m.src))} index={shot < 0 ? null : shot} onIndexChange={(i) => openPhoto(shots[i].id)} onClose={() => openPhoto(null)} />
-
-      {blocked ? (
-        <div className="shrink-0 border-t p-4">
-          <Notice>{blocked}</Notice>
-        </div>
-      ) : (
-        <div className="shrink-0 border-t">
-          <ButtonGroup size="m" tight role="toolbar" aria-label="回复工具" className="h-11 px-2">
-            <div className="flex shrink-0 items-center gap-1">
-              <Select value={lang} onValueChange={setLang}>
-                <GhostSelectTrigger aria-label="发送前翻译">
-                  <Ms name="emoji_language" />
-                  <span>
-                    实时译成<SelectValue />
-                  </span>
-                </GhostSelectTrigger>
-                <SelectMenu>
-                  {languages.map((l) => (
-                    <SelectMenuItem key={l.value} value={l.value}>
-                      {l.label}
-                    </SelectMenuItem>
-                  ))}
-                </SelectMenu>
-              </Select>
-              <VDivider />
-              {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7 */}
-              <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="ml-1 -mr-1 -mt-17" />
-            </div>
-            <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
-              <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setDraft(conv.id, { images: uploads })} />
-              <VDivider />
-              <Menu>
-                <MenuTrigger asChild>
-                  <IconButton icon="delivery_truck_speed" label="发卡片：订单、物流、退货退款" disabled={!order} />
-                </MenuTrigger>
-                <MenuContent side="top">
-                  {order &&
-                    [
-                      ["订单", `${order.total} · ${order.status}`],
-                      ["物流", `${order.carrier} · ${order.tracking}`],
-                      ["退货退款", `${order.total} · 等待买家寄回`],
-                    ].map(([name, note]) => (
-                      <MenuItem key={name} onSelect={() => sendCard(`${name} ${order.number}`, note, order.item.image)}>
-                        {name}卡
-                      </MenuItem>
-                    ))}
-                </MenuContent>
-              </Menu>
-              <VDivider />
-              <Menu>
-                <MenuTrigger asChild>
-                  <IconButton icon="confirmation_number" label="发优惠券" />
-                </MenuTrigger>
-                <MenuContent side="top">
-                  {COUPONS.map((name) => (
-                    <MenuItem key={name} onSelect={() => sendCard(`优惠券 ${name}`, "7 天内有效", uploads[7])}>
-                      {name}
-                    </MenuItem>
-                  ))}
-                </MenuContent>
-              </Menu>
-              <VDivider />
-              <Menu>
-                <MenuTrigger asChild>
-                  <IconButton icon="bolt_boost" label="快捷回复（也可在输入框输入 / 唤起）" />
-                </MenuTrigger>
-                <MenuContent side="top">
-                  {QUICK_REPLIES.map((q) => (
-                    <MenuItem key={q.title} onSelect={() => setDraft(conv.id, { text: q.zh })}>
-                      {q.title}
-                    </MenuItem>
-                  ))}
-                </MenuContent>
-              </Menu>
-            </div>
-            <span className="t-body shrink-0 pl-2 text-muted-foreground tabular-nums" aria-live="polite">
-              {draft.length.toLocaleString("en-US")} / {MAX_LENGTH.toLocaleString("en-US")}
-            </span>
-            <IconButton icon="send" label="发送" disabled={!draft.trim() && !images.length} onClick={submit} />
-          </ButtonGroup>
-          <div className="px-2 pb-2">
-            <FilledTextarea
-              aria-label="回复内容"
-              value={draft}
-              maxLength={MAX_LENGTH}
-              onChange={(e) => setDraft(conv.id, { text: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !(draft.trim() || images.length)) return;
-                e.preventDefault();
-                submit();
-              }}
-              placeholder={`回复 ${conv.buyer}，可写中文，发送前译成${langLabel}`}
-              className="max-h-60 min-h-33"
-            />
-          </div>
-        </div>
-      )}
     </section>
   );
 }

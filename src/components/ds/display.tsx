@@ -83,12 +83,15 @@ export function Duration({ children }: { children: string }) {
   return <span className="t-micro absolute right-1.5 bottom-1.5 rounded-sm bg-black/50 px-1 text-white tabular-nums">{children}</span>;
 }
 
+/** 浮在滚动内容上面的底：70% 的页面底色加 20 的背景模糊，后面的内容隐约透出来。吸顶栏、输入区、日期胶囊都用它，不用实底 */
+export const FROST = "bg-background/70 backdrop-blur-[20px]";
+
 /** 吸顶，离滚动区顶边 8；上面浮着提示条时，滚动区写 --pin（提示条占多高），跟着往下让 */
 const PINNED = "sticky top-[calc(0.5rem+var(--pin,0px))] transition-[top] duration-(--motion-duration-move) ease-(--motion-ease-move) motion-reduce:transition-none";
 
 /** 日期：居中小胶囊，滚动时吸顶 */
 export function DayLabel({ className, ...props }: React.ComponentProps<"p">) {
-  return <p className={cn(PINNED, "t-micro z-10 mx-auto w-fit rounded-full bg-background px-2 py-0.5 text-muted-foreground", className)} {...props} />;
+  return <p className={cn(PINNED, FROST, "t-micro z-10 mx-auto w-fit rounded-full px-2 py-0.5 text-muted-foreground", className)} {...props} />;
 }
 
 /** 商品图：圆角 10，图片边缘压一圈 1px 半透明黑线，浅色图也有清楚的边；下面带一层柔和阴影。尺寸用 size-* 给 */
