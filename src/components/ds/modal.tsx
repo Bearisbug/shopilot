@@ -75,8 +75,8 @@ function useModalMotion(open: boolean, bare: boolean | undefined, panel: React.R
 /** 窗口只用这几种宽高比，从扁到高 */
 export const MODAL_RATIOS = ["3:2", "4:3", "1:1", "3:4", "2:3"] as const;
 export type ModalRatio = (typeof MODAL_RATIOS)[number];
-/** 按内容分几栏定宽度：一栏 560，两栏 1024。屏幕矮时窗口按比例一起缩，缩到比 min 还窄的比例不用，字会挤 */
-const MODAL_WIDTH = { 1: { width: 560, min: 480 }, 2: { width: 1024, min: 840 } };
+/** 按内容分几栏定宽度：一栏 700，两栏 1280。屏幕矮时窗口按比例一起缩，缩到比 min 还窄的比例不用，字会挤 */
+const MODAL_WIDTH = { 1: { width: 700, min: 480 }, 2: { width: 1280, min: 970 } };
 
 /** 从扁到高试，用第一个不用滚就放得下的；都放不下用最高的，在里面滚。打开时定一次，屏幕大小变了再定，开着时内容增减不变形 */
 function useRatio(panel: React.RefObject<HTMLDivElement | null>, columns: keyof typeof MODAL_WIDTH, fixed?: ModalRatio, bare?: boolean) {
@@ -107,7 +107,7 @@ function useRatio(panel: React.RefObject<HTMLDivElement | null>, columns: keyof 
 
 /**
  * 模态窗口：白底，圆角 32，面板外面套两圈 1px 边线（里 --ui-modal-line，外 --ui-modal-edge；外圈用 outline，半透明时两圈才不会叠色），居中。
- * 外形只用 MODAL_RATIOS 里的比例，按内容多少自动挑，见 useRatio；columns 说内容分几栏，ratio 指定死一种。最高 768，屏幕小就四周各留一点，上下留出关闭按钮的位置。手机上不按比例，占满宽。
+ * 外形只用 MODAL_RATIOS 里的比例，按内容多少自动挑，见 useRatio；columns 说内容分几栏，ratio 指定死一种。尽量占满屏幕：最高 960，上下各留 24；窗口宽到会碰到右上角的关闭按钮时，上下改留 64。手机上不按比例，占满宽。
  * 背后整页模糊并盖一层浅色，靠底部渐变到页面底色，黑色底栏不会透上来。关闭按钮在窗口外、屏幕右上角；点窗口外、按 Esc 也能关。
  * bare 是没有面板的铺满整屏，内容直接放在模糊背景上（看图用），这时点空白处要由内容自己关。
  * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader 或 ModalLabel（读屏靠它报标题）
@@ -145,7 +145,7 @@ function ModalPanel({ module, bare, columns = 1, ratio, className, style, overla
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
         }}
-        className={cn("ds-layer fixed top-1/2 left-1/2 z-50 -translate-1/2 text-sm text-foreground outline-hidden", bare ? "h-dvh w-screen" : "max-sm:h-[min(43.75rem,100dvh-8rem)] max-sm:w-[calc(100vw-2rem)] sm:aspect-(--modal-ratio) sm:w-[min(var(--modal-width),100vw-2rem,min(48rem,100dvh-8rem)*var(--modal-ratio))]", className)}
+        className={cn("ds-layer fixed top-1/2 left-1/2 z-50 -translate-1/2 text-sm text-foreground outline-hidden", bare ? "h-dvh w-screen" : "max-sm:h-[calc(100dvh-8rem)] max-sm:w-[calc(100vw-2rem)] sm:aspect-(--modal-ratio) sm:w-[min(var(--modal-width),60rem*var(--modal-ratio),max(min(100vw-2rem,(100dvh-8rem)*var(--modal-ratio)),min(100vw-8rem,(100dvh-3rem)*var(--modal-ratio))))]", className)}
         style={{ "--modal-width": `${MODAL_WIDTH[columns].width / 16}rem`, ...style } as React.CSSProperties}
         {...props}
         {...overlay.props}
@@ -160,7 +160,7 @@ function ModalPanel({ module, bare, columns = 1, ratio, className, style, overla
           ref={close}
           aria-label="关闭"
           onMouseDown={keepFocus}
-          className="focus-ring state-layer absolute top-[calc((100%-100dvh)/2+var(--inset))] right-[calc((100%-100vw)/2+var(--inset))] grid size-11 place-items-center rounded-full [--inset:0.625rem] [@media(min-width:75rem)_and_(min-height:52rem)]:[--inset:3.25rem]"
+          className="focus-ring state-layer absolute top-[calc((100%-100dvh)/2+var(--inset))] right-[calc((100%-100vw)/2+var(--inset))] grid size-11 place-items-center rounded-full [--inset:0.625rem] [@media(min-width:92rem)_and_(min-height:52rem)]:[--inset:3.25rem]"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true" className="size-6">
             <path d="M0 0 24 24M24 0 0 24" />

@@ -961,7 +961,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <TicketModal ticket={ticket ? TICKETS[1] : null} onClose={() => setTicket(false)} />
           </Sample>
         </Row>
-        <Row title="窗口比例" use="3:2、4:3、1:1、3:4、2:3。一栏的窗口宽 560，两栏宽 1024，最高 768；屏幕矮时按比例一起缩。点一个看固定比例的样子" spec={[]}>
+        <Row title="窗口比例" use="3:2、4:3、1:1、3:4、2:3。一栏的窗口最宽 700，两栏最宽 1280，最高 960；屏幕小时按比例一起缩，上下各留 24。点一个看固定比例的样子" spec={[]}>
           <RatioDemo />
         </Row>
         <Row title="按内容挑比例" use="从扁到高试，用第一个不用滚就放得下的；都放不下用最高的，在里面滚。打开时定好，开着时内容增减不变形。手机上不按比例，占满宽" spec={[]}>
