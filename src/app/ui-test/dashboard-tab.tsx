@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Donut, SeriesChart, ShareCard, TrendChart } from "@/components/ds/chart";
 import { ActionButton, FilterSelect, LineTabsTrigger, TextLink, PillButton } from "@/components/ds/controls";
-import { BlockTitle, CellPair, DataTable, Footnotes, ProgressBar, StatCell, TableCard } from "@/components/ds/data";
+import { BlockTitle, CellPair, DataTable, Footnotes, ProgressBar, StatCell, StickyBar, TableCard } from "@/components/ds/data";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { PersonAvatar } from "@/components/ds/display";
 import { BrandIcon, type BrandMark, Ms, type MsName } from "@/components/ds/icons";
@@ -84,13 +84,13 @@ export function DataBoard({ brands, scope, onScopeChange }: { brands: Record<Pla
   const d = useMemo(() => board(spanOf(scope.range), shop), [scope.range, shop]);
   return (
     <>
-      <div className="sticky top-0 z-10 flex h-11 shrink-0 items-center gap-3 border-b bg-background px-8">
+      <StickyBar>
         <FilterSelect label="店铺" options={SHOPS.map((s, i) => ({ value: String(i), label: s.name }))} value={scope.shop} onValueChange={(v) => onScopeChange({ ...scope, shop: v })} />
         <DateRangePicker value={scope.range} today={TODAY} onValueChange={(range) => onScopeChange({ ...scope, range })} />
         <ActionButton round size="s" icon="download" className="ml-auto">
           导出报表
         </ActionButton>
-      </div>
+      </StickyBar>
       <Kpis d={d} />
       <Shops d={d} brands={brands} shop={scope.shop} onPick={(v) => onScopeChange({ ...scope, shop: v })} />
       <Outcomes d={d} />
