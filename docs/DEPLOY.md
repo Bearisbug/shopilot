@@ -7,7 +7,7 @@
 | 项 | 值 |
 | --- | --- |
 | 部署目标 | `server-docker` |
-| 服务器 | shopilot-prod · AWS ap-east-1（香港）· EC2 m7g.large（2 vCPU / 8 GB，ARM）· 100 GB gp3 · 固定公网 IP（即 `dig +short shopilot.live`）· AWS profile `kando`。实例、磁盘、固定 IP、安全组都带标签 `project=shopilot`，ID 用 `aws ec2 describe-instances --profile kando --region ap-east-1 --filters Name=tag:project,Values=shopilot` 这类命令查 |
+| 服务器 | shopilot-prod · AWS ap-east-1（香港）· EC2 t4g.large（2 vCPU / 8 GB，ARM，突发型）· 100 GB gp3 · 固定公网 IP（即 `dig +short shopilot.live`）· AWS profile `kando`。实例、磁盘、固定 IP、安全组都带标签 `project=shopilot`，ID 用 `aws ec2 describe-instances --profile kando --region ap-east-1 --filters Name=tag:project,Values=shopilot` 这类命令查 |
 | SSH | `ssh -i ~/.ssh/shopilot-hk.pem deploy@shopilot.live`（应用操作）；`ubuntu@` 同一把密钥（系统维护，有 sudo）。安全组 `shopilot-web` 的 22 端口按来源 IP 放行。部署时由 CI 临时放行运行器并在结束时收回。人工维护前先检查已有授权 |
 | 应用目录 | `/srv/shopilot/`：`compose.yaml`、`.env`（`TAG=` 版本指针）、`.env.production`（运行时配置与密钥）、`.last_good`、`backup.sh`、`remote.sh`、`backups/`、`build/`（发布时同步的源码） |
 | 镜像 | 在服务器上原生构建（ARM），不推镜像仓库：`shopilot:<TAG>`，`TAG` = commit 哈希，只留最新 5 个。接入 git 之前的两个版本 TAG 是 `<日期-时分>-<源码指纹>` |
@@ -181,3 +181,4 @@ rm -f .env.seed && docker compose up -d --wait web worker
 | 2026-12-24 | 出稿与重复内容建议 | [`206646d` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/51517349066)，13:39（北京时间）起为新版，无数据库迁移。平台机器人回复不再挡住买家先发的图片，问答优先于资料，别的型号的资料不当依据，时间按店铺站点当地时间，回复夹别种文字时重写或转人工；重复内容建议改为先思考再答。上线后 web 与 worker 无 error 日志，还没有新版产出的真实回复可看。回滚只换镜像 |
 | 2026-12-24 | 官网首页改版，发布连接加保活 | 第一次 [`e2899e4`](https://github.com/Bearisbug/shopilot/actions/runs/51610593491) 停在「切换新版本」，30 分钟后超时取消，线上仍是 `206646d`，访问正常；设计师测试站从 23:08（北京时间）停到第二次发布结束。现象与 12-22 的 `71df418` 相同：服务器构建和备份没有输出时连接断开，两头都不知道；这次没有登录服务器确认。补上保活后 [`d181cbd` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/51618784581)，切换用时 8 分 56 秒，切换前备份 `20261225-0004`，无数据库迁移。210 次外部健康探测中 1 次 502（12-25 00:07:08），00:07:13 起为新版。上线后按 `TC-SITE-007` 走了一遍，中英两页、注册和登录表单正常，控制台 0 报错，未提交表单；测试站已恢复。回滚只换镜像 |
 | 2026-12-31 | 减少不必要的转人工 | [`ccad1db` 发布成功](https://github.com/Bearisbug/shopilot/actions/runs/52985043793)，23:05（北京时间）核对为新版，无数据库迁移。出稿规则改动见 DESIGN v2.19；`draft.generate` 时限 60 秒改 90 秒，已在生产队列上核对生效。上线后 web 与 worker 无 error 日志，还没有新版产出的真实回复可看。构建期间可用内存最低 3258 MB、swap 最高约 1.8 GB（共 2 GB，构建头 2 分钟没有数据），切换后 swap 回落到 728 MB。商户自己存的阶段提示词不随发布更新。回滚只换镜像 |
+| 2026-12-31 | 换机型 m7g.large → t4g.large | 停机前手动备份 `20261231-2350`。正常 stop 后改机型再启动，对外不可用 46 秒（23:54:02–23:54:48，北京时间），固定 IP 与磁盘不变，版本仍是 `ccad1db`。启动后核对：7 个容器都在跑，worker ready，swap 2 GB 已启用，数据库正常关闭、无恢复过程，内核日志无 OOM；停机前后没有失败或中断的任务，也没有发送中或失败的消息。逐店比对平台 22:55 以后的消息：两个平台都没有买家消息，库里没有漏收；没入库的 9 条是平台机器人或系统消息，所在会话买家没说过话，按设计忽略。内存仍是 8 GB，构建期间 swap 接近用满的情况不变；CPU 长时间超过基线会按 unlimited 模式另计费 |
