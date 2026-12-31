@@ -75,11 +75,11 @@ function useModalMotion(open: boolean, bare: boolean | undefined, panel: React.R
 /** 窗口只用这几种宽高比，从扁到高 */
 export const MODAL_RATIOS = ["3:2", "4:3", "1:1", "3:4", "2:3"] as const;
 export type ModalRatio = (typeof MODAL_RATIOS)[number];
-/** 按内容分几栏定宽度：一栏 700，两栏 1280。屏幕矮时窗口按比例一起缩，缩到比 min 还窄的比例不用，字会挤 */
-const MODAL_WIDTH = { 1: { width: 700, min: 480 }, 2: { width: 1280, min: 970 } };
+/** 宽度按内容的疏密挑一档，宁小勿空：s 560 放一栏的列表、表单，m 880 放一条数据的详情，l 1280 只给图表多、横着三栏的。屏幕矮时窗口按比例一起缩，缩到比 min 还窄的比例不用，字会挤 */
+const MODAL_WIDTH = { s: { width: 560, min: 480 }, m: { width: 880, min: 800 }, l: { width: 1280, min: 970 } };
 
 /** 从扁到高试，用第一个不用滚就放得下的；都放不下用最高的，在里面滚。打开时定一次，屏幕大小变了再定，开着时内容增减不变形 */
-function useRatio(panel: React.RefObject<HTMLDivElement | null>, columns: keyof typeof MODAL_WIDTH, fixed?: ModalRatio, bare?: boolean) {
+function useRatio(panel: React.RefObject<HTMLDivElement | null>, size: keyof typeof MODAL_WIDTH, fixed?: ModalRatio, bare?: boolean) {
   useLayoutEffect(() => {
     const box = panel.current?.parentElement;
     if (!box || bare) return;
@@ -89,7 +89,7 @@ function useRatio(panel: React.RefObject<HTMLDivElement | null>, columns: keyof 
     };
     const pick = () => {
       if (fixed) return shape(fixed);
-      const min = Math.min(MODAL_WIDTH[columns].min, window.innerWidth - 32);
+      const min = Math.min(MODAL_WIDTH[size].min, window.innerWidth - 32);
       let last: ModalRatio = MODAL_RATIOS[0];
       for (const r of MODAL_RATIOS) {
         shape(r);
@@ -102,35 +102,35 @@ function useRatio(panel: React.RefObject<HTMLDivElement | null>, columns: keyof 
     pick();
     window.addEventListener("resize", pick);
     return () => window.removeEventListener("resize", pick);
-  }, [panel, columns, fixed, bare]);
+  }, [panel, size, fixed, bare]);
 }
 
 /**
  * 模态窗口：白底，圆角 32，面板外面套两圈 1px 边线（里 --ui-modal-line，外 --ui-modal-edge；外圈用 outline，半透明时两圈才不会叠色），居中。
- * 外形只用 MODAL_RATIOS 里的比例，按内容多少自动挑，见 useRatio；columns 说内容分几栏，ratio 指定死一种。尽量占满屏幕：最高 960，上下各留 24；窗口宽到会碰到右上角的关闭按钮时，上下改留 64。手机上不按比例，占满宽。
+ * 外形只用 MODAL_RATIOS 里的比例，按内容多少自动挑，见 useRatio；size 是宽度的三档，见 MODAL_WIDTH；ratio 指定死一种。尽量占满屏幕：最高 960，上下各留 24；窗口宽到会碰到右上角的关闭按钮时，上下改留 64。手机上不按比例，占满宽。
  * 背后整页模糊并盖一层浅色，靠底部渐变到页面底色，黑色底栏不会透上来。关闭按钮在窗口外、屏幕右上角；点窗口外、按 Esc 也能关。
  * bare 是没有面板的铺满整屏，内容直接放在模糊背景上（看图用），这时点空白处要由内容自己关。
  * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader 或 ModalLabel（读屏靠它报标题）
  */
-export function ModalContent({ module, bare, columns = 1, ratio, className, onEscapeKeyDown, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & React.ComponentProps<typeof DialogPrimitive.Content>) {
+export function ModalContent({ module, bare, size = "s", ratio, className, onEscapeKeyDown, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & React.ComponentProps<typeof DialogPrimitive.Content>) {
   const overlay = useOverlayContent({ onEscapeKeyDown });
   if (!overlay.mounted) return null;
   return (
     <DialogPortal key={overlay.round} forceMount>
-      <ModalPanel module={module} bare={bare} columns={columns} ratio={ratio} className={className} overlay={overlay} {...props}>
+      <ModalPanel module={module} bare={bare} size={size} ratio={ratio} className={className} overlay={overlay} {...props}>
         {children}
       </ModalPanel>
     </DialogPortal>
   );
 }
 
-type Shape = { /** 内容分几栏 */ columns?: keyof typeof MODAL_WIDTH; /** 不写就按内容挑 */ ratio?: ModalRatio };
+type Shape = { /** 宽度档，默认 s */ size?: keyof typeof MODAL_WIDTH; /** 不写就按内容挑 */ ratio?: ModalRatio };
 
 /** 随每次打开挂载 */
-function ModalPanel({ module, bare, columns = 1, ratio, className, style, overlay, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & { overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+function ModalPanel({ module, bare, size = "s", ratio, className, style, overlay, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & { overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
   const panel = useRef<HTMLDivElement>(null);
   // 先定外形再播动画，动画要量窗口的大小
-  useRatio(panel, columns, ratio, bare);
+  useRatio(panel, size, ratio, bare);
   const { overlay: overlayRef, tint, body, close } = useModalMotion(overlay.open, bare, panel, overlay.exited);
   return (
     <>
@@ -146,7 +146,7 @@ function ModalPanel({ module, bare, columns = 1, ratio, className, style, overla
           (e.currentTarget as HTMLElement).focus();
         }}
         className={cn("ds-layer fixed top-1/2 left-1/2 z-50 -translate-1/2 text-sm text-foreground outline-hidden", bare ? "h-dvh w-screen" : "max-sm:h-[calc(100dvh-8rem)] max-sm:w-[calc(100vw-2rem)] sm:aspect-(--modal-ratio) sm:w-[min(var(--modal-width),60rem*var(--modal-ratio),max(min(100vw-2rem,(100dvh-8rem)*var(--modal-ratio)),min(100vw-8rem,(100dvh-3rem)*var(--modal-ratio))))]", className)}
-        style={{ "--modal-width": `${MODAL_WIDTH[columns].width / 16}rem`, ...style } as React.CSSProperties}
+        style={{ "--modal-width": `${MODAL_WIDTH[size].width / 16}rem`, ...style } as React.CSSProperties}
         {...props}
         {...overlay.props}
       >

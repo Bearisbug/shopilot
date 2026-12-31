@@ -282,6 +282,10 @@ html:has(.ds),
 :is(.ds, .ds-layer) .scroll-y {
   overscroll-behavior-y: none;
 }
+/* 模态窗口里没有吸顶的东西，滚到头用系统自带的橡皮筋；contain 不让它带着后面的页面滚 */
+.ds-layer[data-slot="dialog-content"] .scroll-y {
+  overscroll-behavior-y: contain;
+}
 
 /* 滑动确认的字：图标滑到哪，后面的字就擦到哪；变主色底时一道光从左扫到右 */
 .ds-slide { --x: 0px; }
