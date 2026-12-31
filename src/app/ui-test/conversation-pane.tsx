@@ -213,7 +213,7 @@ type PaneProps = { languages: { value: string; label: string }[]; uploads: strin
 export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; scene: Scene } & PaneProps) {
   const view = sceneView(conv || scene !== "normal" ? scene : "empty", { icon: "call_to_action", empty: "没有打开的会话", text: "从左边选一个会话开始回复。", loading: LOADING });
   if (view || !conv) return <section aria-label="会话" className="min-h-0 min-w-0 border-r">{view}</section>;
-  return <Conversation conv={conv} {...rest} />;
+  return <Conversation key={conv.id} conv={conv} {...rest} />;
 }
 
 /** 列表顶边离会话栏顶边多远。不能拿窗口当参照：页面入场时整栏在上浮 */
@@ -265,7 +265,10 @@ function useFollow(id: string, count: number) {
     el.addEventListener("wheel", yieldTo, { passive: true });
     el.addEventListener("touchmove", yieldTo, { passive: true });
     // 字体载入、窗口变高矮时位置也会变，这时不会重新渲染
-    const resized = new ResizeObserver(measure);
+    const resized = new ResizeObserver(() => {
+      if (last.current.end && !shift.get()) el.scrollTop = el.scrollHeight;
+      measure();
+    });
     resized.observe(el);
     resized.observe(list);
     return () => {
@@ -304,20 +307,20 @@ function useFollow(id: string, count: number) {
   return scroller;
 }
 
-/** 买家等了多久。展开、收起时高度跟着变，下面的消息区不会突然让位 */
+/** 提示条加上下留白的高度 */
+const PIN = 40;
+/** 买家等了多久。浮在消息上面，四周没有底，消息从它后面滚过去；滚动照样落到消息区 */
 function WaitNotice({ waited }: { waited: number | null }) {
   const still = useReducedMotion();
   return (
     <LazyMotion features={domAnimation} strict>
       <AnimatePresence initial={false}>
         {waited !== null && (
-          <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={still ? { duration: 0 } : MOTION.move} className="shrink-0 overflow-hidden">
-            <div className="px-4 py-2">
-              <Notice role="status">
-                <span>买家已等 {waitText(waited)}</span>
-                <span>接待时限 {LIMIT} 分钟（商户设置）</span>
-              </Notice>
-            </div>
+          <m.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={still ? { duration: 0 } : MOTION.move} className="pointer-events-none absolute inset-x-4 top-2 z-20">
+            <Notice role="status" className="*:truncate">
+              <span>买家已等 {waitText(waited)}</span>
+              <span>接待时限 {LIMIT} 分钟（商户设置）</span>
+            </Notice>
           </m.div>
         )}
       </AnimatePresence>
@@ -389,33 +392,34 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
         </ButtonGroup>
       </header>
 
-      <WaitNotice key={conv.id} waited={conv.waited} />
-
-      {/* 商品卡从右边飞进来时会伸出右缘，不能出横向滚动条 */}
-      <div ref={scroller} className="scroll-y min-h-0 flex-1 overflow-x-hidden">
-        <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-2 pb-6">
-          {sectionsOf(conv.messages).map((s) => (
-            <section key={s.id} aria-label={s.day} className="flex flex-col gap-4">
-              {s.day && <DayLabel>{s.day}</DayLabel>}
-              {s.blocks.map((b) =>
-                "items" in b ? (
-                  <MessageGroup key={b.id} from={b.from} avatar={<SenderAvatar group={b} conv={conv} />}>
-                    {runsOf(b.items).map((run, i, runs) => {
-                      const m = Array.isArray(run) ? statusOf(run) : run;
-                      return (
-                        <Fragment key={Array.isArray(run) ? run[0].id : run.id}>
-                          {Array.isArray(run) ? <Shots shots={run} onOpen={openPhoto} /> : <MessageBody m={run} />}
-                          <Meta conv={conv.id} m={m} last={i === runs.length - 1} />
-                        </Fragment>
-                      );
-                    })}
-                  </MessageGroup>
-                ) : (
-                  <SystemNote key={b.id} m={b} />
-                ),
-              )}
-            </section>
-          ))}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <WaitNotice waited={conv.waited} />
+        {/* 商品卡从右边飞进来时会伸出右缘，不能出横向滚动条 */}
+        <div ref={scroller} style={{ "--pin": `${conv.waited === null ? 0 : PIN}px` } as React.CSSProperties} className="scroll-y min-h-0 flex-1 overflow-x-hidden">
+          <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-[calc(0.5rem+var(--pin))] pb-6 transition-[padding] duration-(--motion-duration-move) ease-(--motion-ease-move) motion-reduce:transition-none">
+            {sectionsOf(conv.messages).map((s) => (
+              <section key={s.id} aria-label={s.day} className="flex flex-col gap-4">
+                {s.day && <DayLabel>{s.day}</DayLabel>}
+                {s.blocks.map((b) =>
+                  "items" in b ? (
+                    <MessageGroup key={b.id} from={b.from} avatar={<SenderAvatar group={b} conv={conv} />}>
+                      {runsOf(b.items).map((run, i, runs) => {
+                        const m = Array.isArray(run) ? statusOf(run) : run;
+                        return (
+                          <Fragment key={Array.isArray(run) ? run[0].id : run.id}>
+                            {Array.isArray(run) ? <Shots shots={run} onOpen={openPhoto} /> : <MessageBody m={run} />}
+                            <Meta conv={conv.id} m={m} last={i === runs.length - 1} />
+                          </Fragment>
+                        );
+                      })}
+                    </MessageGroup>
+                  ) : (
+                    <SystemNote key={b.id} m={b} />
+                  ),
+                )}
+              </section>
+            ))}
+          </div>
         </div>
       </div>
 
