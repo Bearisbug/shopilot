@@ -277,6 +277,12 @@
 /* 加载页还盖着时先不播，揭开那一刻从头开始 */
 .ds[data-boot] [data-enter] > * { animation-play-state: paused; }
 
+/* 滚到头就停，不要橡皮筋回弹：一弹，吸顶的筛选栏、整页内容都会被拉开，露出一截空白 */
+html:has(.ds),
+:is(.ds, .ds-layer) .scroll-y {
+  overscroll-behavior-y: none;
+}
+
 /* 滑动确认的字：图标滑到哪，后面的字就擦到哪；变主色底时一道光从左扫到右 */
 .ds-slide { --x: 0px; }
 .ds-slide-text { mask-image: linear-gradient(to right, transparent var(--x), #000 calc(var(--x) + min(var(--x), 24px))); }
