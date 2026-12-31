@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, useMotionValue } from "motion/react";
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
 import { Bubble, DayLabel, Duration, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
@@ -76,7 +76,7 @@ function runsOf(items: Sided[]) {
 /** 一段图片、视频只出一行状态：有失败的先说失败，再是发送中 */
 const statusOf = (shots: Shot[]) => shots.find((m) => m.send === "failed") ?? shots.find((m) => m.send === "sending") ?? shots[shots.length - 1];
 
-/** 消息下面一行：谁发的、时间；没发出去的可以重试。组里不是最后一条的，只在发送中、发送失败时出现 */
+/** 消息下面一行：谁发的、时间；没发出去的可以重试。状态写在时间左边：这一行靠右，写在右边的话状态一消失时间就会往右蹦。组里不是最后一条的，只在发送中、发送失败时出现 */
 function Meta({ conv, m, last }: { conv: string; m: Sided; last: boolean }) {
   const status = "send" in m ? m.send : undefined;
   const by = byOf(m);
@@ -84,18 +84,19 @@ function Meta({ conv, m, last }: { conv: string; m: Sided; last: boolean }) {
   return (
     <p className="t-micro flex items-center gap-1 text-muted-foreground tabular-nums">
       {by && by !== ACCOUNT.name && <span>{by} ·</span>}
-      <time>{m.time}</time>
-      {status === "sending" && <span role="status">· 发送中</span>}
+      {status === "sending" && <span role="status">发送中 ·</span>}
       {status === "failed" && (
         <>
           <span role="alert" className="font-medium text-(--ui-danger-text)">
-            · 发送失败
+            发送失败
           </span>
-          <TextLink size="s" className="-my-1 ml-1 text-xs" onClick={() => retry(conv, m.id)}>
+          <TextLink size="s" className="-my-1 mx-1 text-xs" onClick={() => retry(conv, m.id)}>
             重试
           </TextLink>
+          <span aria-hidden="true">·</span>
         </>
       )}
+      <time>{m.time}</time>
     </p>
   );
 }
@@ -216,20 +217,39 @@ export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; 
 /** 列表顶边离会话栏顶边多远。不能拿窗口当参照：页面入场时整栏在上浮 */
 const topOf = (list: Element) => list.getBoundingClientRect().top - list.closest("section")!.getBoundingClientRect().top;
 
-/** 和聊天软件一样，打开时和来了新消息都停在最新一条。已有的消息从眼前的位置滑到新位置：不管是来了新消息，还是上面的提示条出现、消失，都不突跳 */
+/** 和聊天软件一样，打开时和来了新消息都停在最新一条。已有的消息从眼前的位置滑到新位置：不管是来了新消息，还是上面的提示条出现、消失，都不突跳。
+ *  滑动靠滚，滚不了的那一点才用位移：用位移滑，吸顶的日期和头像会先跳开再滑回来 */
 function useFollow(id: string, count: number) {
   const scroller = useRef<HTMLDivElement>(null);
+  /** 离该停的位置还有多远 */
   const shift = useMotionValue(0);
-  /** 上一次画完时消息列表顶边的位置，不含正在滑的那一段 */
-  const last = useRef({ id: "", count: 0, top: 0 });
+  /** 上一次停稳时：消息列表顶边的位置、滚到哪 */
+  const last = useRef({ id: "", count: 0, top: 0, scroll: 0 });
+
+  const paint = useCallback((y: number) => {
+    const el = scroller.current!;
+    const rolled = Math.min(Math.max(y, 0), last.current.scroll);
+    el.scrollTop = last.current.scroll - rolled;
+    (el.firstElementChild as HTMLElement).style.transform = y === rolled ? "" : `translateY(${y - rolled}px)`;
+  }, []);
 
   useLayoutEffect(() => {
     const el = scroller.current!;
-    const list = el.firstElementChild as HTMLElement;
-    const paint = (y: number) => void (list.style.transform = y ? `translateY(${y}px)` : "");
-    const measure = () => void (last.current.top = topOf(list) - shift.get());
+    const list = el.firstElementChild!;
+    const measure = () => {
+      if (!shift.get()) Object.assign(last.current, { top: topOf(list), scroll: el.scrollTop });
+    };
+    // 正在滑的时候人自己滚了，就停在眼前，不跟人抢
+    const yieldTo = () => {
+      if (!shift.get()) return;
+      last.current.scroll = el.scrollTop;
+      shift.jump(0);
+      measure();
+    };
     const off = shift.on("change", paint);
     el.addEventListener("scroll", measure, { passive: true });
+    el.addEventListener("wheel", yieldTo, { passive: true });
+    el.addEventListener("touchmove", yieldTo, { passive: true });
     // 字体载入、窗口变高矮时位置也会变，这时不会重新渲染
     const resized = new ResizeObserver(measure);
     resized.observe(el);
@@ -239,8 +259,10 @@ function useFollow(id: string, count: number) {
       shift.stop();
       resized.disconnect();
       el.removeEventListener("scroll", measure);
+      el.removeEventListener("wheel", yieldTo);
+      el.removeEventListener("touchmove", yieldTo);
     };
-  }, [shift]);
+  }, [shift, paint]);
 
   // 每次渲染后都量：提示条出现、消失时消息条数不一定变
   useLayoutEffect(() => {
@@ -248,18 +270,19 @@ function useFollow(id: string, count: number) {
     const list = el.firstElementChild as HTMLElement;
     const was = last.current;
     const opened = was.id !== id;
+    const y = shift.get();
     list.style.transform = "";
     if (opened || count > was.count) el.scrollTop = el.scrollHeight;
+    else if (y) el.scrollTop = was.scroll;
     const top = topOf(list);
-    last.current = { id, count, top };
-    const from = Math.min(shift.get() + was.top - top, el.clientHeight);
+    last.current = { id, count, top, scroll: el.scrollTop };
     if (opened || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return shift.jump(0);
-    if (Math.abs(was.top - top) < 0.5) return void (list.style.transform = shift.get() ? `translateY(${shift.get()}px)` : "");
+    if (Math.abs(was.top - top) < 1) return paint(y);
     const velocity = shift.getVelocity();
     const { omega } = getSpring();
-    shift.jump(from);
+    shift.jump(Math.min(y + was.top - top, el.clientHeight));
     // 临界阻尼：滑到位就停，不冲过头
-    animate(shift, 0, { type: "spring", stiffness: omega ** 2, damping: 2 * omega, velocity, restDelta: 0.1, restSpeed: 1 });
+    animate(shift, 0, { type: "spring", stiffness: omega ** 2, damping: 2 * omega, velocity, restDelta: 0.4, restSpeed: 5 });
   });
   return scroller;
 }

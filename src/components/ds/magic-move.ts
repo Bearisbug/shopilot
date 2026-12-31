@@ -28,6 +28,8 @@ export function useLanding<T extends HTMLElement>(key: string) {
   return card;
 }
 
+/** 对齐到屏幕像素：真卡片画出来就是对齐的，副本不对齐，换的那一下会错开半个像素 */
+const snap = (v: number) => Math.round(v * window.devicePixelRatio) / window.devicePixelRatio;
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
 
 function fly(card: HTMLElement, { image, from }: Flight) {
@@ -40,6 +42,7 @@ function fly(card: HTMLElement, { image, from }: Flight) {
   shell.querySelector<HTMLElement>("[data-product-image]")!.style.visibility = "hidden";
   Object.assign(shell.style, { position: "absolute", left: "0", top: "0", margin: "0", maxWidth: "none", width: `${card.offsetWidth}px`, height: `${card.offsetHeight}px`, opacity: "0" });
   Object.assign(image.style, { position: "absolute", left: "0", top: "0", margin: "0", width: `${from.width}px`, height: `${from.height}px`, transformOrigin: "0 0" });
+  shell.style.willChange = image.style.willChange = "transform";
   layer.append(shell, image);
   document.body.append(layer);
   card.style.opacity = "0";
@@ -50,8 +53,8 @@ function fly(card: HTMLElement, { image, from }: Flight) {
     // 每帧重新量：飞的时候消息区可能在滚
     const to = spot.getBoundingClientRect();
     const box = card.getBoundingClientRect();
-    const x = mix(from.x, to.x, at.x);
-    const y = mix(from.y, to.y, at.y);
+    const x = mix(from.x, snap(to.x), at.x);
+    const y = mix(from.y, snap(to.y), at.y);
     image.style.transform = `translate(${x}px, ${y}px) scale(${mix(1, to.width / from.width, at.y)})`;
     shell.style.transform = `translate(${x - to.x + box.x}px, ${y - to.y + box.y}px)`;
     // 快到位了卡片才长出来，早了会半透明地压在别的字上
@@ -62,7 +65,7 @@ function fly(card: HTMLElement, { image, from }: Flight) {
   frame.postRender(draw, true);
   const { omega } = getSpring();
   // 临界阻尼：落到位就停，不冲过头再退回来
-  const run = (axis: "x" | "y", w: number) => animate(0, 1, { type: "spring", stiffness: w ** 2, damping: 2 * w, restDelta: 0.001, restSpeed: 0.01, onUpdate: (v) => void (at[axis] = v) });
+  const run = (axis: "x" | "y", w: number) => animate(0, 1, { type: "spring", stiffness: w ** 2, damping: 2 * w, restDelta: 0.0005, restSpeed: 0.01, onUpdate: (v) => void (at[axis] = v) });
   const runs = [run("x", omega), run("y", omega * 0.7)];
   const land = () => {
     cancelFrame(draw);
