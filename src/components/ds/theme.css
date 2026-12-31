@@ -277,11 +277,6 @@
 /* 加载页还盖着时先不播，揭开那一刻从头开始 */
 .ds[data-boot] [data-enter] > * { animation-play-state: paused; }
 
-/* 整页固定不动，页头和底栏不能被拉开；各滚动区自己滚到头有系统的橡皮筋（globals.css 的 scroll-y），所以要固定的东西一律放在滚动区外面 */
-html:has(.ds) {
-  overscroll-behavior-y: none;
-}
-
 /* 滑动确认的字：图标滑到哪，后面的字就擦到哪；变主色底时一道光从左扫到右 */
 .ds-slide { --x: 0px; }
 .ds-slide-text { mask-image: linear-gradient(to right, transparent var(--x), #000 calc(var(--x) + min(var(--x), 24px))); }
