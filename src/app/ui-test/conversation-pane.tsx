@@ -225,10 +225,20 @@ const atEnd = (el: Element) => el.scrollHeight - el.clientHeight - el.scrollTop 
  *  滑动靠滚，滚不了的那一点才用位移：用位移滑，吸顶的日期和头像会先跳开再滑回来 */
 function useFollow(id: string, count: number) {
   const scroller = useRef<HTMLDivElement>(null);
+  /** 浮在消息下端的输入区：不能放进滚动区，触控板拉到底时会跟着一起弹 */
+  const dock = useRef<HTMLDivElement>(null);
   /** 离该停的位置还有多远 */
   const shift = useMotionValue(0);
   /** 上一次停稳时：消息列表顶边的位置、滚到哪、是不是在最底下 */
   const last = useRef({ id: "", count: 0, top: 0, scroll: 0, end: true });
+
+  /** 输入区多高，消息下面就垫多高；一直占位的滚动条不被它盖住 */
+  const fit = useCallback(() => {
+    const el = scroller.current!;
+    const box = dock.current!;
+    el.style.setProperty("--dock", `${box.offsetHeight}px`);
+    box.style.right = `${el.offsetWidth - el.clientWidth}px`;
+  }, []);
 
   const paint = useCallback((y: number) => {
     const el = scroller.current!;
@@ -266,11 +276,12 @@ function useFollow(id: string, count: number) {
     el.addEventListener("touchmove", yieldTo, { passive: true });
     // 字体载入、窗口变高矮时位置也会变，这时不会重新渲染
     const resized = new ResizeObserver(() => {
+      fit();
       if (last.current.end && !shift.get()) el.scrollTop = el.scrollHeight;
       measure();
     });
-    // 输入区也在里面，打字变高时一样要停在最底下
-    [el, ...el.children].forEach((e) => resized.observe(e));
+    // 输入区打字会变高，一样要停在最底下
+    [el, list, dock.current!].forEach((e) => resized.observe(e));
     return () => {
       off();
       cancelFrame(draw);
@@ -280,7 +291,7 @@ function useFollow(id: string, count: number) {
       el.removeEventListener("wheel", yieldTo);
       el.removeEventListener("touchmove", yieldTo);
     };
-  }, [shift, paint]);
+  }, [shift, paint, fit]);
 
   // 每次渲染后都量：提示条出现、消失时消息条数不一定变
   useLayoutEffect(() => {
@@ -289,6 +300,7 @@ function useFollow(id: string, count: number) {
     const was = last.current;
     const opened = was.id !== id;
     const y = shift.get();
+    fit();
     list.style.transform = "";
     const toEnd = opened || count > was.count || was.end;
     if (toEnd) el.scrollTop = el.scrollHeight;
@@ -304,7 +316,7 @@ function useFollow(id: string, count: number) {
     // 临界阻尼：滑到位就停，不冲过头
     animate(shift, 0, { type: "spring", stiffness: omega ** 2, damping: 2 * omega, velocity, restDelta: 0.4, restSpeed: 5 });
   });
-  return scroller;
+  return { scroller, dock };
 }
 
 /** 提示条加上下留白的高度 */
@@ -333,7 +345,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
   const { text: draft, images } = draftOf(demo, conv.id);
   const [lang, setLang] = useState(languages.some((l) => l.value === conv.lang) ? conv.lang : languages[0].value);
   const langLabel = languages.find((l) => l.value === lang)?.label;
-  const scroller = useFollow(conv.id, conv.messages.length);
+  const { scroller, dock } = useFollow(conv.id, conv.messages.length);
   const blocked = blockedReason(conv);
   const order = conv.profile.order;
   const shots = conv.messages.filter((m) => m.kind === "image" || m.kind === "video");
@@ -395,8 +407,8 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <WaitNotice waited={conv.waited} />
         {/* 商品卡从右边飞进来时会伸出右缘，不能出横向滚动条。上留白按整像素变：滚动高度只取整数，小数会让消息来回晃 1px */}
-        <div ref={scroller} style={{ "--pin": `${conv.waited === null ? 0 : PIN}px` } as React.CSSProperties} className="scroll-y flex min-h-0 flex-1 flex-col overflow-x-hidden">
-          <div role="log" aria-label="消息" className="flex shrink-0 grow flex-col gap-4 px-4 pt-[calc(0.5rem+var(--pin))] pb-6 transition-[padding] duration-(--motion-duration-move) ease-[steps(40)] motion-reduce:transition-none">
+        <div ref={scroller} style={{ "--pin": `${conv.waited === null ? 0 : PIN}px` } as React.CSSProperties} className="scroll-y min-h-0 flex-1 overflow-x-hidden">
+          <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-[calc(0.5rem+var(--pin))] pb-[calc(1.5rem+var(--dock,0px))] transition-[padding] duration-(--motion-duration-move) ease-[steps(40)] motion-reduce:transition-none">
             {sectionsOf(conv.messages).map((s) => (
               <section key={s.id} aria-label={s.day} className="flex flex-col gap-4">
                 {s.day && <DayLabel>{s.day}</DayLabel>}
@@ -420,14 +432,16 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
               </section>
             ))}
           </div>
+        </div>
 
-          {/* 浮在消息上面，消息从它后面滚过去 */}
+        {/* 浮在消息上面，消息从它后面滚过去 */}
+        <div ref={dock} className={cn(FROST, "absolute inset-x-0 bottom-0 z-20 border-t")}>
           {blocked ? (
-            <div className={cn(FROST, "sticky bottom-0 z-20 shrink-0 border-t p-4")}>
+            <div className="p-4">
               <Notice>{blocked}</Notice>
             </div>
           ) : (
-            <div className={cn(FROST, "sticky bottom-0 z-20 shrink-0 border-t")}>
+            <>
               <ButtonGroup size="m" tight role="toolbar" aria-label="回复工具" className="h-11 px-2">
                 <div className="flex shrink-0 items-center gap-1">
                   <Select value={lang} onValueChange={setLang}>
@@ -516,7 +530,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                   className="max-h-60 min-h-33 bg-muted/70"
                 />
               </div>
-            </div>
+            </>
           )}
         </div>
       </div>
