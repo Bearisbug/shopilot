@@ -290,7 +290,7 @@ function useFollow(id: string, count: number) {
     const opened = was.id !== id;
     const y = shift.get();
     list.style.transform = "";
-    const toEnd = opened || count > was.count || (!!y && was.end);
+    const toEnd = opened || count > was.count || was.end;
     if (toEnd) el.scrollTop = el.scrollHeight;
     else if (y) el.scrollTop = was.scroll;
     const top = topOf(list);
