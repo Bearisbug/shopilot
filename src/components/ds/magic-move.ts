@@ -1,6 +1,6 @@
 "use client";
 
-import { animate } from "motion/react";
+import { animate, cancelFrame, frame } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
 import { getSpring } from "@/lib/ds-config";
 
@@ -58,11 +58,14 @@ function fly(card: HTMLElement, { image, from }: Flight) {
     shell.style.opacity = `${Math.min(Math.max((at.y - 0.65) / 0.3, 0), 1)}`;
   };
   draw();
-  const { omega, zeta } = getSpring();
-  const run = (axis: "x" | "y", w: number, z: number) =>
-    animate(0, 1, { type: "spring", stiffness: w ** 2, damping: 2 * z * w, restDelta: 0.001, restSpeed: 0.01, onUpdate: (v) => { at[axis] = v; draw(); } });
-  const runs = [run("x", omega, 1), run("y", omega * 0.6, Math.max(zeta, 0.8))];
+  // 等这一帧别的动画都写完再量，不然会比消息区慢一帧
+  frame.postRender(draw, true);
+  const { omega } = getSpring();
+  // 临界阻尼：落到位就停，不冲过头再退回来
+  const run = (axis: "x" | "y", w: number) => animate(0, 1, { type: "spring", stiffness: w ** 2, damping: 2 * w, restDelta: 0.001, restSpeed: 0.01, onUpdate: (v) => void (at[axis] = v) });
+  const runs = [run("x", omega), run("y", omega * 0.7)];
   const land = () => {
+    cancelFrame(draw);
     layer.remove();
     card.style.removeProperty("opacity");
   };

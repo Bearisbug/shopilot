@@ -616,7 +616,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Tabs>
           </Sample>
         </Row>
-        <Row title="滑动确认" use="发出去就收不回的操作，把左边的图标滑到右头才执行，防止误点。平时描边；指到、按住变主色底，字上有一道光从左扫到右，图标滑到哪字擦到哪。没到九成松手就弹回来，只点不滑会往前跳一小下。键盘按回车直接执行" spec={["height", "radius", "padX", "font", "icon"]}>
+        <Row title="滑动确认" use="发出去就收不回的操作，把左边的图标滑到右头才执行，防止误点。平时描边；指到、按住变主色底，字上有一道光从左扫到右，图标滑到哪字擦到哪。没到九成松手就弹回来，只点不滑会往前跳一小下。按住不动约 1 秒，图标自己滑到头，也会执行；中途松手弹回来。键盘按回车直接执行" spec={["height", "radius", "padX", "font", "icon"]}>
           <Sample label="默认" className="w-full max-w-sm">
             <SlideButton done="已发送" onComplete={() => {}}>滑动以发送商品卡给 JACKCRING</SlideButton>
           </Sample>
@@ -1184,7 +1184,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <Row title="滑动" use="选中标记、底部导航、液态玻璃，来回都走弹簧" spec={[]}>
           <MotionDemo kind="move" labels={["滑回", "滑动"]} />
         </Row>
-        <Row title="Magic move" use="把眼前的东西发出去、放进别处：图从原位飞到新位置，走弧线，快到位时长出卡片。横向走全局弹簧的速度，纵向是它的 0.6 倍。原位的图留着；开了「减少动态效果」时卡片直接出现" spec={[]}>
+        <Row title="Magic move" use="把眼前的东西发出去、放进别处：图从原位飞到新位置，走弧线，快到位时长出卡片。横向走全局弹簧的速度，纵向是它的 0.7 倍，到位就停，不回弹。原位的图留着；开了「减少动态效果」时卡片直接出现" spec={[]}>
           <MagicDemo />
         </Row>
       </Section>

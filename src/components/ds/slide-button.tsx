@@ -12,10 +12,15 @@ const RESERVED = 60;
 const ENOUGH = 0.9;
 /** 只点不滑时图标往前跳一小下，提示要滑 */
 const HOP = 320;
+/** 按住不动这么久后图标自己往右滑，再过 HOLD_MS 滑到头发出 */
+const HOLD_DELAY = 180;
+const HOLD_MS = 820;
+/** 手指按着难免抖，挪过这么多才算在拖 */
+const SLOP = 4;
 const DONE_MS = 1400;
 
 /** 滑动确认：高 44 的全圆角胶囊，把左边的图标滑到右头才执行，防止误点。平时描边，指到、按住时变主色底，字上有一道光从左扫到右；
- *  没滑到头松手就弹回来。键盘和读屏按回车直接执行。做完显示 done 一会儿再复原 */
+ *  没滑到头松手就弹回来。按住不动约 1 秒，图标自己滑到头，也会执行。键盘和读屏按回车直接执行。做完显示 done 一会儿再复原 */
 export function SlideButton({ icon = "send", done, disabled, onComplete, className, children }: { icon?: MsName; done: string; disabled?: boolean; onComplete: () => void; className?: string; children: React.ReactNode }) {
   const host = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<"idle" | "held" | "done">("idle");
@@ -23,6 +28,8 @@ export function SlideButton({ icon = "send", done, disabled, onComplete, classNa
   const frame = useRef(0);
   /** 按下时指针减图标的位置；没按着是 null */
   const grab = useRef<number>(null);
+  /** 按下的位置；开始拖了就是 null */
+  const still = useRef<number>(null);
 
   const place = (x: number) => {
     at.current.x = x;
@@ -63,14 +70,38 @@ export function SlideButton({ icon = "send", done, disabled, onComplete, classNa
     cancelAnimationFrame(frame.current);
     e.currentTarget.setPointerCapture(e.pointerId);
     grab.current = e.clientX - at.current.x;
+    still.current = e.clientX;
     setPhase("held");
+    hold();
+  };
+  const hold = () => {
+    const from = at.current.x;
+    const start = performance.now() + HOLD_DELAY;
+    const tick = (now: number) => {
+      const p = Math.min(Math.max((now - start) / HOLD_MS, 0), 1);
+      // 慢起慢停，像手在滑
+      place(from + (travel() - from) * p * p * (3 - 2 * p));
+      if (p < 1) return void (frame.current = requestAnimationFrame(tick));
+      grab.current = null;
+      complete();
+    };
+    frame.current = requestAnimationFrame(tick);
   };
   const drag = (e: React.PointerEvent) => {
-    if (grab.current !== null) place(Math.min(Math.max(e.clientX - grab.current, 0), travel()));
+    if (grab.current === null) return;
+    if (still.current !== null) {
+      if (Math.abs(e.clientX - still.current) < SLOP) return;
+      // 改成手拖：从图标现在的位置接着走
+      cancelAnimationFrame(frame.current);
+      still.current = null;
+      grab.current = e.clientX - at.current.x;
+    }
+    place(Math.min(Math.max(e.clientX - grab.current, 0), travel()));
   };
   const release = (cancelled: boolean) => {
     if (grab.current === null) return;
     grab.current = null;
+    cancelAnimationFrame(frame.current);
     if (!cancelled && at.current.x >= travel() * ENOUGH) return complete();
     setPhase("idle");
     back(at.current.x < 2 ? HOP : 0);
@@ -86,6 +117,8 @@ export function SlideButton({ icon = "send", done, disabled, onComplete, classNa
       onPointerMove={drag}
       onPointerUp={() => release(false)}
       onPointerCancel={() => release(true)}
+      // 触屏长按会弹系统菜单，打断按住
+      onContextMenu={(e) => grab.current !== null && e.preventDefault()}
       // 指针点出来的 click 不算，只认键盘和读屏的
       onClick={(e) => e.detail === 0 && phase !== "done" && complete()}
       className={cn(

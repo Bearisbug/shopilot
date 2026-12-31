@@ -1,6 +1,6 @@
 "use client";
 
-import { animate } from "motion/react";
+import { animate, useMotionValue } from "motion/react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
 import { Bubble, DayLabel, Duration, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
@@ -11,8 +11,7 @@ import { useLanding } from "@/components/ds/magic-move";
 import { Media } from "@/components/ds/media";
 import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
-import { dsTiming } from "@/lib/ds-config";
-import { MOTION } from "@/lib/motion";
+import { getSpring } from "@/lib/ds-config";
 import { cn } from "@/lib/utils";
 import { CLIPS } from "./clips";
 import { type Conv, COUPONS, QUICK_REPLIES } from "./demo-data";
@@ -214,37 +213,59 @@ export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; 
   return <Conversation conv={conv} {...rest} />;
 }
 
+/** 和聊天软件一样，打开时和来了新消息都停在最新一条。已有的消息从眼前的位置滑到新位置：不管是来了新消息，还是上面的提示条出现、消失，都不突跳 */
+function useFollow(id: string, count: number) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const shift = useMotionValue(0);
+  /** 上一次画完时消息列表顶边在窗口里的位置，不含正在滑的那一段 */
+  const last = useRef({ id: "", count: 0, top: 0 });
+
+  useLayoutEffect(() => {
+    const el = scroller.current!;
+    const list = el.firstElementChild as HTMLElement;
+    const paint = (y: number) => void (list.style.transform = y ? `translateY(${y}px)` : "");
+    const onScroll = () => void (last.current.top = list.getBoundingClientRect().top - shift.get());
+    const off = shift.on("change", paint);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      off();
+      shift.stop();
+      el.removeEventListener("scroll", onScroll);
+    };
+  }, [shift]);
+
+  // 每次渲染后都量：提示条出现、消失时消息条数不一定变
+  useLayoutEffect(() => {
+    const el = scroller.current!;
+    const list = el.firstElementChild as HTMLElement;
+    const was = last.current;
+    const opened = was.id !== id;
+    list.style.transform = "";
+    if (opened || count > was.count) el.scrollTop = el.scrollHeight;
+    const { top } = list.getBoundingClientRect();
+    last.current = { id, count, top };
+    const from = Math.min(shift.get() + was.top - top, el.clientHeight);
+    if (opened || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return shift.jump(0);
+    if (Math.abs(was.top - top) < 0.5) return void (list.style.transform = shift.get() ? `translateY(${shift.get()}px)` : "");
+    const velocity = shift.getVelocity();
+    const { omega } = getSpring();
+    shift.jump(from);
+    // 临界阻尼：滑到位就停，不冲过头
+    animate(shift, 0, { type: "spring", stiffness: omega ** 2, damping: 2 * omega, velocity, restDelta: 0.1, restSpeed: 1 });
+  });
+  return scroller;
+}
+
 function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) {
   const demo = useDemo();
   const { text: draft, images } = draftOf(demo, conv.id);
   const [lang, setLang] = useState(languages.some((l) => l.value === conv.lang) ? conv.lang : languages[0].value);
   const langLabel = languages.find((l) => l.value === lang)?.label;
-  const scroller = useRef<HTMLDivElement>(null);
+  const scroller = useFollow(conv.id, conv.messages.length);
   const blocked = blockedReason(conv);
   const order = conv.profile.order;
-  const count = conv.messages.length;
   const shots = conv.messages.filter((m) => m.kind === "image" || m.kind === "video");
   const shot = shots.findIndex((m) => m.id === demo.photo);
-  const seen = useRef(conv.id);
-  // 和聊天软件一样，打开时和来了新消息都停在最新一条；来新消息时，上面的跟着滑上去
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const before = el.scrollTop;
-    el.scrollTop = el.scrollHeight;
-    const moved = Math.min(el.scrollTop - before, el.clientHeight);
-    const opened = seen.current !== conv.id || !before;
-    seen.current = conv.id;
-    if (opened || moved <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const list = el.firstElementChild as HTMLElement;
-    const run = animate(list, { transform: [`translateY(${moved}px)`, "translateY(0px)"] }, dsTiming(el, MOTION.move));
-    const rest = () => void list.style.removeProperty("transform");
-    void run.finished.then(rest);
-    return () => {
-      run.stop();
-      rest();
-    };
-  }, [conv.id, count]);
 
   const submit = () => {
     send(conv.id, [...images.map((src) => ({ kind: "image" as const, src })), ...(draft.trim() ? [{ kind: "text" as const, zh: draft.trim(), lang }] : [])]);
