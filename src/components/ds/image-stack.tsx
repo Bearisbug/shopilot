@@ -18,9 +18,8 @@ const LAYERS = [
   { y: 16.5, scale: 0.89 },
   { y: 27, scale: 0.81 },
 ];
-/** 收起时整摞的底边固定在 3 张的位置：不足 3 张时整摞往下落，少的是上面 */
-const bottomOf = ({ y, scale }: (typeof LAYERS)[number]) => y + (SIZE * (1 + scale)) / 2;
-const dropOf = (count: number) => bottomOf(LAYERS[2]) - bottomOf(LAYERS[Math.min(count, 3) - 1]);
+/** 不足 3 张时从上往下少：2 张占下面两层，1 张只占最下面最小的那层 */
+const layerOf = (i: number, count: number) => LAYERS[Math.min(i, 2) + 3 - Math.min(count, 3)];
 
 /** 鼠标停稳才展开，路过不弹；离开后等一小会儿再收，手抖出去马上回来不会闪，毫秒 */
 const OPEN_DELAY = 60;
@@ -52,7 +51,7 @@ export function ImageStack({ images, onRemove, module = "wb", className }: { ima
   };
   if (!images.length) return null;
   const { cols, rows } = gridOf(images.length);
-  const drop = dropOf(images.length);
+  const front = layerOf(0, images.length);
   const area = gridOf(Math.max(held, images.length));
 
   return (
@@ -69,7 +68,7 @@ export function ImageStack({ images, onRemove, module = "wb", className }: { ima
         className={cn("focus-ring pointer-events-none relative z-20 size-14 shrink-0 rounded-lg", className)}
       >
         {/* 热区是固定的两块，不跟着图片的动画走：第一块是收起时的一摞，露在下面的两张也算，展开后仍然有效，鼠标停在哪张上都不会一开一合；第二块展开后才有，盖住整个宫格 */}
-        <div aria-hidden="true" style={{ top: open ? 0 : drop }} className={cn("pointer-events-auto absolute inset-x-0 -bottom-6", open && "-inset-x-2 -bottom-8")} />
+        <div aria-hidden="true" style={{ top: open ? 0 : front.y + (SIZE * (1 - front.scale)) / 2 }} className={cn("pointer-events-auto absolute inset-x-0 -bottom-6", open && "-inset-x-2 -bottom-8")} />
         {open && <div aria-hidden="true" style={{ width: area.cols * STEP - 4 + PAD * 2, height: area.rows * STEP - 4 + PAD * 2, bottom: (SIZE - TILE) / 2 + LIFT - PAD }} className="pointer-events-auto absolute left-1/2 -translate-x-1/2" />}
         {/* 模糊椭圆：比宫格宽 188、高 100，中心低 22，四周淡出。会盖到相邻的栏，外层要裁掉 */}
         <div
@@ -81,13 +80,13 @@ export function ImageStack({ images, onRemove, module = "wb", className }: { ima
           )}
         />
         {images.map((src, i) => {
-          const layer = LAYERS[Math.min(i, 2)];
+          const layer = layerOf(i, images.length);
           const x = ((i % 3) - (cols - 1) / 2) * STEP;
           const y = (Math.floor(i / 3) - (rows - 1)) * STEP - LIFT;
           return (
             <div
               key={src}
-              style={{ zIndex: images.length - i, transform: open ? `translate(${x}px, ${y}px) scale(${TILE / SIZE})` : `translateY(${layer.y + drop}px) scale(${layer.scale})` }}
+              style={{ zIndex: images.length - i, transform: open ? `translate(${x}px, ${y}px) scale(${TILE / SIZE})` : `translateY(${layer.y}px) scale(${layer.scale})` }}
               className={cn(
                 "group/image absolute inset-0 transition-[transform,opacity] duration-(--motion-duration-move) ease-(--motion-ease-enter) starting:opacity-0",
                 !open && i > 2 && "opacity-0",
