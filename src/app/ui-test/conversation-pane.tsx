@@ -408,7 +408,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
         <WaitNotice waited={conv.waited} />
         {/* 商品卡从右边飞进来时会伸出右缘，不能出横向滚动条。上留白按整像素变：滚动高度只取整数，小数会让消息来回晃 1px */}
         <div ref={scroller} style={{ "--pin": `${conv.waited === null ? 0 : PIN}px` } as React.CSSProperties} className="scroll-y min-h-0 flex-1 overflow-x-hidden">
-          <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-[calc(0.5rem+var(--pin))] pb-[calc(1.5rem+var(--dock,0px))] transition-[padding] duration-(--motion-duration-move) ease-[steps(40)] motion-reduce:transition-none">
+          <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-[calc(0.5rem+var(--pin))] pb-[calc(1.5rem+var(--dock,0px))] transition-[padding-top] duration-(--motion-duration-move) ease-[steps(40)] motion-reduce:transition-none">
             {sectionsOf(conv.messages).map((s) => (
               <section key={s.id} aria-label={s.day} className="flex flex-col gap-4">
                 {s.day && <DayLabel>{s.day}</DayLabel>}
