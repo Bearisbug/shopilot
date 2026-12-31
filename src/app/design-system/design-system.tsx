@@ -1034,7 +1034,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               </div>
             </Sample>
           </Row>
-          <Row title="数据格" use="看板里一列四格。名字、36/40 的数、一段说明从上往下排，说明写清分母和样本。样本不够、不算的比率一律写灰字「数据不足」，下一行写「样本 N」，满多少才算收进「i」；表格里也一样。平台没给的、不适用的才写斜杠" spec={["padX"]}>
+          <Row title="数据格" use="看板里一列四格。名字、36/40 的数、一段说明从上往下排，说明写清分母和样本。样本不够、不算的比率一律写「数据不足」，字号颜色和数一样，下一行写「样本 N」，满多少才算收进「i」；表格里写灰字。平台没给的、不适用的才写斜杠" spec={["padX"]}>
             <Sample className="w-full max-w-73">
               <StatCell label="12 小时回复率" value="98%" note="1,304 / 1,325 段在买家首条消息后 12 小时内回复。" className="w-full border" />
             </Sample>

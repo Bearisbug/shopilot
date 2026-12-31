@@ -292,7 +292,7 @@ export function TrendChart({ labels, series, colors: own, unit = "%", max = 100,
               </svg>
               {s.label}
             </p>
-            <p className="mt-1.5 flex h-10 items-center text-4xl whitespace-nowrap tabular-nums">{s.latest ?? <span className="t-body font-medium text-muted-foreground">{LACKING}</span>}</p>
+            <p className="mt-1.5 text-4xl whitespace-nowrap tabular-nums">{s.latest ?? LACKING}</p>
             <p className="mt-1 text-xs/4.5 tabular-nums">{s.note}</p>
           </li>
         ))}
