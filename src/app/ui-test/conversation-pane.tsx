@@ -1,6 +1,6 @@
 "use client";
 
-import { animate, AnimatePresence, domAnimation, LazyMotion, useMotionValue, useReducedMotion } from "motion/react";
+import { animate, AnimatePresence, cancelFrame, domAnimation, frame, LazyMotion, useMotionValue, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
@@ -254,7 +254,9 @@ function useFollow(id: string, count: number) {
       shift.jump(0);
       measure();
     };
-    const off = shift.on("change", paint);
+    // 等这一帧都写完再算：提示条展开、收起时 Motion 会临时改它的高度来量，中途读到的不作数
+    const draw = () => paint(shift.get());
+    const off = shift.on("change", () => frame.postRender(draw));
     el.addEventListener("scroll", measure, { passive: true });
     el.addEventListener("wheel", yieldTo, { passive: true });
     el.addEventListener("touchmove", yieldTo, { passive: true });
@@ -264,6 +266,7 @@ function useFollow(id: string, count: number) {
     resized.observe(list);
     return () => {
       off();
+      cancelFrame(draw);
       shift.stop();
       resized.disconnect();
       el.removeEventListener("scroll", measure);
@@ -290,6 +293,7 @@ function useFollow(id: string, count: number) {
     const velocity = shift.getVelocity();
     const { omega } = getSpring();
     shift.jump(Math.min(y + was.top - top, el.clientHeight));
+    paint(shift.get());
     // 临界阻尼：滑到位就停，不冲过头
     animate(shift, 0, { type: "spring", stiffness: omega ** 2, damping: 2 * omega, velocity, restDelta: 0.4, restSpeed: 5 });
   });
