@@ -391,7 +391,8 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
 
       <WaitNotice key={conv.id} waited={conv.waited} />
 
-      <div ref={scroller} className="scroll-y min-h-0 flex-1">
+      {/* 商品卡从右边飞进来时会伸出右缘，不能出横向滚动条 */}
+      <div ref={scroller} className="scroll-y min-h-0 flex-1 overflow-x-hidden">
         <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-2 pb-6">
           {sectionsOf(conv.messages).map((s) => (
             <section key={s.id} aria-label={s.day} className="flex flex-col gap-4">
