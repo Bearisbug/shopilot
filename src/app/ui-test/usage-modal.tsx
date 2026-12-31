@@ -168,7 +168,7 @@ function Usage() {
         <BlockTitle title="账单记录" action={<FilterSelect label="账单的时间范围" all={false} options={BILL_RANGES} value={months} onValueChange={setMonths} />} className="border-b px-6 pt-5 pb-4" />
         <DataTable
           label="账单记录"
-          columns={[{ name: "账单", width: "40%" }, { name: "金额" }, { name: "状态", end: true, width: "24%" }]}
+          columns={[{ name: "账单", width: "40%" }, { name: "金额" }, { name: "状态", end: true, width: "28%" }]}
           rows={BILLS.slice(0, months === "3" ? 3 : 12).map((b) => [
             <CellPair key="title" value={b.title} note={b.span} />,
             <CellPair key="amount" value={b.amount} note={b.date} />,
