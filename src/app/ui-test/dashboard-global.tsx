@@ -13,10 +13,9 @@ export const GLOBAL_NOTE = "12 月 7 日 星期一 · 管理员 · 全部 11 家
 const num = (n: number) => n.toLocaleString("en-US");
 /** 名字长，窄屏放不下时折行 */
 const Wrap = ({ children }: { children: string }) => <span className="block py-2 pr-4 whitespace-normal">{children}</span>;
-const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
 /** 一组数据格，两列，中间和各行之间 1px 线；左边第一列和标题对齐 */
-function Stats({ items }: { items: readonly { label: string; value: string; note?: string; info?: string }[] }) {
+function Stats({ items }: { items: readonly { label: string; value?: string; note?: string; info?: string }[] }) {
   return (
     <div className="grid grid-cols-2 border-t">
       {items.map((s) => (
@@ -98,10 +97,10 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
             0,
             s.handed,
             s.reply ?? "/",
-            <CellPair key="12h" value={s.segments < 10 ? muted("数据不足") : "100%"} note={`样本 ${s.segments}`} />,
+            <CellPair key="12h" value={s.segments < 10 ? undefined : "100%"} note={`样本 ${s.segments}`} />,
             <CellPair key="rate" value={s.rate ?? "/"} note={s.goal} />,
           ])}
-          info="人工首响平均写斜杠，表示今天还没有人工首响；12 小时回复率的样本满 10 才计算，不满时写「数据不足」。平台回复率由平台计算：Shopee 是当期值，TikTok 是近 7 天。"
+          info="人工首响平均写斜杠，表示今天还没有人工首响；12 小时回复率的样本满 10 才计算，不满时显示「数据不足」。平台回复率由平台计算：Shopee 是当期值，TikTok 是近 7 天。"
         />
       </div>
 
@@ -111,7 +110,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
         <section aria-label="质检" className="max-lg:border-b lg:border-r">
           <BlockTitle
             title="质检"
-            info="答对率取近 4 周随机抽样，重点抽查的不算；样本不足 10 时写答对数和总数。"
+            info="答对率取近 4 周随机抽样，重点抽查的不算；样本满 10 才计算，不满时显示「数据不足」。"
             note="11-30 至 12-06 抽的样本"
             action={
               <ActionButton round size="s">

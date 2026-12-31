@@ -1034,9 +1034,12 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               </div>
             </Sample>
           </Row>
-          <Row title="数据格" use="看板里一列四格。名字、36/40 的数、一段说明从上往下排，说明写清分母和样本" spec={["padX"]}>
+          <Row title="数据格" use="看板里一列四格。名字、36/40 的数、一段说明从上往下排，说明写清分母和样本。样本不够、不算的比率一律写灰字「数据不足」，下一行写「样本 N」，满多少才算收进「i」；表格里也一样。平台没给的、不适用的才写斜杠" spec={["padX"]}>
             <Sample className="w-full max-w-73">
               <StatCell label="12 小时回复率" value="98%" note="1,304 / 1,325 段在买家首条消息后 12 小时内回复。" className="w-full border" />
+            </Sample>
+            <Sample label="数据不足" className="w-full max-w-73">
+              <StatCell label="12 小时回复率" info="样本满 10 才计算，不满时显示「数据不足」。" note="样本 7" className="w-full border" />
             </Sample>
           </Row>
           <Row title="表格卡片" use="只读的数据，放在圆角 32 的白卡片里。表头高 50，行高 42，线比页面上的淡；没有数写斜杠" spec={["radius"]} pick="[data-sample] section">
@@ -1064,7 +1067,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           </Row>
           <Row title="分区标题" use="20/28 的标题，下面一行说明；右边可以放字链或 S 档按钮。数怎么算、表怎么读写进标题后面的「i」，指到或点一下才出，不占版面；数据格的名字、表格卡片和列表的标题都能带" spec={[]}>
             <Sample className="w-full max-w-lg *:w-full">
-              <BlockTitle title="质检" info="答对率取近 4 周随机抽样，重点抽查的不算；样本不足 10 时写答对数和总数。" note="11-30 至 12-06 抽的样本" action={<ActionButton round size="s">去质检</ActionButton>} />
+              <BlockTitle title="质检" info="答对率取近 4 周随机抽样，重点抽查的不算；样本满 10 才计算，不满时显示「数据不足」。" note="11-30 至 12-06 抽的样本" action={<ActionButton round size="s">去质检</ActionButton>} />
             </Sample>
           </Row>
           <Row title="横条" use="比几项的大小，最多的占满，用同一条进度条。能马上处理的，名字后面跟一个字链" spec={[]}>

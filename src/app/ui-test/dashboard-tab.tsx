@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Donut, SeriesChart, ShareCard, TrendChart } from "@/components/ds/chart";
 import { ActionButton, FilterSelect, LineTabsTrigger, TextLink, PillButton } from "@/components/ds/controls";
-import { BlockTitle, CellPair, DataTable, Footnotes, ProgressBar, StatCell, StickyBar, TableCard } from "@/components/ds/data";
+import { BlockTitle, CellPair, DataTable, Footnotes, LACKING, ProgressBar, StatCell, StickyBar, TableCard } from "@/components/ds/data";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { PersonAvatar } from "@/components/ds/display";
 import { BrandIcon, type BrandMark, Ms, type MsName } from "@/components/ds/icons";
@@ -35,10 +35,12 @@ const muted = (text: string) => <span className="text-muted-foreground">{text}</
 const share = (part: number, all: number) => (all ? `${Math.round((part / all) * 100)}%` : "/");
 /** 类别名后面括号里的例子只在表里写 */
 const short = (label: string) => label.replace(/(?<=.)（.*/, "");
-const lacking = (r: Rate, what = "样本") => `数据不足，${what} ${num(r.all)}，满 ${MIN_SAMPLE} 才计算`;
+/** 数据格里比率下面那行：够算时写分子分母，不够时只写样本 */
+const rateNote = (r: Rate, unit: string) => (r.text ? `${num(r.part)} / ${num(r.all)} ${unit}` : `样本 ${num(r.all)}`);
+const ENOUGH = `样本满 ${MIN_SAMPLE} 才计算，不满时显示「${LACKING}」。`;
 
-/** 表里的比率：上面是数，下面是样本；一个样本都没有写斜杠 */
-const rateCell = (r: Rate) => (r.all ? <CellPair value={r.text ?? muted("数据不足")} note={`样本 ${num(r.all)}`} /> : "/");
+/** 表里的比率：上面是数，下面是样本 */
+const rateCell = (r: Rate) => <CellPair value={r.text} note={`样本 ${num(r.all)}`} />;
 const waitCell = (w: Board["wait"]) => (w.text ? <CellPair value={w.text} note={`样本 ${num(w.samples)}`} /> : "/");
 
 /** 标题左边，页签和按钮右边；窄屏放不下时折到标题下面 */
@@ -109,9 +111,9 @@ export function DataBoard({ brands, scope, onScopeChange }: { brands: Record<Pla
 function Kpis({ d }: { d: Board }) {
   const top = d.reasons[0];
   const items = [
-    { label: "AI 独立解决", value: d.solved.text ?? "/", info: `分母是已结束的 AI 接待段（本期 ${num(d.ai)} 段），未经人工即结束的算独立解决。`, note: d.solved.text ? `${num(d.solved.part)} / ${num(d.solved.all)} 段` : lacking(d.solved) },
+    { label: "AI 独立解决", value: d.solved.text, info: `分母是已结束的 AI 接待段（本期 ${num(d.ai)} 段），未经人工即结束的算独立解决。${ENOUGH}`, note: rateNote(d.solved, "段") },
     { label: "人工首响平均", value: d.wait.text ?? "/", info: "买家等人工到首次人工回复，含平台后台回复；只累计工作时段。", note: d.wait.text ? `样本 ${num(d.wait.samples)} 段` : "还没有人工首响" },
-    { label: "12 小时回复率", value: d.prompt.text ?? "/", info: "买家首条消息后 12 小时内有回复的会话段占比；人工、AI 与平台后台回复都算。", note: d.prompt.text ? `${num(d.prompt.part)} / ${num(d.prompt.all)} 段` : lacking(d.prompt) },
+    { label: "12 小时回复率", value: d.prompt.text, info: `买家首条消息后 12 小时内有回复的会话段占比；人工、AI 与平台后台回复都算。${ENOUGH}`, note: rateNote(d.prompt, "段") },
     { label: "转人工", value: `${num(d.handed)} 段`, note: top ? `占 AI 接待段 ${share(d.handed, d.ai)}。最多：${top.label} ${num(top.count)} 段` : "没有转人工的 AI 接待段" },
   ];
   return (
@@ -136,7 +138,7 @@ function Shops({ d, brands, shop, onPick }: { d: Board; brands: Record<Platform,
             </TextLink>
           )
         }
-        info={`各列口径和上面的关键指标相同。比率的分母不足 ${MIN_SAMPLE} 时显示「数据不足」，没有样本写斜杠。工单按时解决率的分母是这段时间里解决的、有截止时间的工单。`}
+        info={`各列口径和上面的关键指标相同。比率的${ENOUGH}工单按时解决率的分母是这段时间里解决的、有截止时间的工单。`}
         columns={[{ name: "店铺", width: "26%" }, { name: "会话段", width: "10%" }, { name: "人工首响平均" }, { name: "12 小时回复率" }, { name: "AI 独立解决率" }, { name: "转人工率" }, { name: "工单按时解决率", end: true }]}
         rows={d.shops.map((s, i) => [
           <div key="shop" className="flex items-center gap-2 pr-4">
@@ -280,8 +282,8 @@ function Drafts({ d: { drafts: x } }: { d: Board }) {
           {x.other > 0 && <Footnotes className="mt-auto pb-4">{[`另有 ${num(x.other)} 张还未处置、被新消息替代或发送失败，不计入上图。`]}</Footnotes>}
         </div>
         <div className="grid grid-cols-2 border-t border-border/40">
-          <StatCell label="采纳率" value={x.adopted.text ?? "/"} info="采纳率 =（原样 + 改后）/（原样 + 改后 + 忽略）" note={x.adopted.text ? `${x.adopted.part} / ${x.adopted.all} 张` : lacking(x.adopted)} className="border-r border-border/40 pl-6" />
-          <StatCell label="被改写率" value={x.rewritten.text ?? "/"} info="被改写率 = 改后 /（原样 + 改后）" note={x.rewritten.text ? `${x.rewritten.part} / ${x.rewritten.all} 张` : lacking(x.rewritten)} className="pr-6" />
+          <StatCell label="采纳率" value={x.adopted.text} info={`采纳率 =（原样 + 改后）/（原样 + 改后 + 忽略）。${ENOUGH}`} note={rateNote(x.adopted, "张")} className="border-r border-border/40 pl-6" />
+          <StatCell label="被改写率" value={x.rewritten.text} info={`被改写率 = 改后 /（原样 + 改后）。${ENOUGH}`} note={rateNote(x.rewritten, "张")} className="pr-6" />
         </div>
       </div>
     </section>
@@ -363,7 +365,7 @@ function People({ d, tickets }: { d: Board; tickets: Ticket[] }) {
     { name: "会话段", cell: (p) => num(p.segments) },
     { name: "人工首响平均", cell: (p) => waitCell(p.wait) },
     { name: "12 小时回复率", cell: (p) => rateCell(p.prompt) },
-    { name: "转化率", cell: (p) => (p.deals.all ? <CellPair value={p.deals.text ?? muted("数据不足")} note={`${p.deals.part} / ${p.deals.all} 人`} /> : "/") },
+    { name: "转化率", cell: (p) => <CellPair value={p.deals.text} note={rateNote(p.deals, "人")} /> },
     { name: "引导 GMV", cell: (p) => (p.deals.all ? `RM ${num(p.sales)}` : "/") },
     {
       name: "未结工单",
@@ -383,7 +385,7 @@ function People({ d, tickets }: { d: Board; tickets: Ticket[] }) {
       <Head
         title="按人统计"
         note="接待过买家或手上有工单的人，按会话段从多到少"
-        info={`首响与 12 小时回复率只算本人在 Shopilot 的回复，平台接口不暴露子账号。首响只累计工作时段，工作时间外开始、上班前已回复的段不计入；比率的分母不足 ${MIN_SAMPLE} 时显示「数据不足」。`}
+        info={`首响与 12 小时回复率只算本人在 Shopilot 的回复，平台接口不暴露子账号。首响只累计工作时段，工作时间外开始、上班前已回复的段不计入；比率的${ENOUGH}`}
         className="border-b"
       >
         <Switch label="看哪些人" items={ROLES} value={role} onChange={setRole} />
@@ -435,7 +437,7 @@ function TicketStats({ d: { tickets: x }, tickets }: { d: Board; tickets: Ticket
   const soon = open.filter((t) => t.used < 1 && (t.left ?? 0) <= 6).length;
   const items = [
     { label: "未结", value: `${open.length} 张`, note: `6 小时内到期 ${soon} · 已超时 ${late}` },
-    { label: "按时完成率", value: x.onTime.text ?? "/", note: x.onTime.text ? `${x.onTime.part} / ${x.onTime.all} 张` : `已解决 ${x.closed} 张，${lacking(x.onTime)}` },
+    { label: "按时完成率", value: x.onTime.text, info: `分母是这段时间里解决的、有截止时间的工单。${ENOUGH}`, note: rateNote(x.onTime, "张") },
     { label: "解决时长中位", value: x.median ?? "/", info: "从建单到已解决。", note: x.closed ? `样本 ${x.closed} 张` : "还没有已解决的工单" },
     { label: "超时后被平台自动处理", value: `${x.auto} 次`, info: "Shopilot 推断：截止后由平台事件解决。", note: "平台截止后自动退款、自动取消" },
   ];

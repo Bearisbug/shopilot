@@ -83,7 +83,7 @@ export const TIKTOK_KPIS = [
 ];
 
 export const QUALITY = [
-  { label: "AI 答对率", value: "8 / 9", note: "近 4 周 9 段" },
+  { label: "AI 答对率", note: "近 4 周，样本 9" },
   { label: "客服答对率", value: "92%", note: "近 4 周 25 段" },
   { label: "复核进度", value: "15 / 40", note: "已复核 / 抽到的段数" },
   { label: "平台规则命中", value: "11 次", note: "客服 9 · AI 2" },

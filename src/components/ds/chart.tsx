@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { PETAL } from "./chart-petal";
 import { TILE, type Tile } from "./chart-tile";
 import { IconButton, TextLink } from "./controls";
-import { BarList, BlockTitle } from "./data";
+import { BarList, BlockTitle, LACKING } from "./data";
 import { useChartTip } from "./tip";
 
 Chart.register(RadarController, BubbleController, RadialLinearScale);
@@ -247,8 +247,6 @@ const POINTS = [
 ] as const;
 
 type Trend = { label: string; /** 和横轴一一对应，那一期数据不足写 null，线在那里断开 */ values: readonly (number | null)[]; /** 最近一期的数，不写就是数据不足 */ latest?: string; /** 最近一期是哪几天、多少样本 */ note: string };
-
-const LACKING = "数据不足";
 
 /** 指标走势图：上面每条线一格，写标记、名字、最近一期的数；下面是折线，每期一个标记，形状各不相同，不靠颜色也分得清。
  *  最多 4 条。颜色跟所在模块走，要换就传 colors，按线的顺序写 */
