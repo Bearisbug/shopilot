@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledInput, FilledTextarea, FilterField, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
-import { Donut, GraphChart, RadialChart, RampStrip, SeriesChart, ShareCard, TreemapChart, TrendChart } from "@/components/ds/chart";
-import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Metric, ModulePage, StatCell, StatusSteps, StickyBar, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { Donut, GraphChart, HalfRing, RadialChart, RampStrip, SeriesChart, ShareCard, ShareStrip, TreemapChart, TrendChart } from "@/components/ds/chart";
+import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Facts, Metric, ModulePage, StatCell, StatusSteps, StickyBar, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -308,6 +308,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
   const [nav, setNav] = useState(() => initialNav(NAV_TABS));
   const [pinned, setPinned] = useState(true);
   const [type, setType] = useState("all");
+  const [span, setSpan] = useState("week");
   const [ticket, setTicket] = useState(false);
   const [state, setState] = useState("等待中");
   const product = CONVERSATION.messages.find((m) => m.kind === "product");
@@ -571,9 +572,12 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </label>
           </Sample>
         </Row>
-        <Row title="筛选胶囊" use="列表上方的筛选，可点。没选是描边，显示筛选项名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上" spec={["height", "radius", "font", "border", "icon"]}>
+        <Row title="筛选胶囊" use="列表上方的筛选，可点。没选是描边，显示筛选项名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上。没有「全部」、必须选一个的（近 7 天 / 本期）一直是描边，显示选中的值" spec={["height", "radius", "font", "border", "icon"]}>
           <Sample>
             <FilterSelect label="类型" options={TICKET_TYPES.map((t) => ({ value: t, label: t }))} value={type} onValueChange={setType} />
+          </Sample>
+          <Sample label="必须选一个">
+            <FilterSelect label="统计范围" all={false} options={[{ value: "week", label: "近 7 天" }, { value: "period", label: "本期" }]} value={span} onValueChange={setSpan} />
           </Sample>
         </Row>
         <Row title="页头搜索" use="页面右上角，回车才搜，清空立即还原" spec={["height"]}>
@@ -1075,6 +1079,16 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <BarList unit="段" items={[{ label: "非文本消息", count: 79 }, { label: "置信度低于阈值", count: 51, action: <TextLink size="s">去补知识</TextLink> }, { label: "买家要求人工", count: 10 }]} />
             </Sample>
           </Row>
+          <Row title="横条 · 占总数" use="看各项占总数多少：条按总数画，数写成「335 / 620」。名字前面可以放图标，条下面一行写这一项是什么" spec={[]}>
+            <Sample className="w-full max-w-lg *:w-full">
+              <BarList unit="次" total={620} items={[{ label: "自动发送", count: 335, icon: "send", note: "AI 直接回复买家" }, { label: "辅助草稿", count: 250, icon: "edit", note: "员工采纳或改写后发送" }, { label: "影子生成", count: 35, icon: "visibility", note: "只生成不发送，也计出稿" }]} />
+            </Sample>
+          </Row>
+          <Row title="一排小项" use="跟在大数字下面，写它由哪几项组成。名字 12，值 16 中粗，等分成列，手机上两项一行" spec={[]}>
+            <Sample className="w-full max-w-lg *:w-full">
+              <Facts items={[{ label: "套餐额度", value: "8,000" }, { label: "加购额度", value: "0" }, { label: "剩余", value: "7,380" }]} />
+            </Sample>
+          </Row>
           <Row title="数据表" use="同一种表直接放在页面底上，线用页面的描边色" spec={[]}>
             <Sample className="w-full max-w-lg *:w-full">
               <DataTable label="示例：数据表" columns={SHOP_COLUMNS} rows={SHOP_ROWS} />
@@ -1131,6 +1145,16 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Row title="占比卡片" use="同一组数两种看法：横条比大小，矩形树图看占比。右上角的描边圆按钮来回切，图标是切过去的样子；能马上处理的那一项，两种看法里都带着字链，矩形树图里字链的颜色和块里的字一样。图的外角和卡片同心：32 减内边距 24，是 8" spec={[]}>
             <Sample className="w-full max-w-4xl *:w-full">
               <ShareCard title="AI 为什么转人工" note="本月转人工最多的原因" unit="段" items={HANDOFF_SHARE} label="示例：转人工原因的占比" />
+            </Sample>
+          </Row>
+          <Row title="占比条" use="占三分之一宽的窄格里看占比，数字不用指也看得到。色带高 40，直角紧贴；下面一行一项。最多 6 项，从多到少排，多的合成「其他」" spec={[]}>
+            <Sample className="w-full max-w-73 *:w-full">
+              <ShareStrip items={HANDOFF_SHARE} />
+            </Sample>
+          </Row>
+          <Row title="半环" use="一个百分比占整体多少。走过的用模块主色，底槽和进度条同色，数写在圆心，下面一行写是占什么" spec={[]}>
+            <Sample className="w-full max-w-73 pb-8 *:w-full">
+              <HalfRing value={32} note="占已结束的 AI 接待段" />
             </Sample>
           </Row>
           <Row title="折线图" use="看走势，或者比几组不能相加的数。线粗 2，平时不画点，指到那天才出点和提示" spec={[]}>

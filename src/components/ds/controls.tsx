@@ -138,16 +138,17 @@ export function PillButton({ icon, className, children, ...props }: { icon: MsNa
   );
 }
 
-/** 筛选胶囊：S 档，全圆角。没选是黑色描边，显示筛选项的名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上。菜单第一项回到全部 */
-export function FilterSelect({ label, options, value, onValueChange }: { label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) {
+/** 筛选胶囊：S 档，全圆角。没选是黑色描边，显示筛选项的名字；选了不是默认的值就变黑底白字，显示选中的值。菜单打开时也是黑底，箭头朝上。菜单第一项回到全部。
+ *  all={false} 用在必须选一个的地方（近 7 天 / 本期）：没有「全部」，一直是描边，显示选中的值 */
+export function FilterSelect({ label, options, value, onValueChange, all = true }: { all?: boolean; label: string; options: readonly { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger {...quietReturn} aria-label={label} className={cn(TEXT_SIZE.s, "group/filter h-7! rounded-full border-(--ui-solid-line) bg-transparent px-3 pr-2 font-medium shadow-none data-[state=open]:bg-(--ui-solid) data-[state=open]:text-background [&>svg:last-child]:hidden", value !== "all" && "bg-(--ui-solid) text-background")}>
-        {value === "all" ? <span>{label}</span> : <SelectValue />}
+      <SelectTrigger {...quietReturn} aria-label={label} className={cn(TEXT_SIZE.s, "group/filter h-7! rounded-full border-(--ui-solid-line) bg-transparent px-3 pr-2 font-medium shadow-none data-[state=open]:bg-(--ui-solid) data-[state=open]:text-background [&>svg:last-child]:hidden", all && value !== "all" && "bg-(--ui-solid) text-background")}>
+        {all && value === "all" ? <span>{label}</span> : <SelectValue />}
         <Ms name="keyboard_arrow_down" className="text-current transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) group-data-[state=open]/filter:rotate-180 motion-reduce:transition-none" />
       </SelectTrigger>
       <SelectMenu>
-        <SelectMenuItem value="all">全部{label}</SelectMenuItem>
+        {all && <SelectMenuItem value="all">全部{label}</SelectMenuItem>}
         {options.map((o) => (
           <SelectMenuItem key={o.value} value={o.value}>
             {o.label}

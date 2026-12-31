@@ -2,6 +2,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { FROST, Tag } from "./display";
+import { Ms, type MsName } from "./icons";
 import { InfoTip, TipContent } from "./tip";
 
 /** 标题块：36/40 标题加一行 13/18 说明，上 20 下 16；页面用 h1，页内大分区用 h2 */
@@ -83,25 +84,45 @@ export function BlockTitle({ title, note, info, action, className }: { title: st
   );
 }
 
-/** 比大小的横条：一行名字和数，下面一条进度条，最多的那项占满；action 是这一项能做的下一步，跟在名字后面 */
-export function BarList({ items, unit, className }: { items: readonly { label: string; count: number; action?: React.ReactNode }[]; unit: string; className?: string }) {
-  const max = Math.max(1, ...items.map((x) => x.count));
+/** 比大小的横条：一行名字和数，下面一条进度条，最多的那项占满；action 是这一项能做的下一步，跟在名字后面。
+ *  看各项占总数多少时写 total：条按总数画，数写成「304 / 462」；note 是条下面一行说明，icon 放在名字前面 */
+export function BarList({ items, unit, total, className }: { items: readonly { label: string; count: number; action?: React.ReactNode; note?: string; icon?: MsName }[]; unit: string; total?: number; className?: string }) {
+  const max = total || Math.max(1, ...items.map((x) => x.count));
   return (
     <ol className={cn("flex flex-col justify-between gap-4", className)}>
-      {items.map(({ label, count, action }) => (
+      {items.map(({ label, count, action, note, icon }) => (
         <li key={label}>
           <p className="t-body flex flex-wrap items-center gap-x-4 font-medium">
-            {label}
+            <span className="flex items-center gap-1.5">
+              {icon && <Ms name={icon} className="size-4.5" />}
+              {label}
+            </span>
             {/* 字链比文字高，收掉多出的，各行才一样高 */}
             {action && <span className="-my-1">{action}</span>}
             <span className="ml-auto tabular-nums">
-              {count} {unit}
+              {count.toLocaleString("en-US")}
+              {total !== undefined && ` / ${total.toLocaleString("en-US")}`} {unit}
             </span>
           </p>
           <ProgressBar used={count / max} tone="active" className="mt-2" />
+          {note && <p className="mt-2 text-xs/4.5">{note}</p>}
         </li>
       ))}
     </ol>
+  );
+}
+
+/** 一排小项：上面 12 的名字，下面 16 中粗的值，等分成列；手机上两项一行。跟在大数字下面，写它由哪几项组成 */
+export function Facts({ items, className }: { items: readonly { label: string; value: string }[]; className?: string }) {
+  return (
+    <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none", className)}>
+      {items.map((x) => (
+        <div key={x.label} className="min-w-0">
+          <dt className="text-xs/4.5">{x.label}</dt>
+          <dd className="mt-0.5 text-base/6 font-medium tabular-nums">{x.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

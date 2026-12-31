@@ -14,6 +14,7 @@ import type { Platform } from "./mock";
 import type { Conv } from "./demo-data";
 import { followRoute, navigate, readScene, readSource, searchTickets, useDemo } from "./store";
 import { TicketsPage } from "./tickets";
+import { UsageModal } from "./usage-modal";
 import { UiTestWorkbench } from "./workbench";
 
 /** 测试站外框：上面是当前模块的页面，下面是底栏。在哪个模块、哪个页签、开着哪个窗口都记在地址的 # 后面（见 place.ts），能直接发链接，后退也有效 */
@@ -82,6 +83,7 @@ export function UiTestSite({ brands, shadow, lines }: { brands: Record<Platform,
               />
             </Activity>
           </div>
+          <UsageModal />
           <Dock nav={{ tab, groups: { ...groups, wb: group } }} onNavChange={(next) => navigate(next.tab, next.groups)} />
         </>
       )}

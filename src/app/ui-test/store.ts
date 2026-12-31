@@ -29,9 +29,9 @@ export const waitText = (min: number) => (min < 1 ? "不到 1 分钟" : min < 60
 export type Source = "demo" | "shadow";
 
 type Draft = { text: string; images: string[] };
-type State = { /** 已经按地址定好在哪一页；之前只显示加载页 */ placed: boolean; /** 问题类别，「其他」在最后 */ categories: readonly Category[]; convs: Conv[]; tickets: Ticket[]; /** 当前模块 */ tab: RouteTab; /** 工单、看板各自选中的分组；工作台的是 group */ groups: { tickets: string; dashboard: string }; group: string; activeId: string | null; /** 会话里正在看的图片、视频 */ photo: string | null; /** 「管理问题类别」开着 */ managing: boolean; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
+type State = { /** 已经按地址定好在哪一页；之前只显示加载页 */ placed: boolean; /** 问题类别，「其他」在最后 */ categories: readonly Category[]; convs: Conv[]; tickets: Ticket[]; /** 当前模块 */ tab: RouteTab; /** 工单、看板各自选中的分组；工作台的是 group */ groups: { tickets: string; dashboard: string }; group: string; activeId: string | null; /** 会话里正在看的图片、视频 */ photo: string | null; /** 「管理问题类别」开着 */ managing: boolean; /** 「用量与套餐」开着 */ usage: boolean; openTicket: string | null; /** 工单页的搜索词，看板的搜索也走这里 */ ticketQuery: string; drafts: Record<string, Draft>; scene: Scene; arrived: number; /** 有没有线上副本可以切 */ hasShadow: boolean; source: Source };
 
-const INITIAL: State = { placed: false, categories: CATEGORIES, convs: CONVS, tickets: ALL_TICKETS, tab: "wb", groups: { tickets: "全部", dashboard: "全局" }, group: "待认领", activeId: ACTIVE_ID, photo: null, managing: false, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
+const INITIAL: State = { placed: false, categories: CATEGORIES, convs: CONVS, tickets: ALL_TICKETS, tab: "wb", groups: { tickets: "全部", dashboard: "全局" }, group: "待认领", activeId: ACTIVE_ID, photo: null, managing: false, usage: false, openTicket: null, ticketQuery: "", drafts: {}, scene: "normal", arrived: 0, hasShadow: false, source: "demo" };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -84,6 +84,7 @@ export function navigate(tab: RouteTab, groups: Record<string, string> = {}) {
   set({ tab, groups: { tickets: groups.tickets ?? state.groups.tickets, dashboard: groups.dashboard ?? state.groups.dashboard } });
 }
 export const openPhoto = (photo: string | null) => set({ photo });
+export const openUsage = (usage: boolean) => set({ usage });
 export const manageCategories = (managing: boolean) => set({ managing });
 export const openConv = (id: string) => set({ activeId: id });
 export const togglePin = (id: string) => patchConv(id, (c) => ({ pinned: !c.pinned }));
@@ -288,21 +289,21 @@ export function setSource(source: Source) {
 
 const hashOf = (s: State) =>
   s.tab === "wb"
-    ? toHash({ tab: "wb", group: s.group, item: s.activeId ?? undefined, photo: s.photo ?? undefined })
+    ? toHash({ usage: s.usage, tab: "wb", group: s.group, item: s.activeId ?? undefined, photo: s.photo ?? undefined })
     : s.tab === "tickets"
-      ? toHash({ tab: "tickets", group: s.groups.tickets, item: s.openTicket ?? undefined })
-      : toHash({ tab: "dashboard", group: s.groups.dashboard, item: s.managing ? CATEGORIES_PANEL : undefined });
+      ? toHash({ usage: s.usage, tab: "tickets", group: s.groups.tickets, item: s.openTicket ?? undefined })
+      : toHash({ usage: s.usage, tab: "dashboard", group: s.groups.dashboard, item: s.managing ? CATEGORIES_PANEL : undefined });
 /** 哪个模块的哪个分组；换了就在后退里多一步 */
 const placeOf = (s: State) => `${s.tab}/${s.tab === "wb" ? s.group : s.groups[s.tab]}`;
 /** 现在开着的东西是从哪里点开的 */
 const anchorsOf = (s: State) => (s.tab === "wb" ? [s.activeId, s.photo] : s.tab === "tickets" ? [s.openTicket] : [s.managing ? CATEGORIES_PANEL : null]).filter((id) => id !== null);
-const windowOf = (s: State) => (s.tab === "wb" ? !!s.photo : s.tab === "tickets" ? !!s.openTicket : s.managing);
+const windowOf = (s: State) => s.usage || (s.tab === "wb" ? !!s.photo : s.tab === "tickets" ? !!s.openTicket : s.managing);
 
 /** 按地址打开那个地方。会话以它现在所在的分组为准；找不到的会话、工单、图片不打开 */
 function readHash() {
   const to = fromHash(window.location.hash);
   if (!to) return;
-  const closed = { photo: null, managing: false, openTicket: null };
+  const closed = { photo: null, managing: false, openTicket: null, usage: !!to.usage };
   if (to.tab === "wb") {
     const c = conv(to.item ?? "");
     const group = Object.keys(GROUP_STATE).find((g) => GROUP_STATE[g] === c?.state);

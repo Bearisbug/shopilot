@@ -5,8 +5,10 @@ import { ShareCard } from "@/components/ds/chart";
 import { BlockTitle, CellPair, DataTable, Metric, ProgressBar, StatCell, TableCard, TableList } from "@/components/ds/data";
 import { Notice, Tag } from "@/components/ds/display";
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
-import { AI, HANDOFF, KPI_COLUMNS, LEADS, QUALITY, SHOPEE_KPIS, SHOPS, SYNC_NOTE, TIKTOK_COLUMNS, TIKTOK_KPIS, TODOS, USAGE, VOC_ITEMS, VOC_MOVES } from "./dashboard-global-data";
+import { AI, HANDOFF, KPI_COLUMNS, LEADS, QUALITY, SHOPEE_KPIS, SHOPS, SYNC_NOTE, TIKTOK_COLUMNS, TIKTOK_KPIS, TODOS, VOC_ITEMS, VOC_MOVES } from "./dashboard-global-data";
 import type { Platform } from "./mock";
+import { openUsage } from "./store";
+import { USAGE } from "./usage-data";
 
 export const GLOBAL_NOTE = "12 月 7 日 星期一 · 管理员 · 全部 11 家店 · 15:07 更新";
 
@@ -40,7 +42,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
           <BlockTitle title="AI 成效" note="本月 1 日到现在" className="px-8 py-4" />
           <Stats items={AI} />
           <div className="mt-auto pt-4 pr-4 pb-4 pl-8 max-xl:pr-8">
-            <BlockTitle title="AI 用量" info="AI 每写一次回复算 1 次，自动发送、辅助草稿、影子回复都算。总数是套餐额度加加购。" note={`已用 ${num(USAGE.used)} / ${num(USAGE.total)} 次，还剩 ${num(USAGE.total - USAGE.used)} 次`} action={<TextLink size="s">用量与套餐</TextLink>} />
+            <BlockTitle title="AI 用量" info="AI 每写一次回复算 1 次，自动发送、辅助草稿、影子回复都算。总数是套餐额度加加购。" note={`已用 ${num(USAGE.used)} / ${num(USAGE.total)} 次，还剩 ${num(USAGE.total - USAGE.used)} 次`} action={<TextLink size="s" onClick={() => openUsage(true)}>用量与套餐</TextLink>} />
             <ProgressBar used={USAGE.used / USAGE.total} tone="active" className="mt-3" />
             <p className="mt-3 text-xs/4.5">
               近 7 天平均每天 {USAGE.perDay} 次，照这样还能用约 {Math.floor((USAGE.total - USAGE.used) / USAGE.perDay)} 天；本期到 {USAGE.end}，还有 {USAGE.left} 天。

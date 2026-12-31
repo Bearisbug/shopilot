@@ -644,6 +644,46 @@ export function ShareCard({ title, note, info, items, unit, label, className }: 
   );
 }
 
+/** 占比条：一条高 40 的色带，按占比分段，直角紧贴；下面一行一项，写色块、名字、数和占比，数字不用指也看得到。最多 6 项，从多到少排，多的合成「其他」 */
+export function ShareStrip({ items, className }: { items: readonly { label: string; count: number }[]; className?: string }) {
+  const [colors, ref] = useRamp(items.length);
+  const total = Math.max(1, items.reduce((n, d) => n + d.count, 0));
+  return (
+    <div ref={ref} className={className}>
+      <div aria-hidden="true" className="flex h-10">
+        {items.map((d, i) => (
+          <span key={d.label} style={{ width: `${(d.count / total) * 100}%`, background: colors[i] }} />
+        ))}
+      </div>
+      <ul className="t-body mt-4 grid gap-2.5 font-medium tabular-nums">
+        {items.map((d, i) => (
+          <li key={d.label} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-4 shrink-0" style={{ background: colors[i] }} />
+            <span className="min-w-0 flex-1 truncate">{d.label}</span>
+            <span>{d.count.toLocaleString("en-US")}</span>
+            <span className="w-10 text-right">{Math.round((d.count / total) * 100)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** 半环：一个百分比占整体多少，走过的用模块主色，底槽和进度条同色；数写在圆心，note 是下面一行。value 是 0 到 100 */
+export function HalfRing({ value, note, className }: { value: number; note: string; className?: string }) {
+  const arc = "M20 100A80 80 0 0 1 180 100";
+  return (
+    <div className={cn("relative mx-auto w-full max-w-60", className)}>
+      <svg viewBox="0 0 200 100" fill="none" strokeWidth="40" aria-hidden="true" className="block w-full">
+        <path d={arc} className="stroke-(--ui-track)" />
+        <path d={arc} pathLength={100} strokeDasharray={`${value} 100`} className="stroke-primary" />
+      </svg>
+      <p className="absolute inset-x-0 bottom-0 text-center text-2xl/7 font-medium tabular-nums">{value}%</p>
+      <p className="absolute inset-x-0 top-full mt-2 text-center text-xs/4.5">{note}</p>
+    </div>
+  );
+}
+
 /** 一条色带，设计系统用来展示几类时用哪几个颜色 */
 export function RampStrip({ count }: { count: number }) {
   const [colors, ref] = useRamp(count);

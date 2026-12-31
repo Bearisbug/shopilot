@@ -2,6 +2,7 @@
      #dashboard/data/categories     看板「数据」页签，开着「管理问题类别」
      #tickets/all/T-1183            工单「全部」，开着这一张
      #wb/mine/c2/h15                工作台「我处理中」，这个会话，开着这张图
+     #usage/wb/mine/c2              在任何一页开着「用量与套餐」，前面加一段
    少写几段也行，缺的用默认 */
 
 export const SLUGS = {
@@ -13,7 +14,12 @@ export type RouteTab = keyof typeof SLUGS;
 /** 看板里能打开的窗口；categories 只在「数据」页签 */
 export const CATEGORIES_PANEL = "categories";
 
+/** 「用量与套餐」在哪一页都能开，写在最前面 */
+const USAGE_PANEL = "usage";
+
 export type Route = {
+  /** 开着「用量与套餐」 */
+  usage?: boolean;
   tab: RouteTab;
   /** 底栏分组的名字；地址里没写或不认识就没有 */
   group?: string;
@@ -23,10 +29,10 @@ export type Route = {
   photo?: string;
 };
 
-export function toHash({ tab, group, item, photo }: Route) {
+export function toHash({ usage, tab, group, item, photo }: Route) {
   const slug = group && (SLUGS[tab] as Record<string, string>)[group];
-  const parts = [tab, slug, slug && item, slug && item && photo];
-  return `#${parts.filter(Boolean).map((p) => encodeURIComponent(p!)).join("/")}`;
+  const parts = [usage && USAGE_PANEL, tab, slug, slug && item, slug && item && photo];
+  return `#${parts.filter(Boolean).map((p) => encodeURIComponent(p as string)).join("/")}`;
 }
 
 const decode = (s: string) => {
@@ -38,8 +44,11 @@ const decode = (s: string) => {
 };
 /** 模块不认识时返回 null */
 export function fromHash(hash: string): Route | null {
-  const [tab, slug, item, photo] = hash.replace(/^#/, "").split("/").map(decode);
+  const parts = hash.replace(/^#/, "").split("/").map(decode);
+  const usage = parts[0] === USAGE_PANEL;
+  if (usage) parts.shift();
+  const [tab = "dashboard", slug, item, photo] = parts;
   if (!Object.hasOwn(SLUGS, tab)) return null;
   const group = Object.entries(SLUGS[tab as RouteTab]).find(([, s]) => s === slug)?.[0];
-  return { tab: tab as RouteTab, group, item: item || undefined, photo: photo || undefined };
+  return { ...(usage && { usage }), tab: tab as RouteTab, group, item: item || undefined, photo: photo || undefined };
 }

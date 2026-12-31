@@ -157,8 +157,9 @@ export const SEND_LANGUAGES = [
 /** 当前登录的账号 */
 export const ACCOUNT = { name: "Jc", email: "jc@demo.test" };
 
+export const USAGE_ENTRY = "套餐用量";
 /** 左下角头像菜单里的管理入口 */
-export const ACCOUNT_MENU = ["开票", "店铺与链接", "订单与开票", "接待设置", "权限管理", "套餐用量", "商户"] as const;
+export const ACCOUNT_MENU = ["开票", "店铺与链接", "订单与开票", "接待设置", "权限管理", USAGE_ENTRY, "商户"] as const;
 
 /** 右栏「更多操作」菜单 */
 export const ORDER_ACTIONS = ["开票", "建工单", "发订单卡", "发物流卡"] as const;

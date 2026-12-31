@@ -27,8 +27,6 @@ export const HANDOFF = [
   { label: "买家要求人工", count: 10 },
 ];
 
-export const USAGE = { used: 620, total: 8000, perDay: 41, end: "12-31", left: 24 };
-
 type Shop = { name: string; platform: Platform; market: string; segments: number; handed: number; reply?: string; rate?: string; goal?: string; failed?: boolean };
 
 const WEIGHT = [0, 6, 4, 2, 0, 1, 5, 2, 1, 3, 2];
