@@ -54,7 +54,8 @@ function fly(card: HTMLElement, { image, from }: Flight) {
     const y = mix(from.y, to.y, at.y);
     image.style.transform = `translate(${x}px, ${y}px) scale(${mix(1, to.width / from.width, at.y)})`;
     shell.style.transform = `translate(${x - to.x + box.x}px, ${y - to.y + box.y}px)`;
-    shell.style.opacity = `${Math.min(Math.max((at.y - 0.3) / 0.5, 0), 1)}`;
+    // 快到位了卡片才长出来，早了会半透明地压在别的字上
+    shell.style.opacity = `${Math.min(Math.max((at.y - 0.65) / 0.3, 0), 1)}`;
   };
   draw();
   const { omega, zeta } = getSpring();
