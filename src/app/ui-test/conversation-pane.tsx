@@ -255,7 +255,11 @@ function useFollow(id: string, count: number) {
       measure();
     };
     // 等这一帧都写完再算：提示条展开、收起时 Motion 会临时改它的高度来量，中途读到的不作数
-    const draw = () => paint(shift.get());
+    const draw = () => {
+      paint(shift.get());
+      last.current.top = topOf(list) - shift.get();
+      measure();
+    };
     const off = shift.on("change", () => frame.postRender(draw));
     el.addEventListener("scroll", measure, { passive: true });
     el.addEventListener("wheel", yieldTo, { passive: true });
