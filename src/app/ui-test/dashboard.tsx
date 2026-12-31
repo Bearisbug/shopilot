@@ -7,7 +7,8 @@ import type { BrandMark } from "@/components/ds/icons";
 import { BlockTitle, DataTable, Footnotes, ModulePage, StatCell, TableCard } from "@/components/ds/data";
 import { DAILY, DAYS, DRAFTS, SEGMENTS, SHOPEE, STATS, TIKTOK, TOPIC_DAILY, TOPIC_DAYS, TOPIC_TOTAL, TOPICS } from "./dashboard-data";
 import { GLOBAL_NOTE, GlobalBoard } from "./dashboard-global";
-import { DATA_SCOPE, DataBoard, dataNote } from "./dashboard-tab";
+import { DATA_SCOPE, DataBar, DataBoard, dataNote } from "./dashboard-tab";
+import { cn } from "@/lib/utils";
 import type { Platform } from "./mock";
 import { Bone, sceneView } from "./scenes";
 import { useDemo } from "./store";
@@ -28,13 +29,15 @@ export function DashboardPage({ brands, view: tab, onSearch }: { brands: Record<
   const { scene } = useDemo();
   const [scope, setScope] = useState(DATA_SCOPE);
   const view = sceneView(scene, { icon: "insert_chart", empty: "还没有数据", text: "有会话之后，这里按天统计。", loading: LOADING });
+  const filtered = tab === "数据" && !view;
   return (
     <ModulePage
       title="看板"
       note={tab === "全局" ? GLOBAL_NOTE : tab === "数据" ? dataNote(scope) : "11-01 至 12-07 · 全部 12 家店 · 平台口径与 Shopilot 口径分开显示"}
       tools={<SearchField label="搜索工单" placeholder="搜索买家、订单号、工单号、会话，回车查看结果" onSearch={(q) => q && onSearch(q)} className="w-full max-w-112 max-md:pb-4" />}
+      bar={filtered && <DataBar scope={scope} onScopeChange={setScope} />}
     >
-      <main key={tab} data-enter="page" className="scroll-y flex min-h-0 flex-col">
+      <main key={tab} data-enter="page" className={cn("scroll-y flex min-h-0 flex-col", filtered && "pt-11")}>
         {view ? (
           <div className="flex-1">{view}</div>
         ) : tab === "全局" ? (

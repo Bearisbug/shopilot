@@ -83,7 +83,7 @@ export function Duration({ children }: { children: string }) {
   return <span className="t-micro absolute right-1.5 bottom-1.5 rounded-sm bg-black/50 px-1 text-white tabular-nums">{children}</span>;
 }
 
-/** 浮在滚动内容上面的底：70% 的页面底色加 20 的背景模糊，后面的内容隐约透出来。吸顶栏、输入区、日期胶囊都用它，不用实底 */
+/** 浮在滚动内容上面的底：70% 的页面底色加 20 的背景模糊，后面的内容隐约透出来。筛选栏、输入区、日期胶囊都用它，不用实底 */
 export const FROST = "bg-background/70 backdrop-blur-[20px]";
 
 /** 吸顶，离滚动区顶边 8；上面浮着提示条时，滚动区写 --pin（提示条占多高），跟着往下让 */

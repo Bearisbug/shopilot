@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledInput, FilledTextarea, FilterField, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
 import { Donut, GraphChart, HalfRing, RadialChart, RampStrip, SeriesChart, ShareCard, ShareStrip, TreemapChart, TrendChart } from "@/components/ds/chart";
-import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Facts, Metric, ModulePage, StatCell, StatusSteps, StickyBar, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Facts, FilterBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
 import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -955,7 +955,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
       </Section>
 
       <Section id="modal" title="模态窗口" intro="打开一条数据的详情。白底，圆角 32，居中。外形只用五种固定比例，按内容多少自动挑：内容少用扁的，长列表用竖的，图表多的用横的。面板外面套两圈 1px 边线：浅色是两层半透明灰，暗色里圈灰、外圈纯黑。">
-        <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处。打开时窗口从点的位置长出来，背景慢慢变糊；面板里的内容（含按钮和输入框）一起出现，关闭按钮等内容到位后再淡入，关的时候它先走。里面滚到头有橡皮筋回弹（跟系统走），页面本身没有" spec={[]}>
+        <Row title="整窗" use="点按钮打开。背后整页模糊，盖一层浅色；关闭按钮在窗口外、屏幕右上角，点窗口外或按 Esc 也能关，关掉后焦点回到原处。打开时窗口从点的位置长出来，背景慢慢变糊；面板里的内容（含按钮和输入框）一起出现，关闭按钮等内容到位后再淡入，关的时候它先走。里面滚到头有系统的橡皮筋回弹" spec={[]}>
           <Sample>
             <ActionButton onClick={() => setTicket(true)}>打开工单详情</ActionButton>
             <TicketModal ticket={ticket ? TICKETS[1] : null} onClose={() => setTicket(false)} />
@@ -1012,16 +1012,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <Metric value={3} unit="张" left="已超时" right="T-1161" alert="T-1161 · 已超时 2 天" className="w-full border" />
             </Sample>
           </Row>
-          <Row title="页头" use="工单、看板等模块页共用。左右留 32，标题和说明在左，搜索在右，下面一条通栏分割线；固定在顶部，内容在它下面滚。滚动区里可以再放一条吸顶筛选栏，高 44，底用 FROST（70% 页面底色加 20 的背景模糊），内容从它后面透出来；会话的输入区和日期胶囊也是这个底。在框里滚一下可试" spec={[]}>
+          <Row title="页头" use="工单、看板等模块页共用。左右留 32，标题和说明在左，搜索在右，下面一条通栏分割线；固定在顶部，内容在它下面滚。滚动区顶上可以再盖一条筛选栏，高 44，底用 FROST（70% 页面底色加 20 的背景模糊），内容从它后面透出来；会话的输入区和日期胶囊也是这个底。滚动区滚到头有系统的橡皮筋，页头、筛选栏、输入区这些固定的东西都放在滚动区外面，不跟着被拉开。在框里滚一下可试" spec={[]}>
             <Sample className="w-full max-w-4xl">
               <div className="grid h-60 w-full overflow-hidden rounded-lg border">
-                <ModulePage title="看板" note="11-01 至 12-07 · 全部 12 家店" tools={<SearchField label="示例搜索" placeholder="搜索" onSearch={() => {}} className="w-60" />}>
-                  <div tabIndex={0} role="group" aria-label="页头样例的内容" className="focus-ring scroll-y">
-                    <StickyBar>
-                      <ActionButton round size="s" icon="download">
-                        导出报表
-                      </ActionButton>
-                    </StickyBar>
+                <ModulePage title="看板" note="11-01 至 12-07 · 全部 12 家店" tools={<SearchField label="示例搜索" placeholder="搜索" onSearch={() => {}} className="w-60" />} bar={<FilterBar><ActionButton round size="s" icon="download">导出报表</ActionButton></FilterBar>}>
+                  <div tabIndex={0} role="group" aria-label="页头样例的内容" className="focus-ring scroll-y pt-11">
                     <div className="px-8 py-4">
                       <div className="grid h-100 content-between rounded-[2rem] bg-card p-6 text-xl font-medium">
                         {["Shopee", "TikTok Shop", "AI 接待", "人工接待"].map((t) => (

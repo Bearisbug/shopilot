@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Donut, SeriesChart, ShareCard, TrendChart } from "@/components/ds/chart";
 import { ActionButton, FilterSelect, LineTabsTrigger, TextLink, PillButton } from "@/components/ds/controls";
-import { BlockTitle, CellPair, DataTable, Footnotes, LACKING, ProgressBar, StatCell, StickyBar, TableCard } from "@/components/ds/data";
+import { BlockTitle, CellPair, DataTable, FilterBar, Footnotes, LACKING, ProgressBar, StatCell, TableCard } from "@/components/ds/data";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { PersonAvatar } from "@/components/ds/display";
 import { BrandIcon, type BrandMark, Ms, type MsName } from "@/components/ds/icons";
@@ -79,6 +79,19 @@ function shopOf(t: Ticket, i: number) {
   return same[i % same.length];
 }
 
+/** 「数据」顶上的筛选栏：店铺、日期、导出 */
+export function DataBar({ scope, onScopeChange }: { scope: DataScope; onScopeChange: (next: DataScope) => void }) {
+  return (
+    <FilterBar>
+      <FilterSelect label="店铺" options={SHOPS.map((s, i) => ({ value: String(i), label: s.name }))} value={scope.shop} onValueChange={(v) => onScopeChange({ ...scope, shop: v })} />
+      <DateRangePicker value={scope.range} today={TODAY} onValueChange={(range) => onScopeChange({ ...scope, range })} />
+      <ActionButton round size="s" icon="download" className="ml-auto">
+        导出报表
+      </ActionButton>
+    </FilterBar>
+  );
+}
+
 /** 「数据」：选一段时间、一家店，下面的数全部跟着重算；从上往下是关键指标、各店对比、会话段去向、问题、草稿、AI 质量、按人统计、工单 */
 export function DataBoard({ brands, scope, onScopeChange }: { brands: Record<Platform, BrandMark>; scope: DataScope; onScopeChange: (next: DataScope) => void }) {
   const shop = scope.shop === "all" ? undefined : Number(scope.shop);
@@ -86,13 +99,6 @@ export function DataBoard({ brands, scope, onScopeChange }: { brands: Record<Pla
   const d = useMemo(() => board(spanOf(scope.range), shop), [scope.range, shop]);
   return (
     <>
-      <StickyBar>
-        <FilterSelect label="店铺" options={SHOPS.map((s, i) => ({ value: String(i), label: s.name }))} value={scope.shop} onValueChange={(v) => onScopeChange({ ...scope, shop: v })} />
-        <DateRangePicker value={scope.range} today={TODAY} onValueChange={(range) => onScopeChange({ ...scope, range })} />
-        <ActionButton round size="s" icon="download" className="ml-auto">
-          导出报表
-        </ActionButton>
-      </StickyBar>
       <Kpis d={d} />
       <Shops d={d} brands={brands} shop={scope.shop} onPick={(v) => onScopeChange({ ...scope, shop: v })} />
       <Outcomes d={d} />

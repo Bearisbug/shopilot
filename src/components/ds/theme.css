@@ -277,14 +277,9 @@
 /* 加载页还盖着时先不播，揭开那一刻从头开始 */
 .ds[data-boot] [data-enter] > * { animation-play-state: paused; }
 
-/* 滚到头就停，不要橡皮筋回弹：一弹，吸顶的筛选栏、整页内容都会被拉开，露出一截空白 */
-html:has(.ds),
-:is(.ds, .ds-layer) .scroll-y {
+/* 整页固定不动，页头和底栏不能被拉开；各滚动区自己滚到头有系统的橡皮筋（globals.css 的 scroll-y），所以要固定的东西一律放在滚动区外面 */
+html:has(.ds) {
   overscroll-behavior-y: none;
-}
-/* 模态窗口里没有吸顶的东西，滚到头用系统自带的橡皮筋；contain 不让它带着后面的页面滚 */
-.ds-layer[data-slot="dialog-content"] .scroll-y {
-  overscroll-behavior-y: contain;
 }
 
 /* 滑动确认的字：图标滑到哪，后面的字就擦到哪；变主色底时一道光从左扫到右 */

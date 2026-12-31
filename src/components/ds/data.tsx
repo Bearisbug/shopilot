@@ -15,8 +15,9 @@ export function TitleBlock({ as: Heading = "h2", title, children, className }: {
   );
 }
 
-/** 模块页的外框：上面是页头，标题左边留 32，下面一条分割线，不跟着滚；下面的内容自己滚。children 是滚动区（工单用 ListScroll，其他用带 scroll-y 的 main），页面左右边距也是 32 */
-export function ModulePage({ title, note, tools, children }: { title: string; note: string; /** 页头右边，放搜索 */ tools?: React.ReactNode; children: React.ReactNode }) {
+/** 模块页的外框：上面是页头，标题左边留 32，下面一条分割线，不跟着滚；下面的内容自己滚。children 是滚动区（工单用 ListScroll，其他用带 scroll-y 的 main），页面左右边距也是 32。
+ *  bar 是盖在滚动区顶上的筛选栏（FilterBar），滚动区要写 pt-11 给它让位；它在滚动区外面，滚到头回弹时不会被拉下来 */
+export function ModulePage({ title, note, tools, bar, children }: { title: string; note: string; /** 页头右边，放搜索 */ tools?: React.ReactNode; bar?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">
       <div data-enter="page" className="border-b">
@@ -27,14 +28,21 @@ export function ModulePage({ title, note, tools, children }: { title: string; no
           {tools}
         </header>
       </div>
-      {children}
+      <div className="relative grid min-h-0 grid-rows-1 *:min-w-0">
+        {bar && (
+          <div data-enter="page" className="absolute inset-x-0 top-0 z-10">
+            {bar}
+          </div>
+        )}
+        {children}
+      </div>
     </div>
   );
 }
 
-/** 吸顶筛选栏：高 44，放在 ModulePage 的滚动区里，滚到顶就停住。底是 FROST，下面滚过去的内容隐约透出来 */
-export function StickyBar({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn(FROST, "sticky top-0 z-10 flex h-11 shrink-0 items-center gap-3 border-b px-8", className)} {...props} />;
+/** 筛选栏：高 44，放在 ModulePage 的 bar 里。底是 FROST，下面滚过去的内容隐约透出来；右边留出和滚动区一样宽的滚动条槽，两边的右缘才对得齐 */
+export function FilterBar({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn(FROST, "flex h-11 items-center gap-3 overflow-hidden border-b px-8 [scrollbar-gutter:stable] [scrollbar-width:thin]", className)} {...props} />;
 }
 
 /** 指标格：大数字加单位，底下一行左右各一段说明；alert 是右上角的超时标签。手机上两格一行，三位数以上的字缩到 68，单位才放得下 */
