@@ -15,19 +15,19 @@ import { db, schema } from "@/server/db/client";
 import { enqueue } from "@/server/jobs/boss";
 import { inTzText } from "@/server/settings/data";
 import { queueFeishuCard } from "@/server/feishu/deliver";
-import { cardsPayload, cardUsed } from "@/server/knowledge/card-retrieve";
+import { cardsPayload, cardUsed, type CardOutcome } from "@/server/knowledge/card-retrieve";
 import { citationsFrom, knowledgePayload, retrievalSnapshot, retrieveForDraft, type RetrievalOutcome } from "@/server/knowledge/retrieve";
 import { createTicket } from "@/server/tickets/engine";
 import { identifyProducts } from "@/server/products/dictionary";
 import { productsPayload } from "@/server/products/profile";
-import { CARD_ACTIONS, type CardAction } from "@/contracts/cards";
+import { CARD_ACTIONS, type CardAction, type CardStep } from "@/contracts/cards";
 import { NON_TEXT_QUIET_MS } from "@/contracts/reception";
 import { MARKET_TIMEZONE } from "@/contracts/shops";
 import { faqItemText } from "@/lib/faq-record";
 import { AiError, chat, modelSeesImages, parseJson, STUB_MODEL, type ChatMessage } from "./client";
 import { foreignText, replyLang, replyLanguageName, type ReplyLang } from "./language";
 import { buyerImage, cardText, DRAFT_IMAGES_MAX, IMAGE_ONLY_TEXT, messageBeforeSticker, READABLE_TYPES, shopReadsNonText } from "./non-text";
-import { composePrompt, DEFAULT_PROMPTS, NON_TEXT_RULES, REWRITE_REPLY_PROMPT, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
+import { composePrompt, DEFAULT_PROMPTS, NON_TEXT_RULES, REWRITE_REPLY_PROMPT, STRAY_CARD_HANDOFF, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
 
 const MODEL_REASONS = new Set(["human_request", "policy", "keyword", "low_confidence", "card"]);
 
@@ -166,6 +166,7 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   const system = composePrompt(body, { merchantName: merchant?.name ?? "", shopName: shop.name, platform: shop.platform === "shopee" ? "Shopee" : "TikTok Shop", market: shop.market, replyLanguage: lang }, notes.size || images.length ? NON_TEXT_RULES : undefined);
   const userPayload = {
     reply_language: lang,
+    sent_by: mode === "auto" ? "ai" : "staff",
     brand_voice: rc.brandVoice ?? "",
     timezone: tz,
     order_facts: facts,
@@ -185,10 +186,10 @@ export async function generateDraft(data: Record<string, unknown>): Promise<void
   let latencyMs = 0;
   let mixed = false;
   try {
-    const res = await chat("draft", messages, { json: true, stubHint: said, ...(images.length ? { images } : {}) });
+    const res = await chatReply("draft", messages, { json: true, stubHint: said, ...(images.length ? { images } : {}) }, retrieval?.cards ?? null);
     model = res.model;
     latencyMs = res.latencyMs;
-    parsed = parseModelOutput(parseJson(res.content));
+    parsed = res.parsed;
     // 替身的回复是固定中文，不查
     if (res.model !== STUB_MODEL) ({ reply: parsed.reply, mixed } = await singleLanguage(parsed.reply, replyCode, facts.flatMap((o) => o.items)));
   } catch (e) {
@@ -442,6 +443,31 @@ function parseCard(v: unknown): ModelCard | null {
   const action = (CARD_ACTIONS as readonly string[]).includes(String(c.action)) ? (c.action as CardAction) : "continue";
   const summary = typeof c.ticket_summary === "string" && c.ticket_summary.trim() ? c.ticket_summary.trim().slice(0, 200) : null;
   return { key, step, reason: String(c.reason ?? "").trim().slice(0, 300), action, ticketSummary: action === "ticket" ? summary : null };
+}
+
+/** 卡的这一步写没写转人工：分支里有，或正文让转（「不要转人工」「系统已转人工」这类不算） */
+export const stepHandsOff = (step: CardStep): boolean => step.branches.some((b) => b.action === "handoff") || step.text.replace(/(?:不要|不因|不只|不必|不用|无需|别|勿)[^。；，]{0,40}转人工|(?:已|自动)转人工/g, "").includes("转人工");
+
+/** 模型说按卡转人工，但没用到候选里的卡，或那一步没写转人工 */
+function strayCardHandoff(p: ModelOutput, cards: CardOutcome | null): boolean {
+  if (p.card?.action !== "handoff" && !(p.handoff && p.reason === "card")) return false;
+  const steps = cards?.candidates.find((x) => x.key === p.card?.key)?.content.steps;
+  return !steps || !stepHandsOff(steps[Math.min(p.card!.step, steps.length) - 1]);
+}
+
+/**
+ * 请模型出稿并解析（出稿、测试问答、模拟共用）。模型按卡转人工、而那一步没写转人工时，指出来让它重答一次；
+ * 重答仍这样就转人工，原因记「超出 AI 可处理范围」：回复里多半已经说了会有同事跟进，不能当普通回复发出去。
+ */
+export async function chatReply(kind: "draft" | "simulate", messages: ChatMessage[], opts: Parameters<typeof chat>[2], cards: CardOutcome | null): Promise<{ parsed: ModelOutput; model: string; latencyMs: number }> {
+  const first = await chat(kind, messages, opts);
+  const parsed = parseModelOutput(parseJson(first.content));
+  if (!strayCardHandoff(parsed, cards)) return { parsed, model: first.model, latencyMs: first.latencyMs };
+  const second = await chat(kind, [...messages, { role: "assistant", content: first.content }, { role: "user", content: STRAY_CARD_HANDOFF }], opts);
+  const again = parseModelOutput(parseJson(second.content));
+  const latencyMs = first.latencyMs + second.latencyMs;
+  if (!strayCardHandoff(again, cards)) return { parsed: again, model: second.model, latencyMs };
+  return { parsed: { ...again, handoff: true, reason: "policy", card: again.card && { ...again.card, action: "continue" } }, model: second.model, latencyMs };
 }
 
 /**

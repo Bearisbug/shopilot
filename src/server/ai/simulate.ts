@@ -7,8 +7,7 @@ import { db, schema } from "@/server/db/client";
 import { cardsPayload, cardUsed, type CardOverride } from "@/server/knowledge/card-retrieve";
 import { productsPayload } from "@/server/products/profile";
 import { knowledgePayload, retrieveForDraft, type RetrievalMemo } from "@/server/knowledge/retrieve";
-import { chat, parseJson } from "./client";
-import { handoffVerdict, parseModelOutput } from "./draft";
+import { chatReply, handoffVerdict } from "./draft";
 import { replyLang, replyLanguageName } from "./language";
 import { composePrompt, DEFAULT_PROMPTS, PROMPT_STAGES, UNKNOWN_STAGE_PROMPT, type PromptStage } from "./prompts";
 
@@ -78,6 +77,7 @@ export async function simulateDraft(input: {
   const knowledge = knowledgePayload(retrieval, replyCode);
   const userPayload = {
     reply_language: lang,
+    sent_by: shop?.platform === "shopee" ? "staff" : "ai",
     brand_voice: rc.brandVoice ?? "",
     order_facts: [],
     conversation: input.conversation,
@@ -86,15 +86,15 @@ export async function simulateDraft(input: {
     ...(await cardsPayload(retrieval?.cards ?? null, input.merchantId)),
     ...(await productsPayload(input.merchantId, input.productIds)),
   };
-  const res = await chat(
+  const { parsed } = await chatReply(
     "simulate",
     [
       { role: "system", content: system },
       { role: "user", content: JSON.stringify(userPayload) },
     ],
     { json: true, stubHint: input.question },
+    retrieval?.cards ?? null,
   );
-  const parsed = parseModelOutput(parseJson(res.content));
   const verdict = handoffVerdict(parsed, rc.confidenceThreshold);
   const card = cardUsed(retrieval?.cards ?? null, parsed.card);
   const qa = retrieval?.qa?.merged.find((m) => parsed.usedSources.includes(m.n))?.hit;

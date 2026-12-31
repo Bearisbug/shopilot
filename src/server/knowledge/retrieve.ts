@@ -321,11 +321,14 @@ async function querySide(input: { merchantId: string; market: string | null; ori
 async function embedRoutes(rewritten: string | null, original: string): Promise<{ vectors: RouteVector[]; error: string | null }> {
   const routes = [...(rewritten?.trim() ? [{ route: "rewritten" as const, text: rewritten.trim() }] : []), ...(original ? [{ route: "original" as const, text: original }] : [])];
   if (routes.length === 0) return { vectors: [], error: null };
-  try {
-    const vecs = await embedTexts(
+  const embed = () =>
+    embedTexts(
       routes.map((r) => r.text),
       EMBED_TIMEOUT_MS,
     );
+  try {
+    // 偶发超时会让问答一条都取不到，再试一次
+    const vecs = await embed().catch(embed);
     return { vectors: routes.map((r, i) => ({ route: r.route, vec: vecs[i] })), error: null };
   } catch (e) {
     return { vectors: [], error: e instanceof Error ? e.message : String(e) };

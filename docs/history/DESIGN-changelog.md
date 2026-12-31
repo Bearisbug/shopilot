@@ -4,6 +4,32 @@
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 | v2.09 | FLOW-KB-CHECK、FLOW-KB-CHANGE、FLOW-KB-QA、REQ-KB-008、REQ-KB-011、REQ-KB-016、REQ-KB-020、REQ-KB-021、REQ-KB-022、REQ-KB-023、REQ-ASSIST-001、RULE-KB-013、RULE-KB-014、RULE-KB-015、ENT-KnowledgePair、ENT-KnowledgeScan、ENT-KnowledgeChange、ENT-KnowledgeOp、ENT-KnowledgeVariantJob、INV-KB-011、INV-KB-012、API-KB-058、API-KB-059、API-KB-060、API-KB-061、API-KB-062、API-KB-063、API-KB-064、API-KB-065、API-KB-066、API-KB-067、API-KB-068、API-KB-069、PAGE-KNOWLEDGE | 知识库加「检查」页签看语种覆盖、经验卡使用与重复内容，改不了共用内容的人提交修改，写接口按档位校验 | 功能 |
+| 2026-12-23 | v2.08 | FLOW-TEAM、FLOW-TODAY、REQ-TEAM-001、REQ-TEAM-002、REQ-TEAM-003、REQ-TEAM-004、REQ-TEAM-005、REQ-TEAM-006、REQ-TEAM-007、REQ-PERM-001、REQ-TKT-005、REQ-DASH-006、ENT-Membership、ENT-MembershipScope、ENT-MarketHead、API-TEAM-001、API-TEAM-002、API-TEAM-007、API-TEAM-012、API-TEAM-014、API-SHOP-004、API-SHOP-005、API-SHOP-008、API-RCP-001、API-RCP-002、API-BILL-001、API-DASH-009、PAGE-TEAM、PAGE-TEAM-MEMBER | 权限按人逐项配，负责范围按国家和平台勾选，每格指定一位主负责人接工单，考核目标只给管理员 | 功能 |
+| 2026-12-22 | v2.07 | FLOW-PRODUCT-DICT、REQ-KB-007、REQ-OPS-002、ENT-Product、ENT-ProductBundle、INV-KB-005、API-KB-020、API-KB-021、API-KB-022、API-KB-023、API-KB-054、API-KB-055、API-KB-056、API-KB-057、API-VOC-001、PAGE-KNOWLEDGE、PAGE-VOC | 产品库按系列、产品、规格、编码、链接排，一个卖家 SKU 装几样东西时认成套装并分主产品和配件，买家之声把套装算到主产品 | 功能 |
+| 2026-12-22 | v2.06 | REQ-SITE-001、PAGE-SITE | 官网首页重做成十二章长页，一片玻璃气泡随滚动串起各章的实时画面，取代三层标志主图和可操作的工作台示例 | 界面 |
+| 2026-12-22 | v2.05 | REQ-OPS-002、ENT-VocItem、API-VOC-001、API-VOC-030、API-VOC-040、API-VOC-041、API-VOC-043、PAGE-VOC、PAGE-VOC-SHARE | 买家之声补痛点、买家说法、出现条件与退换原因，打开 AI 起草说法，历史重提取有费用上限 | 功能 |
+| 2026-12-22 | v2.04 | REQ-OPS-002、ENT-VocSceneSay、ENT-VocItem、API-VOC-001、API-VOC-008、API-VOC-030、API-VOC-040、API-VOC-041、API-VOC-042、API-VOC-043、API-VOC-044、API-VOC-045、INV-VOC-001、PAGE-VOC、PAGE-VOC-SHARE | 买家之声改成五页，每页先给结论，结论可转跟进、整页可分享，场景说法确认后可复制，产品可多选 | 功能 |
+| 2026-12-22 | v2.03 | FLOW-GUIDE、REQ-GUIDE-001、ENT-MemberGuide、API-GUIDE-001、API-GUIDE-002、PAGE-GUIDE | 新手指南扩展到三种角色：组长五项、管理员六项，接口按当前角色返回，显示状态与完成时间每个角色各记一份 | 功能 |
+| 2026-12-22 | v2.02 | REQ-CONV-013 | 买家只跟 Shopee 商店 AI 助手说话就被转人工时，会话重新打开进待认领；常见问题记录里的商品、订单等卡片显示中文名 | 缺陷修复 |
+| 2026-12-22 | v2.01 | REQ-DASH-001 | Shopee 平均回复时长按平台给的单位换成小时显示（生产返回单位 5 = 小时，原先当天数显示） | 修正 |
+| 2026-12-22 | v2.00 | REQ-ASSIST-001 | 助手读得到 Shopee 店铺表现七项与 TikTok 转化、客服成交，问店铺评分、迟发率直接读平台口径 | 功能 |
+| 2026-12-22 | v1.99 | REQ-ASSIST-001、API-ASSIST-001 | 读数据验收后修正：店铺数据换中文键并写清账户健康评级，空数据写明没有，开场白和写成正文的工具调用不进回答 | 功能 |
+| 2026-12-21 | v1.98 | REQ-ASSIST-001、API-ASSIST-001 | 助手加「读数据」工具，成员在页面上看得到的数据都按同样的权限读得到；页面快照读图表并等页面加载完，全部工具每页都给 | 功能 |
+| 2026-12-22 | v1.97 | REQ-SHOP-006、REQ-DASH-001、REQ-MOCK-001、ENT-Shop、API-SHOP-008、API-DASH-001、PAGE-DASHBOARD、PAGE-SHOPS | 存下 Shopee 店铺表现七项与 TikTok 转化率、客服成交额，看板和店铺页显示，Shopee 指标改按编号取 | 功能 |
+| 2026-12-22 | v1.96 | REQ-AI-004 | 按真模型试题收紧补充规则：订单状态不照抄状态码、不自估时效，图片故障不判断正常与否、转人工不提退换 | 缺陷修复 |
+| 2026-12-21 | v1.95 | FLOW-AI-DRAFT、FLOW-AI-GENERATE、REQ-AI-004、REQ-RCP-001、ENT-ShopReception、API-RCP-001、API-RCP-002、API-MOCK-004、API-MOCK-008、PAGE-RECEPTION | 每家店可开「AI 读图片和卡片」：只发商品卡、订单卡、图片先等 90 秒再由 AI 出稿，表情不处理，视频照旧转人工 | 功能 |
+| 2026-12-21 | v1.94 | PAGE-ASSIST | 助手回答改用 Streamdown 渲染：加引用块、可复制的代码块、嵌套列表，流式时半截标记先压住 | 界面 |
+| 2026-12-21 | v1.93 | REQ-OPS-002、PAGE-VOC | 买家之声详情加第一步建议，产品详情带功能、需求与竞品，纠错可撤销，页上写出推送规则 | 界面 |
+| 2026-12-21 | v1.92 | REQ-ASSIST-001、ENT-AssistantAttachment、API-ASSIST-001、API-ASSIST-003、API-ASSIST-004、API-ASSIST-007、API-ASSIST-008、API-ASSIST-009、PAGE-ASSIST | 助手能附图片和文件，图片交给模型看、文件提取文字；按钮、标题与头像换成线性标志 | 功能 |
+| 2026-12-21 | v1.91 | FLOW-ASSIST、REQ-ASSIST-001、ENT-AssistantChat、ENT-AssistantMessage、ENT-AssistantUsage、API-ASSIST-001、API-ASSIST-002、API-ASSIST-003、API-ASSIST-004、API-ASSIST-005、API-ASSIST-006、PAGE-ASSIST、ADR-023 | 全部角色加悬浮助手：读当前页面、用只读工具查数据，流式回答，按成员存历史，每人每天 50 次、每商户每月 3,000 次 | 功能 |
+| 2026-12-21 | v1.90 | REQ-OPS-003、PAGE-WB | 工作台回复框的工具条整条移到文字区下方，发送在右下角，和常见聊天软件一致 | 界面 |
+| 2026-12-21 | v1.89 | REQ-OPS-003、REQ-RCP-001、PAGE-KNOWLEDGE、PAGE-DASHBOARD、PAGE-SETTINGS、PAGE-RECEPTION-PROMPTS、PAGE-SEARCH、PAGE-BILLING | 界面精修：暗色主按钮用品牌蓝，图表统一用 Shopilot 六色色板；知识库七个页签（资料、测试问答并入）；统计条去图标；窄屏设置用下拉切换分组；提示词按阶段切换；搜索结果页带搜索框；套餐页店铺超限显示「超出 N 家」（只提示不拦截）；接待模式界面用中文叫法 | 界面 |
+| 2026-12-21 | v1.88 | REQ-OPS-002、API-VOC-036、API-VOC-038、PAGE-VOC | 提问能对比两段时间、按比前一段的倍数排、按使用场景筛选，「担心什么」按提到的顾虑排；周简报脚注写生成时刻 | 功能 |
+| 2026-12-21 | v1.87 | REQ-OPS-002、API-VOC-001、API-VOC-026、API-VOC-036、PAGE-VOC | 原话列表按行键直接查，类别行提示下面的突增格子，影响带多出的售后单，周简报带近 8 周走势 | 功能 |
+| 2026-12-21 | v1.86 | REQ-OPS-002、PAGE-VOC、PAGE-VOC-SHARE、PAGE-TODAY | 买家之声页改成本周、分析、跟进三个视图，下钻三层各有地址，指标名可点开口径 | 界面 |
+| 2026-12-21 | v1.85 | REQ-OPS-002、API-VOC-008、API-VOC-036、API-VOC-037、API-VOC-038、API-VOC-039 | 买家之声加周简报和中文提问：数由程序算，模型只写话或只出查询意图，另记 AI 用量与限额 | 功能 |
+| 2026-12-21 | v1.84 | REQ-OPS-002、ENT-VocItem、ENT-VocItemEvent、ENT-VocTeamContact、ENT-VocAnnotation、API-VOC-001、API-VOC-026、API-VOC-027、API-VOC-028、API-VOC-029、API-VOC-030、API-VOC-031、API-VOC-032、API-VOC-033、API-VOC-034、API-VOC-035、API-NAV-001、API-DASH-008、INV-VOC-001 | 买家之声的数带口径与可靠程度并估影响，突增变成有人跟、会回看的事项 | 功能 |
 | 2026-12-21 | v1.83 | REQ-GUIDE-001、PAGE-GUIDE | 新手指南要真实操作的步目标保持可点、卡片按钮为「先不做」，清单项写明打勾条件 | 界面 |
 | 2026-12-21 | v1.82 | REQ-OPS-003、PAGE-WB | 界面切换加过渡：底部导航与子页按方向交叉淡入，选中标记滑动，加载占位淡出，浮层从触发位置开合 | 界面 |
 | 2026-12-21 | v1.81 | REQ-OPS-003 | 全站版式统一：两级间距、分隔由弱到强、不框套框、属性两三列、次要操作收进更多、+N 与中间省略 | 界面 |

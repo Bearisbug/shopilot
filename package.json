@@ -29,7 +29,8 @@
     "issues:estimate": "tsx --env-file=.env scripts/issues-reextract-estimate.ts",
     "drafts:compare-backfill": "tsx --env-file=.env scripts/draft-compare-backfill.ts",
     "products:catalog": "tsx --env-file=.env scripts/product-catalog.ts",
-    "assistant:trial": "tsx --env-file=.env scripts/assistant-trial.ts"
+    "assistant:trial": "tsx --env-file=.env scripts/assistant-trial.ts",
+    "handoff:trial": "tsx --env-file=.env scripts/handoff-trial.ts"
   },
   "packageManager": "pnpm@11.17.0",
   "dependencies": {

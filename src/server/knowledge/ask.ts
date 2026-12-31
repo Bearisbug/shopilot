@@ -3,8 +3,8 @@
 import { and, eq } from "drizzle-orm";
 import type { CardTestBody } from "@/contracts/cards";
 import type { KnowledgeTestResult } from "@/contracts/knowledge";
-import { AiError, chat, parseJson } from "@/server/ai/client";
-import { handoffVerdict, parseModelOutput } from "@/server/ai/draft";
+import { AiError } from "@/server/ai/client";
+import { chatReply, handoffVerdict, type ModelOutput } from "@/server/ai/draft";
 import { replyLang, replyLanguageName } from "@/server/ai/language";
 import { composePrompt, DEFAULT_PROMPTS } from "@/server/ai/prompts";
 import { inScope, type MemberContext } from "@/server/auth/context";
@@ -77,6 +77,7 @@ export async function askKnowledge(ctx: MemberContext, body: CardTestBody): Prom
   const knowledge = knowledgePayload(retrieval, replyCode);
   const userPayload = {
     reply_language: lang,
+    sent_by: shop?.platform === "shopee" ? "staff" : "ai",
     brand_voice: rc.brandVoice ?? "",
     order_facts: [],
     conversation,
@@ -85,17 +86,17 @@ export async function askKnowledge(ctx: MemberContext, body: CardTestBody): Prom
     ...(await cardsPayload(retrieval?.cards ?? null, merchantId)),
   };
 
-  let parsed;
+  let parsed: ModelOutput;
   try {
-    const res = await chat(
+    ({ parsed } = await chatReply(
       "draft",
       [
         { role: "system", content: system },
         { role: "user", content: JSON.stringify(userPayload) },
       ],
       { json: true, stubHint: body.question },
-    );
-    parsed = parseModelOutput(parseJson(res.content));
+      retrieval?.cards ?? null,
+    ));
   } catch (e) {
     if (!(e instanceof AiError)) throw e;
     throw new Problem("ai-unavailable", { detail: e.kind === "timeout" ? "AI 出稿超时，请稍后重试。" : "AI 暂时不可用，请稍后重试。", code: e.kind });

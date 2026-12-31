@@ -26,15 +26,18 @@ vi.mock("@/server/ai/client", async (importOriginal) => {
     }),
   };
 });
-// 向量化：fail 打开时每次都报超时，calls 记调用次数
-const { embedCtl } = vi.hoisted(() => ({ embedCtl: { fail: false, calls: 0 } }));
+// 向量化：fail 打开时每次都报超时，failOnce 只报下一次，calls 记调用次数
+const { embedCtl } = vi.hoisted(() => ({ embedCtl: { fail: false, failOnce: false, calls: 0 } }));
 vi.mock("./embed", async (importOriginal) => {
   const m = await importOriginal<typeof import("./embed")>();
   return {
     ...m,
     embedTexts: vi.fn(async (...args: Parameters<typeof m.embedTexts>) => {
       embedCtl.calls += 1;
-      if (embedCtl.fail) throw new m.EmbedError("timeout", "向量化超时");
+      if (embedCtl.fail || embedCtl.failOnce) {
+        embedCtl.failOnce = false;
+        throw new m.EmbedError("timeout", "向量化超时");
+      }
       return m.embedTexts(...args);
     }),
   };
@@ -445,6 +448,14 @@ describe.skipIf(!process.env.DATABASE_URL)("知识库（需要数据库）", asy
       } finally {
         embedCtl.fail = false;
       }
+    });
+
+    it("向量化偶发超时：再试一次就取到，两路照常用向量", async () => {
+      embedCtl.failOnce = true;
+      const before = embedCtl.calls;
+      const r = await retrieveForDraft({ merchantId: ctx.merchant.id, market: "MY", original: "保修多久", conversation: [], orderFacts: [] });
+      expect(embedCtl.calls - before).toBe(2);
+      expect(r?.routes.some((a) => a.mode === "keyword_only")).toBe(false);
     });
 
     it("两路资料检索都出错时降级：不带资料、记原因，问答与卡照常（RULE-KB-002）", async () => {
