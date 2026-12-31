@@ -1,6 +1,7 @@
 "use client";
 
-import { animate, useMotionValue } from "motion/react";
+import { animate, AnimatePresence, domAnimation, LazyMotion, useMotionValue, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
 import { Bubble, DayLabel, Duration, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
@@ -12,6 +13,7 @@ import { Media } from "@/components/ds/media";
 import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
 import { getSpring } from "@/lib/ds-config";
+import { MOTION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { CLIPS } from "./clips";
 import { type Conv, COUPONS, QUICK_REPLIES } from "./demo-data";
@@ -217,32 +219,38 @@ export function ConversationPane({ conv, scene, ...rest }: { conv: Conv | null; 
 /** 列表顶边离会话栏顶边多远。不能拿窗口当参照：页面入场时整栏在上浮 */
 const topOf = (list: Element) => list.getBoundingClientRect().top - list.closest("section")!.getBoundingClientRect().top;
 
+const atEnd = (el: Element) => el.scrollHeight - el.clientHeight - el.scrollTop < 2;
+
 /** 和聊天软件一样，打开时和来了新消息都停在最新一条。已有的消息从眼前的位置滑到新位置：不管是来了新消息，还是上面的提示条出现、消失，都不突跳。
  *  滑动靠滚，滚不了的那一点才用位移：用位移滑，吸顶的日期和头像会先跳开再滑回来 */
 function useFollow(id: string, count: number) {
   const scroller = useRef<HTMLDivElement>(null);
   /** 离该停的位置还有多远 */
   const shift = useMotionValue(0);
-  /** 上一次停稳时：消息列表顶边的位置、滚到哪 */
-  const last = useRef({ id: "", count: 0, top: 0, scroll: 0 });
+  /** 上一次停稳时：消息列表顶边的位置、滚到哪、是不是在最底下 */
+  const last = useRef({ id: "", count: 0, top: 0, scroll: 0, end: true });
 
   const paint = useCallback((y: number) => {
     const el = scroller.current!;
-    const rolled = Math.min(Math.max(y, 0), last.current.scroll);
-    el.scrollTop = last.current.scroll - rolled;
-    (el.firstElementChild as HTMLElement).style.transform = y === rolled ? "" : `translateY(${y - rolled}px)`;
+    const list = el.firstElementChild as HTMLElement;
+    list.style.transform = "";
+    // 提示条收起、展开时消息区的高度一直在变，停在最底下的要每帧重新算底在哪
+    const rest = last.current.end ? el.scrollHeight - el.clientHeight : last.current.scroll;
+    const rolled = Math.min(Math.max(y, 0), rest);
+    el.scrollTop = rest - rolled;
+    if (y !== rolled) list.style.transform = `translateY(${y - rolled}px)`;
   }, []);
 
   useLayoutEffect(() => {
     const el = scroller.current!;
     const list = el.firstElementChild!;
     const measure = () => {
-      if (!shift.get()) Object.assign(last.current, { top: topOf(list), scroll: el.scrollTop });
+      if (!shift.get()) Object.assign(last.current, { top: topOf(list), scroll: el.scrollTop, end: atEnd(el) });
     };
     // 正在滑的时候人自己滚了，就停在眼前，不跟人抢
     const yieldTo = () => {
       if (!shift.get()) return;
-      last.current.scroll = el.scrollTop;
+      Object.assign(last.current, { scroll: el.scrollTop, end: false });
       shift.jump(0);
       measure();
     };
@@ -272,10 +280,11 @@ function useFollow(id: string, count: number) {
     const opened = was.id !== id;
     const y = shift.get();
     list.style.transform = "";
-    if (opened || count > was.count) el.scrollTop = el.scrollHeight;
+    const toEnd = opened || count > was.count || (!!y && was.end);
+    if (toEnd) el.scrollTop = el.scrollHeight;
     else if (y) el.scrollTop = was.scroll;
     const top = topOf(list);
-    last.current = { id, count, top, scroll: el.scrollTop };
+    last.current = { id, count, top, scroll: el.scrollTop, end: atEnd(el) };
     if (opened || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return shift.jump(0);
     if (Math.abs(was.top - top) < 1) return paint(y);
     const velocity = shift.getVelocity();
@@ -285,6 +294,27 @@ function useFollow(id: string, count: number) {
     animate(shift, 0, { type: "spring", stiffness: omega ** 2, damping: 2 * omega, velocity, restDelta: 0.4, restSpeed: 5 });
   });
   return scroller;
+}
+
+/** 买家等了多久。展开、收起时高度跟着变，下面的消息区不会突然让位 */
+function WaitNotice({ waited }: { waited: number | null }) {
+  const still = useReducedMotion();
+  return (
+    <LazyMotion features={domAnimation} strict>
+      <AnimatePresence initial={false}>
+        {waited !== null && (
+          <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={still ? { duration: 0 } : MOTION.move} className="shrink-0 overflow-hidden">
+            <div className="px-4 py-2">
+              <Notice role="status">
+                <span>买家已等 {waitText(waited)}</span>
+                <span>接待时限 {LIMIT} 分钟（商户设置）</span>
+              </Notice>
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
+    </LazyMotion>
+  );
 }
 
 function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) {
@@ -351,14 +381,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
         </ButtonGroup>
       </header>
 
-      {conv.waited !== null && (
-        <div className="shrink-0 px-4 py-2">
-          <Notice role="status">
-            <span>买家已等 {waitText(conv.waited)}</span>
-            <span>接待时限 {LIMIT} 分钟（商户设置）</span>
-          </Notice>
-        </div>
-      )}
+      <WaitNotice key={conv.id} waited={conv.waited} />
 
       <div ref={scroller} className="scroll-y min-h-0 flex-1">
         <div role="log" aria-label="消息" className="flex flex-col gap-4 px-4 pt-2 pb-6">
