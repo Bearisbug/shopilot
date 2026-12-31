@@ -1,14 +1,18 @@
 "use client";
 
+import { animate } from "motion/react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
 import { Bubble, DayLabel, Duration, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer } from "@/components/ds/image-viewer";
+import { useLanding } from "@/components/ds/magic-move";
 import { Media } from "@/components/ds/media";
 import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { Select, SelectValue } from "@/components/ui/select";
+import { dsTiming } from "@/lib/ds-config";
+import { MOTION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { CLIPS } from "./clips";
 import { type Conv, COUPONS, QUICK_REPLIES } from "./demo-data";
@@ -135,12 +139,17 @@ function TextBubble({ m }: { m: Extract<Message, { kind: "text" }> }) {
   );
 }
 
+/** 发出去的卡片：从右栏商品发的，商品图飞过来落在这里 */
+function SentCard({ m }: { m: Extract<Message, { kind: "card" }> }) {
+  return <ProductCard ref={useLanding<HTMLDivElement>(m.id)} image={m.image} title={m.title} price={m.note} />;
+}
+
 function MessageBody({ m }: { m: Exclude<Sided, Shot> }) {
   switch (m.kind) {
     case "product":
       return <ProductCard image={m.image} title={m.title} price={m.price} />;
     case "card":
-      return <ProductCard image={m.image} title={m.title} price={m.note} />;
+      return <SentCard m={m} />;
     case "text":
       return <TextBubble m={m} />;
   }
@@ -216,11 +225,26 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
   const count = conv.messages.length;
   const shots = conv.messages.filter((m) => m.kind === "image" || m.kind === "video");
   const shot = shots.findIndex((m) => m.id === demo.photo);
-  // 和聊天软件一样，打开时和来了新消息都停在最新一条
+  const seen = useRef(conv.id);
+  // 和聊天软件一样，打开时和来了新消息都停在最新一条；来新消息时，上面的跟着滑上去
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [count]);
+    if (!el) return;
+    const before = el.scrollTop;
+    el.scrollTop = el.scrollHeight;
+    const moved = Math.min(el.scrollTop - before, el.clientHeight);
+    const opened = seen.current !== conv.id || !before;
+    seen.current = conv.id;
+    if (opened || moved <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const list = el.firstElementChild as HTMLElement;
+    const run = animate(list, { transform: [`translateY(${moved}px)`, "translateY(0px)"] }, dsTiming(el, MOTION.move));
+    const rest = () => void list.style.removeProperty("transform");
+    void run.finished.then(rest);
+    return () => {
+      run.stop();
+      rest();
+    };
+  }, [conv.id, count]);
 
   const submit = () => {
     send(conv.id, [...images.map((src) => ({ kind: "image" as const, src })), ...(draft.trim() ? [{ kind: "text" as const, zh: draft.trim(), lang }] : [])]);

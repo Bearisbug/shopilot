@@ -89,18 +89,18 @@ export function DayLabel({ className, ...props }: React.ComponentProps<"p">) {
 }
 
 /** 商品图：圆角 10，图片边缘压一圈 1px 半透明黑线，浅色图也有清楚的边；下面带一层柔和阴影。尺寸用 size-* 给 */
-export function ProductImage({ src, className }: { src: string; className?: string }) {
+export function ProductImage({ src, className, ref }: { src: string; className?: string; ref?: React.Ref<HTMLSpanElement> }) {
   return (
-    <span className={cn("relative shrink-0 overflow-hidden rounded-lg shadow-(--ui-shadow-sm) after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-black/15 in-data-[theme=dark]:after:border-white/15", className)}>
+    <span ref={ref} data-product-image="" className={cn("relative shrink-0 overflow-hidden rounded-lg shadow-(--ui-shadow-sm) after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-black/15 in-data-[theme=dark]:after:border-white/15", className)}>
       <Media src={src} />
     </span>
   );
 }
 
 /** 商品卡：高 78，外圆角 14 = 图片圆角 10 + 四周留白 4（含 1px 描边）。标题最多 3 行、贴着图片上沿，价格贴着下沿 */
-export function ProductCard({ image, title, price, className }: { image: string; title: string; price: string; className?: string }) {
+export function ProductCard({ image, title, price, className, ref }: { image: string; title: string; price: string; className?: string; ref?: React.Ref<HTMLDivElement> }) {
   return (
-    <div className={cn("ui-crdc flex w-fit max-w-[min(100%,18.5rem)] gap-2.5 rounded-[14px] border bg-card p-[3px] pr-2", className)}>
+    <div ref={ref} className={cn("ui-crdc flex w-fit max-w-[min(100%,18.5rem)] gap-2.5 rounded-[14px] border bg-card p-[3px] pr-2", className)}>
       <ProductImage src={image} className="size-17.5" />
       <div className="flex min-w-0 flex-col justify-between">
         <p className="t-micro line-clamp-3">{title}</p>

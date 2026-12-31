@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilterField, IconButton, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
 import { Card, Notice, PersonAvatar, ProductImage, StepTrack, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
+import { takeOff } from "@/components/ds/magic-move";
 import { Menu, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@/components/ds/menu";
 import { SlideButton } from "@/components/ds/slide-button";
 import { EmptyState } from "@/components/ui/empty-state-clean";
@@ -161,11 +162,16 @@ function BuyerAndOrder({ conv, tickets }: { conv: Conv; tickets: Ticket[] }) {
 /** 演示商品没有真的链接，去平台上搜这个名字 */
 const onPlatform = (c: Conv, title: string) => (c.platform === "shopee" ? "https://shopee.com.my/search?keyword=" : "https://www.tiktok.com/search?q=") + encodeURIComponent(title);
 
-/** 店铺商品：滑动胶囊把商品卡发给买家 */
+/** 店铺商品：滑动胶囊把商品卡发给买家，商品图飞进会话里 */
 function Products({ conv }: { conv: Conv }) {
   const [query, setQuery] = useState("");
+  const images = useRef<Record<string, HTMLElement | null>>({});
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found = PRODUCTS.filter((p) => words.every((w) => `${p.title} ${p.sku}`.toLowerCase().includes(w)));
+  const sendCard = (p: (typeof PRODUCTS)[number]) => {
+    const [id] = send(conv.id, [{ kind: "card", image: p.image, title: p.title, note: p.price }]);
+    takeOff(id, images.current[p.id]);
+  };
   return (
     <>
       <FilterField label="搜索本店商品" placeholder="搜索商品名称、SKU" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -174,7 +180,7 @@ function Products({ conv }: { conv: Conv }) {
         {found.map((p) => (
           <li key={p.id} className="border-b py-5 first:pt-0 last:border-0">
             <div className="flex gap-2">
-              <ProductImage src={p.image} className="size-18" />
+              <ProductImage ref={(el) => void (images.current[p.id] = el)} src={p.image} className="size-18" />
               <div className="min-w-0 flex-1 text-base/6 font-medium">
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 truncate">{p.title}</p>
@@ -188,7 +194,7 @@ function Products({ conv }: { conv: Conv }) {
                 <p className="truncate tabular-nums">SKU {p.sku}</p>
               </div>
             </div>
-            <SlideButton key={conv.id} className="mt-3.5" done="已发送" disabled={!p.stock || !canSend(conv)} onComplete={() => send(conv.id, [{ kind: "card", image: p.image, title: p.title, note: p.price }])}>
+            <SlideButton key={conv.id} className="mt-3.5" done="已发送" disabled={!p.stock || !canSend(conv)} onComplete={() => sendCard(p)}>
               {!canSend(conv) ? "这个会话现在不能发送" : p.stock ? `滑动以发送商品卡给 ${conv.buyer}` : "缺货，不能发送"}
             </SlideButton>
           </li>

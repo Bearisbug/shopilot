@@ -29,7 +29,7 @@ import { Guide } from "./glass-playground";
 import { LiquidPlayground } from "./liquid-playground";
 import { MetalPlayground } from "./metal-playground";
 import { BootPreview, ConfigPanel, SAMPLE_NAMES } from "./config-panel";
-import { EnterDemo, ListDemo, MotionDemo } from "./motion-demo";
+import { EnterDemo, ListDemo, MagicDemo, MotionDemo } from "./motion-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
 import { Appearance } from "./appearance";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
@@ -1183,6 +1183,9 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </Row>
         <Row title="滑动" use="选中标记、底部导航、液态玻璃，来回都走弹簧" spec={[]}>
           <MotionDemo kind="move" labels={["滑回", "滑动"]} />
+        </Row>
+        <Row title="Magic move" use="把眼前的东西发出去、放进别处：图从原位飞到新位置，走弧线，途中长出卡片。横向走全局弹簧的速度，纵向是它的 0.6 倍。原位的图留着；开了「减少动态效果」时卡片直接出现" spec={[]}>
+          <MagicDemo />
         </Row>
       </Section>
 

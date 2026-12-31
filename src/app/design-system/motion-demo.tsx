@@ -3,9 +3,12 @@
 import { animate } from "motion/mini";
 import { useRef, useState } from "react";
 import { ActionButton } from "@/components/ds/controls";
+import { ProductCard, ProductImage } from "@/components/ds/display";
 import { List, ListMotion, ListRow } from "@/components/ds/list";
+import { takeOff, useLanding } from "@/components/ds/magic-move";
 import { dsTiming } from "@/lib/ds-config";
 import { MOTION } from "@/lib/motion";
+import { product } from "../ui-test/mock";
 
 const POSES = {
   /** 弹出、收起 */
@@ -75,6 +78,32 @@ export function ListDemo() {
             ))}
           </List>
         </ListMotion>
+      </div>
+    </div>
+  );
+}
+
+const DEMO_IMAGE = product("#d9dde6", "#1f2937");
+function Landed({ id }: { id: string }) {
+  return <ProductCard ref={useLanding<HTMLDivElement>(id)} image={DEMO_IMAGE} title="OBSBOT Tiny 2 Lite 4K PTZ Webcam" price="MYR 799.00" />;
+}
+
+/** 右边的图飞进左边新出现的卡片，用的就是 components/ds/magic-move.ts */
+export function MagicDemo() {
+  const [run, setRun] = useState(0);
+  const image = useRef<HTMLSpanElement>(null);
+  const go = () => {
+    takeOff(`demo-${run + 1}`, image.current);
+    setRun(run + 1);
+  };
+  return (
+    <div className="flex h-60 w-full max-w-xl items-stretch gap-6">
+      <div className="flex min-w-0 flex-1 items-end">{run > 0 && <Landed key={run} id={`demo-${run}`} />}</div>
+      <div className="flex flex-col items-end gap-3">
+        <ProductImage ref={image} src={DEMO_IMAGE} className="size-18" />
+        <ActionButton size="s" onClick={go}>
+          发送
+        </ActionButton>
       </div>
     </div>
   );

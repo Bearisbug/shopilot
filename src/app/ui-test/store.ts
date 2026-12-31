@@ -122,7 +122,7 @@ function translated(zh: string, lang: string): { text: string; zh?: string } {
 const FAIL_WORD = "发送失败";
 type Outgoing = { kind: "text"; zh: string; lang: string } | { kind: "image"; src: string } | { kind: "card"; image: string; title: string; note: string };
 
-/** 发送：待认领的先自动认领；先显示发送中，再发出去，几秒后买家回一句。正文里带「发送失败」四个字就停在失败 */
+/** 发送：待认领的先自动认领；先显示发送中，再发出去，几秒后买家回一句。正文里带「发送失败」四个字就停在失败。返回新消息的 id */
 export function send(id: string, items: Outgoing[]) {
   if (conv(id)?.state === "queue") claim(id);
   const sent = items.map((it): Message => {
@@ -131,6 +131,7 @@ export function send(id: string, items: Outgoing[]) {
   });
   patchConv(id, (c) => ({ messages: [...c.messages, ...sent], waited: null, time: clock() }));
   sent.forEach((m) => deliver(id, m.id, m.kind === "text" && !!m.zh?.includes(FAIL_WORD)));
+  return sent.map((m) => m.id);
 }
 export function retry(id: string, message: string) {
   mark(id, message, "sending");
