@@ -229,14 +229,14 @@ export function CountedTextarea({ value, max, actions, ...props }: { value: stri
   );
 }
 
-/** 设置表：一行一个对象，每列一个控件。宽 768 以上带表头，各行共用一组列；窄了没有表头，名字占一整行，控件两个一行，各带自己的小标题，wide 的列在手机上占一整行 */
+/** 设置表：一行一个对象，每列一个控件。宽 768 以上带表头，各行共用一组列，和列表一样最后一列靠右；窄了没有表头，名字占一整行，控件两个一行，各带自己的小标题，wide 的列在手机上占一整行 */
 export function FormTable({ label, columns, rows }: { label: string; columns: readonly { name: string; width: string; wide?: boolean }[]; rows: readonly { key: string; cells: readonly React.ReactNode[] }[] }) {
   const grid = "grid gap-x-6 px-6 @min-[48rem]:grid-cols-(--columns)";
   return (
     <div role="table" aria-label={label} className="@container" style={{ "--columns": columns.map((c) => c.width).join(" ") } as React.CSSProperties}>
       <div role="row" className={cn(grid, "t-body h-10.5 items-center border-b font-medium @max-[48rem]:hidden")}>
         {columns.map((c) => (
-          <span key={c.name} role="columnheader">
+          <span key={c.name} role="columnheader" className="last:text-right">
             {c.name}
           </span>
         ))}
@@ -244,7 +244,7 @@ export function FormTable({ label, columns, rows }: { label: string; columns: re
       {rows.map(({ key, cells }) => (
         <div key={key} role="row" className={cn(grid, "grid-cols-2 items-start gap-y-3 border-b py-3.5 last:border-b-0")}>
           {cells.map((cell, i) => (
-            <div key={columns[i].name} role="cell" className={cn("min-w-0", i === 0 && "@max-[48rem]:col-span-2", columns[i].wide && "@max-[34rem]:col-span-2")}>
+            <div key={columns[i].name} role="cell" className={cn("min-w-0", i === 0 && "@max-[48rem]:col-span-2", columns[i].wide && "@max-[34rem]:col-span-2", i === cells.length - 1 && "@min-[48rem]:text-right @min-[48rem]:*:justify-end")}>
               {i > 0 && (
                 <span aria-hidden="true" className="mb-1.5 block text-xs/4.5 text-muted-foreground @min-[48rem]:hidden">
                   {columns[i].name}

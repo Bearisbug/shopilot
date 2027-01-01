@@ -698,7 +698,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <FieldDemo error="先选一个时长" />
           </Sample>
         </Row>
-        <Row title="设置表" use="一行一个对象，每列一个控件。宽 768 以上带表头；窄了没有表头，名字占一整行，控件两个一行，各带自己的小标题" spec={[]}>
+        <Row title="设置表" use="一行一个对象，每列一个控件。宽 768 以上带表头，最后一列靠右；窄了没有表头，名字占一整行，控件两个一行，各带自己的小标题" spec={[]}>
           <Sample className="w-full">
             <div className="w-full rounded-lg border bg-card">
               <FormTableDemo />
