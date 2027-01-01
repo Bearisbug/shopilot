@@ -50,4 +50,4 @@ drawGlass(ctx, image, { x: 120, y: 60, width: 160, height: 80, radius: 40, clear
 
 ## 限制
 
-底图画得出底色、圆角、描边、文字、图标、图片、视频和 canvas，画不出阴影、渐变和伪元素，这些层用 `source` 传图。跨域图片要允许 CORS。设备不支持 WebGL2 或系统开了「减少动态效果」时，`GlassSlide` 直接换位；不支持 WebGL2 时 `GlassLayer` 不显示。
+底图画得出底色、圆角、描边、文字、图标、图片、视频和 canvas，画不出阴影、渐变和伪元素，这些层用 `source` 传图。浮在整页上面的东西（如提示条 `components/ds/toast.tsx`）给 `paintLayer` 传 `page: true`，会多认滚动区裁切、不透明度和背景模糊，渐变按第一个颜色画。跨域图片要允许 CORS。设备不支持 WebGL2 或系统开了「减少动态效果」时，`GlassSlide` 直接换位；不支持 WebGL2 时 `GlassLayer` 不显示。

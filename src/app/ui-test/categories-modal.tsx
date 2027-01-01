@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ds/toast";
 import { ActionButton, ButtonGroup, FilledInput, IconButton } from "@/components/ds/controls";
 import { CellPair } from "@/components/ds/data";
 import { Ms } from "@/components/ds/icons";

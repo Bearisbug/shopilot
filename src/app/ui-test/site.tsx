@@ -5,6 +5,7 @@ import { BootScreen } from "@/components/ds/boot-screen";
 import type { BrandMark } from "@/components/ds/icons";
 import type { ModuleName } from "@/components/ds/nav-bar";
 import { ThemeScript } from "@/components/ds/theme-script";
+import { Toaster } from "@/components/ds/toast";
 import { followDsConfig } from "@/lib/ds-config";
 import { useFollowTheme } from "@/lib/ds-theme";
 import { followGlassTuning } from "@/lib/glass/defaults";
@@ -86,6 +87,7 @@ export function UiTestSite({ brands, shadow, lines }: { brands: Record<Platform,
           </div>
           <UsageModal />
           <ReceptionModal />
+          <Toaster />
           <Dock nav={{ tab, groups: { ...groups, wb: group } }} onNavChange={(next) => navigate(next.tab, next.groups)} />
         </>
       )}

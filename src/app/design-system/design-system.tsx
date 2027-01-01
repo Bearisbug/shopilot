@@ -32,7 +32,7 @@ import { MetalPlayground } from "./metal-playground";
 import { BootPreview, ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { CountedDemo, DateTagsDemo, FieldDemo, FilledSelectDemo, FormTableDemo, SegmentsDemo, SplitDemo, SwitchDemo } from "./form-demo";
 import { EnterDemo, ListDemo, MagicDemo, MotionDemo } from "./motion-demo";
-import { LineTabsDemo, ResizerDemo, RevealDemo, RollingDemo } from "./parts-demo";
+import { LineTabsDemo, ResizerDemo, RevealDemo, RollingDemo, ToastDemo } from "./parts-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
 import { Appearance } from "./appearance";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
@@ -892,6 +892,9 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Sample>
             <Pill>原文</Pill>
           </Sample>
+        </Row>
+        <Row title="提示弹条" use="操作完在页面顶部弹出，4 秒后自己收走，鼠标移上去会停住，也能往上拨掉。底是默认那块液态玻璃，跟着「全局配置」走，再盖一层六成的底色保证字看得清；圆角 20。不属于哪个页签，按钮用全局色。连着弹几条会叠起来，鼠标移上去摊开" spec={[]}>
+          <ToastDemo />
         </Row>
       </Section>
 

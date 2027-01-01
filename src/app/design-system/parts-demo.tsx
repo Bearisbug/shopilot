@@ -6,12 +6,33 @@ import { ProductImage } from "@/components/ds/display";
 import { PaneResizer } from "@/components/ds/pane-resizer";
 import { RevealSlot } from "@/components/ds/reveal-slot";
 import { RollingNumber } from "@/components/ds/rolling-number";
+import { Toaster, toast } from "@/components/ds/toast";
 
 /* 从页面里收进来的零件的样例，各自记值 */
 
 export function LineTabsDemo() {
   const [value, setValue] = useState<"all" | "ai" | "human">("all");
   return <LineTabs label="示例横排页签" items={{ all: "全部", ai: "AI", human: "人工" }} value={value} onValueChange={setValue} />;
+}
+
+export function ToastDemo() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <ActionButton tone="quiet" onClick={() => toast("改动还没保存", { description: "再打开可以接着改，保存后才生效。" })}>
+        告知
+      </ActionButton>
+      <ActionButton tone="quiet" onClick={() => toast.success("订单已取消")}>
+        做成了
+      </ActionButton>
+      <ActionButton tone="quiet" onClick={() => toast.error("没有取消成功", { description: "订单已经发货。" })}>
+        没做成
+      </ActionButton>
+      <ActionButton tone="quiet" onClick={() => toast.success("工单已作废", { action: { label: "撤销", onClick: () => {} } })}>
+        能撤销
+      </ActionButton>
+      <Toaster />
+    </div>
+  );
 }
 
 export function ResizerDemo() {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ds/toast";
 import { ActionButton, FilledInput, TextLink } from "@/components/ds/controls";
 import { BlockTitle, CellPair, Footnotes, StatCell } from "@/components/ds/data";
 import { DatePicker } from "@/components/ds/date-range-picker";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ds/toast";
 import { HalfRing, SeriesChart, ShareStrip } from "@/components/ds/chart";
 import { ActionButton, ActionTile, FilterSelect, IconButton, TextLink } from "@/components/ds/controls";
 import { BarList, BlockTitle, CellPair, DataTable, Facts, ProgressBar, StatCell } from "@/components/ds/data";

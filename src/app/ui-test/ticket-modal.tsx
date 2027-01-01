@@ -8,7 +8,7 @@ import { Tag } from "@/components/ds/display";
 import { Modal, ModalContent, ModalHeader, ModalSection } from "@/components/ds/modal";
 import { cn } from "@/lib/utils";
 import feishu from "./feishu.png";
-import { toast } from "sonner";
+import { toast } from "@/components/ds/toast";
 import { addNote, dueAt, setTicketOwner, setTicketState, ticketState, useDemo, voidTicket } from "./store";
 import { PLATFORM_LABEL, TICKET_DETAIL as D, TICKET_OWNERS, TICKET_STATES, TICKET_STEPS, type Ticket } from "./mock";
 
