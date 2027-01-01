@@ -650,7 +650,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <SliderDemo label="播放速度" start={1} min={0.5} max={2} step={0.25} stops />
           </Sample>
         </Row>
-        <Row title="开关" use="一件事开或关。默认 M 60×28，和 36 高的控件排一行；S 44×20 只用在列表的密行里。打开是主色，颜色跟着滑块过渡。滑块和滑杆同一套：平时是白色胶囊，按住、滑过去时化成玻璃（全局配置的那块）；点一下切换，也可以拖。点按范围比看到的每边多 8" spec={["size"]}>
+        <Row title="开关" use="一件事开或关。默认 M 60×28，和 36 高的控件排一行；S 44×20 只用在列表的密行里。打开是主色，颜色跟着滑块过渡。滑块和滑杆同一套：平时是白色胶囊，按住、滑过去时化成玻璃，参数和滑杆一样；点一下切换，也可以拖。点按范围比看到的每边多 8" spec={["size"]}>
           <Sample label="M · 开">
             <SwitchDemo start />
           </Sample>

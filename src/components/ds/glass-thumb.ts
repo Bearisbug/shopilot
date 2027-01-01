@@ -55,6 +55,9 @@ function dropShadow(ctx: CanvasRenderingContext2D, x: number, y: number, width: 
   ctx.restore();
 }
 
+/** 滑杆和开关的玻璃：长宽都放大到 1.8 倍，参数是自己的一套，不跟「全局配置」走 */
+export const SLIDER_GLASS: GlassThumbOptions = { grow: { x: 1.8, y: 1.8 }, glass: { bevel: 0.8, refract: 0.27, magnify: 0.36, dispersion: 0.032, frost: 0.01, rim: 0.15, shadow: 0.06 } };
+
 /** 滑块的动画：位置写进外框的 --p（0 到 1），按住时把玻璃画到画布上，松手停稳后清空，露出白色滑块 */
 function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasElement, start: number, { grow, glass, follow = SPRING, travel, under }: GlassThumbOptions) {
   const at: Spring = { x: start, v: 0 };

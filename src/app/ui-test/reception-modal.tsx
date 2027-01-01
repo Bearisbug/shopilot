@@ -157,16 +157,16 @@ function Hours({ draft }: PageProps) {
               {WEEK_DAYS.map((day) => {
                 const d = draft.schedule[day];
                 return (
-                  <li key={day} className="t-body flex min-h-12 items-center gap-4 max-sm:gap-3 border-b last:border-b-0">
+                  <li key={day} className="t-body flex min-h-12 items-center gap-4 max-sm:gap-2 border-b last:border-b-0">
                     <span className="shrink-0 font-medium">{DAY_LABEL[day]}</span>
                     <Switch aria-label={`${DAY_LABEL[day]}工作`} checked={d.on} onCheckedChange={(on) => setDay(day, { on })} />
                     {d.on ? (
                       <span className="flex min-w-0 flex-1 items-center gap-2">
-                        <FilledSelect label={`${DAY_LABEL[day]}开始时间`} options={STARTS} value={d.start} onValueChange={(start) => setDay(day, { start })} className="max-sm:gap-1 max-sm:pr-1.5 max-sm:pl-3" />
+                        <FilledSelect label={`${DAY_LABEL[day]}开始时间`} options={STARTS} value={d.start} onValueChange={(start) => setDay(day, { start })} className="max-sm:gap-1 max-sm:pr-1 max-sm:pl-2.5" />
                         <span aria-hidden="true" className="text-muted-foreground">
                           –
                         </span>
-                        <FilledSelect label={`${DAY_LABEL[day]}结束时间`} options={endsAfter(d.start)} value={d.end} onValueChange={(end) => setDay(day, { end })} className="max-sm:gap-1 max-sm:pr-1.5 max-sm:pl-3" />
+                        <FilledSelect label={`${DAY_LABEL[day]}结束时间`} options={endsAfter(d.start)} value={d.end} onValueChange={(end) => setDay(day, { end })} className="max-sm:gap-1 max-sm:pr-1 max-sm:pl-2.5" />
                       </span>
                     ) : (
                       <span className="text-muted-foreground">休息，按工作时间外处理</span>

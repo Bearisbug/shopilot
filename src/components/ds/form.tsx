@@ -6,7 +6,7 @@ import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { FilledTextarea, quietReturn } from "./controls";
-import { GLASS_CANVAS, type GlassThumbOptions, THUMB_SHADOW, useGlassThumb } from "./glass-thumb";
+import { GLASS_CANVAS, type GlassThumbOptions, SLIDER_GLASS, THUMB_SHADOW, useGlassThumb } from "./glass-thumb";
 import { Ms } from "./icons";
 import { SelectMenu, SelectMenuItem } from "./menu";
 import { InfoTip, TipContent } from "./tip";
@@ -15,7 +15,7 @@ import { InfoTip, TipContent } from "./tip";
 
 /** 按下后挪过这么多才算拖，手抖不算 */
 const SLOP = 3;
-const SWITCH_THUMB: GlassThumbOptions = { grow: { x: 1.4, y: 1.6 }, travel: true };
+const SWITCH_THUMB: GlassThumbOptions = { ...SLIDER_GLASS, travel: true };
 
 /** 开关的两个尺寸：槽的宽高、滑块的宽高、滑块到槽边 2 */
 const SWITCH_SIZE = {
@@ -23,7 +23,7 @@ const SWITCH_SIZE = {
   m: { track: "h-7 w-15", thumb: "h-6 w-9.5", room: "42px" },
 };
 
-/** 开关：默认 M 60×28，和 36 高的控件排一行；S 44×20，只用在列表的密行里。打开是模块主色，颜色跟着滑块一起过渡。滑块和滑杆的同一套：平时是白色胶囊，按住、滑过去时化成 DS 的默认玻璃；点一下切换，也可以拖过去。点按范围往外多留 8 */
+/** 开关：默认 M 60×28，和 36 高的控件排一行；S 44×20，只用在列表的密行里。打开是模块主色，颜色跟着滑块一起过渡。滑块和滑杆的同一套：平时是白色胶囊，按住、滑过去时化成和滑杆一样的玻璃；点一下切换，也可以拖过去。点按范围往外多留 8 */
 export function Switch({ size = "m", className, checked, onCheckedChange, ...props }: { "aria-label": string; size?: keyof typeof SWITCH_SIZE; checked: boolean; onCheckedChange: (on: boolean) => void } & Omit<React.ComponentProps<typeof SwitchPrimitive.Root>, "checked" | "onCheckedChange">) {
   const { start, host, thumb, canvas, drive } = useGlassThumb<HTMLButtonElement>(Number(checked), SWITCH_THUMB);
   /** 按下的横坐标；没按着是 null */
