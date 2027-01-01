@@ -460,8 +460,10 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                     </SelectMenu>
                   </Select>
                   <VDivider />
-                  {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7 */}
-                  <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="ml-1 -mr-1 -mt-17" />
+                  {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7。位置的宽度跟着有没有图片变，右边的按钮滑过去让位，不跳 */}
+                  <div className={cn("-ml-1 flex items-center transition-[width] duration-(--motion-duration-move) ease-(--motion-ease-enter) motion-reduce:transition-none", images.length ? "w-15" : "w-0")}>
+                    <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="-mt-17 ml-2" />
+                  </div>
                 </div>
                 <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
                   <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setDraft(conv.id, { images: uploads })} />
