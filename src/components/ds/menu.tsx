@@ -106,10 +106,10 @@ function MenuSubPanel({ className, children, ...props }: React.ComponentProps<ty
   );
 }
 
-/** 下拉选择的面板：放在 Select 里，代替 SelectContent。宽度按最长的选项，不短于按钮 */
+/** 下拉选择的面板：放在 Select 里，代替 SelectContent。宽度按最长的选项，不短于按钮。选项多到放不下时，上下各出一个箭头，透出菜单的底 */
 export function SelectMenu({ className, children, ...props }: React.ComponentProps<typeof SelectContent>) {
   return (
-    <SelectContent position="popper" align="start" collisionPadding={8} className={cn(MENU_PANEL, "min-w-0", className)} {...props}>
+    <SelectContent position="popper" align="start" collisionPadding={8} className={cn(MENU_PANEL, "min-w-0 [&_[data-slot^=select-scroll]]:bg-transparent", className)} {...props}>
       <LiquidEntry />
       {children}
     </SelectContent>
