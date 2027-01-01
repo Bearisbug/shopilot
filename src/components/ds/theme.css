@@ -154,7 +154,7 @@
   --ui-media: #393c42;
 
   --primary-foreground: #eef1f6;
-  --ui-global: #e6e8ec;
+  --ui-global: #e8e8e8;
   --ui-global-line: #ffffff;
   --ui-on-global: #0a0a0a;
   --ui-wb-text: #5ea2ff;
@@ -213,6 +213,42 @@
   --ui-primary-text: var(--ui-global-text);
   --ui-chart: initial;
   --ui-thumb-on: var(--ui-on-global);
+
+  /* 通用色里的灰带一点蓝，放在黑旁边看得出来；全局色里换成同样深浅、不带颜色的灰。红、黄、绿这些状态色不变 */
+  --muted: #f4f4f4;
+  --muted-foreground: #616161;
+  --semantic-color-text-supporting: #616161;
+  --border: #dbdbdb;
+  --input: #dbdbdb;
+  --aui-border-strong: #dbdbdb;
+  --ui-tag-solid: #717171;
+  --ui-track: #d4d4d4;
+  --ui-media: #f1f1f1;
+  --ui-modal-line: rgb(219 219 219 / 0.5);
+}
+[data-theme="dark"] :is(.ds, .ds-layer)[data-module="global"],
+[data-theme="dark"] :is(.ds, .ds-layer) [data-module="global"] {
+  --foreground: #d8d8d8;
+  --card: #313131;
+  --card-foreground: #d8d8d8;
+  --popover: #313131;
+  --popover-foreground: #d8d8d8;
+  --secondary: #404040;
+  --secondary-foreground: #d0d0d0;
+  --muted: #3b3b3b;
+  --muted-foreground: #9e9e9e;
+  --semantic-color-text-supporting: #9e9e9e;
+  --accent: #404040;
+  --accent-foreground: #d8d8d8;
+  --border: rgb(255 255 255 / 0.07);
+  --input: rgb(255 255 255 / 0.07);
+  --aui-border-strong: rgb(255 255 255 / 0.07);
+  --ui-solid: #e8e8e8;
+  --ui-solid-line: #6e6e6e;
+  --ui-segment: #5e5e5e;
+  --ui-track: #4b4b4b;
+  --ui-media: #3c3c3c;
+  --ui-modal-line: #3a3a3a;
 }
 .ds,
 .ds-layer,

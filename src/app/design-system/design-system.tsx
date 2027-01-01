@@ -119,6 +119,10 @@ const MODULE_COLORS: { id: Palette; name: string; colors: (readonly [string, str
       ["--ui-global-line", "主色描边", "主色块外面的 1px 描边"],
       ["--ui-global-text", "主色文字", "字链、描边按钮、选中的图标"],
       ["--ui-on-global", "主色上的字", "主按钮里的字；浅色白、暗色黑"],
+      ["--muted", "输入底", "输入框、下拉、分段选择的槽；通用的那个带一点蓝，这里是纯灰"],
+      ["--muted-foreground", "次要文字", "说明、没选中的选项；纯灰"],
+      ["--border", "线", "分隔线；纯灰"],
+      ["--ui-track", "底槽", "滑杆、进度条没走到的部分；纯灰"],
     ],
   },
   {
@@ -362,7 +366,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           {MODULE_COLORS.map((m) => (
             <TabsContent key={m.id} value={m.id} data-module={m.id}>
               <p className="mb-5 max-w-prose text-muted-foreground">
-                {m.id === "global" ? "不属于任何一个页签、级别高过它们的界面用，如从头像菜单打开的「接待设置」「用量与套餐」。从哪个页签打开都是这组颜色。" : `只在${m.name}里用。`}外层写 <code>data-module=&quot;{m.id}&quot;</code>，里面的组件就都换成这组颜色。
+                {m.id === "global" ? "不属于任何一个页签、级别高过它们的界面用，如从头像菜单打开的「接待设置」「用量与套餐」。从哪个页签打开都是这组颜色。除了红、黄、绿这些状态色，底、线、文字都不带颜色。" : `只在${m.name}里用。`}外层写 <code>data-module=&quot;{m.id}&quot;</code>，里面的组件就都换成这组颜色。
               </p>
               <Swatches items={m.colors} />
               <h3 className="mt-8 mb-4 text-base font-medium">用在组件上</h3>
