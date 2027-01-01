@@ -181,17 +181,17 @@ function Products({ conv }: { conv: Conv }) {
           <li key={p.id} className="border-b py-5 first:pt-0 last:border-0">
             <div className="flex gap-2">
               <ProductImage ref={(el) => void (images.current[p.id] = el)} src={p.image} className="size-18" />
-              <div className="min-w-0 flex-1 text-base/6 font-medium">
+              <div className="t-body min-w-0 flex-1 self-center font-medium">
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 truncate">{p.title}</p>
                   <a href={onPlatform(conv, p.title)} target="_blank" rel="noreferrer" aria-label={`在平台查看 ${p.title}`} className="state-layer focus-ring -m-1 rounded-md p-1">
                     <Ms name="open_in_new" className="size-6" />
                   </a>
                 </div>
-                <p className="mt-1 truncate tabular-nums">
+                <p className="truncate tabular-nums">
                   {p.price} · {p.stock ? `库存 ${p.stock}` : "缺货"}
                 </p>
-                <p className="truncate tabular-nums">SKU {p.sku}</p>
+                <p className="mt-0.5 truncate tabular-nums">SKU {p.sku}</p>
               </div>
             </div>
             <SlideButton key={conv.id} className="mt-3.5" done="已发送" disabled={!p.stock || !canSend(conv)} onComplete={() => sendCard(p)}>
