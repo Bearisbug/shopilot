@@ -2,8 +2,11 @@
 
 import { PersonAvatar } from "@/components/ds/display";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MenuContent, MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@/components/ds/menu";
-import { ACCOUNT_MENU, USAGE_ENTRY } from "./mock";
-import { arrive, openUsage, reset, SCENES, setScene, setSource, useDemo } from "./store";
+import { ACCOUNT_MENU, RECEPTION_ENTRY, USAGE_ENTRY } from "./mock";
+import { arrive, openReception, openUsage, reset, SCENES, setScene, setSource, useDemo } from "./store";
+
+/** 已经做好的入口；其余的点了没反应 */
+const OPEN: Record<string, () => void> = { [USAGE_ENTRY]: () => openUsage(true), [RECEPTION_ENTRY]: () => openReception("modes") };
 
 /** 左下角头像和它的入口菜单：上面是管理入口，最下面一行是账号，右侧展开二级菜单 */
 export function AccountMenu({ account }: { account: { name: string; email: string } }) {
@@ -15,7 +18,7 @@ export function AccountMenu({ account }: { account: { name: string; email: strin
       </MenuTrigger>
       <MenuContent side="top" sideOffset={8} className={ENTRY_MENU}>
         {ACCOUNT_MENU.map((label) => (
-          <MenuItem key={label} onSelect={label === USAGE_ENTRY ? () => openUsage(true) : undefined}>
+          <MenuItem key={label} onSelect={OPEN[label]}>
             {label}
           </MenuItem>
         ))}

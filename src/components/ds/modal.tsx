@@ -4,10 +4,12 @@ import { animate } from "motion/mini";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { Dialog, DialogPortal } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { keepFocus, OverlayBody, useOverlayContent } from "@/components/ui/overlay-lifecycle";
 import { dsTiming } from "@/lib/ds-config";
 import { EASE, MOTION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { Ms, type MsName } from "./icons";
 import type { ModuleName } from "./nav-bar";
 
 export const Modal = Dialog;
@@ -75,7 +77,7 @@ function useModalMotion(open: boolean, bare: boolean | undefined, panel: React.R
 /** 窗口只用这几种宽高比，从扁到高 */
 export const MODAL_RATIOS = ["3:2", "4:3", "1:1", "3:4", "2:3"] as const;
 export type ModalRatio = (typeof MODAL_RATIOS)[number];
-/** 宽度按内容的疏密挑一档，宁小勿空：s 560 放一栏的列表、表单，m 880 放一条数据的详情，l 1280 只给图表多、横着三栏的。屏幕矮时窗口按比例一起缩，缩到比 min 还窄的比例不用，字会挤 */
+/** 宽度按内容的疏密挑一档，宁小勿空：s 560 放一栏的列表、表单，m 880 放一条数据的详情，l 1280 只给横着三栏的图表和左右布局的设置。屏幕矮时窗口按比例一起缩，缩到比 min 还窄的比例不用，字会挤 */
 const MODAL_WIDTH = { s: { width: 560, min: 480 }, m: { width: 880, min: 800 }, l: { width: 1280, min: 970 } };
 
 /** 从扁到高试，用第一个不用滚就放得下的；都放不下用最高的，在里面滚。打开时定一次，屏幕大小变了再定，开着时内容增减不变形 */
@@ -191,6 +193,43 @@ export function ModalLabel({ title, description }: { title: string; description:
       <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
       <DialogPrimitive.Description aria-live="polite">{description}</DialogPrimitive.Description>
     </div>
+  );
+}
+
+/**
+ * 左右布局：窗口里有几页设置时用。header（放 ModalHeader）和左边的导航都不跟着滚，右边内容自己滚，换页从头开始。
+ * 左边宽 224，一项两行：名字和一行灰字，前面 20 的图标；选中的是灰底圆角 10，图标变主色，换页时灰底滑过去；指到只变字色。mark 在名字后面点一个点，表示这一页有没保存的改动。
+ * 窄于 768 时导航改成横排，放在内容上面，只留图标和名字
+ */
+export function ModalSplit<T extends string>({ label, header, items, value, onValueChange, children }: { label: string; header: React.ReactNode; items: readonly { value: T; label: string; note: string; icon: MsName; mark?: boolean }[]; value: T; onValueChange: (v: T) => void; children: React.ReactNode }) {
+  return (
+    <Tabs orientation="vertical" value={value} onValueChange={(v) => onValueChange(v as T)} className="h-full min-h-0 flex-col gap-0">
+      {header}
+      <div className="flex min-h-0 flex-1 max-md:flex-col">
+        <TabsList aria-label={label} className="h-auto! w-56 shrink-0 flex-col justify-start gap-1 rounded-none border-r bg-transparent p-3 max-md:w-full max-md:flex-row! max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:p-2 max-md:[scrollbar-width:none]">
+          {items.map((t) => (
+            <TabsTrigger
+              key={t.value}
+              value={t.value}
+              className="group/item h-auto flex-none items-start justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-left transition-colors select-none before:hidden after:hidden hover:text-foreground group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none data-[state=active]:bg-muted data-[state=active]:shadow-none max-md:w-auto! max-md:items-center max-md:gap-2 max-md:py-2"
+            >
+              <Ms name={t.icon} className="size-5 group-data-[state=active]/item:text-(--ui-primary-text) max-md:size-4.5" />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5">
+                  {t.label}
+                  {t.mark && <span role="img" aria-label="有改动没保存" className="size-1.5 rounded-full bg-primary" />}
+                </span>
+                <span className="mt-0.5 block text-xs/4.5 font-normal whitespace-normal text-muted-foreground max-md:hidden">{t.note}</span>
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent key={value} value={value} className="scroll-y focus-ring min-h-0 min-w-0 flex-1 overscroll-contain [--focus-ring-offset:-3px]">
+          {/* 滑杆的玻璃画布比滑杆宽一圈，裁在内容区里，不撑出横向滚动 */}
+          <div className="overflow-x-clip">{children}</div>
+        </TabsContent>
+      </div>
+    </Tabs>
   );
 }
 

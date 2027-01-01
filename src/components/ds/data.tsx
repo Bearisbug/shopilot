@@ -137,8 +137,8 @@ export function Facts({ items, className }: { items: readonly { label: string; v
 /** 样本不够、不算的比率都写这四个字，下一行写「样本 N」；满多少才算写进「i」。平台没给的、不适用的才写斜杠 */
 export const LACKING = "数据不足";
 
-/** 数据格：名字、36/40 的数、一段说明，从上往下排；info 是口径，收进名字后面的「i」；看板里一列四格，用 1px 线隔开。手机上两格一行，超过 5 个字的数和「数据不足」缩到 28，不顶出格子。value 不写就是数据不足，字号颜色和数一样 */
-export function StatCell({ label, value, note, info, className }: { label: string; value?: string; note?: string; info?: string; className?: string }) {
+/** 数据格：名字、36/40 的数、一段说明，从上往下排；info 是口径，收进名字后面的「i」；看板里一列四格，用 1px 线隔开。detail 是说明下面再一行正文，写是哪几个。手机上两格一行，超过 5 个字的数和「数据不足」缩到 28，不顶出格子。value 不写就是数据不足，字号颜色和数一样 */
+export function StatCell({ label, value, note, detail, info, className }: { label: string; value?: string; note?: string; detail?: string; info?: string; className?: string }) {
   return (
     <div className={cn("min-h-30 px-4 pt-4 pb-3", className)}>
       <Named name={label} info={info}>
@@ -146,6 +146,7 @@ export function StatCell({ label, value, note, info, className }: { label: strin
       </Named>
       <p className={cn("mt-1.5 text-4xl whitespace-nowrap tabular-nums", (!value || value.length > 5) && "max-sm:text-[1.75rem]/10")}>{value ?? LACKING}</p>
       {note && <p className="mt-1 text-xs/4.5">{note}</p>}
+      {detail && <p className="t-body mt-2 font-medium">{detail}</p>}
     </div>
   );
 }

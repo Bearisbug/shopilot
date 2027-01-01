@@ -13,6 +13,7 @@ import { Dock } from "./dock";
 import type { Platform } from "./mock";
 import type { Conv } from "./demo-data";
 import { followRoute, navigate, readScene, readSource, searchTickets, useDemo } from "./store";
+import { ReceptionModal } from "./reception-modal";
 import { TicketsPage } from "./tickets";
 import { UsageModal } from "./usage-modal";
 import { UiTestWorkbench } from "./workbench";
@@ -84,6 +85,7 @@ export function UiTestSite({ brands, shadow, lines }: { brands: Record<Platform,
             </Activity>
           </div>
           <UsageModal />
+          <ReceptionModal />
           <Dock nav={{ tab, groups: { ...groups, wb: group } }} onNavChange={(next) => navigate(next.tab, next.groups)} />
         </>
       )}

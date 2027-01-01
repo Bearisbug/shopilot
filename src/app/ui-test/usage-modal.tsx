@@ -7,7 +7,7 @@ import { ActionButton, ActionTile, FilterSelect, IconButton, TextLink } from "@/
 import { BarList, BlockTitle, CellPair, DataTable, Facts, ProgressBar, StatCell } from "@/components/ds/data";
 import { Notice, PersonAvatar, Tag } from "@/components/ds/display";
 import { Modal, ModalContent, ModalHeader } from "@/components/ds/modal";
-import { openUsage, useDemo } from "./store";
+import { openReception, openUsage, useDemo } from "./store";
 import { BILL_RANGES, BILLS, BY_MODE, draftsBy, PERIODS, PLAN, RANGES, SOLVED, USAGE } from "./usage-data";
 
 const num = (n: number) => n.toLocaleString("en-US");
@@ -91,7 +91,7 @@ function Usage() {
         <section aria-label="影子模式也计入出稿" className={`${CELL} flex flex-col`}>
           <BlockTitle title="影子模式也计入出稿" note={`本期影子生成 ${num(shadow)} 次，占出稿的 ${share(shadow, USAGE.used)}`} />
           <p className="t-body mt-4 mb-4">影子草稿不发送、不给员工看。店铺跑稳后可以转为辅助草稿，或在接待设置里关闭。</p>
-          <TextLink size="s" onClick={later("接待设置")} className="mt-auto self-start">
+          <TextLink size="s" onClick={() => openReception("modes")} className="mt-auto self-start">
             去接待设置
           </TextLink>
         </section>

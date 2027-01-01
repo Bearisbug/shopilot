@@ -85,6 +85,102 @@ export function DateRangePicker({ value, onValueChange, today, label = "统计�
   );
 }
 
+/** 键盘在日历里走一步：方向键走天、走周，Home、End 到这一周的头尾，翻页键换月；别的键返回空 */
+function stepDay(day: string, key: string) {
+  const weekday = (monthGrid(monthOf(day)).lead + Number(day.slice(8)) - 1) % 7;
+  const inMonth = (by: number) => {
+    const { days } = monthGrid(monthOf(day) + by);
+    return days[Math.min(Number(day.slice(8)), days.length) - 1];
+  };
+  const moves: Record<string, () => string> = { ArrowLeft: () => shiftDay(day, -1), ArrowRight: () => shiftDay(day, 1), ArrowUp: () => shiftDay(day, -7), ArrowDown: () => shiftDay(day, 7), Home: () => shiftDay(day, -weekday), End: () => shiftDay(day, 6 - weekday), PageUp: () => inMonth(-1), PageDown: () => inMonth(1) };
+  return moves[key]?.();
+}
+
+/** 单个日期：同一种按钮和日历，点一天就选定并收起。today 以前的不能选，taken 是已经选过的，也不能再选；最远翻到两年后 */
+export function DatePicker({ label, today, taken = [], onPick, children, ...props }: { label: string; today: string; taken?: readonly string[]; onPick: (day: string) => void } & Omit<React.ComponentProps<typeof PillButton>, "icon">) {
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <PillButton icon="calendar_month" {...props}>
+          {children}
+        </PillButton>
+      </PopoverTrigger>
+      <PopoverContent
+        ref={panel}
+        align="start"
+        collisionPadding={8}
+        aria-label={label}
+        className={cn(MENU_PANEL, "w-auto gap-0 p-2")}
+        onOpenAutoFocus={(e) => {
+          if (lastInputWasKeyboard()) return;
+          e.preventDefault();
+          panel.current?.focus({ preventScroll: true });
+        }}
+      >
+        <LiquidEntry />
+        <DayPanel
+          today={today}
+          taken={taken}
+          onPick={(day) => {
+            onPick(day);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function DayPanel({ today, taken, onPick }: { today: string; taken: readonly string[]; onPick: (day: string) => void }) {
+  const springs = useSprings();
+  const id = useId();
+  const start = monthOf(today);
+  const end = start + 24;
+  const [view, setView] = useState({ at: start, prev: start });
+  const [cursor, setCursor] = useState(today);
+  const grid = useRef<HTMLDivElement>(null);
+  const follow = useRef(false);
+  const show = (at: number) => setView((v) => ({ at: Math.min(Math.max(at, start), end), prev: v.at }));
+  const blocked = (day: string) => day < today || taken.includes(day);
+  const from = Math.min(view.at, view.prev);
+  const entry = monthOf(cursor) === view.at ? cursor : view.at === start ? today : monthGrid(view.at).days[0];
+  useEffect(() => {
+    if (!follow.current) return;
+    follow.current = false;
+    grid.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus({ preventScroll: true });
+  }, [cursor]);
+  return (
+    <LazyMotion features={domAnimation}>
+      <div
+        ref={grid}
+        className="relative overflow-hidden"
+        style={{ width: MONTH, height: 64 + 6 * LINE - 4 }}
+        onKeyDown={(e) => {
+          let day = stepDay(entry, e.key);
+          if (!day) return;
+          e.preventDefault();
+          // 已经选过的跳过去，落不到能选的一天就不动
+          while (day && taken.includes(day)) day = shiftDay(day, day < entry ? -1 : 1);
+          if (day < today || monthOf(day) > end) return;
+          if (monthOf(day) !== view.at) show(monthOf(day));
+          follow.current = true;
+          setCursor(day);
+        }}
+      >
+        <m.div className="absolute inset-0" initial={false} animate={{ x: (start - view.at) * PITCH }} transition={springs.calm}>
+          {Array.from({ length: Math.abs(view.at - view.prev) + 1 }, (_, i) => from + i).map((index) => (
+            <Month key={index} index={index} left={(index - start) * PITCH} shown={index === view.at} headingId={`${id}-${index}`} blocked={blocked} today={today} entry={entry} springs={springs} onPick={onPick} />
+          ))}
+        </m.div>
+        <NavButton label="上个月" className="left-0" onClick={() => show(view.at - 1)} disabled={view.at <= start} back />
+        <NavButton label="下个月" className="right-0" onClick={() => show(view.at + 1)} disabled={view.at >= end} />
+      </div>
+    </LazyMotion>
+  );
+}
+
 /** 面板里的内容，随每次打开重新挂载，所以每次都从当前范围开始 */
 function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; today: string; onPick: (value: DashRangeSpec) => void; onCancel: () => void }) {
   const months = useMonths();
@@ -124,13 +220,7 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const weekday = (monthGrid(monthOf(cursor)).lead + Number(cursor.slice(8)) - 1) % 7;
-    const inMonth = (by: number) => {
-      const { days: list } = monthGrid(monthOf(cursor) + by);
-      return list[Math.min(Number(cursor.slice(8)), list.length) - 1];
-    };
-    const moves: Record<string, () => string> = { ArrowLeft: () => shiftDay(cursor, -1), ArrowRight: () => shiftDay(cursor, 1), ArrowUp: () => shiftDay(cursor, -7), ArrowDown: () => shiftDay(cursor, 7), Home: () => shiftDay(cursor, -weekday), End: () => shiftDay(cursor, 6 - weekday), PageUp: () => inMonth(-1), PageDown: () => inMonth(1) };
-    const to = moves[e.key]?.();
+    const to = stepDay(cursor, e.key);
     if (!to) return;
     e.preventDefault();
     const day = to > today ? today : to;
@@ -189,6 +279,7 @@ function RangePanel({ value, today, onPick, onCancel }: { value: DashRangeSpec; 
                   headingId={`${id}-${index}`}
                   span={span}
                   open={pending && !preview ? picked.from : undefined}
+                  blocked={(day) => day > today}
                   today={today}
                   entry={entry}
                   springs={springs}
@@ -252,6 +343,7 @@ function Month({
   headingId,
   span,
   open,
+  blocked,
   today,
   entry,
   springs,
@@ -262,13 +354,16 @@ function Month({
   left: number;
   shown: boolean;
   headingId: string;
-  span: DateSpan;
+  /** 选中的范围；选单个日期时没有 */
+  span?: DateSpan;
   /** 只选了开始时的那一天：这时只有它是实底，另一头还在预览 */
   open?: string;
+  /** 不能选的日子 */
+  blocked: (day: string) => boolean;
   today: string;
   entry: string;
   springs: ReturnType<typeof useSprings>;
-  onHover: (day: string) => void;
+  onHover?: (day: string) => void;
   onPick: (day: string) => void;
 }) {
   const month = useMemo(() => monthGrid(index), [index]);
@@ -277,7 +372,7 @@ function Month({
     const at = lead + days.indexOf(day);
     return { x: (at % 7) * CELL, y: Math.floor(at / 7) * LINE };
   };
-  const ends = open ? [{ key: "from", day: open }] : [{ key: "from", day: span.from }, ...(span.to === span.from ? [] : [{ key: "to", day: span.to }])];
+  const ends = !span ? [] : open ? [{ key: "from", day: open }] : [{ key: "from", day: span.from }, ...(span.to === span.from ? [] : [{ key: "to", day: span.to }])];
   const solid = new Set(ends.map((e) => e.day));
   const weeks = Array.from({ length: Math.ceil((lead + days.length) / 7) }, (_, w) => Array.from({ length: 7 }, (_, c) => days[w * 7 + c - lead] as string | undefined));
 
@@ -286,7 +381,7 @@ function Month({
       <h3 id={headingId} className="flex h-9 items-center justify-center text-sm font-medium tabular-nums">
         {month.year}年{month.month}月
       </h3>
-      <div role="grid" aria-labelledby={headingId} aria-multiselectable="true">
+      <div role="grid" aria-labelledby={headingId} aria-multiselectable={span ? true : undefined}>
         <div role="row" className="flex h-7 items-center text-center text-xs text-(--ui-on-menu-muted)">
           {WEEKDAYS.map((d) => (
             <span key={d} role="columnheader" aria-label={`星期${d}`} className="flex-1">
@@ -296,7 +391,7 @@ function Month({
         </div>
         <div className="relative">
           <AnimatePresence initial={false}>
-            {rowsOf(span, month).map(({ row, start, end }) => (
+            {(span ? rowsOf(span, month) : []).map(({ row, start, end }) => (
               <m.span
                 key={`row-${row}`}
                 aria-hidden="true"
@@ -326,16 +421,16 @@ function Month({
           {weeks.map((week, w) => (
             <div key={w} role="row" className="relative mb-1 flex h-9">
               {week.map((day, c) => (
-                <div key={c} role="gridcell" aria-selected={day ? day >= span.from && day <= span.to : undefined} className="size-9">
+                <div key={c} role="gridcell" aria-selected={day && span ? day >= span.from && day <= span.to : undefined} className="size-9">
                   {day && (
                     <button
                       type="button"
                       data-day={day}
                       tabIndex={day === entry ? 0 : -1}
-                      disabled={day > today}
+                      disabled={blocked(day)}
                       aria-current={day === today ? "date" : undefined}
                       aria-label={`${month.year}年${month.month}月${Number(day.slice(8))}日`}
-                      onPointerEnter={(e) => e.pointerType === "mouse" && onHover(day)}
+                      onPointerEnter={(e) => e.pointerType === "mouse" && onHover?.(day)}
                       onClick={() => onPick(day)}
                       className={cn(
                         "focus-ring grid size-full place-items-center rounded-lg text-sm tabular-nums transition-colors select-none [--focus-ring-offset:-2px] disabled:text-(--ui-on-menu-muted)/50",

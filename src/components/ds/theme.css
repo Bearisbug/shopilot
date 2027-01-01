@@ -56,6 +56,7 @@
   --ui-overdue: #e7000b; /* red-600：已超时 */
   --ui-overdue-line: #c40008; /* 已超时标签的 1px 描边 */
   --ui-tag-solid: #6a7282; /* gray-500：事件状态标签 */
+  --ui-segment: #ffffff; /* 分段选择里选中的一块 */
   --ui-track: #d1d5dc; /* gray-300：时限条的底槽 */
   --ui-media: #f0f1f3; /* 图片和视频封面的底，没加载出来时露出来 */
 
@@ -143,6 +144,7 @@
   --ui-on-dock: #d6d8dc;
   --ui-dock-raised: #242629;
   --ui-overdue-line: #fb2c36;
+  --ui-segment: #5a5e66;
   --ui-track: #484b52;
   --ui-media: #393c42;
 
