@@ -9,6 +9,7 @@ import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer } from "@/components/ds/image-viewer";
 import { useLanding } from "@/components/ds/magic-move";
+import { MoveRow } from "@/components/ds/move-row";
 import { Media } from "@/components/ds/media";
 import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { RevealSlot } from "@/components/ds/reveal-slot";
@@ -345,6 +346,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
     send(conv.id, [...images.map((src) => ({ kind: "image" as const, src })), ...(draft.trim() ? [{ kind: "text" as const, zh: draft.trim(), lang }] : [])]);
     setDraft(conv.id, { text: "", images: [] });
   };
+  const open = conv.state !== "done";
   const sendCard = (title: string, note: string, image: string) => send(conv.id, [{ kind: "card", title, note, image }]);
 
   return (
@@ -362,11 +364,11 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
             {PLATFORM_LABEL[conv.platform]} · {conv.shop} · {[stateText(conv), conv.state === "queue" && conv.reason].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <ButtonGroup size="m" className="shrink-0">
-          {conv.state !== "done" && (
-            <>
-              <IconButton variant="outline" icon="check_circle" label="标记已解决" onClick={() => resolve(conv.id)} />
-              <Menu>
+        <ButtonGroup size="m" className="relative shrink-0">
+          <MoveRow state={conv.state}>
+            {open && <IconButton key="resolve" variant="outline" icon="check_circle" label="标记已解决" onClick={() => resolve(conv.id)} />}
+            {open && (
+              <Menu key="ticket">
                 <MenuTrigger asChild>
                   <IconButton variant="outline" icon="assignment" label="建工单" />
                 </MenuTrigger>
@@ -378,19 +380,20 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                   ))}
                 </MenuContent>
               </Menu>
-              {conv.state !== "ai" && <IconButton variant="outline" icon="smart_toy" label="交给 AI 接待" onClick={() => giveToAi(conv.id)} />}
-              <VDivider />
-              {conv.state === "mine" ? (
-                <ActionButton tone="outline" onClick={() => unclaim(conv.id)}>
-                  取消认领
-                </ActionButton>
-              ) : (
-                <ActionButton icon="room_service" onClick={() => claim(conv.id)}>
-                  {conv.state === "queue" ? "认领" : "接手"}
-                </ActionButton>
-              )}
-            </>
-          )}
+            )}
+            {open && conv.state !== "ai" && <IconButton key="ai" variant="outline" icon="smart_toy" label="交给 AI 接待" onClick={() => giveToAi(conv.id)} />}
+            {open && <VDivider key="line" />}
+            {open && conv.state === "mine" && (
+              <ActionButton key="unclaim" tone="outline" onClick={() => unclaim(conv.id)}>
+                取消认领
+              </ActionButton>
+            )}
+            {open && conv.state !== "mine" && (
+              <ActionButton key={conv.state === "queue" ? "claim" : "take"} icon="room_service" onClick={() => claim(conv.id)}>
+                {conv.state === "queue" ? "认领" : "接手"}
+              </ActionButton>
+            )}
+          </MoveRow>
         </ButtonGroup>
       </header>
 

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ActionButton, IconButton, LineTabs } from "@/components/ds/controls";
+import { ActionButton, ButtonGroup, IconButton, LineTabs } from "@/components/ds/controls";
 import { ProductImage } from "@/components/ds/display";
+import { MoveRow } from "@/components/ds/move-row";
 import { PaneResizer } from "@/components/ds/pane-resizer";
 import { RevealSlot } from "@/components/ds/reveal-slot";
 import { RollingNumber } from "@/components/ds/rolling-number";
@@ -13,6 +14,30 @@ import { Toaster, toast } from "@/components/ds/toast";
 export function LineTabsDemo() {
   const [value, setValue] = useState<"all" | "ai" | "human">("all");
   return <LineTabs label="示例横排页签" items={{ all: "全部", ai: "AI", human: "人工" }} value={value} onValueChange={setValue} />;
+}
+
+export function MoveRowDemo() {
+  const [mine, setMine] = useState(false);
+  return (
+    <div className="flex w-full max-w-sm justify-end">
+      <ButtonGroup className="relative">
+        <MoveRow state={String(mine)}>
+          <IconButton key="resolve" variant="outline" icon="check_circle" label="标记已解决" />
+          <IconButton key="ticket" variant="outline" icon="assignment" label="建工单" />
+          {mine && <IconButton key="ai" variant="outline" icon="smart_toy" label="交给 AI 接待" onClick={() => setMine(false)} />}
+          {mine ? (
+            <ActionButton key="unclaim" tone="outline" onClick={() => setMine(false)}>
+              取消认领
+            </ActionButton>
+          ) : (
+            <ActionButton key="take" icon="room_service" onClick={() => setMine(true)}>
+              接手
+            </ActionButton>
+          )}
+        </MoveRow>
+      </ButtonGroup>
+    </div>
+  );
 }
 
 export function ToastDemo() {

@@ -14,11 +14,17 @@ import { Ms } from "./icons";
 
 /** 和正式版页面的提示条分开：带这个编号的只进下面的 Toaster */
 const ID = "ds";
-const RADIUS = 20;
+const RADIUS = 24;
 /** 画布比提示条四周各大一圈，放得下玻璃的投影 */
-const PAD = 40;
-/** 玻璃上盖多少底色：再少，身后是深色或花的画面时字就看不清 */
-const TINT = { light: 0.6, dark: 0.7 };
+const PAD = 56;
+/** 玻璃上盖的底色：几乎是实的，只在边缘透一点身后的颜色 */
+const TINT = 0.9;
+/** 叠在后面的，每往后一层底色加深这么多 */
+const DEEPER = 0.055;
+/** 投影：一圈细边、近的一层收边、远的一层散开。[往下, 模糊, 浓度]，暗色下加倍 */
+const SHADOW = [[0, 1, 0.22], [3, 8, 0.05], [14, 36, 0.13]] as const;
+/** 身后的页面最多每秒画 30 次，叠着几条也不吃力 */
+const PAGE_GAP = 33;
 
 const mine = (data?: ExternalToast): ExternalToast => ({ ...data, toasterId: ID });
 type Message = Parameters<typeof base>[0];
@@ -32,6 +38,23 @@ export const toast = Object.assign((message: Message, data?: ExternalToast) => b
 const still = () => () => {};
 const supported = () => canDrawGlass() && !window.matchMedia("(prefers-reduced-transparency: reduce)").matches;
 
+/** 在 ctx 上只画一块圆角矩形的投影：图形本身画到画布外面，影子用偏移挪回来 */
+function castShadow(ctx: CanvasRenderingContext2D, { x, y, width, height, radius }: { x: number; y: number; width: number; height: number; radius: number }, scale: number, alpha: number) {
+  const away = ctx.canvas.width * 2;
+  ctx.save();
+  ctx.fillStyle = "#000";
+  for (const [down, blur, strength] of SHADOW) {
+    ctx.shadowColor = `rgb(0 0 0 / ${Math.min(1, strength * alpha * (isDark() ? 2 : 1))})`;
+    ctx.shadowBlur = blur * scale;
+    ctx.shadowOffsetX = away;
+    ctx.shadowOffsetY = down * scale;
+    ctx.beginPath();
+    ctx.roundRect((x - width / 2) * scale - away, (y - height / 2) * scale, width * scale, height * scale, radius * scale);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** 有提示条时，每帧把它们身后的页面画下来，再从后往前一块一块画玻璃；active 变成 false 后，等最后一条收完才停 */
 function createDrive(canvas: HTMLCanvasElement) {
   const make = () => document.createElement("canvas").getContext("2d");
@@ -39,6 +62,7 @@ function createDrive(canvas: HTMLCanvasElement) {
   let frame = 0;
   let active = false;
   let nextPaint = 0;
+  let drawn = "";
   let key = "";
   let css = "";
   let tint = rgba("transparent");
@@ -70,8 +94,13 @@ function createDrive(canvas: HTMLCanvasElement) {
     if (now >= nextPaint) {
       const start = performance.now();
       paintLayer(page, document.body, { left, top: 0, width, height }, scale, { page: true, skip: "[data-sonner-toaster], [data-glass-canvas]" });
-      nextPaint = now + (performance.now() - start) * 4;
+      nextPaint = now + Math.max(PAGE_GAP - 4, (performance.now() - start) * 4);
+      drawn = "";
     }
+    // 页面没重画、提示条也没动，上一帧的还能用
+    const pose = items.map(({ rect, style }) => [rect.left, rect.top, rect.width, rect.height, style.opacity].join()).join(";");
+    if (pose === drawn) return true;
+    drawn = pose;
     under.setTransform(1, 0, 0, 1, 0, 0);
     under.drawImage(page.canvas, 0, 0);
     out.clearRect(0, 0, w, h);
@@ -84,9 +113,13 @@ function createDrive(canvas: HTMLCanvasElement) {
       const alpha = Number(style.opacity);
       if (alpha < 0.01 || rect.height < 1) continue;
       const lens = { x: rect.left - left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height, radius: (RADIUS * rect.width) / full };
-      drawGlass(pane, under.canvas, { ...lens, clear: 1, tint: [tint[0], tint[1], tint[2], isDark() ? TINT.dark : TINT.light] }, scale, getGlass());
+      // sonner 每往后一层缩小 5%，摊开时放回原大：按缩了多少算深浅，摊开途中跟着渐变
+      const shade = 1 - ((1 - rect.width / full) / 0.05) * DEEPER;
+      // 投影自己画，不用玻璃的；高光线只在暗色下留，那里靠它看出边
+      drawGlass(pane, under.canvas, { ...lens, clear: 1, tint: [tint[0] * shade, tint[1] * shade, tint[2] * shade, TINT] }, scale, { ...getGlass(), rim: isDark() ? 0.25 : 0, shadow: 0 });
       // 前面那块也要折射到后面这块，所以两边都画
       for (const ctx of [under, out]) {
+        castShadow(ctx, lens, scale, alpha);
         ctx.globalAlpha = alpha;
         ctx.drawImage(pane.canvas, 0, 0);
         ctx.globalAlpha = 1;
@@ -129,6 +162,7 @@ export function Toaster() {
       <Sonner
         id={ID}
         position="top-center"
+        gap={12}
         offset={{ top: 16 }}
         mobileOffset={{ top: 16 }}
         icons={{
@@ -139,11 +173,11 @@ export function Toaster() {
         toastOptions={{
           classNames: {
             // 弹窗开着时 body 不接点击，提示条上的按钮要自己接
-            toast: cn("pointer-events-auto gap-3! rounded-[20px]! px-5! py-4! font-sans! text-popover-foreground!", glass ? "border-0! bg-transparent! shadow-none!" : "border-0! bg-popover! shadow-(--ui-shadow-md)!"),
+            toast: cn("pointer-events-auto gap-3! rounded-3xl! py-3.5! pr-3.5! pl-4.5! font-sans! text-popover-foreground!", glass ? "border-0! bg-transparent! shadow-none!" : "border-0! bg-popover! shadow-(--ui-shadow-md)!"),
             icon: "m-0! size-5! [&_svg]:m-0!",
-            title: "text-sm! font-medium!",
-            description: "text-xs! text-popover-foreground!",
-            actionButton: "focus-ring state-layer h-7! rounded-md! bg-primary! px-2.5! text-xs! font-medium! text-primary-foreground!",
+            title: "text-sm! leading-5! font-semibold!",
+            description: "text-sm! leading-5! text-muted-foreground!",
+            actionButton: "focus-ring state-layer h-8! rounded-full! bg-foreground/10! px-3.5! text-sm! font-semibold! text-popover-foreground!",
           },
         }}
       />
