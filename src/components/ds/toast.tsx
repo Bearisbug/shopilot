@@ -17,6 +17,8 @@ const ID = "ds";
 const RADIUS = 24;
 /** 画布比提示条四周各大一圈，放得下玻璃的投影 */
 const PAD = 56;
+/** 玻璃取样时往外多带的一圈，磨砂要用到 */
+const EDGE = 12;
 /** 玻璃上盖的底色：几乎是实的，只在边缘透一点身后的颜色 */
 const TINT = 0.9;
 /** 叠在后面的，每往后一层底色加深这么多 */
@@ -58,7 +60,7 @@ function castShadow(ctx: CanvasRenderingContext2D, { x, y, width, height, radius
 /** 有提示条时，每帧把它们身后的页面画下来，再从后往前一块一块画玻璃；active 变成 false 后，等最后一条收完才停 */
 function createDrive(canvas: HTMLCanvasElement) {
   const make = () => document.createElement("canvas").getContext("2d");
-  const [out, page, under, pane] = [canvas.getContext("2d"), make(), make(), make()];
+  const [out, page, under, behind, pane] = [canvas.getContext("2d"), make(), make(), make(), make()];
   let frame = 0;
   let active = false;
   let nextPaint = 0;
@@ -69,7 +71,7 @@ function createDrive(canvas: HTMLCanvasElement) {
 
   const draw = (now: number) => {
     const list = [...document.querySelectorAll<HTMLElement>(`[data-ds-toaster] [data-sonner-toast]`)];
-    if (!list.length || !out || !page || !under || !pane) {
+    if (!list.length || !out || !page || !under || !behind || !pane) {
       out?.clearRect(0, 0, canvas.width, canvas.height);
       return active;
     }
@@ -86,7 +88,7 @@ function createDrive(canvas: HTMLCanvasElement) {
     const size = `${left} ${w} ${h}`;
     if (size !== key) {
       key = size;
-      for (const c of [canvas, page.canvas, under.canvas, pane.canvas]) Object.assign(c, { width: w, height: h });
+      for (const c of [canvas, page.canvas, under.canvas]) Object.assign(c, { width: w, height: h });
       Object.assign(canvas.style, { left: `${left}px`, width: `${width}px`, height: `${height}px` });
       nextPaint = 0;
     }
@@ -116,12 +118,20 @@ function createDrive(canvas: HTMLCanvasElement) {
       // sonner 每往后一层缩小 5%，摊开时放回原大：按缩了多少算深浅，摊开途中跟着渐变
       const shade = 1 - ((1 - rect.width / full) / 0.05) * DEEPER;
       // 投影自己画，不用玻璃的；高光线只在暗色下留，那里靠它看出边
-      drawGlass(pane, under.canvas, { ...lens, clear: 1, tint: [tint[0] * shade, tint[1] * shade, tint[2] * shade, TINT] }, scale, { ...getGlass(), rim: isDark() ? 0.25 : 0, shadow: 0 });
+      // 着色器只处理这一块和它四周的一点，不带上整片画布；大小按 32 取整，高度变化途中不用每帧重建
+      const [px, py] = [Math.floor((lens.x - lens.width / 2 - EDGE) * scale), Math.floor((lens.y - lens.height / 2 - EDGE) * scale)];
+      const [pw, ph] = [lens.width, lens.height].map((n) => Math.ceil(((n + 2 * EDGE) * scale) / 32) * 32);
+      for (const c of [behind.canvas, pane.canvas]) if (c.width !== pw || c.height !== ph) Object.assign(c, { width: pw, height: ph });
+      // 伸出屏幕的地方没有画面，先垫底色
+      behind.fillStyle = popover;
+      behind.fillRect(0, 0, pw, ph);
+      behind.drawImage(under.canvas, -px, -py);
+      drawGlass(pane, behind.canvas, { ...lens, x: lens.x - px / scale, y: lens.y - py / scale, clear: 1, tint: [tint[0] * shade, tint[1] * shade, tint[2] * shade, TINT] }, scale, { ...getGlass(), rim: isDark() ? 0.25 : 0, shadow: 0 });
       // 前面那块也要折射到后面这块，所以两边都画
       for (const ctx of [under, out]) {
         castShadow(ctx, lens, scale, alpha);
         ctx.globalAlpha = alpha;
-        ctx.drawImage(pane.canvas, 0, 0);
+        ctx.drawImage(pane.canvas, px, py);
         ctx.globalAlpha = 1;
       }
     }
