@@ -23,10 +23,10 @@ function iconOf(svg: SVGSVGElement, color: string, size: DOMRect, ready: () => v
   return null;
 }
 
-/** 跨域又没开 CORS 的图画上去，整张画布就不能再交给着色器 */
-function readable(el: Element) {
-  if (!(el instanceof HTMLImageElement)) return true;
-  if (!el.complete || !el.naturalWidth) return false;
+/** 能不能画上去：空画布、没加载好的图会报错；跨域又没开 CORS 的图和视频画上去，整张画布就不能再交给着色器 */
+function readable(el: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement) {
+  if (el instanceof HTMLCanvasElement) return el.width > 0 && el.height > 0;
+  if (el instanceof HTMLImageElement ? !el.complete || !el.naturalWidth : !el.currentSrc) return false;
   return el.crossOrigin !== null || /^(data|blob):/.test(el.currentSrc) || new URL(el.currentSrc, location.href).origin === location.origin;
 }
 
