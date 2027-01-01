@@ -57,7 +57,7 @@ function castShadow(ctx: CanvasRenderingContext2D, { x, y, width, height, radius
 /** 有提示条时，每帧把它们身后的页面画下来，再从后往前一块一块画玻璃；active 变成 false 后，等最后一条收完才停 */
 function createDrive(canvas: HTMLCanvasElement) {
   const make = () => document.createElement("canvas").getContext("2d");
-  const [out, page, under, behind, pane] = [canvas.getContext("2d"), make(), make(), make(), make()];
+  const [out, page, behind, pane] = [canvas.getContext("2d"), make(), make(), make()];
   let frame = 0;
   let active = false;
   let nextPaint = 0;
@@ -66,7 +66,7 @@ function createDrive(canvas: HTMLCanvasElement) {
 
   const draw = (now: number) => {
     const list = [...document.querySelectorAll<HTMLElement>(`[data-ds-toaster] [data-sonner-toast]`)];
-    if (!list.length || !out || !page || !under || !behind || !pane) {
+    if (!list.length || !out || !page || !behind || !pane) {
       out?.clearRect(0, 0, canvas.width, canvas.height);
       return active;
     }
@@ -83,7 +83,7 @@ function createDrive(canvas: HTMLCanvasElement) {
     const size = `${left} ${w} ${h}`;
     if (size !== key) {
       key = size;
-      for (const c of [canvas, page.canvas, under.canvas]) Object.assign(c, { width: w, height: h });
+      for (const c of [canvas, page.canvas]) Object.assign(c, { width: w, height: h });
       Object.assign(canvas.style, { left: `${left}px`, width: `${width}px`, height: `${height}px` });
       nextPaint = 0;
     }
@@ -98,8 +98,6 @@ function createDrive(canvas: HTMLCanvasElement) {
     const pose = items.map(({ rect, style }) => [rect.left, rect.top, rect.width, rect.height, style.opacity].join()).join(";");
     if (pose === drawn) return true;
     drawn = pose;
-    under.setTransform(1, 0, 0, 1, 0, 0);
-    under.drawImage(page.canvas, 0, 0);
     out.clearRect(0, 0, w, h);
     const base = items[0].style.getPropertyValue("--background");
     for (const { rect, width: full, style } of items) {
@@ -116,15 +114,13 @@ function createDrive(canvas: HTMLCanvasElement) {
       // 伸出屏幕的地方没有画面，先垫底色
       behind.fillStyle = base;
       behind.fillRect(0, 0, pw, ph);
-      behind.drawImage(under.canvas, -px, -py);
+      // 只折射页面，不折射后面叠着的提示条：它们的压暗和投影透上来，前面这条会发灰
+      behind.drawImage(page.canvas, -px, -py);
       drawGlass(pane, behind.canvas, { ...lens, x: lens.x - px / scale, y: lens.y - py / scale, clear: 1, tint: [0, 0, 0, Math.max(0, depth * DEEPER)] }, scale, { ...getGlass(), rim: isDark() ? 0.25 : 0, shadow: 0 });
-      // 前面那块也要折射到后面这块，所以两边都画
-      for (const ctx of [under, out]) {
-        castShadow(ctx, lens, scale, alpha);
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(pane.canvas, px, py);
-        ctx.globalAlpha = 1;
-      }
+      castShadow(out, lens, scale, alpha);
+      out.globalAlpha = alpha;
+      out.drawImage(pane.canvas, px, py);
+      out.globalAlpha = 1;
     }
     return true;
   };
