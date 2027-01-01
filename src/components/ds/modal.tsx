@@ -137,7 +137,7 @@ function ModalPanel({ module, bare, size = "s", ratio, className, style, overlay
   const { overlay: overlayRef, tint, body, close } = useModalMotion(overlay.open, bare, panel, overlay.exited);
   return (
     <>
-      <DialogPrimitive.Overlay ref={overlayRef} data-slot="dialog-overlay" onMouseDown={keepFocus} className="ds-layer fixed inset-0 isolate z-50 backdrop-blur-[40px]">
+      <DialogPrimitive.Overlay ref={overlayRef} data-slot="dialog-overlay" data-module={module} onMouseDown={keepFocus} className="ds-layer fixed inset-0 isolate z-50 backdrop-blur-[40px]">
         <div ref={tint} className="size-full bg-linear-to-b from-(--ui-scrim) from-[calc(100%-15rem)] to-(--background) to-[calc(100%-3rem)]" />
       </DialogPrimitive.Overlay>
       <DialogPrimitive.Content

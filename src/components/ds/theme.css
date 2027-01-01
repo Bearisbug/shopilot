@@ -215,6 +215,7 @@
   --ui-thumb-on: var(--ui-on-global);
 
   /* 通用色里的灰带一点蓝，放在黑旁边看得出来；全局色里换成同样深浅、不带颜色的灰。红、黄、绿这些状态色不变 */
+  --background: #e6e6e6;
   --muted: #f4f4f4;
   --muted-foreground: #616161;
   --semantic-color-text-supporting: #616161;
@@ -225,9 +226,12 @@
   --ui-track: #d4d4d4;
   --ui-media: #f1f1f1;
   --ui-modal-line: rgb(219 219 219 / 0.5);
+  --ui-on-menu-muted: #9f9f9f;
+  --ui-on-dock-muted: #9f9f9f;
 }
 [data-theme="dark"] :is(.ds, .ds-layer)[data-module="global"],
 [data-theme="dark"] :is(.ds, .ds-layer) [data-module="global"] {
+  --background: #1d1d1d;
   --foreground: #d8d8d8;
   --card: #313131;
   --card-foreground: #d8d8d8;
