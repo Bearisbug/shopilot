@@ -340,6 +340,19 @@ function WaitNotice({ waited }: { waited: number | null }) {
   );
 }
 
+/** 工具条里放图片摞的位置：有图片时让出 60，没有时收成 0，右边的按钮跟着滑过去，不跳。临界阻尼，不冲过头 */
+function ImageSlot({ filled, children }: { filled: boolean; children: React.ReactNode }) {
+  const still = useReducedMotion();
+  const { omega } = getSpring();
+  return (
+    <LazyMotion features={domAnimation} strict>
+      <m.div initial={false} animate={{ width: filled ? 60 : 0 }} transition={still ? { duration: 0 } : { type: "spring", stiffness: omega ** 2, damping: 2 * omega }} className="-ml-1 flex items-center">
+        {children}
+      </m.div>
+    </LazyMotion>
+  );
+}
+
 function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) {
   const demo = useDemo();
   const { text: draft, images } = draftOf(demo, conv.id);
@@ -460,10 +473,10 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                     </SelectMenu>
                   </Select>
                   <VDivider />
-                  {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7。位置的宽度跟着有没有图片变，右边的按钮滑过去让位，不跳 */}
-                  <div className={cn("-ml-1 flex items-center transition-[width] duration-(--motion-duration-move) ease-(--motion-ease-enter) motion-reduce:transition-none", images.length ? "w-15" : "w-0")}>
+                  {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7 */}
+                  <ImageSlot filled={images.length > 0}>
                     <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="-mt-17 ml-2" />
-                  </div>
+                  </ImageSlot>
                 </div>
                 <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
                   <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setDraft(conv.id, { images: uploads })} />
