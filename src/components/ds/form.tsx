@@ -1,43 +1,151 @@
 "use client";
 
-import { Switch as SwitchPrimitive } from "radix-ui";
+import { Switch as SwitchPrimitive, ToggleGroup } from "radix-ui";
+import { useRef } from "react";
 import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { FilledTextarea, quietReturn } from "./controls";
+import { GLASS_CANVAS, type GlassThumbOptions, THUMB_SHADOW, useGlassThumb } from "./glass-thumb";
 import { Ms } from "./icons";
 import { SelectMenu, SelectMenuItem } from "./menu";
 import { InfoTip, TipContent } from "./tip";
 
 /* 设置页用的表单件：底色、圆角、字号都和填色输入框同一套，不画描边 */
 
-/** 开关：36×20，打开是模块主色，白色滑块用全局弹簧滑过去；点按范围往外多留 8 */
-export function Switch({ className, ...props }: { "aria-label": string } & React.ComponentProps<typeof SwitchPrimitive.Root>) {
+/** 按下后挪过这么多才算拖，手抖不算 */
+const SLOP = 3;
+const SWITCH_THUMB: GlassThumbOptions = { grow: { x: 1.65, y: 1.65 }, travel: true };
+
+/** 开关：44×20，打开是模块主色，颜色跟着滑块一起过渡。滑块和滑杆的同一套：平时是 26×16 的白色胶囊，按住、滑过去时化成玻璃；点一下切换，也可以拖过去。点按范围往外多留 8 */
+export function Switch({ className, checked, onCheckedChange, ...props }: { "aria-label": string; checked: boolean; onCheckedChange: (on: boolean) => void } & Omit<React.ComponentProps<typeof SwitchPrimitive.Root>, "checked" | "onCheckedChange">) {
+  const { start, host, thumb, canvas, drive } = useGlassThumb<HTMLButtonElement>(Number(checked), SWITCH_THUMB);
+  /** 按下的横坐标；没按着是 null */
+  const from = useRef<number>(null);
+  /** 拖到哪了，0 到 1；只是点一下是 null */
+  const dragged = useRef<number>(null);
   return (
-    <SwitchPrimitive.Root className={cn("focus-ring relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-muted-foreground/45 p-0.5 transition-colors after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-40 data-[state=checked]:bg-primary", className)} {...props}>
-      <SwitchPrimitive.Thumb className="block size-4 rounded-full bg-white transition-transform duration-(--motion-duration-move) ease-(--motion-ease-move) data-[state=checked]:translate-x-4 motion-reduce:transition-none" />
+    <SwitchPrimitive.Root
+      ref={host}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        from.current = e.clientX;
+        dragged.current = null;
+        drive.current?.hold(true);
+      }}
+      onPointerMove={(e) => {
+        if (from.current === null || !thumb.current) return;
+        const moved = e.clientX - from.current;
+        if (dragged.current === null && Math.abs(moved) < SLOP) return;
+        dragged.current = Math.min(Math.max(Number(checked) + moved / (e.currentTarget.offsetWidth - thumb.current.offsetWidth - 4), 0), 1);
+        drive.current?.to(dragged.current, true);
+      }}
+      onPointerUp={() => {
+        const next = dragged.current === null ? checked : dragged.current > 0.5;
+        if (next !== checked) onCheckedChange(next);
+        from.current = null;
+        drive.current?.hold(false);
+        drive.current?.to(Number(next));
+      }}
+      onLostPointerCapture={() => {
+        if (from.current === null) return;
+        from.current = null;
+        drive.current?.hold(false);
+        drive.current?.to(Number(checked));
+      }}
+      onClick={(e) => {
+        // 拖完松手浏览器还会补一次点击，不再切换
+        if (dragged.current !== null) e.preventDefault();
+        dragged.current = null;
+      }}
+      onKeyDown={() => (dragged.current = null)}
+      className={cn("group/switch focus-ring relative inline-flex h-5 w-11 shrink-0 cursor-pointer touch-pan-y rounded-full select-none after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-40", className)}
+      style={{ "--p": start } as React.CSSProperties}
+      {...props}
+    >
+      <span className="absolute inset-0 rounded-full" style={{ backgroundColor: "color-mix(in srgb, var(--primary) calc(var(--p) * 100%), color-mix(in srgb, var(--muted-foreground) 45%, transparent))" }} />
+      <SwitchPrimitive.Thumb ref={thumb} data-thumb="" className={cn("absolute top-0.5 h-4 w-6.5 rounded-full bg-white group-data-glass/switch:opacity-0", THUMB_SHADOW)} style={{ left: "calc(2px + var(--p) * (100% - 30px))" }} />
+      <canvas ref={canvas} data-glass-canvas="" aria-hidden="true" className={GLASS_CANVAS} />
     </SwitchPrimitive.Root>
   );
 }
 
-/** 分段选择：几个选项排在一条灰槽里，选中的是浮起的一块，换选项时滑过去。外高 36、选项高 28，各段等宽。
+const SEGMENT_THUMB: GlassThumbOptions = { grow: { x: 1.2, y: 1.45 }, travel: true, under: true };
+
+/** 分段选择：几个选项排在一条灰色胶囊槽里，各段等宽，外高 36、滑块高 28。滑块和滑杆的同一套：平时是白色胶囊，按住、滑过去时化成玻璃，比槽高一点，折射经过的字；点哪段去哪段，也可以拖着走。
  *  blocked 写为什么不能选：这一段变淡带锁，指到出原因；mark 在字后面点一个点，表示里面有没保存的改动 */
 export function Segments<T extends string>({ label, options, value, onValueChange, className }: { label: string; options: readonly { value: T; label: string; blocked?: string; mark?: boolean }[]; value: T; onValueChange: (v: T) => void; className?: string }) {
+  const count = options.length;
+  const last = count - 1;
+  const index = options.findIndex((o) => o.value === value);
+  const { start, host, thumb, canvas, drive } = useGlassThumb<HTMLDivElement>(index / last, SEGMENT_THUMB);
+  /** 按着时：按下的横坐标、按下的那一段、是不是在拖、现在停在哪一段；没按着是 null */
+  const grab = useRef<{ x: number; from: number; dragging: boolean; at: number }>(null);
+  const pick = (i: number) => options[i].value !== value && onValueChange(options[i].value);
+  const press = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = Math.min(Math.max(Math.floor(((e.clientX - box.left - 4) / (box.width - 8)) * count), 0), last);
+    if (options[i].blocked) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    grab.current = { x: e.clientX, from: i, dragging: false, at: i };
+    drive.current?.hold(true);
+    drive.current?.to(i / last);
+  };
+  const drag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = grab.current;
+    if (!g) return;
+    const moved = e.clientX - g.x;
+    if (!g.dragging && Math.abs(moved) < SLOP) return;
+    g.dragging = true;
+    const at = Math.min(Math.max(g.from + (moved / (e.currentTarget.offsetWidth - 8)) * count, 0), last);
+    drive.current?.to(at / last, true);
+    // 停在不能选的一段上时，还算原来那一段，松手弹回去
+    if (options[Math.round(at)].blocked) return;
+    g.at = Math.round(at);
+    pick(g.at);
+  };
+  const release = (i: number) => {
+    grab.current = null;
+    drive.current?.hold(false);
+    drive.current?.to(i / last);
+  };
   return (
-    <ToggleGroup type="single" spacing={0} aria-label={label} value={value} onValueChange={(v) => v && !options.find((o) => o.value === v)?.blocked && onValueChange(v as T)} className={cn("h-9 w-full gap-0 rounded-lg bg-muted p-1", className)}>
+    <ToggleGroup.Root
+      ref={host}
+      type="single"
+      aria-label={label}
+      value={value}
+      onValueChange={(v) => v && !options.find((o) => o.value === v)?.blocked && onValueChange(v as T)}
+      onPointerDown={press}
+      onPointerMove={drag}
+      onPointerUp={() => {
+        if (!grab.current) return;
+        pick(grab.current.at);
+        release(grab.current.at);
+      }}
+      // 手机上按着往下滚页面，浏览器会收走指针，不算选中
+      onLostPointerCapture={() => grab.current && release(index)}
+      className={cn("group/segments relative flex h-9 w-full cursor-pointer touch-pan-y rounded-full p-1 select-none", className)}
+      style={{ "--p": start } as React.CSSProperties}
+    >
+      <span className="absolute inset-0 rounded-full bg-muted" />
+      <span ref={thumb} data-thumb="" className={cn("absolute inset-y-1 rounded-full bg-(--ui-segment) group-data-glass/segments:shadow-none", THUMB_SHADOW)} style={{ width: `calc((100% - 8px) / ${count})`, left: `calc(4px + var(--p) * (100% - 8px) * ${last / count})` }} />
       {options.map(({ value: v, label: text, blocked, mark }) => {
         const item = (
-          <ToggleGroupItem
+          <ToggleGroup.Item
             key={v}
             value={v}
             aria-disabled={!!blocked || undefined}
-            className="h-7 min-w-0 flex-1 gap-1 rounded-md! px-1.5! text-[0.8125rem]/4.5 font-normal text-muted-foreground transition-colors after:hidden hover:text-foreground aria-disabled:opacity-40 aria-disabled:hover:text-muted-foreground data-[state=on]:bg-(--ui-segment) data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-(--ui-shadow-sm)"
+            className="focus-ring relative flex h-7 min-w-0 flex-1 items-center justify-center gap-1 rounded-full text-[0.8125rem]/4.5 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-disabled:cursor-default aria-disabled:text-muted-foreground/40 data-[state=on]:font-medium data-[state=on]:text-foreground"
           >
             {blocked && <Ms name="lock" className="size-3" />}
             {text}
             {mark && <span role="img" aria-label="有改动没保存" className="size-1.5 rounded-full bg-primary" />}
-          </ToggleGroupItem>
+          </ToggleGroup.Item>
         );
         if (!blocked) return item;
         return (
@@ -47,7 +155,8 @@ export function Segments<T extends string>({ label, options, value, onValueChang
           </Tooltip>
         );
       })}
-    </ToggleGroup>
+      <canvas ref={canvas} data-glass-canvas="" aria-hidden="true" className={GLASS_CANVAS} />
+    </ToggleGroup.Root>
   );
 }
 
