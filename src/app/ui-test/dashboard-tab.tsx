@@ -12,7 +12,6 @@ import { InfoTip } from "@/components/ds/tip";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import type { DashRangeSpec } from "@/contracts/dashboard";
 import { type DateSpan, presetSpan } from "@/lib/date-range";
-import { cn } from "@/lib/utils";
 import { CategoriesModal } from "./categories-modal";
 import { SHOPS } from "./dashboard-global-data";
 import { type Board, board, MIN_SAMPLE, QUALITY_TREND, type Rate, TODAY, WEEK_LABELS } from "./dashboard-tab-data";

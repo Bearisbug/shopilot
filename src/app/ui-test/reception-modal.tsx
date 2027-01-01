@@ -14,7 +14,6 @@ import { InfoTip } from "@/components/ds/tip";
 import { TIMEZONES } from "@/contracts/common";
 import { BRAND_VOICE_MAX_LENGTH, HOLIDAYS_MAX, KEYWORD_MAX_LENGTH, KEYWORDS_MAX, PROMPT_MAX_LENGTH, PROMPT_STAGE_KEYS, type PromptStageKey, RECEPTION_MODE_LABEL, RECEPTION_MODES, SHOPEE_AUTO_BLOCKED, TICKET_TYPE_LABEL, type TicketTypeKey, WEEK_DAYS, type WeekDay } from "@/contracts/reception";
 import { TIMEZONE_LABEL } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { DEFAULT_PROMPTS, GUARDRAILS, UNKNOWN_STAGE_PROMPT } from "@/server/ai/prompts";
 import { SHOPS } from "./dashboard-global-data";
 import { PLATFORM_LABEL } from "./mock";
@@ -69,7 +68,7 @@ function Settings({ page, draft, saved, dirty }: PageProps & { page: ReceptionPa
       label="接待设置"
       header={
         <ModalHeader title="接待设置" description={factsOf(page, saved)}>
-          <ActionButton size="l" icon="check" disabled={!dirty} onClick={save} className="mt-5.5">
+          <ActionButton size="l" icon="check" disabled={!dirty} onClick={save} className="mt-5.5 max-sm:my-4">
             保存
           </ActionButton>
         </ModalHeader>
@@ -158,16 +157,16 @@ function Hours({ draft }: PageProps) {
               {WEEK_DAYS.map((day) => {
                 const d = draft.schedule[day];
                 return (
-                  <li key={day} className="t-body flex min-h-12 items-center gap-4 border-b last:border-b-0">
+                  <li key={day} className="t-body flex min-h-12 items-center gap-4 max-sm:gap-3 border-b last:border-b-0">
                     <span className="shrink-0 font-medium">{DAY_LABEL[day]}</span>
                     <Switch aria-label={`${DAY_LABEL[day]}工作`} checked={d.on} onCheckedChange={(on) => setDay(day, { on })} />
                     {d.on ? (
                       <span className="flex min-w-0 flex-1 items-center gap-2">
-                        <FilledSelect label={`${DAY_LABEL[day]}开始时间`} options={STARTS} value={d.start} onValueChange={(start) => setDay(day, { start })} />
+                        <FilledSelect label={`${DAY_LABEL[day]}开始时间`} options={STARTS} value={d.start} onValueChange={(start) => setDay(day, { start })} className="max-sm:gap-1 max-sm:pr-1.5 max-sm:pl-3" />
                         <span aria-hidden="true" className="text-muted-foreground">
                           –
                         </span>
-                        <FilledSelect label={`${DAY_LABEL[day]}结束时间`} options={endsAfter(d.start)} value={d.end} onValueChange={(end) => setDay(day, { end })} />
+                        <FilledSelect label={`${DAY_LABEL[day]}结束时间`} options={endsAfter(d.start)} value={d.end} onValueChange={(end) => setDay(day, { end })} className="max-sm:gap-1 max-sm:pr-1.5 max-sm:pl-3" />
                       </span>
                     ) : (
                       <span className="text-muted-foreground">休息，按工作时间外处理</span>
