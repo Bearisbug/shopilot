@@ -57,10 +57,15 @@
   --ui-overdue-line: #c40008; /* 已超时标签的 1px 描边 */
   --ui-tag-solid: #6a7282; /* gray-500：事件状态标签 */
   --ui-segment: #ffffff; /* 分段选择里选中的一块 */
+  --ui-thumb-on: #ffffff; /* 开关打开时的滑块；全局色在暗色下是亮底，滑块反过来用黑的 */
   --ui-track: #d1d5dc; /* gray-300：时限条的底槽 */
   --ui-media: #f0f1f3; /* 图片和视频封面的底，没加载出来时露出来 */
 
   /* 模块色板：每个模块一组，主色加 1px 描边；图表颜色默认由主色算出（lib/chart-ramp.ts），看板另有一组指定的。新模块在这里加一组，再到下面加一条 data-module */
+  --ui-global: #000000; /* 全局，中性的黑：不属于任何一个页签、级别高过它们的界面用，如「接待设置」。暗色下反过来，亮底黑字 */
+  --ui-global-line: #404040;
+  --ui-global-text: var(--ui-global);
+  --ui-on-global: #ffffff;
   --ui-wb: #155dfc; /* 工作台，blue-600 */
   --ui-wb-line: #2b7fff;
   --ui-wb-text: var(--ui-wb); /* 主色写成文字、细线时用，暗色下提亮 */
@@ -149,6 +154,9 @@
   --ui-media: #393c42;
 
   --primary-foreground: #eef1f6;
+  --ui-global: #e6e8ec;
+  --ui-global-line: #ffffff;
+  --ui-on-global: #0a0a0a;
   --ui-wb-text: #5ea2ff;
   --ui-tickets-text: #ff8f45;
   --ui-dashboard-text: #00c950;
@@ -174,7 +182,7 @@
   --ui-shadow-lg: 0 8px 24px rgb(0 0 0 / 0.4), 0 32px 96px rgb(0 0 0 / 0.65);
 }
 
-/* 组件只认 --primary。外层写 data-module 就换成那个模块的颜色，不写是工作台。--ui-chart 是指定的图表色，没有就由主色算 */
+/* 组件只认 --primary。外层写 data-module 就换成那个模块的颜色，不写是工作台；global 是全局色。--ui-chart 是指定的图表色，没有就由主色算 */
 .ds,
 .ds-layer,
 :is(.ds, .ds-layer) [data-module="wb"] {
@@ -196,6 +204,15 @@
   --ui-primary-line: var(--ui-dashboard-line);
   --ui-primary-text: var(--ui-dashboard-text);
   --ui-chart: var(--ui-dashboard-1) var(--ui-dashboard-2) var(--ui-dashboard-3) var(--ui-dashboard-4) var(--ui-dashboard-5) var(--ui-dashboard-6);
+}
+:is(.ds, .ds-layer)[data-module="global"],
+:is(.ds, .ds-layer) [data-module="global"] {
+  --primary: var(--ui-global);
+  --primary-foreground: var(--ui-on-global);
+  --ui-primary-line: var(--ui-global-line);
+  --ui-primary-text: var(--ui-global-text);
+  --ui-chart: initial;
+  --ui-thumb-on: var(--ui-on-global);
 }
 .ds,
 .ds-layer,

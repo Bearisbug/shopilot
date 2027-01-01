@@ -11,7 +11,7 @@ import { EASE, MOTION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { BlockTitle } from "./data";
 import { Ms, type MsName } from "./icons";
-import type { ModuleName } from "./nav-bar";
+import type { Palette } from "./nav-bar";
 
 export const Modal = Dialog;
 
@@ -115,7 +115,7 @@ function useRatio(panel: React.RefObject<HTMLDivElement | null>, size: keyof typ
  * bare 是没有面板的铺满整屏，内容直接放在模糊背景上（看图用），这时点空白处要由内容自己关。
  * 窗口挂在 body 上，拿不到外层的模块色，用 module 说明是哪个模块。里面必须有 ModalHeader 或 ModalLabel（读屏靠它报标题）
  */
-export function ModalContent({ module, bare, size = "s", ratio, className, onEscapeKeyDown, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & React.ComponentProps<typeof DialogPrimitive.Content>) {
+export function ModalContent({ module, bare, size = "s", ratio, className, onEscapeKeyDown, children, ...props }: { module: Palette; bare?: boolean } & Shape & React.ComponentProps<typeof DialogPrimitive.Content>) {
   const overlay = useOverlayContent({ onEscapeKeyDown });
   if (!overlay.mounted) return null;
   return (
@@ -130,7 +130,7 @@ export function ModalContent({ module, bare, size = "s", ratio, className, onEsc
 type Shape = { /** 宽度档，默认 s */ size?: keyof typeof MODAL_WIDTH; /** 不写就按内容挑 */ ratio?: ModalRatio };
 
 /** 随每次打开挂载 */
-function ModalPanel({ module, bare, size = "s", ratio, className, style, overlay, children, ...props }: { module: ModuleName; bare?: boolean } & Shape & { overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
+function ModalPanel({ module, bare, size = "s", ratio, className, style, overlay, children, ...props }: { module: Palette; bare?: boolean } & Shape & { overlay: ReturnType<typeof useOverlayContent> } & React.ComponentProps<typeof DialogPrimitive.Content>) {
   const panel = useRef<HTMLDivElement>(null);
   // 先定外形再播动画，动画要量窗口的大小
   useRatio(panel, size, ratio, bare);

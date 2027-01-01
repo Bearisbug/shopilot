@@ -44,7 +44,7 @@ export function ReceptionModal() {
         if (dirty) toast("改动还没保存", { description: "再打开「接待设置」可以接着改，保存后才生效。" });
       }}
     >
-      <ModalContent module="wb" size="l">
+      <ModalContent module="global" size="l">
         <Settings page={page ?? "modes"} draft={draft} saved={saved} dirty={dirty} />
       </ModalContent>
     </Modal>

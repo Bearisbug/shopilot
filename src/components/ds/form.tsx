@@ -73,7 +73,7 @@ export function Switch({ size = "m", className, checked, onCheckedChange, ...pro
       {...props}
     >
       <span className="absolute inset-0 rounded-full" style={{ backgroundColor: "color-mix(in srgb, var(--primary) calc(var(--p) * 100%), color-mix(in srgb, var(--muted-foreground) 45%, transparent))" }} />
-      <SwitchPrimitive.Thumb ref={thumb} data-thumb="" className={cn("absolute top-0.5 rounded-full bg-white group-data-glass/switch:opacity-0", SWITCH_SIZE[size].thumb, THUMB_SHADOW)} style={{ left: `calc(2px + var(--p) * (100% - ${SWITCH_SIZE[size].room}))` }} />
+      <SwitchPrimitive.Thumb ref={thumb} data-thumb="" className={cn("absolute top-0.5 rounded-full group-data-glass/switch:opacity-0", SWITCH_SIZE[size].thumb, THUMB_SHADOW)} style={{ left: `calc(2px + var(--p) * (100% - ${SWITCH_SIZE[size].room}))`, backgroundColor: "color-mix(in srgb, var(--ui-thumb-on) calc(var(--p) * 100%), #ffffff)" }} />
       <canvas ref={canvas} data-glass-canvas="" aria-hidden="true" className={GLASS_CANVAS} />
     </SwitchPrimitive.Root>
   );

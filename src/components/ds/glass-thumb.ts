@@ -92,11 +92,12 @@ function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasEl
     page.globalCompositeOperation = "source-over";
     // 放大可以冲过头，收回不行：比白色滑块小一点，两端就露出槽
     const swell = Math.max(clear.x, 0);
+    const [r, g, b] = under ? [1, 1, 1] : rgba(getComputedStyle(thumb).backgroundColor);
     const o = { ...getGlass(), ...glass };
     const height = white.height * (1 + (grow ? grow.y - 1 : o.growHeight) * swell);
     const width = white.width * (1 + (grow ? grow.x - 1 : o.growWidth) * swell);
     const [x, y] = [PAD + white.left - box.left + white.width / 2, PAD + box.height / 2];
-    drawGlass(ctx, page.canvas, { x, y, width, height, radius: height / 2, clear: amount, tint: [1, 1, 1, under ? 0.12 * amount : 1 - 0.88 * amount] }, scale, o);
+    drawGlass(ctx, page.canvas, { x, y, width, height, radius: height / 2, clear: amount, tint: [r, g, b, under ? 0.12 * amount : 1 - 0.88 * amount] }, scale, o);
     // 玻璃一开始变回白色，白滑块的投影就跟着渐渐显出来，停稳换成真滑块时正好接上
     dropShadow(ctx, x, y, width, height, scale, 1 - amount);
   };

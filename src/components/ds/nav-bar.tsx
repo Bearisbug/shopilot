@@ -17,6 +17,8 @@ export function NavBar({ className, ...props }: React.ComponentProps<"nav">) {
 
 /** 有自己色板的模块，取值在 theme.css */
 export type ModuleName = "wb" | "tickets" | "dashboard";
+/** 用哪组颜色：跟某个页签走，或者 global。不属于任何页签的窗口（接待设置、用量与套餐）用 global */
+export type Palette = ModuleName | "global";
 
 export type NavTab = {
   value: ModuleName;

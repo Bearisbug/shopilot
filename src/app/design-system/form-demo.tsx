@@ -95,7 +95,7 @@ export function SplitDemo() {
     <>
       <ActionButton onClick={() => setOpen(true)}>打开左右布局</ActionButton>
       <Modal open={open} onOpenChange={setOpen}>
-        <ModalContent module="wb" size="l">
+        <ModalContent module="global" size="l">
           <ModalSplit label="示例设置" header={<ModalHeader title="示例设置" description="标题和左边导航不动，右边自己滚" />} items={PAGES.map((p) => ({ ...p, mark: p.value === "hours" }))} value={page} onValueChange={setPage}>
             {["第一块", "第二块", "第三块"].map((t) => (
               <ModalBlock key={t} title={t} note="块与块之间一条线">

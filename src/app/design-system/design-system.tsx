@@ -14,7 +14,7 @@ import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, ME
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { Media } from "@/components/ds/media";
 import { Modal, MODAL_RATIOS, ModalBlock, ModalContent, ModalHeader, type ModalRatio, ModalSection } from "@/components/ds/modal";
-import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
+import { initialNav, NavBar, NavTabs, type Palette } from "@/components/ds/nav-bar";
 import { SlideButton } from "@/components/ds/slide-button";
 import { Slider } from "@/components/ds/slider";
 import { InfoTip, TipPanel } from "@/components/ds/tip";
@@ -110,7 +110,17 @@ const TREND = [
 const TREND_COLORS = ["#4a7fcb", "#bb6136", "#0f9a8c"];
 
 /** 模块色：组件只写 --primary，外层的 data-module 决定它是哪个模块的颜色 */
-const MODULE_COLORS: { id: Extract<ModuleName, "wb" | "tickets" | "dashboard">; name: string; colors: (readonly [string, string, string])[] }[] = [
+const MODULE_COLORS: { id: Palette; name: string; colors: (readonly [string, string, string])[] }[] = [
+  {
+    id: "global",
+    name: "全局",
+    colors: [
+      ["--ui-global", "主色 · 黑", "主按钮、字链、开关、焦点环；暗色下反过来，是近白"],
+      ["--ui-global-line", "主色描边", "主色块外面的 1px 描边"],
+      ["--ui-global-text", "主色文字", "字链、描边按钮、选中的图标"],
+      ["--ui-on-global", "主色上的字", "主按钮里的字；浅色白、暗色黑"],
+    ],
+  },
   {
     id: "wb",
     name: "工作台",
@@ -332,7 +342,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <ConfigPanel />
       </Section>
 
-      <Section id="color" title="颜色" intro="分两层：通用色全站一样，模块色每个模块一组。组件里只写变量名，不写色值。每个变量有浅色、暗色两个值，切换外观看另一套。">
+      <Section id="color" title="颜色" intro="分三层：通用色是底、字、线和状态，全站一样；全局色是一组中性的黑，给不属于任何页签的界面当主色；模块色每个页签一组。组件里只写变量名，不写色值。每个变量有浅色、暗色两个值，切换外观看另一套。">
         <div className="mb-6">
           <Appearance name="appearance-color" />
         </div>
@@ -352,7 +362,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           {MODULE_COLORS.map((m) => (
             <TabsContent key={m.id} value={m.id} data-module={m.id}>
               <p className="mb-5 max-w-prose text-muted-foreground">
-                只在{m.name}里用。外层写 <code>data-module=&quot;{m.id}&quot;</code>，里面的组件就都换成这组颜色。
+                {m.id === "global" ? "不属于任何一个页签、级别高过它们的界面用，如从头像菜单打开的「接待设置」「用量与套餐」。从哪个页签打开都是这组颜色。" : `只在${m.name}里用。`}外层写 <code>data-module=&quot;{m.id}&quot;</code>，里面的组件就都换成这组颜色。
               </p>
               <Swatches items={m.colors} />
               <h3 className="mt-8 mb-4 text-base font-medium">用在组件上</h3>
@@ -1442,11 +1452,21 @@ function Swatches({ items }: { items: readonly (readonly [string, string, string
 }
 
 /** 同一批组件放进某个模块里的样子 */
-function ModuleSample({ id }: { id: ModuleName }) {
-  const [nav, setNav] = useState(() => ({ ...initialNav(NAV_TABS), tab: id }));
+function ModuleSample({ id }: { id: Palette }) {
+  const [nav, setNav] = useState(() => ({ ...initialNav(NAV_TABS), ...(id !== "global" && { tab: id }) }));
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
-      {id === "wb" ? (
+      {id === "global" ? (
+        <>
+          <ActionButton icon="check">保存</ActionButton>
+          <TextLink className="mx-0">去接待设置</TextLink>
+          <SwitchDemo start />
+          <SwitchDemo start={false} />
+          <span className="w-64">
+            <SliderDemo label="接待时限" start={15} min={5} max={120} />
+          </span>
+        </>
+      ) : id === "wb" ? (
         <>
           <ActionButton icon="room_service">认领</ActionButton>
           <TextLink className="mx-0">全部工单</TextLink>
@@ -1464,9 +1484,11 @@ function ModuleSample({ id }: { id: ModuleName }) {
           <DeadlineBar used={0.51} tone="active" note={["剩 5 小时 12 分", "运输中"]} />
         </>
       )}
-      <NavBar aria-label="示例底栏" className="rounded-lg pr-1">
-        <NavTabs tabs={NAV_TABS.filter((t) => t.value === id)} value={nav} onValueChange={setNav} />
-      </NavBar>
+      {id !== "global" && (
+        <NavBar aria-label="示例底栏" className="rounded-lg pr-1">
+          <NavTabs tabs={NAV_TABS.filter((t) => t.value === id)} value={nav} onValueChange={setNav} />
+        </NavBar>
+      )}
     </div>
   );
 }

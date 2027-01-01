@@ -28,7 +28,7 @@ export function UsageModal() {
   const { usage } = useDemo();
   return (
     <Modal open={usage} onOpenChange={openUsage}>
-      <ModalContent module="dashboard" size="l">
+      <ModalContent module="global" size="l">
         <Usage />
       </ModalContent>
     </Modal>
