@@ -8,7 +8,7 @@ import { DatePicker } from "@/components/ds/date-range-picker";
 import { CountedTextarea, Field, FilledSelect, FixedText, FormCell, FormTable, RemovableTag, Segments, Switch, TermList } from "@/components/ds/form";
 import { Ms, type MsName } from "@/components/ds/icons";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ds/menu";
-import { Modal, ModalContent, ModalHeader, ModalSplit } from "@/components/ds/modal";
+import { Modal, ModalBlock, ModalContent, ModalHeader, ModalSplit } from "@/components/ds/modal";
 import { Slider } from "@/components/ds/slider";
 import { InfoTip } from "@/components/ds/tip";
 import { TIMEZONES } from "@/contracts/common";
@@ -83,15 +83,6 @@ function Settings({ page, draft, saved, dirty }: PageProps & { page: ReceptionPa
   );
 }
 
-/** 一块设置：标题和内容之间隔 16，块与块之间一条线 */
-function Block({ title, note, info, className, children }: { title: string; note?: string; info?: string; className?: string; children: React.ReactNode }) {
-  return (
-    <section aria-label={title} className={cn("border-b px-6 pt-5 pb-6 last:border-b-0", className)}>
-      <BlockTitle title={title} note={note} info={info} className="mb-4" />
-      {children}
-    </section>
-  );
-}
 /** 两栏的表单：左右各一半，中间隔 40；窄了上下排 */
 const PAIR = "grid gap-x-10 gap-y-6 @min-[44rem]:grid-cols-2";
 
@@ -160,7 +151,7 @@ function Hours({ draft }: PageProps) {
     });
   return (
     <div className="@container">
-      <Block title="工作时间" note="决定每家店用「工作时间内」还是「工作时间外」的模式">
+      <ModalBlock title="工作时间" note="决定每家店用「工作时间内」还是「工作时间外」的模式">
         <div className={PAIR}>
           <Field label="周排班">
             <ul className="-mt-1">
@@ -204,16 +195,16 @@ function Hours({ draft }: PageProps) {
             </Field>
           </div>
         </div>
-      </Block>
+      </ModalBlock>
 
-      <Block title="转人工" note="命中任一条件就转人工" info="自动模式转人工时，AI 先回一句安抚，买家不会被晾着。">
+      <ModalBlock title="转人工" note="命中任一条件就转人工" info="自动模式转人工时，AI 先回一句安抚，买家不会被晾着。">
         <div className={PAIR}>
           <Keywords list={draft.keywords} />
           <Slider label="低于这个置信度转人工" note="0.50 到 0.95，默认 0.60。AI 对自己的回答把握低于它就不出稿，会话进待认领" value={draft.threshold} min={0.5} max={0.95} step={0.05} stops onValueChange={(threshold) => editReception(() => ({ threshold }))} />
         </div>
-      </Block>
+      </ModalBlock>
 
-      <Block title="接待时限与提醒" note="工作台的等待时长与待认领提醒按这里计算">
+      <ModalBlock title="接待时限与提醒" note="工作台的等待时长与待认领提醒按这里计算">
         <div className={PAIR}>
           <Slider label="接待时限（分钟）" note="5 到 120 分钟。工作时间内买家等得比它久，会话在工作台标警示" value={draft.sla} min={5} max={120} onValueChange={(sla) => editReception(() => ({ sla }))} />
           <Field label="待认领提醒" info="会话待认领超过这个时长，站内通知负责这家店的组长一次。">
@@ -221,7 +212,7 @@ function Hours({ draft }: PageProps) {
           </Field>
         </div>
         <Footnotes className="mt-6">{["草稿 24 小时未处置自动过期；会话 72 小时没有新消息自动结束本段。"]}</Footnotes>
-      </Block>
+      </ModalBlock>
     </div>
   );
 }
@@ -277,10 +268,10 @@ function Prompts({ draft, saved }: PageProps) {
     <div className="@container">
       <div className="grid @min-[44rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 border-b @min-[44rem]:border-r">
-          <Block title="品牌语气" note="所有店铺共用，只调整语气；回复语言跟随买家">
+          <ModalBlock title="品牌语气" note="所有店铺共用，只调整语气；回复语言跟随买家">
             <CountedTextarea aria-label="品牌语气" value={draft.voice} max={BRAND_VOICE_MAX_LENGTH} onChange={(e) => editReception(() => ({ voice: e.target.value }))} placeholder="例如：亲切、简洁、专业；先确认买家的问题，再给步骤；不用表情符号。" className="max-h-60 min-h-28" />
-          </Block>
-          <Block title="按买家阶段的提示词" note="AI 先判断会话阶段，再用对应提示词出稿；保存保留最近 10 个版本">
+          </ModalBlock>
+          <ModalBlock title="按买家阶段的提示词" note="AI 先判断会话阶段，再用对应提示词出稿；保存保留最近 10 个版本">
             <Segments
               label="买家阶段"
               options={[...PROMPT_STAGE_KEYS.map((s) => ({ value: s, label: STAGE_LABEL[s], mark: draft.stages[s] !== saved.stages[s] })), { value: "unknown" as const, label: STAGE_LABEL.unknown }]}
@@ -300,19 +291,19 @@ function Prompts({ draft, saved }: PageProps) {
             ) : (
               <StageEditor key={stage} stage={stage} text={draft.stages[stage]} saved={saved} onChange={(text) => setText(stage, text)} />
             )}
-          </Block>
-          <Block title="护栏（不可编辑）" note="拼在每段提示词末尾，由服务端强制">
+          </ModalBlock>
+          <ModalBlock title="护栏（不可编辑）" note="拼在每段提示词末尾，由服务端强制">
             <FixedText text={GUARDRAILS} />
-          </Block>
+          </ModalBlock>
         </div>
         <div className="min-w-0 border-b">
           <div className="@min-[44rem]:sticky @min-[44rem]:top-0">
-            <Block title="变量" note="写在阶段提示词里，出稿时按会话所在店铺替换">
+            <ModalBlock title="变量" note="写在阶段提示词里，出稿时按会话所在店铺替换">
               <TermList code items={VARIABLES} />
-            </Block>
-            <Block title="阶段判定" note="AI 从上到下依次判断会话在哪个阶段">
+            </ModalBlock>
+            <ModalBlock title="阶段判定" note="AI 从上到下依次判断会话在哪个阶段">
               <FixedText bare text={STAGE_RULES} />
-            </Block>
+            </ModalBlock>
           </div>
         </div>
       </div>
@@ -426,7 +417,7 @@ function Types({ draft }: PageProps) {
           })}
         />
       </section>
-      <Block title="全局设置" note="对所有工单类型生效">
+      <ModalBlock title="全局设置" note="对所有工单类型生效">
         <div className={PAIR}>
           <Field label="已解决后自动关闭" note="已解决的工单过了这个天数，自动变为已关闭">
             <FilledSelect label="已解决后自动关闭" options={CLOSE_OPTIONS} value={draft.autoClose} onValueChange={(autoClose) => editReception(() => ({ autoClose }))} />
@@ -436,7 +427,7 @@ function Types({ draft }: PageProps) {
           </Field>
         </div>
         <Footnotes className="mt-6">{["保存只影响之后新建的工单，已建工单的截止时间不回改；改动写入审计日志。"]}</Footnotes>
-      </Block>
+      </ModalBlock>
     </div>
   );
 }

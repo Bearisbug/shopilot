@@ -15,10 +15,16 @@ import { InfoTip, TipContent } from "./tip";
 
 /** 按下后挪过这么多才算拖，手抖不算 */
 const SLOP = 3;
-const SWITCH_THUMB: GlassThumbOptions = { grow: { x: 1.6, y: 1.9 }, travel: true };
+const SWITCH_THUMB: GlassThumbOptions = { grow: { x: 1.4, y: 1.6 }, travel: true };
 
-/** 开关：44×20，打开是模块主色，颜色跟着滑块一起过渡。滑块和滑杆的同一套：平时是 26×16 的白色胶囊，按住、滑过去时化成 DS 的默认玻璃；点一下切换，也可以拖过去。点按范围往外多留 8 */
-export function Switch({ className, checked, onCheckedChange, ...props }: { "aria-label": string; checked: boolean; onCheckedChange: (on: boolean) => void } & Omit<React.ComponentProps<typeof SwitchPrimitive.Root>, "checked" | "onCheckedChange">) {
+/** 开关的两个尺寸：槽的宽高、滑块的宽高、滑块到槽边 2 */
+const SWITCH_SIZE = {
+  s: { track: "h-5 w-11", thumb: "h-4 w-6.5", room: "30px" },
+  m: { track: "h-7 w-15", thumb: "h-6 w-9.5", room: "42px" },
+};
+
+/** 开关：默认 M 60×28，和 36 高的控件排一行；S 44×20，只用在列表的密行里。打开是模块主色，颜色跟着滑块一起过渡。滑块和滑杆的同一套：平时是白色胶囊，按住、滑过去时化成 DS 的默认玻璃；点一下切换，也可以拖过去。点按范围往外多留 8 */
+export function Switch({ size = "m", className, checked, onCheckedChange, ...props }: { "aria-label": string; size?: keyof typeof SWITCH_SIZE; checked: boolean; onCheckedChange: (on: boolean) => void } & Omit<React.ComponentProps<typeof SwitchPrimitive.Root>, "checked" | "onCheckedChange">) {
   const { start, host, thumb, canvas, drive } = useGlassThumb<HTMLButtonElement>(Number(checked), SWITCH_THUMB);
   /** 按下的横坐标；没按着是 null */
   const from = useRef<number>(null);
@@ -62,12 +68,12 @@ export function Switch({ className, checked, onCheckedChange, ...props }: { "ari
         dragged.current = null;
       }}
       onKeyDown={() => (dragged.current = null)}
-      className={cn("group/switch focus-ring relative inline-flex h-5 w-11 shrink-0 cursor-pointer touch-pan-y rounded-full select-none after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-40", className)}
+      className={cn("group/switch focus-ring relative inline-flex shrink-0 cursor-pointer touch-pan-y rounded-full select-none after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-40", SWITCH_SIZE[size].track, className)}
       style={{ "--p": start } as React.CSSProperties}
       {...props}
     >
       <span className="absolute inset-0 rounded-full" style={{ backgroundColor: "color-mix(in srgb, var(--primary) calc(var(--p) * 100%), color-mix(in srgb, var(--muted-foreground) 45%, transparent))" }} />
-      <SwitchPrimitive.Thumb ref={thumb} data-thumb="" className={cn("absolute top-0.5 h-4 w-6.5 rounded-full bg-white group-data-glass/switch:opacity-0", THUMB_SHADOW)} style={{ left: "calc(2px + var(--p) * (100% - 30px))" }} />
+      <SwitchPrimitive.Thumb ref={thumb} data-thumb="" className={cn("absolute top-0.5 rounded-full bg-white group-data-glass/switch:opacity-0", SWITCH_SIZE[size].thumb, THUMB_SHADOW)} style={{ left: `calc(2px + var(--p) * (100% - ${SWITCH_SIZE[size].room}))` }} />
       <canvas ref={canvas} data-glass-canvas="" aria-hidden="true" className={GLASS_CANVAS} />
     </SwitchPrimitive.Root>
   );

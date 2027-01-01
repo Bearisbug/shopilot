@@ -1,6 +1,7 @@
 import { PersonAvatar as BasePersonAvatar } from "@/components/common/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Media } from "./media";
 
@@ -150,5 +151,22 @@ export function StepTrack({ steps, current }: { steps: readonly string[]; curren
         ))}
       </ol>
     </div>
+  );
+}
+
+/** 骨架块：加载时按真内容的大小摆，圆角 7，大块自己写圆角 */
+export function Bone({ className }: { className?: string }) {
+  return <Skeleton className={cn("rounded-md", className)} />;
+}
+
+/** 平台事件：夹在消息中间的一行小字，第二行灰字是平台原文 */
+export function EventNote({ text, time, original }: { text: string; time: string; original: string }) {
+  return (
+    <p className="t-micro my-2 text-center">
+      {text} · {time}
+      <br />
+      <span className="text-muted-foreground">原文 </span>
+      <span lang="en">{original}</span>
+    </p>
   );
 }

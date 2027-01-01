@@ -2,15 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { Donut, SeriesChart, ShareCard, TrendChart } from "@/components/ds/chart";
-import { ActionButton, FilterSelect, LineTabsTrigger, TextLink, PillButton } from "@/components/ds/controls";
-import { BlockTitle, CellPair, DataTable, FilterBar, Footnotes, LACKING, ProgressBar, StatCell, TableCard } from "@/components/ds/data";
+import { ActionButton, FilterSelect, LineTabs, TextLink, PillButton } from "@/components/ds/controls";
+import { BlockHead, BlockTitle, CellPair, DataTable, FilterBar, Footnotes, LACKING, ProgressBar, StatCell, TableCard } from "@/components/ds/data";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { PersonAvatar } from "@/components/ds/display";
 import { BrandIcon, type BrandMark, Ms, type MsName } from "@/components/ds/icons";
 import { Menu, MenuCheckItem, MenuContent, MenuTrigger } from "@/components/ds/menu";
 import { InfoTip } from "@/components/ds/tip";
 import { EmptyState } from "@/components/ui/empty-state-clean";
-import { Tabs, TabsList } from "@/components/ui/tabs";
 import type { DashRangeSpec } from "@/contracts/dashboard";
 import { type DateSpan, presetSpan } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
@@ -42,30 +41,6 @@ const ENOUGH = `样本满 ${MIN_SAMPLE} 才计算，不满时显示「${LACKING}
 /** 表里的比率：上面是数，下面是样本 */
 const rateCell = (r: Rate) => <CellPair value={r.text} note={`样本 ${num(r.all)}`} />;
 const waitCell = (w: Board["wait"]) => (w.text ? <CellPair value={w.text} note={`样本 ${num(w.samples)}`} /> : "/");
-
-/** 标题左边，页签和按钮右边；窄屏放不下时折到标题下面 */
-function Head({ children, className, ...title }: React.ComponentProps<typeof BlockTitle> & { children?: React.ReactNode }) {
-  return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-8 py-4", className)}>
-      <BlockTitle {...title} />
-      {children && <div className="flex flex-wrap items-center gap-x-4 gap-y-3">{children}</div>}
-    </div>
-  );
-}
-
-function Switch<T extends string>({ label, items, value, onChange }: { label: string; items: Record<T, string>; value: T; onChange: (v: T) => void }) {
-  return (
-    <Tabs value={value} onValueChange={(v) => onChange(v as T)}>
-      <TabsList variant="line" aria-label={label} className="gap-6 px-0">
-        {(Object.keys(items) as T[]).map((k) => (
-          <LineTabsTrigger key={k} value={k}>
-            {items[k]}
-          </LineTabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  );
-}
 
 const Blank = ({ icon, title, text }: { icon: MsName; title: string; text: string }) => (
   <div className="grid min-h-70 place-items-center p-4">
@@ -207,18 +182,18 @@ function Issues({ d }: { d: Board }) {
   const labels = d.days.map((x) => x.slice(5).replace("-", "/"));
   return (
     <section aria-label="问题与转人工原因" className="border-b">
-      <Head
+      <BlockHead
         title="问题与转人工原因"
         note={`${num(total)} 段${view === "all" ? "有买家发言" : "转人工的 AI 接待段"}，AI 已提取 ${num(done)} 段`}
         info="买家停止发言 30 分钟后，AI 给每段写一句问题总结并归到一个类别，约 10 分钟一轮。"
         className="border-b"
       >
-        <Switch label="看哪些会话段" items={ISSUE_VIEWS} value={view} onChange={setView} />
+        <LineTabs label="看哪些会话段" items={ISSUE_VIEWS} value={view} onValueChange={setView} />
         <ActionButton round size="s" data-anchor={CATEGORIES_PANEL} onClick={() => manageCategories(true)}>
           管理类别
         </ActionButton>
         <CategoriesModal open={managing} onClose={() => manageCategories(false)} />
-      </Head>
+      </BlockHead>
       {topics.length ? (
         <>
           <div className="grid *:min-w-0 lg:grid-cols-2">
@@ -241,11 +216,11 @@ function Issues({ d }: { d: Board }) {
             </div>
           )}
           <div className="border-t">
-            <Head title="按日明细" note="和上面的图同一组数">
+            <BlockHead title="按日明细" note="和上面的图同一组数">
               <TextLink size="s" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {open ? "收起" : "展开"}
               </TextLink>
-            </Head>
+            </BlockHead>
             {open && (
               <div className="px-8 pb-4">
                 <div className="overflow-hidden rounded-[2rem] bg-card pb-3">
@@ -326,9 +301,9 @@ function Compared({ d }: { d: Board }) {
   const max = Math.max(1, ...classes.map((c) => c.count));
   return (
     <section aria-label="AI 草稿与人工回复" className="border-b">
-      <Head title="AI 草稿与人工回复" note="按草稿生成日期统计" info="草稿生成满 15 分钟、有人工回复后，AI 先把两者转成中文再比较语义，约 10 分钟一轮。" className="border-b">
-        <Switch label="看哪种草稿" items={DRAFT_KINDS} value={kind} onChange={setKind} />
-      </Head>
+      <BlockHead title="AI 草稿与人工回复" note="按草稿生成日期统计" info="草稿生成满 15 分钟、有人工回复后，AI 先把两者转成中文再比较语义，约 10 分钟一轮。" className="border-b">
+        <LineTabs label="看哪种草稿" items={DRAFT_KINDS} value={kind} onValueChange={setKind} />
+      </BlockHead>
       {kind === "shadow" ? (
         <Blank icon="smart_toy" title="这个范围内还没有对比过的影子回复" text="影子模式下 AI 写了回复但不发送；人工另行回复买家后，AI 比较两者是否一致，一致率可以作为放开托管的依据。" />
       ) : total ? (
@@ -388,13 +363,13 @@ function People({ d, tickets }: { d: Board; tickets: Ticket[] }) {
   const people = d.people.filter((p) => (role === "all" || p.role === ROLES[role]) && (p.segments || tickets.some((t) => t.step < 2 && t.owner.name === p.name)));
   return (
     <section aria-label="按人统计" className="border-b">
-      <Head
+      <BlockHead
         title="按人统计"
         note="接待过买家或手上有工单的人，按会话段从多到少"
         info={`首响与 12 小时回复率只算本人在 Shopilot 的回复，平台接口不暴露子账号。首响只累计工作时段，工作时间外开始、上班前已回复的段不计入；比率的${ENOUGH}`}
         className="border-b"
       >
-        <Switch label="看哪些人" items={ROLES} value={role} onChange={setRole} />
+        <LineTabs label="看哪些人" items={ROLES} value={role} onValueChange={setRole} />
         <div className="flex items-center gap-2">
           <Menu>
             <MenuTrigger asChild>
@@ -414,7 +389,7 @@ function People({ d, tickets }: { d: Board; tickets: Ticket[] }) {
             团队与权限
           </ActionButton>
         </div>
-      </Head>
+      </BlockHead>
       {people.length ? (
         <DataTable
           label="按人统计"

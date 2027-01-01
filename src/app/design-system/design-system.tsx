@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton, ButtonGroup, ActionTile, FilledInput, FilledTextarea, FilterField, FilterSelect, SelectTile, GhostSelectTrigger, IconButton, LineTabsTrigger, PlainTextarea, SearchField, SideTabsList, SideTabsTrigger, TextLink, type ControlSize, PillButton } from "@/components/ds/controls";
 import { Donut, GraphChart, HalfRing, RadialChart, RampStrip, SeriesChart, ShareCard, ShareStrip, TreemapChart, TrendChart } from "@/components/ds/chart";
-import { BarList, BlockTitle, CellPair, DataTable, DeadlineBar, Facts, FilterBar, Metric, ModulePage, StatCell, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
-import { Bubble, Card, DayLabel, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
+import { BarList, BlockHead, BlockTitle, CellPair, DataTable, DeadlineBar, Facts, FilterBar, Footnotes, GoalStatus, Metric, ModulePage, ProgressBar, StatCell, StatGrid, StatusSteps, TableCard, TableList, TimeFlap, TitleBlock } from "@/components/ds/data";
+import { Bone, Bubble, Card, DayLabel, Duration, EventNote, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, ProductImage, StepTrack, Tag, VDivider } from "@/components/ds/display";
 import { BrandIcon, Ms, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { FixedText, RemovableTag, TermList } from "@/components/ds/form";
 import { ImageStack } from "@/components/ds/image-stack";
@@ -13,11 +13,11 @@ import { ImageViewer, type ViewerItem } from "@/components/ds/image-viewer";
 import { ENTRY_MENU, ENTRY_SUBMENU, Menu, MENU_DANGER, MENU_ITEM, MENU_PANEL, MENU_SEPARATOR, SELECT_CHECK, SELECT_ITEM, MenuCheckItem, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
 import { DateRangePicker } from "@/components/ds/date-range-picker";
 import { Media } from "@/components/ds/media";
-import { Modal, MODAL_RATIOS, ModalContent, ModalHeader, type ModalRatio } from "@/components/ds/modal";
+import { Modal, MODAL_RATIOS, ModalBlock, ModalContent, ModalHeader, type ModalRatio, ModalSection } from "@/components/ds/modal";
 import { initialNav, type ModuleName, NavBar, NavTabs } from "@/components/ds/nav-bar";
 import { SlideButton } from "@/components/ds/slide-button";
 import { Slider } from "@/components/ds/slider";
-import { TipPanel } from "@/components/ds/tip";
+import { InfoTip, TipPanel } from "@/components/ds/tip";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Select, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
@@ -32,6 +32,7 @@ import { MetalPlayground } from "./metal-playground";
 import { BootPreview, ConfigPanel, SAMPLE_NAMES } from "./config-panel";
 import { CountedDemo, DateTagsDemo, FieldDemo, FilledSelectDemo, FormTableDemo, SegmentsDemo, SplitDemo, SwitchDemo } from "./form-demo";
 import { EnterDemo, ListDemo, MagicDemo, MotionDemo } from "./motion-demo";
+import { LineTabsDemo, ResizerDemo, RevealDemo, RollingDemo } from "./parts-demo";
 import { DOC_GROUPS, DocShell } from "./shell";
 import { Appearance } from "./appearance";
 import { TokenValue, useSpec, type SpecKey } from "./spec";
@@ -623,6 +624,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             </Tabs>
           </Sample>
         </Row>
+        <Row title="横排页签" use="分区标题右边换看法，字之间隔 24；选中黑字加下划线，指到只变字色" spec={["height", "font"]} pick="[data-sample] [role=tab]">
+          <Sample>
+            <LineTabsDemo />
+          </Sample>
+        </Row>
         <Row title="滑动确认" use="发出去就收不回的操作，把左边的图标滑到右头才执行，防止误点。平时描边；指到、按住变主色底，字上有一道光从左扫到右，图标滑到哪字擦到哪。没到九成松手就弹回来，只点不滑会往前跳一小下。按住不动约 1 秒，图标自己滑到头，也会执行；中途松手弹回来。键盘按回车直接执行" spec={["height", "radius", "padX", "font", "icon"]}>
           <Sample label="默认" className="w-full max-w-sm">
             <SlideButton done="已发送" onComplete={() => {}}>滑动以发送商品卡给 JACKCRING</SlideButton>
@@ -644,12 +650,15 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <SliderDemo label="播放速度" start={1} min={0.5} max={2} step={0.25} stops />
           </Sample>
         </Row>
-        <Row title="开关" use="一件事开或关，改了要点保存才生效。打开是主色，颜色跟着滑块过渡。滑块和滑杆同一套：平时是 26×16 的白色胶囊，按住、滑过去时化成玻璃（全局配置的那块）；点一下切换，也可以拖。点按范围比看到的每边多 8" spec={["size"]}>
-          <Sample label="开">
+        <Row title="开关" use="一件事开或关。默认 M 60×28，和 36 高的控件排一行；S 44×20 只用在列表的密行里。打开是主色，颜色跟着滑块过渡。滑块和滑杆同一套：平时是白色胶囊，按住、滑过去时化成玻璃（全局配置的那块）；点一下切换，也可以拖。点按范围比看到的每边多 8" spec={["size"]}>
+          <Sample label="M · 开">
             <SwitchDemo start />
           </Sample>
-          <Sample label="关">
+          <Sample label="M · 关">
             <SwitchDemo start={false} />
+          </Sample>
+          <Sample label="S">
+            <SwitchDemo start size="s" />
           </Sample>
           <Sample label="不可用">
             <SwitchDemo start disabled />
@@ -807,6 +816,14 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
           <Sample label="按钮和时间，鼠标移上去">
             <IconButton icon="delivery_truck_speed" label="发卡片" />
             <TimeFlap time="21:37" full="2026/11/19 周四 21:37:08" />
+          </Sample>
+        </Row>
+        <Row title="说明图标" use="名字后面的「i」，写这个数怎么算、这一项是什么意思。平时很淡，指到、聚焦或点一下变实，出说明" spec={["size"]} pick="[data-sample] button">
+          <Sample>
+            <span className="t-body flex items-center gap-1 font-medium">
+              AI 独立解决率
+              <InfoTip name="AI 独立解决率">没有转人工、买家也没再追问的会话，占 AI 接待会话的比例。</InfoTip>
+            </span>
           </Sample>
         </Row>
       </Section>
@@ -1003,6 +1020,18 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             ))}
           </Sample>
         </Row>
+        <Row title="平台事件" use="夹在消息中间的一行小字，11 号居中；第二行灰字是平台原文" spec={["font"]}>
+          <Sample>
+            <EventNote text="买家申请退款" time="21:37" original="Buyer requested a refund" />
+          </Sample>
+        </Row>
+        <Row title="视频时长" use="压在视频封面右下角，离边 6，半透明黑底白字" spec={["height", "radius", "font"]} pick="[data-sample] span span">
+          <Sample>
+            <span className="relative block size-18 rounded-lg bg-(--ui-media)">
+              <Duration>0:12</Duration>
+            </span>
+          </Sample>
+        </Row>
         <Row title="图片堆叠" use="待发送的图片。平时沿 Y 轴叠起来，最多露 3 张，张数减少时从上往下少，最后一张留在最下面最小的那层；鼠标移上展开成 3 列宫格，背后是一片页面底色的模糊椭圆，点一张用看图窗口打开，右上角可移除。只剩一张时不展开，直接点开或移除。没有图片时不出现" spec={["size"]} pick="[data-sample] [role=group]">
           <Sample className="pt-36 pl-20">
             <ImageStack images={images} onRemove={(src) => setImages((all) => all.filter((x) => x !== src))} />
@@ -1022,6 +1051,17 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <VDivider />
               <IconButton icon="delivery_truck_speed" label="发卡片" />
             </span>
+          </Sample>
+        </Row>
+        <Row title="分栏线" use="压在两栏交界的线上，鼠标移上变蓝变粗，按住拖动调宽，双击恢复默认；键盘左右键每次 16" spec={[]}>
+          <Sample className="w-full">
+            <ResizerDemo />
+          </Sample>
+        </Row>
+        <Row title="骨架块" use="加载时先按真内容的大小摆好，内容来了不跳" spec={["radius"]}>
+          <Sample className="w-full max-w-xs">
+            <Bone className="h-4 w-32" />
+            <Bone className="h-9 w-full" />
           </Sample>
         </Row>
         <Row title="空状态" use="一块区域还没有内容时，说明原因和下一步" spec={[]}>
@@ -1047,6 +1087,23 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         <Row title="左右布局" use="一个窗口里有几页设置时用，宽度用 L。上面是标题和保存，左边 224 宽的导航，都不跟着滚；右边自己滚，换页从头开始。选中的一项灰底圆角 10、图标变主色，换页时灰底滑过去；指到只变字色。名字后面的圆点表示这一页有没保存的改动。窄于 768 时导航改成横排，放到内容上面" spec={[]}>
           <Sample>
             <SplitDemo />
+          </Sample>
+        </Row>
+        <Row title="窗口里的分区" use="详情窗口用紧的一种：标题 20/28，说明紧跟着，底下不留白、不画线，由内容自己定。设置窗口用松的一种：标题和内容隔 16，块与块之间一条 1px 线" spec={[]}>
+          <Sample label="详情" className="w-full max-w-sm">
+            <div className="w-full bg-card pb-5">
+              <ModalSection title="处理记录" note="最近的在最上面" />
+            </div>
+          </Sample>
+          <Sample label="设置" className="w-full max-w-sm">
+            <div className="w-full bg-card">
+              <ModalBlock title="接待时限" note="工作台的等待时长按这里算">
+                <p className="t-body">内容</p>
+              </ModalBlock>
+              <ModalBlock title="提醒">
+                <p className="t-body">内容</p>
+              </ModalBlock>
+            </div>
           </Sample>
         </Row>
         <Row title="看图窗口" use="图片和视频共用，没有面板，画面直接浮在模糊背景上。先出画面，箭头和缩略图后出。左右切换像旋转木马横着转，点隔得远的缩略图会逐张转过去；底部的框标出正在看的那张。视频转到正中就播，用浏览器自带的播放条" spec={[]}>
@@ -1119,6 +1176,13 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <StatCell label="12 小时回复率" info="样本满 10 才计算，不满时显示「数据不足」。" note="样本 7" className="w-full border" />
             </Sample>
           </Row>
+          <Row title="数据格组" use="一组数据格排成两列，中间和各行之间 1px 线，第一列离边 32" spec={[]}>
+            <Sample className="w-full max-w-lg">
+              <div className="w-full bg-card">
+                <StatGrid items={[{ label: "AI 独立解决率", value: "41%", note: "样本 320" }, { label: "转人工率", value: "18%", note: "样本 320" }]} />
+              </div>
+            </Sample>
+          </Row>
           <Row title="表格卡片" use="只读的数据，放在圆角 32 的白卡片里。表头高 50，行高 42，线比页面上的淡；没有数写斜杠" spec={["radius"]} pick="[data-sample] section">
             <Sample className="w-full max-w-lg *:w-full">
               <TableCard title="Shopee · 平台口径" note="目标由平台按店给出" aside="更新于：12-07 15:07" columns={SHOP_COLUMNS} rows={SHOP_ROWS} />
@@ -1147,6 +1211,31 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
               <BlockTitle title="质检" info="答对率取近 4 周随机抽样，重点抽查的不算；样本满 10 才计算，不满时显示「数据不足」。" note="11-30 至 12-06 抽的样本" action={<ActionButton round size="s">去质检</ActionButton>} />
             </Sample>
           </Row>
+          <Row title="分区标题 · 带操作" use="标题左边，页签和按钮右边；放不下时折到标题下面" spec={[]}>
+            <Sample className="w-full">
+              <BlockHead title="AI 草稿与人工回复" note="按草稿生成日期统计" className="w-full bg-card">
+                <LineTabsDemo />
+              </BlockHead>
+            </Sample>
+          </Row>
+          <Row title="达标状态" use="6 的圆点加字，用在表格里" spec={["gap"]}>
+            <Sample>
+              <GoalStatus ok />
+            </Sample>
+            <Sample>
+              <GoalStatus ok={false} />
+            </Sample>
+          </Row>
+          <Row title="口径说明" use="卡片最下面，12/18 灰字，一条一行" spec={["font"]}>
+            <Sample className="max-w-md">
+              <Footnotes>{["样本不够时写「数据不足」，不算比例。", "时间按商户时区算。"]}</Footnotes>
+            </Sample>
+          </Row>
+          <Row title="滚动的数字" use="数变了，每一位像转轮一样滚到新的数；减少动态效果时直接换" spec={["font"]}>
+            <Sample>
+              <RollingDemo />
+            </Sample>
+          </Row>
           <Row title="横条" use="比几项的大小，最多的占满，用同一条进度条。能马上处理的，名字后面跟一个字链" spec={[]}>
             <Sample className="w-full max-w-lg *:w-full">
               <BarList unit="段" items={[{ label: "非文本消息", count: 79 }, { label: "置信度低于阈值", count: 51, action: <TextLink size="s">去补知识</TextLink> }, { label: "买家要求人工", count: 10 }]} />
@@ -1173,6 +1262,13 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
                 <StatusSteps steps={TICKET_STEPS} current={i} />
               </Sample>
             ))}
+          </Row>
+          <Row title="进度条" use="高 6，填充是已用掉的比例。没人处理黑色，处理中用模块主色，超时整条红" spec={["height", "radius"]}>
+            <Sample className="w-full max-w-sm">
+              <ProgressBar used={0.3} tone="waiting" className="w-full" />
+              <ProgressBar used={0.6} tone="active" className="w-full" />
+              <ProgressBar used={1} tone="overdue" className="w-full" />
+            </Sample>
           </Row>
           <Row title="时限条" use="填充是已用掉的比例。待处理黑色，处理中主色，超时整条红" spec={["size"]}>
             <Sample label="待处理">
@@ -1297,6 +1393,11 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
         </Row>
         <Row title="Magic move" use="把眼前的东西发出去、放进别处：图从原位飞到新位置，走弧线，快到位时长出卡片。横向走全局弹簧的速度，纵向是它的 0.7 倍，到位就停，不回弹。原位的图留着；开了「减少动态效果」时卡片直接出现" spec={[]}>
           <MagicDemo />
+        </Row>
+        <Row title="让位" use="一排按钮中间时有时无的东西：有内容时让出一格，没有时收起来，旁边的按钮滑过去，不跳、不回弹" spec={[]}>
+          <Sample>
+            <RevealDemo src={UPLOADS[0]} />
+          </Sample>
         </Row>
       </Section>
 

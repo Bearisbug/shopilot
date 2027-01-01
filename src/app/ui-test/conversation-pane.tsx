@@ -4,13 +4,14 @@ import { animate, AnimatePresence, cancelFrame, domAnimation, frame, LazyMotion,
 import * as m from "motion/react-m";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilledTextarea, GhostSelectTrigger, IconButton, TextLink } from "@/components/ds/controls";
-import { Bubble, DayLabel, Duration, FROST, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
+import { Bone, Bubble, DayLabel, Duration, EventNote, FROST, ImageGrid, MessageGroup, Notice, PersonAvatar, Pill, ProductCard, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { ImageStack } from "@/components/ds/image-stack";
 import { ImageViewer } from "@/components/ds/image-viewer";
 import { useLanding } from "@/components/ds/magic-move";
 import { Media } from "@/components/ds/media";
 import { Menu, MenuContent, MenuItem, MenuTrigger, SelectMenu, SelectMenuItem } from "@/components/ds/menu";
+import { RevealSlot } from "@/components/ds/reveal-slot";
 import { Select, SelectValue } from "@/components/ui/select";
 import { getSpring } from "@/lib/ds-config";
 import { MOTION } from "@/lib/motion";
@@ -18,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { CLIPS } from "./clips";
 import { type Conv, COUPONS, QUICK_REPLIES } from "./demo-data";
 import { ACCOUNT, type Message, PLATFORM_LABEL, TICKET_TYPES } from "./mock";
-import { Bone, sceneView } from "./scenes";
+import { sceneView } from "./scenes";
 import { claim, createTicket, draftOf, giveToAi, LIMIT, openPhoto, resolve, retry, type Scene, send, setDraft, unclaim, useDemo, waitText } from "./store";
 
 const MAX_LENGTH = 2000;
@@ -169,17 +170,6 @@ function Shots({ shots, onOpen }: { shots: Shot[]; onOpen: (id: string) => void 
     );
   }
   return <ImageGrid images={shots.map((m) => (m.kind === "video" ? { id: m.id, src: m.poster, duration: m.duration } : m))} alt={first.from === "buyer" ? "买家发来的图片" : "客服发出的图片"} onOpen={onOpen} />;
-}
-
-function SystemNote({ m }: { m: Extract<Message, { kind: "system" }> }) {
-  return (
-    <p className="t-micro my-2 text-center">
-      {m.text} · {m.time}
-      <br />
-      <span className="text-muted-foreground">原文 </span>
-      <span lang="en">{m.original}</span>
-    </p>
-  );
 }
 
 const STATE_TEXT = { queue: "待认领", mine: "我处理中", ai: "AI 接待中", done: "已结束" };
@@ -340,19 +330,6 @@ function WaitNotice({ waited }: { waited: number | null }) {
   );
 }
 
-/** 工具条里放图片摞的位置：有图片时让出 60，没有时收成 0，右边的按钮跟着滑过去，不跳。临界阻尼，不冲过头 */
-function ImageSlot({ filled, children }: { filled: boolean; children: React.ReactNode }) {
-  const still = useReducedMotion();
-  const { omega } = getSpring();
-  return (
-    <LazyMotion features={domAnimation} strict>
-      <m.div initial={false} animate={{ width: filled ? 60 : 0 }} transition={still ? { duration: 0 } : { type: "spring", stiffness: omega ** 2, damping: 2 * omega }} className="-ml-1 flex items-center">
-        {children}
-      </m.div>
-    </LazyMotion>
-  );
-}
-
 function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) {
   const demo = useDemo();
   const { text: draft, images } = draftOf(demo, conv.id);
@@ -439,7 +416,7 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                       })}
                     </MessageGroup>
                   ) : (
-                    <SystemNote key={b.id} m={b} />
+                    <EventNote key={b.id} text={b.text} time={b.time} original={b.original} />
                   ),
                 )}
               </section>
@@ -474,9 +451,9 @@ function Conversation({ conv, languages, uploads }: { conv: Conv } & PaneProps) 
                   </Select>
                   <VDivider />
                   {/* 图片摞高出工具条，所以放在横向滚动区外面；最下面一张离输入框 7 */}
-                  <ImageSlot filled={images.length > 0}>
+                  <RevealSlot open={images.length > 0} width={60} className="-ml-1">
                     <ImageStack images={images} onRemove={(src) => setDraft(conv.id, { images: images.filter((x) => x !== src) })} className="-mt-17 ml-2" />
-                  </ImageSlot>
+                  </RevealSlot>
                 </div>
                 <div data-hscroll="intended" className="scroll-nav flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto">
                   <IconButton icon="image_arrow_up" label="添加图片或视频" onClick={() => setDraft(conv.id, { images: uploads })} />

@@ -193,6 +193,37 @@ export function DataTable({ label, columns, rows, list, edge = list ? "first:pl-
   );
 }
 
+/** 一组数据格：两列，中间和各行之间 1px 线；左边第一列离边 32，和分区标题对齐 */
+export function StatGrid({ items }: { items: readonly { label: string; value?: string; note?: string; info?: string }[] }) {
+  return (
+    <div className="grid grid-cols-2 border-t">
+      {items.map((s) => (
+        <StatCell key={s.label} {...s} className="border-b odd:border-r odd:pl-8" />
+      ))}
+    </div>
+  );
+}
+
+/** 分区标题带操作：标题左边，页签和按钮右边；窄屏放不下时折到标题下面 */
+export function BlockHead({ children, className, ...title }: React.ComponentProps<typeof BlockTitle> & { children?: React.ReactNode }) {
+  return (
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-8 py-4", className)}>
+      <BlockTitle {...title} />
+      {children && <div className="flex flex-wrap items-center gap-x-4 gap-y-3">{children}</div>}
+    </div>
+  );
+}
+
+/** 达标状态：6 的圆点加两三个字，达标绿、未达标红 */
+export function GoalStatus({ ok }: { ok: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span aria-hidden="true" className={ok ? "size-1.5 rounded-full bg-(--ui-ok)" : "size-1.5 rounded-full bg-(--ui-overdue)"} />
+      {ok ? "达标" : "未达标"}
+    </span>
+  );
+}
+
 /** 卡片最下面的口径说明：12/18 灰字，一条一行 */
 export function Footnotes({ children, className }: { children: readonly string[]; className?: string }) {
   return (

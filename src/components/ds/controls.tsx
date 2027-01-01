@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { lastInputWasKeyboard } from "@/components/ui/input-modality";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -114,6 +114,21 @@ export function SideTabsTrigger({ className, ...props }: React.ComponentProps<ty
 /** 横排页签：选中黑字加下划线，悬停只把字变成正文色 */
 export function LineTabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsTrigger>) {
   return <TabsTrigger className={cn("flex-none px-0 select-none transition-colors after:hidden hover:text-foreground", className)} {...props} />;
+}
+
+/** 一组横排页签，放在分区标题右边换看法；选项写成 值: 名字 */
+export function LineTabs<T extends string>({ label, items, value, onValueChange }: { label: string; items: Record<T, string>; value: T; onValueChange: (v: T) => void }) {
+  return (
+    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)}>
+      <TabsList variant="line" aria-label={label} className="gap-6 px-0">
+        {(Object.keys(items) as T[]).map((k) => (
+          <LineTabsTrigger key={k} value={k}>
+            {items[k]}
+          </LineTabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
 }
 
 /** 用鼠标选完，焦点会回到下拉按钮上；这时不画焦点环、不留底色（globals.css 的 data-pointer-focus），键盘操作照常画 */

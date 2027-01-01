@@ -2,17 +2,16 @@
 
 import { useState } from "react";
 import { ActionButton } from "@/components/ds/controls";
-import { BlockTitle } from "@/components/ds/data";
 import { DatePicker } from "@/components/ds/date-range-picker";
 import { CountedTextarea, Field, FilledSelect, FormCell, FormTable, RemovableTag, Segments, Switch } from "@/components/ds/form";
 import type { MsName } from "@/components/ds/icons";
-import { Modal, ModalContent, ModalHeader, ModalSplit } from "@/components/ds/modal";
+import { Modal, ModalBlock, ModalContent, ModalHeader, ModalSplit } from "@/components/ds/modal";
 
 /* 设置页表单件的样例，各自记值 */
 
-export function SwitchDemo({ start, disabled }: { start: boolean; disabled?: boolean }) {
+export function SwitchDemo({ start, size, disabled }: { start: boolean; size?: "s" | "m"; disabled?: boolean }) {
   const [on, setOn] = useState(start);
-  return <Switch aria-label="示例开关" checked={on} onCheckedChange={setOn} disabled={disabled} />;
+  return <Switch aria-label="示例开关" size={size} checked={on} onCheckedChange={setOn} disabled={disabled} />;
 }
 
 const MODES = ["不接待", "影子", "辅助", "自动"].map((label) => ({ value: label, label }));
@@ -99,13 +98,12 @@ export function SplitDemo() {
         <ModalContent module="wb" size="l">
           <ModalSplit label="示例设置" header={<ModalHeader title="示例设置" description="标题和左边导航不动，右边自己滚" />} items={PAGES.map((p) => ({ ...p, mark: p.value === "hours" }))} value={page} onValueChange={setPage}>
             {["第一块", "第二块", "第三块"].map((t) => (
-              <section key={t} className="border-b px-6 pt-5 pb-6 last:border-b-0">
-                <BlockTitle title={t} note="块与块之间一条线" className="mb-4" />
+              <ModalBlock key={t} title={t} note="块与块之间一条线">
                 <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
                   <FieldDemo />
                   <FieldDemo />
                 </div>
-              </section>
+              </ModalBlock>
             ))}
           </ModalSplit>
         </ModalContent>

@@ -4,14 +4,14 @@ import { useState } from "react";
 import { ActionButton, FilterSelect, IconButton, SearchField } from "@/components/ds/controls";
 import { Donut } from "@/components/ds/chart";
 import { DeadlineBar, Metric, ModulePage, StatusSteps, TimeFlap, TitleBlock } from "@/components/ds/data";
-import { PersonAvatar, Tag } from "@/components/ds/display";
+import { Bone, PersonAvatar, Tag } from "@/components/ds/display";
 import { List, ListBelow, ListEmpty, ListMotion, ListRow, ListScroll, ListTableBody, ListTableRow } from "@/components/ds/list";
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { TicketModal } from "./ticket-modal";
 import { PLATFORM_EVENTS, PLATFORM_LABEL, type Platform, type Ticket, TICKET_STEPS, TICKET_TYPES } from "./mock";
-import { Bone, sceneView } from "./scenes";
+import { sceneView } from "./scenes";
 import { openTicket, searchTickets, useDemo } from "./store";
 
 const same = (labels: readonly string[]) => labels.map((label) => ({ value: label, label }));

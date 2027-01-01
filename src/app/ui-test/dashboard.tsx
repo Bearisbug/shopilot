@@ -3,14 +3,15 @@
 import { useState } from "react";
 import { Donut, SeriesChart } from "@/components/ds/chart";
 import { SearchField } from "@/components/ds/controls";
+import { Bone } from "@/components/ds/display";
 import type { BrandMark } from "@/components/ds/icons";
-import { BlockTitle, DataTable, Footnotes, ModulePage, StatCell, TableCard } from "@/components/ds/data";
+import { BlockTitle, DataTable, Footnotes, GoalStatus, ModulePage, StatCell, TableCard } from "@/components/ds/data";
 import { DAILY, DAYS, DRAFTS, SEGMENTS, SHOPEE, STATS, TIKTOK, TOPIC_DAILY, TOPIC_DAYS, TOPIC_TOTAL, TOPICS } from "./dashboard-data";
 import { GLOBAL_NOTE, GlobalBoard } from "./dashboard-global";
 import { DATA_SCOPE, DataBar, DataBoard, dataNote } from "./dashboard-tab";
 import { cn } from "@/lib/utils";
 import type { Platform } from "./mock";
-import { Bone, sceneView } from "./scenes";
+import { sceneView } from "./scenes";
 import { useDemo } from "./store";
 
 const LOADING = (
@@ -82,7 +83,7 @@ export function DashboardPage({ brands, view: tab, onSearch }: { brands: Record<
                     shop,
                     rate === undefined ? "/" : `${rate}%`,
                     `≥ ${goal}%`,
-                    rate === undefined ? "无数据" : <Status key="s" ok={rate >= goal} />,
+                    rate === undefined ? "无数据" : <GoalStatus key="s" ok={rate >= goal} />,
                   ])}
                 />
               </div>
@@ -116,14 +117,5 @@ export function DashboardPage({ brands, view: tab, onSearch }: { brands: Record<
         )}
       </main>
     </ModulePage>
-  );
-}
-
-function Status({ ok }: { ok: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      <span aria-hidden="true" className={ok ? "size-1.5 rounded-full bg-(--ui-ok)" : "size-1.5 rounded-full bg-(--ui-overdue)"} />
-      {ok ? "达标" : "未达标"}
-    </span>
   );
 }

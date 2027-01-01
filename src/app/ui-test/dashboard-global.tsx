@@ -2,7 +2,7 @@
 
 import { ActionButton, TextLink } from "@/components/ds/controls";
 import { ShareCard } from "@/components/ds/chart";
-import { BlockTitle, CellPair, DataTable, Metric, ProgressBar, StatCell, TableCard, TableList } from "@/components/ds/data";
+import { BlockTitle, CellPair, DataTable, Metric, ProgressBar, StatCell, StatGrid, TableCard, TableList } from "@/components/ds/data";
 import { Notice, Tag } from "@/components/ds/display";
 import { BrandIcon, type BrandMark } from "@/components/ds/icons";
 import { AI, HANDOFF, KPI_COLUMNS, LEADS, QUALITY, SHOPEE_KPIS, SHOPS, SYNC_NOTE, TIKTOK_COLUMNS, TIKTOK_KPIS, TODOS, VOC_ITEMS, VOC_MOVES } from "./dashboard-global-data";
@@ -15,17 +15,6 @@ export const GLOBAL_NOTE = "12 月 7 日 星期一 · 管理员 · 全部 11 家
 const num = (n: number) => n.toLocaleString("en-US");
 /** 名字长，窄屏放不下时折行 */
 const Wrap = ({ children }: { children: string }) => <span className="block py-2 pr-4 whitespace-normal">{children}</span>;
-
-/** 一组数据格，两列，中间和各行之间 1px 线；左边第一列和标题对齐 */
-function Stats({ items }: { items: readonly { label: string; value?: string; note?: string; info?: string }[] }) {
-  return (
-    <div className="grid grid-cols-2 border-t">
-      {items.map((s) => (
-        <StatCell key={s.label} {...s} className="border-b odd:border-r odd:pl-8" />
-      ))}
-    </div>
-  );
-}
 
 /** 「全局」：待办的四个大数、AI 成效、组长考核、店铺接待、店铺表现、质检和买家之声，从上往下一段一段排 */
 export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> }) {
@@ -40,7 +29,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
       <div className="grid border-b *:min-w-0 xl:grid-cols-2">
         <section aria-label="AI 成效" className="flex flex-col max-xl:border-b xl:border-r">
           <BlockTitle title="AI 成效" note="本月 1 日到现在" className="px-8 py-4" />
-          <Stats items={AI} />
+          <StatGrid items={AI} />
           <div className="mt-auto pt-4 pr-4 pb-4 pl-8 max-xl:pr-8">
             <BlockTitle title="AI 用量" info="AI 每写一次回复算 1 次，自动发送、辅助草稿、影子回复都算。总数是套餐额度加加购。" note={`已用 ${num(USAGE.used)} / ${num(USAGE.total)} 次，还剩 ${num(USAGE.total - USAGE.used)} 次`} action={<TextLink size="s" onClick={() => openUsage(true)}>用量与套餐</TextLink>} />
             <ProgressBar used={USAGE.used / USAGE.total} tone="active" className="mt-3" />
@@ -121,7 +110,7 @@ export function GlobalBoard({ brands }: { brands: Record<Platform, BrandMark> })
             }
             className="py-4 pr-4 pl-8 max-lg:pr-8"
           />
-          <Stats items={QUALITY} />
+          <StatGrid items={QUALITY} />
           <BlockTitle title="答错的该谁改" note="这一周还没有确认答错的。" className="px-8 py-4" />
         </section>
         <section aria-label="买家之声这周的变化">

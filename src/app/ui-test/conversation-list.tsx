@@ -1,11 +1,11 @@
 "use client";
 
 import { IconButton } from "@/components/ds/controls";
-import { Notice, PersonAvatar, Tag } from "@/components/ds/display";
+import { Bone, Notice, PersonAvatar, Tag } from "@/components/ds/display";
 import { BrandIcon, ShopBadge, type BrandMark } from "@/components/ds/icons";
 import { List, ListMotion, ListRow } from "@/components/ds/list";
 import { cn } from "@/lib/utils";
-import { Bone, sceneView } from "./scenes";
+import { sceneView } from "./scenes";
 import { type Scene, togglePin } from "./store";
 import { PLATFORM_LABEL, type ConversationRow, type Platform } from "./mock";
 

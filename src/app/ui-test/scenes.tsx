@@ -3,8 +3,6 @@
 import { ActionButton } from "@/components/ds/controls";
 import { Ms, type MsName } from "@/components/ds/icons";
 import { EmptyState } from "@/components/ui/empty-state-clean";
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { type Scene, setScene } from "./store";
 
 /** 一栏的非正常状态：加载中放占位（和真内容同宽同位），没有数据和加载失败放提示；正常时返回 null */
@@ -25,8 +23,4 @@ export function sceneView(scene: Scene, { icon, empty, text, loading }: { icon: 
       )}
     </div>
   );
-}
-
-export function Bone({ className }: { className?: string }) {
-  return <Skeleton className={cn("rounded-md", className)} />;
 }

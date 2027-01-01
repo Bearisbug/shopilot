@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ActionButton, ButtonGroup, FilterField, IconButton, SideTabsList, SideTabsTrigger, TextLink } from "@/components/ds/controls";
-import { Card, Notice, PersonAvatar, ProductImage, StepTrack, VDivider } from "@/components/ds/display";
+import { Bone, Card, Notice, PersonAvatar, ProductImage, StepTrack, VDivider } from "@/components/ds/display";
 import { Ms } from "@/components/ds/icons";
 import { takeOff } from "@/components/ds/magic-move";
 import { Menu, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@/components/ds/menu";
@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { type Conv, PRODUCTS } from "./demo-data";
 import { ORDER_ACTIONS, type Order, type Ticket, TICKET_TYPES } from "./mock";
-import { Bone, sceneView } from "./scenes";
+import { sceneView } from "./scenes";
 import { cancelOrder, createTicket, invoice, navigate, type Scene, send, showTicket } from "./store";
 
 const canSend = (c: Conv) => (c.state === "queue" || c.state === "mine") && !c.blocked;

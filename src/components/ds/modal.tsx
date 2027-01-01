@@ -9,6 +9,7 @@ import { keepFocus, OverlayBody, useOverlayContent } from "@/components/ui/overl
 import { dsTiming } from "@/lib/ds-config";
 import { EASE, MOTION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { BlockTitle } from "./data";
 import { Ms, type MsName } from "./icons";
 import type { ModuleName } from "./nav-bar";
 
@@ -240,6 +241,16 @@ export function ModalSection({ title, note, action, className, children }: { tit
       <h3 className="text-xl/7 font-medium">{title}</h3>
       {note && <p className="t-body font-medium">{note}</p>}
       {action && <div className="absolute top-4.5 right-7.5">{action}</div>}
+      {children}
+    </section>
+  );
+}
+
+/** 窗口里的一块设置：标题和内容隔 16，左右 24，块与块之间一条 1px 线，最后一块没有线。用在左右布局的右边 */
+export function ModalBlock({ title, note, info, className, children }: { title: string; note?: string; info?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className={cn("border-b px-6 pt-5 pb-6 last:border-b-0", className)}>
+      <BlockTitle title={title} note={note} info={info} className="mb-4" />
       {children}
     </section>
   );
