@@ -15,9 +15,9 @@ import { InfoTip, TipContent } from "./tip";
 
 /** 按下后挪过这么多才算拖，手抖不算 */
 const SLOP = 3;
-const SWITCH_THUMB: GlassThumbOptions = { grow: { x: 1.6, y: 1.9 }, glass: { magnify: 0, refract: 0.12 }, travel: true };
+const SWITCH_THUMB: GlassThumbOptions = { grow: { x: 1.6, y: 1.9 }, travel: true };
 
-/** 开关：44×20，打开是模块主色，颜色跟着滑块一起过渡。滑块和滑杆的同一套：平时是 26×16 的白色胶囊，按住、滑过去时化成玻璃；点一下切换，也可以拖过去。点按范围往外多留 8 */
+/** 开关：44×20，打开是模块主色，颜色跟着滑块一起过渡。滑块和滑杆的同一套：平时是 26×16 的白色胶囊，按住、滑过去时化成 DS 的默认玻璃；点一下切换，也可以拖过去。点按范围往外多留 8 */
 export function Switch({ className, checked, onCheckedChange, ...props }: { "aria-label": string; checked: boolean; onCheckedChange: (on: boolean) => void } & Omit<React.ComponentProps<typeof SwitchPrimitive.Root>, "checked" | "onCheckedChange">) {
   const { start, host, thumb, canvas, drive } = useGlassThumb<HTMLButtonElement>(Number(checked), SWITCH_THUMB);
   /** 按下的横坐标；没按着是 null */
@@ -73,9 +73,9 @@ export function Switch({ className, checked, onCheckedChange, ...props }: { "ari
   );
 }
 
-const SEGMENT_THUMB: GlassThumbOptions = { grow: { x: 1.2, y: 1.45 }, glass: { refract: 0.15 }, travel: true, under: true };
+const SEGMENT_THUMB: GlassThumbOptions = { travel: true, under: true };
 
-/** 分段选择：几个选项排在一条灰色胶囊槽里，各段等宽，外高 36、滑块高 28。滑块和滑杆的同一套：平时是白色胶囊，按住、滑过去时化成玻璃，比槽高一点，折射经过的字；点哪段去哪段，也可以拖着走。
+/** 分段选择：几个选项排在一条灰色胶囊槽里，各段等宽，外高 36、滑块高 28。滑块和滑杆的同一套：平时是白色胶囊，按住、滑过去时化成 DS 的默认玻璃，比槽高一点，折射经过的字；点哪段去哪段，也可以拖着走。
  *  blocked 写为什么不能选：这一段变淡带锁，指到出原因；mark 在字后面点一个点，表示里面有没保存的改动 */
 export function Segments<T extends string>({ label, options, value, onValueChange, className }: { label: string; options: readonly { value: T; label: string; blocked?: string; mark?: boolean }[]; value: T; onValueChange: (v: T) => void; className?: string }) {
   const count = options.length;

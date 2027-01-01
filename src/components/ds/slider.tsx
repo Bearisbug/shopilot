@@ -8,10 +8,12 @@ import { RollingNumber } from "./rolling-number";
 /** 平时的白色滑块；按住时长宽都放大到 1.8 倍，化成玻璃 */
 const THUMB = { width: 40, height: 20 };
 const GROW = { x: 1.8, y: 1.8 };
+/** 滑杆自己的玻璃，不跟「全局配置」走 */
+const GLASS = { bevel: 0.8, refract: 0.27, magnify: 0.36, dispersion: 0.032, frost: 0.01, rim: 0.15, shadow: 0.06 };
 /** 无级时滑块的快慢：点远处时看得见滑过去，拖起来紧贴着手 */
 const CHASE = { omega: 38, zeta: 0.9 };
-const STEPPED: GlassThumbOptions = { grow: GROW };
-const SMOOTH: GlassThumbOptions = { grow: GROW, follow: CHASE };
+const STEPPED: GlassThumbOptions = { grow: GROW, glass: GLASS };
+const SMOOTH: GlassThumbOptions = { grow: GROW, glass: GLASS, follow: CHASE };
 
 /**
  * 滑块中心和进度头各在哪，p 是 0 到 1。中间一路两者重合，进度头总在滑块正中；只有起步和收尾，滑块停在槽的两端，进度头自己在滑块里走。

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { GlassOptions } from "@/lib/glass/defaults";
+import { getGlass, type GlassOptions } from "@/lib/glass/defaults";
 import { canDrawGlass, drawGlass } from "@/lib/glass/glass-shader";
 import { paintLayer } from "@/lib/glass/paint-layer";
 import { rgba } from "@/lib/gl";
@@ -9,8 +9,6 @@ import { type Spring, stepSpring } from "@/lib/spring";
 
 /* 滑杆、分段选择、开关共用的滑块：平时是白色胶囊，按住时放大、化成玻璃，折射下面的画面，松手变回来 */
 
-/** 自己的玻璃，不跟「全局配置」走 */
-const GLASS: Omit<GlassOptions, "growWidth" | "growHeight"> = { bevel: 0.8, refract: 0.27, magnify: 0.36, dispersion: 0.032, frost: 0.01, rim: 0.15, shadow: 0.06 };
 /** 自己的弹簧：化成玻璃、变回白色，以及一档一档跳 */
 const SPRING = { omega: 13.5, zeta: 0.6 };
 /** 拖起来紧贴着手 */
@@ -22,10 +20,10 @@ export const GLASS_CANVAS = "pointer-events-none absolute -inset-8 z-10 size-[ca
 export const THUMB_SHADOW = "shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_1px_4px_rgb(0_0_0/0.12)]";
 
 export type GlassThumbOptions = {
-  /** 化成玻璃时，宽、高各放大到几倍 */
-  grow: { x: number; y: number };
-  /** 玻璃要改的几项 */
-  glass?: Partial<typeof GLASS>;
+  /** 化成玻璃时，宽、高各放大到几倍；不写用「全局配置」的变宽、变高 */
+  grow?: { x: number; y: number };
+  /** 自己的玻璃参数；不写就是 DS 的默认玻璃，跟着「全局配置」走 */
+  glass?: Partial<GlassOptions>;
   /** 值变了以后滑过去的快慢，默认 SPRING */
   follow?: typeof SPRING;
   /** 点一下换位置时，路上也是玻璃，到了再变回来 */
@@ -91,10 +89,11 @@ function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasEl
     page.globalCompositeOperation = "source-over";
     // 放大可以冲过头，收回不行：比白色滑块小一点，两端就露出槽
     const swell = Math.max(clear.x, 0);
-    const height = white.height * (1 + (grow.y - 1) * swell);
-    const width = white.width * (1 + (grow.x - 1) * swell);
+    const o = { ...getGlass(), ...glass };
+    const height = white.height * (1 + (grow ? grow.y - 1 : o.growHeight) * swell);
+    const width = white.width * (1 + (grow ? grow.x - 1 : o.growWidth) * swell);
     const [x, y] = [PAD + white.left - box.left + white.width / 2, PAD + box.height / 2];
-    drawGlass(ctx, page.canvas, { x, y, width, height, radius: height / 2, clear: amount, tint: [1, 1, 1, under ? 0.12 * amount : 1 - 0.88 * amount] }, scale, { ...GLASS, ...glass });
+    drawGlass(ctx, page.canvas, { x, y, width, height, radius: height / 2, clear: amount, tint: [1, 1, 1, under ? 0.12 * amount : 1 - 0.88 * amount] }, scale, o);
     // 玻璃一开始变回白色，白滑块的投影就跟着渐渐显出来，停稳换成真滑块时正好接上
     dropShadow(ctx, x, y, width, height, scale, 1 - amount);
   };

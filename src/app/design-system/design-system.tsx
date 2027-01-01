@@ -644,7 +644,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <SliderDemo label="播放速度" start={1} min={0.5} max={2} step={0.25} stops />
           </Sample>
         </Row>
-        <Row title="开关" use="一件事开或关，改了要点保存才生效。打开是主色，颜色跟着滑块过渡。滑块和滑杆同一套：平时是 26×16 的白色胶囊，按住、滑过去时化成玻璃；点一下切换，也可以拖。点按范围比看到的每边多 8" spec={["size"]}>
+        <Row title="开关" use="一件事开或关，改了要点保存才生效。打开是主色，颜色跟着滑块过渡。滑块和滑杆同一套：平时是 26×16 的白色胶囊，按住、滑过去时化成玻璃（全局配置的那块）；点一下切换，也可以拖。点按范围比看到的每边多 8" spec={["size"]}>
           <Sample label="开">
             <SwitchDemo start />
           </Sample>
@@ -655,7 +655,7 @@ export function DesignSystem({ brands, guides }: { brands: Record<Platform, Bran
             <SwitchDemo start disabled />
           </Sample>
         </Row>
-        <Row title="分段选择" use="2 到 5 个短选项里选一个，要一眼看到全部选项时用；选项多或字长用填色下拉。槽和滑块都是胶囊。滑块和滑杆同一套：平时白色，按住、滑过去时化成玻璃，折射经过的字；点哪段去哪段，也可以拖着走。不能选的带锁变淡，指到出原因" spec={["height", "radius"]}>
+        <Row title="分段选择" use="2 到 5 个短选项里选一个，要一眼看到全部选项时用；选项多或字长用填色下拉。槽和滑块都是胶囊。滑块和滑杆同一套：平时白色，按住、滑过去时化成玻璃（全局配置的那块），折射经过的字；点哪段去哪段，也可以拖着走。不能选的带锁变淡，指到出原因" spec={["height", "radius"]}>
           <Sample label="默认" className="w-full max-w-64">
             <SegmentsDemo />
           </Sample>
