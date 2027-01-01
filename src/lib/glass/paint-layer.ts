@@ -84,8 +84,9 @@ export function paintLayer(ctx: CanvasRenderingContext2D, root: Element, region:
     }
     ctx.beginPath();
     ctx.roundRect(x, y, r.width, r.height, radius);
-    const blur = options.page && /blur\((\d+)/.exec(style.backdropFilter);
-    if (blur) {
+    const blur = options.page && /blur\(([\d.]+)/.exec(style.backdropFilter);
+    // 弹窗开合时模糊从 0 渐变，不到 1 像素就不用糊
+    if (blur && Number(blur[1]) >= 1) {
       ctx.save();
       ctx.clip();
       soften(ctx, x * scale, y * scale, r.width * scale, r.height * scale, Number(blur[1]) * scale);
