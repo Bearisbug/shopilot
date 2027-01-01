@@ -18,12 +18,14 @@ const DRAG = { omega: 90, zeta: 0.9 };
 /** 画布比控件四周各大一圈，放得下玻璃和它的投影；和 GLASS_CANVAS 的 -inset-8 是同一个数 */
 const PAD = 32;
 export const GLASS_CANVAS = "pointer-events-none absolute -inset-8 z-10 size-[calc(100%+4rem)] max-w-none";
-/** 白色滑块的投影 */
+/** 白色滑块的投影：一圈 0.5 的淡边，加往下 1、糊 4 的影子；dropShadow 在画布上画同一份 */
 export const THUMB_SHADOW = "shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_1px_4px_rgb(0_0_0/0.12)]";
 
 export type GlassThumbOptions = {
   /** 化成玻璃时，宽、高各放大到几倍 */
   grow: { x: number; y: number };
+  /** 玻璃要改的几项 */
+  glass?: Partial<typeof GLASS>;
   /** 值变了以后滑过去的快慢，默认 SPRING */
   follow?: typeof SPRING;
   /** 点一下换位置时，路上也是玻璃，到了再变回来 */
@@ -32,8 +34,31 @@ export type GlassThumbOptions = {
   under?: boolean;
 };
 
+/** 在已经画好的玻璃后面垫上白色滑块的投影，strength 从 0 到 1 */
+function dropShadow(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, scale: number, strength: number) {
+  const pill = (spread: number) => {
+    ctx.beginPath();
+    ctx.roundRect((x - width / 2 - spread) * scale, (y - height / 2 - spread) * scale, (width + 2 * spread) * scale, (height + 2 * spread) * scale, (height / 2 + spread) * scale);
+    ctx.fill();
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-over";
+  ctx.fillStyle = `rgb(0 0 0 / ${0.06 * strength})`;
+  pill(0.5);
+  // 只要影子：图形本身画到画布外面，影子用偏移挪回来
+  const away = ctx.canvas.width * 2;
+  ctx.shadowColor = `rgb(0 0 0 / ${0.12 * strength})`;
+  ctx.shadowBlur = 4 * scale;
+  ctx.shadowOffsetX = away;
+  ctx.shadowOffsetY = scale;
+  ctx.fillStyle = "#000";
+  ctx.translate(-away, 0);
+  pill(0);
+  ctx.restore();
+}
+
 /** 滑块的动画：位置写进外框的 --p（0 到 1），按住时把玻璃画到画布上，松手停稳后清空，露出白色滑块 */
-function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasElement, start: number, { grow, follow = SPRING, travel, under }: GlassThumbOptions) {
+function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasElement, start: number, { grow, glass, follow = SPRING, travel, under }: GlassThumbOptions) {
   const at: Spring = { x: start, v: 0 };
   const clear: Spring = { x: 0, v: 0 };
   let page: CanvasRenderingContext2D | null = null;
@@ -68,7 +93,10 @@ function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasEl
     const swell = Math.max(clear.x, 0);
     const height = white.height * (1 + (grow.y - 1) * swell);
     const width = white.width * (1 + (grow.x - 1) * swell);
-    drawGlass(ctx, page.canvas, { x: PAD + white.left - box.left + white.width / 2, y: PAD + box.height / 2, width, height, radius: height / 2, clear: amount, tint: [1, 1, 1, under ? 0.12 * amount : 1 - 0.88 * amount] }, scale, GLASS);
+    const [x, y] = [PAD + white.left - box.left + white.width / 2, PAD + box.height / 2];
+    drawGlass(ctx, page.canvas, { x, y, width, height, radius: height / 2, clear: amount, tint: [1, 1, 1, under ? 0.12 * amount : 1 - 0.88 * amount] }, scale, { ...GLASS, ...glass });
+    // 玻璃一开始变回白色，白滑块的投影就跟着渐渐显出来，停稳换成真滑块时正好接上
+    dropShadow(ctx, x, y, width, height, scale, 1 - amount);
   };
   const tick = (now: number) => {
     const dt = Math.min((now - last) / 1000, 0.05);
