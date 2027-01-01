@@ -7,8 +7,11 @@ const MAX_STEP = 0.25;
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toGamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 
+/** 构建时 CSS 里的 #000000 会缩成 #000，两种写法都要认 */
+const rgb = (hex: string) => (hex.length === 4 ? [1, 2, 3].map((i) => parseInt(hex[i] + hex[i], 16)) : [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+
 function hexToOklch(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => toLinear(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const [r, g, b] = rgb(hex).map((v) => toLinear(v / 255));
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -37,9 +40,9 @@ export function chartRamp(base: string, count: number, dark = false): string[] {
     const l = start + (span * i) / (count - 1);
     // 比主色浅的逐级变柔和，最浅处减半：褐色变浅是驼色，不会变成粉橙
     let c = l > L ? C * (1 - (0.5 * (l - L)) / (lightest - L)) : C;
-    let rgb = oklchToLinear(l, c, h);
-    while (c > 0 && rgb.some((v) => v < -0.0005 || v > 1.0005)) rgb = oklchToLinear(l, (c = Math.max(c - 0.002, 0)), h);
-    return `#${rgb.map((v) => Math.round(toGamma(Math.min(Math.max(v, 0), 1)) * 255).toString(16).padStart(2, "0")).join("")}`;
+    let linear = oklchToLinear(l, c, h);
+    while (c > 0 && linear.some((v) => v < -0.0005 || v > 1.0005)) linear = oklchToLinear(l, (c = Math.max(c - 0.002, 0)), h);
+    return `#${linear.map((v) => Math.round(toGamma(Math.min(Math.max(v, 0), 1)) * 255).toString(16).padStart(2, "0")).join("")}`;
   });
   return dark ? ramp.reverse() : ramp;
 }
@@ -49,9 +52,6 @@ export function chartPick(palette: readonly string[], count: number): string[] {
   const few = [[], [3], [0, 1], [0, 3, 5]][count];
   return Array.from({ length: count }, (_, i) => palette[(few?.[i] ?? i) % palette.length]);
 }
-
-/** 构建时 CSS 里的 #000000 会缩成 #000，两种写法都要认 */
-const rgb = (hex: string) => (hex.length === 4 ? [1, 2, 3].map((i) => parseInt(hex[i] + hex[i], 16)) : [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 
 /** 往 to 的方向混一点，amount 从 0 到 1 */
 export function mix(from: string, to: string, amount: number): string {
