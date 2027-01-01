@@ -3,7 +3,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { type ExternalToast, toast as base, Toaster as Sonner, useSonner } from "sonner";
 import { isDark } from "@/lib/ds-theme";
-import { rgba } from "@/lib/gl";
 import { getGlass } from "@/lib/glass/defaults";
 import { canDrawGlass, drawGlass } from "@/lib/glass/glass-shader";
 import { paintLayer } from "@/lib/glass/paint-layer";
@@ -19,9 +18,7 @@ const RADIUS = 24;
 const PAD = 56;
 /** 玻璃取样时往外多带的一圈，磨砂要用到 */
 const EDGE = 12;
-/** 玻璃上盖的底色：几乎是实的，只在边缘透一点身后的颜色 */
-const TINT = 0.9;
-/** 叠在后面的，每往后一层底色加深这么多 */
+/** 玻璃上不盖底色；叠在后面的，每往后一层压暗这么多 */
 const DEEPER = 0.055;
 /** 投影：一圈细边、近的一层收边、远的一层散开。[往下, 模糊, 浓度]，暗色下加倍 */
 const SHADOW = [[0, 1, 0.22], [3, 8, 0.05], [14, 36, 0.13]] as const;
@@ -66,8 +63,6 @@ function createDrive(canvas: HTMLCanvasElement) {
   let nextPaint = 0;
   let drawn = "";
   let key = "";
-  let css = "";
-  let tint = rgba("transparent");
 
   const draw = (now: number) => {
     const list = [...document.querySelectorAll<HTMLElement>(`[data-ds-toaster] [data-sonner-toast]`)];
@@ -106,27 +101,23 @@ function createDrive(canvas: HTMLCanvasElement) {
     under.setTransform(1, 0, 0, 1, 0, 0);
     under.drawImage(page.canvas, 0, 0);
     out.clearRect(0, 0, w, h);
-    const popover = items[0].style.getPropertyValue("--popover");
-    if (popover !== css) {
-      css = popover;
-      tint = rgba(css);
-    }
+    const base = items[0].style.getPropertyValue("--background");
     for (const { rect, width: full, style } of items) {
       const alpha = Number(style.opacity);
       if (alpha < 0.01 || rect.height < 1) continue;
       const lens = { x: rect.left - left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height, radius: (RADIUS * rect.width) / full };
       // sonner 每往后一层缩小 5%，摊开时放回原大：按缩了多少算深浅，摊开途中跟着渐变
-      const shade = 1 - ((1 - rect.width / full) / 0.05) * DEEPER;
+      const depth = (1 - rect.width / full) / 0.05;
       // 投影自己画，不用玻璃的；高光线只在暗色下留，那里靠它看出边
       // 着色器只处理这一块和它四周的一点，不带上整片画布；大小按 32 取整，高度变化途中不用每帧重建
       const [px, py] = [Math.floor((lens.x - lens.width / 2 - EDGE) * scale), Math.floor((lens.y - lens.height / 2 - EDGE) * scale)];
       const [pw, ph] = [lens.width, lens.height].map((n) => Math.ceil(((n + 2 * EDGE) * scale) / 32) * 32);
       for (const c of [behind.canvas, pane.canvas]) if (c.width !== pw || c.height !== ph) Object.assign(c, { width: pw, height: ph });
       // 伸出屏幕的地方没有画面，先垫底色
-      behind.fillStyle = popover;
+      behind.fillStyle = base;
       behind.fillRect(0, 0, pw, ph);
       behind.drawImage(under.canvas, -px, -py);
-      drawGlass(pane, behind.canvas, { ...lens, x: lens.x - px / scale, y: lens.y - py / scale, clear: 1, tint: [tint[0] * shade, tint[1] * shade, tint[2] * shade, TINT] }, scale, { ...getGlass(), rim: isDark() ? 0.25 : 0, shadow: 0 });
+      drawGlass(pane, behind.canvas, { ...lens, x: lens.x - px / scale, y: lens.y - py / scale, clear: 1, tint: [0, 0, 0, Math.max(0, depth * DEEPER)] }, scale, { ...getGlass(), rim: isDark() ? 0.25 : 0, shadow: 0 });
       // 前面那块也要折射到后面这块，所以两边都画
       for (const ctx of [under, out]) {
         castShadow(ctx, lens, scale, alpha);
