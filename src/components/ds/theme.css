@@ -57,7 +57,6 @@
   --ui-overdue-line: #c40008; /* 已超时标签的 1px 描边 */
   --ui-tag-solid: #6a7282; /* gray-500：事件状态标签 */
   --ui-segment: #ffffff; /* 分段选择里选中的一块 */
-  --ui-thumb-on: #ffffff; /* 开关打开时的滑块；全局色在暗色下是亮底，滑块反过来用黑的 */
   --ui-track: #d1d5dc; /* gray-300：时限条的底槽 */
   --ui-media: #f0f1f3; /* 图片和视频封面的底，没加载出来时露出来 */
 
@@ -212,7 +211,6 @@
   --ui-primary-line: var(--ui-global-line);
   --ui-primary-text: var(--ui-global-text);
   --ui-chart: initial;
-  --ui-thumb-on: var(--ui-on-global);
 
   /* 通用色里的灰带一点蓝，放在黑旁边看得出来；全局色里换成同样深浅、不带颜色的灰。红、黄、绿这些状态色不变 */
   --background: #e6e6e6;

@@ -114,7 +114,7 @@ function createDrive(host: HTMLElement, thumb: HTMLElement, canvas: HTMLCanvasEl
       host.dataset.glass = "";
     } else if ("glass" in host.dataset) {
       delete host.dataset.glass;
-      // 只撤 under 时自己写的那一笔；开关的底色就写在 style 里，清掉滑块就没了
+      // 只撤 under 时自己写的那一笔，控件写在 style 里的底色不能动
       if (under) thumb.style.backgroundColor = "";
       canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
     }
